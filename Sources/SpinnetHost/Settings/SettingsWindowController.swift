@@ -79,6 +79,47 @@ final class SettingsWindowController: NSWindowController {
         model.pluginUpdates.startAutomaticChecks()
     }
     private var updateSummaryObservation: AnyCancellable?
+    private var updateReviewObservations: Set<AnyCancellable> = []
+    private var updateReviewSheet: NSWindow?
+
+    private func observeUpdateReviews(in window: NSWindow) {
+        let notifications = NotificationCenter.default
+        notifications.publisher(for: NSWindow.didBecomeKeyNotification, object: window)
+            .merge(with: notifications.publisher(for: NSWindow.didEndSheetNotification, object: window))
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in self?.presentUpdateReview() }
+            .store(in: &updateReviewObservations)
+        model.pluginUpdates.$pendingConfirmation
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in self?.presentUpdateReview() }
+            .store(in: &updateReviewObservations)
+    }
+
+    private func presentUpdateReview() {
+        guard !model.isQuitting, let window, window.isVisible, window.isKeyWindow,
+              window.attachedSheet == nil, updateReviewSheet == nil,
+              let confirmation = model.pluginUpdates.pendingConfirmation else { return }
+        let content = PluginUpdateReviewSheet(confirmation: confirmation, onDecline: { [weak self] in
+            self?.model.pluginUpdates.declineConfirmation(confirmation.id)
+            self?.endUpdateReview()
+        }, onUpdate: { [weak self] in
+            self?.model.pluginUpdates.confirmUpdate(confirmation.id)
+            self?.endUpdateReview()
+        })
+        let hosting = NSHostingController(rootView: content)
+        let sheet = HostWindow(contentViewController: hosting)
+        sheet.title = localized("Review Plugin Updates")
+        updateReviewSheet = sheet
+        window.beginSheet(sheet) { [weak self, weak sheet] _ in
+            if self?.updateReviewSheet === sheet { self?.updateReviewSheet = nil }
+        }
+    }
+
+    private func endUpdateReview() {
+        guard let sheet = updateReviewSheet else { return }
+        updateReviewSheet = nil
+        window?.endSheet(sheet)
+    }
 
     /// Shows the update summary as a sheet on open Settings. Updates applied
     /// while Settings is closed wait until the user opens it; nothing comes
@@ -315,6 +356,7 @@ final class SettingsWindowController: NSWindowController {
                 }
             )
         }
+        observeUpdateReviews(in: window)
         window.center()
     }
 
@@ -346,9 +388,13 @@ final class SettingsWindowController: NSWindowController {
     /// Settings that Spinnet is about to reopen shows again after the relaunch.
     func prepareToQuit(relaunching: Bool) {
         model.prepareToQuit(reopeningSettings: relaunching && window?.isVisible == true)
+        endUpdateReview()
     }
     /// Brings them back when the quit was cancelled.
-    func cancelQuit() { model.cancelQuit() }
+    func cancelQuit() {
+        model.cancelQuit()
+        presentUpdateReview()
+    }
 
     var activation: ActivationModel { model.activation }
 

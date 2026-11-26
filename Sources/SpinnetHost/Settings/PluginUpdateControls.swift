@@ -16,7 +16,9 @@ struct PluginUpdateControls: View {
                     ProgressView().controlSize(.small)
                     Text(localized("Checking for update…"))
                 case .available:
-                    Button(localized("Update to \(updates.availableVersion(for: pluginID) ?? "")")) { updates.update(pluginID) }
+                    Button(localized("Update to \(updates.availableVersion(for: pluginID) ?? "")")) {
+                        updates.reviewUpdate(for: pluginID)
+                    }
                         .controlSize(.small)
                         .accessibilityLabel(localized("Update \(pluginName) to \(updates.availableVersion(for: pluginID) ?? "")"))
                 default:
@@ -38,8 +40,7 @@ struct PluginUpdateControls: View {
     }
 }
 
-/// The Library's Check All for Updates: the same check of every Plugin as
-/// General's Check Now.
+/// The Library's manual check and the option to apply available updates.
 struct CheckAllPluginUpdatesButton: View {
     @ObservedObject var updates: PluginUpdatesModel
 
@@ -51,19 +52,21 @@ struct CheckAllPluginUpdatesButton: View {
                 if updates.isCheckingAll {
                     ProgressView().controlSize(.small)
                     Text(localized("Checking for updates…")).font(.caption).foregroundStyle(.secondary)
+                } else if let label = updates.updateAllLabel {
+                    Button(label, action: updates.updateAll)
                 }
             }
         }
     }
 }
 
-/// General's Plugin Update checks: the daily automatic check, Check Now, how
-/// many updates are available and recent update outcomes.
+/// General's automatic update setting, manual check, available updates,
+/// and recent update outcomes.
 struct PluginUpdateChecksSection: View {
     @ObservedObject var updates: PluginUpdatesModel
     let showLibrary: () -> Void
 
-    private let detail = localized("Check each Plugin’s Update Source once a day and apply accepted updates.")
+    private let detail = localized("When on, Spinnet checks daily and applies accepted Plugin updates. Manual updates ask you to confirm.")
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -91,8 +94,10 @@ struct PluginUpdateChecksSection: View {
                     Text(localized("Checking for updates…"))
                 } else {
                     Text(summary)
-                    if updates.availableUpdateCount > 0 {
+                    if let label = updates.updateAllLabel {
                         Button(localized("Show in Library"), action: showLibrary)
+                            .controlSize(.small)
+                        Button(label, action: updates.updateAll)
                             .controlSize(.small)
                     }
                 }
@@ -128,6 +133,63 @@ struct PluginUpdateChecksSection: View {
         guard let last = updates.shownLastCheck else { return available }
         let relative = last.formatted(.relative(presentation: .named).locale(HostLocalization.locale))
         return HostLocalization.joiningSentences([available, localized("Last checked \(relative).")])
+    }
+}
+
+struct PluginUpdateReviewSheet: View {
+    let confirmation: PluginUpdatesModel.Confirmation
+    let onDecline: () -> Void
+    let onUpdate: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text(localized("Review Plugin Updates"))
+                .font(.title2.weight(.semibold))
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    ForEach(confirmation.items) { item in
+                        PluginUpdateReviewRow(item: item)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            HStack {
+                Button(localized("Not Now"), role: .cancel, action: onDecline)
+                    .keyboardShortcut(.defaultAction)
+                Spacer()
+                let count = confirmation.items.count
+                Button(count == 1 ? localized("Update") : localized("Update \(count) Plugins"), action: onUpdate)
+            }
+        }
+        .padding(24)
+        .frame(width: 600, height: 420)
+        .onExitCommand(perform: onDecline)
+    }
+}
+
+private struct PluginUpdateReviewRow: View {
+    let item: PluginUpdatesModel.Confirmation.Item
+
+    var body: some View {
+        let review = item.offer.review
+        let manifest = item.offer.manifest
+        VStack(alignment: .leading, spacing: 6) {
+            Text(localized("\(item.installed.name) · \(item.installedVersion) → \(manifest.version)"))
+                .font(.headline)
+            if !review.requestedAccess.isEmpty {
+                Text(localized("Review this access in Plugin Settings after updating."))
+                    .font(.subheadline)
+                ForEach(review.requestedAccess, id: \.self) { capability in
+                    Label(capability.localizedTitle, systemImage: "checkmark.shield")
+                }
+            }
+            ForEach(review.unmetPrerequisites, id: \.kind) { prerequisite in
+                Label(prerequisite.localizedInstallationNote, systemImage: "exclamationmark.circle")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .fixedSize(horizontal: false, vertical: true)
     }
 }
 

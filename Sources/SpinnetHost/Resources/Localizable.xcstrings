@@ -86,12 +86,12 @@
     "Built from source. No activation is needed.": {
       "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "从源码构建，无需激活。" } } }
     },
-    "Check each Plugin’s Update Source once a day and apply accepted updates.": {
+    "When on, Spinnet checks daily and applies accepted Plugin updates. Manual updates ask you to confirm.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "每天检查各插件的更新源，并应用通过检查的更新。"
+            "value": "开启后，Spinnet 每天检查并应用通过检查的插件更新。手动更新需要你确认。"
           }
         }
       }
@@ -9945,6 +9945,26 @@
           }
         }
       }
+    },
+    "Not Now": {
+      "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "暂不" } } }
+    },
+    "Review Plugin Updates": {
+      "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "查看插件更新" } } }
+    },
+    "Review this access in Plugin Settings after updating.": {
+      "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "更新后可在插件设置中审核这些访问权限。" } } }
+    },
+    "Update": {
+      "comment": "Button that confirms a single Plugin Update.",
+      "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "更新" } } }
+    },
+    "Update %lld Plugins": {
+      "comment": "Button to review or confirm Plugin Updates. The number is the count of Plugins.",
+      "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "更新 %lld 个插件" } } }
+    },
+    "Update 1 Plugin": {
+      "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "更新 1 个插件" } } }
     },
     "Update Homebrew and Catalogs": {
       "localizations": {

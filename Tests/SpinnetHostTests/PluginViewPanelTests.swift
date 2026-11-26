@@ -272,53 +272,198 @@ final class PluginViewPanelTests: XCTestCase {
     }
 }
 
-/// A Host Confirmation shown from an unpinned view takes the keyboard
-/// without closing the view: the view's own operation is waiting on it.
-/// When the confirmation goes, the view has the keyboard again.
+/// Host Confirmations keep an operation's answer separate from its presentation.
 final class HostConfirmationFocusTests: XCTestCase {
-    func testCompletePagedDisclosureFitsVisibleScreenAndKeepsCancelFocusBehavior() throws {
+    override func setUp() {
+        super.setUp()
         _ = NSApplication.shared
+    }
+
+    func testCompletePagedDisclosureFitsVisibleScreenAndKeepsCancelFocusBehavior() throws {
+        let origin = NSPanel(contentRect: NSRect(x: 100, y: 100, width: 500, height: 400),
+                             styleMask: [.titled, .nonactivatingPanel], backing: .buffered, defer: false)
+        origin.isReleasedWhenClosed = false
+        origin.makeKeyAndOrderFront(nil)
+        defer { origin.close() }
+        settle()
         let rows = (0..<50_000).map { HostConfirmationDetails.Row(id: "target_\($0)", title: "Retain shared directory", detail: "/Library/Verified/\($0)") }
         let details = try HostConfirmationDetails(title: "Concrete actions", summary: "50,000 entries; all targets are available across pages", rows: rows)
-        let panelOwner = HostConfirmationPanel()
+        let panelOwner = HostConfirmationPanel(keyWindow: { origin })
         let harness = try PluginViewHarness()
         let dismiss = panelOwner.confirm(.init(title: "Confirm concrete removal", message: "Complete authenticated plan", confirmTitle: "Continue", isDestructive: true, details: details), for: try harness.action()) { _ in }
         defer { dismiss() }
         RunLoop.main.run(until: Date().addingTimeInterval(0.2))
-        let panel = try XCTUnwrap(NSApp.windows.first { $0 is ConfirmationNSPanel && $0.isVisible })
+        let panel = try XCTUnwrap(NSApp.windows.compactMap { $0 as? ConfirmationNSPanel }
+            .first { $0.returnsKeyTo === origin && $0.isVisible })
         let screen = try XCTUnwrap(panel.screen)
         XCTAssertLessThanOrEqual(panel.frame.height, screen.visibleFrame.height)
         XCTAssertLessThanOrEqual(panel.frame.width, screen.visibleFrame.width)
         XCTAssertTrue(panel.styleMask.contains(.nonactivatingPanel))
-        XCTAssertTrue(panel.isKeyWindow)
         panel.cancelOperation(nil)
-        RunLoop.main.run(until: Date().addingTimeInterval(0.1))
+        settle()
         XCTAssertFalse(panel.isVisible)
     }
-    func testAConfirmationDoesNotCloseAnUnpinnedViewAndHandsTheKeyboardBack() throws {
-        _ = NSApplication.shared
-        let harness = try PluginViewHarness()
-        try harness.present(PluginViewHarness.form(title: "Panel"))
-        let window = PluginViewPanelWindow(model: try XCTUnwrap(harness.windows.model(for: harness.pluginID)))
+
+    func testConfirmationIsInsidePluginViewAndRestoresFocusWithoutAnsweringOnDismissal() throws {
+        let (harness, window, panel) = try showPluginView()
         defer { window.close() }
         var resigned = 0
         window.onResignKey = { resigned += 1 }
-        window.show(near: NSPoint(x: 400, y: 600))
-        RunLoop.main.run(until: Date().addingTimeInterval(0.2))
-        XCTAssertTrue(window.presentationSnapshot.isKey)
+        let content = try XCTUnwrap(window.contentView)
+        let page = try XCTUnwrap(content.subviews.first)
+        XCTAssertTrue(panel.makeFirstResponder(page))
+        let previous = panel.firstResponder
+        let keyWindow = NSApp.keyWindow
+        let floatingCount = NSApp.windows.filter { $0 is ConfirmationNSPanel && $0.isVisible }.count
+        var answers: [HostConfirmationAnswer] = []
+        let confirmations = HostConfirmationPanel(keyWindow: { panel })
+        let dismiss = confirmations.confirm(request, for: try harness.action()) { answers.append($0) }
+        settle()
 
-        let confirmations = HostConfirmationPanel()
-        let action = try harness.action()
-        let dismiss = confirmations.confirm(HostConfirmation(title: "Force Quit TextEdit?", message: "m",
-                                                             confirmTitle: "Force Quit", isDestructive: true),
-                                            for: action) { _ in }
-        RunLoop.main.run(until: Date().addingTimeInterval(0.2))
-        XCTAssertFalse(window.presentationSnapshot.isKey, "The confirmation has the keyboard")
-        XCTAssertEqual(resigned, 0, "The view is not closed for it")
+        XCTAssertEqual(NSApp.windows.filter { $0 is ConfirmationNSPanel && $0.isVisible }.count, floatingCount)
+        XCTAssertEqual(content.subviews.count, 2)
+        let overlay = try XCTUnwrap(content.subviews.last)
+        XCTAssertEqual(overlay.frame, content.bounds)
+        XCTAssertTrue(NSApp.keyWindow === keyWindow)
+        XCTAssertFalse(panel.firstResponder === previous)
+        XCTAssertFalse(panel.makeFirstResponder(page))
+        let hit = try XCTUnwrap(content.hitTest(NSPoint(x: 2, y: 2)))
+        XCTAssertFalse(hit.isDescendant(of: page))
+        XCTAssertEqual(overlay.accessibilityLabel(), request.localizedTitle)
+        XCTAssertEqual(content.accessibilityChildren() as? [NSView], [overlay])
+        XCTAssertEqual(resigned, 0)
 
         dismiss()
-        RunLoop.main.run(until: Date().addingTimeInterval(0.2))
-        XCTAssertTrue(window.presentationSnapshot.isKey, "The view has the keyboard again")
+        dismiss()
+        XCTAssertEqual(content.subviews, [page])
+        XCTAssertTrue(panel.firstResponder === previous)
+        XCTAssertTrue(NSApp.keyWindow === keyWindow)
+        XCTAssertTrue(answers.isEmpty)
         XCTAssertEqual(resigned, 0)
+    }
+
+    func testButtonsAnswerOnlyTheirOwnConfirmationOnce() throws {
+        let (harness, window, panel) = try showPluginView()
+        defer { window.close() }
+        let content = try XCTUnwrap(window.contentView)
+        let confirmations = HostConfirmationPanel(keyWindow: { panel })
+        let action = try harness.action()
+        var first: [HostConfirmationAnswer] = []
+        var second: [HostConfirmationAnswer] = []
+        let dismissFirst = confirmations.confirm(request, for: action) { first.append($0) }
+        let dismissSecond = confirmations.confirm(request, for: action) { second.append($0) }
+        settle()
+
+        let confirm = try XCTUnwrap(button(named: "Continue", in: content))
+        let firstCancel = try XCTUnwrap(button(named: "Cancel", in: content))
+        XCTAssertTrue(confirm.canBecomeKeyView)
+        XCTAssertTrue(panel.makeFirstResponder(firstCancel))
+        panel.selectKeyView(following: firstCancel)
+        XCTAssertTrue(panel.firstResponder === confirm,
+                      "Current: \(String(describing: panel.firstResponder)), next: \(String(describing: firstCancel.nextValidKeyView))")
+        confirm.performClick(nil)
+        dismissFirst()
+        XCTAssertEqual(first, [.confirmed])
+        XCTAssertTrue(second.isEmpty)
+        settle()
+
+        let cancel = try XCTUnwrap(button(named: "Cancel", in: content))
+        XCTAssertTrue(cancel.canBecomeKeyView)
+        XCTAssertEqual(cancel.keyEquivalent, "\r")
+        cancel.performClick(nil)
+        dismissSecond()
+        XCTAssertEqual(second, [.declined])
+        XCTAssertEqual(first, [.confirmed])
+        XCTAssertEqual(content.subviews.count, 1)
+    }
+
+    func testDisclosureInAShortPluginViewKeepsBothButtonsVisible() throws {
+        let (harness, window, panel) = try showPluginView()
+        defer { window.close() }
+        panel.setContentSize(NSSize(width: 440, height: 120))
+        let content = try XCTUnwrap(window.contentView)
+        let rows = (0..<150).map { HostConfirmationDetails.Row(id: "target_\($0)", title: "Target", detail: "/Library/Verified/\($0)") }
+        let details = try HostConfirmationDetails(title: "Concrete actions", summary: "The full plan has several pages.", rows: rows)
+        let confirmations = HostConfirmationPanel(keyWindow: { panel })
+        let dismiss = confirmations.confirm(.init(title: request.title, message: request.message,
+                                                  confirmTitle: request.confirmTitle, isDestructive: true, details: details),
+                                             for: try harness.action()) { _ in }
+        defer { dismiss() }
+        settle()
+
+        for title in ["Cancel", "Continue"] {
+            let button = try XCTUnwrap(button(named: title, in: content))
+            XCTAssertTrue(content.bounds.contains(button.convert(button.bounds, to: content)))
+        }
+    }
+
+    func testReturnAndEscapeDeclineOnlyTheVisibleConfirmation() throws {
+        let (harness, window, panel) = try showPluginView()
+        defer { window.close() }
+        let confirmations = HostConfirmationPanel(keyWindow: { panel })
+        let action = try harness.action()
+        var first: [HostConfirmationAnswer] = []
+        var second: [HostConfirmationAnswer] = []
+        _ = confirmations.confirm(request, for: action) { first.append($0) }
+        _ = confirmations.confirm(request, for: action) { second.append($0) }
+        settle()
+
+        panel.sendEvent(try keyEvent("\r", code: 36, in: panel))
+        XCTAssertEqual(first, [.declined])
+        XCTAssertTrue(second.isEmpty)
+
+        panel.sendEvent(try keyEvent("\u{1B}", code: 53, in: panel))
+        XCTAssertEqual(second, [.declined])
+        XCTAssertTrue(panel.isVisible)
+    }
+
+    func testClosingPluginViewDeclinesActiveAndQueuedConfirmations() throws {
+        let (harness, window, panel) = try showPluginView()
+        let confirmations = HostConfirmationPanel(keyWindow: { panel })
+        let action = try harness.action()
+        var first: [HostConfirmationAnswer] = []
+        var second: [HostConfirmationAnswer] = []
+        var dismissed: [HostConfirmationAnswer] = []
+        let dismiss = confirmations.confirm(request, for: action) { first.append($0) }
+        _ = confirmations.confirm(request, for: action) { second.append($0) }
+        let dismissQueued = confirmations.confirm(request, for: action) { dismissed.append($0) }
+        dismissQueued()
+
+        window.close()
+        dismiss()
+
+        XCTAssertEqual(first, [.declined])
+        XCTAssertEqual(second, [.declined])
+        XCTAssertTrue(dismissed.isEmpty)
+        XCTAssertFalse(window.presentationSnapshot.isVisible)
+    }
+
+    private let request = HostConfirmation(title: "Confirm concrete removal", message: "Complete authenticated plan",
+                                           confirmTitle: "Continue", isDestructive: true)
+
+    private func showPluginView() throws -> (PluginViewHarness, PluginViewPanelWindow, NSWindow) {
+        let harness = try PluginViewHarness()
+        try harness.present(PluginViewHarness.form(title: "Panel"))
+        let window = PluginViewPanelWindow(model: try XCTUnwrap(harness.windows.model(for: harness.pluginID)))
+        window.show(near: NSPoint(x: 400, y: 600))
+        settle()
+        let panel = try XCTUnwrap(window.contentView?.window)
+        XCTAssertTrue(panel.isVisible)
+        return (harness, window, panel)
+    }
+
+    private func settle() {
+        RunLoop.main.run(until: Date().addingTimeInterval(0.15))
+    }
+
+    private func keyEvent(_ characters: String, code: UInt16, in window: NSWindow) throws -> NSEvent {
+        try XCTUnwrap(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0,
+                                      windowNumber: window.windowNumber, context: nil, characters: characters,
+                                      charactersIgnoringModifiers: characters, isARepeat: false, keyCode: code))
+    }
+
+    private func button(named title: String, in view: NSView) -> NSButton? {
+        if let button = view as? NSButton, button.title == title { return button }
+        return view.subviews.lazy.compactMap { self.button(named: title, in: $0) }.first
     }
 }

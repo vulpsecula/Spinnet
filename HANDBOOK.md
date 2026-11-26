@@ -144,13 +144,12 @@ refused to load it. The check asks GitHub's public API for that repository's
 tags starting `<plugin-id>/v`, looks up their releases newest first, and
 offers the highest newer version it accepts: same Plugin identity and Update
 Source, a strictly greater SemVer version, a compatible Host range, and a
-package downloaded over HTTPS from the repository's release asset. Update
-replaces the package without a confirmation sheet, then Settings shows a
-summary alert of the versions applied, failures and new access to review.
-Updates applied while Settings is closed wait for the next time the user
-opens it. "Show a summary after updating Plugins" on General, or the alert's
-own checkbox, turns the summary off. Plugin
-Storage, Plugin Settings, Menu Items, and decisions for unchanged Capability
+package downloaded over HTTPS from the repository's release asset. After
+applying updates, Settings shows a summary of the versions applied, failures
+and new access to review. If Settings is closed, the summary waits until
+the user opens it. "Show a summary after updating Plugins" on General, or
+the alert's own checkbox, turns the summary off. Plugin Storage, Plugin
+Settings, Menu Items, and decisions for unchanged Capability
 scopes are kept. New or changed scopes remain undecided in Plugin Settings.
 A refused version, being offline or GitHub's rate limit is shown on the
 Library entry, and the installed version keeps working. A Plugin without an
@@ -159,8 +158,14 @@ Update Source shows no update controls.
 General's "Update Plugins automatically" (on by default) checks each Plugin
 with an Update Source at most once a day across launches and applies
 accepted updates. Turning it off cancels an automatic check in progress.
-General's Check Now and the Library's Check All for Updates check and apply
-accepted versions on demand. Tags are listed once per repository. General's
+General's Check Now, the Library's Check All for Updates, and a Library entry's
+Check for Update present the updates they find for confirmation. The sheet
+lists each Plugin's installed and offered versions, access you can review
+after updating, and unmet prerequisites. If Settings is closed, the sheet
+waits until you open it. Choose Update to apply the listed updates together,
+or Not Now to leave them available. The update buttons in General and the
+Library reopen the same review for all available updates or for one Plugin.
+Tags are listed once per repository. General's
 Recent Plugin Updates shows the last 20 applied updates and failures and
 notes when a version introduced undecided access. Authors publish releases
 as described in [Update Source](PluginAPI/reference/update-source.md).

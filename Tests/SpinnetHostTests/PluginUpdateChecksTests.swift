@@ -96,16 +96,25 @@ final class PluginUpdateChecksTests: XCTestCase {
         updates.startAutomaticChecks()
     }
 
-    private func publish(version: String) throws {
-        let tag = "\(pluginID.rawValue)/v\(version)"
-        try PluginReleaseFixture.publish([.init(tag: tag)], on: transport)
-        transport.answer(PluginReleaseFixture.assetURL(tag: tag), body: try PluginReleaseFixture.zipped(
-            PluginReleaseFixture.manifest(version: version), in: directory))
+    private func publish(version: String, for id: PluginID = PluginReleaseFixture.pluginID,
+                         capabilities: [String] = []) throws {
+        let tag = "\(id.rawValue)/v\(version)"
+        let assetName = "\(id.rawValue).spinnetplugin.zip"
+        let assetURL = PluginReleaseFixture.assetURL(tag: tag, name: assetName)
+        try PluginReleaseFixture.publish([.init(tag: tag, assets: [(assetName, assetURL)])], on: transport)
+        transport.answer(assetURL, body: try PluginReleaseFixture.zipped(
+            PluginReleaseFixture.manifest(id: id.rawValue, version: version, capabilities: capabilities), in: directory))
     }
 
     func testChecksAreOnByDefaultAndTheFirstWaitsUntilAfterLaunch() throws {
         try publish(version: "1.1.0")
         try launch()
+        let apply = try XCTUnwrap(updates.startUpdate)
+        var started: [PluginID] = []
+        updates.startUpdate = {
+            started.append($0.manifest.id)
+            apply($0)
+        }
 
         XCTAssertTrue(updates.checksAutomatically)
         XCTAssertEqual(transport.requests, [], "Nothing is asked at launch")
@@ -115,11 +124,14 @@ final class PluginUpdateChecksTests: XCTestCase {
 
         XCTAssertEqual(transport.requestedURLs.first, PluginReleaseFixture.tagsURL)
         XCTAssertEqual(updates.availableUpdateCount, 0)
+        XCTAssertEqual(started, [pluginID])
+        XCTAssertNil(updates.pendingConfirmation)
         XCTAssertNil(settings.menuEditor.pendingInstallation)
         XCTAssertNil(settings.menuEditor.installationResult)
         XCTAssertEqual(updates.lastCheck, now)
         XCTAssertEqual(liveTimers.map(\.interval), [day], "The next check is a day later")
         XCTAssertEqual(registry.package(for: pluginID)?.manifest.version, "1.1.0")
+        XCTAssertEqual(updates.updateSummary?.title, "Plugin Updated")
     }
 
     func testAutomaticChecksRunAtMostOnceADayAcrossLaunches() throws {
@@ -204,6 +216,8 @@ final class PluginUpdateChecksTests: XCTestCase {
     func testTurningChecksOffAfterFetchPreventsAutomaticApplication() throws {
         try publish(version: "1.1.0")
         try launch()
+        var started = 0
+        updates.startUpdate = { _ in started += 1 }
         var delivery: (() -> Void)?
         updates.deliver = { delivery = $0 }
         liveTimers[0].fire()
@@ -212,8 +226,12 @@ final class PluginUpdateChecksTests: XCTestCase {
         updates.checksAutomatically = false
         try XCTUnwrap(delivery)()
 
+        XCTAssertFalse(updates.isCheckingAll)
+        XCTAssertEqual(started, 0)
+        XCTAssertEqual(updates.status(for: pluginID), .available)
         XCTAssertEqual(registry.package(for: pluginID)?.manifest.version, "1.0.0")
         XCTAssertTrue(updates.history.isEmpty)
+        XCTAssertNil(updates.updateSummary)
     }
 
     func testTurningChecksOffLetsCheckNowFinish() throws {
@@ -225,7 +243,9 @@ final class PluginUpdateChecksTests: XCTestCase {
         updates.checksAutomatically = false
         heldRuns.removeFirst()()
 
-        XCTAssertEqual(registry.package(for: pluginID)?.manifest.version, "1.1.0")
+        XCTAssertEqual(updates.status(for: pluginID), .available)
+        XCTAssertEqual(updates.updateAllLabel, "Update 1 Plugin")
+        XCTAssertEqual(registry.package(for: pluginID)?.manifest.version, "1.0.0")
     }
 
     func testAPluginBeingCheckedWithEveryPluginCannotBeCheckedAgainUntilItIsDone() throws {
@@ -239,8 +259,8 @@ final class PluginUpdateChecksTests: XCTestCase {
 
         XCTAssertEqual(heldRuns.count, 1, "No second check of the Plugin starts")
         heldRuns.removeFirst()()
-        XCTAssertEqual(registry.package(for: pluginID)?.manifest.version, "1.1.0")
-        XCTAssertEqual(updates.status(for: pluginID), .notChecked)
+        XCTAssertEqual(registry.package(for: pluginID)?.manifest.version, "1.0.0")
+        XCTAssertEqual(updates.status(for: pluginID), .available)
     }
 
     func testOnlyAutomaticChecksRunAtLowPriority() throws {
@@ -284,35 +304,158 @@ final class PluginUpdateChecksTests: XCTestCase {
         let observation = updates.objectWillChange.sink { changes += 1 }
         defer { observation.cancel() }
 
-        updates.update(pluginID)
+        updates.confirmUpdate(try XCTUnwrap(updates.pendingConfirmation).id)
 
         XCTAssertGreaterThan(changes, 0, "Its count of available updates is shown again")
         XCTAssertEqual(updates.availableUpdateCount, 0)
     }
 
-    func testCheckNowAppliesUpdatesEvenWhenAutomaticChecksAreOff() throws {
-        defaults.set(false, forKey: PluginUpdatesModel.checksAutomaticallyKey)
-        try publish(version: "1.1.0")
+    func testCheckNowReviewsFoundUpdatesAndConfirmAppliesThemTogether() throws {
+        let secondID = PluginID("com.example.second")
+        try store.install(from: PluginReleaseFixture.package(
+            PluginReleaseFixture.manifest(id: secondID.rawValue, version: "1.0.0"), in: directory))
+        try publish(version: "1.2.0", for: secondID)
+        try publish(version: "1.1.0", capabilities: ["read_selected_text"])
+        let sharedTags = "https://api.github.com/repos/example-org/plugins/git/matching-refs/tags/com.example."
+        transport.answer(sharedTags, body: try PluginReleaseFixture.tagList([
+            "\(pluginID.rawValue)/v1.1.0", "\(secondID.rawValue)/v1.2.0"
+        ]))
         try launch()
+
+        let startUpdate = try XCTUnwrap(updates.startUpdate)
+        var started: [PluginID] = []
+        updates.startUpdate = { [unowned updates = updates] offer in
+            started.append(offer.manifest.id)
+            XCTAssertNil(updates.updateSummary, "The batch is still in progress")
+            startUpdate(offer)
+            XCTAssertNil(updates.updateSummary, "The batch has yet to be summarized")
+        }
 
         updates.checkNow()
 
-        XCTAssertNil(updates.runFailure)
-        XCTAssertEqual(timers.count, 0, "Check Now schedules no automatic check")
-        XCTAssertNil(settings.menuEditor.pendingInstallation)
-        XCTAssertNil(settings.menuEditor.installationResult)
+        XCTAssertTrue(updates.checksAutomatically)
+        XCTAssertTrue(started.isEmpty)
+        let confirmation = try XCTUnwrap(updates.pendingConfirmation)
+        let items = Dictionary(uniqueKeysWithValues: confirmation.items.map { ($0.id, $0) })
+        XCTAssertEqual(Set(items.keys), [pluginID, secondID])
+        XCTAssertEqual(items[pluginID]?.installedVersion, "1.0.0")
+        XCTAssertEqual(items[pluginID]?.offer.manifest.version, "1.1.0")
+        XCTAssertEqual(items[pluginID]?.offer.review.requestedAccess, [.readSelectedText])
+        XCTAssertEqual(items[secondID]?.installedVersion, "1.0.0")
+        XCTAssertEqual(items[secondID]?.offer.manifest.version, "1.2.0")
+        XCTAssertEqual(updates.status(for: pluginID), .available)
+        XCTAssertEqual(updates.status(for: secondID), .available)
+        XCTAssertEqual(updates.message(for: pluginID), "Version 1.1.0 is available.")
+        XCTAssertEqual(updates.availableUpdateCount, 2)
+        XCTAssertTrue(updates.accessibleNames.contains("Update 2 Plugins"))
+        XCTAssertEqual(registry.package(for: pluginID)?.manifest.version, "1.0.0")
+        XCTAssertEqual(registry.package(for: secondID)?.manifest.version, "1.0.0")
+        XCTAssertNil(updates.updateSummary)
+
+        updates.confirmUpdate(confirmation.id)
+        updates.confirmUpdate(confirmation.id)
+
+        XCTAssertEqual(started.count, 2)
+        XCTAssertEqual(Set(started), Set([pluginID, secondID]))
+        XCTAssertNil(updates.pendingConfirmation)
         XCTAssertEqual(registry.package(for: pluginID)?.manifest.version, "1.1.0")
-        XCTAssertEqual(updates.history.first?.toVersion, "1.1.0")
-        XCTAssertEqual(updates.availableUpdateCount, 0, "An applied update is no longer counted")
-        XCTAssertEqual(updates.updateSummary?.title, "Plugin Updated")
-        XCTAssertEqual(updates.updateSummary?.message.hasSuffix("→ 1.1.0"), true)
+        XCTAssertEqual(registry.package(for: secondID)?.manifest.version, "1.2.0")
+        XCTAssertEqual(updates.availableUpdateCount, 0)
+        XCTAssertNil(updates.updateAllLabel)
+        XCTAssertEqual(updates.unshownUpdates.compactMap(\.toVersion).sorted(), ["1.1.0", "1.2.0"])
+        XCTAssertEqual(updates.updateSummary?.title, "Plugins Updated")
     }
 
-    func testACheckWithNothingToApplyShowsNoSummary() throws {
+    func testUpdateAllReopensReviewAndConfirmSummarizesAnApplicationFailure() throws {
+        try publish(version: "1.1.0")
         try launch()
+        var attempts = 0
+        settings.menuEditor.applyPluginUpdate = { _ in
+            attempts += 1
+            throw CocoaError(.fileWriteNoPermission)
+        }
 
         updates.checkNow()
+        updates.declineConfirmation(try XCTUnwrap(updates.pendingConfirmation).id)
+        updates.updateAll()
 
+        XCTAssertEqual(attempts, 0)
+        let confirmation = try XCTUnwrap(updates.pendingConfirmation)
+        XCTAssertEqual(confirmation.items.map(\.id), [pluginID])
+
+        updates.confirmUpdate(confirmation.id)
+
+        XCTAssertEqual(attempts, 1)
+        XCTAssertNil(updates.pendingConfirmation)
+        XCTAssertEqual(updates.availableUpdateCount, 0)
+        XCTAssertEqual(registry.package(for: pluginID)?.manifest.version, "1.0.0")
+        XCTAssertEqual(updates.updateSummary?.title, "Plugin Update Failed")
+        XCTAssertNotNil(updates.unshownUpdates.first?.failure)
+    }
+
+    func testLibraryCheckAndUpdateToBothAskBeforeApplyingAnOffer() throws {
+        try publish(version: "1.1.0")
+        try launch()
+        updates.startUpdate = { _ in XCTFail("Declining does not apply the offer") }
+
+        updates.checkForUpdate(pluginID)
+        let checked = try XCTUnwrap(updates.pendingConfirmation)
+        XCTAssertEqual(checked.items.map(\.id), [pluginID])
+        updates.declineConfirmation(checked.id)
+
+        XCTAssertNil(updates.pendingConfirmation)
+        XCTAssertEqual(updates.status(for: pluginID), .available)
+        XCTAssertEqual(updates.availableVersion(for: pluginID), "1.1.0")
+
+        updates.reviewUpdate(for: pluginID)
+        let reopened = try XCTUnwrap(updates.pendingConfirmation)
+        XCTAssertNotEqual(reopened.id, checked.id)
+        XCTAssertEqual(reopened.items, checked.items)
+        updates.declineConfirmation(reopened.id)
+        XCTAssertEqual(updates.status(for: pluginID), .available)
+    }
+
+    func testConfirmingAReplacedOfferDoesNotApplyEitherVersion() throws {
+        try publish(version: "1.1.0")
+        try launch()
+        updates.startUpdate = { _ in XCTFail("A different offer needs its own confirmation") }
+        updates.checkForUpdate(pluginID)
+        let stale = try XCTUnwrap(updates.pendingConfirmation)
+
+        try publish(version: "1.2.0")
+        updates.checkNow()
+        updates.confirmUpdate(stale.id)
+
+        let current = try XCTUnwrap(updates.pendingConfirmation)
+        XCTAssertNotEqual(current.id, stale.id)
+        XCTAssertEqual(current.items.first?.offer.manifest.version, "1.2.0")
+        XCTAssertEqual(updates.status(for: pluginID), .available)
+    }
+
+    func testConfirmingAfterPluginRemovalDoesNotApplyTheOffer() throws {
+        try publish(version: "1.1.0")
+        try launch()
+        updates.startUpdate = { _ in XCTFail("The installed Plugin is gone") }
+        updates.checkNow()
+        let confirmation = try XCTUnwrap(updates.pendingConfirmation)
+
+        try store.uninstall(pluginID)
+        updates.confirmUpdate(confirmation.id)
+
+        XCTAssertNil(updates.pendingConfirmation)
+        XCTAssertEqual(updates.status(for: pluginID), .notChecked)
+    }
+
+    func testUpdateAllWithNothingAvailableDoesNothing() throws {
+        try launch()
+        updates.startUpdate = { _ in XCTFail("There is no available update") }
+
+        updates.checkNow()
+        XCTAssertNil(updates.pendingConfirmation)
+        updates.checkForUpdate(pluginID)
+        updates.updateAll()
+
+        XCTAssertNil(updates.pendingConfirmation)
         XCTAssertNil(updates.updateSummary)
     }
 
@@ -330,7 +473,8 @@ final class PluginUpdateChecksTests: XCTestCase {
         try publish(version: "1.1.0")
         updates.checkNow()
         XCTAssertNil(updates.runFailure, "A later check that succeeds clears the report")
-        XCTAssertEqual(registry.package(for: pluginID)?.manifest.version, "1.1.0")
+        XCTAssertEqual(updates.status(for: pluginID), .available)
+        XCTAssertEqual(registry.package(for: pluginID)?.manifest.version, "1.0.0")
     }
 
     func testAFailedRunKeepsAnUpdateAlreadyFound() throws {

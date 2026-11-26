@@ -48,18 +48,35 @@ private struct HostConfirmationPagedRows: View {
                 .padding(.vertical, 5)
         }
         if pageCount > 1 {
-            HStack {
-                Button(localized("Previous")) { page -= 1 }.disabled(page == 0)
-                Picker(localized("Page"), selection: $page) {
-                    ForEach(0..<pageCount, id: \.self) { number in
-                        Text(localized("\(number + 1) of \(pageCount)")).tag(number)
-                    }
-                }.frame(maxWidth: 170)
-                Button(localized("Next")) { page += 1 }.disabled(page + 1 == pageCount)
-                Spacer()
-                Text(localized("\(rows.count) entries")).font(.caption).foregroundStyle(.secondary)
+            ViewThatFits(in: .horizontal) {
+                HStack {
+                    pagingControls
+                    Spacer()
+                    entryCount
+                }
+                VStack(alignment: .leading) {
+                    pagingControls
+                    entryCount
+                }
             }
         }
+    }
+
+    private var pagingControls: some View {
+        HStack {
+            Button(localized("Previous")) { page -= 1 }.disabled(page == 0)
+            Picker(localized("Page"), selection: $page) {
+                ForEach(0..<pageCount, id: \.self) { number in
+                    Text(localized("\(number + 1) of \(pageCount)")).tag(number)
+                }
+            }
+            .frame(maxWidth: 170)
+            Button(localized("Next")) { page += 1 }.disabled(page + 1 == pageCount)
+        }
+    }
+
+    private var entryCount: some View {
+        Text(localized("\(rows.count) entries")).font(.caption).foregroundStyle(.secondary)
     }
 }
 private struct HostConfirmationDetailRow: View {

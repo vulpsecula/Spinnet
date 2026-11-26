@@ -382,18 +382,23 @@ extension DesktopRunningApps.Environment {
 
 // MARK: - Host Confirmation
 
-/// Draws a Host Confirmation in a small panel that takes
-/// the keyboard without activating Spinnet, so the App it names stays in
-/// front. It sits over the window whose operation it confirms, or near the
-/// pointer when Spinnet has no key window. Its words are the Host's. Cancel is the default button: Escape
-/// declines, and Return never confirms the destructive button. Each panel
-/// answers for its own confirmation only, and showing one never closes
-/// another.
+/// Draws a Host Confirmation inside a Plugin View, or in a non-activating
+/// panel so the App it names stays in front. Cancel is the default button
+/// and every confirmation has its own answer and dismissal.
 final class HostConfirmationPanel: HostConfirming {
     private var shown: [UUID: ConfirmationNSPanel] = [:]
+    private let keyWindow: () -> NSWindow?
+
+    init(keyWindow: @escaping () -> NSWindow? = { NSApp.keyWindow }) {
+        self.keyWindow = keyWindow
+    }
 
     func confirm(_ confirmation: HostConfirmation, for action: ActionConfiguration,
                  answer: @escaping (HostConfirmationAnswer) -> Void) -> () -> Void {
+        let origin = keyWindow().flatMap { $0.isVisible ? $0 : nil }
+        if let pluginView = origin as? PluginViewNSPanel {
+            return pluginView.presentConfirmation(confirmation, answer: answer)
+        }
         let panel = ConfirmationNSPanel(contentRect: NSRect(x: 0, y: 0, width: 340, height: 140),
                                         styleMask: [.titled, .fullSizeContentView, .nonactivatingPanel],
                                         backing: .buffered, defer: false)
@@ -426,7 +431,6 @@ final class HostConfirmationPanel: HostConfirming {
         shown[token] = panel
         // The window it takes the keyboard from, usually the view whose
         // operation it confirms, has it back when the confirmation goes.
-        let origin = NSApp.keyWindow.flatMap { $0.isVisible ? $0 : nil }
         place(panel, over: origin)
         panel.returnsKeyTo = origin
         panel.makeKeyAndOrderFront(nil)
@@ -463,8 +467,7 @@ final class HostConfirmationPanel: HostConfirming {
     }
 }
 
-/// A Host Confirmation's panel. A Plugin View that loses the keyboard to
-/// one stays open: its own operation waits on the answer.
+/// The floating presentation of a Host Confirmation.
 final class ConfirmationNSPanel: HostPanel {
     var onCancel: (() -> Void)?
     weak var returnsKeyTo: NSWindow?
@@ -473,13 +476,65 @@ final class ConfirmationNSPanel: HostPanel {
     override func cancelOperation(_ sender: Any?) { onCancel?() }
 }
 
+struct HostConfirmationOverlay: View {
+    let confirmation: HostConfirmation
+    let respond: (HostConfirmationAnswer) -> Void
+
+    var body: some View {
+        GeometryReader { geometry in
+            let width = min(620, geometry.size.width)
+            let height = max(240, geometry.size.height - 24)
+            ZStack {
+                Color.black.opacity(0.35).accessibilityHidden(true)
+                HostConfirmationContent(confirmation: confirmation, contentWidth: width,
+                                        maximumHeight: height, embedded: true, respond: respond)
+                .background(Color(nsColor: .windowBackgroundColor), in: RoundedRectangle(cornerRadius: 12))
+                .padding(.vertical, 12)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+    }
+}
+
 private struct HostConfirmationContent: View {
     let confirmation: HostConfirmation
     let contentWidth: CGFloat
     let maximumHeight: CGFloat
+    var embedded = false
     let respond: (HostConfirmationAnswer) -> Void
 
     var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            if embedded {
+                // Keep the buttons reachable in a short panel while the
+                // disclosure scrolls above them.
+                ViewThatFits(in: .vertical) {
+                    disclosure.fixedSize(horizontal: false, vertical: true)
+                    ScrollView { disclosure }
+                }
+            } else {
+                disclosure
+            }
+            HStack {
+                Spacer()
+                if embedded {
+                    EmbeddedConfirmationButton(title: localized("Cancel"), isDefault: true) { respond(.declined) }
+                    EmbeddedConfirmationButton(title: confirmation.localizedConfirmTitle,
+                                               isDestructive: confirmation.isDestructive) { respond(.confirmed) }
+                } else {
+                    Button(localized("Cancel")) { respond(.declined) }
+                        .keyboardShortcut(.defaultAction)
+                    Button(confirmation.localizedConfirmTitle, role: confirmation.isDestructive ? .destructive : nil) {
+                        respond(.confirmed)
+                    }
+                }
+            }
+        }
+        .padding(16)
+        .frame(width: contentWidth - 32)
+    }
+
+    private var disclosure: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text(confirmation.localizedTitle).font(.headline)
             ScrollView {
@@ -491,17 +546,42 @@ private struct HostConfirmationContent: View {
             if let details = confirmation.details {
                 HostConfirmationDetailsContent(details: details, height: max(100, maximumHeight - 270))
             }
-            HStack {
-                Spacer()
-                // The default button, so Return declines too.
-                Button(localized("Cancel")) { respond(.declined) }
-                    .keyboardShortcut(.defaultAction)
-                Button(confirmation.localizedConfirmTitle, role: confirmation.isDestructive ? .destructive : nil) {
-                    respond(.confirmed)
-                }
-            }
         }
-        .padding(16)
-        .frame(width: contentWidth - 32)
+    }
+}
+
+/// Native buttons join the Plugin View panel's key view loop even when the
+/// user's keyboard navigation setting limits which controls can take focus.
+private struct EmbeddedConfirmationButton: NSViewRepresentable {
+    let title: String
+    var isDefault = false
+    var isDestructive = false
+    let action: () -> Void
+
+    func makeCoordinator() -> Coordinator { Coordinator(action: action) }
+
+    func makeNSView(context: Context) -> NSButton {
+        let button = KeyButton(title: title, target: context.coordinator, action: #selector(Coordinator.press))
+        button.hasDestructiveAction = isDestructive
+        if isDefault { button.keyEquivalent = "\r" }
+        return button
+    }
+
+    func updateNSView(_ button: NSButton, context: Context) {
+        button.title = title
+        context.coordinator.action = action
+    }
+
+    private final class KeyButton: NSButton {
+        override var acceptsFirstResponder: Bool { true }
+        override var canBecomeKeyView: Bool { isEnabled && !isHiddenOrHasHiddenAncestor }
+    }
+
+    final class Coordinator: NSObject {
+        var action: () -> Void
+
+        init(action: @escaping () -> Void) { self.action = action }
+
+        @objc func press() { action() }
     }
 }

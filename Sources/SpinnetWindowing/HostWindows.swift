@@ -56,7 +56,7 @@ open class HostPanel: NSPanel {
         set { super.collectionBehavior = HostDesktopPolicy.behavior(newValue) }
     }
 
-    public override func performKeyEquivalent(with event: NSEvent) -> Bool {
+    open override func performKeyEquivalent(with event: NSEvent) -> Bool {
         performHostCloseKeyEquivalent(with: event) || super.performKeyEquivalent(with: event)
     }
 }
