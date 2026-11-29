@@ -200,6 +200,7 @@ fi
 cp -R "$HOST_RESOURCES/"*.lproj "$APP_RESOURCES/"
 mkdir -p "$APP_RESOURCES/en.lproj"
 cp "$HOST_RESOURCES/StatusItemTemplate.pdf" "$APP_RESOURCES/StatusItemTemplate.pdf"
+cp "$HOST_RESOURCES/HubSpinnetSubject.png" "$APP_RESOURCES/HubSpinnetSubject.png"
 # Compile the editable Icon Composer document for current macOS appearances
 # and the minimum supported macOS. actool emits Assets.car and AppIcon.icns.
 xcrun actool "$ROOT_DIR/Resources/AppIcon.icon" \
