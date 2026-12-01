@@ -3,12 +3,12 @@ import XCTest
 @testable import SpinnetCore
 @testable import SpinnetHost
 
-/// The Menu's centre in Runtime Mode shows the Current App's icon (#111):
-/// fitted to the centre at every Menu Size and theme, named to VoiceOver,
-/// with the centre's press unchanged. Without a Current App it keeps
-/// "Spinnet"; Editor Mode keeps "MENU". The Current App is resolved at each
-/// invocation, and an icon that arrives late never reaches a Menu opened
-/// for another App.
+/// The Menu's centre, the Hub, in Runtime Mode shows the Current App's icon
+/// (#111) on its cap (#136): fitted to the Hub at every Menu Size and theme,
+/// named to VoiceOver, with the centre's press unchanged. Without a Current
+/// App it shows Spinnet's own cap, as the default Menu does in Editor Mode.
+/// The Current App is resolved at each invocation, and an icon that arrives
+/// late never reaches a Menu opened for another App.
 final class MenuCurrentAppHubTests: XCTestCase {
     override class func setUp() {
         super.setUp()
@@ -48,7 +48,7 @@ final class MenuCurrentAppHubTests: XCTestCase {
     }
 
     func testTheCurrentAppsIconFitsTheCentreAtEveryMenuSizeAndTheme() throws {
-        let sizes = MenuAppearanceConfiguration.menuSizeOptions + ["50", "200"]
+        let sizes = MenuAppearanceConfiguration.menuSizeOptions + ["50", "150"]
         for size in sizes {
             for theme in MenuAppearanceConfiguration.themeOptions {
                 for slotCount in [1, 6, 12] {
@@ -59,12 +59,15 @@ final class MenuCurrentAppHubTests: XCTestCase {
 
                     let icon = try XCTUnwrap(view.hubIconRect, context)
                     let centre = CGPoint(x: view.bounds.midX, y: view.bounds.midY)
-                    let inner = view.geometryLayout.innerRadius
+                    let hub = view.hubRadius
                     XCTAssertEqual(icon.midX, centre.x, accuracy: 0.5, context)
                     XCTAssertEqual(icon.midY, centre.y, accuracy: 0.5, context)
                     XCTAssertEqual(icon.width, icon.height, context)
-                    XCTAssertLessThanOrEqual(hypot(icon.width, icon.height) / 2, inner, "fits the centre: \(context)")
-                    XCTAssertGreaterThanOrEqual(icon.width, inner, "fills the centre: \(context)")
+                    // The subject comes in its icon's full square, drawn at
+                    // 1.4 times the Hub's radius and clipped to the cap.
+                    XCTAssertEqual(icon.width, (1.4 * hub).rounded(.down), accuracy: 0.5, "fills the cap: \(context)")
+                    XCTAssertLessThan(icon.width, hub * 2, "fits the cap: \(context)")
+                    XCTAssertGreaterThan(hub, view.geometryLayout.innerRadius, "the cap covers the keys' inner edge: \(context)")
                     XCTAssertTrue(try isRed(atCentreOf: view), "draws the icon: \(context)")
                 }
             }
@@ -87,23 +90,24 @@ final class MenuCurrentAppHubTests: XCTestCase {
         view.showCurrentApp(Self.safari, icon: Self.redIcon())
         view.showCurrentApp(nil, icon: nil)
         XCTAssertNil(view.hubIconRect)
-        XCTAssertEqual(view.hubLabel, "Spinnet")
+        XCTAssertTrue(view.hubShowsSpinnet)
+        XCTAssertNil(view.hubLabel)
         XCTAssertFalse(try isRed(atCentreOf: view))
     }
 
-    func testEditorModeKeepsMenuInTheCentre() throws {
+    func testEditorModeKeepsSpinnetInTheCentre() throws {
         let view = RadialMenuView(slots: [.empty, .empty, .empty], mode: .editor)
         view.showCurrentApp(Self.safari, icon: Self.redIcon())
         XCTAssertNil(view.hubIconRect)
-        XCTAssertEqual(view.hubLabel, "MENU")
+        XCTAssertTrue(view.hubShowsSpinnet)
         XCTAssertEqual(view.accessibilityLabel(), "Editor Mode Menu")
         XCTAssertFalse(try isRed(atCentreOf: view))
     }
 
     /// While the Menu Editor edits an App's App Overrides (#122), its centre
     /// draws that App's icon, or names it until one is known, and VoiceOver
-    /// hears which Menu is edited; the default Menu keeps "MENU".
-    func testEditorModeShowsTheEditedAppsIconAndDefaultKeepsMenu() throws {
+    /// hears which Menu is edited; the default Menu shows Spinnet's cap.
+    func testEditorModeShowsTheEditedAppsIconAndDefaultKeepsSpinnet() throws {
         let view = RadialMenuView(slots: [.empty, .empty, .empty], mode: .editor)
 
         view.showEditorCentre(MenuEditorCentre(appName: "Safari", appIcon: Self.redIcon()))
@@ -118,20 +122,14 @@ final class MenuCurrentAppHubTests: XCTestCase {
 
         view.showEditorCentre(.defaultMenu)
         XCTAssertNil(view.hubIconRect)
-        XCTAssertEqual(view.hubLabel, "MENU")
+        XCTAssertNil(view.hubLabel)
+        XCTAssertTrue(view.hubShowsSpinnet)
         XCTAssertEqual(view.accessibilityLabel(), "Editor Mode Menu")
         XCTAssertFalse(try isRed(atCentreOf: view))
     }
 
-    /// "Spinnet" stays whole even at the smallest Menu Size; only an edited
-    /// App's name wider than the centre's circle is truncated.
-    func testTheRuntimeLabelIsDrawnWholeAtTheSmallestMenuSize() throws {
-        let view = RadialMenuView(slots: [.empty, .empty, .empty])
-        view.applyAppearance(MenuAppearanceConfiguration(menuSize: "50"))
-
-        XCTAssertEqual(view.hubLabel, "Spinnet")
-        XCTAssertEqual(view.hubLabelTruncates, false)
-
+    /// An edited App's name wider than the Hub is truncated to fit it.
+    func testALongEditedAppNameIsTruncatedToTheHub() throws {
         let editor = RadialMenuView(slots: [.empty, .empty, .empty], mode: .editor)
         editor.applyAppearance(MenuAppearanceConfiguration(menuSize: "50"))
         editor.showEditorCentre(MenuEditorCentre(appName: String(repeating: "Very Long App Name ", count: 4), appIcon: nil))
@@ -147,13 +145,13 @@ final class MenuCurrentAppHubTests: XCTestCase {
         let point = CGPoint(x: screen.frame.midX, y: screen.frame.midY)
 
         menu.open(at: point, currentApp: Self.safari)
-        XCTAssertEqual(menu.hubSnapshot, .init(appName: "Safari", showsIcon: true, label: nil))
+        XCTAssertEqual(menu.hubSnapshot, .init(appName: "Safari", showsIcon: true, showsSpinnet: false))
         let panel = try XCTUnwrap(NSApp.windows.first { $0.level == .popUpMenu && $0.isVisible })
         try press(at: NSPoint(x: panel.frame.width / 2, y: panel.frame.height / 2), in: panel)
         XCTAssertFalse(menu.isOpen)
 
         menu.open(at: point, currentApp: nil)
-        XCTAssertEqual(menu.hubSnapshot, .init(appName: nil, showsIcon: false, label: "Spinnet"))
+        XCTAssertEqual(menu.hubSnapshot, .init(appName: nil, showsIcon: false, showsSpinnet: true))
     }
 
     /// The Menu opens at once while an uncached icon is read; the icon
@@ -170,17 +168,17 @@ final class MenuCurrentAppHubTests: XCTestCase {
 
         menu.open(at: point, currentApp: Self.safari)
         XCTAssertTrue(menu.isOpen)
-        XCTAssertEqual(menu.hubSnapshot, .init(appName: "Safari", showsIcon: false, label: "Spinnet"),
+        XCTAssertEqual(menu.hubSnapshot, .init(appName: "Safari", showsIcon: false, showsSpinnet: true),
                        "The centre is never blank while the icon is read")
         background.removeFirst()()
-        XCTAssertEqual(menu.hubSnapshot, .init(appName: "Safari", showsIcon: true, label: nil))
+        XCTAssertEqual(menu.hubSnapshot, .init(appName: "Safari", showsIcon: true, showsSpinnet: false))
 
         menu.dismiss()
         menu.open(at: point, currentApp: Self.finder)
         menu.dismiss()
         menu.open(at: point, currentApp: nil)
         background.removeFirst()()
-        XCTAssertEqual(menu.hubSnapshot, .init(appName: nil, showsIcon: false, label: "Spinnet"))
+        XCTAssertEqual(menu.hubSnapshot, .init(appName: nil, showsIcon: false, showsSpinnet: true))
     }
 
     /// An App without an icon keeps "Spinnet" in the centre, and its icon
@@ -196,10 +194,10 @@ final class MenuCurrentAppHubTests: XCTestCase {
         let point = CGPoint(x: screen.frame.midX, y: screen.frame.midY)
 
         menu.open(at: point, currentApp: Self.safari)
-        XCTAssertEqual(menu.hubSnapshot, .init(appName: "Safari", showsIcon: false, label: "Spinnet"))
+        XCTAssertEqual(menu.hubSnapshot, .init(appName: "Safari", showsIcon: false, showsSpinnet: true))
         menu.dismiss()
         menu.open(at: point, currentApp: Self.safari)
-        XCTAssertEqual(menu.hubSnapshot, .init(appName: "Safari", showsIcon: false, label: "Spinnet"))
+        XCTAssertEqual(menu.hubSnapshot, .init(appName: "Safari", showsIcon: false, showsSpinnet: true))
         XCTAssertEqual(reads, 1)
     }
 

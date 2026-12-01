@@ -105,7 +105,7 @@ extension SettingsPage {
                 accessibilityIdentifier: NSUserInterfaceItemIdentifier("settings.page.appearance"),
                 contentAccessibilityNames: { _ in
                     [
-                        localized("Appearance"), localized("Alternate Actions"), localized("Menu Theme"), localized("Accent Colour"), localized("Menu Size"), localized("Menu Font"), localized("Menu Font Weight"),
+                        localized("Appearance"), localized("Alternate Actions"), localized("Menu Theme"), localized("Menu Size"), localized("Menu Font"), localized("Menu Font Weight"),
                         localized("Undo Appearance change"), localized("Redo Appearance change"), localized("Reset Appearance")
                     ]
                 }
@@ -154,6 +154,17 @@ extension SettingsPage {
     }
 
     var title: String { descriptor.title }
+
+    /// The page's icon in the sidebar, as the Settings boards draw it.
+    var phosphorIcon: PhosphorIcon {
+        switch self {
+        case .general: return .gearSix
+        case .menu: return .chartDonut
+        case .appearance: return .paintBrush
+        case .privacyAndPermissions: return .handPalm
+        case .about: return .info
+        }
+    }
 
     var systemImageName: String {
         switch self {

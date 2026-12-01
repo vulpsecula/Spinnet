@@ -46,6 +46,25 @@ struct MenuKeyboardShortcut: Codable, Equatable {
         )
     }
 
+    /// A shortcut from its parts, as the Open Menu panel builds it: the
+    /// modifier keys chosen one by one and the key pressed on its own.
+    init?(keyCode: UInt16, keyLabel: String, modifiers: UInt32) {
+        guard modifiers != 0, !keyLabel.isEmpty else { return nil }
+        self.init(keyCode: UInt32(keyCode), modifiers: modifiers,
+                  displayValue: Self.modifierSymbols(for: modifiers) + keyLabel)
+    }
+
+    /// What a key cap says for `keyCode`: the character it types, or the
+    /// key's own name or symbol.
+    static func keyLabel(keyCode: UInt16, characters: String?) -> String {
+        displayKey(characters?.uppercased() ?? "", keyCode: keyCode)
+    }
+
+    /// The key without its modifiers, as its cap says it.
+    var keyLabel: String {
+        String(displayValue.drop { "⌃⌥⇧⌘".contains($0) })
+    }
+
     init?(event: NSEvent) {
         var carbonModifiers: UInt32 = 0
         let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
@@ -216,30 +235,36 @@ struct MenuTriggerConfiguration: Equatable {
     static let trackpadOpeningDelayRange: ClosedRange<TimeInterval> = 0.25...1
 
     var mouseButton: Int
-    var clickDragEnabled: Bool
+    var mouseClickDragEnabled: Bool
+    var mouseOpeningDelay: TimeInterval
     var keyboardShortcut: MenuKeyboardShortcut?
-    var openingDelay: TimeInterval
+    var keyboardOpeningDelay: TimeInterval
     var alternateActionMode: AlternateActionMode
     var trackpadTrigger: TrackpadTrigger
+    var trackpadClickDragEnabled: Bool
     var trackpadOpeningDelay: TimeInterval
 
     init(
         mouseButton: Int = defaultMouseButton,
-        clickDragEnabled: Bool = false,
+        mouseClickDragEnabled: Bool = false,
+        mouseOpeningDelay: TimeInterval = 0,
         keyboardShortcut: MenuKeyboardShortcut? = nil,
-        openingDelay: TimeInterval = 0,
+        keyboardOpeningDelay: TimeInterval = 0,
         alternateActionMode: AlternateActionMode = .rightClick,
         trackpadTrigger: TrackpadTrigger = .off,
+        trackpadClickDragEnabled: Bool = false,
         trackpadOpeningDelay: TimeInterval = trackpadOpeningDelayRange.lowerBound
     ) {
         self.mouseButton = MouseTriggerButton.isSupported(mouseButton)
             ? mouseButton
             : Self.defaultMouseButton
-        self.clickDragEnabled = clickDragEnabled
+        self.mouseClickDragEnabled = mouseClickDragEnabled
+        self.mouseOpeningDelay = Self.boundedOpeningDelay(mouseOpeningDelay)
         self.keyboardShortcut = keyboardShortcut
-        self.openingDelay = Self.boundedOpeningDelay(openingDelay)
+        self.keyboardOpeningDelay = Self.boundedOpeningDelay(keyboardOpeningDelay)
         self.alternateActionMode = alternateActionMode
         self.trackpadTrigger = trackpadTrigger
+        self.trackpadClickDragEnabled = trackpadClickDragEnabled
         self.trackpadOpeningDelay = Self.boundedTrackpadOpeningDelay(trackpadOpeningDelay)
     }
 
@@ -254,6 +279,8 @@ struct MenuTriggerConfiguration: Equatable {
     }
 
     init(defaults: UserDefaults) {
+        let legacyClickDragEnabled = defaults.bool(forKey: Keys.legacyClickDragEnabled)
+        let legacyOpeningDelay = defaults.double(forKey: Keys.legacyOpeningDelay)
         if defaults.object(forKey: Keys.mouseButton) == nil {
             mouseButton = Self.defaultMouseButton
         } else {
@@ -262,14 +289,20 @@ struct MenuTriggerConfiguration: Equatable {
                 ? storedMouseButton
                 : Self.defaultMouseButton
         }
-        clickDragEnabled = defaults.bool(forKey: Keys.clickDragEnabled)
+        mouseClickDragEnabled = defaults.object(forKey: Keys.mouseClickDragEnabled) == nil
+            ? legacyClickDragEnabled : defaults.bool(forKey: Keys.mouseClickDragEnabled)
+        mouseOpeningDelay = Self.boundedOpeningDelay(defaults.object(forKey: Keys.mouseOpeningDelay) == nil
+            ? legacyOpeningDelay : defaults.double(forKey: Keys.mouseOpeningDelay))
         keyboardShortcut = defaults.data(forKey: Keys.keyboardShortcut)
             .flatMap { try? JSONDecoder().decode(MenuKeyboardShortcut.self, from: $0) }
-        openingDelay = Self.boundedOpeningDelay(defaults.double(forKey: Keys.openingDelay))
+        keyboardOpeningDelay = Self.boundedOpeningDelay(defaults.object(forKey: Keys.keyboardOpeningDelay) == nil
+            ? legacyOpeningDelay : defaults.double(forKey: Keys.keyboardOpeningDelay))
         alternateActionMode = defaults.string(forKey: Keys.alternateActionMode)
             .flatMap(AlternateActionMode.init(rawValue:)) ?? .rightClick
         trackpadTrigger = defaults.string(forKey: Keys.trackpadTrigger)
             .flatMap(TrackpadTrigger.init(rawValue:)) ?? .off
+        trackpadClickDragEnabled = defaults.object(forKey: Keys.trackpadClickDragEnabled) == nil
+            ? legacyClickDragEnabled : defaults.bool(forKey: Keys.trackpadClickDragEnabled)
         trackpadOpeningDelay = Self.boundedTrackpadOpeningDelay(defaults.double(forKey: Keys.trackpadOpeningDelay))
     }
 
@@ -278,27 +311,35 @@ struct MenuTriggerConfiguration: Equatable {
             MouseTriggerButton.isSupported(mouseButton) ? mouseButton : Self.defaultMouseButton,
             forKey: Keys.mouseButton
         )
-        defaults.set(clickDragEnabled, forKey: Keys.clickDragEnabled)
+        defaults.set(mouseClickDragEnabled, forKey: Keys.mouseClickDragEnabled)
+        defaults.set(Self.boundedOpeningDelay(mouseOpeningDelay), forKey: Keys.mouseOpeningDelay)
         if let keyboardShortcut,
            let data = try? JSONEncoder().encode(keyboardShortcut) {
             defaults.set(data, forKey: Keys.keyboardShortcut)
         } else {
             defaults.removeObject(forKey: Keys.keyboardShortcut)
         }
-        defaults.set(Self.boundedOpeningDelay(openingDelay), forKey: Keys.openingDelay)
+        defaults.set(Self.boundedOpeningDelay(keyboardOpeningDelay), forKey: Keys.keyboardOpeningDelay)
         defaults.set(alternateActionMode.rawValue, forKey: Keys.alternateActionMode)
         defaults.set(trackpadTrigger.rawValue, forKey: Keys.trackpadTrigger)
+        defaults.set(trackpadClickDragEnabled, forKey: Keys.trackpadClickDragEnabled)
         defaults.set(Self.boundedTrackpadOpeningDelay(trackpadOpeningDelay), forKey: Keys.trackpadOpeningDelay)
+        defaults.removeObject(forKey: Keys.legacyClickDragEnabled)
+        defaults.removeObject(forKey: Keys.legacyOpeningDelay)
     }
 
     private enum Keys {
         static let mouseButton = "trigger.mouse-button"
-        static let clickDragEnabled = "trigger.click-drag-enabled"
+        static let mouseClickDragEnabled = "trigger.mouse-click-drag-enabled"
+        static let mouseOpeningDelay = "trigger.mouse-opening-delay"
         static let keyboardShortcut = "trigger.keyboard-shortcut"
-        static let openingDelay = "trigger.opening-delay"
+        static let keyboardOpeningDelay = "trigger.keyboard-opening-delay"
         static let alternateActionMode = "menu.alternate-action-mode"
         static let trackpadTrigger = "trigger.trackpad-gesture"
+        static let trackpadClickDragEnabled = "trigger.trackpad-click-drag-enabled"
         static let trackpadOpeningDelay = "trigger.trackpad-opening-delay"
+        static let legacyClickDragEnabled = "trigger.click-drag-enabled"
+        static let legacyOpeningDelay = "trigger.opening-delay"
     }
 }
 

@@ -21,12 +21,12 @@ final class MenuOpeningDelayTests: XCTestCase {
         defer { defaults.removePersistentDomain(forName: suite) }
         let model = SettingsWindowModel(editor: try makeEditor(), metadata: .current, defaults: defaults)
         var applied: [TimeInterval] = []
-        model.trigger.onChange = { applied.append($0.openingDelay) }
+        model.trigger.onChange = { applied.append($0.mouseOpeningDelay) }
         model.selectPage(.general)
 
         XCTAssertTrue(model.accessibleNames.contains("Menu Opening Delay: Opens at once"))
 
-        model.trigger.openingDelay = 0.3
+        model.trigger.mouseOpeningDelay = 0.3
         XCTAssertTrue(model.accessibleNames.contains("Menu Opening Delay: 300 ms"))
         XCTAssertEqual(applied, [0.3])
 
@@ -48,7 +48,9 @@ final class MenuOpeningDelayTests: XCTestCase {
         model.trigger.keyboardShortcut = try XCTUnwrap(MenuKeyboardShortcut(manualText: "Opt + D"))
         XCTAssertFalse(model.accessibleNames.contains(note), "At 0 the shortcut opens at once anyway")
 
-        model.trigger.openingDelay = 0.3
+        model.trigger.mouseOpeningDelay = 0.3
+        XCTAssertFalse(model.accessibleNames.contains(note))
+        model.trigger.keyboardOpeningDelay = 0.5
         XCTAssertTrue(model.accessibleNames.contains(note))
         try HostLocalization.withLanguage(.simplifiedChinese) {
             XCTAssertTrue(model.accessibleNames.contains("未获得辅助功能权限时，键盘快捷键仍会立即打开菜单。"))
@@ -67,7 +69,7 @@ final class MenuOpeningDelayTests: XCTestCase {
     // MARK: Mouse trigger
 
     func testZeroDelayOpensOnThePressAndConsumesTheButtonAsBefore() throws {
-        let rig = TriggerRig(MenuTriggerConfiguration(mouseButton: 3, openingDelay: 0))
+        let rig = TriggerRig(MenuTriggerConfiguration(mouseButton: 3, mouseOpeningDelay: 0))
 
         rig.mouse(.otherMouseDown, button: 3)
         XCTAssertEqual(rig.log, ["menu"])
@@ -78,7 +80,7 @@ final class MenuOpeningDelayTests: XCTestCase {
     }
 
     func testAShortPressReachesTheAppAsThePressAndReleaseInOrder() throws {
-        let rig = TriggerRig(MenuTriggerConfiguration(mouseButton: 3, openingDelay: 0.3))
+        let rig = TriggerRig(MenuTriggerConfiguration(mouseButton: 3, mouseOpeningDelay: 0.3))
 
         rig.mouse(.otherMouseDown, button: 3, at: CGPoint(x: 10, y: 10))
         XCTAssertEqual(rig.log, [], "The press is held back while the delay runs")
@@ -92,7 +94,7 @@ final class MenuOpeningDelayTests: XCTestCase {
     }
 
     func testRedeliveredEventsAreMarkedSoTheTriggerLetsThemThrough() throws {
-        let rig = TriggerRig(MenuTriggerConfiguration(mouseButton: 3, openingDelay: 0.3))
+        let rig = TriggerRig(MenuTriggerConfiguration(mouseButton: 3, mouseOpeningDelay: 0.3))
         rig.mouse(.otherMouseDown, button: 3)
         rig.mouse(.otherMouseUp, button: 3)
         let posted = rig.posted
@@ -110,7 +112,7 @@ final class MenuOpeningDelayTests: XCTestCase {
     }
 
     func testHoldingPastTheDelayOpensTheMenuAndKeepsTheButtonFromTheApp() throws {
-        let rig = TriggerRig(MenuTriggerConfiguration(mouseButton: 3, openingDelay: 0.3))
+        let rig = TriggerRig(MenuTriggerConfiguration(mouseButton: 3, mouseOpeningDelay: 0.3))
 
         rig.mouse(.otherMouseDown, button: 3)
         rig.clock.advance(by: 0.29)
@@ -123,7 +125,7 @@ final class MenuOpeningDelayTests: XCTestCase {
     }
 
     func testMotionDuringAShortPressIsRedeliveredBetweenPressAndRelease() throws {
-        let rig = TriggerRig(MenuTriggerConfiguration(mouseButton: 3, openingDelay: 0.3))
+        let rig = TriggerRig(MenuTriggerConfiguration(mouseButton: 3, mouseOpeningDelay: 0.3))
 
         rig.mouse(.otherMouseDown, button: 3, at: .zero)
         rig.mouse(.otherMouseDragged, button: 3, at: CGPoint(x: 4, y: 0))
@@ -140,7 +142,7 @@ final class MenuOpeningDelayTests: XCTestCase {
     }
 
     func testOtherButtonsPassThroughWhileThePressIsHeldBack() throws {
-        let rig = TriggerRig(MenuTriggerConfiguration(mouseButton: 3, openingDelay: 0.3))
+        let rig = TriggerRig(MenuTriggerConfiguration(mouseButton: 3, mouseOpeningDelay: 0.3))
 
         rig.mouse(.otherMouseDown, button: 3)
         rig.mouse(.otherMouseDown, button: 4)
@@ -152,7 +154,7 @@ final class MenuOpeningDelayTests: XCTestCase {
     /// A trigger press while the Menu is open closes it at once: the delay
     /// governs opening only, and the closing press never reaches the App.
     func testAPressWhileTheMenuIsOpenClosesItWithoutWaiting() throws {
-        let rig = TriggerRig(MenuTriggerConfiguration(mouseButton: 3, openingDelay: 0.3))
+        let rig = TriggerRig(MenuTriggerConfiguration(mouseButton: 3, mouseOpeningDelay: 0.3))
         rig.menuIsOpen = true
 
         rig.mouse(.otherMouseDown, button: 3)
@@ -166,7 +168,7 @@ final class MenuOpeningDelayTests: XCTestCase {
     /// open the Menu early from the motion of a press the delay is holding.
     func testMotionWhileThePressIsHeldBackDoesNotOpenTheMenuEarly() throws {
         let rig = TriggerRig(
-            MenuTriggerConfiguration(mouseButton: 3, clickDragEnabled: true, openingDelay: 0.3),
+            MenuTriggerConfiguration(mouseButton: 3, mouseClickDragEnabled: true, mouseOpeningDelay: 0.3),
             buttonHeld: { $0 == 3 }
         )
 
@@ -184,7 +186,7 @@ final class MenuOpeningDelayTests: XCTestCase {
     /// elapses, and drag selection measures from there: motion before the
     /// Menu opened is not a selection.
     func testClickAndDragSelectsFromWhereTheMenuOpenedAfterTheDelay() throws {
-        let rig = TriggerRig(MenuTriggerConfiguration(mouseButton: 3, clickDragEnabled: true, openingDelay: 0.3))
+        let rig = TriggerRig(MenuTriggerConfiguration(mouseButton: 3, mouseClickDragEnabled: true, mouseOpeningDelay: 0.3))
 
         rig.mouse(.otherMouseDown, button: 3, at: .zero)
         rig.mouse(.otherMouseDragged, button: 3, at: CGPoint(x: 50, y: 0))
@@ -203,7 +205,7 @@ final class MenuOpeningDelayTests: XCTestCase {
     }
 
     func testAClickAndDragFlickShorterThanTheDelayGoesToTheApp() throws {
-        let rig = TriggerRig(MenuTriggerConfiguration(mouseButton: 3, clickDragEnabled: true, openingDelay: 0.3))
+        let rig = TriggerRig(MenuTriggerConfiguration(mouseButton: 3, mouseClickDragEnabled: true, mouseOpeningDelay: 0.3))
 
         rig.mouse(.otherMouseDown, button: 3, at: .zero)
         rig.mouse(.otherMouseDragged, button: 3, at: CGPoint(x: 60, y: 0))
@@ -223,7 +225,7 @@ final class MenuOpeningDelayTests: XCTestCase {
     )
 
     func testAShortShortcutPressReachesTheAppAsTheOriginalKeyEvents() throws {
-        let rig = TriggerRig(MenuTriggerConfiguration(keyboardShortcut: shortcut, openingDelay: 0.3))
+        let rig = TriggerRig(MenuTriggerConfiguration(keyboardShortcut: shortcut, keyboardOpeningDelay: 0.3))
         XCTAssertTrue(rig.controller.handlesKeyboardShortcutInEventTap)
 
         rig.key(.keyDown, kVK_Space, flags: [.maskControl, .maskAlternate])
@@ -240,7 +242,7 @@ final class MenuOpeningDelayTests: XCTestCase {
     }
 
     func testHoldingTheShortcutPastTheDelayOpensTheMenuAndSwallowsItsKeys() throws {
-        let rig = TriggerRig(MenuTriggerConfiguration(keyboardShortcut: shortcut, openingDelay: 0.3))
+        let rig = TriggerRig(MenuTriggerConfiguration(keyboardShortcut: shortcut, keyboardOpeningDelay: 0.3))
 
         rig.key(.keyDown, kVK_Space, flags: [.maskControl, .maskAlternate])
         rig.clock.advance(by: 0.2)
@@ -254,7 +256,7 @@ final class MenuOpeningDelayTests: XCTestCase {
     }
 
     func testAutorepeatDuringAShortHoldIsRedeliveredInOrder() throws {
-        let rig = TriggerRig(MenuTriggerConfiguration(keyboardShortcut: shortcut, openingDelay: 0.6))
+        let rig = TriggerRig(MenuTriggerConfiguration(keyboardShortcut: shortcut, keyboardOpeningDelay: 0.6))
 
         rig.key(.keyDown, kVK_Space, flags: [.maskControl, .maskAlternate])
         rig.key(.keyDown, kVK_Space, flags: [.maskControl, .maskAlternate], autorepeat: true)
@@ -264,7 +266,7 @@ final class MenuOpeningDelayTests: XCTestCase {
     }
 
     func testOtherKeysAndOtherModifiersPassThrough() throws {
-        let rig = TriggerRig(MenuTriggerConfiguration(keyboardShortcut: shortcut, openingDelay: 0.3))
+        let rig = TriggerRig(MenuTriggerConfiguration(keyboardShortcut: shortcut, keyboardOpeningDelay: 0.3))
 
         rig.key(.keyDown, kVK_Space, flags: [.maskControl])
         rig.key(.keyUp, kVK_Space, flags: [.maskControl])
@@ -276,7 +278,7 @@ final class MenuOpeningDelayTests: XCTestCase {
     /// Without a delay, or without the event tap, the shortcut stays a
     /// system hot key and opens on the press, as before.
     func testWithoutADelayTheShortcutIsNotTakenFromTheEventTap() throws {
-        let rig = TriggerRig(MenuTriggerConfiguration(keyboardShortcut: shortcut, openingDelay: 0))
+        let rig = TriggerRig(MenuTriggerConfiguration(keyboardShortcut: shortcut, keyboardOpeningDelay: 0))
         XCTAssertFalse(rig.controller.handlesKeyboardShortcutInEventTap)
 
         rig.key(.keyDown, kVK_Space, flags: [.maskControl, .maskAlternate])
@@ -284,11 +286,58 @@ final class MenuOpeningDelayTests: XCTestCase {
         XCTAssertEqual(rig.log, ["passed keyDown 49"])
     }
 
+    func testMouseDelayLeavesTheKeyboardShortcutRegisteredAndImmediate() throws {
+        let shortcut = try XCTUnwrap(MenuKeyboardShortcut(manualText: "Ctrl + Opt + Shift + Cmd + F19"))
+        let configuration = MenuTriggerConfiguration(mouseOpeningDelay: 0.3, keyboardShortcut: shortcut)
+        let rig = TriggerRig(configuration)
+        XCTAssertTrue(rig.controller.start(configuration: configuration))
+        defer { rig.controller.stop() }
+        XCTAssertTrue(rig.controller.keyboardShortcutRegistered)
+        XCTAssertFalse(rig.controller.handlesKeyboardShortcutInEventTap)
+
+        rig.mouse(.otherMouseDown, button: 3)
+        rig.clock.advance(by: 0.2)
+        XCTAssertEqual(rig.log, [])
+        rig.clock.advance(by: 0.1)
+        rig.mouse(.otherMouseUp, button: 3)
+        XCTAssertEqual(rig.log, ["menu"])
+
+        // Deliver Carbon's hot-key event without posting a physical key press.
+        var hotKeyEvent: EventRef?
+        XCTAssertEqual(CreateEvent(nil, OSType(kEventClassKeyboard), UInt32(kEventHotKeyPressed),
+                                   0, EventAttributes(kEventAttributeNone), &hotKeyEvent), noErr)
+        let event = try XCTUnwrap(hotKeyEvent)
+        defer { ReleaseEvent(event) }
+        var identifier = EventHotKeyID(signature: OSType(0x53504E54), id: 1)
+        XCTAssertEqual(SetEventParameter(event, EventParamName(kEventParamDirectObject),
+                                         EventParamType(typeEventHotKeyID), MemoryLayout<EventHotKeyID>.size,
+                                         &identifier), noErr)
+        XCTAssertEqual(SendEventToEventTarget(event, GetApplicationEventTarget()), noErr)
+        XCTAssertEqual(rig.log, ["menu", "menu"])
+        XCTAssertEqual(rig.clock.pending, 0)
+    }
+
+    func testKeyboardDelayLeavesTheMouseTriggerImmediate() {
+        let rig = TriggerRig(MenuTriggerConfiguration(keyboardShortcut: shortcut, keyboardOpeningDelay: 0.3))
+        XCTAssertTrue(rig.controller.handlesKeyboardShortcutInEventTap)
+
+        rig.mouse(.otherMouseDown, button: 3)
+        XCTAssertEqual(rig.log, ["menu"])
+        XCTAssertEqual(rig.clock.pending, 0)
+        rig.mouse(.otherMouseUp, button: 3)
+
+        rig.key(.keyDown, kVK_Space, flags: [.maskControl, .maskAlternate])
+        rig.clock.advance(by: 0.2)
+        XCTAssertEqual(rig.log, ["menu"])
+        rig.clock.advance(by: 0.1)
+        XCTAssertEqual(rig.log, ["menu", "menu"])
+    }
+
     func testChangingTheConfigurationDropsAPressBeingHeldBack() throws {
-        let rig = TriggerRig(MenuTriggerConfiguration(mouseButton: 3, openingDelay: 0.3))
+        let rig = TriggerRig(MenuTriggerConfiguration(mouseButton: 3, mouseOpeningDelay: 0.3))
         rig.mouse(.otherMouseDown, button: 3)
 
-        _ = rig.controller.apply(MenuTriggerConfiguration(mouseButton: 3, openingDelay: 0.5))
+        _ = rig.controller.apply(MenuTriggerConfiguration(mouseButton: 3, mouseOpeningDelay: 0.5))
 
         XCTAssertEqual(rig.log, ["posted otherMouseDown 3"],
                        "The held press goes to the App rather than being lost")
@@ -312,6 +361,7 @@ private final class TriggerRig {
         let clock = self.clock
         var postEvent: (CGEvent) -> Void = { _ in }
         controller = GlobalTriggerController(
+            accessibilityPermission: AccessibilityPermissionController(isTrusted: { false }, request: {}),
             mouseButtonStateCheck: buttonHeld,
             scheduleDelay: { clock.schedule(after: $0, $1) },
             postEvent: { postEvent($0) }

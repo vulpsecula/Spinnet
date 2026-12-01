@@ -5,9 +5,10 @@ import SwiftUI
 import SpinnetCore
 
 final class SettingsWindowController: NSWindowController {
-    private let model: SettingsWindowModel
+    private(set) var model: SettingsWindowModel
     private var hostingView: NSHostingView<SettingsRootView>!
     private var workspaceObservers: [NSObjectProtocol] = []
+    private var windowButtons: InsetWindowButtons?
 
     var onConfigurationChanged: ((HostConfiguration) -> Void)?
     var onConfigurationSaved: ((HostConfiguration) -> Void)?
@@ -289,13 +290,17 @@ final class SettingsWindowController: NSWindowController {
         model.pluginSettingsStore = pluginSettingsStore
         model.pluginStorage = pluginStorage
 
+        // The Settings boards draw the window at 1280 × 800 with no title
+        // bar: the window buttons sit on the sidebar card.
         let window = HostWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 1_360, height: 820),
-            styleMask: [.titled, .closable, .resizable],
+            contentRect: NSRect(x: 0, y: 0, width: 1_280, height: 800),
+            styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
             backing: .buffered,
             defer: false
         )
+        window.backgroundColor = HostStyle.dynamicNSColor(light: 0xF8FAFD, dark: 0x1E1F24)
         super.init(window: window)
+        windowButtons = InsetWindowButtons(window: window, firstCenter: CGPoint(x: 28, y: 29))
 
         hostingView = NSHostingView(
             rootView: SettingsRootView(model: model, openURL: openURL)

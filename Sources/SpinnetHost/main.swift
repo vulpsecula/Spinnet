@@ -96,7 +96,7 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
         targetResolver: HomebrewManagementTargets.shared.resolveTask, recoveryPower: DesktopPowerAssertions())
     private let reviewedServicesWindow = ReviewedServicesWindowController()
     private var reviewedServicesAction: ActionConfiguration?
-    private lazy var reviewedTaskOperations = ReviewedTaskOperationPerformer(tasks: reviewedTasks, confirmations: HostConfirmationPanel(), registry: registry)
+    private lazy var reviewedTaskOperations = ReviewedTaskOperationPerformer(tasks: reviewedTasks, confirmations: HostConfirmationPanel(requester: { [weak self] in self?.confirmationRequester($0) }), registry: registry)
     private var taskQuitTimer: Timer?
     private var taskQuitAlert: NSAlert?
     private lazy var keepAwake = HostKeepAwake(activities: activities, power: DesktopPowerAssertions(),
@@ -107,7 +107,7 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
         })
     private let appMessaging = DispatchQueue(label: "com.vulpsecula.Spinnet.app-exits", qos: .userInitiated)
     private lazy var appExits = AppExitPerformer(
-        apps: runningApps, targets: appTargets, confirmations: HostConfirmationPanel(),
+        apps: runningApps, targets: appTargets, confirmations: HostConfirmationPanel(requester: { [weak self] in self?.confirmationRequester($0) }),
         schedule: { delay, work in DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work) },
         detach: { [appMessaging] work, then in
             appMessaging.async {
@@ -117,6 +117,15 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
         }
     )
     private var appTargetObservers: (registry: UUID, grants: UUID)?
+
+    /// The Plugin a Host Confirmation names as its requester.
+    private func confirmationRequester(_ pluginID: PluginID) -> HostConfirmationRequester? {
+        guard let package = registry.package(for: pluginID) else { return nil }
+        let manifest = package.manifest
+        return HostConfirmationRequester(
+            name: manifest.name,
+            icon: MenuItemIcon.resolve(pluginIcon: manifest.icon, packageRoot: package.rootURL, primaryAvailability: .available))
+    }
     private lazy var selectedTextReader = SelectedTextReader(
         clipboardObservationGate: clipboardObservationGate
     )
@@ -686,6 +695,18 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
             openSettings: { [weak self] in self?.settings.present() },
             quit: { HostQuit.shared.quit() }, activities: activities, releases: settings.spinnetReleases
         )
+        controller.pluginIcon = { [weak self] pluginID in
+            guard let self, let package = self.registry.package(for: pluginID) else { return nil }
+            let icon = MenuItemIcon.resolve(pluginIcon: package.manifest.icon, packageRoot: package.rootURL,
+                                            primaryAvailability: .available)
+            if let picture = icon.picture, let image = NSImage(contentsOf: picture.url) {
+                image.isTemplate = picture.isTemplate
+                return image
+            }
+            let symbol = NSImage(systemSymbolName: icon.drawable.symbolName, accessibilityDescription: nil)
+            symbol?.isTemplate = true
+            return symbol
+        }
         controller.setShowsStatusItem(settings.showsStatusItem)
         controller.install()
         statusItemController = controller

@@ -1,20 +1,21 @@
+import AppKit
 import Combine
 import Foundation
+import SpinnetCore
 
-/// Owns how the user opens a Menu: the mouse button, whether click-and-drag
-/// selects on release, and the optional keyboard shortcut.
+/// Owns the mouse, keyboard and trackpad triggers that open a Menu.
 ///
-/// Mouse-input conflicts are part of this model rather than a separate concern,
-/// because they are derived from the chosen button: picking a button that
-/// another utility already claims is a property of the trigger, not of the
-/// Settings window. They refresh on every trigger edit, and on demand when the
-/// Settings window returns to the foreground and another app may have taken the
-/// button in the meantime.
+/// Mouse-input conflicts depend on the chosen button and its opening delay.
+/// They refresh on every trigger edit and when Settings returns to the
+/// foreground, where another app may have taken the button in the meantime.
 final class MenuTriggerModel: ObservableObject {
     @Published var mouseButton: Int {
         didSet { configurationDidChange() }
     }
-    @Published var clickDragEnabled: Bool {
+    @Published var mouseClickDragEnabled: Bool {
+        didSet { configurationDidChange() }
+    }
+    @Published var trackpadClickDragEnabled: Bool {
         didSet { configurationDidChange() }
     }
     @Published var keyboardShortcut: MenuKeyboardShortcut? {
@@ -40,13 +41,21 @@ final class MenuTriggerModel: ObservableObject {
             configurationDidChange()
         }
     }
-    /// How long the trigger must be held before the Menu opens, shown on
-    /// General. Edits are clamped to `MenuTriggerConfiguration.openingDelayRange`.
-    @Published var openingDelay: TimeInterval {
+    @Published var mouseOpeningDelay: TimeInterval {
         didSet {
-            let bounded = MenuTriggerConfiguration.boundedOpeningDelay(openingDelay)
-            guard bounded == openingDelay else {
-                openingDelay = bounded
+            let bounded = MenuTriggerConfiguration.boundedOpeningDelay(mouseOpeningDelay)
+            guard bounded == mouseOpeningDelay else {
+                mouseOpeningDelay = bounded
+                return
+            }
+            configurationDidChange()
+        }
+    }
+    @Published var keyboardOpeningDelay: TimeInterval {
+        didSet {
+            let bounded = MenuTriggerConfiguration.boundedOpeningDelay(keyboardOpeningDelay)
+            guard bounded == keyboardOpeningDelay else {
+                keyboardOpeningDelay = bounded
                 return
             }
             configurationDidChange()
@@ -81,23 +90,25 @@ final class MenuTriggerModel: ObservableObject {
     var configuration: MenuTriggerConfiguration {
         MenuTriggerConfiguration(
             mouseButton: mouseButton,
-            clickDragEnabled: clickDragEnabled,
+            mouseClickDragEnabled: mouseClickDragEnabled,
+            mouseOpeningDelay: mouseOpeningDelay,
             keyboardShortcut: keyboardShortcut,
-            openingDelay: openingDelay,
+            keyboardOpeningDelay: keyboardOpeningDelay,
             alternateActionMode: alternateActionMode,
             trackpadTrigger: trackpadTrigger,
+            trackpadClickDragEnabled: trackpadClickDragEnabled,
             trackpadOpeningDelay: trackpadOpeningDelay
         )
     }
 
     private let defaults: UserDefaults
-    private let conflictCheck: (Int) -> [MouseInputConflict]
+    private let conflictCheck: (Int, TimeInterval) -> [MouseInputConflict]
     private let trackpadConflictCheck: (MenuTriggerConfiguration) -> [TrackpadGestureConflict]
 
     init(
         defaults: UserDefaults = .standard,
-        conflictCheck: @escaping (Int) -> [MouseInputConflict] = {
-            MouseInputConflictDetector().detect(mouseButton: $0)
+        conflictCheck: @escaping (Int, TimeInterval) -> [MouseInputConflict] = { button, delay in
+            MouseInputConflictDetector().detect(mouseButton: button, openingDelay: delay)
         },
         trackpadConflictCheck: @escaping (MenuTriggerConfiguration) -> [TrackpadGestureConflict] = {
             TrackpadGestureConflictDetector().detect($0)
@@ -108,13 +119,15 @@ final class MenuTriggerModel: ObservableObject {
         self.trackpadConflictCheck = trackpadConflictCheck
         let saved = MenuTriggerConfiguration(defaults: defaults)
         mouseButton = saved.mouseButton
-        clickDragEnabled = saved.clickDragEnabled
+        mouseClickDragEnabled = saved.mouseClickDragEnabled
+        mouseOpeningDelay = saved.mouseOpeningDelay
         keyboardShortcut = saved.keyboardShortcut
-        openingDelay = saved.openingDelay
+        keyboardOpeningDelay = saved.keyboardOpeningDelay
         alternateActionMode = saved.alternateActionMode
         trackpadTrigger = saved.trackpadTrigger
+        trackpadClickDragEnabled = saved.trackpadClickDragEnabled
         trackpadOpeningDelay = saved.trackpadOpeningDelay
-        mouseInputConflicts = conflictCheck(saved.mouseButton)
+        mouseInputConflicts = conflictCheck(saved.mouseButton, saved.mouseOpeningDelay)
         trackpadConflicts = trackpadConflictCheck(saved)
         isEnabled = Self.isEnabled(in: defaults)
     }
@@ -123,7 +136,7 @@ final class MenuTriggerModel: ObservableObject {
     /// apps, and the system's trackpad gestures, can change while Settings
     /// sits open.
     func refreshConflicts() {
-        mouseInputConflicts = conflictCheck(mouseButton)
+        mouseInputConflicts = conflictCheck(mouseButton, mouseOpeningDelay)
         trackpadConflicts = trackpadConflictCheck(configuration)
     }
 
@@ -132,5 +145,33 @@ final class MenuTriggerModel: ObservableObject {
         configuration.save(to: defaults)
         onChange?(configuration)
         refreshConflicts()
+    }
+}
+
+extension SettingsWindowModel {
+    /// Adapts callers that inject a button-only conflict check.
+    convenience init(
+        editor: HostConfigurationEditor,
+        metadata: ApplicationMetadata,
+        capabilityGrantStore: PluginCapabilityGrantStore = PluginCapabilityGrantStore(),
+        defaults: UserDefaults = .standard,
+        clipboardHistoryStore: ClipboardHistoryStore? = nil,
+        loginItem: LoginItemService = AppBundleLoginItemService(),
+        interfaceLanguage: InterfaceLanguageModel? = nil,
+        activation: ActivationModel? = nil,
+        accessibilityPermissionCheck: @escaping () -> Bool = { AXIsProcessTrusted() },
+        mouseInputConflictCheck: @escaping (Int) -> [MouseInputConflict],
+        trackpadConflictCheck: @escaping (MenuTriggerConfiguration) -> [TrackpadGestureConflict] = {
+            TrackpadGestureConflictDetector().detect($0)
+        }
+    ) {
+        self.init(
+            editor: editor, metadata: metadata, capabilityGrantStore: capabilityGrantStore,
+            defaults: defaults, clipboardHistoryStore: clipboardHistoryStore, loginItem: loginItem,
+            interfaceLanguage: interfaceLanguage, activation: activation,
+            accessibilityPermissionCheck: accessibilityPermissionCheck,
+            mouseInputConflictCheck: { button, _ in mouseInputConflictCheck(button) },
+            trackpadConflictCheck: trackpadConflictCheck
+        )
     }
 }

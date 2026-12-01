@@ -78,7 +78,7 @@ final class LocalizationCompletenessTests: XCTestCase {
             + CommandConfigurationFieldKind.allCases.map(\.title)
             + ScreenshotSettings.AfterCapture.allCases.map(\.title)
             + ScreenshotSettings.FileFormat.allCases.flatMap { [$0.title, $0.summary] }
-        english += MenuAppearanceConfiguration.themeOptions + MenuAppearanceConfiguration.accentOptions
+        english += MenuAppearanceConfiguration.themeOptions + MenuAppearanceConfiguration.menuItemNamesOptions
             + MenuAppearanceConfiguration.menuSizeOptions + MenuAppearanceConfiguration.fontWeightOptions
             + [MenuAppearanceConfiguration.MenuFont.system.rawValue]
             + ClipboardRetention.allCases.map(\.rawValue)

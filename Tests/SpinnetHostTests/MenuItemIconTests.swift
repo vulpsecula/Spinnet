@@ -176,24 +176,24 @@ final class MenuItemIconTests: XCTestCase {
         }
         let small = try side("Small"), large = try side("Large")
         XCTAssertGreaterThan(small, 10)
-        XCTAssertEqual(large / small, 2, accuracy: 0.15)
+        XCTAssertEqual(large / small, 125.0 / 75.0, accuracy: 0.05)
         XCTAssertGreaterThan(try side("Medium"), small)
     }
 
-    func testIconsFollowTheAccentAndTheLightOrDarkTheme() throws {
-        func colour(theme: String, accent: String, available: Bool = true) throws -> NSColor {
+    func testIconsTakeTheSystemAccentAndFollowTheLightOrDarkTheme() throws {
+        func colour(theme: String, available: Bool = true) throws -> NSColor {
             let view = RadialMenuView(slots: [try iconicItem(available: available)], mode: .runtime)
-            view.applyAppearance(MenuAppearanceConfiguration(theme: theme, accent: accent))
+            view.applyAppearance(MenuAppearanceConfiguration(theme: theme))
             return try XCTUnwrap(view.menuIcon(at: 0)).color
         }
-        XCTAssertNotEqual(try colour(theme: "Light", accent: "Green"), try colour(theme: "Light", accent: "Pink"),
-                          "An available icon takes the Menu's accent")
-        XCTAssertNotEqual(try colour(theme: "Light", accent: "Green", available: false),
-                          try colour(theme: "Dark", accent: "Green", available: false),
-                          "An unavailable icon follows the Menu's Light or Dark theme")
-        XCTAssertEqual(try colour(theme: "Light", accent: "Green", available: false),
-                       try colour(theme: "Light", accent: "Pink", available: false),
-                       "An unavailable icon keeps the unavailable treatment whatever the accent")
+        var accent = NSColor.controlAccentColor
+        NSAppearance(named: .aqua)?.performAsCurrentDrawingAppearance { accent = accent.usingColorSpace(.sRGB) ?? accent }
+        XCTAssertEqual(try colour(theme: "Light").usingColorSpace(.sRGB), accent,
+                       "An available icon takes the macOS accent colour, Spinnet's one accent")
+        let available = try colour(theme: "Light").usingColorSpace(.sRGB)
+        let unavailable = try colour(theme: "Light", available: false).usingColorSpace(.sRGB)
+        XCTAssertEqual(unavailable, available?.withAlphaComponent(0.4),
+                       "An unavailable Menu Item keeps its icon, dimmed to 40%")
     }
 
     // MARK: Package pictures
@@ -289,11 +289,11 @@ final class MenuItemIconTests: XCTestCase {
         let root = try writePictures(["mark.pdf": IconPictureFixtures.pdf()])
         let picture = MenuItemIcon.Picture(url: root.appendingPathComponent("mark.pdf"), darkURL: nil, isTemplate: true)
         let view = RadialMenuView(slots: [try pictureItem(picture)], mode: .runtime)
-        view.applyAppearance(MenuAppearanceConfiguration(theme: "Dark", accent: "Green"))
+        view.applyAppearance(MenuAppearanceConfiguration(theme: "Dark"))
         let drawing = try XCTUnwrap(view.menuIcon(at: 0))
         XCTAssertTrue(drawing.isTemplate)
         let symbol = RadialMenuView(slots: [try iconicItem()], mode: .runtime)
-        symbol.applyAppearance(MenuAppearanceConfiguration(theme: "Dark", accent: "Green"))
+        symbol.applyAppearance(MenuAppearanceConfiguration(theme: "Dark"))
         XCTAssertEqual(drawing.color, try XCTUnwrap(symbol.menuIcon(at: 0)).color)
 
         let bitmap = try render(XCTUnwrap(view.menuIconImage(at: 0)), scale: 2)
@@ -318,7 +318,8 @@ final class MenuItemIconTests: XCTestCase {
                 let view = RadialMenuView(slots: [try pictureItem(picture), .empty, .empty, .empty], mode: .runtime)
                 view.applyAppearance(MenuAppearanceConfiguration(menuSize: size))
                 let image = try XCTUnwrap(view.menuIconImage(at: 0), "\(name) \(size)")
-                XCTAssertEqual(image.size.width, try XCTUnwrap(view.menuIcon(at: 0)).rect.width, accuracy: 0.5)
+                // A full-colour picture's body takes 31 of the 38-point icon box.
+                XCTAssertEqual(image.size.width, try XCTUnwrap(view.menuIcon(at: 0)).rect.width * 31 / 38, accuracy: 0.5)
                 let bitmap = try render(image, scale: 2)
                 let row = bitmap.pixelsHigh / 2
                 XCTAssertEqual(bitmap.colorAt(x: bitmap.pixelsWide / 4, y: row)?.alphaComponent ?? 0, 1, accuracy: 0.05)

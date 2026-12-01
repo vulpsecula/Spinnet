@@ -10,7 +10,7 @@ struct PluginSettingsForm: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text(localized("Settings")).font(.headline)
+            Text(localized("Settings")).font(HostStyle.Font.bodyEmphasis)
             Text(localized("Shared by every Menu Item made from \(model.manifest.name)."))
                 .font(.caption)
                 .foregroundStyle(.secondary)
@@ -18,9 +18,8 @@ struct PluginSettingsForm: View {
             ForEach(Array(model.visibleGroups.enumerated()), id: \.offset) { _, group in
                 if let name = group.name {
                     Text(name)
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(.secondary)
-                        .padding(.top, 6)
+                        .hostSectionLabel()
+                        .padding(.top, 8)
                 }
                 ForEach(group.fields, id: \.key) { field in
                     HStack(alignment: .firstTextBaseline, spacing: 12) {
@@ -30,7 +29,7 @@ struct PluginSettingsForm: View {
                                 Text(localized("Per Menu Item")).font(.caption2).foregroundStyle(.secondary)
                             }
                         }
-                        .frame(width: 104, alignment: .leading)
+                        .frame(width: 118, alignment: .leading)
                         editor(for: field)
                     }
                     .accessibilityElement(children: .contain)
@@ -53,16 +52,19 @@ struct PluginSettingsForm: View {
                 ))
             }
             if !model.missingTitles.isEmpty {
-                Label(localized("Still needed: \(model.missingTitles.joined(separator: localized(", ")))"), systemImage: "exclamationmark.circle")
-                    .font(.caption)
+                Label(localized("Still needed: \(model.missingTitles.joined(separator: localized(", ")))"), systemImage: "exclamationmark.circle.fill")
+                    .font(HostStyle.Font.secondary)
                     .foregroundStyle(.orange)
+                    .padding(10)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Color.orange.opacity(0.12), in: RoundedRectangle(cornerRadius: HostStyle.Radius.chip))
             }
             if let error = model.error {
                 Text(error).font(.caption).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true)
             }
         }
-        .padding(14)
-        .background(.quaternary.opacity(0.3), in: RoundedRectangle(cornerRadius: 12))
+        .padding(16)
+        .background(Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: HostStyle.Radius.card, style: .continuous))
     }
 
     @ViewBuilder

@@ -91,13 +91,13 @@ final class MouseEventTapPriorityTests: XCTestCase {
     }
 
     func testRecordedPressMotionAndReleaseNeverOpenTheMenu() throws {
-        let rig = try PriorityRig(clickDragEnabled: true, buttonHeld: { $0 == 3 })
+        let rig = try PriorityRig(mouseClickDragEnabled: true, buttonHeld: { $0 == 3 })
         defer { rig.controller.stop() }
         var captured: [Int] = []
         rig.controller.setMouseButtonCaptureActive(true) { button in
             captured.append(button)
             rig.controller.setMouseButtonCaptureActive(false)
-            _ = rig.controller.apply(MenuTriggerConfiguration(mouseButton: button, clickDragEnabled: true))
+            _ = rig.controller.apply(MenuTriggerConfiguration(mouseButton: button, mouseClickDragEnabled: true))
         }
 
         rig.mouse(.otherMouseDown)
@@ -223,7 +223,7 @@ private final class PriorityRig {
     private(set) var menuCount = 0
     private(set) var appEvents: [CGEventType] = []
 
-    init(clickDragEnabled: Bool = false, buttonHeld: @escaping (Int) -> Bool = { _ in false }) throws {
+    init(mouseClickDragEnabled: Bool = false, buttonHeld: @escaping (Int) -> Bool = { _ in false }) throws {
         var connect: ((@escaping MouseEventTapHandler) -> MouseEventTapConnection?)!
         var inventory: (() -> Set<UInt32>?)!
         controller = GlobalTriggerController(
@@ -244,7 +244,7 @@ private final class PriorityRig {
         }
         controller.onInvoke = { [weak self] in self?.menuCount += 1 }
         XCTAssertTrue(controller.start(configuration: MenuTriggerConfiguration(
-            mouseButton: 3, clickDragEnabled: clickDragEnabled
+            mouseButton: 3, mouseClickDragEnabled: mouseClickDragEnabled
         )))
     }
 

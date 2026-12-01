@@ -22,7 +22,7 @@ struct TrackpadGestureConflictDetector {
     var setting: (String) -> Int? = Self.savedSetting
 
     func detect(_ configuration: MenuTriggerConfiguration) -> [TrackpadGestureConflict] {
-        let drags = configuration.clickDragEnabled
+        let drags = configuration.trackpadClickDragEnabled
         switch configuration.trackpadTrigger {
         case .off:
             return []

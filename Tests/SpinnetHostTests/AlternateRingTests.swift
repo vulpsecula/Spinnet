@@ -5,6 +5,37 @@ import XCTest
 @testable import SpinnetHost
 
 final class AlternateRingTests: XCTestCase {
+    /// Returning from the ring to the Menu closes it, and the blur behind
+    /// the Menu must be cut back to the Menu alone: a stale cut left a grey
+    /// ring of glass where the Alternate Actions had been.
+    func testClosingTheRingCutsTheGlassBackToTheMenu() throws {
+        _ = NSApplication.shared
+        let primary = ActionID("primary")
+        let alternate = ActionID("alternate")
+        let item = MenuItemPresentation(
+            configuration: try MenuItemConfiguration(primaryActionID: primary, alternateActionIDs: [alternate]),
+            primaryAction: MenuActionPresentation(actionID: primary, title: "Primary", availability: .available),
+            alternateActions: [MenuActionPresentation(actionID: alternate, title: "Alternate", availability: .available)])
+        let view = RadialMenuView(slots: [.occupied(item), .occupied(item)])
+        view.alternateActionMode = .alternateRing
+        var cuts: [NSRect] = []
+        view.onGlassShapeChange = { cuts.append(view.glassShape.bounds) }
+        let center = CGPoint(x: view.bounds.midX, y: view.bounds.midY)
+        let layout = view.geometryLayout
+        let slot = CGPoint(x: center.x, y: center.y + layout.itemCenterRadius)
+        view.updateRuntimeSelection(at: slot)
+        let ring = try XCTUnwrap(layout.alternateRing(itemIndex: 0, actionCount: 1))
+        view.updateRuntimeSelection(at: ring.actionCenter(index: 0, center: center))
+        XCTAssertEqual(view.alternateRingItemIndex, 0)
+        let open = try XCTUnwrap(cuts.last)
+        XCTAssertGreaterThan(open.maxY, center.y + layout.outerRadius * 241 / 213, "the cut includes the open ring")
+
+        view.updateRuntimeSelection(at: slot)
+        XCTAssertNil(view.alternateRingItemIndex)
+        let closed = try XCTUnwrap(cuts.last)
+        XCTAssertLessThan(closed.maxY, center.y + layout.outerRadius * 241 / 213, "the cut no longer holds the ring")
+    }
+
     func testRightClickStillOpensTheActionListByDefault() throws {
         _ = NSApplication.shared
         let primary = ActionID("primary")

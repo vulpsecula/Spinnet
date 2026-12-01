@@ -8,13 +8,10 @@ struct MenuAppearanceConfiguration: Equatable {
         case dark = "Dark"
     }
 
-    enum Accent: String, CaseIterable, Hashable {
-        case system = "System"
-        case blue = "Blue"
-        case purple = "Purple"
-        case pink = "Pink"
-        case orange = "Orange"
-        case green = "Green"
+    /// Whether Slots and the Alternate Ring show names beside their icons.
+    enum MenuItemNames: String, CaseIterable, Hashable {
+        case iconAndName = "Icon and Name"
+        case iconOnly = "Icon Only"
     }
 
     enum Size: String, CaseIterable, Hashable {
@@ -22,16 +19,13 @@ struct MenuAppearanceConfiguration: Equatable {
         case medium = "Medium"
         case large = "Large"
 
-        var scale: CGFloat {
-            switch self {
-            case .small: return 1
-            case .medium: return 1.5
-            case .large: return 2
-            }
-        }
-
+        /// The size as the user sees it: Medium is 100%.
         var percentage: Double {
-            Double((scale * 100).rounded())
+            switch self {
+            case .small: return 75
+            case .medium: return 100
+            case .large: return 125
+            }
         }
     }
 
@@ -90,44 +84,56 @@ struct MenuAppearanceConfiguration: Equatable {
 
     static let defaultConfiguration = MenuAppearanceConfiguration()
     static let themeOptions = Theme.allCases.map(\.rawValue)
-    static let accentOptions = Accent.allCases.map(\.rawValue)
     static let menuSizeOptions = Size.allCases.map(\.rawValue)
-    // Keep the three named presets on the one-third, two-third, and endpoint
-    // positions of the continuous 50%...200% range.
+    // Medium sits at the centre of the continuous 50%...150% range, Small and
+    // Large a quarter either side of it.
     static let menuSizeMinimumPercentage = 50.0
-    static let menuSizeMaximumPercentage = 200.0
+    static let menuSizeMaximumPercentage = 150.0
+    /// The Menu's geometry is defined at an outer radius of 142 points; at
+    /// Medium (100%) it is drawn one and a half times that, 213 points.
+    static let mediumGeometryScale: CGFloat = 1.5
+    /// Set once saved sizes use the 50–150% scale; before #136 the same
+    /// value meant 1.5 times as much.
+    static let menuSizeScaleDefaultsKey = "appearance.menu-size-scale"
     static let menuSizeSnapDistance = 5.0
     static let menuSizeSnapPoints = Size.allCases.map(\.percentage)
     static let fontOptions: [String] = {
         let families = NSFontManager.shared.availableFontFamilies
-            .filter { $0 != MenuFont.system.rawValue }
+            .filter { $0 != MenuFont.system.rawValue && !hostIconFontFamilies.contains($0) }
             .sorted { $0.localizedStandardCompare($1) == .orderedAscending }
         return [MenuFont.system.rawValue] + families
     }()
+    /// The icon fonts the Host registers for its own controls; no Menu
+    /// typeface.
+    static let hostIconFontFamilies: Set<String> = ["Phosphor", "Phosphor-Bold", "Phosphor-Fill"] // Not localized: font names
     static let fontWeightOptions = MenuFontWeight.allCases.map(\.rawValue)
 
     static let themeDefaultsKey = "appearance.theme"
-    static let accentDefaultsKey = "appearance.accent"
+    /// Where the retired Accent Colour setting was saved. Spinnet has one
+    /// accent, the macOS accent colour; launch removes the old value.
+    static let retiredAccentDefaultsKey = "appearance.accent"
     static let menuSizeDefaultsKey = "appearance.menu-size"
+    static let menuItemNamesDefaultsKey = "appearance.menu-item-names"
+    static let menuItemNamesOptions = MenuItemNames.allCases.map(\.rawValue)
     static let fontDefaultsKey = "appearance.font"
     static let fontWeightDefaultsKey = "appearance.font-weight"
 
     let theme: String
-    let accent: String
     let menuSize: String
+    let menuItemNames: String
     let font: String
     let fontWeight: String
 
     init(
         theme: String = Theme.system.rawValue,
-        accent: String = Accent.system.rawValue,
         menuSize: String = Size.medium.rawValue,
+        menuItemNames: String = MenuItemNames.iconAndName.rawValue,
         font: String = MenuFont.system.rawValue,
         fontWeight: String = MenuFontWeight.semibold.rawValue
     ) {
         self.theme = Theme(rawValue: theme)?.rawValue ?? Theme.system.rawValue
-        self.accent = Accent(rawValue: accent)?.rawValue ?? Accent.system.rawValue
         self.menuSize = Self.normalizedMenuSize(menuSize)
+        self.menuItemNames = MenuItemNames(rawValue: menuItemNames)?.rawValue ?? MenuItemNames.iconAndName.rawValue
         self.font = Self.normalizedFontFamily(font)
         self.fontWeight = MenuFontWeight(rawValue: fontWeight)?.rawValue ?? MenuFontWeight.semibold.rawValue
     }
@@ -230,10 +236,11 @@ struct MenuAppearanceConfiguration: Equatable {
     }
 
     init(defaults: UserDefaults) {
+        Self.migrateMenuSize(in: defaults)
         self.init(
             theme: defaults.string(forKey: Self.themeDefaultsKey) ?? Theme.system.rawValue,
-            accent: defaults.string(forKey: Self.accentDefaultsKey) ?? Accent.system.rawValue,
             menuSize: defaults.string(forKey: Self.menuSizeDefaultsKey) ?? Size.medium.rawValue,
+            menuItemNames: defaults.string(forKey: Self.menuItemNamesDefaultsKey) ?? MenuItemNames.iconAndName.rawValue,
             font: defaults.string(forKey: Self.fontDefaultsKey) ?? MenuFont.system.rawValue,
             fontWeight: defaults.string(forKey: Self.fontWeightDefaultsKey) ?? MenuFontWeight.semibold.rawValue
         )
@@ -241,8 +248,9 @@ struct MenuAppearanceConfiguration: Equatable {
 
     func save(to defaults: UserDefaults) {
         defaults.set(theme, forKey: Self.themeDefaultsKey)
-        defaults.set(accent, forKey: Self.accentDefaultsKey)
+        defaults.removeObject(forKey: Self.retiredAccentDefaultsKey)
         defaults.set(menuSize, forKey: Self.menuSizeDefaultsKey)
+        defaults.set(menuItemNames, forKey: Self.menuItemNamesDefaultsKey)
         defaults.set(font, forKey: Self.fontDefaultsKey)
         defaults.set(fontWeight, forKey: Self.fontWeightDefaultsKey)
     }
@@ -255,19 +263,32 @@ struct MenuAppearanceConfiguration: Equatable {
         }
     }
 
-    var accentColor: NSColor {
-        switch Accent(rawValue: accent) ?? .system {
-        case .system: return .controlAccentColor
-        case .blue: return .systemBlue
-        case .purple: return .systemPurple
-        case .pink: return .systemPink
-        case .orange: return .systemOrange
-        case .green: return .systemGreen
-        }
+    /// False with Icon Only: Slots and the Alternate Ring draw icons alone.
+    /// The raised Slot's hint and VoiceOver still name them.
+    var showsMenuItemNames: Bool { menuItemNames != MenuItemNames.iconOnly.rawValue }
+
+    /// The one accent: the macOS accent colour.
+    var accentColor: NSColor { .controlAccentColor }
+
+    /// The icon and title of a Slot are centred at 69% of the outer radius
+    /// (148 of 213 points at Medium).
+    static let itemCenterRadiusRatio: CGFloat = 148.0 / 213.0
+
+    /// The factor the 142-point geometry is drawn at.
+    var scale: CGFloat {
+        CGFloat(Self.menuSizePercentage(from: menuSize) / 100) * Self.mediumGeometryScale
     }
 
-    var scale: CGFloat {
-        CGFloat(Self.menuSizePercentage(from: menuSize) / 100)
+    /// Before #136 Menu Size ran from 50 to 200% with Medium at 150%. A
+    /// saved size name keeps its name; a saved percentage keeps the Menu's
+    /// size on screen, within the new range.
+    static func migrateMenuSize(in defaults: UserDefaults) {
+        guard defaults.object(forKey: menuSizeScaleDefaultsKey) == nil else { return }
+        defer { defaults.set(2, forKey: menuSizeScaleDefaultsKey) }
+        guard let saved = defaults.string(forKey: menuSizeDefaultsKey), Size(rawValue: saved) == nil,
+              let old = Double(saved), old.isFinite else { return }
+        let converted = (old / Double(mediumGeometryScale)).rounded()
+        defaults.set(exactMenuSizeValue(forPercentage: converted), forKey: menuSizeDefaultsKey)
     }
 
     var menuFont: MenuFont {
@@ -285,12 +306,19 @@ struct MenuAppearanceConfiguration: Equatable {
         menuFont.makeFont(ofSize: size, weight: weight ?? menuFontWeight)
     }
 
+    /// The same appearance at Medium: the Menu Editor's stage draws the
+    /// Menu at the size its boards use, whatever Menu Size says.
+    var atMediumSize: MenuAppearanceConfiguration {
+        MenuAppearanceConfiguration(theme: theme, menuSize: Size.medium.rawValue, menuItemNames: menuItemNames,
+                                    font: font, fontWeight: fontWeight)
+    }
+
     func layout(slotCount: Int) -> RadialMenuLayout {
         RadialMenuLayout(
             itemCount: max(slotCount, 1),
             innerRadius: 38 * scale,
             outerRadius: 142 * scale,
-            itemCenterRadius: 90 * scale
+            itemCenterRadius: Self.itemCenterRadiusRatio * 142 * scale
         )
     }
 }

@@ -78,13 +78,12 @@ final class TrackpadTapTriggerTests: XCTestCase {
     }
 
     func testTheTrackpadDelayIsSeparateAndNeverUnder250Milliseconds() throws {
-        let configuration = MenuTriggerConfiguration(openingDelay: 0, trackpadTrigger: .threeFingers,
-                                                     trackpadOpeningDelay: 0)
+        let configuration = MenuTriggerConfiguration(trackpadTrigger: .threeFingers, trackpadOpeningDelay: 0)
         XCTAssertEqual(configuration.trackpadOpeningDelay, 0.25)
-        XCTAssertEqual(MenuTriggerConfiguration(openingDelay: 0.6).trackpadOpeningDelay, 0.25,
-                       "The mouse and keyboard delay does not set it")
-        let rig = TrackpadRig(MenuTriggerConfiguration(openingDelay: 0.1, trackpadTrigger: .threeFingers,
-                                                       trackpadOpeningDelay: 0.4))
+        XCTAssertEqual(MenuTriggerConfiguration(mouseOpeningDelay: 0.6, keyboardOpeningDelay: 0.7).trackpadOpeningDelay,
+                       0.25, "The mouse and keyboard delays do not set it")
+        let rig = TrackpadRig(MenuTriggerConfiguration(mouseOpeningDelay: 0.1, keyboardOpeningDelay: 0.2,
+                                                       trackpadTrigger: .threeFingers, trackpadOpeningDelay: 0.4))
         rig.feed(Array(Recording.threeFingerRest.prefix(2)))
         rig.clock.advance(by: 0.3)
         XCTAssertEqual(rig.log, [])
@@ -120,14 +119,14 @@ final class TrackpadTapTriggerTests: XCTestCase {
     }
 
     func testMovingBeforeTheDelayIsTheSystemsGesture() {
-        let rig = TrackpadRig(MenuTriggerConfiguration(clickDragEnabled: true, trackpadTrigger: .threeFingers))
+        let rig = TrackpadRig(MenuTriggerConfiguration(trackpadTrigger: .threeFingers, trackpadClickDragEnabled: true))
         rig.feed(Array(Recording.threeFingerSwipe.prefix(3)))
         rig.clock.advance(by: 1)
         XCTAssertEqual(rig.log, [], "A swipe never opens the Menu, with Click & Drag too")
     }
 
     func testATapWhileTheMenuIsOpenClosesItAtOnce() {
-        let rig = TrackpadRig(MenuTriggerConfiguration(openingDelay: 0.3, trackpadTrigger: .threeFingers))
+        let rig = TrackpadRig(MenuTriggerConfiguration(trackpadTrigger: .threeFingers, trackpadOpeningDelay: 0.3))
         rig.menuIsOpen = true
         rig.feed(Recording.threeFingerTap)
         XCTAssertEqual(rig.log, ["menu"], "The delay governs opening only")
@@ -135,8 +134,33 @@ final class TrackpadTapTriggerTests: XCTestCase {
 
     // MARK: Click & Drag
 
+    func testClickAndDragAffectsOnlyTheEnabledTrigger() {
+        for mouseEnabled in [false, true] {
+            let rig = TrackpadRig(MenuTriggerConfiguration(
+                mouseClickDragEnabled: mouseEnabled,
+                trackpadTrigger: .threeFingers,
+                trackpadClickDragEnabled: !mouseEnabled
+            ))
+
+            rig.mouse(.otherMouseDown, at: .zero)
+            rig.mouse(.otherMouseDragged, at: CGPoint(x: 30, y: 0))
+            rig.mouse(.otherMouseUp, at: CGPoint(x: 30, y: 0))
+            XCTAssertEqual(rig.log, mouseEnabled ? ["menu", "drag", "release"] : ["menu"])
+
+            rig.log.removeAll()
+            rig.menuIsOpen = false
+            rig.holdOpen()
+            rig.feed([
+                Recording.frame(10.3, Recording.moved(Recording.a, 0.1),
+                                Recording.moved(Recording.b, 0.1), Recording.moved(Recording.c, 0.1)),
+                Recording.frame(10.4)
+            ])
+            XCTAssertEqual(rig.log, mouseEnabled ? ["menu"] : ["menu", "drag", "release"])
+        }
+    }
+
     func testWithClickAndDragTheFingersOpenTheMenuAndLiftOverAnItemToRunIt() throws {
-        let rig = TrackpadRig(MenuTriggerConfiguration(clickDragEnabled: true, trackpadTrigger: .threeFingers))
+        let rig = TrackpadRig(MenuTriggerConfiguration(trackpadTrigger: .threeFingers, trackpadClickDragEnabled: true))
         rig.holdOpen()
         XCTAssertEqual(rig.log, ["menu"], "The Menu opens once the fingers are held still")
 
@@ -159,7 +183,7 @@ final class TrackpadTapTriggerTests: XCTestCase {
     }
 
     func testTheDragStaysOnTheScreenTheMenuOpenedOn() throws {
-        let rig = TrackpadRig(MenuTriggerConfiguration(clickDragEnabled: true, trackpadTrigger: .threeFingers))
+        let rig = TrackpadRig(MenuTriggerConfiguration(trackpadTrigger: .threeFingers, trackpadClickDragEnabled: true))
         rig.holdOpen()
         rig.feed([Recording.frame(10.05, Recording.moved(Recording.a, 0.5),
                                   Recording.moved(Recording.b, 0.5), Recording.moved(Recording.c, 0.5))])
@@ -172,7 +196,7 @@ final class TrackpadTapTriggerTests: XCTestCase {
 
     func testAFasterDragTravelsFurtherLikeThePointer() throws {
         func travel(frames: Int, over seconds: TimeInterval) throws -> CGFloat {
-            let rig = TrackpadRig(MenuTriggerConfiguration(clickDragEnabled: true, trackpadTrigger: .threeFingers))
+            let rig = TrackpadRig(MenuTriggerConfiguration(trackpadTrigger: .threeFingers, trackpadClickDragEnabled: true))
             rig.holdOpen()
             for step in 1...frames {
                 let distance = 0.1 * CGFloat(step) / CGFloat(frames)
@@ -190,7 +214,7 @@ final class TrackpadTapTriggerTests: XCTestCase {
     }
 
     func testAFingerLiftingFirstDoesNotJumpTheSelection() throws {
-        let rig = TrackpadRig(MenuTriggerConfiguration(clickDragEnabled: true, trackpadTrigger: .threeFingers))
+        let rig = TrackpadRig(MenuTriggerConfiguration(trackpadTrigger: .threeFingers, trackpadClickDragEnabled: true))
         rig.holdOpen()
         rig.feed([
             Recording.frame(10.100, Recording.moved(Recording.a, 0.1), Recording.b, Recording.moved(Recording.c, 0.1))
@@ -201,7 +225,7 @@ final class TrackpadTapTriggerTests: XCTestCase {
     }
 
     func testWithClickAndDragLiftingWithoutMovingLeavesTheMenuOpenForPointing() {
-        let rig = TrackpadRig(MenuTriggerConfiguration(clickDragEnabled: true, trackpadTrigger: .threeFingers))
+        let rig = TrackpadRig(MenuTriggerConfiguration(trackpadTrigger: .threeFingers, trackpadClickDragEnabled: true))
         rig.holdOpen()
         rig.feed([Recording.frame(10.400)])
         XCTAssertEqual(rig.log, ["menu"])
@@ -209,7 +233,7 @@ final class TrackpadTapTriggerTests: XCTestCase {
     }
 
     func testWithClickAndDragAndADelayTheDragStartsOnceTheMenuHasOpened() {
-        let rig = TrackpadRig(MenuTriggerConfiguration(clickDragEnabled: true, trackpadTrigger: .threeFingers,
+        let rig = TrackpadRig(MenuTriggerConfiguration(trackpadTrigger: .threeFingers, trackpadClickDragEnabled: true,
                                                        trackpadOpeningDelay: 0.3))
         rig.feed([Recording.frame(10.000, Recording.a, Recording.b, Recording.c)])
         XCTAssertEqual(rig.log, [])
@@ -229,14 +253,14 @@ final class TrackpadTapTriggerTests: XCTestCase {
     }
 
     func testWithClickAndDragFingersLandingOnAnOpenMenuCloseItAtOnce() {
-        let rig = TrackpadRig(MenuTriggerConfiguration(clickDragEnabled: true, trackpadTrigger: .threeFingers))
+        let rig = TrackpadRig(MenuTriggerConfiguration(trackpadTrigger: .threeFingers, trackpadClickDragEnabled: true))
         rig.menuIsOpen = true
         rig.feed(Recording.threeFingerSwipe)
         XCTAssertEqual(rig.log, ["menu"], "Closing never drags")
     }
 
     func testFingersSpinnetTookKeepTheSystemsThreeFingerDragClicksFromTheMenu() {
-        let rig = TrackpadRig(MenuTriggerConfiguration(clickDragEnabled: true, trackpadTrigger: .threeFingers))
+        let rig = TrackpadRig(MenuTriggerConfiguration(trackpadTrigger: .threeFingers, trackpadClickDragEnabled: true))
         rig.holdOpen()
         XCTAssertTrue(rig.leftMouse(.leftMouseDown), "Three-finger drag's press would close the Menu")
         rig.feed([Recording.frame(10.100, Recording.moved(Recording.a, 0.1),
@@ -250,7 +274,7 @@ final class TrackpadTapTriggerTests: XCTestCase {
     }
 
     func testWhenTheSystemDragsThePointerTheSelectionFollowsItExactly() throws {
-        let rig = TrackpadRig(MenuTriggerConfiguration(clickDragEnabled: true, trackpadTrigger: .threeFingers))
+        let rig = TrackpadRig(MenuTriggerConfiguration(trackpadTrigger: .threeFingers, trackpadClickDragEnabled: true))
         rig.holdOpen()
         XCTAssertTrue(rig.leftMouse(.leftMouseDown))
         let systemPointer = CGPoint(x: TrackpadRig.pointer.x + 40, y: TrackpadRig.pointer.y - 30)
@@ -266,7 +290,7 @@ final class TrackpadTapTriggerTests: XCTestCase {
     }
 
     func testAPressWhoseReleaseNeverComesIsForgottenSoon() {
-        let rig = TrackpadRig(MenuTriggerConfiguration(clickDragEnabled: true, trackpadTrigger: .threeFingers))
+        let rig = TrackpadRig(MenuTriggerConfiguration(trackpadTrigger: .threeFingers, trackpadClickDragEnabled: true))
         rig.holdOpen()
         XCTAssertTrue(rig.leftMouse(.leftMouseDown))
         rig.feed([Recording.frame(10.150)])
@@ -275,7 +299,7 @@ final class TrackpadTapTriggerTests: XCTestCase {
     }
 
     func testAKeptPressesLateReleaseIsKeptOnlyBriefly() {
-        let rig = TrackpadRig(MenuTriggerConfiguration(clickDragEnabled: true, trackpadTrigger: .threeFingers))
+        let rig = TrackpadRig(MenuTriggerConfiguration(trackpadTrigger: .threeFingers, trackpadClickDragEnabled: true))
         rig.holdOpen()
         XCTAssertTrue(rig.leftMouse(.leftMouseDown))
         rig.feed([Recording.frame(10.150)])
@@ -285,7 +309,7 @@ final class TrackpadTapTriggerTests: XCTestCase {
     }
 
     func testADragEndsWithoutRunningAnythingWhenTheMenuClosedMeanwhile() {
-        let rig = TrackpadRig(MenuTriggerConfiguration(clickDragEnabled: true, trackpadTrigger: .threeFingers))
+        let rig = TrackpadRig(MenuTriggerConfiguration(trackpadTrigger: .threeFingers, trackpadClickDragEnabled: true))
         rig.holdOpen()
         rig.feed([Recording.frame(10.100, Recording.moved(Recording.a, 0.1),
                                   Recording.moved(Recording.b, 0.1), Recording.moved(Recording.c, 0.1))])
@@ -418,7 +442,8 @@ final class TrackpadTapTriggerTests: XCTestCase {
         ]
         let detector = TrackpadGestureConflictDetector(setting: { settings[$0] })
         func conflicts(_ trigger: TrackpadTrigger, drag: Bool) -> [String] {
-            detector.detect(MenuTriggerConfiguration(clickDragEnabled: drag, trackpadTrigger: trigger)).map(\.id)
+            detector.detect(MenuTriggerConfiguration(mouseClickDragEnabled: !drag, trackpadTrigger: trigger,
+                                                     trackpadClickDragEnabled: drag)).map(\.id)
         }
         XCTAssertEqual(conflicts(.threeFingers, drag: false), [], "A tap does not move the fingers")
         XCTAssertEqual(conflicts(.threeFingers, drag: true), ["three-finger-swipes"],
@@ -483,6 +508,12 @@ private final class TrackpadRig {
     func holdOpen() {
         feed([Recording.frame(10.000, Recording.a, Recording.b, Recording.c)])
         clock.advance(by: 0.25)
+    }
+
+    func mouse(_ type: CGEventType, at location: CGPoint) {
+        let event = CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: location, mouseButton: .center)!
+        event.setIntegerValueField(.mouseEventButtonNumber, value: Int64(controller.configuration.mouseButton))
+        _ = controller.interceptMouseEvent(type: type, event: event)
     }
 
     /// Frames as the classifier receives them, without a tap.

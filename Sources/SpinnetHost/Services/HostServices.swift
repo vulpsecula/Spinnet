@@ -755,7 +755,7 @@ final class GlobalTriggerController {
     /// registered as a system hot key: only with an opening delay, because
     /// only then must a short press be returned to the App.
     var handlesKeyboardShortcutInEventTap: Bool {
-        configuration.openingDelay > 0 && configuration.keyboardShortcut != nil
+        configuration.keyboardOpeningDelay > 0 && configuration.keyboardShortcut != nil
     }
 
     /// True for an event the trigger re-delivered to the Current App after a
@@ -957,8 +957,8 @@ final class GlobalTriggerController {
         switch type {
         case .otherMouseDown:
             guard mouseGestureOrigin == nil else { return nil }
-            if configuration.openingDelay > 0, isMenuOpen?() != true {
-                holdPress(.mouse(button: buttonNumber), event: event)
+            if configuration.mouseOpeningDelay > 0, isMenuOpen?() != true {
+                holdPress(.mouse(button: buttonNumber), event: event, delay: configuration.mouseOpeningDelay)
                 return nil
             }
             mouseGestureOrigin = event.location
@@ -967,7 +967,7 @@ final class GlobalTriggerController {
         case .otherMouseDragged:
             _ = trackMouseGestureMotion(event)
         case .otherMouseUp:
-            if configuration.clickDragEnabled, mouseGestureDidDrag {
+            if configuration.mouseClickDragEnabled, mouseGestureDidDrag {
                 onMouseDragRelease?(appKitScreenLocation(for: event))
             }
             mouseGestureOrigin = nil
@@ -1005,8 +1005,8 @@ final class GlobalTriggerController {
 
     // MARK: Opening delay
 
-    private func holdPress(_ trigger: HeldPress.Trigger, event: CGEvent) {
-        let cancelDelay = scheduleDelay(configuration.openingDelay) { [weak self] in
+    private func holdPress(_ trigger: HeldPress.Trigger, event: CGEvent, delay: TimeInterval) {
+        let cancelDelay = scheduleDelay(delay) { [weak self] in
             self?.openHeldPress()
         }
         heldPress = HeldPress(
@@ -1121,7 +1121,7 @@ final class GlobalTriggerController {
                     self?.cancelTrackpadHold = nil
                     self?.finishTrackpadHold()
                 }
-            } else if configuration.clickDragEnabled, trackpadClassifier?.claimHold() == true {
+            } else if configuration.trackpadClickDragEnabled, trackpadClassifier?.claimHold() == true {
                 trackpadTapIgnored = true
                 toggleFromTrackpad(dragging: false)
             }
@@ -1146,7 +1146,7 @@ final class GlobalTriggerController {
     private func toggleFromTrackpad(dragging: Bool) {
         trackpadFingersTaken = true
         onInvoke?()
-        guard dragging, configuration.clickDragEnabled, let frame = lastTrackpadFrame else { return }
+        guard dragging, configuration.trackpadClickDragEnabled, let frame = lastTrackpadFrame else { return }
         let pointer = pointerLocation()
         trackpadDrag = TrackpadDrag(frame: frame, pointer: pointer, trackingSpeed: trackingSpeed(),
                                     bounds: screenFrame(pointer))
@@ -1310,7 +1310,7 @@ final class GlobalTriggerController {
             swallowedKeyCode = keyCode
             onInvoke?()
         } else {
-            holdPress(.key(code: keyCode), event: event)
+            holdPress(.key(code: keyCode), event: event, delay: configuration.keyboardOpeningDelay)
         }
         return nil
     }
@@ -1326,7 +1326,7 @@ final class GlobalTriggerController {
 
     @discardableResult
     private func trackMouseGestureMotion(_ event: CGEvent) -> Bool {
-        guard configuration.clickDragEnabled else { return false }
+        guard configuration.mouseClickDragEnabled else { return false }
         if mouseGestureOrigin == nil,
            configuration.mouseButton >= 3,
            mouseButtonStateCheck(configuration.mouseButton) {

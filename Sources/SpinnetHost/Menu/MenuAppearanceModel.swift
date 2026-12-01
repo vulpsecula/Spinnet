@@ -17,13 +17,13 @@ final class MenuAppearanceModel: ObservableObject {
         willSet { recordWillChange() }
         didSet { commit(theme, forKey: MenuAppearanceConfiguration.themeDefaultsKey) }
     }
-    @Published var accent: String {
-        willSet { recordWillChange() }
-        didSet { commit(accent, forKey: MenuAppearanceConfiguration.accentDefaultsKey) }
-    }
     @Published var menuSize: String {
         willSet { recordWillChange() }
         didSet { commit(menuSize, forKey: MenuAppearanceConfiguration.menuSizeDefaultsKey) }
+    }
+    @Published var menuItemNames: String {
+        willSet { recordWillChange() }
+        didSet { commit(menuItemNames, forKey: MenuAppearanceConfiguration.menuItemNamesDefaultsKey) }
     }
     @Published var font: String {
         willSet { recordWillChange() }
@@ -42,8 +42,8 @@ final class MenuAppearanceModel: ObservableObject {
     var configuration: MenuAppearanceConfiguration {
         MenuAppearanceConfiguration(
             theme: theme,
-            accent: accent,
             menuSize: menuSize,
+            menuItemNames: menuItemNames,
             font: font,
             fontWeight: fontWeight
         )
@@ -67,8 +67,8 @@ final class MenuAppearanceModel: ObservableObject {
         let saved = MenuAppearanceConfiguration(defaults: defaults)
         saved.save(to: defaults)
         theme = saved.theme
-        accent = saved.accent
         menuSize = saved.menuSize
+        menuItemNames = saved.menuItemNames
         font = saved.font
         fontWeight = saved.fontWeight
     }
@@ -154,8 +154,8 @@ final class MenuAppearanceModel: ObservableObject {
         suppressNotifications = true
         applyingHistory = true
         theme = appearance.theme
-        accent = appearance.accent
         menuSize = appearance.menuSize
+        menuItemNames = appearance.menuItemNames
         font = appearance.font
         fontWeight = appearance.fontWeight
         applyingHistory = false

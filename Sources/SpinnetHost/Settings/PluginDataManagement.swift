@@ -113,26 +113,48 @@ struct PluginDataManagementView: View {
     @ObservedObject var model: PluginDataManagementModel
     @ObservedObject var privacy: PrivacyPermissionsModel
 
+    /// The Plugins layer as its board draws it: a search field, then one
+    /// row per Plugin that opens to its Capabilities, each granted or
+    /// revoked in place, and its stored data.
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Text(localized("Plugin Access & Data")).font(.headline)
-            Text(localized("Manage each Plugin's access and stored data. Removed Plugins appear here when their data was kept."))
-                .font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-            TextField(localized("Search Plugins"), text: $model.search).textFieldStyle(.roundedBorder)
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 7) {
+                Phosphor(.magnifyingGlass, size: 14).foregroundStyle(HostStyle.Chrome.secondary)
+                TextField(localized("Search Plugins"), text: $model.search)
+                    .textFieldStyle(.plain)
+                    .font(.system(size: 13))
+            }
+            .padding(.horizontal, 12)
+            .frame(height: 30)
+            .background(Capsule().fill(HostStyle.Chrome.well(0.07)))
+            .padding(.top, 14)
+            .padding(.bottom, 6)
             if model.matching.isEmpty && model.isLoading {
-                Text(localized("Loading Plugins…")).foregroundStyle(.secondary)
+                Text(localized("Loading Plugins…")).font(.system(size: 12)).foregroundStyle(HostStyle.Chrome.secondary)
+                    .padding(.vertical, 12)
             } else if model.matching.isEmpty {
-                Text(localized("No matching Plugins.")).foregroundStyle(.secondary)
+                Text(localized("No matching Plugins.")).font(.system(size: 12)).foregroundStyle(HostStyle.Chrome.secondary)
+                    .padding(.vertical, 12)
             } else {
-                LazyVStack(alignment: .leading, spacing: 10) {
-                    ForEach(model.visible) { entry in
+                LazyVStack(alignment: .leading, spacing: 0) {
+                    ForEach(Array(model.visible.enumerated()), id: \.element.id) { index, entry in
+                        if index > 0 { SettingsRowDivider() }
                         row(entry)
                     }
                 }
                 if model.canShowMore {
                     Button(localized("Show More Plugins"), action: model.showMore)
+                        .buttonStyle(PanelPillButtonStyle(prominent: false))
+                        .padding(.vertical, 8)
                 }
             }
+            SettingsRowDivider()
+            Text(localized("Commands that need a denied Capability stay unavailable; their Menu Items are kept."))
+                .font(.system(size: 11.5))
+                .foregroundStyle(HostStyle.Chrome.tertiary)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.top, 8)
+                .padding(.bottom, 14)
         }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(localized("Plugin Access & Data"))
@@ -155,34 +177,99 @@ struct PluginDataManagementView: View {
     }
 
     private func row(_ entry: PluginDataEntry) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(entry.name).font(.headline)
-                    Text(status(entry)).font(.caption).foregroundStyle(.secondary)
-                }
-                Spacer()
-                if entry.status == .installed, entry.manifest?.capabilities.isEmpty == false {
-                    Button(model.expanded.contains(entry.id) ? localized("Hide Access") : localized("Manage Access")) {
-                        model.toggleDetails(entry.id)
+        let isOpen = model.expanded.contains(entry.id)
+        return VStack(alignment: .leading, spacing: 0) {
+            Button {
+                withAnimation(HostMotion.layout.animation) { model.toggleDetails(entry.id) }
+            } label: {
+                HStack(spacing: 10) {
+                    RoundedRectangle(cornerRadius: 8.3, style: .continuous)
+                        .fill(HostStyle.Chrome.well(0.07))
+                        .frame(width: 32, height: 32)
+                        .overlay {
+                            MenuItemIconImage(icon: icon(for: entry), side: 24)
+                                .font(.system(size: 17))
+                                .foregroundStyle(entry.status == .installed ? Color.accentColor : HostStyle.Chrome.secondary)
+                        }
+                        .accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text(entry.name).font(.system(size: 13, weight: .semibold)).foregroundStyle(HostStyle.Chrome.label)
+                        Text(status(entry)).font(.system(size: 11.5)).foregroundStyle(HostStyle.Chrome.secondary)
                     }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    Phosphor(.caretRight, size: 12)
+                        .foregroundStyle(HostStyle.Chrome.tertiary)
+                        .rotationEffect(.degrees(isOpen ? 90 : 0))
                 }
-                Button(localized("Clear Plugin Data")) { model.requestClear(entry) }
-                    .accessibilityLabel(localized("Clear Plugin Data: \(entry.name)"))
+                .frame(height: 48)
+                .contentShape(Rectangle())
             }
-            if model.expanded.contains(entry.id), let manifest = entry.manifest, entry.status == .installed {
-                PluginAccessView(manifest: manifest, grants: privacy.capabilityGrants(for: manifest),
-                                 setDecision: privacy.setCapabilityDecision)
+            .buttonStyle(.plain)
+            .accessibilityLabel(entry.name)
+            .accessibilityValue(status(entry))
+            .accessibilityHint(isOpen ? localized("Hide Access") : localized("Manage Access"))
+            if isOpen {
+                VStack(alignment: .leading, spacing: 0) {
+                    if entry.status == .installed, let manifest = entry.manifest {
+                        ForEach(manifest.capabilities, id: \.self) { capability in
+                            capabilityRow(capability, manifest: manifest)
+                        }
+                    }
+                    HStack(spacing: 8) {
+                        Text(localized("Stored Data")).font(.system(size: 11.5)).foregroundStyle(HostStyle.Chrome.secondary)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        Button(localized("Clear Plugin Data…")) { model.requestClear(entry) }
+                            .buttonStyle(.plain)
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundStyle(HostStyle.Chrome.refused)
+                            .accessibilityLabel(localized("Clear Plugin Data: \(entry.name)"))
+                    }
+                    .padding(.top, 10)
+                    .overlay(alignment: .top) { SettingsRowDivider() }
+                }
+                .padding(.leading, 42)
+                .padding(.bottom, 12)
+                .transition(.opacity)
             }
         }
-        .padding(14)
-        .settingsCard()
+    }
+
+    /// One Capability of an open Plugin row: its name, whether it is
+    /// optional, the decision, and Grant or Revoke.
+    private func capabilityRow(_ capability: PluginCapability, manifest: PluginManifest) -> some View {
+        let decision = privacy.capabilityGrants(for: manifest).first { $0.capability == capability }?.decision ?? .notDetermined
+        let granted = decision == .granted
+        let optional = manifest.commands.contains { manifest.optionalCapabilities(forCommand: $0).contains(capability) }
+        return HStack(spacing: 8) {
+            (Text(capability.localizedTitle).font(.system(size: 12.5, weight: .medium)).foregroundColor(HostStyle.Chrome.label)
+             + Text(optional ? " · " + localized("Optional") : "").font(.system(size: 12.5)).foregroundColor(HostStyle.Chrome.tertiary))
+                .frame(maxWidth: .infinity, alignment: .leading)
+            Text(decision == .notDetermined ? localized("Not reviewed") : decision.localizedTitle)
+                .font(.system(size: 11.5))
+                .foregroundStyle(granted ? HostStyle.dynamic(light: 0x12733A, dark: 0x5FD38A) : HostStyle.Chrome.tertiary)
+            Button(granted ? localized("Revoke") : localized("Grant")) {
+                privacy.setCapabilityDecision(granted ? .denied : .granted, for: manifest.id,
+                                              pluginVersion: manifest.version, capability: capability)
+            }
+            .buttonStyle(PanelPillButtonStyle(prominent: false, height: 22))
+            .accessibilityLabel("\(granted ? localized("Revoke Access") : localized("Grant Access")): \(manifest.name), \(capability.localizedTitle)")
+        }
+        .padding(.vertical, 4)
+        .frame(minHeight: 38)
+        .overlay(alignment: .top) { SettingsRowDivider() }
+    }
+
+    private func icon(for entry: PluginDataEntry) -> MenuItemIcon {
+        guard let manifest = entry.manifest, entry.status == .installed else { return .neutral }
+        return MenuItemIcon.resolve(pluginIcon: manifest.icon, primaryAvailability: .available)
     }
 
     private func status(_ entry: PluginDataEntry) -> String {
+        let count = entry.manifest?.capabilities.count ?? 0
+        let capabilities = count == 1 ? localized("1 Capability") : localized("\(count) Capabilities")
         switch entry.status {
-        case .installed: return localized("Installed")
-        case .refused: return localized("Refused Plugin")
+        case .installed: return count == 0 ? localized("Installed") : localized("Installed · \(capabilities)")
+        case .refused: return localized("Refused Plugin · no access")
         case .removed: return localized("Removed · Data Kept")
         }
     }

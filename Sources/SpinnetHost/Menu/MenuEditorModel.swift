@@ -1261,7 +1261,7 @@ final class MenuEditorModel: ObservableObject {
     }
 }
 
-/// What the Menu Editor's centre shows (#122): "MENU" for the default Menu;
+/// What the Menu Editor's centre shows (#122): Spinnet's cap for the default Menu;
 /// for an edited App, its icon once read and its name until then.
 struct MenuEditorCentre: Equatable {
     /// The edited App's name, nil for the default Menu.
@@ -1273,7 +1273,8 @@ struct MenuEditorCentre: Equatable {
 
     /// The text drawn in the centre, nil while the App's icon is.
     var label: String? {
-        guard let appName else { return localized("MENU") }
+        // The default Menu shows Spinnet's cap, with no text (#136).
+        guard let appName else { return nil }
         return appIcon == nil ? appName : nil
     }
 

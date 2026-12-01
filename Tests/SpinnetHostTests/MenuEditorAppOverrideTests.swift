@@ -329,7 +329,7 @@ final class MenuEditorAppOverrideTests: XCTestCase {
             appIcons: icons
         )
 
-        XCTAssertEqual(model.centre.label, "MENU")
+        XCTAssertNil(model.centre.label)
         XCTAssertNil(model.editedAppIcon)
 
         model.addApp(bundleIdentifier: "com.apple.Safari", name: "Safari")
@@ -345,7 +345,7 @@ final class MenuEditorAppOverrideTests: XCTestCase {
         XCTAssertTrue(model.editedAppIcon === icon)
         model.editApp(nil)
         XCTAssertNil(model.editedAppIcon)
-        XCTAssertEqual(model.centre.label, "MENU")
+        XCTAssertNil(model.centre.label)
         // Each App's icon is read once.
         XCTAssertEqual(loaded.count, 2)
     }
@@ -370,7 +370,7 @@ final class MenuEditorAppOverrideTests: XCTestCase {
         pending.forEach { $0() }
 
         XCTAssertNil(model.editedAppIcon)
-        XCTAssertEqual(model.centre.label, "MENU")
+        XCTAssertNil(model.centre.label)
 
         model.editApp(safari)
         XCTAssertNotNil(model.editedAppIcon)
@@ -392,7 +392,7 @@ final class MenuEditorAppOverrideTests: XCTestCase {
         model.removeEditedApp()
 
         XCTAssertNil(model.editedAppIcon)
-        XCTAssertEqual(model.centre.label, "MENU")
+        XCTAssertNil(model.centre.label)
     }
 
     /// Each App's bundle is looked up once while the Menu Editor runs, like

@@ -105,6 +105,7 @@ final class MenuAppearanceRenderingTests: XCTestCase {
 
     func testMenuFontOptionsIncludeEveryInstalledFontFamily() throws {
         let installedFamilies = Set(NSFontManager.shared.availableFontFamilies)
+            .subtracting(MenuAppearanceConfiguration.hostIconFontFamilies)
         let options = MenuAppearanceConfiguration.fontOptions
 
         XCTAssertEqual(options.first, MenuAppearanceConfiguration.MenuFont.system.rawValue)
@@ -144,7 +145,7 @@ final class MenuAppearanceRenderingTests: XCTestCase {
             CGPoint(x: visibleFrame.midX, y: visibleFrame.maxY - 1)
         ]
 
-        let menuSizes = MenuAppearanceConfiguration.menuSizeOptions + ["125", "200"]
+        let menuSizes = MenuAppearanceConfiguration.menuSizeOptions + ["110", "150"]
         for size in menuSizes {
             let appearance = MenuAppearanceConfiguration(menuSize: size)
             for slotCount in [1, 4, 8, 12] {
@@ -161,16 +162,12 @@ final class MenuAppearanceRenderingTests: XCTestCase {
                 runtimeMenu.open(at: centre)
                 let runtimeGeometry = runtimeMenu.geometrySnapshot
                 XCTAssertEqual(editorView.geometryLayout, runtimeGeometry.layout)
-                XCTAssertEqual(
-                    editorView.bounds.width,
-                    runtimeGeometry.contentSize.width,
-                    accuracy: 1
-                )
-                XCTAssertEqual(
-                    editorView.bounds.height,
-                    runtimeGeometry.contentSize.height,
-                    accuracy: 1
-                )
+                // Runtime Mode reserves the Alternate Ring's room around the
+                // same Menu, for the raised Slot's hint and the ring.
+                let runtimeDiameter = (runtimeGeometry.layout.outerRadius + runtimeGeometry.layout.alternateRingPadding) * 2
+                XCTAssertEqual(editorView.bounds.width, runtimeGeometry.layout.contentDiameter, accuracy: 1)
+                XCTAssertEqual(runtimeGeometry.contentSize.width, runtimeDiameter, accuracy: 1)
+                XCTAssertEqual(runtimeGeometry.contentSize.height, runtimeDiameter, accuracy: 1)
 
                 let editorCenter = CGPoint(
                     x: editorView.bounds.midX,
@@ -227,10 +224,11 @@ final class MenuAppearanceRenderingTests: XCTestCase {
                 for pointer in edgePointers {
                     runtimeMenu.open(at: pointer)
                     let actualFrame = runtimeMenu.geometrySnapshot.overlayFrame
-                    let expectedFrame = appearance.layout(slotCount: slotCount).overlayFrame(
-                        for: pointer,
-                        in: visibleFrame
-                    )
+                    let expectedLayout = appearance.layout(slotCount: slotCount)
+                    let expectedCenter = expectedLayout.constrainedCenter(for: pointer, in: visibleFrame)
+                    let expectedRadius = expectedLayout.outerRadius + expectedLayout.alternateRingPadding
+                    let expectedFrame = CGRect(x: expectedCenter.x - expectedRadius, y: expectedCenter.y - expectedRadius,
+                                               width: expectedRadius * 2, height: expectedRadius * 2)
                     XCTAssertEqual(actualFrame.minX, expectedFrame.minX, accuracy: 1)
                     XCTAssertEqual(actualFrame.minY, expectedFrame.minY, accuracy: 1)
                     XCTAssertEqual(actualFrame.width, expectedFrame.width, accuracy: 1)
@@ -252,74 +250,83 @@ final class MenuAppearanceRenderingTests: XCTestCase {
     }
 
     func testMenuSizeSupportsContinuousPercentagesAndThreeSnapPoints() {
-        XCTAssertEqual(MenuAppearanceConfiguration.Size.small.percentage, 100)
-        XCTAssertEqual(MenuAppearanceConfiguration.Size.medium.percentage, 150)
-        XCTAssertEqual(MenuAppearanceConfiguration.Size.large.percentage, 200)
-        XCTAssertEqual(MenuAppearanceConfiguration.menuSizeSnapPoints, [100, 150, 200])
-        XCTAssertEqual(
-            MenuAppearanceConfiguration.menuSizeSnapPoints[1]
-                - MenuAppearanceConfiguration.menuSizeSnapPoints[0],
-            MenuAppearanceConfiguration.menuSizeSnapPoints[2]
-                - MenuAppearanceConfiguration.menuSizeSnapPoints[1]
-        )
+        XCTAssertEqual(MenuAppearanceConfiguration.Size.small.percentage, 75)
+        XCTAssertEqual(MenuAppearanceConfiguration.Size.medium.percentage, 100)
+        XCTAssertEqual(MenuAppearanceConfiguration.Size.large.percentage, 125)
+        XCTAssertEqual(MenuAppearanceConfiguration.menuSizeSnapPoints, [75, 100, 125])
+        // Medium sits at the centre of 50–150%, Small and Large a quarter
+        // either side.
         for (index, point) in MenuAppearanceConfiguration.menuSizeSnapPoints.enumerated() {
             XCTAssertEqual(
                 (point - MenuAppearanceConfiguration.menuSizeMinimumPercentage)
                     / (MenuAppearanceConfiguration.menuSizeMaximumPercentage
                         - MenuAppearanceConfiguration.menuSizeMinimumPercentage),
-                Double(index + 1) / 3,
+                Double(index + 1) / 4,
                 accuracy: 0.001
             )
         }
+        // Medium draws the 142-point geometry at 1.5 times: 213 points.
+        XCTAssertEqual(MenuAppearanceConfiguration().layout(slotCount: 8).outerRadius, 213, accuracy: 0.001)
+        XCTAssertEqual(MenuAppearanceConfiguration(menuSize: "Small").layout(slotCount: 8).outerRadius, 159.75, accuracy: 0.001)
 
-        let custom = MenuAppearanceConfiguration(menuSize: "125")
-        XCTAssertEqual(custom.menuSize, "125")
-        XCTAssertEqual(custom.scale, 1.25, accuracy: 0.001)
-        XCTAssertEqual(MenuAppearanceConfiguration(menuSize: "125.5").menuSize, "125.5")
-        XCTAssertEqual(MenuAppearanceConfiguration(menuSize: "100").menuSize, "100")
+        let custom = MenuAppearanceConfiguration(menuSize: "110")
+        XCTAssertEqual(custom.menuSize, "110")
+        XCTAssertEqual(custom.scale, 1.65, accuracy: 0.001)
+        XCTAssertEqual(MenuAppearanceConfiguration(menuSize: "110.5").menuSize, "110.5")
+        XCTAssertEqual(MenuAppearanceConfiguration(menuSize: "75").menuSize, "75")
         XCTAssertEqual(MenuAppearanceConfiguration(menuSize: "150").menuSize, "150")
-        XCTAssertEqual(MenuAppearanceConfiguration(menuSize: "200").menuSize, "200")
         XCTAssertEqual(MenuAppearanceConfiguration(menuSize: "100.00005").menuSize, "100.00005")
         XCTAssertEqual(MenuAppearanceConfiguration.exactMenuSizeValue(forPercentage: 100.4), "100.4")
         XCTAssertEqual(MenuAppearanceConfiguration.exactMenuSizeValue(forPercentage: 100), "100")
-        XCTAssertEqual(MenuAppearanceConfiguration.exactMenuSizeValue(forPercentage: 150), "150")
-        XCTAssertEqual(MenuAppearanceConfiguration.exactMenuSizeValue(forPercentage: 200), "200")
 
         XCTAssertEqual(MenuAppearanceConfiguration(menuSize: "20").menuSize, "50")
-        XCTAssertEqual(MenuAppearanceConfiguration(menuSize: "999").menuSize, "Large")
-        XCTAssertEqual(
-            MenuAppearanceConfiguration.snappedMenuSizePercentage(97),
-            100,
-            accuracy: 0.001
-        )
-        XCTAssertEqual(
-            MenuAppearanceConfiguration.snappedMenuSizePercentage(153),
-            150,
-            accuracy: 0.001
-        )
-        XCTAssertEqual(
-            MenuAppearanceConfiguration.snappedMenuSizePercentage(160),
-            160,
-            accuracy: 0.001
-        )
+        XCTAssertEqual(MenuAppearanceConfiguration(menuSize: "999").menuSize, "150")
+        XCTAssertEqual(MenuAppearanceConfiguration.snappedMenuSizePercentage(97), 100, accuracy: 0.001)
+        XCTAssertEqual(MenuAppearanceConfiguration.snappedMenuSizePercentage(128), 125, accuracy: 0.001)
+        XCTAssertEqual(MenuAppearanceConfiguration.snappedMenuSizePercentage(140), 140, accuracy: 0.001)
+    }
+
+    /// Before #136 the same saved value meant 1.5 times as much. A saved
+    /// name keeps its name; a saved percentage keeps the Menu's size.
+    func testSavedMenuSizesMigrateOnceToTheNewScale() throws {
+        let suite = "spinnet.menu-size-migration.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        defaults.set("180", forKey: MenuAppearanceConfiguration.menuSizeDefaultsKey)
+        XCTAssertEqual(MenuAppearanceConfiguration(defaults: defaults).menuSize, "120")
+        XCTAssertEqual(MenuAppearanceConfiguration(defaults: defaults).menuSize, "120", "Migration runs once")
+
+        let named = "spinnet.menu-size-migration.\(UUID().uuidString)"
+        let namedDefaults = try XCTUnwrap(UserDefaults(suiteName: named))
+        defer { namedDefaults.removePersistentDomain(forName: named) }
+        namedDefaults.set("Large", forKey: MenuAppearanceConfiguration.menuSizeDefaultsKey)
+        XCTAssertEqual(MenuAppearanceConfiguration(defaults: namedDefaults).menuSize, "Large")
+
+        let small = "spinnet.menu-size-migration.\(UUID().uuidString)"
+        let smallDefaults = try XCTUnwrap(UserDefaults(suiteName: small))
+        defer { smallDefaults.removePersistentDomain(forName: small) }
+        smallDefaults.set("60", forKey: MenuAppearanceConfiguration.menuSizeDefaultsKey)
+        XCTAssertEqual(MenuAppearanceConfiguration(defaults: smallDefaults).menuSize, "50",
+                       "A size below the new range is clamped")
     }
 
     func testMenuSizeSliderSnapsDuringDragAndAlignsLabelsToTheNativeThumbTravel() throws {
         XCTAssertEqual(
-            MenuAppearanceConfiguration.interactiveMenuSizeValue(forPercentage: 98),
+            MenuAppearanceConfiguration.interactiveMenuSizeValue(forPercentage: 73),
             "Small"
         )
         XCTAssertEqual(
-            MenuAppearanceConfiguration.interactiveMenuSizeValue(forPercentage: 104),
+            MenuAppearanceConfiguration.interactiveMenuSizeValue(forPercentage: 79),
             "Small"
         )
         XCTAssertEqual(
-            MenuAppearanceConfiguration.interactiveMenuSizeValue(forPercentage: 106),
-            "106"
+            MenuAppearanceConfiguration.interactiveMenuSizeValue(forPercentage: 81),
+            "81"
         )
 
         let slider = MenuSizeSliderView(
-            value: 150,
+            value: 100,
             range: (MenuAppearanceConfiguration.menuSizeMinimumPercentage
                 ... MenuAppearanceConfiguration.menuSizeMaximumPercentage)
         )
@@ -371,7 +378,7 @@ final class MenuAppearanceRenderingTests: XCTestCase {
         XCTAssertEqual(slider.nativeThumbTravel.upperBound, expectedMaximum, accuracy: 0.001)
         for (index, _) in MenuAppearanceConfiguration.Size.allCases.enumerated() {
             let expected = expectedMinimum
-                + (expectedMaximum - expectedMinimum) * CGFloat(index + 1) / 3
+                + (expectedMaximum - expectedMinimum) * CGFloat(index + 1) / 4
             XCTAssertEqual(
                 slider.snapPointXPositions[index],
                 expected,

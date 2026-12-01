@@ -40,99 +40,121 @@ struct PluginUpdateControls: View {
     }
 }
 
-/// The Library's manual check and the option to apply available updates.
-struct CheckAllPluginUpdatesButton: View {
+/// The top of the Plugins panel's Installed tab (#146): a banner while
+/// updates are found or checked for, or when the last check failed, then
+/// Check All for Updates and the Auto-update switch.
+struct PluginUpdatesBanner: View {
     @ObservedObject var updates: PluginUpdatesModel
 
+    private let autoUpdateDetail = localized("When on, Spinnet checks daily and applies accepted Plugin updates. Manual updates ask you to confirm.")
+
     var body: some View {
-        if updates.canCheckAll {
+        VStack(alignment: .leading, spacing: 0) {
+            banner
             HStack(spacing: 8) {
-                Button(localized("Check All for Updates"), action: updates.checkNow)
-                    .disabled(updates.isCheckingAll)
-                if updates.isCheckingAll {
-                    ProgressView().controlSize(.small)
-                    Text(localized("Checking for updates…")).font(.caption).foregroundStyle(.secondary)
-                } else if let label = updates.updateAllLabel {
-                    Button(label, action: updates.updateAll)
+                Button {
+                    updates.checkNow()
+                } label: {
+                    HStack(spacing: 6) {
+                        Phosphor(.arrowsClockwise, size: 13)
+                            .foregroundStyle(HostStyle.Chrome.body)
+                        Text(localized("Check All for Updates"))
+                    }
                 }
+                .buttonStyle(PanelPillButtonStyle(prominent: false))
+                .disabled(updates.isCheckingAll || !updates.canCheckAll)
+                .help(updates.canCheckAll ? "" : localized("No installed Plugin declares an Update Source."))
+                Spacer(minLength: 0)
+                Text(localized("Auto-update"))
+                    .font(.system(size: 12))
+                    .lineLimit(1)
+                    .fixedSize()
+                    .foregroundStyle(HostStyle.Chrome.secondary)
+                Toggle(localized("Update Plugins automatically"), isOn: $updates.checksAutomatically)
+                    .toggleStyle(.switch)
+                    .controlSize(.small)
+                    .labelsHidden()
+                    .accessibilityLabel(localized("Update Plugins automatically"))
+                    .accessibilityHint(autoUpdateDetail)
+                    .help(autoUpdateDetail)
             }
+            .padding(.horizontal, 14)
+            .padding(.bottom, 8)
         }
+    }
+
+    @ViewBuilder private var banner: some View {
+        if updates.isCheckingAll {
+            bannerBox(tint: .accentColor) {
+                ProgressView().controlSize(.small).frame(width: 22, height: 22)
+            } text: {
+                Text(localized("Checking for updates…")).font(.system(size: 13, weight: .semibold))
+            }
+        } else if updates.availableUpdateCount > 0 {
+            bannerBox(tint: .accentColor) {
+                Phosphor(.arrowCircleUp, size: 22).foregroundStyle(Color.accentColor)
+            } text: {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(updates.availableUpdateCount == 1 ? localized("1 Plugin update available")
+                         : localized("\(updates.availableUpdateCount) Plugin updates available"))
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(HostStyle.Chrome.label)
+                    if let checked = lastChecked {
+                        Text(checked).font(.system(size: 11.5)).foregroundStyle(HostStyle.Chrome.secondary)
+                    }
+                }
+            } trailing: {
+                Button(localized("Update All"), action: updates.updateAll)
+                    .buttonStyle(PanelPillButtonStyle(prominent: true))
+            }
+        } else if let failure = updates.runFailure {
+            bannerBox(tint: .orange) {
+                Phosphor(.warning, size: 20).foregroundStyle(.orange)
+            } text: {
+                Text(failure).font(.system(size: 11.5)).foregroundStyle(HostStyle.Chrome.label)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .accessibilityLabel(failure)
+        }
+    }
+
+    private var lastChecked: String? {
+        guard let last = updates.shownLastCheck else { return nil }
+        let relative = last.formatted(.relative(presentation: .named).locale(HostLocalization.locale))
+        return localized("Last checked \(relative)")
+    }
+
+    private func bannerBox<Icon: View, Label: View, Trailing: View>(
+        tint: Color, @ViewBuilder icon: () -> Icon, @ViewBuilder text: () -> Label,
+        @ViewBuilder trailing: () -> Trailing = { EmptyView() }
+    ) -> some View {
+        HStack(spacing: 10) {
+            icon()
+            text().frame(maxWidth: .infinity, alignment: .leading)
+            trailing()
+        }
+        .padding(EdgeInsets(top: 9, leading: 12, bottom: 9, trailing: 10))
+        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(tint.opacity(0.08)))
+        .padding(.horizontal, 12)
+        .padding(.bottom, 8)
+        .accessibilityElement(children: .combine)
     }
 }
 
-/// General's automatic update setting, manual check, available updates,
-/// and recent update outcomes.
-struct PluginUpdateChecksSection: View {
+/// The Plugins panel's add menu also holds the less frequent update
+/// settings: the summary after updating and the recent updates.
+struct PluginUpdateMenuItems: View {
     @ObservedObject var updates: PluginUpdatesModel
-    let showLibrary: () -> Void
-
-    private let detail = localized("When on, Spinnet checks daily and applies accepted Plugin updates. Manual updates ask you to confirm.")
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .center, spacing: 16) {
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(localized("Update Plugins automatically")).font(.body.weight(.medium))
-                    Text(detail)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                Spacer(minLength: 12)
-                Toggle(localized("Update Plugins automatically"), isOn: $updates.checksAutomatically)
-                    .toggleStyle(.switch)
-                    .labelsHidden()
-                    .accessibilityLabel(localized("Update Plugins automatically"))
-                    .accessibilityHint(detail)
-            }
-            HStack(spacing: 8) {
-                Button(localized("Check Now"), action: updates.checkNow)
-                    .controlSize(.small)
-                    .disabled(updates.isCheckingAll || !updates.canCheckAll)
-                if updates.isCheckingAll {
-                    ProgressView().controlSize(.small)
-                    Text(localized("Checking for updates…"))
-                } else {
-                    Text(summary)
-                    if let label = updates.updateAllLabel {
-                        Button(localized("Show in Library"), action: showLibrary)
-                            .controlSize(.small)
-                        Button(label, action: updates.updateAll)
-                            .controlSize(.small)
-                    }
+        Toggle(localized("Show a summary after updating Plugins"), isOn: $updates.showsUpdateSummary)
+        if !updates.history.isEmpty {
+            Menu(localized("Recent Plugin Updates")) {
+                ForEach(updates.history) { record in
+                    Text(PluginUpdateHistoryRow.title(of: record))
                 }
             }
-            .font(.caption)
-            .foregroundStyle(.secondary)
-            if let failure = updates.runFailure, !updates.isCheckingAll {
-                Label(failure, systemImage: "exclamationmark.triangle.fill")
-                    .font(.caption)
-                    .foregroundStyle(.orange)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityLabel(failure)
-            }
-            Toggle(localized("Show a summary after updating Plugins"), isOn: $updates.showsUpdateSummary)
-                .toggleStyle(.checkbox)
-                .font(.caption)
-            if !updates.history.isEmpty {
-                PluginUpdateHistory(records: updates.history)
-            }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.vertical, 12)
-    }
-
-    private var summary: String {
-        guard updates.canCheckAll else { return localized("No installed Plugin declares an Update Source.") }
-        let available: String
-        switch updates.availableUpdateCount {
-        case 0: available = updates.lastCheck == nil ? localized("Not checked yet.") : localized("No Plugin updates available.")
-        case 1: available = localized("1 Plugin update available.")
-        case let count: available = localized("\(count) Plugin updates available.")
-        }
-        guard let last = updates.shownLastCheck else { return available }
-        let relative = last.formatted(.relative(presentation: .named).locale(HostLocalization.locale))
-        return HostLocalization.joiningSentences([available, localized("Last checked \(relative).")])
     }
 }
 
@@ -193,44 +215,21 @@ private struct PluginUpdateReviewRow: View {
     }
 }
 
-private struct PluginUpdateHistory: View {
-    let records: [PluginUpdatesModel.Record]
-
-    var body: some View {
-        DisclosureGroup(localized("Recent Plugin Updates")) {
-            VStack(alignment: .leading, spacing: 8) {
-                ForEach(records) { record in
-                    PluginUpdateHistoryRow(record: record)
-                }
-            }
-            .padding(.top, 6)
-        }
-    }
-}
-
-private struct PluginUpdateHistoryRow: View {
-    let record: PluginUpdatesModel.Record
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(title).fontWeight(.medium)
-            Text(record.date.formatted(.dateTime.year().month().day().hour().minute().locale(HostLocalization.locale)))
-                .foregroundStyle(.secondary)
-            if let failure = record.failure {
-                Text(failure).foregroundStyle(.orange)
-            }
-            if record.leftNewAccessUndecided {
-                Text(localized("Review new access in Plugin Settings")).foregroundStyle(.secondary)
-            }
-        }
-        .font(.caption)
-    }
-
-    private var title: String {
+/// A recent Plugin update as one line of the add menu's Recent Plugin
+/// Updates: what changed, when, and what went wrong or still needs review.
+private enum PluginUpdateHistoryRow {
+    static func title(of record: PluginUpdatesModel.Record) -> String {
+        let what: String
         if let to = record.toVersion {
             let from = record.fromVersion ?? localized("Unknown version")
-            return localized("\(record.pluginName) · \(from) → \(to)")
+            what = localized("\(record.pluginName) · \(from) → \(to)")
+        } else {
+            what = localized("\(record.pluginName) · Update check failed")
         }
-        return localized("\(record.pluginName) · Update check failed")
+        let when = record.date.formatted(.dateTime.month().day().hour().minute().locale(HostLocalization.locale))
+        var parts = [what, when]
+        if let failure = record.failure { parts.append(failure) }
+        if record.leftNewAccessUndecided { parts.append(localized("Review new access in Plugin Settings")) }
+        return parts.joined(separator: " · ")
     }
 }

@@ -98,9 +98,11 @@ final class MenuSizeSliderView: NSView {
         }
     }
 
+    // The Appearance board's layout: the track on top, a tick under it for
+    // each named size, the names under the ticks; 40 points in all.
     static let labelHeight: CGFloat = 18
-    static let sliderHeight: CGFloat = 20
-    private static let horizontalInset: CGFloat = 24
+    static let sliderHeight: CGFloat = 22
+    private static let horizontalInset: CGFloat = 0
 
     private let slider: TrackingSlider
     private let sizes = MenuAppearanceConfiguration.Size.allCases
@@ -163,9 +165,9 @@ final class MenuSizeSliderView: NSView {
         }
         slider.frame = NSRect(
             x: Self.horizontalInset,
-            y: Self.labelHeight,
+            y: 2,
             width: max(0, bounds.width - 2 * Self.horizontalInset),
-            height: max(Self.sliderHeight, bounds.height - Self.labelHeight)
+            height: 20
         )
         cacheNativeThumbTravel()
         needsDisplay = true
@@ -186,45 +188,26 @@ final class MenuSizeSliderView: NSView {
             let x = thumbTravel.lowerBound
                 + (thumbTravel.upperBound - thumbTravel.lowerBound)
                     * normalizedValue(for: size.percentage)
-            let tickColor = isActive
-                ? accentColor
-                : isApproaching
-                ? accentColor.withAlphaComponent(0.58)
-                : NSColor.separatorColor.withAlphaComponent(0.72)
-            tickColor.setFill()
-            NSBezierPath(
-                rect: NSRect(
-                    x: x - (isActive ? 1.25 : isApproaching ? 1 : 0.5),
-                    y: Self.labelHeight - (isActive ? 8 : isApproaching ? 7 : 5),
-                    width: isActive ? 2.5 : isApproaching ? 2 : 1,
-                    height: isActive ? 8 : isApproaching ? 7 : 5
-                )
-            ).fill()
+            // A 2 × 5 tick under the track, the accent at the chosen size.
+            (isActive ? accentColor : isApproaching ? accentColor.withAlphaComponent(0.58)
+                : HostStyle.dynamicNSColor(light: 0x162450, dark: 0xFFFFFF, lightAlpha: 0.32, darkAlpha: 0.32)).setFill()
+            NSBezierPath(roundedRect: NSRect(x: x - 1, y: 18, width: 2, height: 5), xRadius: 1, yRadius: 1).fill()
 
-            let font = NSFont.systemFont(
-                ofSize: NSFont.smallSystemFontSize,
-                weight: isActive ? .semibold : isApproaching ? .medium : .regular
-            )
-            let title = "\(localized(key: size.rawValue)) \(Int(size.percentage.rounded()))%"
+            let font = NSFont.systemFont(ofSize: 10.5, weight: isActive ? .semibold : .medium)
+            // Names only: the exact percentage is in the field beside it.
+            let title = localized(key: size.rawValue)
             let attributes: [NSAttributedString.Key: Any] = [
                 .font: font,
                 .foregroundColor: isActive
                     ? accentColor
                     : isApproaching
                     ? accentColor.withAlphaComponent(0.82)
-                    : NSColor.secondaryLabelColor
+                    : HostStyle.dynamicNSColor(light: 0x4A5060, dark: 0xA9AEBC)
             ]
             let titleSize = (title as NSString).size(withAttributes: attributes)
+            // Each name's centre sits on its tick.
             (title as NSString).draw(
-                in: NSRect(
-                    // Keep every title's optical center on its tick. The
-                    // inset slider frame leaves enough room for the endpoint
-                    // label without shifting it away from the thumb travel.
-                    x: x - titleSize.width / 2,
-                    y: 0,
-                    width: titleSize.width,
-                    height: Self.labelHeight
-                ),
+                in: NSRect(x: x - titleSize.width / 2, y: 25, width: titleSize.width, height: 13),
                 withAttributes: attributes
             )
         }

@@ -24,12 +24,35 @@ struct HubCap {
     }
 
     let fill: Fill
-    /// Same pixel size as the source icon, premultiplied RGBA, transparent everywhere except the subject.
+    /// Extracted foreground in the source icon's coordinates; for a fallback
+    /// that fills the cap, a crop of its body; or the whole body, cut out of
+    /// its rim, for one that shows the icon itself.
     let subject: CGImage
     /// The subject's opaque bounds (alpha > 0.1) in the unit square, origin top-left, y down.
     let subjectBounds: CGRect
-    /// True when extraction was not confident: the subject is the source icon and the fill is sampled at its edge.
+    /// True when the foreground could not be separated from the icon's background.
     let isFallback: Bool
+    /// Whether the drawing should scale the subject to the cap's diameter.
+    let fillsCap: Bool
+    /// Whether the subject is a rounded icon's whole body, which cannot be
+    /// split from its background, such as Finder's face: it is drawn whole
+    /// inside the cap, on the Hub's neutral fill, so nothing of it is cut.
+    let isWholeBody: Bool
+
+    /// How much of the cap's diameter a whole body spans: a squircle's
+    /// corners reach 0.61 of its side from the centre, so at 0.75 they stay
+    /// inside the circle.
+    static let wholeBodyScale: CGFloat = 0.75
+
+    init(fill: Fill, subject: CGImage, subjectBounds: CGRect, isFallback: Bool, fillsCap: Bool = false,
+         isWholeBody: Bool = false) {
+        self.fill = fill
+        self.subject = subject
+        self.subjectBounds = subjectBounds
+        self.isFallback = isFallback
+        self.fillsCap = fillsCap
+        self.isWholeBody = isWholeBody
+    }
 }
 
 enum HubCapExtractor {
@@ -41,16 +64,47 @@ enum HubCapExtractor {
         }
 
         let analysis = HubAnalysis(bitmap)
-        let samples = analysis.bandSamples(from: bitmap)
-        if analysis.isRoundedSquare,
-           let model = HubBackground.fit(to: samples),
-           let mask = analysis.subjectMask(in: bitmap, model: model, samples: samples),
-           let output = HubBitmap(icon, width: icon.width, height: icon.height, mask: mask),
-           let subject = output.context.makeImage() {
-            return HubCap(fill: model.fill(in: analysis), subject: subject,
-                          subjectBounds: output.alphaBounds(threshold: 25), isFallback: false)
+        if analysis.isRoundedSquare {
+            // A large foreground can dominate the usual band. A narrower band can recover
+            // a neutral plate or confirm the wider fit, but can also miss half a split body.
+            var wideModel: HubBackground?
+            for nearRim in [false, true] {
+                let samples = analysis.bandSamples(from: bitmap, nearRim: nearRim)
+                guard let model = HubBackground.fit(to: samples) else { continue }
+                if nearRim {
+                    guard model.isNeutral || wideModel?.isConsistent(with: model) == true else { continue }
+                } else {
+                    wideModel = model
+                }
+                guard let mask = analysis.subjectMask(in: bitmap, model: model, samples: samples, nearRim: nearRim),
+                      let output = HubBitmap(icon, width: icon.width, height: icon.height, mask: mask) else { continue }
+                if model.isPaleNeutral { output.clearPaleFringe(near: model.center) }
+                guard let subject = output.context.makeImage() else { continue }
+                return HubCap(fill: model.fill(in: analysis), subject: subject,
+                              subjectBounds: output.alphaBounds(threshold: 25), isFallback: false)
+            }
         }
 
+        if analysis.isRoundedSquare, analysis.bodyCrop(in: icon) != nil, let whole = analysis.bodyRect(in: icon),
+           let mask = analysis.bodyMask(),
+           let output = HubBitmap(icon, width: icon.width, height: icon.height, mask: mask),
+           let subject = output.context.makeImage()?.cropping(to: whole) {
+            // A rounded icon shows whole: cropping into its body cut faces.
+            return HubCap(fill: .solid(hubColor(analysis.medianBodyColor(in: bitmap))), subject: subject,
+                          subjectBounds: CGRect(x: 0, y: 0, width: 1, height: 1),
+                          isFallback: true, fillsCap: true, isWholeBody: true)
+        }
+        if let crop = analysis.bodyCrop(in: icon), let mask = analysis.bodyMask() {
+            let color = hubColor(analysis.medianBodyColor(in: bitmap))
+            if let output = HubBitmap(icon, width: icon.width, height: icon.height, mask: mask, fill: color),
+               let subject = output.context.makeImage()?.cropping(to: crop) {
+                return HubCap(fill: .solid(color), subject: subject,
+                              subjectBounds: CGRect(x: 0, y: 0, width: 1, height: 1),
+                              isFallback: true, fillsCap: true)
+            }
+        }
+
+        let samples = analysis.bandSamples(from: bitmap)
         let original = icon.width == size && icon.height == size
             ? bitmap : HubBitmap(icon, width: icon.width, height: icon.height) ?? bitmap
         return HubCap(fill: .solid(hubColor(analysis.medianEdgeColor(samples: samples, bitmap: bitmap))),
@@ -155,13 +209,17 @@ private struct HubBitmap {
                             count: context.bytesPerRow * context.height)
     }
 
-    init?(_ image: CGImage, width: Int, height: Int, mask: CGImage? = nil) {
+    init?(_ image: CGImage, width: Int, height: Int, mask: CGImage? = nil, fill: CGColor? = nil) {
         guard let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8,
                                       bytesPerRow: width * 4, space: hubColorSpace,
                                       bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
                                           | CGBitmapInfo.byteOrder32Big.rawValue) else { return nil }
         let rect = CGRect(x: 0, y: 0, width: width, height: height)
         context.interpolationQuality = .medium
+        if let fill {
+            context.setFillColor(fill)
+            context.fill(rect)
+        }
         if let mask { context.clip(to: rect, mask: mask) }
         context.draw(image, in: rect)
         self.context = context
@@ -180,6 +238,25 @@ private struct HubBitmap {
         let width = CGFloat(context.width), height = CGFloat(context.height)
         return CGRect(x: rect.minX / width, y: rect.minY / height,
                       width: rect.width / width, height: rect.height / height)
+    }
+
+    func clearPaleFringe(near background: SIMD3<Float>) {
+        // Upsampling the mask can give pale body pixels a little alpha just outside
+        // a high-contrast edge. Check those pixels at the source resolution.
+        let data = context.data!.assumingMemoryBound(to: UInt8.self)
+        for offset in Swift.stride(from: 0, to: context.bytesPerRow * context.height, by: 4) {
+            let alpha = data[offset + 3]
+            guard alpha > 0, alpha < 255 else { continue }
+            let opacity = Float(alpha) / 255
+            let rgb = SIMD3(Float(data[offset]), Float(data[offset + 1]), Float(data[offset + 2]))
+            let tolerance = 60 * opacity + 1.75 // Allow for rounding the three premultiplied channels.
+            if simd_length_squared(rgb - background * opacity) <= tolerance * tolerance {
+                data[offset] = 0
+                data[offset + 1] = 0
+                data[offset + 2] = 0
+                data[offset + 3] = 0
+            }
+        }
     }
 }
 
@@ -209,6 +286,8 @@ private struct HubAnalysis {
     static let size = 256
     private static let stride = size + 2
     private static let cellCount = stride * stride
+    // Clear 3% of the source at the body edge, plus two analysis pixels for resampling.
+    private static let rimDepth = UInt16(ceil(0.03 * Double(size * 3))) + 6
     private static let bandStart = UInt16(ceil(0.06 * Double(size * 3)))
     private static let bandEnd = UInt16(floor(0.12 * Double(size * 3)))
     private static let cross = [-stride, -1, 1, stride]
@@ -256,11 +335,50 @@ private struct HubAnalysis {
     }
 
     var isRoundedSquare: Bool {
+        bodyCount * 100 <= Self.size * Self.size * 97 && hasBody
+    }
+
+    private var hasBody: Bool {
         let extent = bodyBounds.width * bodyBounds.height
-        return bodyCount * 100 <= Self.size * Self.size * 97
-            && CGFloat(bodyCount) > 0.82 * extent
+        return CGFloat(bodyCount) > 0.82 * extent
             && min(bodyBounds.width, bodyBounds.height) >= 0.9 * max(bodyBounds.width, bodyBounds.height)
             && depth[(Self.size / 2 + 1) * Self.stride + Self.size / 2 + 1] > Self.bandEnd
+    }
+
+    func bodyCrop(in icon: CGImage) -> CGRect? {
+        guard hasBody else { return nil }
+        let x = Int(bodyBounds.midX), y = Int(bodyBounds.midY)
+        let centerDepth = depth[(y + 1) * Self.stride + x + 1]
+        // The 3–4 chamfer distance is at most sqrt(10) times the Euclidean
+        // distance. Leave room for the rim cut and high-quality interpolation.
+        let radius = floor((Double(centerDepth) - Double(Self.rimDepth)) / sqrt(10)) - 2
+        guard radius > 0 else { return nil }
+        let scaleX = CGFloat(icon.width) / CGFloat(Self.size)
+        let scaleY = CGFloat(icon.height) / CGFloat(Self.size)
+        return CGRect(x: (CGFloat(x) + 0.5 - radius) * scaleX,
+                      y: (CGFloat(y) + 0.5 - radius) * scaleY,
+                      width: 2 * radius * scaleX, height: 2 * radius * scaleY)
+    }
+
+    /// The whole body's bounds in the icon's pixels, made square about its
+    /// centre.
+    func bodyRect(in icon: CGImage) -> CGRect? {
+        guard hasBody else { return nil }
+        let scaleX = CGFloat(icon.width) / CGFloat(Self.size)
+        let scaleY = CGFloat(icon.height) / CGFloat(Self.size)
+        let side = max(bodyBounds.width * scaleX, bodyBounds.height * scaleY)
+        return CGRect(x: bodyBounds.midX * scaleX - side / 2, y: bodyBounds.midY * scaleY - side / 2,
+                      width: side, height: side).integral
+    }
+
+    func bodyMask() -> CGImage? {
+        var alpha = [UInt8](repeating: 0, count: Self.size * Self.size)
+        for y in 0..<Self.size {
+            for x in 0..<Self.size where depth[(y + 1) * Self.stride + x + 1] > Self.rimDepth {
+                alpha[y * Self.size + x] = 255
+            }
+        }
+        return Self.maskImage(alpha)
     }
 
     private func color(at offset: Int, in pixels: UnsafeBufferPointer<UInt8>) -> SIMD3<Float> {
@@ -268,19 +386,39 @@ private struct HubAnalysis {
         return SIMD3(Float(pixels[offset]), Float(pixels[offset + 1]), Float(pixels[offset + 2])) * scale
     }
 
-    func bandSamples(from bitmap: HubBitmap) -> [HubBandSample] {
+    private static func samplingBand(nearRim: Bool) -> ClosedRange<UInt16> {
+        nearRim ? (rimDepth + 1)...bandStart : bandStart...bandEnd
+    }
+
+    func bandSamples(from bitmap: HubBitmap, nearRim: Bool = false) -> [HubBandSample] {
         let pixels = bitmap.pixels
         let size = Self.size, stride = Self.stride
+        let band = Self.samplingBand(nearRim: nearRim)
         var samples: [HubBandSample] = []
         for y in Swift.stride(from: 0, to: size, by: 2) {
             for x in Swift.stride(from: 0, to: size, by: 2) {
                 let distance = depth[(y + 1) * stride + x + 1]
-                guard (Self.bandStart...Self.bandEnd).contains(distance) else { continue }
+                guard band.contains(distance) else { continue }
                 samples.append(HubBandSample(x: Self.coordinate(x), y: Self.coordinate(y),
                                              rgb: color(at: (y * size + x) * 4, in: pixels)))
             }
         }
         return samples
+    }
+
+    func medianBodyColor(in bitmap: HubBitmap) -> SIMD3<Float> {
+        var red = HubHistogram(), green = HubHistogram(), blue = HubHistogram()
+        let pixels = bitmap.pixels
+        for y in Swift.stride(from: 0, to: Self.size, by: 2) {
+            for x in Swift.stride(from: 0, to: Self.size, by: 2)
+                where depth[(y + 1) * Self.stride + x + 1] > Self.rimDepth {
+                let rgb = color(at: (y * Self.size + x) * 4, in: pixels)
+                red.add(rgb.x)
+                green.add(rgb.y)
+                blue.add(rgb.z)
+            }
+        }
+        return SIMD3(red.percentile(0.5), green.percentile(0.5), blue.percentile(0.5))
     }
 
     func medianEdgeColor(samples: [HubBandSample], bitmap: HubBitmap) -> SIMD3<Float> {
@@ -308,20 +446,24 @@ private struct HubAnalysis {
         return SIMD3(red.percentile(0.5), green.percentile(0.5), blue.percentile(0.5))
     }
 
-    func subjectMask(in bitmap: HubBitmap, model: HubBackground, samples: [HubBandSample]) -> CGImage? {
+    func subjectMask(in bitmap: HubBitmap, model: HubBackground, samples: [HubBandSample], nearRim: Bool) -> CGImage? {
         let residuals = model.residuals(in: samples)
         let median = residuals.percentile(0.5)
-        guard median < 18, residuals.percentile(0.75) < 36 else { return nil }
-        // Upper-tail variation includes blueprint lines and shadows. Limit its influence
-        // when part of the subject itself crosses the sampling band.
-        let midpoint = min(40, max(6, median + 5 * residuals.spread(around: median),
-                                   1.35 * residuals.percentile(0.95)))
+        // A fit to the narrower band needs stronger agreement because it sees less of the body.
+        guard median < (nearRim ? 10 : 18), residuals.percentile(0.75) < 36 else { return nil }
+        // Limit the influence of foreground that crosses the sampling band.
+        // Pale neutral bodies can carry a much stronger cast shadow than their color variation.
+        let midpoint = max(model.isPaleNeutral ? 75 : 6,
+                           min(40, max(median + 5 * residuals.spread(around: median),
+                                       1.35 * residuals.percentile(0.95))))
         let low = 0.8 * midpoint, high = 1.2 * midpoint
         let size = Self.size, stride = Self.stride, cellCount = Self.cellCount
+        let band = Self.samplingBand(nearRim: nearRim)
         let pixels = bitmap.pixels
         var labels = [UInt8](repeating: 0, count: cellCount)
         var alpha = [UInt8](repeating: 0, count: cellCount)
         var queue: [Int] = []
+        var interiorCount = 0
         queue.reserveCapacity(bodyCount)
 
         for y in 0..<size {
@@ -329,13 +471,14 @@ private struct HubAnalysis {
             for x in 0..<size {
                 let i = (y + 1) * stride + x + 1
                 let distance = depth[i]
-                guard distance > 0 else { continue }
+                guard distance > Self.rimDepth else { continue }
+                interiorCount += 1
                 let expected = rowColor + model.dx * Self.coordinate(x)
                 let residual = simd_length(color(at: (y * size + x) * 4, in: pixels) - clampedRGB(expected))
                 if residual < high {
                     let t = max(0, (residual - low) / (high - low))
                     alpha[i] = UInt8((255 * t * t * (3 - 2 * t)).rounded())
-                    if (Self.bandStart...Self.bandEnd).contains(distance) {
+                    if band.contains(distance) {
                         labels[i] = 2
                         queue.append(i)
                     } else {
@@ -349,7 +492,7 @@ private struct HubAnalysis {
 
         // Only pixels reached from the band can fade into the background.
         Self.flood(&queue, labels: &labels, from: 1, to: 2, neighbors: Self.cross)
-        for i in 0..<cellCount where depth[i] > 0 {
+        for i in 0..<cellCount where depth[i] > Self.rimDepth {
             if labels[i] != 2 { alpha[i] = 255 }
             labels[i] = alpha[i] > 127 ? 1 : 0
         }
@@ -364,7 +507,7 @@ private struct HubAnalysis {
             subjectCount += queue.count
             for cell in queue { labels[cell] = 3 }
         }
-        guard subjectCount * 100 <= bodyCount * 92 else { return nil }
+        guard subjectCount * 100 <= interiorCount * 92 else { return nil }
 
         var bounds = HubPixelBounds()
         var mask = [UInt8](repeating: 0, count: size * size)
@@ -382,8 +525,13 @@ private struct HubAnalysis {
         }
 
         // Thin glyphs can have little opaque coverage while occupying a substantial footprint.
-        guard bounds.rect.width * bounds.rect.height >= 0.04 * CGFloat(bodyCount),
-              let provider = CGDataProvider(data: Data(mask) as CFData) else { return nil }
+        guard bounds.rect.width * bounds.rect.height >= 0.04 * CGFloat(bodyCount) else { return nil }
+        return Self.maskImage(mask)
+    }
+
+    private static func maskImage(_ alpha: [UInt8]) -> CGImage? {
+        let size = Self.size
+        guard let provider = CGDataProvider(data: Data(alpha) as CFData) else { return nil }
         return CGImage(width: size, height: size, bitsPerComponent: 8, bitsPerPixel: 8, bytesPerRow: size,
                        space: CGColorSpaceCreateDeviceGray(), bitmapInfo: [],
                        provider: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent)
@@ -471,6 +619,15 @@ private struct HubBackground {
     let center: SIMD3<Float>
     let dx: SIMD3<Float>
     let dy: SIMD3<Float>
+
+    var isNeutral: Bool { center.max() - center.min() < 16 }
+    var isPaleNeutral: Bool { isNeutral && center.min() > 220 }
+
+    func isConsistent(with other: Self) -> Bool {
+        simd_distance(center, other.center) < 35
+            && simd_distance(dx, other.dx) < 60
+            && simd_distance(dy, other.dy) < 60
+    }
 
     static func fit(to samples: [HubBandSample]) -> Self? {
         guard var model = leastSquares(samples, around: nil, cutoff: 0) else { return nil }

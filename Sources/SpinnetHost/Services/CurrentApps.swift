@@ -388,16 +388,22 @@ extension DesktopRunningApps.Environment {
 final class HostConfirmationPanel: HostConfirming {
     private var shown: [UUID: ConfirmationNSPanel] = [:]
     private let keyWindow: () -> NSWindow?
+    /// Names the Plugin that asked, with its Plugin Icon; the Plugin
+    /// supplies neither the wording nor the look of the sheet.
+    private let requester: (PluginID) -> HostConfirmationRequester?
 
-    init(keyWindow: @escaping () -> NSWindow? = { NSApp.keyWindow }) {
+    init(keyWindow: @escaping () -> NSWindow? = { NSApp.keyWindow },
+         requester: @escaping (PluginID) -> HostConfirmationRequester? = { _ in nil }) {
         self.keyWindow = keyWindow
+        self.requester = requester
     }
 
     func confirm(_ confirmation: HostConfirmation, for action: ActionConfiguration,
                  answer: @escaping (HostConfirmationAnswer) -> Void) -> () -> Void {
         let origin = keyWindow().flatMap { $0.isVisible ? $0 : nil }
+        let requester = requester(action.pluginID)
         if let pluginView = origin as? PluginViewNSPanel {
-            return pluginView.presentConfirmation(confirmation, answer: answer)
+            return pluginView.presentConfirmation(confirmation, requester: requester, answer: answer)
         }
         let panel = ConfirmationNSPanel(contentRect: NSRect(x: 0, y: 0, width: 340, height: 140),
                                         styleMask: [.titled, .fullSizeContentView, .nonactivatingPanel],
@@ -412,11 +418,14 @@ final class HostConfirmationPanel: HostConfirming {
         let width = min(confirmation.details == nil ? 340 : 620, max(240, visible.width - 32))
         let height = min(640, max(240, visible.height - 32))
         let hosting = NSHostingController(rootView: HostConfirmationContent(confirmation: confirmation,
-            contentWidth: width, maximumHeight: height, respond: respond))
+            requester: requester, contentWidth: width, maximumHeight: height, respond: respond)
+            .background(HostGlassBackground(glass: .sheet, cornerRadius: 0).ignoresSafeArea()))
         hosting.sizingOptions = [.preferredContentSize]
         panel.contentViewController = hosting
         panel.titleVisibility = .hidden
         panel.titlebarAppearsTransparent = true
+        panel.isOpaque = false
+        panel.backgroundColor = .clear
         panel.level = .floating
         panel.isFloatingPanel = true
         panel.hidesOnDeactivate = false
@@ -476,35 +485,51 @@ final class ConfirmationNSPanel: HostPanel {
     override func cancelOperation(_ sender: Any?) { onCancel?() }
 }
 
+/// Who asked for a Host Confirmation, as the Host names it.
+struct HostConfirmationRequester: Equatable {
+    let name: String
+    let icon: MenuItemIcon
+}
+
 struct HostConfirmationOverlay: View {
     let confirmation: HostConfirmation
+    var requester: HostConfirmationRequester?
     let respond: (HostConfirmationAnswer) -> Void
 
     var body: some View {
         GeometryReader { geometry in
-            let width = min(620, geometry.size.width)
+            let width = min(confirmation.details == nil ? 372 : 620, geometry.size.width - 24)
             let height = max(240, geometry.size.height - 24)
             ZStack {
-                Color.black.opacity(0.35).accessibilityHidden(true)
-                HostConfirmationContent(confirmation: confirmation, contentWidth: width,
+                Color.black.opacity(0.3).accessibilityHidden(true)
+                HostConfirmationContent(confirmation: confirmation, requester: requester, contentWidth: width,
                                         maximumHeight: height, embedded: true, respond: respond)
-                .background(Color(nsColor: .windowBackgroundColor), in: RoundedRectangle(cornerRadius: 12))
-                .padding(.vertical, 12)
+                    .hostGlass(.sheet)
+                    .padding(.vertical, 12)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
     }
 }
 
+/// The Host's own sheet for an operation that needs confirmation (#138): a
+/// provenance line with the shield ("Spinnet asks", then who requested), a
+/// title in Host wording, the target the Host resolved, one sentence of
+/// consequence and two capsule buttons. Cancel is on the left and is the
+/// default: Return and Escape decline, only a click confirms
+/// (`PluginAPI/reference/host-operations.md`). Red only when the operation
+/// cannot be undone.
 private struct HostConfirmationContent: View {
     let confirmation: HostConfirmation
+    var requester: HostConfirmationRequester?
     let contentWidth: CGFloat
     let maximumHeight: CGFloat
     var embedded = false
     let respond: (HostConfirmationAnswer) -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 14) {
+            provenance
             if embedded {
                 // Keep the buttons reachable in a short panel while the
                 // disclosure scrolls above them.
@@ -515,37 +540,64 @@ private struct HostConfirmationContent: View {
             } else {
                 disclosure
             }
-            HStack {
-                Spacer()
+            HStack(spacing: 10) {
                 if embedded {
                     EmbeddedConfirmationButton(title: localized("Cancel"), isDefault: true) { respond(.declined) }
+                        .frame(maxWidth: .infinity)
                     EmbeddedConfirmationButton(title: confirmation.localizedConfirmTitle,
                                                isDestructive: confirmation.isDestructive) { respond(.confirmed) }
+                        .frame(maxWidth: .infinity)
                 } else {
                     Button(localized("Cancel")) { respond(.declined) }
+                        .buttonStyle(HostCapsuleButtonStyle(role: .accent, height: 32, fillsWidth: true))
                         .keyboardShortcut(.defaultAction)
                     Button(confirmation.localizedConfirmTitle, role: confirmation.isDestructive ? .destructive : nil) {
                         respond(.confirmed)
                     }
+                    .buttonStyle(HostCapsuleButtonStyle(role: confirmation.isDestructive ? .destructive : .quiet,
+                                                        height: 32, fillsWidth: true))
                 }
             }
         }
-        .padding(16)
-        .frame(width: contentWidth - 32)
+        .padding(.horizontal, 24)
+        .padding(.vertical, 22)
+        .frame(width: contentWidth)
+    }
+
+    private var provenance: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "checkmark.shield.fill")
+                .foregroundStyle(.secondary)
+                .accessibilityHidden(true)
+            Text(localized("Spinnet asks")).font(.system(size: 12, weight: .semibold))
+            if let requester {
+                Text("·").foregroundStyle(.secondary) // Not localized: a separator
+                Text(localized("Requested by")).foregroundStyle(.secondary)
+                MenuItemIconImage(icon: requester.icon, side: 18)
+                    .foregroundStyle(Color.accentColor)
+                    .accessibilityHidden(true)
+                Text(requester.name).foregroundStyle(.secondary)
+            }
+        }
+        .font(HostStyle.Font.secondary)
+        .accessibilityElement(children: .combine)
     }
 
     private var disclosure: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text(confirmation.localizedTitle).font(.headline)
-            ScrollView {
-                Text(confirmation.localizedMessage).font(.callout).frame(maxWidth: .infinity, alignment: .leading)
-                    .fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
-            }
-            .frame(height: min(confirmation.details == nil ? maximumHeight - 140 : 100,
-                               max(44, CGFloat(confirmation.localizedMessage.count / 40 + 1) * 18)))
+        VStack(alignment: .leading, spacing: 12) {
+            Text(confirmation.localizedTitle)
+                .font(HostStyle.Font.sheetTitle)
+                .fixedSize(horizontal: false, vertical: true)
             if let details = confirmation.details {
                 HostConfirmationDetailsContent(details: details, height: max(100, maximumHeight - 270))
             }
+            ScrollView {
+                Text(confirmation.localizedMessage).font(HostStyle.Font.body)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
+            }
+            .frame(height: min(confirmation.details == nil ? maximumHeight - 160 : 100,
+                               max(36, CGFloat(confirmation.localizedMessage.count / 46 + 1) * 19)))
         }
     }
 }
@@ -562,6 +614,8 @@ private struct EmbeddedConfirmationButton: NSViewRepresentable {
 
     func makeNSView(context: Context) -> NSButton {
         let button = KeyButton(title: title, target: context.coordinator, action: #selector(Coordinator.press))
+        button.bezelStyle = .push
+        button.controlSize = .large
         button.hasDestructiveAction = isDestructive
         if isDefault { button.keyEquivalent = "\r" }
         return button

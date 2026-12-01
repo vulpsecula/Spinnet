@@ -54,16 +54,16 @@ final class MenuAppearanceModelTests: XCTestCase {
 
     func testUndoAndRedoReportTheChangeOnce() {
         let model = MenuAppearanceModel(defaults: defaults)
-        model.accent = MenuAppearanceConfiguration.Accent.green.rawValue
+        model.fontWeight = MenuAppearanceConfiguration.MenuFontWeight.bold.rawValue
         var reported: [MenuAppearanceConfiguration] = []
         model.onChange = { reported.append($0) }
 
         model.undo()
-        XCTAssertEqual(reported.count, 1, "Restoring five values is one edit, not five")
+        XCTAssertEqual(reported.count, 1, "Restoring four values is one edit, not four")
 
         model.redo()
         XCTAssertEqual(reported.count, 2)
-        XCTAssertEqual(reported.last?.accent, MenuAppearanceConfiguration.Accent.green.rawValue)
+        XCTAssertEqual(reported.last?.fontWeight, MenuAppearanceConfiguration.MenuFontWeight.bold.rawValue)
     }
 
     /// A slider drag emits a continuous stream of sizes. The whole drag has to
@@ -108,7 +108,7 @@ final class MenuAppearanceModelTests: XCTestCase {
     func testResetReturnsToTheDefaultsAndStaysUndoable() {
         let model = MenuAppearanceModel(defaults: defaults)
         model.theme = MenuAppearanceConfiguration.Theme.dark.rawValue
-        model.accent = MenuAppearanceConfiguration.Accent.pink.rawValue
+        model.menuSize = MenuAppearanceConfiguration.Size.large.rawValue
         let edited = model.configuration
 
         model.reset()
@@ -121,10 +121,10 @@ final class MenuAppearanceModelTests: XCTestCase {
     func testANewModelReadsTheValuesTheLastOnePersisted() {
         let first = MenuAppearanceModel(defaults: defaults)
         first.font = first.font
-        first.accent = MenuAppearanceConfiguration.Accent.orange.rawValue
+        first.theme = MenuAppearanceConfiguration.Theme.dark.rawValue
 
         let second = MenuAppearanceModel(defaults: defaults)
-        XCTAssertEqual(second.accent, MenuAppearanceConfiguration.Accent.orange.rawValue)
+        XCTAssertEqual(second.theme, MenuAppearanceConfiguration.Theme.dark.rawValue)
         XCTAssertFalse(second.canUndo, "History does not survive a restart")
     }
 }

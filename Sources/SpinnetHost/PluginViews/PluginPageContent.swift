@@ -20,10 +20,45 @@ struct PluginPageContent: View {
     static let maximumScrollingHeight: CGFloat = 460
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            PageHeader(model: model)
+        VStack(alignment: .leading, spacing: 0) {
+            PluginFrameTitleBar(
+                title: model.title, subtitle: model.page.subtitle, isPinned: model.isPinned,
+                togglePin: { model.isPinned.toggle() }, close: { model.close() },
+                isBusy: model.isBusy,
+                operationBusy: model.isPerformingOperation ? (model.operationProgress ?? PluginViewModel.operationBusyLabel) : nil
+            )
+            VStack(alignment: .leading, spacing: 12) { pageBody }
+                // 14 inside, not the canvas's 16: the published page width
+                // for items (`PageSizing.defaultItemsWidth`, 412) is 440 less 28.
+                .padding(.horizontal, 14)
+                .padding(.top, 6)
+                .padding(.bottom, 14)
+            if let line = model.insertionTargetLine { PluginFrameTargetLine(line: line) }
+        }
+        .background(Self.measuring { totalHeight = $0 })
+        .preference(key: PluginPanelMinimumHeightKey.self, value: minimumHeight)
+        .frame(minWidth: PluginViewPanelWindow.width, maxWidth: fills ? .infinity : PluginViewPanelWindow.width,
+               maxHeight: fills ? .infinity : nil, alignment: .topLeading)
+        .overlay(alignment: .bottom) { PluginFrameToast(text: model.toast) }
+        .animation(HostMotion.settle.animation, value: model.toast)
+        .environment(\.openURL, OpenURLAction { url in
+            model.open(url)
+            return .handled
+        })
+        .onChange(of: model.toast) { toast in
+            guard let toast else { return }
+            Self.announce(toast)
+        }
+        .onChange(of: model.error?.message) { message in
+            guard let message else { return }
+            Self.announce(message)
+        }
+    }
+
+    @ViewBuilder
+    private var pageBody: some View {
             if let progress = model.operationProgress {
-                Text(progress).font(.callout).foregroundStyle(.secondary)
+                Text(progress).font(HostStyle.Font.secondary).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
             if let error = model.error { errorBox(error) }
@@ -60,26 +95,6 @@ struct PluginPageContent: View {
                 .background(Self.measuring { scrollingHeight = $0 })
                 .onPreferenceChange(PageHeightKey.self) { pageHeight = $0 }
             }
-            if let line = model.insertionTargetLine { targetLine(line) }
-        }
-        .padding(14)
-        .background(Self.measuring { totalHeight = $0 })
-        .preference(key: PluginPanelMinimumHeightKey.self, value: minimumHeight)
-        .frame(minWidth: PluginViewPanelWindow.width, maxWidth: fills ? .infinity : PluginViewPanelWindow.width,
-               maxHeight: fills ? .infinity : nil, alignment: .topLeading)
-        .overlay(alignment: .bottom) { toast }
-        .environment(\.openURL, OpenURLAction { url in
-            model.open(url)
-            return .handled
-        })
-        .onChange(of: model.toast) { toast in
-            guard let toast else { return }
-            Self.announce(toast)
-        }
-        .onChange(of: model.error?.message) { message in
-            guard let message else { return }
-            Self.announce(message)
-        }
     }
 
     /// Everything outside the scrolling region, and the least of that
@@ -118,100 +133,14 @@ struct PluginPageContent: View {
     }
 
     private func errorBox(_ error: ActionFailure) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Label(error.message, systemImage: "exclamationmark.triangle")
-                .font(.caption)
-                .foregroundStyle(.orange)
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityLabel(error.message)
-            if let route = model.repairRoute {
-                HStack(spacing: 8) {
-                    Text(route.guidance).font(.caption).foregroundStyle(.secondary)
-                    Button(route.title) { model.repair() }
-                        .controlSize(.small)
-                        .accessibilityLabel(route.title)
-                }
-            }
-        }
-        .padding(8)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(.orange.opacity(0.08), in: RoundedRectangle(cornerRadius: 6))
-    }
-
-    /// The Host's line naming where text goes: not a button, not a Tab stop,
-    /// read by VoiceOver as text. The Plugin never learns the name.
-    private func targetLine(_ line: String) -> some View {
-        Label(line, systemImage: "character.cursor.ibeam")
-            .font(.caption)
-            .foregroundStyle(.secondary)
-            .lineLimit(1)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(line)
-            .accessibilityAddTraits(.isStaticText)
-    }
-
-    @ViewBuilder
-    private var toast: some View {
-        if let toast = model.toast {
-            Text(toast)
-                .font(.callout.weight(.medium))
-                .padding(.horizontal, 12)
-                .padding(.vertical, 6)
-                .background(.regularMaterial, in: Capsule())
-                .shadow(radius: 2)
-                .padding(.bottom, 8)
-                .accessibilityLabel(toast)
-                .transition(.opacity)
-        }
+        PluginFrameErrorBanner(message: error.message, guidance: model.repairRoute?.guidance,
+                               repairTitle: model.repairRoute?.title, repair: { model.repair() })
     }
 }
 
 private struct PageHeightKey: PreferenceKey {
     static var defaultValue: CGFloat = 0
     static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
-}
-
-/// The Host's header: the page's title, the busy states, Pin and Close.
-private struct PageHeader: View {
-    @ObservedObject var model: PluginPageModel
-
-    var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(model.title)
-                    .font(.headline)
-                    .accessibilityAddTraits(.isHeader)
-                if let subtitle = model.page.subtitle, !subtitle.isEmpty {
-                    Text(subtitle).font(.caption).foregroundStyle(.secondary)
-                }
-            }
-            Spacer(minLength: 8)
-            if model.isBusy {
-                ProgressView().controlSize(.small).accessibilityLabel(PluginViewModel.busyLabel)
-            }
-            if model.isPerformingOperation {
-                ProgressView()
-                    .controlSize(.small)
-                    .tint(.secondary)
-                    .help(model.operationProgress ?? PluginViewModel.operationBusyLabel)
-                    .accessibilityLabel(model.operationProgress ?? PluginViewModel.operationBusyLabel)
-            }
-            Button { model.isPinned.toggle() } label: {
-                Image(systemName: model.isPinned ? "pin.fill" : "pin")
-                    .rotationEffect(.degrees(45))
-                    .foregroundStyle(model.isPinned ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
-            }
-            .buttonStyle(.borderless)
-            .help(model.isPinned ? localized("Unpin") : localized("Keep this view open"))
-            .accessibilityLabel(PluginViewModel.pinLabel(model.isPinned))
-            Button { model.close() } label: {
-                Image(systemName: "xmark").foregroundStyle(.secondary)
-            }
-            .buttonStyle(.borderless)
-            .help(localized("Close (Esc)"))
-            .accessibilityLabel(PluginViewModel.closeLabel)
-        }
-    }
 }
 
 /// One component that is not the collection.
@@ -300,15 +229,14 @@ struct PageComponentView: View {
             PluginViewFlowLayout(spacing: 6) {
                 ForEach(Array(actions.enumerated()), id: \.offset) { _, action in
                     Button { model.choose(action) } label: {
-                        if let target = model.insertionTargetLabel(of: action) {
-                            HStack(spacing: 4) {
-                                Text(action.title)
+                        HStack(spacing: 6) {
+                            Text(action.title)
+                            if let target = model.insertionTargetLabel(of: action) {
                                 Text(target).foregroundStyle(.secondary)
                             }
-                        } else {
-                            Text(action.title)
                         }
                     }
+                    .pluginActionButton()
                     .accessibilityLabel(model.insertionTargetLabel(of: action).map { "\(action.title), \($0)" } ?? action.title)
                 }
             }
@@ -351,19 +279,9 @@ private struct PageFieldBox<Field: View>: View {
                     .accessibilityHidden(true)
             }
         }
-        .padding(.horizontal, 8)
-        .padding(.vertical, 6)
-        .background {
-            let shape = RoundedRectangle(cornerRadius: 7, style: .continuous)
-            let tint = accent?.color
-            shape
-                .fill(tint.map { $0.opacity(focused ? 0.12 : 0.07) } ?? Color(nsColor: .textBackgroundColor))
-                .overlay {
-                    shape.strokeBorder(tint.map { $0.opacity(focused ? 0.78 : 0.42) }
-                                           ?? (focused ? Color.secondary.opacity(0.7) : Color(nsColor: .separatorColor)),
-                                       lineWidth: focused ? 1.5 : 1)
-                }
-        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 7)
+        .background { PluginFieldBox(accent: accent, focused: focused) }
         .frame(maxWidth: .infinity)
     }
 }

@@ -1,6 +1,10 @@
 import SwiftUI
 import SpinnetCore
 
+/// The Plugin Library beside the Menu stage (#146, redrawn to Zeke's
+/// Plugin Library designs): Library holds the installed Plugins, each
+/// dragged onto the Menu as its Preset, with their updates; Marketplace
+/// lists the Plugins published in a repository, to install.
 struct MenuEditorView: View {
     let editor: HostConfigurationEditor
     /// The App whose App Overrides are edited, or nil for the default Menu.
@@ -12,7 +16,6 @@ struct MenuEditorView: View {
     var libraryFilters: [LibraryFilter] = [.all]
     let onPresetPlacement: (String, Int) -> Bool
     var onInstallPlugin: () -> Void = {}
-    var onBrowsePlugins: () -> Void = {}
     var pluginSource: (PluginID) -> PluginInstallationSource = { _ in .unknown }
     var onPluginSettings: (PluginID) -> Void = { _ in }
     var onRemovePlugin: (MenuItemPreset) -> Void = { _ in }
@@ -20,9 +23,27 @@ struct MenuEditorView: View {
     var onRemoveRefusedPlugin: (RefusedPlugin) -> Void = { _ in }
     /// Check for Update and Update for Plugins with an Update Source.
     var pluginUpdates: PluginUpdatesModel?
+    /// The published Plugins Marketplace lists.
+    var repositories: PluginRepositoryModel?
+    /// Library or Marketplace, kept by the Settings model so it survives a
+    /// page change.
+    @Binding var tab: Tab
 
     @State private var searchText = ""
     @State private var libraryFilter: LibraryFilter = .all
+    @State private var libraryList: LibraryList = .installed
+    @State private var marketplaceFilter: MarketplaceFilter = .all
+    @State private var marketplaceSort: MarketplaceSort = .newest
+    @State private var addsRepository = false
+    @FocusState private var searchFocused: Bool
+
+    enum Tab: Hashable { case library, marketplace }
+    enum LibraryList: Hashable { case installed, updates }
+    enum MarketplaceFilter: Hashable, CaseIterable { case all, notInstalled, installed }
+    enum MarketplaceSort: Hashable { case newest, name }
+
+    /// The panel's width beside the Menu stage.
+    static let width: CGFloat = 452
 
     static func libraryPresetDragProvider(for pluginID: String) -> NSItemProvider {
         NSItemProvider(object: NSString(string: pluginID))
@@ -44,300 +65,402 @@ struct MenuEditorView: View {
     }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 22) {
-                pageHeader(
-                    title: localized("Menu"),
-                    description: localized("Choose what each Slot contains.")
-                )
+        VStack(alignment: .leading, spacing: 0) {
+            Text(localized("Plugin Library"))
+                .font(.system(size: 21, weight: .bold))
+                .tracking(-0.3)
+                .foregroundStyle(HostStyle.Chrome.label)
+                .accessibilityAddTraits(.isHeader)
+                .padding(.top, 18)
+            tabs.padding(.top, 12)
+            searchRow.padding(.top, 12)
+            chips.padding(.top, 10)
+            switch tab {
+            case .library: libraryContent
+            case .marketplace: marketplaceContent
+            }
+        }
+        .padding(.horizontal, 16)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background {
+            // ⌘K reaches the search field from anywhere on the page.
+            Button(localized("Search")) { searchFocused = true }
+                .keyboardShortcut("k", modifiers: .command)
+                .opacity(0)
+                .accessibilityHidden(true)
+        }
+        .sheet(isPresented: $addsRepository) {
+            if let repositories { AddRepositorySheet(repositories: repositories) }
+        }
+        .sheet(item: Binding(
+            get: { repositories?.isPresented == false ? repositories?.pendingReview : nil },
+            set: { if $0 == nil { repositories?.cancelReview() } }
+        )) { installation in
+            PluginInstallSheet(installation: installation, onCancel: { repositories?.cancelReview() },
+                               onInstall: { repositories?.confirmReview() })
+        }
+        .onChange(of: tab) { _ in searchText = "" }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(localized("Plugin Library"))
+    }
 
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(localized("Library")).font(.title2.weight(.semibold))
-                    Text(localized("Drag a Menu Item Preset to a Slot. Focus an empty Slot to add it with the keyboard-accessible button."))
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                }
+    // MARK: Header
 
-                TextField(localized("Search Presets and Commands"), text: $searchText)
-                    .textFieldStyle(.roundedBorder)
-                    .accessibilityLabel(localized("Search Library"))
-                HStack(spacing: 12) {
-                    Button(localized("Browse Plugins…"), action: onBrowsePlugins)
-                    Button(localized("Install or Update Plugin…"), action: onInstallPlugin)
-                    if let pluginUpdates {
-                        CheckAllPluginUpdatesButton(updates: pluginUpdates)
+    private var tabs: some View {
+        HStack(spacing: 0) {
+            tabButton(.library, title: localized("Library"))
+            tabButton(.marketplace, title: localized("Marketplace"))
+        }
+        .padding(3)
+        .frame(height: 34)
+        .background(Capsule().fill(HostStyle.Chrome.well(0.07)))
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(localized("Library or Marketplace"))
+    }
+
+    private func tabButton(_ value: Tab, title: String) -> some View {
+        let isSelected = tab == value
+        return Button { withAnimation(HostMotion.settle.animation) { tab = value } } label: {
+            Text(title)
+                .font(.system(size: 13, weight: isSelected ? .semibold : .medium))
+                .foregroundStyle(isSelected ? HostStyle.Chrome.label : HostStyle.Chrome.secondary)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background {
+                    if isSelected {
+                        Capsule().fill(HostStyle.Chrome.glass(1))
+                            .shadow(color: HostStyle.Chrome.shadow.opacity(0.14), radius: 2, y: 1)
+                            .overlay(Capsule().strokeBorder(HostStyle.Chrome.line(0.05), lineWidth: 0.5))
                     }
                 }
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
 
-                libraryFilterRow
+    private var searchRow: some View {
+        HStack(spacing: 8) {
+            HStack(spacing: 8) {
+                Phosphor(.magnifyingGlass, size: 15)
+                    .foregroundStyle(HostStyle.Chrome.secondary)
+                TextField(tab == .library ? localized("Search Plugins, Presets and Commands…")
+                          : localized("Search published Plugins…"), text: $searchText)
+                    .textFieldStyle(.plain)
+                    .font(.system(size: 13))
+                    .focused($searchFocused)
+                    .accessibilityLabel(tab == .library ? localized("Search Library") : localized("Search Marketplace"))
+                Text(verbatim: "⌘K") // Not localized: a key combination
+                    .font(.system(size: 10.5, weight: .semibold))
+                    .foregroundStyle(HostStyle.Chrome.tertiary)
+                    .padding(.horizontal, 5)
+                    .frame(height: 18)
+                    .background(RoundedRectangle(cornerRadius: 5, style: .continuous).fill(HostStyle.Chrome.well(0.07)))
+                    .accessibilityHidden(true)
+            }
+            .padding(.leading, 12)
+            .padding(.trailing, 7)
+            .frame(height: 32)
+            .background(Capsule().fill(HostStyle.Chrome.glass(1))
+                .shadow(color: HostStyle.Chrome.shadow.opacity(0.08), radius: 2, y: 1)
+                .overlay(Capsule().strokeBorder(HostStyle.Chrome.line(0.06), lineWidth: 0.5)))
+            refreshButton
+            optionsMenu
+        }
+    }
 
-                let presets = libraryPresets
-                let refusedPlugins = refusedPluginsForQuery(searchText)
-                if presets.isEmpty && refusedPlugins.isEmpty {
-                    VStack(spacing: 8) {
-                        Image(systemName: "magnifyingglass")
-                            .font(.title2)
-                            .foregroundStyle(.secondary)
-                        Text(localized("No Presets Found")).font(.headline)
-                        Text(localized("Try a different search."))
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
+    @ViewBuilder private var refreshButton: some View {
+        switch tab {
+        case .library:
+            if let pluginUpdates {
+                LibraryRefreshButton(updates: pluginUpdates)
+            }
+        case .marketplace:
+            CircleToolButton(icon: .arrowsClockwise, label: localized("Refresh Marketplace")) { repositories?.refresh() }
+                .disabled(repositories == nil || repositories?.isInstalling == true)
+        }
+    }
+
+    private var optionsMenu: some View {
+        Menu {
+            switch tab {
+            case .library:
+                Button(localized("Install or Update Plugin…"), action: onInstallPlugin)
+                if let pluginUpdates {
+                    Divider()
+                    LibraryUpdateSettings(updates: pluginUpdates)
+                }
+            case .marketplace:
+                if let repositories {
+                    MarketplaceRepositoryItems(repositories: repositories, addRepository: { addsRepository = true })
+                }
+                Divider()
+                Button(localized("Install Plugin from File…"), action: onInstallPlugin)
+            }
+        } label: {
+            Phosphor(.faders, size: 16)
+                .foregroundStyle(HostStyle.Chrome.body)
+                .frame(width: 32, height: 32)
+                .background(Circle().fill(HostStyle.Chrome.glass(1))
+                    .shadow(color: HostStyle.Chrome.shadow.opacity(0.08), radius: 2, y: 1)
+                    .overlay(Circle().strokeBorder(HostStyle.Chrome.line(0.06), lineWidth: 0.5)))
+                .contentShape(Circle())
+        }
+        .menuStyle(.button)
+        .buttonStyle(.plain)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .help(tab == .library ? localized("Install Plugins and update settings") : localized("Repositories"))
+        .accessibilityLabel(tab == .library ? localized("Install Plugins and update settings") : localized("Repositories"))
+    }
+
+    // MARK: Chips
+
+    @ViewBuilder private var chips: some View {
+        switch tab {
+        case .library:
+            // All and the first Plugin Tags as chips; the rest under More.
+            let shown = Array(libraryFilters.prefix(5))
+            let more = Array(libraryFilters.dropFirst(5))
+            HStack(spacing: 6) {
+                ForEach(shown, id: \.self) { filter in
+                    FilterChip(title: filter.title, icon: Self.icon(for: filter), isSelected: filter == activeLibraryFilter) {
+                        libraryFilter = filter
                     }
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 28)
-                } else {
-                    // Lazy, so a switch to the Menu page builds only the
-                    // Library cards that are on screen.
-                    LazyVStack(alignment: .leading, spacing: 10) {
+                }
+                if !more.isEmpty {
+                    Menu {
+                        ForEach(more, id: \.self) { filter in
+                            Button(filter.title) { libraryFilter = filter }
+                        }
+                    } label: {
+                        Phosphor(.dotsThree, size: 15)
+                            .foregroundStyle(more.contains(activeLibraryFilter) ? Color.white : HostStyle.Chrome.body)
+                            .frame(width: 34, height: 28)
+                            .background(Capsule().fill(more.contains(activeLibraryFilter) ? AnyShapeStyle(HostStyle.accentGradient)
+                                                       : AnyShapeStyle(HostStyle.Chrome.glass(1))))
+                            .overlay(Capsule().strokeBorder(HostStyle.Chrome.line(0.06), lineWidth: 0.5))
+                            .contentShape(Capsule())
+                    }
+                    .menuStyle(.button)
+                    .buttonStyle(.plain)
+                    .menuIndicator(.hidden)
+                    .fixedSize()
+                    .accessibilityLabel(localized("More Plugin Tags"))
+                }
+                Spacer(minLength: 0)
+            }
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel(localized("Filter Library by Plugin Tag"))
+        case .marketplace:
+            HStack(spacing: 6) {
+                ForEach(MarketplaceFilter.allCases, id: \.self) { filter in
+                    FilterChip(title: filter.title, icon: filter.icon, isSelected: filter == marketplaceFilter) {
+                        marketplaceFilter = filter
+                    }
+                }
+                Spacer(minLength: 0)
+            }
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel(localized("Filter Marketplace"))
+        }
+    }
+
+    static func icon(for filter: LibraryFilter) -> PhosphorIcon? {
+        guard case .tag(let tag) = filter else { return nil }
+        switch tag {
+        case .window: return .appWindow
+        case .media: return .musicNotes
+        case .apps: return .squaresFour
+        case .text: return .textAa
+        case .clipboard: return .clipboardText
+        case .files: return .folderSimple
+        case .browser: return .globe
+        case .developer: return .code
+        case .system: return .cpu
+        @unknown default: return .puzzlePiece
+        }
+    }
+
+    // MARK: Library
+
+    private var libraryContent: some View {
+        let presets = libraryPresets
+        let refused = refusedPluginsForQuery(searchText)
+        let updatable = presets.filter { pluginUpdates?.status(for: $0.pluginID) == .available }
+        return VStack(alignment: .leading, spacing: 0) {
+            DiscoverCard { withAnimation(HostMotion.settle.animation) { tab = .marketplace } }
+                .padding(.top, 14)
+            HStack(spacing: 22) {
+                listTab(.installed, title: localized("Installed (\(presets.count))"), dot: false)
+                if pluginUpdates != nil {
+                    listTab(.updates, title: localized("Updates (\(pluginUpdates?.availableUpdateCount ?? 0))"),
+                            dot: (pluginUpdates?.availableUpdateCount ?? 0) > 0)
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(.top, 14)
+            .overlay(alignment: .bottom) { Rectangle().fill(HostStyle.Chrome.line(0.10)).frame(height: 0.5) }
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel(localized("Installed or Updates"))
+            ScrollView { HostScrolled {
+                VStack(alignment: .leading, spacing: 8) {
+                    switch libraryList {
+                    case .installed:
+                        if presets.isEmpty && refused.isEmpty {
+                            emptyState(title: searchText.isEmpty ? localized("No Plugins Installed") : localized("No Presets Found"),
+                                       detail: searchText.isEmpty ? localized("Browse the Marketplace or install a Plugin from a file.")
+                                           : localized("Try a different search."))
+                        }
                         ForEach(presets, id: \.id) { preset in
-                            draggableLibraryCard(preset)
+                            draggablePluginRow(preset)
+                        }
+                        if !refused.isEmpty {
+                            Text(localized("Refused · \(refused.count)"))
+                                .panelSectionLabel(color: HostStyle.Chrome.refused)
+                                .padding(EdgeInsets(top: 6, leading: 4, bottom: 0, trailing: 4))
+                            ForEach(refused, id: \.id) { plugin in
+                                refusedPluginRow(plugin)
+                            }
+                        }
+                    case .updates:
+                        if let pluginUpdates {
+                            UpdatesList(updates: pluginUpdates, presets: updatable, rows: { preset in
+                                pluginRow(preset)
+                            })
                         }
                     }
                 }
-
-                if !refusedPlugins.isEmpty {
-                    refusedPluginsSection(refusedPlugins)
-                }
-
-                Divider()
-
-                VStack(alignment: .leading, spacing: 8) {
-                    Label(localized("Edit on the Menu"), systemImage: "cursorarrow.motionlines")
-                        .font(.headline)
-                    Text(localized("Left-click a Slot to focus it. Use its Edit button, double-click, or Command-E to configure a Menu Item; press Return or Space after focusing it. Right-click for details and Slot actions. Slot configuration stays attached to the Menu instead of the Library."))
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-
-                if let placementMessage {
-                    Label(placementMessage, systemImage: "info.circle")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-            }
-            .frame(maxWidth: 540, alignment: .leading)
+                .padding(.top, 10)
+                .padding(.bottom, 8)
+            } }
+            footnote(placementMessage ?? localized("Drag a Plugin onto the Menu, or double-click it to fill the selected Slot."))
         }
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel(localized("Menu"))
     }
 
-    /// All, then each Plugin Tag present among installed Plugins.
-    private var libraryFilterRow: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 6) {
-                ForEach(libraryFilters, id: \.self) { filter in
-                    let isSelected = filter == activeLibraryFilter
-                    Button { libraryFilter = filter } label: {
-                        Text(filter.title)
-                            .font(.callout)
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, 4)
-                            .foregroundStyle(isSelected ? Color.white : Color.primary)
-                            .background(
-                                Capsule().fill(isSelected ? Color.accentColor : Color.secondary.opacity(0.14))
-                            )
-                            .contentShape(Capsule())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityAddTraits(isSelected ? .isSelected : [])
+    private func listTab(_ value: LibraryList, title: String, dot: Bool) -> some View {
+        let isSelected = libraryList == value
+        return Button { withAnimation(HostMotion.settle.animation) { libraryList = value } } label: {
+            HStack(alignment: .top, spacing: 3) {
+                Text(title)
+                    .font(.system(size: 13, weight: isSelected ? .semibold : .medium))
+                    .foregroundStyle(isSelected ? HostStyle.Chrome.label : HostStyle.Chrome.secondary)
+                if dot {
+                    Circle().fill(Color.accentColor).frame(width: 6, height: 6).offset(y: -1)
+                        .accessibilityHidden(true)
                 }
             }
-            .padding(.vertical, 1)
+            .padding(.horizontal, 4)
+            .padding(.bottom, 9)
+            .overlay(alignment: .bottom) {
+                Capsule().fill(Color.accentColor).frame(height: 2.5)
+                    .opacity(isSelected ? 1 : 0)
+            }
+            .contentShape(Rectangle())
         }
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel(localized("Filter Library by Plugin Tag"))
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+
+    private func emptyState(title: String, detail: String) -> some View {
+        VStack(spacing: 6) {
+            Phosphor(.magnifyingGlass, size: 22).foregroundStyle(HostStyle.Chrome.tertiary)
+            Text(title).font(HostStyle.Font.bodyEmphasis)
+            Text(detail).font(.system(size: 11.5)).foregroundStyle(HostStyle.Chrome.secondary)
+                .multilineTextAlignment(.center)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 26)
+    }
+
+    private func footnote(_ text: String) -> some View {
+        Text(text)
+            .font(.system(size: 11.5))
+            .foregroundStyle(HostStyle.Chrome.secondary)
+            .multilineTextAlignment(.center)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity)
+            .padding(EdgeInsets(top: 6, leading: 8, bottom: 14, trailing: 8))
     }
 
     @ViewBuilder
-    private func draggableLibraryCard(_ preset: MenuItemPreset) -> some View {
+    private func draggablePluginRow(_ preset: MenuItemPreset) -> some View {
         if preset.isAvailable {
-            libraryCard(preset)
+            pluginRow(preset)
                 .onDrag {
                     Self.libraryPresetDragProvider(for: preset.id)
                 } preview: {
-                    Label {
-                        Text(preset.name)
-                    } icon: {
-                        MenuItemIconImage(icon: MenuItemIcon(preset: preset), side: 16)
-                    }
-                    .padding(10)
-                    .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10))
+                    MenuItemIconImage(icon: MenuItemIcon(preset: preset), side: 26)
+                        .font(.system(size: 24))
+                        .foregroundStyle(Color.accentColor)
+                        .frame(width: 46, height: 46)
+                        .background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(.regularMaterial))
                 }
         } else {
-            libraryCard(preset)
+            pluginRow(preset)
         }
     }
 
-    private func libraryCard(_ preset: MenuItemPreset) -> some View {
-        HStack(spacing: 12) {
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .fill(Color.accentColor.opacity(0.14))
-                .frame(width: 42, height: 42)
-                .overlay {
-                    MenuItemIconImage(icon: MenuItemIcon(preset: preset), side: 22)
-                        .foregroundStyle(Color.accentColor)
-                }
-                // The Plugin Icon is decoration; VoiceOver reads the name.
-                .accessibilityHidden(true)
-
-            VStack(alignment: .leading, spacing: 3) {
-                HStack(spacing: 6) {
-                    Text(preset.name).font(.headline)
-                    ForEach(preset.tags, id: \.self) { tag in
-                        Text(LibraryFilter.tag(tag).title)
-                            .font(.caption2)
-                            .padding(.horizontal, 6)
-                            .padding(.vertical, 1)
-                            .foregroundStyle(.secondary)
-                            .background(Capsule().fill(Color.secondary.opacity(0.14)))
-                    }
-                }
-                Text(preset.commands.map(\.title).joined(separator: " · "))
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                Text(pluginSource(preset.pluginID).localizedTitle)
-                    .font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
-                HStack(spacing: 10) {
-                    Label(
-                        preset.localizedStateLabel,
-                        systemImage: presetStateImageName(preset)
-                    )
-                    Label(
-                        preset.localizedConfigurationLabel,
-                        systemImage: preset.isConfigurable ? "slider.horizontal.3" : "checkmark.seal"
-                    )
-                }
-                .font(.caption2)
-                .foregroundStyle(.secondary)
-                if let reason = preset.localizedUnavailableReason {
-                    Text(reason)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .accessibilityHidden(true) // The card's accessibility label includes the reason.
-                }
-                if let pluginUpdates {
-                    PluginUpdateControls(updates: pluginUpdates, pluginID: preset.pluginID, pluginName: preset.name)
-                }
-            }
-
-            Spacer()
-
-            Button { onPluginSettings(preset.pluginID) } label: {
-                Image(systemName: "slider.horizontal.3")
-            }
-            .buttonStyle(.borderless)
-            .help(localized("Plugin Settings — Grant Access"))
-            .accessibilityLabel(localized("Plugin Settings: \(preset.name)"))
-
-            Button { onRemovePlugin(preset) } label: {
-                Image(systemName: "trash")
-            }
-            .buttonStyle(.borderless)
-            .help(localized("Remove this Plugin from the Library"))
-            .accessibilityLabel(localized("Remove Plugin: \(preset.name)"))
-
-            if !selectedSlotIsOccupied {
-                Button {
-                    _ = onPresetPlacement(preset.id, selectedMenuIndex)
-                } label: {
-                    Image(systemName: "plus")
-                }
-                .buttonStyle(.borderless)
-                .disabled(!preset.isAvailable)
-                .help(presetActionHelp(preset))
-                .accessibilityLabel(localized("Add \(preset.name) to selected Slot"))
-            }
-
-            Image(systemName: "line.3.horizontal")
-                .foregroundStyle(.tertiary)
-                .accessibilityHidden(true)
-        }
-        .padding(10)
-        .background {
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .fill(Color(nsColor: .controlBackgroundColor))
-                .overlay {
-                    RoundedRectangle(cornerRadius: 12, style: .continuous)
-                        .stroke(Color(nsColor: .separatorColor), lineWidth: 1)
-                }
-        }
-        .contentShape(Rectangle())
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel(preset.localizedAccessibilityLabel)
-        .accessibilityHint(presetActionHelp(preset))
+    private func pluginRow(_ preset: MenuItemPreset) -> some View {
+        let slots = slotNumbers(of: preset.pluginID)
+        return PluginLibraryRow(
+            preset: preset,
+            version: editor.installedPlugins.manifest(preset.pluginID)?.version.description ?? "",
+            place: slots.isEmpty ? localized("Not in Menu")
+                : localized("In Slot \(slots.map(String.init).joined(separator: ", "))"),
+            source: pluginSource(preset.pluginID).localizedTitle,
+            updates: pluginUpdates,
+            help: presetActionHelp(preset),
+            canFillSelectedSlot: !selectedSlotIsOccupied && preset.isAvailable,
+            onFill: {
+                guard preset.isAvailable else { return }
+                _ = onPresetPlacement(preset.id, selectedMenuIndex)
+            },
+            onSettings: { onPluginSettings(preset.pluginID) },
+            onRemove: { onRemovePlugin(preset) }
+        )
     }
 
-    /// Installed Plugins this launch did not load. They are listed so the
-    /// user can see why and remove them, but offer nothing to place.
-    private func refusedPluginsSection(_ plugins: [RefusedPlugin]) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(localized("Refused Plugins")).font(.headline)
-                Text(localized("Spinnet did not load these installed Plugins. Their Menu Items stay in the Menu, unavailable. Install a copy this version can run, or remove them."))
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            ForEach(plugins, id: \.id) { plugin in
-                refusedPluginCard(plugin)
-            }
+    /// The Slots each Plugin's Menu Items occupy in the Menu being edited.
+    private func slotNumbers(of pluginID: PluginID) -> [Int] {
+        let configuration = editor.configuration
+        return configuration.menu.slots(for: app).enumerated().compactMap { index, slot in
+            guard let item = slot.item,
+                  configuration.actions.first(where: { $0.id == item.primaryActionID })?.pluginID == pluginID else { return nil }
+            return index + 1
         }
     }
 
-    private func refusedPluginCard(_ plugin: RefusedPlugin) -> some View {
+    /// An installed Plugin this launch did not load: listed in red so the
+    /// user can see why and remove it.
+    private func refusedPluginRow(_ plugin: RefusedPlugin) -> some View {
         HStack(alignment: .top, spacing: 12) {
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .fill(Color.secondary.opacity(0.12))
-                .frame(width: 42, height: 42)
-                .overlay {
-                    Image(systemName: "exclamationmark.octagon")
-                        .foregroundStyle(.secondary)
-                }
+            Phosphor(.warning, size: 24)
+                .foregroundStyle(HostStyle.Chrome.refused)
+                .frame(width: 30, height: 30)
                 .accessibilityHidden(true)
-
-            VStack(alignment: .leading, spacing: 3) {
-                Text(plugin.libraryName).font(.headline)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(plugin.libraryName)
+                    .font(.system(size: 13.5, weight: .semibold))
+                    .foregroundStyle(HostStyle.Chrome.label)
                 Text(plugin.reason)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .font(.system(size: 12))
+                    .foregroundStyle(HostStyle.Chrome.refusedText)
                     .fixedSize(horizontal: false, vertical: true)
-                Text(pluginSource(plugin.id).localizedTitle)
-                    .font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
                 if let pluginUpdates {
                     PluginUpdateControls(updates: pluginUpdates, pluginID: plugin.id, pluginName: plugin.libraryName)
                 }
             }
-
-            Spacer()
-
-            Button { onRemoveRefusedPlugin(plugin) } label: {
-                Image(systemName: "trash")
+            Spacer(minLength: 0)
+            CircleToolButton(icon: .trash, label: localized("Remove Plugin: \(plugin.libraryName)"), size: 30) {
+                onRemoveRefusedPlugin(plugin)
             }
-            .buttonStyle(.borderless)
             .help(localized("Remove this Plugin from the Library"))
-            .accessibilityLabel(localized("Remove Plugin: \(plugin.libraryName)"))
         }
-        .padding(10)
-        .background {
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .fill(Color(nsColor: .controlBackgroundColor))
-                .overlay {
-                    RoundedRectangle(cornerRadius: 12, style: .continuous)
-                        .stroke(Color(nsColor: .separatorColor), lineWidth: 1)
-                }
-        }
+        .padding(EdgeInsets(top: 10, leading: 12, bottom: 10, trailing: 10))
+        .background(LibraryRowCard())
+        .help(pluginSource(plugin.id).localizedTitle)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(plugin.libraryAccessibilityLabel)
-    }
-
-    private func presetStateImageName(_ preset: MenuItemPreset) -> String {
-        guard preset.isAvailable else { return "exclamationmark.octagon" }
-        return preset.readiness == .readyToUse
-            ? "checkmark.circle"
-            : "wrench.and.screwdriver"
     }
 
     private func presetActionHelp(_ preset: MenuItemPreset) -> String {
@@ -346,6 +469,672 @@ struct MenuEditorView: View {
         return selectedSlotIsOccupied
             ? localized("Drag this Preset to an empty Slot to add it")
             : localized("Add to selected empty Slot or drag it to a Slot")
+    }
+
+    // MARK: Marketplace
+
+    @ViewBuilder private var marketplaceContent: some View {
+        if let repositories {
+            MarketplaceList(repositories: repositories, search: searchText, filter: marketplaceFilter,
+                            sort: $marketplaceSort)
+        }
+    }
+}
+
+/// The Library's refresh: Check All for Updates, turning while it checks.
+private struct LibraryRefreshButton: View {
+    @ObservedObject var updates: PluginUpdatesModel
+
+    var body: some View {
+        CircleToolButton(icon: .arrowsClockwise, label: localized("Check All for Updates"), spins: updates.isCheckingAll) {
+            updates.checkNow()
+        }
+        .disabled(updates.isCheckingAll || !updates.canCheckAll)
+        .help(updates.canCheckAll ? localized("Check All for Updates") : localized("No installed Plugin declares an Update Source."))
+    }
+}
+
+/// The Library's options: Auto-update, the summary after updating and the
+/// recent updates.
+private struct LibraryUpdateSettings: View {
+    @ObservedObject var updates: PluginUpdatesModel
+
+    var body: some View {
+        Toggle(localized("Update Plugins automatically"), isOn: $updates.checksAutomatically)
+        PluginUpdateMenuItems(updates: updates)
+    }
+}
+
+/// The Updates list: each Plugin with an update, Update All, and when the
+/// last check ran or why it failed.
+private struct UpdatesList<Row: View>: View {
+    @ObservedObject var updates: PluginUpdatesModel
+    let presets: [MenuItemPreset]
+    @ViewBuilder let rows: (MenuItemPreset) -> Row
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 8) {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(updates.isCheckingAll ? localized("Checking for updates…")
+                         : presets.isEmpty ? localized("All Plugins are up to date")
+                         : presets.count == 1 ? localized("1 Plugin update available")
+                         : localized("\(presets.count) Plugin updates available"))
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(HostStyle.Chrome.label)
+                    if let failure = updates.runFailure {
+                        Text(failure).font(.system(size: 11.5)).foregroundStyle(.orange)
+                            .fixedSize(horizontal: false, vertical: true)
+                    } else if let last = updates.shownLastCheck {
+                        Text(localized("Last checked \(last.formatted(.relative(presentation: .named).locale(HostLocalization.locale)))"))
+                            .font(.system(size: 11.5)).foregroundStyle(HostStyle.Chrome.secondary)
+                    }
+                }
+                Spacer(minLength: 0)
+                if presets.count > 1 {
+                    Button(localized("Update All"), action: updates.updateAll)
+                        .buttonStyle(PanelPillButtonStyle(prominent: true))
+                }
+            }
+            .padding(.horizontal, 4)
+            .padding(.bottom, 2)
+            ForEach(presets, id: \.id) { preset in rows(preset) }
+        }
+    }
+}
+
+/// A round tool beside the search field: 32 points, on white.
+private struct CircleToolButton: View {
+    let icon: PhosphorIcon
+    let label: String
+    var size: CGFloat = 32
+    var spins = false
+    let action: () -> Void
+    @State private var isHovered = false
+    @Environment(\.isEnabled) private var isEnabled
+
+    var body: some View {
+        Button(action: action) {
+            Group {
+                if spins {
+                    ProgressView().controlSize(.small)
+                } else {
+                    Phosphor(icon, size: size * 0.5)
+                        .foregroundStyle(HostStyle.Chrome.body)
+                }
+            }
+            .frame(width: size, height: size)
+            .background(Circle().fill(HostStyle.Chrome.glass(1))
+                .shadow(color: HostStyle.Chrome.shadow.opacity(isHovered && isEnabled ? 0.16 : 0.08), radius: 2, y: 1)
+                .overlay(Circle().strokeBorder(HostStyle.Chrome.line(0.06), lineWidth: 0.5)))
+            .contentShape(Circle())
+            .opacity(isEnabled ? 1 : 0.45)
+        }
+        .buttonStyle(.plain)
+        .onHover { isHovered = $0 }
+        .accessibilityLabel(label)
+    }
+}
+
+/// A filter chip: the accent when chosen, white otherwise, with its icon.
+private struct FilterChip: View {
+    let title: String
+    let icon: PhosphorIcon?
+    let isSelected: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 5) {
+                if let icon { Phosphor(icon, size: 14) }
+                Text(title).font(.system(size: 12.5, weight: .semibold)).lineLimit(1)
+            }
+            .foregroundStyle(isSelected ? Color.white : HostStyle.Chrome.body)
+            .padding(.horizontal, 12)
+            .frame(height: 28)
+            .background {
+                if isSelected {
+                    Capsule().fill(HostStyle.accentGradient)
+                        .shadow(color: HostStyle.accentShadow.opacity(0.3), radius: 2, y: 1)
+                } else {
+                    Capsule().fill(HostStyle.Chrome.glass(1))
+                        .overlay(Capsule().strokeBorder(HostStyle.Chrome.line(0.06), lineWidth: 0.5))
+                }
+            }
+            .contentShape(Capsule())
+            .fixedSize()
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(title)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+}
+
+/// The Library's way to the Marketplace: a pale accent card with a stack of
+/// puzzle tiles.
+private struct DiscoverCard: View {
+    let browse: () -> Void
+
+    var body: some View {
+        HStack(alignment: .center, spacing: 0) {
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 8) {
+                    Phosphor(.sparkle, size: 19).foregroundStyle(Color.accentColor)
+                    Text(localized("Discover More Plugins"))
+                        .font(.system(size: 15.5, weight: .bold))
+                        .foregroundStyle(HostStyle.Chrome.label)
+                }
+                Text(localized("Extend Spinnet with community Plugins."))
+                    .font(.system(size: 12))
+                    .foregroundStyle(HostStyle.Chrome.secondary)
+                Button(action: browse) {
+                    HStack(spacing: 5) {
+                        Text(localized("Browse Marketplace"))
+                        Phosphor(.arrowRight, size: 12)
+                    }
+                    .font(.system(size: 12.5, weight: .semibold))
+                    .foregroundStyle(Color.accentColor)
+                    .padding(.horizontal, 14)
+                    .frame(height: 28)
+                    .background(Capsule().fill(HostStyle.Chrome.glass(1))
+                        .shadow(color: HostStyle.Chrome.shadow.opacity(0.10), radius: 3, y: 1))
+                    .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .padding(.top, 6)
+            }
+            Spacer(minLength: 8)
+            PuzzleTiles().frame(width: 92, height: 80).accessibilityHidden(true)
+        }
+        .padding(EdgeInsets(top: 14, leading: 16, bottom: 14, trailing: 12))
+        .background {
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .fill(LinearGradient(colors: [Color.accentColor.opacity(0.10), Color.accentColor.opacity(0.05)],
+                                     startPoint: .topLeading, endPoint: .bottomTrailing))
+                .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .strokeBorder(Color.accentColor.opacity(0.10), lineWidth: 0.5))
+        }
+        .accessibilityElement(children: .contain)
+    }
+}
+
+/// Two tilted glass tiles, the front one carrying a puzzle piece.
+private struct PuzzleTiles: View {
+    var body: some View {
+        ZStack {
+            tile(opacity: 0.45).offset(x: 6, y: 9)
+            tile(opacity: 1)
+                .overlay(Phosphor(.puzzlePiece, size: 30).foregroundStyle(.white).shadow(color: .black.opacity(0.12), radius: 1, y: 1))
+        }
+        .rotationEffect(.degrees(-14))
+    }
+
+    private func tile(opacity: Double) -> some View {
+        RoundedRectangle(cornerRadius: 15, style: .continuous)
+            .fill(LinearGradient(colors: [Color(hex: 0xBFD6FF), Color(hex: 0x6E9BF5)],
+                                 startPoint: .topLeading, endPoint: .bottomTrailing))
+            .overlay(RoundedRectangle(cornerRadius: 15, style: .continuous)
+                .strokeBorder(LinearGradient(colors: [.white.opacity(0.8), .white.opacity(0.1)],
+                                             startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1))
+            .frame(width: 58, height: 58)
+            .shadow(color: Color(hex: 0x3D6FD8).opacity(0.28), radius: 8, y: 6)
+            .opacity(opacity)
+    }
+}
+
+/// A row's card: white on the panel, a soft shadow under it.
+private struct LibraryRowCard: View {
+    var isHovered = false
+
+    var body: some View {
+        RoundedRectangle(cornerRadius: 13, style: .continuous)
+            .fill(HostStyle.Chrome.glass(1))
+            .shadow(color: HostStyle.Chrome.shadow.opacity(isHovered ? 0.12 : 0.06), radius: isHovered ? 5 : 3, y: 1)
+            .overlay(RoundedRectangle(cornerRadius: 13, style: .continuous)
+                .strokeBorder(HostStyle.Chrome.line(0.05), lineWidth: 0.5))
+    }
+}
+
+/// The Marketplace's repository choice, as menu items.
+private struct MarketplaceRepositoryItems: View {
+    @ObservedObject var repositories: PluginRepositoryModel
+    let addRepository: () -> Void
+
+    var body: some View {
+        Picker(localized("Repository"), selection: Binding(
+            get: { repositories.selectedSource }, set: { repositories.select($0) }
+        )) {
+            ForEach(repositories.repositories, id: \.github) { source in
+                Text(source.github).tag(source)
+            }
+        }
+        .pickerStyle(.inline)
+        .disabled(repositories.isInstalling)
+        Divider()
+        Button(localized("Add Repository…"), action: addRepository)
+            .disabled(repositories.isInstalling)
+        Button(localized("Remove Repository"), action: repositories.removeSelected)
+            .disabled(!repositories.canRemoveSelected)
+    }
+}
+
+/// Adds a public GitHub repository to the Marketplace.
+private struct AddRepositorySheet: View {
+    @ObservedObject var repositories: PluginRepositoryModel
+    @Environment(\.dismiss) private var dismiss
+    @State private var input = ""
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(localized("Add Repository")).font(.title3.weight(.semibold))
+            Text(localized("Browse published Plugins from a public GitHub repository. Installing checks compatibility and any requested access."))
+                .font(.subheadline).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            TextField(localized("GitHub repository (owner/name or URL)"), text: $input)
+                .textFieldStyle(.roundedBorder)
+            if let error = repositories.repositoryError {
+                Text(error).font(.caption).foregroundStyle(.orange)
+            }
+            HStack {
+                Spacer()
+                Button(localized("Cancel")) { dismiss() }.keyboardShortcut(.cancelAction)
+                Button(localized("Add Repository")) {
+                    if repositories.addRepository(input) { dismiss() }
+                }
+                .keyboardShortcut(.defaultAction)
+                .disabled(input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            }
+        }
+        .padding(22)
+        .frame(width: 440)
+    }
+}
+
+extension MenuEditorView.MarketplaceFilter {
+    var title: String {
+        switch self {
+        case .all: return localized("All")
+        case .notInstalled: return localized("Not Installed")
+        case .installed: return localized("Installed")
+        }
+    }
+
+    var icon: PhosphorIcon? {
+        switch self {
+        case .all: return nil
+        case .notInstalled: return .downloadSimple
+        case .installed: return .checkCircle
+        }
+    }
+}
+
+/// The Plugins published in the chosen repository: All Plugins with its
+/// count and order, then a row each with Install or where it stands.
+private struct MarketplaceList: View {
+    @ObservedObject var repositories: PluginRepositoryModel
+    let search: String
+    let filter: MenuEditorView.MarketplaceFilter
+    @Binding var sort: MenuEditorView.MarketplaceSort
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 8) {
+                Text(localized("All Plugins (\(plugins.count))"))
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(HostStyle.Chrome.label)
+                    .padding(.horizontal, 4)
+                    .padding(.bottom, 9)
+                    .overlay(alignment: .bottom) { Capsule().fill(Color.accentColor).frame(height: 2.5) }
+                Spacer(minLength: 0)
+                Menu {
+                    Picker(localized("Sort by"), selection: $sort) {
+                        Text(localized("Newest")).tag(MenuEditorView.MarketplaceSort.newest)
+                        Text(localized("Name")).tag(MenuEditorView.MarketplaceSort.name)
+                    }
+                    .pickerStyle(.inline)
+                } label: {
+                    HStack(spacing: 5) {
+                        Text(sort == .newest ? localized("Sort by: Newest") : localized("Sort by: Name"))
+                        Phosphor(.caretDown, size: 10)
+                    }
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(HostStyle.Chrome.body)
+                    .padding(.horizontal, 11)
+                    .frame(height: 26)
+                    .background(Capsule().fill(HostStyle.Chrome.glass(1))
+                        .overlay(Capsule().strokeBorder(HostStyle.Chrome.line(0.06), lineWidth: 0.5)))
+                    .contentShape(Capsule())
+                }
+                .menuStyle(.button)
+                .buttonStyle(.plain)
+                .menuIndicator(.hidden)
+                .fixedSize()
+                .padding(.bottom, 6)
+            }
+            .padding(.top, 16)
+            .overlay(alignment: .bottom) { Rectangle().fill(HostStyle.Chrome.line(0.10)).frame(height: 0.5) }
+            ScrollView { HostScrolled {
+                VStack(alignment: .leading, spacing: 8) { contents }
+                    .padding(.top, 10)
+                    .padding(.bottom, 8)
+            } }
+            Text(localized("From \(repositories.selectedSource.github)"))
+                .font(.system(size: 11.5))
+                .foregroundStyle(HostStyle.Chrome.secondary)
+                .frame(maxWidth: .infinity)
+                .padding(EdgeInsets(top: 6, leading: 8, bottom: 14, trailing: 8))
+        }
+        .onAppear { if repositories.listing == .idle { repositories.refresh() } }
+    }
+
+    private var plugins: [PublishedPlugin] {
+        guard case .loaded(let listing) = repositories.listing else { return [] }
+        var plugins = listing.plugins.filter { plugin in
+            search.isEmpty || plugin.releaseTitle.localizedCaseInsensitiveContains(search)
+                || plugin.id.rawValue.localizedCaseInsensitiveContains(search)
+        }
+        switch filter {
+        case .all: break
+        case .installed: plugins = plugins.filter { repositories.state(for: $0) == .installed }
+        case .notInstalled: plugins = plugins.filter { repositories.state(for: $0) != .installed }
+        }
+        if sort == .name {
+            plugins.sort { $0.releaseTitle.localizedStandardCompare($1.releaseTitle) == .orderedAscending }
+        }
+        return plugins
+    }
+
+    @ViewBuilder private var contents: some View {
+        switch repositories.listing {
+        case .idle, .loading:
+            HStack(spacing: 8) {
+                ProgressView().controlSize(.small)
+                Text(localized("Loading Plugins…")).font(.system(size: 12.5)).foregroundStyle(HostStyle.Chrome.secondary)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 24)
+        case .failed(let message):
+            VStack(spacing: 8) {
+                Text(message).font(.system(size: 12)).foregroundStyle(.orange).multilineTextAlignment(.center)
+                Button(localized("Retry"), action: repositories.refresh)
+                    .buttonStyle(PanelPillButtonStyle(prominent: false))
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 20)
+        case .loaded(let listing):
+            if listing.isTruncated {
+                Text(localized("Showing the first 1,000 releases; more may exist."))
+                    .font(.system(size: 11.5)).foregroundStyle(.orange)
+            }
+            let plugins = self.plugins
+            if plugins.isEmpty {
+                Text(search.isEmpty && filter == .all ? localized("No published Plugins found in this repository.")
+                     : localized("No matching Plugins."))
+                    .font(.system(size: 12.5))
+                    .foregroundStyle(HostStyle.Chrome.secondary)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 24)
+            }
+            ForEach(plugins) { plugin in
+                MarketplaceRow(plugin: plugin, state: repositories.state(for: plugin),
+                               isBusy: repositories.isInstalling) { repositories.install(plugin) }
+            }
+        }
+    }
+}
+
+/// A published Plugin: its name, identifier and version, and Install, or
+/// Installed, or where its installation stands.
+private struct MarketplaceRow: View {
+    let plugin: PublishedPlugin
+    let state: PluginRepositoryModel.InstallState
+    let isBusy: Bool
+    let install: () -> Void
+    @State private var isHovered = false
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Phosphor(.puzzlePiece, size: 26)
+                .foregroundStyle(Color.accentColor)
+                .frame(width: 30, height: 30)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 1) {
+                HStack(spacing: 6) {
+                    Text(plugin.releaseTitle)
+                        .font(.system(size: 13.5, weight: .semibold))
+                        .foregroundStyle(HostStyle.Chrome.label)
+                        .lineLimit(1)
+                    Text(plugin.version)
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(HostStyle.Chrome.tertiary)
+                }
+                Text(plugin.id.rawValue)
+                    .font(.system(size: 12))
+                    .foregroundStyle(HostStyle.Chrome.secondary)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                if case .failed(let message) = state {
+                    Text(message).font(.system(size: 11.5)).foregroundStyle(.orange)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            Spacer(minLength: 6)
+            switch state {
+            case .installed:
+                HStack(spacing: 4) {
+                    Phosphor(.checkCircle, size: 14)
+                    Text(localized("Installed"))
+                }
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(Color(hex: 0x1E9E4A))
+            case .downloading:
+                ProgressView().controlSize(.small)
+                    .accessibilityLabel(localized("Installing \(plugin.releaseTitle)"))
+            case .awaitingReview:
+                Text(localized("Waiting for review")).font(.system(size: 12)).foregroundStyle(HostStyle.Chrome.secondary)
+            case .available, .failed:
+                Button(action: install) {
+                    HStack(spacing: 5) {
+                        Phosphor(.downloadSimple, size: 13)
+                        Text(state == .available ? localized("Install") : localized("Retry"))
+                    }
+                }
+                .buttonStyle(PanelPillButtonStyle(prominent: state == .available, height: 28))
+                .disabled(isBusy)
+                .accessibilityLabel(localized("Install \(plugin.releaseTitle)"))
+            }
+        }
+        .padding(EdgeInsets(top: 10, leading: 12, bottom: 10, trailing: 10))
+        .frame(minHeight: 56)
+        .background(LibraryRowCard(isHovered: isHovered))
+        .onHover { isHovered = $0 }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(plugin.releaseTitle)
+    }
+}
+
+/// An installed Plugin in the Library, as the Plugin Library design draws
+/// it: its icon, name and version, where its Menu Items are, Configure and
+/// Remove. Dragged onto the Menu it places its Preset; a double-click fills
+/// the selected Slot.
+private struct PluginLibraryRow: View {
+    let preset: MenuItemPreset
+    let version: String
+    let place: String
+    let source: String
+    let updates: PluginUpdatesModel?
+    let help: String
+    let canFillSelectedSlot: Bool
+    let onFill: () -> Void
+    let onSettings: () -> Void
+    let onRemove: () -> Void
+    @State private var isHovered = false
+
+    var body: some View {
+        let status = updates?.status(for: preset.pluginID)
+        let warning = (status == .failed || status == .refused) ? updates?.message(for: preset.pluginID) : nil
+        HStack(spacing: 12) {
+            MenuItemIconImage(icon: MenuItemIcon(preset: preset), side: 28)
+                .font(.system(size: 22))
+                .foregroundStyle(Color.accentColor)
+                .frame(width: 30, height: 30)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 1) {
+                HStack(spacing: 6) {
+                    Text(preset.name)
+                        .font(.system(size: 13.5, weight: .semibold))
+                        .foregroundStyle(HostStyle.Chrome.label)
+                        .lineLimit(1)
+                    versionText
+                    if preset.isAvailable, preset.readiness != .readyToUse {
+                        Text(localized("Setup"))
+                            .font(.system(size: 10.5, weight: .semibold))
+                            .foregroundStyle(HostStyle.dynamic(light: 0x9A4A00, dark: 0xFFB45C))
+                            .padding(.horizontal, 6)
+                            .frame(height: 17)
+                            .background(Capsule().fill(Color(red: 217 / 255, green: 106 / 255, blue: 0).opacity(0.13)))
+                    }
+                }
+                Text(warning ?? place)
+                    .font(.system(size: 12))
+                    .foregroundStyle(warning == nil ? HostStyle.Chrome.secondary : Color.orange)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                    .help(warning ?? "\(place) · \(source)")
+            }
+            Spacer(minLength: 6)
+            if status == .available, let updates {
+                Button(localized("Update")) { updates.reviewUpdate(for: preset.pluginID) }
+                    .buttonStyle(PanelPillButtonStyle(prominent: true, height: 28))
+                    .accessibilityLabel(localized("Update \(preset.name) to \(updates.availableVersion(for: preset.pluginID) ?? "")"))
+            } else if status == .checking {
+                ProgressView().controlSize(.small).frame(width: 28, height: 28)
+            }
+            Button(action: onSettings) {
+                HStack(spacing: 5) {
+                    Phosphor(.gearSix, size: 14)
+                    Text(localized("Configure"))
+                }
+            }
+            .buttonStyle(PanelOutlineButtonStyle())
+            .help(localized("Plugin Settings — Grant Access"))
+            .accessibilityLabel(localized("Plugin Settings: \(preset.name)"))
+            CircleToolButton(icon: .trash, label: localized("Remove Plugin: \(preset.name)"), size: 30, action: onRemove)
+                .help(localized("Remove this Plugin from the Library"))
+        }
+        .padding(EdgeInsets(top: 9, leading: 12, bottom: 9, trailing: 10))
+        .frame(minHeight: 56)
+        .background(LibraryRowCard(isHovered: isHovered))
+        .opacity(preset.isAvailable ? 1 : 0.45)
+        .contentShape(Rectangle())
+        .onHover { isHovered = $0 }
+        // A double-click fills the selected Slot (#146).
+        .onTapGesture(count: 2, perform: onFill)
+        .help(preset.localizedUnavailableReason ?? help)
+        .contextMenu {
+            if canFillSelectedSlot {
+                Button(localized("Add to Selected Slot"), action: onFill)
+                Divider()
+            }
+            Button(localized("Plugin Settings…"), action: onSettings)
+            if let updates, updates.offersUpdates(for: preset.pluginID) {
+                Button(localized("Check for Update")) { updates.checkForUpdate(preset.pluginID) }
+            }
+            Divider()
+            Button(localized("Remove…"), action: onRemove)
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(preset.localizedAccessibilityLabel)
+        .accessibilityHint(help)
+        .accessibilityAction(named: localized("Add \(preset.name) to selected Slot"), onFill)
+    }
+
+    private var versionText: some View {
+        let base = Text(version).font(.system(size: 12, weight: .medium)).foregroundColor(HostStyle.Chrome.tertiary)
+        guard let updates, updates.status(for: preset.pluginID) == .available,
+              let next = updates.availableVersion(for: preset.pluginID) else { return base.lineLimit(1) }
+        return (base + Text(" → ").font(.system(size: 12, weight: .medium)).foregroundColor(HostStyle.Chrome.tertiary)
+            + Text(next).font(.system(size: 12, weight: .semibold)).foregroundColor(.accentColor)).lineLimit(1)
+    }
+}
+
+/// A white capsule with a hairline: Configure.
+struct PanelOutlineButtonStyle: ButtonStyle {
+    @Environment(\.isEnabled) private var isEnabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.system(size: 12, weight: .semibold))
+            .foregroundStyle(HostStyle.Chrome.label)
+            .lineLimit(1)
+            .padding(.horizontal, 11)
+            .frame(height: 28)
+            .background(Capsule().fill(HostStyle.Chrome.glass(1))
+                .shadow(color: HostStyle.Chrome.shadow.opacity(0.08), radius: 2, y: 1)
+                .overlay(Capsule().strokeBorder(HostStyle.Chrome.line(configuration.isPressed ? 0.16 : 0.08), lineWidth: 0.5)))
+            .opacity(isEnabled ? 1 : 0.45)
+            .fixedSize()
+    }
+}
+
+/// A 26-point round icon button inside the Plugins panel.
+struct PanelIconButton: View {
+    let icon: PhosphorIcon
+    let label: String
+    let action: () -> Void
+    @State private var isHovered = false
+
+    var body: some View {
+        Button(action: action) {
+            Phosphor(icon, size: 15)
+                .foregroundStyle(HostStyle.Chrome.secondary)
+                .frame(width: 26, height: 26)
+                .background(Circle().fill(HostStyle.Chrome.well(isHovered ? 0.08 : 0)))
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .onHover { isHovered = $0 }
+        .accessibilityLabel(label)
+    }
+}
+
+/// The boards' capsule buttons: the accent gradient when prominent, a quiet
+/// well otherwise.
+struct PanelPillButtonStyle: ButtonStyle {
+    var prominent: Bool
+    var height: CGFloat = 26
+    @Environment(\.isEnabled) private var isEnabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.system(size: height < 24 ? 11.5 : 12, weight: .semibold))
+            .lineLimit(1)
+            .foregroundStyle(prominent ? Color.white : HostStyle.Chrome.label)
+            .padding(.horizontal, height < 24 ? 10 : 12)
+            .frame(height: height)
+            .background {
+                if prominent {
+                    Capsule().fill(HostStyle.accentGradient)
+                        .overlay(Capsule().strokeBorder(LinearGradient(colors: [.white.opacity(0.22), .clear],
+                                                                       startPoint: .top, endPoint: .center), lineWidth: 1))
+                        .shadow(color: HostStyle.accentShadow.opacity(0.30), radius: 1.5, y: 1)
+                } else {
+                    Capsule().fill(HostStyle.Chrome.well(configuration.isPressed ? 0.14 : 0.08))
+                }
+            }
+            .brightness(configuration.isPressed && prominent ? -0.06 : 0)
+            .opacity(isEnabled ? 1 : 0.45)
+            .fixedSize()
+    }
+}
+
+extension View {
+    /// A Plugins panel section label: 11-point uppercase, tracked.
+    func panelSectionLabel(color: Color = HostStyle.Chrome.tertiary) -> some View {
+        self.font(.system(size: 11, weight: .semibold))
+            .tracking(0.66)
+            .textCase(.uppercase)
+            .foregroundStyle(color)
     }
 }
 

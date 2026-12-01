@@ -132,6 +132,8 @@ struct ClipboardHistoryView: View {
     /// Reads a row's image preview from the copy's payload.
     var loadPreview: ((UUID) async -> NSImage?)?
     var deleteCopies: (Set<UUID>, @escaping (String?) -> Void) -> Void = { $1(nil) }
+    /// Closes the window, as its title bar's Close does.
+    var close: () -> Void = {}
     @State private var busy = false
     @State private var managementError: String?
     @State private var selection = Set<UUID>()
@@ -146,7 +148,12 @@ struct ClipboardHistoryView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            header.padding(.horizontal, 16).padding(.top, 12).padding(.bottom, 10)
+            // The title bar every Host window that carries a Plugin shares (#141).
+            HostTitleBar(title: localized("Clipboard History"), closeLabel: localized("Close"), close: close,
+                         pin: .init(isPinned: model.isPinned, label: PluginViewModel.pinLabel(model.isPinned),
+                                    help: model.isPinned ? localized("Unpin") : localized("Keep this view open"),
+                                    toggle: { model.isPinned.toggle() }))
+            header.padding(.horizontal, 16).padding(.top, 2).padding(.bottom, 10)
             Divider()
             if let managementError {
                 Label(managementError, systemImage: "exclamationmark.triangle").font(.callout).foregroundStyle(.red)
@@ -170,28 +177,20 @@ struct ClipboardHistoryView: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
                 HStack(spacing: 4) {
-                    Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+                    Phosphor(.magnifyingGlass, size: 14).foregroundStyle(.secondary)
                     TextField(localized("Search"), text: $browsing.text)
                         .textFieldStyle(.plain)
                         .focused($focus, equals: .search)
                         .onSubmit { pasteSelection() }
                     if !browsing.text.isEmpty {
-                        Button { browsing.text = "" } label: { Image(systemName: "xmark.circle.fill") }
+                        Button { browsing.text = "" } label: { Phosphor(.xCircle.weight(.fill), size: 15) }
                             .buttonStyle(.plain).foregroundStyle(.secondary).help(localized("Clear Search"))
                     }
                 }
-                .padding(.horizontal, 8).padding(.vertical, 5)
-                .background(.quaternary.opacity(0.6), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                .padding(.horizontal, 10).padding(.vertical, 7)
+                .background(PluginFieldBox(accent: nil, focused: false))
                 if busy { ProgressView().controlSize(.small) }
-                Button { model.isPinned.toggle() } label: {
-                    Image(systemName: model.isPinned ? "pin.fill" : "pin")
-                        .rotationEffect(.degrees(45))
-                        .foregroundStyle(model.isPinned ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
-                }
-                .buttonStyle(.borderless)
-                .help(model.isPinned ? localized("Unpin") : localized("Keep this view open"))
-                .accessibilityLabel(PluginViewModel.pinLabel(model.isPinned))
-                Button { model.refresh() } label: { Image(systemName: "arrow.clockwise") }
+                Button { model.refresh() } label: { Phosphor(.arrowsClockwise, size: 15) }
                     .help(localized("Refresh"))
                     .keyboardShortcut("r", modifiers: .command)
                 Menu {
@@ -202,7 +201,7 @@ struct ClipboardHistoryView: View {
                     Divider()
                     Button(localized("Plugin Settings…"), action: openPluginSettings)
                     Button(localized("Privacy Settings…"), action: openPrivacy)
-                } label: { Image(systemName: "ellipsis.circle") }
+                } label: { Phosphor(.dotsThreeCircle, size: 17) }
                     .menuStyle(.borderlessButton)
                     .fixedSize()
                     .help(localized("More"))
@@ -308,7 +307,13 @@ struct ClipboardHistoryView: View {
 
     private func footer(_ snapshot: ClipboardHistorySnapshot) -> some View {
         HStack(spacing: 10) {
-            Text(summary).foregroundStyle(.secondary)
+            // Collection state reads at the foot: green collecting, orange
+            // paused, grey off. Settings own turning it on.
+            Circle()
+                .fill(snapshot.state == .collecting ? Color.green : snapshot.state == .paused ? Color.orange : Color.gray)
+                .frame(width: 7, height: 7)
+                .accessibilityHidden(true)
+            Text(summary).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
             Spacer()
             if selection.count > 0 {
                 Button(role: .destructive) { delete(selection) } label: {
@@ -328,6 +333,12 @@ struct ClipboardHistoryView: View {
         case (true, true): parts = [localized("\(shown.count) of \(copies.count) entries loaded")]
         case (false, false): parts = [localized("\(copies.count) entries")]
         case (false, true): parts = [localized("\(copies.count) entries loaded")]
+        }
+        switch model.snapshot?.state {
+        case .collecting?: parts.insert(localized("Collecting"), at: 0)
+        case .paused?: parts.insert(localized("Paused"), at: 0)
+        case .off?: parts.insert(localized("Off"), at: 0)
+        case nil: break
         }
         if selection.count > 1 { parts.append(localized("\(selection.count) selected")) }
         parts.append(localized("Double-click or Return to paste · ⌘⌫ to delete"))
@@ -450,17 +461,30 @@ final class ClipboardHistoryWindow: NSWindowController, NSWindowDelegate {
                               styleMask: [.titled, .closable, .resizable, .nonactivatingPanel], backing: .buffered, defer: false)
         super.init(window: window)
         window.title = localized("Clipboard History")
+        // The title bar is the Host's own, drawn by the view.
+        window.titleVisibility = .hidden
+        window.titlebarAppearsTransparent = true
+        window.styleMask.insert(.fullSizeContentView)
+        for button in [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton] {
+            window.standardWindowButton(button)?.isHidden = true
+        }
+        window.isMovableByWindowBackground = true
         window.isReleasedWhenClosed = false
         window.isRestorable = false
         window.hidesOnDeactivate = false
         window.becomesKeyOnlyIfNeeded = false
         window.delegate = self
-        window.contentView = NSHostingView(rootView: ClipboardHistoryView(model: model, openPrivacy: openPrivacy,
+        let hosting = NSHostingView(rootView: ClipboardHistoryView(model: model, openPrivacy: openPrivacy,
             openPluginSettings: openPluginSettings, openIgnoredApplications: openIgnoredApplications, clearHistory: clearHistory,
             restore: { [weak self] id, paste in self?.restore(id, paste: paste) },
             open: { [weak self] copy in self?.open(copy) },
             toggle: { [weak self] copy in self?.toggle(copy) },
-            loadPreview: { [weak self] copyID in await self?.preview(of: copyID) }, deleteCopies: deleteCopies))
+            loadPreview: { [weak self] copyID in await self?.preview(of: copyID) }, deleteCopies: deleteCopies,
+            close: { [weak window] in window?.performClose(nil) }))
+        // The view draws its own title bar from the top edge: without this
+        // the hidden title bar's safe area left a blank strip above it.
+        if #available(macOS 13.3, *) { hosting.safeAreaRegions = [] }
+        window.contentView = hosting
         window.center()
         window.isFloatingPanel = model.isPinned
         window.level = model.isPinned ? .floating : .normal

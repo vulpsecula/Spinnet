@@ -10,7 +10,7 @@ final class MenuAvailabilityRefreshTests: XCTestCase {
     }
 
     func testSideClickWithoutDragModeRemainsOpenAfterPassiveConnectionRefresh() throws {
-        try replay(clickDragEnabled: false)
+        try replay(mouseClickDragEnabled: false)
     }
 
     func testDirectOpenRemainsOpenAfterPassiveConnectionRefresh() throws {
@@ -59,7 +59,7 @@ final class MenuAvailabilityRefreshTests: XCTestCase {
         XCTAssertEqual(dismissals, 1, "Configuration replacement keeps its existing dismissal semantics")
     }
 
-    private func replay(clickDragEnabled: Bool = true, directOpen: Bool = false) throws {
+    private func replay(mouseClickDragEnabled: Bool = true, directOpen: Bool = false) throws {
         _ = NSApplication.shared
         let manifest = try PluginManifestLoader.decode(Data("""
         {"engines":{"spinnet":"^1.0.0"},"protocol_version":"1.0","id":"test.connection","name":"Connection","version":"1.0",
@@ -98,7 +98,7 @@ final class MenuAvailabilityRefreshTests: XCTestCase {
             if !didFulfill { didFulfill = true; refreshed.fulfill() }
         }
         let trigger = GlobalTriggerController(mouseButtonStateCheck: { _ in false })
-        trigger.configuration = MenuTriggerConfiguration(mouseButton: 3, clickDragEnabled: clickDragEnabled)
+        trigger.configuration = MenuTriggerConfiguration(mouseButton: 3, mouseClickDragEnabled: mouseClickDragEnabled)
         trigger.onInvoke = {
             if menu.isOpen { menu.dismiss() } else { menu.open(at: point) }
         }

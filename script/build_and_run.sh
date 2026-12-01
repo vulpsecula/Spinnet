@@ -201,6 +201,11 @@ cp -R "$HOST_RESOURCES/"*.lproj "$APP_RESOURCES/"
 mkdir -p "$APP_RESOURCES/en.lproj"
 cp "$HOST_RESOURCES/StatusItemTemplate.pdf" "$APP_RESOURCES/StatusItemTemplate.pdf"
 cp "$HOST_RESOURCES/HubSpinnetSubject.png" "$APP_RESOURCES/HubSpinnetSubject.png"
+# Phosphor (MIT, @phosphor-icons/web 2.1.2): the Host's functional icons.
+for font in Phosphor Phosphor-Bold Phosphor-Fill; do
+    cp "$HOST_RESOURCES/$font.ttf" "$APP_RESOURCES/$font.ttf"
+done
+cp "$HOST_RESOURCES/Phosphor-LICENSE.txt" "$APP_RESOURCES/Phosphor-LICENSE.txt"
 # Compile the editable Icon Composer document for current macOS appearances
 # and the minimum supported macOS. actool emits Assets.car and AppIcon.icns.
 xcrun actool "$ROOT_DIR/Resources/AppIcon.icon" \

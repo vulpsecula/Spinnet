@@ -15,10 +15,14 @@ final class MouseButtonCaptureSession {
 
 struct MouseButtonRecorder: NSViewRepresentable {
     @Binding var buttonNumber: Int
+    /// A capsule naming the button, as the Open Menu panel shows it,
+    /// instead of the card with a drawn mouse.
+    var compact = false
     let onRecordingChanged: (Bool, MouseButtonCaptureSession) -> Void
 
     func makeNSView(context: Context) -> MouseButtonCaptureView {
         let view = MouseButtonCaptureView()
+        view.isCompact = compact
         view.buttonNumber = buttonNumber
         view.onChange = { buttonNumber = $0 }
         view.onRecordingChanged = onRecordingChanged
@@ -26,6 +30,7 @@ struct MouseButtonRecorder: NSViewRepresentable {
     }
 
     func updateNSView(_ nsView: MouseButtonCaptureView, context: Context) {
+        nsView.isCompact = compact
         nsView.buttonNumber = buttonNumber
         nsView.onChange = { buttonNumber = $0 }
         nsView.onRecordingChanged = onRecordingChanged
@@ -40,15 +45,30 @@ final class MouseButtonCaptureView: NSView {
     var buttonNumber = MenuTriggerConfiguration.defaultMouseButton {
         didSet {
             setAccessibilityLabel(localized("Mouse trigger: \(MouseTriggerButton.displayName(for: buttonNumber))"))
+            invalidateIntrinsicContentSize()
             needsDisplay = true
         }
     }
     var onChange: ((Int) -> Void)?
     var onRecordingChanged: ((Bool, MouseButtonCaptureSession) -> Void)?
     private(set) var isRecording = false
+    var isCompact = false {
+        didSet { invalidateIntrinsicContentSize(); needsDisplay = true }
+    }
 
     override var acceptsFirstResponder: Bool { true }
-    override var intrinsicContentSize: NSSize { NSSize(width: 250, height: 68) }
+    override var intrinsicContentSize: NSSize {
+        guard isCompact else { return NSSize(width: 250, height: 68) }
+        return NSSize(width: ceil(compactTitle.size().width) + 24, height: 26)
+    }
+
+    private var compactTitle: NSAttributedString {
+        let text = isRecording ? localized("Press a mouse button…") : MouseTriggerButton.displayName(for: buttonNumber)
+        return NSAttributedString(string: text, attributes: [
+            .font: NSFont.systemFont(ofSize: 12, weight: .semibold),
+            .foregroundColor: isRecording ? NSColor.controlAccentColor : NSColor.labelColor
+        ])
+    }
 
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
@@ -106,11 +126,28 @@ final class MouseButtonCaptureView: NSView {
             self?.capture(buttonNumber)
         }
         onRecordingChanged?(recording, session)
+        invalidateIntrinsicContentSize()
         needsDisplay = true
     }
 
     override func draw(_ dirtyRect: NSRect) {
         super.draw(dirtyRect)
+        if isCompact {
+            let capsule = NSBezierPath(roundedRect: bounds.insetBy(dx: 0.5, dy: 0.5),
+                                       xRadius: (bounds.height - 1) / 2, yRadius: (bounds.height - 1) / 2)
+            (isRecording ? NSColor.controlAccentColor.withAlphaComponent(0.12)
+                : HostStyle.dynamicNSColor(light: 0x162450, dark: 0xFFFFFF, lightAlpha: 0.08, darkAlpha: 0.1)).setFill()
+            capsule.fill()
+            if isRecording {
+                NSColor.controlAccentColor.setStroke()
+                capsule.lineWidth = 1.5
+                capsule.stroke()
+            }
+            let title = compactTitle
+            let size = title.size()
+            title.draw(at: NSPoint(x: (bounds.width - size.width) / 2, y: (bounds.height - size.height) / 2))
+            return
+        }
         let card = NSBezierPath(roundedRect: bounds.insetBy(dx: 0.5, dy: 0.5), xRadius: 10, yRadius: 10)
         NSColor.controlBackgroundColor.setFill()
         card.fill()

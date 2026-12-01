@@ -14,35 +14,42 @@ struct PluginViewContent: View {
     @Environment(\.pluginPanelFills) private var fills
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 0) {
             header
-            if let progress = model.operationProgress {
-                Text(progress).font(.callout).foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
+            VStack(alignment: .leading, spacing: 12) {
+                if let progress = model.operationProgress {
+                    Text(progress).font(HostStyle.Font.secondary).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                if !model.description.settings.isEmpty {
+                    settingsRow
+                }
+                if let error = model.error {
+                    errorBox(error)
+                }
+                if let form = model.description.form {
+                    formView(form)
+                }
+                if let detail = model.description.detail {
+                    detailView(detail)
+                }
+                if !model.description.actions.isEmpty {
+                    actionsRow
+                }
             }
-            if !model.description.settings.isEmpty {
-                settingsRow
-            }
-            if let error = model.error {
-                errorBox(error)
-            }
+            // 14 inside, not the canvas's 16: the published page width for
+            // items (`PageSizing.defaultItemsWidth`, 412) is 440 less 28.
+            .padding(.horizontal, 14)
+            .padding(.top, 6)
+            .padding(.bottom, 14)
             if let line = model.insertionTargetLine {
-                insertionTargetLine(line)
-            }
-            if let form = model.description.form {
-                formView(form)
-            }
-            if let detail = model.description.detail {
-                detailView(detail)
-            }
-            if !model.description.actions.isEmpty {
-                actionsRow
+                PluginFrameTargetLine(line: line)
             }
         }
-        .padding(14)
         .frame(minWidth: PluginViewPanelWindow.width, maxWidth: fills ? .infinity : PluginViewPanelWindow.width,
                maxHeight: fills ? .infinity : nil, alignment: .topLeading)
-        .overlay(alignment: .bottom) { toast }
+        .overlay(alignment: .bottom) { PluginFrameToast(text: model.toast) }
+        .animation(HostMotion.settle.animation, value: model.toast)
         // A link in Detail text opens under the `open_url` rules.
         .environment(\.openURL, OpenURLAction { url in
             model.open(url)
@@ -72,44 +79,12 @@ struct PluginViewContent: View {
     // MARK: - Header
 
     private var header: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(model.title)
-                    .font(.headline)
-                    .accessibilityAddTraits(.isHeader)
-                    .accessibilityLabel(model.title)
-                if let subtitle = model.description.subtitle, !subtitle.isEmpty {
-                    Text(subtitle).font(.caption).foregroundStyle(.secondary)
-                }
-            }
-            Spacer(minLength: 8)
-            if model.isBusy {
-                ProgressView()
-                    .controlSize(.small)
-                    .accessibilityLabel(PluginViewModel.busyLabel)
-            }
-            if model.isPerformingOperation {
-                ProgressView()
-                    .controlSize(.small)
-                    .tint(.secondary)
-                    .help(model.operationProgress ?? PluginViewModel.operationBusyLabel)
-                    .accessibilityLabel(model.operationProgress ?? PluginViewModel.operationBusyLabel)
-            }
-            Button { model.isPinned.toggle() } label: {
-                Image(systemName: model.isPinned ? "pin.fill" : "pin")
-                    .rotationEffect(.degrees(45))
-                    .foregroundStyle(model.isPinned ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
-            }
-            .buttonStyle(.borderless)
-            .help(model.isPinned ? localized("Unpin") : localized("Keep this view open"))
-            .accessibilityLabel(PluginViewModel.pinLabel(model.isPinned))
-            Button { model.close() } label: {
-                Image(systemName: "xmark").foregroundStyle(.secondary)
-            }
-            .buttonStyle(.borderless)
-            .help(localized("Close (Esc)"))
-            .accessibilityLabel(PluginViewModel.closeLabel)
-        }
+        PluginFrameTitleBar(
+            title: model.title, subtitle: model.description.subtitle, isPinned: model.isPinned,
+            togglePin: { model.isPinned.toggle() }, close: { model.close() },
+            isBusy: model.isBusy,
+            operationBusy: model.isPerformingOperation ? (model.operationProgress ?? PluginViewModel.operationBusyLabel) : nil
+        )
     }
 
     // MARK: - Setting controls
@@ -152,37 +127,8 @@ struct PluginViewContent: View {
     // MARK: - Error
 
     private func errorBox(_ error: ActionFailure) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Label(error.message, systemImage: "exclamationmark.triangle")
-                .font(.caption)
-                .foregroundStyle(.orange)
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityLabel(error.message)
-            if let route = model.repairRoute {
-                HStack(spacing: 8) {
-                    Text(route.guidance).font(.caption).foregroundStyle(.secondary)
-                    Button(route.title) { model.repair() }
-                        .controlSize(.small)
-                        .accessibilityLabel(route.title)
-                }
-            }
-        }
-        .padding(8)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(.orange.opacity(0.08), in: RoundedRectangle(cornerRadius: 6))
-    }
-
-    // MARK: - Insertion target
-
-    /// The Host's own line naming where text goes. The Plugin chooses only
-    /// whether it is shown; it never learns the name.
-    private func insertionTargetLine(_ line: String) -> some View {
-        Label(line, systemImage: "character.cursor.ibeam")
-            .font(.caption)
-            .foregroundStyle(.secondary)
-            .lineLimit(1)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(line)
+        PluginFrameErrorBanner(message: error.message, guidance: model.repairRoute?.guidance,
+                               repairTitle: model.repairRoute?.title, repair: { model.repair() })
     }
 
     // MARK: - Form
@@ -211,6 +157,7 @@ struct PluginViewContent: View {
                 HStack {
                     Spacer()
                     Button(form.submitTitle) { model.submit() }
+                        .pluginActionButton(prominent: true)
                         .keyboardShortcut(.return, modifiers: .command)
                         .help("\(form.submitTitle) (⌘↩)")
                         .accessibilityLabel(form.submitTitle)
@@ -272,8 +219,8 @@ struct PluginViewContent: View {
                         .onTapGesture { focusedField = key }
                 }
             }
-            .padding(.horizontal, 8)
-            .padding(.vertical, 6)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 7)
             .background { fieldBox(field.accent, focused: focusedField == key) }
         }
     }
@@ -285,18 +232,7 @@ struct PluginViewContent: View {
     /// each stronger while focused, so the status reads as the user types.
     /// A change of colour is animated.
     private func fieldBox(_ accent: PluginViewAccent?, focused: Bool) -> some View {
-        let shape = RoundedRectangle(cornerRadius: 7, style: .continuous)
-        let tint = accent?.color
-        return shape
-            .fill(tint.map { $0.opacity(focused ? 0.12 : 0.07) } ?? Color(nsColor: .textBackgroundColor))
-            .overlay {
-                shape.strokeBorder(tint.map { $0.opacity(focused ? 0.78 : 0.42) }
-                                       ?? (focused ? Color.secondary.opacity(0.7) : Color(nsColor: .separatorColor)),
-                                   lineWidth: focused ? 1.5 : 1)
-            }
-            .shadow(color: tint.map { $0.opacity(focused ? 0.22 : 0.09) } ?? .clear, radius: focused ? 8 : 4)
-            .animation(.easeInOut(duration: 0.18), value: accent)
-            .animation(.easeInOut(duration: 0.18), value: focused)
+        PluginFieldBox(accent: accent, focused: focused)
     }
 
     private func text(_ key: String) -> Binding<String> {
@@ -307,23 +243,20 @@ struct PluginViewContent: View {
 
     private func detailView(_ detail: PluginViewDetail) -> some View {
         ScrollView {
-            // Each section is a card of its own, so answers side by side,
-            // such as one per translation source, read apart at a glance.
-            VStack(alignment: .leading, spacing: 8) {
+            // Sections sit on one quiet surface, parted by a hairline: the
+            // only hairline on the page (#139).
+            VStack(alignment: .leading, spacing: 0) {
                 ForEach(Array(detail.sections.enumerated()), id: \.element.id) { index, section in
+                    if index > 0 {
+                        Rectangle().fill(Color.primary.opacity(0.1)).frame(height: 0.5)
+                    }
                     sectionView(section, at: index)
-                        .padding(10)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 10)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .background {
-                            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                .fill(Color(nsColor: .controlBackgroundColor))
-                                .overlay {
-                                    RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                        .stroke(Color(nsColor: .separatorColor), lineWidth: 1)
-                                }
-                        }
                 }
             }
+            .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color.primary.opacity(0.05)))
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(GeometryReader { proxy in
                 Color.clear.preference(key: DetailHeightKey.self, value: proxy.size.height)
@@ -344,9 +277,8 @@ struct PluginViewContent: View {
             HStack(spacing: 6) {
                 if let title = section.title {
                     Text(title)
-                        .font(.caption2.weight(.semibold))
-                        .foregroundStyle(.tertiary)
-                        .textCase(.uppercase)
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(.secondary)
                         .accessibilityHidden(true)
                 }
                 Spacer(minLength: 8)
@@ -391,16 +323,16 @@ struct PluginViewContent: View {
         PluginViewFlowLayout(spacing: 6) {
             ForEach(Array(model.description.actions.enumerated()), id: \.offset) { index, action in
                 Button { model.choose(action) } label: {
-                    if let target = model.insertionTargetLabel(of: action) {
-                        // The Host names the App the action inserts into.
-                        HStack(spacing: 4) {
-                            Text(action.title)
+                    HStack(spacing: 6) {
+                        Text(action.title)
+                        if let target = model.insertionTargetLabel(of: action) {
+                            // The Host names the App the action inserts into.
                             Text(target).foregroundStyle(.secondary)
                         }
-                    } else {
-                        Text(action.title)
+                        if let shortcut = action.shortcut { PluginShortcutChip(text: shortcut.displayText) }
                     }
                 }
+                    .pluginActionButton(prominent: index == 0 && action.shortcut == nil && model.description.form == nil)
                     .modifier(PluginViewShortcutModifier(
                         shortcut: action.shortcut,
                         // Without a form, Return chooses the first action.
@@ -410,23 +342,6 @@ struct PluginViewContent: View {
                     .accessibilityLabel(model.actionLabel(action))
                     .accessibilityHint(action.shortcut?.displayText ?? "")
             }
-        }
-    }
-
-    // MARK: - Toast
-
-    @ViewBuilder
-    private var toast: some View {
-        if let toast = model.toast {
-            Text(toast)
-                .font(.callout.weight(.medium))
-                .padding(.horizontal, 12)
-                .padding(.vertical, 6)
-                .background(.regularMaterial, in: Capsule())
-                .shadow(radius: 2)
-                .padding(.bottom, 8)
-                .accessibilityLabel(toast)
-                .transition(.opacity)
         }
     }
 }

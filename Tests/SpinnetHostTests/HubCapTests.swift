@@ -9,6 +9,43 @@ final class HubCapTests: XCTestCase {
     func testSafari() throws { try checkRealIcon("safari") }
     func testXcode() throws { try checkRealIcon("xcode") }
     func testTerminal() throws { try checkRealIcon("terminal") }
+    func testChrome() throws {
+        try checkRealIcon("chrome", strictReference: true)
+    }
+
+    func testFinder() throws {
+        let size = 512
+        let icon = try fixture("finder512")
+        let cap = HubCapExtractor.cap(for: icon)
+        XCTAssertTrue(cap.isFallback)
+        let original = try raster(icon, size: size)
+        // The bright top lip at the middle of the squircle.
+        let rim = lab(rgb(original, at: 51 * size + size / 2))
+        let radius = CGFloat(size) / 2
+        let square = CGRect(x: 0, y: 0, width: size, height: size)
+        XCTAssertTrue(cap.isWholeBody)
+        XCTAssertEqual(cap.subjectBounds, CGRect(x: 0, y: 0, width: 1, height: 1))
+        let side = CGFloat(size) * HubCap.wholeBodyScale
+        let subjectRect = square.insetBy(dx: (CGFloat(size) - side) / 2, dy: (CGFloat(size) - side) / 2)
+        // Drawn unclipped: whatever lands outside the circle is what the
+        // cap would cut off.
+        let drawn = try raster(cap.subject, size: size, clip: square, in: subjectRect)
+        var cutPixels = 0
+        var bodyPixels = 0
+        var rimPixels = 0
+        for y in 0..<size {
+            for x in 0..<size {
+                let pixel = y * size + x
+                guard drawn[pixel * 4 + 3] > 25 else { continue }
+                bodyPixels += 1
+                if hypot(CGFloat(x) + 0.5 - radius, CGFloat(y) + 0.5 - radius) > 0.98 * radius { cutPixels += 1 }
+                if drawn[pixel * 4 + 3] == 255, simd_distance(lab(rgb(drawn, at: pixel)), rim) <= 10 { rimPixels += 1 }
+            }
+        }
+        XCTAssertGreaterThan(bodyPixels, size * size / 3, "Finder's face must fill most of the cap")
+        XCTAssertEqual(cutPixels, 0, "Nothing of Finder's face may be cut off by the cap")
+        XCTAssertEqual(rimPixels, 0, "Finder's rim must not enter the cap")
+    }
 
     func testSolidBackground() throws {
         let background = SIMD3<Double>(54, 98, 171)
@@ -28,6 +65,8 @@ final class HubCapTests: XCTestCase {
         XCTAssertEqual(cap.subject.height, icon.height)
         XCTAssertEqual(cap.subject.alphaInfo, .premultipliedLast)
         XCTAssertEqual(cap.subject.bitsPerPixel, 32)
+        assertTransparentRim(of: try raster(cap.subject, size: 512), original: try raster(icon, size: 512),
+                             size: 512, name: "solid")
     }
 
     func testVerticalGradient() throws {
@@ -46,6 +85,8 @@ final class HubCapTests: XCTestCase {
         XCTAssertEqual(end.x, 0.5, accuracy: 0.005)
         XCTAssertEqual(min(start.y, end.y), 0.03125, accuracy: 0.005)
         XCTAssertEqual(max(start.y, end.y), 0.96875, accuracy: 0.005)
+        assertTransparentRim(of: try raster(cap.subject, size: 512), original: try raster(icon, size: 512),
+                             size: 512, name: "gradient")
     }
 
     func testNoisyBodyFallsBack() throws {
@@ -57,8 +98,9 @@ final class HubCapTests: XCTestCase {
         let cap = HubCapExtractor.cap(for: icon)
 
         XCTAssertTrue(cap.isFallback)
-        XCTAssertTrue(cap.subject === icon)
-        guard case let .solid(fill) = cap.fill else { return XCTFail("Expected the median edge color") }
+        XCTAssertTrue(cap.fillsCap)
+        XCTAssertLessThan(cap.subject.width, icon.width)
+        guard case let .solid(fill) = cap.fill else { return XCTFail("Expected the median body color") }
         try assertColor(fill, near: SIMD3(repeating: 127.5), tolerance: 7)
     }
 
@@ -68,7 +110,8 @@ final class HubCapTests: XCTestCase {
         let cap = HubCapExtractor.cap(for: icon)
 
         XCTAssertTrue(cap.isFallback)
-        XCTAssertTrue(cap.subject === icon)
+        XCTAssertTrue(cap.fillsCap)
+        XCTAssertLessThan(cap.subject.width, icon.width)
         XCTAssertEqual(cap.subjectBounds, CGRect(x: 0, y: 0, width: 1, height: 1))
         guard case let .solid(fill) = cap.fill else { return XCTFail("Expected a solid fill") }
         try assertColor(fill, near: background, tolerance: 0.1)
@@ -158,32 +201,67 @@ final class HubCapTests: XCTestCase {
         #endif
     }
 
-    private func checkRealIcon(_ name: String) throws {
+    private func checkRealIcon(_ name: String, strictReference: Bool = false) throws {
         let icon = try fixture("\(name)512")
         let cap = HubCapExtractor.cap(for: icon)
         XCTAssertFalse(cap.isFallback, name)
         XCTAssertEqual(cap.subject.width, 512)
         XCTAssertEqual(cap.subject.height, 512)
+        let referenceImage = try fixture("\(name)-subject")
         let subject = try raster(cap.subject, size: 256)
-        let reference = try raster(fixture("\(name)-subject"), size: 256)
-        XCTAssertGreaterThanOrEqual(iou(mask(subject), mask(reference)), 0.80, name)
-        XCTAssertEqual(cap.subjectBounds, bounds(try raster(cap.subject, size: 512), size: 512), name)
+        let reference = try raster(referenceImage, size: 256)
+        XCTAssertGreaterThanOrEqual(iou(mask(subject), mask(reference)), strictReference ? 0.97 : 0.80, name)
+        let fullSubject = try raster(cap.subject, size: 512)
+        XCTAssertEqual(cap.subjectBounds, bounds(fullSubject, size: 512), name)
 
         for (x, y) in [(0, 0), (255, 0), (0, 255), (255, 255), (1, 128), (254, 128), (46, 46), (209, 209)] {
             XCTAssertEqual(subject[(y * 256 + x) * 4 + 3], 0, "\(name) at (\(x), \(y))")
         }
 
         let original = try raster(icon, size: 512)
+        assertTransparentRim(of: fullSubject, original: original, size: 512, name: name)
+        if strictReference {
+            let fullReference = try raster(referenceImage, size: 512)
+            let leaked = stride(from: 3, to: fullSubject.count, by: 4).contains {
+                fullSubject[$0] > 0 && fullReference[$0] == 0
+            }
+            XCTAssertFalse(leaked, "\(name) has visible body pixels outside the logo mask")
+        }
         for diagonal in [Array(0..<512), Array((0..<512).reversed())] {
             let edge = try XCTUnwrap(diagonal.firstIndex(where: { original[($0 * 512 + $0) * 4 + 3] == 255 }))
             // Sample just inside the decorative rim along the corner diagonal.
             let xy = diagonal[edge + 24]
-            let offset = (xy * 512 + xy) * 4
             let point = CGPoint(x: (Double(xy) + 0.5) / 512, y: (Double(xy) + 0.5) / 512)
-            let sourceRGB = SIMD3(Double(original[offset]), Double(original[offset + 1]), Double(original[offset + 2]))
+            let sourceRGB = rgb(original, at: xy * 512 + xy)
             let actualRGB = try fillColor(cap.fill, at: point)
             XCTAssertLessThanOrEqual(simd_distance(lab(sourceRGB), lab(actualRGB)), 12, "\(name) at \(point)")
         }
+    }
+
+    private func assertTransparentRim(of subject: [UInt8], original: [UInt8], size: Int, name: String) {
+        // Each fixture has a contiguous body in every row. Intersect those row spans with a
+        // disk around each pixel to measure the inner band in source pixels.
+        let bodyRows = (0..<size).map { y -> ClosedRange<Int>? in
+            let row = (0..<size).filter { original[(y * size + $0) * 4 + 3] > 127 }
+            guard let left = row.first, let right = row.last else { return nil }
+            return left...right
+        }
+        let width = 0.03 * Double(size)
+        let rowRadius = Int(width)
+        let horizontalReach = (0...rowRadius).map { Int(sqrt(width * width - Double($0 * $0))) }
+        var nontransparent = 0
+        for y in 0..<size {
+            guard let body = bodyRows[y] else { continue }
+            for x in body where subject[(y * size + x) * 4 + 3] != 0 {
+                let reachesEdge = (-rowRadius...rowRadius).contains { dy in
+                    let row = y + dy, reach = horizontalReach[abs(dy)]
+                    guard bodyRows.indices.contains(row), let span = bodyRows[row] else { return true }
+                    return x - reach < span.lowerBound || x + reach > span.upperBound
+                }
+                if reachesEdge { nontransparent += 1 }
+            }
+        }
+        XCTAssertEqual(nontransparent, 0, "\(name) has subject pixels within 3% of the outer edge")
     }
 
     private func fixture(_ name: String) throws -> CGImage {
@@ -227,13 +305,17 @@ final class HubCapTests: XCTestCase {
                                      provider: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent))
     }
 
-    private func raster(_ image: CGImage, size: Int) throws -> [UInt8] {
+    private func raster(_ image: CGImage, size: Int, clip: CGRect? = nil, in rect: CGRect? = nil) throws -> [UInt8] {
         let context = try XCTUnwrap(CGContext(data: nil, width: size, height: size, bitsPerComponent: 8,
                                              bytesPerRow: size * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!,
                                              bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
                                                  | CGBitmapInfo.byteOrder32Big.rawValue))
-        context.interpolationQuality = .medium
-        context.draw(image, in: CGRect(x: 0, y: 0, width: size, height: size))
+        context.interpolationQuality = clip == nil ? .medium : .high
+        if let clip {
+            context.addEllipse(in: clip)
+            context.clip()
+        }
+        context.draw(image, in: rect ?? CGRect(x: 0, y: 0, width: size, height: size))
         return Array(UnsafeBufferPointer(start: context.data!.assumingMemoryBound(to: UInt8.self),
                                          count: size * size * 4))
     }
@@ -292,6 +374,11 @@ final class HubCapTests: XCTestCase {
         let components = try XCTUnwrap(color.components)
         XCTAssertEqual(components.count, 4)
         return 255 * SIMD3(Double(components[0]), Double(components[1]), Double(components[2]))
+    }
+
+    private func rgb(_ rgba: [UInt8], at pixel: Int) -> SIMD3<Double> {
+        let offset = pixel * 4
+        return SIMD3(Double(rgba[offset]), Double(rgba[offset + 1]), Double(rgba[offset + 2]))
     }
 
     private func lab(_ rgb: SIMD3<Double>) -> SIMD3<Double> {

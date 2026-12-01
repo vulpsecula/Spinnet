@@ -75,6 +75,8 @@ private struct PluginPanelRoot<Content: View>: View {
                 if height > 0 { fill.onMinimumHeight?(height) }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            // The panel is Host glass (#137); the content sits on it.
+            .background(HostGlassBackground(glass: .panel, cornerRadius: 0).ignoresSafeArea())
     }
 
     private func report(_ size: CGSize) {
@@ -88,6 +90,7 @@ final class PluginViewNSPanel: HostPanel {
     private struct Confirmation {
         let id = UUID()
         let content: HostConfirmation
+        let requester: HostConfirmationRequester?
         let answer: (HostConfirmationAnswer) -> Void
     }
 
@@ -105,9 +108,9 @@ final class PluginViewNSPanel: HostPanel {
         contentView = pageContainer
     }
 
-    func presentConfirmation(_ confirmation: HostConfirmation,
+    func presentConfirmation(_ confirmation: HostConfirmation, requester: HostConfirmationRequester? = nil,
                              answer: @escaping (HostConfirmationAnswer) -> Void) -> () -> Void {
-        let request = Confirmation(content: confirmation, answer: answer)
+        let request = Confirmation(content: confirmation, requester: requester, answer: answer)
         confirmations.append(request)
         if confirmations.count == 1 {
             // The window's field editor can be shared by different controls.
@@ -125,7 +128,7 @@ final class PluginViewNSPanel: HostPanel {
 
     private func showConfirmation(_ request: Confirmation) {
         let id = request.id
-        let overlay = NSHostingView(rootView: HostConfirmationOverlay(confirmation: request.content) { [weak self] answer in
+        let overlay = NSHostingView(rootView: HostConfirmationOverlay(confirmation: request.content, requester: request.requester) { [weak self] answer in
             self?.finishConfirmation(id, answer: answer)
         })
         if #available(macOS 13.3, *) { overlay.safeAreaRegions = [] }
@@ -315,6 +318,8 @@ final class PluginViewPanelWindow: NSObject, PluginViewWindow, NSWindowDelegate 
         panel.isRestorable = false
         panel.titleVisibility = .hidden
         panel.titlebarAppearsTransparent = true
+        panel.isOpaque = false
+        panel.backgroundColor = .clear
         panel.isMovableByWindowBackground = true
         // Normal level until pinned (`floats`).
         panel.level = .normal

@@ -313,13 +313,11 @@ final class SettingsWindowControllerTests: XCTestCase {
         model.appearance.onChange = runtimeMenu.applyAppearance
 
         model.appearance.theme = "Dark"
-        model.appearance.accent = "Purple"
         model.appearance.menuSize = "Large"
         model.appearance.font = testMenuFontFamily
         model.appearance.fontWeight = "Bold"
 
         XCTAssertEqual(runtimeMenu.presentationSnapshot.theme, "Dark")
-        XCTAssertEqual(runtimeMenu.presentationSnapshot.accent, "Purple")
         XCTAssertEqual(runtimeMenu.presentationSnapshot.menuSize, "Large")
         XCTAssertEqual(runtimeMenu.presentationSnapshot.font, testMenuFontFamily)
         XCTAssertEqual(runtimeMenu.presentationSnapshot.fontWeight, "Bold")
@@ -345,12 +343,10 @@ final class SettingsWindowControllerTests: XCTestCase {
         XCTAssertTrue(defaults.bool(forKey: "privacy.permission-guide-shown"))
 
         model.appearance.theme = "Dark"
-        model.appearance.accent = "Purple"
         model.appearance.menuSize = "Large"
         model.appearance.font = testMenuFontFamily
         model.appearance.fontWeight = "Bold"
         XCTAssertTrue(model.appearance.canUndo)
-        model.appearance.undo()
         model.appearance.undo()
         model.appearance.undo()
         model.appearance.undo()
@@ -361,9 +357,7 @@ final class SettingsWindowControllerTests: XCTestCase {
         model.appearance.redo()
         model.appearance.redo()
         model.appearance.redo()
-        model.appearance.redo()
         XCTAssertEqual(model.appearance.configuration.theme, "Dark")
-        XCTAssertEqual(model.appearance.configuration.accent, "Purple")
         XCTAssertEqual(model.appearance.configuration.menuSize, "Large")
         XCTAssertEqual(model.appearance.configuration.font, testMenuFontFamily)
         XCTAssertEqual(model.appearance.configuration.fontWeight, "Bold")
@@ -402,7 +396,6 @@ final class SettingsWindowControllerTests: XCTestCase {
         )
 
         model.appearance.theme = "Dark"
-        model.appearance.accent = "Purple"
         model.appearance.menuSize = "Large"
         model.appearance.font = testMenuFontFamily
         model.appearance.fontWeight = "Bold"
@@ -412,7 +405,7 @@ final class SettingsWindowControllerTests: XCTestCase {
 
         XCTAssertEqual(model.appearance.configuration, MenuAppearanceConfiguration())
         XCTAssertEqual(defaults.string(forKey: "appearance.theme"), "System")
-        XCTAssertEqual(defaults.string(forKey: "appearance.accent"), "System")
+        XCTAssertNil(defaults.string(forKey: "appearance.accent"), "The retired Accent Colour value is removed")
         XCTAssertEqual(defaults.string(forKey: "appearance.menu-size"), "Medium")
         XCTAssertEqual(defaults.string(forKey: "appearance.font"), "System")
         XCTAssertEqual(defaults.string(forKey: "appearance.font-weight"), "Semibold")
@@ -430,7 +423,6 @@ final class SettingsWindowControllerTests: XCTestCase {
         let defaults = UserDefaults.standard
         let appearanceKeys = [
             "appearance.theme",
-            "appearance.accent",
             "appearance.menu-size",
             "appearance.font",
             "appearance.font-weight"
@@ -438,9 +430,6 @@ final class SettingsWindowControllerTests: XCTestCase {
         let originalAppearance = Dictionary(uniqueKeysWithValues: appearanceKeys.map { ($0, defaults.object(forKey: $0)) })
         if let theme = ProcessInfo.processInfo.environment["SPINNET_UI_THEME"] {
             defaults.set(theme, forKey: "appearance.theme")
-        }
-        if let accent = ProcessInfo.processInfo.environment["SPINNET_UI_ACCENT"] {
-            defaults.set(accent, forKey: "appearance.accent")
         }
         if let menuSize = ProcessInfo.processInfo.environment["SPINNET_UI_MENU_SIZE"] {
             defaults.set(menuSize, forKey: "appearance.menu-size")
@@ -513,18 +502,15 @@ final class SettingsWindowControllerTests: XCTestCase {
         model.appearance.onChange = { appliedAppearance = $0 }
 
         model.appearance.theme = "Dark"
-        model.appearance.accent = "Purple"
         model.appearance.menuSize = "Large"
         model.appearance.font = testMenuFontFamily
         model.appearance.fontWeight = "Bold"
 
         XCTAssertEqual(appliedAppearance?.theme, "Dark")
-        XCTAssertEqual(appliedAppearance?.accent, "Purple")
         XCTAssertEqual(appliedAppearance?.menuSize, "Large")
         XCTAssertEqual(appliedAppearance?.font, testMenuFontFamily)
         XCTAssertEqual(appliedAppearance?.fontWeight, "Bold")
         XCTAssertEqual(defaults.string(forKey: "appearance.theme"), "Dark")
-        XCTAssertEqual(defaults.string(forKey: "appearance.accent"), "Purple")
         XCTAssertEqual(defaults.string(forKey: "appearance.menu-size"), "Large")
         XCTAssertEqual(defaults.string(forKey: "appearance.font"), testMenuFontFamily)
         XCTAssertEqual(defaults.string(forKey: "appearance.font-weight"), "Bold")
@@ -535,7 +521,6 @@ final class SettingsWindowControllerTests: XCTestCase {
             defaults: defaults
         )
         XCTAssertEqual(restored.appearance.theme, "Dark")
-        XCTAssertEqual(restored.appearance.accent, "Purple")
         XCTAssertEqual(restored.appearance.menuSize, "Large")
         XCTAssertEqual(restored.appearance.font, testMenuFontFamily)
         XCTAssertEqual(restored.appearance.fontWeight, "Bold")

@@ -14,13 +14,23 @@ final class EditorModeMenuTests: XCTestCase {
         _ = NSApplication.shared
     }
 
+    @MainActor
     func testEditorMenuSurfaceIsVisiblyDistinctFromSettingsBackground() throws {
+        // An off-screen render draws no Core Animation filters, which the
+        // flowing stage's glass saturates with; the still stage is drawn
+        // whole and is what the eye compares against.
+        FlowingStage.isFrozen = true
+        defer { FlowingStage.isFrozen = false }
         let controller = try makeController()
         guard let contentView = controller.window?.contentView else {
             return XCTFail("Settings window has no content view")
         }
 
         controller.window?.appearance = NSAppearance(named: .aqua)
+        // The Menu Theme is saved where other suites change it: pin Light,
+        // the case this check is about, so the result does not depend on
+        // which suite ran before.
+        controller.model.appearance.theme = MenuAppearanceConfiguration.Theme.light.rawValue
         contentView.layoutSubtreeIfNeeded()
         let image = try render(contentView)
 
@@ -39,49 +49,37 @@ final class EditorModeMenuTests: XCTestCase {
                           "No pixel at view point (\(x), \(y))")
         }
 
-        // Just inside the Menu's disc, clear of the ring of Slots at its centre.
-        let menuSurface = try sample(x: menuFrame.midX + menuFrame.width * 0.45, y: menuFrame.midY)
-        // Well clear of the Menu, on the Settings page itself.
-        let background = try sample(x: menuFrame.minX / 2, y: menuFrame.midY)
+        // The keys are glass over the stage, so a key is compared with the
+        // stage right beside it, below the Menu where nothing else is drawn:
+        // a key three quarters of the way out, and the stage 40 points past
+        // the rim on the same line. (A far corner of the canvas is a
+        // different, lighter part of the stage and says nothing.)
+        let outer = menu.geometryLayout.outerRadius
+        func probe(_ distance: CGFloat) throws -> NSColor {
+            let point = menu.convert(NSPoint(x: menu.bounds.midX, y: menu.bounds.midY - distance), to: contentView)
+            return try sample(x: point.x, y: point.y)
+        }
+        let menuSurface = try probe(outer * 0.75)
+        let background = try probe(outer + 40)
 
+        // The veil over the key lifts it well clear of the stage it shows; a
+        // Menu that vanished into the stage would be near 0.
         XCTAssertGreaterThan(
             colorDistance(background, menuSurface),
-            0.12,
+            0.05,
             "The Editor Mode Menu should remain clearly visible against the Settings background"
         )
     }
 
-    func testVirtualMenuPreviewUsesThemeSpecificBackgroundAndLargerScale() throws {
+    /// The Editor Mode Menu is larger than the base geometry, and on a fixed
+    /// canvas a larger Menu Size still draws a larger Menu that fits it.
+    func testVirtualMenuPreviewUsesALargerScaleThatFitsItsCanvas() throws {
         let view = RadialMenuView(
             items: [],
             mode: .editor,
             allowsEditing: false,
-            previewScale: 1.16,
-            showsPreviewBackground: true
+            previewScale: 1.16
         )
-        let window = NSWindow(
-            contentRect: view.bounds,
-            styleMask: .borderless,
-            backing: .buffered,
-            defer: false
-        )
-        window.contentView = view
-
-        let lightAppearance = MenuAppearanceConfiguration(theme: "Light", menuSize: "100")
-        let darkAppearance = MenuAppearanceConfiguration(theme: "Dark", menuSize: "100")
-        view.applyAppearance(lightAppearance)
-        let light = try render(view).colorAt(
-            x: Int(view.bounds.midX),
-            y: 2
-        )
-        view.applyAppearance(darkAppearance)
-        let dark = try render(view).colorAt(
-            x: Int(view.bounds.midX),
-            y: 2
-        )
-
-        XCTAssertGreaterThan(colorDistance(try XCTUnwrap(light), try XCTUnwrap(dark)), 0.2)
-
         view.applyAppearance(MenuAppearanceConfiguration(menuSize: "Medium"))
         XCTAssertGreaterThan(view.geometryLayout.outerRadius, 142)
 
@@ -90,8 +88,7 @@ final class EditorModeMenuTests: XCTestCase {
             mode: .editor,
             allowsEditing: false,
             previewScale: 1.16,
-            previewCanvasDiameter: 376,
-            showsPreviewBackground: true
+            previewCanvasDiameter: 376
         )
         largePreview.applyAppearance(MenuAppearanceConfiguration(menuSize: "200"))
         let largeOuterRadius = largePreview.geometryLayout.outerRadius
@@ -170,8 +167,12 @@ final class EditorModeMenuTests: XCTestCase {
             pressure: 0
         ))
         view.mouseMoved(with: hover)
-        XCTAssertNil(selectedIndex, "Hovering a Slot must not change the focused Slot")
-        XCTAssertNil(view.selectedIndex, "Hovering a Slot must not commit focus")
+        // As in Runtime Mode, the Slot under the pointer is the selected one
+        // (Zeke's review of #145); selecting runs nothing.
+        XCTAssertEqual(selectedIndex, 0, "Hovering a Slot selects it")
+        XCTAssertEqual(view.selectedIndex, 0, "Hovering a Slot selects it")
+        XCTAssertEqual(primaryExecutionCount, 0, "Selecting a Slot must not run its Action")
+        selectedIndex = nil
 
         for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
             let event = try XCTUnwrap(NSEvent.mouseEvent(
@@ -233,11 +234,9 @@ final class EditorModeMenuTests: XCTestCase {
             mode: .editor,
             allowsEditing: true,
             previewScale: 1.16,
-            previewCanvasDiameter: 376,
-            showsPreviewBackground: true
+            previewCanvasDiameter: 376
         )
         view.applyAppearance(MenuAppearanceConfiguration(theme: "Dark"))
-        view.editorAccentColor = .systemRed
         view.selectEditorItem(at: 3)
         let window = NSWindow(
             contentRect: view.bounds,
@@ -251,6 +250,7 @@ final class EditorModeMenuTests: XCTestCase {
         let center = CGPoint(x: view.bounds.midX, y: view.bounds.midY)
         let radius = view.geometryLayout.outerRadius - 24
 
+        // The selected Slot rises onto the brighter raised glass.
         func accentRed(at index: Int, invertY: Bool) throws -> CGFloat {
             let itemCenter = view.geometryLayout.itemCenter(index: index, center: center)
             let distance = hypot(itemCenter.x - center.x, itemCenter.y - center.y)
@@ -262,12 +262,12 @@ final class EditorModeMenuTests: XCTestCase {
                 x: Int((point.x * scale).rounded()),
                 y: Int(((invertY ? view.bounds.height - point.y : point.y) * scale).rounded())
             )).usingColorSpace(.deviceRGB)
-            return try XCTUnwrap(color).redComponent
+            return try XCTUnwrap(color).brightnessComponent
         }
 
         XCTAssertGreaterThan(
             try accentRed(at: 3, invertY: true),
-            try accentRed(at: 0, invertY: true) + 0.1,
+            try accentRed(at: 0, invertY: true) + 0.05,
             "The selected Slot's highlight must stay with its label and wedge"
         )
     }
@@ -290,28 +290,19 @@ final class EditorModeMenuTests: XCTestCase {
         )
         let slots = Array(repeating: MenuSlotPresentation.occupied(item), count: 9)
         let view = RadialMenuView(slots: slots, mode: .editor)
-        let titleRect = view.menuTitleRect(at: 7)
 
+        // Only the selected Slot carries Edit, under its title, as on the
+        // Menu Editor board; the others keep their title where it always is.
         for index in slots.indices {
+            view.selectEditorItem(at: index)
             let slotTitleRect = view.menuTitleRect(at: index)
-            XCTAssertLessThanOrEqual(
-                view.editorEditButtonRect(at: index).maxY,
-                slotTitleRect.minY - 4,
-                "A wrapped title must not overlap its Edit control"
-            )
+            let button = view.editorEditButtonRect(at: index)
+            XCTAssertFalse(button.isEmpty, "The selected Slot \(index) shows Edit")
+            XCTAssertLessThanOrEqual(button.maxY, slotTitleRect.minY - 4,
+                                     "A wrapped title must not overlap its Edit control")
+            XCTAssertTrue(view.editorEditButtonRect(at: (index + 1) % slots.count).isEmpty,
+                          "A Slot that is not selected shows no Edit")
         }
-
-        let center = CGPoint(x: view.bounds.midX, y: view.bounds.midY)
-        let titleCenter = CGPoint(x: titleRect.midX, y: titleRect.midY)
-        let titleDistanceFromHub = hypot(
-            titleCenter.x - center.x,
-            titleCenter.y - center.y
-        )
-        XCTAssertGreaterThan(
-            titleDistanceFromHub,
-            view.geometryLayout.itemCenterRadius + 6,
-            "An editable title should sit outward from the Slot's geometry center"
-        )
     }
 
     func testSlotDragPreviewMovesEmptyAndOccupiedSlotsWithoutCommitting() throws {
@@ -330,7 +321,7 @@ final class EditorModeMenuTests: XCTestCase {
         }
         let view = RadialMenuView(
             slots: slots.map(\.presentation), mode: .editor,
-            previewScale: 1.24, previewCanvasDiameter: 432, showsPreviewBackground: true
+            previewScale: 1.24, previewCanvasDiameter: 432
         )
         let appearance = MenuAppearanceConfiguration(theme: "Dark", menuSize: "150", font: "SF Mono")
         view.updateEditorSlots(slots, appearance: appearance)
@@ -477,6 +468,11 @@ final class EditorModeMenuTests: XCTestCase {
         XCTAssertTrue(view.performDragOperation(sender))
         XCTAssertEqual(committedTarget, 1)
         XCTAssertFalse(replacementRequested)
+        XCTAssertEqual(view.editorSlots.map(\.id), [slots[1].id, slots[0].id, slots[2].id],
+                       "An accepted drop keeps its order while the Menu comes back from the model")
+        XCTAssertNil(view.slotDragPlaceholderIndex)
+        // The model here commits nothing: it hands the Menu back as it was.
+        view.updateEditorSlots(slots, appearance: MenuAppearanceConfiguration())
 
         pasteboard.clearContents()
         pasteboard.setString(slots[1].id.uuidString, forType: RadialMenuView.slotPasteboardType)
@@ -844,8 +840,7 @@ final class EditorModeMenuTests: XCTestCase {
             mode: .editor,
             allowsEditing: true,
             previewScale: 1.24,
-            previewCanvasDiameter: 432,
-            showsPreviewBackground: true
+            previewCanvasDiameter: 432
         )
 
         view.setFrameSize(.zero)

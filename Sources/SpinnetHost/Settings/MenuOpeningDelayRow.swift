@@ -23,7 +23,7 @@ struct MenuOpeningDelayRow: View {
     /// needs Accessibility; without it the shortcut stays a hot key that
     /// opens at once.
     static func shortcutNote(trigger: MenuTriggerModel, accessibilityGranted: Bool) -> String? {
-        guard trigger.openingDelay > 0, trigger.keyboardShortcut != nil, !accessibilityGranted else { return nil }
+        guard trigger.keyboardOpeningDelay > 0, trigger.keyboardShortcut != nil, !accessibilityGranted else { return nil }
         return localized("Without Accessibility, the keyboard shortcut still opens the Menu at once.")
     }
 
@@ -32,18 +32,24 @@ struct MenuOpeningDelayRow: View {
             HStack(alignment: .firstTextBaseline) {
                 Text(Self.title).font(.body.weight(.medium))
                 Spacer(minLength: 12)
-                Text(Self.valueText(for: trigger.openingDelay))
+                Text(Self.valueText(for: trigger.mouseOpeningDelay))
                     .font(.body.monospacedDigit())
                     .foregroundStyle(.secondary)
                     .accessibilityHidden(true)
             }
             Slider(
-                value: $trigger.openingDelay,
+                value: Binding(
+                    get: { trigger.mouseOpeningDelay },
+                    set: {
+                        trigger.mouseOpeningDelay = $0
+                        trigger.keyboardOpeningDelay = $0
+                    }
+                ),
                 in: MenuTriggerConfiguration.openingDelayRange,
                 step: Self.step
             )
             .accessibilityLabel(Self.title)
-            .accessibilityValue(Self.valueText(for: trigger.openingDelay))
+            .accessibilityValue(Self.valueText(for: trigger.mouseOpeningDelay))
             .accessibilityHint(Self.detail)
             Text(Self.detail)
                 .font(.caption)

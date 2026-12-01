@@ -254,16 +254,22 @@ final class KeyboardShortcutCaptureView: NSView {
 
     override func draw(_ dirtyRect: NSRect) {
         super.draw(dirtyRect)
-        let path = NSBezierPath(roundedRect: bounds.insetBy(dx: 0.5, dy: 0.5), xRadius: 6, yRadius: 6)
-        (isRecording ? NSColor.controlAccentColor.withAlphaComponent(0.12) : NSColor.controlBackgroundColor).setFill()
+        // The boards' shortcut well: a quiet rounded fill, the accent while
+        // recording.
+        let path = NSBezierPath(roundedRect: bounds.insetBy(dx: 0.75, dy: 0.75), xRadius: 9, yRadius: 9)
+        (isRecording ? NSColor.controlAccentColor.withAlphaComponent(0.12)
+            : HostStyle.dynamicNSColor(light: 0x162450, dark: 0xFFFFFF, lightAlpha: 0.06, darkAlpha: 0.08)).setFill()
         path.fill()
-        (isRecording ? NSColor.controlAccentColor : NSColor.separatorColor).setStroke()
-        path.lineWidth = isRecording ? 2 : 1
-        path.stroke()
+        if isRecording {
+            NSColor.controlAccentColor.setStroke()
+            path.lineWidth = 1.5
+            path.stroke()
+        }
 
         let title = recordingDisplayValue
         let attributes: [NSAttributedString.Key: Any] = [
-            .font: NSFont.systemFont(ofSize: NSFont.systemFontSize),
+            .font: NSFont.systemFont(ofSize: 13.5),
+            .kern: 0.54,
             .foregroundColor: shortcut == nil && !isRecording ? NSColor.secondaryLabelColor : NSColor.labelColor
         ]
         let string = NSAttributedString(string: title, attributes: attributes)
@@ -321,6 +327,9 @@ private struct ManualShortcutKey: Identifiable, Hashable {
 /// after choosing modifier and key lists.
 struct KeyboardShortcutEditor: View {
     @Binding var shortcut: MenuKeyboardShortcut?
+    /// Opens with the manual chooser shown, as the Open Menu panel's
+    /// Choose Manually… does.
+    var startsWithManualChooser = false
     @State private var manualEntryVisible = false
     @State private var manualModifiers: Set<ManualShortcutModifier> = []
     @State private var manualKeyCode = UInt16(kVK_ANSI_A)
@@ -475,6 +484,7 @@ struct KeyboardShortcutEditor: View {
         }
         .onAppear {
             syncManualSelection()
+            if startsWithManualChooser { manualEntryVisible = true }
         }
         .onChange(of: shortcut) { value in
             syncManualSelection(for: value)

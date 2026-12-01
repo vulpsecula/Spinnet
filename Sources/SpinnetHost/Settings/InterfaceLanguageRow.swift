@@ -20,22 +20,18 @@ struct InterfaceLanguageRow: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .center, spacing: 16) {
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(localized("Language")).font(.body.weight(.medium))
-                    Text(localized("Spinnet's own text. Plugins show their text as they provide it."))
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                Spacer(minLength: 12)
-                Picker(localized("Language"), selection: $language.choice) {
-                    ForEach(InterfaceLanguage.allCases) { Text($0.title).tag($0) }
-                }
-                .labelsHidden()
-                .fixedSize()
-                .accessibilityLabel(localized("Language"))
+        VStack(alignment: .leading, spacing: 0) {
+            SettingsCardRow(title: localized("Language"),
+                            detail: localized("Spinnet's own text. Plugins show their text as they provide it.")) {
+                SettingsCapsulePicker(label: localized("Language"), selection: $language.choice,
+                                      options: InterfaceLanguage.allCases, title: \.title,
+                                      selectedTitle: { choice in
+                                          // System names the language it resolves to.
+                                          guard choice == .system else { return choice.title }
+                                          let resolved = Bundle.main.preferredLocalizations.first?.hasPrefix("zh") == true
+                                              ? InterfaceLanguage.simplifiedChinese : .english
+                                          return localized("System (\(resolved.title))")
+                                      })
             }
             if language.offersRelaunch {
                 HStack(spacing: 12) {
@@ -56,6 +52,6 @@ struct InterfaceLanguageRow: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.vertical, 12)
+        .padding(.bottom, language.offersRelaunch || language.needsRelaunch ? 12 : 0)
     }
 }

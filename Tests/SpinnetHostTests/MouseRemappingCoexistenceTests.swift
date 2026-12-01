@@ -13,8 +13,8 @@ final class MouseRemappingCoexistenceTests: XCTestCase {
     }
 
     func testHoldingTheButtonOpensTheMenuBeforeAHIDRemapperCanConsumeIt() {
-        for clickDragEnabled in [false, true] {
-            let rig = RemappingRig(clickDragEnabled: clickDragEnabled)
+        for mouseClickDragEnabled in [false, true] {
+            let rig = RemappingRig(mouseClickDragEnabled: mouseClickDragEnabled)
 
             rig.mouse(.otherMouseDown)
             XCTAssertEqual(rig.menuCount, 0)
@@ -57,7 +57,7 @@ final class MouseRemappingCoexistenceTests: XCTestCase {
         let rig = RemappingRig()
         rig.mouse(.otherMouseDown)
 
-        _ = rig.controller.apply(MenuTriggerConfiguration(mouseButton: 4, openingDelay: 0.3))
+        _ = rig.controller.apply(MenuTriggerConfiguration(mouseButton: 4, mouseOpeningDelay: 0.3))
         rig.mouse(.otherMouseUp)
         rig.elapseOpeningDelay()
 
@@ -83,7 +83,7 @@ private final class RemappingRig {
     private(set) var repostedEvents: [CGEventType] = []
     private(set) var appEvents: [CGEventType] = []
 
-    init(clickDragEnabled: Bool = false) {
+    init(mouseClickDragEnabled: Bool = false) {
         var schedule: ((@escaping () -> Void) -> () -> Void)!
         var post: ((CGEvent) -> Void)!
         controller = GlobalTriggerController(
@@ -100,7 +100,7 @@ private final class RemappingRig {
             self?.deliver(event, startingAt: GlobalTriggerController.redeliveryLocation(for: event))
         }
         controller.configuration = MenuTriggerConfiguration(
-            mouseButton: 3, clickDragEnabled: clickDragEnabled, openingDelay: 0.3
+            mouseButton: 3, mouseClickDragEnabled: mouseClickDragEnabled, mouseOpeningDelay: 0.3
         )
         controller.onInvoke = { [weak self] in self?.menuCount += 1 }
     }

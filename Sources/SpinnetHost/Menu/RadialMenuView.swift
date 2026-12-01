@@ -14,6 +14,33 @@ enum AlternateActionMode: String, CaseIterable {
 
 private final class RadialMenuEditButton: NSButton {
     var contextMenuProvider: (() -> NSMenu?)?
+
+    /// The boards' Edit capsule: white, a soft shadow, the title in the
+    /// accent.
+    override func draw(_ dirtyRect: NSRect) {
+        let shape = NSBezierPath(roundedRect: bounds.insetBy(dx: 1, dy: 1.5), xRadius: (bounds.height - 3) / 2,
+                                 yRadius: (bounds.height - 3) / 2)
+        NSGraphicsContext.saveGraphicsState()
+        let shadow = NSShadow()
+        shadow.shadowColor = NSColor(srgbRed: 20 / 255, green: 40 / 255, blue: 90 / 255, alpha: 0.24)
+        shadow.shadowBlurRadius = 3
+        shadow.shadowOffset = NSSize(width: 0, height: -1)
+        shadow.set()
+        let dark = effectiveAppearance.isDark
+        (dark ? NSColor(srgbRed: 58 / 255, green: 62 / 255, blue: 80 / 255, alpha: 0.96) : NSColor(white: 1, alpha: 0.94)).setFill()
+        shape.fill()
+        NSGraphicsContext.restoreGraphicsState()
+        if isHighlighted {
+            NSColor.black.withAlphaComponent(0.06).setFill()
+            shape.fill()
+        }
+        let text = NSAttributedString(string: title, attributes: [
+            .font: NSFont.systemFont(ofSize: 11, weight: .semibold),
+            .foregroundColor: NSColor.controlAccentColor
+        ])
+        let size = text.size()
+        text.draw(at: NSPoint(x: (bounds.width - size.width) / 2, y: (bounds.height - size.height) / 2))
+    }
     var draggingEnteredProvider: ((NSDraggingInfo) -> NSDragOperation)?
     var draggingUpdatedProvider: ((NSDraggingInfo) -> NSDragOperation)?
     var performDragProvider: ((NSDraggingInfo) -> Bool)?
@@ -116,7 +143,9 @@ final class RadialMenuView: NSView {
     private let allowsEditing: Bool
     private let previewScale: CGFloat
     private let previewCanvasDiameter: CGFloat?
-    private let showsPreviewBackground: Bool
+    /// Whether an Editor Mode canvas draws the Menu at its own size instead
+    /// of fitting it to the canvas: Settings shows it as the boards do.
+    private let drawsAtMenuSize: Bool
     private var appearanceConfiguration = MenuAppearanceConfiguration()
     private var trackingArea: NSTrackingArea?
     private var editorMouseDownIndex: Int?
@@ -128,10 +157,25 @@ final class RadialMenuView: NSView {
     private(set) var selectedIndex: Int? {
         didSet {
             if oldValue != selectedIndex {
+                if pressedIndex != selectedIndex { pressedIndex = nil }
                 invalidateSlot(at: oldValue)
                 invalidateSlot(at: selectedIndex)
+                updateRaiseTargets()
+                scheduleRuntimeHint()
                 NSAccessibility.post(element: self, notification: .selectedChildrenChanged)
             }
+        }
+    }
+
+    /// Whether an editing Menu shows its selected Slot raised, with Edit and
+    /// its hint: while the pointer is on it or the keyboard moved to it. The
+    /// selection itself stays when the pointer leaves the Slots, as the
+    /// target of Return and Command-E.
+    private(set) var editorShowsSelection = true {
+        didSet {
+            guard oldValue != editorShowsSelection else { return }
+            invalidateSlot(at: selectedIndex)
+            updateRaiseTargets()
         }
     }
 
@@ -143,8 +187,15 @@ final class RadialMenuView: NSView {
             needsDisplay = true
         }
     }
-    private(set) var alternateRingItemIndex: Int?
-    private(set) var selectedAlternateIndex: Int?
+    /// The Slot whose Alternate Ring is open. The blur behind the Menu is
+    /// cut to the ring too, so it follows each change: a stale cut left a
+    /// grey ring of glass behind after the ring closed.
+    private(set) var alternateRingItemIndex: Int? {
+        didSet { if alternateRingItemIndex != oldValue { onGlassShapeChange?() } }
+    }
+    private(set) var selectedAlternateIndex: Int? {
+        didSet { if selectedAlternateIndex != oldValue { onGlassShapeChange?() } }
+    }
 
     var onPrimarySelection: ((Int) -> Void)?
     var onAlternateSelection: ((Int) -> Void)?
@@ -175,36 +226,80 @@ final class RadialMenuView: NSView {
     private var draggedSlotID: UUID?
     private var dragDirection: CircularSlotReorder.Direction?
     private var previousDragAngle: CGFloat?
-    private var slotMotionOrigins: [UUID: CGFloat] = [:]
+    private var slotArcOrigins: [UUID: SlotArc] = [:]
     private var slotMotionStarted: TimeInterval = 0
     private var slotMotionProgress: CGFloat = 0
     private var slotMotionTimer: Timer?
-    private let slotMotionDuration: TimeInterval = 0.18
+    private var slotMotionDuration: TimeInterval = 0.18
+    /// Set while a dragged Slot is off the Menu: letting go removes it,
+    /// after asking.
+    private(set) var dragRemovalArmed = false {
+        didSet {
+            guard dragRemovalArmed != oldValue else { return }
+            (dragRemovalArmed ? NSCursor.disappearingItem : NSCursor.arrow).set()
+            needsDisplay = true
+        }
+    }
 
     var slotDragPlaceholderIndex: Int? {
         guard let draggedSlotID else { return nil }
         return editorSlots.firstIndex { $0.id == draggedSlotID }
     }
 
-    /// Fractional positions animate complete Slots along the ring, not their labels separately.
-    func displayedSlotPosition(at index: Int) -> CGFloat {
-        guard editorSlots.indices.contains(index),
-              let origin = slotMotionOrigins[editorSlots[index].id] else { return CGFloat(index) }
-        let eased = 1 - pow(1 - slotMotionProgress, 3)
-        return origin + (CGFloat(index) - origin) * eased
+    /// Where a Slot sits on the ring: its centre and its width, in turns
+    /// clockwise from 12 o'clock.
+    struct SlotArc: Equatable {
+        var centre: CGFloat
+        var width: CGFloat
     }
 
-    private func animateSlotDisplacement(from positions: [UUID: CGFloat]) {
+    /// A Slot's arc as drawn: moving along the ring while Slots are dragged
+    /// into a new order, and growing or giving way while Slots are added or
+    /// removed. Complete Slots move, not their labels separately.
+    func slotArc(at index: Int) -> SlotArc {
+        let count = CGFloat(max(slots.count, 1))
+        let target = SlotArc(centre: CGFloat(index) / count, width: 1 / count)
+        guard slotDragPlaceholderIndex != index, editorSlots.indices.contains(index),
+              let origin = slotArcOrigins[editorSlots[index].id] else { return target }
+        let eased = 1 - pow(1 - slotMotionProgress, 3)
+        var turn = target.centre - origin.centre
+        turn -= turn.rounded()
+        return SlotArc(centre: origin.centre + turn * eased, width: origin.width + (target.width - origin.width) * eased)
+    }
+
+    /// A Slot's position in Slot steps, fractional while it moves, taken
+    /// the short way round from its index.
+    func displayedSlotPosition(at index: Int) -> CGFloat {
+        let count = CGFloat(max(slots.count, 1))
+        var position = slotArc(at: index).centre * count
+        while position - CGFloat(index) > count / 2 { position -= count }
+        while position - CGFloat(index) < -count / 2 { position += count }
+        return position
+    }
+
+    private var currentSlotArcs: [UUID: SlotArc] {
+        Dictionary(uniqueKeysWithValues: editorSlots.indices.map { (editorSlots[$0].id, slotArc(at: $0)) })
+    }
+
+    /// Moves every Slot from where it was drawn to its place. A new Slot
+    /// opens from nothing where it goes in; the Slots beside a removed one
+    /// close over its gap.
+    private func animateSlotArcs(from arcs: [UUID: SlotArc], duration: TimeInterval = 0.18) {
         stopSlotMotion()
-        guard !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return }
-        let count = CGFloat(editorSlots.count)
-        slotMotionOrigins = Dictionary(uniqueKeysWithValues: editorSlots.indices.map { index in
+        guard !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion, !arcs.isEmpty else { return }
+        var origins: [UUID: SlotArc] = [:]
+        for index in editorSlots.indices {
             let id = editorSlots[index].id
-            var origin = positions[id] ?? CGFloat(index)
-            while origin - CGFloat(index) > count / 2 { origin -= count }
-            while origin - CGFloat(index) < -count / 2 { origin += count }
-            return (id, origin)
-        })
+            if let arc = arcs[id] { origins[id] = arc; continue }
+            // New: a sliver at the edge it opens from.
+            if let previous = editorSlots[..<index].last(where: { arcs[$0.id] != nil }), let arc = arcs[previous.id] {
+                origins[id] = SlotArc(centre: arc.centre + arc.width / 2, width: 0)
+            } else if let next = editorSlots[(index + 1)...].first(where: { arcs[$0.id] != nil }), let arc = arcs[next.id] {
+                origins[id] = SlotArc(centre: arc.centre - arc.width / 2, width: 0)
+            }
+        }
+        slotArcOrigins = origins
+        slotMotionDuration = duration
         slotMotionStarted = ProcessInfo.processInfo.systemUptime
         slotMotionProgress = 0
         let timer = Timer(timeInterval: 1 / 60, repeats: true) { [weak self] timer in
@@ -224,7 +319,7 @@ final class RadialMenuView: NSView {
     private func stopSlotMotion() {
         slotMotionTimer?.invalidate()
         slotMotionTimer = nil
-        slotMotionOrigins.removeAll(keepingCapacity: true)
+        slotArcOrigins.removeAll(keepingCapacity: true)
         invalidateSlotPaths()
     }
 
@@ -240,10 +335,14 @@ final class RadialMenuView: NSView {
         allowsSlotArrangement = allowsArrangement
         if let original = dragOriginalSlots {
             if slots == original, appearance == appearanceConfiguration, allowsArrangement { return }
-            cancelSlotMovePreview()
+            if slots == editorSlots { finishSlotMovePreview() } else { cancelSlotMovePreview() }
         }
+        // Slots added, removed or reordered move to their new places.
+        let previousArcs = editorSlots.map(\.id) != slots.map(\.id) && !editorSlots.isEmpty && window != nil
+            ? currentSlotArcs : [:]
         editorSlots = slots
         update(slots: slots.map(\.presentation), appearance: appearance)
+        if !previousArcs.isEmpty { animateSlotArcs(from: previousArcs, duration: 0.32) }
         // The initial configuration can compare equal before the view has
         // applied its fitted geometry or effective appearance.
         if self.appearance == nil { applyAppearance(appearance) }
@@ -268,13 +367,11 @@ final class RadialMenuView: NSView {
             needsDisplay = true
             return true
         }
-        let positions = Dictionary(uniqueKeysWithValues: editorSlots.indices.map {
-            (editorSlots[$0].id, displayedSlotPosition(at: $0))
-        })
+        let arcs = currentSlotArcs
         editorSlots = reordered
         slots = editorSlots.map(\.presentation)
         selectedIndex = target
-        animateSlotDisplacement(from: positions)
+        animateSlotArcs(from: arcs)
         invalidateSlotPaths()
         rebuildEditButtons()
         needsDisplay = true
@@ -282,11 +379,29 @@ final class RadialMenuView: NSView {
     }
 
     func cancelSlotMovePreview() {
+        dragRemovalArmed = false
         guard let original = dragOriginalSlots else { return }
+        // The Slots slide back to where they were.
+        let arcs = currentSlotArcs
         stopSlotMotion()
         editorSlots = original
         slots = original.map(\.presentation)
         selectedIndex = original.firstIndex(where: { $0.id == draggedSlotID })
+        dragOriginalSlots = nil
+        draggedSlotID = nil
+        dragDirection = nil
+        previousDragAngle = nil
+        if window != nil { animateSlotArcs(from: arcs) }
+        invalidateSlotPaths()
+        rebuildEditButtons()
+        needsDisplay = true
+    }
+
+    /// Keeps the order a drop chose: the Menu that comes back from the model
+    /// is the one already on screen, so nothing jumps back first.
+    private func finishSlotMovePreview() {
+        dragRemovalArmed = false
+        guard dragOriginalSlots != nil else { return }
         dragOriginalSlots = nil
         draggedSlotID = nil
         dragDirection = nil
@@ -305,19 +420,19 @@ final class RadialMenuView: NSView {
         allowsEditing: Bool = true,
         previewScale: CGFloat = 1,
         previewCanvasDiameter: CGFloat? = nil,
-        showsPreviewBackground: Bool = false
+        drawsAtMenuSize: Bool = false
     ) {
         self.slots = slots
+        self.drawsAtMenuSize = drawsAtMenuSize
         self.presentationMode = mode
         self.allowsEditing = allowsEditing
         self.previewScale = max(previewScale, 0.1)
         self.previewCanvasDiameter = previewCanvasDiameter.map { max($0, 1) }
-        self.showsPreviewBackground = showsPreviewBackground
         let layout = RadialMenuLayout(
             itemCount: max(slots.count, 1),
             innerRadius: 38 * self.previewScale,
             outerRadius: 142 * self.previewScale,
-            itemCenterRadius: 90 * self.previewScale
+            itemCenterRadius: MenuAppearanceConfiguration.itemCenterRadiusRatio * 142 * self.previewScale
         )
         self.layout = layout
         super.init(
@@ -367,16 +482,14 @@ final class RadialMenuView: NSView {
         mode: RadialMenuPresentationMode = .runtime,
         allowsEditing: Bool = true,
         previewScale: CGFloat = 1,
-        previewCanvasDiameter: CGFloat? = nil,
-        showsPreviewBackground: Bool = false
+        previewCanvasDiameter: CGFloat? = nil
     ) {
         self.init(
             slots: items.map(MenuSlotPresentation.occupied),
             mode: mode,
             allowsEditing: allowsEditing,
             previewScale: previewScale,
-            previewCanvasDiameter: previewCanvasDiameter,
-            showsPreviewBackground: showsPreviewBackground
+            previewCanvasDiameter: previewCanvasDiameter
         )
     }
 
@@ -424,15 +537,13 @@ final class RadialMenuView: NSView {
             self.slots = slots
             invalidateSlotPaths()
             clearSelection()
+            updateRaiseTargets()
         }
         if appearanceChanged {
             if renderingAppearanceChanged {
                 invalidateSlotPaths()
             }
             appearanceConfiguration = appearance
-            if appearance.accent != oldAppearance.accent {
-                editorAccentColor = appearance.accentColor
-            }
             if appearance.theme != oldAppearance.theme {
                 self.appearance = appearance.appearance
             }
@@ -463,6 +574,7 @@ final class RadialMenuView: NSView {
         layout = previewLayout(for: appearanceConfiguration)
         updateFrameSize(for: layout)
         clearSelection()
+        updateRaiseTargets()
         rebuildEditButtons()
         needsDisplay = true
     }
@@ -489,7 +601,7 @@ final class RadialMenuView: NSView {
         to newAppearance: MenuAppearanceConfiguration
     ) -> Bool {
         oldAppearance.theme != newAppearance.theme
-            || oldAppearance.accent != newAppearance.accent
+            || oldAppearance.menuItemNames != newAppearance.menuItemNames
             || oldAppearance.font != newAppearance.font
             || oldAppearance.fontWeight != newAppearance.fontWeight
     }
@@ -523,11 +635,13 @@ final class RadialMenuView: NSView {
         baseLayout: RadialMenuLayout
     ) -> CGFloat {
         guard let previewCanvasDiameter else { return previewScale }
+        if drawsAtMenuSize { return 1 }
 
         let minimumScale = MenuAppearanceConfiguration.menuSizeMinimumPercentage / 100
         let maximumScale = MenuAppearanceConfiguration.menuSizeMaximumPercentage / 100
         let normalizedScale = min(
-            max((appearance.scale - minimumScale) / (maximumScale - minimumScale), 0),
+            max((appearance.scale / MenuAppearanceConfiguration.mediumGeometryScale - minimumScale)
+                / (maximumScale - minimumScale), 0),
             1
         )
         // Keep the complete Menu visible while retaining a monotonic visual
@@ -542,7 +656,9 @@ final class RadialMenuView: NSView {
     }
 
     private func previewFrameSize(for layout: RadialMenuLayout) -> NSSize {
-        let diameter = previewCanvasDiameter ?? (presentationMode == .runtime && alternateActionMode == .alternateRing
+        // Runtime Mode always reserves the Alternate Ring's room: the raised
+        // Slot's hint sits there too.
+        let diameter = previewCanvasDiameter ?? (presentationMode == .runtime
             ? (layout.outerRadius + layout.alternateRingPadding) * 2 : layout.contentDiameter)
         return NSSize(width: diameter, height: diameter)
     }
@@ -567,6 +683,7 @@ final class RadialMenuView: NSView {
               slots.indices.contains(index),
               selectedIndex != index else { return }
         selectedIndex = index
+        editorShowsSelection = true
         updateAccessibilityValue()
     }
 
@@ -629,6 +746,8 @@ final class RadialMenuView: NSView {
         let point = convert(event.locationInWindow, from: nil)
         guard presentationMode == .editor else {
             updateSelection(at: convert(event.locationInWindow, from: nil))
+            // The pressed key settles back halfway while the Action runs.
+            pressedIndex = alternateRingItemIndex == nil ? selectedIndex : nil
             return
         }
         guard allowsEditing else {
@@ -778,6 +897,7 @@ final class RadialMenuView: NSView {
 
     override func draggingExited(_ sender: NSDraggingInfo?) {
         guard presentationMode == .editor, allowsEditing else { return }
+        dropLabel = nil
         if let sender, bounds.contains(convert(sender.draggingLocation, from: nil)) { return }
         libraryInsertionIndex = nil
         cancelSlotMovePreview()
@@ -785,12 +905,14 @@ final class RadialMenuView: NSView {
     }
 
     override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
+        dropLabel = nil
         guard presentationMode == .editor,
               allowsEditing,
-              let index = updateDropTarget(sender) else {
+              let index = updateDropTarget(sender) ?? hubNewSlotIndex(for: sender) else {
             return false
         }
         if let pluginID = Self.libraryPresetID(from: sender.draggingPasteboard) {
+            if let slot = hubNewSlotIndex(for: sender) { libraryInsertionIndex = nil; return onPresetInsert?(pluginID, slot) ?? false }
             let insertion = libraryInsertionIndex
             libraryInsertionIndex = nil
             if let insertion { return onPresetInsert?(pluginID, insertion) ?? false }
@@ -806,22 +928,44 @@ final class RadialMenuView: NSView {
         ).flatMap(UUID.init(uuidString:)) {
             _ = previewSlotMove(id: source, to: index)
             let finalIDs = editorSlots.map(\.id)
-            cancelSlotMovePreview()
-            return onSlotDrop?(finalIDs, source) ?? false
+            let accepted = onSlotDrop?(finalIDs, source) ?? false
+            if accepted { finishSlotMovePreview() } else { cancelSlotMovePreview() }
+            return accepted
         }
         return false
     }
 
+    /// Where a Preset dropped on the Hub goes when the Menu has no Empty
+    /// Slot: a new Slot after the last (#145).
+    private func hubNewSlotIndex(for sender: NSDraggingInfo) -> Int? {
+        let point = convert(sender.draggingLocation, from: nil)
+        guard Self.libraryPresetID(from: sender.draggingPasteboard) != nil, allowsSlotArrangement,
+              slots.count < 12, !slots.contains(where: \.isEmpty),
+              hypot(point.x - bounds.midX, point.y - bounds.midY) <= Self.hubRadius(layout) else { return nil }
+        return slots.count
+    }
+
     private func dropOperation(for sender: NSDraggingInfo) -> NSDragOperation {
+        if updateDropTarget(sender) == nil, hubNewSlotIndex(for: sender) != nil {
+            libraryInsertionIndex = nil
+            dropLabel = (localized("New Slot"), convert(sender.draggingLocation, from: nil))
+            return .copy
+        }
         guard let target = updateDropTarget(sender) else {
             libraryInsertionIndex = nil
+            dropLabel = nil
             return []
         }
         if Self.libraryPresetID(from: sender.draggingPasteboard) != nil {
+            let point = convert(sender.draggingLocation, from: nil)
             if slots[target].isEmpty || !allowsSlotArrangement {
                 libraryInsertionIndex = nil
+                dropLabel = (slots[target].isEmpty ? localized("Fill Slot \(target + 1)")
+                                                     : localized("Replace Slot \(target + 1)"), point)
             } else {
-                libraryInsertionIndex = insertionIndex(beside: target, at: convert(sender.draggingLocation, from: nil))
+                let insertion = insertionIndex(beside: target, at: point)
+                libraryInsertionIndex = insertion
+                dropLabel = (localized("Insert as Slot \(insertion + 1)"), point)
                 updateHover(at: nil)
             }
             return .copy
@@ -883,6 +1027,12 @@ final class RadialMenuView: NSView {
                 if abs(delta) > 0.02 { dragDirection = delta > 0 ? .clockwise : .counterclockwise }
             }
             previousDragAngle = angle
+        }
+        // A Library Preset over the Hub fills the next empty Slot (#145).
+        if !isSlotDrag, Self.libraryPresetID(from: sender.draggingPasteboard) != nil,
+           hypot(point.x - bounds.midX, point.y - bounds.midY) <= Self.hubRadius(layout) {
+            updateHover(at: nil)
+            return slots.firstIndex(where: \.isEmpty)
         }
         guard let index = slotIndex(at: point) else {
             updateHover(at: nil)
@@ -1010,9 +1160,8 @@ final class RadialMenuView: NSView {
                 action: #selector(editButtonClicked(_:))
             )
             button.tag = index
-            button.bezelStyle = .rounded
-            button.controlSize = .small
-            button.font = NSFont.systemFont(ofSize: 9, weight: .semibold)
+            button.isBordered = false
+            button.font = NSFont.systemFont(ofSize: 11, weight: .semibold)
             button.alignment = .center
             button.setAccessibilityLabel(localized("Edit Menu Item in Slot \(index + 1)"))
             button.setAccessibilityHelp(localized("Open the configuration for this Menu Item."))
@@ -1065,7 +1214,10 @@ final class RadialMenuView: NSView {
         // A canvas change can arrive between losing a Slot and rebuilding the
         // controls, so only the Slots that are still there are placed here.
         for (index, button) in editButtons where slots.indices.contains(index) {
-            button.isHidden = slots[index].item == nil || slotDragPlaceholderIndex == index
+            // Only the selected Slot carries Edit, as on the boards; Return,
+            // Space or Command-E edit the focused Slot without it.
+            button.isHidden = slots[index].item == nil || slotDragPlaceholderIndex == index || index != selectedIndex
+                || raiseValue(at: index) < 0.5
             button.frame = editorEditButtonRect(at: index)
         }
     }
@@ -1190,6 +1342,9 @@ final class RadialMenuView: NSView {
     private func invalidateSlot(at index: Int?) {
         guard let index, slots.indices.contains(index) else { return }
         setNeedsDisplay(slotDrawingBounds(at: index))
+        // The Hub's rim glows towards the raised Slot.
+        let hub = Self.hubRadius(layout) + 16 * Self.unit(layout)
+        setNeedsDisplay(NSRect(x: bounds.midX - hub, y: bounds.midY - hub, width: hub * 2, height: hub * 2))
     }
 
     private func updateHover(at point: CGPoint?) {
@@ -1199,6 +1354,19 @@ final class RadialMenuView: NSView {
         hoveredIndex = nextIndex
         invalidateSlot(at: previous)
         invalidateSlot(at: nextIndex)
+        // In Editor Mode the Slot under the pointer is the selected one, as
+        // in Runtime Mode. When the pointer leaves the Slots the selection
+        // settles back, but stays the keyboard's target.
+        guard presentationMode == .editor, allowsEditing, NSEvent.pressedMouseButtons == 0 else { return }
+        if let nextIndex {
+            if nextIndex != selectedIndex {
+                selectEditorItem(at: nextIndex)
+                if selectedIndex == nextIndex { onEditorSelection?(nextIndex) }
+            }
+            if selectedIndex == nextIndex { editorShowsSelection = true }
+        } else if dragOriginalSlots == nil {
+            editorShowsSelection = false
+        }
     }
 
     private func moveSelection(by offset: Int) {
@@ -1206,6 +1374,7 @@ final class RadialMenuView: NSView {
         let count = slots.count
         let current = selectedIndex ?? (offset < 0 ? 0 : count - 1)
         selectedIndex = (current + offset + count) % count
+        editorShowsSelection = true
         updateAccessibilityValue()
     }
 
@@ -1215,7 +1384,13 @@ final class RadialMenuView: NSView {
             setAccessibilityValue(actions[actionIndex].accessibilityLabel)
         } else if let selectedIndex, slots.indices.contains(selectedIndex) {
             let slot = slots[selectedIndex]
-            setAccessibilityValue(slot.isInherited ? localized("\(slot.title), from the default Menu") : slot.title)
+            if slot.isInherited {
+                setAccessibilityValue(localized("\(slot.title), from the default Menu"))
+            } else if slot.appOverride == .overridden, let app = editorCentre.appName {
+                setAccessibilityValue(localized("\(slot.title), only in \(app)"))
+            } else {
+                setAccessibilityValue(slot.title)
+            }
         } else {
             setAccessibilityValue(noSelectionAccessibilityValue)
         }
@@ -1226,76 +1401,78 @@ final class RadialMenuView: NSView {
     }
 
     override func draw(_ dirtyRect: NSRect) {
+        onDisplay?()
         NSGraphicsContext.current?.saveGraphicsState()
         NSBezierPath(rect: dirtyRect.intersection(bounds)).addClip()
         defer { NSGraphicsContext.current?.restoreGraphicsState() }
 
         NSColor.clear.setFill()
         dirtyRect.fill()
-        if showsPreviewBackground {
-            drawPreviewBackground()
+        if presentationMode == .editor, let backdrop = editorBackdrop, !HostStyle.reduceTransparency,
+           let context = NSGraphicsContext.current?.cgContext {
+            NSGraphicsContext.saveGraphicsState()
+            glassShape.addClip()
+            context.interpolationQuality = .high
+            context.draw(backdrop.image, in: backdrop.rect)
+            NSGraphicsContext.restoreGraphicsState()
         }
         drawMenuContents(using: layout, in: bounds, dirtyRect: dirtyRect)
         drawAlternateRing()
+        drawDropLabel()
     }
 
+    // MARK: - Drawing (#136, Host canvas "Menu")
+
+    /// The Alternate Ring: an arc of keys just beyond the raised Slot, the
+    /// hovered Action raised like a Slot.
     private func drawAlternateRing() {
         guard let itemIndex = alternateRingItemIndex,
               let actions = slots[itemIndex].item?.alternateActions,
               let ring = layout.alternateRing(itemIndex: itemIndex, actionCount: actions.count) else { return }
         let center = CGPoint(x: bounds.midX, y: bounds.midY)
-        let scale = layout.outerRadius / 142
-        for (index, action) in actions.enumerated() {
+        let s = Self.unit(layout)
+        let inner = Self.alternateRingVisibleInnerRadius(layout)
+        let outer = ring.outerRadius
+        let palette = self.palette
+        let order = actions.indices.sorted { a, _ in a != selectedAlternateIndex }
+        for index in order {
+            let action = actions[index]
             let range = ring.angleRange(for: index)
-            let path = NSBezierPath()
-            path.appendArc(withCenter: center, radius: ring.outerRadius - 1,
-                           startAngle: 90 - range.upperBound * 180 / .pi,
-                           endAngle: 90 - range.lowerBound * 180 / .pi)
-            path.appendArc(withCenter: center, radius: ring.innerRadius + 1,
-                           startAngle: 90 - range.lowerBound * 180 / .pi,
-                           endAngle: 90 - range.upperBound * 180 / .pi, clockwise: true)
-            path.close()
-            let selected = index == selectedAlternateIndex && action.isAvailable
-            (selected ? editorAccentColor : palette.raised).setFill()
-            path.fill()
-            palette.separator.setStroke()
-            path.lineWidth = 1
-            path.stroke()
+            let hovered = index == selectedAlternateIndex && action.isAvailable
+            let path = Self.keyPath(from: range.lowerBound, to: range.upperBound, inner: inner,
+                                    outer: hovered ? outer + 14 * s : outer,
+                                    outerCorner: (hovered ? 14 : 10) * s, innerCorner: 10 * s,
+                                    gap: HostStyle.gutter * s, center: center)
+            drawKey(path, raise: hovered ? 1 : 0, palette: palette)
 
-            let location = ring.actionCenter(index: index, center: center)
-            let arcWidth = (ring.innerRadius + ring.outerRadius) / 2 * ring.span / CGFloat(actions.count)
-            let width = max(12, min(arcWidth * 0.84, 145 * scale))
-            let height = max(12, (ring.outerRadius - ring.innerRadius) - 8)
-            let paragraph = NSMutableParagraphStyle()
-            paragraph.alignment = .center
-            paragraph.lineBreakMode = .byWordWrapping
-            let color = !action.isAvailable ? palette.secondaryLabel : (selected ? NSColor.white : palette.label)
-            let attributes: [NSAttributedString.Key: Any] = [
-                .font: NSFont.systemFont(ofSize: max(9, min(14, 11 * scale)), weight: .medium),
-                .foregroundColor: color,
-                .paragraphStyle: paragraph
-            ]
-            let text = NSAttributedString(string: action.title, attributes: attributes)
-            let options: NSString.DrawingOptions = [.usesLineFragmentOrigin, .truncatesLastVisibleLine]
+            let mid = (range.lowerBound + range.upperBound) / 2
+            let labelRadius = (inner + outer) / 2 + (hovered ? 7 * s : 0)
+            let location = CGPoint(x: center.x + sin(mid) * labelRadius, y: center.y + cos(mid) * labelRadius)
+            let arcWidth = labelRadius * (range.upperBound - range.lowerBound)
+            let width = max(12, min(arcWidth * 0.86, 150 * s))
+            let opacity: CGFloat = action.isAvailable ? 1 : 0.4
             let icon = alternateRingIcon(at: index)
-            // The title sits below the icon, which sits just above the
-            // segment's centre.
-            let textSpace = icon.map { _ in max(12, height / 2 - Self.alternateRingIconGap / 2) } ?? height
-            let textHeight = min(textSpace, ceil(text.boundingRect(with: NSSize(width: width, height: textSpace),
-                                                                   options: options).height))
-            let rect = NSRect(x: location.x - width / 2,
-                              y: icon == nil ? location.y - textHeight / 2
-                                  : location.y - Self.alternateRingIconGap / 2 - textHeight,
-                              width: width, height: textHeight)
             NSGraphicsContext.saveGraphicsState()
             path.addClip()
-            text.draw(with: rect, options: options)
+            if appearanceConfiguration.showsMenuItemNames {
+                let paragraph = NSMutableParagraphStyle()
+                paragraph.alignment = .center
+                paragraph.lineBreakMode = .byTruncatingTail
+                let attributes: [NSAttributedString.Key: Any] = [
+                    .font: appearanceConfiguration.titleFont(ofSize: max(9, 12 * s), weight: .semibold),
+                    .foregroundColor: palette.label.withAlphaComponent(palette.label.alphaComponent * opacity),
+                    .paragraphStyle: paragraph
+                ]
+                let text = NSAttributedString(string: action.title, attributes: attributes)
+                let height = ceil(text.size().height)
+                let top = icon == nil ? location.y + height / 2 : location.y - Self.alternateRingIconGap / 2
+                text.draw(with: NSRect(x: location.x - width / 2, y: top - height, width: width, height: height),
+                          options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine])
+            }
             if let icon, let image = menuIconImage(for: icon) {
-                let size = image.size
-                let fit = min(icon.rect.width / max(size.width, 1), icon.rect.height / max(size.height, 1), 1)
-                image.draw(in: NSRect(x: icon.rect.midX - size.width * fit / 2, y: icon.rect.midY - size.height * fit / 2,
-                                      width: size.width * fit, height: size.height * fit),
-                           from: .zero, operation: .sourceOver, fraction: 1)
+                let rect = appearanceConfiguration.showsMenuItemNames ? icon.rect
+                    : icon.rect.offsetBy(dx: 0, dy: -(Self.alternateRingIconGap / 2 + icon.rect.height / 2))
+                drawFitted(image, in: rect, fraction: opacity)
             }
             NSGraphicsContext.restoreGraphicsState()
         }
@@ -1307,272 +1484,436 @@ final class RadialMenuView: NSView {
         needsDisplay = true
     }
 
-    /// The colours of the Menu's frosted disc, taken from the Menu's own
-    /// theme rather than the system's, so a Light Menu stays light in a Dark
-    /// session.
+    /// The Menu's colours, from the Menu's own theme rather than the
+    /// system's, so a Light Menu stays light in a Dark session. Keys are the
+    /// Host's key glass; over the Runtime Mode blur they only tint it.
     private struct MenuPalette {
-        let disc: NSColor
-        let discEdge: NSColor
-        let discShadow: NSColor
-        let separator: NSColor
-        let raised: NSColor
-        let raisedShadow: NSColor
-        let hover: NSColor
-        let empty: NSColor
-        let hubTop: NSColor
-        let hubBottom: NSColor
-        let hubEdge: NSColor
+        let isDark: Bool
+        let keyTop: NSColor
+        let keyBottom: NSColor
+        let raisedTop: NSColor
+        let raisedBottom: NSColor
         let label: NSColor
         let secondaryLabel: NSColor
+        let hoverTint: NSColor
+        let border: NSColor?
 
-        func withDisc(_ disc: NSColor) -> MenuPalette {
-            MenuPalette(disc: disc, discEdge: discEdge, discShadow: discShadow, separator: separator,
-                        raised: raised, raisedShadow: raisedShadow, hover: hover, empty: empty,
-                        hubTop: hubTop, hubBottom: hubBottom, hubEdge: hubEdge,
-                        label: label, secondaryLabel: secondaryLabel)
+        static func make(dark: Bool, overGlass: Bool) -> MenuPalette {
+            let key = HostGlass.key.fill(dark: dark)
+            let raised = HostGlass.selectedKey.fill(dark: dark)
+            // Without the blur behind them (Editor Mode), keys need more body
+            // to read as glass on the stage.
+            let boost: CGFloat = overGlass ? 1 : (dark ? 1.6 : 2.4)
+            func boosted(_ colour: NSColor) -> NSColor {
+                colour.withAlphaComponent(min(1, colour.alphaComponent * boost))
+            }
+            if HostStyle.reduceTransparency {
+                let base = dark ? HostStyle.opaqueDark : HostStyle.opaqueLight
+                let lifted = dark ? NSColor(srgbRed: 0x3A / 255.0, green: 0x3F / 255.0, blue: 0x4E / 255.0, alpha: 1)
+                    : NSColor.white
+                return MenuPalette(isDark: dark, keyTop: base, keyBottom: base, raisedTop: lifted, raisedBottom: lifted,
+                                   label: dark ? NSColor(white: 1, alpha: 0.94) : NSColor(white: 0.07, alpha: 0.95),
+                                   secondaryLabel: dark ? NSColor(white: 1, alpha: 0.62) : NSColor(white: 0.07, alpha: 0.55),
+                                   hoverTint: NSColor(white: dark ? 1 : 0, alpha: 0.05),
+                                   border: HostStyle.increaseContrast ? NSColor(white: dark ? 1 : 0, alpha: 0.4) : nil)
+            }
+            // A Dark Menu without the blur (Editor Mode on the Settings
+            // stage) takes the dark glass colour itself, or it would vanish
+            // on a light stage.
+            let editorDark = dark && !overGlass
+            func darkGlass(_ value: CGFloat, _ alpha: CGFloat) -> NSColor {
+                NSColor(srgbRed: value, green: value + 0.02, blue: value + 0.08, alpha: alpha)
+            }
+            return MenuPalette(
+                isDark: dark,
+                keyTop: editorDark ? darkGlass(0.2, 0.86) : boosted(key.top),
+                keyBottom: editorDark ? darkGlass(0.16, 0.86) : boosted(key.bottom),
+                raisedTop: editorDark ? darkGlass(0.3, 0.92) : boosted(raised.top),
+                raisedBottom: editorDark ? darkGlass(0.25, 0.92) : boosted(raised.bottom),
+                label: dark ? NSColor(white: 1, alpha: 0.94) : NSColor(srgbRed: 0.06, green: 0.07, blue: 0.12, alpha: 0.95),
+                secondaryLabel: dark ? NSColor(white: 1, alpha: 0.62) : NSColor(srgbRed: 0.06, green: 0.07, blue: 0.12, alpha: 0.55),
+                hoverTint: NSColor(white: 1, alpha: dark ? 0.06 : 0.22),
+                border: HostStyle.increaseContrast
+                    ? (dark ? NSColor(white: 1, alpha: 0.4) : NSColor(white: 0, alpha: 0.4))
+                    : (overGlass ? nil : NSColor(white: dark ? 1 : 0, alpha: dark ? 0.08 : 0.05))
+            )
         }
-
-        static let light = MenuPalette(
-            disc: NSColor(white: 0.985, alpha: 0.86),
-            discEdge: NSColor(white: 1, alpha: 0.9),
-            discShadow: NSColor(white: 0, alpha: 0.18),
-            separator: NSColor(white: 0, alpha: 0.07),
-            raised: NSColor(white: 1, alpha: 0.98),
-            raisedShadow: NSColor(white: 0, alpha: 0.16),
-            hover: NSColor(white: 1, alpha: 0.55),
-            empty: NSColor(white: 0, alpha: 0.03),
-            hubTop: NSColor(white: 1, alpha: 1),
-            hubBottom: NSColor(calibratedRed: 0.95, green: 0.94, blue: 0.92, alpha: 1),
-            hubEdge: NSColor(white: 1, alpha: 0.95),
-            label: NSColor(white: 0.12, alpha: 1),
-            secondaryLabel: NSColor(white: 0.12, alpha: 0.45)
-        )
-
-        static let dark = MenuPalette(
-            disc: NSColor(calibratedRed: 0.13, green: 0.14, blue: 0.16, alpha: 0.9),
-            discEdge: NSColor(white: 1, alpha: 0.12),
-            discShadow: NSColor(white: 0, alpha: 0.45),
-            separator: NSColor(white: 1, alpha: 0.08),
-            raised: NSColor(calibratedRed: 0.27, green: 0.28, blue: 0.31, alpha: 0.98),
-            raisedShadow: NSColor(white: 0, alpha: 0.4),
-            hover: NSColor(white: 1, alpha: 0.07),
-            empty: NSColor(white: 1, alpha: 0.03),
-            hubTop: NSColor(calibratedRed: 0.24, green: 0.25, blue: 0.28, alpha: 1),
-            hubBottom: NSColor(calibratedRed: 0.17, green: 0.18, blue: 0.2, alpha: 1),
-            hubEdge: NSColor(white: 1, alpha: 0.14),
-            label: NSColor(white: 0.96, alpha: 1),
-            secondaryLabel: NSColor(white: 0.96, alpha: 0.45)
-        )
     }
 
     private var palette: MenuPalette {
-        let palette: MenuPalette = effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? .dark : .light
-        guard drawsOverGlass else { return palette }
-        // Over the frosted glass the disc only tints it, so the blur shows.
-        return palette.withDisc(palette.disc.withAlphaComponent(palette.disc.alphaComponent * 0.6))
+        .make(dark: effectiveAppearance.isDark, overGlass: drawsOverGlass || editorBackdrop != nil)
     }
 
-    /// Set when frosted glass sits behind the disc, as in the Runtime Mode
-    /// overlay.
+    /// What lies behind an Editor Mode Menu on the Settings stage, already
+    /// blurred, and where it sits in this view: the keys are glass over it,
+    /// as the boards draw them with `backdrop-filter`.
+    var editorBackdrop: (image: CGImage, rect: NSRect)? {
+        didSet { needsDisplay = true }
+    }
+
+    /// Set when the Runtime Mode blur sits behind the keys.
     var drawsOverGlass = false {
         didSet { needsDisplay = true }
     }
 
-    /// The disc, in this view's coordinates.
+    /// Called when the shape the blur behind the Menu is cut to changes.
+    var onGlassShapeChange: (() -> Void)?
+    /// Called as the Menu draws, before anything else: whatever is cut to
+    /// its glass shape follows it in the same frame.
+    var onDisplay: (() -> Void)?
+
+    /// The keys, raised keys, Hub and open Alternate Ring, in this view's
+    /// coordinates: the shape the blur behind the Menu is cut to.
+    var glassShape: NSBezierPath {
+        let shape = NSBezierPath()
+        let center = CGPoint(x: bounds.midX, y: bounds.midY)
+        for index in slots.indices where slotDragPlaceholderIndex != index {
+            shape.append(keyPath(at: index, raise: raiseValue(at: index), using: layout, in: bounds))
+        }
+        let hub = Self.hubRadius(layout)
+        shape.appendOval(in: NSRect(x: center.x - hub, y: center.y - hub, width: hub * 2, height: hub * 2))
+        if let itemIndex = alternateRingItemIndex, let actions = slots[itemIndex].item?.alternateActions,
+           let ring = layout.alternateRing(itemIndex: itemIndex, actionCount: actions.count) {
+            let s = Self.unit(layout)
+            for index in actions.indices {
+                let range = ring.angleRange(for: index)
+                let hovered = index == selectedAlternateIndex && actions[index].isAvailable
+                shape.append(Self.keyPath(from: range.lowerBound, to: range.upperBound,
+                                          inner: Self.alternateRingVisibleInnerRadius(layout),
+                                          outer: hovered ? ring.outerRadius + 14 * s : ring.outerRadius,
+                                          outerCorner: (hovered ? 14 : 10) * s, innerCorner: 10 * s,
+                                          gap: HostStyle.gutter * s, center: center))
+            }
+        }
+        shape.windingRule = .nonZero
+        return shape
+    }
+
+    /// The disc the Menu's keys fill, in this view's coordinates.
     var discRect: NSRect {
         NSRect(x: bounds.midX - layout.outerRadius, y: bounds.midY - layout.outerRadius,
                width: layout.outerRadius * 2, height: layout.outerRadius * 2)
     }
 
-    /// How far the focused Slot rises out of the disc, and the room its
-    /// shadow needs around the Menu.
-    private func raise(for menuLayout: RadialMenuLayout) -> CGFloat {
-        8 * menuLayout.outerRadius / 142
+    /// Points per canvas point at Medium: the canvas draws the Menu with an
+    /// outer radius of 213.
+    private static func unit(_ menuLayout: RadialMenuLayout) -> CGFloat { menuLayout.outerRadius / 213 }
+
+    /// The Hub's radius: 63 of 213 at Medium, over the keys' inner edge (57).
+    static func hubRadius(_ menuLayout: RadialMenuLayout) -> CGFloat { menuLayout.outerRadius * 63 / 213 }
+
+    /// The Alternate Ring starts just beyond the raised Slot (241 of 213).
+    private static func alternateRingVisibleInnerRadius(_ menuLayout: RadialMenuLayout) -> CGFloat {
+        menuLayout.outerRadius * 241 / 213
     }
+
+    /// How far a fully raised Slot reaches past the rim: 8% of the radius.
+    private func raise(for menuLayout: RadialMenuLayout) -> CGFloat {
+        menuLayout.outerRadius * 18 / 213
+    }
+
+    // MARK: Raise and settle
+
+    /// Each Slot's rise, 0 at rest and 1 raised, moved by the Host's
+    /// springs: a key rises under the pointer and settles halfway when
+    /// pressed.
+    private var raiseSprings: [Int: HostSpring] = [:]
+    private var raiseTimer: Timer?
+    private var lastRaiseStep: TimeInterval = 0
+    /// The Slot being pressed in Runtime Mode.
+    private var pressedIndex: Int? {
+        didSet { if pressedIndex != oldValue { updateRaiseTargets() } }
+    }
+
+    private func raiseTarget(at index: Int) -> CGFloat {
+        if index == pressedIndex { return 0.5 }
+        return isRaised(index) ? 1 : 0
+    }
+
+    func raiseValue(at index: Int) -> CGFloat {
+        raiseSprings[index]?.value ?? raiseTarget(at: index)
+    }
+
+    /// Moves every Slot's spring towards its target. Off screen, as when a
+    /// test or the snapshot renderer draws the Menu, values jump.
+    private func updateRaiseTargets() {
+        let animates = window?.isVisible == true
+        for index in slots.indices {
+            let target = raiseTarget(at: index)
+            var spring = raiseSprings[index] ?? HostSpring(target, motion: .raise)
+            if spring.target != target {
+                spring.motion = target < spring.value ? .settle : .raise
+                spring.target = target
+            }
+            if !animates { spring.reset(to: target) }
+            raiseSprings[index] = spring
+        }
+        raiseSprings = raiseSprings.filter { slots.indices.contains($0.key) }
+        if raiseSprings.values.contains(where: { !$0.isSettled }) {
+            startRaiseTimer()
+        } else {
+            onGlassShapeChange?()
+        }
+        // A raised key carries its title, and the Edit control under it.
+        layoutEditButtons()
+        needsDisplay = true
+    }
+
+    private func startRaiseTimer() {
+        guard raiseTimer == nil else { return }
+        lastRaiseStep = ProcessInfo.processInfo.systemUptime
+        let timer = Timer(timeInterval: 1 / 120, repeats: true) { [weak self] timer in
+            guard let self else { timer.invalidate(); return }
+            let now = ProcessInfo.processInfo.systemUptime
+            let dt = CGFloat(min(1 / 30, max(0, now - self.lastRaiseStep)))
+            self.lastRaiseStep = now
+            var moving = false
+            for (index, var spring) in self.raiseSprings {
+                spring.step(dt)
+                moving = moving || !spring.isSettled
+                self.raiseSprings[index] = spring
+            }
+            self.onGlassShapeChange?()
+            self.layoutEditButtons()
+            self.needsDisplay = true
+            if !moving {
+                timer.invalidate()
+                self.raiseTimer = nil
+            }
+        }
+        raiseTimer = timer
+        RunLoop.main.add(timer, forMode: .common)
+        RunLoop.main.add(timer, forMode: .eventTracking)
+    }
+
+    // MARK: Keys
 
     private func drawMenuContents(
         using menuLayout: RadialMenuLayout,
         in canvas: NSRect,
         dirtyRect: NSRect
     ) {
-        let center = CGPoint(x: canvas.midX, y: canvas.midY)
         let palette = self.palette
-        let scale = menuLayout.outerRadius / 142
-
-        // The frosted disc, one piece, with a soft shadow beneath it.
-        let disc = NSBezierPath(ovalIn: NSRect(
-            x: center.x - menuLayout.outerRadius, y: center.y - menuLayout.outerRadius,
-            width: menuLayout.outerRadius * 2, height: menuLayout.outerRadius * 2
-        ))
-        NSGraphicsContext.saveGraphicsState()
-        let discShadow = NSShadow()
-        discShadow.shadowColor = palette.discShadow
-        discShadow.shadowBlurRadius = 18 * scale
-        discShadow.shadowOffset = NSSize(width: 0, height: -5 * scale)
-        discShadow.set()
-        palette.disc.setFill()
-        disc.fill()
-        NSGraphicsContext.restoreGraphicsState()
-        palette.discEdge.setStroke()
-        disc.lineWidth = 1
-        disc.stroke()
-
-        let raised = slots.indices.filter { isRaised($0) && slotDragPlaceholderIndex != $0 }
-        for index in slots.indices where !raised.contains(index) && slotDrawingBounds(at: index).intersects(dirtyRect) {
+        var resting: [Int] = []
+        var lifted: [(index: Int, raise: CGFloat)] = []
+        for index in slots.indices {
             if slotDragPlaceholderIndex == index {
-                // This is an insertion gap, not an Empty Slot or a copy of the lifted Slot.
-                let path = slotPath(at: index, using: menuLayout, in: canvas)
-                editorAccentColor.withAlphaComponent(0.08).setFill()
+                // An insertion gap, not an Empty Slot or a copy of the lifted
+                // Slot; red, with what letting go does, while the dragged
+                // Slot is off the Menu.
+                let path = keyPath(at: index, raise: 0, using: menuLayout, in: canvas)
+                let tint = dragRemovalArmed ? NSColor.systemRed : editorAccentColor
+                tint.withAlphaComponent(dragRemovalArmed ? 0.12 : 0.08).setFill()
                 path.fill()
-                editorAccentColor.withAlphaComponent(0.55).setStroke()
-                path.lineWidth = 1
+                tint.withAlphaComponent(dragRemovalArmed ? 0.8 : 0.55).setStroke()
+                path.lineWidth = dragRemovalArmed ? 1.5 : 1
                 path.setLineDash([3, 5], count: 2, phase: 0)
                 path.stroke()
+                if dragRemovalArmed { drawRemovalHint(at: index, using: menuLayout, in: canvas) }
                 continue
             }
-            drawSlotBackground(at: index, using: menuLayout, in: canvas)
+            let raise = raiseValue(at: index)
+            if raise > 0.001 { lifted.append((index, raise)) } else { resting.append(index) }
         }
-        drawSeparators(using: menuLayout, in: canvas, skipping: Set(raised))
-        for index in raised {
-            drawRaisedSlot(at: index, using: menuLayout, in: canvas)
+        for index in resting where slotDrawingBounds(at: index).intersects(dirtyRect) {
+            drawKey(at: index, raise: 0, using: menuLayout, in: canvas, palette: palette)
+            drawHubLight(onKey: index, raise: 0, using: menuLayout, in: canvas)
+        }
+        // Raised keys last, the highest on top: nothing is drawn beneath a
+        // raised key but the wallpaper.
+        for entry in lifted.sorted(by: { $0.raise < $1.raise }) {
+            drawKey(at: entry.index, raise: entry.raise, using: menuLayout, in: canvas, palette: palette)
         }
         if let insertion = libraryInsertionIndex {
             drawInsertionMark(before: insertion, using: menuLayout, in: canvas)
         }
-        for index in slots.indices where slotDragPlaceholderIndex != index
-            && slotDrawingBounds(at: index).intersects(dirtyRect) {
+        for entry in lifted { drawHubLight(onKey: entry.index, raise: entry.raise, using: menuLayout, in: canvas) }
+        for index in resting + lifted.sorted(by: { $0.raise < $1.raise }).map(\.index)
+            where slotDrawingBounds(at: index).intersects(dirtyRect) {
             drawSlotLabel(at: index, using: menuLayout, in: canvas)
         }
 
         drawHub(using: menuLayout, in: canvas)
+        drawHubRim(lit: lifted, using: menuLayout, in: canvas)
         drawHubLabel(using: menuLayout, in: canvas)
+        drawActionHint(using: menuLayout, in: canvas)
     }
 
-    /// The focused Slot rises out of the disc: the Slot under the pointer in
+    /// Inside the vacancy of a Slot dragged off the Menu: a bin and what
+    /// letting go does.
+    private func drawRemovalHint(at index: Int, using menuLayout: RadialMenuLayout, in canvas: NSRect) {
+        let s = Self.unit(menuLayout)
+        let angle = CGFloat.pi / 2 - slotArc(at: index).centre * 2 * .pi
+        let point = CGPoint(x: canvas.midX + cos(angle) * menuLayout.itemCenterRadius,
+                            y: canvas.midY + sin(angle) * menuLayout.itemCenterRadius)
+        let glyph = PhosphorIcon.trash.image(size: 22 * s, color: .systemRed)
+        let text = localized("Release to remove") as NSString
+        let attributes: [NSAttributedString.Key: Any] = [
+            .font: NSFont.systemFont(ofSize: max(9, 11 * s), weight: .semibold),
+            .foregroundColor: NSColor.systemRed
+        ]
+        let size = text.size(withAttributes: attributes)
+        let gap = 4 * s
+        let top = point.y + (glyph.size.height + gap + size.height) / 2
+        glyph.draw(in: NSRect(x: point.x - glyph.size.width / 2, y: top - glyph.size.height,
+                              width: glyph.size.width, height: glyph.size.height))
+        text.draw(at: CGPoint(x: point.x - size.width / 2, y: top - glyph.size.height - gap - size.height),
+                  withAttributes: attributes)
+    }
+
+    /// The focused Slot rises out of the ring: the Slot under the pointer in
     /// Runtime Mode, the focused one in Editor Mode.
     private func isRaised(_ index: Int) -> Bool {
-        selectedIndex == index
+        guard selectedIndex == index else { return false }
+        return presentationMode != .editor || !allowsEditing || editorShowsSelection
     }
 
-    private func drawSlotBackground(at index: Int, using menuLayout: RadialMenuLayout, in canvas: NSRect) {
+    private func drawKey(at index: Int, raise: CGFloat, using menuLayout: RadialMenuLayout, in canvas: NSRect,
+                         palette: MenuPalette) {
         let slot = slots[index]
-        let isHovered = presentationMode == .editor && hoveredIndex == index
-        let path = slotPath(at: index, using: menuLayout, in: canvas)
-        if isHovered {
-            palette.hover.setFill()
-            path.fill()
-        } else if slot.isEmpty {
-            palette.empty.setFill()
+        let path = keyPath(at: index, raise: raise, using: menuLayout, in: canvas)
+        drawKey(path, raise: raise, palette: palette)
+        if presentationMode == .editor, hoveredIndex == index, raise < 0.5 {
+            palette.hoverTint.setFill()
             path.fill()
         }
+        // The selected Slot reads by rising onto the whiter raised glass, as
+        // on the Menu Editor board; it takes no accent tint.
         if slot.isEmpty, presentationMode == .editor {
-            let inset = wedgePath(
-                at: slotDragPlaceholderIndex == index ? CGFloat(index) : displayedSlotPosition(at: index),
-                from: menuLayout.innerRadius + 6, to: menuLayout.outerRadius - 6,
-                itemCount: menuLayout.itemCount, in: canvas
-            )
-            (isHovered ? editorAccentColor.withAlphaComponent(0.6) : palette.secondaryLabel.withAlphaComponent(0.35))
-                .setStroke()
+            let s = Self.unit(menuLayout)
+            let inset = keyPath(at: index, raise: raise, using: menuLayout, in: canvas, inset: 6 * s)
+            (hoveredIndex == index || selectedIndex == index ? editorAccentColor.withAlphaComponent(0.7)
+                : palette.secondaryLabel.withAlphaComponent(0.4)).setStroke()
             inset.lineWidth = 1
             inset.setLineDash([5, 4], count: 2, phase: 0)
             inset.stroke()
         }
     }
 
-    /// Hairlines between neighbouring Slots, from the hub's edge to the rim.
-    /// The lines on either side of a raised Slot are covered by it.
-    private func drawSeparators(using menuLayout: RadialMenuLayout, in canvas: NSRect, skipping raised: Set<Int>) {
-        guard menuLayout.itemCount > 1 else { return }
-        let center = CGPoint(x: canvas.midX, y: canvas.midY)
-        let step = 2 * CGFloat.pi / CGFloat(menuLayout.itemCount)
-        let path = NSBezierPath()
-        for index in slots.indices {
-            let position = slotDragPlaceholderIndex == index ? CGFloat(index) : displayedSlotPosition(at: index)
-            let angle = CGFloat.pi / 2 - (position - 0.5) * step
-            path.move(to: CGPoint(x: center.x + cos(angle) * menuLayout.innerRadius,
-                                  y: center.y + sin(angle) * menuLayout.innerRadius))
-            path.line(to: CGPoint(x: center.x + cos(angle) * menuLayout.outerRadius,
-                                  y: center.y + sin(angle) * menuLayout.outerRadius))
-        }
-        palette.separator.setStroke()
-        path.lineWidth = 1
-        path.stroke()
-    }
-
-    private func drawRaisedSlot(at index: Int, using menuLayout: RadialMenuLayout, in canvas: NSRect) {
-        let slot = slots[index]
-        let path = raisedSlotPath(at: index, using: menuLayout, in: canvas)
-        let scale = menuLayout.outerRadius / 142
+    /// Fills `path` with key glass, between the resting and the raised
+    /// material by `raise`, with the raised key's shadow falling outside the
+    /// key only.
+    private func drawKey(_ path: NSBezierPath, raise: CGFloat, palette: MenuPalette) {
         guard let context = NSGraphicsContext.current?.cgContext else { return }
-        NSGraphicsContext.saveGraphicsState()
-        let shadow = NSShadow()
-        shadow.shadowColor = palette.raisedShadow
-        shadow.shadowBlurRadius = 14 * scale
-        shadow.shadowOffset = NSSize(width: 0, height: -3 * scale)
-        shadow.set()
-        // One layer, so the rounding stroke and the fill cast a single shadow.
-        context.beginTransparencyLayer(auxiliaryInfo: nil)
-        let fill = slot.item?.primaryAction.isAvailable == false
-            ? palette.raised.withAlphaComponent(0.8)
-            : palette.raised
-        fill.setFill()
-        fill.setStroke()
-        path.fill()
-        path.lineWidth = 8 * scale
-        path.lineJoinStyle = .round
-        path.stroke()
-        context.endTransparencyLayer()
-        NSGraphicsContext.restoreGraphicsState()
-
-        if presentationMode == .editor {
-            let outline = raisedSlotPath(at: index, using: menuLayout, in: canvas)
-            editorAccentColor.withAlphaComponent(slot.isEmpty ? 0.9 : 0.75).setStroke()
-            outline.lineWidth = 1.5
-            outline.lineJoinStyle = .round
-            if slot.isEmpty { outline.setLineDash([5, 4], count: 2, phase: 0) }
-            outline.stroke()
+        if raise > 0.001 {
+            let s = Self.unit(layout)
+            NSGraphicsContext.saveGraphicsState()
+            // Clip to everything outside the key, so its own glass stays clear.
+            let outside = NSBezierPath(rect: bounds.insetBy(dx: -200, dy: -200))
+            outside.append(path)
+            outside.windingRule = .evenOdd
+            outside.addClip()
+            for shadow in HostGlass.selectedKey.shadows(dark: palette.isDark) {
+                let castShadow = NSShadow()
+                castShadow.shadowColor = shadow.color.withAlphaComponent(shadow.color.alphaComponent * raise)
+                castShadow.shadowBlurRadius = shadow.blur / 2 * s * 2
+                castShadow.shadowOffset = NSSize(width: 0, height: -shadow.y * s)
+                NSGraphicsContext.saveGraphicsState()
+                castShadow.set()
+                NSColor.black.setFill()
+                path.fill()
+                NSGraphicsContext.restoreGraphicsState()
+            }
+            NSGraphicsContext.restoreGraphicsState()
+        }
+        let top = palette.keyTop.blended(withFraction: raise, of: palette.raisedTop) ?? palette.keyTop
+        let bottom = palette.keyBottom.blended(withFraction: raise, of: palette.raisedBottom) ?? palette.keyBottom
+        context.saveGState()
+        NSGradient(starting: top, ending: bottom)?.draw(in: path, angle: -90)
+        context.restoreGState()
+        if let border = palette.border {
+            border.setStroke()
+            path.lineWidth = 1
+            path.stroke()
         }
     }
 
-    /// The raised Slot: slightly narrower than its wedge, so the rounding
-    /// stroke keeps it inside its neighbours, and reaching past the rim.
-    private func raisedSlotPath(at index: Int, using menuLayout: RadialMenuLayout, in canvas: NSRect) -> NSBezierPath {
-        let scale = menuLayout.outerRadius / 142
-        let position = displayedSlotPosition(at: index)
+    /// A Slot's key at `raise`: its angular range minus the gutter, the
+    /// outer radius and outer corner growing as it rises.
+    private func keyPath(at index: Int, raise: CGFloat, using menuLayout: RadialMenuLayout, in canvas: NSRect,
+                         inset: CGFloat = 0) -> NSBezierPath {
+        let s = Self.unit(menuLayout)
+        let arc = slotArc(at: index)
         let center = CGPoint(x: canvas.midX, y: canvas.midY)
-        let step = 360 / CGFloat(menuLayout.itemCount)
-        let inner = menuLayout.innerRadius + 4 * scale
-        let outer = menuLayout.outerRadius + raise(for: menuLayout) - 4 * scale
-        // Four points of rounding stroke on each side, in degrees at each radius.
-        let innerInset = min(4 * scale / inner * 180 / .pi, step / 4)
-        let outerInset = min(4 * scale / outer * 180 / .pi, step / 4)
+        let outer = menuLayout.outerRadius + raise * self.raise(for: menuLayout)
+        return Self.keyPath(from: (arc.centre - arc.width / 2) * 2 * .pi, to: (arc.centre + arc.width / 2) * 2 * .pi,
+                            inner: menuLayout.innerRadius + inset, outer: outer - inset,
+                            outerCorner: (HostStyle.Radius.key + 6 * raise) * s,
+                            innerCorner: HostStyle.Radius.keyInner * s,
+                            gap: HostStyle.gutter * s + inset * 2, center: center)
+    }
+
+    /// A key: the ring between `inner` and `outer` from angle `a0` to `a1`
+    /// (radians, clockwise from 12 o'clock), its straight edges kept `gap`
+    /// apart from its neighbours' all the way along, its corners rounded.
+    /// The construction is the Host canvas's.
+    static func keyPath(from a0: CGFloat, to a1: CGFloat, inner rIn: CGFloat, outer rOut: CGFloat,
+                        outerCorner: CGFloat, innerCorner: CGFloat, gap: CGFloat, center c: CGPoint) -> NSBezierPath {
         let path = NSBezierPath()
-        path.appendArc(withCenter: center, radius: outer,
-                       startAngle: 90 - (position + 0.5) * step + outerInset,
-                       endAngle: 90 - (position - 0.5) * step - outerInset)
-        path.appendArc(withCenter: center, radius: inner,
-                       startAngle: 90 - (position - 0.5) * step - innerInset,
-                       endAngle: 90 - (position + 0.5) * step + innerInset,
-                       clockwise: true)
+        if a1 - a0 >= 2 * .pi - 0.0001 {
+            path.appendOval(in: NSRect(x: c.x - rOut, y: c.y - rOut, width: rOut * 2, height: rOut * 2))
+            path.appendOval(in: NSRect(x: c.x - rIn, y: c.y - rIn, width: rIn * 2, height: rIn * 2))
+            path.windingRule = .evenOdd
+            return path
+        }
+        let depth = max(rOut - rIn, 1)
+        let kO = max(0, min(outerCorner, depth / 2 - 0.5))
+        let kI = max(0, min(innerCorner, depth / 2 - 0.5))
+        let d = gap / 2
+        let ro = rOut - kO, ri = rIn + kI
+        let halfSpan = (a1 - a0) / 2
+        let so = min(asin(min(1, (d + kO) / max(ro, 0.001))), halfSpan * 0.95)
+        let si = min(asin(min(1, (d + kI) / max(ri, 0.001))), halfSpan * 0.95)
+        func point(_ r: CGFloat, _ a: CGFloat) -> CGPoint { CGPoint(x: c.x + r * sin(a), y: c.y + r * cos(a)) }
+        func outward(_ a: CGFloat) -> CGVector { CGVector(dx: sin(a), dy: cos(a)) }
+        func clockwise(_ a: CGFloat) -> CGVector { CGVector(dx: cos(a), dy: -sin(a)) }
+        func degrees(_ v: CGVector) -> CGFloat { atan2(v.dy, v.dx) * 180 / .pi }
+        func negated(_ v: CGVector) -> CGVector { CGVector(dx: -v.dx, dy: -v.dy) }
+        func plus(_ p: CGPoint, _ v: CGVector, _ k: CGFloat) -> CGPoint { CGPoint(x: p.x + v.dx * k, y: p.y + v.dy * k) }
+        func appKit(_ a: CGFloat) -> CGFloat { 90 - a * 180 / .pi }
+
+        let ao0 = a0 + so, ao1 = a1 - so, ai0 = a0 + si, ai1 = a1 - si
+        let co0 = point(ro, ao0), co1 = point(ro, ao1), ci0 = point(ri, ai0), ci1 = point(ri, ai1)
+        path.move(to: point(rOut, ao0))
+        path.appendArc(withCenter: c, radius: rOut, startAngle: appKit(ao0), endAngle: appKit(ao1), clockwise: true)
+        if kO > 0 {
+            path.appendArc(withCenter: co1, radius: kO, startAngle: degrees(outward(ao1)),
+                           endAngle: degrees(clockwise(a1)), clockwise: true)
+        }
+        path.line(to: plus(ci1, clockwise(a1), kI))
+        if kI > 0 {
+            path.appendArc(withCenter: ci1, radius: kI, startAngle: degrees(clockwise(a1)),
+                           endAngle: degrees(negated(outward(ai1))), clockwise: true)
+        }
+        path.appendArc(withCenter: c, radius: rIn, startAngle: appKit(ai1), endAngle: appKit(ai0), clockwise: false)
+        if kI > 0 {
+            path.appendArc(withCenter: ci0, radius: kI, startAngle: degrees(negated(outward(ai0))),
+                           endAngle: degrees(negated(clockwise(a0))), clockwise: true)
+        }
+        path.line(to: plus(co0, negated(clockwise(a0)), kO))
+        if kO > 0 {
+            path.appendArc(withCenter: co0, radius: kO, startAngle: degrees(negated(clockwise(a0))),
+                           endAngle: degrees(outward(ao0)), clockwise: true)
+        }
         path.close()
         return path
     }
 
-    /// Where a dropped Library Preset would add its Slot: an accent line on
-    /// the boundary, with a plus at the rim.
+    /// Where a dropped Library Preset would add its Slot: an accent line in
+    /// the gutter, with a plus at the rim.
     private func drawInsertionMark(before insertion: Int, using menuLayout: RadialMenuLayout, in canvas: NSRect) {
         let center = CGPoint(x: canvas.midX, y: canvas.midY)
-        let scale = menuLayout.outerRadius / 142
+        let s = Self.unit(menuLayout)
         let angle = CGFloat.pi / 2 - (CGFloat(insertion) - 0.5) * 2 * .pi / CGFloat(menuLayout.itemCount)
         func at(_ radius: CGFloat) -> CGPoint {
             CGPoint(x: center.x + cos(angle) * radius, y: center.y + sin(angle) * radius)
         }
-        let knobRadius = 9 * scale
+        let knobRadius = 12 * s
         let knobCentre = at(menuLayout.outerRadius + raise(for: menuLayout))
         let line = NSBezierPath()
         line.move(to: at(menuLayout.innerRadius))
         line.line(to: at(menuLayout.outerRadius + raise(for: menuLayout) - knobRadius))
-        line.lineWidth = 3 * scale
+        line.lineWidth = 3 * s
         line.lineCapStyle = .round
         editorAccentColor.setStroke()
         line.stroke()
@@ -1586,7 +1927,7 @@ final class RadialMenuView: NSView {
         plus.line(to: CGPoint(x: knobCentre.x + arm, y: knobCentre.y))
         plus.move(to: CGPoint(x: knobCentre.x, y: knobCentre.y - arm))
         plus.line(to: CGPoint(x: knobCentre.x, y: knobCentre.y + arm))
-        plus.lineWidth = 2 * scale
+        plus.lineWidth = 2 * s
         plus.lineCapStyle = .round
         NSColor.white.setStroke()
         plus.stroke()
@@ -1594,30 +1935,504 @@ final class RadialMenuView: NSView {
 
     /// One Slot on its own, raised, as the image a drag lifts.
     private func drawSlot(at index: Int, using menuLayout: RadialMenuLayout, in canvas: NSRect) {
-        drawRaisedSlot(at: index, using: menuLayout, in: canvas)
+        drawKey(at: index, raise: 1, using: menuLayout, in: canvas, palette: palette)
         drawSlotLabel(at: index, using: menuLayout, in: canvas)
     }
 
+    // MARK: Hub
+
+    /// The Hub: an opaque cap on top of every Slot, filled with the shown
+    /// icon's own background and carrying only its subject, so the two read
+    /// as one piece. Spinnet's own subject on its blue by default.
     private func drawHub(using menuLayout: RadialMenuLayout, in canvas: NSRect) {
         let center = CGPoint(x: canvas.midX, y: canvas.midY)
-        let scale = menuLayout.outerRadius / 142
-        let radius = max(menuLayout.innerRadius - 5 * scale, 4)
-        let hub = NSBezierPath(ovalIn: NSRect(x: center.x - radius, y: center.y - radius,
-                                              width: radius * 2, height: radius * 2))
+        let radius = Self.hubRadius(menuLayout)
+        let s = Self.unit(menuLayout)
+        let circle = NSBezierPath(ovalIn: NSRect(x: center.x - radius, y: center.y - radius,
+                                                 width: radius * 2, height: radius * 2))
         let palette = self.palette
+        let cap = hubCap
+        NSGraphicsContext.saveGraphicsState()
+        // Shadows outside the cap only, so its edge carries no dark fringe.
+        let outside = NSBezierPath(rect: bounds.insetBy(dx: -200, dy: -200))
+        outside.append(circle)
+        outside.windingRule = .evenOdd
+        outside.addClip()
+        for (y, blur, alpha) in [(CGFloat(10), CGFloat(24), CGFloat(palette.isDark ? 0.5 : 0.26)),
+                                 (2, 5, palette.isDark ? 0.36 : 0.18)] {
+            let shadow = NSShadow()
+            shadow.shadowColor = NSColor(srgbRed: 20 / 255, green: 40 / 255, blue: 90 / 255, alpha: 1)
+                .blended(withFraction: palette.isDark ? 1 : 0, of: .black)?.withAlphaComponent(alpha)
+            shadow.shadowBlurRadius = blur * s
+            shadow.shadowOffset = NSSize(width: 0, height: -y * s)
+            NSGraphicsContext.saveGraphicsState()
+            shadow.set()
+            NSColor.black.setFill()
+            circle.fill()
+            NSGraphicsContext.restoreGraphicsState()
+        }
+        NSGraphicsContext.restoreGraphicsState()
+
+        guard let context = NSGraphicsContext.current?.cgContext else { return }
+        context.saveGState()
+        circle.addClip()
+        let square = NSRect(x: center.x - radius, y: center.y - radius, width: radius * 2, height: radius * 2)
+        drawCap(cap, in: context, square: square)
+        context.restoreGState()
+        if let border = palette.border, HostStyle.increaseContrast {
+            border.setStroke()
+            circle.lineWidth = 1
+            circle.stroke()
+        }
+    }
+
+    // MARK: Hub light
+
+    /// The cap's fill and subject in `square`, as the Hub draws them.
+    private func drawCap(_ cap: HubCap?, in context: CGContext, square: CGRect) {
+        let center = CGPoint(x: square.midX, y: square.midY)
+        let radius = square.width / 2
+        // A whole icon sits on the neutral cap; its own fill would ring it.
+        switch cap?.isWholeBody == true ? nil : cap?.fill {
+        case .solid(let colour)?:
+            context.setFillColor(colour)
+            context.fill(square)
+        case .linear(let stops, let start, let end)?:
+            let colours = stops.map(\.color) as CFArray
+            let locations = stops.map(\.location)
+            if let gradient = CGGradient(colorsSpace: CGColorSpace(name: CGColorSpace.sRGB), colors: colours,
+                                         locations: locations) {
+                // Unit-square points, origin top-left, y down.
+                func map(_ p: CGPoint) -> CGPoint { CGPoint(x: square.minX + p.x * square.width,
+                                                            y: square.maxY - p.y * square.height) }
+                context.drawLinearGradient(gradient, start: map(start), end: map(end),
+                                           options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
+            }
+        case nil:
+            context.setFillColor((palette.isDark ? HostStyle.opaqueDark : HostStyle.opaqueLight).cgColor)
+            context.fill(square)
+        }
+        if let cap {
+            context.interpolationQuality = .high
+            let whole = radius * 2 * HubCap.wholeBodyScale
+            let subjectRect = cap.isWholeBody ? NSRect(x: center.x - whole / 2, y: center.y - whole / 2, width: whole, height: whole)
+                : cap.fillsCap ? square : Self.hubSubjectRect(radius: radius, center: center, fallback: cap.isFallback)
+            context.draw(cap.subject, in: subjectRect)
+        }
+    }
+
+    /// The colours along the cap's edge, every 10 degrees counterclockwise
+    /// from 3 o'clock, for the light each Slot catches. Kept per cap.
+    private var hubEdgeColours: (subject: CGImage?, dark: Bool, colours: [NSColor])?
+
+    private static let hubEdgeSamples = 36
+
+    private func hubEdgeColour(atDegrees degrees: CGFloat) -> NSColor {
+        let cap = hubCap
+        let dark = palette.isDark
+        if hubEdgeColours == nil || hubEdgeColours?.subject !== cap?.subject || hubEdgeColours?.dark != dark {
+            hubEdgeColours = (cap?.subject, dark, sampleEdgeColours(of: cap))
+        }
+        let colours = hubEdgeColours?.colours ?? []
+        guard !colours.isEmpty else { return .white }
+        var turn = degrees.truncatingRemainder(dividingBy: 360)
+        if turn < 0 { turn += 360 }
+        return colours[Int((turn / 360 * CGFloat(colours.count)).rounded()) % colours.count]
+    }
+
+    /// Draws the cap small and averages a band just inside its edge in each
+    /// direction.
+    private func sampleEdgeColours(of cap: HubCap?) -> [NSColor] {
+        let size = 64
+        guard let space = CGColorSpace(name: CGColorSpace.sRGB),
+              let context = CGContext(data: nil, width: size, height: size, bitsPerComponent: 8, bytesPerRow: size * 4,
+                                      space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return [] }
+        let square = CGRect(x: 0, y: 0, width: size, height: size)
+        context.addEllipse(in: square)
+        context.clip()
+        drawCap(cap, in: context, square: square)
+        guard let data = context.data else { return [] }
+        let pixels = data.bindMemory(to: UInt8.self, capacity: size * size * 4)
+        let radius = CGFloat(size) / 2
+        return (0..<Self.hubEdgeSamples).map { sample in
+            var total = SIMD3<Double>(0, 0, 0)
+            var count: Double = 0
+            let middle = CGFloat(sample) / CGFloat(Self.hubEdgeSamples) * 2 * .pi
+            for spread in stride(from: -0.08, through: 0.08, by: 0.04) {
+                for depth in stride(from: 0.62, through: 0.9, by: 0.07) {
+                    let angle = middle + CGFloat(spread)
+                    // The bitmap's rows run from the top; angles run up.
+                    let x = Int(radius + cos(angle) * radius * CGFloat(depth))
+                    let y = Int(radius - sin(angle) * radius * CGFloat(depth))
+                    guard (0..<size).contains(x), (0..<size).contains(y) else { continue }
+                    let offset = (y * size + x) * 4
+                    let alpha = Double(pixels[offset + 3]) / 255
+                    guard alpha > 0.5 else { continue }
+                    total += SIMD3(Double(pixels[offset]), Double(pixels[offset + 1]), Double(pixels[offset + 2])) / (255 * alpha)
+                    count += 1
+                }
+            }
+            guard count > 0 else { return NSColor.white }
+            let colour = NSColor(srgbRed: CGFloat(total.x / count), green: CGFloat(total.y / count),
+                                 blue: CGFloat(total.z / count), alpha: 1)
+            // Light, not paint: as bright as the edge allows, a little richer.
+            var hue: CGFloat = 0, saturation: CGFloat = 0, brightness: CGFloat = 0, alpha: CGFloat = 0
+            colour.getHue(&hue, saturation: &saturation, brightness: &brightness, alpha: &alpha)
+            return NSColor(hue: hue, saturation: min(1, saturation * 1.25), brightness: max(brightness, 0.92), alpha: 1)
+        }
+    }
+
+    /// The Slot's middle direction, in degrees counterclockwise from 3 o'clock.
+    private func slotDegrees(at index: Int, using menuLayout: RadialMenuLayout) -> CGFloat {
+        90 - slotArc(at: index).centre * 360
+    }
+
+    /// How brightly a Slot is lit: every Slot catches the Hub's light, the
+    /// raised one most.
+    static let restingHubLight: CGFloat = 0.6
+
+    /// A Slot lit from the Hub: the colour of the Hub's edge facing it, from
+    /// the Hub out across the whole key, cut to the key.
+    private func drawHubLight(onKey index: Int, raise lift: CGFloat, using menuLayout: RadialMenuLayout, in canvas: NSRect) {
+        guard !HostStyle.increaseContrast, slots.indices.contains(index),
+              let context = NSGraphicsContext.current?.cgContext else { return }
+        // Dark keys show light more, so they catch less of it at rest.
+        let resting = Self.restingHubLight * (palette.isDark ? 0.7 : 1)
+        let level = resting + (1 - resting) * min(max(lift, 0), 1)
+        let center = CGPoint(x: canvas.midX, y: canvas.midY)
+        let hub = Self.hubRadius(menuLayout)
+        let reach = menuLayout.outerRadius + raise(for: menuLayout) * lift
+        let light = hubEdgeColour(atDegrees: slotDegrees(at: index, using: menuLayout))
+        let strength: CGFloat = (palette.isDark ? 0.5 : 0.62) * level
+        let colours = [light.withAlphaComponent(strength), light.withAlphaComponent(strength * 0.55),
+                       light.withAlphaComponent(strength * 0.18), light.withAlphaComponent(strength * 0.05)]
+            .map(\.cgColor) as CFArray
+        guard let gradient = CGGradient(colorsSpace: CGColorSpace(name: CGColorSpace.sRGB), colors: colours,
+                                        locations: [0, 0.3, 0.7, 1]) else { return }
+        NSGraphicsContext.saveGraphicsState()
+        keyPath(at: index, raise: lift, using: menuLayout, in: canvas).addClip()
+        context.drawRadialGradient(gradient, startCenter: center, startRadius: hub, endCenter: center, endRadius: reach,
+                                   options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
+        NSGraphicsContext.restoreGraphicsState()
+    }
+
+    /// The Hub's edge glowing: faintly all round, and brightly along the
+    /// arc that faces each raised Slot, the arc's ends fading.
+    private func drawHubRim(lit: [(index: Int, raise: CGFloat)], using menuLayout: RadialMenuLayout, in canvas: NSRect) {
+        guard !HostStyle.increaseContrast, !slots.isEmpty else { return }
+        let center = CGPoint(x: canvas.midX, y: canvas.midY)
+        let s = Self.unit(menuLayout)
+        let radius = Self.hubRadius(menuLayout) + 0.5 * s
+        // All round, the edge glows in its own colours.
+        NSGraphicsContext.saveGraphicsState()
+        let ambient = NSShadow()
+        ambient.shadowColor = hubEdgeColour(atDegrees: 90).withAlphaComponent(palette.isDark ? 0.8 : 0.95)
+        ambient.shadowBlurRadius = 12 * s
+        ambient.shadowOffset = .zero
+        ambient.set()
+        for sample in 0..<Self.hubEdgeSamples {
+            let start = CGFloat(sample) * 360 / CGFloat(Self.hubEdgeSamples)
+            let arc = NSBezierPath()
+            arc.appendArc(withCenter: center, radius: radius, startAngle: start, endAngle: start + 360 / CGFloat(Self.hubEdgeSamples) + 0.5)
+            arc.lineWidth = 2 * s
+            hubEdgeColour(atDegrees: start + 5).withAlphaComponent(palette.isDark ? 0.75 : 0.9).setStroke()
+            arc.stroke()
+        }
+        NSGraphicsContext.restoreGraphicsState()
+        for entry in lit where entry.raise > 0.01 {
+            let level = min(entry.raise, 1)
+            let arc = slotArc(at: entry.index)
+            let step = arc.width * 360
+            let middle = 90 - arc.centre * 360
+            let light = hubEdgeColour(atDegrees: middle)
+            NSGraphicsContext.saveGraphicsState()
+            let glow = NSShadow()
+            glow.shadowColor = light.withAlphaComponent(level)
+            glow.shadowBlurRadius = 14 * s
+            glow.shadowOffset = .zero
+            glow.set()
+            // Drawn twice, so the glow around the arc builds up.
+            for (span, width, alpha) in [(CGFloat(1.5), CGFloat(2.5), CGFloat(0.4)), (1.0, 3, 0.75), (0.6, 3.5, 1),
+                                         (0.6, 3.5, 1)] {
+                let arc = NSBezierPath()
+                arc.appendArc(withCenter: center, radius: radius, startAngle: middle - step * span / 2,
+                              endAngle: middle + step * span / 2)
+                arc.lineWidth = width * s
+                arc.lineCapStyle = .round
+                light.withAlphaComponent(alpha * level).setStroke()
+                arc.stroke()
+            }
+            NSGraphicsContext.restoreGraphicsState()
+        }
+    }
+
+    /// The square the Hub's subject is drawn in: 1.4 times the Hub's radius,
+    /// as the subject comes in its icon's full square. A fallback cap shows
+    /// the whole icon a little smaller, inside the circle.
+    private static func hubSubjectRect(radius: CGFloat, center: CGPoint, fallback: Bool) -> NSRect {
+        let side = (fallback ? 1.25 : 1.4) * radius
+        return NSRect(x: center.x - side / 2, y: center.y - side / 2, width: side, height: side)
+    }
+
+    private static let capCache = HubCapCache()
+    private static var spinnetCap: HubCap? = HubCapExtractor.spinnet()
+    private var editorCapSource: (image: NSImage, cap: HubCap)?
+
+    /// The cap the Hub shows: the Current App's (Runtime Mode) or the
+    /// edited App's (Editor Mode), else Spinnet's own.
+    private var hubCap: HubCap? {
+        switch presentationMode {
+        case .runtime:
+            guard let app = currentApp, let icon = currentAppIcon else { return Self.spinnetCap }
+            let key = app.bundleIdentifier ?? "pid-\(app.identity.processIdentifier)" // Not localized: a cache key
+            return Self.capCache.cap(forBundleIdentifier: key) { Self.cgImage(icon) } ?? Self.spinnetCap
+        case .editor:
+            guard editorCentre.appName != nil else { return Self.spinnetCap }
+            guard let icon = editorCentre.icon else { return nil }
+            if let source = editorCapSource, source.image === icon { return source.cap }
+            guard let image = Self.cgImage(icon) else { return nil }
+            let cap = HubCapExtractor.cap(for: image)
+            editorCapSource = (icon, cap)
+            return cap
+        }
+    }
+
+    private static func cgImage(_ image: NSImage) -> CGImage? {
+        var rect = NSRect(x: 0, y: 0, width: 512, height: 512)
+        return image.cgImage(forProposedRect: &rect, context: nil, hints: [.interpolation: NSImageInterpolation.high.rawValue])
+    }
+
+    // MARK: App Override tags
+
+    /// While an App's App Overrides are edited: "Default" on a Slot that
+    /// follows the default Menu, "Empty in <App>" on one the App empties.
+    private func appOverrideTag(for slot: MenuSlotPresentation) -> String? {
+        guard presentationMode == .editor, let app = editorCentre.appName else { return nil }
+        if slot.isInherited { return localized("Default") }
+        if slot.appOverride == .overridden, slot.isEmpty { return localized("Empty in \(app)") }
+        return nil
+    }
+
+    /// The tag's line under the title, as the App Override board sets it:
+    /// small bold secondary text, no chip.
+    private static func tagFont(_ menuLayout: RadialMenuLayout) -> NSFont {
+        NSFont.systemFont(ofSize: max(9, 10.5 * unit(menuLayout)), weight: .bold)
+    }
+
+    private static func tagHeight(_ menuLayout: RadialMenuLayout) -> CGFloat {
+        ceil(("Default" as NSString).size(withAttributes: [.font: tagFont(menuLayout)]).height) + 1 // Not localized: measures a line
+    }
+
+    private func drawTag(_ tag: String, under rect: CGRect, using menuLayout: RadialMenuLayout, palette: MenuPalette) {
+        let attributes: [NSAttributedString.Key: Any] = [
+            .font: Self.tagFont(menuLayout),
+            .foregroundColor: palette.secondaryLabel
+        ]
+        let text = tag as NSString
+        let size = text.size(withAttributes: attributes)
+        text.draw(at: CGPoint(x: rect.midX - size.width / 2, y: rect.minY - size.height - 1), withAttributes: attributes)
+    }
+
+    /// An overridden Slot wears the edited App's icon at its own icon's
+    /// corner, as on the App Override board.
+    private func drawAppBadge(on iconRect: NSRect, using menuLayout: RadialMenuLayout) {
+        guard let icon = editorCentre.icon else { return }
+        let side = 15 * Self.unit(menuLayout)
+        let badge = NSRect(x: iconRect.maxX - side * 0.55, y: iconRect.maxY - side * 0.6, width: side, height: side)
         NSGraphicsContext.saveGraphicsState()
         let shadow = NSShadow()
-        shadow.shadowColor = palette.raisedShadow
-        shadow.shadowBlurRadius = 10 * scale
-        shadow.shadowOffset = NSSize(width: 0, height: -2 * scale)
+        shadow.shadowColor = NSColor.black.withAlphaComponent(0.2)
+        shadow.shadowBlurRadius = 2
+        shadow.shadowOffset = NSSize(width: 0, height: -1)
         shadow.set()
-        palette.hubBottom.setFill()
-        hub.fill()
+        icon.draw(in: badge, from: .zero, operation: .sourceOver, fraction: 1)
         NSGraphicsContext.restoreGraphicsState()
-        NSGradient(starting: palette.hubTop, ending: palette.hubBottom)?.draw(in: hub, angle: -90)
-        palette.hubEdge.setStroke()
-        hub.lineWidth = 1
-        hub.stroke()
+    }
+
+    // MARK: Drop label
+
+    /// While a Library Preset is dragged over the Menu, a chip under the
+    /// pointer names what letting go will do (#145).
+    private(set) var dropLabel: (text: String, point: CGPoint)? {
+        didSet { needsDisplay = true }
+    }
+
+    private func drawDropLabel() {
+        guard let dropLabel else { return }
+        let attributes: [NSAttributedString.Key: Any] = [
+            .font: NSFont.systemFont(ofSize: 12, weight: .semibold), .foregroundColor: NSColor.white
+        ]
+        let text = dropLabel.text as NSString
+        let size = text.size(withAttributes: attributes)
+        let rect = NSRect(x: dropLabel.point.x + 14, y: dropLabel.point.y - 30,
+                          width: ceil(size.width) + 20, height: ceil(size.height) + 10)
+        NSGraphicsContext.saveGraphicsState()
+        let shadow = NSShadow()
+        shadow.shadowColor = NSColor(white: 0, alpha: 0.2)
+        shadow.shadowBlurRadius = 8
+        shadow.shadowOffset = NSSize(width: 0, height: -3)
+        shadow.set()
+        editorAccentColor.setFill()
+        NSBezierPath(roundedRect: rect, xRadius: rect.height / 2, yRadius: rect.height / 2).fill()
+        NSGraphicsContext.restoreGraphicsState()
+        text.draw(at: CGPoint(x: rect.minX + 10, y: rect.minY + 5), withAttributes: attributes)
+    }
+
+    // MARK: Action hint
+
+    /// The raised Slot's Primary Action, named in a chip beyond the key, in
+    /// Runtime Mode while no Alternate Ring is open.
+    private func drawActionHint(using menuLayout: RadialMenuLayout, in canvas: NSRect) {
+        let isEditor = presentationMode == .editor && allowsEditing
+        guard presentationMode == .runtime || isEditor, alternateRingItemIndex == nil, let index = selectedIndex,
+              slots.indices.contains(index), let item = slots[index].item else { return }
+        // At runtime the hint waits until the pointer rests on the Slot.
+        let lift = isEditor ? raiseValue(at: index) : min(raiseValue(at: index), hintIndex == index ? hintOpacity : 0)
+        guard lift > 0.01 else { return }
+        let s = Self.unit(menuLayout)
+        let palette = self.palette
+        // In Editor Mode the chip also counts the Alternate Actions, as the
+        // Menu Editor board shows it: "Capture Area · 2 Alternate Actions".
+        let text = NSMutableAttributedString(string: item.primaryAction.title, attributes: [
+            .font: NSFont.systemFont(ofSize: (isEditor ? 13 : 14) * max(0.75, s), weight: isEditor ? .semibold : .medium),
+            .foregroundColor: palette.label.withAlphaComponent(palette.label.alphaComponent * lift)
+        ])
+        let alternates = item.alternateActions.count
+        if isEditor, alternates > 0 {
+            let count = alternates == 1 ? localized("1 Alternate Action") : localized("\(alternates) Alternate Actions")
+            text.append(NSAttributedString(string: "  · " + count, attributes: [
+                .font: NSFont.systemFont(ofSize: 12 * max(0.75, s), weight: .medium),
+                .foregroundColor: palette.secondaryLabel.withAlphaComponent(palette.secondaryLabel.alphaComponent * lift)
+            ]))
+        }
+        let size = text.size()
+        let chip = NSSize(width: ceil(size.width) + 28 * max(0.75, s), height: ceil(size.height) + 14 * max(0.75, s))
+        let rect = hintRect(size: chip, at: index, using: menuLayout, in: canvas)
+        let shape = NSBezierPath(roundedRect: rect, xRadius: HostStyle.Radius.chip, yRadius: HostStyle.Radius.chip)
+        NSGraphicsContext.saveGraphicsState()
+        let shadow = NSShadow()
+        shadow.shadowColor = NSColor(white: 0, alpha: (palette.isDark ? 0.45 : 0.18) * lift)
+        shadow.shadowBlurRadius = 10
+        shadow.shadowOffset = NSSize(width: 0, height: -6)
+        shadow.set()
+        let fill = palette.isDark ? NSColor(srgbRed: 48 / 255, green: 52 / 255, blue: 70 / 255, alpha: 0.94)
+            : NSColor(white: 1, alpha: 0.94)
+        fill.withAlphaComponent(fill.alphaComponent * lift).setFill()
+        shape.fill()
+        NSGraphicsContext.restoreGraphicsState()
+        text.draw(at: CGPoint(x: rect.midX - size.width / 2, y: rect.midY - size.height / 2))
+    }
+
+    /// Where a Slot's hint chip goes: beyond the key along its direction, or,
+    /// where the canvas has no room there, slid around the Menu towards the
+    /// top or bottom until it fits, so it never covers a Slot or its Edit
+    /// control.
+    func hintRect(size chip: NSSize, at index: Int, using menuLayout: RadialMenuLayout, in canvas: NSRect) -> NSRect {
+        let s = Self.unit(menuLayout)
+        let centre = CGPoint(x: canvas.midX, y: canvas.midY)
+        let radius = menuLayout.outerRadius + raise(for: menuLayout) + 30 * s
+        let keepOut = menuLayout.outerRadius + raise(for: menuLayout) + 6 * s
+        let area = bounds.insetBy(dx: 2, dy: 2)
+        func rect(at angle: CGFloat) -> NSRect {
+            let anchor = CGPoint(x: centre.x + sin(angle) * radius, y: centre.y + cos(angle) * radius)
+            let horizontal = sin(angle)
+            let x = horizontal > 0.2 ? anchor.x : horizontal < -0.2 ? anchor.x - chip.width : anchor.x - chip.width / 2
+            return NSRect(x: x, y: anchor.y - chip.height / 2, width: chip.width, height: chip.height)
+        }
+        func fits(_ rect: NSRect) -> Bool {
+            let dx = max(rect.minX - centre.x, 0, centre.x - rect.maxX)
+            let dy = max(rect.minY - centre.y, 0, centre.y - rect.maxY)
+            return area.contains(rect) && (dx * dx + dy * dy).squareRoot() >= keepOut
+        }
+        var angle = slotArc(at: index).centre * 2 * .pi
+        angle = atan2(sin(angle), cos(angle))
+        let pole: CGFloat = cos(angle) >= 0 ? 0 : (angle >= 0 ? .pi : -.pi)
+        let step = (pole >= angle ? 1 : -1) * CGFloat.pi / 90
+        var candidate = angle
+        while true {
+            let placed = rect(at: candidate)
+            if fits(placed) { return placed }
+            if abs(pole - candidate) < abs(step) { break }
+            candidate += step
+        }
+        let pinned = rect(at: pole)
+        return NSRect(x: min(max(pinned.minX, area.minX), area.maxX - chip.width),
+                      y: min(max(pinned.minY, area.minY), area.maxY - chip.height),
+                      width: chip.width, height: chip.height)
+    }
+
+    // MARK: Runtime hint delay
+
+    /// How long the pointer rests on a Slot before the Runtime Menu names
+    /// its Primary Action.
+    static let runtimeHintDelay: TimeInterval = 0.8
+    private var hintDelayTimer: Timer?
+    private var hintFadeTimer: Timer?
+    /// The Slot whose hint is showing or fading in at runtime.
+    private var hintIndex: Int?
+    private var hintOpacity: CGFloat = 0
+
+    private func scheduleRuntimeHint() {
+        guard presentationMode == .runtime else { return }
+        hintDelayTimer?.invalidate()
+        hintDelayTimer = nil
+        if hintIndex != nil, hintIndex != selectedIndex {
+            hintFadeTimer?.invalidate()
+            hintFadeTimer = nil
+            hintIndex = nil
+            hintOpacity = 0
+            needsDisplay = true
+        }
+        guard let index = selectedIndex, slots.indices.contains(index), slots[index].item != nil,
+              hintIndex != index else { return }
+        // Drawn off screen, as tests and snapshots draw it, the hint shows
+        // at once.
+        guard window?.isVisible == true else {
+            hintIndex = index
+            hintOpacity = 1
+            return
+        }
+        let timer = Timer(timeInterval: Self.runtimeHintDelay, repeats: false) { [weak self] _ in
+            self?.revealRuntimeHint(at: index)
+        }
+        hintDelayTimer = timer
+        RunLoop.main.add(timer, forMode: .common)
+        RunLoop.main.add(timer, forMode: .eventTracking)
+    }
+
+    private func revealRuntimeHint(at index: Int) {
+        hintDelayTimer = nil
+        guard selectedIndex == index else { return }
+        hintIndex = index
+        hintOpacity = 0
+        let start = ProcessInfo.processInfo.systemUptime
+        let duration = HostStyle.reduceMotion ? 0.001 : 0.18
+        hintFadeTimer?.invalidate()
+        let timer = Timer(timeInterval: 1 / 60, repeats: true) { [weak self] timer in
+            guard let self, self.hintIndex == index else { timer.invalidate(); return }
+            let t = min(1, CGFloat((ProcessInfo.processInfo.systemUptime - start) / duration))
+            self.hintOpacity = 1 - (1 - t) * (1 - t)
+            self.needsDisplay = true
+            if t >= 1 { timer.invalidate(); self.hintFadeTimer = nil }
+        }
+        hintFadeTimer = timer
+        RunLoop.main.add(timer, forMode: .common)
+        RunLoop.main.add(timer, forMode: .eventTracking)
+    }
+
+    /// The Primary Action the raised Slot's hint names; nil while none shows.
+    var actionHint: String? {
+        guard presentationMode == .runtime, alternateRingItemIndex == nil, let index = selectedIndex,
+              slots.indices.contains(index) else { return nil }
+        return slots[index].item?.primaryAction.title
+    }
+
+    private func drawFitted(_ image: NSImage, in rect: NSRect, fraction: CGFloat = 1) {
+        let size = image.size
+        let fit = min(rect.width / max(size.width, 1), rect.height / max(size.height, 1), 1)
+        image.draw(in: NSRect(x: rect.midX - size.width * fit / 2, y: rect.midY - size.height * fit / 2,
+                              width: size.width * fit, height: size.height * fit),
+                   from: .zero, operation: .sourceOver, fraction: fraction)
     }
 
     private func slotPath(at index: Int, using menuLayout: RadialMenuLayout, in canvas: NSRect) -> NSBezierPath {
@@ -1627,31 +2442,27 @@ final class RadialMenuView: NSView {
             cachedPathCanvas = canvas
         }
         if let path = cachedSlotPaths[index] { return path }
-        let position = slotDragPlaceholderIndex == index ? CGFloat(index) : displayedSlotPosition(at: index)
-        let path = wedgePath(at: position, from: menuLayout.innerRadius, to: menuLayout.outerRadius,
-                             itemCount: menuLayout.itemCount, in: canvas)
+        let path = wedgePath(slotArc(at: index), from: menuLayout.innerRadius, to: menuLayout.outerRadius, in: canvas)
         cachedSlotPaths[index] = path
         return path
     }
 
-    /// The wedge centred on a Slot position, which is fractional while Slots
-    /// move. Position 0 is centred on 12 o'clock.
-    private func wedgePath(at position: CGFloat, from innerRadius: CGFloat, to outerRadius: CGFloat,
-                           itemCount: Int, in canvas: NSRect) -> NSBezierPath {
+    /// The wedge over a Slot's arc, which moves while Slots move.
+    private func wedgePath(_ arc: SlotArc, from innerRadius: CGFloat, to outerRadius: CGFloat,
+                           in canvas: NSRect) -> NSBezierPath {
         let center = CGPoint(x: canvas.midX, y: canvas.midY)
-        let step = 360 / CGFloat(itemCount)
         let path = NSBezierPath()
         path.appendArc(
             withCenter: center,
             radius: outerRadius,
-            startAngle: 90 - (position + 0.5) * step,
-            endAngle: 90 - (position - 0.5) * step
+            startAngle: 90 - (arc.centre + arc.width / 2) * 360,
+            endAngle: 90 - (arc.centre - arc.width / 2) * 360
         )
         path.appendArc(
             withCenter: center,
             radius: innerRadius,
-            startAngle: 90 - (position - 0.5) * step,
-            endAngle: 90 - (position + 0.5) * step,
+            startAngle: 90 - (arc.centre - arc.width / 2) * 360,
+            endAngle: 90 - (arc.centre + arc.width / 2) * 360,
             clockwise: true
         )
         path.close()
@@ -1660,61 +2471,55 @@ final class RadialMenuView: NSView {
 
     private func drawSlotLabel(at index: Int, using menuLayout: RadialMenuLayout, in canvas: NSRect) {
         let slot = slots[index]
-        let metrics = titleDrawingMetrics(
-            at: index,
-            using: menuLayout,
-            in: canvas
-        )
-        let titleLayout = metrics.layout
-        let paragraphStyle = NSMutableParagraphStyle()
-        paragraphStyle.alignment = .center
-        paragraphStyle.lineBreakMode = .byWordWrapping
-        paragraphStyle.lineSpacing = 1
-        let attributes: [NSAttributedString.Key: Any] = [
-            .font: titleLayout.font,
-            .paragraphStyle: paragraphStyle,
-            .foregroundColor: slot.isInherited
-                ? palette.secondaryLabel.withAlphaComponent(palette.secondaryLabel.alphaComponent * 0.7)
-                : slot.isEmpty || slot.item?.primaryAction.isAvailable == false
-                ? palette.secondaryLabel
-                : palette.label
-        ]
-        titleLayout.text.draw(
-            in: metrics.rect,
-            withAttributes: attributes
-        )
+        let metrics = titleDrawingMetrics(at: index, using: menuLayout, in: canvas)
+        let palette = self.palette
+        let isUnavailable = slot.item?.primaryAction.isAvailable == false
+        // Inherited Slots draw normally (#145): only their tag says they
+        // follow the default Menu, so working Menu Items never look broken.
+        // A Slot opening or closing shows its label as it gets room.
+        let room = min(1, slotArc(at: index).width * CGFloat(max(slots.count, 1)))
+        guard room > 0.3 else { return }
+        let opacity: CGFloat = (isUnavailable ? 0.4 : 1) * pow((room - 0.3) / 0.7, 2)
+        if appearanceConfiguration.showsMenuItemNames, slot.item != nil {
+            let paragraphStyle = NSMutableParagraphStyle()
+            paragraphStyle.alignment = .center
+            paragraphStyle.lineBreakMode = .byTruncatingTail
+            let colour = slot.isEmpty ? palette.secondaryLabel : palette.label
+            let attributes: [NSAttributedString.Key: Any] = [
+                .font: metrics.layout.font,
+                .paragraphStyle: paragraphStyle,
+                .foregroundColor: colour.withAlphaComponent(colour.alphaComponent * opacity)
+            ]
+            (metrics.layout.text as NSString).draw(with: metrics.rect, options: [.usesLineFragmentOrigin,
+                                                                               .truncatesLastVisibleLine],
+                                                   attributes: attributes)
+        }
         if let icon = menuIcon(at: index, metrics: metrics), let image = menuIconImage(for: icon) {
-            // Aspect-fit: symbols are not all square.
-            let size = image.size
-            let fit = min(icon.rect.width / max(size.width, 1), icon.rect.height / max(size.height, 1), 1)
-            let drawn = NSRect(x: icon.rect.midX - size.width * fit / 2, y: icon.rect.midY - size.height * fit / 2,
-                               width: size.width * fit, height: size.height * fit)
-            image.draw(in: drawn, from: .zero, operation: .sourceOver, fraction: 1)
+            drawFitted(image, in: icon.rect, fraction: opacity / (isUnavailable ? 0.4 : 1))
+        }
+        if presentationMode == .editor, editorCentre.appName != nil, slot.appOverride == .overridden, !slot.isEmpty,
+           let iconRect = metrics.iconRect {
+            drawAppBadge(on: iconRect, using: menuLayout)
+        }
+        if let tag = appOverrideTag(for: slot) {
+            drawTag(tag, under: slot.isEmpty ? CGRect(origin: metrics.point, size: .zero).insetBy(dx: 0, dy: -6)
+                    : metrics.rect, using: menuLayout, palette: palette)
         }
 
         if presentationMode == .editor, allowsEditing, selectedIndex == index, slot.isEmpty {
             let hint = localized("DROP HERE") as NSString
             let hintAttributes: [NSAttributedString.Key: Any] = [
-                .font: appearanceConfiguration.titleFont(ofSize: 9, weight: .bold),
+                .font: appearanceConfiguration.titleFont(ofSize: max(9, 10 * Self.unit(menuLayout)), weight: .bold),
                 .foregroundColor: editorAccentColor
             ]
             let hintSize = hint.size(withAttributes: hintAttributes)
-            hint.draw(
-                at: CGPoint(
-                    x: metrics.point.x - hintSize.width / 2,
-                    y: metrics.point.y - hintSize.height / 2 - 20
-                ),
-                withAttributes: hintAttributes
-            )
+            hint.draw(at: CGPoint(x: metrics.point.x - hintSize.width / 2, y: metrics.point.y - hintSize.height / 2),
+                      withAttributes: hintAttributes)
         }
     }
 
+    /// The edited App's name on the cap, while its icon is not known.
     private func drawHubLabel(using menuLayout: RadialMenuLayout, in canvas: NSRect) {
-        if let icon = hubIcon, let rect = hubIconRect(using: menuLayout, in: canvas) {
-            icon.draw(in: rect, from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true,
-                      hints: [.interpolation: NSImageInterpolation.high.rawValue])
-            return
-        }
         guard let label = hubLabelLayout(using: menuLayout, in: canvas) else { return }
         guard label.truncates else {
             label.text.draw(at: label.rect.origin, withAttributes: label.attributes)
@@ -1742,16 +2547,14 @@ final class RadialMenuView: NSView {
         let center = CGPoint(x: canvas.midX, y: canvas.midY)
         let text = hubLabel as NSString
         let attributes: [NSAttributedString.Key: Any] = [
-            .font: appearanceConfiguration.titleFont(ofSize: 10, weight: .semibold),
-            .foregroundColor: palette.secondaryLabel
+            .font: appearanceConfiguration.titleFont(ofSize: max(9, 11 * Self.unit(menuLayout)), weight: .semibold),
+            .foregroundColor: palette.label
         ]
         let size = text.size(withAttributes: attributes)
-        // Only an edited App's name, which may be longer than the centre is
-        // wide, is bounded by the centre's circle, inset to clear its edge;
-        // "Spinnet" and "MENU" are drawn whole at every Menu Size.
-        let isEditedAppName = presentationMode == .editor && editorCentre.appName != nil
+        // An edited App's name may be longer than the centre is wide: it is
+        // bounded by the centre's circle, inset to clear its edge.
         let available = max(Self.hubCircle(using: menuLayout, in: canvas).width - 2 * Self.hubLabelInset, 0)
-        let width = isEditedAppName ? min(size.width, available) : size.width
+        let width = min(size.width, available)
         let rect = NSRect(x: center.x - width / 2, y: center.y - size.height / 2, width: width, height: size.height)
         return (text, attributes, rect, width < size.width)
     }
@@ -1767,8 +2570,8 @@ final class RadialMenuView: NSView {
     }
 
     /// Shows `app`, the Current App of this invocation, in the centre of a
-    /// Runtime Mode Menu: its icon once `icon` is known, "Spinnet" until
-    /// then, and its name to VoiceOver throughout. Nil keeps "Spinnet".
+    /// Runtime Mode Menu: its icon's cap once `icon` is known, Spinnet's
+    /// until then, and its name to VoiceOver throughout. Nil keeps Spinnet.
     /// Editor Mode ignores it and shows `showEditorCentre(_:)`'s centre.
     func showCurrentApp(_ app: CurrentApp?, icon: NSImage?) {
         guard presentationMode == .runtime else { return }
@@ -1781,8 +2584,8 @@ final class RadialMenuView: NSView {
     }
 
     /// Shows `centre`, the Menu Editor model's centre, in the centre of the
-    /// Menu Editor: the edited App's icon or name, or "MENU" for the default
-    /// Menu. Runtime Mode ignores it.
+    /// Menu Editor: the edited App's cap or name, or Spinnet's cap for the
+    /// default Menu. Runtime Mode ignores it.
     func showEditorCentre(_ centre: MenuEditorCentre) {
         guard presentationMode == .editor, centre != editorCentre else { return }
         editorCentre = centre
@@ -1790,13 +2593,23 @@ final class RadialMenuView: NSView {
         needsDisplay = true
     }
 
-    /// The text drawn in the centre, nil while it shows an App's icon: in
-    /// Editor Mode, the Menu Editor's centre label.
-    var hubLabel: String? {
+    /// Whether the Hub shows Spinnet's own cap: on the default Menu in the
+    /// Editor, and in Runtime Mode until the Current App's icon is known.
+    var hubShowsSpinnet: Bool {
         switch presentationMode {
-        case .editor: return editorCentre.label
-        case .runtime: return currentAppIcon == nil ? "Spinnet" : nil
+        case .editor: return editorCentre.appName == nil
+        case .runtime: return currentApp == nil || currentAppIcon == nil
         }
+    }
+
+    /// The Hub's radius at the present Menu Size.
+    var hubRadius: CGFloat { Self.hubRadius(layout) }
+
+    /// The text drawn in the centre: an edited App's name until its icon is
+    /// read; nil while a cap shows.
+    var hubLabel: String? {
+        guard presentationMode == .editor, let name = editorCentre.appName, editorCentre.icon == nil else { return nil }
+        return name
     }
 
     /// Where the centre's App icon is drawn, nil while none is: the Current
@@ -1828,10 +2641,9 @@ final class RadialMenuView: NSView {
         }
     }
 
-    /// The centre's visible circle.
+    /// The centre's visible circle: the Hub.
     private static func hubCircle(using menuLayout: RadialMenuLayout, in canvas: NSRect) -> NSRect {
-        let scale = menuLayout.outerRadius / 142
-        let radius = max(menuLayout.innerRadius - 5 * scale, 4)
+        let radius = hubRadius(menuLayout)
         return NSRect(x: canvas.midX - radius, y: canvas.midY - radius, width: radius * 2, height: radius * 2)
     }
 
@@ -1842,12 +2654,12 @@ final class RadialMenuView: NSView {
         let outerRadius = max((canvasDiameter - 2 * RadialMenuLayout.defaultOverlayPadding) / 2, 1)
         let scale = outerRadius / 142
         let layout = RadialMenuLayout(itemCount: 1, innerRadius: 38 * scale, outerRadius: outerRadius,
-                                      itemCenterRadius: 90 * scale)
+                                      itemCenterRadius: MenuAppearanceConfiguration.itemCenterRadiusRatio * 142 * scale)
         return hubIconSquare(using: layout, in: .zero).width
     }
 
     private static func hubIconSquare(using menuLayout: RadialMenuLayout, in canvas: NSRect) -> NSRect {
-        // App icons carry their own margin, so the square just fits the circle.
+        // The subject comes in its icon's full square: 1.4 times the radius.
         let side = (hubCircle(using: menuLayout, in: canvas).width / 2 * 1.4).rounded(.down)
         return NSRect(x: canvas.midX - side / 2, y: canvas.midY - side / 2, width: side, height: side)
     }
@@ -1887,11 +2699,11 @@ final class RadialMenuView: NSView {
     private func menuIcon(at index: Int, metrics: MenuTitleDrawingMetrics) -> MenuIconDrawing? {
         let slot = slots[index]
         guard let item = slot.item, let rect = metrics.iconRect else { return nil }
-        // The title's treatment: dimmed when inherited or unavailable, else
-        // the Menu's accent, each resolved for the Menu's Light or Dark theme.
-        let colour: NSColor = slot.isInherited
-            ? palette.secondaryLabel.withAlphaComponent(palette.secondaryLabel.alphaComponent * 0.7)
-            : item.primaryAction.isAvailable ? editorAccentColor : palette.secondaryLabel
+        // The Menu's accent, resolved for the Menu's Light or Dark theme; an
+        // unavailable Menu Item keeps its icon, dimmed to 40%.
+        let colour: NSColor = !item.primaryAction.isAvailable
+            ? editorAccentColor.withAlphaComponent(0.4)
+            : editorAccentColor
         return iconDrawing(item.icon, in: rect, colour: colour,
                            isDimmed: slot.isInherited || !item.primaryAction.isAvailable)
     }
@@ -1916,7 +2728,7 @@ final class RadialMenuView: NSView {
             symbolName: icon.drawable.symbolName, rect: rect, color: resolved,
             pictureURL: pictureURL, isTemplate: isTemplate,
             // A full-colour picture cannot take the dimmed colour; it fades.
-            opacity: pictureURL != nil && !isTemplate && isDimmed ? 0.5 : 1
+            opacity: pictureURL != nil && !isTemplate && isDimmed ? 0.4 : 1
         )
     }
 
@@ -1927,21 +2739,26 @@ final class RadialMenuView: NSView {
               let actions = slots[itemIndex].item?.alternateActions, actions.indices.contains(actionIndex),
               let ring = layout.alternateRing(itemIndex: itemIndex, actionCount: actions.count) else { return nil }
         let action = actions[actionIndex]
-        let location = ring.actionCenter(index: actionIndex, center: CGPoint(x: bounds.midX, y: bounds.midY))
+        let center = CGPoint(x: bounds.midX, y: bounds.midY)
+        let range = ring.angleRange(for: actionIndex)
+        let mid = (range.lowerBound + range.upperBound) / 2
+        let hovered = actionIndex == selectedAlternateIndex && action.isAvailable
+        let radius = (Self.alternateRingVisibleInnerRadius(layout) + ring.outerRadius) / 2
+            + (hovered ? 7 * Self.unit(layout) : 0)
+        let location = CGPoint(x: center.x + sin(mid) * radius, y: center.y + cos(mid) * radius)
         let side = Self.alternateRingIconSide(for: layout)
         let rect = NSRect(x: location.x - side / 2, y: location.y + Self.alternateRingIconGap / 2,
                           width: side, height: side)
-        let selected = actionIndex == selectedAlternateIndex && action.isAvailable
-        let colour = !action.isAvailable ? palette.secondaryLabel : (selected ? NSColor.white : editorAccentColor)
+        let colour = action.isAvailable ? editorAccentColor : editorAccentColor.withAlphaComponent(0.4)
         return iconDrawing(action.icon, in: rect, colour: colour, isDimmed: !action.isAvailable)
     }
 
-    private static let alternateRingIconGap: CGFloat = 2
+    private static let alternateRingIconGap: CGFloat = 4
 
     /// The side of an Alternate Action's icon: a little smaller than a
     /// Menu Item's, scaled with the Menu Size.
     private static func alternateRingIconSide(for menuLayout: RadialMenuLayout) -> CGFloat {
-        max(10, (14 * menuLayout.outerRadius / 142).rounded())
+        max(12, (32 * unit(menuLayout)).rounded())
     }
 
     /// The image drawn for the Menu Item Icon at `index`, sized to its rect.
@@ -1954,12 +2771,17 @@ final class RadialMenuView: NSView {
                                    pictureURL: icon.pictureURL, isTemplate: icon.isTemplate, opacity: icon.opacity)
         if let cached = menuIconImageCache[key] { return cached }
         if let url = icon.pictureURL, let source = NSImage(contentsOf: url), source.size.width > 0, source.size.height > 0 {
-            let image = Self.pictureImage(source, side: icon.rect.width, tint: icon.isTemplate ? icon.color : nil,
+            // A full-colour tile's body takes 31 of the 38-point box, a
+            // template glyph 32, so they weigh the same as system symbols.
+            let live = icon.rect.width * (icon.isTemplate ? 32 : 31) / 38
+            let image = Self.pictureImage(source, side: live, tint: icon.isTemplate ? icon.color : nil,
                                           opacity: icon.opacity)
             menuIconImageCache[key] = image
             return image
         }
-        let configuration = NSImage.SymbolConfiguration(pointSize: icon.rect.width * 0.8, weight: .medium)
+        // A glyph's ink takes about 30 of a 38-point box, as the boards draw
+        // Slot icons (34-point glyphs on 38-point lines).
+        let configuration = NSImage.SymbolConfiguration(pointSize: icon.rect.width * 0.72, weight: .regular)
             .applying(NSImage.SymbolConfiguration(paletteColors: [icon.color]))
         // No accessibility description: VoiceOver reads the Menu Item's title.
         let image = NSImage(systemSymbolName: icon.symbolName, accessibilityDescription: nil)?
@@ -2001,8 +2823,9 @@ final class RadialMenuView: NSView {
     /// The side, in points, of a Menu Item Icon: smaller as Slots crowd the
     /// ring, and scaled with the Menu Size.
     static func menuIconSide(for menuLayout: RadialMenuLayout) -> CGFloat {
-        let base: CGFloat = menuLayout.itemCount >= 10 ? 14 : menuLayout.itemCount >= 8 ? 16 : 18
-        return (base * menuLayout.outerRadius / 142).rounded()
+        // The icon box is 38 points at Medium, whatever the Slot count: it
+        // never shrinks with the title.
+        (38 * unit(menuLayout)).rounded()
     }
 
     private func titleDrawingMetrics(
@@ -2010,109 +2833,71 @@ final class RadialMenuView: NSView {
         using menuLayout: RadialMenuLayout,
         in canvas: NSRect
     ) -> MenuTitleDrawingMetrics {
+        let s = Self.unit(menuLayout)
         let center = CGPoint(x: canvas.midX, y: canvas.midY)
-        let position = slotDragPlaceholderIndex == index ? CGFloat(index) : displayedSlotPosition(at: index)
-        let angle = CGFloat.pi / 2 - position * 2 * .pi / CGFloat(menuLayout.itemCount)
-        let point = CGPoint(x: center.x + cos(angle) * menuLayout.itemCenterRadius,
-                            y: center.y + sin(angle) * menuLayout.itemCenterRadius)
-        let titleFontSize: CGFloat
-        if menuLayout.itemCount >= 10 {
-            titleFontSize = 10
-        } else if menuLayout.itemCount >= 8 {
-            titleFontSize = 11
-        } else {
-            titleFontSize = 13
-        }
+        let angle = CGFloat.pi / 2 - slotArc(at: index).centre * 2 * .pi
+        // A raised key carries its icon and title 9 points outward.
+        let lift = slotDragPlaceholderIndex == index ? 0 : raiseValue(at: index)
+        let radius = menuLayout.itemCenterRadius + 9 * s * lift
+        let point = CGPoint(x: center.x + cos(angle) * radius, y: center.y + sin(angle) * radius)
         let titleWidth = Self.menuTitleWidth(for: menuLayout)
-        let layout = titleLayout(
-            for: slots[index].title,
-            maxWidth: titleWidth,
-            baseSize: titleFontSize
-        )
-        let fontLineHeight = layout.font.ascender
-            - layout.font.descender
-            + layout.font.leading
-        let titleHeight = max(layout.size.height, fontLineHeight)
-        // An occupied Slot draws its icon above its title; the two are laid
-        // out as one block. Only the block's height depends on the icon, so
-        // an icon-only appearance can later drop the title from it.
+        let font = menuTitleFont(size: Self.menuTitleFontSize(for: menuLayout))
+        let lineHeight = ceil(font.ascender - font.descender + font.leading)
+        let layout = MenuTitleLayout(text: slots[index].title, font: font,
+                                     size: CGSize(width: titleWidth, height: lineHeight))
+        let showsTitle = appearanceConfiguration.showsMenuItemNames
+        let titleHeight = showsTitle ? lineHeight : 0
+        // An occupied Slot draws its icon above its title, the two one block.
         let iconSide = slots[index].item == nil ? 0 : Self.menuIconSide(for: menuLayout)
-        let iconGap = iconSide > 0 ? max(2, (3 * menuLayout.outerRadius / 142).rounded()) : 0
+        let iconGap = iconSide > 0 && showsTitle ? 5 * s : 0
         let blockHeight = titleHeight + iconSide + iconGap
-        let verticalOffset: CGFloat = menuLayout.itemCount >= 10 ? 4 : 0
-        let baseTitleRect = NSRect(
-            x: point.x - titleWidth / 2,
-            y: point.y - blockHeight / 2 + verticalOffset,
-            width: titleWidth,
-            height: blockHeight
-        )
+        let baseTitleRect = NSRect(x: point.x - titleWidth / 2, y: point.y - blockHeight / 2,
+                                   width: titleWidth, height: blockHeight)
         var titleRect = baseTitleRect
         var editButtonRect = NSRect.zero
-        if presentationMode == .editor, allowsEditing, slots[index].item != nil {
-            let radialX = point.x - center.x
-            let radialY = point.y - center.y
-            let radialDistance = max(hypot(radialX, radialY), 1)
-            let buttonHeight: CGFloat = 20
-            let gap: CGFloat = 8
-            let buttonWidth = min(48, max(38, titleWidth))
-            let path = slotPath(at: index, using: menuLayout, in: canvas)
-            var bestOutsideCount = Int.max
-            // Lay out title and control as one block within this Slot.
-            // Prefer the outer band and test both boxes against its wedge.
-            for fraction: CGFloat in [0.74, 0.76, 0.72, 0.78, 0.70, 0.80, 0.68, 0.82] {
-                let radius = menuLayout.outerRadius * fraction
-                let anchor = CGPoint(
-                    x: center.x + radialX / radialDistance * radius,
-                    y: center.y + radialY / radialDistance * radius
-                )
-                let candidateTitle = NSRect(
-                    x: anchor.x - titleWidth / 2,
-                    y: anchor.y + (buttonHeight + gap - blockHeight) / 2,
-                    width: titleWidth, height: blockHeight
-                )
-                let candidateButton = NSRect(
-                    x: anchor.x - buttonWidth / 2,
-                    y: candidateTitle.minY - gap - buttonHeight,
-                    width: buttonWidth, height: buttonHeight
-                )
-                let outside = [candidateTitle, candidateButton].flatMap { rect in
-                    [CGPoint(x: rect.minX, y: rect.minY), CGPoint(x: rect.minX, y: rect.maxY),
-                     CGPoint(x: rect.maxX, y: rect.minY), CGPoint(x: rect.maxX, y: rect.maxY)]
-                }.filter { !path.contains($0) }.count
-                if outside < bestOutsideCount {
-                    bestOutsideCount = outside
-                    titleRect = candidateTitle
-                    editButtonRect = candidateButton
-                }
-                if outside == 0 { break }
-            }
+        // The selected Slot carries Edit under its title, as on the Menu
+        // Editor board: a 44 × 20 capsule 6 points below, the icon and
+        // title where every Slot has them.
+        if presentationMode == .editor, allowsEditing, slots[index].item != nil, index == selectedIndex {
+            // Under the Default tag when the Slot has one, so both show.
+            let tagRoom = appOverrideTag(for: slots[index]) == nil ? 0 : Self.tagHeight(menuLayout)
+            editButtonRect = NSRect(x: (point.x - 22).rounded(), y: (baseTitleRect.minY - tagRoom - 6 - 20).rounded(),
+                                    width: 44, height: 20)
         }
-        // Split the block: the title at its foot, the icon centred above.
+        // Split the block: the title at its foot, the icon centred above,
+        // growing by 8% as the key rises.
+        let grownSide = iconSide * (1 + 0.08 * lift)
         let iconRect = iconSide > 0
-            ? NSRect(x: titleRect.midX - iconSide / 2, y: titleRect.maxY - iconSide, width: iconSide, height: iconSide)
+            ? NSRect(x: titleRect.midX - grownSide / 2, y: titleRect.maxY - iconSide / 2 - grownSide / 2,
+                     width: grownSide, height: grownSide)
             : nil
-        titleRect.size.height = titleHeight
-        return MenuTitleDrawingMetrics(
-            point: point,
-            layout: layout,
-            rect: titleRect,
-            editButtonRect: editButtonRect,
-            iconRect: iconRect
-        )
+        titleRect.size.height = max(titleHeight, 1)
+        return MenuTitleDrawingMetrics(point: point, layout: layout, rect: titleRect,
+                                       editButtonRect: editButtonRect, iconRect: iconRect)
     }
 
-    /// Returns the tangential text width available inside a Menu Slot. A
-    /// one-slot Menu spans a full ring, so its half-sector angle is 90° for
-    /// chord-width purposes rather than π radians (whose sine is zero).
+    private func menuTitleFont(size: CGFloat) -> NSFont {
+        let key = MenuFontCacheKey(font: appearanceConfiguration.menuFont, weight: appearanceConfiguration.menuFontWeight,
+                                   baseSize: Int((size * 10).rounded()))
+        if let font = menuFontCache[key] { return font }
+        let font = appearanceConfiguration.menuFont.makeFont(ofSize: size, weight: appearanceConfiguration.menuFontWeight)
+        menuFontCache[key] = font
+        return font
+    }
+
+    /// Menu Item names are 13 points at Medium and scale with Menu Size.
+    static func menuTitleFontSize(for menuLayout: RadialMenuLayout) -> CGFloat {
+        max(9, 13 * unit(menuLayout))
+    }
+
+    /// A Slot's title may use 80% of the chord at its own radius, the
+    /// title's centre about 22 points inside the pair's centre at Medium;
+    /// beyond that it ends in an ellipsis. One Slot spans the ring, so its
+    /// half-sector angle counts as 90° for the chord.
     static func menuTitleWidth(for menuLayout: RadialMenuLayout) -> CGFloat {
-        let halfSectorAngle = min(
-            .pi / CGFloat(menuLayout.itemCount),
-            .pi / 2
-        )
-        return max(
-            36,
-            2 * menuLayout.itemCenterRadius * sin(halfSectorAngle) - 8
-        )
+        let halfSectorAngle = min(.pi / CGFloat(menuLayout.itemCount), .pi / 2)
+        let radius = max(menuLayout.itemCenterRadius - 22 * unit(menuLayout), 1)
+        return max(36, 0.8 * 2 * radius * sin(halfSectorAngle))
     }
 
     private func titleLayout(
@@ -2156,43 +2941,6 @@ final class RadialMenuView: NSView {
         menuTitleLayoutCache[key] = layout
         return layout
     }
-
-    private func drawPreviewBackground() {
-        let rect = bounds.insetBy(dx: 1, dy: 1)
-        let path = NSBezierPath(
-            roundedRect: rect,
-            xRadius: min(28, rect.width / 2),
-            yRadius: min(28, rect.height / 2)
-        )
-        previewBackgroundColor.setFill()
-        path.fill()
-        previewBorderColor.setStroke()
-        path.lineWidth = 1
-        path.stroke()
-    }
-
-    private var previewBackgroundColor: NSColor {
-        switch MenuAppearanceConfiguration.Theme(rawValue: appearanceConfiguration.theme) ?? .system {
-        case .system:
-            return NSColor.controlBackgroundColor
-        case .light:
-            return NSColor(calibratedRed: 0.94, green: 0.96, blue: 0.99, alpha: 1)
-        case .dark:
-            return NSColor(calibratedRed: 0.11, green: 0.13, blue: 0.17, alpha: 1)
-        }
-    }
-
-    private var previewBorderColor: NSColor {
-        switch MenuAppearanceConfiguration.Theme(rawValue: appearanceConfiguration.theme) ?? .system {
-        case .system:
-            return NSColor.separatorColor
-        case .light:
-            return NSColor(calibratedRed: 0.55, green: 0.61, blue: 0.72, alpha: 0.7)
-        case .dark:
-            return NSColor(calibratedRed: 0.64, green: 0.70, blue: 0.82, alpha: 0.48)
-        }
-    }
-
 }
 
 extension RadialMenuView: NSDraggingSource {
@@ -2203,12 +2951,35 @@ extension RadialMenuView: NSDraggingSource {
         .move
     }
 
+    /// Whether a point in the window's screen is far enough off the Menu
+    /// that letting a Slot go there removes it.
+    private func isOffMenu(_ screenPoint: NSPoint) -> Bool {
+        guard let window else { return false }
+        let point = convert(window.convertPoint(fromScreen: screenPoint), from: nil)
+        return hypot(point.x - bounds.midX, point.y - bounds.midY) > layout.outerRadius + 16
+    }
+
+    func draggingSession(_ session: NSDraggingSession, movedTo screenPoint: NSPoint) {
+        guard draggedSlotID != nil else { return }
+        dragRemovalArmed = isOffMenu(screenPoint)
+        // Let go off the Menu, the Slot is gone: no sliding back.
+        session.animatesToStartingPositionsOnCancelOrFail = !dragRemovalArmed
+    }
+
     func draggingSession(
         _ session: NSDraggingSession,
         endedAt screenPoint: NSPoint,
         operation: NSDragOperation
     ) {
+        // Dragged off the Menu and let go: remove the Slot, still asking
+        // first (#145).
+        var removed: Int?
+        if operation.isEmpty, let id = draggedSlotID, let original = dragOriginalSlots,
+           let index = original.firstIndex(where: { $0.id == id }), isOffMenu(screenPoint) {
+            removed = index
+        }
         cancelSlotMovePreview()
+        if let removed { onEditorSlotDeleteRequested?(removed) }
         editorMouseDownIndex = nil
         editorMouseDownIsEdit = false
         editorDragStarted = false

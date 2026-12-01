@@ -19,12 +19,16 @@ struct MouseInputConflictDefinition {
     let guidance: String
 }
 
+enum MouseButtonUse: Hashable {
+    case click, hold, drag, scroll, other
+}
+
 struct MouseInputConflictDetector {
     private static let macMouseFixID = "mac-mouse-fix"
 
     static var knownDrivers: [MouseInputConflictDefinition] { [
         MouseInputConflictDefinition(
-            id: "mac-mouse-fix",
+            id: macMouseFixID,
             applicationName: "Mac Mouse Fix", // Not localized: an app or process name
             bundleIdentifiers: [
                 "com.nuebling.mac-mouse-fix",
@@ -77,43 +81,59 @@ struct MouseInputConflictDetector {
         return try? Data(contentsOf: url)
     }
 
-    func detect(mouseButton: Int) -> [MouseInputConflict] {
-        var claimedButtonsByDriver: [String: Set<Int>] = [:]
-        if let data = macMouseFixConfigurationData() {
-            claimedButtonsByDriver[Self.macMouseFixID] = Self.macMouseFixClaimedButtons(from: data)
-        }
-        return Self.detect(
+    func detect(mouseButton: Int, openingDelay: TimeInterval) -> [MouseInputConflict] {
+        Self.detect(
             runningApplications: runningApplications(),
             mouseButton: mouseButton,
-            claimedButtonsByDriver: claimedButtonsByDriver,
-            definitions: Self.knownDrivers
+            openingDelay: openingDelay,
+            macMouseFixUses: macMouseFixConfigurationData().map(Self.macMouseFixUses(from:)) ?? [:]
         )
     }
 
     static func detect(
         runningApplications: [RunningApplicationIdentity],
         mouseButton: Int,
-        claimedButtonsByDriver: [String: Set<Int>],
+        openingDelay: TimeInterval,
+        macMouseFixUses: [Int: Set<MouseButtonUse>],
         definitions: [MouseInputConflictDefinition] = knownDrivers
     ) -> [MouseInputConflict] {
-        definitions.compactMap { definition in
-            let isRunning = runningApplications.contains { application in
-                application.bundleIdentifier.map(definition.bundleIdentifiers.contains) == true
-                    || application.localizedName.map(definition.processNames.contains) == true
-            }
-            guard isRunning,
-                  claimedButtonsByDriver[definition.id]?.contains(mouseButton) == true else {
-                return nil
-            }
-            return MouseInputConflict(
-                id: definition.id,
-                applicationName: definition.applicationName,
-                guidance: definition.guidance
-            )
+        guard let uses = macMouseFixUses[mouseButton], !uses.isEmpty,
+              let definition = definitions.first(where: { $0.id == macMouseFixID }),
+              runningApplications.contains(where: { application in
+                  application.bundleIdentifier.map(definition.bundleIdentifiers.contains) == true
+                      || application.localizedName.map(definition.processNames.contains) == true
+              }) else {
+            return []
         }
+        let guidance: String
+        if openingDelay > 0 {
+            guard uses != [.click] else { return [] }
+            guidance = macMouseFixDelayedGuidance(mouseButton: mouseButton, uses: uses)
+        } else {
+            guidance = definition.guidance
+        }
+        return [MouseInputConflict(
+            id: definition.id,
+            applicationName: definition.applicationName,
+            guidance: guidance
+        )]
     }
 
-    static func macMouseFixClaimedButtons(from data: Data) -> Set<Int> {
+    private static func macMouseFixDelayedGuidance(mouseButton: Int, uses: Set<MouseButtonUse>) -> String {
+        let button = MouseTriggerButton.displayName(for: mouseButton)
+        var actions: [String] = []
+        if uses.contains(.hold) { actions.append(localized("hold actions")) }
+        if uses.contains(.drag) { actions.append(localized("hold-and-drag")) }
+        if uses.contains(.scroll) { actions.append(localized("hold-and-scroll")) }
+        if uses.contains(.other) { actions.append(localized("other button assignments")) }
+        let actionList = actions.formatted(.list(type: .and).locale(HostLocalization.locale))
+        if uses.contains(.click) {
+            return localized("Mac Mouse Fix uses \(button) for \(actionList). Those assignments stop working while this button is set to open the Menu in Spinnet. Quick clicks still work.")
+        }
+        return localized("Mac Mouse Fix uses \(button) for \(actionList). Those assignments stop working while this button is set to open the Menu in Spinnet.")
+    }
+
+    static func macMouseFixUses(from data: Data) -> [Int: Set<MouseButtonUse>] {
         guard let root = try? PropertyListSerialization.propertyList(
             from: data,
             options: [],
@@ -124,27 +144,40 @@ struct MouseInputConflictDetector {
         let general = root["General"] as? [String: Any], // Not localized: a file path or saved key
         general["buttonKillSwitch"] as? Bool != true,
         let remaps = root["Remaps"] as? [[String: Any]] else { // Not localized: a file path or saved key
-            return []
+            return [:]
         }
 
-        var claimedButtons: Set<Int> = []
+        var usesByButton: [Int: Set<MouseButtonUse>] = [:]
         for remap in remaps {
-            if let trigger = remap["trigger"] as? [String: Any],
-               let oneBasedButton = integer(from: trigger["button"]),
+            let trigger = remap["trigger"]
+            if let buttonTrigger = trigger as? [String: Any],
+               let oneBasedButton = integer(from: buttonTrigger["button"]),
                oneBasedButton >= 3 {
-                claimedButtons.insert(oneBasedButton - 1)
+                let use: MouseButtonUse
+                switch buttonTrigger["duration"] as? String {
+                case "click": use = .click
+                case "hold": use = .hold
+                default: use = .other
+                }
+                usesByButton[oneBasedButton - 1, default: []].insert(use)
             }
             if let modifiers = remap["modifiers"] as? [String: Any],
                let buttonModifiers = modifiers["buttonModifiers"] as? [[String: Any]] {
+                let use: MouseButtonUse
+                switch trigger as? String {
+                case "dragTrigger": use = .drag
+                case "scrollTrigger": use = .scroll
+                default: use = .other
+                }
                 for modifier in buttonModifiers {
                     if let oneBasedButton = integer(from: modifier["button"]),
                        oneBasedButton >= 3 {
-                        claimedButtons.insert(oneBasedButton - 1)
+                        usesByButton[oneBasedButton - 1, default: []].insert(use)
                     }
                 }
             }
         }
-        return claimedButtons
+        return usesByButton
     }
 
     private static func integer(from value: Any?) -> Int? {

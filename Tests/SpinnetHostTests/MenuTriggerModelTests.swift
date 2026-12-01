@@ -25,7 +25,7 @@ final class MenuTriggerModelTests: XCTestCase {
     }
 
     func testEditingTheTriggerPersistsItAndReportsTheChange() {
-        let model = MenuTriggerModel(defaults: defaults, conflictCheck: { _ in [] })
+        let model = MenuTriggerModel(defaults: defaults, conflictCheck: { _, _ in [] })
         var reported: [MenuTriggerConfiguration] = []
         model.onChange = { reported.append($0) }
 
@@ -38,15 +38,30 @@ final class MenuTriggerModelTests: XCTestCase {
     }
 
     func testEveryTriggerValueReportsAChange() {
-        let model = MenuTriggerModel(defaults: defaults, conflictCheck: { _ in [] })
+        var checkedDelays: [TimeInterval] = []
+        var trackpadChecks: [MenuTriggerConfiguration] = []
+        let model = MenuTriggerModel(defaults: defaults, conflictCheck: { _, delay in
+            checkedDelays.append(delay)
+            return []
+        }, trackpadConflictCheck: {
+            trackpadChecks.append($0)
+            return []
+        })
+        trackpadChecks.removeAll()
+        checkedDelays.removeAll()
         var reported: [MenuTriggerConfiguration] = []
         model.onChange = { reported.append($0) }
 
         model.mouseButton = 3
-        model.clickDragEnabled.toggle()
+        model.mouseClickDragEnabled.toggle()
+        model.trackpadClickDragEnabled.toggle()
+        model.mouseOpeningDelay = 0.2
+        model.keyboardOpeningDelay = 0.4
         model.keyboardShortcut = MenuKeyboardShortcut(keyCode: 35, modifiers: 0, displayValue: "P")
 
-        XCTAssertEqual(reported.count, 3)
+        XCTAssertEqual(reported.count, 6)
+        XCTAssertEqual(checkedDelays, reported.map(\.mouseOpeningDelay))
+        XCTAssertEqual(trackpadChecks, reported)
         XCTAssertEqual(reported.last?.keyboardShortcut?.keyCode, 35)
     }
 
@@ -54,7 +69,7 @@ final class MenuTriggerModelTests: XCTestCase {
     /// re-run detection rather than leave the previous button's verdict on screen.
     func testChangingTheButtonRedetectsConflicts() {
         var probed: [Int] = []
-        let model = MenuTriggerModel(defaults: defaults, conflictCheck: { button in
+        let model = MenuTriggerModel(defaults: defaults, conflictCheck: { button, _ in
             probed.append(button)
             return button == 4 ? [self.conflict("Rival")] : []
         })
@@ -73,7 +88,7 @@ final class MenuTriggerModelTests: XCTestCase {
     /// detection must be repeatable without touching the trigger.
     func testConflictsRefreshWithoutChangingTheTrigger() {
         var claimed = false
-        let model = MenuTriggerModel(defaults: defaults, conflictCheck: { _ in
+        let model = MenuTriggerModel(defaults: defaults, conflictCheck: { _, _ in
             claimed ? [self.conflict("Latecomer")] : []
         })
         let button = model.mouseButton
@@ -87,37 +102,91 @@ final class MenuTriggerModelTests: XCTestCase {
     }
 
     func testANewModelReadsTheTriggerTheLastOnePersisted() {
-        let first = MenuTriggerModel(defaults: defaults, conflictCheck: { _ in [] })
+        let first = MenuTriggerModel(defaults: defaults, conflictCheck: { _, _ in [] })
         first.mouseButton = 5
-        first.clickDragEnabled = false
+        first.mouseClickDragEnabled = true
+        first.trackpadClickDragEnabled = false
+        first.mouseOpeningDelay = 0.2
+        first.keyboardOpeningDelay = 0.4
 
-        let second = MenuTriggerModel(defaults: defaults, conflictCheck: { _ in [] })
+        var checkedDelays: [TimeInterval] = []
+        let second = MenuTriggerModel(defaults: defaults, conflictCheck: { _, delay in
+            checkedDelays.append(delay)
+            return []
+        })
+        XCTAssertEqual(checkedDelays, [0.2])
         XCTAssertEqual(second.mouseButton, 5)
-        XCTAssertFalse(second.clickDragEnabled)
+        XCTAssertTrue(second.mouseClickDragEnabled)
+        XCTAssertFalse(second.trackpadClickDragEnabled)
+        XCTAssertEqual(second.mouseOpeningDelay, 0.2)
+        XCTAssertEqual(second.keyboardOpeningDelay, 0.4)
+    }
+
+    func testLegacyTriggerSettingsLoadForBothTriggersAndSaveUnderTheNewKeys() {
+        defaults.set(true, forKey: "trigger.click-drag-enabled")
+        defaults.set(0.35, forKey: "trigger.opening-delay")
+
+        let model = MenuTriggerModel(defaults: defaults, conflictCheck: { _, _ in [] })
+        XCTAssertTrue(model.mouseClickDragEnabled)
+        XCTAssertTrue(model.trackpadClickDragEnabled)
+        XCTAssertEqual(model.mouseOpeningDelay, 0.35)
+        XCTAssertEqual(model.keyboardOpeningDelay, 0.35)
+
+        model.configuration.save(to: defaults)
+        XCTAssertNil(defaults.object(forKey: "trigger.click-drag-enabled"))
+        XCTAssertNil(defaults.object(forKey: "trigger.opening-delay"))
+        XCTAssertTrue(defaults.bool(forKey: "trigger.mouse-click-drag-enabled"))
+        XCTAssertTrue(defaults.bool(forKey: "trigger.trackpad-click-drag-enabled"))
+        XCTAssertEqual(defaults.double(forKey: "trigger.mouse-opening-delay"), 0.35)
+        XCTAssertEqual(defaults.double(forKey: "trigger.keyboard-opening-delay"), 0.35)
+    }
+
+    func testEachNewKeyTakesPrecedenceOverItsLegacyValue() {
+        defaults.set(true, forKey: "trigger.click-drag-enabled")
+        defaults.set(0.35, forKey: "trigger.opening-delay")
+        defaults.set(false, forKey: "trigger.mouse-click-drag-enabled")
+        defaults.set(0, forKey: "trigger.keyboard-opening-delay")
+
+        let first = MenuTriggerConfiguration(defaults: defaults)
+        XCTAssertFalse(first.mouseClickDragEnabled)
+        XCTAssertTrue(first.trackpadClickDragEnabled)
+        XCTAssertEqual(first.mouseOpeningDelay, 0.35)
+        XCTAssertEqual(first.keyboardOpeningDelay, 0)
+
+        defaults.removeObject(forKey: "trigger.mouse-click-drag-enabled")
+        defaults.removeObject(forKey: "trigger.keyboard-opening-delay")
+        defaults.set(false, forKey: "trigger.trackpad-click-drag-enabled")
+        defaults.set(0, forKey: "trigger.mouse-opening-delay")
+
+        let second = MenuTriggerConfiguration(defaults: defaults)
+        XCTAssertTrue(second.mouseClickDragEnabled)
+        XCTAssertFalse(second.trackpadClickDragEnabled)
+        XCTAssertEqual(second.mouseOpeningDelay, 0)
+        XCTAssertEqual(second.keyboardOpeningDelay, 0.35)
     }
 
     /// The master switch at the top of the Menu page. Spinnet starts enabled,
     /// and turning it off is remembered and reported so the Host can stop
     /// listening for its triggers.
     func testTheMasterSwitchStartsOnPersistsAndReportsChanges() {
-        let model = MenuTriggerModel(defaults: defaults, conflictCheck: { _ in [] })
+        let model = MenuTriggerModel(defaults: defaults, conflictCheck: { _, _ in [] })
         XCTAssertTrue(model.isEnabled)
         var reported: [Bool] = []
         model.onEnabledChange = { reported.append($0) }
 
         model.isEnabled = false
         XCTAssertEqual(reported, [false])
-        XCTAssertFalse(MenuTriggerModel(defaults: defaults, conflictCheck: { _ in [] }).isEnabled)
+        XCTAssertFalse(MenuTriggerModel(defaults: defaults, conflictCheck: { _, _ in [] }).isEnabled)
 
         model.isEnabled = true
         XCTAssertEqual(reported, [false, true])
-        XCTAssertTrue(MenuTriggerModel(defaults: defaults, conflictCheck: { _ in [] }).isEnabled)
+        XCTAssertTrue(MenuTriggerModel(defaults: defaults, conflictCheck: { _, _ in [] }).isEnabled)
     }
 
     /// Switching off is not a trigger edit: the saved trigger is untouched, so
     /// switching back on restores exactly what the user configured.
     func testTheMasterSwitchLeavesTheTriggerConfigurationAlone() {
-        let model = MenuTriggerModel(defaults: defaults, conflictCheck: { _ in [] })
+        let model = MenuTriggerModel(defaults: defaults, conflictCheck: { _, _ in [] })
         model.mouseButton = 4
         var triggerChanges = 0
         model.onChange = { _ in triggerChanges += 1 }
@@ -129,20 +198,28 @@ final class MenuTriggerModelTests: XCTestCase {
     /// The Menu opening delay: zero by default, meaning the Menu opens on
     /// the press as it always has; any edit is clamped to the offered range,
     /// saved, and reported so the running trigger applies it at once.
-    func testTheOpeningDelayDefaultsToZeroIsBoundedPersistsAndReportsChanges() {
-        let model = MenuTriggerModel(defaults: defaults, conflictCheck: { _ in [] })
-        XCTAssertEqual(model.openingDelay, 0)
+    func testTheOpeningDelaysDefaultToZeroAreBoundedPersistAndReportChanges() {
+        let model = MenuTriggerModel(defaults: defaults, conflictCheck: { _, _ in [] })
+        XCTAssertEqual(model.mouseOpeningDelay, 0)
+        XCTAssertEqual(model.keyboardOpeningDelay, 0)
         var reported: [MenuTriggerConfiguration] = []
         model.onChange = { reported.append($0) }
 
-        model.openingDelay = 0.3
-        XCTAssertEqual(reported.last?.openingDelay, 0.3)
-        XCTAssertEqual(MenuTriggerConfiguration(defaults: defaults).openingDelay, 0.3)
+        model.mouseOpeningDelay = 0.3
+        model.keyboardOpeningDelay = 0.6
+        XCTAssertEqual(reported.map(\.mouseOpeningDelay), [0.3, 0.3])
+        XCTAssertEqual(reported.map(\.keyboardOpeningDelay), [0, 0.6])
+        XCTAssertEqual(MenuTriggerConfiguration(defaults: defaults).mouseOpeningDelay, 0.3)
+        XCTAssertEqual(MenuTriggerConfiguration(defaults: defaults).keyboardOpeningDelay, 0.6)
 
-        model.openingDelay = 5
-        XCTAssertEqual(model.openingDelay, MenuTriggerConfiguration.openingDelayRange.upperBound)
-        model.openingDelay = -1
-        XCTAssertEqual(model.openingDelay, 0)
+        model.mouseOpeningDelay = 5
+        model.keyboardOpeningDelay = -1
+        XCTAssertEqual(model.mouseOpeningDelay, 1)
+        XCTAssertEqual(model.keyboardOpeningDelay, 0)
+        model.mouseOpeningDelay = -1
+        model.keyboardOpeningDelay = 5
+        XCTAssertEqual(model.mouseOpeningDelay, 0)
+        XCTAssertEqual(model.keyboardOpeningDelay, 1)
         XCTAssertEqual(MenuTriggerConfiguration.openingDelayRange, 0...1)
     }
 }

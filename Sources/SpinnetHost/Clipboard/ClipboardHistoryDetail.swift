@@ -92,16 +92,33 @@ final class ClipboardHistoryDetailWindow: NSWindowController, NSWindowDelegate {
         window.hidesOnDeactivate = false
         window.delegate = self
         window.minSize = NSSize(width: 360, height: 280)
+        // The Host title bar, as on the Clipboard History board: Close at
+        // the left and the title centred, drawn by the view.
+        window.titleVisibility = .hidden
+        window.titlebarAppearsTransparent = true
+        window.styleMask.insert(.fullSizeContentView)
+        window.isMovableByWindowBackground = true
+        for button in [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton] {
+            window.standardWindowButton(button)?.isHidden = true
+        }
         let close: () -> Void = { [weak self] in self?.close() }
+        func host<Content: View>(_ content: Content) -> NSView {
+            let hosting = NSHostingView(rootView: VStack(spacing: 0) {
+                HostTitleBar(title: title, closeLabel: localized("Close"), close: close)
+                content
+            })
+            if #available(macOS 13.3, *) { hosting.safeAreaRegions = [] }
+            return hosting
+        }
         switch detail {
         case .image(let data):
-            window.contentView = NSHostingView(rootView: ClipboardHistoryImageDetailView(
+            window.contentView = host(ClipboardHistoryImageDetailView(
                 image: NSImage(data: data), source: source, restore: { paste in
                     if paste { actions.willPaste(); close() }
                     actions.restoreOriginal(paste)
                 }))
         case .text(let text, let dropsOtherFormats):
-            window.contentView = NSHostingView(rootView: ClipboardHistoryTextDetailView(
+            window.contentView = host(ClipboardHistoryTextDetailView(
                 original: text, dropsOtherFormats: dropsOtherFormats, source: source,
                 restore: { text, paste in
                     if paste { actions.willPaste(); close() }

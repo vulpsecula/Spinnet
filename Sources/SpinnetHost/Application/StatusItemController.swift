@@ -5,6 +5,8 @@ import SpinnetCore
 final class StatusItemController: NSObject, NSMenuDelegate {
     private let actionTarget: StatusItemActionTarget
     private let activities: HostActivities?
+    /// The owner's Plugin Icon for a Host Activity row (#142).
+    var pluginIcon: (PluginID) -> NSImage? = { _ in nil }
     private let taskWindows: TaskDetailWindows?
     /// A newer Spinnet release is listed first and opens its release page.
     private let releases: SpinnetReleaseChecksModel?
@@ -72,8 +74,8 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     private static func makeStatusItemImage() -> NSImage? {
         // The launcher copies this vector template into the app; SwiftPM
         // launches and tests use the module resource bundle instead.
-        let url = Bundle.main.url(forResource: "StatusItemTemplate", withExtension: "pdf")
-            ?? Bundle.module.url(forResource: "StatusItemTemplate", withExtension: "pdf")
+        let url = Bundle.main.url(forResource: "StatusItemTemplate", withExtension: "pdf") // Not localized: a resource name
+            ?? Bundle.module.url(forResource: "StatusItemTemplate", withExtension: "pdf") // Not localized: a resource name
         guard let url, let image = NSImage(contentsOf: url) else {
             return NSImage(systemSymbolName: "circle.hexagongrid.fill", accessibilityDescription: "Spinnet")
         }
@@ -139,11 +141,25 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         menu.addItem(.separator())
 
         let listedActivities = activities?.list() ?? []
+        if !listedActivities.isEmpty {
+            if #available(macOS 14.0, *) {
+                menu.addItem(.sectionHeader(title: localized("Host Activity")))
+            } else {
+                let header = NSMenuItem(title: localized("Host Activity"), action: nil, keyEquivalent: "")
+                header.isEnabled = false
+                menu.addItem(header)
+            }
+        }
         for activity in listedActivities {
             let ended = activity.kind == "task" && activity.detail?.value(atPointer: "/status") == .string("ended")
             let heading = NSMenuItem(title: activity.localizedName,
                 action: activity.kind == "task" ? #selector(StatusItemActionTarget.openTask(_:)) : nil, keyEquivalent: "")
             heading.isEnabled = activity.kind == "task"
+            heading.image = pluginIcon(activity.owner).map { icon in
+                let copy = icon.copy() as? NSImage ?? icon
+                copy.size = NSSize(width: 16, height: 16)
+                return copy
+            }
             if activity.kind == "task" {
                 heading.target = actionTarget; heading.representedObject = activity.id
                 heading.setAccessibilityLabel(localized("Open Task details for \(activity.localizedName)"))
@@ -171,6 +187,12 @@ final class StatusItemController: NSObject, NSMenuDelegate {
                 stop.target = actionTarget; stop.representedObject = activity.id
                 stop.setAccessibilityHelp(localized("Stop this Host-owned activity."))
                 stop.isEnabled = activity.canStop
+                // Stop is red text, never a filled button.
+                if activity.canStop {
+                    stop.attributedTitle = NSAttributedString(string: stop.title, attributes: [
+                        .foregroundColor: NSColor.systemRed, .font: NSFont.menuFont(ofSize: 0)
+                    ])
+                }
                 menu.addItem(stop)
             }
             menu.addItem(.separator())

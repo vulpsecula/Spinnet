@@ -13,6 +13,9 @@ struct MenuFontPopUp: NSViewRepresentable {
 
     func makeNSView(context: Context) -> NSPopUpButton {
         let button = NSPopUpButton(frame: .zero, pullsDown: false)
+        // Drawn on the Appearance panel's capsule well instead of a bezel.
+        button.isBordered = false
+        button.font = NSFont.systemFont(ofSize: 13)
         button.menu?.delegate = context.coordinator
         button.target = context.coordinator
         button.action = #selector(Coordinator.choose(_:))

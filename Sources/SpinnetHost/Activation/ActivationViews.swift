@@ -11,52 +11,61 @@ struct ActivationSection: View {
     @FocusState private var codeFieldFocused: Bool
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .firstTextBaseline, spacing: 20) {
-                Text(localized("Activation")).font(.headline).frame(width: 140, alignment: .leading)
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(activation.statusText)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .accessibilityLabel(activation.statusText)
-                    if case .activated(let code) = activation.state {
-                        Text(localized("Serial \(code.displaySerial)"))
-                            .font(.caption.monospaced())
-                            .foregroundStyle(.secondary)
-                            .textSelection(.enabled)
-                    }
+        VStack(alignment: .leading, spacing: 0) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(activation.statusText)
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(HostStyle.Chrome.label)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityLabel(activation.statusText)
+                if case .activated(let code) = activation.state {
+                    Text(localized("Serial \(code.displaySerial)"))
+                        .font(.system(size: 12).monospaced())
+                        .foregroundStyle(HostStyle.Chrome.secondary)
+                        .textSelection(.enabled)
                 }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.vertical, 13)
             if activation.acceptsCode {
-                VStack(alignment: .leading, spacing: 8) {
+                SettingsRowDivider()
+                HStack(alignment: .top, spacing: 8) {
                     TextField(localized("Activation Code"), text: $activation.codeDraft,
                               prompt: Text(verbatim: "SPN1-…"), axis: .vertical) // Not localized: the code format
-                        .lineLimit(2...4)
-                        .font(.body.monospaced())
-                        .textFieldStyle(.roundedBorder)
+                        .lineLimit(1...4)
+                        .textFieldStyle(.plain)
+                        .font(.system(size: 13).monospaced())
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 7)
+                        .frame(minHeight: 30)
+                        .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(HostStyle.Chrome.well(0.06)))
                         .focused($codeFieldFocused)
                         .onSubmit { activation.activate() }
                         .accessibilityLabel(localized("Activation Code"))
-                    if let error = activation.activationError {
-                        Label(error, systemImage: "exclamationmark.triangle.fill")
-                            .font(.caption)
-                            .foregroundStyle(.red)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                    HStack {
-                        Button(localized("Activate")) { activation.activate() }
-                            .keyboardShortcut(.defaultAction)
-                            .disabled(activation.codeDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                        if let url = activation.purchaseURL {
-                            Button(localized("Buy Spinnet…")) { _ = openURL(url) }
-                        }
+                    Button(localized("Activate")) { activation.activate() }
+                        .buttonStyle(PanelPillButtonStyle(prominent: true))
+                        .keyboardShortcut(.defaultAction)
+                        .disabled(activation.codeDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                        .padding(.top, 2)
+                    if let url = activation.purchaseURL {
+                        Button(localized("Buy Spinnet…")) { _ = openURL(url) }
+                            .buttonStyle(PanelPillButtonStyle(prominent: false))
+                            .padding(.top, 2)
                     }
                 }
-                .padding(.leading, 160)
+                .padding(.top, 12)
+                .padding(.bottom, activation.activationError == nil ? 14 : 6)
+                if let error = activation.activationError {
+                    Label(error, systemImage: "exclamationmark.triangle.fill")
+                        .font(.system(size: 12))
+                        .foregroundStyle(.red)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.bottom, 12)
+                }
             }
         }
-        .padding(.vertical, 14)
-        .padding(.horizontal, 18)
+        .padding(.horizontal, 20)
+        .padding(.vertical, 2)
         .frame(maxWidth: .infinity, alignment: .leading)
         .settingsCard()
         .onAppear { activation.refresh() }

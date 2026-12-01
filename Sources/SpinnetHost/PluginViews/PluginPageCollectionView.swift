@@ -663,7 +663,7 @@ final class PageGridCell: PageCell {
         view.addSubview(label)
         icon.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(icon)
-        background.layer?.cornerRadius = 6
+        background.layer?.cornerRadius = 10
         NSLayoutConstraint.activate([
             background.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 1),
             background.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -1),
@@ -708,13 +708,18 @@ final class PageGridCell: PageCell {
             label.stringValue = ""
             view.toolTip = nil
         }
+        // A selected cell: a 2-point accent ring inside it and a 16% tint
+        // (#140); grey while the grid is not focused.
+        background.layer?.borderWidth = isSelected ? 2 : 0
+        background.layer?.borderColor = (isFocused ? NSColor.controlAccentColor
+                                         : NSColor.secondaryLabelColor.withAlphaComponent(0.4)).cgColor
         if isSelected {
-            background.layer?.backgroundColor = (isFocused ? NSColor.controlAccentColor.withAlphaComponent(0.35)
-                                                  : NSColor.secondaryLabelColor.withAlphaComponent(0.22)).cgColor
+            background.layer?.backgroundColor = (isFocused ? NSColor.controlAccentColor.withAlphaComponent(0.16)
+                                                  : NSColor.secondaryLabelColor.withAlphaComponent(0.12)).cgColor
         } else if item == nil {
             background.layer?.backgroundColor = NSColor.secondaryLabelColor.withAlphaComponent(0.06).cgColor
         } else {
-            background.layer?.backgroundColor = nil
+            background.layer?.backgroundColor = NSColor.secondaryLabelColor.withAlphaComponent(0.05).cgColor
         }
     }
 }
@@ -769,7 +774,7 @@ final class PageListCell: PageCell {
 
     override func loadView() {
         super.loadView()
-        background.layer?.cornerRadius = 5
+        background.layer?.cornerRadius = 8
         subtitle.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
         accessory.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
         symbol.alignment = .center
@@ -839,10 +844,10 @@ final class PageListCell: PageCell {
     override func show(_ item: PluginPageItem?, isSelected: Bool, isFocused: Bool, label text: String,
                        actions: [NSAccessibilityCustomAction]) {
         super.show(item, isSelected: isSelected, isFocused: isFocused, label: text, actions: actions)
-        let strong = isSelected && isFocused
+        // The selection is the accent at 16% behind ordinary text (#140).
         symbol.stringValue = item?.symbol ?? ""
         symbol.isHidden = item?.symbol == nil
-        icon.show(item?.icon, side: Self.iconSide, tint: strong ? .white : .secondaryLabelColor,
+        icon.show(item?.icon, side: Self.iconSide, tint: .secondaryLabelColor,
                   symbolConfiguration: .init(textStyle: .body))
         icon.isHidden = item?.icon == nil
         titleField.stringValue = item?.title ?? ""
@@ -850,13 +855,13 @@ final class PageListCell: PageCell {
         subtitle.isHidden = (item?.subtitle ?? "").isEmpty
         accessory.stringValue = item?.accessory ?? ""
         accessory.isHidden = (item?.accessory ?? "").isEmpty
-        titleField.textColor = strong ? .white : .labelColor
-        symbol.textColor = strong ? .white : .labelColor
-        subtitle.textColor = strong ? NSColor.white.withAlphaComponent(0.85) : .secondaryLabelColor
-        accessory.textColor = strong ? NSColor.white.withAlphaComponent(0.85) : .secondaryLabelColor
+        titleField.textColor = .labelColor
+        symbol.textColor = .labelColor
+        subtitle.textColor = .secondaryLabelColor
+        accessory.textColor = .secondaryLabelColor
         if isSelected {
-            background.layer?.backgroundColor = (isFocused ? NSColor.controlAccentColor
-                                                  : NSColor.secondaryLabelColor.withAlphaComponent(0.22)).cgColor
+            background.layer?.backgroundColor = (isFocused ? NSColor.controlAccentColor.withAlphaComponent(0.16)
+                                                  : NSColor.secondaryLabelColor.withAlphaComponent(0.12)).cgColor
         } else if item == nil {
             background.layer?.backgroundColor = NSColor.secondaryLabelColor.withAlphaComponent(0.06).cgColor
         } else {

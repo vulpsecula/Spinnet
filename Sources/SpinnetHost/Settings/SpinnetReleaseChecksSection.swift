@@ -14,16 +14,8 @@ struct SpinnetReleaseChecksSection: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .center, spacing: 16) {
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(title).font(.body.weight(.medium))
-                    Text(detail)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                Spacer(minLength: 12)
+        VStack(alignment: .leading, spacing: 0) {
+            SettingsCardRow(title: title, detail: detail) {
                 Toggle(title, isOn: $releases.checksAutomatically)
                     .toggleStyle(.switch)
                     .labelsHidden()
@@ -31,32 +23,51 @@ struct SpinnetReleaseChecksSection: View {
                     .accessibilityLabel(title)
                     .accessibilityHint(detail)
             }
-            HStack(spacing: 8) {
-                Button(localized("Check Now"), action: releases.checkNow)
-                    .controlSize(.small)
-                    .disabled(releases.isChecking)
-                    .accessibilityLabel(localized("Check Now for Spinnet updates"))
-                if releases.isChecking {
-                    ProgressView().controlSize(.small)
+            SettingsRowDivider()
+            // The last check, as the About board shows it: a status glyph,
+            // what was found and when, then Check Now.
+            HStack(alignment: .center, spacing: 10) {
+                statusGlyph.frame(width: 18)
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(releases.summary)
+                        .font(.system(size: 12.5, weight: .semibold))
+                        .foregroundStyle(HostStyle.Chrome.label)
+                        .fixedSize(horizontal: false, vertical: true)
+                    if let failure = releases.shownFailure, !releases.isChecking {
+                        Text(failure)
+                            .font(.system(size: 11.5))
+                            .foregroundStyle(.orange)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .accessibilityLabel(failure)
+                    }
                 }
-                Text(releases.summary)
+                .frame(maxWidth: .infinity, alignment: .leading)
                 if releases.availableRelease != nil {
                     Button(localized("View Release"), action: releases.openAvailableRelease)
-                        .controlSize(.small)
+                        .buttonStyle(PanelPillButtonStyle(prominent: true))
                         .accessibilityHint(localized("Open the release page on GitHub. Nothing is downloaded."))
                 }
+                Button(localized("Check Now"), action: releases.checkNow)
+                    .buttonStyle(PanelPillButtonStyle(prominent: false))
+                    .disabled(releases.isChecking)
+                    .accessibilityLabel(localized("Check Now for Spinnet updates"))
             }
-            .font(.caption)
-            .foregroundStyle(.secondary)
-            if let failure = releases.shownFailure, !releases.isChecking {
-                Label(failure, systemImage: "exclamationmark.triangle.fill")
-                    .font(.caption)
-                    .foregroundStyle(.orange)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityLabel(failure)
-            }
+            .padding(.vertical, 13)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.vertical, 12)
+    }
+
+    @ViewBuilder private var statusGlyph: some View {
+        if releases.isChecking {
+            ProgressView().controlSize(.small)
+        } else if releases.availableRelease != nil {
+            Phosphor(.arrowCircleUp, size: 16).foregroundStyle(Color.accentColor)
+        } else if releases.shownFailure != nil {
+            Phosphor(.warning, size: 16).foregroundStyle(.orange)
+        } else if case .upToDate = releases.status {
+            Phosphor(.checkCircle, size: 16).foregroundStyle(Color(hex: 0x1E9E4A))
+        } else {
+            Phosphor(.clock, size: 16).foregroundStyle(HostStyle.Chrome.tertiary)
+        }
     }
 }

@@ -8,7 +8,9 @@ import SpinnetCore
 struct MenuHubSnapshot: Equatable {
     let appName: String?
     let showsIcon: Bool
-    let label: String?
+    /// The Hub shows Spinnet's own cap: no Current App, or its icon not
+    /// read yet.
+    let showsSpinnet: Bool
 }
 
 struct MenuPresentationGeometrySnapshot: Equatable {
@@ -17,9 +19,10 @@ struct MenuPresentationGeometrySnapshot: Equatable {
     let contentSize: CGSize
 }
 
-/// Frosted glass behind the Menu's disc, so the desktop shows through
-/// blurred, as it does behind a macOS menu. The glass is cut to the disc;
-/// everything else in the overlay stays clear.
+/// Glass behind the Menu's keys, Hub and Alternate Ring, so the desktop
+/// shows through blurred and the gutters between keys stay clear. The glass
+/// is cut to their shape as it changes; under Reduce Transparency the keys
+/// are opaque and there is no glass.
 private final class MenuBackdropView: NSView {
     let menuView: RadialMenuView
     private let glass = NSVisualEffectView()
@@ -33,6 +36,7 @@ private final class MenuBackdropView: NSView {
         addSubview(glass)
         addSubview(menuView)
         menuView.drawsOverGlass = true
+        menuView.onGlassShapeChange = { [weak self] in self?.updateMask() }
         fitToMenu()
     }
 
@@ -47,11 +51,16 @@ private final class MenuBackdropView: NSView {
 
     private func fitToMenu() {
         menuView.frame = bounds
-        let disc = menuView.discRect
-        glass.frame = disc
-        glass.maskImage = NSImage(size: disc.size, flipped: false) { rect in
+        glass.frame = bounds
+        updateMask()
+    }
+
+    func updateMask() {
+        glass.isHidden = HostStyle.reduceTransparency
+        let shape = menuView.glassShape
+        glass.maskImage = NSImage(size: bounds.size, flipped: false) { _ in
             NSColor.black.setFill()
-            NSBezierPath(ovalIn: rect).fill()
+            shape.fill()
             return true
         }
     }
@@ -169,7 +178,6 @@ final class MenuPresentationController {
 
     var presentationSnapshot: (
         theme: String,
-        accent: String,
         menuSize: String,
         font: String,
         fontWeight: String,
@@ -177,7 +185,6 @@ final class MenuPresentationController {
     ) {
         (
             appearanceConfiguration.theme,
-            appearanceConfiguration.accent,
             appearanceConfiguration.menuSize,
             appearanceConfiguration.font,
             appearanceConfiguration.fontWeight,
@@ -208,7 +215,8 @@ final class MenuPresentationController {
     }
 
     var hubSnapshot: MenuHubSnapshot {
-        MenuHubSnapshot(appName: currentApp?.name, showsIcon: menuView.hubIconRect != nil, label: menuView.hubLabel)
+        MenuHubSnapshot(appName: currentApp?.name, showsIcon: menuView.hubIconRect != nil,
+                        showsSpinnet: menuView.hubShowsSpinnet)
     }
 
     /// Opens the Menu at `pointer` for `currentApp`, the App in front at
@@ -229,17 +237,55 @@ final class MenuPresentationController {
             layout = layout.fittingAlternateRing(in: screen.visibleFrame)
         }
         menuView.setRuntimeLayout(layout)
+        // The Menu keeps to the screen by its own padding; the panel always
+        // has room for the raised Slot, its hint and the Alternate Ring, and
+        // may reach past the screen's edge where they are not drawn.
         let padding = alternateActionMode == .alternateRing ? layout.alternateRingPadding : RadialMenuLayout.defaultOverlayPadding
-        let frame = layout.overlayFrame(for: pointer, in: screen.visibleFrame, padding: padding)
+        let center = layout.constrainedCenter(for: pointer, in: screen.visibleFrame, padding: padding)
+        let radius = layout.outerRadius + layout.alternateRingPadding
+        let frame = CGRect(x: center.x - radius, y: center.y - radius, width: radius * 2, height: radius * 2)
         menuView.clearSelection()
         panel.setFrame(frame, display: false)
         panel.alphaValue = 1
         panel.ignoresMouseEvents = false
         panel.orderFrontRegardless()
+        materialise()
         panel.makeKey()
         panel.makeFirstResponder(menuView)
         isOpen = true
         installDismissalMonitors()
+    }
+
+    /// The Menu materialises: it scales up from 94% and fades in on the
+    /// Host's open spring, or cross-fades under Reduce Motion.
+    private func materialise() {
+        guard let content = panel.contentView else { return }
+        content.wantsLayer = true
+        guard let layer = content.layer else { return }
+        layer.removeAllAnimations()
+        let fade = CABasicAnimation(keyPath: "opacity")
+        fade.fromValue = 0
+        fade.toValue = 1
+        fade.duration = HostStyle.reduceMotion ? 0.12 : 0.2
+        fade.timingFunction = CAMediaTimingFunction(name: .easeOut)
+        layer.add(fade, forKey: "materialise.opacity")
+        guard !HostStyle.reduceMotion else { return }
+        let centre = CGPoint(x: content.bounds.midX, y: content.bounds.midY)
+        func scaled(_ factor: CGFloat) -> CATransform3D {
+            var transform = CATransform3DMakeTranslation(centre.x, centre.y, 0)
+            transform = CATransform3DScale(transform, factor, factor, 1)
+            return CATransform3DTranslate(transform, -centre.x, -centre.y, 0)
+        }
+        let spring = CASpringAnimation(keyPath: "sublayerTransform")
+        let parameters = HostMotion.openClose.caSpring
+        spring.mass = 1
+        spring.stiffness = parameters.stiffness
+        spring.damping = parameters.damping
+        spring.fromValue = NSValue(caTransform3D: scaled(0.94))
+        spring.toValue = NSValue(caTransform3D: CATransform3DIdentity)
+        spring.duration = spring.settlingDuration
+        layer.sublayerTransform = CATransform3DIdentity
+        layer.add(spring, forKey: "materialise.scale")
     }
 
     private func showCurrentApp(_ app: CurrentApp?, backingScale: CGFloat) {
@@ -272,6 +318,8 @@ final class MenuPresentationController {
         // window server is concerned, open to the eye but with no monitors
         // left to close it. Invisible and click-through, it is gone to the
         // user until it opens again.
+        // Closing is immediate, not the opening path backwards: a press or a
+        // desktop switch must leave nothing to see or click at once.
         panel.alphaValue = 0
         panel.ignoresMouseEvents = true
         panel.orderOut(nil)

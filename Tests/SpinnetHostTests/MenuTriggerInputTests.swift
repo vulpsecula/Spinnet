@@ -110,7 +110,7 @@ final class MenuTriggerInputTests: XCTestCase {
 
     func testConfiguredMouseButtonSupportsClickAndDragReleaseSelection() throws {
         let controller = GlobalTriggerController()
-        controller.configuration = MenuTriggerConfiguration(mouseButton: 2, clickDragEnabled: true)
+        controller.configuration = MenuTriggerConfiguration(mouseButton: 2, mouseClickDragEnabled: true)
         var invocationCount = 0
         var dragCount = 0
         var releaseCount = 0
@@ -132,7 +132,7 @@ final class MenuTriggerInputTests: XCTestCase {
 
     func testHeldAdditionalButtonTreatsMouseMovedEventsAsDragMotion() throws {
         let controller = GlobalTriggerController()
-        controller.configuration = MenuTriggerConfiguration(mouseButton: 3, clickDragEnabled: true)
+        controller.configuration = MenuTriggerConfiguration(mouseButton: 3, mouseClickDragEnabled: true)
         var dragCount = 0
         var releaseCount = 0
         var lastDragPoint: CGPoint?
@@ -163,7 +163,7 @@ final class MenuTriggerInputTests: XCTestCase {
         let controller = GlobalTriggerController(
             mouseButtonStateCheck: { $0 == 3 }
         )
-        controller.configuration = MenuTriggerConfiguration(mouseButton: 3, clickDragEnabled: true)
+        controller.configuration = MenuTriggerConfiguration(mouseButton: 3, mouseClickDragEnabled: true)
         var invocationCount = 0
         var dragCount = 0
         var releaseCount = 0
@@ -185,7 +185,7 @@ final class MenuTriggerInputTests: XCTestCase {
 
     func testRepeatedMouseDownDoesNotToggleAwayClickDragMenu() throws {
         let controller = GlobalTriggerController()
-        controller.configuration = MenuTriggerConfiguration(mouseButton: 2, clickDragEnabled: true)
+        controller.configuration = MenuTriggerConfiguration(mouseButton: 2, mouseClickDragEnabled: true)
         var invocationCount = 0
         controller.onInvoke = { invocationCount += 1 }
 
@@ -199,7 +199,7 @@ final class MenuTriggerInputTests: XCTestCase {
 
     func testHeldSideButtonCanRecoverFromNormalizedDragButtonNumber() throws {
         let controller = GlobalTriggerController(mouseButtonStateCheck: { $0 == 3 })
-        controller.configuration = MenuTriggerConfiguration(mouseButton: 3, clickDragEnabled: true)
+        controller.configuration = MenuTriggerConfiguration(mouseButton: 3, mouseClickDragEnabled: true)
         var invocationCount = 0
         var dragCount = 0
         controller.onInvoke = { invocationCount += 1 }
@@ -231,7 +231,7 @@ final class MenuTriggerInputTests: XCTestCase {
 
     func testClickAndDragSwitchDisablesReleaseSelection() throws {
         let controller = GlobalTriggerController()
-        controller.configuration = MenuTriggerConfiguration(mouseButton: 3, clickDragEnabled: false)
+        controller.configuration = MenuTriggerConfiguration(mouseButton: 3, mouseClickDragEnabled: false)
         var dragCount = 0
         var releaseCount = 0
         controller.onMouseDrag = { _ in dragCount += 1 }
@@ -288,7 +288,7 @@ final class MenuTriggerInputTests: XCTestCase {
 
     func testMiddleButtonDoesNotUseHeldSideButtonRecoveryPath() throws {
         let controller = GlobalTriggerController(mouseButtonStateCheck: { _ in true })
-        controller.configuration = MenuTriggerConfiguration(mouseButton: 2, clickDragEnabled: true)
+        controller.configuration = MenuTriggerConfiguration(mouseButton: 2, mouseClickDragEnabled: true)
         var invocationCount = 0
         controller.onInvoke = { invocationCount += 1 }
         let moved = try mouseEvent(type: .mouseMoved, buttonNumber: 0, location: CGPoint(x: 30, y: 0))
@@ -302,10 +302,10 @@ final class MenuTriggerInputTests: XCTestCase {
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
         defer { defaults.removePersistentDomain(forName: suiteName) }
 
-        MenuTriggerConfiguration(mouseButton: 2, clickDragEnabled: true).save(to: defaults)
+        MenuTriggerConfiguration(mouseButton: 2, mouseClickDragEnabled: true).save(to: defaults)
 
         XCTAssertEqual(MenuTriggerConfiguration(defaults: defaults).mouseButton, 2)
-        XCTAssertTrue(MenuTriggerConfiguration(defaults: defaults).clickDragEnabled)
+        XCTAssertTrue(MenuTriggerConfiguration(defaults: defaults).mouseClickDragEnabled)
         XCTAssertEqual(MouseTriggerButton.displayName(for: 2), "Middle Button")
         XCTAssertEqual(MouseTriggerButton.displayName(for: 3), "Side Button 1")
         XCTAssertEqual(MouseTriggerButton.displayName(for: 7), "Mouse Button 8")
@@ -327,7 +327,7 @@ final class MenuTriggerInputTests: XCTestCase {
         )
     }
 
-    func testMouseInputConflictDetectorRecognizesHelperAndDeduplicatesMainApplication() {
+    func testMouseInputConflictDetectorWarnsForClickAtZeroDelayAndDeduplicatesTheHelper() {
         let conflicts = MouseInputConflictDetector.detect(runningApplications: [
             RunningApplicationIdentity(
                 bundleIdentifier: "com.nuebling.mac-mouse-fix.helper",
@@ -337,7 +337,7 @@ final class MenuTriggerInputTests: XCTestCase {
                 bundleIdentifier: "com.nuebling.mac-mouse-fix",
                 localizedName: "Mac Mouse Fix"
             )
-        ], mouseButton: 3, claimedButtonsByDriver: ["mac-mouse-fix": [3]])
+        ], mouseButton: 3, openingDelay: 0, macMouseFixUses: [3: [.click]])
 
         XCTAssertEqual(conflicts.count, 1)
         XCTAssertEqual(conflicts.first?.applicationName, "Mac Mouse Fix")
@@ -345,7 +345,7 @@ final class MenuTriggerInputTests: XCTestCase {
         XCTAssertTrue(conflicts.first?.guidance.contains("Menu Opening Delay") == true)
     }
 
-    func testMouseInputConflictDetectorDoesNotWarnWithoutVerifiedButtonClaim() {
+    func testMouseInputConflictDetectorDoesNotAttributeMacMouseFixUsesToOtherDrivers() {
         let conflicts = MouseInputConflictDetector.detect(runningApplications: [
             RunningApplicationIdentity(
                 bundleIdentifier: "com.lujjjh.LinearMouse",
@@ -359,21 +359,26 @@ final class MenuTriggerInputTests: XCTestCase {
                 bundleIdentifier: nil,
                 localizedName: "Not BetterTouchTool"
             )
-        ], mouseButton: 3, claimedButtonsByDriver: [:])
+        ], mouseButton: 3, openingDelay: 0, macMouseFixUses: [3: [.click]])
 
         XCTAssertTrue(conflicts.isEmpty)
     }
 
     func testSettingsModelRefreshesRunningMouseInputConflicts() throws {
         var runningApplications: [RunningApplicationIdentity] = []
+        let suiteName = "SpinnetHostTests.MouseInputConflicts.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
         let model = SettingsWindowModel(
             editor: try makeEditor(),
             metadata: .current,
-            mouseInputConflictCheck: { mouseButton in
+            defaults: defaults,
+            mouseInputConflictCheck: { mouseButton, openingDelay in
                 MouseInputConflictDetector.detect(
                     runningApplications: runningApplications,
                     mouseButton: mouseButton,
-                    claimedButtonsByDriver: ["mac-mouse-fix": [3]]
+                    openingDelay: openingDelay,
+                    macMouseFixUses: [3: [.click]]
                 )
             }
         )
@@ -386,9 +391,50 @@ final class MenuTriggerInputTests: XCTestCase {
         model.trigger.refreshConflicts()
 
         XCTAssertEqual(model.trigger.mouseInputConflicts.map(\.applicationName), ["Mac Mouse Fix"])
+
+        model.trigger.mouseOpeningDelay = 0.25
+        XCTAssertTrue(model.trigger.mouseInputConflicts.isEmpty)
+
+        model.trigger.mouseOpeningDelay = 0
+        XCTAssertEqual(model.trigger.mouseInputConflicts.map(\.applicationName), ["Mac Mouse Fix"])
     }
 
-    func testMacMouseFixParserFindsOnlyCurrentRemapsForTheSelectedButton() throws {
+    func testMacMouseFixAllowsSingleAndDoubleClicksWithAnOpeningDelay() throws {
+        let data = try macMouseFixConfiguration(remaps: [
+            ["trigger": ["button": 4, "duration": "click", "level": 1]],
+            ["trigger": ["button": 4, "duration": "click", "level": 2]]
+        ])
+        XCTAssertEqual(MouseInputConflictDetector.macMouseFixUses(from: data), [3: [.click]])
+
+        let detector = macMouseFixDetector(configurationData: data)
+        XCTAssertTrue(detector.detect(mouseButton: 3, openingDelay: 0.25).isEmpty)
+        XCTAssertEqual(detector.detect(mouseButton: 3, openingDelay: 0).count, 1)
+    }
+
+    func testMacMouseFixConflictsNameBlockedAssignmentsWithAnOpeningDelay() throws {
+        let data = try macMouseFixConfiguration(remaps: [
+            ["trigger": ["button": 1, "duration": "click", "level": 1]],
+            ["trigger": ["button": 3, "duration": "hold", "level": 1]],
+            ["trigger": "dragTrigger", "modifiers": ["buttonModifiers": [["button": 4, "level": 1]]]],
+            ["trigger": "scrollTrigger", "modifiers": ["buttonModifiers": [["button": 5, "level": 1]]]],
+            ["trigger": ["button": 6, "duration": "unknown", "level": 1]],
+            ["trigger": "unknownTrigger", "modifiers": ["buttonModifiers": [["button": 2], ["button": 7]]]]
+        ])
+        XCTAssertEqual(MouseInputConflictDetector.macMouseFixUses(from: data), [
+            2: [.hold], 3: [.drag], 4: [.scroll], 5: [.other], 6: [.other]
+        ])
+
+        let detector = macMouseFixDetector(configurationData: data)
+        for (button, assignment) in [(2, "hold actions"), (3, "hold-and-drag"), (4, "hold-and-scroll"),
+                                     (5, "other button assignments"), (6, "other button assignments")] {
+            let conflict = try XCTUnwrap(detector.detect(mouseButton: button, openingDelay: 0.25).first)
+            XCTAssertTrue(conflict.guidance.contains(MouseTriggerButton.displayName(for: button)))
+            XCTAssertTrue(conflict.guidance.contains(assignment))
+            XCTAssertFalse(conflict.guidance.contains("Quick clicks still work."))
+        }
+    }
+
+    func testMacMouseFixReportsOneDragAndScrollConflictForTheRealRemaps() throws {
         let plist: [String: Any] = [
             "General": ["buttonKillSwitch": false],
             "Constants": [
@@ -396,9 +442,17 @@ final class MenuTriggerInputTests: XCTestCase {
                 "defaultRemaps": [["trigger": ["button": 5]]]
             ],
             "Remaps": [
-                ["trigger": ["button": 4, "duration": "click"]],
+                [
+                    "effect": ["type": "smartZoom"],
+                    "modifiers": [String: Any](),
+                    "trigger": ["button": 4, "duration": "click", "level": 1]
+                ],
                 [
                     "trigger": "dragTrigger",
+                    "modifiers": ["buttonModifiers": [["button": 4, "level": 1]]]
+                ],
+                [
+                    "trigger": "scrollTrigger",
                     "modifiers": ["buttonModifiers": [["button": 4, "level": 1]]]
                 ]
             ]
@@ -409,7 +463,16 @@ final class MenuTriggerInputTests: XCTestCase {
             options: 0
         )
 
-        XCTAssertEqual(MouseInputConflictDetector.macMouseFixClaimedButtons(from: data), [3])
+        XCTAssertEqual(MouseInputConflictDetector.macMouseFixUses(from: data), [3: [.click, .drag, .scroll]])
+
+        let detector = macMouseFixDetector(configurationData: data)
+        let conflicts = detector.detect(mouseButton: 3, openingDelay: 0.25)
+        XCTAssertEqual(conflicts.count, 1)
+        let guidance = try XCTUnwrap(conflicts.first?.guidance)
+        XCTAssertTrue(guidance.contains("Side Button 1"))
+        XCTAssertTrue(guidance.contains("hold-and-drag and hold-and-scroll"))
+        XCTAssertTrue(guidance.contains("Quick clicks still work."))
+        XCTAssertTrue(detector.detect(mouseButton: 4, openingDelay: 0.25).isEmpty)
     }
 
     func testMacMouseFixParserHonorsDisabledButtons() throws {
@@ -424,7 +487,7 @@ final class MenuTriggerInputTests: XCTestCase {
             options: 0
         )
 
-        XCTAssertTrue(MouseInputConflictDetector.macMouseFixClaimedButtons(from: data).isEmpty)
+        XCTAssertTrue(MouseInputConflictDetector.macMouseFixUses(from: data).isEmpty)
     }
 
     func testMacMouseFixParserFailsOpenForUnknownConfigurationVersion() throws {
@@ -439,6 +502,20 @@ final class MenuTriggerInputTests: XCTestCase {
             options: 0
         )
 
-        XCTAssertTrue(MouseInputConflictDetector.macMouseFixClaimedButtons(from: data).isEmpty)
+        XCTAssertTrue(MouseInputConflictDetector.macMouseFixUses(from: data).isEmpty)
+    }
+
+    private func macMouseFixConfiguration(remaps: [[String: Any]]) throws -> Data {
+        try PropertyListSerialization.data(fromPropertyList: [
+            "Constants": ["configVersion": 24],
+            "General": ["buttonKillSwitch": false],
+            "Remaps": remaps
+        ], format: .binary, options: 0)
+    }
+
+    private func macMouseFixDetector(configurationData: Data) -> MouseInputConflictDetector {
+        MouseInputConflictDetector(runningApplications: {
+            [RunningApplicationIdentity(bundleIdentifier: "com.nuebling.mac-mouse-fix.helper", localizedName: nil)]
+        }, macMouseFixConfigurationData: { configurationData })
     }
 }
