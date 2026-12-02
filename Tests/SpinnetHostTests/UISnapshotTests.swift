@@ -578,10 +578,12 @@ final class UISnapshotTests: XCTestCase {
 
     /// Copies of every kind Clipboard History shows: long text, an image, two
     /// files in one copy, rich text with its other formats, a link, code and
-    /// other data. Copied two minutes before the board is drawn.
+    /// other data. Copied as the board is drawn: Clipboard History measures
+    /// ages from the start of the current minute, so every age reads "Just
+    /// now" even when the drawing crosses into the next minute.
     private static func clipboardSnapshot(state: String,
                                           entries: [[String: Any]]? = nil) throws -> ClipboardHistorySnapshot {
-        let copiedAt = Date().timeIntervalSinceReferenceDate - 120
+        let copiedAt = Date().timeIntervalSinceReferenceDate
         func entry(_ index: Int, _ type: String, _ text: String, app: String = "Notes",
                    bundle: String = "com.apple.Notes", extra: [String: Any] = [:]) -> [String: Any] {
             var value: [String: Any] = [
