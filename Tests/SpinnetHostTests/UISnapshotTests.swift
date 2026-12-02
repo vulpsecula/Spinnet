@@ -23,6 +23,9 @@ final class UISnapshotTests: XCTestCase {
         originalAppearance = NSApp.appearance
         // The flowing stage at time zero is the boards' stage.
         FlowingStage.isFrozen = true
+        // Spinnet's own Reduce Motion: drawings that loop (the Open Menu
+        // gestures) show their still moment, so two runs draw the same.
+        UserDefaults.standard.set(true, forKey: HostStyle.reduceMotionDefaultsKey)
         if Self.dumpsAccessibility {
             // SwiftUI builds its accessibility elements only once an
             // assistive app has asked for them; this is that request.
@@ -36,6 +39,7 @@ final class UISnapshotTests: XCTestCase {
     override func tearDown() async throws {
         // The Settings controllers save Text Size to the standard defaults.
         UserDefaults.standard.removeObject(forKey: HostTextScale.defaultsKey)
+        UserDefaults.standard.removeObject(forKey: HostStyle.reduceMotionDefaultsKey)
         FlowingStage.isFrozen = false
         NSApp?.appearance = originalAppearance
     }
@@ -136,7 +140,7 @@ final class UISnapshotTests: XCTestCase {
             default: return nil
             }
             guard !string.isEmpty else { return nil }
-            let line = string.replacingOccurrences(of: "\n", with: "⏎")
+            let line = string.replacingOccurrences(of: "\n", with: "⏎").replacingOccurrences(of: "\"", with: "\\\"")
             return line.count > 90 ? String(line.prefix(90)) + "…" : line
         }
         let plainGroups: Set<String> = ["AXGroup", "AXUnknown", "AXSplitGroup", "AXLayoutArea", "?"]
