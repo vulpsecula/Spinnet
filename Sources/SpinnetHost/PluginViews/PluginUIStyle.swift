@@ -1,3 +1,4 @@
+import AppKit
 import SpinnetCore
 import SwiftUI
 
@@ -13,8 +14,8 @@ enum PluginUIStyle {
     static let componentSpacing: CGFloat = 12
     static let rowSpacing: CGFloat = 8
 
-    static func quietFill(dark: Bool) -> Color {
-        Color.primary.opacity(HostStyle.increaseContrast ? (dark ? 0.16 : 0.12) : (dark ? 0.10 : 0.07))
+    static func quietFill(dark: Bool) -> NSColor {
+        HostStyle.quietFill(HostStyle.increaseContrast ? (dark ? 0.16 : 0.12) : (dark ? 0.10 : 0.07))
     }
 }
 
@@ -31,7 +32,7 @@ struct PluginFieldBox: View {
         let dark = colorScheme == .dark
         let tint = accent?.color
         shape
-            .fill(tint.map { $0.opacity(dark ? 0.18 : 0.12) } ?? PluginUIStyle.quietFill(dark: dark))
+            .fill(tint.map { $0.opacity(dark ? 0.18 : 0.12) } ?? Color(nsColor: PluginUIStyle.quietFill(dark: dark)))
             .overlay {
                 if HostStyle.increaseContrast {
                     shape.strokeBorder(Color.primary.opacity(0.4), lineWidth: 1)
