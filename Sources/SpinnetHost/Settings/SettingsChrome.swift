@@ -142,7 +142,7 @@ extension Color {
 
 /// A short state beside a setting's title: green when it is in place,
 /// orange when it needs the user, grey otherwise. Colour adds to the words.
-struct SettingsStatusPill: View {
+struct SwiftUISettingsStatusPill: View {
     enum Tone { case neutral, good, attention }
     let text: String
     var tone: Tone = .neutral

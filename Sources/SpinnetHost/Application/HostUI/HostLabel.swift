@@ -256,7 +256,10 @@ final class HostLabel: NSView, HostEnvironmentReading {
     }
 
     private func measureLine(_ line: CTLine) -> CGFloat {
-        CTLineGetTypographicBounds(line, nil, nil, nil) - CTLineGetTrailingWhitespaceWidth(line)
+        // Core Text counts positive end tracking as trailing whitespace.
+        // SwiftUI keeps that tracking when it measures a line.
+        let trailingWhitespace = max(0, CTLineGetTrailingWhitespaceWidth(line) - max(0, tracking))
+        return CTLineGetTypographicBounds(line, nil, nil, nil) - trailingWhitespace
     }
 
     private func lastLine(in string: NSAttributedString, from start: Int, width: CGFloat) -> CTLine {

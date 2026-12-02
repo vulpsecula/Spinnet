@@ -1,12 +1,5 @@
 import SwiftUI
 
-/// Where the Settings stage is, for glass that draws the stage behind it:
-/// its size, and whether it is a content page's softer stage.
-struct SettingsStageInfo: Equatable {
-    var size: CGSize = .zero
-    var soft = false
-}
-
 private struct SettingsStageInfoKey: EnvironmentKey {
     static let defaultValue = SettingsStageInfo()
 }
@@ -118,7 +111,7 @@ struct PermissionRow: View {
     let tile: Tile
     let title: String
     let status: String
-    var tone: SettingsStatusPill.Tone = .neutral
+    var tone: SwiftUISettingsStatusPill.Tone = .neutral
     let detail: String
     var note: String?
     var error: String?
@@ -138,7 +131,7 @@ struct PermissionRow: View {
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 8) {
                     Text(title).hostFont(size: 13, weight: .semibold).foregroundStyle(SwiftUIHostStyle.Chrome.label)
-                    SettingsStatusPill(text: status, tone: tone)
+                    SwiftUISettingsStatusPill(text: status, tone: tone)
                         .accessibilityLabel("\(title): \(status)")
                     Spacer(minLength: 8)
                     Button(actionTitle, action: action)
