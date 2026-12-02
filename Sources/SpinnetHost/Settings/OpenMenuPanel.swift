@@ -403,7 +403,7 @@ struct OpenMenuPanel: View {
                     .hostFont(size: 11.5, weight: .semibold, monospacedDigit: true)
                     .foregroundStyle(Color.accentColor)
             }
-            HostCapsuleSlider(value: value, range: range, step: MenuOpeningDelayRow.step)
+            SwiftUIHostCapsuleSlider(value: value, range: range, step: MenuOpeningDelayRow.step)
                 .padding(.top, 4)
                 .accessibilityLabel(title)
                 .accessibilityValue(MenuOpeningDelayRow.valueText(for: value.wrappedValue))
@@ -805,7 +805,7 @@ final class ShortcutCaptureView: ShortcutPartCaptureView {
 
 /// The boards' slider: a 4-point track filled with the accent up to a
 /// 26 × 18 white capsule thumb.
-struct HostCapsuleSlider: View {
+struct SwiftUIHostCapsuleSlider: View {
     @Binding var value: TimeInterval
     let range: ClosedRange<TimeInterval>
     let step: TimeInterval

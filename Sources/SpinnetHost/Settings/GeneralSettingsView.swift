@@ -197,7 +197,7 @@ private struct SpinnetMasterSwitch: View {
                 .foregroundStyle(isOn ? SwiftUIHostStyle.Chrome.label : SwiftUIHostStyle.Chrome.secondary)
                 .padding(.top, 10)
                 .accessibilityHidden(true)
-            GlassStateSwitch(isOn: $trigger.isEnabled, label: localized("Enable Spinnet"),
+            SwiftUIGlassStateSwitch(isOn: $trigger.isEnabled, label: localized("Enable Spinnet"),
                              offTitle: localized("Inactive"), onTitle: localized("Active"))
                 .padding(.top, 16)
         }
@@ -210,7 +210,7 @@ private struct SpinnetMasterSwitch: View {
 /// Off | On as a glass groove with a glossy thumb that slides to the
 /// chosen side: on, the thumb takes the accent and glows, and a light
 /// sweeps across it as it arrives.
-struct GlassStateSwitch: View {
+struct SwiftUIGlassStateSwitch: View {
     @Binding var isOn: Bool
     let label: String
     let offTitle: String
