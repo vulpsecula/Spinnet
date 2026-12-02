@@ -23,9 +23,19 @@ final class UISnapshotTests: XCTestCase {
         originalAppearance = NSApp.appearance
         // The flowing stage at time zero is the boards' stage.
         FlowingStage.isFrozen = true
+        if Self.dumpsAccessibility {
+            // SwiftUI builds its accessibility elements only once an
+            // assistive app has asked for them; this is that request.
+            let setter = NSSelectorFromString("accessibilitySetValue:forAttribute:")
+            for name in ["AXManualAccessibility", "AXEnhancedUserInterface"] where NSApp.responds(to: setter) {
+                _ = NSApp.perform(setter, with: NSNumber(value: true), with: name as NSString)
+            }
+        }
     }
 
     override func tearDown() async throws {
+        // The Settings controllers save Text Size to the standard defaults.
+        UserDefaults.standard.removeObject(forKey: HostTextScale.defaultsKey)
         FlowingStage.isFrozen = false
         NSApp?.appearance = originalAppearance
     }
@@ -44,6 +54,10 @@ final class UISnapshotTests: XCTestCase {
         // Long enough for the Host's springs to settle.
         RunLoop.main.run(until: Date().addingTimeInterval(0.5))
         view.layoutSubtreeIfNeeded()
+        if Self.dumpsAccessibility {
+            try Self.accessibilityDump(of: view).write(to: directory.appendingPathComponent("\(name).ax.txt"),
+                                                       atomically: true, encoding: .utf8)
+        }
         // A window on screen is captured as the window server draws it, with
         // its glass and blur; `cacheDisplay` draws neither.
         if let window = view.window, view === window.contentView, Self.capturesOnScreen,
@@ -61,6 +75,108 @@ final class UISnapshotTests: XCTestCase {
     /// it from the window server (a process may capture its own windows).
     private static var capturesOnScreen: Bool {
         ProcessInfo.processInfo.environment["SPINNET_UI_SNAPSHOT_ONSCREEN"] == "1"
+    }
+
+    /// Set `SPINNET_UI_SNAPSHOT_AX=1` to write, beside each image, what
+    /// VoiceOver finds there (`<name>.ax.txt`): one line per element that is
+    /// more than a plain group, in reading order, with its role, label,
+    /// title, value, help, whether it is disabled, its custom actions and
+    /// its frame (`@x,y,width,height` in points from the top-left corner).
+    /// Scroll bars and the standard actions, which follow from the role, are
+    /// left out. The list is flat, so the same elements grouped differently
+    /// still read the same; before and after a UI rewrite the two files
+    /// should name the same things.
+    /// Set `SPINNET_UI_SNAPSHOT_TEXT_SCALE` (for example `1.5`) to draw the
+    /// Settings boards at that Text Size; they are drawn at 100% otherwise.
+    private static var textScale: Double {
+        Double(ProcessInfo.processInfo.environment["SPINNET_UI_SNAPSHOT_TEXT_SCALE"] ?? "") ?? 1
+    }
+
+    private static var dumpsAccessibility: Bool {
+        ProcessInfo.processInfo.environment["SPINNET_UI_SNAPSHOT_AX"] == "1"
+    }
+
+    private static func accessibilityDump(of root: NSView) -> String {
+        var lines: [String] = []
+        var seen = Set<ObjectIdentifier>()
+        // Each element's frame, in points from the root's top-left corner,
+        // so a layout that moved shows even where the words did not change.
+        let rootFrame = root.window.map { $0.convertToScreen(root.convert(root.bounds, to: nil)) } ?? .zero
+        func frame(_ object: NSObject) -> String {
+            guard object.responds(to: NSSelectorFromString("accessibilityFrame")),
+                  let rect = (object.value(forKey: "accessibilityFrame") as? NSValue)?.rectValue, rect != .zero else { return "" }
+            func number(_ value: CGFloat) -> String { String(format: "%.1f", value) }
+            return " @\(number(rect.minX - rootFrame.minX)),\(number(rootFrame.maxY - rect.maxY)),"
+                + "\(number(rect.width)),\(number(rect.height))"
+        }
+        let attributeValue = NSSelectorFromString("accessibilityAttributeValue:")
+        let childrenMethod = NSSelectorFromString("accessibilityChildren")
+        // SwiftUI's elements answer only the method interface, AppKit's
+        // both; the attribute is read first, then the method.
+        let methods = ["AXRole": "accessibilityRole", "AXSubrole": "accessibilitySubrole",
+                       "AXDescription": "accessibilityLabel", "AXTitle": "accessibilityTitle",
+                       "AXValue": "accessibilityValue", "AXHelp": "accessibilityHelp",
+                       "AXEnabled": "accessibilityEnabled", "AXCustomActions": "accessibilityCustomActions"]
+        func attribute(_ object: NSObject, _ name: String) -> Any? {
+            if object.responds(to: attributeValue),
+               let value = object.perform(attributeValue, with: NSAccessibility.Attribute(rawValue: name))?.takeUnretainedValue() {
+                return value
+            }
+            guard let key = methods[name] else { return nil }
+            let getter = name == "AXEnabled" ? "isAccessibilityEnabled" : key
+            return object.responds(to: NSSelectorFromString(getter)) ? object.value(forKey: key) : nil
+        }
+        func text(_ value: Any?) -> String? {
+            guard let value else { return nil }
+            let string: String
+            switch value {
+            case let attributed as NSAttributedString: string = attributed.string
+            case let plain as String: string = plain
+            case let number as NSNumber: string = number.stringValue
+            default: return nil
+            }
+            guard !string.isEmpty else { return nil }
+            let line = string.replacingOccurrences(of: "\n", with: "⏎")
+            return line.count > 90 ? String(line.prefix(90)) + "…" : line
+        }
+        let plainGroups: Set<String> = ["AXGroup", "AXUnknown", "AXSplitGroup", "AXLayoutArea", "?"]
+        let controls: Set<String> = ["AXButton", "AXCheckBox", "AXRadioButton", "AXPopUpButton", "AXMenuButton",
+                                     "AXSlider", "AXTextField", "AXTextArea", "AXComboBox", "AXIncrementor",
+                                     "AXSegmentedControl", "AXDisclosureTriangle", "AXLink", "AXRow", "AXCell"]
+        func visit(_ element: Any) {
+            guard lines.count < 4000, let object = element as? NSObject,
+                  seen.insert(ObjectIdentifier(object)).inserted else { return }
+            if let view = object as? NSView, view.isHiddenOrHasHiddenAncestor { return }
+            let role = text(attribute(object, "AXRole")) ?? "?"
+            if role == "AXScrollBar" { return }
+            var parts: [String] = []
+            if let label = text(attribute(object, "AXDescription")) { parts.append("label=\"\(label)\"") }
+            if let title = text(attribute(object, "AXTitle")) { parts.append("title=\"\(title)\"") }
+            if let value = text(attribute(object, "AXValue")) { parts.append("value=\"\(value)\"") }
+            if let help = text(attribute(object, "AXHelp")) { parts.append("help=\"\(help)\"") }
+            let custom = (attribute(object, "AXCustomActions") as? [Any] ?? []).compactMap { action -> String? in
+                (action as? NSAccessibilityCustomAction)?.name ?? text((action as? NSDictionary)?["AXCustomActionName"])
+            }
+            let plainGroup = plainGroups.contains(role)
+            if !plainGroup || !parts.isEmpty || !custom.isEmpty {
+                var line = role
+                if let subrole = text(attribute(object, "AXSubrole")), !plainGroup { line += "/" + subrole }
+                if !parts.isEmpty { line += " " + parts.joined(separator: " ") }
+                if controls.contains(role), (attribute(object, "AXEnabled") as? NSNumber)?.boolValue == false {
+                    line += " disabled"
+                }
+                if !custom.isEmpty { line += " actions=[\(custom.joined(separator: ", "))]" }
+                lines.append(line + frame(object))
+            }
+            // SwiftUI answers some elements' children only through the
+            // method interface, so both are read; `seen` drops repeats.
+            let listed = attribute(object, "AXChildren") as? [Any] ?? []
+            let returned = (object.responds(to: childrenMethod)
+                ? object.perform(childrenMethod)?.takeUnretainedValue() as? [Any] : nil) ?? []
+            for child in listed + returned { visit(child) }
+        }
+        visit(root)
+        return lines.joined(separator: "\n") + "\n"
     }
 
     private func captureOnScreen(_ window: NSWindow) throws -> CGImage {
@@ -116,6 +232,7 @@ final class UISnapshotTests: XCTestCase {
         controller.model.appearance.theme = (NSApp.appearance?.isDark == true ? MenuAppearanceConfiguration.Theme.dark
                                               : MenuAppearanceConfiguration.Theme.light).rawValue
         controller.model.appearance.menuSize = MenuAppearanceConfiguration.Size.medium.rawValue
+        controller.model.appearance.textScale = Self.textScale
         // Spotify asks to connect first, which a snapshot cannot answer.
         for (index, id) in order.prefix(8).enumerated() where id != "com.spinnet.external.spotify" {
             _ = controller.model.menuEditor.placePreset(pluginID: id, at: index)
@@ -166,6 +283,68 @@ final class UISnapshotTests: XCTestCase {
                 }
                 controller.model.menuEditor.selectMenuItem(at: 0)
             }
+            // Drags on the Menu: a Slot moving, dragged off to remove, and
+            // a Library Preset opening a new Slot or replacing one.
+            if ProcessInfo.processInfo.environment["SPINNET_UI_SNAPSHOT_DRAG"] == "1", let window = controller.window {
+                func find<V: NSView>(_ type: V.Type, in view: NSView) -> V? {
+                    if let match = view as? V { return match }
+                    for subview in view.subviews { if let match = find(type, in: subview) { return match } }
+                    return nil
+                }
+                let menu = try XCTUnwrap(find(RadialMenuView.self, in: view))
+                let slots = menu.editorSlots
+                let centre = NSPoint(x: menu.bounds.midX, y: menu.bounds.midY)
+                func screen(_ point: NSPoint) -> NSPoint { window.convertPoint(toScreen: menu.convert(point, to: nil)) }
+                func ring(_ degrees: CGFloat, _ radius: CGFloat) -> NSPoint {
+                    NSPoint(x: centre.x + sin(degrees * .pi / 180) * radius, y: centre.y + cos(degrees * .pi / 180) * radius)
+                }
+                let radius = menu.geometryLayout.itemCenterRadius
+                let moved = slots[2].presentation
+                MenuDragGhost.begin(in: window, icon: MenuDragGhost.iconImage(moved.item?.icon, appearance: window.effectiveAppearance),
+                                    title: moved.title, at: screen(ring(180 + 12, radius)))
+                XCTAssertTrue(menu.previewSlotMove(id: slots[2].id, to: 4))
+                menu.onSlotDragPhase?(.moving)
+                menu.slotDragMoved(toScreen: screen(ring(180 + 12, radius)))
+                try write(view, "board-settings-menu-drag-move-\(appearance)")
+                let off = screen(ring(160, menu.geometryLayout.outerRadius + 70))
+                menu.slotDragMoved(toScreen: off)
+                try write(view, "board-settings-menu-drag-remove-\(appearance)")
+                menu.cancelSlotMovePreview()
+                menu.onSlotDragPhase?(nil)
+                MenuDragGhost.current?.cancel()
+                RunLoop.main.run(until: Date().addingTimeInterval(0.6))
+
+                let board = NSPasteboard(name: .init(UUID().uuidString))
+                defer { board.releaseGlobally() }
+                board.setString("com.spinnet.smart-jump", forType: RadialMenuView.libraryPresetPasteboardType)
+                let preview = controller.model.menuEditor.presetPreview(pluginID: "com.spinnet.smart-jump")
+                let between = ring(26, radius)
+                MenuDragGhost.begin(in: window, icon: MenuDragGhost.iconImage(preview?.icon, appearance: window.effectiveAppearance),
+                                    title: preview?.title ?? "", at: screen(between))
+                let sender = SlotDraggingInfo(source: menu, pasteboard: board, location: menu.convert(between, to: nil))
+                _ = menu.draggingEntered(sender)
+                try write(view, "board-settings-menu-drag-insert-\(appearance)")
+                let middle = ring(90, radius)
+                sender.draggingLocation = menu.convert(middle, to: nil)
+                MenuDragGhost.current?.move(toScreen: screen(middle))
+                _ = menu.draggingUpdated(sender)
+                try write(view, "board-settings-menu-drag-replace-\(appearance)")
+                sender.draggingLocation = NSPoint(x: -100, y: -100)
+                menu.draggingExited(sender)
+                MenuDragGhost.current?.cancel()
+                RunLoop.main.run(until: Date().addingTimeInterval(0.6))
+            }
+            // Marketplace with a repository's releases, listed at once.
+            let repositories = controller.model.pluginRepositories
+            repositories.listReleases = { _, _ in
+                PluginRepositoryListing(plugins: [
+                    PublishedPlugin(id: PluginID(rawValue: "com.spinnet.smart-jump"), releaseTitle: "Smart Jump", version: "1.3.0"),
+                    PublishedPlugin(id: PluginID(rawValue: "com.spinnet.dictionary"), releaseTitle: "Dictionary", version: "0.4.1"),
+                    PublishedPlugin(id: PluginID(rawValue: "com.spinnet.focus"), releaseTitle: "Focus", version: "1.0.0")
+                ], isTruncated: false)
+            }
+            repositories.runListingInBackground = { $0() }
+            repositories.deliver = { $0() }
             controller.model.pluginsPanelTab = .marketplace
             try write(view, "board-settings-menu-marketplace-\(appearance)")
             controller.model.pluginsPanelTab = .library
@@ -207,6 +386,7 @@ final class UISnapshotTests: XCTestCase {
         try eachAppearance { appearance in
             let controller = try makeController()
             defer { controller.close() }
+            controller.model.appearance.textScale = Self.textScale
             let view = try XCTUnwrap(controller.window?.contentView)
             for page in SettingsPage.allCases {
                 controller.select(page: page)
@@ -394,8 +574,10 @@ final class UISnapshotTests: XCTestCase {
         }
     }
 
-    /// The Runtime Mode Menu as it opens: its own panel over the desktop,
-    /// with the glass behind the keys. Captured from the window server.
+    /// The Runtime Mode Menu as it opens: its own panel over a busy desktop
+    /// (a document, a picture, colour), the first Slot raised, with the glass
+    /// behind the keys. The panel alone, and the screen there with the
+    /// desktop seen through the glass, captured from the window server.
     func testRuntimeMenuPanelOnScreen() throws {
         guard Self.capturesOnScreen else { throw XCTSkip("Needs SPINNET_UI_SNAPSHOT_ONSCREEN=1") }
         let slots = try Self.sampleItems()
@@ -405,11 +587,79 @@ final class UISnapshotTests: XCTestCase {
             let screen = try XCTUnwrap(NSScreen.main)
             menu.open(at: CGPoint(x: screen.frame.midX, y: screen.frame.midY))
             let panel = try XCTUnwrap(NSApp.windows.first { $0.level == .popUpMenu && $0.isVisible })
+            let desk = NSWindow(contentRect: panel.frame, styleMask: [.borderless], backing: .buffered, defer: false)
+            desk.isReleasedWhenClosed = false
+            desk.level = .floating
+            desk.contentView = SnapshotDeskView(frame: NSRect(origin: .zero, size: panel.frame.size), dark: appearance == "dark")
+            desk.orderFrontRegardless()
+            defer { desk.close() }
+            if let view = Self.subviews(of: panel.contentView).compactMap({ $0 as? RadialMenuView }).first {
+                let center = CGPoint(x: view.bounds.midX, y: view.bounds.midY)
+                view.updateRuntimeSelection(at: CGPoint(x: center.x, y: center.y + view.geometryLayout.itemCenterRadius))
+            }
             RunLoop.main.run(until: Date().addingTimeInterval(0.8))
             let image = try captureOnScreen(panel)
             try XCTUnwrap(NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]))
                 .write(to: directory.appendingPathComponent("menu-runtime-panel-\(appearance).png"))
+            let composite = try captureScreen(panel.frame)
+            try XCTUnwrap(NSBitmapImageRep(cgImage: composite).representation(using: .png, properties: [:]))
+                .write(to: directory.appendingPathComponent("menu-runtime-panel-over-desk-\(appearance).png"))
+            // The Hub's glass tinted from installed Apps' icons.
+            guard let view = Self.subviews(of: panel.contentView).compactMap({ $0 as? RadialMenuView }).first else { return }
+            for bundleID in ["com.apple.Terminal", "com.apple.Safari", "com.apple.Notes"] {
+                guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) else { continue }
+                let app = CurrentApp(identity: RunningAppIdentity(processIdentifier: 1, bundleIdentifier: bundleID,
+                                                                  launchDate: Date(), name: bundleID),
+                                     bundleURL: url)
+                view.showCurrentApp(app, icon: NSWorkspace.shared.icon(forFile: url.path))
+                RunLoop.main.run(until: Date().addingTimeInterval(0.5))
+                let tinted = try captureScreen(panel.frame)
+                try XCTUnwrap(NSBitmapImageRep(cgImage: tinted).representation(using: .png, properties: [:]))
+                    .write(to: directory.appendingPathComponent("menu-runtime-panel-over-desk-\(bundleID)-\(appearance).png"))
+            }
         }
+        // The Alternate Ring open off the first Slot, its keys on the glass
+        // beyond the rim, the second Alternate Action selected.
+        try eachAppearance { appearance in
+            let menu = MenuPresentationController(items: slots, alternateActionMode: .alternateRing)
+            defer { menu.dismiss() }
+            let screen = try XCTUnwrap(NSScreen.main)
+            menu.open(at: CGPoint(x: screen.frame.midX, y: screen.frame.midY))
+            let panel = try XCTUnwrap(NSApp.windows.first { $0.level == .popUpMenu && $0.isVisible })
+            let desk = NSWindow(contentRect: panel.frame, styleMask: [.borderless], backing: .buffered, defer: false)
+            desk.isReleasedWhenClosed = false
+            desk.level = .floating
+            desk.contentView = SnapshotDeskView(frame: NSRect(origin: .zero, size: panel.frame.size), dark: appearance == "dark")
+            desk.orderFrontRegardless()
+            defer { desk.close() }
+            let view = try XCTUnwrap(Self.subviews(of: panel.contentView).compactMap { $0 as? RadialMenuView }.first)
+            let center = CGPoint(x: view.bounds.midX, y: view.bounds.midY)
+            view.updateRuntimeSelection(at: CGPoint(x: center.x, y: center.y + view.geometryLayout.itemCenterRadius))
+            let ring = try XCTUnwrap(view.geometryLayout.alternateRing(itemIndex: 0, actionCount: 2))
+            view.updateRuntimeSelection(at: ring.actionCenter(index: 1, center: center))
+            RunLoop.main.run(until: Date().addingTimeInterval(0.8))
+            let composite = try captureScreen(panel.frame)
+            try XCTUnwrap(NSBitmapImageRep(cgImage: composite).representation(using: .png, properties: [:]))
+                .write(to: directory.appendingPathComponent("menu-runtime-alternate-ring-over-desk-\(appearance).png"))
+        }
+    }
+
+    private static func subviews(of view: NSView?) -> [NSView] {
+        guard let view else { return [] }
+        return [view] + view.subviews.flatMap { subviews(of: $0) }
+    }
+
+    /// Whatever the screen shows in `rect` (AppKit screen coordinates), in sRGB.
+    private func captureScreen(_ rect: NSRect) throws -> CGImage {
+        let top = try XCTUnwrap(NSScreen.screens.first).frame.maxY
+        let area = CGRect(x: rect.minX, y: top - rect.maxY, width: rect.width, height: rect.height)
+        let captured = try XCTUnwrap(CGWindowListCreateImage(area, .optionOnScreenOnly, kCGNullWindowID, [.bestResolution]))
+        let srgb = try XCTUnwrap(CGColorSpace(name: CGColorSpace.sRGB))
+        let context = try XCTUnwrap(CGContext(data: nil, width: captured.width, height: captured.height, bitsPerComponent: 8,
+                                              bytesPerRow: 0, space: srgb,
+                                              bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        context.draw(captured, in: CGRect(x: 0, y: 0, width: captured.width, height: captured.height))
+        return try XCTUnwrap(context.makeImage())
     }
 
     func testAlternateRing() throws {
@@ -429,6 +679,55 @@ final class UISnapshotTests: XCTestCase {
             let target = ring.actionCenter(index: 1, center: center)
             view.updateRuntimeSelection(at: target)
             try write(wallpaper, "menu-alternate-ring-\(appearance)")
+        }
+    }
+
+    /// A busy desktop for the glass to see: a sky, a document window with
+    /// text, a striped picture and a row of colour.
+    private final class SnapshotDeskView: NSView {
+        let dark: Bool
+
+        init(frame: NSRect, dark: Bool) {
+            self.dark = dark
+            super.init(frame: frame)
+        }
+
+        required init?(coder: NSCoder) { fatalError("Not supported") }
+
+        override var isFlipped: Bool { true }
+
+        override func draw(_ dirtyRect: NSRect) {
+            let sky = dark ? [NSColor(srgbRed: 0.04, green: 0.08, blue: 0.19, alpha: 1), NSColor(srgbRed: 0.29, green: 0.17, blue: 0.28, alpha: 1)]
+                : [NSColor(srgbRed: 0.56, green: 0.77, blue: 1, alpha: 1), NSColor(srgbRed: 0.98, green: 0.85, blue: 0.63, alpha: 1)]
+            NSGradient(starting: sky[0], ending: sky[1])?.draw(in: bounds, angle: 90)
+            let w = bounds.width, h = bounds.height
+            let page = NSRect(x: w * 0.06, y: h * 0.07, width: w * 0.58, height: h * 0.66)
+            (dark ? NSColor(srgbRed: 0.12, green: 0.12, blue: 0.15, alpha: 1) : .white).setFill()
+            NSBezierPath(roundedRect: page, xRadius: 14, yRadius: 14).fill()
+            let ink = dark ? NSColor(white: 0.92, alpha: 1) : NSColor(white: 0.1, alpha: 1)
+            NSAttributedString(string: "Liquid Glass 液态玻璃", attributes: [.font: NSFont.boldSystemFont(ofSize: 22), .foregroundColor: ink])
+                .draw(at: NSPoint(x: page.minX + 18, y: page.minY + 18))
+            let line = "The pane bends what lies behind it, most of all along its rim. 玻璃会折射它下面的内容。"
+            for row in 0..<12 {
+                NSAttributedString(string: line, attributes: [.font: NSFont.systemFont(ofSize: 15),
+                                                               .foregroundColor: row % 4 == 3 ? NSColor.systemBlue : ink])
+                    .draw(in: NSRect(x: page.minX + 18, y: page.minY + 60 + CGFloat(row) * 24, width: page.width - 36, height: 22))
+            }
+            let picture = NSRect(x: w * 0.6, y: h * 0.45, width: w * 0.34, height: h * 0.42)
+            NSGradient(colors: [.systemRed, .systemYellow, .systemGreen, .systemBlue])?.draw(in: picture, angle: -30)
+            NSColor(white: 0.1, alpha: 0.55).setFill()
+            for stripe in 0..<7 { NSRect(x: picture.minX + CGFloat(stripe) * picture.width / 7, y: picture.minY, width: 9, height: picture.height).fill() }
+            NSColor.white.withAlphaComponent(0.8).setStroke()
+            for ring in 0..<4 {
+                let r = 24 + CGFloat(ring) * 22
+                let circle = NSBezierPath(ovalIn: NSRect(x: picture.midX - r, y: picture.midY - r, width: r * 2, height: r * 2))
+                circle.lineWidth = 7
+                circle.stroke()
+            }
+            for (index, colour) in [NSColor.systemPurple, .systemOrange, .systemTeal, .systemPink, .systemIndigo, .systemMint].enumerated() {
+                colour.setFill()
+                NSBezierPath(roundedRect: NSRect(x: w * 0.12 + CGFloat(index) * 74, y: h * 0.84, width: 56, height: 56), xRadius: 13, yRadius: 13).fill()
+            }
         }
     }
 

@@ -20,7 +20,7 @@ struct MenuItemIconPicker: View {
                 .font(.headline)
             HStack(spacing: 10) {
                 MenuItemIconImage(icon: shown, side: 20)
-                    .font(.system(size: 18))
+                    .hostFont(size: 18)
                     .frame(width: 32, height: 32)
                     .background(RoundedRectangle(cornerRadius: 6).fill(Color.secondary.opacity(0.12)))
                     .accessibilityHidden(true)
@@ -57,7 +57,7 @@ struct MenuItemIconPicker: View {
                             isPicking = false
                         } label: {
                             Image(systemName: symbol)
-                                .font(.system(size: 16))
+                                .hostFont(size: 16)
                                 .frame(width: 34, height: 34)
                                 .background(RoundedRectangle(cornerRadius: 6)
                                     .fill(symbol == icon ? Color.accentColor.opacity(0.25) : Color.clear))

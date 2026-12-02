@@ -122,7 +122,7 @@ struct PluginDataManagementView: View {
                 Phosphor(.magnifyingGlass, size: 14).foregroundStyle(HostStyle.Chrome.secondary)
                 TextField(localized("Search Plugins"), text: $model.search)
                     .textFieldStyle(.plain)
-                    .font(.system(size: 13))
+                    .hostFont(size: 13)
             }
             .padding(.horizontal, 12)
             .frame(height: 30)
@@ -130,10 +130,10 @@ struct PluginDataManagementView: View {
             .padding(.top, 14)
             .padding(.bottom, 6)
             if model.matching.isEmpty && model.isLoading {
-                Text(localized("Loading Plugins…")).font(.system(size: 12)).foregroundStyle(HostStyle.Chrome.secondary)
+                Text(localized("Loading Plugins…")).hostFont(size: 12).foregroundStyle(HostStyle.Chrome.secondary)
                     .padding(.vertical, 12)
             } else if model.matching.isEmpty {
-                Text(localized("No matching Plugins.")).font(.system(size: 12)).foregroundStyle(HostStyle.Chrome.secondary)
+                Text(localized("No matching Plugins.")).hostFont(size: 12).foregroundStyle(HostStyle.Chrome.secondary)
                     .padding(.vertical, 12)
             } else {
                 LazyVStack(alignment: .leading, spacing: 0) {
@@ -150,7 +150,7 @@ struct PluginDataManagementView: View {
             }
             SettingsRowDivider()
             Text(localized("Commands that need a denied Capability stay unavailable; their Menu Items are kept."))
-                .font(.system(size: 11.5))
+                .hostFont(size: 11.5)
                 .foregroundStyle(HostStyle.Chrome.tertiary)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 8)
@@ -188,13 +188,13 @@ struct PluginDataManagementView: View {
                         .frame(width: 32, height: 32)
                         .overlay {
                             MenuItemIconImage(icon: icon(for: entry), side: 24)
-                                .font(.system(size: 17))
+                                .hostFont(size: 17)
                                 .foregroundStyle(entry.status == .installed ? Color.accentColor : HostStyle.Chrome.secondary)
                         }
                         .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 0) {
-                        Text(entry.name).font(.system(size: 13, weight: .semibold)).foregroundStyle(HostStyle.Chrome.label)
-                        Text(status(entry)).font(.system(size: 11.5)).foregroundStyle(HostStyle.Chrome.secondary)
+                        Text(entry.name).hostFont(size: 13, weight: .semibold).foregroundStyle(HostStyle.Chrome.label)
+                        Text(status(entry)).hostFont(size: 11.5).foregroundStyle(HostStyle.Chrome.secondary)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     Phosphor(.caretRight, size: 12)
@@ -216,11 +216,11 @@ struct PluginDataManagementView: View {
                         }
                     }
                     HStack(spacing: 8) {
-                        Text(localized("Stored Data")).font(.system(size: 11.5)).foregroundStyle(HostStyle.Chrome.secondary)
+                        Text(localized("Stored Data")).hostFont(size: 11.5).foregroundStyle(HostStyle.Chrome.secondary)
                             .frame(maxWidth: .infinity, alignment: .leading)
                         Button(localized("Clear Plugin Data…")) { model.requestClear(entry) }
                             .buttonStyle(.plain)
-                            .font(.system(size: 12, weight: .semibold))
+                            .hostFont(size: 12, weight: .semibold)
                             .foregroundStyle(HostStyle.Chrome.refused)
                             .accessibilityLabel(localized("Clear Plugin Data: \(entry.name)"))
                     }
@@ -241,11 +241,12 @@ struct PluginDataManagementView: View {
         let granted = decision == .granted
         let optional = manifest.commands.contains { manifest.optionalCapabilities(forCommand: $0).contains(capability) }
         return HStack(spacing: 8) {
-            (Text(capability.localizedTitle).font(.system(size: 12.5, weight: .medium)).foregroundColor(HostStyle.Chrome.label)
-             + Text(optional ? " · " + localized("Optional") : "").font(.system(size: 12.5)).foregroundColor(HostStyle.Chrome.tertiary))
+            (Text(capability.localizedTitle).fontWeight(.medium).foregroundColor(HostStyle.Chrome.label)
+             + Text(optional ? " · " + localized("Optional") : "").foregroundColor(HostStyle.Chrome.tertiary))
+                .hostFont(size: 12.5)
                 .frame(maxWidth: .infinity, alignment: .leading)
             Text(decision == .notDetermined ? localized("Not reviewed") : decision.localizedTitle)
-                .font(.system(size: 11.5))
+                .hostFont(size: 11.5)
                 .foregroundStyle(granted ? HostStyle.dynamic(light: 0x12733A, dark: 0x5FD38A) : HostStyle.Chrome.tertiary)
             Button(granted ? localized("Revoke") : localized("Grant")) {
                 privacy.setCapabilityDecision(granted ? .denied : .granted, for: manifest.id,

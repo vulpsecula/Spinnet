@@ -35,6 +35,8 @@ struct MenuEditorView: View {
     @State private var marketplaceFilter: MarketplaceFilter = .all
     @State private var marketplaceSort: MarketplaceSort = .newest
     @State private var addsRepository = false
+    /// The Preset being dragged out of the Library.
+    @State private var draggedPresetID: String?
     @FocusState private var searchFocused: Bool
 
     enum Tab: Hashable { case library, marketplace }
@@ -66,13 +68,7 @@ struct MenuEditorView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(localized("Plugin Library"))
-                .font(.system(size: 21, weight: .bold))
-                .tracking(-0.3)
-                .foregroundStyle(HostStyle.Chrome.label)
-                .accessibilityAddTraits(.isHeader)
-                .padding(.top, 18)
-            tabs.padding(.top, 12)
+            tabs.padding(.top, 16)
             searchRow.padding(.top, 12)
             chips.padding(.top, 10)
             switch tab {
@@ -83,7 +79,7 @@ struct MenuEditorView: View {
         .padding(.horizontal, 16)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background {
-            // ⌘K reaches the search field from anywhere on the page.
+            // ⌘K still reaches the search field, without a hint on show.
             Button(localized("Search")) { searchFocused = true }
                 .keyboardShortcut("k", modifiers: .command)
                 .opacity(0)
@@ -91,13 +87,6 @@ struct MenuEditorView: View {
         }
         .sheet(isPresented: $addsRepository) {
             if let repositories { AddRepositorySheet(repositories: repositories) }
-        }
-        .sheet(item: Binding(
-            get: { repositories?.isPresented == false ? repositories?.pendingReview : nil },
-            set: { if $0 == nil { repositories?.cancelReview() } }
-        )) { installation in
-            PluginInstallSheet(installation: installation, onCancel: { repositories?.cancelReview() },
-                               onInstall: { repositories?.confirmReview() })
         }
         .onChange(of: tab) { _ in searchText = "" }
         .accessibilityElement(children: .contain)
@@ -122,7 +111,7 @@ struct MenuEditorView: View {
         let isSelected = tab == value
         return Button { withAnimation(HostMotion.settle.animation) { tab = value } } label: {
             Text(title)
-                .font(.system(size: 13, weight: isSelected ? .semibold : .medium))
+                .hostFont(size: 13, weight: isSelected ? .semibold : .medium)
                 .foregroundStyle(isSelected ? HostStyle.Chrome.label : HostStyle.Chrome.secondary)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background {
@@ -146,19 +135,12 @@ struct MenuEditorView: View {
                 TextField(tab == .library ? localized("Search Plugins, Presets and Commands…")
                           : localized("Search published Plugins…"), text: $searchText)
                     .textFieldStyle(.plain)
-                    .font(.system(size: 13))
+                    .hostFont(size: 13)
                     .focused($searchFocused)
                     .accessibilityLabel(tab == .library ? localized("Search Library") : localized("Search Marketplace"))
-                Text(verbatim: "⌘K") // Not localized: a key combination
-                    .font(.system(size: 10.5, weight: .semibold))
-                    .foregroundStyle(HostStyle.Chrome.tertiary)
-                    .padding(.horizontal, 5)
-                    .frame(height: 18)
-                    .background(RoundedRectangle(cornerRadius: 5, style: .continuous).fill(HostStyle.Chrome.well(0.07)))
-                    .accessibilityHidden(true)
             }
             .padding(.leading, 12)
-            .padding(.trailing, 7)
+            .padding(.trailing, 12)
             .frame(height: 32)
             .background(Capsule().fill(HostStyle.Chrome.glass(1))
                 .shadow(color: HostStyle.Chrome.shadow.opacity(0.08), radius: 2, y: 1)
@@ -175,8 +157,7 @@ struct MenuEditorView: View {
                 LibraryRefreshButton(updates: pluginUpdates)
             }
         case .marketplace:
-            CircleToolButton(icon: .arrowsClockwise, label: localized("Refresh Marketplace")) { repositories?.refresh() }
-                .disabled(repositories == nil || repositories?.isInstalling == true)
+            MarketplaceRefreshButton(repositories: repositories)
         }
     }
 
@@ -333,7 +314,7 @@ struct MenuEditorView: View {
                 .padding(.top, 10)
                 .padding(.bottom, 8)
             } }
-            footnote(placementMessage ?? localized("Drag a Plugin onto the Menu, or double-click it to fill the selected Slot."))
+            footnote(placementMessage ?? localized("Drag a Plugin onto the Menu."))
         }
     }
 
@@ -342,7 +323,7 @@ struct MenuEditorView: View {
         return Button { withAnimation(HostMotion.settle.animation) { libraryList = value } } label: {
             HStack(alignment: .top, spacing: 3) {
                 Text(title)
-                    .font(.system(size: 13, weight: isSelected ? .semibold : .medium))
+                    .hostFont(size: 13, weight: isSelected ? .semibold : .medium)
                     .foregroundStyle(isSelected ? HostStyle.Chrome.label : HostStyle.Chrome.secondary)
                 if dot {
                     Circle().fill(Color.accentColor).frame(width: 6, height: 6).offset(y: -1)
@@ -364,8 +345,8 @@ struct MenuEditorView: View {
     private func emptyState(title: String, detail: String) -> some View {
         VStack(spacing: 6) {
             Phosphor(.magnifyingGlass, size: 22).foregroundStyle(HostStyle.Chrome.tertiary)
-            Text(title).font(HostStyle.Font.bodyEmphasis)
-            Text(detail).font(.system(size: 11.5)).foregroundStyle(HostStyle.Chrome.secondary)
+            Text(title).hostFont(HostStyle.TextStyle.bodyEmphasis)
+            Text(detail).hostFont(size: 11.5).foregroundStyle(HostStyle.Chrome.secondary)
                 .multilineTextAlignment(.center)
         }
         .frame(maxWidth: .infinity)
@@ -374,7 +355,7 @@ struct MenuEditorView: View {
 
     private func footnote(_ text: String) -> some View {
         Text(text)
-            .font(.system(size: 11.5))
+            .hostFont(size: 11.5)
             .foregroundStyle(HostStyle.Chrome.secondary)
             .multilineTextAlignment(.center)
             .fixedSize(horizontal: false, vertical: true)
@@ -386,14 +367,24 @@ struct MenuEditorView: View {
     private func draggablePluginRow(_ preset: MenuItemPreset) -> some View {
         if preset.isAvailable {
             pluginRow(preset)
+                // The row stays behind, faint, while its Preset is dragged.
+                .opacity(draggedPresetID == preset.id ? 0.35 : 1)
                 .onDrag {
-                    Self.libraryPresetDragProvider(for: preset.id)
+                    // The ghost carries the Preset and says where it lands;
+                    // the system's drag image stays empty.
+                    if let window = NSApp.keyWindow {
+                        draggedPresetID = preset.id
+                        MenuDragGhost.begin(
+                            in: window,
+                            icon: MenuDragGhost.iconImage(MenuItemIcon(preset: preset), appearance: window.effectiveAppearance),
+                            title: preset.name, at: NSEvent.mouseLocation, followsPointer: true,
+                            onEnd: { draggedPresetID = nil })
+                    }
+                    return Self.libraryPresetDragProvider(for: preset.id)
                 } preview: {
-                    MenuItemIconImage(icon: MenuItemIcon(preset: preset), side: 26)
-                        .font(.system(size: 24))
-                        .foregroundStyle(Color.accentColor)
-                        .frame(width: 46, height: 46)
-                        .background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(.regularMaterial))
+                    // Next to nothing, but something: an empty preview could
+                    // fall back to a picture of the row.
+                    Color.white.opacity(0.01).frame(width: 2, height: 2)
                 }
         } else {
             pluginRow(preset)
@@ -440,10 +431,10 @@ struct MenuEditorView: View {
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 1) {
                 Text(plugin.libraryName)
-                    .font(.system(size: 13.5, weight: .semibold))
+                    .hostFont(size: 13.5, weight: .semibold)
                     .foregroundStyle(HostStyle.Chrome.label)
                 Text(plugin.reason)
-                    .font(.system(size: 12))
+                    .hostFont(size: 12)
                     .foregroundStyle(HostStyle.Chrome.refusedText)
                     .fixedSize(horizontal: false, vertical: true)
                 if let pluginUpdates {
@@ -486,11 +477,33 @@ private struct LibraryRefreshButton: View {
     @ObservedObject var updates: PluginUpdatesModel
 
     var body: some View {
-        CircleToolButton(icon: .arrowsClockwise, label: localized("Check All for Updates"), spins: updates.isCheckingAll) {
+        CircleToolButton(icon: .arrowClockwise, label: localized("Check All for Updates"), spins: updates.isCheckingAll) {
             updates.checkNow()
         }
         .disabled(updates.isCheckingAll || !updates.canCheckAll)
         .help(updates.canCheckAll ? localized("Check All for Updates") : localized("No installed Plugin declares an Update Source."))
+    }
+}
+
+/// Lists the Marketplace's repository again; turns while it lists.
+private struct MarketplaceRefreshButton: View {
+    let repositories: PluginRepositoryModel?
+
+    var body: some View {
+        if let repositories {
+            Observed(repositories: repositories)
+        }
+    }
+
+    private struct Observed: View {
+        @ObservedObject var repositories: PluginRepositoryModel
+
+        var body: some View {
+            CircleToolButton(icon: .arrowClockwise, label: localized("Refresh Marketplace"),
+                             spins: repositories.listing == .loading, action: repositories.refresh)
+                .disabled(repositories.isInstalling || repositories.listing == .loading)
+                .help(localized("Refresh Marketplace"))
+        }
     }
 }
 
@@ -520,14 +533,14 @@ private struct UpdatesList<Row: View>: View {
                          : presets.isEmpty ? localized("All Plugins are up to date")
                          : presets.count == 1 ? localized("1 Plugin update available")
                          : localized("\(presets.count) Plugin updates available"))
-                        .font(.system(size: 13, weight: .semibold))
+                        .hostFont(size: 13, weight: .semibold)
                         .foregroundStyle(HostStyle.Chrome.label)
                     if let failure = updates.runFailure {
-                        Text(failure).font(.system(size: 11.5)).foregroundStyle(.orange)
+                        Text(failure).hostFont(size: 11.5).foregroundStyle(.orange)
                             .fixedSize(horizontal: false, vertical: true)
                     } else if let last = updates.shownLastCheck {
                         Text(localized("Last checked \(last.formatted(.relative(presentation: .named).locale(HostLocalization.locale)))"))
-                            .font(.system(size: 11.5)).foregroundStyle(HostStyle.Chrome.secondary)
+                            .hostFont(size: 11.5).foregroundStyle(HostStyle.Chrome.secondary)
                     }
                 }
                 Spacer(minLength: 0)
@@ -553,22 +566,24 @@ private struct CircleToolButton: View {
     @State private var isHovered = false
     @Environment(\.isEnabled) private var isEnabled
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     var body: some View {
         Button(action: action) {
-            Group {
-                if spins {
-                    ProgressView().controlSize(.small)
-                } else {
-                    Phosphor(icon, size: size * 0.5)
-                        .foregroundStyle(HostStyle.Chrome.body)
-                }
+            // While it works the glyph turns, in the accent, rather than
+            // giving way to a spinner.
+            TimelineView(.animation(paused: !spins || reduceMotion)) { context in
+                Phosphor(icon, size: size * 0.5)
+                    .foregroundStyle(spins ? Color.accentColor : HostStyle.Chrome.body)
+                    .rotationEffect(.degrees(spins && !reduceMotion
+                        ? context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 1) * 360 : 0))
             }
             .frame(width: size, height: size)
             .background(Circle().fill(HostStyle.Chrome.glass(1))
                 .shadow(color: HostStyle.Chrome.shadow.opacity(isHovered && isEnabled ? 0.16 : 0.08), radius: 2, y: 1)
                 .overlay(Circle().strokeBorder(HostStyle.Chrome.line(0.06), lineWidth: 0.5)))
             .contentShape(Circle())
-            .opacity(isEnabled ? 1 : 0.45)
+            .opacity(isEnabled || spins ? 1 : 0.45)
         }
         .buttonStyle(.plain)
         .onHover { isHovered = $0 }
@@ -587,7 +602,7 @@ private struct FilterChip: View {
         Button(action: action) {
             HStack(spacing: 5) {
                 if let icon { Phosphor(icon, size: 14) }
-                Text(title).font(.system(size: 12.5, weight: .semibold)).lineLimit(1)
+                Text(title).hostFont(size: 12.5, weight: .semibold).lineLimit(1)
             }
             .foregroundStyle(isSelected ? Color.white : HostStyle.Chrome.body)
             .padding(.horizontal, 12)
@@ -621,18 +636,18 @@ private struct DiscoverCard: View {
                 HStack(spacing: 8) {
                     Phosphor(.sparkle, size: 19).foregroundStyle(Color.accentColor)
                     Text(localized("Discover More Plugins"))
-                        .font(.system(size: 15.5, weight: .bold))
+                        .hostFont(size: 15.5, weight: .bold)
                         .foregroundStyle(HostStyle.Chrome.label)
                 }
                 Text(localized("Extend Spinnet with community Plugins."))
-                    .font(.system(size: 12))
+                    .hostFont(size: 12)
                     .foregroundStyle(HostStyle.Chrome.secondary)
                 Button(action: browse) {
                     HStack(spacing: 5) {
                         Text(localized("Browse Marketplace"))
                         Phosphor(.arrowRight, size: 12)
                     }
-                    .font(.system(size: 12.5, weight: .semibold))
+                    .hostFont(size: 12.5, weight: .semibold)
                     .foregroundStyle(Color.accentColor)
                     .padding(.horizontal, 14)
                     .frame(height: 28)
@@ -780,7 +795,7 @@ private struct MarketplaceList: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 8) {
                 Text(localized("All Plugins (\(plugins.count))"))
-                    .font(.system(size: 13, weight: .semibold))
+                    .hostFont(size: 13, weight: .semibold)
                     .foregroundStyle(HostStyle.Chrome.label)
                     .padding(.horizontal, 4)
                     .padding(.bottom, 9)
@@ -797,7 +812,7 @@ private struct MarketplaceList: View {
                         Text(sort == .newest ? localized("Sort by: Newest") : localized("Sort by: Name"))
                         Phosphor(.caretDown, size: 10)
                     }
-                    .font(.system(size: 12, weight: .medium))
+                    .hostFont(size: 12, weight: .medium)
                     .foregroundStyle(HostStyle.Chrome.body)
                     .padding(.horizontal, 11)
                     .frame(height: 26)
@@ -819,12 +834,24 @@ private struct MarketplaceList: View {
                     .padding(.bottom, 8)
             } }
             Text(localized("From \(repositories.selectedSource.github)"))
-                .font(.system(size: 11.5))
+                .hostFont(size: 11.5)
                 .foregroundStyle(HostStyle.Chrome.secondary)
                 .frame(maxWidth: .infinity)
                 .padding(EdgeInsets(top: 6, leading: 8, bottom: 14, trailing: 8))
         }
-        .onAppear { if repositories.listing == .idle { repositories.refresh() } }
+        // Shown, Marketplace lists the repository's releases; the model
+        // ignores requests while it is not open.
+        .onAppear {
+            if !repositories.isPresented { repositories.open() }
+            else if repositories.listing == .idle { repositories.refresh() }
+        }
+        .sheet(item: Binding(
+            get: { repositories.pendingReview },
+            set: { if $0 == nil { repositories.cancelReview() } }
+        )) { installation in
+            PluginInstallSheet(installation: installation, onCancel: repositories.cancelReview,
+                               onInstall: repositories.confirmReview)
+        }
     }
 
     private var plugins: [PublishedPlugin] {
@@ -849,13 +876,13 @@ private struct MarketplaceList: View {
         case .idle, .loading:
             HStack(spacing: 8) {
                 ProgressView().controlSize(.small)
-                Text(localized("Loading Plugins…")).font(.system(size: 12.5)).foregroundStyle(HostStyle.Chrome.secondary)
+                Text(localized("Loading Plugins…")).hostFont(size: 12.5).foregroundStyle(HostStyle.Chrome.secondary)
             }
             .frame(maxWidth: .infinity)
             .padding(.vertical, 24)
         case .failed(let message):
             VStack(spacing: 8) {
-                Text(message).font(.system(size: 12)).foregroundStyle(.orange).multilineTextAlignment(.center)
+                Text(message).hostFont(size: 12).foregroundStyle(.orange).multilineTextAlignment(.center)
                 Button(localized("Retry"), action: repositories.refresh)
                     .buttonStyle(PanelPillButtonStyle(prominent: false))
             }
@@ -864,13 +891,13 @@ private struct MarketplaceList: View {
         case .loaded(let listing):
             if listing.isTruncated {
                 Text(localized("Showing the first 1,000 releases; more may exist."))
-                    .font(.system(size: 11.5)).foregroundStyle(.orange)
+                    .hostFont(size: 11.5).foregroundStyle(.orange)
             }
             let plugins = self.plugins
             if plugins.isEmpty {
                 Text(search.isEmpty && filter == .all ? localized("No published Plugins found in this repository.")
                      : localized("No matching Plugins."))
-                    .font(.system(size: 12.5))
+                    .hostFont(size: 12.5)
                     .foregroundStyle(HostStyle.Chrome.secondary)
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 24)
@@ -901,20 +928,20 @@ private struct MarketplaceRow: View {
             VStack(alignment: .leading, spacing: 1) {
                 HStack(spacing: 6) {
                     Text(plugin.releaseTitle)
-                        .font(.system(size: 13.5, weight: .semibold))
+                        .hostFont(size: 13.5, weight: .semibold)
                         .foregroundStyle(HostStyle.Chrome.label)
                         .lineLimit(1)
                     Text(plugin.version)
-                        .font(.system(size: 12, weight: .medium))
+                        .hostFont(size: 12, weight: .medium)
                         .foregroundStyle(HostStyle.Chrome.tertiary)
                 }
                 Text(plugin.id.rawValue)
-                    .font(.system(size: 12))
+                    .hostFont(size: 12)
                     .foregroundStyle(HostStyle.Chrome.secondary)
                     .lineLimit(1)
                     .truncationMode(.middle)
                 if case .failed(let message) = state {
-                    Text(message).font(.system(size: 11.5)).foregroundStyle(.orange)
+                    Text(message).hostFont(size: 11.5).foregroundStyle(.orange)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -925,13 +952,13 @@ private struct MarketplaceRow: View {
                     Phosphor(.checkCircle, size: 14)
                     Text(localized("Installed"))
                 }
-                .font(.system(size: 12, weight: .semibold))
+                .hostFont(size: 12, weight: .semibold)
                 .foregroundStyle(Color(hex: 0x1E9E4A))
             case .downloading:
                 ProgressView().controlSize(.small)
                     .accessibilityLabel(localized("Installing \(plugin.releaseTitle)"))
             case .awaitingReview:
-                Text(localized("Waiting for review")).font(.system(size: 12)).foregroundStyle(HostStyle.Chrome.secondary)
+                Text(localized("Waiting for review")).hostFont(size: 12).foregroundStyle(HostStyle.Chrome.secondary)
             case .available, .failed:
                 Button(action: install) {
                     HStack(spacing: 5) {
@@ -955,8 +982,7 @@ private struct MarketplaceRow: View {
 
 /// An installed Plugin in the Library, as the Plugin Library design draws
 /// it: its icon, name and version, where its Menu Items are, Configure and
-/// Remove. Dragged onto the Menu it places its Preset; a double-click fills
-/// the selected Slot.
+/// Remove. Dragged onto the Menu it places its Preset.
 private struct PluginLibraryRow: View {
     let preset: MenuItemPreset
     let version: String
@@ -975,20 +1001,20 @@ private struct PluginLibraryRow: View {
         let warning = (status == .failed || status == .refused) ? updates?.message(for: preset.pluginID) : nil
         HStack(spacing: 12) {
             MenuItemIconImage(icon: MenuItemIcon(preset: preset), side: 28)
-                .font(.system(size: 22))
+                .hostFont(size: 22)
                 .foregroundStyle(Color.accentColor)
                 .frame(width: 30, height: 30)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 1) {
                 HStack(spacing: 6) {
                     Text(preset.name)
-                        .font(.system(size: 13.5, weight: .semibold))
+                        .hostFont(size: 13.5, weight: .semibold)
                         .foregroundStyle(HostStyle.Chrome.label)
                         .lineLimit(1)
                     versionText
                     if preset.isAvailable, preset.readiness != .readyToUse {
                         Text(localized("Setup"))
-                            .font(.system(size: 10.5, weight: .semibold))
+                            .hostFont(size: 10.5, weight: .semibold)
                             .foregroundStyle(HostStyle.dynamic(light: 0x9A4A00, dark: 0xFFB45C))
                             .padding(.horizontal, 6)
                             .frame(height: 17)
@@ -996,7 +1022,7 @@ private struct PluginLibraryRow: View {
                     }
                 }
                 Text(warning ?? place)
-                    .font(.system(size: 12))
+                    .hostFont(size: 12)
                     .foregroundStyle(warning == nil ? HostStyle.Chrome.secondary : Color.orange)
                     .lineLimit(1)
                     .truncationMode(.middle)
@@ -1028,8 +1054,6 @@ private struct PluginLibraryRow: View {
         .opacity(preset.isAvailable ? 1 : 0.45)
         .contentShape(Rectangle())
         .onHover { isHovered = $0 }
-        // A double-click fills the selected Slot (#146).
-        .onTapGesture(count: 2, perform: onFill)
         .help(preset.localizedUnavailableReason ?? help)
         .contextMenu {
             if canFillSelectedSlot {
@@ -1050,11 +1074,11 @@ private struct PluginLibraryRow: View {
     }
 
     private var versionText: some View {
-        let base = Text(version).font(.system(size: 12, weight: .medium)).foregroundColor(HostStyle.Chrome.tertiary)
+        let base = Text(version).fontWeight(.medium).foregroundColor(HostStyle.Chrome.tertiary)
         guard let updates, updates.status(for: preset.pluginID) == .available,
-              let next = updates.availableVersion(for: preset.pluginID) else { return base.lineLimit(1) }
-        return (base + Text(" → ").font(.system(size: 12, weight: .medium)).foregroundColor(HostStyle.Chrome.tertiary)
-            + Text(next).font(.system(size: 12, weight: .semibold)).foregroundColor(.accentColor)).lineLimit(1)
+              let next = updates.availableVersion(for: preset.pluginID) else { return base.lineLimit(1).hostFont(size: 12) }
+        return (base + Text(" → ").fontWeight(.medium).foregroundColor(HostStyle.Chrome.tertiary)
+            + Text(next).fontWeight(.semibold).foregroundColor(.accentColor)).lineLimit(1).hostFont(size: 12)
     }
 }
 
@@ -1064,7 +1088,7 @@ struct PanelOutlineButtonStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.system(size: 12, weight: .semibold))
+            .hostFont(size: 12, weight: .semibold)
             .foregroundStyle(HostStyle.Chrome.label)
             .lineLimit(1)
             .padding(.horizontal, 11)
@@ -1107,7 +1131,7 @@ struct PanelPillButtonStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.system(size: height < 24 ? 11.5 : 12, weight: .semibold))
+            .hostFont(size: height < 24 ? 11.5 : 12, weight: .semibold)
             .lineLimit(1)
             .foregroundStyle(prominent ? Color.white : HostStyle.Chrome.label)
             .padding(.horizontal, height < 24 ? 10 : 12)
@@ -1131,7 +1155,7 @@ struct PanelPillButtonStyle: ButtonStyle {
 extension View {
     /// A Plugins panel section label: 11-point uppercase, tracked.
     func panelSectionLabel(color: Color = HostStyle.Chrome.tertiary) -> some View {
-        self.font(.system(size: 11, weight: .semibold))
+        self.hostFont(size: 11, weight: .semibold)
             .tracking(0.66)
             .textCase(.uppercase)
             .foregroundStyle(color)

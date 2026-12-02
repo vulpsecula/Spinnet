@@ -44,15 +44,25 @@ struct SettingsTriggerStatusBar: View {
     var body: some View {
         Group {
             if state == .off {
-                HStack(spacing: 8) {
-                    Circle().fill(Color.secondary.opacity(0.6)).frame(width: 7, height: 7)
-                    Text(localized("Spinnet is off")).font(HostStyle.Font.secondary.weight(.semibold))
-                    Spacer(minLength: 0)
-                    Button(localized("Turn On")) { trigger.isEnabled = true }
-                        .controlSize(.small)
-                        .accessibilityLabel(localized("Spinnet is off. Turn it on"))
+                HStack(spacing: 0) {
+                    Circle()
+                        .fill(HostStyle.Chrome.tertiary)
+                        .frame(width: 7, height: 7)
+                        .background(Circle().fill(HostStyle.Chrome.tertiary.opacity(0.18)).frame(width: 13, height: 13))
+                        .padding(.trailing, 9)
+                    Text(localized("Spinnet is off"))
+                        .hostFont(size: 12, weight: .semibold)
+                        .foregroundStyle(HostStyle.Chrome.secondary)
+                        .lineLimit(1)
+                    Spacer(minLength: 6)
+                    Button(localized("Turn On")) {
+                        withAnimation(HostMotion.settle.animation) { trigger.isEnabled = true }
+                    }
+                    .buttonStyle(GlassAccentPillStyle())
+                    .accessibilityLabel(localized("Spinnet is off. Turn it on"))
                 }
-                .padding(.horizontal, 14)
+                .padding(.leading, 14)
+                .padding(.trailing, 10)
             } else {
                 Button { isPanelOpen.toggle() } label: {
                     HStack(spacing: 2) {
@@ -114,5 +124,41 @@ struct TrackpadFingersGlyph: View {
                              with: .foreground)
             }
         }
+    }
+}
+
+/// A small pill in the master switch's glass: the accent faintly through
+/// glass, a thin gloss along the top and the accent's own text.
+struct GlassAccentPillStyle: ButtonStyle {
+    @Environment(\.colorScheme) private var colorScheme
+
+    func makeBody(configuration: Configuration) -> some View {
+        let accent = Color.accentColor
+        let dark = colorScheme == .dark
+        return configuration.label
+            .hostFont(size: 12, weight: .semibold)
+            .foregroundStyle(accent)
+            .lineLimit(1)
+            .padding(.horizontal, 12)
+            .frame(height: 24)
+            .background {
+                Capsule()
+                    .fill(LinearGradient(colors: [accent.opacity(configuration.isPressed ? 0.2 : 0.12),
+                                                  accent.opacity(configuration.isPressed ? 0.32 : 0.24)],
+                                         startPoint: .top, endPoint: .bottom))
+                    .overlay(alignment: .top) {
+                        Capsule()
+                            .fill(LinearGradient(colors: [Color.white.opacity(dark ? 0.12 : 0.9), Color.white.opacity(0)],
+                                                 startPoint: .top, endPoint: .bottom))
+                            .frame(height: 8)
+                            .padding(.horizontal, 6)
+                            .padding(.top, 0.5)
+                            .opacity(0.55)
+                    }
+                    .overlay(Capsule().strokeBorder(accent.opacity(0.35), lineWidth: 0.5))
+                    .shadow(color: accent.opacity(0.2), radius: 5, y: 2)
+            }
+            .scaleEffect(configuration.isPressed && !HostStyle.reduceMotion ? 0.96 : 1)
+            .animation(HostMotion.raise.animation, value: configuration.isPressed)
     }
 }

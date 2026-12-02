@@ -250,24 +250,23 @@ final class MenuAppearanceRenderingTests: XCTestCase {
     }
 
     func testMenuSizeSupportsContinuousPercentagesAndThreeSnapPoints() {
-        XCTAssertEqual(MenuAppearanceConfiguration.Size.small.percentage, 75)
+        XCTAssertEqual(MenuAppearanceConfiguration.Size.small.percentage, 50)
         XCTAssertEqual(MenuAppearanceConfiguration.Size.medium.percentage, 100)
-        XCTAssertEqual(MenuAppearanceConfiguration.Size.large.percentage, 125)
-        XCTAssertEqual(MenuAppearanceConfiguration.menuSizeSnapPoints, [75, 100, 125])
-        // Medium sits at the centre of 50–150%, Small and Large a quarter
-        // either side.
+        XCTAssertEqual(MenuAppearanceConfiguration.Size.large.percentage, 150)
+        XCTAssertEqual(MenuAppearanceConfiguration.menuSizeSnapPoints, [50, 100, 150])
+        // Medium sits at the centre of 50–150%, Small and Large at its ends.
         for (index, point) in MenuAppearanceConfiguration.menuSizeSnapPoints.enumerated() {
             XCTAssertEqual(
                 (point - MenuAppearanceConfiguration.menuSizeMinimumPercentage)
                     / (MenuAppearanceConfiguration.menuSizeMaximumPercentage
                         - MenuAppearanceConfiguration.menuSizeMinimumPercentage),
-                Double(index + 1) / 4,
+                Double(index) / 2,
                 accuracy: 0.001
             )
         }
         // Medium draws the 142-point geometry at 1.5 times: 213 points.
         XCTAssertEqual(MenuAppearanceConfiguration().layout(slotCount: 8).outerRadius, 213, accuracy: 0.001)
-        XCTAssertEqual(MenuAppearanceConfiguration(menuSize: "Small").layout(slotCount: 8).outerRadius, 159.75, accuracy: 0.001)
+        XCTAssertEqual(MenuAppearanceConfiguration(menuSize: "Small").layout(slotCount: 8).outerRadius, 106.5, accuracy: 0.001)
 
         let custom = MenuAppearanceConfiguration(menuSize: "110")
         XCTAssertEqual(custom.menuSize, "110")
@@ -279,10 +278,10 @@ final class MenuAppearanceRenderingTests: XCTestCase {
         XCTAssertEqual(MenuAppearanceConfiguration.exactMenuSizeValue(forPercentage: 100.4), "100.4")
         XCTAssertEqual(MenuAppearanceConfiguration.exactMenuSizeValue(forPercentage: 100), "100")
 
-        XCTAssertEqual(MenuAppearanceConfiguration(menuSize: "20").menuSize, "50")
-        XCTAssertEqual(MenuAppearanceConfiguration(menuSize: "999").menuSize, "150")
+        XCTAssertEqual(MenuAppearanceConfiguration(menuSize: "20").menuSize, "Small")
+        XCTAssertEqual(MenuAppearanceConfiguration(menuSize: "999").menuSize, "Large")
         XCTAssertEqual(MenuAppearanceConfiguration.snappedMenuSizePercentage(97), 100, accuracy: 0.001)
-        XCTAssertEqual(MenuAppearanceConfiguration.snappedMenuSizePercentage(128), 125, accuracy: 0.001)
+        XCTAssertEqual(MenuAppearanceConfiguration.snappedMenuSizePercentage(147), 150, accuracy: 0.001)
         XCTAssertEqual(MenuAppearanceConfiguration.snappedMenuSizePercentage(140), 140, accuracy: 0.001)
     }
 
@@ -300,8 +299,13 @@ final class MenuAppearanceRenderingTests: XCTestCase {
         let named = "spinnet.menu-size-migration.\(UUID().uuidString)"
         let namedDefaults = try XCTUnwrap(UserDefaults(suiteName: named))
         defer { namedDefaults.removePersistentDomain(forName: named) }
+        // Large was 125% until Small and Large moved to the range's ends; it
+        // keeps that size.
         namedDefaults.set("Large", forKey: MenuAppearanceConfiguration.menuSizeDefaultsKey)
-        XCTAssertEqual(MenuAppearanceConfiguration(defaults: namedDefaults).menuSize, "Large")
+        XCTAssertEqual(MenuAppearanceConfiguration(defaults: namedDefaults).menuSize, "125")
+        namedDefaults.set("Large", forKey: MenuAppearanceConfiguration.menuSizeDefaultsKey)
+        XCTAssertEqual(MenuAppearanceConfiguration(defaults: namedDefaults).menuSize, "Large",
+                       "A Large chosen after the move is the new Large")
 
         let small = "spinnet.menu-size-migration.\(UUID().uuidString)"
         let smallDefaults = try XCTUnwrap(UserDefaults(suiteName: small))
@@ -313,12 +317,12 @@ final class MenuAppearanceRenderingTests: XCTestCase {
 
     func testMenuSizeSliderSnapsDuringDragAndAlignsLabelsToTheNativeThumbTravel() throws {
         XCTAssertEqual(
-            MenuAppearanceConfiguration.interactiveMenuSizeValue(forPercentage: 73),
+            MenuAppearanceConfiguration.interactiveMenuSizeValue(forPercentage: 53),
             "Small"
         )
         XCTAssertEqual(
-            MenuAppearanceConfiguration.interactiveMenuSizeValue(forPercentage: 79),
-            "Small"
+            MenuAppearanceConfiguration.interactiveMenuSizeValue(forPercentage: 146),
+            "Large"
         )
         XCTAssertEqual(
             MenuAppearanceConfiguration.interactiveMenuSizeValue(forPercentage: 81),
@@ -378,7 +382,7 @@ final class MenuAppearanceRenderingTests: XCTestCase {
         XCTAssertEqual(slider.nativeThumbTravel.upperBound, expectedMaximum, accuracy: 0.001)
         for (index, _) in MenuAppearanceConfiguration.Size.allCases.enumerated() {
             let expected = expectedMinimum
-                + (expectedMaximum - expectedMinimum) * CGFloat(index + 1) / 4
+                + (expectedMaximum - expectedMinimum) * CGFloat(index) / 2
             XCTAssertEqual(
                 slider.snapPointXPositions[index],
                 expected,

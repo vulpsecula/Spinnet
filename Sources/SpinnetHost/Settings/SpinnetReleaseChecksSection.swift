@@ -30,12 +30,12 @@ struct SpinnetReleaseChecksSection: View {
                 statusGlyph.frame(width: 18)
                 VStack(alignment: .leading, spacing: 0) {
                     Text(releases.summary)
-                        .font(.system(size: 12.5, weight: .semibold))
+                        .hostFont(size: 12.5, weight: .semibold)
                         .foregroundStyle(HostStyle.Chrome.label)
                         .fixedSize(horizontal: false, vertical: true)
                     if let failure = releases.shownFailure, !releases.isChecking {
                         Text(failure)
-                            .font(.system(size: 11.5))
+                            .hostFont(size: 11.5)
                             .foregroundStyle(.orange)
                             .fixedSize(horizontal: false, vertical: true)
                             .accessibilityLabel(failure)

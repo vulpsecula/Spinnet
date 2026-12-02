@@ -46,6 +46,18 @@ enum HostStyle {
         static let sheetTitle = SwiftUI.Font.system(size: 17, weight: .semibold)
     }
 
+    /// The same type, for Settings, where Text Size scales it
+    /// (`hostFont(_:)`).
+    enum TextStyle {
+        static let windowTitle = HostTextStyle(size: 14, weight: .semibold)
+        static let body = HostTextStyle(size: 13)
+        static let bodyEmphasis = HostTextStyle(size: 13, weight: .semibold)
+        static let secondary = HostTextStyle(size: 12)
+        static let sectionLabel = HostTextStyle(size: 11, weight: .semibold)
+        static let mono = HostTextStyle(size: 12, design: .monospaced)
+        static let sheetTitle = HostTextStyle(size: 17, weight: .semibold)
+    }
+
     // MARK: Colour
 
     /// Spinnet has one accent: the macOS accent colour. It tints template
@@ -65,7 +77,15 @@ enum HostStyle {
 
     // MARK: Accessibility settings
 
-    static var reduceMotion: Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
+    /// The system's Reduce Motion, or Spinnet's own on the Appearance page.
+    static var reduceMotion: Bool {
+        NSWorkspace.shared.accessibilityDisplayShouldReduceMotion || UserDefaults.standard.bool(forKey: reduceMotionDefaultsKey)
+    }
+    /// Spinnet's own Reduce Motion, for whoever wants Spinnet still without
+    /// changing macOS.
+    static let reduceMotionDefaultsKey = "appearance.reduce-motion" // Not localized: a saved key
+    /// Posted when Spinnet's own Reduce Motion is turned on or off.
+    static let reduceMotionDidChange = Notification.Name("SpinnetReduceMotionDidChange") // Not localized: a notification name
     static var reduceTransparency: Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency }
     static var increaseContrast: Bool { NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast }
 
@@ -481,7 +501,7 @@ struct HostTitleBar: View {
         VStack(spacing: 0) {
             ZStack {
                 Text(title)
-                    .font(HostStyle.Font.windowTitle)
+                    .hostFont(HostStyle.TextStyle.windowTitle)
                     .lineLimit(1)
                     .truncationMode(.middle)
                     .padding(.horizontal, HostStyle.titleBarInset + HostStyle.titleBarButton + HostStyle.Space.s)
@@ -503,7 +523,7 @@ struct HostTitleBar: View {
             .frame(height: HostStyle.titleBarHeight)
             if let subtitle, !subtitle.isEmpty {
                 Text(subtitle)
-                    .font(HostStyle.Font.secondary)
+                    .hostFont(HostStyle.TextStyle.secondary)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
                     .padding(.horizontal, HostStyle.Space.l)
@@ -554,7 +574,7 @@ struct HostCapsuleButtonStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.system(size: 13, weight: role == .quiet ? .medium : .semibold))
+            .hostFont(size: 13, weight: role == .quiet ? .medium : .semibold)
             .lineLimit(1)
             .foregroundStyle(role == .quiet ? AnyShapeStyle(Color.primary) : AnyShapeStyle(Color.white))
             .padding(.horizontal, 14)
@@ -590,12 +610,12 @@ struct HostToastChip: View {
         HStack(spacing: HostStyle.Space.s) {
             if let systemImage {
                 Image(systemName: systemImage)
-                    .font(.system(size: 14, weight: .semibold))
+                    .hostFont(size: 14, weight: .semibold)
                     .foregroundStyle(dark ? Color(red: 0.07, green: 0.45, blue: 0.23) : Color(red: 0.49, green: 0.89, blue: 0.63))
                     .accessibilityHidden(true)
             }
             Text(text)
-                .font(.system(size: 13, weight: .medium))
+                .hostFont(size: 13, weight: .medium)
                 .lineLimit(1)
                 .foregroundStyle(dark ? Color(red: 0.06, green: 0.07, blue: 0.12) : .white)
         }
@@ -625,7 +645,7 @@ extension View {
 
     /// The small caps label above a group.
     func hostSectionLabel() -> some View {
-        self.font(HostStyle.Font.sectionLabel)
+        self.hostFont(HostStyle.TextStyle.sectionLabel)
             .textCase(.uppercase)
             .foregroundStyle(.secondary)
     }

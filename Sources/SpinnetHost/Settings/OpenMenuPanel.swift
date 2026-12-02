@@ -24,8 +24,9 @@ struct OpenMenuPanel: View {
     @State private var pendingModifiers: UInt32 = 0
     @State private var showsKeyboardHoldSlider = false
     @State private var isPointerInside = false
-    /// The modifiers held while either half of the shortcut records.
+    /// The modifiers held while the shortcut records.
     @State private var liveModifiers: UInt32?
+    @State private var isRecordingShortcut = false
     @State private var leaveCheck: DispatchWorkItem?
 
     init(trigger: MenuTriggerModel, privacy: PrivacyPermissionsModel,
@@ -51,15 +52,15 @@ struct OpenMenuPanel: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Text(localized("Open Menu"))
-                    .font(.system(size: 13, weight: .semibold))
+                    .hostFont(size: 13, weight: .semibold)
                     .foregroundStyle(HostStyle.Chrome.label)
                 Text(localized("Point at a trigger to set it up"))
-                    .font(.system(size: 11))
+                    .hostFont(size: 11)
                     .foregroundStyle(HostStyle.Chrome.tertiary)
                     .lineLimit(1)
                 Spacer(minLength: 0)
                 Text(localized("Auto-saved"))
-                    .font(.system(size: 11))
+                    .hostFont(size: 11)
                     .foregroundStyle(HostStyle.Chrome.tertiary)
             }
             .padding(.horizontal, 2)
@@ -111,7 +112,7 @@ struct OpenMenuPanel: View {
         DispatchQueue.main.asyncAfter(deadline: .now() + Self.leaveDelay, execute: work)
     }
 
-    static let leaveDelay: TimeInterval = 0.45
+    static let leaveDelay: TimeInterval = 0.12
 
     private var gesture: OpenMenuGesture {
         OpenMenuGesture(mouseButton: trigger.mouseButton, mouseClickDrag: trigger.mouseClickDragEnabled,
@@ -141,7 +142,7 @@ struct OpenMenuPanel: View {
                 OpenMenuGestureDrawing(kind: column, gesture: gesture, isOpen: isOpen)
                     .frame(width: Self.inner, height: 108)
                 Text(title)
-                    .font(.system(size: 14, weight: .bold))
+                    .hostFont(size: 14, weight: .bold)
                     .tracking(-0.14)
                     .foregroundStyle(HostStyle.Chrome.label)
                     .frame(height: 18)
@@ -213,11 +214,11 @@ struct OpenMenuPanel: View {
     }
 
     private func rowTitle(_ title: String) -> some View {
-        Text(title).font(.system(size: 12.5, weight: .semibold)).foregroundStyle(HostStyle.Chrome.label)
+        Text(title).hostFont(size: 12.5, weight: .semibold).foregroundStyle(HostStyle.Chrome.label)
     }
 
     private func rowNote(_ text: String) -> some View {
-        Text(text).font(.system(size: 11)).foregroundStyle(HostStyle.Chrome.secondary)
+        Text(text).hostFont(size: 11).foregroundStyle(HostStyle.Chrome.secondary)
             .fixedSize(horizontal: false, vertical: true)
     }
 
@@ -273,28 +274,22 @@ struct OpenMenuPanel: View {
     @ViewBuilder private var keyboardRows: some View {
         VStack(alignment: .leading, spacing: 0) {
             panelRow(0) {
-                // The shortcut in two parts: the four modifier keys, each
-                // pressed in or out, then the key itself, recorded on its own.
+                // One field for the whole shortcut: the four modifier keys
+                // and the key. It takes the keyboard as soon as the column
+                // opens; a click on a modifier turns that one on or off.
                 HStack(spacing: 6) {
-                    ModifierKeysField(
+                    ShortcutField(
                         modifiers: liveModifiers ?? shortcutModifiers,
+                        keyLabel: shortcutKey?.label,
+                        isActive: open == .keyboard,
                         onToggle: { setShortcut(modifiers: shortcutModifiers ^ $0, key: shortcutKey) },
                         onModifiers: { setShortcut(modifiers: $0, key: shortcutKey) },
                         onLiveModifiers: { liveModifiers = $0 },
+                        onRecordingChanged: { recording in DispatchQueue.main.async { isRecordingShortcut = recording } },
                         onKey: { code, label, held in
                             setShortcut(modifiers: held != 0 ? held : shortcutModifiers, key: (code, label))
                         }
                     )
-                    .frame(width: ModifierCaptureView.width, height: 32)
-                    Text(verbatim: "+") // Not localized: joins the modifiers to the key
-                        .font(.system(size: 12, weight: .medium))
-                        .foregroundStyle(HostStyle.Chrome.tertiary)
-                        .padding(.horizontal, 1)
-                    KeyCaptureField(label: shortcutKey?.label,
-                                    onModifiers: { setShortcut(modifiers: $0, key: shortcutKey) },
-                                    onLiveModifiers: { liveModifiers = $0 }) { code, label, held in
-                        setShortcut(modifiers: held != 0 ? held : shortcutModifiers, key: (code, label))
-                    }
                     .frame(height: 32)
                     Button { setShortcut(modifiers: 0, key: nil) } label: {
                         Phosphor(.xCircle, size: 15)
@@ -320,7 +315,7 @@ struct OpenMenuPanel: View {
                         Spacer(minLength: 0)
                         Button(localized("None")) { showsKeyboardHoldSlider = true }
                             .buttonStyle(.plain)
-                            .font(.system(size: 12, weight: .semibold))
+                            .hostFont(size: 12, weight: .semibold)
                             .foregroundStyle(HostStyle.Chrome.secondary)
                             .help(localized("Hold the shortcut before the Menu opens"))
                     }
@@ -329,11 +324,14 @@ struct OpenMenuPanel: View {
             }
             panelRow(2) {
                 HStack(alignment: .top, spacing: 8) {
-                    Phosphor(.info, size: 14)
-                        .foregroundStyle(pendingKey != nil || (pendingModifiers != 0 && trigger.keyboardShortcut == nil)
+                    Phosphor(isRecordingShortcut ? .keyboard : .info, size: 14)
+                        .foregroundStyle(isRecordingShortcut ? Color.accentColor
+                                         : pendingKey != nil || (pendingModifiers != 0 && trigger.keyboardShortcut == nil)
                                          ? Color.orange : HostStyle.Chrome.tertiary)
                         .padding(.top, 1)
-                    rowNote(pendingKey != nil && pendingModifiers == 0
+                    rowNote(isRecordingShortcut
+                            ? localized("Hold any of ⌃ ⌥ ⇧ ⌘ and press a key. Esc stops.")
+                            : pendingKey != nil && pendingModifiers == 0
                             ? localized("Choose at least one of ⌃ ⌥ ⇧ ⌘ to finish the shortcut.")
                             : localized("Use at least one of ⌃ ⌥ ⇧ ⌘. The keyboard works without Accessibility."))
                 }
@@ -377,7 +375,7 @@ struct OpenMenuPanel: View {
     private func warning(_ text: String) -> some View {
         HStack(alignment: .top, spacing: 6) {
             Phosphor(.warning, size: 13).padding(.top, 1)
-            Text(text).font(.system(size: 11)).fixedSize(horizontal: false, vertical: true)
+            Text(text).hostFont(size: 11).fixedSize(horizontal: false, vertical: true)
         }
         .foregroundStyle(.orange)
         .padding(.top, 6)
@@ -402,7 +400,7 @@ struct OpenMenuPanel: View {
                 rowTitle(title)
                 Spacer()
                 Text(value.wrappedValue <= 0 ? localized("None") : localized("\(Int((value.wrappedValue * 1000).rounded())) ms"))
-                    .font(.system(size: 11.5, weight: .semibold).monospacedDigit())
+                    .hostFont(size: 11.5, weight: .semibold, monospacedDigit: true)
                     .foregroundStyle(Color.accentColor)
             }
             HostCapsuleSlider(value: value, range: range, step: MenuOpeningDelayRow.step)
@@ -421,14 +419,14 @@ struct OpenMenuPanel: View {
                 Phosphor(.checkCircle, size: 14).foregroundStyle(Color(hex: 0x1E9E4A))
                 (Text(localized("Accessibility granted")).foregroundColor(HostStyle.dynamic(light: 0x12733A, dark: 0x5FD38A))
                  + Text(" · " + localized("needed by the mouse and the trackpad")).foregroundColor(HostStyle.Chrome.tertiary))
-                    .font(.system(size: 11.5))
+                    .hostFont(size: 11.5)
                     .lineLimit(1)
             }
         } else {
             HStack(spacing: 8) {
                 Phosphor(.warning, size: 13).foregroundStyle(.orange)
                 Text(localized("Accessibility enables mouse and trackpad triggers and protected keyboard recording"))
-                    .font(.system(size: 11.5)).foregroundStyle(HostStyle.Chrome.label)
+                    .hostFont(size: 11.5).foregroundStyle(HostStyle.Chrome.label)
                     .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 4)
                 Button(localized("Enable…"), action: openAccessibilitySettings)
@@ -453,6 +451,7 @@ class ShortcutPartCaptureView: NSView {
     private var peakModifiers: UInt32 = 0
     /// A key pressed while recording, with the modifiers held with it.
     var onKey: ((UInt16, String, UInt32) -> Void)?
+    var onRecordingChanged: ((Bool) -> Void)?
     private(set) var isRecording = false {
         didSet {
             guard oldValue != isRecording else { return }
@@ -460,8 +459,49 @@ class ShortcutPartCaptureView: NSView {
             if isRecording { installTap() } else {
                 removeTap()
                 peakModifiers = 0
+                awaitsModifierRelease = false
                 onLiveModifiers?(nil)
             }
+            onRecordingChanged?(isRecording)
+        }
+    }
+
+    /// Whether the field takes the keyboard by itself: set while it is the
+    /// control on show, cleared to give the keyboard back.
+    var wantsKeyboard = false {
+        didSet {
+            guard wantsKeyboard != oldValue else { return }
+            if wantsKeyboard {
+                DispatchQueue.main.async { [weak self] in
+                    guard let self, self.wantsKeyboard, self.window != nil else { return }
+                    self.startRecording()
+                }
+            } else if window?.firstResponder === self {
+                window?.makeFirstResponder(nil)
+            }
+        }
+    }
+
+    private var keyObserver: NSObjectProtocol?
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        if let keyObserver { NotificationCenter.default.removeObserver(keyObserver) }
+        keyObserver = nil
+        if let window {
+            // Back in Settings with the column still open, it listens again.
+            keyObserver = NotificationCenter.default.addObserver(forName: NSWindow.didBecomeKeyNotification, object: window,
+                                                                 queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated {
+                    guard let self, self.wantsKeyboard, !self.isRecording else { return }
+                    self.startRecording()
+                }
+            }
+        }
+        guard wantsKeyboard, window != nil else { return }
+        DispatchQueue.main.async { [weak self] in
+            guard let self, self.wantsKeyboard, self.window != nil else { return }
+            self.startRecording()
         }
     }
     private var tap: CFMachPort?
@@ -469,10 +509,9 @@ class ShortcutPartCaptureView: NSView {
 
     override var acceptsFirstResponder: Bool { true }
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
-    override var focusRingMaskBounds: NSRect { bounds }
-    override func drawFocusRingMask() {
-        NSBezierPath(roundedRect: bounds, xRadius: 7, yRadius: 7).fill()
-    }
+    /// No focus ring: the field holds the keyboard whenever its column is
+    /// open, and its key slot shows that it is listening.
+    override var focusRingType: NSFocusRingType { get { .none } set {} }
 
     func startRecording() {
         window?.makeFirstResponder(self)
@@ -497,6 +536,7 @@ class ShortcutPartCaptureView: NSView {
     deinit {
         if let tapSource { CFRunLoopRemoveSource(CFRunLoopGetMain(), tapSource, .commonModes) }
         if let tap { CFMachPortInvalidate(tap) }
+        if let keyObserver { NotificationCenter.default.removeObserver(keyObserver) }
     }
 
     static func carbonModifiers(_ flags: NSEvent.ModifierFlags) -> UInt32 {
@@ -516,12 +556,26 @@ class ShortcutPartCaptureView: NSView {
         let label = MenuKeyboardShortcut.keyLabel(keyCode: event.keyCode, characters: event.charactersIgnoringModifiers)
         guard !label.isEmpty else { NSSound.beep(); return }
         let held = Self.carbonModifiers(event.modifierFlags)
-        isRecording = false
+        // While its column is open the field keeps listening: another press
+        // replaces this one. Esc, or leaving the column, stops it.
+        if !wantsKeyboard { isRecording = false }
+        // Letting go of the modifiers after the key must not change them.
+        peakModifiers = 0
+        awaitsModifierRelease = held != 0
+        onLiveModifiers?(nil)
         onKey?(event.keyCode, label, held)
     }
 
+    /// Set once a key is recorded with modifiers held, until they are all
+    /// let go.
+    private var awaitsModifierRelease = false
+
     private func recordFlags(_ flags: NSEvent.ModifierFlags) {
         let modifiers = Self.carbonModifiers(flags)
+        if awaitsModifierRelease {
+            if modifiers == 0 { awaitsModifierRelease = false }
+            return
+        }
         if modifiers != 0 {
             peakModifiers |= modifiers
             onLiveModifiers?(modifiers)
@@ -593,46 +647,50 @@ class ShortcutPartCaptureView: NSView {
         return nil
     }
 
-    /// The boards' quiet well, the accent ring while recording.
+    /// The boards' quiet well, recording or not: what waits for a key
+    /// says so itself.
     func drawWell(cornerRadius: CGFloat) {
         let path = NSBezierPath(roundedRect: bounds.insetBy(dx: 0.75, dy: 0.75), xRadius: cornerRadius, yRadius: cornerRadius)
-        (isRecording ? NSColor.controlAccentColor.withAlphaComponent(0.12)
-            : HostStyle.dynamicNSColor(light: 0x162450, dark: 0xFFFFFF, lightAlpha: 0.07, darkAlpha: 0.09)).setFill()
+        HostStyle.dynamicNSColor(light: 0x162450, dark: 0xFFFFFF, lightAlpha: 0.07, darkAlpha: 0.09).setFill()
         path.fill()
-        if isRecording {
-            NSColor.controlAccentColor.setStroke()
-            path.lineWidth = 1.5
-            path.stroke()
-        }
     }
 }
 
-/// The modifier half of the shortcut: ⌃ ⌥ ⇧ ⌘ as keys pressed in or out.
-/// A click toggles one and starts recording; held on the keyboard, they
-/// replace the set, and a key pressed with them sets the whole shortcut.
-struct ModifierKeysField: NSViewRepresentable {
+/// The Open Menu shortcut in one field: ⌃ ⌥ ⇧ ⌘ as keys pressed in or out,
+/// then the key. Chosen, it records the whole shortcut: modifiers light as
+/// they are held, letting go keeps the most held at once, and a key
+/// pressed with them sets everything. A click on a modifier turns it on or
+/// off. It takes the keyboard by itself while its column is open.
+struct ShortcutField: NSViewRepresentable {
     let modifiers: UInt32
+    let keyLabel: String?
+    /// Whether the field should hold the keyboard: its column is open.
+    var isActive = false
     let onToggle: (UInt32) -> Void
     let onModifiers: (UInt32) -> Void
     let onLiveModifiers: (UInt32?) -> Void
+    var onRecordingChanged: (Bool) -> Void = { _ in }
     let onKey: (UInt16, String, UInt32) -> Void
 
-    func makeNSView(context: Context) -> ModifierCaptureView {
-        let view = ModifierCaptureView()
+    func makeNSView(context: Context) -> ShortcutCaptureView {
+        let view = ShortcutCaptureView()
         updateNSView(view, context: context)
         return view
     }
 
-    func updateNSView(_ view: ModifierCaptureView, context: Context) {
+    func updateNSView(_ view: ShortcutCaptureView, context: Context) {
         view.modifiers = modifiers
+        view.keyLabel = keyLabel
         view.onToggle = onToggle
         view.onModifiers = onModifiers
         view.onLiveModifiers = onLiveModifiers
+        view.onRecordingChanged = onRecordingChanged
         view.onKey = onKey
+        view.wantsKeyboard = isActive
     }
 }
 
-final class ModifierCaptureView: ShortcutPartCaptureView {
+final class ShortcutCaptureView: ShortcutPartCaptureView {
     static let keys: [(symbol: String, name: String, carbon: UInt32)] = [
         ("⌃", localized("Control"), UInt32(controlKey)), ("⌥", localized("Option"), UInt32(optionKey)),
         ("⇧", localized("Shift"), UInt32(shiftKey)), ("⌘", localized("Command"), UInt32(cmdKey))
@@ -640,19 +698,21 @@ final class ModifierCaptureView: ShortcutPartCaptureView {
     static let keySize: CGFloat = 26
     static let gap: CGFloat = 3
     static let inset: CGFloat = 3
-    static var width: CGFloat { inset * 2 + keySize * 4 + gap * 3 }
+    /// The room for the + between the modifiers and the key.
+    static let joiner: CGFloat = 16
 
     var modifiers: UInt32 = 0 { didSet { if oldValue != modifiers { needsDisplay = true; updateAccessibility() } } }
+    var keyLabel: String? { didSet { if oldValue != keyLabel { needsDisplay = true; updateAccessibility() } } }
     var onToggle: ((UInt32) -> Void)?
 
-    override var intrinsicContentSize: NSSize { NSSize(width: Self.width, height: Self.keySize + Self.inset * 2) }
+    override var intrinsicContentSize: NSSize { NSSize(width: NSView.noIntrinsicMetric, height: Self.keySize + Self.inset * 2) }
 
     override init(frame: NSRect) {
         super.init(frame: frame)
         setAccessibilityElement(true)
         setAccessibilityRole(.button)
-        setAccessibilityLabel(localized("Shortcut modifiers"))
-        setAccessibilityHelp(localized("Click a modifier to turn it on or off, or hold the modifiers on the keyboard."))
+        setAccessibilityLabel(localized("Keyboard shortcut"))
+        setAccessibilityHelp(localized("Press the shortcut: hold any of ⌃ ⌥ ⇧ ⌘, then press a key."))
         setAccessibilityCustomActions(Self.keys.map { key in
             NSAccessibilityCustomAction(name: localized("Turn \(key.name) on or off")) { [weak self] in
                 self?.onToggle?(key.carbon)
@@ -662,16 +722,23 @@ final class ModifierCaptureView: ShortcutPartCaptureView {
         updateAccessibility()
     }
 
-    required init?(coder: NSCoder) { fatalError("ModifierCaptureView is not decoded from a nib") }
+    required init?(coder: NSCoder) { fatalError("ShortcutCaptureView is not decoded from a nib") }
 
     private func updateAccessibility() {
         let on = Self.keys.filter { modifiers & $0.carbon != 0 }.map(\.symbol).joined()
-        setAccessibilityValue(on.isEmpty ? localized("None") : on)
+        let value = on + (keyLabel ?? "")
+        setAccessibilityValue(value.isEmpty ? localized("None") : value)
     }
 
     private func keyRect(_ index: Int) -> NSRect {
         NSRect(x: Self.inset + CGFloat(index) * (Self.keySize + Self.gap), y: (bounds.height - Self.keySize) / 2,
                width: Self.keySize, height: Self.keySize)
+    }
+
+    private var keySlotRect: NSRect {
+        let left = keyRect(Self.keys.count - 1).maxX + Self.joiner
+        return NSRect(x: left, y: (bounds.height - Self.keySize) / 2,
+                      width: max(bounds.width - Self.inset - left, Self.keySize), height: Self.keySize)
     }
 
     override func mouseDown(with event: NSEvent) {
@@ -686,14 +753,15 @@ final class ModifierCaptureView: ShortcutPartCaptureView {
         drawWell(cornerRadius: 9)
         let accent = NSColor.controlAccentColor.usingColorSpace(.sRGB) ?? .systemBlue
         let gradient = NSGradient(starting: accent.blended(withFraction: 0.16, of: .white) ?? accent, ending: accent)
+        let keyFill = HostStyle.dynamicNSColor(light: 0xFFFFFF, dark: 0xFFFFFF, lightAlpha: 0.75, darkAlpha: 0.08)
         for (index, key) in Self.keys.enumerated() {
             let rect = keyRect(index)
             let path = NSBezierPath(roundedRect: rect, xRadius: 7, yRadius: 7)
             let isOn = modifiers & key.carbon != 0
             if isOn {
                 gradient?.draw(in: path, angle: -90)
-            } else if !isRecording {
-                HostStyle.dynamicNSColor(light: 0xFFFFFF, dark: 0xFFFFFF, lightAlpha: 0.7, darkAlpha: 0.06).setFill()
+            } else {
+                keyFill.setFill()
                 path.fill()
             }
             let string = NSAttributedString(string: key.symbol, attributes: [
@@ -703,64 +771,35 @@ final class ModifierCaptureView: ShortcutPartCaptureView {
             let size = string.size()
             string.draw(at: NSPoint(x: rect.midX - size.width / 2, y: rect.midY - size.height / 2))
         }
-    }
-}
-
-/// The key half of the shortcut: shows the key, and records the next key
-/// pressed after a click. Held modifiers come with it; Esc stops.
-struct KeyCaptureField: NSViewRepresentable {
-    let label: String?
-    let onModifiers: (UInt32) -> Void
-    let onLiveModifiers: (UInt32?) -> Void
-    let onKey: (UInt16, String, UInt32) -> Void
-
-    func makeNSView(context: Context) -> KeyCaptureView {
-        let view = KeyCaptureView()
-        updateNSView(view, context: context)
-        return view
-    }
-
-    func updateNSView(_ view: KeyCaptureView, context: Context) {
-        view.label = label
-        view.onModifiers = onModifiers
-        view.onLiveModifiers = onLiveModifiers
-        view.onKey = onKey
-    }
-}
-
-final class KeyCaptureView: ShortcutPartCaptureView {
-    var label: String? { didSet { needsDisplay = true; updateAccessibility() } }
-
-    override var intrinsicContentSize: NSSize { NSSize(width: NSView.noIntrinsicMetric, height: 32) }
-
-    override init(frame: NSRect) {
-        super.init(frame: frame)
-        setAccessibilityElement(true)
-        setAccessibilityRole(.button)
-        setAccessibilityHelp(localized("Click, then press the key that opens the Menu with the chosen modifiers."))
-        updateAccessibility()
-    }
-
-    required init?(coder: NSCoder) { fatalError("KeyCaptureView is not decoded from a nib") }
-
-    private func updateAccessibility() {
-        setAccessibilityLabel(localized("Shortcut key"))
-        setAccessibilityValue(label ?? localized("None"))
-    }
-
-    override func mouseDown(with event: NSEvent) {
-        startRecording()
-    }
-
-    override func draw(_ dirtyRect: NSRect) {
-        drawWell(cornerRadius: 9)
-        let text = isRecording ? localized("Press a key…") : (label ?? localized("Key"))
-        let string = NSAttributedString(string: text, attributes: [
-            .font: NSFont.systemFont(ofSize: isRecording || label == nil ? 11 : 12, weight: label == nil || isRecording ? .regular : .semibold),
-            .foregroundColor: isRecording ? NSColor.controlAccentColor : label == nil ? NSColor.tertiaryLabelColor : NSColor.labelColor
+        let plus = NSAttributedString(string: "+", attributes: [ // Not localized: joins the modifiers to the key
+            .font: NSFont.systemFont(ofSize: 12, weight: .medium), .foregroundColor: NSColor.tertiaryLabelColor
         ])
-        let size = string.size()
-        string.draw(at: NSPoint(x: (bounds.width - size.width) / 2, y: (bounds.height - size.height) / 2))
+        let plusSize = plus.size()
+        plus.draw(at: NSPoint(x: keyRect(Self.keys.count - 1).maxX + (Self.joiner - plusSize.width) / 2,
+                              y: (bounds.height - plusSize.height) / 2))
+        let slot = keySlotRect
+        if isRecording {
+            // Listening: the key's place takes a pale accent, nothing more.
+            NSColor.controlAccentColor.withAlphaComponent(effectiveAppearance.isDark ? 0.22 : 0.12).setFill()
+            NSBezierPath(roundedRect: slot, xRadius: 7, yRadius: 7).fill()
+        } else if keyLabel != nil {
+            keyFill.setFill()
+            NSBezierPath(roundedRect: slot, xRadius: 7, yRadius: 7).fill()
+        }
+        if let keyLabel {
+            let string = NSAttributedString(string: keyLabel, attributes: [
+                .font: NSFont.systemFont(ofSize: 12, weight: .semibold), .foregroundColor: NSColor.labelColor
+            ])
+            let size = string.size()
+            string.draw(at: NSPoint(x: slot.midX - size.width / 2, y: slot.midY - size.height / 2))
+        } else {
+            let string = NSAttributedString(string: isRecording ? localized("Press a key…") : localized("Key"), attributes: [
+                .font: NSFont.systemFont(ofSize: 11),
+                .foregroundColor: isRecording ? NSColor.controlAccentColor : NSColor.tertiaryLabelColor
+            ])
+            let size = string.size()
+            string.draw(at: NSPoint(x: slot.midX - size.width / 2, y: slot.midY - size.height / 2))
+        }
     }
 }
 
@@ -822,7 +861,10 @@ struct CapsuleSegments<Option: Hashable>: View {
                 let isSelected = option == selection
                 Button { withAnimation(HostMotion.settle.animation) { selection = option } } label: {
                     Text(title(option))
-                        .font(.system(size: 12.5, weight: .semibold))
+                        .hostFont(size: 12.5, weight: .semibold)
+                        // A larger Text Size shrinks a title before it wraps.
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.6)
                         .foregroundStyle(isSelected ? HostStyle.Chrome.label : HostStyle.Chrome.secondary)
                         .frame(maxWidth: .infinity, minHeight: height - 4)
                         .background {

@@ -136,8 +136,12 @@ final class MenuTriggerModel: ObservableObject {
     /// apps, and the system's trackpad gestures, can change while Settings
     /// sits open.
     func refreshConflicts() {
-        mouseInputConflicts = conflictCheck(mouseButton, mouseOpeningDelay)
-        trackpadConflicts = trackpadConflictCheck(configuration)
+        // Settings refreshes on every App activation; an unchanged result
+        // must not redraw the window while the system waits on Spinnet.
+        let mouse = conflictCheck(mouseButton, mouseOpeningDelay)
+        if mouse != mouseInputConflicts { mouseInputConflicts = mouse }
+        let trackpad = trackpadConflictCheck(configuration)
+        if trackpad != trackpadConflicts { trackpadConflicts = trackpad }
     }
 
     private func configurationDidChange() {

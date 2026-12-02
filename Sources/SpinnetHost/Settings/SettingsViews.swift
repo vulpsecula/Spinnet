@@ -500,6 +500,8 @@ struct SettingsRootView: View {
         self.openURL = openURL
     }
     @FocusState private var focusedPage: SettingsPage?
+    /// A Slot drag on the Menu, for the remove well under it.
+    @State private var slotDragPhase: RadialMenuView.SlotDragPhase?
     @Environment(\.colorScheme) private var colorScheme
     private let menuPreviewScale = MenuEditorModel.previewScale
     private let menuPreviewCanvasDiameter = MenuEditorModel.previewCanvasDiameter
@@ -508,7 +510,11 @@ struct SettingsRootView: View {
         if model.isQuitting {
             Color(nsColor: .windowBackgroundColor)
         } else {
+            // Text Size reaches every view's text; text that sets no font
+            // takes the system's 13 at that size.
             content
+                .hostFont(size: 13)
+                .environment(\.hostTextScale, CGFloat(appearance.textScale))
         }
     }
 
@@ -524,40 +530,28 @@ struct SettingsRootView: View {
                 .padding(8)
             VStack(alignment: .leading, spacing: 0) {
                 Text(model.page.title)
-                    .font(.system(size: 15, weight: .bold))
+                    .hostFont(size: 15, weight: .bold)
                     .tracking(-0.15)
                     .foregroundStyle(HostStyle.Chrome.label)
                     .accessibilityAddTraits(.isHeader)
                     .padding(.leading, 8)
                     .padding(.top, 16)
                     .frame(height: 52, alignment: .topLeading)
-                HStack(spacing: Self.libraryGap) {
-                    GeometryReader { stage in
-                        HStack(spacing: 0) {
-                            if model.page.showsEditorMode {
-                                editorMode
-                                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                            } else {
-                                pageContent
-                                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                            }
+                GeometryReader { stage in
+                    HStack(spacing: 0) {
+                        if model.page.showsEditorMode {
+                            editorMode
+                                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        } else {
+                            pageContent
+                                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                         }
-                        .environment(\.settingsStage, SettingsStageInfo(size: stage.size, soft: !model.page.showsEditorMode))
                     }
-                    .coordinateSpace(name: StageGlass.space)
-                    .background(SettingsStage(soft: !model.page.showsEditorMode))
-                    .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-                    if model.page == .menu {
-                        // The Plugin Library, a card of its own beside the
-                        // stage, as the Plugin Library design places it.
-                        pageContent
-                            .frame(width: MenuEditorView.width)
-                            .frame(maxHeight: .infinity, alignment: .top)
-                            .background(libraryCard)
-                            .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
-                            .transition(.move(edge: .trailing).combined(with: .opacity))
-                    }
+                    .environment(\.settingsStage, SettingsStageInfo(size: stage.size, soft: !model.page.showsEditorMode))
                 }
+                .coordinateSpace(name: StageGlass.space)
+                .background(SettingsStage(soft: !model.page.showsEditorMode))
+                .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
                 .padding(.trailing, 12)
                 .padding(.bottom, 12)
             }
@@ -666,12 +660,15 @@ struct SettingsRootView: View {
                     .accessibilityHidden(true)
                 OpenMenuPanel(trigger: trigger, privacy: privacy, onMouseCaptureChanged: model.onMouseCaptureChanged,
                               openAccessibilitySettings: openAccessibilitySettings,
-                              onPointerLeft: closeTriggerPanel)
+                              onPointerLeft: {
+                                  // Leaving closes it briskly; the panel is not
+                                  // what the pointer went for.
+                                  withAnimation(HostMotion.settle.animation) { model.isOpenMenuPanelOpen = false }
+                              })
                     .background {
                         // The board's glass: what is behind, blurred, under a
                         // near-white veil. The stage is what shows through.
-                        StageGlass(stageSize: CGSize(width: max(window.size.width - 244
-                                                                - (model.page == .menu ? MenuEditorView.width + Self.libraryGap : 0), 1),
+                        StageGlass(stageSize: CGSize(width: max(window.size.width - 244, 1),
                                                      height: max(window.size.height - 64, 1)),
                                    space: "settings-window", stageOrigin: CGPoint(x: 232, y: 52),
                                    cornerRadius: 22, veil: 0.86, blur: 30, soft: !model.page.showsEditorMode)
@@ -707,7 +704,7 @@ struct SettingsRootView: View {
         VStack(alignment: .leading, spacing: 0) {
             // The window's buttons sit above the title (InsetWindowButtons).
             Text("Spinnet")
-                .font(.system(size: 17, weight: .bold))
+                .hostFont(size: 17, weight: .bold)
                 .tracking(-0.25)
                 .foregroundStyle(HostStyle.Chrome.label)
                 .frame(height: 26)
@@ -761,7 +758,7 @@ struct SettingsRootView: View {
                 focusedPage = page
             }
         } label: {
-            Label { Text(page.title) } icon: { Phosphor(page.phosphorIcon, size: 17) }
+            Label { Text(page.title).lineLimit(1).minimumScaleFactor(0.75) } icon: { Phosphor(page.phosphorIcon, size: 17) }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .contentShape(Rectangle())
         }
@@ -786,12 +783,15 @@ struct SettingsRootView: View {
         let isMenuPage = model.page == .menu
         return GeometryReader { proxy in
             let size = proxy.size
-            // The Menu page's Plugin Library sits beside the stage; the
-            // Appearance panel floats on it.
-            let panelLeft = isMenuPage ? size.width : size.width - 12 - Self.stagePanelWidth
+            // The Menu page's Plugin Library and the Appearance panel float
+            // on the stage at its right; the Menu is centred in what is left.
+            let panelWidth = isMenuPage ? MenuEditorView.width : Self.stagePanelWidth
+            let panelLeft = size.width - 12 - panelWidth
             let centre = CGPoint(x: ((56 + panelLeft) / 2).rounded(),
                                  y: (size.height / 2 + (isMenuPage ? -12 : 18)).rounded())
-            let canvas: CGFloat = isMenuPage ? min(600, ((size.width - centre.x) * 2 - 8).rounded()) : 760
+            // The Menu page's canvas stops short of the panel, so drags over
+            // the panel never reach the Menu.
+            let canvas: CGFloat = isMenuPage ? min(600, ((panelLeft - centre.x) * 2 - 8).rounded()) : 760
             // The stage's top-left corner in the Menu canvas.
             let backdrop = MenuEditorStageView.Backdrop(size: size, origin: CGPoint(x: canvas / 2 - centre.x,
                                                                                      y: canvas / 2 - centre.y),
@@ -816,7 +816,12 @@ struct SettingsRootView: View {
                     onSlotReset: menuEditor.resetSlotToDefault,
                     onPresetDrop: menuEditor.placePreset,
                     onPresetInsert: menuEditor.insertPreset,
-                    onSlotDrop: { menuEditor.reorderSlots(ids: $0, selectedID: $1) }
+                    onSlotDrop: { menuEditor.reorderSlots(ids: $0, selectedID: $1) },
+                    onSlotRemove: { menuEditor.removeSlotNow(at: $0) },
+                    onSlotDragPhase: { phase in
+                        withAnimation(HostMotion.settle.animation) { slotDragPhase = phase }
+                    },
+                    presetPreview: { menuEditor.presetPreview(pluginID: $0) }
                 )
                 .id(model.page)
                 .frame(width: canvas, height: canvas)
@@ -825,7 +830,7 @@ struct SettingsRootView: View {
                 .position(centre)
 
                 Text(stageHint)
-                    .font(.system(size: 11.5, weight: .medium))
+                    .hostFont(size: 11.5, weight: .medium)
                     .foregroundStyle(HostStyle.Chrome.body)
                     .lineLimit(1)
                     .padding(.horizontal, 12)
@@ -834,6 +839,25 @@ struct SettingsRootView: View {
                     .fixedSize()
                     .position(x: centre.x, y: size.height - 46 + 12.5)
                     .allowsHitTesting(false)
+                    .opacity(slotDragPhase == nil && menuEditor.removalNotice == nil ? 1 : 0)
+
+                if isMenuPage, let phase = slotDragPhase {
+                    SlotRemoveWell(isHot: phase == .removing, stageSize: size)
+                        .position(x: centre.x, y: size.height - 14 - 22)
+                        .transition(.offset(y: 30).combined(with: .opacity))
+                }
+
+                if isMenuPage, slotDragPhase == nil, let notice = menuEditor.removalNotice {
+                    SlotRemovalToast(message: notice.message, undo: menuEditor.undoSlotEdit)
+                        .position(x: centre.x, y: size.height - 22 - 18)
+                        .transition(.offset(y: 14).combined(with: .opacity))
+                        .task(id: notice.id) {
+                            try? await Task.sleep(nanoseconds: 3_200_000_000)
+                            if menuEditor.removalNotice?.id == notice.id {
+                                withAnimation(HostMotion.settle.animation) { menuEditor.dismissRemovalNotice() }
+                            }
+                        }
+                }
 
                 if isMenuPage {
                     VStack(spacing: 2) {
@@ -859,17 +883,17 @@ struct SettingsRootView: View {
                     .position(x: 14 + 24, y: size.height / 2)
                 }
 
-                if !isMenuPage {
-                    pageContent
-                        .frame(width: Self.stagePanelWidth, height: max(size.height - 24, 0), alignment: .topLeading)
-                        .background(StageGlass(stageSize: size, cornerRadius: 20, veil: 0.72))
-                        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
-                        .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous)
-                            .strokeBorder(HostStyle.Chrome.line(0.08), lineWidth: 0.5))
-                        .shadow(color: HostStyle.Chrome.shadow.opacity(0.20), radius: 22, y: 18)
-                        .padding(.leading, panelLeft)
-                        .padding(.top, 12)
-                }
+                // The Plugin Library or the Appearance panel: glass on the
+                // stage, the stage blurred through it.
+                pageContent
+                    .frame(width: panelWidth, height: max(size.height - 24, 0), alignment: .topLeading)
+                    .background(StageGlass(stageSize: size, cornerRadius: 20, veil: 0.72))
+                    .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous)
+                        .strokeBorder(HostStyle.Chrome.line(0.08), lineWidth: 0.5))
+                    .shadow(color: HostStyle.Chrome.shadow.opacity(0.20), radius: 22, y: 18)
+                    .padding(.leading, panelLeft)
+                    .padding(.top, 12)
             }
             .frame(width: size.width, height: size.height, alignment: .topLeading)
             .coordinateSpace(name: StageGlass.space)
@@ -878,25 +902,6 @@ struct SettingsRootView: View {
 
     /// The width of the panel on the Appearance stage.
     static let stagePanelWidth: CGFloat = 340
-    /// The space between the Menu stage and the Plugin Library.
-    static let libraryGap: CGFloat = 14
-
-    /// The Plugin Library's card: the sidebar's cool gradient, its white top
-    /// highlight and hairline, a soft shadow.
-    private var libraryCard: some View {
-        RoundedRectangle(cornerRadius: 20, style: .continuous)
-            .fill(LinearGradient(colors: [HostStyle.Chrome.sidebarTop, HostStyle.Chrome.sidebarBottom],
-                                 startPoint: .top, endPoint: .bottom))
-            .overlay {
-                RoundedRectangle(cornerRadius: 20, style: .continuous)
-                    .strokeBorder(LinearGradient(colors: [HostStyle.Chrome.highlight, .clear],
-                                                 startPoint: .top, endPoint: .init(x: 0.5, y: 0.02)), lineWidth: 1)
-            }
-            .overlay {
-                RoundedRectangle(cornerRadius: 20, style: .continuous)
-                    .strokeBorder(HostStyle.Chrome.line(0.07), lineWidth: 0.5)
-            }
-    }
 
     private static func paletteIcon(_ image: NSImage) -> NSImage {
         NSImage(size: NSSize(width: 26, height: 26), flipped: false) { rect in
@@ -1029,6 +1034,9 @@ struct SettingsRootView: View {
                     menuItemNames: $appearance.menuItemNames,
                     font: $appearance.font,
                     fontWeight: $appearance.fontWeight,
+                    fontSize: $appearance.fontSize,
+                    textScale: $appearance.textScale,
+                    reducesMotion: $appearance.reducesMotion,
                     beginMenuSizeAdjustment: appearance.beginMenuSizeAdjustment,
                     endMenuSizeAdjustment: appearance.endMenuSizeAdjustment,
                     canUndo: appearance.canUndo,
@@ -1118,7 +1126,7 @@ private struct SettingsNavigationButtonStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.system(size: 13, weight: isSelected ? .semibold : .medium))
+            .hostFont(size: 13, weight: isSelected ? .semibold : .medium)
             .foregroundStyle(isSelected ? Color.white : HostStyle.Chrome.label)
             .labelStyle(SettingsNavigationLabelStyle(isSelected: isSelected))
             .padding(.horizontal, 10)
@@ -1151,7 +1159,7 @@ private struct SettingsNavigationLabelStyle: LabelStyle {
     func makeBody(configuration: Configuration) -> some View {
         HStack(spacing: 10) {
             configuration.icon
-                .font(.system(size: 15))
+                .hostFont(size: 15)
                 .foregroundStyle(isSelected ? Color.white : Color.accentColor)
                 .frame(width: 17, height: 17)
             configuration.title
@@ -1225,6 +1233,9 @@ private struct MenuEditorModeRepresentable: NSViewRepresentable {
     let onPresetDrop: (String, Int) -> Bool
     let onPresetInsert: (String, Int) -> Bool
     let onSlotDrop: ([UUID], UUID) -> Bool
+    var onSlotRemove: (Int) -> Bool = { _ in false }
+    var onSlotDragPhase: (RadialMenuView.SlotDragPhase?) -> Void = { _ in }
+    var presetPreview: (String) -> (title: String, icon: MenuItemIcon)? = { _ in nil }
 
     func makeNSView(context: Context) -> MenuEditorStageView {
         let view = RadialMenuView(
@@ -1263,6 +1274,9 @@ private struct MenuEditorModeRepresentable: NSViewRepresentable {
             view.onPresetDrop = nil
             view.onPresetInsert = nil
             view.onSlotDrop = nil
+            view.onEditorSlotRemove = nil
+            view.onSlotDragPhase = nil
+            view.presetPreview = nil
             return
         }
         view.onEditorSelection = onSelection
@@ -1273,6 +1287,9 @@ private struct MenuEditorModeRepresentable: NSViewRepresentable {
         view.onPresetDrop = onPresetDrop
         view.onPresetInsert = onPresetInsert
         view.onSlotDrop = onSlotDrop
+        view.onEditorSlotRemove = onSlotRemove
+        view.onSlotDragPhase = onSlotDragPhase
+        view.presetPreview = presetPreview
     }
 }
 
@@ -1347,11 +1364,11 @@ private struct SlotConfigurationSheet: View {
                         VStack(alignment: .leading, spacing: 3) {
                             TextField(draft.selectedCommands.first?.title ?? localized("Follow Primary Action"), text: $draft.alias)
                                 .textFieldStyle(.plain)
-                                .font(HostStyle.Font.sheetTitle)
+                                .hostFont(HostStyle.TextStyle.sheetTitle)
                                 .accessibilityLabel(localized("Menu Item Alias"))
                                 .help(localized("Leave blank to follow the Primary Action automatically."))
                             Text(localized("Slot \(draft.slotIndex + 1) · \(pluginManifest?.name ?? localized("Plugin unavailable"))"))
-                                .font(HostStyle.Font.secondary)
+                                .hostFont(HostStyle.TextStyle.secondary)
                                 .foregroundStyle(.secondary)
                         }
                     }
@@ -2063,6 +2080,9 @@ private struct AppearanceSettingsView: View {
     @Binding var menuItemNames: String
     @Binding var font: String
     @Binding var fontWeight: String
+    @Binding var fontSize: String
+    @Binding var textScale: Double
+    @Binding var reducesMotion: Bool
     let beginMenuSizeAdjustment: () -> Void
     let endMenuSizeAdjustment: () -> Void
     let canUndo: Bool
@@ -2072,66 +2092,55 @@ private struct AppearanceSettingsView: View {
     let reset: () -> Void
 
     private var namesHidden: Bool { menuItemNames == MenuAppearanceConfiguration.MenuItemNames.iconOnly.rawValue }
+    /// Text Size, for the room the labels and controls beside them take.
+    @Environment(\.hostTextScale) private var appliedTextScale
 
-    /// The Appearance panel as its board draws it: a title, then labelled
-    /// sections of capsule controls with a note under each, and a foot that
-    /// says changes save, with Undo, Redo and Reset.
+    /// The Appearance panel: a title, then labelled sections of controls,
+    /// and a foot that says changes save, with Undo, Redo and Reset.
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             ScrollView { HostScrolled {
                 VStack(alignment: .leading, spacing: 0) {
                     Text(localized("Menu Appearance"))
-                        .font(.system(size: 15, weight: .bold))
+                        .hostFont(size: 15, weight: .bold)
                         .tracking(-0.15)
                         .foregroundStyle(HostStyle.Chrome.label)
                         .accessibilityAddTraits(.isHeader)
                     Text(localized("Shared by Editor and Runtime modes."))
-                        .font(.system(size: 12))
+                        .hostFont(size: 12)
                         .foregroundStyle(HostStyle.Chrome.secondary)
                         .padding(.top, 2)
                         .padding(.bottom, 18)
 
-                    section(localized("Alternate Actions"),
-                            note: alternateActionMode == .alternateRing
-                                ? localized("Right-click a Menu Item, or move past its outer edge, to show its Alternate Actions on an arc.")
-                                : localized("Right-click a Menu Item to choose from its Alternate Actions in a list.")) {
-                        CapsuleSegments(selection: $alternateActionMode, options: [.rightClick, .alternateRing], height: 28,
-                                        title: { $0 == .rightClick ? localized("Right Click") : localized("Alternate Ring") })
-                            .accessibilityLabel(localized("Alternate Actions"))
-                    }
-                    section(localized("Menu Theme"), note: localized("Follow macOS, or keep the Menu itself Light or Dark.")) {
+                    section(localized("Menu Theme")) {
                         CapsuleSegments(selection: $theme, options: MenuAppearanceConfiguration.themeOptions, height: 28,
                                         title: { localized(key: $0) })
                             .accessibilityLabel(localized("Menu Theme"))
                     }
-                    section(localized("Menu Size"),
-                            note: localized("Snap to Small, Medium or Large, or type an exact size from 50 to 150%. Medium, 100%, is the default.")) {
+                    section(localized("Menu Size")) {
                         MenuSizeControl(menuSize: $menuSize, beginAdjustment: beginMenuSizeAdjustment,
-                                        endAdjustment: endMenuSizeAdjustment)
+                                        endAdjustment: endMenuSizeAdjustment, textScale: appliedTextScale)
                     }
                     // Icon Only hides the names on the Slots and on the
                     // Alternate Ring (#149); the raised Slot's hint and
                     // VoiceOver still name them.
-                    section(localized("Menu Item Names"),
-                            note: localized("Icon Only hides the names on the Slots and on the Alternate Ring. The raised Slot's hint and VoiceOver still name them.")) {
+                    section(localized("Menu Item Names")) {
                         CapsuleSegments(selection: $menuItemNames, options: MenuAppearanceConfiguration.menuItemNamesOptions,
                                         height: 28, title: { localized(key: $0) })
                             .accessibilityLabel(localized("Menu Item Names"))
                     }
-                    section(localized("Menu Font"), note: namesHidden
-                        ? localized("Used by Menu Item names, so it rests while they are hidden.")
-                        : localized("Choose the typeface and weight used by Menu Item names in Editor and Runtime modes.")) {
+                    section(localized("Menu Font")) {
                         Grid(alignment: .leading, horizontalSpacing: 10, verticalSpacing: 8) {
                             GridRow {
-                                Text(localized("Typeface")).font(.system(size: 13)).frame(width: 72, alignment: .leading)
-                                MenuFontPopUp(selection: $font, options: MenuAppearanceConfiguration.fontOptions)
+                                Text(localized("Typeface")).hostFont(size: 13).frame(width: 72 * appliedTextScale, alignment: .leading)
+                                MenuFontPopUp(selection: $font, options: MenuAppearanceConfiguration.fontOptions, textScale: appliedTextScale)
                                     .padding(.leading, 6)
                                     .padding(.trailing, 2)
-                                    .frame(width: 226, height: 26, alignment: .leading)
+                                    .frame(maxWidth: .infinity, minHeight: 26 * appliedTextScale, maxHeight: 26 * appliedTextScale, alignment: .leading)
                                     .background(Capsule().fill(HostStyle.Chrome.well(0.07)))
                             }
                             GridRow {
-                                Text(localized("Weight")).font(.system(size: 13)).frame(width: 72, alignment: .leading)
+                                Text(localized("Weight")).hostFont(size: 13).frame(width: 72 * appliedTextScale, alignment: .leading)
                                 Menu {
                                     Picker(localized("Menu Font Weight"), selection: $fontWeight) {
                                         ForEach(MenuAppearanceConfiguration.fontWeightOptions, id: \.self) { value in
@@ -2142,7 +2151,7 @@ private struct AppearanceSettingsView: View {
                                     .labelsHidden()
                                 } label: {
                                     HStack {
-                                        Text(localized(key: fontWeight)).font(.system(size: 13))
+                                        Text(localized(key: fontWeight)).hostFont(size: 13)
                                             .foregroundStyle(HostStyle.Chrome.label)
                                         Spacer(minLength: 4)
                                         Phosphor(.caretUpDown, size: 11)
@@ -2150,7 +2159,7 @@ private struct AppearanceSettingsView: View {
                                     }
                                     .padding(.leading, 12)
                                     .padding(.trailing, 8)
-                                    .frame(width: 226, height: 26)
+                                    .frame(maxWidth: .infinity, minHeight: 26 * appliedTextScale, maxHeight: 26 * appliedTextScale)
                                     .background(Capsule().fill(HostStyle.Chrome.well(0.07)))
                                     .contentShape(Capsule())
                                 }
@@ -2158,14 +2167,76 @@ private struct AppearanceSettingsView: View {
                                 .menuStyle(.button)
                                 .buttonStyle(.plain)
                                 .menuIndicator(.hidden)
-                                .fixedSize()
+                                .frame(maxWidth: .infinity, alignment: .leading)
                                 .accessibilityLabel(localized("Menu Font Weight"))
                                 .accessibilityValue(localized(key: fontWeight))
+                            }
+                            GridRow {
+                                Text(localized("Size")).hostFont(size: 13).frame(width: 72 * appliedTextScale, alignment: .leading)
+                                Menu {
+                                    Picker(localized("Menu Font Size"), selection: $fontSize) {
+                                        ForEach(MenuAppearanceConfiguration.fontSizeOptions, id: \.self) { points in
+                                            Text(fontSizeTitle(points)).tag(String(points))
+                                        }
+                                    }
+                                    .pickerStyle(.inline)
+                                    .labelsHidden()
+                                } label: {
+                                    HStack {
+                                        Text(fontSizeTitle(MenuAppearanceConfiguration.normalizedFontSize(fontSize)))
+                                            .hostFont(size: 13)
+                                            .foregroundStyle(HostStyle.Chrome.label)
+                                        Spacer(minLength: 4)
+                                        Phosphor(.caretUpDown, size: 11)
+                                            .foregroundStyle(HostStyle.Chrome.secondary)
+                                    }
+                                    .padding(.leading, 12)
+                                    .padding(.trailing, 8)
+                                    .frame(maxWidth: .infinity, minHeight: 26 * appliedTextScale, maxHeight: 26 * appliedTextScale)
+                                    .background(Capsule().fill(HostStyle.Chrome.well(0.07)))
+                                    .contentShape(Capsule())
+                                }
+                                .menuStyle(.button)
+                                .buttonStyle(.plain)
+                                .menuIndicator(.hidden)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .accessibilityLabel(localized("Menu Font Size"))
+                                .accessibilityValue(fontSizeTitle(MenuAppearanceConfiguration.normalizedFontSize(fontSize)))
                             }
                         }
                         .disabled(namesHidden)
                     }
                     .opacity(namesHidden ? 0.45 : 1)
+                    // How the Menu behaves after how it looks.
+                    section(localized("Alternate Actions")) {
+                        CapsuleSegments(selection: $alternateActionMode, options: [.rightClick, .alternateRing], height: 28,
+                                        title: { $0 == .rightClick ? localized("Right Click") : localized("Alternate Ring") })
+                            .accessibilityLabel(localized("Alternate Actions"))
+                    }
+
+                    // The Settings window's own: how it reads, then motion.
+                    Rectangle().fill(HostStyle.Chrome.line(0.10)).frame(height: 0.5)
+                        .padding(.bottom, 14)
+                    Text(localized("Settings Window"))
+                        .hostFont(size: 13, weight: .semibold)
+                        .foregroundStyle(HostStyle.Chrome.label)
+                        .accessibilityAddTraits(.isHeader)
+                        .padding(.bottom, 12)
+                    section(localized("Text Size")) {
+                        CapsuleSegments(selection: $textScale, options: HostTextScale.options, height: 28,
+                                        title: { "\(Int(($0 * 100).rounded()))%" }) // Not localized: a percentage
+                            .accessibilityLabel(localized("Text Size"))
+                    }
+                    section(localized("Motion")) {
+                        HStack {
+                            Text(localized("Reduce Motion")).hostFont(size: 13)
+                            Spacer(minLength: 8)
+                            Toggle(localized("Reduce Motion"), isOn: $reducesMotion)
+                                .toggleStyle(.switch)
+                                .labelsHidden()
+                                .accessibilityLabel(localized("Reduce Motion"))
+                        }
+                    }
                 }
                 .padding(EdgeInsets(top: 20, leading: 16, bottom: 12, trailing: 16))
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -2174,7 +2245,7 @@ private struct AppearanceSettingsView: View {
             HStack(spacing: 6) {
                 Phosphor(.checkCircle, size: 14).foregroundStyle(Color(hex: 0x1E9E4A))
                 Text(localized("Changes save automatically"))
-                    .font(.system(size: 11.5))
+                    .hostFont(size: 11.5)
                     .foregroundStyle(HostStyle.Chrome.secondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 footButton(.arrowUUpLeft, label: localized("Undo Appearance change"), action: undo)
@@ -2194,6 +2265,12 @@ private struct AppearanceSettingsView: View {
         }
     }
 
+    /// "13 pt", and "13 pt (Default)" for the default size.
+    private func fontSizeTitle(_ points: Int) -> String {
+        points == MenuAppearanceConfiguration.defaultFontSize
+            ? localized("\(points) pt (Default)") : localized("\(points) pt")
+    }
+
     private func footButton(_ icon: PhosphorIcon, label: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Phosphor(icon, size: 16)
@@ -2205,15 +2282,17 @@ private struct AppearanceSettingsView: View {
         .accessibilityLabel(label)
     }
 
-    private func section<Content: View>(_ title: String, note: String, @ViewBuilder content: () -> Content) -> some View {
+    private func section<Content: View>(_ title: String, note: String? = nil, @ViewBuilder content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             Text(title).panelSectionLabel().padding(.bottom, 8)
             content()
-            Text(note)
-                .font(.system(size: 11.5))
-                .foregroundStyle(HostStyle.Chrome.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.top, 7)
+            if let note {
+                Text(note)
+                    .hostFont(size: 11.5)
+                    .foregroundStyle(HostStyle.Chrome.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, 7)
+            }
         }
         .padding(.bottom, 18)
     }
@@ -2223,6 +2302,7 @@ private struct MenuSizeControl: View {
     @Binding var menuSize: String
     let beginAdjustment: () -> Void
     let endAdjustment: () -> Void
+    var textScale: CGFloat = 1
     @State private var inputValue = ""
     @State private var isEditingInput = false
 
@@ -2238,6 +2318,7 @@ private struct MenuSizeControl: View {
                         value: sizeBinding,
                         range: MenuAppearanceConfiguration.menuSizeMinimumPercentage...MenuAppearanceConfiguration.menuSizeMaximumPercentage,
                         accentColor: .controlAccentColor,
+                        textScale: textScale,
                         onEditingChanged: { isEditing in
                             if isEditing {
                                 beginAdjustment()
@@ -2248,7 +2329,7 @@ private struct MenuSizeControl: View {
                             }
                         }
                     )
-                    .frame(height: MenuSizeSliderView.labelHeight + MenuSizeSliderView.sliderHeight)
+                    .frame(height: MenuSizeSliderView.labelHeight * textScale + MenuSizeSliderView.sliderHeight)
                     .accessibilityLabel(localized("Menu Size"))
                     .accessibilityValue(
                         localized("\(MenuAppearanceConfiguration.menuSizePercentageText(forPercentage: currentPercentage)) percent")
@@ -2264,14 +2345,14 @@ private struct MenuSizeControl: View {
                         }
                     }, onCommit: commitInput)
                     .textFieldStyle(.plain)
-                    .font(.system(size: 13).monospacedDigit())
+                    .hostFont(size: 13, monospacedDigit: true)
                     .multilineTextAlignment(.trailing)
                     .padding(.horizontal, 8)
                     .frame(width: 50, height: 26)
                     .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(HostStyle.Chrome.well(0.06)))
                     .accessibilityLabel(localized("Menu Size Percentage"))
                     Text("%")
-                        .font(.system(size: 13))
+                        .hostFont(size: 13)
                         .foregroundStyle(HostStyle.Chrome.secondary)
                 }
             }
@@ -2344,7 +2425,7 @@ private struct PrivacySettingsView: View {
             // card.
             VStack(alignment: .leading, spacing: 0) {
                 Text(localized("Three separate layers of authority: what macOS lets Spinnet do, what Spinnet itself collects, and what each Plugin may use."))
-                    .font(.system(size: 12.5))
+                    .hostFont(size: 12.5)
                     .lineSpacing(2)
                     .foregroundStyle(HostStyle.Chrome.body)
                     .fixedSize(horizontal: false, vertical: true)
@@ -2372,7 +2453,7 @@ private struct PrivacySettingsView: View {
                         error: backgroundOperationsError, working: backgroundOperationsEnabling, manage: manageBackgroundOperations)
                     SettingsRowDivider()
                     Text(localized("Input Monitoring is not requested. Screen Recording and app-specific Automation are requested only for an explicit feature action."))
-                        .font(.system(size: 11.5))
+                        .hostFont(size: 11.5)
                         .foregroundStyle(HostStyle.Chrome.tertiary)
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -2410,10 +2491,10 @@ private struct PrivacySettingsView: View {
     private func layerHeading(_ label: String, title: String, detail: String) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             Text(label).panelSectionLabel().padding(.bottom, 2)
-            Text(title).font(.system(size: 15, weight: .bold)).tracking(-0.15)
+            Text(title).hostFont(size: 15, weight: .bold).tracking(-0.15)
                 .foregroundStyle(HostStyle.Chrome.label)
                 .accessibilityAddTraits(.isHeader)
-            Text(detail).font(.system(size: 12)).foregroundStyle(HostStyle.Chrome.secondary).padding(.top, 2)
+            Text(detail).hostFont(size: 12).foregroundStyle(HostStyle.Chrome.secondary).padding(.top, 2)
         }
         .padding(.horizontal, 4)
         .padding(.bottom, 8)
@@ -2435,11 +2516,11 @@ private struct PrivacySettingsView: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(localized("Collect Clipboard History")).font(.system(size: 13, weight: .semibold))
+                    Text(localized("Collect Clipboard History")).hostFont(size: 13, weight: .semibold)
                         .foregroundStyle(HostStyle.Chrome.label)
                     HStack(spacing: 6) {
                         Circle().fill(collectionTint).frame(width: 7, height: 7)
-                        Text(clipboardCollectionStatus).font(.system(size: 11.5))
+                        Text(clipboardCollectionStatus).hostFont(size: 11.5)
                             .foregroundStyle(clipboardCollectionEnabled && !clipboardCollectionPaused
                                              ? HostStyle.dynamic(light: 0x12733A, dark: 0x5FD38A) : HostStyle.Chrome.secondary)
                     }
@@ -2469,7 +2550,7 @@ private struct PrivacySettingsView: View {
             .padding(.vertical, 12)
             SettingsRowDivider()
             HStack(spacing: 12) {
-                Text(localized("Pause collection")).font(.system(size: 13)).frame(maxWidth: .infinity, alignment: .leading)
+                Text(localized("Pause collection")).hostFont(size: 13).frame(maxWidth: .infinity, alignment: .leading)
                 Toggle(localized("Pause collection"), isOn: $clipboardCollectionPaused)
                     .toggleStyle(.switch)
                     .labelsHidden()
@@ -2480,7 +2561,7 @@ private struct PrivacySettingsView: View {
             .disabled(!clipboardCollectionEnabled)
             SettingsRowDivider()
             HStack(spacing: 12) {
-                Text(localized("Keep entries for")).font(.system(size: 13)).frame(maxWidth: .infinity, alignment: .leading)
+                Text(localized("Keep entries for")).hostFont(size: 13).frame(maxWidth: .infinity, alignment: .leading)
                 SettingsCapsulePicker(label: localized("Clipboard retention"), selection: $clipboardRetention,
                                       options: ClipboardRetention.allCases, title: { localized(key: $0.rawValue) })
             }
@@ -2488,16 +2569,16 @@ private struct PrivacySettingsView: View {
             .disabled(!clipboardCollectionEnabled)
             SettingsRowDivider()
             Text(localized("Stored only on this Mac. Spinnet does not sync history through iCloud or Plugins."))
-                .font(.system(size: 11.5)).foregroundStyle(HostStyle.Chrome.secondary)
+                .hostFont(size: 11.5).foregroundStyle(HostStyle.Chrome.secondary)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 10).padding(.bottom, 12)
             SettingsRowDivider()
-            Text(localized("Excluded Applications")).font(.system(size: 13, weight: .semibold))
+            Text(localized("Excluded Applications")).hostFont(size: 13, weight: .semibold)
                 .foregroundStyle(HostStyle.Chrome.label)
                 .padding(.top, 12)
                 .id("clipboard-exclusions")
             Text(localized("New copies made in these Apps are skipped. Passwords and Keychain Access are always excluded."))
-                .font(.system(size: 11.5)).foregroundStyle(HostStyle.Chrome.secondary)
+                .hostFont(size: 11.5).foregroundStyle(HostStyle.Chrome.secondary)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 2)
             VStack(spacing: 0) {
@@ -2513,11 +2594,11 @@ private struct PrivacySettingsView: View {
                         }
                         .frame(width: 20, height: 20)
                         .accessibilityHidden(true)
-                        Text(app?.name ?? bundleID).font(.system(size: 13)).foregroundStyle(HostStyle.Chrome.label)
+                        Text(app?.name ?? bundleID).hostFont(size: 13).foregroundStyle(HostStyle.Chrome.label)
                             .help(bundleID)
                             .frame(maxWidth: .infinity, alignment: .leading)
                         if ClipboardHistoryStore.defaultExcludedApplications.contains(bundleID) {
-                            Text(localized("Default")).font(.system(size: 11.5)).foregroundStyle(HostStyle.Chrome.tertiary)
+                            Text(localized("Default")).hostFont(size: 11.5).foregroundStyle(HostStyle.Chrome.tertiary)
                         } else {
                             Button { removeExcludedApplication(bundleID) } label: {
                                 Phosphor(.xCircle, size: 15)
@@ -2542,7 +2623,7 @@ private struct PrivacySettingsView: View {
                         Phosphor(.plus, size: 13)
                         Text(localized("Add App…"))
                     }
-                    .font(.system(size: 12, weight: .semibold))
+                    .hostFont(size: 12, weight: .semibold)
                     .foregroundStyle(HostStyle.Chrome.label)
                     .padding(.horizontal, 12)
                     .frame(height: 26)
@@ -2568,7 +2649,7 @@ private struct PrivacySettingsView: View {
                 Spacer(minLength: 0)
                 ClipboardHistoryClearButton(action: clearHistory)
                     .buttonStyle(.plain)
-                    .font(.system(size: 13, weight: .semibold))
+                    .hostFont(size: 13, weight: .semibold)
                     .foregroundStyle(HostStyle.Chrome.refused)
             }
             .padding(.top, 10)
@@ -2631,13 +2712,13 @@ private struct AboutSettingsView: View {
                         }
                         .accessibilityLabel(localized("\(metadata.name) application icon"))
                     VStack(alignment: .leading, spacing: 0) {
-                        Text(metadata.name).font(.system(size: 24, weight: .bold)).tracking(-0.48)
+                        Text(metadata.name).hostFont(size: 24, weight: .bold).tracking(-0.48)
                             .foregroundStyle(HostStyle.Chrome.strongLabel)
                             .accessibilityLabel(metadata.name)
-                        Text(metadata.versionAndBuild).font(.system(size: 13)).foregroundStyle(HostStyle.Chrome.secondary)
+                        Text(metadata.versionAndBuild).hostFont(size: 13).foregroundStyle(HostStyle.Chrome.secondary)
                             .padding(.top, 2)
                             .accessibilityLabel(metadata.versionAndBuild)
-                        Text(metadata.description).font(.system(size: 13)).foregroundStyle(HostStyle.Chrome.label)
+                        Text(metadata.description).hostFont(size: 13).foregroundStyle(HostStyle.Chrome.label)
                             .padding(.top, 6)
                             .fixedSize(horizontal: false, vertical: true).accessibilityLabel(metadata.description)
                         Button { _ = openURL(metadata.sourceURL) } label: {
@@ -2647,7 +2728,7 @@ private struct AboutSettingsView: View {
                                 Phosphor(.arrowSquareOut, size: 12)
                                     .foregroundStyle(HostStyle.Chrome.secondary)
                             }
-                            .font(.system(size: 12.5, weight: .semibold))
+                            .hostFont(size: 12.5, weight: .semibold)
                             .foregroundStyle(HostStyle.Chrome.label)
                             .padding(.horizontal, 13)
                             .frame(height: 28)
@@ -2699,9 +2780,9 @@ private struct AboutSettingsView: View {
 
     private func aboutRow(title: String, value: String) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 16) {
-            Text(title).font(.system(size: 13, weight: .semibold)).foregroundStyle(HostStyle.Chrome.label)
+            Text(title).hostFont(size: 13, weight: .semibold).foregroundStyle(HostStyle.Chrome.label)
                 .frame(width: 140, alignment: .leading)
-            Text(value).font(.system(size: 13)).foregroundStyle(HostStyle.Chrome.secondary)
+            Text(value).hostFont(size: 13).foregroundStyle(HostStyle.Chrome.secondary)
                 .fixedSize(horizontal: false, vertical: true).accessibilityLabel(value)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -2718,7 +2799,7 @@ func pageHeader(title: String, description: String, titleFont: Font? = nil) -> s
     if let titleFont {
         VStack(alignment: .leading, spacing: 6) {
             Text(title).font(titleFont).accessibilityAddTraits(.isHeader)
-            Text(description).font(HostStyle.Font.secondary).foregroundStyle(.secondary)
+            Text(description).hostFont(HostStyle.TextStyle.secondary).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true).accessibilityLabel(description)
         }
     }
@@ -2881,7 +2962,7 @@ struct SettingsStatusPill: View {
         case .neutral: HostStyle.Chrome.well(0.07)
         }
         Text(text)
-            .font(.system(size: 11, weight: .semibold))
+            .hostFont(size: 11, weight: .semibold)
             .foregroundStyle(foreground)
             .lineLimit(1)
             .padding(.horizontal, 8)

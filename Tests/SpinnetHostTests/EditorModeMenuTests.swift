@@ -348,9 +348,16 @@ final class EditorModeMenuTests: XCTestCase {
         XCTAssertEqual(view.slotDragPlaceholderIndex, 2)
         if !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
             XCTAssertEqual(view.displayedSlotPosition(at: 1), 2, accuracy: 0.01)
-            RunLoop.main.run(until: Date().addingTimeInterval(0.06))
-            XCTAssertGreaterThan(view.displayedSlotPosition(at: 1), 1)
-            XCTAssertLessThan(view.displayedSlotPosition(at: 1), 2)
+            // The first frame draws the Menu's bitmap first; sample until the
+            // Slot is on its way, and it must pass between its two places.
+            var midway = false
+            let deadline = Date().addingTimeInterval(0.15)
+            while !midway, Date() < deadline {
+                RunLoop.main.run(until: Date().addingTimeInterval(0.01))
+                let position = view.displayedSlotPosition(at: 1)
+                midway = position > 1 && position < 2
+            }
+            XCTAssertTrue(midway, "The Slot moves over, not jumps")
             try capture("slots-mid-displacement.png")
         }
         RunLoop.main.run(until: Date().addingTimeInterval(0.22))
@@ -377,10 +384,11 @@ final class EditorModeMenuTests: XCTestCase {
         XCTAssertFalse(committed)
     }
 
-    /// A Library Preset dropped on an occupied Slot adds a new Slot beside
-    /// it, on the side the pointer is on; dropped on an Empty Slot it fills
-    /// that Slot.
-    func testALibraryPresetDroppedOnAnOccupiedSlotAddsASlotBesideIt() throws {
+    /// A Library Preset over a Slot's middle replaces it, or fills it when
+    /// empty; over the fifth at either side it opens a new Slot there, which
+    /// shows while the Preset is over it and closes when it leaves. The Hub
+    /// fills the first Empty Slot.
+    func testALibraryPresetTargetsAsTheDragDesignZonesTheRing() throws {
         let item = MenuItemPresentation(
             configuration: try MenuItemConfiguration(primaryActionID: ActionID("kept")),
             primaryAction: MenuActionPresentation(actionID: ActionID("kept"), title: "Kept", availability: .available),
@@ -396,33 +404,143 @@ final class EditorModeMenuTests: XCTestCase {
         let pasteboard = NSPasteboard(name: .init(UUID().uuidString))
         defer { pasteboard.releaseGlobally() }
         pasteboard.setString("com.example.preset", forType: RadialMenuView.libraryPresetPasteboardType)
-        // Degrees clockwise from 12 o'clock; Slot 0 is centred there.
-        func point(_ degrees: CGFloat) -> NSPoint {
+        // Degrees clockwise from 12 o'clock; Slot 0 is centred there and
+        // each Slot spans 120 degrees.
+        func point(_ degrees: CGFloat, radius: CGFloat? = nil) -> NSPoint {
             let radians = degrees * .pi / 180
-            let radius = view.geometryLayout.itemCenterRadius
+            let radius = radius ?? view.geometryLayout.itemCenterRadius
             return view.convert(NSPoint(x: view.bounds.midX + sin(radians) * radius,
                                         y: view.bounds.midY + cos(radians) * radius), to: nil)
         }
-        var inserted: [(String, Int)] = []
-        var placed: [(String, Int)] = []
-        view.onPresetInsert = { inserted.append(($0, $1)); return true }
-        view.onPresetDrop = { placed.append(($0, $1)); return true }
+        var inserted: [Int] = []
+        var placed: [Int] = []
+        view.onPresetInsert = { XCTAssertEqual($0, "com.example.preset"); inserted.append($1); return true }
+        view.onPresetDrop = { _, index in placed.append(index); return true }
 
-        for (degrees, expected) in [(CGFloat(20), 1), (-20, 0), (140, 2)] {
+        let cases: [(CGFloat, RadialMenuView.PresetDropTarget)] = [
+            (50, .insert(1)), (-50, .insert(0)), (170, .insert(2)), (0, .replace(0)), (120, .replace(1)), (240, .fill(2))
+        ]
+        for (degrees, expected) in cases {
             let sender = SlotDraggingInfo(source: view, pasteboard: pasteboard, location: point(degrees))
-            XCTAssertEqual(view.draggingEntered(sender), .copy)
-            XCTAssertEqual(view.libraryInsertionIndex, expected)
+            XCTAssertEqual(view.draggingEntered(sender), .copy, "\(degrees)°")
+            XCTAssertEqual(view.presetDropTarget, expected, "\(degrees)°")
+            if case .insert(let index) = expected {
+                XCTAssertEqual(view.editorSlots.count, 4, "A new Slot opens for the Preset")
+                XCTAssertEqual(view.presetIncomingIndex, index)
+                XCTAssertEqual(view.draggingUpdated(sender), .copy)
+                XCTAssertEqual(view.presetDropTarget, expected, "Over the opened Slot the Preset keeps its place")
+            } else {
+                XCTAssertEqual(view.editorSlots.count, 3)
+            }
             XCTAssertTrue(view.performDragOperation(sender))
-            XCTAssertNil(view.libraryInsertionIndex, "The insertion mark goes with the drop")
         }
-        XCTAssertEqual(inserted.map(\.1), [1, 0, 2])
-        XCTAssertTrue(inserted.allSatisfy { $0.0 == "com.example.preset" })
+        XCTAssertEqual(inserted, [1, 0, 2])
+        XCTAssertEqual(placed, [0, 1, 2])
 
-        let empty = SlotDraggingInfo(source: view, pasteboard: pasteboard, location: point(240))
-        XCTAssertEqual(view.draggingEntered(empty), .copy)
-        XCTAssertNil(view.libraryInsertionIndex)
-        XCTAssertTrue(view.performDragOperation(empty))
-        XCTAssertEqual(placed.map(\.1), [2])
+        // Over the Hub: the first Empty Slot.
+        let hub = SlotDraggingInfo(source: view, pasteboard: pasteboard, location: point(0, radius: 0))
+        XCTAssertEqual(view.draggingEntered(hub), .copy)
+        XCTAssertEqual(view.presetDropTarget, .fill(2))
+        XCTAssertEqual(view.editorSlots.map(\.id), slots.map(\.id), "A stale opened Slot closes for the next drag")
+
+        // An opened Slot closes again when the Preset leaves the Menu.
+        let side = SlotDraggingInfo(source: view, pasteboard: pasteboard, location: point(50))
+        XCTAssertEqual(view.draggingUpdated(side), .copy)
+        XCTAssertEqual(view.editorSlots.count, 4)
+        side.draggingLocation = NSPoint(x: -100, y: -100)
+        view.draggingExited(side)
+        XCTAssertNil(view.presetDropTarget)
+        XCTAssertEqual(view.editorSlots.map(\.id), slots.map(\.id))
+    }
+
+    /// Dragged off the Menu, a Slot's ring closes over it and letting go
+    /// removes it at once; back on the Menu its gap opens again.
+    func testASlotDraggedOffTheMenuIsRemovedAtOnce() throws {
+        let slots = (0..<4).map { _ in EditorMenuSlot(id: UUID(), presentation: .empty) }
+        let view = RadialMenuView(slots: slots.map(\.presentation), mode: .editor)
+        view.updateEditorSlots(slots, appearance: MenuAppearanceConfiguration())
+        let window = NSWindow(contentRect: view.bounds, styleMask: .borderless, backing: .buffered, defer: false)
+        window.contentView = view
+        var removed: [Int] = []
+        var phases: [RadialMenuView.SlotDragPhase?] = []
+        view.onEditorSlotRemove = { removed.append($0); return true }
+        view.onSlotDragPhase = { phases.append($0) }
+        func screen(_ point: NSPoint) -> NSPoint { window.convertPoint(toScreen: view.convert(point, to: nil)) }
+        let off = screen(NSPoint(x: view.bounds.midX, y: view.bounds.midY - view.geometryLayout.outerRadius - 40))
+        let title = view.menuTitleRect(at: 1)
+        let on = screen(NSPoint(x: title.midX, y: title.midY))
+
+        XCTAssertTrue(view.previewSlotMove(id: slots[1].id, to: 1))
+        view.slotDragMoved(toScreen: off)
+        XCTAssertTrue(view.dragRemovalArmed)
+        XCTAssertEqual(view.editorSlots.map(\.id), [0, 2, 3].map { slots[$0].id }, "The ring closes over the Slot")
+        XCTAssertNil(view.slotDragPlaceholderIndex)
+        XCTAssertEqual(phases.last, .some(.removing))
+
+        view.slotDragMoved(toScreen: on)
+        XCTAssertFalse(view.dragRemovalArmed)
+        XCTAssertEqual(view.editorSlots.map(\.id), slots.map(\.id), "Back on the Menu, its gap opens again")
+        XCTAssertEqual(view.slotDragPlaceholderIndex, 1)
+
+        view.slotDragMoved(toScreen: off)
+        view.slotDragEnded(atScreen: off, operation: [])
+        XCTAssertEqual(removed, [1], "Letting go off the Menu removes the Slot without asking")
+        XCTAssertEqual(phases.last, .some(nil))
+        let remaining = [0, 2, 3].map { slots[$0] }
+        XCTAssertEqual(view.editorSlots, remaining, "The closed ring stays while the Menu comes back")
+        view.updateEditorSlots(remaining, appearance: MenuAppearanceConfiguration())
+        XCTAssertFalse(view.dragRemovalArmed)
+        XCTAssertEqual(view.editorSlots, remaining)
+    }
+
+    /// Carried right out of the Menu's canvas, as to the Remove well at the
+    /// stage's foot, the Slot still goes on letting go: AppKit telling the
+    /// Menu, as a drop target, that the drag left it must not drop the drag.
+    /// Over an Edit control on the way out, the same.
+    func testASlotCarriedOutOfTheCanvasIsStillRemovedOnLettingGo() throws {
+        let slots = (0..<4).map { _ in EditorMenuSlot(id: UUID(), presentation: .empty) }
+        let view = RadialMenuView(slots: slots.map(\.presentation), mode: .editor)
+        view.updateEditorSlots(slots, appearance: MenuAppearanceConfiguration())
+        let window = NSWindow(contentRect: view.bounds, styleMask: .borderless, backing: .buffered, defer: false)
+        window.contentView = view
+        var removed: [Int] = []
+        view.onEditorSlotRemove = { removed.append($0); return true }
+        let pasteboard = NSPasteboard(name: .init(UUID().uuidString))
+        pasteboard.clearContents()
+        pasteboard.setString(slots[1].id.uuidString, forType: RadialMenuView.slotPasteboardType)
+        // Below the canvas, where the Remove well sits.
+        let outside = NSPoint(x: view.bounds.midX, y: -60)
+        let onScreen = window.convertPoint(toScreen: view.convert(outside, to: nil))
+
+        XCTAssertTrue(view.previewSlotMove(id: slots[1].id, to: 1))
+        view.slotDragMoved(toScreen: onScreen)
+        XCTAssertTrue(view.dragRemovalArmed)
+        view.draggingExited(SlotDraggingInfo(source: view, pasteboard: pasteboard, location: view.convert(outside, to: nil)))
+        XCTAssertTrue(view.dragRemovalArmed, "Leaving the canvas keeps the drag")
+        XCTAssertEqual(view.editorSlots.map(\.id), [0, 2, 3].map { slots[$0].id }, "The ring stays closed over the Slot")
+        view.slotDragMoved(toScreen: onScreen)
+        view.slotDragEnded(atScreen: onScreen, operation: [])
+        XCTAssertEqual(removed, [1], "Letting go out there removes the Slot")
+    }
+
+    /// The last Slot cannot go: off the Menu nothing closes, and letting go
+    /// takes it back.
+    func testTheLastSlotIsNotRemovedByDraggingItOff() throws {
+        let slots = [EditorMenuSlot(id: UUID(), presentation: .empty)]
+        let view = RadialMenuView(slots: slots.map(\.presentation), mode: .editor)
+        view.updateEditorSlots(slots, appearance: MenuAppearanceConfiguration())
+        let window = NSWindow(contentRect: view.bounds, styleMask: .borderless, backing: .buffered, defer: false)
+        window.contentView = view
+        var removed: [Int] = []
+        view.onEditorSlotRemove = { removed.append($0); return true }
+        let off = window.convertPoint(toScreen: view.convert(
+            NSPoint(x: view.bounds.midX, y: view.bounds.midY - view.geometryLayout.outerRadius - 40), to: nil))
+        XCTAssertTrue(view.previewSlotMove(id: slots[0].id, to: 0))
+        view.slotDragMoved(toScreen: off)
+        XCTAssertFalse(view.dragRemovalArmed)
+        view.slotDragEnded(atScreen: off, operation: [])
+        XCTAssertTrue(removed.isEmpty)
+        XCTAssertEqual(view.editorSlots, slots)
     }
 
     func testNativeSlotDragDisplacesEmptySlotAndReservesGapWithoutReplacement() throws {
@@ -485,6 +603,10 @@ final class EditorModeMenuTests: XCTestCase {
         XCTAssertEqual(view.slotDragPlaceholderIndex, 0, "Crossing a child view must not cancel the drag")
         sender.draggingLocation = NSPoint(x: -100, y: -100)
         view.draggingExited(sender)
+        XCTAssertEqual(view.slotDragPlaceholderIndex, 0, "Leaving the canvas keeps the drag: its source decides at the end")
+        // Let go on the Menu with no drop taken: everything goes back.
+        view.slotDragEnded(atScreen: window.convertPoint(toScreen: view.convert(NSPoint(x: firstRect.midX, y: firstRect.midY), to: nil)),
+                           operation: [])
         XCTAssertNil(view.slotDragPlaceholderIndex)
         XCTAssertEqual(view.editorSlots, slots)
     }
@@ -627,7 +749,8 @@ final class EditorModeMenuTests: XCTestCase {
         ))
         view.keyDown(with: key)
 
-        XCTAssertNil(view.selectedIndex)
+        // The preview may raise the Slot under the pointer, but selects
+        // nothing in the Menu Editor, edits nothing and runs nothing.
         XCTAssertEqual(selectionCount, 0)
         XCTAssertEqual(editCount, 0)
         XCTAssertEqual(primaryExecutionCount, 0)
@@ -960,5 +1083,30 @@ final class EditorModeMenuTests: XCTestCase {
             item.primaryAction.displayTitle,
             "Open File (Unavailable: Referenced resource is missing)"
         )
+    }
+
+    /// A Menu made again, as switching Settings pages does, raises the
+    /// selected Slot only when the pointer is on it (round 8 report).
+    func testAMenuMadeAgainDoesNotRaiseASlotThePointerIsNotOn() throws {
+        let slots = (0..<4).map { index -> MenuSlotPresentation in
+            let actionID = ActionID("again-\(index)")
+            return .occupied(MenuItemPresentation(
+                configuration: try! MenuItemConfiguration(primaryActionID: actionID),
+                primaryAction: MenuActionPresentation(actionID: actionID, title: "Item \(index)", availability: .available),
+                alternateActions: []))
+        }
+        let view = RadialMenuView(slots: slots, mode: .editor)
+        view.selectEditorItem(at: 1)
+        XCTAssertTrue(view.editorShowsSelection)
+        // Away from the pointer, wherever it is.
+        let pointer = NSEvent.mouseLocation
+        let origin = NSPoint(x: pointer.x > 900 ? pointer.x - 800 : pointer.x + 400, y: pointer.y)
+        let window = NSWindow(contentRect: NSRect(origin: origin, size: view.bounds.size), styleMask: .borderless,
+                              backing: .buffered, defer: false)
+        window.contentView = view
+        RunLoop.main.run(until: Date().addingTimeInterval(0.1))
+
+        XCTAssertEqual(view.selectedIndex, 1, "The selection stays the keyboard's target")
+        XCTAssertFalse(view.editorShowsSelection, "but is not shown raised under no pointer")
     }
 }

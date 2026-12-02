@@ -100,6 +100,14 @@ final class MenuEditorModel: ObservableObject {
     @Published private(set) var pluginPendingRemoval: PendingPluginRemoval?
     @Published private(set) var canUndoSlotEdit = false
     @Published private(set) var canRedoSlotEdit = false
+    /// A Slot just removed by dragging it off the Menu, named with Undo
+    /// under the stage until another edit, Undo or Redo.
+    @Published private(set) var removalNotice: RemovalNotice?
+
+    struct RemovalNotice: Identifiable, Equatable {
+        let id = UUID()
+        let message: String
+    }
     /// The App whose App Overrides are being edited, or nil for the default
     /// Menu.
     @Published private(set) var editedApp: MenuEditorApp?
@@ -447,7 +455,10 @@ final class MenuEditorModel: ObservableObject {
     /// Refreshes availability-sensitive Menu Slot presentation without tying
     /// it to every Appearance sample from the size Slider.
     func refreshMenuSlots() {
-        menuSlots = makeMenuSlots()
+        // Every App activation asks for this; the same Slots again would
+        // redraw the whole Menu page for nothing.
+        let slots = makeMenuSlots()
+        if slots != menuSlots { menuSlots = slots }
     }
 
     /// The Library's Plugin Tag filters: All, then each vocabulary tag an
@@ -529,6 +540,7 @@ final class MenuEditorModel: ObservableObject {
     }
 
     func undoSlotEdit() {
+        removalNotice = nil
         guard let entry = undoHistory.popLast(), apply(entry, direction: .undo) else {
             refreshUndoState()
             return
@@ -539,6 +551,7 @@ final class MenuEditorModel: ObservableObject {
     }
 
     func redoSlotEdit() {
+        removalNotice = nil
         guard let entry = redoHistory.popLast(), apply(entry, direction: .redo) else {
             refreshUndoState()
             return
@@ -600,6 +613,34 @@ final class MenuEditorModel: ObservableObject {
         _ = removeSlot(at: index, recordHistory: true)
     }
 
+    /// Removes a Slot dragged off the Menu at once, as the drag design
+    /// does: no question first, a notice with Undo after.
+    @discardableResult
+    func removeSlotNow(at index: Int) -> Bool {
+        guard acceptsEdits, editingMenuIndex == nil, slotIDs.indices.contains(index),
+              requireDefaultMenuForArrangement() else { return false }
+        guard slotIDs.count > 1 else {
+            placementMessage = localized("A Menu must contain at least one Slot.")
+            return false
+        }
+        let title = menuSlots[index].isEmpty ? nil : menuSlots[index].title
+        guard removeSlot(at: index, recordHistory: true) else { return false }
+        removalNotice = RemovalNotice(message: title.map { localized("Removed Slot \(index + 1) · \($0)") }
+                                      ?? localized("Removed Slot \(index + 1)"))
+        return true
+    }
+
+    func dismissRemovalNotice() {
+        removalNotice = nil
+    }
+
+    /// A Library Preset's name and icon, for showing it on the Menu while
+    /// it is dragged there.
+    func presetPreview(pluginID: String) -> (title: String, icon: MenuItemIcon)? {
+        guard let preset = editor.installedPlugins.menuItemPreset(PluginID(pluginID)) else { return nil }
+        return (preset.name, MenuItemIcon(preset: preset))
+    }
+
     func requestSlotDeletion(id: UUID) -> Bool {
         guard let index = slotIDs.firstIndex(of: id) else { return false }
         return requestSlotDeletion(at: index)
@@ -642,6 +683,7 @@ final class MenuEditorModel: ObservableObject {
     }
 
     private func record(_ entry: MenuHistoryEntry) {
+        removalNotice = nil
         undoHistory.append(entry)
         redoHistory.removeAll()
         refreshUndoState()

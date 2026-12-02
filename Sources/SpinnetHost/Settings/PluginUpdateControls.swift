@@ -66,7 +66,7 @@ struct PluginUpdatesBanner: View {
                 .help(updates.canCheckAll ? "" : localized("No installed Plugin declares an Update Source."))
                 Spacer(minLength: 0)
                 Text(localized("Auto-update"))
-                    .font(.system(size: 12))
+                    .hostFont(size: 12)
                     .lineLimit(1)
                     .fixedSize()
                     .foregroundStyle(HostStyle.Chrome.secondary)
@@ -88,7 +88,7 @@ struct PluginUpdatesBanner: View {
             bannerBox(tint: .accentColor) {
                 ProgressView().controlSize(.small).frame(width: 22, height: 22)
             } text: {
-                Text(localized("Checking for updates…")).font(.system(size: 13, weight: .semibold))
+                Text(localized("Checking for updates…")).hostFont(size: 13, weight: .semibold)
             }
         } else if updates.availableUpdateCount > 0 {
             bannerBox(tint: .accentColor) {
@@ -97,10 +97,10 @@ struct PluginUpdatesBanner: View {
                 VStack(alignment: .leading, spacing: 0) {
                     Text(updates.availableUpdateCount == 1 ? localized("1 Plugin update available")
                          : localized("\(updates.availableUpdateCount) Plugin updates available"))
-                        .font(.system(size: 13, weight: .semibold))
+                        .hostFont(size: 13, weight: .semibold)
                         .foregroundStyle(HostStyle.Chrome.label)
                     if let checked = lastChecked {
-                        Text(checked).font(.system(size: 11.5)).foregroundStyle(HostStyle.Chrome.secondary)
+                        Text(checked).hostFont(size: 11.5).foregroundStyle(HostStyle.Chrome.secondary)
                     }
                 }
             } trailing: {
@@ -111,7 +111,7 @@ struct PluginUpdatesBanner: View {
             bannerBox(tint: .orange) {
                 Phosphor(.warning, size: 20).foregroundStyle(.orange)
             } text: {
-                Text(failure).font(.system(size: 11.5)).foregroundStyle(HostStyle.Chrome.label)
+                Text(failure).hostFont(size: 11.5).foregroundStyle(HostStyle.Chrome.label)
                     .fixedSize(horizontal: false, vertical: true)
             }
             .accessibilityLabel(failure)

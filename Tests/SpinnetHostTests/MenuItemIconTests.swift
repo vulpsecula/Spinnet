@@ -176,22 +176,29 @@ final class MenuItemIconTests: XCTestCase {
         }
         let small = try side("Small"), large = try side("Large")
         XCTAssertGreaterThan(small, 10)
-        XCTAssertEqual(large / small, 125.0 / 75.0, accuracy: 0.05)
+        XCTAssertEqual(large / small, 150.0 / 50.0, accuracy: 0.05)
         XCTAssertGreaterThan(try side("Medium"), small)
     }
 
-    func testIconsTakeTheSystemAccentAndFollowTheLightOrDarkTheme() throws {
-        func colour(theme: String, available: Bool = true) throws -> NSColor {
+    func testIconsTakeTheSystemAccentAtItsToneRoleAndFollowTheLightOrDarkTheme() throws {
+        func view(theme: String, available: Bool = true) throws -> RadialMenuView {
             let view = RadialMenuView(slots: [try iconicItem(available: available)], mode: .runtime)
             view.applyAppearance(MenuAppearanceConfiguration(theme: theme))
-            return try XCTUnwrap(view.menuIcon(at: 0)).color
+            return view
         }
-        var accent = NSColor.controlAccentColor
-        NSAppearance(named: .aqua)?.performAsCurrentDrawingAppearance { accent = accent.usingColorSpace(.sRGB) ?? accent }
-        XCTAssertEqual(try colour(theme: "Light").usingColorSpace(.sRGB), accent,
-                       "An available icon takes the macOS accent colour, Spinnet's one accent")
-        let available = try colour(theme: "Light").usingColorSpace(.sRGB)
-        let unavailable = try colour(theme: "Light", available: false).usingColorSpace(.sRGB)
+        for (theme, appearance, dark) in [("Light", NSAppearance.Name.aqua, false), ("Dark", .darkAqua, true)] {
+            var accent = NSColor.controlAccentColor
+            NSAppearance(named: appearance)?.performAsCurrentDrawingAppearance { accent = accent.usingColorSpace(.sRGB) ?? accent }
+            let menu = try view(theme: theme)
+            // Spinnet's accent, at the tone Material gives a primary colour
+            // (L* 40 Light, 80 Dark), turned a little towards the Hub.
+            let expected = MenuColourTone.glyphColour(accent: accent, tone: MenuColourTone.glyphTone(dark: dark),
+                                                      towardsHue: menu.hubGlassLook.sourceHue)
+            XCTAssertEqual(try XCTUnwrap(menu.menuIcon(at: 0)).color.usingColorSpace(.sRGB), expected.usingColorSpace(.sRGB),
+                           "\(theme): an available icon takes the macOS accent at its tone role")
+        }
+        let available = try XCTUnwrap(try view(theme: "Light").menuIcon(at: 0)).color.usingColorSpace(.sRGB)
+        let unavailable = try XCTUnwrap(try view(theme: "Light", available: false).menuIcon(at: 0)).color.usingColorSpace(.sRGB)
         XCTAssertEqual(unavailable, available?.withAlphaComponent(0.4),
                        "An unavailable Menu Item keeps its icon, dimmed to 40%")
     }
@@ -317,6 +324,8 @@ final class MenuItemIconTests: XCTestCase {
                 let picture = MenuItemIcon.Picture(url: root.appendingPathComponent(name), darkURL: nil, isTemplate: false)
                 let view = RadialMenuView(slots: [try pictureItem(picture), .empty, .empty, .empty], mode: .runtime)
                 view.applyAppearance(MenuAppearanceConfiguration(menuSize: size))
+                // Raised, the picture shows in full.
+                raiseFirstSlot(of: view)
                 let image = try XCTUnwrap(view.menuIconImage(at: 0), "\(name) \(size)")
                 // A full-colour picture's body takes 31 of the 38-point icon box.
                 XCTAssertEqual(image.size.width, try XCTUnwrap(view.menuIcon(at: 0)).rect.width * 31 / 38, accuracy: 0.5)
@@ -331,6 +340,33 @@ final class MenuItemIconTests: XCTestCase {
                 XCTAssertLessThanOrEqual(blurred.count, 1, "\(name) \(size): edge spans \(blurred)")
             }
         }
+    }
+
+    /// Round the ring a full-colour logo rests a little faded and paler, so
+    /// the many colours stay quiet; the raised one shows in full. Template
+    /// pictures and symbols keep their colour.
+    func testAFullColourPictureRestsFadedAndShowsInFullWhenRaised() throws {
+        let root = try writePictures(["mark.png": IconPictureFixtures.bitmap(width: 256, height: 256)])
+        let picture = MenuItemIcon.Picture(url: root.appendingPathComponent("mark.png"), darkURL: nil, isTemplate: false)
+        let view = RadialMenuView(slots: [try pictureItem(picture), try iconicItem(), .empty, .empty], mode: .runtime)
+        let resting = try XCTUnwrap(view.menuIcon(at: 0))
+        XCTAssertEqual(resting.opacity, 0.75, accuracy: 0.001)
+        XCTAssertEqual(resting.saturation, 0.85, accuracy: 0.001)
+        let symbol = try XCTUnwrap(view.menuIcon(at: 1))
+        XCTAssertEqual(symbol.opacity, 1)
+        XCTAssertEqual(symbol.saturation, 1)
+        let bitmap = try render(XCTUnwrap(view.menuIconImage(at: 0)), scale: 2)
+        XCTAssertEqual(bitmap.colorAt(x: bitmap.pixelsWide / 4, y: bitmap.pixelsHigh / 2)?.alphaComponent ?? 0, 0.75, accuracy: 0.05)
+
+        raiseFirstSlot(of: view)
+        let raised = try XCTUnwrap(view.menuIcon(at: 0))
+        XCTAssertEqual(raised.opacity, 1)
+        XCTAssertEqual(raised.saturation, 1)
+    }
+
+    private func raiseFirstSlot(of view: RadialMenuView) {
+        let center = CGPoint(x: view.bounds.midX, y: view.bounds.midY)
+        view.updateRuntimeSelection(at: CGPoint(x: center.x, y: center.y + view.geometryLayout.itemCenterRadius))
     }
 
     func testAPictureGoneFromDiskDrawsTheNeutralSymbol() throws {

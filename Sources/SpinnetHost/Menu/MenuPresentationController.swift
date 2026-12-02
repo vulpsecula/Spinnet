@@ -19,22 +19,33 @@ struct MenuPresentationGeometrySnapshot: Equatable {
     let contentSize: CGSize
 }
 
-/// Glass behind the Menu's keys, Hub and Alternate Ring, so the desktop
-/// shows through blurred and the gutters between keys stay clear. The glass
-/// is cut to their shape as it changes; under Reduce Transparency the keys
-/// are opaque and there is no glass.
+/// Glass behind the Menu, so the desktop shows through: one piece under its
+/// keys, the gutters between them and the Hub, reaching out under a raised
+/// key and the open Alternate Ring. The system's Liquid Glass on macOS 26
+/// and later; before that a blur. Both are cut to the Menu's glass shape and
+/// follow it as it changes; under Reduce Transparency the keys are opaque
+/// and there is no glass.
 private final class MenuBackdropView: NSView {
     let menuView: RadialMenuView
     private let glass = NSVisualEffectView()
+    /// The Liquid Glass, on macOS 26 and later.
+    private var liquid: NSView?
 
     init(menuView: RadialMenuView) {
         self.menuView = menuView
         super.init(frame: menuView.frame)
-        glass.material = .popover
-        glass.blendingMode = .behindWindow
-        glass.state = .active
-        addSubview(glass)
+        if #available(macOS 26.0, *) {
+            let pane = MenuLiquidGlassView(frame: bounds)
+            liquid = pane
+            addSubview(pane)
+        } else {
+            glass.material = .popover
+            glass.blendingMode = .behindWindow
+            glass.state = .active
+            addSubview(glass)
+        }
         addSubview(menuView)
+        menuView.usesLiquidGlass = liquid != nil
         menuView.drawsOverGlass = true
         menuView.onGlassShapeChange = { [weak self] in self?.updateMask() }
         fitToMenu()
@@ -52,15 +63,23 @@ private final class MenuBackdropView: NSView {
     private func fitToMenu() {
         menuView.frame = bounds
         glass.frame = bounds
+        liquid?.frame = bounds
         updateMask()
     }
 
     func updateMask() {
+        if #available(macOS 26.0, *), let pane = liquid as? MenuLiquidGlassView {
+            pane.isHidden = HostStyle.reduceTransparency
+            if !pane.isHidden { pane.show(menuView.glassShape, appearance: menuView.appearance) }
+            return
+        }
         glass.isHidden = HostStyle.reduceTransparency
         let shape = menuView.glassShape
         glass.maskImage = NSImage(size: bounds.size, flipped: false) { _ in
-            NSColor.black.setFill()
-            shape.fill()
+            guard let context = NSGraphicsContext.current?.cgContext else { return false }
+            context.addPath(shape)
+            context.setFillColor(NSColor.black.cgColor)
+            context.fillPath()
             return true
         }
     }

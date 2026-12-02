@@ -19,7 +19,7 @@ final class AlternateRingTests: XCTestCase {
         let view = RadialMenuView(slots: [.occupied(item), .occupied(item)])
         view.alternateActionMode = .alternateRing
         var cuts: [NSRect] = []
-        view.onGlassShapeChange = { cuts.append(view.glassShape.bounds) }
+        view.onGlassShapeChange = { cuts.append(view.glassShape.boundingBoxOfPath) }
         let center = CGPoint(x: view.bounds.midX, y: view.bounds.midY)
         let layout = view.geometryLayout
         let slot = CGPoint(x: center.x, y: center.y + layout.itemCenterRadius)

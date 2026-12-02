@@ -1,3 +1,4 @@
+import SwiftUI
 import XCTest
 @testable import SpinnetHost
 
@@ -126,5 +127,64 @@ final class MenuAppearanceModelTests: XCTestCase {
         let second = MenuAppearanceModel(defaults: defaults)
         XCTAssertEqual(second.theme, MenuAppearanceConfiguration.Theme.dark.rawValue)
         XCTAssertFalse(second.canUndo, "History does not survive a restart")
+    }
+
+    /// Menu Font Size is whole points at Medium, saved, undoable and reset
+    /// with the rest; it scales every name drawn in the Menu Font.
+    func testMenuFontSizeIsSavedUndoneAndResetAndScalesTheNames() {
+        let model = MenuAppearanceModel(defaults: defaults)
+        XCTAssertEqual(model.fontSize, "13")
+
+        model.fontSize = "16"
+        XCTAssertEqual(defaults.string(forKey: MenuAppearanceConfiguration.fontSizeDefaultsKey), "16")
+        XCTAssertEqual(model.configuration.titleFont(ofSize: 13).pointSize, 16, accuracy: 0.01)
+        XCTAssertEqual(MenuAppearanceModel(defaults: defaults).fontSize, "16", "A restart keeps the size")
+
+        model.undo()
+        XCTAssertEqual(model.fontSize, "13")
+        model.redo()
+        model.reset()
+        XCTAssertEqual(model.fontSize, "13")
+    }
+
+    func testAnUnreadableOrOutOfRangeMenuFontSizeFallsBackOrClamps() {
+        XCTAssertEqual(MenuAppearanceConfiguration(fontSize: "large").fontSize, "13")
+        XCTAssertEqual(MenuAppearanceConfiguration(fontSize: "4").fontSize, "9")
+        XCTAssertEqual(MenuAppearanceConfiguration(fontSize: "40").fontSize, "28")
+        XCTAssertEqual(MenuAppearanceConfiguration(fontSize: "14.4").fontSize, "14")
+        XCTAssertEqual(MenuAppearanceConfiguration(fontSize: "19").fontSize, "20", "Between sizes, the nearest larger one")
+    }
+
+    /// Spinnet's own Reduce Motion is saved at once and announced, and
+    /// stays out of the Appearance history and Reset.
+    func testReduceMotionIsSavedAnnouncedAndOutsideHistory() {
+        let model = MenuAppearanceModel(defaults: defaults)
+        XCTAssertFalse(model.reducesMotion)
+        let announced = expectation(forNotification: HostStyle.reduceMotionDidChange, object: nil)
+
+        model.reducesMotion = true
+
+        wait(for: [announced], timeout: 1)
+        XCTAssertTrue(defaults.bool(forKey: HostStyle.reduceMotionDefaultsKey))
+        XCTAssertFalse(model.canUndo)
+        model.reset()
+        XCTAssertTrue(model.reducesMotion)
+        XCTAssertTrue(MenuAppearanceModel(defaults: defaults).reducesMotion)
+    }
+
+    /// Text Size is one of the offered sizes, saved at once and kept out of
+    /// the Appearance history and Reset.
+    func testTextSizeIsAnOfferedSizeSavedOutsideHistory() {
+        let model = MenuAppearanceModel(defaults: defaults)
+        XCTAssertEqual(model.textScale, 1)
+        model.textScale = 1.18
+        XCTAssertEqual(model.textScale, 1.2, accuracy: 0.0001, "The nearest offered size")
+        XCTAssertEqual(defaults.double(forKey: HostTextScale.defaultsKey), 1.2, accuracy: 0.0001)
+        XCTAssertFalse(model.canUndo)
+        model.reset()
+        XCTAssertEqual(MenuAppearanceModel(defaults: defaults).textScale, 1.2, accuracy: 0.0001)
+        XCTAssertEqual(HostTextScale.clamped(.nan), 1)
+        XCTAssertEqual(HostTextScale.clamped(3), 1.5)
+        XCTAssertEqual(HostTextStyle(size: 12, weight: .semibold).font(scale: 1.5), Font.system(size: 18, weight: .semibold))
     }
 }

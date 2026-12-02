@@ -10,7 +10,7 @@ struct PluginSettingsForm: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text(localized("Settings")).font(HostStyle.Font.bodyEmphasis)
+            Text(localized("Settings")).hostFont(HostStyle.TextStyle.bodyEmphasis)
             Text(localized("Shared by every Menu Item made from \(model.manifest.name)."))
                 .font(.caption)
                 .foregroundStyle(.secondary)
@@ -53,7 +53,7 @@ struct PluginSettingsForm: View {
             }
             if !model.missingTitles.isEmpty {
                 Label(localized("Still needed: \(model.missingTitles.joined(separator: localized(", ")))"), systemImage: "exclamationmark.circle.fill")
-                    .font(HostStyle.Font.secondary)
+                    .hostFont(HostStyle.TextStyle.secondary)
                     .foregroundStyle(.orange)
                     .padding(10)
                     .frame(maxWidth: .infinity, alignment: .leading)

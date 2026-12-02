@@ -22,6 +22,7 @@ struct PhosphorIcon: Hashable {
     static let arrowSquareOut = PhosphorIcon(codepoint: 0xE5DE)
     static let arrowUUpLeft = PhosphorIcon(codepoint: 0xE08A)
     static let arrowUUpRight = PhosphorIcon(codepoint: 0xE08C)
+    static let arrowClockwise = PhosphorIcon(codepoint: 0xE036)
     static let arrowsClockwise = PhosphorIcon(codepoint: 0xE094)
     static let batteryFull = PhosphorIcon(codepoint: 0xE0C0)
     static let caretDown = PhosphorIcon(codepoint: 0xE136, weight: .bold)

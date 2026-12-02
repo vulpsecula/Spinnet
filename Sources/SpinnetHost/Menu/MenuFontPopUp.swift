@@ -8,6 +8,8 @@ import SwiftUI
 struct MenuFontPopUp: NSViewRepresentable {
     @Binding var selection: String
     let options: [String]
+    /// The Settings window's Text Size.
+    var textScale: CGFloat = 1
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
 
@@ -26,6 +28,13 @@ struct MenuFontPopUp: NSViewRepresentable {
 
     func updateNSView(_ button: NSPopUpButton, context: Context) {
         context.coordinator.parent = self
+        if button.font?.pointSize != 13 * textScale {
+            // The title is drawn in the menu's font: both change.
+            let font = NSFont.systemFont(ofSize: 13 * textScale)
+            button.font = font
+            button.menu?.font = font
+            button.synchronizeTitleAndSelectedItem()
+        }
         context.coordinator.showSelection()
     }
 

@@ -692,6 +692,32 @@ final class MenuEditorWorkflowTests: XCTestCase {
         XCTAssertEqual(savedConfiguration, model.editor.configuration)
     }
 
+    /// A Slot dragged off the Menu goes without a question; a notice names
+    /// it with Undo, until Undo or the next edit.
+    func testASlotDraggedOffIsRemovedAtOnceWithAnUndoNotice() throws {
+        let model = SettingsWindowModel(editor: try makeEditor(), metadata: .current)
+        model.menuEditor.addEmptySlot()
+        let editor = model.menuEditor
+        let occupiedID = editor.slotIDs[0]
+        let before = model.editor.configuration
+
+        XCTAssertTrue(editor.removeSlotNow(at: 0))
+        XCTAssertNil(editor.slotPendingDeletion, "Nothing asks first")
+        XCTAssertEqual(model.editor.configuration.menu.slots.count, 1)
+        XCTAssertEqual(editor.removalNotice?.message, "Removed Slot 1 · Fixture")
+        XCTAssertFalse(editor.removeSlotNow(at: 0), "The last Slot stays")
+
+        editor.undoSlotEdit()
+        XCTAssertNil(editor.removalNotice)
+        XCTAssertEqual(model.editor.configuration, before)
+        XCTAssertEqual(editor.slotIDs[0], occupiedID)
+
+        XCTAssertTrue(editor.removeSlotNow(at: 1))
+        XCTAssertEqual(editor.removalNotice?.message, "Removed Slot 2")
+        editor.addEmptySlot()
+        XCTAssertNil(editor.removalNotice, "Another edit takes the notice away")
+    }
+
     func testPendingDeletionTracksSlotIdentityAcrossReorderAndRejectsStaleDrags() throws {
         let model = SettingsWindowModel(editor: try makeEditor(), metadata: .current)
         model.menuEditor.addEmptySlot()

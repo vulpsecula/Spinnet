@@ -27,11 +27,11 @@ struct SettingsRowText: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(title)
-                .font(.system(size: 13, weight: .semibold))
+                .hostFont(size: 13, weight: .semibold)
                 .foregroundStyle(HostStyle.Chrome.label)
             if let detail {
                 Text(detail)
-                    .font(.system(size: 12))
+                    .hostFont(size: 12)
                     .lineSpacing(1)
                     .foregroundStyle(HostStyle.Chrome.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -84,7 +84,7 @@ struct SettingsCapsulePicker<Option: Hashable>: View {
         } label: {
             HStack(spacing: 8) {
                 Text((selectedTitle ?? title)(selection))
-                    .font(.system(size: 13))
+                    .hostFont(size: 13)
                     .foregroundStyle(HostStyle.Chrome.label)
                     .lineLimit(1)
                 Phosphor(.caretUpDown, size: 11)
@@ -137,7 +137,7 @@ struct PermissionRow: View {
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 8) {
-                    Text(title).font(.system(size: 13, weight: .semibold)).foregroundStyle(HostStyle.Chrome.label)
+                    Text(title).hostFont(size: 13, weight: .semibold).foregroundStyle(HostStyle.Chrome.label)
                     SettingsStatusPill(text: status, tone: tone)
                         .accessibilityLabel("\(title): \(status)")
                     Spacer(minLength: 8)
@@ -148,15 +148,15 @@ struct PermissionRow: View {
                 }
                 .frame(minHeight: 30)
                 Text(detail)
-                    .font(.system(size: 12))
+                    .hostFont(size: 12)
                     .foregroundStyle(HostStyle.Chrome.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                 if let note {
-                    Text(note).font(.system(size: 11.5)).foregroundStyle(.orange)
+                    Text(note).hostFont(size: 11.5).foregroundStyle(.orange)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 if let error {
-                    Text(error).font(.system(size: 11.5)).foregroundStyle(.red).textSelection(.enabled)
+                    Text(error).hostFont(size: 11.5).foregroundStyle(.red).textSelection(.enabled)
                 }
                 if let restart { RestartSpinnetLink(action: restart) }
             }

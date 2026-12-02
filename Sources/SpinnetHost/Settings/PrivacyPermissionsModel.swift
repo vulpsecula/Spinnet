@@ -84,7 +84,7 @@ final class PrivacyPermissionsModel: ObservableObject {
         request: backgroundOperationsRequest,
         apply: { [weak self] status in
             guard let self else { return }
-            if status == .enabled { self.backgroundOperationsError = nil }
+            if status == .enabled && self.backgroundOperationsError != nil { self.backgroundOperationsError = nil }
             guard status != self.backgroundOperationsStatus else { return }
             self.backgroundOperationsStatus = status
             self.onAuthorityChanged?()
@@ -161,14 +161,19 @@ final class PrivacyPermissionsModel: ObservableObject {
     /// shows, so a page that does not show it can skip it.
     func refreshSystemPermissionStatus(includingBackgroundOperations: Bool = true) {
         let before = (accessibilityPermissionGranted, screenRecordingPermissionGranted, backgroundOperationsStatus)
-        accessibilityPermissionGranted = accessibilityPermissionCheck()
+        // This runs on every activation: values that did not change are not
+        // set again, so the open window is not redrawn for nothing.
+        let accessibility = accessibilityPermissionCheck()
+        if accessibility != accessibilityPermissionGranted { accessibilityPermissionGranted = accessibility }
         if accessibilityPermissionGranted && permissionGuidePresented { permissionGuidePresented = false }
-        screenRecordingPermissionGranted = screenRecordingPermissionCheck()
-        if screenRecordingPermissionGranted { screenRecordingAwaitsRestart = false }
+        let screenRecording = screenRecordingPermissionCheck()
+        if screenRecording != screenRecordingPermissionGranted { screenRecordingPermissionGranted = screenRecording }
+        if screenRecordingPermissionGranted && screenRecordingAwaitsRestart { screenRecordingAwaitsRestart = false }
         if includingBackgroundOperations {
             backgroundStatusRefresh.invalidate()
-            backgroundOperationsStatus = backgroundOperationsCheck()
-            if backgroundOperationsStatus == .enabled { backgroundOperationsError = nil }
+            let status = backgroundOperationsCheck()
+            if status != backgroundOperationsStatus { backgroundOperationsStatus = status }
+            if backgroundOperationsStatus == .enabled && backgroundOperationsError != nil { backgroundOperationsError = nil }
         }
         if before != (accessibilityPermissionGranted, screenRecordingPermissionGranted, backgroundOperationsStatus) {
             onAuthorityChanged?()

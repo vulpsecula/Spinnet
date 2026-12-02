@@ -18,8 +18,8 @@ struct GeneralSettingsView: View {
             // Open Menu panel, Plugin updates with Installed, Spinnet's own
             // updates in About.
             VStack(alignment: .leading, spacing: 0) {
-                EnableSpinnetCard(trigger: model.trigger)
-                    .padding(.bottom, 18)
+                SpinnetMasterSwitch(trigger: model.trigger)
+                    .padding(.bottom, 26)
 
                 section(localized("Startup")) {
                     launchAtLoginRow
@@ -57,7 +57,7 @@ struct GeneralSettingsView: View {
                 HStack(alignment: .top, spacing: 10) {
                     Phosphor(.info, size: 15).padding(.top, 1)
                     Text(localized("Plugin updates live with Installed on the Menu page. How the Menu opens, and how long to hold the trigger, sit at the foot of the sidebar. Spinnet's own updates are in About."))
-                        .font(.system(size: 12))
+                        .hostFont(size: 12)
                         .lineSpacing(1.5)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -120,7 +120,7 @@ struct GeneralSettingsView: View {
             }
             if let failure = launchAtLogin.failure {
                 Label(failure, systemImage: "exclamationmark.triangle.fill")
-                    .font(.system(size: 12))
+                    .hostFont(size: 12)
                     .foregroundStyle(.red)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityLabel(failure)
@@ -152,7 +152,7 @@ private struct MenuBarPreview: View {
             Phosphor(.wifiHigh, size: 15)
             Phosphor(.batteryFull, size: 17)
             Phosphor(.magnifyingGlass, size: 14)
-            Text(Self.clock).font(.system(size: 12, weight: .medium).monospacedDigit()) // Not localized: a sample clock
+            Text(Self.clock).hostFont(size: 12, weight: .medium, monospacedDigit: true) // Not localized: a sample clock
         }
         .foregroundStyle(HostStyle.Chrome.label)
         .padding(.horizontal, 12)
@@ -175,44 +175,155 @@ private struct MenuBarPreview: View {
     }()
 }
 
-/// Spinnet's master switch, first on General.
-private struct EnableSpinnetCard: View {
+/// Spinnet's master switch, first on General: the App icon and Spinnet's
+/// name over Inactive | Active, centred on the stage. Off, the icon greys
+/// and the name quietens.
+private struct SpinnetMasterSwitch: View {
     @ObservedObject var trigger: MenuTriggerModel
+    @Environment(\.hostTextScale) private var scale
 
     var body: some View {
-        HStack(spacing: 18) {
+        let isOn = trigger.isEnabled
+        VStack(spacing: 0) {
             Image(nsImage: NSApp.applicationIconImage)
                 .resizable()
-                .frame(width: 56, height: 56)
-                .background {
-                    // A soft blue glow behind the App icon.
-                    Circle()
-                        .fill(RadialGradient(colors: [Color(red: 90 / 255, green: 150 / 255, blue: 244 / 255).opacity(0.5), .clear],
-                                             center: .center, startRadius: 0, endRadius: 28))
-                        .frame(width: 80, height: 80)
-                        .blur(radius: 6)
-                }
+                .frame(width: 64 * scale, height: 64 * scale)
+                .saturation(isOn ? 1 : 0.15)
+                .opacity(isOn ? 1 : 0.75)
                 .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 3) {
-                Text(localized("Enable Spinnet"))
-                    .font(.system(size: 18, weight: .semibold))
-                    .tracking(-0.18)
-                    .foregroundStyle(HostStyle.Chrome.label)
-                Text(localized("The Menu opens with your trigger. When off, the trigger reaches other Apps and the Menu does not open; Clipboard History follows its own setting."))
-                    .font(.system(size: 12.5))
-                    .lineSpacing(1.5)
-                    .foregroundStyle(HostStyle.Chrome.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            Toggle(localized("Enable Spinnet"), isOn: $trigger.isEnabled)
-                .toggleStyle(.switch)
-                .controlSize(.large)
-                .labelsHidden()
-                .accessibilityLabel(localized("Enable Spinnet"))
+            Text(verbatim: "Spinnet") // Not localized: the App's name
+                .hostFont(size: 22, weight: .bold)
+                .tracking(-0.44)
+                .foregroundStyle(isOn ? HostStyle.Chrome.label : HostStyle.Chrome.secondary)
+                .padding(.top, 10)
+                .accessibilityHidden(true)
+            GlassStateSwitch(isOn: $trigger.isEnabled, label: localized("Enable Spinnet"),
+                             offTitle: localized("Inactive"), onTitle: localized("Active"))
+                .padding(.top, 16)
         }
-        .padding(.horizontal, 22)
-        .frame(minHeight: 96)
-        .settingsCard(cornerRadius: 20)
+        .animation(.easeInOut(duration: 0.45), value: isOn)
+        .frame(maxWidth: .infinity)
+        .padding(.top, 8)
+    }
+}
+
+/// Off | On as a glass groove with a glossy thumb that slides to the
+/// chosen side: on, the thumb takes the accent and glows, and a light
+/// sweeps across it as it arrives.
+struct GlassStateSwitch: View {
+    @Binding var isOn: Bool
+    let label: String
+    let offTitle: String
+    let onTitle: String
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.hostTextScale) private var scale
+    /// The sweep's progress across the thumb, run once each time it turns on.
+    @State private var sweep: CGFloat = 1
+
+    private static let inset: CGFloat = 3
+
+    var body: some View {
+        let width = 272 * scale, height = 38 * scale
+        let thumbWidth = width / 2 - Self.inset
+        let dark = colorScheme == .dark
+        ZStack(alignment: .leading) {
+            groove(dark: dark)
+            thumb(width: thumbWidth, height: height - Self.inset * 2, dark: dark)
+                .offset(x: isOn ? width / 2 : Self.inset)
+            HStack(spacing: 0) {
+                half(offTitle, selected: !isOn, accent: false) { set(false) }
+                half(onTitle, selected: isOn, accent: true) { set(true) }
+            }
+        }
+        .frame(width: width, height: height)
+        .accessibilityRepresentation {
+            Toggle(label, isOn: Binding(get: { isOn }, set: { set($0) }))
+        }
+    }
+
+    private func set(_ on: Bool) {
+        guard on != isOn else { return }
+        withAnimation(HostMotion.settle.animation) { isOn = on }
+        guard on, !HostStyle.reduceMotion else { return }
+        sweep = 0
+        withAnimation(.easeOut(duration: 0.7).delay(0.12)) { sweep = 1 }
+    }
+
+    /// The recessed glass track: darker at the top, a pressed-in shadow and
+    /// a hairline, catching light along its lower edge.
+    private func groove(dark: Bool) -> some View {
+        Capsule()
+            .fill(LinearGradient(colors: dark ? [Color.black.opacity(0.25), Color.white.opacity(0.04)]
+                                              : [Color(hex: 0x162450, opacity: 0.06), Color.white.opacity(0.35)],
+                                 startPoint: .top, endPoint: .bottom))
+            .overlay {
+                Capsule()
+                    .stroke(Color(hex: 0x142850, opacity: dark ? 0.4 : 0.14), lineWidth: 2)
+                    .blur(radius: 1)
+                    .offset(y: 1)
+                    .mask(Capsule())
+            }
+            .overlay(Capsule().strokeBorder(HostStyle.Chrome.line(0.10), lineWidth: 0.5))
+            .background(Capsule().fill(Color.white.opacity(dark ? 0.06 : 0.9)).offset(y: 1))
+    }
+
+    private func thumb(width: CGFloat, height: CGFloat, dark: Bool) -> some View {
+        let accent = Color.accentColor
+        return Capsule()
+            .fill(isOn ? AnyShapeStyle(LinearGradient(colors: [accent.opacity(0.14), accent.opacity(0.26)],
+                                                      startPoint: .top, endPoint: .bottom))
+                       : AnyShapeStyle(dark ? Color(hex: 0x3A3D47) : Color.white))
+            // A thin gloss along the top.
+            .overlay(alignment: .top) {
+                Capsule()
+                    .fill(LinearGradient(colors: [Color.white.opacity(dark ? 0.12 : 0.9), Color.white.opacity(0)],
+                                         startPoint: .top, endPoint: .bottom))
+                    .frame(height: height * 0.34)
+                    .padding(.horizontal, width * 0.1)
+                    .padding(.top, 0.5)
+                    .opacity(0.55)
+            }
+            .modifier(LightSweep(progress: sweep, width: width))
+            .clipShape(Capsule())
+            .overlay(Capsule().strokeBorder(isOn ? accent.opacity(0.35) : HostStyle.Chrome.line(0.10), lineWidth: 0.5))
+            .shadow(color: isOn ? accent.opacity(0.24) : Color(hex: 0x142850, opacity: 0.16),
+                    radius: isOn ? 7 : 1.5, y: isOn ? 4 : 1)
+            .shadow(color: isOn ? accent.opacity(0.18) : .clear, radius: 11)
+            .frame(width: width, height: height)
+    }
+
+    private func half(_ title: String, selected: Bool, accent: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title)
+                .hostFont(size: 14, weight: .semibold)
+                .foregroundStyle(selected ? (accent ? Color.accentColor : HostStyle.Chrome.label) : HostStyle.Chrome.tertiary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+/// A band of light crossing a view once as `progress` runs from 0 to 1,
+/// brightest midway.
+private struct LightSweep: ViewModifier, Animatable {
+    var progress: CGFloat
+    let width: CGFloat
+
+    var animatableData: CGFloat {
+        get { progress }
+        set { progress = newValue }
+    }
+
+    func body(content: Content) -> some View {
+        content.overlay(alignment: .leading) {
+            LinearGradient(colors: [.clear, Color.white.opacity(0.75), .clear], startPoint: .leading, endPoint: .trailing)
+                .frame(width: width * 0.4)
+                .offset(x: -width * 0.6 + progress * width * 1.8)
+                .opacity(progress >= 1 ? 0 : Double(sin(CGFloat.pi * min(max(progress, 0), 1))))
+                .allowsHitTesting(false)
+        }
     }
 }

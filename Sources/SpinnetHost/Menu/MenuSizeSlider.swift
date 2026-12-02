@@ -8,6 +8,7 @@ struct MenuSizeSliderRepresentable: NSViewRepresentable {
     @Binding var value: Double
     let range: ClosedRange<Double>
     let accentColor: NSColor
+    var textScale: CGFloat = 1
     let onEditingChanged: (Bool) -> Void
 
     final class Coordinator: NSObject {
@@ -43,6 +44,7 @@ struct MenuSizeSliderRepresentable: NSViewRepresentable {
         context.coordinator.value = $value
         context.coordinator.onEditingChanged = onEditingChanged
         nsView.accentColor = accentColor
+        if nsView.textScale != textScale { nsView.textScale = textScale }
         nsView.setValue(value)
     }
 }
@@ -98,10 +100,10 @@ final class MenuSizeSliderView: NSView {
         }
     }
 
-    // The Appearance board's layout: the track on top, a tick under it for
-    // each named size, the names under the ticks; 40 points in all.
-    static let labelHeight: CGFloat = 18
-    static let sliderHeight: CGFloat = 22
+    // The native slider with its ticks on top, the names under the ticks:
+    // Small at the left end, Medium in the middle, Large at the right end.
+    static let labelHeight: CGFloat = 16
+    static let sliderHeight: CGFloat = 26
     private static let horizontalInset: CGFloat = 0
 
     private let slider: TrackingSlider
@@ -111,6 +113,10 @@ final class MenuSizeSliderView: NSView {
     private var lastLaidOutBounds: NSRect?
 
     var accentColor: NSColor {
+        didSet { needsDisplay = true }
+    }
+    /// The Settings window's Text Size, for the names under the track.
+    var textScale: CGFloat = 1 {
         didSet { needsDisplay = true }
     }
 
@@ -138,6 +144,11 @@ final class MenuSizeSliderView: NSView {
         super.init(frame: .zero)
 
         slider.isContinuous = true
+        // The native ticks under the track, one per named size: the ends
+        // and the middle.
+        slider.numberOfTickMarks = MenuAppearanceConfiguration.Size.allCases.count
+        slider.tickMarkPosition = .below
+        slider.allowsTickMarkValuesOnly = false
         slider.target = self
         slider.action = #selector(sliderValueChanged(_:))
         slider.setAccessibilityLabel(localized("Menu Size"))
@@ -165,9 +176,9 @@ final class MenuSizeSliderView: NSView {
         }
         slider.frame = NSRect(
             x: Self.horizontalInset,
-            y: 2,
+            y: 0,
             width: max(0, bounds.width - 2 * Self.horizontalInset),
-            height: 20
+            height: Self.sliderHeight
         )
         cacheNativeThumbTravel()
         needsDisplay = true
@@ -179,37 +190,31 @@ final class MenuSizeSliderView: NSView {
         guard thumbTravel.upperBound > thumbTravel.lowerBound else { return }
 
         let activeSize = activeSnapPoint
-        let approachingSize = MenuAppearanceConfiguration.menuSizeSnapPoint(
-            near: slider.doubleValue
-        )
-        for size in sizes {
+        let approachingSize = MenuAppearanceConfiguration.menuSizeSnapPoint(near: slider.doubleValue)
+        for (index, size) in sizes.enumerated() {
             let isActive = activeSize == size
             let isApproaching = approachingSize == size && !isActive
             let x = thumbTravel.lowerBound
-                + (thumbTravel.upperBound - thumbTravel.lowerBound)
-                    * normalizedValue(for: size.percentage)
-            // A 2 × 5 tick under the track, the accent at the chosen size.
-            (isActive ? accentColor : isApproaching ? accentColor.withAlphaComponent(0.58)
-                : HostStyle.dynamicNSColor(light: 0x162450, dark: 0xFFFFFF, lightAlpha: 0.32, darkAlpha: 0.32)).setFill()
-            NSBezierPath(roundedRect: NSRect(x: x - 1, y: 18, width: 2, height: 5), xRadius: 1, yRadius: 1).fill()
-
-            let font = NSFont.systemFont(ofSize: 10.5, weight: isActive ? .semibold : .medium)
+                + (thumbTravel.upperBound - thumbTravel.lowerBound) * normalizedValue(for: size.percentage)
             // Names only: the exact percentage is in the field beside it.
             let title = localized(key: size.rawValue)
             let attributes: [NSAttributedString.Key: Any] = [
-                .font: font,
-                .foregroundColor: isActive
-                    ? accentColor
-                    : isApproaching
-                    ? accentColor.withAlphaComponent(0.82)
-                    : HostStyle.dynamicNSColor(light: 0x4A5060, dark: 0xA9AEBC)
+                .font: NSFont.systemFont(ofSize: 11 * textScale, weight: isActive ? .semibold : .regular),
+                .foregroundColor: isActive ? accentColor
+                    : isApproaching ? accentColor.withAlphaComponent(0.82) : NSColor.secondaryLabelColor
             ]
             let titleSize = (title as NSString).size(withAttributes: attributes)
-            // Each name's centre sits on its tick.
-            (title as NSString).draw(
-                in: NSRect(x: x - titleSize.width / 2, y: 25, width: titleSize.width, height: 13),
-                withAttributes: attributes
-            )
+            // The end names line up with the track's ends; the middle one
+            // centres on its tick.
+            let left: CGFloat
+            switch index {
+            case 0: left = slider.frame.minX
+            case sizes.count - 1: left = slider.frame.maxX - titleSize.width
+            default: left = x - titleSize.width / 2
+            }
+            // At a point, not in a rect: a rect a hair too narrow wraps the
+            // name out of sight.
+            (title as NSString).draw(at: NSPoint(x: left, y: Self.sliderHeight), withAttributes: attributes)
         }
     }
 
@@ -223,23 +228,22 @@ final class MenuSizeSliderView: NSView {
         return slider.frame.minX...slider.frame.maxX
     }
 
+    /// The knob's centre runs from half a knob in from the slider's left
+    /// edge to half a knob in from its right. Worked out from the knob's
+    /// width: `knobRect` follows the value only while AppKit lays the
+    /// slider out, so setting values to measure its ends can report one
+    /// point for both.
     private func cacheNativeThumbTravel() {
-        guard let cell = slider.cell as? NSSliderCell,
-              slider.bounds.width > 0 else {
+        guard let cell = slider.cell as? NSSliderCell, slider.bounds.width > 0 else {
             cachedNativeThumbTravel = nil
             return
         }
-        let originalValue = slider.doubleValue
-        defer { slider.doubleValue = originalValue }
-
-        slider.doubleValue = range.lowerBound
-        let minimumX = slider.frame.minX
-            + cell.knobRect(flipped: slider.isFlipped).midX
-        slider.doubleValue = range.upperBound
-        let maximumX = slider.frame.minX
-            + cell.knobRect(flipped: slider.isFlipped).midX
-        let travel = min(minimumX, maximumX)...max(minimumX, maximumX)
-        cachedNativeThumbTravel = travel
+        let knobWidth = cell.knobRect(flipped: slider.isFlipped).width
+        guard knobWidth > 0, slider.frame.width > knobWidth else {
+            cachedNativeThumbTravel = nil
+            return
+        }
+        cachedNativeThumbTravel = (slider.frame.minX + knobWidth / 2)...(slider.frame.maxX - knobWidth / 2)
     }
 
     var snapPointXPositions: [CGFloat] {

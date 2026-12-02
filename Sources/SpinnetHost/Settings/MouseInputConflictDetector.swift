@@ -82,11 +82,15 @@ struct MouseInputConflictDetector {
     }
 
     func detect(mouseButton: Int, openingDelay: TimeInterval) -> [MouseInputConflict] {
-        Self.detect(
+        let uses = macMouseFixConfigurationData().map(Self.macMouseFixUses(from:)) ?? [:]
+        // Listing running Apps asks every one of them for its name: only
+        // when Mac Mouse Fix claims the button is there anything to match.
+        guard uses[mouseButton]?.isEmpty == false else { return [] }
+        return Self.detect(
             runningApplications: runningApplications(),
             mouseButton: mouseButton,
             openingDelay: openingDelay,
-            macMouseFixUses: macMouseFixConfigurationData().map(Self.macMouseFixUses(from:)) ?? [:]
+            macMouseFixUses: uses
         )
     }
 
