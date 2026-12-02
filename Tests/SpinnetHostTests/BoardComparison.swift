@@ -103,10 +103,11 @@ struct BoardPixelDifference {
     }
 }
 
-/// The same key and nearest-frame matching as the frozen boards. SwiftUI
-/// reports a selectable Text twice, as AXStaticText and as an AXUnknown with
-/// only the same value and frame; AppKit's selectable label is the
-/// AXStaticText alone, so such an AXUnknown twin is dropped first.
+/// The same key and nearest-frame matching as the frozen boards. SwiftUI's
+/// selectable Text adds an AXUnknown carrying only its value, beside its
+/// AXStaticText (not always at the same frame) or alone for text a combined
+/// element hides; AppKit's selectable label is the AXStaticText alone, so
+/// every AXUnknown with nothing but a value is dropped first.
 enum BoardAccessibilityDifference {
     private static let frame = try! NSRegularExpression(pattern: #" @(-?[\d.]+),(-?[\d.]+),(-?[\d.]+),(-?[\d.]+)$"#)
     private static let field = try! NSRegularExpression(pattern: #" (label|title|value|help)="((?:[^"\\]|\\.)*)""#)
@@ -155,14 +156,8 @@ enum BoardAccessibilityDifference {
             guard !body.trimmingCharacters(in: .whitespaces).isEmpty else { return nil }
             return (body, [])
         }
-        func twin(_ body: String, frame: [Double]) -> (role: String, key: String)? {
-            onlyValue(body).map { ($0.role, "\($0.value)\u{0}\(frame)") }
-        }
-        let statics = Set(raw.compactMap { twin($0.body, frame: $0.frame) }.filter { $0.role == "AXStaticText" }.map(\.key))
         return raw.compactMap { entry in
-            if let twin = twin(entry.body, frame: entry.frame), twin.role == "AXUnknown", statics.contains(twin.key) {
-                return nil
-            }
+            if onlyValue(entry.body)?.role == "AXUnknown" { return nil }
             return Entry(key: normalized(entry.body), frame: entry.frame)
         }
     }

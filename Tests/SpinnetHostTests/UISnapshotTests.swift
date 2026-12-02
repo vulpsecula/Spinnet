@@ -75,6 +75,14 @@ final class UISnapshotTests: XCTestCase {
             .write(to: directory.appendingPathComponent("\(name).png"))
     }
 
+    /// Draws a window at the size its controller opens it at. With no screen
+    /// (Codex's sandbox) a shown window is held at its minimum height; ordered
+    /// out, it takes any size.
+    private func restore(_ window: NSWindow, contentSize: NSSize) {
+        window.orderOut(nil)
+        window.setContentSize(contentSize)
+    }
+
     /// Set `SPINNET_UI_SNAPSHOT_ONSCREEN=1` to show each window and capture
     /// it from the window server (a process may capture its own windows).
     private static var capturesOnScreen: Bool {
@@ -433,6 +441,59 @@ final class UISnapshotTests: XCTestCase {
         }
     }
 
+    // MARK: - Task details
+
+    /// The Task details window for a Homebrew upgrade: waiting to run, and
+    /// ended waiting for a restart with its output cut short. Drawn through
+    /// the window controller, so the same test draws either toolkit.
+    func testTaskDetailWindow() throws {
+        let activities = HostActivities()
+        let task = try activities.register(owner: PluginID("brew"), pluginName: "Homebrew", kind: "task",
+                                           status: "Queued", stop: {})
+        let output = """
+        ==> Fetching wget
+        ==> Downloading https://ghcr.io/v2/homebrew/core/wget/manifests/1.24.5
+        ==> Pouring wget--1.24.5.arm64_sequoia.bottle.tar.gz
+        """
+        let states: [(name: String, status: String, detail: JSONValue)] = [
+            ("queued", "Queued", .object(["name": .string("Upgrade wget"), "status": .string("queued"),
+                                          "stage": .string("queued")])),
+            ("needs-you", "Ended: awaiting restart", .object([
+                "name": .string("Upgrade wget"), "status": .string("ended"), "stage": .string("finished"),
+                "result": .object(["outcome": .string("awaiting restart")]),
+                "output": .string(output), "output_truncated": .bool(true)])),
+        ]
+        let windows = TaskDetailWindows(activities: activities)
+        for state in states {
+            activities.updateTask(task.id, status: state.status, detail: state.detail)
+            let title = try XCTUnwrap(activities.list().first { $0.id == task.id }).localizedName
+            try eachAppearance { appearance in
+                windows.show(task.id)
+                let window = try XCTUnwrap(NSApp.windows.last { $0.isVisible && $0.title == title })
+                defer { window.close() }
+                restore(window, contentSize: NSSize(width: 700, height: 580))
+                try write(try XCTUnwrap(window.contentView), "task-detail-\(state.name)-\(appearance)")
+            }
+        }
+    }
+
+    // MARK: - Activation reminder
+
+    /// The reminder an Official Build shows after its Trial, with Buy.
+    func testActivationReminderWindow() throws {
+        let suite = "UISnapshotTests.activation.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { UserDefaults().removePersistentDomain(forName: suite) }
+        let activation = ActivationModel(isOfficialBuild: false, store: RecordedActivationStore(), defaults: defaults,
+                                         purchaseURL: URL(string: "https://example.com/buy"))
+        try eachAppearance { appearance in
+            let controller = ActivationReminderWindowController(activation: activation, enterCode: {}, openURL: { _ in true })
+            controller.showWindow(nil)
+            defer { controller.close() }
+            try write(try XCTUnwrap(controller.window?.contentView), "activation-reminder-\(appearance)")
+        }
+    }
+
     // MARK: - Clipboard History
 
     func testClipboardHistoryWindow() throws {
@@ -459,6 +520,124 @@ final class UISnapshotTests: XCTestCase {
             try write(try XCTUnwrap(controller.window?.contentView), "clipboard-history-\(appearance)")
             controller.close()
         }
+    }
+
+    /// Clipboard History in the states its one board does not show: paused,
+    /// with a copy of each kind; off with nothing retained; and refused by
+    /// the Plugin's grant. Drawn through the window controller, so the same
+    /// test draws either toolkit.
+    func testClipboardHistoryStates() throws {
+        let states: [(name: String, query: (Int) throws -> ClipboardHistorySnapshot)] = [
+            ("paused", { _ in try Self.clipboardSnapshot(state: "paused") }),
+            ("off-empty", { _ in try Self.clipboardSnapshot(state: "off", entries: []) }),
+            ("denied", { _ in throw PluginHostServiceError.capabilityDenied(.readClipboardHistory) }),
+        ]
+        for state in states {
+            try eachAppearance { appearance in
+                let controller = ClipboardHistoryWindow(
+                    pluginID: PluginID("com.example.history"), pins: PluginViewPins(defaults: nil),
+                    grants: PluginCapabilityGrantStore(), query: state.query, restoration: { _ in [] },
+                    openPrivacy: {}, openPluginSettings: {}, openIgnoredApplications: {},
+                    clearHistory: { $0(nil) }, deleteCopies: { $1(nil) }, notify: { _ in }, paster: ClipboardHistoryPaster())
+                controller.present()
+                defer { controller.close() }
+                restore(try XCTUnwrap(controller.window), contentSize: NSSize(width: 640, height: 620))
+                let deadline = Date().addingTimeInterval(2)
+                while controller.model.snapshot == nil, controller.model.error == nil, Date() < deadline {
+                    RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+                }
+                try write(try XCTUnwrap(controller.window?.contentView), "clipboard-history-\(state.name)-\(appearance)")
+            }
+        }
+    }
+
+    /// A copy's detail window: text to edit, which says that saving keeps
+    /// only the plain text, and an image at its actual size.
+    func testClipboardHistoryDetails() throws {
+        let text = """
+        Ship the launch checklist before Friday.
+        - Confirm the release notes with the team
+        - Book the room for the demo
+        """
+        let details: [(name: String, title: String, detail: ClipboardHistoryDetail)] = [
+            ("text", "Ship the launch checklist", .text(text, dropsOtherFormats: true)),
+            ("image", "Image", .image(try Self.clipboardImageData())),
+        ]
+        for detail in details {
+            try eachAppearance { appearance in
+                let window = ClipboardHistoryDetailWindow(
+                    title: detail.title, source: "Notes · Dec 3, 2026 at 9:41 AM", detail: detail.detail,
+                    actions: .init(restoreOriginal: { _ in }, restoreText: { _, _ in }, save: { $2(nil) }))
+                window.present()
+                defer { window.close() }
+                restore(try XCTUnwrap(window.window), contentSize: NSSize(width: 640, height: 520))
+                try write(try XCTUnwrap(window.window?.contentView), "clipboard-history-detail-\(detail.name)-\(appearance)")
+            }
+        }
+    }
+
+    /// Copies of every kind Clipboard History shows: long text, an image, two
+    /// files in one copy, rich text with its other formats, a link, code and
+    /// other data. Copied two minutes before the board is drawn.
+    private static func clipboardSnapshot(state: String,
+                                          entries: [[String: Any]]? = nil) throws -> ClipboardHistorySnapshot {
+        let copiedAt = Date().timeIntervalSinceReferenceDate - 120
+        func entry(_ index: Int, _ type: String, _ text: String, app: String = "Notes",
+                   bundle: String = "com.apple.Notes", extra: [String: Any] = [:]) -> [String: Any] {
+            var value: [String: Any] = [
+                "id": String(format: "00000000-0000-0000-0000-%012d", index), "text": text, "contentType": type,
+                "sourceApplicationName": app, "sourceBundleIdentifier": bundle, "copiedAt": copiedAt,
+            ]
+            value.merge(extra) { _, new in new }
+            return value
+        }
+        let thumbnail = try clipboardImageData(type: .jpeg).base64EncodedString()
+        let files = "00000000-0000-0000-0001-000000000002"
+        let message = "00000000-0000-0000-0001-000000000001"
+        let all = [
+            entry(1, "text", "Ship the launch checklist before Friday. Confirm the release notes with the team, book the room for the demo and send the invitations.",
+                  extra: ["byteCount": 1_500, "format": "public.utf8-plain-text"]),
+            entry(2, "image", "Image", app: "Preview", bundle: "com.apple.Preview", extra: [
+                "byteCount": 2_400_000, "format": "public.png",
+                "imagePreview": ["pixelWidth": 1920, "pixelHeight": 1280, "thumbnail": thumbnail]]),
+            entry(3, "file_reference", "Proposal.pdf", app: "Finder", bundle: "com.apple.finder", extra: [
+                "copyID": files, "itemIndex": 0,
+                "fileReference": ["name": "Proposal.pdf", "typeIdentifier": "com.adobe.pdf", "byteCount": 450_000, "previewIcon": "doc"]]),
+            entry(4, "file_reference", "Notes.txt", app: "Finder", bundle: "com.apple.finder", extra: [
+                "copyID": files, "itemIndex": 1,
+                "fileReference": ["name": "Notes.txt", "typeIdentifier": "public.plain-text", "byteCount": 2_048, "previewIcon": "doc"]]),
+            entry(5, "rich_text", "A bold message", app: "Mail", bundle: "com.apple.mail", extra: [
+                "byteCount": 3_400, "format": "public.rtf", "copyID": message, "itemIndex": 0,
+                "richTextPreview": ["source": #"{\rtf1 A \b bold\b0  message}"#, "runs": [
+                    ["text": "A ", "bold": false, "italic": false, "underline": false],
+                    ["text": "bold", "bold": true, "italic": false, "underline": false],
+                    ["text": " message", "bold": false, "italic": false, "underline": false]]]]),
+            entry(6, "text", "A bold message", app: "Mail", bundle: "com.apple.mail", extra: [
+                "byteCount": 14, "format": "public.utf8-plain-text", "copyID": message, "itemIndex": 0]),
+            entry(7, "url", "https://developer.apple.com/documentation", app: "Safari", bundle: "com.apple.Safari",
+                  extra: ["byteCount": 41, "format": "public.utf8-plain-text"]),
+            entry(8, "text", "let answer = 42", app: "Xcode", bundle: "com.apple.dt.Xcode",
+                  extra: ["byteCount": 15, "format": "public.utf8-plain-text"]),
+            entry(9, "binary", "Binary content", app: "Keynote", bundle: "com.apple.iWork.Keynote",
+                  extra: ["byteCount": 4_200_000, "format": "com.example.embedded-data"]),
+        ]
+        return try JSONDecoder().decode(ClipboardHistorySnapshot.self, from: JSONSerialization.data(
+            withJSONObject: ["state": state, "entries": entries ?? all]))
+    }
+
+    /// A 96 × 64 gradient, as a PNG for a detail or a JPEG for a thumbnail.
+    private static func clipboardImageData(type: NSBitmapImageRep.FileType = .png) throws -> Data {
+        let bitmap = try XCTUnwrap(NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 96, pixelsHigh: 64, bitsPerSample: 8,
+                                                    samplesPerPixel: 3, hasAlpha: false, isPlanar: false,
+                                                    colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0))
+        let pixels = try XCTUnwrap(bitmap.bitmapData)
+        for y in 0..<64 {
+            for x in 0..<96 {
+                let pixel = pixels + y * bitmap.bytesPerRow + x * 3
+                (pixel[0], pixel[1], pixel[2]) = (UInt8(x * 255 / 95), 140, UInt8(y * 255 / 63))
+            }
+        }
+        return try XCTUnwrap(bitmap.representation(using: type, properties: type == .jpeg ? [.compressionFactor: 0.65] : [:]))
     }
 
     // MARK: - Foundations
