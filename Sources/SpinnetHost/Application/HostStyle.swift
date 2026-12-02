@@ -74,14 +74,18 @@ enum HostStyle {
     /// A quiet neutral fill for controls and wells: 6–8% of the label colour.
     /// The label colour keeps its own translucency, scaled by `opacity`, as
     /// SwiftUI's `Color.primary.opacity(_:)` drew it.
-    static func quietFill(_ opacity: Double = 0.07) -> NSColor {
+    static func quietFill(_ opacity: Double = 0.07) -> NSColor { faded(.labelColor, opacity) }
+
+    /// `color` as SwiftUI's `opacity(_:)` draws it: resolved for each
+    /// appearance, keeping its own translucency, scaled by `opacity`.
+    static func faded(_ color: NSColor, _ opacity: Double) -> NSColor {
         NSColor(name: nil) { appearance in
-            var fill = NSColor.clear
+            var faded = NSColor.clear
             appearance.performAsCurrentDrawingAppearance {
-                let label = NSColor.labelColor.cgColor
-                fill = NSColor(cgColor: label)?.withAlphaComponent(label.alpha * opacity) ?? .clear
+                let concrete = color.cgColor
+                faded = NSColor(cgColor: concrete)?.withAlphaComponent(concrete.alpha * opacity) ?? .clear
             }
-            return fill
+            return faded
         }
     }
 

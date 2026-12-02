@@ -17,7 +17,7 @@ struct PluginFrameTitleBar: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            HostTitleBar(
+            SwiftUIHostTitleBar(
                 title: title, subtitle: subtitle,
                 closeLabel: PluginViewModel.closeLabel, closeHelp: localized("Close (Esc)"), close: close,
                 pin: .init(isPinned: isPinned, label: PluginViewModel.pinLabel(isPinned),
@@ -131,7 +131,7 @@ struct PluginFrameToast: View {
 
     var body: some View {
         if let text {
-            HostToastChip(text: text, systemImage: nil)
+            SwiftUIHostToastChip(text: text, systemImage: nil)
                 .padding(.bottom, 12)
                 .accessibilityLabel(text)
                 .transition(HostStyle.reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 0.94)))

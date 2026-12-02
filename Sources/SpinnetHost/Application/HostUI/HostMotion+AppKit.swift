@@ -55,3 +55,13 @@ extension HostMotion {
         return log(200 / (1 - zeta * zeta).squareRoot()) / (zeta * omega)
     }
 }
+
+extension CATransform3D {
+    /// SwiftUI's scaleEffect, which scales about the view's centre. AppKit
+    /// anchors a layer-backed view's layer at its origin, so a plain scale
+    /// would shrink it towards a corner.
+    static func scale(_ factor: CGFloat, about centre: CGPoint) -> CATransform3D {
+        let scaled = CATransform3DScale(CATransform3DMakeTranslation(centre.x, centre.y, 0), factor, factor, 1)
+        return CATransform3DTranslate(scaled, -centre.x, -centre.y, 0)
+    }
+}

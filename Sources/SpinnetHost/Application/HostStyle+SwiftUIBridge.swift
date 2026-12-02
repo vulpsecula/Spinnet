@@ -120,7 +120,7 @@ private struct HostGlassModifier: ViewModifier {
 /// The title bar every Host window that carries a Plugin shares, taken from
 /// the Clipboard History window: Close at the left, the title centred with
 /// an optional subtitle beneath, Pin at the right. 44 points high.
-struct HostTitleBar: View {
+struct SwiftUIHostTitleBar: View {
     let title: String
     var subtitle: String?
     var closeLabel: String
@@ -148,11 +148,11 @@ struct HostTitleBar: View {
                 HStack {
                     // Esc does what Close does, so the keyboard's Tab order
                     // starts at Pin; VoiceOver still reaches Close.
-                    HostCircleButton(icon: .x, label: closeLabel, help: closeHelp ?? closeLabel, action: close)
+                    SwiftUIHostCircleButton(icon: .x, label: closeLabel, help: closeHelp ?? closeLabel, action: close)
                         .focusable(false)
                     Spacer(minLength: 0)
                     if let pin {
-                        HostCircleButton(icon: pin.isPinned ? .pushPin : PhosphorIcon.pushPin.weight(.regular), label: pin.label, help: pin.help,
+                        SwiftUIHostCircleButton(icon: pin.isPinned ? .pushPin : PhosphorIcon.pushPin.weight(.regular), label: pin.label, help: pin.help,
                                          isOn: pin.isPinned, action: pin.toggle)
                     }
                 }
@@ -172,7 +172,7 @@ struct HostTitleBar: View {
 }
 
 /// A 28-point circular button on a quiet fill, or on the accent when on.
-struct HostCircleButton: View {
+struct SwiftUIHostCircleButton: View {
     let icon: PhosphorIcon
     let label: String
     var help: String?
@@ -238,7 +238,7 @@ struct HostCapsuleButtonStyle: ButtonStyle {
 
 /// The toast: an inverse chip with one line of plain text, near the pointer
 /// without a Plugin View or at a view's foot inside one.
-struct HostToastChip: View {
+struct SwiftUIHostToastChip: View {
     let text: String
     var systemImage: String? = "checkmark.circle.fill"
     @Environment(\.colorScheme) private var colorScheme

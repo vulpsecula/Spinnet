@@ -59,7 +59,7 @@ final class UISnapshotTests: XCTestCase {
         RunLoop.main.run(until: Date().addingTimeInterval(0.5))
         view.layoutSubtreeIfNeeded()
         if Self.dumpsAccessibility {
-            try Self.accessibilityDump(of: view).write(to: directory.appendingPathComponent("\(name).ax.txt"),
+            try accessibilityDump(of: view).write(to: directory.appendingPathComponent("\(name).ax.txt"),
                                                        atomically: true, encoding: .utf8)
         }
         // A window on screen is captured as the window server draws it, with
@@ -98,89 +98,6 @@ final class UISnapshotTests: XCTestCase {
 
     private static var dumpsAccessibility: Bool {
         ProcessInfo.processInfo.environment["SPINNET_UI_SNAPSHOT_AX"] == "1"
-    }
-
-    private static func accessibilityDump(of root: NSView) -> String {
-        var lines: [String] = []
-        var seen = Set<ObjectIdentifier>()
-        // Each element's frame, in points from the root's top-left corner,
-        // so a layout that moved shows even where the words did not change.
-        let rootFrame = root.window.map { $0.convertToScreen(root.convert(root.bounds, to: nil)) } ?? .zero
-        func frame(_ object: NSObject) -> String {
-            guard object.responds(to: NSSelectorFromString("accessibilityFrame")),
-                  let rect = (object.value(forKey: "accessibilityFrame") as? NSValue)?.rectValue, rect != .zero else { return "" }
-            func number(_ value: CGFloat) -> String { String(format: "%.1f", value) }
-            return " @\(number(rect.minX - rootFrame.minX)),\(number(rootFrame.maxY - rect.maxY)),"
-                + "\(number(rect.width)),\(number(rect.height))"
-        }
-        let attributeValue = NSSelectorFromString("accessibilityAttributeValue:")
-        let childrenMethod = NSSelectorFromString("accessibilityChildren")
-        // SwiftUI's elements answer only the method interface, AppKit's
-        // both; the attribute is read first, then the method.
-        let methods = ["AXRole": "accessibilityRole", "AXSubrole": "accessibilitySubrole",
-                       "AXDescription": "accessibilityLabel", "AXTitle": "accessibilityTitle",
-                       "AXValue": "accessibilityValue", "AXHelp": "accessibilityHelp",
-                       "AXEnabled": "accessibilityEnabled", "AXCustomActions": "accessibilityCustomActions"]
-        func attribute(_ object: NSObject, _ name: String) -> Any? {
-            if object.responds(to: attributeValue),
-               let value = object.perform(attributeValue, with: NSAccessibility.Attribute(rawValue: name))?.takeUnretainedValue() {
-                return value
-            }
-            guard let key = methods[name] else { return nil }
-            let getter = name == "AXEnabled" ? "isAccessibilityEnabled" : key
-            return object.responds(to: NSSelectorFromString(getter)) ? object.value(forKey: key) : nil
-        }
-        func text(_ value: Any?) -> String? {
-            guard let value else { return nil }
-            let string: String
-            switch value {
-            case let attributed as NSAttributedString: string = attributed.string
-            case let plain as String: string = plain
-            case let number as NSNumber: string = number.stringValue
-            default: return nil
-            }
-            guard !string.isEmpty else { return nil }
-            let line = string.replacingOccurrences(of: "\n", with: "⏎").replacingOccurrences(of: "\"", with: "\\\"")
-            return line.count > 90 ? String(line.prefix(90)) + "…" : line
-        }
-        let plainGroups: Set<String> = ["AXGroup", "AXUnknown", "AXSplitGroup", "AXLayoutArea", "?"]
-        let controls: Set<String> = ["AXButton", "AXCheckBox", "AXRadioButton", "AXPopUpButton", "AXMenuButton",
-                                     "AXSlider", "AXTextField", "AXTextArea", "AXComboBox", "AXIncrementor",
-                                     "AXSegmentedControl", "AXDisclosureTriangle", "AXLink", "AXRow", "AXCell"]
-        func visit(_ element: Any) {
-            guard lines.count < 4000, let object = element as? NSObject,
-                  seen.insert(ObjectIdentifier(object)).inserted else { return }
-            if let view = object as? NSView, view.isHiddenOrHasHiddenAncestor { return }
-            let role = text(attribute(object, "AXRole")) ?? "?"
-            if role == "AXScrollBar" { return }
-            var parts: [String] = []
-            if let label = text(attribute(object, "AXDescription")) { parts.append("label=\"\(label)\"") }
-            if let title = text(attribute(object, "AXTitle")) { parts.append("title=\"\(title)\"") }
-            if let value = text(attribute(object, "AXValue")) { parts.append("value=\"\(value)\"") }
-            if let help = text(attribute(object, "AXHelp")) { parts.append("help=\"\(help)\"") }
-            let custom = (attribute(object, "AXCustomActions") as? [Any] ?? []).compactMap { action -> String? in
-                (action as? NSAccessibilityCustomAction)?.name ?? text((action as? NSDictionary)?["AXCustomActionName"])
-            }
-            let plainGroup = plainGroups.contains(role)
-            if !plainGroup || !parts.isEmpty || !custom.isEmpty {
-                var line = role
-                if let subrole = text(attribute(object, "AXSubrole")), !plainGroup { line += "/" + subrole }
-                if !parts.isEmpty { line += " " + parts.joined(separator: " ") }
-                if controls.contains(role), (attribute(object, "AXEnabled") as? NSNumber)?.boolValue == false {
-                    line += " disabled"
-                }
-                if !custom.isEmpty { line += " actions=[\(custom.joined(separator: ", "))]" }
-                lines.append(line + frame(object))
-            }
-            // SwiftUI answers some elements' children only through the
-            // method interface, so both are read; `seen` drops repeats.
-            let listed = attribute(object, "AXChildren") as? [Any] ?? []
-            let returned = (object.responds(to: childrenMethod)
-                ? object.perform(childrenMethod)?.takeUnretainedValue() as? [Any] : nil) ?? []
-            for child in listed + returned { visit(child) }
-        }
-        visit(root)
-        return lines.joined(separator: "\n") + "\n"
     }
 
     private func captureOnScreen(_ window: NSWindow) throws -> CGImage {
@@ -548,35 +465,67 @@ final class UISnapshotTests: XCTestCase {
 
     func testFoundations() throws {
         try eachAppearance { appearance in
-            let showcase = VStack(spacing: 16) {
-                VStack(spacing: 0) {
-                    HostTitleBar(title: "Clipboard History", subtitle: "Say hello", closeLabel: "Close", close: {},
-                                 pin: .init(isPinned: false, label: "Pin", help: "Pin", toggle: {}))
-                    HostTitleBar(title: "Emoji", closeLabel: "Close", close: {},
-                                 pin: .init(isPinned: true, label: "Unpin", help: "Unpin", toggle: {}))
-                    Color.clear.frame(height: 24)
-                }
-                .frame(width: 440)
-                .hostGlass(.panel)
-                HStack(spacing: 10) {
-                    Button("Cancel") {}.buttonStyle(HostCapsuleButtonStyle())
-                    Button("Upgrade") {}.buttonStyle(HostCapsuleButtonStyle(role: .accent))
-                    Button("Clear History") {}.buttonStyle(HostCapsuleButtonStyle(role: .destructive))
-                }
-                HostToastChip(text: "Copied")
-                Text("Launch at Login").hostCard()
+            let board = FoundationsBoard()
+            let first = HostTitleBar(title: "Clipboard History", closeLabel: "Close")
+            first.subtitle = "Say hello"
+            first.pin = .init(isPinned: false, label: "Pin", help: "Pin")
+            let second = HostTitleBar(title: "Emoji", closeLabel: "Close")
+            second.pin = .init(isPinned: true, label: "Unpin", help: "Unpin")
+            let panel = HostGlassContainer(glass: .panel)
+            let panelHeight = first.intrinsicContentSize.height + second.intrinsicContentSize.height + 24
+            panel.frame = NSRect(x: 60, y: 40, width: 440, height: panelHeight)
+            board.addSubview(panel)
+            var titleY: CGFloat = 0
+            for title in [first, second] {
+                title.translatesAutoresizingMaskIntoConstraints = false
+                panel.contentView.addSubview(title)
+                let height = title.intrinsicContentSize.height
+                NSLayoutConstraint.activate([
+                    title.leadingAnchor.constraint(equalTo: panel.contentView.leadingAnchor),
+                    title.trailingAnchor.constraint(equalTo: panel.contentView.trailingAnchor),
+                    title.topAnchor.constraint(equalTo: panel.contentView.topAnchor, constant: titleY),
+                    title.heightAnchor.constraint(equalToConstant: height)
+                ])
+                titleY += height
             }
-            .padding(40)
-            .frame(width: 560)
-            .background(LinearGradient(colors: [Color(red: 0.86, green: 0.91, blue: 1), Color(red: 0.74, green: 0.8, blue: 0.95)],
-                                       startPoint: .top, endPoint: .bottom))
-            let host = NSHostingView(rootView: showcase)
-            host.frame = NSRect(origin: .zero, size: host.fittingSize)
-            let window = NSWindow(contentRect: host.frame, styleMask: [.borderless], backing: .buffered, defer: false)
+            let buttons = [
+                HostCapsuleButton(title: "Cancel", action: {}),
+                HostCapsuleButton(title: "Upgrade", role: .accent, action: {}),
+                HostCapsuleButton(title: "Clear History", role: .destructive, action: {})
+            ]
+            let buttonRowWidth = buttons.reduce(CGFloat(20)) { $0 + $1.intrinsicContentSize.width }
+            var buttonX = ((560 - buttonRowWidth) / 2).rounded()
+            let buttonY = panel.frame.maxY + 16
+            for button in buttons {
+                let size = button.intrinsicContentSize
+                button.frame = NSRect(origin: NSPoint(x: buttonX, y: buttonY), size: size)
+                board.addSubview(button)
+                buttonX += size.width + 10
+            }
+            let toast = HostToastChip(text: "Copied")
+            let toastSize = toast.intrinsicContentSize
+            toast.frame = NSRect(origin: NSPoint(x: (560 - toastSize.width) / 2, y: buttonY + HostStyle.buttonHeight + 16),
+                                 size: toastSize)
+            board.addSubview(toast)
+
+            let card = HostCard()
+            let label = HostLabel("Launch at Login")
+            label.translatesAutoresizingMaskIntoConstraints = false
+            card.contentView.addSubview(label)
+            NSLayoutConstraint.activate([
+                label.leadingAnchor.constraint(equalTo: card.contentView.leadingAnchor),
+                label.trailingAnchor.constraint(lessThanOrEqualTo: card.contentView.trailingAnchor),
+                label.topAnchor.constraint(equalTo: card.contentView.topAnchor),
+                label.bottomAnchor.constraint(equalTo: card.contentView.bottomAnchor)
+            ])
+            card.frame = NSRect(x: 40, y: toast.frame.maxY + 16, width: 480, height: card.fittingSize.height)
+            board.addSubview(card)
+            board.frame.size = NSSize(width: 560, height: card.frame.maxY + 40)
+            let window = NSWindow(contentRect: board.frame, styleMask: [.borderless], backing: .buffered, defer: false)
             window.isReleasedWhenClosed = false
-            window.contentView = host
+            window.contentView = board
             defer { window.close() }
-            try write(host, "foundations-\(appearance)")
+            try write(board, "foundations-\(appearance)")
         }
     }
 
@@ -756,5 +705,15 @@ final class UISnapshotTests: XCTestCase {
             defer { window.close() }
             try write(wallpaper, "menu-hub-\(bundleID)")
         }
+    }
+}
+
+private final class FoundationsBoard: NSView {
+    override var isFlipped: Bool { true }
+
+    override func draw(_ dirtyRect: NSRect) {
+        NSGradient(starting: NSColor(srgbRed: 0.86, green: 0.91, blue: 1, alpha: 1),
+                   ending: NSColor(srgbRed: 0.74, green: 0.8, blue: 0.95, alpha: 1))?
+            .draw(from: .zero, to: NSPoint(x: 0, y: bounds.height), options: [])
     }
 }

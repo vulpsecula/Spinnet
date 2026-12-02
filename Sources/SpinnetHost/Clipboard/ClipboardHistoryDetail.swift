@@ -104,7 +104,7 @@ final class ClipboardHistoryDetailWindow: NSWindowController, NSWindowDelegate {
         let close: () -> Void = { [weak self] in self?.close() }
         func host<Content: View>(_ content: Content) -> NSView {
             let hosting = NSHostingView(rootView: VStack(spacing: 0) {
-                HostTitleBar(title: title, closeLabel: localized("Close"), close: close)
+                SwiftUIHostTitleBar(title: title, closeLabel: localized("Close"), close: close)
                 content
             })
             if #available(macOS 13.3, *) { hosting.safeAreaRegions = [] }

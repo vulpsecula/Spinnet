@@ -149,7 +149,7 @@ struct ClipboardHistoryView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             // The title bar every Host window that carries a Plugin shares (#141).
-            HostTitleBar(title: localized("Clipboard History"), closeLabel: localized("Close"), close: close,
+            SwiftUIHostTitleBar(title: localized("Clipboard History"), closeLabel: localized("Close"), close: close,
                          pin: .init(isPinned: model.isPinned, label: PluginViewModel.pinLabel(model.isPinned),
                                     help: model.isPinned ? localized("Unpin") : localized("Keep this view open"),
                                     toggle: { model.isPinned.toggle() }))
