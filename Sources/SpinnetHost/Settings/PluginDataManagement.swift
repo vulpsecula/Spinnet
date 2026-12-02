@@ -119,21 +119,21 @@ struct PluginDataManagementView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 7) {
-                Phosphor(.magnifyingGlass, size: 14).foregroundStyle(HostStyle.Chrome.secondary)
+                Phosphor(.magnifyingGlass, size: 14).foregroundStyle(SwiftUIHostStyle.Chrome.secondary)
                 TextField(localized("Search Plugins"), text: $model.search)
                     .textFieldStyle(.plain)
                     .hostFont(size: 13)
             }
             .padding(.horizontal, 12)
             .frame(height: 30)
-            .background(Capsule().fill(HostStyle.Chrome.well(0.07)))
+            .background(Capsule().fill(SwiftUIHostStyle.Chrome.well(0.07)))
             .padding(.top, 14)
             .padding(.bottom, 6)
             if model.matching.isEmpty && model.isLoading {
-                Text(localized("Loading Plugins…")).hostFont(size: 12).foregroundStyle(HostStyle.Chrome.secondary)
+                Text(localized("Loading Plugins…")).hostFont(size: 12).foregroundStyle(SwiftUIHostStyle.Chrome.secondary)
                     .padding(.vertical, 12)
             } else if model.matching.isEmpty {
-                Text(localized("No matching Plugins.")).hostFont(size: 12).foregroundStyle(HostStyle.Chrome.secondary)
+                Text(localized("No matching Plugins.")).hostFont(size: 12).foregroundStyle(SwiftUIHostStyle.Chrome.secondary)
                     .padding(.vertical, 12)
             } else {
                 LazyVStack(alignment: .leading, spacing: 0) {
@@ -151,7 +151,7 @@ struct PluginDataManagementView: View {
             SettingsRowDivider()
             Text(localized("Commands that need a denied Capability stay unavailable; their Menu Items are kept."))
                 .hostFont(size: 11.5)
-                .foregroundStyle(HostStyle.Chrome.tertiary)
+                .foregroundStyle(SwiftUIHostStyle.Chrome.tertiary)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 8)
                 .padding(.bottom, 14)
@@ -184,21 +184,21 @@ struct PluginDataManagementView: View {
             } label: {
                 HStack(spacing: 10) {
                     RoundedRectangle(cornerRadius: 8.3, style: .continuous)
-                        .fill(HostStyle.Chrome.well(0.07))
+                        .fill(SwiftUIHostStyle.Chrome.well(0.07))
                         .frame(width: 32, height: 32)
                         .overlay {
                             MenuItemIconImage(icon: icon(for: entry), side: 24)
                                 .hostFont(size: 17)
-                                .foregroundStyle(entry.status == .installed ? Color.accentColor : HostStyle.Chrome.secondary)
+                                .foregroundStyle(entry.status == .installed ? Color.accentColor : SwiftUIHostStyle.Chrome.secondary)
                         }
                         .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 0) {
-                        Text(entry.name).hostFont(size: 13, weight: .semibold).foregroundStyle(HostStyle.Chrome.label)
-                        Text(status(entry)).hostFont(size: 11.5).foregroundStyle(HostStyle.Chrome.secondary)
+                        Text(entry.name).hostFont(size: 13, weight: .semibold).foregroundStyle(SwiftUIHostStyle.Chrome.label)
+                        Text(status(entry)).hostFont(size: 11.5).foregroundStyle(SwiftUIHostStyle.Chrome.secondary)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     Phosphor(.caretRight, size: 12)
-                        .foregroundStyle(HostStyle.Chrome.tertiary)
+                        .foregroundStyle(SwiftUIHostStyle.Chrome.tertiary)
                         .rotationEffect(.degrees(isOpen ? 90 : 0))
                 }
                 .frame(height: 48)
@@ -216,12 +216,12 @@ struct PluginDataManagementView: View {
                         }
                     }
                     HStack(spacing: 8) {
-                        Text(localized("Stored Data")).hostFont(size: 11.5).foregroundStyle(HostStyle.Chrome.secondary)
+                        Text(localized("Stored Data")).hostFont(size: 11.5).foregroundStyle(SwiftUIHostStyle.Chrome.secondary)
                             .frame(maxWidth: .infinity, alignment: .leading)
                         Button(localized("Clear Plugin Data…")) { model.requestClear(entry) }
                             .buttonStyle(.plain)
                             .hostFont(size: 12, weight: .semibold)
-                            .foregroundStyle(HostStyle.Chrome.refused)
+                            .foregroundStyle(SwiftUIHostStyle.Chrome.refused)
                             .accessibilityLabel(localized("Clear Plugin Data: \(entry.name)"))
                     }
                     .padding(.top, 10)
@@ -241,13 +241,13 @@ struct PluginDataManagementView: View {
         let granted = decision == .granted
         let optional = manifest.commands.contains { manifest.optionalCapabilities(forCommand: $0).contains(capability) }
         return HStack(spacing: 8) {
-            (Text(capability.localizedTitle).fontWeight(.medium).foregroundColor(HostStyle.Chrome.label)
-             + Text(optional ? " · " + localized("Optional") : "").foregroundColor(HostStyle.Chrome.tertiary))
+            (Text(capability.localizedTitle).fontWeight(.medium).foregroundColor(SwiftUIHostStyle.Chrome.label)
+             + Text(optional ? " · " + localized("Optional") : "").foregroundColor(SwiftUIHostStyle.Chrome.tertiary))
                 .hostFont(size: 12.5)
                 .frame(maxWidth: .infinity, alignment: .leading)
             Text(decision == .notDetermined ? localized("Not reviewed") : decision.localizedTitle)
                 .hostFont(size: 11.5)
-                .foregroundStyle(granted ? HostStyle.dynamic(light: 0x12733A, dark: 0x5FD38A) : HostStyle.Chrome.tertiary)
+                .foregroundStyle(granted ? SwiftUIHostStyle.dynamic(light: 0x12733A, dark: 0x5FD38A) : SwiftUIHostStyle.Chrome.tertiary)
             Button(granted ? localized("Revoke") : localized("Grant")) {
                 privacy.setCapabilityDecision(granted ? .denied : .granted, for: manifest.id,
                                               pluginVersion: manifest.version, capability: capability)

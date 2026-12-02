@@ -102,7 +102,7 @@ struct MenuEditorView: View {
         }
         .padding(3)
         .frame(height: 34)
-        .background(Capsule().fill(HostStyle.Chrome.well(0.07)))
+        .background(Capsule().fill(SwiftUIHostStyle.Chrome.well(0.07)))
         .accessibilityElement(children: .contain)
         .accessibilityLabel(localized("Library or Marketplace"))
     }
@@ -112,13 +112,13 @@ struct MenuEditorView: View {
         return Button { withAnimation(HostMotion.settle.animation) { tab = value } } label: {
             Text(title)
                 .hostFont(size: 13, weight: isSelected ? .semibold : .medium)
-                .foregroundStyle(isSelected ? HostStyle.Chrome.label : HostStyle.Chrome.secondary)
+                .foregroundStyle(isSelected ? SwiftUIHostStyle.Chrome.label : SwiftUIHostStyle.Chrome.secondary)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background {
                     if isSelected {
-                        Capsule().fill(HostStyle.Chrome.glass(1))
-                            .shadow(color: HostStyle.Chrome.shadow.opacity(0.14), radius: 2, y: 1)
-                            .overlay(Capsule().strokeBorder(HostStyle.Chrome.line(0.05), lineWidth: 0.5))
+                        Capsule().fill(SwiftUIHostStyle.Chrome.glass(1))
+                            .shadow(color: SwiftUIHostStyle.Chrome.shadow.opacity(0.14), radius: 2, y: 1)
+                            .overlay(Capsule().strokeBorder(SwiftUIHostStyle.Chrome.line(0.05), lineWidth: 0.5))
                     }
                 }
                 .contentShape(Capsule())
@@ -131,7 +131,7 @@ struct MenuEditorView: View {
         HStack(spacing: 8) {
             HStack(spacing: 8) {
                 Phosphor(.magnifyingGlass, size: 15)
-                    .foregroundStyle(HostStyle.Chrome.secondary)
+                    .foregroundStyle(SwiftUIHostStyle.Chrome.secondary)
                 TextField(tab == .library ? localized("Search Plugins, Presets and Commands…")
                           : localized("Search published Plugins…"), text: $searchText)
                     .textFieldStyle(.plain)
@@ -142,9 +142,9 @@ struct MenuEditorView: View {
             .padding(.leading, 12)
             .padding(.trailing, 12)
             .frame(height: 32)
-            .background(Capsule().fill(HostStyle.Chrome.glass(1))
-                .shadow(color: HostStyle.Chrome.shadow.opacity(0.08), radius: 2, y: 1)
-                .overlay(Capsule().strokeBorder(HostStyle.Chrome.line(0.06), lineWidth: 0.5)))
+            .background(Capsule().fill(SwiftUIHostStyle.Chrome.glass(1))
+                .shadow(color: SwiftUIHostStyle.Chrome.shadow.opacity(0.08), radius: 2, y: 1)
+                .overlay(Capsule().strokeBorder(SwiftUIHostStyle.Chrome.line(0.06), lineWidth: 0.5)))
             refreshButton
             optionsMenu
         }
@@ -179,11 +179,11 @@ struct MenuEditorView: View {
             }
         } label: {
             Phosphor(.faders, size: 16)
-                .foregroundStyle(HostStyle.Chrome.body)
+                .foregroundStyle(SwiftUIHostStyle.Chrome.body)
                 .frame(width: 32, height: 32)
-                .background(Circle().fill(HostStyle.Chrome.glass(1))
-                    .shadow(color: HostStyle.Chrome.shadow.opacity(0.08), radius: 2, y: 1)
-                    .overlay(Circle().strokeBorder(HostStyle.Chrome.line(0.06), lineWidth: 0.5)))
+                .background(Circle().fill(SwiftUIHostStyle.Chrome.glass(1))
+                    .shadow(color: SwiftUIHostStyle.Chrome.shadow.opacity(0.08), radius: 2, y: 1)
+                    .overlay(Circle().strokeBorder(SwiftUIHostStyle.Chrome.line(0.06), lineWidth: 0.5)))
                 .contentShape(Circle())
         }
         .menuStyle(.button)
@@ -215,11 +215,11 @@ struct MenuEditorView: View {
                         }
                     } label: {
                         Phosphor(.dotsThree, size: 15)
-                            .foregroundStyle(more.contains(activeLibraryFilter) ? Color.white : HostStyle.Chrome.body)
+                            .foregroundStyle(more.contains(activeLibraryFilter) ? Color.white : SwiftUIHostStyle.Chrome.body)
                             .frame(width: 34, height: 28)
-                            .background(Capsule().fill(more.contains(activeLibraryFilter) ? AnyShapeStyle(HostStyle.accentGradient)
-                                                       : AnyShapeStyle(HostStyle.Chrome.glass(1))))
-                            .overlay(Capsule().strokeBorder(HostStyle.Chrome.line(0.06), lineWidth: 0.5))
+                            .background(Capsule().fill(more.contains(activeLibraryFilter) ? AnyShapeStyle(SwiftUIHostStyle.accentGradient)
+                                                       : AnyShapeStyle(SwiftUIHostStyle.Chrome.glass(1))))
+                            .overlay(Capsule().strokeBorder(SwiftUIHostStyle.Chrome.line(0.06), lineWidth: 0.5))
                             .contentShape(Capsule())
                     }
                     .menuStyle(.button)
@@ -280,7 +280,7 @@ struct MenuEditorView: View {
                 Spacer(minLength: 0)
             }
             .padding(.top, 14)
-            .overlay(alignment: .bottom) { Rectangle().fill(HostStyle.Chrome.line(0.10)).frame(height: 0.5) }
+            .overlay(alignment: .bottom) { Rectangle().fill(SwiftUIHostStyle.Chrome.line(0.10)).frame(height: 0.5) }
             .accessibilityElement(children: .contain)
             .accessibilityLabel(localized("Installed or Updates"))
             ScrollView { HostScrolled {
@@ -297,7 +297,7 @@ struct MenuEditorView: View {
                         }
                         if !refused.isEmpty {
                             Text(localized("Refused · \(refused.count)"))
-                                .panelSectionLabel(color: HostStyle.Chrome.refused)
+                                .panelSectionLabel(color: SwiftUIHostStyle.Chrome.refused)
                                 .padding(EdgeInsets(top: 6, leading: 4, bottom: 0, trailing: 4))
                             ForEach(refused, id: \.id) { plugin in
                                 refusedPluginRow(plugin)
@@ -324,7 +324,7 @@ struct MenuEditorView: View {
             HStack(alignment: .top, spacing: 3) {
                 Text(title)
                     .hostFont(size: 13, weight: isSelected ? .semibold : .medium)
-                    .foregroundStyle(isSelected ? HostStyle.Chrome.label : HostStyle.Chrome.secondary)
+                    .foregroundStyle(isSelected ? SwiftUIHostStyle.Chrome.label : SwiftUIHostStyle.Chrome.secondary)
                 if dot {
                     Circle().fill(Color.accentColor).frame(width: 6, height: 6).offset(y: -1)
                         .accessibilityHidden(true)
@@ -344,9 +344,9 @@ struct MenuEditorView: View {
 
     private func emptyState(title: String, detail: String) -> some View {
         VStack(spacing: 6) {
-            Phosphor(.magnifyingGlass, size: 22).foregroundStyle(HostStyle.Chrome.tertiary)
+            Phosphor(.magnifyingGlass, size: 22).foregroundStyle(SwiftUIHostStyle.Chrome.tertiary)
             Text(title).hostFont(HostStyle.TextStyle.bodyEmphasis)
-            Text(detail).hostFont(size: 11.5).foregroundStyle(HostStyle.Chrome.secondary)
+            Text(detail).hostFont(size: 11.5).foregroundStyle(SwiftUIHostStyle.Chrome.secondary)
                 .multilineTextAlignment(.center)
         }
         .frame(maxWidth: .infinity)
@@ -356,7 +356,7 @@ struct MenuEditorView: View {
     private func footnote(_ text: String) -> some View {
         Text(text)
             .hostFont(size: 11.5)
-            .foregroundStyle(HostStyle.Chrome.secondary)
+            .foregroundStyle(SwiftUIHostStyle.Chrome.secondary)
             .multilineTextAlignment(.center)
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity)
@@ -426,16 +426,16 @@ struct MenuEditorView: View {
     private func refusedPluginRow(_ plugin: RefusedPlugin) -> some View {
         HStack(alignment: .top, spacing: 12) {
             Phosphor(.warning, size: 24)
-                .foregroundStyle(HostStyle.Chrome.refused)
+                .foregroundStyle(SwiftUIHostStyle.Chrome.refused)
                 .frame(width: 30, height: 30)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 1) {
                 Text(plugin.libraryName)
                     .hostFont(size: 13.5, weight: .semibold)
-                    .foregroundStyle(HostStyle.Chrome.label)
+                    .foregroundStyle(SwiftUIHostStyle.Chrome.label)
                 Text(plugin.reason)
                     .hostFont(size: 12)
-                    .foregroundStyle(HostStyle.Chrome.refusedText)
+                    .foregroundStyle(SwiftUIHostStyle.Chrome.refusedText)
                     .fixedSize(horizontal: false, vertical: true)
                 if let pluginUpdates {
                     PluginUpdateControls(updates: pluginUpdates, pluginID: plugin.id, pluginName: plugin.libraryName)
@@ -534,13 +534,13 @@ private struct UpdatesList<Row: View>: View {
                          : presets.count == 1 ? localized("1 Plugin update available")
                          : localized("\(presets.count) Plugin updates available"))
                         .hostFont(size: 13, weight: .semibold)
-                        .foregroundStyle(HostStyle.Chrome.label)
+                        .foregroundStyle(SwiftUIHostStyle.Chrome.label)
                     if let failure = updates.runFailure {
                         Text(failure).hostFont(size: 11.5).foregroundStyle(.orange)
                             .fixedSize(horizontal: false, vertical: true)
                     } else if let last = updates.shownLastCheck {
                         Text(localized("Last checked \(last.formatted(.relative(presentation: .named).locale(HostLocalization.locale)))"))
-                            .hostFont(size: 11.5).foregroundStyle(HostStyle.Chrome.secondary)
+                            .hostFont(size: 11.5).foregroundStyle(SwiftUIHostStyle.Chrome.secondary)
                     }
                 }
                 Spacer(minLength: 0)
@@ -574,14 +574,14 @@ private struct CircleToolButton: View {
             // giving way to a spinner.
             TimelineView(.animation(paused: !spins || reduceMotion)) { context in
                 Phosphor(icon, size: size * 0.5)
-                    .foregroundStyle(spins ? Color.accentColor : HostStyle.Chrome.body)
+                    .foregroundStyle(spins ? Color.accentColor : SwiftUIHostStyle.Chrome.body)
                     .rotationEffect(.degrees(spins && !reduceMotion
                         ? context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 1) * 360 : 0))
             }
             .frame(width: size, height: size)
-            .background(Circle().fill(HostStyle.Chrome.glass(1))
-                .shadow(color: HostStyle.Chrome.shadow.opacity(isHovered && isEnabled ? 0.16 : 0.08), radius: 2, y: 1)
-                .overlay(Circle().strokeBorder(HostStyle.Chrome.line(0.06), lineWidth: 0.5)))
+            .background(Circle().fill(SwiftUIHostStyle.Chrome.glass(1))
+                .shadow(color: SwiftUIHostStyle.Chrome.shadow.opacity(isHovered && isEnabled ? 0.16 : 0.08), radius: 2, y: 1)
+                .overlay(Circle().strokeBorder(SwiftUIHostStyle.Chrome.line(0.06), lineWidth: 0.5)))
             .contentShape(Circle())
             .opacity(isEnabled || spins ? 1 : 0.45)
         }
@@ -604,16 +604,16 @@ private struct FilterChip: View {
                 if let icon { Phosphor(icon, size: 14) }
                 Text(title).hostFont(size: 12.5, weight: .semibold).lineLimit(1)
             }
-            .foregroundStyle(isSelected ? Color.white : HostStyle.Chrome.body)
+            .foregroundStyle(isSelected ? Color.white : SwiftUIHostStyle.Chrome.body)
             .padding(.horizontal, 12)
             .frame(height: 28)
             .background {
                 if isSelected {
-                    Capsule().fill(HostStyle.accentGradient)
-                        .shadow(color: HostStyle.accentShadow.opacity(0.3), radius: 2, y: 1)
+                    Capsule().fill(SwiftUIHostStyle.accentGradient)
+                        .shadow(color: SwiftUIHostStyle.accentShadow.opacity(0.3), radius: 2, y: 1)
                 } else {
-                    Capsule().fill(HostStyle.Chrome.glass(1))
-                        .overlay(Capsule().strokeBorder(HostStyle.Chrome.line(0.06), lineWidth: 0.5))
+                    Capsule().fill(SwiftUIHostStyle.Chrome.glass(1))
+                        .overlay(Capsule().strokeBorder(SwiftUIHostStyle.Chrome.line(0.06), lineWidth: 0.5))
                 }
             }
             .contentShape(Capsule())
@@ -637,11 +637,11 @@ private struct DiscoverCard: View {
                     Phosphor(.sparkle, size: 19).foregroundStyle(Color.accentColor)
                     Text(localized("Discover More Plugins"))
                         .hostFont(size: 15.5, weight: .bold)
-                        .foregroundStyle(HostStyle.Chrome.label)
+                        .foregroundStyle(SwiftUIHostStyle.Chrome.label)
                 }
                 Text(localized("Extend Spinnet with community Plugins."))
                     .hostFont(size: 12)
-                    .foregroundStyle(HostStyle.Chrome.secondary)
+                    .foregroundStyle(SwiftUIHostStyle.Chrome.secondary)
                 Button(action: browse) {
                     HStack(spacing: 5) {
                         Text(localized("Browse Marketplace"))
@@ -651,8 +651,8 @@ private struct DiscoverCard: View {
                     .foregroundStyle(Color.accentColor)
                     .padding(.horizontal, 14)
                     .frame(height: 28)
-                    .background(Capsule().fill(HostStyle.Chrome.glass(1))
-                        .shadow(color: HostStyle.Chrome.shadow.opacity(0.10), radius: 3, y: 1))
+                    .background(Capsule().fill(SwiftUIHostStyle.Chrome.glass(1))
+                        .shadow(color: SwiftUIHostStyle.Chrome.shadow.opacity(0.10), radius: 3, y: 1))
                     .contentShape(Capsule())
                 }
                 .buttonStyle(.plain)
@@ -703,10 +703,10 @@ private struct LibraryRowCard: View {
 
     var body: some View {
         RoundedRectangle(cornerRadius: 13, style: .continuous)
-            .fill(HostStyle.Chrome.glass(1))
-            .shadow(color: HostStyle.Chrome.shadow.opacity(isHovered ? 0.12 : 0.06), radius: isHovered ? 5 : 3, y: 1)
+            .fill(SwiftUIHostStyle.Chrome.glass(1))
+            .shadow(color: SwiftUIHostStyle.Chrome.shadow.opacity(isHovered ? 0.12 : 0.06), radius: isHovered ? 5 : 3, y: 1)
             .overlay(RoundedRectangle(cornerRadius: 13, style: .continuous)
-                .strokeBorder(HostStyle.Chrome.line(0.05), lineWidth: 0.5))
+                .strokeBorder(SwiftUIHostStyle.Chrome.line(0.05), lineWidth: 0.5))
     }
 }
 
@@ -796,7 +796,7 @@ private struct MarketplaceList: View {
             HStack(spacing: 8) {
                 Text(localized("All Plugins (\(plugins.count))"))
                     .hostFont(size: 13, weight: .semibold)
-                    .foregroundStyle(HostStyle.Chrome.label)
+                    .foregroundStyle(SwiftUIHostStyle.Chrome.label)
                     .padding(.horizontal, 4)
                     .padding(.bottom, 9)
                     .overlay(alignment: .bottom) { Capsule().fill(Color.accentColor).frame(height: 2.5) }
@@ -813,11 +813,11 @@ private struct MarketplaceList: View {
                         Phosphor(.caretDown, size: 10)
                     }
                     .hostFont(size: 12, weight: .medium)
-                    .foregroundStyle(HostStyle.Chrome.body)
+                    .foregroundStyle(SwiftUIHostStyle.Chrome.body)
                     .padding(.horizontal, 11)
                     .frame(height: 26)
-                    .background(Capsule().fill(HostStyle.Chrome.glass(1))
-                        .overlay(Capsule().strokeBorder(HostStyle.Chrome.line(0.06), lineWidth: 0.5)))
+                    .background(Capsule().fill(SwiftUIHostStyle.Chrome.glass(1))
+                        .overlay(Capsule().strokeBorder(SwiftUIHostStyle.Chrome.line(0.06), lineWidth: 0.5)))
                     .contentShape(Capsule())
                 }
                 .menuStyle(.button)
@@ -827,7 +827,7 @@ private struct MarketplaceList: View {
                 .padding(.bottom, 6)
             }
             .padding(.top, 16)
-            .overlay(alignment: .bottom) { Rectangle().fill(HostStyle.Chrome.line(0.10)).frame(height: 0.5) }
+            .overlay(alignment: .bottom) { Rectangle().fill(SwiftUIHostStyle.Chrome.line(0.10)).frame(height: 0.5) }
             ScrollView { HostScrolled {
                 VStack(alignment: .leading, spacing: 8) { contents }
                     .padding(.top, 10)
@@ -835,7 +835,7 @@ private struct MarketplaceList: View {
             } }
             Text(localized("From \(repositories.selectedSource.github)"))
                 .hostFont(size: 11.5)
-                .foregroundStyle(HostStyle.Chrome.secondary)
+                .foregroundStyle(SwiftUIHostStyle.Chrome.secondary)
                 .frame(maxWidth: .infinity)
                 .padding(EdgeInsets(top: 6, leading: 8, bottom: 14, trailing: 8))
         }
@@ -876,7 +876,7 @@ private struct MarketplaceList: View {
         case .idle, .loading:
             HStack(spacing: 8) {
                 ProgressView().controlSize(.small)
-                Text(localized("Loading Plugins…")).hostFont(size: 12.5).foregroundStyle(HostStyle.Chrome.secondary)
+                Text(localized("Loading Plugins…")).hostFont(size: 12.5).foregroundStyle(SwiftUIHostStyle.Chrome.secondary)
             }
             .frame(maxWidth: .infinity)
             .padding(.vertical, 24)
@@ -898,7 +898,7 @@ private struct MarketplaceList: View {
                 Text(search.isEmpty && filter == .all ? localized("No published Plugins found in this repository.")
                      : localized("No matching Plugins."))
                     .hostFont(size: 12.5)
-                    .foregroundStyle(HostStyle.Chrome.secondary)
+                    .foregroundStyle(SwiftUIHostStyle.Chrome.secondary)
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 24)
             }
@@ -929,15 +929,15 @@ private struct MarketplaceRow: View {
                 HStack(spacing: 6) {
                     Text(plugin.releaseTitle)
                         .hostFont(size: 13.5, weight: .semibold)
-                        .foregroundStyle(HostStyle.Chrome.label)
+                        .foregroundStyle(SwiftUIHostStyle.Chrome.label)
                         .lineLimit(1)
                     Text(plugin.version)
                         .hostFont(size: 12, weight: .medium)
-                        .foregroundStyle(HostStyle.Chrome.tertiary)
+                        .foregroundStyle(SwiftUIHostStyle.Chrome.tertiary)
                 }
                 Text(plugin.id.rawValue)
                     .hostFont(size: 12)
-                    .foregroundStyle(HostStyle.Chrome.secondary)
+                    .foregroundStyle(SwiftUIHostStyle.Chrome.secondary)
                     .lineLimit(1)
                     .truncationMode(.middle)
                 if case .failed(let message) = state {
@@ -958,7 +958,7 @@ private struct MarketplaceRow: View {
                 ProgressView().controlSize(.small)
                     .accessibilityLabel(localized("Installing \(plugin.releaseTitle)"))
             case .awaitingReview:
-                Text(localized("Waiting for review")).hostFont(size: 12).foregroundStyle(HostStyle.Chrome.secondary)
+                Text(localized("Waiting for review")).hostFont(size: 12).foregroundStyle(SwiftUIHostStyle.Chrome.secondary)
             case .available, .failed:
                 Button(action: install) {
                     HStack(spacing: 5) {
@@ -1009,13 +1009,13 @@ private struct PluginLibraryRow: View {
                 HStack(spacing: 6) {
                     Text(preset.name)
                         .hostFont(size: 13.5, weight: .semibold)
-                        .foregroundStyle(HostStyle.Chrome.label)
+                        .foregroundStyle(SwiftUIHostStyle.Chrome.label)
                         .lineLimit(1)
                     versionText
                     if preset.isAvailable, preset.readiness != .readyToUse {
                         Text(localized("Setup"))
                             .hostFont(size: 10.5, weight: .semibold)
-                            .foregroundStyle(HostStyle.dynamic(light: 0x9A4A00, dark: 0xFFB45C))
+                            .foregroundStyle(SwiftUIHostStyle.dynamic(light: 0x9A4A00, dark: 0xFFB45C))
                             .padding(.horizontal, 6)
                             .frame(height: 17)
                             .background(Capsule().fill(Color(red: 217 / 255, green: 106 / 255, blue: 0).opacity(0.13)))
@@ -1023,7 +1023,7 @@ private struct PluginLibraryRow: View {
                 }
                 Text(warning ?? place)
                     .hostFont(size: 12)
-                    .foregroundStyle(warning == nil ? HostStyle.Chrome.secondary : Color.orange)
+                    .foregroundStyle(warning == nil ? SwiftUIHostStyle.Chrome.secondary : Color.orange)
                     .lineLimit(1)
                     .truncationMode(.middle)
                     .help(warning ?? "\(place) · \(source)")
@@ -1074,10 +1074,10 @@ private struct PluginLibraryRow: View {
     }
 
     private var versionText: some View {
-        let base = Text(version).fontWeight(.medium).foregroundColor(HostStyle.Chrome.tertiary)
+        let base = Text(version).fontWeight(.medium).foregroundColor(SwiftUIHostStyle.Chrome.tertiary)
         guard let updates, updates.status(for: preset.pluginID) == .available,
               let next = updates.availableVersion(for: preset.pluginID) else { return base.lineLimit(1).hostFont(size: 12) }
-        return (base + Text(" → ").fontWeight(.medium).foregroundColor(HostStyle.Chrome.tertiary)
+        return (base + Text(" → ").fontWeight(.medium).foregroundColor(SwiftUIHostStyle.Chrome.tertiary)
             + Text(next).fontWeight(.semibold).foregroundColor(.accentColor)).lineLimit(1).hostFont(size: 12)
     }
 }
@@ -1089,13 +1089,13 @@ struct PanelOutlineButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .hostFont(size: 12, weight: .semibold)
-            .foregroundStyle(HostStyle.Chrome.label)
+            .foregroundStyle(SwiftUIHostStyle.Chrome.label)
             .lineLimit(1)
             .padding(.horizontal, 11)
             .frame(height: 28)
-            .background(Capsule().fill(HostStyle.Chrome.glass(1))
-                .shadow(color: HostStyle.Chrome.shadow.opacity(0.08), radius: 2, y: 1)
-                .overlay(Capsule().strokeBorder(HostStyle.Chrome.line(configuration.isPressed ? 0.16 : 0.08), lineWidth: 0.5)))
+            .background(Capsule().fill(SwiftUIHostStyle.Chrome.glass(1))
+                .shadow(color: SwiftUIHostStyle.Chrome.shadow.opacity(0.08), radius: 2, y: 1)
+                .overlay(Capsule().strokeBorder(SwiftUIHostStyle.Chrome.line(configuration.isPressed ? 0.16 : 0.08), lineWidth: 0.5)))
             .opacity(isEnabled ? 1 : 0.45)
             .fixedSize()
     }
@@ -1111,9 +1111,9 @@ struct PanelIconButton: View {
     var body: some View {
         Button(action: action) {
             Phosphor(icon, size: 15)
-                .foregroundStyle(HostStyle.Chrome.secondary)
+                .foregroundStyle(SwiftUIHostStyle.Chrome.secondary)
                 .frame(width: 26, height: 26)
-                .background(Circle().fill(HostStyle.Chrome.well(isHovered ? 0.08 : 0)))
+                .background(Circle().fill(SwiftUIHostStyle.Chrome.well(isHovered ? 0.08 : 0)))
                 .contentShape(Circle())
         }
         .buttonStyle(.plain)
@@ -1133,17 +1133,17 @@ struct PanelPillButtonStyle: ButtonStyle {
         configuration.label
             .hostFont(size: height < 24 ? 11.5 : 12, weight: .semibold)
             .lineLimit(1)
-            .foregroundStyle(prominent ? Color.white : HostStyle.Chrome.label)
+            .foregroundStyle(prominent ? Color.white : SwiftUIHostStyle.Chrome.label)
             .padding(.horizontal, height < 24 ? 10 : 12)
             .frame(height: height)
             .background {
                 if prominent {
-                    Capsule().fill(HostStyle.accentGradient)
+                    Capsule().fill(SwiftUIHostStyle.accentGradient)
                         .overlay(Capsule().strokeBorder(LinearGradient(colors: [.white.opacity(0.22), .clear],
                                                                        startPoint: .top, endPoint: .center), lineWidth: 1))
-                        .shadow(color: HostStyle.accentShadow.opacity(0.30), radius: 1.5, y: 1)
+                        .shadow(color: SwiftUIHostStyle.accentShadow.opacity(0.30), radius: 1.5, y: 1)
                 } else {
-                    Capsule().fill(HostStyle.Chrome.well(configuration.isPressed ? 0.14 : 0.08))
+                    Capsule().fill(SwiftUIHostStyle.Chrome.well(configuration.isPressed ? 0.14 : 0.08))
                 }
             }
             .brightness(configuration.isPressed && prominent ? -0.06 : 0)
@@ -1154,7 +1154,7 @@ struct PanelPillButtonStyle: ButtonStyle {
 
 extension View {
     /// A Plugins panel section label: 11-point uppercase, tracked.
-    func panelSectionLabel(color: Color = HostStyle.Chrome.tertiary) -> some View {
+    func panelSectionLabel(color: Color = SwiftUIHostStyle.Chrome.tertiary) -> some View {
         self.hostFont(size: 11, weight: .semibold)
             .tracking(0.66)
             .textCase(.uppercase)

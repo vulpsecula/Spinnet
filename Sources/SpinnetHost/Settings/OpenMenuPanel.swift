@@ -53,15 +53,15 @@ struct OpenMenuPanel: View {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Text(localized("Open Menu"))
                     .hostFont(size: 13, weight: .semibold)
-                    .foregroundStyle(HostStyle.Chrome.label)
+                    .foregroundStyle(SwiftUIHostStyle.Chrome.label)
                 Text(localized("Point at a trigger to set it up"))
                     .hostFont(size: 11)
-                    .foregroundStyle(HostStyle.Chrome.tertiary)
+                    .foregroundStyle(SwiftUIHostStyle.Chrome.tertiary)
                     .lineLimit(1)
                 Spacer(minLength: 0)
                 Text(localized("Auto-saved"))
                     .hostFont(size: 11)
-                    .foregroundStyle(HostStyle.Chrome.tertiary)
+                    .foregroundStyle(SwiftUIHostStyle.Chrome.tertiary)
             }
             .padding(.horizontal, 2)
             .padding(.bottom, 10)
@@ -144,7 +144,7 @@ struct OpenMenuPanel: View {
                 Text(title)
                     .hostFont(size: 14, weight: .bold)
                     .tracking(-0.14)
-                    .foregroundStyle(HostStyle.Chrome.label)
+                    .foregroundStyle(SwiftUIHostStyle.Chrome.label)
                     .frame(height: 18)
                     .padding(.top, 10)
                 rows()
@@ -170,11 +170,11 @@ struct OpenMenuPanel: View {
                         TrackpadFingersGlyph().frame(width: 22, height: 22)
                     }
                 }
-                .foregroundStyle(isSet ? Color.accentColor : HostStyle.Chrome.tertiary)
+                .foregroundStyle(isSet ? Color.accentColor : SwiftUIHostStyle.Chrome.tertiary)
                 .frame(width: 36, height: 36)
                 .background(RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .fill(isSet ? Color.accentColor.opacity(0.12) : HostStyle.Chrome.well(0.06)))
-                Circle().fill(isSet ? Color.green : HostStyle.Chrome.tertiary.opacity(0.5)).frame(width: 5, height: 5)
+                    .fill(isSet ? Color.accentColor.opacity(0.12) : SwiftUIHostStyle.Chrome.well(0.06)))
+                Circle().fill(isSet ? Color.green : SwiftUIHostStyle.Chrome.tertiary.opacity(0.5)).frame(width: 5, height: 5)
             }
             .offset(y: 11 / 2)
             .opacity(isOpen ? 0 : 1)
@@ -184,10 +184,10 @@ struct OpenMenuPanel: View {
         .clipped()
         .background {
             RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .fill(isOpen ? HostStyle.Chrome.glass(1) : HostStyle.Chrome.well(0.035))
-                .shadow(color: HostStyle.Chrome.shadow.opacity(isOpen ? 0.14 : 0), radius: 12, y: 8)
+                .fill(isOpen ? SwiftUIHostStyle.Chrome.glass(1) : SwiftUIHostStyle.Chrome.well(0.035))
+                .shadow(color: SwiftUIHostStyle.Chrome.shadow.opacity(isOpen ? 0.14 : 0), radius: 12, y: 8)
                 .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .strokeBorder(HostStyle.Chrome.line(isOpen ? 0.08 : 0), lineWidth: 0.5))
+                    .strokeBorder(SwiftUIHostStyle.Chrome.line(isOpen ? 0.08 : 0), lineWidth: 0.5))
         }
         .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
         .onHover { if $0 { setOpen(column) } }
@@ -209,16 +209,16 @@ struct OpenMenuPanel: View {
         }
         .frame(maxWidth: .infinity, minHeight: Self.rowHeights[index], alignment: .leading)
         .overlay(alignment: .top) {
-            if index > 0 { Rectangle().fill(HostStyle.Chrome.line(0.10)).frame(height: 0.5) }
+            if index > 0 { Rectangle().fill(SwiftUIHostStyle.Chrome.line(0.10)).frame(height: 0.5) }
         }
     }
 
     private func rowTitle(_ title: String) -> some View {
-        Text(title).hostFont(size: 12.5, weight: .semibold).foregroundStyle(HostStyle.Chrome.label)
+        Text(title).hostFont(size: 12.5, weight: .semibold).foregroundStyle(SwiftUIHostStyle.Chrome.label)
     }
 
     private func rowNote(_ text: String) -> some View {
-        Text(text).hostFont(size: 11).foregroundStyle(HostStyle.Chrome.secondary)
+        Text(text).hostFont(size: 11).foregroundStyle(SwiftUIHostStyle.Chrome.secondary)
             .fixedSize(horizontal: false, vertical: true)
     }
 
@@ -293,7 +293,7 @@ struct OpenMenuPanel: View {
                     .frame(height: 32)
                     Button { setShortcut(modifiers: 0, key: nil) } label: {
                         Phosphor(.xCircle, size: 15)
-                            .foregroundStyle(HostStyle.Chrome.tertiary)
+                            .foregroundStyle(SwiftUIHostStyle.Chrome.tertiary)
                             .frame(width: 20, height: 32)
                             .contentShape(Rectangle())
                     }
@@ -316,7 +316,7 @@ struct OpenMenuPanel: View {
                         Button(localized("None")) { showsKeyboardHoldSlider = true }
                             .buttonStyle(.plain)
                             .hostFont(size: 12, weight: .semibold)
-                            .foregroundStyle(HostStyle.Chrome.secondary)
+                            .foregroundStyle(SwiftUIHostStyle.Chrome.secondary)
                             .help(localized("Hold the shortcut before the Menu opens"))
                     }
                     rowNote(localized("The shortcut opens the Menu at once.")).padding(.top, 2)
@@ -327,7 +327,7 @@ struct OpenMenuPanel: View {
                     Phosphor(isRecordingShortcut ? .keyboard : .info, size: 14)
                         .foregroundStyle(isRecordingShortcut ? Color.accentColor
                                          : pendingKey != nil || (pendingModifiers != 0 && trigger.keyboardShortcut == nil)
-                                         ? Color.orange : HostStyle.Chrome.tertiary)
+                                         ? Color.orange : SwiftUIHostStyle.Chrome.tertiary)
                         .padding(.top, 1)
                     rowNote(isRecordingShortcut
                             ? localized("Hold any of ⌃ ⌥ ⇧ ⌘ and press a key. Esc stops.")
@@ -417,8 +417,8 @@ struct OpenMenuPanel: View {
         if privacy.accessibilityPermissionGranted {
             HStack(spacing: 6) {
                 Phosphor(.checkCircle, size: 14).foregroundStyle(Color(hex: 0x1E9E4A))
-                (Text(localized("Accessibility granted")).foregroundColor(HostStyle.dynamic(light: 0x12733A, dark: 0x5FD38A))
-                 + Text(" · " + localized("needed by the mouse and the trackpad")).foregroundColor(HostStyle.Chrome.tertiary))
+                (Text(localized("Accessibility granted")).foregroundColor(SwiftUIHostStyle.dynamic(light: 0x12733A, dark: 0x5FD38A))
+                 + Text(" · " + localized("needed by the mouse and the trackpad")).foregroundColor(SwiftUIHostStyle.Chrome.tertiary))
                     .hostFont(size: 11.5)
                     .lineLimit(1)
             }
@@ -426,7 +426,7 @@ struct OpenMenuPanel: View {
             HStack(spacing: 8) {
                 Phosphor(.warning, size: 13).foregroundStyle(.orange)
                 Text(localized("Accessibility enables mouse and trackpad triggers and protected keyboard recording"))
-                    .hostFont(size: 11.5).foregroundStyle(HostStyle.Chrome.label)
+                    .hostFont(size: 11.5).foregroundStyle(SwiftUIHostStyle.Chrome.label)
                     .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 4)
                 Button(localized("Enable…"), action: openAccessibilitySettings)
@@ -818,7 +818,7 @@ struct HostCapsuleSlider: View {
             let fraction = span > 0 ? CGFloat((value - range.lowerBound) / span) : 0
             let x = (width - 26) * min(max(fraction, 0), 1)
             ZStack(alignment: .leading) {
-                Capsule().fill(HostStyle.Chrome.well(0.14)).frame(height: 4)
+                Capsule().fill(SwiftUIHostStyle.Chrome.well(0.14)).frame(height: 4)
                 Capsule().fill(Color.accentColor).frame(width: x + 13, height: 4)
                 Capsule().fill(Color.white)
                     .frame(width: 26, height: 18)
@@ -865,13 +865,13 @@ struct CapsuleSegments<Option: Hashable>: View {
                         // A larger Text Size shrinks a title before it wraps.
                         .lineLimit(1)
                         .minimumScaleFactor(0.6)
-                        .foregroundStyle(isSelected ? HostStyle.Chrome.label : HostStyle.Chrome.secondary)
+                        .foregroundStyle(isSelected ? SwiftUIHostStyle.Chrome.label : SwiftUIHostStyle.Chrome.secondary)
                         .frame(maxWidth: .infinity, minHeight: height - 4)
                         .background {
                             if isSelected {
-                                Capsule().fill(HostStyle.Chrome.glass(1))
-                                    .shadow(color: HostStyle.Chrome.shadow.opacity(0.16), radius: 1, y: 1)
-                                    .overlay(Capsule().strokeBorder(HostStyle.Chrome.line(0.05), lineWidth: 0.5))
+                                Capsule().fill(SwiftUIHostStyle.Chrome.glass(1))
+                                    .shadow(color: SwiftUIHostStyle.Chrome.shadow.opacity(0.16), radius: 1, y: 1)
+                                    .overlay(Capsule().strokeBorder(SwiftUIHostStyle.Chrome.line(0.05), lineWidth: 0.5))
                             }
                         }
                         .contentShape(Capsule())
@@ -881,7 +881,7 @@ struct CapsuleSegments<Option: Hashable>: View {
             }
         }
         .padding(2)
-        .background(Capsule().fill(HostStyle.Chrome.well(0.07)))
+        .background(Capsule().fill(SwiftUIHostStyle.Chrome.well(0.07)))
         .accessibilityElement(children: .contain)
     }
 }

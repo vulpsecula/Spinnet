@@ -18,7 +18,7 @@ struct PluginViewContent: View {
             header
             VStack(alignment: .leading, spacing: 12) {
                 if let progress = model.operationProgress {
-                    Text(progress).font(HostStyle.Font.secondary).foregroundStyle(.secondary)
+                    Text(progress).font(SwiftUIHostStyle.Font.secondary).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 if !model.description.settings.isEmpty {

@@ -57,7 +57,7 @@ struct PluginUpdatesBanner: View {
                 } label: {
                     HStack(spacing: 6) {
                         Phosphor(.arrowsClockwise, size: 13)
-                            .foregroundStyle(HostStyle.Chrome.body)
+                            .foregroundStyle(SwiftUIHostStyle.Chrome.body)
                         Text(localized("Check All for Updates"))
                     }
                 }
@@ -69,7 +69,7 @@ struct PluginUpdatesBanner: View {
                     .hostFont(size: 12)
                     .lineLimit(1)
                     .fixedSize()
-                    .foregroundStyle(HostStyle.Chrome.secondary)
+                    .foregroundStyle(SwiftUIHostStyle.Chrome.secondary)
                 Toggle(localized("Update Plugins automatically"), isOn: $updates.checksAutomatically)
                     .toggleStyle(.switch)
                     .controlSize(.small)
@@ -98,9 +98,9 @@ struct PluginUpdatesBanner: View {
                     Text(updates.availableUpdateCount == 1 ? localized("1 Plugin update available")
                          : localized("\(updates.availableUpdateCount) Plugin updates available"))
                         .hostFont(size: 13, weight: .semibold)
-                        .foregroundStyle(HostStyle.Chrome.label)
+                        .foregroundStyle(SwiftUIHostStyle.Chrome.label)
                     if let checked = lastChecked {
-                        Text(checked).hostFont(size: 11.5).foregroundStyle(HostStyle.Chrome.secondary)
+                        Text(checked).hostFont(size: 11.5).foregroundStyle(SwiftUIHostStyle.Chrome.secondary)
                     }
                 }
             } trailing: {
@@ -111,7 +111,7 @@ struct PluginUpdatesBanner: View {
             bannerBox(tint: .orange) {
                 Phosphor(.warning, size: 20).foregroundStyle(.orange)
             } text: {
-                Text(failure).hostFont(size: 11.5).foregroundStyle(HostStyle.Chrome.label)
+                Text(failure).hostFont(size: 11.5).foregroundStyle(SwiftUIHostStyle.Chrome.label)
                     .fixedSize(horizontal: false, vertical: true)
             }
             .accessibilityLabel(failure)

@@ -233,6 +233,8 @@ final class UISnapshotTests: XCTestCase {
             actions: [], menu: MenuConfiguration(slots: Array(repeating: .empty, count: 8))))
         let controller = SettingsWindowController(editor: editor)
         // The Menu follows its own theme, not the window's: match the window.
+        // Start from System so the board always shows an undoable theme change.
+        controller.model.appearance.theme = MenuAppearanceConfiguration.Theme.system.rawValue
         controller.model.appearance.theme = (NSApp.appearance?.isDark == true ? MenuAppearanceConfiguration.Theme.dark
                                               : MenuAppearanceConfiguration.Theme.light).rawValue
         controller.model.appearance.menuSize = MenuAppearanceConfiguration.Size.medium.rawValue

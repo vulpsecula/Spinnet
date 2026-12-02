@@ -28,12 +28,12 @@ struct SettingsRowText: View {
         VStack(alignment: .leading, spacing: 2) {
             Text(title)
                 .hostFont(size: 13, weight: .semibold)
-                .foregroundStyle(HostStyle.Chrome.label)
+                .foregroundStyle(SwiftUIHostStyle.Chrome.label)
             if let detail {
                 Text(detail)
                     .hostFont(size: 12)
                     .lineSpacing(1)
-                    .foregroundStyle(HostStyle.Chrome.secondary)
+                    .foregroundStyle(SwiftUIHostStyle.Chrome.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -60,7 +60,7 @@ struct SettingsCardRow<Control: View>: View {
 /// The hairline between two rows of a Settings card.
 struct SettingsRowDivider: View {
     var body: some View {
-        Rectangle().fill(HostStyle.Chrome.line(0.10)).frame(height: 0.5)
+        Rectangle().fill(SwiftUIHostStyle.Chrome.line(0.10)).frame(height: 0.5)
     }
 }
 
@@ -85,15 +85,15 @@ struct SettingsCapsulePicker<Option: Hashable>: View {
             HStack(spacing: 8) {
                 Text((selectedTitle ?? title)(selection))
                     .hostFont(size: 13)
-                    .foregroundStyle(HostStyle.Chrome.label)
+                    .foregroundStyle(SwiftUIHostStyle.Chrome.label)
                     .lineLimit(1)
                 Phosphor(.caretUpDown, size: 11)
-                    .foregroundStyle(HostStyle.Chrome.secondary)
+                    .foregroundStyle(SwiftUIHostStyle.Chrome.secondary)
             }
             .padding(.leading, 12)
             .padding(.trailing, 8)
             .frame(height: 26)
-            .background(Capsule().fill(HostStyle.Chrome.well(0.07)))
+            .background(Capsule().fill(SwiftUIHostStyle.Chrome.well(0.07)))
             .contentShape(Capsule())
         }
         // A button-style menu draws its label as the view lays it out.
@@ -137,7 +137,7 @@ struct PermissionRow: View {
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 8) {
-                    Text(title).hostFont(size: 13, weight: .semibold).foregroundStyle(HostStyle.Chrome.label)
+                    Text(title).hostFont(size: 13, weight: .semibold).foregroundStyle(SwiftUIHostStyle.Chrome.label)
                     SettingsStatusPill(text: status, tone: tone)
                         .accessibilityLabel("\(title): \(status)")
                     Spacer(minLength: 8)
@@ -149,7 +149,7 @@ struct PermissionRow: View {
                 .frame(minHeight: 30)
                 Text(detail)
                     .hostFont(size: 12)
-                    .foregroundStyle(HostStyle.Chrome.secondary)
+                    .foregroundStyle(SwiftUIHostStyle.Chrome.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                 if let note {
                     Text(note).hostFont(size: 11.5).foregroundStyle(.orange)

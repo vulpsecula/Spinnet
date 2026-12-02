@@ -103,16 +103,16 @@ struct OpenMenuGestureDrawing: View {
     }
 
     enum Palette {
-        static let openWell = HostStyle.dynamic(light: 0xF3F4F7, dark: 0x26282F)
-        static let closedWell = HostStyle.dynamic(light: 0xECEEF2, dark: 0x23252B)
-        static let device = HostStyle.dynamic(light: 0xFBFBFD, dark: 0x33353D)
-        static let outline = HostStyle.dynamic(light: 0xB6B8BF, dark: 0x6B6F7A)
-        static let sideButton = HostStyle.dynamic(light: 0xD6D8DE, dark: 0x4A4D56)
+        static let openWell = SwiftUIHostStyle.dynamic(light: 0xF3F4F7, dark: 0x26282F)
+        static let closedWell = SwiftUIHostStyle.dynamic(light: 0xECEEF2, dark: 0x23252B)
+        static let device = SwiftUIHostStyle.dynamic(light: 0xFBFBFD, dark: 0x33353D)
+        static let outline = SwiftUIHostStyle.dynamic(light: 0xB6B8BF, dark: 0x6B6F7A)
+        static let sideButton = SwiftUIHostStyle.dynamic(light: 0xD6D8DE, dark: 0x4A4D56)
         static let finger = Color(red: 0x7B / 255, green: 0x88 / 255, blue: 0xDA / 255)
         static let lit = Color(red: 0x7A / 255, green: 0x88 / 255, blue: 0xDC / 255)
-        static let keyLit = HostStyle.dynamic(light: 0xE6E9FB, dark: 0x3B3F63)
-        static let keyGlyph = HostStyle.dynamic(light: 0x5463C8, dark: 0xAAB3FF)
-        static let keyIdle = HostStyle.dynamic(light: 0x9A9DA8, dark: 0x8A8E99)
+        static let keyLit = SwiftUIHostStyle.dynamic(light: 0xE6E9FB, dark: 0x3B3F63)
+        static let keyGlyph = SwiftUIHostStyle.dynamic(light: 0x5463C8, dark: 0xAAB3FF)
+        static let keyIdle = SwiftUIHostStyle.dynamic(light: 0x9A9DA8, dark: 0x8A8E99)
     }
 
     // MARK: Open drawings (272 × 112)

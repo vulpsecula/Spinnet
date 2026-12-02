@@ -136,15 +136,15 @@ private struct TaskDetailSummary: View {
 
     private var needsUser: Bool { outcome == "awaiting restart" } // Not localized: SpinnetCore's outcome
     private var statusColour: Color {
-        state == "ended" ? (needsUser ? HostStyle.Status.needsAttention : HostStyle.Status.done) : HostStyle.Status.ongoing
+        state == "ended" ? (needsUser ? SwiftUIHostStyle.Status.needsAttention : SwiftUIHostStyle.Status.done) : SwiftUIHostStyle.Status.ongoing
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text(localized("Task · \(plugin)")).hostSectionLabel()
                 .accessibilityLabel(localized("Plugin") + " " + plugin)
-            Text(name).font(HostStyle.Font.sheetTitle)
-            Text(status).font(HostStyle.Font.body).foregroundStyle(statusColour)
+            Text(name).font(SwiftUIHostStyle.Font.sheetTitle)
+            Text(status).font(SwiftUIHostStyle.Font.body).foregroundStyle(statusColour)
                 .accessibilityLabel(localized("Status") + " " + status)
             HStack(spacing: 6) {
                 let finalStep = state == "ended" && !outcome.isEmpty && outcome != "succeeded" // Not localized: SpinnetCore's outcome
@@ -158,7 +158,7 @@ private struct TaskDetailSummary: View {
                         Image(systemName: index < step || (index == step && state == "ended") ? "checkmark.circle.fill"
                               : index == step ? "circle.dotted" : "circle")
                             .foregroundStyle(index <= step ? statusColour : Color.secondary.opacity(0.6))
-                        Text(title).font(HostStyle.Font.secondary)
+                        Text(title).font(SwiftUIHostStyle.Font.secondary)
                             .foregroundStyle(index <= step ? Color.primary : Color.secondary)
                     }
                 }
@@ -167,7 +167,7 @@ private struct TaskDetailSummary: View {
             .accessibilityLabel(localized("Stage") + " " + stage)
             if needsUser {
                 Label(localized("This needs you; Spinnet will not restart for you."), systemImage: "exclamationmark.triangle.fill")
-                    .font(HostStyle.Font.secondary)
+                    .font(SwiftUIHostStyle.Font.secondary)
                     .foregroundStyle(.orange)
                     .padding(10)
                     .frame(maxWidth: .infinity, alignment: .leading)

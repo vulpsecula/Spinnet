@@ -26,12 +26,12 @@ struct AboutSettingsView: View {
                         .accessibilityLabel(localized("\(metadata.name) application icon"))
                     VStack(alignment: .leading, spacing: 0) {
                         Text(metadata.name).hostFont(size: 24, weight: .bold).tracking(-0.48)
-                            .foregroundStyle(HostStyle.Chrome.strongLabel)
+                            .foregroundStyle(SwiftUIHostStyle.Chrome.strongLabel)
                             .accessibilityLabel(metadata.name)
-                        Text(metadata.versionAndBuild).hostFont(size: 13).foregroundStyle(HostStyle.Chrome.secondary)
+                        Text(metadata.versionAndBuild).hostFont(size: 13).foregroundStyle(SwiftUIHostStyle.Chrome.secondary)
                             .padding(.top, 2)
                             .accessibilityLabel(metadata.versionAndBuild)
-                        Text(metadata.description).hostFont(size: 13).foregroundStyle(HostStyle.Chrome.label)
+                        Text(metadata.description).hostFont(size: 13).foregroundStyle(SwiftUIHostStyle.Chrome.label)
                             .padding(.top, 6)
                             .fixedSize(horizontal: false, vertical: true).accessibilityLabel(metadata.description)
                         Button { _ = openURL(metadata.sourceURL) } label: {
@@ -39,13 +39,13 @@ struct AboutSettingsView: View {
                                 Phosphor(.githubLogo, size: 15)
                                 Text(localized("Source on GitHub"))
                                 Phosphor(.arrowSquareOut, size: 12)
-                                    .foregroundStyle(HostStyle.Chrome.secondary)
+                                    .foregroundStyle(SwiftUIHostStyle.Chrome.secondary)
                             }
                             .hostFont(size: 12.5, weight: .semibold)
-                            .foregroundStyle(HostStyle.Chrome.label)
+                            .foregroundStyle(SwiftUIHostStyle.Chrome.label)
                             .padding(.horizontal, 13)
                             .frame(height: 28)
-                            .background(Capsule().fill(HostStyle.Chrome.well(0.08)))
+                            .background(Capsule().fill(SwiftUIHostStyle.Chrome.well(0.08)))
                             .contentShape(Capsule())
                         }
                         .buttonStyle(.plain)
@@ -93,9 +93,9 @@ struct AboutSettingsView: View {
 
     private func aboutRow(title: String, value: String) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 16) {
-            Text(title).hostFont(size: 13, weight: .semibold).foregroundStyle(HostStyle.Chrome.label)
+            Text(title).hostFont(size: 13, weight: .semibold).foregroundStyle(SwiftUIHostStyle.Chrome.label)
                 .frame(width: 140, alignment: .leading)
-            Text(value).hostFont(size: 13).foregroundStyle(HostStyle.Chrome.secondary)
+            Text(value).hostFont(size: 13).foregroundStyle(SwiftUIHostStyle.Chrome.secondary)
                 .fixedSize(horizontal: false, vertical: true).accessibilityLabel(value)
         }
         .frame(maxWidth: .infinity, alignment: .leading)

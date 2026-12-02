@@ -31,7 +31,7 @@ struct SpinnetReleaseChecksSection: View {
                 VStack(alignment: .leading, spacing: 0) {
                     Text(releases.summary)
                         .hostFont(size: 12.5, weight: .semibold)
-                        .foregroundStyle(HostStyle.Chrome.label)
+                        .foregroundStyle(SwiftUIHostStyle.Chrome.label)
                         .fixedSize(horizontal: false, vertical: true)
                     if let failure = releases.shownFailure, !releases.isChecking {
                         Text(failure)
@@ -67,7 +67,7 @@ struct SpinnetReleaseChecksSection: View {
         } else if case .upToDate = releases.status {
             Phosphor(.checkCircle, size: 16).foregroundStyle(Color(hex: 0x1E9E4A))
         } else {
-            Phosphor(.clock, size: 16).foregroundStyle(HostStyle.Chrome.tertiary)
+            Phosphor(.clock, size: 16).foregroundStyle(SwiftUIHostStyle.Chrome.tertiary)
         }
     }
 }

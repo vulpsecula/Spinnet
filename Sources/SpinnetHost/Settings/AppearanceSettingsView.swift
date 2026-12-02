@@ -32,11 +32,11 @@ struct AppearanceSettingsView: View {
                     Text(localized("Menu Appearance"))
                         .hostFont(size: 15, weight: .bold)
                         .tracking(-0.15)
-                        .foregroundStyle(HostStyle.Chrome.label)
+                        .foregroundStyle(SwiftUIHostStyle.Chrome.label)
                         .accessibilityAddTraits(.isHeader)
                     Text(localized("Shared by Editor and Runtime modes."))
                         .hostFont(size: 12)
-                        .foregroundStyle(HostStyle.Chrome.secondary)
+                        .foregroundStyle(SwiftUIHostStyle.Chrome.secondary)
                         .padding(.top, 2)
                         .padding(.bottom, 18)
 
@@ -65,7 +65,7 @@ struct AppearanceSettingsView: View {
                                     .padding(.leading, 6)
                                     .padding(.trailing, 2)
                                     .frame(maxWidth: .infinity, minHeight: 26 * appliedTextScale, maxHeight: 26 * appliedTextScale, alignment: .leading)
-                                    .background(Capsule().fill(HostStyle.Chrome.well(0.07)))
+                                    .background(Capsule().fill(SwiftUIHostStyle.Chrome.well(0.07)))
                             }
                             GridRow {
                                 Text(localized("Weight")).hostFont(size: 13).frame(width: 72 * appliedTextScale, alignment: .leading)
@@ -80,15 +80,15 @@ struct AppearanceSettingsView: View {
                                 } label: {
                                     HStack {
                                         Text(localized(key: fontWeight)).hostFont(size: 13)
-                                            .foregroundStyle(HostStyle.Chrome.label)
+                                            .foregroundStyle(SwiftUIHostStyle.Chrome.label)
                                         Spacer(minLength: 4)
                                         Phosphor(.caretUpDown, size: 11)
-                                            .foregroundStyle(HostStyle.Chrome.secondary)
+                                            .foregroundStyle(SwiftUIHostStyle.Chrome.secondary)
                                     }
                                     .padding(.leading, 12)
                                     .padding(.trailing, 8)
                                     .frame(maxWidth: .infinity, minHeight: 26 * appliedTextScale, maxHeight: 26 * appliedTextScale)
-                                    .background(Capsule().fill(HostStyle.Chrome.well(0.07)))
+                                    .background(Capsule().fill(SwiftUIHostStyle.Chrome.well(0.07)))
                                     .contentShape(Capsule())
                                 }
                                 // A button-style menu draws its label as the view lays it out.
@@ -113,15 +113,15 @@ struct AppearanceSettingsView: View {
                                     HStack {
                                         Text(fontSizeTitle(MenuAppearanceConfiguration.normalizedFontSize(fontSize)))
                                             .hostFont(size: 13)
-                                            .foregroundStyle(HostStyle.Chrome.label)
+                                            .foregroundStyle(SwiftUIHostStyle.Chrome.label)
                                         Spacer(minLength: 4)
                                         Phosphor(.caretUpDown, size: 11)
-                                            .foregroundStyle(HostStyle.Chrome.secondary)
+                                            .foregroundStyle(SwiftUIHostStyle.Chrome.secondary)
                                     }
                                     .padding(.leading, 12)
                                     .padding(.trailing, 8)
                                     .frame(maxWidth: .infinity, minHeight: 26 * appliedTextScale, maxHeight: 26 * appliedTextScale)
-                                    .background(Capsule().fill(HostStyle.Chrome.well(0.07)))
+                                    .background(Capsule().fill(SwiftUIHostStyle.Chrome.well(0.07)))
                                     .contentShape(Capsule())
                                 }
                                 .menuStyle(.button)
@@ -143,11 +143,11 @@ struct AppearanceSettingsView: View {
                     }
 
                     // The Settings window's own: how it reads, then motion.
-                    Rectangle().fill(HostStyle.Chrome.line(0.10)).frame(height: 0.5)
+                    Rectangle().fill(SwiftUIHostStyle.Chrome.line(0.10)).frame(height: 0.5)
                         .padding(.bottom, 14)
                     Text(localized("Settings Window"))
                         .hostFont(size: 13, weight: .semibold)
-                        .foregroundStyle(HostStyle.Chrome.label)
+                        .foregroundStyle(SwiftUIHostStyle.Chrome.label)
                         .accessibilityAddTraits(.isHeader)
                         .padding(.bottom, 12)
                     section(localized("Text Size")) {
@@ -174,7 +174,7 @@ struct AppearanceSettingsView: View {
                 Phosphor(.checkCircle, size: 14).foregroundStyle(Color(hex: 0x1E9E4A))
                 Text(localized("Changes save automatically"))
                     .hostFont(size: 11.5)
-                    .foregroundStyle(HostStyle.Chrome.secondary)
+                    .foregroundStyle(SwiftUIHostStyle.Chrome.secondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 footButton(.arrowUUpLeft, label: localized("Undo Appearance change"), action: undo)
                     .disabled(!canUndo)
@@ -189,7 +189,7 @@ struct AppearanceSettingsView: View {
             .padding(.leading, 16)
             .padding(.trailing, 12)
             .frame(height: 52)
-            .overlay(alignment: .top) { Rectangle().fill(HostStyle.Chrome.line(0.10)).frame(height: 0.5) }
+            .overlay(alignment: .top) { Rectangle().fill(SwiftUIHostStyle.Chrome.line(0.10)).frame(height: 0.5) }
         }
     }
 
@@ -217,7 +217,7 @@ struct AppearanceSettingsView: View {
             if let note {
                 Text(note)
                     .hostFont(size: 11.5)
-                    .foregroundStyle(HostStyle.Chrome.secondary)
+                    .foregroundStyle(SwiftUIHostStyle.Chrome.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.top, 7)
             }
@@ -277,11 +277,11 @@ private struct MenuSizeControl: View {
                     .multilineTextAlignment(.trailing)
                     .padding(.horizontal, 8)
                     .frame(width: 50, height: 26)
-                    .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(HostStyle.Chrome.well(0.06)))
+                    .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(SwiftUIHostStyle.Chrome.well(0.06)))
                     .accessibilityLabel(localized("Menu Size Percentage"))
                     Text("%")
                         .hostFont(size: 13)
-                        .foregroundStyle(HostStyle.Chrome.secondary)
+                        .foregroundStyle(SwiftUIHostStyle.Chrome.secondary)
                 }
             }
         }

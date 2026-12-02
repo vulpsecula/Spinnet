@@ -579,20 +579,20 @@ private struct HostConfirmationContent: View {
                 Text(requester.name).foregroundStyle(.secondary)
             }
         }
-        .font(HostStyle.Font.secondary)
+        .font(SwiftUIHostStyle.Font.secondary)
         .accessibilityElement(children: .combine)
     }
 
     private var disclosure: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text(confirmation.localizedTitle)
-                .font(HostStyle.Font.sheetTitle)
+                .font(SwiftUIHostStyle.Font.sheetTitle)
                 .fixedSize(horizontal: false, vertical: true)
             if let details = confirmation.details {
                 HostConfirmationDetailsContent(details: details, height: max(100, maximumHeight - 270))
             }
             ScrollView {
-                Text(confirmation.localizedMessage).font(HostStyle.Font.body)
+                Text(confirmation.localizedMessage).font(SwiftUIHostStyle.Font.body)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
             }

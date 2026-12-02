@@ -80,14 +80,14 @@ struct PluginFrameErrorBanner: View {
                     .foregroundStyle(.orange)
                     .accessibilityHidden(true)
                 Text(message)
-                    .font(HostStyle.Font.body)
+                    .font(SwiftUIHostStyle.Font.body)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityLabel(message)
             }
             if let repairTitle {
                 HStack(spacing: 8) {
                     if let guidance {
-                        Text(guidance).font(HostStyle.Font.secondary).foregroundStyle(.secondary)
+                        Text(guidance).font(SwiftUIHostStyle.Font.secondary).foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     Spacer(minLength: 0)
@@ -112,7 +112,7 @@ struct PluginFrameTargetLine: View {
         VStack(spacing: 0) {
             Divider().opacity(0.6)
             Label(line, systemImage: "character.cursor.ibeam")
-                .font(HostStyle.Font.secondary)
+                .font(SwiftUIHostStyle.Font.secondary)
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
                 .frame(maxWidth: .infinity, alignment: .leading)

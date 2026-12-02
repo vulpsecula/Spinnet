@@ -58,7 +58,7 @@ struct PluginPageContent: View {
     @ViewBuilder
     private var pageBody: some View {
             if let progress = model.operationProgress {
-                Text(progress).font(HostStyle.Font.secondary).foregroundStyle(.secondary)
+                Text(progress).font(SwiftUIHostStyle.Font.secondary).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
             if let error = model.error { errorBox(error) }

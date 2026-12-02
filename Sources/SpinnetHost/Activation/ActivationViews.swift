@@ -15,13 +15,13 @@ struct ActivationSection: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(activation.statusText)
                     .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(HostStyle.Chrome.label)
+                    .foregroundStyle(SwiftUIHostStyle.Chrome.label)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityLabel(activation.statusText)
                 if case .activated(let code) = activation.state {
                     Text(localized("Serial \(code.displaySerial)"))
                         .font(.system(size: 12).monospaced())
-                        .foregroundStyle(HostStyle.Chrome.secondary)
+                        .foregroundStyle(SwiftUIHostStyle.Chrome.secondary)
                         .textSelection(.enabled)
                 }
             }
@@ -38,7 +38,7 @@ struct ActivationSection: View {
                         .padding(.horizontal, 10)
                         .padding(.vertical, 7)
                         .frame(minHeight: 30)
-                        .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(HostStyle.Chrome.well(0.06)))
+                        .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(SwiftUIHostStyle.Chrome.well(0.06)))
                         .focused($codeFieldFocused)
                         .onSubmit { activation.activate() }
                         .accessibilityLabel(localized("Activation Code"))

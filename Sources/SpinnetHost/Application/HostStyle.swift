@@ -1,5 +1,4 @@
 import AppKit
-import SwiftUI
 
 /// The Host System's foundations (#115, Host canvas "Foundations"): glass
 /// materials, type, shape, space and motion shared by every Host-owned
@@ -37,17 +36,17 @@ enum HostStyle {
     // MARK: Type
 
     enum Font {
-        static let windowTitle = SwiftUI.Font.system(size: 14, weight: .semibold)
-        static let body = SwiftUI.Font.system(size: 13)
-        static let bodyEmphasis = SwiftUI.Font.system(size: 13, weight: .semibold)
-        static let secondary = SwiftUI.Font.system(size: 12)
-        static let sectionLabel = SwiftUI.Font.system(size: 11, weight: .semibold)
-        static let mono = SwiftUI.Font.system(size: 12, design: .monospaced)
-        static let sheetTitle = SwiftUI.Font.system(size: 17, weight: .semibold)
+        static let windowTitle = TextStyle.windowTitle.nsFont(scale: 1)
+        static let body = TextStyle.body.nsFont(scale: 1)
+        static let bodyEmphasis = TextStyle.bodyEmphasis.nsFont(scale: 1)
+        static let secondary = TextStyle.secondary.nsFont(scale: 1)
+        static let sectionLabel = TextStyle.sectionLabel.nsFont(scale: 1)
+        static let mono = TextStyle.mono.nsFont(scale: 1)
+        static let sheetTitle = TextStyle.sheetTitle.nsFont(scale: 1)
     }
 
     /// The same type, for Settings, where Text Size scales it
-    /// (`hostFont(_:)`).
+    /// (`nsFont(scale:)`, or `hostFont(_:)` in SwiftUI).
     enum TextStyle {
         static let windowTitle = HostTextStyle(size: 14, weight: .semibold)
         static let body = HostTextStyle(size: 13)
@@ -66,14 +65,25 @@ enum HostStyle {
 
     /// Status colours, only on text and glyphs that report a state.
     enum Status {
-        static let done = Color.green
-        static let needsAttention = Color.orange
-        static let failed = Color.red
-        static let ongoing = Color.accentColor
+        static let done = NSColor.systemGreen
+        static let needsAttention = NSColor.systemOrange
+        static let failed = NSColor.systemRed
+        static let ongoing = NSColor.controlAccentColor
     }
 
     /// A quiet neutral fill for controls and wells: 6–8% of the label colour.
-    static func quietFill(_ opacity: Double = 0.07) -> Color { Color.primary.opacity(opacity) }
+    /// The label colour keeps its own translucency, scaled by `opacity`, as
+    /// SwiftUI's `Color.primary.opacity(_:)` drew it.
+    static func quietFill(_ opacity: Double = 0.07) -> NSColor {
+        NSColor(name: nil) { appearance in
+            var fill = NSColor.clear
+            appearance.performAsCurrentDrawingAppearance {
+                let label = NSColor.labelColor.cgColor
+                fill = NSColor(cgColor: label)?.withAlphaComponent(label.alpha * opacity) ?? .clear
+            }
+            return fill
+        }
+    }
 
     // MARK: Accessibility settings
 
@@ -91,15 +101,15 @@ enum HostStyle {
 
     /// A colour with a Light and a Dark value, resolved by the drawing
     /// view's appearance.
-    static func dynamic(light: UInt32, dark: UInt32, lightAlpha: CGFloat = 1, darkAlpha: CGFloat = 1) -> Color {
-        Color(nsColor: dynamicNSColor(light: light, dark: dark, lightAlpha: lightAlpha, darkAlpha: darkAlpha))
-    }
-
-    static func dynamicNSColor(light: UInt32, dark: UInt32, lightAlpha: CGFloat = 1, darkAlpha: CGFloat = 1) -> NSColor {
+    static func dynamic(light: UInt32, dark: UInt32, lightAlpha: CGFloat = 1, darkAlpha: CGFloat = 1) -> NSColor {
         NSColor(name: nil) { appearance in
             let isDark = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
             return rgb(isDark ? dark : light, alpha: isDark ? darkAlpha : lightAlpha)
         }
+    }
+
+    static func dynamicNSColor(light: UInt32, dark: UInt32, lightAlpha: CGFloat = 1, darkAlpha: CGFloat = 1) -> NSColor {
+        dynamic(light: light, dark: dark, lightAlpha: lightAlpha, darkAlpha: darkAlpha)
     }
 
     static func rgb(_ hex: UInt32, alpha: CGFloat = 1) -> NSColor {
@@ -115,11 +125,11 @@ enum HostStyle {
         static let sidebarTop = dynamic(light: 0xEEF2F9, dark: 0x2B2D34)
         static let sidebarBottom = dynamic(light: 0xE8EDF6, dark: 0x26282E)
         /// Hairlines and rings: rgba(20,36,80,a) in Light, white in Dark.
-        static func line(_ opacity: Double) -> Color {
+        static func line(_ opacity: Double) -> NSColor {
             dynamic(light: 0x142450, dark: 0xFFFFFF, lightAlpha: opacity, darkAlpha: opacity * 0.8)
         }
         /// Wells and quiet buttons: rgba(22,36,80,a) in Light, white in Dark.
-        static func well(_ opacity: Double) -> Color {
+        static func well(_ opacity: Double) -> NSColor {
             dynamic(light: 0x162450, dark: 0xFFFFFF, lightAlpha: opacity, darkAlpha: opacity * 1.1)
         }
         static let label = dynamic(light: 0x1D1D1F, dark: 0xF2F3F7)
@@ -130,7 +140,7 @@ enum HostStyle {
         static let refused = dynamic(light: 0xC01F2F, dark: 0xFF6B76)
         static let refusedText = dynamic(light: 0x9B1C28, dark: 0xFF8A93)
         /// Glass panels on the stage: white at `opacity` in Light.
-        static func glass(_ opacity: Double) -> Color {
+        static func glass(_ opacity: Double) -> NSColor {
             dynamic(light: 0xFFFFFF, dark: 0x2A2C34, lightAlpha: opacity, darkAlpha: min(1, opacity + 0.06))
         }
         /// The 1-point white line along a raised surface's top edge.
@@ -140,16 +150,16 @@ enum HostStyle {
 
     /// The prominent fill of selected navigation rows and default buttons:
     /// the accent, lighter at the top (#2F86FF over #0A6CF0 for Blue).
-    static var accentGradient: LinearGradient {
+    static var accentGradient: (top: NSColor, bottom: NSColor) {
         let accent = NSColor.controlAccentColor.usingColorSpace(.sRGB) ?? .systemBlue
         let top = accent.blended(withFraction: 0.16, of: .white) ?? accent
-        return LinearGradient(colors: [Color(nsColor: top), Color(nsColor: accent)], startPoint: .top, endPoint: .bottom)
+        return (top, accent)
     }
 
     /// The shadow colour under accent fills: a darker accent.
-    static var accentShadow: Color {
+    static var accentShadow: NSColor {
         let accent = NSColor.controlAccentColor.usingColorSpace(.sRGB) ?? .systemBlue
-        return Color(nsColor: accent.blended(withFraction: 0.25, of: .black) ?? accent)
+        return accent.blended(withFraction: 0.25, of: .black) ?? accent
     }
 
     /// Opaque stand-ins for glass under Reduce Transparency.
@@ -187,12 +197,6 @@ enum HostMotion {
         case .raise: return 0.80
         case .settle, .openClose, .layout: return 1.0
         }
-    }
-
-    /// The SwiftUI animation, or the 120 ms cross-fade under Reduce Motion.
-    var animation: Animation {
-        HostStyle.reduceMotion ? .easeInOut(duration: 0.12)
-            : .spring(response: response, dampingFraction: dampingFraction)
     }
 
     /// Stiffness and damping for a `CASpringAnimation` with unit mass,
@@ -316,26 +320,6 @@ extension NSAppearance {
     var isDark: Bool { bestMatch(from: [.aqua, .darkAqua]) == .darkAqua }
 }
 
-/// Glass behind a SwiftUI surface: native Liquid Glass on macOS 26 and
-/// later, a blur with the material's tint before that, an opaque fill under
-/// Reduce Transparency, and a 1 px border under Increase Contrast.
-struct HostGlassBackground: NSViewRepresentable {
-    let glass: HostGlass
-    var cornerRadius: CGFloat?
-    /// A flat white veil of this opacity over a blur of the window's own
-    /// content instead of the material: the Settings stage's panels, drawn
-    /// on their boards as `backdrop-filter: blur()` under white.
-    var veil: CGFloat?
-
-    func makeNSView(context: Context) -> HostGlassView {
-        HostGlassView(glass: glass, cornerRadius: cornerRadius ?? glass.cornerRadius, veil: veil)
-    }
-
-    func updateNSView(_ view: HostGlassView, context: Context) {
-        view.update(glass: glass, cornerRadius: cornerRadius ?? glass.cornerRadius, veil: veil)
-    }
-}
-
 /// The AppKit view behind `HostGlassBackground`, also usable directly as a
 /// window's content background.
 final class HostGlassView: NSView {
@@ -445,208 +429,5 @@ final class HostGlassView: NSView {
             border.removeFromSuperlayer()
         }
         needsLayout = true
-    }
-}
-
-extension View {
-    /// Places the view on a Host glass material, with that material's shape
-    /// and outside shadows.
-    func hostGlass(_ glass: HostGlass, cornerRadius: CGFloat? = nil) -> some View {
-        modifier(HostGlassModifier(glass: glass, cornerRadius: cornerRadius ?? glass.cornerRadius))
-    }
-}
-
-private struct HostGlassModifier: ViewModifier {
-    let glass: HostGlass
-    let cornerRadius: CGFloat
-    @Environment(\.colorScheme) private var colorScheme
-
-    func body(content: Content) -> some View {
-        let shadows = glass.shadows(dark: colorScheme == .dark)
-        content
-            .background(HostGlassBackground(glass: glass, cornerRadius: cornerRadius))
-            .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
-            .background {
-                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                    .fill(Color.black.opacity(0.001))
-                    .shadow(color: Color(nsColor: shadows.first?.color ?? .clear),
-                            radius: (shadows.first?.blur ?? 0) / 2, y: shadows.first?.y ?? 0)
-                    .shadow(color: Color(nsColor: shadows.dropFirst().first?.color ?? .clear),
-                            radius: (shadows.dropFirst().first?.blur ?? 0) / 2, y: shadows.dropFirst().first?.y ?? 0)
-            }
-    }
-}
-
-// MARK: - Title bar
-
-/// The title bar every Host window that carries a Plugin shares, taken from
-/// the Clipboard History window: Close at the left, the title centred with
-/// an optional subtitle beneath, Pin at the right. 44 points high.
-struct HostTitleBar: View {
-    let title: String
-    var subtitle: String?
-    var closeLabel: String
-    var closeHelp: String?
-    let close: () -> Void
-    var pin: Pin?
-
-    struct Pin {
-        let isPinned: Bool
-        let label: String
-        let help: String
-        let toggle: () -> Void
-    }
-
-    var body: some View {
-        VStack(spacing: 0) {
-            ZStack {
-                Text(title)
-                    .hostFont(HostStyle.TextStyle.windowTitle)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
-                    .padding(.horizontal, HostStyle.titleBarInset + HostStyle.titleBarButton + HostStyle.Space.s)
-                    .accessibilityAddTraits(.isHeader)
-                    .accessibilityLabel(title)
-                HStack {
-                    // Esc does what Close does, so the keyboard's Tab order
-                    // starts at Pin; VoiceOver still reaches Close.
-                    HostCircleButton(icon: .x, label: closeLabel, help: closeHelp ?? closeLabel, action: close)
-                        .focusable(false)
-                    Spacer(minLength: 0)
-                    if let pin {
-                        HostCircleButton(icon: pin.isPinned ? .pushPin : PhosphorIcon.pushPin.weight(.regular), label: pin.label, help: pin.help,
-                                         isOn: pin.isPinned, action: pin.toggle)
-                    }
-                }
-                .padding(.horizontal, HostStyle.titleBarInset)
-            }
-            .frame(height: HostStyle.titleBarHeight)
-            if let subtitle, !subtitle.isEmpty {
-                Text(subtitle)
-                    .hostFont(HostStyle.TextStyle.secondary)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                    .padding(.horizontal, HostStyle.Space.l)
-                    .frame(height: 22, alignment: .top)
-            }
-        }
-    }
-}
-
-/// A 28-point circular button on a quiet fill, or on the accent when on.
-struct HostCircleButton: View {
-    let icon: PhosphorIcon
-    let label: String
-    var help: String?
-    var isOn = false
-    let action: () -> Void
-    @State private var isHovered = false
-
-    var body: some View {
-        Button(action: action) {
-            Phosphor(icon, size: 15)
-                .foregroundStyle(isOn ? AnyShapeStyle(Color.white) : AnyShapeStyle(.secondary))
-                .frame(width: HostStyle.titleBarButton, height: HostStyle.titleBarButton)
-                .background(Circle().fill(isOn ? AnyShapeStyle(Color.accentColor)
-                                          : AnyShapeStyle(HostStyle.quietFill(isHovered ? 0.12 : 0.07))))
-                .contentShape(Circle())
-        }
-        // Borderless, so AppKit keeps it in the window's key view loop.
-        .buttonStyle(.borderless)
-        .onHover { isHovered = $0 }
-        .animation(HostMotion.settle.animation, value: isOn)
-        .help(help ?? label)
-        .accessibilityLabel(label)
-        .accessibilityAddTraits(isOn ? .isSelected : [])
-    }
-}
-
-// MARK: - Buttons
-
-/// The Host's capsule button: 28 high (32 in sheets), quiet by default, the
-/// accent for the safe default, red only for what cannot be undone.
-struct HostCapsuleButtonStyle: ButtonStyle {
-    enum Role { case quiet, accent, destructive }
-    var role: Role = .quiet
-    var height: CGFloat = HostStyle.buttonHeight
-    var fillsWidth = false
-    @Environment(\.isEnabled) private var isEnabled
-
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .hostFont(size: 13, weight: role == .quiet ? .medium : .semibold)
-            .lineLimit(1)
-            .foregroundStyle(role == .quiet ? AnyShapeStyle(Color.primary) : AnyShapeStyle(Color.white))
-            .padding(.horizontal, 14)
-            .frame(maxWidth: fillsWidth ? .infinity : nil)
-            .frame(height: height)
-            .background(Capsule().fill(fill))
-            .opacity(isEnabled ? (configuration.isPressed ? 0.8 : 1) : 0.45)
-            .scaleEffect(configuration.isPressed && !HostStyle.reduceMotion ? 0.97 : 1)
-            .animation(HostMotion.settle.animation, value: configuration.isPressed)
-            .contentShape(Capsule())
-    }
-
-    private var fill: AnyShapeStyle {
-        switch role {
-        case .quiet: return AnyShapeStyle(HostStyle.quietFill(0.08))
-        case .accent: return AnyShapeStyle(Color.accentColor)
-        case .destructive: return AnyShapeStyle(Color.red)
-        }
-    }
-}
-
-// MARK: - Toast
-
-/// The toast: an inverse chip with one line of plain text, near the pointer
-/// without a Plugin View or at a view's foot inside one.
-struct HostToastChip: View {
-    let text: String
-    var systemImage: String? = "checkmark.circle.fill"
-    @Environment(\.colorScheme) private var colorScheme
-
-    var body: some View {
-        let dark = colorScheme == .dark
-        HStack(spacing: HostStyle.Space.s) {
-            if let systemImage {
-                Image(systemName: systemImage)
-                    .hostFont(size: 14, weight: .semibold)
-                    .foregroundStyle(dark ? Color(red: 0.07, green: 0.45, blue: 0.23) : Color(red: 0.49, green: 0.89, blue: 0.63))
-                    .accessibilityHidden(true)
-            }
-            Text(text)
-                .hostFont(size: 13, weight: .medium)
-                .lineLimit(1)
-                .foregroundStyle(dark ? Color(red: 0.06, green: 0.07, blue: 0.12) : .white)
-        }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 8)
-        .background(RoundedRectangle(cornerRadius: HostStyle.Radius.chip, style: .continuous)
-            .fill(dark ? Color(red: 0.96, green: 0.97, blue: 0.99).opacity(0.9) : Color(red: 0.12, green: 0.13, blue: 0.2).opacity(0.84)))
-        .shadow(color: .black.opacity(dark ? 0.4 : 0.2), radius: 10, y: 8)
-        .accessibilityElement(children: .combine)
-    }
-}
-
-// MARK: - Cards
-
-extension View {
-    /// A grouped card on a Settings page: a quiet fill and the card radius.
-    func hostCard(padding: CGFloat = HostStyle.Space.l) -> some View {
-        self.padding(padding)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(RoundedRectangle(cornerRadius: HostStyle.Radius.card, style: .continuous)
-                .fill(Color(nsColor: .controlBackgroundColor).opacity(0.7)))
-            .overlay {
-                RoundedRectangle(cornerRadius: HostStyle.Radius.card, style: .continuous)
-                    .strokeBorder(HostStyle.increaseContrast ? Color.primary.opacity(0.4) : Color.primary.opacity(0.06))
-            }
-    }
-
-    /// The small caps label above a group.
-    func hostSectionLabel() -> some View {
-        self.hostFont(HostStyle.TextStyle.sectionLabel)
-            .textCase(.uppercase)
-            .foregroundStyle(.secondary)
     }
 }

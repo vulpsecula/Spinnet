@@ -34,10 +34,10 @@ struct SettingsCardModifier: ViewModifier {
                        soft: stage.soft)
                 .overlay {
                     RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                        .strokeBorder(HostStyle.increaseContrast ? Color.primary.opacity(0.4) : HostStyle.Chrome.line(0.06),
+                        .strokeBorder(HostStyle.increaseContrast ? Color.primary.opacity(0.4) : SwiftUIHostStyle.Chrome.line(0.06),
                                       lineWidth: 0.5)
                 }
-                .shadow(color: HostStyle.Chrome.shadow.opacity(0.14), radius: 16, y: 12)
+                .shadow(color: SwiftUIHostStyle.Chrome.shadow.opacity(0.14), radius: 16, y: 12)
         }
     }
 }
@@ -112,7 +112,7 @@ struct StageGlass: View {
                             .frame(width: stageSize.width, height: stageSize.height)
                             .offset(x: -frame.minX, y: -frame.minY)
                     }
-                    HostStyle.Chrome.glass(veil)
+                    SwiftUIHostStyle.Chrome.glass(veil)
                 }
             }
             .frame(width: proxy.size.width, height: proxy.size.height, alignment: .topLeading)
@@ -124,7 +124,7 @@ struct StageGlass: View {
             .overlay {
                 // The boards' inset top highlight.
                 RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                    .strokeBorder(LinearGradient(colors: [HostStyle.Chrome.highlight, .clear],
+                    .strokeBorder(LinearGradient(colors: [SwiftUIHostStyle.Chrome.highlight, .clear],
                                                  startPoint: .top, endPoint: .init(x: 0.5, y: 0.05)), lineWidth: 1)
             }
         }
@@ -151,14 +151,14 @@ struct SettingsStatusPill: View {
     /// otherwise, orange when the user is needed.
     var body: some View {
         let foreground: Color = switch tone {
-        case .good: HostStyle.dynamic(light: 0x12733A, dark: 0x5FD38A)
-        case .attention: HostStyle.dynamic(light: 0x9A4A00, dark: 0xFFB45C)
-        case .neutral: HostStyle.Chrome.secondary
+        case .good: SwiftUIHostStyle.dynamic(light: 0x12733A, dark: 0x5FD38A)
+        case .attention: SwiftUIHostStyle.dynamic(light: 0x9A4A00, dark: 0xFFB45C)
+        case .neutral: SwiftUIHostStyle.Chrome.secondary
         }
         let fill: Color = switch tone {
         case .good: Color(red: 30 / 255, green: 158 / 255, blue: 74 / 255).opacity(0.13)
         case .attention: Color(red: 217 / 255, green: 106 / 255, blue: 0).opacity(0.13)
-        case .neutral: HostStyle.Chrome.well(0.07)
+        case .neutral: SwiftUIHostStyle.Chrome.well(0.07)
         }
         Text(text)
             .hostFont(size: 11, weight: .semibold)

@@ -39,7 +39,7 @@ struct PrivacySettingsView: View {
                 Text(localized("Three separate layers of authority: what macOS lets Spinnet do, what Spinnet itself collects, and what each Plugin may use."))
                     .hostFont(size: 12.5)
                     .lineSpacing(2)
-                    .foregroundStyle(HostStyle.Chrome.body)
+                    .foregroundStyle(SwiftUIHostStyle.Chrome.body)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.horizontal, 4)
 
@@ -66,7 +66,7 @@ struct PrivacySettingsView: View {
                     SettingsRowDivider()
                     Text(localized("Input Monitoring is not requested. Screen Recording and app-specific Automation are requested only for an explicit feature action."))
                         .hostFont(size: 11.5)
-                        .foregroundStyle(HostStyle.Chrome.tertiary)
+                        .foregroundStyle(SwiftUIHostStyle.Chrome.tertiary)
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.top, 10)
@@ -104,9 +104,9 @@ struct PrivacySettingsView: View {
         VStack(alignment: .leading, spacing: 0) {
             Text(label).panelSectionLabel().padding(.bottom, 2)
             Text(title).hostFont(size: 15, weight: .bold).tracking(-0.15)
-                .foregroundStyle(HostStyle.Chrome.label)
+                .foregroundStyle(SwiftUIHostStyle.Chrome.label)
                 .accessibilityAddTraits(.isHeader)
-            Text(detail).hostFont(size: 12).foregroundStyle(HostStyle.Chrome.secondary).padding(.top, 2)
+            Text(detail).hostFont(size: 12).foregroundStyle(SwiftUIHostStyle.Chrome.secondary).padding(.top, 2)
         }
         .padding(.horizontal, 4)
         .padding(.bottom, 8)
@@ -121,7 +121,7 @@ struct PrivacySettingsView: View {
 
     /// The collection state at a glance: a coloured dot and the status.
     private var collectionTint: Color {
-        !clipboardCollectionEnabled ? HostStyle.Chrome.tertiary : clipboardCollectionPaused ? .orange : .green
+        !clipboardCollectionEnabled ? SwiftUIHostStyle.Chrome.tertiary : clipboardCollectionPaused ? .orange : .green
     }
 
     private var clipboardCard: some View {
@@ -129,12 +129,12 @@ struct PrivacySettingsView: View {
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(localized("Collect Clipboard History")).hostFont(size: 13, weight: .semibold)
-                        .foregroundStyle(HostStyle.Chrome.label)
+                        .foregroundStyle(SwiftUIHostStyle.Chrome.label)
                     HStack(spacing: 6) {
                         Circle().fill(collectionTint).frame(width: 7, height: 7)
                         Text(clipboardCollectionStatus).hostFont(size: 11.5)
                             .foregroundStyle(clipboardCollectionEnabled && !clipboardCollectionPaused
-                                             ? HostStyle.dynamic(light: 0x12733A, dark: 0x5FD38A) : HostStyle.Chrome.secondary)
+                                             ? SwiftUIHostStyle.dynamic(light: 0x12733A, dark: 0x5FD38A) : SwiftUIHostStyle.Chrome.secondary)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -181,16 +181,16 @@ struct PrivacySettingsView: View {
             .disabled(!clipboardCollectionEnabled)
             SettingsRowDivider()
             Text(localized("Stored only on this Mac. Spinnet does not sync history through iCloud or Plugins."))
-                .hostFont(size: 11.5).foregroundStyle(HostStyle.Chrome.secondary)
+                .hostFont(size: 11.5).foregroundStyle(SwiftUIHostStyle.Chrome.secondary)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 10).padding(.bottom, 12)
             SettingsRowDivider()
             Text(localized("Excluded Applications")).hostFont(size: 13, weight: .semibold)
-                .foregroundStyle(HostStyle.Chrome.label)
+                .foregroundStyle(SwiftUIHostStyle.Chrome.label)
                 .padding(.top, 12)
                 .id("clipboard-exclusions")
             Text(localized("New copies made in these Apps are skipped. Passwords and Keychain Access are always excluded."))
-                .hostFont(size: 11.5).foregroundStyle(HostStyle.Chrome.secondary)
+                .hostFont(size: 11.5).foregroundStyle(SwiftUIHostStyle.Chrome.secondary)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 2)
             VStack(spacing: 0) {
@@ -201,20 +201,20 @@ struct PrivacySettingsView: View {
                             if let icon = app?.icon {
                                 Image(nsImage: icon).resizable()
                             } else {
-                                Image(systemName: "app.dashed").foregroundStyle(HostStyle.Chrome.tertiary)
+                                Image(systemName: "app.dashed").foregroundStyle(SwiftUIHostStyle.Chrome.tertiary)
                             }
                         }
                         .frame(width: 20, height: 20)
                         .accessibilityHidden(true)
-                        Text(app?.name ?? bundleID).hostFont(size: 13).foregroundStyle(HostStyle.Chrome.label)
+                        Text(app?.name ?? bundleID).hostFont(size: 13).foregroundStyle(SwiftUIHostStyle.Chrome.label)
                             .help(bundleID)
                             .frame(maxWidth: .infinity, alignment: .leading)
                         if ClipboardHistoryStore.defaultExcludedApplications.contains(bundleID) {
-                            Text(localized("Default")).hostFont(size: 11.5).foregroundStyle(HostStyle.Chrome.tertiary)
+                            Text(localized("Default")).hostFont(size: 11.5).foregroundStyle(SwiftUIHostStyle.Chrome.tertiary)
                         } else {
                             Button { removeExcludedApplication(bundleID) } label: {
                                 Phosphor(.xCircle, size: 15)
-                                    .foregroundStyle(HostStyle.Chrome.tertiary)
+                                    .foregroundStyle(SwiftUIHostStyle.Chrome.tertiary)
                                     .frame(width: 24, height: 24).contentShape(Circle())
                             }
                             .buttonStyle(.plain)
@@ -236,10 +236,10 @@ struct PrivacySettingsView: View {
                         Text(localized("Add App…"))
                     }
                     .hostFont(size: 12, weight: .semibold)
-                    .foregroundStyle(HostStyle.Chrome.label)
+                    .foregroundStyle(SwiftUIHostStyle.Chrome.label)
                     .padding(.horizontal, 12)
                     .frame(height: 26)
-                    .background(Capsule().fill(HostStyle.Chrome.well(0.08)))
+                    .background(Capsule().fill(SwiftUIHostStyle.Chrome.well(0.08)))
                     .contentShape(Capsule())
                 }
                 .menuStyle(.button)
@@ -262,7 +262,7 @@ struct PrivacySettingsView: View {
                 ClipboardHistoryClearButton(action: clearHistory)
                     .buttonStyle(.plain)
                     .hostFont(size: 13, weight: .semibold)
-                    .foregroundStyle(HostStyle.Chrome.refused)
+                    .foregroundStyle(SwiftUIHostStyle.Chrome.refused)
             }
             .padding(.top, 10)
             .padding(.bottom, 14)

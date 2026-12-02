@@ -46,13 +46,13 @@ struct SettingsTriggerStatusBar: View {
             if state == .off {
                 HStack(spacing: 0) {
                     Circle()
-                        .fill(HostStyle.Chrome.tertiary)
+                        .fill(SwiftUIHostStyle.Chrome.tertiary)
                         .frame(width: 7, height: 7)
-                        .background(Circle().fill(HostStyle.Chrome.tertiary.opacity(0.18)).frame(width: 13, height: 13))
+                        .background(Circle().fill(SwiftUIHostStyle.Chrome.tertiary.opacity(0.18)).frame(width: 13, height: 13))
                         .padding(.trailing, 9)
                     Text(localized("Spinnet is off"))
                         .hostFont(size: 12, weight: .semibold)
-                        .foregroundStyle(HostStyle.Chrome.secondary)
+                        .foregroundStyle(SwiftUIHostStyle.Chrome.secondary)
                         .lineLimit(1)
                     Spacer(minLength: 6)
                     Button(localized("Turn On")) {
@@ -80,12 +80,12 @@ struct SettingsTriggerStatusBar: View {
                         }
                         Spacer(minLength: 0)
                         Phosphor(.caretRight, size: 11)
-                            .foregroundStyle(HostStyle.Chrome.tertiary)
+                            .foregroundStyle(SwiftUIHostStyle.Chrome.tertiary)
                     }
                     .padding(.leading, 14)
                     .padding(.trailing, 10)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .background(HostStyle.Chrome.well(isPanelOpen ? 0.06 : 0))
+                    .background(SwiftUIHostStyle.Chrome.well(isPanelOpen ? 0.06 : 0))
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -96,15 +96,15 @@ struct SettingsTriggerStatusBar: View {
             }
         }
         .frame(height: 42)
-        .overlay(alignment: .top) { Rectangle().fill(HostStyle.Chrome.line(0.12)).frame(height: 0.5) }
+        .overlay(alignment: .top) { Rectangle().fill(SwiftUIHostStyle.Chrome.line(0.12)).frame(height: 0.5) }
     }
 
     private func triggerChip<Glyph: View>(lit: Bool, @ViewBuilder glyph: () -> Glyph) -> some View {
         glyph()
-            .foregroundStyle(lit ? Color.accentColor : HostStyle.Chrome.tertiary.opacity(0.6))
+            .foregroundStyle(lit ? Color.accentColor : SwiftUIHostStyle.Chrome.tertiary.opacity(0.6))
             .frame(width: 27, height: 24)
             .background(RoundedRectangle(cornerRadius: 7, style: .continuous)
-                .fill(lit ? Color.accentColor.opacity(0.12) : HostStyle.Chrome.well(0.05)))
+                .fill(lit ? Color.accentColor.opacity(0.12) : SwiftUIHostStyle.Chrome.well(0.05)))
             .accessibilityHidden(true)
     }
 }

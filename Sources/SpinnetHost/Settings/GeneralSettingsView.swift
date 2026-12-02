@@ -61,7 +61,7 @@ struct GeneralSettingsView: View {
                         .lineSpacing(1.5)
                         .fixedSize(horizontal: false, vertical: true)
                 }
-                .foregroundStyle(HostStyle.Chrome.body)
+                .foregroundStyle(SwiftUIHostStyle.Chrome.body)
                 .padding(.horizontal, 4)
                 .padding(.top, -4)
 
@@ -154,12 +154,12 @@ private struct MenuBarPreview: View {
             Phosphor(.magnifyingGlass, size: 14)
             Text(Self.clock).hostFont(size: 12, weight: .medium, monospacedDigit: true) // Not localized: a sample clock
         }
-        .foregroundStyle(HostStyle.Chrome.label)
+        .foregroundStyle(SwiftUIHostStyle.Chrome.label)
         .padding(.horizontal, 12)
         .frame(height: 28)
         .background(RoundedRectangle(cornerRadius: 9, style: .continuous)
-            .fill(HostStyle.dynamic(light: 0xECF1FA, dark: 0x2C2F38, lightAlpha: 0.95, darkAlpha: 0.95))
-            .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).strokeBorder(HostStyle.Chrome.line(0.08), lineWidth: 0.5)))
+            .fill(SwiftUIHostStyle.dynamic(light: 0xECF1FA, dark: 0x2C2F38, lightAlpha: 0.95, darkAlpha: 0.95))
+            .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).strokeBorder(SwiftUIHostStyle.Chrome.line(0.08), lineWidth: 0.5)))
         .animation(HostMotion.settle.animation, value: showsStatusItem)
         .accessibilityElement()
         .accessibilityLabel(localized("The menu bar with the Status Item"))
@@ -194,7 +194,7 @@ private struct SpinnetMasterSwitch: View {
             Text(verbatim: "Spinnet") // Not localized: the App's name
                 .hostFont(size: 22, weight: .bold)
                 .tracking(-0.44)
-                .foregroundStyle(isOn ? HostStyle.Chrome.label : HostStyle.Chrome.secondary)
+                .foregroundStyle(isOn ? SwiftUIHostStyle.Chrome.label : SwiftUIHostStyle.Chrome.secondary)
                 .padding(.top, 10)
                 .accessibilityHidden(true)
             GlassStateSwitch(isOn: $trigger.isEnabled, label: localized("Enable Spinnet"),
@@ -263,7 +263,7 @@ struct GlassStateSwitch: View {
                     .offset(y: 1)
                     .mask(Capsule())
             }
-            .overlay(Capsule().strokeBorder(HostStyle.Chrome.line(0.10), lineWidth: 0.5))
+            .overlay(Capsule().strokeBorder(SwiftUIHostStyle.Chrome.line(0.10), lineWidth: 0.5))
             .background(Capsule().fill(Color.white.opacity(dark ? 0.06 : 0.9)).offset(y: 1))
     }
 
@@ -285,7 +285,7 @@ struct GlassStateSwitch: View {
             }
             .modifier(LightSweep(progress: sweep, width: width))
             .clipShape(Capsule())
-            .overlay(Capsule().strokeBorder(isOn ? accent.opacity(0.35) : HostStyle.Chrome.line(0.10), lineWidth: 0.5))
+            .overlay(Capsule().strokeBorder(isOn ? accent.opacity(0.35) : SwiftUIHostStyle.Chrome.line(0.10), lineWidth: 0.5))
             .shadow(color: isOn ? accent.opacity(0.24) : Color(hex: 0x142850, opacity: 0.16),
                     radius: isOn ? 7 : 1.5, y: isOn ? 4 : 1)
             .shadow(color: isOn ? accent.opacity(0.18) : .clear, radius: 11)
@@ -296,7 +296,7 @@ struct GlassStateSwitch: View {
         Button(action: action) {
             Text(title)
                 .hostFont(size: 14, weight: .semibold)
-                .foregroundStyle(selected ? (accent ? Color.accentColor : HostStyle.Chrome.label) : HostStyle.Chrome.tertiary)
+                .foregroundStyle(selected ? (accent ? Color.accentColor : SwiftUIHostStyle.Chrome.label) : SwiftUIHostStyle.Chrome.tertiary)
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)

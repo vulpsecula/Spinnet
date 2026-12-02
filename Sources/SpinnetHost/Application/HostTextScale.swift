@@ -1,4 +1,5 @@
-import SwiftUI
+import AppKit
+import CoreText
 
 /// Text Size: how large the Settings window's text is, as a factor of the
 /// sizes its views are written at. Chosen on the Appearance page and handed
@@ -15,51 +16,36 @@ enum HostTextScale {
     }
 }
 
-private struct HostTextScaleKey: EnvironmentKey {
-    static let defaultValue: CGFloat = 1
-}
-
-extension EnvironmentValues {
-    /// The Settings window's Text Size; 1 everywhere else.
-    var hostTextScale: CGFloat {
-        get { self[HostTextScaleKey.self] }
-        set { self[HostTextScaleKey.self] = newValue }
-    }
-}
-
 /// A system font written at `size` points, drawn at the Text Size.
 struct HostTextStyle: Equatable {
     var size: CGFloat
-    var weight: Font.Weight?
-    var design: Font.Design?
+    var weight: NSFont.Weight?
+    var design: NSFontDescriptor.SystemDesign?
     /// Digits of one width, for figures that change in place.
     var monospacedDigit = false
-
-    func font(scale: CGFloat) -> Font {
-        let font = Font.system(size: size * scale, weight: weight, design: design)
-        return monospacedDigit ? font.monospacedDigit() : font
-    }
 }
 
-private struct HostFontModifier: ViewModifier {
-    @Environment(\.hostTextScale) private var scale
-    let style: HostTextStyle
+extension HostTextStyle {
+    /// The system font at size × scale, with this weight, design and digit spacing.
+    func nsFont(scale: CGFloat) -> NSFont {
+        let pointSize = size * scale
+        let weight = weight ?? .regular
+        if design == .monospaced {
+            return .monospacedSystemFont(ofSize: pointSize, weight: weight)
+        }
 
-    func body(content: Content) -> some View {
-        content.font(style.font(scale: scale))
-    }
-}
-
-extension View {
-    /// The system font at `size` points, scaled by the Settings window's
-    /// Text Size.
-    func hostFont(size: CGFloat, weight: Font.Weight? = nil, design: Font.Design? = nil,
-                  monospacedDigit: Bool = false) -> some View {
-        modifier(HostFontModifier(style: HostTextStyle(size: size, weight: weight, design: design,
-                                                       monospacedDigit: monospacedDigit)))
-    }
-
-    func hostFont(_ style: HostTextStyle) -> some View {
-        modifier(HostFontModifier(style: style))
+        let systemFont = NSFont.systemFont(ofSize: pointSize, weight: weight)
+        guard let design, design != .default,
+              var descriptor = systemFont.fontDescriptor.withDesign(design) else {
+            return monospacedDigit ? .monospacedDigitSystemFont(ofSize: pointSize, weight: weight) : systemFont
+        }
+        if monospacedDigit {
+            let digits: [NSFontDescriptor.FeatureKey: Int] = [
+                .typeIdentifier: kNumberSpacingType,
+                .selectorIdentifier: kMonospacedNumbersSelector
+            ]
+            descriptor = descriptor.addingAttributes([.featureSettings: [digits]])
+        }
+        return NSFont(descriptor: descriptor, size: pointSize) ?? systemFont
     }
 }

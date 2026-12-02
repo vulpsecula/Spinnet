@@ -61,7 +61,7 @@ struct SettingsRootView: View {
                 Text(model.page.title)
                     .hostFont(size: 15, weight: .bold)
                     .tracking(-0.15)
-                    .foregroundStyle(HostStyle.Chrome.label)
+                    .foregroundStyle(SwiftUIHostStyle.Chrome.label)
                     .accessibilityAddTraits(.isHeader)
                     .padding(.leading, 8)
                     .padding(.top, 16)
@@ -87,7 +87,7 @@ struct SettingsRootView: View {
             .padding(.leading, 12)
         }
         .overlay(alignment: .bottomLeading) { openMenuPanelLayer }
-        .background(HostStyle.Chrome.window)
+        .background(SwiftUIHostStyle.Chrome.window)
         .ignoresSafeArea()
         .frame(minWidth: 1_280, maxWidth: .infinity, minHeight: 720, maxHeight: .infinity, alignment: .topLeading)
         .onAppear {
@@ -203,9 +203,9 @@ struct SettingsRootView: View {
                                    cornerRadius: 22, veil: 0.86, blur: 30, soft: !model.page.showsEditorMode)
                     }
                     .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous)
-                        .strokeBorder(HostStyle.Chrome.line(0.12), lineWidth: 0.5))
-                    .shadow(color: HostStyle.Chrome.shadow.opacity(0.24), radius: 25, y: 18)
-                    .shadow(color: HostStyle.Chrome.shadow.opacity(0.08), radius: 3, y: 2)
+                        .strokeBorder(SwiftUIHostStyle.Chrome.line(0.12), lineWidth: 0.5))
+                    .shadow(color: SwiftUIHostStyle.Chrome.shadow.opacity(0.24), radius: 25, y: 18)
+                    .shadow(color: SwiftUIHostStyle.Chrome.shadow.opacity(0.08), radius: 3, y: 2)
                     .padding(.leading, 224)
                     .padding(.bottom, 8)
                     .onExitCommand { closeTriggerPanel() }
@@ -235,7 +235,7 @@ struct SettingsRootView: View {
             Text("Spinnet")
                 .hostFont(size: 17, weight: .bold)
                 .tracking(-0.25)
-                .foregroundStyle(HostStyle.Chrome.label)
+                .foregroundStyle(SwiftUIHostStyle.Chrome.label)
                 .frame(height: 26)
                 .padding(.leading, 20)
                 .padding(.top, 46)
@@ -262,19 +262,19 @@ struct SettingsRootView: View {
             // The boards' sidebar card: a cool grey gradient, a white top
             // highlight, a hairline ring and a soft shadow.
             RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .fill(LinearGradient(colors: [HostStyle.Chrome.sidebarTop, HostStyle.Chrome.sidebarBottom],
+                .fill(LinearGradient(colors: [SwiftUIHostStyle.Chrome.sidebarTop, SwiftUIHostStyle.Chrome.sidebarBottom],
                                      startPoint: .top, endPoint: .bottom))
                 .overlay {
                     RoundedRectangle(cornerRadius: 14, style: .continuous)
-                        .strokeBorder(LinearGradient(colors: [HostStyle.Chrome.highlight, .clear],
+                        .strokeBorder(LinearGradient(colors: [SwiftUIHostStyle.Chrome.highlight, .clear],
                                                      startPoint: .top, endPoint: .init(x: 0.5, y: 0.02)), lineWidth: 1)
                 }
                 .overlay {
                     RoundedRectangle(cornerRadius: 14, style: .continuous)
-                        .strokeBorder(HostStyle.increaseContrast ? Color.primary.opacity(0.4) : HostStyle.Chrome.line(0.10),
+                        .strokeBorder(HostStyle.increaseContrast ? Color.primary.opacity(0.4) : SwiftUIHostStyle.Chrome.line(0.10),
                                       lineWidth: 0.5)
                 }
-                .shadow(color: HostStyle.Chrome.shadow.opacity(0.08), radius: 9, y: 6)
+                .shadow(color: SwiftUIHostStyle.Chrome.shadow.opacity(0.08), radius: 9, y: 6)
         }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(localized("Settings Navigation"))
@@ -360,7 +360,7 @@ struct SettingsRootView: View {
 
                 Text(stageHint)
                     .hostFont(size: 11.5, weight: .medium)
-                    .foregroundStyle(HostStyle.Chrome.body)
+                    .foregroundStyle(SwiftUIHostStyle.Chrome.body)
                     .lineLimit(1)
                     .padding(.horizontal, 12)
                     .padding(.vertical, 5)
@@ -391,7 +391,7 @@ struct SettingsRootView: View {
                 if isMenuPage {
                     VStack(spacing: 2) {
                         appSwitcher
-                        Rectangle().fill(HostStyle.Chrome.line(0.14)).frame(width: 22, height: 1).padding(.vertical, 4)
+                        Rectangle().fill(SwiftUIHostStyle.Chrome.line(0.14)).frame(width: 22, height: 1).padding(.vertical, 4)
                         paletteButton(.plus, size: 19, label: localized("Add empty Slot"), action: menuEditor.addEmptySlot)
                             .disabled(menuSlots.count >= 12 || !menuEditor.canArrangeSlots)
                         paletteButton(.arrowUUpLeft, size: 18, label: localized("Undo Slot edit"), action: menuEditor.undoSlotEdit)
@@ -405,8 +405,8 @@ struct SettingsRootView: View {
                     .frame(width: 48)
                     .background(StageGlass(stageSize: size, cornerRadius: 24, veil: 0.62, blur: 24))
                     .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous)
-                        .strokeBorder(HostStyle.Chrome.line(0.06), lineWidth: 0.5))
-                    .shadow(color: HostStyle.Chrome.shadow.opacity(0.16), radius: 13, y: 10)
+                        .strokeBorder(SwiftUIHostStyle.Chrome.line(0.06), lineWidth: 0.5))
+                    .shadow(color: SwiftUIHostStyle.Chrome.shadow.opacity(0.16), radius: 13, y: 10)
                     .accessibilityElement(children: .contain)
                     .accessibilityLabel(localized("Menu tools"))
                     .position(x: 14 + 24, y: size.height / 2)
@@ -419,8 +419,8 @@ struct SettingsRootView: View {
                     .background(StageGlass(stageSize: size, cornerRadius: 20, veil: 0.72))
                     .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
                     .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous)
-                        .strokeBorder(HostStyle.Chrome.line(0.08), lineWidth: 0.5))
-                    .shadow(color: HostStyle.Chrome.shadow.opacity(0.20), radius: 22, y: 18)
+                        .strokeBorder(SwiftUIHostStyle.Chrome.line(0.08), lineWidth: 0.5))
+                    .shadow(color: SwiftUIHostStyle.Chrome.shadow.opacity(0.20), radius: 22, y: 18)
                     .padding(.leading, panelLeft)
                     .padding(.top, 12)
             }
@@ -515,9 +515,9 @@ struct SettingsRootView: View {
     private var menuTriggerSettings: some View {
         OpenMenuPanel(trigger: trigger, privacy: privacy, onMouseCaptureChanged: model.onMouseCaptureChanged,
                       openAccessibilitySettings: openAccessibilitySettings)
-            .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(HostStyle.Chrome.glass(1)))
+            .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(SwiftUIHostStyle.Chrome.glass(1)))
             .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .strokeBorder(HostStyle.Chrome.line(0.08), lineWidth: 0.5))
+                .strokeBorder(SwiftUIHostStyle.Chrome.line(0.08), lineWidth: 0.5))
             .frame(maxWidth: .infinity)
     }
 
@@ -656,7 +656,7 @@ private struct SettingsNavigationButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .hostFont(size: 13, weight: isSelected ? .semibold : .medium)
-            .foregroundStyle(isSelected ? Color.white : HostStyle.Chrome.label)
+            .foregroundStyle(isSelected ? Color.white : SwiftUIHostStyle.Chrome.label)
             .labelStyle(SettingsNavigationLabelStyle(isSelected: isSelected))
             .padding(.horizontal, 10)
             .frame(height: 32)
@@ -665,17 +665,17 @@ private struct SettingsNavigationButtonStyle: ButtonStyle {
                 // highlight and a soft accent shadow, as on the boards.
                 if isSelected {
                     RoundedRectangle(cornerRadius: 9, style: .continuous)
-                        .fill(HostStyle.accentGradient)
+                        .fill(SwiftUIHostStyle.accentGradient)
                         .overlay(alignment: .top) {
                             RoundedRectangle(cornerRadius: 9, style: .continuous)
                                 .strokeBorder(LinearGradient(colors: [.white.opacity(0.22), .clear],
                                                              startPoint: .top, endPoint: .init(x: 0.5, y: 0.12)),
                                               lineWidth: 1)
                         }
-                        .shadow(color: HostStyle.accentShadow.opacity(0.26), radius: 3, y: 2)
+                        .shadow(color: SwiftUIHostStyle.accentShadow.opacity(0.26), radius: 3, y: 2)
                 } else {
                     RoundedRectangle(cornerRadius: 9, style: .continuous)
-                        .fill(HostStyle.Chrome.well(configuration.isPressed ? 0.10 : isHovered ? 0.05 : 0))
+                        .fill(SwiftUIHostStyle.Chrome.well(configuration.isPressed ? 0.10 : isHovered ? 0.05 : 0))
                 }
             }
             .onHover { isHovered = $0 }
@@ -692,7 +692,7 @@ private struct SettingsNavigationLabelStyle: LabelStyle {
                 .foregroundStyle(isSelected ? Color.white : Color.accentColor)
                 .frame(width: 17, height: 17)
             configuration.title
-                .foregroundStyle(isSelected ? Color.white : HostStyle.Chrome.label)
+                .foregroundStyle(isSelected ? Color.white : SwiftUIHostStyle.Chrome.label)
                 .lineLimit(1)
                 .minimumScaleFactor(0.85)
         }
@@ -716,7 +716,7 @@ private struct SettingsPaletteHover: ViewModifier {
     func body(content: Content) -> some View {
         content
             .scaleEffect(isHovered && isEnabled ? 1.06 : 1)
-            .background(Circle().fill(HostStyle.Chrome.well(isHovered && isEnabled ? 0.07 : 0)).frame(width: 40, height: 40))
+            .background(Circle().fill(SwiftUIHostStyle.Chrome.well(isHovered && isEnabled ? 0.07 : 0)).frame(width: 40, height: 40))
             .animation(HostMotion.raise.animation, value: isHovered)
             .onHover { isHovered = $0 }
     }
@@ -730,8 +730,8 @@ struct SettingsPaletteButtonStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .foregroundStyle(HostStyle.Chrome.body)
-            .background(Circle().fill(HostStyle.Chrome.well(configuration.isPressed ? 0.12 : isHovered && isEnabled ? 0.07 : 0)))
+            .foregroundStyle(SwiftUIHostStyle.Chrome.body)
+            .background(Circle().fill(SwiftUIHostStyle.Chrome.well(configuration.isPressed ? 0.12 : isHovered && isEnabled ? 0.07 : 0)))
             .opacity(isEnabled ? 1 : 0.32)
             .onHover { isHovered = $0 }
     }
