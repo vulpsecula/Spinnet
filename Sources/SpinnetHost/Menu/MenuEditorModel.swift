@@ -2,7 +2,6 @@ import AppKit
 import SpinnetWindowing
 import Combine
 import Foundation
-import SwiftUI
 import UniformTypeIdentifiers
 import SpinnetCore
 

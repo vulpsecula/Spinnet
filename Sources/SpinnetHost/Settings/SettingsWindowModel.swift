@@ -1,0 +1,482 @@
+import AppKit
+import Combine
+import SpinnetCore
+
+struct PendingPresetReplacement: Equatable {
+    let pluginID: PluginID
+    let slotIndex: Int
+}
+
+struct PendingPresetSetup: Equatable {
+    let pluginID: PluginID
+    let slotIndex: Int
+    let replacing: Bool
+    /// Set when the setup is for a Slot the drop added, which goes again if
+    /// the setup is cancelled.
+    var insertion: PendingSlotInsertion? = nil
+}
+
+/// The Menu as it was before a drop added a Slot.
+struct PendingSlotInsertion: Equatable {
+    let configurationBefore: HostConfiguration
+    let slotIDsBefore: [UUID]
+    let selectedIndexBefore: Int
+}
+
+final class SettingsWindowModel: ObservableObject {
+
+    let editor: HostConfigurationEditor
+    let metadata: ApplicationMetadata
+    /// The Trial or Activation About shows. A source build is never limited.
+    let activation: ActivationModel
+
+    @Published var page: SettingsPage = .menu
+    /// Whether the Open Menu panel is open over the stage.
+    @Published var isOpenMenuPanelOpen = false
+    /// The Plugins panel's tab on the Menu page.
+    @Published var pluginsPanelTab: MenuEditorView.Tab = .library
+    /// True while Spinnet quits. The window then shows no content, which
+    /// takes down every sheet and alert in it: AppKit refuses to quit while a
+    /// sheet is attached. Each keeps its own state for a cancelled quit.
+    @Published private(set) var isQuitting = false
+    #if DEBUG
+    /// What General's Developer section runs. Only a DEBUG Host sets it.
+    @Published var developerTools: DeveloperTools?
+    #endif
+
+    /// Launch at Login reads and changes the system's login item.
+    let launchAtLogin: LaunchAtLoginModel
+    /// General's interface language, applied when Spinnet relaunches.
+    let interfaceLanguage: InterfaceLanguageModel
+    /// Whether the Status Item shows while there are no Host Activities.
+    @Published var showsStatusItem: Bool {
+        didSet {
+            guard showsStatusItem != oldValue else { return }
+            defaults.set(showsStatusItem, forKey: Self.showsStatusItemKey)
+            onShowsStatusItemChanged?(showsStatusItem)
+        }
+    }
+    static let endedTaskRetentionKey = "general.ended-task-retention"
+    @Published var endedTaskRetention: EndedTaskRetention {
+        didSet {
+            guard endedTaskRetention != oldValue else { return }
+            defaults.set(endedTaskRetention.rawValue, forKey: Self.endedTaskRetentionKey)
+            onEndedTaskRetentionChanged?(endedTaskRetention)
+        }
+    }
+    var onEndedTaskRetentionChanged: ((EndedTaskRetention) -> Void)?
+    static func savedEndedTaskRetention(_ defaults: UserDefaults) -> EndedTaskRetention {
+        defaults.string(forKey: endedTaskRetentionKey).flatMap(EndedTaskRetention.init(rawValue:)) ?? .oneHour
+    }
+    static let showsStatusItemKey = "general.show-status-item"
+    var onShowsStatusItemChanged: ((Bool) -> Void)?
+    /// The Menu Editor owns Slot selection, composition edits and their undo
+    /// history.
+    let menuEditor: MenuEditorModel
+    /// Clipboard History settings own their own state, persistence and
+    /// submission to the Store.
+    let clipboardHistory: ClipboardHistorySettingsModel
+    /// Privacy & Permissions owns System Permission status, Capability
+    /// decisions, and the consent sheet.
+    let privacy: PrivacyPermissionsModel
+    /// The Menu Trigger owns its own values, persistence and conflict detection.
+    let trigger: MenuTriggerModel
+    /// Appearance owns its own values, persistence and undo history.
+    let appearance: MenuAppearanceModel
+    /// What the Host does after every screenshot.
+    let screenshots: ScreenshotSettingsModel
+    /// The Library's Check for Update and Update per Plugin, and General's
+    /// checks of every Plugin.
+    let pluginUpdates: PluginUpdatesModel
+    /// General's checks for a newer Spinnet release, also shown in the
+    /// Status Item.
+    let spinnetReleases: SpinnetReleaseChecksModel
+    /// The first-run Welcome Guide, also reopened from General.
+    let welcomeGuide: WelcomeGuideModel
+    /// The Welcome Guide's checklist of Official Plugins.
+    let officialPlugins: OfficialPluginInstallModel
+    /// The Library's browser for public GitHub Plugin repositories.
+    let pluginRepositories: PluginRepositoryModel
+    let pluginData: PluginDataManagementModel
+    var pluginInstallationSource: (PluginID) -> PluginInstallationSource = { _ in .unknown }
+
+    var onConfigurationChanged: ((HostConfiguration) -> Void)?
+    var onScreenshotSettingsChanged: (() -> Void)?
+    /// Where Plugin Settings are kept, and who hears that they changed.
+    var pluginSettingsStore: PluginSettingsStore?
+    var onPluginSettingsChanged: (() -> Void)?
+    /// The settings section of the open Plugin Settings sheet, kept while it
+    /// is open so edits survive a redraw.
+    private var openPluginSettings: PluginSettingsModel?
+    private var openConnections: ExternalAppConnectionsModel?
+    private var pendingConnectionPlacement: (id: UUID, pluginID: PluginID, completion: (Bool) -> Void)?
+    private var completedConnectionPlacement: (() -> Void)?
+    var connectionSetupRequired: Bool { pendingConnectionPlacement != nil }
+    /// Where Plugins keep their Plugin Storage, shown and cleared per Plugin.
+    var pluginStorage: PluginStorage?
+    private var openPluginStorage: PluginStorageModel?
+    var onMouseCaptureChanged: ((Bool, MouseButtonCaptureSession) -> Void)?
+    /// Where Configuration Sheets keep secrets typed into credential fields.
+    var credentialStore: PluginCredentialStore?
+    private let defaults: UserDefaults
+
+    init(
+        editor: HostConfigurationEditor,
+        metadata: ApplicationMetadata,
+        capabilityGrantStore: PluginCapabilityGrantStore = PluginCapabilityGrantStore(),
+        defaults: UserDefaults = .standard,
+        clipboardHistoryStore: ClipboardHistoryStore? = nil,
+        loginItem: LoginItemService = AppBundleLoginItemService(),
+        interfaceLanguage: InterfaceLanguageModel? = nil,
+        activation: ActivationModel? = nil,
+        accessibilityPermissionCheck: @escaping () -> Bool = { AXIsProcessTrusted() },
+        mouseInputConflictCheck: @escaping (Int, TimeInterval) -> [MouseInputConflict] = { button, delay in
+            MouseInputConflictDetector().detect(mouseButton: button, openingDelay: delay)
+        },
+        trackpadConflictCheck: @escaping (MenuTriggerConfiguration) -> [TrackpadGestureConflict] = {
+            TrackpadGestureConflictDetector().detect($0)
+        }
+    ) {
+        self.editor = editor
+        self.metadata = metadata
+        self.activation = activation ?? ActivationModel(defaults: defaults)
+        self.defaults = defaults
+        launchAtLogin = LaunchAtLoginModel(service: loginItem)
+        self.interfaceLanguage = interfaceLanguage ?? InterfaceLanguageModel(defaults: defaults)
+        showsStatusItem = defaults.object(forKey: Self.showsStatusItemKey) as? Bool ?? true
+        endedTaskRetention = Self.savedEndedTaskRetention(defaults)
+        menuEditor = MenuEditorModel(editor: editor)
+        privacy = PrivacyPermissionsModel(
+            grantStore: capabilityGrantStore,
+            manifests: { [editor] in editor.installedPlugins.manifests },
+            accessibilityPermissionCheck: accessibilityPermissionCheck,
+            defaults: defaults,
+            backgroundOperationsRequest: HostBackgroundOperationsStatus.requestCurrent,
+            enablesBackgroundOperationsAsynchronously: true
+        )
+        trigger = MenuTriggerModel(defaults: defaults, conflictCheck: mouseInputConflictCheck,
+                                   trackpadConflictCheck: trackpadConflictCheck)
+        appearance = MenuAppearanceModel(defaults: defaults)
+        clipboardHistory = ClipboardHistorySettingsModel(store: clipboardHistoryStore, defaults: defaults)
+        screenshots = ScreenshotSettingsModel(defaults: defaults)
+        pluginData = PluginDataManagementModel(manifests: { [editor] in editor.installedPlugins.manifests },
+                                               refused: { [editor] in editor.installedPlugins.refusedPlugins })
+        // A refused Plugin can be updated too, to a version this Host runs.
+        pluginUpdates = PluginUpdatesModel(manifests: { [editor] in
+            let installed = editor.installedPlugins
+            return installed.manifests + installed.refusedPlugins.compactMap(\.manifest)
+        }, defaults: defaults)
+        pluginUpdates.startUpdate = { [weak menuEditor] in menuEditor?.installPluginUpdate($0) }
+        spinnetReleases = SpinnetReleaseChecksModel(defaults: defaults)
+        // A Refused Plugin is installed too.
+        welcomeGuide = WelcomeGuideModel(defaults: defaults, hasInstalledPlugins: { [editor] in
+            !editor.installedPlugins.isEmpty
+        })
+        let isInstalled: (PluginID) -> Bool = { [editor] in editor.installedPlugins.isInstalled($0) }
+        // Official Plugins install through the Library's review and install.
+        officialPlugins = OfficialPluginInstallModel(
+            isInstalled: isInstalled,
+            review: { [weak menuEditor] url in
+                guard let review = menuEditor?.reviewPluginInstallation else { throw CocoaError(.featureUnsupported) }
+                return try review(url)
+            },
+            install: { [weak menuEditor] in try menuEditor?.installReviewed($0) })
+        pluginRepositories = PluginRepositoryModel(
+            defaults: defaults,
+            isInstalled: isInstalled,
+            review: { [weak menuEditor] url in
+                guard let review = menuEditor?.reviewPluginInstallation else { throw CocoaError(.featureUnsupported) }
+                return try review(url)
+            },
+            install: { [weak menuEditor] pending in
+                guard let menuEditor, try menuEditor.installReviewed(pending) != nil else {
+                    throw CocoaError(.featureUnsupported)
+                }
+            })
+        pluginRepositories.observeInstalledPlugins(menuEditor.$refreshToken.dropFirst())
+        pluginData.afterClear = { [weak privacy, weak menuEditor] in
+            privacy?.refreshCapabilityGrants()
+            menuEditor?.refreshMenuSlots()
+        }
+        welcomeGuide.onOpen = { [weak officialPlugins] in officialPlugins?.reset() }
+        welcomeGuide.hasInstallsUnderWay = { [weak officialPlugins] in officialPlugins?.hasInstallsUnderWay ?? false }
+        // The guide's permission step stood in for the first-run banner.
+        welcomeGuide.onComplete = { [weak self] in
+            guard let self else { return }
+            privacy.dismissPermissionGuide()
+            if offersStarterMenu, welcomeGuide.menuStart == .starterMenu {
+                menuEditor.fillEmptySlots(withPresetsOf: OfficialPlugin.starterMenu)
+            }
+            selectPage(.menu)
+        }
+        // The Library bumps its token after each install, update or removal.
+        pluginUpdates.observeInstalledPlugins(menuEditor.$refreshToken.dropFirst())
+        // Authority decides Menu Item availability, so a grant or permission
+        // change has to recompute the Slots.
+        privacy.onAuthorityChanged = { [weak menuEditor] in menuEditor?.refreshMenuSlots() }
+        // So does the save folder, while the settings save.
+        screenshots.onChange = { [weak self] in
+            self?.menuEditor.refreshMenuSlots()
+            self?.onScreenshotSettingsChanged?()
+        }
+        menuEditor.preparePluginConnections = { [weak self] pluginID, completion in
+            self?.prepareConnections(for: pluginID, completion: completion) ?? false
+        }
+        menuEditor.onPluginUpdate = { [weak pluginUpdates] candidate, previous, error in
+            pluginUpdates?.recordApplication(of: candidate, replacing: previous, error: error)
+        }
+        menuEditor.refreshPluginAccess = { [weak privacy] in privacy?.refreshCapabilityGrants() }
+        // Allowing an install is the user's decision on the access it asked for.
+        menuEditor.grantRequestedAccess = { [weak privacy] manifest, requested in
+            privacy?.grantRequestedAccess(manifest, requested)
+        }
+    }
+
+    /// The Settings page that was open when Spinnet reopened itself.
+    static let relaunchPageKey = "settings.relaunch-page"
+
+    /// Shows what this launch owes the user: Settings on the page a relaunch
+    /// left open, with its Welcome Guide step, or the Welcome Guide when it
+    /// has never been completed or skipped and no Plugin is installed.
+    /// Returns whether Settings should show.
+    @discardableResult
+    func openAtLaunch() -> Bool {
+        let relaunchPage = defaults.string(forKey: Self.relaunchPageKey).flatMap(SettingsPage.init(rawValue:))
+        defaults.removeObject(forKey: Self.relaunchPageKey)
+        if let relaunchPage { selectPage(relaunchPage) }
+        welcomeGuide.openAtLaunchIfNeeded()
+        return relaunchPage != nil || welcomeGuide.isPresented
+    }
+
+    /// The guide's Continue: on the Official Plugins step it also installs
+    /// what is checked.
+    func continueWelcomeGuide() {
+        if welcomeGuide.step == .officialPlugins { officialPlugins.installSelected() }
+        welcomeGuide.next()
+    }
+
+    /// The finish step offers the Starter Menu when the user chose to install
+    /// a Plugin of it in this guide and the default Menu has no Menu Item.
+    var offersStarterMenu: Bool {
+        !officialPlugins.started.isDisjoint(with: OfficialPlugin.starterMenu)
+            && editor.configuration.menu.slots.allSatisfy { $0.item == nil }
+    }
+
+    /// General's Open Welcome Guide…, available whatever is installed.
+    func openWelcomeGuide() {
+        welcomeGuide.open()
+    }
+
+    /// Spinnet is quitting. When it reopens itself with Settings open, such
+    /// as for Screen Recording, the next launch shows the same page and
+    /// Welcome Guide step; an ordinary quit leaves nothing to restore.
+    func prepareToQuit(reopeningSettings: Bool = false) {
+        if reopeningSettings {
+            defaults.set(page.rawValue, forKey: Self.relaunchPageKey)
+            welcomeGuide.rememberStepForNextLaunch()
+        }
+        isQuitting = true
+    }
+
+    func cancelQuit() {
+        defaults.removeObject(forKey: Self.relaunchPageKey)
+        welcomeGuide.forgetStepForNextLaunch()
+        isQuitting = false
+    }
+
+    /// Persist a sheet draft before changing editor state, Undo or presentation.
+    func saveMenuItem(_ draft: MenuItemSaveDraft) throws {
+        let previous = editor.configuration
+        let setup = menuEditor.pendingPresetSetup
+        try ConfigurationSave.perform(
+            pluginID: draft.pluginID, secrets: draft.secrets, credentialStore: credentialStore,
+            consent: draft.consent, allowedHosts: draft.allowedHosts,
+            values: .init(write: { try self.menuEditor.persistConfiguration?(draft.configuration) },
+                          restore: { try self.menuEditor.persistConfiguration?(previous) }),
+            commitConsent: { [privacy] in try privacy.approveEndpointConsent($0, allowedHosts: $1) }
+        )
+        if let setup { menuEditor.savePresetSetup(draft.configuration, for: setup) }
+        else { menuEditor.saveMenuItemConfiguration(draft.configuration) }
+    }
+
+    /// The settings section for a Plugin that declares settings.
+    func pluginSettingsModel(for manifest: PluginManifest) -> PluginSettingsModel? {
+        guard manifest.hasSettings, let store = pluginSettingsStore else { return nil }
+        if let open = openPluginSettings, open.manifest == manifest { return open }
+        let model = PluginSettingsModel(
+            manifest: manifest, store: store, credentialStore: credentialStore,
+            approveConsent: { [privacy] in try privacy.approveEndpointConsent($0, allowedHosts: $1) },
+            consent: { [privacy] in privacy.endpointConsent(for: manifest, settings: $0) },
+            onSaved: { [weak self] in
+                self?.menuEditor.refreshMenuSlots()
+                self?.onPluginSettingsChanged?()
+            }
+        )
+        openPluginSettings = model
+        return model
+    }
+
+    func connectionSettingsModel(for manifest: PluginManifest) -> ExternalAppConnectionsModel? {
+        guard !manifest.externalAppConnections.isEmpty else { return nil }
+        if let openConnections, openConnections.pluginID == manifest.id { return openConnections }
+        if let pending = pendingConnectionPlacement, pending.pluginID != manifest.id {
+            pending.completion(false)
+            pendingConnectionPlacement = nil
+        }
+        openConnections?.close()
+        let model = privacy.connectionSettings?(manifest.id)
+        openConnections = model
+        return model
+    }
+
+    private func prepareConnections(for pluginID: PluginID, completion: @escaping (Bool) -> Void) -> Bool {
+        guard let manifest = editor.installedPlugins.manifest(pluginID),
+              !manifest.externalAppConnections.isEmpty,
+              let model = privacy.connectionSettings?(pluginID) else { return false }
+        let presetCommands = Set([manifest.preset.defaultPrimaryCommandID ?? manifest.commands[0].id] + manifest.preset.defaultAlternateCommandIDs)
+        guard manifest.externalAppConnections.contains(where: {
+            !Set($0.commandIDs).isDisjoint(with: presetCommands)
+        }) else { return false }
+        model.placementCommandIDs = presetCommands
+        pendingConnectionPlacement?.completion(false)
+        openConnections?.close()
+        let intent = UUID()
+        pendingConnectionPlacement = (intent, pluginID, completion)
+        openConnections = model
+        model.refresh { [weak self, weak model] connected in
+            guard let self, let model, self.pendingConnectionPlacement?.id == intent else { return }
+            if connected {
+                self.pendingConnectionPlacement = nil
+                self.openConnections = nil
+                model.close()
+                completion(model.isConnected)
+            } else {
+                model.onConnected = { [weak self] in self?.finishPluginSettings() }
+                self.privacy.showPluginSettings(pluginID)
+            }
+        }
+        return true
+    }
+
+    /// The placement continues from the sheet's dismissal, so a configurable
+    /// Preset can safely open its own Configuration Sheet afterwards.
+    func finishPluginSettings() {
+        if let pending = pendingConnectionPlacement {
+            guard let model = openConnections, model.isConnected else { return }
+            completedConnectionPlacement = { pending.completion(model.isConnected) }
+            pendingConnectionPlacement = nil
+        }
+        closePluginSettings()
+    }
+
+    func pluginSettingsDidDismiss() {
+        let completion = completedConnectionPlacement
+        completedConnectionPlacement = nil
+        completion?()
+    }
+
+    /// The Stored Data section, which every Plugin has.
+    func pluginStorageModel(for manifest: PluginManifest) -> PluginStorageModel? {
+        guard let pluginStorage else { return nil }
+        if let open = openPluginStorage, open.pluginID == manifest.id { return open }
+        let model = PluginStorageModel(pluginID: manifest.id, storage: pluginStorage)
+        openPluginStorage = model
+        return model
+    }
+
+    func closePluginSettings() {
+        pendingConnectionPlacement?.completion(false)
+        pendingConnectionPlacement = nil
+        openConnections?.close()
+        openConnections = nil
+        privacy.pluginSettingsManifest = nil
+        openPluginSettings = nil
+        openPluginStorage = nil
+    }
+
+    func selectPage(_ page: SettingsPage) {
+        guard menuEditor.editingMenuIndex == nil, SettingsPage.allCases.contains(page) else { return }
+        if page.showsEditorMode {
+            menuEditor.refreshMenuSlots()
+        }
+        self.page = page
+        // Composition edits belong to the Menu page only.
+        menuEditor.acceptsEdits = page == .menu
+    }
+
+    var accessibleNames: [String] {
+        var names = SettingsPage.allCases.map(\.title)
+        if page.showsEditorMode { names.append(localized("Editor Mode")) }
+        names.append(contentsOf: page.contentAccessibilityNames(metadata: metadata))
+        if page == .menu {
+            names.append(localized("Trackpad: \(trigger.trackpadTrigger.displayName)"))
+            names.append(contentsOf: trigger.trackpadConflicts.map(\.guidance))
+            let presets = editor.installedPlugins.menuItemPresets
+            names.append(contentsOf: presets.map(\.localizedAccessibilityLabel))
+            let slots = menuEditor.editedSlots
+            let selectedSlotIsEmpty = slots.indices.contains(menuEditor.selectedMenuIndex)
+                && slots[menuEditor.selectedMenuIndex].item == nil
+            if selectedSlotIsEmpty {
+                for preset in presets {
+                    names.append(localized("Add \(preset.name) to selected Slot"))
+                }
+            }
+            for (index, slot) in slots.enumerated()
+                where slot.item != nil {
+                names.append(localized("Edit Menu Item in Slot \(index + 1)"))
+            }
+            names.append(contentsOf: [
+                menuEditor.deleteSlotLabel,
+                localized("Undo Slot edit"),
+                localized("Redo Slot edit")
+            ])
+        } else if page == .general {
+            names.append(contentsOf: launchAtLogin.accessibleNames)
+            names.append(contentsOf: InterfaceLanguageRow.accessibleNames(for: interfaceLanguage))
+            names.append(MenuOpeningDelayRow.accessibleName(for: trigger.mouseOpeningDelay))
+            if trigger.trackpadTrigger != .off {
+                names.append(TrackpadOpeningDelayRow.accessibleName(for: trigger.trackpadOpeningDelay))
+            }
+            if let note = MenuOpeningDelayRow.shortcutNote(trigger: trigger,
+                                                           accessibilityGranted: privacy.accessibilityPermissionGranted) {
+                names.append(note)
+            }
+            names.append(contentsOf: pluginUpdates.accessibleNames)
+            names.append(contentsOf: spinnetReleases.accessibleNames)
+            #if DEBUG
+            if developerTools != nil { names.append(contentsOf: DeveloperSettingsSection.accessibleNames) }
+            #endif
+        } else if page == .privacyAndPermissions {
+            names.append(contentsOf: [
+                localized("Collect Clipboard History"),
+                localized("Pause Clipboard History collection"),
+                localized("Clipboard retention")
+            ])
+            names.append(contentsOf: privacy.capabilityGrants.map { grant in
+                "\(grant.capability.localizedTitle): \(grant.decision.localizedTitle)"
+            })
+        } else if page == .about {
+            names.append(contentsOf: activation.accessibleNames)
+        }
+        if welcomeGuide.isPresented {
+            names.append(contentsOf: welcomeGuideAccessibleNames)
+        } else if privacy.permissionGuidePresented {
+            names.append(localized("Spinnet Permissions"))
+            names.append(localized("Open Accessibility Settings"))
+            names.append(localized("Skip for now"))
+        }
+        return names
+    }
+
+}
+
+/// The Settings stage drawn once, blurred and saturated as the boards'
+/// key glass sees it (`blur(24px) saturate(1.7)`), for the Editor Mode Menu
+/// to draw behind its keys. Kept per size and appearance.
+final class StageBackdrop {
+    @MainActor
+    func image(for size: CGSize, dark: Bool) -> CGImage? {
+        SettingsStagePainter.image(size: size, scale: NSScreen.main?.backingScaleFactor ?? 2, dark: dark,
+                                   blur: 24, saturation: 1.7)
+    }
+}
