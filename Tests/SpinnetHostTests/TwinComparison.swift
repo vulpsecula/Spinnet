@@ -42,14 +42,15 @@ extension XCTestCase {
                 .padding(margin)
                 .background(Color(nsColor: TwinComparison.background(dark: mode.isDark)))
                 .environment(\.hostTextScale, scale))
-            let canvas = swiftView.fittingSize
-            let reference = NSSize(width: canvas.width - 2 * margin, height: canvas.height - 2 * margin)
-            let original = NSWindow(contentRect: NSRect(origin: .zero, size: canvas), styleMask: [.borderless],
-                                    backing: .buffered, defer: false)
-            original.isReleasedWhenClosed = false
-            original.appearance = mode
-            original.contentView = swiftView
+            // Measured in a window: SwiftUI rounds its layout to the pixels
+            // of the screen it draws on (half points at 2x), and to whole
+            // points outside a window.
+            let original = TwinComparison.window(appearance: mode)
             defer { original.close() }
+            original.contentView?.addSubview(swiftView)
+            let canvas = swiftView.fittingSize
+            swiftView.frame = NSRect(origin: .zero, size: canvas)
+            let reference = NSSize(width: canvas.width - 2 * margin, height: canvas.height - 2 * margin)
             let candidate = TwinMountedView(nativeView, appearance: mode, width: width, margin: margin)
             let measured = candidate.measure()
             let delta = NSSize(width: abs(reference.width - measured.width), height: abs(reference.height - measured.height))
@@ -124,6 +125,18 @@ private enum TwinComparison {
         ])
     }
 
+    /// A borderless window larger than any twin. Each twin is a subview of
+    /// its content view, framed by hand, so neither the twin's constraints
+    /// nor an earlier content view can resize the window or the twin.
+    @MainActor static func window(appearance: NSAppearance) -> NSWindow {
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 2000, height: 1500), styleMask: [.borderless],
+                              backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.appearance = appearance
+        window.contentView = NSView()
+        return window
+    }
+
     static func background(dark: Bool) -> NSColor {
         HostStyle.rgb(dark ? 0x292B30 : 0xE5EAF4)
     }
@@ -139,11 +152,9 @@ private enum TwinComparison {
     init(_ view: NSView, appearance: NSAppearance, width: CGFloat? = nil, margin: CGFloat) {
         self.view = view
         self.margin = margin
-        window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 400, height: 240), styleMask: [.borderless],
-                          backing: .buffered, defer: false)
-        window.isReleasedWhenClosed = false
-        window.appearance = appearance
-        window.contentView = root
+        window = TwinComparison.window(appearance: appearance)
+        root.frame = NSRect(x: 0, y: 0, width: 400, height: 240)
+        window.contentView?.addSubview(root)
         root.addSubview(view)
         if let width {
             view.removeFromSuperview()
@@ -156,18 +167,14 @@ private enum TwinComparison {
 
     func measure() -> NSSize {
         guard holder.superview != nil else { return view.fittingSize }
-        // The ancestor participates in the window's layout engine,
-        // but no layout pass has assigned the label a frame yet.
-        let content = window.contentView
-        window.contentView = holder
-        let size = holder.fittingSize
-        window.contentView = content
-        root.addSubview(holder)
-        return size
+        // A wrapping label takes its height from the width a layout pass
+        // has given it.
+        root.layoutSubtreeIfNeeded()
+        return holder.fittingSize
     }
 
     func layout(size: NSSize) {
-        window.setContentSize(NSSize(width: size.width + 2 * margin, height: size.height + 2 * margin))
+        root.frame = NSRect(x: 0, y: 0, width: size.width + 2 * margin, height: size.height + 2 * margin)
         let frame = NSRect(origin: NSPoint(x: margin, y: margin), size: size)
         if holder.superview == nil { view.frame = frame } else { holder.frame = frame }
         root.needsDisplay = true

@@ -10,6 +10,12 @@ final class PluginShortcutChipView: HostView {
         set { label.text = newValue; invalidateIntrinsicContentSize(); needsLayout = true }
     }
 
+    /// Off inside a native button, as its label draws (HostLabel).
+    var quantizesGlyphs: Bool {
+        get { label.quantizesGlyphs }
+        set { label.quantizesGlyphs = newValue }
+    }
+
     private let label: HostLabel
     private let horizontalInset: CGFloat = 5
     private let verticalInset: CGFloat = 1

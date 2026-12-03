@@ -48,9 +48,12 @@ final class PluginActionButton: NSButton, HostEnvironmentReading {
             if let label = view as? HostLabel {
                 label.lineLimit = 1
                 label.accessibilityKind = .hidden
+                // A native bordered button draws its label unsnapped.
+                label.quantizesGlyphs = false
             }
             addSubview(view)
         }
+        chip?.quantizesGlyphs = false
         updateStyle()
     }
 
@@ -82,13 +85,19 @@ final class PluginActionButton: NSButton, HostEnvironmentReading {
 
     override func layout() {
         super.layout()
-        var x = ((bounds.width - labelSize.width) / 2).rounded()
+        var x = pixelRounded((bounds.width - labelSize.width) / 2)
         for view in labelViews {
             let size = view.intrinsicContentSize
-            view.frame = NSRect(x: x, y: ((bounds.height - size.height) / 2).rounded(),
+            view.frame = NSRect(x: x, y: pixelRounded((bounds.height - size.height) / 2),
                                 width: size.width, height: size.height)
             x += size.width + spacing
         }
+    }
+
+    /// Its layout follows the pixel grid of the screen it is on.
+    override func viewDidChangeBackingProperties() {
+        super.viewDidChangeBackingProperties()
+        needsLayout = true
     }
 
     override func hitTest(_ point: NSPoint) -> NSView? { super.hitTest(point) == nil ? nil : self }

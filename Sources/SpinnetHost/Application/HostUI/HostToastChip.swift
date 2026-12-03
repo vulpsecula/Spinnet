@@ -114,6 +114,12 @@ final class HostToastChip: HostView {
         }
     }
 
+    /// The symbol's size follows the pixel grid of the screen it is on.
+    override func viewDidChangeBackingProperties() {
+        super.viewDidChangeBackingProperties()
+        updateSymbol()
+    }
+
     private var symbolWidth: CGFloat { symbol.image == nil ? 0 : symbolSize.width + HostStyle.Space.s }
 
     private func updateSymbol() {
@@ -122,7 +128,7 @@ final class HostToastChip: HostView {
             NSImage(systemSymbolName: $0, accessibilityDescription: nil)?.withSymbolConfiguration(configuration)
         }
         let size = symbol.image?.size ?? .zero
-        symbolSize = NSSize(width: ceil(size.width), height: ceil(size.height))
+        symbolSize = NSSize(width: pixelRounded(size.width, .up), height: pixelRounded(size.height, .up))
         invalidateSize()
     }
 

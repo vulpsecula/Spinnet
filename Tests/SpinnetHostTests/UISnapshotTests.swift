@@ -1,5 +1,6 @@
 import AppKit
 import SpinnetCore
+import SpinnetTestSupport
 import SwiftUI
 import XCTest
 @testable import SpinnetHost
@@ -418,6 +419,49 @@ final class UISnapshotTests: XCTestCase {
             try write(try XCTUnwrap(window.contentView), "plugin-view-form-\(appearance)")
         }
     }
+
+    // MARK: - Plugin Pages
+
+    /// Plugin Pages in the real panel, from the published fixtures where
+    /// they draw the same in every run: a grid with its search row and the
+    /// insertion target, a list with icons, a form, metric cards, a task's
+    /// progress, a list with its detail, an empty activity list, and
+    /// adaptive cards with and without a viewport fit. Drawn through the
+    /// panel, so the same test draws either toolkit.
+    func testPluginPages() throws {
+        let fixtures = TestRepository.root.appendingPathComponent("PluginAPI/fixtures", isDirectory: true)
+        func fixture(_ path: String) throws -> JSONValue {
+            let answer = try JSONDecoder().decode(JSONValue.self, from: Data(contentsOf: fixtures.appendingPathComponent(path)))
+            guard case .object(let members) = answer, let page = members["page"] else {
+                throw PluginPageBoardError.noPage(path)
+            }
+            return page
+        }
+        let pages: [(board: String, page: () throws -> JSONValue)] = [
+            ("plugin-page-grid", { PageHarness.search(items: (1...24).map { "\($0)" }) }),
+            ("plugin-page-list", { try fixture("pages/answers/brew-list-icons.json") }),
+            ("plugin-page-form", { try fixture("pages/answers/compose-note.json") }),
+            ("plugin-page-cards", { try fixture("pages/answers/monitor-metrics.json") }),
+            ("plugin-page-progress", { try fixture("pages/answers/brew-task-running.json") }),
+            ("plugin-page-detail", { try fixture("pages/answers/clips-detail.json") }),
+            ("plugin-page-activities", { try fixture("pages/answers/activity-list.json") }),
+            ("plugin-page-adaptive", { try fixture("adaptive-cards/cards.json") }),
+            ("plugin-page-viewport", { try fixture("adaptive-layout/viewport.json") })
+        ]
+        for (board, page) in pages {
+            try eachAppearance { appearance in
+                let harness = try PageHarness()
+                try harness.open(try page())
+                let model = try XCTUnwrap(harness.windows.pageModel(for: PageHarness.pluginID))
+                let window = PluginViewPanelWindow(pageModel: model)
+                defer { window.close() }
+                window.show(near: NSPoint(x: 600, y: 700))
+                try write(try XCTUnwrap(window.contentView), "\(board)-\(appearance)")
+            }
+        }
+    }
+
+    private enum PluginPageBoardError: Error { case noPage(String) }
 
     // MARK: - Host Confirmation
 

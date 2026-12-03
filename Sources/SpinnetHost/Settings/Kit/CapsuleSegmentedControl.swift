@@ -64,12 +64,16 @@ final class CapsuleSegmentedControl: HostView {
         guard !buttons.isEmpty, !inner.isEmpty else { return }
         let share = inner.width / CGFloat(buttons.count)
         for (index, button) in buttons.enumerated() {
-            let left = (inner.minX + CGFloat(index) * share).rounded()
-            let right = (inner.minX + CGFloat(index + 1) * share).rounded()
+            let start = inner.minX + CGFloat(index) * share
+            let left = pixelRounded(start)
+            let right = pixelRounded(inner.minX + CGFloat(index + 1) * share)
             let width = right - left
             let height = max(height - 2 * Self.inset, button.fitLabel(to: width, proposedWidth: share))
-            button.frame = NSRect(x: left, y: (inner.midY - height / 2).rounded(),
+            button.frame = NSRect(x: left, y: pixelRounded(inner.midY - height / 2),
                                   width: width, height: height)
+            // SwiftUI rounds each frame once, from the unrounded layout: the
+            // title is centred in the segment's exact share.
+            button.titleRect = NSRect(x: start - left, y: 0, width: share, height: height)
         }
         moveSelection(animated: false)
     }
@@ -139,6 +143,9 @@ private final class SegmentButton: NSButton, HostEnvironmentReading {
     private static let minimumScale = 0.6
     private let label: HostLabel
     private(set) var labelSize = NSSize.zero
+    /// Where the title is centred, in this button's coordinates; the
+    /// bounds when nil.
+    var titleRect: NSRect? { didSet { if titleRect != oldValue { needsLayout = true } } }
     var isChosen = false {
         didSet {
             if oldValue != isChosen { NSAccessibility.post(element: self, notification: .selectedChildrenChanged) }
@@ -192,6 +199,7 @@ private final class SegmentButton: NSButton, HostEnvironmentReading {
     override func layout() {
         super.layout()
         placeSettingsLabel(label, inside: bounds, rounding: .down)
+        if let titleRect { label.frame.origin.x = pixelRounded(titleRect.midX - label.frame.width / 2) }
     }
 
     override var focusRingMaskBounds: NSRect { bounds }

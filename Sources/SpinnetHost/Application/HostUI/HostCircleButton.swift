@@ -64,8 +64,14 @@ final class HostCircleButton: NSButton {
     override func layout() {
         super.layout()
         let size = glyph.intrinsicContentSize
-        glyph.frame = NSRect(x: (bounds.midX - size.width / 2).rounded(), y: (bounds.midY - size.height / 2).rounded(),
+        glyph.frame = NSRect(x: pixelRounded(bounds.midX - size.width / 2), y: pixelRounded(bounds.midY - size.height / 2),
                              width: size.width, height: size.height)
+    }
+
+    /// Its layout follows the pixel grid of the screen it is on.
+    override func viewDidChangeBackingProperties() {
+        super.viewDidChangeBackingProperties()
+        needsLayout = true
     }
 
     override func draw(_ dirtyRect: NSRect) {}

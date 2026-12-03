@@ -87,9 +87,9 @@ func placeSettingsLabel(_ label: HostLabel, inside rect: NSRect,
                         rounding: FloatingPointRoundingRule = .toNearestOrAwayFromZero) {
     guard !rect.isEmpty else { label.frame = .zero; return }
     let width = min(label.intrinsicContentSize.width, rect.width)
-    let x = (rect.midX - width / 2).rounded()
+    let x = label.pixelRounded(rect.midX - width / 2)
     let height = settingsLabelHeight(label, width: width)
-    let top = ((rect.height - height) / 2).rounded(rounding)
+    let top = label.pixelRounded((rect.height - height) / 2, rounding)
     label.frame = NSRect(x: x, y: rect.maxY - height - top, width: width, height: height)
 }
 

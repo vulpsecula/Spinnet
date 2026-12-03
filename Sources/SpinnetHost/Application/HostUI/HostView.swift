@@ -68,6 +68,12 @@ class HostView: NSView, HostEnvironmentReading {
         refreshLayerColors()
     }
 
+    /// Layouts that round to the pixel grid follow the screen this view is on.
+    override func viewDidChangeBackingProperties() {
+        super.viewDidChangeBackingProperties()
+        needsLayout = true
+    }
+
     override func updateConstraints() {
         modelUpdates.flush(applyModelState)
         super.updateConstraints()

@@ -76,8 +76,14 @@ final class HostCapsuleButton: NSButton, HostEnvironmentReading {
         surface.frame = bounds
         let size = titleLabel.intrinsicContentSize
         let width = min(size.width, max(0, bounds.width - 28))
-        titleLabel.frame = NSRect(x: ((bounds.width - width) / 2).rounded(), y: (bounds.height - size.height) / 2,
+        titleLabel.frame = NSRect(x: pixelRounded((bounds.width - width) / 2), y: (bounds.height - size.height) / 2,
                                  width: width, height: size.height)
+    }
+
+    /// Its layout follows the pixel grid of the screen it is on.
+    override func viewDidChangeBackingProperties() {
+        super.viewDidChangeBackingProperties()
+        needsLayout = true
     }
 
     override func draw(_ dirtyRect: NSRect) {}

@@ -40,10 +40,12 @@ final class RestartSpinnetLinkButton: NSButton {
             context.scaleBy(x: 1, y: -1)
         }
         context.textMatrix = .identity
-        context.setAllowsFontSubpixelQuantization(false)
-        context.setShouldSubpixelQuantizeFonts(false)
-        context.textPosition = CGPoint(x: (bounds.midX - size.width / 2).rounded(),
-                                       y: bounds.maxY - ((bounds.height - size.height) / 2).rounded() - baseline)
+        if pixelScale == 1 {
+            context.setAllowsFontSubpixelQuantization(false)
+            context.setShouldSubpixelQuantizeFonts(false)
+        }
+        context.textPosition = CGPoint(x: pixelRounded(bounds.midX - size.width / 2),
+                                       y: bounds.maxY - pixelRounded((bounds.height - size.height) / 2) - baseline)
         CTLineDraw(line, context)
         context.restoreGState()
     }
@@ -81,7 +83,7 @@ final class RestartSpinnetLinkButton: NSButton {
         var descent: CGFloat = 0
         let width = CTLineGetTypographicBounds(line, &ascent, &descent, nil)
         let baseline = ascent.rounded()
-        return (line, NSSize(width: ceil(width), height: baseline + ceil(descent)), baseline)
+        return (line, NSSize(width: pixelRounded(width, .up), height: baseline + ceil(descent)), baseline)
     }
 
     @objc private func activate() { if isEnabled { actionHandler() } }

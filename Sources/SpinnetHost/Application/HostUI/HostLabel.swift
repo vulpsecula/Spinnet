@@ -36,6 +36,10 @@ final class HostLabel: NSView, HostEnvironmentReading {
     var attributedText: NSAttributedString? { didSet { updateText() } }
     /// Allows selecting and copying the text.
     var isSelectable = false { didSet { field.isSelectable = isSelectable } }
+    /// Whether glyphs snap to Core Graphics' subpixel steps, as SwiftUI's
+    /// Text draws them. The labels of SwiftUI's native bordered buttons are
+    /// drawn without that snapping.
+    var quantizesGlyphs = true { didSet { field.needsDisplay = true } }
     var accessibilityKind: AccessibilityKind = .text { didSet { updateAccessibility() } }
 
     private let field = LabelField()
@@ -92,6 +96,12 @@ final class HostLabel: NSView, HostEnvironmentReading {
 
     override func viewDidChangeEffectiveAppearance() {
         super.viewDidChangeEffectiveAppearance()
+        updateText()
+    }
+
+    /// The text's frame follows the pixel grid of the screen it is on.
+    override func viewDidChangeBackingProperties() {
+        super.viewDidChangeBackingProperties()
         updateText()
     }
 
@@ -193,11 +203,15 @@ final class HostLabel: NSView, HostEnvironmentReading {
         context.translateBy(x: 0, y: bounds.height)
         context.scaleBy(x: 1, y: -1)
         context.textMatrix = .identity
+        if !quantizesGlyphs {
+            context.setAllowsFontSubpixelQuantization(false)
+            context.setShouldSubpixelQuantizeFonts(false)
+        }
 
         for line in layout.lines {
             let x: CGFloat
             switch alignment {
-            case .center where lineLimit == 1: x = ((bounds.width - layout.size.width) / 2).rounded()
+            case .center where lineLimit == 1: x = pixelRounded((bounds.width - layout.size.width) / 2)
             case .center: x = (layout.size.width - line.width) / 2
             case .right: x = bounds.width - line.width
             default: x = 0
@@ -222,6 +236,7 @@ final class HostLabel: NSView, HostEnvironmentReading {
         }
 
         let characters = string.string as NSString
+        let scale = pixelScale
         var lines: [TextLine] = []
         var start = 0
         var bottom: CGFloat = 0
@@ -238,10 +253,15 @@ final class HostLabel: NSView, HostEnvironmentReading {
             var descent: CGFloat = 0
             var leading: CGFloat = 0
             _ = CTLineGetTypographicBounds(line, &ascent, &descent, &leading)
-            // SwiftUI snaps the baseline and descender separately. At
-            // small sizes it reserves the full descender to avoid clipping.
+            // SwiftUI snaps the baseline and descender to whole points
+            // separately, at any pixel scale. Up to 21 pt it reserves the
+            // full descender; above, it rounds it.
+            let fonts = (CTLineGetGlyphRuns(line) as? [CTRun] ?? []).compactMap {
+                (CTRunGetAttributes($0) as? [NSAttributedString.Key: Any])?[.font] as? NSFont
+            }
+            let pointSize = fonts.map(\.pointSize).max() ?? style.size * fontScale
             let baseline = ascent.rounded()
-            let descender = descent < 4.5 ? ceil(descent) : descent.rounded()
+            let descender = pointSize <= 21 ? ceil(descent) : descent.rounded()
             let lineHeight = baseline + descender + leading.rounded()
             if !lines.isEmpty { bottom += lineSpacing }
             let lineWidth = measureLine(line)
@@ -252,7 +272,8 @@ final class HostLabel: NSView, HostEnvironmentReading {
             start += count
             if isLast { break }
         }
-        return TextLayout(size: NSSize(width: ceil(min(width, lines.map(\.layoutWidth).max() ?? 0)), height: bottom), lines: lines)
+        let textWidth = min(width, lines.map(\.layoutWidth).max() ?? 0)
+        return TextLayout(size: NSSize(width: ceil(textWidth * scale) / scale, height: bottom), lines: lines)
     }
 
     private func measureLine(_ line: CTLine) -> CGFloat {

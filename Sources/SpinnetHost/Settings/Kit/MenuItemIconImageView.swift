@@ -34,8 +34,8 @@ final class MenuItemIconImageView: HostView {
 
     override func layout() {
         super.layout()
-        imageView.frame = NSRect(x: (bounds.midX - imageSize.width / 2).rounded(),
-                                 y: (bounds.midY - imageSize.height / 2).rounded(),
+        imageView.frame = NSRect(x: pixelRounded(bounds.midX - imageSize.width / 2),
+                                 y: pixelRounded(bounds.midY - imageSize.height / 2),
                                  width: imageSize.width, height: imageSize.height)
     }
 
@@ -43,8 +43,8 @@ final class MenuItemIconImageView: HostView {
         guard let image = packagePicture, let graphics = NSGraphicsContext.current else { return }
         let scale = side / max(image.size.width, image.size.height)
         let size = NSSize(width: image.size.width * scale, height: image.size.height * scale)
-        let rect = NSRect(x: (bounds.midX - size.width / 2).rounded(),
-                          y: (bounds.midY - size.height / 2).rounded(),
+        let rect = NSRect(x: pixelRounded(bounds.midX - size.width / 2),
+                          y: pixelRounded(bounds.midY - size.height / 2),
                           width: size.width, height: size.height)
         graphics.imageInterpolation = .high
         if icon.picture?.isTemplate == true {
@@ -64,6 +64,12 @@ final class MenuItemIconImageView: HostView {
 
     override func updateLayerColors() { updateImage() }
 
+    /// The symbol's size follows the pixel grid of the screen it is on.
+    override func viewDidChangeBackingProperties() {
+        super.viewDidChangeBackingProperties()
+        updateImage()
+    }
+
     private func updateImage() {
         effectiveAppearance.performAsCurrentDrawingAppearance {
             if let picture = icon.picture,
@@ -79,7 +85,7 @@ final class MenuItemIconImageView: HostView {
                     .withSymbolConfiguration(configuration)
                 imageView.contentTintColor = tint
                 let size = imageView.image?.size ?? .zero
-                imageSize = NSSize(width: ceil(size.width), height: ceil(size.height))
+                imageSize = NSSize(width: pixelRounded(size.width, .up), height: pixelRounded(size.height, .up))
             }
         }
         invalidateIntrinsicContentSize()

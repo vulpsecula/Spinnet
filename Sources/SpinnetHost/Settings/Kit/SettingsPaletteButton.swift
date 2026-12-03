@@ -40,8 +40,14 @@ final class SettingsPaletteButton: NSButton {
     override func layout() {
         super.layout()
         layer?.cornerRadius = min(bounds.width, bounds.height) / 2
-        glyph.frame = NSRect(x: (bounds.midX - glyph.size / 2).rounded(), y: (bounds.midY - glyph.size / 2).rounded(),
+        glyph.frame = NSRect(x: pixelRounded(bounds.midX - glyph.size / 2), y: pixelRounded(bounds.midY - glyph.size / 2),
                              width: glyph.size, height: glyph.size)
+    }
+
+    /// Its layout follows the pixel grid of the screen it is on.
+    override func viewDidChangeBackingProperties() {
+        super.viewDidChangeBackingProperties()
+        needsLayout = true
     }
 
     override var focusRingMaskBounds: NSRect { bounds }

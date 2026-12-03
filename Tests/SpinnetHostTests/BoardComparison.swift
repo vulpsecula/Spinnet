@@ -14,7 +14,9 @@ struct BoardPixelDifference {
         let scale = CGFloat(width) / baseline.size.width
         guard width == candidate.pixelsWide, height == candidate.pixelsHigh,
               baseline.size == candidate.size, width > 0, height > 0 else {
-            throw ComparisonError.differentBitmapSizes
+            throw ComparisonError.differentBitmapSizes(
+                "\(width)×\(height) px in \(baseline.size) vs \(candidate.pixelsWide)×\(candidate.pixelsHigh) px in \(candidate.size)"
+            )
         }
 
         let left = try Self.rgb(baseline)
@@ -50,7 +52,7 @@ struct BoardPixelDifference {
         ) * cellSize) / scale
     }
 
-    private enum ComparisonError: Error { case differentBitmapSizes }
+    private enum ComparisonError: Error { case differentBitmapSizes(String) }
 
     private static func rgb(_ rep: NSBitmapImageRep) throws -> [UInt8] {
         let image = try XCTUnwrap(rep.cgImage)
