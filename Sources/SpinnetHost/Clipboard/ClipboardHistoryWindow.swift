@@ -474,17 +474,17 @@ final class ClipboardHistoryWindow: NSWindowController, NSWindowDelegate {
         window.hidesOnDeactivate = false
         window.becomesKeyOnlyIfNeeded = false
         window.delegate = self
-        let hosting = NSHostingView(rootView: ClipboardHistoryView(model: model, openPrivacy: openPrivacy,
-            openPluginSettings: openPluginSettings, openIgnoredApplications: openIgnoredApplications, clearHistory: clearHistory,
+        let controller = ClipboardHistoryViewController(model: model, actions: .init(
+            openPrivacy: openPrivacy, openPluginSettings: openPluginSettings,
+            openIgnoredApplications: openIgnoredApplications, clearHistory: clearHistory,
             restore: { [weak self] id, paste in self?.restore(id, paste: paste) },
             open: { [weak self] copy in self?.open(copy) },
             toggle: { [weak self] copy in self?.toggle(copy) },
             loadPreview: { [weak self] copyID in await self?.preview(of: copyID) }, deleteCopies: deleteCopies,
             close: { [weak window] in window?.performClose(nil) }))
-        // The view draws its own title bar from the top edge: without this
-        // the hidden title bar's safe area left a blank strip above it.
-        if #available(macOS 13.3, *) { hosting.safeAreaRegions = [] }
-        window.contentView = hosting
+        window.contentViewController = controller
+        window.contentMinSize = NSSize(width: 560, height: 420)
+        window.setContentSize(NSSize(width: 640, height: 620))
         window.center()
         window.isFloatingPanel = model.isPinned
         window.level = model.isPinned ? .floating : .normal
@@ -590,7 +590,7 @@ final class ClipboardHistoryWindow: NSWindowController, NSWindowDelegate {
     private func preview(of copyID: UUID) async -> NSImage? {
         if let cached = previews.object(forKey: copyID as NSUUID) { return cached }
         let scale = window?.backingScaleFactor ?? 2
-        let longestEdge = Int(max(ClipboardHistoryRowIcon.imageSize.width, ClipboardHistoryRowIcon.imageSize.height) * scale)
+        let longestEdge = Int(max(ClipboardHistoryRowIconView.imageSize.width, ClipboardHistoryRowIconView.imageSize.height) * scale)
         let image: NSImage? = await withCheckedContinuation { continuation in
             previewQueue.async { [restoration] in
                 let items = try? restoration(copyID)

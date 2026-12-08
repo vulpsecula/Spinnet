@@ -102,23 +102,15 @@ final class ClipboardHistoryDetailWindow: NSWindowController, NSWindowDelegate {
             window.standardWindowButton(button)?.isHidden = true
         }
         let close: () -> Void = { [weak self] in self?.close() }
-        func host<Content: View>(_ content: Content) -> NSView {
-            let hosting = NSHostingView(rootView: VStack(spacing: 0) {
-                SwiftUIHostTitleBar(title: title, closeLabel: localized("Close"), close: close)
-                content
-            })
-            if #available(macOS 13.3, *) { hosting.safeAreaRegions = [] }
-            return hosting
-        }
+        let content: NSView
         switch detail {
         case .image(let data):
-            window.contentView = host(ClipboardHistoryImageDetailView(
-                image: NSImage(data: data), source: source, restore: { paste in
-                    if paste { actions.willPaste(); close() }
-                    actions.restoreOriginal(paste)
-                }))
+            content = ClipboardHistoryImageDetailContentView(image: NSImage(data: data), source: source, restore: { paste in
+                if paste { actions.willPaste(); close() }
+                actions.restoreOriginal(paste)
+            })
         case .text(let text, let dropsOtherFormats):
-            window.contentView = host(ClipboardHistoryTextDetailView(
+            content = ClipboardHistoryTextDetailContentView(
                 original: text, dropsOtherFormats: dropsOtherFormats, source: source,
                 restore: { text, paste in
                     if paste { actions.willPaste(); close() }
@@ -129,8 +121,11 @@ final class ClipboardHistoryDetailWindow: NSWindowController, NSWindowDelegate {
                         if error == nil { close() }
                         completion(error)
                     }
-                }))
+                })
         }
+        let root = ClipboardHistoryDetailContentView(title: title, content: content, close: close)
+        window.contentView = root
+        window.initialFirstResponder = root
         window.center()
     }
 
@@ -178,29 +173,8 @@ private final class ClipboardHistoryDetailPanel: HostPanel {
     override func cancelOperation(_ sender: Any?) { close() }
 }
 
-/// Zooms with a pinch, ⌘+ and ⌘−, and scrolls when the image is larger than
-/// the window.
-private final class ClipboardHistoryImageZoom: ObservableObject {
-    weak var scrollView: NSScrollView?
+private final class ClipboardHistoryImageZoom: ClipboardHistoryZoom, ObservableObject {
     @Published var magnification: CGFloat = 1
-
-    func fit() {
-        guard let scrollView, let size = scrollView.documentView?.frame.size, size.width > 0, size.height > 0 else { return }
-        let bounds = scrollView.contentSize
-        let scale = min(1, bounds.width / size.width, bounds.height / size.height)
-        scrollView.magnification = max(scrollView.minMagnification, scale)
-    }
-
-    func zoom(to value: CGFloat) {
-        guard let scrollView else { return }
-        let center = NSPoint(x: scrollView.contentView.bounds.midX, y: scrollView.contentView.bounds.midY)
-        scrollView.setMagnification(value, centeredAt: center)
-    }
-
-    func zoom(by factor: CGFloat) {
-        guard let scrollView else { return }
-        zoom(to: min(scrollView.maxMagnification, max(scrollView.minMagnification, scrollView.magnification * factor)))
-    }
 }
 
 private struct ClipboardHistoryImageDetailView: View {
@@ -299,7 +273,7 @@ private struct ClipboardHistoryImageScrollView: NSViewRepresentable {
 
 /// Fits the image once the window has laid it out, when there is a size to
 /// fit it to.
-private final class ClipboardHistoryFittingScrollView: NSScrollView {
+final class ClipboardHistoryFittingScrollView: NSScrollView {
     var onFirstLayout: (() -> Void)?
 
     override func layout() {
@@ -311,7 +285,7 @@ private final class ClipboardHistoryFittingScrollView: NSScrollView {
 }
 
 /// Keeps an image smaller than the window in its middle rather than its corner.
-private final class ClipboardHistoryCenteringClipView: NSClipView {
+final class ClipboardHistoryCenteringClipView: NSClipView {
     override func constrainBoundsRect(_ proposedBounds: NSRect) -> NSRect {
         var bounds = super.constrainBoundsRect(proposedBounds)
         guard let document = documentView?.frame else { return bounds }
@@ -321,7 +295,7 @@ private final class ClipboardHistoryCenteringClipView: NSClipView {
     }
 }
 
-private struct ClipboardHistoryTextDetailView: View {
+struct ClipboardHistoryTextDetailView: View {
     let original: String
     let dropsOtherFormats: Bool
     let source: String
