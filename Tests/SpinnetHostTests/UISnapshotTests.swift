@@ -474,8 +474,7 @@ final class UISnapshotTests: XCTestCase {
                                             message: "Homebrew runs as you. If macOS needs your password, it asks for it directly; Spinnet never sees it.",
                                             confirmTitle: "Upgrade", isDestructive: false, details: details)
         try eachAppearance { appearance in
-            let host = NSHostingView(rootView: HostConfirmationOverlay(confirmation: confirmation, respond: { _ in })
-                .frame(width: 640, height: 520))
+            let host = HostConfirmationOverlayView(confirmation: confirmation, requester: nil, respond: { _ in })
             host.frame = NSRect(x: 0, y: 0, width: 640, height: 520)
             let window = NSWindow(contentRect: host.frame, styleMask: [.borderless], backing: .buffered, defer: false)
             window.isReleasedWhenClosed = false

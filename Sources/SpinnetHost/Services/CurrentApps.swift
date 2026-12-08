@@ -417,11 +417,11 @@ final class HostConfirmationPanel: HostConfirming {
         let visible = screen?.visibleFrame.size ?? NSSize(width: 800, height: 600)
         let width = min(confirmation.details == nil ? 340 : 620, max(240, visible.width - 32))
         let height = min(640, max(240, visible.height - 32))
-        let hosting = NSHostingController(rootView: HostConfirmationContent(confirmation: confirmation,
-            requester: requester, contentWidth: width, maximumHeight: height, respond: respond)
-            .background(HostGlassBackground(glass: .sheet, cornerRadius: 0).ignoresSafeArea()))
-        hosting.sizingOptions = [.preferredContentSize]
-        panel.contentViewController = hosting
+        let sheet = HostConfirmationSheetView(confirmation: confirmation, requester: requester,
+                                             width: width, maximumHeight: height, embedded: false, respond: respond)
+        let controller = NSViewController()
+        controller.view = HostConfirmationPanelContentView(sheet: sheet)
+        panel.contentViewController = controller
         panel.titleVisibility = .hidden
         panel.titlebarAppearsTransparent = true
         panel.isOpaque = false
@@ -483,6 +483,26 @@ final class ConfirmationNSPanel: HostPanel {
 
     override var canBecomeKey: Bool { true }
     override func cancelOperation(_ sender: Any?) { onCancel?() }
+
+    override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        handlesDeclineKey(event) || super.performKeyEquivalent(with: event)
+    }
+
+    override func sendEvent(_ event: NSEvent) {
+        if event.type == .keyDown, handlesDeclineKey(event) { return }
+        super.sendEvent(event)
+    }
+
+    private func handlesDeclineKey(_ event: NSEvent) -> Bool {
+        guard event.modifierFlags.intersection([.command, .option, .control, .shift]).isEmpty else { return false }
+        switch event.charactersIgnoringModifiers {
+        case "\u{1B}", "\r", "\u{03}": // Escape, Return, keypad Enter
+            if !event.isARepeat { cancelOperation(nil) }
+            return true
+        default:
+            return false
+        }
+    }
 }
 
 /// Who asked for a Host Confirmation, as the Host names it.
@@ -519,7 +539,7 @@ struct HostConfirmationOverlay: View {
 /// default: Return and Escape decline, only a click confirms
 /// (`PluginAPI/reference/host-operations.md`). Red only when the operation
 /// cannot be undone.
-private struct HostConfirmationContent: View {
+struct HostConfirmationContent: View {
     let confirmation: HostConfirmation
     var requester: HostConfirmationRequester?
     let contentWidth: CGFloat

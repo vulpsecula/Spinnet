@@ -195,6 +195,11 @@ final class HostLabel: NSView, HostEnvironmentReading {
 
     fileprivate func measure(width: CGFloat) -> NSSize { textLayout(width: width).size }
 
+    /// The size the text takes when it may be at most `width` wide, wrapping
+    /// as the line limit allows; its natural size when `width` is not
+    /// positive. For layouts that size a label before giving it a frame.
+    func size(forWidth width: CGFloat) -> NSSize { measure(width: width > 0 ? width : .infinity) }
+
     fileprivate func drawText(in bounds: NSRect) {
         guard let context = NSGraphicsContext.current?.cgContext else { return }
         let layout = textLayout(width: bounds.width)

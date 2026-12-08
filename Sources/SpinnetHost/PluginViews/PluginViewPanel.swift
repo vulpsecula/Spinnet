@@ -128,10 +128,9 @@ final class PluginViewNSPanel: HostPanel {
 
     private func showConfirmation(_ request: Confirmation) {
         let id = request.id
-        let overlay = NSHostingView(rootView: HostConfirmationOverlay(confirmation: request.content, requester: request.requester) { [weak self] answer in
+        let overlay = HostConfirmationOverlayView(confirmation: request.content, requester: request.requester) { [weak self] answer in
             self?.finishConfirmation(id, answer: answer)
-        })
-        if #available(macOS 13.3, *) { overlay.safeAreaRegions = [] }
+        }
         overlay.setAccessibilityElement(true)
         overlay.setAccessibilityRole(.group)
         overlay.setAccessibilityLabel(request.content.localizedTitle)
