@@ -44,13 +44,13 @@ final class SettingsShellBehaviorTests: XCTestCase {
         func hostedPage() throws -> NSView {
             root.layoutSubtreeIfNeeded()
             let hosted = try XCTUnwrap(stage.subviews.last)
-            XCTAssertTrue(hosted is NSHostingViewProtocol)
             XCTAssertEqual(hosted.frame, stage.bounds)
             XCTAssertFalse(hosted.hasAmbiguousLayout)
             return hosted
         }
 
         let editor = try hostedPage()
+        XCTAssertTrue(editor is NSHostingViewProtocol)
         XCTAssertNotNil(findRadialMenu(in: editor))
         controller.select(page: .appearance)
         XCTAssertTrue(try hostedPage() === editor)

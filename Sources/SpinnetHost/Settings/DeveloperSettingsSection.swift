@@ -20,8 +20,8 @@ struct DeveloperSettingsSection: View {
     @ObservedObject var tools: DeveloperTools
     /// Official Builds only: lets acceptance reach the end of the Trial.
     @ObservedObject var activation: ActivationModel
-    @State private var diagnostics: DeveloperDiagnostics?
-    @State private var notice: String?
+    @State var diagnostics: DeveloperDiagnostics?
+    @State var notice: String?
 
     var body: some View {
             VStack(alignment: .leading, spacing: 24) {

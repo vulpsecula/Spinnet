@@ -15,8 +15,16 @@ struct InterfaceLanguageRow: View {
         return names
     }
 
-    private static var quitNote: String {
+    static var quitNote: String {
         localized("Quit and open Spinnet again to use the new language.")
+    }
+
+    static func selectedTitle(_ choice: InterfaceLanguage) -> String {
+        // System names the language it resolves to.
+        guard choice == .system else { return choice.title }
+        let resolved = Bundle.main.preferredLocalizations.first?.hasPrefix("zh") == true
+            ? InterfaceLanguage.simplifiedChinese : .english
+        return localized("System (\(resolved.title))")
     }
 
     var body: some View {
@@ -25,13 +33,7 @@ struct InterfaceLanguageRow: View {
                             detail: localized("Spinnet's own text. Plugins show their text as they provide it.")) {
                 SettingsCapsulePicker(label: localized("Language"), selection: $language.choice,
                                       options: InterfaceLanguage.allCases, title: \.title,
-                                      selectedTitle: { choice in
-                                          // System names the language it resolves to.
-                                          guard choice == .system else { return choice.title }
-                                          let resolved = Bundle.main.preferredLocalizations.first?.hasPrefix("zh") == true
-                                              ? InterfaceLanguage.simplifiedChinese : .english
-                                          return localized("System (\(resolved.title))")
-                                      })
+                                      selectedTitle: Self.selectedTitle)
             }
             if language.offersRelaunch {
                 HStack(spacing: 12) {

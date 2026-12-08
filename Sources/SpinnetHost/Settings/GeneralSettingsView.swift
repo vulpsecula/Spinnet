@@ -40,7 +40,7 @@ struct GeneralSettingsView: View {
                                     detail: localized("Clear ended Tasks from the Status Item after this time. History is also limited to make room for new Host Activities.")) {
                         SettingsCapsulePicker(label: localized("Remove Ended Tasks"), selection: $model.endedTaskRetention,
                                               options: [.immediately, .oneHour, .oneDay, .sevenDays, .never],
-                                              title: Self.retentionTitle)
+                                              title: retentionTitle)
                     }
                 }
                 section(localized("Language and help")) {
@@ -77,16 +77,6 @@ struct GeneralSettingsView: View {
             .frame(maxWidth: .infinity)
         } }
         .onAppear { launchAtLogin.refreshAsynchronously() }
-    }
-
-    private static func retentionTitle(_ value: EndedTaskRetention) -> String {
-        switch value {
-        case .immediately: return localized("Immediately")
-        case .oneHour: return localized("After 1 hour")
-        case .oneDay: return localized("After 1 day")
-        case .sevenDays: return localized("After 7 days")
-        case .never: return localized("Never")
-        }
     }
 
     private func section<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
@@ -132,7 +122,7 @@ struct GeneralSettingsView: View {
 
 /// The menu bar as the Show Status Item row draws it: the Status Item on a
 /// highlight beside the system's own items, gone while it is hidden.
-private struct MenuBarPreview: View {
+struct MenuBarPreview: View {
     let showsStatusItem: Bool
 
     var body: some View {
@@ -165,10 +155,10 @@ private struct MenuBarPreview: View {
         .accessibilityLabel(localized("The menu bar with the Status Item"))
     }
 
-    private static let clock = "Mon 9:41" // Not localized: a sample clock
+    static let clock = "Mon 9:41" // Not localized: a sample clock
 
     /// The Status Item's own template image, as StatusItemController loads it.
-    private static let statusItemImage: NSImage? = {
+    static let statusItemImage: NSImage? = {
         let url = Bundle.main.url(forResource: "StatusItemTemplate", withExtension: "pdf") // Not localized: a resource name
             ?? Bundle.module.url(forResource: "StatusItemTemplate", withExtension: "pdf") // Not localized: a resource name
         return url.flatMap(NSImage.init(contentsOf:))
@@ -178,7 +168,7 @@ private struct MenuBarPreview: View {
 /// Spinnet's master switch, first on General: the App icon and Spinnet's
 /// name over Inactive | Active, centred on the stage. Off, the icon greys
 /// and the name quietens.
-private struct SpinnetMasterSwitch: View {
+struct SpinnetMasterSwitch: View {
     @ObservedObject var trigger: MenuTriggerModel
     @Environment(\.hostTextScale) private var scale
 
@@ -331,9 +321,6 @@ private struct LightSweep: ViewModifier, Animatable {
 extension GeneralSettingsView {
     /// General on the AppKit Settings stage.
     @MainActor static func makeSettingsPage(model: SettingsWindowModel, openURL: @escaping (URL) -> Bool) -> NSView {
-        makeSettingsPageHost(appearance: model.appearance, soft: true, page: .general) {
-            GeneralSettingsView(model: model, launchAtLogin: model.launchAtLogin, pluginUpdates: model.pluginUpdates,
-                                interfaceLanguage: model.interfaceLanguage)
-        }
+        GeneralSettingsPageView(model: model)
     }
 }
