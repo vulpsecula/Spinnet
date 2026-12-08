@@ -171,7 +171,7 @@ final class SettingsShellBehaviorTests: XCTestCase {
         controller.model.isOpenMenuPanelOpen = true
         root.layoutSubtreeIfNeeded()
         let layer = try XCTUnwrap(root.subviews.compactMap { $0 as? SettingsOpenMenuPanelLayer }.first)
-        let panel = try XCTUnwrap(descendants(of: layer).first { $0 is NSHostingViewProtocol })
+        let panel = try XCTUnwrap(descendants(of: layer).first { $0 is OpenMenuPanelView })
         XCTAssertTrue(window.makeFirstResponder(panel))
         window.sendEvent(try keyEvent("\u{1B}", code: 53, in: window))
         XCTAssertFalse(controller.model.isOpenMenuPanelOpen)

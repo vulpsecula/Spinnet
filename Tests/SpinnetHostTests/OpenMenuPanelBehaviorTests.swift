@@ -1,0 +1,319 @@
+import AppKit
+import Carbon
+import XCTest
+@testable import SpinnetHost
+
+@MainActor
+final class OpenMenuPanelBehaviorTests: XCTestCase {
+    func testHoverAndClickRedirectTheColumnSpringFromItsCurrentWidth() throws {
+        let fixture = OpenMenuFixture()
+        let panel = fixture.panel()
+        let window = mount(panel)
+        defer { window.close() }
+        let mouse = panel.columns[0]
+        let keyboard = panel.columns[1]
+        let trackpad = panel.columns[2]
+        XCTAssertEqual(mouse.frame.width, OpenMenuPanel.openWidth)
+
+        let entered = try XCTUnwrap(NSEvent.enterExitEvent(with: .mouseEntered, location: .zero, modifierFlags: [],
+                                                           timestamp: 0, windowNumber: window.windowNumber, context: nil,
+                                                           eventNumber: 0, trackingNumber: 0, userData: nil))
+        keyboard.mouseEntered(with: entered)
+        XCTAssertEqual(panel.open, .keyboard)
+        XCTAssertEqual(keyboard.frame.width, OpenMenuPanel.closedWidth)
+        wait(0.08)
+        panel.layoutSubtreeIfNeeded()
+        let intermediate = keyboard.frame.width
+        XCTAssertGreaterThan(intermediate, OpenMenuPanel.closedWidth)
+        XCTAssertLessThan(intermediate, OpenMenuPanel.openWidth)
+
+        trackpad.mouseDown(with: try click(window))
+        panel.layoutSubtreeIfNeeded()
+        XCTAssertEqual(panel.open, .trackpad)
+        XCTAssertEqual(keyboard.frame.width, intermediate, accuracy: 1)
+        wait(0.85)
+        panel.layoutSubtreeIfNeeded()
+        XCTAssertEqual(trackpad.frame.width, OpenMenuPanel.openWidth)
+        XCTAssertEqual(keyboard.frame.width, OpenMenuPanel.closedWidth)
+        XCTAssertTrue(allViews(in: panel).allSatisfy { !$0.hasAmbiguousLayout })
+    }
+
+    func testLeavingReturningDraggingAndDetaching() {
+        var closes = 0
+        var pressed = 0
+        let fixture = OpenMenuFixture()
+        let panel = fixture.panel(onPointerLeft: { closes += 1 }, pressedMouseButtons: { pressed })
+        let window = mount(panel)
+        defer { window.close() }
+
+        panel.pointerMoved(inside: true)
+        panel.pointerMoved(inside: false)
+        XCTAssertEqual(closes, 0)
+        wait(OpenMenuPanel.leaveDelay + 0.05)
+        XCTAssertEqual(closes, 1)
+
+        panel.pointerMoved(inside: false)
+        panel.pointerMoved(inside: true)
+        wait(OpenMenuPanel.leaveDelay + 0.05)
+        XCTAssertEqual(closes, 1)
+
+        pressed = 1
+        panel.pointerMoved(inside: false)
+        wait(OpenMenuPanel.leaveDelay + 0.1)
+        XCTAssertEqual(closes, 1)
+        pressed = 0
+        wait(0.3)
+        XCTAssertEqual(closes, 2)
+
+        panel.pointerMoved(inside: false)
+        panel.removeFromSuperview()
+        wait(OpenMenuPanel.leaveDelay + 0.05)
+        XCTAssertEqual(closes, 2)
+    }
+
+    func testEscapeAndEnableActions() throws {
+        var exits = 0
+        var enables = 0
+        let fixture = OpenMenuFixture()
+        let panel = fixture.panel(onEnable: { enables += 1 }, onExit: { exits += 1 })
+        let window = mount(panel)
+        defer { window.close() }
+        XCTAssertTrue(panel.performKeyEquivalent(with: try key(kVK_Escape, "\u{1b}", window: window)))
+        XCTAssertEqual(exits, 1)
+        let button = try XCTUnwrap(allViews(in: panel).compactMap { $0 as? PanelPillButton }.first)
+        button.performClick(nil)
+        XCTAssertEqual(enables, 1)
+    }
+
+    func testEscapeClosesTheNativePanelInSettings() throws {
+        _ = NSApplication.shared
+        let domain = "SpinnetHostTests.OpenMenu.Escape.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: domain))
+        defer { defaults.removePersistentDomain(forName: domain) }
+        let controller = SettingsWindowController(editor: try makeEditor(), defaults: defaults)
+        defer { controller.close() }
+        controller.model.privacy.dismissPermissionGuide()
+        controller.present()
+        let window = try XCTUnwrap(controller.window)
+        let root = try XCTUnwrap(window.contentView)
+        controller.model.isOpenMenuPanelOpen = true
+        root.layoutSubtreeIfNeeded()
+
+        let panel = try XCTUnwrap(allViews(in: root).compactMap { $0 as? OpenMenuPanelView }.first)
+        XCTAssertTrue(window.makeFirstResponder(panel))
+        window.sendEvent(try key(kVK_Escape, "\u{1b}", window: window))
+        XCTAssertFalse(controller.model.isOpenMenuPanelOpen)
+    }
+
+    func testTriggerControlsAndCaptureSession() throws {
+        var captureStates: [Bool] = []
+        var session: MouseButtonCaptureSession?
+        let fixture = OpenMenuFixture()
+        let panel = fixture.panel(onMouseCaptureChanged: { isRecording, active in
+            captureStates.append(isRecording)
+            session = active
+        })
+        let window = mount(panel)
+        defer { window.close() }
+
+        let mouseViews = allViews(in: panel.columns[0])
+        let recorder = try XCTUnwrap(mouseViews.compactMap { $0 as? MouseButtonCaptureView }.first)
+        recorder.mouseDown(with: try click(window))
+        XCTAssertEqual(captureStates, [true])
+        session?.capture(4)
+        XCTAssertEqual(captureStates, [true, false])
+        XCTAssertEqual(fixture.trigger.mouseButton, 4)
+        let mouseSwitch = try XCTUnwrap(mouseViews.compactMap { $0 as? NSSwitch }.first)
+        flip(mouseSwitch)
+        XCTAssertEqual(fixture.trigger.mouseClickDragEnabled, mouseSwitch.state == .on)
+        let mouseSlider = try XCTUnwrap(mouseViews.compactMap { $0 as? HostCapsuleSlider }.first)
+        let initialMouseDelay = fixture.trigger.mouseOpeningDelay
+        XCTAssertTrue(mouseSlider.accessibilityPerformIncrement())
+        XCTAssertEqual(fixture.trigger.mouseOpeningDelay, initialMouseDelay + MenuOpeningDelayRow.step, accuracy: 0.0001)
+
+        panel.columns[2].mouseDown(with: try click(window))
+        let trackpadViews = allViews(in: panel.columns[2])
+        let trackpadSwitch = try XCTUnwrap(trackpadViews.compactMap { $0 as? NSSwitch }.first)
+        let trackpadSlider = try XCTUnwrap(trackpadViews.compactMap { $0 as? HostCapsuleSlider }.first)
+        XCTAssertFalse(trackpadSwitch.isEnabled)
+        XCTAssertFalse(trackpadSlider.accessibilityPerformIncrement())
+        let fingers = try XCTUnwrap(trackpadViews.compactMap { $0 as? CapsuleSegmentedControl }.first)
+        let segments = fingers.subviews.compactMap { $0 as? NSButton }
+        XCTAssertEqual(segments.count, TrackpadTrigger.allCases.count)
+        for (segment, trigger) in zip(segments.dropFirst(), TrackpadTrigger.allCases.dropFirst()) {
+            segment.performClick(nil)
+            XCTAssertEqual(fixture.trigger.trackpadTrigger, trigger)
+        }
+        panel.layoutSubtreeIfNeeded()
+        wait(0.02)
+        XCTAssertTrue(trackpadSwitch.isEnabled)
+        flip(trackpadSwitch)
+        XCTAssertEqual(fixture.trigger.trackpadClickDragEnabled, trackpadSwitch.state == .on)
+        let initialTrackpadDelay = fixture.trigger.trackpadOpeningDelay
+        XCTAssertTrue(trackpadSlider.accessibilityPerformIncrement())
+        XCTAssertEqual(fixture.trigger.trackpadOpeningDelay, initialTrackpadDelay + MenuOpeningDelayRow.step, accuracy: 0.0001)
+
+        panel.columns[0].mouseDown(with: try click(window))
+        recorder.mouseDown(with: try click(window))
+        panel.removeFromSuperview()
+        XCTAssertEqual(captureStates, [true, false, true, false])
+        XCTAssertFalse(recorder.isRecording)
+    }
+
+    func testKeyboardTakesFocusAndKeepsIncompleteShortcutUntilItCanBeSaved() throws {
+        let fixture = OpenMenuFixture()
+        let panel = fixture.panel()
+        let window = mount(panel)
+        defer { window.close() }
+        let row = try XCTUnwrap(allViews(in: panel).compactMap { $0 as? OpenMenuShortcutRowView }.first)
+        let field = row.shortcut
+        XCTAssertFalse(field.wantsKeyboard)
+        XCTAssertFalse(accessibilityDump(of: panel).contains("Keyboard shortcut"))
+
+        panel.columns[1].mouseDown(with: try click(window))
+        wait(0.08)
+        XCTAssertTrue(field.wantsKeyboard)
+        XCTAssertTrue(window.firstResponder === field)
+        XCTAssertTrue(field.isRecording)
+        XCTAssertTrue(accessibilityDump(of: panel).contains("Keyboard shortcut"))
+
+        field.keyDown(with: try key(kVK_ANSI_K, "k", window: window))
+        wait(0.02)
+        XCTAssertNil(fixture.trigger.keyboardShortcut)
+        XCTAssertEqual(field.keyLabel, "K")
+        let modifier = try XCTUnwrap(field.accessibilityCustomActions()?.first)
+        XCTAssertTrue(modifier.handler?() == true)
+        XCTAssertEqual(fixture.trigger.keyboardShortcut?.modifiers, UInt32(controlKey))
+        XCTAssertEqual(fixture.trigger.keyboardShortcut?.keyCode, UInt32(kVK_ANSI_K))
+
+        field.flagsChanged(with: try key(kVK_Option, "", window: window, flags: .option, type: .flagsChanged))
+        wait(0.02)
+        XCTAssertEqual(field.modifiers, UInt32(optionKey))
+        field.flagsChanged(with: try key(kVK_Option, "", window: window, type: .flagsChanged))
+        XCTAssertEqual(fixture.trigger.keyboardShortcut?.modifiers, UInt32(optionKey))
+        field.keyDown(with: try key(kVK_ANSI_J, "j", window: window, flags: .shift))
+        XCTAssertEqual(fixture.trigger.keyboardShortcut?.modifiers, UInt32(shiftKey))
+        XCTAssertEqual(fixture.trigger.keyboardShortcut?.keyCode, UInt32(kVK_ANSI_J))
+
+        wait(0.02)
+        row.clear.performClick(nil)
+        wait(0.02)
+        XCTAssertNil(fixture.trigger.keyboardShortcut)
+        XCTAssertNil(field.keyLabel)
+        XCTAssertEqual(field.modifiers, 0)
+        XCTAssertFalse(row.clear.isEnabled)
+
+        panel.columns[0].mouseDown(with: try click(window))
+        XCTAssertFalse(field.wantsKeyboard)
+        XCTAssertFalse(field.isRecording)
+        XCTAssertFalse(accessibilityDump(of: panel).contains("Keyboard shortcut"))
+    }
+
+    func testIntrinsicSizeChangesForHoldSliderAndConflictWarnings() throws {
+        let fixture = OpenMenuFixture(conflicts: true)
+        let panel = fixture.panel(initiallyOpen: .keyboard)
+        let shell = SettingsOpenMenuPanelLayer(content: panel, onOutsideClick: {})
+        let window = mount(shell, size: NSSize(width: 900, height: 700))
+        defer { window.close() }
+        shell.open(motion: nil)
+        let hold = try XCTUnwrap(allViews(in: panel).compactMap { $0 as? OpenMenuKeyboardHoldRowView }.first)
+        let originalHeight = panel.intrinsicContentSize.height
+        XCTAssertEqual(panel.frame.height, originalHeight)
+        hold.none.performClick(nil)
+        wait(0.02)
+        shell.layoutSubtreeIfNeeded()
+        let delayHeight = panel.intrinsicContentSize.height
+        XCTAssertGreaterThan(delayHeight, originalHeight)
+        XCTAssertEqual(panel.frame.height, delayHeight)
+        XCTAssertTrue(hold.delay.slider.accessibilityPerformIncrement())
+        XCTAssertEqual(fixture.trigger.keyboardOpeningDelay, MenuOpeningDelayRow.step, accuracy: 0.0001)
+
+        fixture.trigger.mouseOpeningDelay = 0.2
+        wait(0.02)
+        shell.layoutSubtreeIfNeeded()
+        XCTAssertGreaterThan(panel.intrinsicContentSize.height, delayHeight)
+        XCTAssertEqual(panel.frame.height, panel.intrinsicContentSize.height)
+        fixture.trigger.mouseOpeningDelay = 0
+        wait(0.02)
+        shell.layoutSubtreeIfNeeded()
+        XCTAssertEqual(panel.intrinsicContentSize.height, delayHeight)
+        XCTAssertEqual(panel.frame.height, delayHeight)
+    }
+
+    func testDrawingUpdatesOnlyInAnOpenColumnInAVisibleWindowWithoutReduceMotion() throws {
+        let key = HostStyle.reduceMotionDefaultsKey
+        let previous = UserDefaults.standard.object(forKey: key)
+        defer {
+            UserDefaults.standard.set(previous, forKey: key)
+            NotificationCenter.default.post(name: HostStyle.reduceMotionDidChange, object: nil)
+        }
+        UserDefaults.standard.set(false, forKey: key)
+        try XCTSkipIf(HostStyle.reduceMotion, "The system has Reduce Motion enabled")
+        let fixture = OpenMenuFixture()
+        let panel = fixture.panel()
+        let window = mount(panel)
+        defer { window.close() }
+        let mouse = panel.columns[0].drawing
+        let keyboard = panel.columns[1].drawing
+
+        XCTAssertFalse(mouse.isAnimating)
+        window.orderFront(nil)
+        window.displayIfNeeded()
+        wait(0.1)
+        XCTAssertTrue(mouse.isAnimating, "Window visible: \(window.isVisible), has screen: \(window.screen != nil)")
+        XCTAssertFalse(keyboard.isAnimating)
+        panel.columns[1].mouseDown(with: try click(window))
+        XCTAssertFalse(mouse.isAnimating)
+        XCTAssertTrue(keyboard.isAnimating)
+
+        UserDefaults.standard.set(true, forKey: key)
+        NotificationCenter.default.post(name: HostStyle.reduceMotionDidChange, object: nil)
+        XCTAssertFalse(keyboard.isAnimating)
+        UserDefaults.standard.set(false, forKey: key)
+        NotificationCenter.default.post(name: HostStyle.reduceMotionDidChange, object: nil)
+        XCTAssertTrue(keyboard.isAnimating)
+
+        window.orderOut(nil)
+        wait(0.08)
+        XCTAssertFalse(keyboard.isAnimating)
+        panel.removeFromSuperview()
+        XCTAssertFalse(keyboard.isAnimating)
+    }
+
+    private func mount(_ panel: OpenMenuPanelView) -> NSWindow {
+        mount(panel, size: panel.intrinsicContentSize)
+    }
+
+    private func mount(_ view: NSView, size: NSSize) -> NSWindow {
+        _ = NSApplication.shared
+        let frame = NSRect(origin: .zero, size: size)
+        let window = NSWindow(contentRect: frame, styleMask: [.titled], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        view.frame = frame
+        window.contentView?.addSubview(view)
+        view.layoutSubtreeIfNeeded()
+        return window
+    }
+
+    private func allViews(in root: NSView) -> [NSView] { [root] + root.subviews.flatMap(allViews) }
+
+    private func flip(_ toggle: NSSwitch) {
+        toggle.state = toggle.state == .on ? .off : .on
+        _ = toggle.sendAction(toggle.action, to: toggle.target)
+    }
+
+    private func click(_ window: NSWindow) throws -> NSEvent {
+        try XCTUnwrap(NSEvent.mouseEvent(with: .leftMouseDown, location: .zero, modifierFlags: [], timestamp: 0,
+                                         windowNumber: window.windowNumber, context: nil, eventNumber: 0,
+                                         clickCount: 1, pressure: 1))
+    }
+
+    private func key(_ code: Int, _ text: String, window: NSWindow, flags: NSEvent.ModifierFlags = [],
+                     type: NSEvent.EventType = .keyDown) throws -> NSEvent {
+        try XCTUnwrap(NSEvent.keyEvent(with: type, location: .zero, modifierFlags: flags, timestamp: 0,
+                                        windowNumber: window.windowNumber, context: nil, characters: text,
+                                        charactersIgnoringModifiers: text, isARepeat: false, keyCode: UInt16(code)))
+    }
+
+    private func wait(_ seconds: TimeInterval) { RunLoop.main.run(until: Date().addingTimeInterval(seconds)) }
+}

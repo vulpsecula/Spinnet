@@ -22,18 +22,13 @@ struct MouseButtonRecorder: NSViewRepresentable {
 
     func makeNSView(context: Context) -> MouseButtonCaptureView {
         let view = MouseButtonCaptureView()
-        view.isCompact = compact
-        view.buttonNumber = buttonNumber
-        view.onChange = { buttonNumber = $0 }
-        view.onRecordingChanged = onRecordingChanged
+        updateNSView(view, context: context)
         return view
     }
 
-    func updateNSView(_ nsView: MouseButtonCaptureView, context: Context) {
-        nsView.isCompact = compact
-        nsView.buttonNumber = buttonNumber
-        nsView.onChange = { buttonNumber = $0 }
-        nsView.onRecordingChanged = onRecordingChanged
+    func updateNSView(_ view: MouseButtonCaptureView, context: Context) {
+        view.configure(buttonNumber: buttonNumber, compact: compact, onChange: { buttonNumber = $0 },
+                       onRecordingChanged: onRecordingChanged)
     }
 
     static func dismantleNSView(_ nsView: MouseButtonCaptureView, coordinator: ()) {
@@ -54,6 +49,19 @@ final class MouseButtonCaptureView: NSView {
     private(set) var isRecording = false
     var isCompact = false {
         didSet { invalidateIntrinsicContentSize(); needsDisplay = true }
+    }
+
+    func configure(buttonNumber: Int, compact: Bool, onChange: @escaping (Int) -> Void,
+                   onRecordingChanged: @escaping (Bool, MouseButtonCaptureSession) -> Void) {
+        isCompact = compact
+        self.buttonNumber = buttonNumber
+        self.onChange = onChange
+        self.onRecordingChanged = onRecordingChanged
+    }
+
+    override func viewWillMove(toWindow newWindow: NSWindow?) {
+        if newWindow == nil { stopRecording() }
+        super.viewWillMove(toWindow: newWindow)
     }
 
     override var acceptsFirstResponder: Bool { true }

@@ -679,18 +679,26 @@ struct ShortcutField: NSViewRepresentable {
     }
 
     func updateNSView(_ view: ShortcutCaptureView, context: Context) {
-        view.modifiers = modifiers
-        view.keyLabel = keyLabel
-        view.onToggle = onToggle
-        view.onModifiers = onModifiers
-        view.onLiveModifiers = onLiveModifiers
-        view.onRecordingChanged = onRecordingChanged
-        view.onKey = onKey
-        view.wantsKeyboard = isActive
+        view.configure(modifiers: modifiers, keyLabel: keyLabel, isActive: isActive,
+                       onToggle: onToggle, onModifiers: onModifiers, onLiveModifiers: onLiveModifiers,
+                       onRecordingChanged: onRecordingChanged, onKey: onKey)
     }
 }
 
 final class ShortcutCaptureView: ShortcutPartCaptureView {
+    func configure(modifiers: UInt32, keyLabel: String?, isActive: Bool, onToggle: @escaping (UInt32) -> Void,
+                   onModifiers: @escaping (UInt32) -> Void, onLiveModifiers: @escaping (UInt32?) -> Void,
+                   onRecordingChanged: @escaping (Bool) -> Void, onKey: @escaping (UInt16, String, UInt32) -> Void) {
+        self.modifiers = modifiers
+        self.keyLabel = keyLabel
+        self.onToggle = onToggle
+        self.onModifiers = onModifiers
+        self.onLiveModifiers = onLiveModifiers
+        self.onRecordingChanged = onRecordingChanged
+        self.onKey = onKey
+        wantsKeyboard = isActive
+    }
+
     static let keys: [(symbol: String, name: String, carbon: UInt32)] = [
         ("⌃", localized("Control"), UInt32(controlKey)), ("⌥", localized("Option"), UInt32(optionKey)),
         ("⇧", localized("Shift"), UInt32(shiftKey)), ("⌘", localized("Command"), UInt32(cmdKey))
