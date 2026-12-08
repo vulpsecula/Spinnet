@@ -34,7 +34,9 @@ struct PageTextField: NSViewRepresentable {
 
     func makeCoordinator() -> Coordinator { Coordinator(model: model, id: field.id) }
 
-    func makeNSView(context: Context) -> PageNSTextField {
+    func makeNSView(context: Context) -> PageNSTextField { makeView(coordinator: context.coordinator) }
+
+    func makeView(coordinator: Coordinator) -> PageNSTextField {
         let view = PageNSTextField(string: model.text(of: field.id))
         view.component = field.id
         view.model = model
@@ -46,10 +48,10 @@ struct PageTextField: NSViewRepresentable {
         view.cell?.wraps = false
         view.lineBreakMode = .byClipping
         view.font = .systemFont(ofSize: NSFont.systemFontSize)
-        view.delegate = context.coordinator
+        view.delegate = coordinator
         view.setContentHuggingPriority(.defaultLow, for: .horizontal)
         view.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-        context.coordinator.revision = revision
+        coordinator.revision = revision
         model.register(view)
         let id = field.id
         model.registerCaret(of: id) { [weak view] in
@@ -61,11 +63,15 @@ struct PageTextField: NSViewRepresentable {
     }
 
     func updateNSView(_ view: PageNSTextField, context: Context) {
+        updateView(view, coordinator: context.coordinator)
+    }
+
+    func updateView(_ view: PageNSTextField, coordinator: Coordinator) {
         view.placeholderString = field.placeholder
         view.setAccessibilityLabel(field.title)
         view.setAccessibilityHelp(field.status)
-        guard context.coordinator.revision != revision else { return }
-        context.coordinator.revision = revision
+        guard coordinator.revision != revision else { return }
+        coordinator.revision = revision
         // A composition is never replaced; the memory already kept the text.
         if let editor = view.currentEditor() as? NSTextView, editor.hasMarkedText() { return }
         let text = model.text(of: field.id)
@@ -134,6 +140,31 @@ final class PageNSTextField: NSTextField, PluginPageFocusTarget {
     var component = ""
     weak var model: PluginPageModel?
 
+    var usesPageAccessibility = false
+    var pageTitleElement: NSTextField?
+    var pageHelp: String?
+
+    @available(macOS, deprecated: 10.10)
+    override func accessibilityAttributeValue(_ attribute: NSAccessibility.Attribute) -> Any? {
+        if usesPageAccessibility {
+            switch attribute {
+            case .role: return NSAccessibility.Role.textField.rawValue
+            case .children: return []
+            case .description, .title: return nil
+            case .help: return pageHelp
+            case .value: return stringValue
+            default: break
+            }
+        }
+        return super.accessibilityAttributeValue(attribute)
+    }
+
+    override func accessibilityFrame() -> NSRect {
+        guard usesPageAccessibility, let window else { return super.accessibilityFrame() }
+        return window.convertToScreen(convert(bounds.insetBy(dx: 2, dy: 0), to: nil))
+    }
+
+
     override func becomeFirstResponder() -> Bool {
         guard super.becomeFirstResponder() else { return false }
         model?.didFocus(component)
@@ -161,7 +192,9 @@ struct PageChoiceField: NSViewRepresentable {
     let field: PluginPageChoiceField
     let value: String
 
-    func makeNSView(context: Context) -> PagePopUpButton {
+    func makeNSView(context: Context) -> PagePopUpButton { makeView() }
+
+    func makeView() -> PagePopUpButton {
         let view = PagePopUpButton(frame: .zero, pullsDown: false)
         view.component = field.id
         view.model = model
@@ -173,7 +206,9 @@ struct PageChoiceField: NSViewRepresentable {
         return view
     }
 
-    func updateNSView(_ view: PagePopUpButton, context: Context) {
+    func updateNSView(_ view: PagePopUpButton, context: Context) { updateView(view) }
+
+    func updateView(_ view: PagePopUpButton) {
         let titles = field.choices.map(\.title)
         if view.itemTitles != titles {
             view.removeAllItems()
@@ -191,6 +226,29 @@ final class PagePopUpButton: NSPopUpButton, PluginPageFocusTarget {
     var component = ""
     var values: [String] = []
     weak var model: PluginPageModel?
+
+    var usesPageAccessibility = false
+    var pageTitleElement: NSTextField?
+
+    @available(macOS, deprecated: 10.10)
+    override func accessibilityAttributeValue(_ attribute: NSAccessibility.Attribute) -> Any? {
+        if usesPageAccessibility {
+            switch attribute {
+            case .role: return NSAccessibility.Role.popUpButton.rawValue
+            case .children: return []
+            case .description, .title: return nil
+            case .value: return titleOfSelectedItem
+            default: break
+            }
+        }
+        return super.accessibilityAttributeValue(attribute)
+    }
+
+    override func accessibilityFrame() -> NSRect {
+        guard usesPageAccessibility, let window else { return super.accessibilityFrame() }
+        return window.convertToScreen(convert(bounds, to: nil))
+    }
+
 
     override var acceptsFirstResponder: Bool { true }
     override var canBecomeKeyView: Bool { true }
@@ -239,19 +297,21 @@ struct PageMultilineTextField: NSViewRepresentable {
 
     func makeCoordinator() -> Coordinator { Coordinator(model: model, id: field.id) }
 
-    func makeNSView(context: Context) -> NSScrollView {
+    func makeNSView(context: Context) -> NSScrollView { makeView(coordinator: context.coordinator) }
+
+    func makeView(coordinator: Coordinator) -> NSScrollView {
         let textView = PageNSTextView()
         textView.component = field.id
         textView.model = model
         let text = model.text(of: field.id)
         let scrollView = FocusMovingTextView.makeScrollView(text: text, placeholder: field.placeholder ?? "",
-                                                            delegate: context.coordinator, textView: textView)
+                                                            delegate: coordinator, textView: textView)
         let caret = model.caret(of: field.id) ?? .end(of: text)
         let length = text.utf16.count
         let location = min(caret.location, length)
         textView.setSelectedRange(NSRange(location: location, length: min(caret.length, length - location)))
-        context.coordinator.revision = revision
-        context.coordinator.observeScrolling(of: scrollView)
+        coordinator.revision = revision
+        coordinator.observeScrolling(of: scrollView)
         model.register(textView)
         let id = field.id
         model.registerCaret(of: id) { [weak textView] in
@@ -277,13 +337,17 @@ struct PageMultilineTextField: NSViewRepresentable {
     }
 
     func updateNSView(_ scrollView: NSScrollView, context: Context) {
+        updateView(scrollView, coordinator: context.coordinator)
+    }
+
+    func updateView(_ scrollView: NSScrollView, coordinator: Coordinator) {
         guard let textView = scrollView.documentView as? PageNSTextView else { return }
         let placeholder = field.placeholder ?? ""
         if textView.placeholder != placeholder { textView.placeholder = placeholder }
         textView.setAccessibilityLabel(field.title)
         textView.setAccessibilityHelp(field.status)
-        guard context.coordinator.revision != revision else { return }
-        context.coordinator.revision = revision
+        guard coordinator.revision != revision else { return }
+        coordinator.revision = revision
         // A composition is never replaced; the memory already kept the text.
         guard !textView.hasMarkedText() else { return }
         let text = model.text(of: field.id)
@@ -383,7 +447,9 @@ struct PageToggleField: NSViewRepresentable {
     let field: PluginPageToggleField
     let isOn: Bool
 
-    func makeNSView(context: Context) -> PageCheckbox {
+    func makeNSView(context: Context) -> PageCheckbox { makeView() }
+
+    func makeView() -> PageCheckbox {
         let view = PageCheckbox()
         view.setButtonType(.switch)
         view.component = field.id
@@ -395,7 +461,9 @@ struct PageToggleField: NSViewRepresentable {
         return view
     }
 
-    func updateNSView(_ view: PageCheckbox, context: Context) {
+    func updateNSView(_ view: PageCheckbox, context: Context) { updateView(view) }
+
+    func updateView(_ view: PageCheckbox) {
         if view.title != field.title { view.title = field.title }
         let state: NSControl.StateValue = isOn ? .on : .off
         if view.state != state { view.state = state }
@@ -405,6 +473,28 @@ struct PageToggleField: NSViewRepresentable {
 final class PageCheckbox: NSButton, PluginPageFocusTarget {
     var component = ""
     weak var model: PluginPageModel?
+
+    var usesPageAccessibility = false
+
+    @available(macOS, deprecated: 10.10)
+    override func accessibilityAttributeValue(_ attribute: NSAccessibility.Attribute) -> Any? {
+        if usesPageAccessibility {
+            switch attribute {
+            case .role: return NSAccessibility.Role.checkBox.rawValue
+            case .children: return []
+            case .description, .title: return title
+            case .value: return state.rawValue
+            default: break
+            }
+        }
+        return super.accessibilityAttributeValue(attribute)
+    }
+
+    override func accessibilityFrame() -> NSRect {
+        guard usesPageAccessibility, let window else { return super.accessibilityFrame() }
+        return window.convertToScreen(convert(bounds, to: nil))
+    }
+
 
     override var acceptsFirstResponder: Bool { true }
     override var canBecomeKeyView: Bool { true }

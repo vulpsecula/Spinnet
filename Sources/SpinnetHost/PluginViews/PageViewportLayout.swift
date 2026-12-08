@@ -44,7 +44,7 @@ extension EnvironmentValues {
     }
 }
 
-private struct ViewportChoice {
+struct ViewportChoice {
     let profile: PluginPageDensityProfile
     let columns: Int
     let spacing: Double
@@ -74,7 +74,7 @@ private struct ViewportChoice {
 /// Fill equal card rows while retaining their measured readable minimum.
 /// A contradictory declaration overflows through the enclosing ScrollView;
 /// required text is never clipped or silently reduced below Plugin styling.
-private struct PageViewportLayout: Layout {
+struct PageViewportLayout: Layout {
     let columns: Int
     let spacing: Double
     let minimumCardHeight: Double

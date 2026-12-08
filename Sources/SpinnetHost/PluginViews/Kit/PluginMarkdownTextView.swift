@@ -6,7 +6,8 @@ extension PluginViewMarkdown {
     /// monospaced system font, and links (the link attribute), on `font`
     /// in `color`. It draws as SwiftUI's Text does with the
     /// inlinePresentationIntent that PluginViewMarkdownText sets.
-    static func attributedString(_ runs: [Inline], font: NSFont, color: NSColor) -> NSAttributedString {
+    static func attributedString(_ runs: [Inline], font: NSFont, color: NSColor,
+                                 emphasisFont: NSFont? = nil) -> NSAttributedString {
         let result = NSMutableAttributedString()
         for run in runs {
             let text: String
@@ -19,7 +20,13 @@ extension PluginViewMarkdown {
                 (text, style, link) = (value, traits, url)
             }
             var runFont = style.contains(.code) ? NSFont.monospacedSystemFont(ofSize: font.pointSize, weight: .regular) : font
-            if style.contains(.bold) { runFont = NSFontManager.shared.convert(runFont, toHaveTrait: .boldFontMask) }
+            if style.contains(.bold) {
+                if let emphasisFont, !style.contains(.code) {
+                    runFont = emphasisFont
+                } else {
+                    runFont = NSFontManager.shared.convert(runFont, toHaveTrait: .boldFontMask)
+                }
+            }
             if style.contains(.italic) { runFont = NSFontManager.shared.convert(runFont, toHaveTrait: .italicFontMask) }
 
             var attributes: [NSAttributedString.Key: Any] = [.font: runFont, .foregroundColor: color]
@@ -56,6 +63,25 @@ private enum PluginOpenURLKey: HostEnvironmentKey {
 ///   They scroll sideways when wider than the view, and are read to
 ///   VoiceOver by their code.
 final class PluginMarkdownTextView: HostView {
+    struct TextStyle: Equatable {
+        var font: HostTextStyle
+        var color: NSColor
+        var emphasisWeight: NSFont.Weight?
+    }
+
+    var textStyle: TextStyle? {
+        didSet {
+            guard oldValue != textStyle else { return }
+            for block in column.arrangedSubviews {
+                if let paragraph = block as? MarkdownParagraph {
+                    paragraph.textStyle = textStyle
+                } else if let code = block as? MarkdownCodeBlock {
+                    code.textColor = textStyle?.color ?? .labelColor
+                }
+            }
+        }
+    }
+
     var blocks: [PluginViewMarkdown.Block] { didSet { if oldValue != blocks { rebuild() } } }
     private let column = NSStackView()
 
@@ -85,9 +111,9 @@ final class PluginMarkdownTextView: HostView {
             let view: NSView
             switch block {
             case .paragraph(let runs):
-                view = MarkdownParagraph(runs)
+                view = MarkdownParagraph(runs, textStyle: textStyle)
             case .code(let code):
-                view = MarkdownCodeBlock(code)
+                view = MarkdownCodeBlock(code, textColor: textStyle?.color ?? .labelColor)
             }
             column.addArrangedSubview(view)
             view.trailingAnchor.constraint(equalTo: column.trailingAnchor).isActive = true
@@ -102,10 +128,19 @@ private final class MarkdownParagraph: HostView, NSGestureRecognizerDelegate {
     private let textLayout = NSLayoutManager()
     private let textContainer = NSTextContainer()
     private var links: [MarkdownLink] = []
+    private let paragraphAccessibility = NSAccessibilityElement()
+    private var usesParagraphAccessibility = false
     private var textScale: CGFloat?
+    var textStyle: PluginMarkdownTextView.TextStyle? {
+        didSet {
+            textScale = nil
+            hostEnvironmentDidChange()
+        }
+    }
 
-    init(_ runs: [PluginViewMarkdown.Inline]) {
+    init(_ runs: [PluginViewMarkdown.Inline], textStyle: PluginMarkdownTextView.TextStyle?) {
         self.runs = runs
+        self.textStyle = textStyle
         super.init()
         setAccessibilityElement(false)
         label.isSelectable = true
@@ -134,23 +169,49 @@ private final class MarkdownParagraph: HostView, NSGestureRecognizerDelegate {
         let scale = hostEnvironment.textScale
         guard textScale != scale else { return }
         textScale = scale
-        let font = HostStyle.TextStyle.body.nsFont(scale: scale)
-        let text = PluginViewMarkdown.attributedString(runs, font: font, color: .labelColor)
+        let style = textStyle?.font ?? HostStyle.TextStyle.body
+        let emphasis = textStyle?.emphasisWeight.map { weight in
+            var emphasis = style
+            emphasis.weight = weight
+            return emphasis.nsFont(scale: scale)
+        }
+        let text = PluginViewMarkdown.attributedString(runs, font: style.nsFont(scale: scale),
+                                                       color: textStyle?.color ?? .labelColor, emphasisFont: emphasis)
         storage.setAttributedString(text)
         let display = NSMutableAttributedString(attributedString: text)
         // Link activation goes through the Host's View Action, including
         // while AppKit's field editor owns the selection.
         display.removeAttribute(.link, range: NSRange(location: 0, length: display.length))
         label.attributedText = display
+        usesParagraphAccessibility = textStyle != nil && text.string.contains(where: \.isNewline)
+        label.accessibilityKind = usesParagraphAccessibility ? .hidden : .text
+        paragraphAccessibility.setAccessibilityRole(.staticText)
+        paragraphAccessibility.setAccessibilityValue(text.string)
+        paragraphAccessibility.setAccessibilityParent(self)
         links.removeAll()
         text.enumerateAttribute(.link, in: NSRange(location: 0, length: text.length)) { value, range, _ in
             guard let url = value as? URL else { return }
             let link = MarkdownLink(url: url, range: range, paragraph: self)
             link.setAccessibilityLabel((text.string as NSString).substring(with: range))
-            link.setAccessibilityParent(label)
+            link.setAccessibilityParent(usesParagraphAccessibility ? paragraphAccessibility : label)
             links.append(link)
         }
-        label.setAccessibilityChildren(links)
+        if usesParagraphAccessibility {
+            paragraphAccessibility.setAccessibilityChildren(links)
+        } else {
+            label.setAccessibilityChildren(links)
+        }
+    }
+
+    override func accessibilityChildren() -> [Any]? {
+        guard usesParagraphAccessibility, bounds.width > 0 else { return super.accessibilityChildren() }
+        prepareTextLayout()
+        // The text's drawing frame preserves advances at line breaks. The
+        // accessibility frame covers the used text, excluding those advances.
+        var frame = label.accessibilityFrame()
+        frame.size.width = pixelRounded(textLayout.usedRect(for: textContainer).width, .up)
+        paragraphAccessibility.setAccessibilityFrame(frame)
+        return [paragraphAccessibility]
     }
 
     func gestureRecognizer(_ gestureRecognizer: NSGestureRecognizer, shouldAttemptToRecognizeWith event: NSEvent) -> Bool {
@@ -167,9 +228,7 @@ private final class MarkdownParagraph: HostView, NSGestureRecognizerDelegate {
 
     fileprivate func rects(for range: NSRange) -> [NSRect] {
         guard bounds.width > 0 else { return [] }
-        if textContainer.containerSize.width != bounds.width {
-            textContainer.containerSize = NSSize(width: bounds.width, height: CGFloat(Float.greatestFiniteMagnitude))
-        }
+        prepareTextLayout()
         let glyphs = textLayout.glyphRange(forCharacterRange: range, actualCharacterRange: nil)
         var rects: [NSRect] = []
         textLayout.enumerateEnclosingRects(forGlyphRange: glyphs, withinSelectedGlyphRange: NSRange(location: NSNotFound, length: 0),
@@ -177,6 +236,13 @@ private final class MarkdownParagraph: HostView, NSGestureRecognizerDelegate {
             rects.append(rect)
         }
         return rects
+    }
+
+    private func prepareTextLayout() {
+        if textContainer.containerSize.width != bounds.width {
+            textContainer.containerSize = NSSize(width: bounds.width, height: CGFloat(Float.greatestFiniteMagnitude))
+        }
+        textLayout.ensureLayout(for: textContainer)
     }
 
     fileprivate func open(_ url: URL) {
@@ -222,8 +288,13 @@ private final class MarkdownCodeBlock: HostView {
     private let label: HostLabel
     private let inset: CGFloat = 8
 
-    init(_ code: String) {
-        label = HostLabel(code, style: HostTextStyle(size: 12, design: .monospaced))
+    var textColor: NSColor {
+        get { label.textColor }
+        set { label.textColor = newValue }
+    }
+
+    init(_ code: String, textColor: NSColor) {
+        label = HostLabel(code, style: HostTextStyle(size: 12, design: .monospaced), color: textColor)
         super.init()
         label.isSelectable = true
         setAccessibilityElement(false)

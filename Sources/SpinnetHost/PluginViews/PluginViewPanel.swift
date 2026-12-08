@@ -5,7 +5,7 @@ import SwiftUI
 
 /// What the panel asks of its SwiftUI content: to leave the window's size
 /// alone, and to run under the transparent title bar.
-private protocol HostingSizing {
+protocol HostingSizing {
     func stopSizingWindow()
 }
 
@@ -283,8 +283,7 @@ final class PluginViewPanelWindow: NSObject, PluginViewWindow, NSWindowDelegate 
     /// The window of a page (the current interface).
     convenience init(pageModel: PluginPageModel) {
         let fill = PluginPanelFill()
-        self.init(content: NSHostingController(rootView: PluginPanelRoot(fill: fill,
-                                                                         content: PluginPageContent(model: pageModel))),
+        self.init(content: PluginPageViewController(model: pageModel, fill: fill),
                   fill: fill, title: pageModel.title)
         self.pageModel = pageModel
     }

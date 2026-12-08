@@ -1,0 +1,142 @@
+import AppKit
+import SpinnetCore
+import SpinnetTestSupport
+import SwiftUI
+import XCTest
+@testable import SpinnetHost
+
+@MainActor
+final class PluginPageImageAndActivityTests: XCTestCase {
+    func testImagesLoadedAndFailed() throws {
+        let harness = try PageHarness()
+        let picture = try makePicture()
+        for fit in ["fit", "fill"] {
+            let json = try JSONDecoder().decode(JSONValue.self, from: Data("""
+            {"id":"image","title":"Image","content":[{"kind":"image","id":"artwork",
+              "label":"Artwork","width":96,"height":80,"fit":"\(fit)",
+              "source":{"url":"https://example.com/image.png"},"style":{"corner_radius":6}}]}
+            """.utf8))
+            try harness.open(json)
+            let current = try XCTUnwrap(harness.windows.pageModel(for: PageHarness.pluginID))
+            guard case .image(let image)? = current.page.component("artwork") else { return XCTFail("Missing image") }
+            try compareImage(image, model: current, state: .loaded(picture), name: fit)
+            if fit == "fit" { try compareImage(image, model: current, state: .failed("Image unavailable"), name: "failed") }
+        }
+    }
+
+    func testLoadingImageMasksOnlyTheSpinner() throws {
+        let harness = try PageHarness()
+        try harness.open(readAnswer("spotify-track"))
+        let model = try XCTUnwrap(harness.windows.pageModel(for: PageHarness.pluginID))
+        guard case .image(let image)? = model.page.component("artwork") else { return XCTFail("Missing image") }
+        let size = NSSize(width: CGFloat(image.width), height: CGFloat(image.height))
+        let original = NSHostingView(rootView: PageImageView(model: model, image: image, state: .loading))
+        original.frame.size = size
+        original.layoutSubtreeIfNeeded()
+        let originalSpinner = try XCTUnwrap(descendants(original).compactMap { $0 as? NSProgressIndicator }.first)
+        let mask = originalSpinner.frame.size
+        XCTAssertGreaterThan(mask.width, 0)
+        try twin("page-image/loading") {
+            let native = PageImageComponentView()
+            native.update(image, state: .loading, retry: {})
+            native.frame.size = size
+            native.layoutSubtreeIfNeeded()
+            let spinner = self.descendants(native).compactMap { $0 as? NSProgressIndicator }.first
+            XCTAssertEqual(spinner?.frame.size, mask)
+            if let spinner {
+                XCTAssertEqual(spinner.frame.midX, size.width / 2)
+                XCTAssertEqual(spinner.frame.midY, size.height / 2)
+            }
+            let cover = HostView()
+            cover.layer?.backgroundColor = NSColor.black.cgColor
+            cover.frame = NSRect(x: (size.width - mask.width) / 2, y: (size.height - mask.height) / 2,
+                                width: mask.width, height: mask.height)
+            native.addSubview(cover)
+            return native
+        } swiftUI: {
+            PageImageView(model: model, image: image, state: .loading)
+                .overlay(Color.black.frame(width: mask.width, height: mask.height).accessibilityHidden(true))
+        }
+    }
+
+    func testRetryButtonRequestsTheImageAgain() throws {
+        var loads = 0
+        let images = PluginPageImages(load: { _, _, _ in
+            loads += 1
+            throw CocoaError(.fileReadCorruptFile)
+        }, background: { $0() }, executor: { $0() })
+        let harness = try PageHarness(images: images)
+        try harness.open(readAnswer("spotify-track"))
+        let model = try XCTUnwrap(harness.windows.pageModel(for: PageHarness.pluginID))
+        let page = PluginPageView(model: model, fill: PluginPanelFill())
+        let image = try XCTUnwrap(descendants(page).compactMap { $0 as? PageImageComponentView }.first)
+        let button = try XCTUnwrap(descendants(image).compactMap { $0 as? NSButton }.first)
+        XCTAssertFalse(button.isHidden)
+        XCTAssertEqual(loads, 1)
+        button.performClick(nil)
+        XCTAssertEqual(loads, 2)
+    }
+
+    func testEmptyAndPopulatedActivityList() throws {
+        let registry = HostActivities()
+        let harness = try PageHarness(activities: registry)
+        try harness.open(readAnswer("activity-list"))
+        let model = try XCTUnwrap(harness.windows.pageModel(for: PageHarness.pluginID))
+        guard case .activityList(let declaration)? = model.page.component("held") else { return XCTFail("Missing list") }
+        try compareActivities(model.activityList, declaration: declaration, name: "empty")
+        var stops = 0
+        try registry.register(owner: PageHarness.pluginID, pluginName: "Timer", kind: "keep_awake",
+                              status: "12s remaining", id: "first") { stops += 1 }
+        try registry.register(owner: PageHarness.pluginID, pluginName: "Task", kind: "native_lane",
+                              status: "Running", id: "second") { XCTFail("A non-stoppable activity was stopped") }
+        model.setActivityListVisible(true)
+        try compareActivities(model.activityList, declaration: declaration, name: "two")
+        let list = PluginPageActivityListComponentView(model: model.activityList)
+        list.update(declaration)
+        let buttons = descendants(list).compactMap { $0 as? NSButton }
+        XCTAssertEqual(buttons.map(\.isEnabled), [true, false])
+        buttons.first?.performClick(nil)
+        XCTAssertEqual(stops, 1)
+        XCTAssertEqual(model.activityList.rows.map(\.id), ["second"])
+    }
+
+    private func compareImage(_ image: PluginPageImage, model: PluginPageModel, state: PageImageState, name: String) throws {
+        try twin("page-image/\(name)") {
+            let native = PageImageComponentView()
+            native.update(image, state: state, retry: {})
+            return native
+        } swiftUI: {
+            PageImageView(model: model, image: image, state: state)
+        }
+    }
+
+    private func compareActivities(_ model: HostActivityListModel, declaration: PluginPageActivityList, name: String) throws {
+        try twin("page-activities/\(name)", width: 320) {
+            let native = PluginPageActivityListComponentView(model: model)
+            native.update(declaration)
+            return native
+        } swiftUI: {
+            PluginPageActivityListView(model: model, declaration: declaration)
+        }
+    }
+
+    private func readAnswer(_ name: String) throws -> JSONValue {
+        let path = TestRepository.root.appendingPathComponent("PluginAPI/fixtures/pages/answers/\(name).json")
+        let value = try JSONDecoder().decode(JSONValue.self, from: Data(contentsOf: path))
+        guard case .object(let answer) = value else { throw CocoaError(.fileReadCorruptFile) }
+        return try XCTUnwrap(answer["page"])
+    }
+
+    private func makePicture() throws -> CGImage {
+        let context = try XCTUnwrap(CGContext(data: nil, width: 40, height: 20, bitsPerComponent: 8,
+                                             bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
+                                             bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        context.setFillColor(NSColor.systemBlue.cgColor)
+        context.fill(CGRect(x: 0, y: 0, width: 40, height: 20))
+        context.setFillColor(NSColor.systemOrange.cgColor)
+        context.fill(CGRect(x: 11, y: 3, width: 18, height: 14))
+        return try XCTUnwrap(context.makeImage())
+    }
+
+    private func descendants(_ view: NSView) -> [NSView] { [view] + view.subviews.flatMap(descendants) }
+}

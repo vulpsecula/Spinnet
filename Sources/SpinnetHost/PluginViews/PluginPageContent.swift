@@ -258,7 +258,7 @@ struct PageComponentView: View {
 
 /// A text field, one-line or multi-line, in the Host's box, with the
 /// Plugin's status under what is typed, tinted by its accent.
-private struct PageFieldBox<Field: View>: View {
+struct PageFieldBox<Field: View>: View {
     @ObservedObject var model: PluginPageModel
     let id: String
     let status: String?
