@@ -61,7 +61,7 @@ final class MenuSizeSliderView: NSView {
             onEditingChanged?(true)
         }
 
-        private func endEditing() {
+        func endEditing() {
             guard isEditing else { return }
             isEditing = false
             onEditingChanged?(false)
@@ -69,12 +69,9 @@ final class MenuSizeSliderView: NSView {
 
         override func mouseDown(with event: NSEvent) {
             beginEditing()
+            // NSSlider tracks through the release inside mouseDown.
+            defer { endEditing() }
             super.mouseDown(with: event)
-        }
-
-        override func mouseUp(with event: NSEvent) {
-            super.mouseUp(with: event)
-            endEditing()
         }
 
         override func keyDown(with event: NSEvent) {
@@ -256,6 +253,8 @@ final class MenuSizeSliderView: NSView {
     }
 
     var nativeSlider: NSSlider { slider }
+
+    func endTracking() { slider.endEditing() }
 
     var activeSnapPoint: MenuAppearanceConfiguration.Size? {
         sizes.first {

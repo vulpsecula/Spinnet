@@ -226,7 +226,7 @@ struct AppearanceSettingsView: View {
     }
 }
 
-private struct MenuSizeControl: View {
+struct MenuSizeControl: View {
     @Binding var menuSize: String
     let beginAdjustment: () -> Void
     let endAdjustment: () -> Void

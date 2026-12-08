@@ -269,24 +269,7 @@ struct SettingsEditorMode: View {
                 .id(menuEditor.refreshToken)
                 .onAppear { privacy.refreshSystemPermissionStatus(includingBackgroundOperations: false) }
             case .appearance:
-                AppearanceSettingsView(
-                    alternateActionMode: $trigger.alternateActionMode,
-                    theme: $appearance.theme,
-                    menuSize: $appearance.menuSize,
-                    menuItemNames: $appearance.menuItemNames,
-                    font: $appearance.font,
-                    fontWeight: $appearance.fontWeight,
-                    fontSize: $appearance.fontSize,
-                    textScale: $appearance.textScale,
-                    reducesMotion: $appearance.reducesMotion,
-                    beginMenuSizeAdjustment: appearance.beginMenuSizeAdjustment,
-                    endMenuSizeAdjustment: appearance.endMenuSizeAdjustment,
-                    canUndo: appearance.canUndo,
-                    canRedo: appearance.canRedo,
-                    undo: appearance.undo,
-                    redo: appearance.redo,
-                    reset: appearance.reset
-                )
+                AppearanceSettingsPanelRepresentable(appearance: appearance, trigger: trigger)
             default:
                 EmptyView()
             }
@@ -408,5 +391,21 @@ private struct MenuEditorModeRepresentable: NSViewRepresentable {
         view.onEditorSlotRemove = onSlotRemove
         view.onSlotDragPhase = onSlotDragPhase
         view.presetPreview = presetPreview
+    }
+}
+
+private struct AppearanceSettingsPanelRepresentable: NSViewRepresentable {
+    let appearance: MenuAppearanceModel
+    let trigger: MenuTriggerModel
+    @Environment(\.hostTextScale) private var textScale
+
+    func makeNSView(context: Context) -> AppearanceSettingsPanelView {
+        AppearanceSettingsPanelView(appearance: appearance, trigger: trigger)
+    }
+
+    func updateNSView(_ panel: AppearanceSettingsPanelView, context: Context) {
+        if panel.hostEnvironment.textScale != textScale {
+            panel.updateHostEnvironment { $0.textScale = textScale }
+        }
     }
 }
