@@ -130,6 +130,9 @@ final class ClipboardHistoryStatusLabel: HostView {
     private let icon = ClipboardHistoryDecorativeImage()
     private let label: HostLabel
     private let textOffset: CGFloat
+    /// The text's offset on this display's pixel grid: SwiftUI keeps a
+    /// half-point offset at 2x and rounds it at 1x.
+    private var textX: CGFloat { pixelRounded(textOffset) }
 
     var text: String {
         get { label.text }
@@ -162,11 +165,11 @@ final class ClipboardHistoryStatusLabel: HostView {
 
     override var intrinsicContentSize: NSSize {
         let size = label.intrinsicContentSize
-        return NSSize(width: size.width + textOffset, height: size.height)
+        return NSSize(width: size.width + textX, height: size.height)
     }
 
     func height(at width: CGFloat) -> CGFloat {
-        label.size(forWidth: width - textOffset).height
+        label.size(forWidth: width - textX).height
     }
 
     override func layout() {
@@ -180,7 +183,8 @@ final class ClipboardHistoryStatusLabel: HostView {
         } else {
             icon.frame = NSRect(x: 0, y: 0, width: textOffset - 8, height: line)
         }
-        label.frame = NSRect(x: textOffset, y: 0, width: max(0, bounds.width - textOffset), height: bounds.height)
+        let x = textX
+        label.frame = NSRect(x: x, y: 0, width: max(0, bounds.width - x), height: bounds.height)
     }
 
     @available(macOS, deprecated: 10.10)

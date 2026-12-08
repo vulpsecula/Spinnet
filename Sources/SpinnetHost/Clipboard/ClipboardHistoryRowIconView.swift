@@ -70,7 +70,9 @@ final class ClipboardHistoryRowIconView: HostView {
         let pixels = window?.backingScaleFactor ?? 1
         func edge(_ value: CGFloat, outward: FloatingPointRoundingRule) -> CGFloat {
             let scaled = value * pixels
-            let tie = abs(scaled - scaled.rounded(.down) - 0.5) < 0.001
+            // At 2x SwiftUI sends a half-pixel edge outward; at 1x it rounds
+            // as everywhere else.
+            let tie = pixels > 1 && abs(scaled - scaled.rounded(.down) - 0.5) < 0.001
             return scaled.rounded(tie ? outward : .toNearestOrAwayFromZero) / pixels
         }
         let minX = edge((bounds.width - width) / 2, outward: .down)

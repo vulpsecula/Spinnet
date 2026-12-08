@@ -17,7 +17,6 @@ final class ClipboardHistoryFooterView: HostView {
         super.init()
         summary.truncationMode = .middle
         delete.hasDestructiveAction = true
-        delete.bezelStyle = .flexiblePush
         dot.wantsLayer = true
         dot.layer?.cornerRadius = 3.5
         dot.setAccessibilityElement(false)
@@ -26,18 +25,37 @@ final class ClipboardHistoryFooterView: HostView {
 
     required init?(coder: NSCoder) { fatalError("Not supported") }
 
+    override func viewDidChangeBackingProperties() {
+        super.viewDidChangeBackingProperties()
+        sizeDelete()
+        invalidateIntrinsicContentSize()
+        superview?.needsLayout = true
+    }
+
+    /// SwiftUI's footer is 36.5 points tall with the buttons, 29 without;
+    /// on a 1x display it rounds to 36 but keeps centring its row 18.25
+    /// points up from the bottom.
+    private var nominalHeight: CGFloat { delete.isHidden ? 29 : 36.5 }
+
     override var intrinsicContentSize: NSSize {
-        NSSize(width: NSView.noIntrinsicMetric, height: delete.isHidden ? 29 : 36.5)
+        NSSize(width: NSView.noIntrinsicMetric, height: pixelRounded(nominalHeight, .down))
+    }
+
+    /// SwiftUI's small bordered button grows to 20.5 points around its
+    /// Label's icon, rounded down to the pixel grid. Only the flexible bezel
+    /// draws at that height; at 1x the button is the regular 20 points.
+    private func sizeDelete() {
+        delete.preferredSize = nil
+        let height = pixelRounded(20.5, .down)
+        delete.bezelStyle = height > 20 ? .flexiblePush : .rounded
+        delete.preferredSize = NSSize(width: delete.intrinsicContentSize.width, height: height)
     }
 
     func update(state: ClipboardHistorySnapshot.State, summary: String, selectionCount: Int, busy: Bool) {
         self.state = state
         self.summary.text = summary
         delete.title = selectionCount == 1 ? localized("Delete") : localized("Delete \(selectionCount)")
-        delete.preferredSize = nil
-        // SwiftUI's small bordered button grows to 20.5 points around its
-        // Label's icon.
-        delete.preferredSize = NSSize(width: delete.intrinsicContentSize.width, height: 20.5)
+        sizeDelete()
         delete.accessibleName = delete.title
         delete.isHidden = selectionCount == 0
         delete.isEnabled = !busy
@@ -58,7 +76,7 @@ final class ClipboardHistoryFooterView: HostView {
 
     override func layout() {
         super.layout()
-        let center = bounds.height / 2
+        let center = bounds.height - nominalHeight / 2
         Controls.place(dot, x: 16, centerY: center, size: NSSize(width: 7, height: 7))
         let end = Controls.placeTrailing([delete, paste].filter { !$0.isHidden }, edge: bounds.width - 16, centerY: center, spacing: 10)
         Controls.place(summary, x: 33, centerY: center,
