@@ -28,6 +28,21 @@ enum ClipboardHistoryControls {
             .withSymbolConfiguration(.init(pointSize: size, weight: .regular))
     }
 
+    /// The symbol inside clear margins, to place it in an image-leading
+    /// button where SwiftUI's Label puts it: further from the title, and
+    /// higher.
+    static func symbol(_ name: String, size: CGFloat, margins: NSEdgeInsets) -> NSImage? {
+        guard let symbol = symbol(name, size: size) else { return nil }
+        let image = NSImage(size: NSSize(width: margins.left + symbol.size.width + margins.right,
+                                         height: margins.top + symbol.size.height + margins.bottom),
+                            flipped: true) { _ in
+            symbol.draw(in: NSRect(origin: NSPoint(x: margins.left, y: margins.top), size: symbol.size))
+            return true
+        }
+        image.isTemplate = true
+        return image
+    }
+
     static func smallProgress() -> NSView {
         let view = ClipboardHistoryProgressView()
         view.setAccessibilityElement(true)

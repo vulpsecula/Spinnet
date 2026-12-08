@@ -62,7 +62,6 @@ final class ClipboardHistoryListView: HostView, NSOutlineViewDataSource, NSOutli
         table.onKey = { [weak self] event in self?.handleKey(event) ?? false }
         table.onMenu = { [weak self] row in self?.menu(for: row) }
 
-        scroll.scrollerStyle = .overlay
         scroll.borderType = .noBorder
         scroll.contentInsets = NSEdgeInsets()
         scroll.automaticallyAdjustsContentInsets = true

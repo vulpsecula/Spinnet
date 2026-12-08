@@ -183,7 +183,7 @@ final class ClipboardHistoryStatusLabel: HostView {
 
 private final class ClipboardHistoryLoadingView: HostView {
     private let spinner = ClipboardHistoryControls.spinner(small: false)
-    private let title = ClipboardHistoryControls.label(localized("Loading Clipboard History…"), color: .labelColor)
+    private let title = ClipboardHistoryControls.label(localized("Loading Clipboard History…"), color: .secondaryLabelColor)
 
     override init() {
         super.init()

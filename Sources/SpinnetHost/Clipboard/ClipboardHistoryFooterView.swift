@@ -6,7 +6,7 @@ final class ClipboardHistoryFooterView: HostView {
     private let dot = NSView()
     private let summary = Controls.label(style: Controls.caption)
     private var state: ClipboardHistorySnapshot.State = .collecting
-    private lazy var delete = ClipboardHistoryButton(localized("Delete"), small: true, image: Controls.symbol("trash", size: 10)) {
+    private lazy var delete = ClipboardHistoryButton(localized("Delete"), small: true, image: Controls.symbol("trash", size: 11, margins: NSEdgeInsets(top: 0, left: 0, bottom: 1, right: 5.5))) {
         [weak self] in self?.onDelete()
     }
     private lazy var paste = ClipboardHistoryButton(localized("Paste"), small: true) { [weak self] in self?.onPaste() }
@@ -17,6 +17,7 @@ final class ClipboardHistoryFooterView: HostView {
         super.init()
         summary.truncationMode = .middle
         delete.hasDestructiveAction = true
+        delete.bezelStyle = .flexiblePush
         dot.wantsLayer = true
         dot.layer?.cornerRadius = 3.5
         dot.setAccessibilityElement(false)
@@ -26,7 +27,7 @@ final class ClipboardHistoryFooterView: HostView {
     required init?(coder: NSCoder) { fatalError("Not supported") }
 
     override var intrinsicContentSize: NSSize {
-        NSSize(width: NSView.noIntrinsicMetric, height: delete.isHidden ? 29 : 36)
+        NSSize(width: NSView.noIntrinsicMetric, height: delete.isHidden ? 29 : 36.5)
     }
 
     func update(state: ClipboardHistorySnapshot.State, summary: String, selectionCount: Int, busy: Bool) {
@@ -34,8 +35,9 @@ final class ClipboardHistoryFooterView: HostView {
         self.summary.text = summary
         delete.title = selectionCount == 1 ? localized("Delete") : localized("Delete \(selectionCount)")
         delete.preferredSize = nil
-        let size = delete.intrinsicContentSize
-        delete.preferredSize = NSSize(width: size.width + 7, height: size.height)
+        // SwiftUI's small bordered button grows to 20.5 points around its
+        // Label's icon.
+        delete.preferredSize = NSSize(width: delete.intrinsicContentSize.width, height: 20.5)
         delete.accessibleName = delete.title
         delete.isHidden = selectionCount == 0
         delete.isEnabled = !busy

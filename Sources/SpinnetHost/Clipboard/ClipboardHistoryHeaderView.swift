@@ -65,7 +65,9 @@ final class ClipboardHistoryHeaderView: HostView, NSTextFieldDelegate {
         let menu = NSMenu()
         menu.autoenablesItems = false
         let label = NSMenuItem(title: PhosphorIcon.dotsThreeCircle.glyph, action: nil, keyEquivalent: "")
-        label.image = PhosphorIcon.dotsThreeCircle.image(size: 17)
+        // SwiftUI draws the Menu's glyph as text in the opaque text colour,
+        // rather than tinting a template image with the label colour.
+        label.image = PhosphorIcon.dotsThreeCircle.image(size: 17, color: .textColor)
         menu.items = [label, clearItem, menuItem(localized("Ignored Applications…"), action: #selector(ignoredApplications)),
                       .separator(), menuItem(localized("Plugin Settings…"), action: #selector(pluginSettings)),
                       menuItem(localized("Privacy Settings…"), action: #selector(privacy))]
