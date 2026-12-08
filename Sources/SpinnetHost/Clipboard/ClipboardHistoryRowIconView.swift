@@ -61,15 +61,23 @@ final class ClipboardHistoryRowIconView: HostView {
         icon.frame = bounds
         previewFrame.frame = bounds
         guard let image = thumbnail.image, image.size.width > 0, image.size.height > 0 else { return }
-        // Fit both axes together, then align the edges to backing pixels.
-        // NSImageView's proportional mode rounds the size before centring.
-        let scale = min(bounds.width / image.size.width, bounds.height / image.size.height)
-        let width = image.size.width * scale
-        let height = image.size.height * scale
-        let frame = NSRect(x: (bounds.width - width) / 2, y: (bounds.height - height) / 2, width: width, height: height)
-        thumbnail.frame = previewFrame.backingAlignedRect(frame, options: [
-            .alignMinXNearest, .alignMinYNearest, .alignMaxXNearest, .alignMaxYNearest
-        ])
+        // Fit both axes together, then round each edge to the nearest pixel,
+        // a half-pixel tie outwards, as SwiftUI does. NSImageView's
+        // proportional mode rounds the size before centring.
+        let fit = min(bounds.width / image.size.width, bounds.height / image.size.height)
+        let width = image.size.width * fit
+        let height = image.size.height * fit
+        let pixels = window?.backingScaleFactor ?? 1
+        func edge(_ value: CGFloat, outward: FloatingPointRoundingRule) -> CGFloat {
+            let scaled = value * pixels
+            let tie = abs(scaled - scaled.rounded(.down) - 0.5) < 0.001
+            return scaled.rounded(tie ? outward : .toNearestOrAwayFromZero) / pixels
+        }
+        let minX = edge((bounds.width - width) / 2, outward: .down)
+        let minY = edge((bounds.height - height) / 2, outward: .down)
+        let maxX = edge((bounds.width + width) / 2, outward: .up)
+        let maxY = edge((bounds.height + height) / 2, outward: .up)
+        thumbnail.frame = NSRect(x: minX, y: minY, width: maxX - minX, height: maxY - minY)
     }
 
     override func updateLayerColors() {

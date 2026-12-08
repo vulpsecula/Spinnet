@@ -143,7 +143,11 @@ final class ClipboardHistoryStatusLabel: HostView {
 
     init(symbol: String, color: NSColor = .secondaryLabelColor) {
         label = ClipboardHistoryControls.label(style: ClipboardHistoryControls.callout, color: color, lines: nil)
-        textOffset = symbol == "pause.circle" ? 21 : 22
+        textOffset = switch symbol {
+        case "pause.circle": 21
+        case "exclamationmark.triangle": 21.5
+        default: 22
+        }
         super.init()
         icon.image = ClipboardHistoryControls.symbol(symbol, size: 12)
         icon.contentTintColor = color
@@ -167,7 +171,15 @@ final class ClipboardHistoryStatusLabel: HostView {
 
     override func layout() {
         super.layout()
-        icon.frame = NSRect(x: 0, y: 0, width: textOffset - 8, height: label.intrinsicContentSize.height)
+        let line = label.intrinsicContentSize.height
+        let size = icon.image?.size ?? .zero
+        if size.width > textOffset - 8 {
+            // An icon wider than its slot keeps its size, as SwiftUI's Label
+            // draws it, rather than shrinking to fit.
+            icon.frame = NSRect(x: -1, y: pixelRounded((line - size.height) / 2), width: size.width, height: size.height)
+        } else {
+            icon.frame = NSRect(x: 0, y: 0, width: textOffset - 8, height: line)
+        }
         label.frame = NSRect(x: textOffset, y: 0, width: max(0, bounds.width - textOffset), height: bounds.height)
     }
 
