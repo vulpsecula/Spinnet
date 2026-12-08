@@ -31,6 +31,8 @@ final class HostLabel: NSView, HostEnvironmentReading {
     var tracking: CGFloat = 0 { didSet { updateText() } }
     /// With a one-line limit, shrink to this factor before truncating.
     var minimumScaleFactor: CGFloat = 1 { didSet { updateText() } }
+    /// Point-size increments used when fitting a line that can shrink.
+    var fontSizingIncrement: CGFloat = 0.5 { didSet { updateText() } }
     /// Runs without a font or colour inherit the Host style and textColor.
     /// When set, its string also supplies the accessibility text.
     var attributedText: NSAttributedString? { didSet { updateText() } }
@@ -302,12 +304,14 @@ final class HostLabel: NSView, HostEnvironmentReading {
         var line = CTLineCreateWithAttributedString(rendered)
         if lineLimit == 1 && minimumScaleFactor < 1 && measureLine(line) > width {
             let baseSize = style.size * fontScale
-            let minimumSize = baseSize * max(0.01, minimumScaleFactor)
+            let step = fontSizingIncrement
+            let minimum = baseSize * max(0.01, minimumScaleFactor)
+            let minimumSize = step == 0.5 ? minimum : min(baseSize, ceil(minimum / step) * step)
             // Resize the font rather than the glyph outlines. System font
             // spacing can change with point size, so measure each new line.
-            var size = min(baseSize, floor(2 * baseSize * width / measureLine(line)) / 2 + 0.5)
+            var size = min(baseSize, floor(baseSize * width / measureLine(line) / step) * step + step)
             repeat {
-                size = max(minimumSize, min(baseSize - 0.5, size - 0.5))
+                size = max(minimumSize, min(baseSize - step, size - step))
                 rendered = resize(text, by: size / baseSize)
                 line = CTLineCreateWithAttributedString(rendered)
             } while measureLine(line) > width && size > minimumSize

@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 import SpinnetCore
 
@@ -231,5 +232,13 @@ private enum PluginUpdateHistoryRow {
         if let failure = record.failure { parts.append(failure) }
         if record.leftNewAccessUndecided { parts.append(localized("Review new access in Plugin Settings")) }
         return parts.joined(separator: " · ")
+    }
+}
+
+extension PluginUpdateReviewSheet {
+    @MainActor static func makeSettingsSheet(confirmation: PluginUpdatesModel.Confirmation, onDecline: @escaping () -> Void,
+                                             onUpdate: @escaping () -> Void) -> NSViewController {
+        NSHostingController(rootView: PluginUpdateReviewSheet(confirmation: confirmation, onDecline: onDecline,
+                                                              onUpdate: onUpdate))
     }
 }

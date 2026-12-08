@@ -8,6 +8,7 @@ import QuartzCore
 /// Pressed: 0.96 scale (none under Reduce Motion), with HostMotion.raise.
 final class GlassAccentPillButton: NSButton, HostEnvironmentReading {
     var actionHandler: () -> Void
+    var spokenLabel: String? { didSet { setAccessibilityLabel(spokenLabel) } }
     private let content: SettingsPillContent
 
     init(title: String, action: @escaping () -> Void) {
@@ -49,12 +50,14 @@ final class GlassAccentPillButton: NSButton, HostEnvironmentReading {
         switch attribute {
         case .role: return accessibilityRole()?.rawValue
         case .children: return []
+        case .title where spokenLabel != nil: return nil
         case .value: return accessibilityValue()
         case .enabled: return NSNumber(value: isEnabled)
         default: return super.accessibilityAttributeValue(attribute)
         }
     }
 
+    override func accessibilityTitle() -> String? { spokenLabel == nil ? super.accessibilityTitle() : nil }
     override func accessibilityValue() -> Any? { nil }
     override func accessibilityFrame() -> NSRect { settingsAccessibilityFrame }
 

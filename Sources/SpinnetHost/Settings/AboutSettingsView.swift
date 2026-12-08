@@ -102,3 +102,13 @@ struct AboutSettingsView: View {
         .padding(.vertical, 11)
     }
 }
+
+extension AboutSettingsView {
+    /// About on the AppKit Settings stage.
+    @MainActor static func makeSettingsPage(model: SettingsWindowModel, openURL: @escaping (URL) -> Bool) -> NSView {
+        makeSettingsPageHost(appearance: model.appearance, soft: true, page: .about) {
+            AboutSettingsView(metadata: model.metadata, activation: model.activation, releases: model.spinnetReleases,
+                              openURL: openURL)
+        }
+    }
+}

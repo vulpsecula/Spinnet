@@ -784,3 +784,46 @@ private struct ShortcutNameField: View {
             .sorted() ?? []
     }
 }
+
+extension SlotConfigurationSheet {
+    @MainActor static func makeSettingsSheet(model: SettingsWindowModel) -> NSViewController {
+        makeSettingsSheetHost(appearance: model.appearance) {
+            HostedSlotConfiguration(model: model, menuEditor: model.menuEditor, privacy: model.privacy,
+                                    screenshots: model.screenshots)
+        }
+    }
+}
+
+private struct HostedSlotConfiguration: View {
+    @ObservedObject var model: SettingsWindowModel
+    @ObservedObject var menuEditor: MenuEditorModel
+    @ObservedObject var privacy: PrivacyPermissionsModel
+    @ObservedObject var screenshots: ScreenshotSettingsModel
+
+    var body: some View {
+        if let index = menuEditor.editingMenuIndex {
+            SlotConfigurationSheet(
+                editor: model.editor,
+                app: menuEditor.editedAppID,
+                slotIndex: index,
+                presetPluginID: menuEditor.pendingPresetSetup?.pluginID,
+                permissionModel: privacy,
+                onSaved: model.saveMenuItem,
+                credentialStore: model.credentialStore,
+                pluginSettings: { [store = model.pluginSettingsStore] manifest in
+                    manifest.resolvedSettings(stored: store?.values(for: manifest.id) ?? [:])
+                },
+                pluginSettingsSheet: { [model, privacy, screenshots] manifest, done in
+                    AnyView(PluginConsentSheet(
+                        privacy: privacy, manifest: manifest,
+                        onDone: { model.closePluginSettings(); done() },
+                        onCancel: { model.closePluginSettings(); done() },
+                        connections: model.connectionSettingsModel(for: manifest),
+                        screenshotSettings: manifest.commands.contains { $0.hostCommand?.captureSource != nil } ? screenshots : nil,
+                        pluginSettings: model.pluginSettingsModel(for: manifest),
+                        pluginStorage: model.pluginStorageModel(for: manifest)))
+                }
+            )
+        }
+    }
+}

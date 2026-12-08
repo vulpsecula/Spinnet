@@ -299,3 +299,46 @@ struct PrivacySettingsView: View {
     }
 
 }
+
+extension PrivacySettingsView {
+    /// Privacy & Permissions on the AppKit Settings stage.
+    @MainActor static func makeSettingsPage(model: SettingsWindowModel, openURL: @escaping (URL) -> Bool) -> NSView {
+        makeSettingsPageHost(appearance: model.appearance, soft: true, page: .privacyAndPermissions) {
+            HostedPrivacySettings(model: model, privacy: model.privacy, clipboardHistory: model.clipboardHistory,
+                                  openURL: openURL)
+        }
+    }
+}
+
+private struct HostedPrivacySettings: View {
+    @ObservedObject var model: SettingsWindowModel
+    @ObservedObject var privacy: PrivacyPermissionsModel
+    @ObservedObject var clipboardHistory: ClipboardHistorySettingsModel
+    let openURL: (URL) -> Bool
+
+    var body: some View {
+        PrivacySettingsView(
+            pluginData: model.pluginData,
+            privacy: privacy,
+            clipboardCollectionEnabled: $clipboardHistory.collectionEnabled,
+            clipboardCollectionPaused: $clipboardHistory.collectionPaused,
+            clipboardRetention: $clipboardHistory.retention,
+            clipboardCollectionStatus: clipboardHistory.status,
+            clearHistory: { clipboardHistory.clear() },
+            turnOffHistory: clipboardHistory.turnOff,
+            excludedApplications: clipboardHistory.excludedApplications,
+            addExcludedApplication: clipboardHistory.addExcludedApplication,
+            removeExcludedApplication: clipboardHistory.removeExcludedApplication,
+            exclusionsFocus: clipboardHistory.exclusionsFocus,
+            openURL: openURL,
+            backgroundOperationsStatus: privacy.backgroundOperationsStatus,
+            backgroundOperationsError: privacy.backgroundOperationsError,
+            backgroundOperationsEnabling: privacy.backgroundOperationsEnabling,
+            manageBackgroundOperations: privacy.manageBackgroundOperations
+        )
+        .onAppear {
+            privacy.refreshSystemPermissionStatus(includingBackgroundOperations: false)
+            privacy.refreshBackgroundOperationsStatusAsynchronously()
+        }
+    }
+}

@@ -1,12 +1,11 @@
 import AppKit
 import Combine
 import SpinnetWindowing
-import SwiftUI
 import SpinnetCore
 
 final class SettingsWindowController: NSWindowController {
     private(set) var model: SettingsWindowModel
-    private var hostingView: NSHostingView<SettingsRootView>!
+    private var settingsRoot: SettingsRootViewController!
     private var workspaceObservers: [NSObjectProtocol] = []
     private var windowButtons: InsetWindowButtons?
 
@@ -80,6 +79,7 @@ final class SettingsWindowController: NSWindowController {
         model.pluginUpdates.startAutomaticChecks()
     }
     private var updateSummaryObservation: AnyCancellable?
+    private var updateSummaryAlert: NSAlert?
     private var updateReviewObservations: Set<AnyCancellable> = []
     private var updateReviewSheet: NSWindow?
 
@@ -100,14 +100,13 @@ final class SettingsWindowController: NSWindowController {
         guard !model.isQuitting, let window, window.isVisible, window.isKeyWindow,
               window.attachedSheet == nil, updateReviewSheet == nil,
               let confirmation = model.pluginUpdates.pendingConfirmation else { return }
-        let content = PluginUpdateReviewSheet(confirmation: confirmation, onDecline: { [weak self] in
+        let hosting = PluginUpdateReviewSheet.makeSettingsSheet(confirmation: confirmation, onDecline: { [weak self] in
             self?.model.pluginUpdates.declineConfirmation(confirmation.id)
             self?.endUpdateReview()
         }, onUpdate: { [weak self] in
             self?.model.pluginUpdates.confirmUpdate(confirmation.id)
             self?.endUpdateReview()
         })
-        let hosting = NSHostingController(rootView: content)
         let sheet = HostWindow(contentViewController: hosting)
         sheet.title = localized("Review Plugin Updates")
         updateReviewSheet = sheet
@@ -126,8 +125,8 @@ final class SettingsWindowController: NSWindowController {
     /// while Settings is closed wait until the user opens it; nothing comes
     /// forward on its own.
     private func presentUpdateSummary() {
-        guard updateSummaryObservation != nil, let window, window.isVisible,
-              let summary = model.pluginUpdates.updateSummary else { return }
+        guard !model.isQuitting, updateSummaryObservation != nil, updateSummaryAlert == nil,
+              let window, window.isVisible, let summary = model.pluginUpdates.updateSummary else { return }
         model.pluginUpdates.updateSummaryShown()
         let alert = HostDialogs.makeAlert()
         alert.messageText = summary.title
@@ -135,10 +134,14 @@ final class SettingsWindowController: NSWindowController {
         alert.addButton(withTitle: localized("OK"))
         alert.showsSuppressionButton = true
         alert.suppressionButton?.title = localized("Don’t show update summaries")
-        alert.beginSheetModal(for: window) { [weak self, weak alert] _ in
-            if alert?.suppressionButton?.state == .on {
-                self?.model.pluginUpdates.showsUpdateSummary = false
+        updateSummaryAlert = alert
+        alert.beginSheetModal(for: window) { [weak self, weak alert] response in
+            guard let self, let alert, updateSummaryAlert === alert else { return }
+            updateSummaryAlert = nil
+            if response != .abort, alert.suppressionButton?.state == .on {
+                model.pluginUpdates.showsUpdateSummary = false
             }
+            presentUpdateSummary()
         }
     }
     /// General's Spinnet release checks, also shown in the Status Item.
@@ -292,7 +295,7 @@ final class SettingsWindowController: NSWindowController {
 
         // The Settings boards draw the window at 1280 × 800 with no title
         // bar: the window buttons sit on the sidebar card.
-        let window = HostWindow(
+        let window = SettingsHostWindow(
             contentRect: NSRect(x: 0, y: 0, width: 1_280, height: 800),
             styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
             backing: .buffered,
@@ -302,10 +305,7 @@ final class SettingsWindowController: NSWindowController {
         super.init(window: window)
         windowButtons = InsetWindowButtons(window: window, firstCenter: CGPoint(x: 28, y: 29))
 
-        hostingView = NSHostingView(
-            rootView: SettingsRootView(model: model, openURL: openURL)
-        )
-        hostingView.translatesAutoresizingMaskIntoConstraints = false
+        settingsRoot = SettingsRootViewController(model: model, openURL: openURL)
         window.title = localized("Spinnet Settings")
         window.isReleasedWhenClosed = false
         // Mark Settings as an auxiliary window for Stage Manager.
@@ -315,16 +315,11 @@ final class SettingsWindowController: NSWindowController {
         window.setAccessibilityHelp(
             localized("Use the Settings navigation to switch between General, Menu, Appearance, Privacy & Permissions, and About.")
         )
-        let contentView = NSView()
-        contentView.addSubview(hostingView)
-        window.contentView = contentView
-        window.initialFirstResponder = hostingView
-        NSLayoutConstraint.activate([
-            hostingView.leadingAnchor.constraint(equalTo: contentView.leadingAnchor),
-            hostingView.trailingAnchor.constraint(equalTo: contentView.trailingAnchor),
-            hostingView.topAnchor.constraint(equalTo: contentView.topAnchor),
-            hostingView.bottomAnchor.constraint(equalTo: contentView.bottomAnchor)
-        ])
+        settingsRoot.view.frame = window.contentView?.bounds ?? .zero
+        window.contentViewController = settingsRoot
+        window.dismissOpenMenuPanel = { [weak settingsRoot] in settingsRoot?.dismissOpenMenuPanel() ?? false }
+        window.setContentSize(NSSize(width: 1_280, height: 800))
+        window.initialFirstResponder = settingsRoot.selectedNavigationButton
         model.menuEditor.onConfigurationChanged = { [weak self] configuration in
             self?.onConfigurationChanged?(configuration)
         }
@@ -380,9 +375,8 @@ final class SettingsWindowController: NSWindowController {
         model.menuEditor.refreshMenuSlots()
         showWindow(nil)
         window?.makeKeyAndOrderFront(nil)
-        if let hostingView {
-            window?.makeFirstResponder(hostingView)
-        }
+        settingsRoot.applyModelState()
+        settingsRoot.focusNavigation()
         NSApp.activate(ignoringOtherApps: true)
         presentUpdateSummary()
     }
@@ -394,10 +388,16 @@ final class SettingsWindowController: NSWindowController {
     func prepareToQuit(relaunching: Bool) {
         model.prepareToQuit(reopeningSettings: relaunching && window?.isVisible == true)
         endUpdateReview()
+        if let alert = updateSummaryAlert {
+            updateSummaryAlert = nil
+            window?.endSheet(alert.window, returnCode: .abort)
+        }
+        settingsRoot.applyModelState()
     }
     /// Brings them back when the quit was cancelled.
     func cancelQuit() {
         model.cancelQuit()
+        settingsRoot.applyModelState()
         presentUpdateReview()
     }
 
@@ -445,9 +445,8 @@ final class SettingsWindowController: NSWindowController {
 
     func select(page: SettingsPage) {
         model.selectPage(page)
-        if window?.isVisible == true, let hostingView {
-            window?.makeFirstResponder(hostingView)
-        }
+        settingsRoot.applyModelState()
+        settingsRoot.focusNavigation()
     }
 
     var capabilityGrants: [PluginCapabilityGrant] {
@@ -466,5 +465,20 @@ final class SettingsWindowController: NSWindowController {
             pluginVersion: pluginVersion,
             capability: capability
         )
+    }
+}
+
+private final class SettingsHostWindow: HostWindow {
+    var dismissOpenMenuPanel: (() -> Bool)?
+
+    override func sendEvent(_ event: NSEvent) {
+        if event.type == .keyDown, event.charactersIgnoringModifiers == "\u{1B}", !event.isARepeat,
+           event.modifierFlags.intersection(.deviceIndependentFlagsMask).isEmpty, attachedSheet == nil,
+           (firstResponder as? NSTextInputClient)?.hasMarkedText() != true,
+           (firstResponder as? ShortcutPartCaptureView)?.isRecording != true,
+           dismissOpenMenuPanel?() == true {
+            return
+        }
+        super.sendEvent(event)
     }
 }

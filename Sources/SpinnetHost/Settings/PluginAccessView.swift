@@ -319,3 +319,36 @@ struct MenuItemAccessSummary: View {
         }
     }
 }
+
+extension PluginInstallSheet {
+    @MainActor static func makeSettingsSheet(model: SettingsWindowModel, installation: PendingPluginInstallation) -> NSViewController {
+        makeSettingsSheetHost(appearance: model.appearance) {
+            PluginInstallSheet(installation: installation, onCancel: model.menuEditor.cancelPendingInstallation,
+                               onInstall: model.menuEditor.confirmPendingInstallation)
+        }
+    }
+}
+
+extension PluginConsentSheet {
+    @MainActor static func makeSettingsSheet(model: SettingsWindowModel) -> NSViewController {
+        makeSettingsSheetHost(appearance: model.appearance) {
+            HostedPluginConsentSheet(model: model, privacy: model.privacy)
+        }
+    }
+}
+
+private struct HostedPluginConsentSheet: View {
+    @ObservedObject var model: SettingsWindowModel
+    @ObservedObject var privacy: PrivacyPermissionsModel
+
+    var body: some View {
+        if let manifest = privacy.pluginSettingsManifest {
+            PluginConsentSheet(privacy: privacy, manifest: manifest, onDone: model.finishPluginSettings,
+                               onCancel: model.closePluginSettings, connections: model.connectionSettingsModel(for: manifest),
+                               requiresConnection: model.connectionSetupRequired,
+                               screenshotSettings: manifest.commands.contains { $0.hostCommand?.captureSource != nil } ? model.screenshots : nil,
+                               pluginSettings: model.pluginSettingsModel(for: manifest),
+                               pluginStorage: model.pluginStorageModel(for: manifest))
+        }
+    }
+}

@@ -327,3 +327,13 @@ private struct LightSweep: ViewModifier, Animatable {
         }
     }
 }
+
+extension GeneralSettingsView {
+    /// General on the AppKit Settings stage.
+    @MainActor static func makeSettingsPage(model: SettingsWindowModel, openURL: @escaping (URL) -> Bool) -> NSView {
+        makeSettingsPageHost(appearance: model.appearance, soft: true, page: .general) {
+            GeneralSettingsView(model: model, launchAtLogin: model.launchAtLogin, pluginUpdates: model.pluginUpdates,
+                                interfaceLanguage: model.interfaceLanguage)
+        }
+    }
+}

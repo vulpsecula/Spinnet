@@ -118,10 +118,14 @@ struct HostAlertContent: Equatable {
                 guard let alert else { return }
                 self?.didDismiss(alert, response: response)
             }
+            Self.assignKeys(alert, content)
         } else {
             // Enter AppKit's modal loop after the current layout pass returns.
             DispatchQueue.main.async { [weak self, weak alert] in
                 guard let self, let alert, self.alert === alert else { return }
+                RunLoop.main.perform(inModes: [.modalPanel]) { [weak alert] in
+                    MainActor.assumeIsolated { if let alert { Self.assignKeys(alert, content) } }
+                }
                 self.didDismiss(alert, response: alert.runModal())
             }
         }
@@ -131,12 +135,19 @@ struct HostAlertContent: Equatable {
         let alert = HostDialogs.makeAlert()
         alert.messageText = content.title
         alert.informativeText = content.message
-        let buttons = content.buttons.map { item in
-            let button = alert.addButton(withTitle: item.title)
-            button.hasDestructiveAction = item.role == .destructive
-            return button
+        for item in content.buttons {
+            alert.addButton(withTitle: item.title).hasDestructiveAction = item.role == .destructive
         }
+        assignKeys(alert, content)
+        return alert
+    }
 
+    /// Return for the default button and Esc for the cancel button. NSAlert
+    /// resets its buttons' keys as it shows, so this runs again once the
+    /// alert is up.
+    private static func assignKeys(_ alert: NSAlert, _ content: HostAlertContent) {
+        let buttons = alert.buttons
+        guard buttons.count == content.buttons.count else { return }
         let defaultIndex = content.buttons.firstIndex(where: \.isDefault)
         alert.window.defaultButtonCell = defaultIndex.flatMap { buttons[$0].cell as? NSButtonCell }
         for (index, button) in buttons.enumerated() {
@@ -147,7 +158,6 @@ struct HostAlertContent: Equatable {
                 button.keyEquivalent = index == defaultIndex ? "\r" : ""
             }
         }
-        return alert
     }
 
     private func closeAlert() {
