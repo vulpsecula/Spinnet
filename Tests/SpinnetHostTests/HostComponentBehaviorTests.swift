@@ -166,7 +166,10 @@ final class HostComponentBehaviorTests: XCTestCase {
         let before = label.frame.size
         root.updateHostEnvironment { $0.textScale = 1.5 }
         root.layoutSubtreeIfNeeded()
-        XCTAssertEqual(before, NSSize(width: 97, height: 16))
+        // SwiftUI rounds a text's width up to the pixel grid: 97 points at
+        // 1x, 96.5 at 2x.
+        let width: CGFloat = window.backingScaleFactor == 1 ? 97 : 96.5
+        XCTAssertEqual(before, NSSize(width: width, height: 16))
         XCTAssertGreaterThan(label.frame.width, before.width)
         XCTAssertEqual(label.frame.height, 24)
         XCTAssertEqual(label.frame.size, label.intrinsicContentSize)
