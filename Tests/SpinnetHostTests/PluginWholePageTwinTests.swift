@@ -69,6 +69,15 @@ final class PluginWholePageTwinTests: XCTestCase {
         print(String(format: "TWIN %@ Δ %.2f×%.2f pt, %.3f%% changed, largest %.0f pt",
                      id, delta.width, delta.height, difference.changedRatio * 100, difference.largestRegion))
         XCTAssertTrue(difference.passes, id)
+        if !difference.passes, let output = ProcessInfo.processInfo.environment["SPINNET_TWIN_ARTIFACT_DIR"] {
+            let directory = URL(fileURLWithPath: output)
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            let stem = id.replacingOccurrences(of: "/", with: "-")
+            for (kind, bitmap) in [("swiftui", referenceImage), ("appkit", candidateImage)] {
+                try bitmap.representation(using: .png, properties: [:])?
+                    .write(to: directory.appendingPathComponent("\(stem)-\(kind).png"))
+            }
+        }
         let accessibility = BoardAccessibilityDifference.compare(accessibilityDump(of: original), accessibilityDump(of: native))
         XCTAssertTrue(accessibility.isEmpty, "\(id) \(accessibility.joined(separator: ", "))")
     }

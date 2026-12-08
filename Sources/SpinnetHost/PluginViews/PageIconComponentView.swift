@@ -78,8 +78,17 @@ final class PageIconComponentView: PageLayoutView {
             // The symbol's transparent inset is scaled along with its glyph.
             image.frame = NSRect(origin: .init(x: x, y: y), size: size)
         case .app where image.image?.isTemplate == true:
-            place(image, x: (bounds.width - symbolSize.width) / 2,
-                  y: (bounds.height - symbolSize.height) / 2, size: symbolSize)
+            // SwiftUI sizes the representable to the image view's alignment
+            // rectangle, centres that, and snaps the view's frame to pixels
+            // in AppKit's bottom-up coordinates, half a pixel rounding up.
+            let insets = image.alignmentRectInsets
+            let content = image.intrinsicContentSize
+            let size = NSSize(width: content.width + insets.left + insets.right,
+                              height: content.height + insets.top + insets.bottom)
+            let snap = { (value: CGFloat) in (value * self.pixelScale + 0.5).rounded(.down) / self.pixelScale }
+            let x = snap((bounds.width - content.width) / 2 - insets.left)
+            let bottom = snap((bounds.height - content.height) / 2 - insets.bottom)
+            image.frame = NSRect(x: x, y: bounds.height - bottom - size.height, width: size.width, height: size.height)
         default:
             image.frame = bounds
         }

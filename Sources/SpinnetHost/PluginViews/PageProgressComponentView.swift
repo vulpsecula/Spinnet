@@ -28,6 +28,7 @@ final class PageProgressComponentView: PageLayoutView, AXCustomContentProvider {
         stateIcon.setAccessibilityRole(.image)
         stateIcon.setAccessibilityChildren([])
         stateIcon.addSubview(stateSymbol)
+        stateSymbol.imageScaling = .scaleNone
         status.lineLimit = 2
         status.accessibilityKind = .hidden
         for child in [title, cancel, stateLabel, stateIcon, indicator, colouredBar, stages, status] as [NSView] {
@@ -63,6 +64,8 @@ final class PageProgressComponentView: PageLayoutView, AXCustomContentProvider {
         let succeeded = progress.state == .succeeded
         stateSymbol.image = Self.symbol(succeeded ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
         stateSymbol.contentTintColor = succeeded ? .systemGreen : .systemOrange
+        stateIcon.glyphInsets = succeeded ? NSEdgeInsets(top: 1, left: 1, bottom: 1, right: 1)
+            : NSEdgeInsets(top: 1.5, left: 1.5, bottom: 1, right: 2)
         stateIcon.setAccessibilityElement(!stateIcon.isHidden)
         stateIcon.setAccessibilityLabel(succeeded ? localized("Done") : localized("Failed"))
         status.text = progress.status ?? ""
@@ -124,18 +127,34 @@ final class PageProgressComponentView: PageLayoutView, AXCustomContentProvider {
 
     private func arrange(width: CGFloat, placing: Bool) -> CGFloat {
         let button = cancel.isHidden ? .zero : cancel.intrinsicContentSize
-        let isFailure = state == .failed
-        let mark = !stateIcon.isHidden ? NSSize(width: isFailure ? 16 : 15, height: isFailure ? 16 : 15)
+        // The state symbol is drawn at its natural size, as SwiftUI draws it,
+        // and laid out as wide as its alignment rectangle.
+        let symbol = stateSymbol.image
+        let mark = !stateIcon.isHidden ? symbol?.size ?? .zero
             : stateLabel.isHidden ? .zero : stateLabel.intrinsicContentSize
-        let available = width - button.width - (cancel.isHidden ? 0 : 8) - mark.width - (mark == .zero ? 0 : 8) - 4
+        let markWidth = !stateIcon.isHidden ? symbol?.symbolLayoutWidth ?? 0 : mark.width
+        let available = width - button.width - (cancel.isHidden ? 0 : 8) - markWidth - (mark == .zero ? 0 : 8) - 4
         let heading = title.isHidden ? .zero : title.size(forWidth: max(1, available))
-        var y = max(button.height, mark.height, heading.height)
+        // The heading row aligns first baselines, as SwiftUI's
+        // `.firstTextBaseline` stack does.
+        var baselines: [(view: NSView, baseline: CGFloat, size: NSSize)] = []
+        if !title.isHidden { baselines.append((title, title.firstBaseline(forWidth: heading.width), heading)) }
+        let raise = !stateIcon.isHidden ? symbol?.symbolRaise ?? 0 : 0
+        if !stateIcon.isHidden {
+            baselines.append((stateIcon, symbol?.symbolBaseline ?? 0, NSSize(width: mark.width, height: mark.height - raise)))
+        } else if !stateLabel.isHidden {
+            baselines.append((stateLabel, stateLabel.firstBaseline(forWidth: mark.width), mark))
+        }
+        if !cancel.isHidden { baselines.append((cancel, cancel.firstBaselineOffsetFromTop, button)) }
+        let rowBaseline = baselines.map(\.baseline).max() ?? 0
+        var y = baselines.map { rowBaseline - $0.baseline + $0.size.height }.max() ?? 0
         if placing {
-            let alignment: FloatingPointRoundingRule = cancel.isHidden ? .toNearestOrAwayFromZero : .down
-            place(title, y: pixelRounded((y - heading.height) / 2, alignment), size: heading)
-            place(cancel, x: width - button.width, y: 0, size: button)
-            let x = width - button.width - (cancel.isHidden ? 0 : 8) - mark.width
-            place(stateIcon.isHidden ? stateLabel : stateIcon, x: x, y: (y - mark.height) / 2, size: mark)
+            let top = { (view: NSView) in rowBaseline - (baselines.first { $0.view === view }?.baseline ?? rowBaseline) }
+            place(title, y: top(title), size: heading)
+            place(cancel, x: width - button.width, y: top(cancel), size: button)
+            let x = width - button.width - (cancel.isHidden ? 0 : 8) - markWidth
+            let markView: NSView = stateIcon.isHidden ? stateLabel : stateIcon
+            place(markView, x: x, y: top(markView) - raise, size: mark)
             if !stateIcon.isHidden { stateSymbol.frame = stateIcon.bounds }
         }
         if !indicator.isHidden || !colouredBar.isHidden {
@@ -176,8 +195,16 @@ final class PageProgressComponentView: PageLayoutView, AXCustomContentProvider {
     }
 
     private final class StateMark: PageLayoutView {
+        /// SwiftUI reports the symbol's glyph, not its image, as the frame.
+        var glyphInsets = NSEdgeInsets(top: 1, left: 1, bottom: 1, right: 1)
+
         override func accessibilityFrame() -> NSRect {
-            window.map { $0.convertToScreen(convert(bounds.insetBy(dx: 1, dy: 1), to: nil)) } ?? .zero
+            // Snapped outward to this display's pixels, as SwiftUI reports it.
+            let minX = pixelRounded(glyphInsets.left, .down), minY = pixelRounded(glyphInsets.top, .down)
+            let maxX = pixelRounded(bounds.width - glyphInsets.right, .up)
+            let maxY = pixelRounded(bounds.height - glyphInsets.bottom, .up)
+            let rect = NSRect(x: minX, y: minY, width: maxX - minX, height: maxY - minY)
+            return window.map { $0.convertToScreen(convert(rect, to: nil)) } ?? .zero
         }
     }
 

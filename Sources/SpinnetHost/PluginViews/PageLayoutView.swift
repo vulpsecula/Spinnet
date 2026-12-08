@@ -55,3 +55,16 @@ class PageLayoutView: HostView {
                             height: max(0, pixelRounded(y + size.height) - top))
     }
 }
+
+extension NSImage {
+    /// SwiftUI draws an SF Symbol at its natural size but lays it out as wide
+    /// as its alignment rectangle, which can be narrower than the image.
+    var symbolLayoutWidth: CGFloat { alignmentRect.width }
+    /// The symbol's baseline, down from the image's top, for
+    /// `.firstTextBaseline` alignment with text. SwiftUI snaps it down to a
+    /// whole point and lays the symbol out from there, but draws the image
+    /// at its exact baseline, `symbolRaise` higher.
+    var symbolBaseline: CGFloat { exactSymbolBaseline.rounded(.down) }
+    var symbolRaise: CGFloat { exactSymbolBaseline - symbolBaseline }
+    private var exactSymbolBaseline: CGFloat { size.height - alignmentRect.minY }
+}

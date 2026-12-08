@@ -202,6 +202,12 @@ final class HostLabel: NSView, HostEnvironmentReading {
     /// positive. For layouts that size a label before giving it a frame.
     func size(forWidth width: CGFloat) -> NSSize { measure(width: width > 0 ? width : .infinity) }
 
+    /// The first line's baseline, down from the top, when the text may be at
+    /// most `width` wide: what SwiftUI aligns on `.firstTextBaseline`.
+    func firstBaseline(forWidth width: CGFloat) -> CGFloat {
+        textLayout(width: width > 0 ? width : .infinity).lines.first?.baseline ?? 0
+    }
+
     fileprivate func drawText(in bounds: NSRect) {
         guard let context = NSGraphicsContext.current?.cgContext else { return }
         let layout = textLayout(width: bounds.width)
