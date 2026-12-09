@@ -1,0 +1,285 @@
+import AppKit
+
+/// About's Activation card for both source builds and Official Builds.
+final class ActivationSectionView: HostView {
+    private let activation: ActivationModel
+    private let status = HostLabel(color: HostStyle.Chrome.label)
+    private let serial = HostLabel(color: HostStyle.Chrome.secondary)
+    private let statusRows = GeneralSettingsStack(verticalInset: 13, spacing: 4)
+    private let formRows = GeneralSettingsStack()
+    private let errorLabel = GeneralSettingsSymbolLabel(font: .systemFont(ofSize: 12), color: .systemRed, spacing: 8)
+    private let form: ActivationCodeForm
+
+    init(activation: ActivationModel, openURL: @escaping (URL) -> Bool) {
+        self.activation = activation
+        form = ActivationCodeForm(activation: activation, openURL: openURL)
+        super.init()
+        serial.isSelectable = true
+        statusRows.addRow(status)
+        statusRows.addRow(serial)
+
+        errorLabel.combineAccessibility = true
+        formRows.addRow(AboutSettingsHairline(), after: 12)
+        formRows.addRow(form)
+        formRows.addRow(errorLabel, after: 12)
+        let errorBottom = NSView()
+        errorBottom.heightAnchor.constraint(equalToConstant: 0).isActive = true
+        formRows.addRow(errorBottom)
+
+        let rows = GeneralSettingsStack(horizontalInset: 20, verticalInset: 2)
+        rows.addRow(statusRows)
+        rows.addRow(formRows)
+        let card = SettingsCardView()
+        card.contentView.pinGeneralContent(rows)
+        pinGeneralContent(card)
+
+        NotificationCenter.default.addObserver(self, selector: #selector(focusCodeField),
+                                               name: ActivationModel.focusCodeField, object: nil)
+        observe(activation)
+        applyModelState()
+    }
+
+    required init?(coder: NSCoder) { fatalError("Not supported") }
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        if window != nil { activation.refresh() }
+    }
+
+    override func applyModelState() {
+        if status.attributedText?.string != activation.statusText {
+            status.attributedText = NSAttributedString(string: activation.statusText,
+                                                       attributes: [.font: NSFont.systemFont(ofSize: 13, weight: .semibold)])
+        }
+        if case .activated(let code) = activation.state {
+            serial.attributedText = NSAttributedString(string: localized("Serial \(code.displaySerial)"),
+                                                       attributes: [.font: NSFont.monospacedSystemFont(ofSize: 12, weight: .regular)])
+            serial.isHidden = false
+        } else {
+            serial.isHidden = true
+        }
+        formRows.isHidden = !activation.acceptsCode
+        form.update()
+        if let error = activation.activationError {
+            errorLabel.setText(error, symbol: "exclamationmark.triangle.fill")
+        }
+        errorLabel.isHidden = activation.activationError == nil
+        formRows.setCustomSpacing(activation.activationError == nil ? 14 : 6, after: form)
+    }
+
+    @objc private func focusCodeField() {
+        guard window != nil, activation.acceptsCode else { return }
+        form.focusCodeField()
+    }
+}
+
+private final class ActivationCodeForm: HostView {
+    private let activation: ActivationModel
+    private let field: ActivationCodeField
+    private let activateButton: PanelPillButton
+    private let buyButton: PanelPillButton?
+    private let spacing: CGFloat = 8
+    private let buttonTop: CGFloat = 2
+
+    init(activation: ActivationModel, openURL: @escaping (URL) -> Bool) {
+        self.activation = activation
+        field = ActivationCodeField(activation: activation)
+        activateButton = PanelPillButton(title: localized("Activate"), prominent: true) { activation.activate() }
+        buyButton = activation.purchaseURL.map { url in
+            PanelPillButton(title: localized("Buy Spinnet…"), prominent: false) { _ = openURL(url) }
+        }
+        super.init()
+        activateButton.keyEquivalentModifierMask = []
+        addSubview(field)
+        for button in buttons { addSubview(button) }
+    }
+
+    required init?(coder: NSCoder) { fatalError("Not supported") }
+
+    func update() {
+        field.updateDraft()
+        let shortcut = activation.acceptsCode ? "\r" : ""
+        if activateButton.keyEquivalent != shortcut { activateButton.keyEquivalent = shortcut }
+        if activation.acceptsCode {
+            window?.defaultButtonCell = activateButton.cell as? NSButtonCell
+        } else {
+            clearDefaultButton()
+        }
+        activateButton.isEnabled = !activation.codeDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        invalidateIntrinsicContentSize()
+        needsLayout = true
+    }
+
+    override func viewWillMove(toWindow newWindow: NSWindow?) {
+        if newWindow !== window { clearDefaultButton() }
+        super.viewWillMove(toWindow: newWindow)
+    }
+
+    func focusCodeField() { field.focus() }
+
+    private func clearDefaultButton() {
+        if window?.defaultButtonCell === activateButton.cell { window?.defaultButtonCell = nil }
+    }
+
+    private var buttons: [PanelPillButton] { [activateButton] + [buyButton].compactMap { $0 } }
+
+    private var fieldWidth: CGFloat {
+        max(1, (bounds.width > 0 ? bounds.width : 600)
+            - buttons.reduce(0) { $0 + $1.intrinsicContentSize.width + spacing })
+    }
+
+    override var intrinsicContentSize: NSSize {
+        NSSize(width: NSView.noIntrinsicMetric,
+               height: max(field.height(forWidth: fieldWidth), buttonTop + activateButton.intrinsicContentSize.height))
+    }
+
+    override func applyModelState() {
+        invalidateIntrinsicContentSize()
+        needsLayout = true
+    }
+
+    override func layout() {
+        super.layout()
+        field.frame = NSRect(x: 0, y: 0, width: fieldWidth, height: field.height(forWidth: fieldWidth))
+        var x = field.frame.maxX
+        for button in buttons {
+            let size = button.intrinsicContentSize
+            x += spacing
+            placeAboutPill(button, at: NSPoint(x: x, y: buttonTop), titleRoundsUp: buyButton != nil)
+            x += size.width
+        }
+    }
+}
+
+private final class ActivationCodeField: HostView, NSTextViewDelegate {
+    private let activation: ActivationModel
+    private let editor = ActivationCodeTextView()
+    private let scroll = ActivationCodeScrollView()
+    private let prompt = HostLabel(
+        "SPN1-…", // Not localized: the code format
+        color: HostStyle.dynamic(light: 0x000000, dark: 0xFFFFFF, lightAlpha: 0.75, darkAlpha: 0.8)
+    )
+    private let measurement = HostLabel()
+    private let font = NSFont.monospacedSystemFont(ofSize: 13, weight: .regular)
+    private let horizontalInset: CGFloat = 10
+    private let verticalInset: CGFloat = 7
+
+    init(activation: ActivationModel) {
+        self.activation = activation
+        super.init()
+        layer?.cornerRadius = 9
+        layer?.cornerCurve = .continuous
+        prompt.attributedText = NSAttributedString(string: prompt.text, attributes: [.font: font])
+        prompt.accessibilityKind = .hidden
+        measurement.lineLimit = 4
+        editor.delegate = self
+        editor.field = self
+        editor.font = font
+        editor.textColor = .textColor
+        editor.drawsBackground = false
+        editor.isRichText = false
+        editor.allowsUndo = true
+        editor.isAutomaticQuoteSubstitutionEnabled = false
+        editor.isAutomaticDashSubstitutionEnabled = false
+        editor.isAutomaticTextReplacementEnabled = false
+        editor.isContinuousSpellCheckingEnabled = false
+        editor.isHorizontallyResizable = false
+        editor.isVerticallyResizable = true
+        editor.autoresizingMask = [.width]
+        editor.textContainerInset = .zero
+        editor.textContainer?.lineFragmentPadding = 0
+        editor.textContainer?.widthTracksTextView = true
+        editor.setAccessibilityLabel(localized("Activation Code"))
+
+        scroll.drawsBackground = false
+        scroll.borderType = .noBorder
+        scroll.documentView = editor
+        addSubview(scroll)
+        addSubview(prompt)
+    }
+
+    required init?(coder: NSCoder) { fatalError("Not supported") }
+
+    func updateDraft() {
+        let draft = activation.codeDraft
+        if editor.string != draft {
+            editor.string = draft
+            editor.font = font
+        }
+        if measurement.attributedText?.string != draft {
+            measurement.attributedText = NSAttributedString(string: draft, attributes: [.font: font])
+        }
+        prompt.isHidden = !draft.isEmpty
+    }
+
+    func height(forWidth width: CGFloat) -> CGFloat {
+        let label = activation.codeDraft.isEmpty ? prompt : measurement
+        return max(30, label.size(forWidth: width - 2 * horizontalInset).height + 2 * verticalInset)
+    }
+
+    func focus() { window?.makeFirstResponder(editor) }
+
+    override func layout() {
+        super.layout()
+        scroll.frame = bounds.insetBy(dx: horizontalInset, dy: verticalInset)
+        editor.minSize = scroll.contentSize
+        editor.setFrameSize(NSSize(width: scroll.contentSize.width, height: max(editor.frame.height, scroll.contentSize.height)))
+        prompt.frame = scroll.frame
+    }
+
+    override func updateLayerColors() {
+        layer?.backgroundColor = HostStyle.Chrome.well(0.06).cgColor
+    }
+
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        super.hitTest(point) == nil ? nil : editor
+    }
+
+    func textDidChange(_ notification: Notification) {
+        if activation.codeDraft != editor.string { activation.codeDraft = editor.string }
+    }
+
+    func textView(_ textView: NSTextView, doCommandBy selector: Selector) -> Bool {
+        switch selector {
+        case #selector(NSResponder.insertNewline(_:)), #selector(NSResponder.insertNewlineIgnoringFieldEditor(_:)),
+             #selector(NSResponder.insertLineBreak(_:)):
+            activation.activate()
+        case #selector(NSResponder.insertTab(_:)):
+            window?.selectNextKeyView(editor)
+        case #selector(NSResponder.insertBacktab(_:)):
+            window?.selectPreviousKeyView(editor)
+        default:
+            return false
+        }
+        return true
+    }
+}
+
+/// The editing viewport is an implementation detail of the expanding field.
+private final class ActivationCodeScrollView: NSScrollView {
+    override func isAccessibilityElement() -> Bool { false }
+    override func accessibilityRole() -> NSAccessibility.Role? { nil }
+
+    @available(macOS, deprecated: 10.10)
+    override func accessibilityAttributeValue(_ attribute: NSAccessibility.Attribute) -> Any? {
+        if attribute == .role || attribute == .subrole { return nil }
+        return super.accessibilityAttributeValue(attribute)
+    }
+}
+
+private final class ActivationCodeTextView: NSTextView {
+    weak var field: NSView?
+
+    override func accessibilityRole() -> NSAccessibility.Role? { .textField }
+    override func isAccessibilityEnabled() -> Bool { isEditable }
+    override func accessibilityFrame() -> NSRect { field?.settingsAccessibilityFrame ?? .zero }
+
+    @available(macOS, deprecated: 10.10)
+    override func accessibilityAttributeValue(_ attribute: NSAccessibility.Attribute) -> Any? {
+        switch attribute {
+        case .role: return NSAccessibility.Role.textField.rawValue
+        case .enabled: return NSNumber(value: isEditable)
+        default: return super.accessibilityAttributeValue(attribute)
+        }
+    }
+}
