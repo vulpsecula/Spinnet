@@ -187,14 +187,14 @@ struct PluginDataManagementView: View {
                         .fill(SwiftUIHostStyle.Chrome.well(0.07))
                         .frame(width: 32, height: 32)
                         .overlay {
-                            MenuItemIconImage(icon: icon(for: entry), side: 24)
+                            MenuItemIconImage(icon: entry.managementIcon, side: 24)
                                 .hostFont(size: 17)
                                 .foregroundStyle(entry.status == .installed ? Color.accentColor : SwiftUIHostStyle.Chrome.secondary)
                         }
                         .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 0) {
                         Text(entry.name).hostFont(size: 13, weight: .semibold).foregroundStyle(SwiftUIHostStyle.Chrome.label)
-                        Text(status(entry)).hostFont(size: 11.5).foregroundStyle(SwiftUIHostStyle.Chrome.secondary)
+                        Text(entry.managementStatus).hostFont(size: 11.5).foregroundStyle(SwiftUIHostStyle.Chrome.secondary)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     Phosphor(.caretRight, size: 12)
@@ -206,7 +206,7 @@ struct PluginDataManagementView: View {
             }
             .buttonStyle(.plain)
             .accessibilityLabel(entry.name)
-            .accessibilityValue(status(entry))
+            .accessibilityValue(entry.managementStatus)
             .accessibilityHint(isOpen ? localized("Hide Access") : localized("Manage Access"))
             if isOpen {
                 VStack(alignment: .leading, spacing: 0) {
@@ -258,20 +258,5 @@ struct PluginDataManagementView: View {
         .padding(.vertical, 4)
         .frame(minHeight: 38)
         .overlay(alignment: .top) { SettingsRowDivider() }
-    }
-
-    private func icon(for entry: PluginDataEntry) -> MenuItemIcon {
-        guard let manifest = entry.manifest, entry.status == .installed else { return .neutral }
-        return MenuItemIcon.resolve(pluginIcon: manifest.icon, primaryAvailability: .available)
-    }
-
-    private func status(_ entry: PluginDataEntry) -> String {
-        let count = entry.manifest?.capabilities.count ?? 0
-        let capabilities = count == 1 ? localized("1 Capability") : localized("\(count) Capabilities")
-        switch entry.status {
-        case .installed: return count == 0 ? localized("Installed") : localized("Installed · \(capabilities)")
-        case .refused: return localized("Refused Plugin · no access")
-        case .removed: return localized("Removed · Data Kept")
-        }
     }
 }

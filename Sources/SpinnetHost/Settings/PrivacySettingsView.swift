@@ -51,7 +51,7 @@ struct PrivacySettingsView: View {
                         let granted = privacy.isGranted(permission)
                         let status = privacy.statusTitle(for: permission)
                         PermissionRow(
-                            tile: Self.tile(for: permission), title: permission.localizedTitle,
+                            tile: PermissionTile(permission: permission), title: permission.localizedTitle,
                             status: granted ? localized("Granted") : localized("Not granted"),
                             tone: granted ? .good : .neutral,
                             detail: permission.localizedExplanation,
@@ -112,19 +112,12 @@ struct PrivacySettingsView: View {
         .padding(.bottom, 8)
     }
 
-    private static func tile(for permission: PluginSystemPermission) -> PermissionRow.Tile {
-        switch permission {
-        case .accessibility: return .init(icon: .handPalm, top: 0x5AA3FF, bottom: 0x1A62E0)
-        case .screenRecording: return .init(icon: .scan, top: 0xFF8F8F, bottom: 0xE5484D)
-        }
-    }
-
     /// The collection state at a glance: a coloured dot and the status.
     private var collectionTint: Color {
         !clipboardCollectionEnabled ? SwiftUIHostStyle.Chrome.tertiary : clipboardCollectionPaused ? .orange : .green
     }
 
-    private var clipboardCard: some View {
+    var clipboardCard: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 2) {
@@ -303,14 +296,11 @@ struct PrivacySettingsView: View {
 extension PrivacySettingsView {
     /// Privacy & Permissions on the AppKit Settings stage.
     @MainActor static func makeSettingsPage(model: SettingsWindowModel, openURL: @escaping (URL) -> Bool) -> NSView {
-        makeSettingsPageHost(appearance: model.appearance, soft: true, page: .privacyAndPermissions) {
-            HostedPrivacySettings(model: model, privacy: model.privacy, clipboardHistory: model.clipboardHistory,
-                                  openURL: openURL)
-        }
+        PrivacySettingsPageView(model: model, openURL: openURL)
     }
 }
 
-private struct HostedPrivacySettings: View {
+struct HostedPrivacySettings: View {
     @ObservedObject var model: SettingsWindowModel
     @ObservedObject var privacy: PrivacyPermissionsModel
     @ObservedObject var clipboardHistory: ClipboardHistorySettingsModel

@@ -102,13 +102,7 @@ struct SettingsCapsulePicker<Option: Hashable>: View {
 /// A system permission on the Privacy board: a coloured tile, the name with
 /// its state beside it, the action at the right, and what it allows below.
 struct PermissionRow: View {
-    struct Tile {
-        let icon: PhosphorIcon
-        let top: UInt32
-        let bottom: UInt32
-    }
-
-    let tile: Tile
+    let tile: PermissionTile
     let title: String
     let status: String
     var tone: SwiftUISettingsStatusPill.Tone = .neutral
