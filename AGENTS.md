@@ -53,3 +53,5 @@ saved data. For launch options and signing, read
 ### Sub-agent Rules
 
 For review only sub-agents, choose suitable model and reasoning depth for the task (e.g., GPT-6.1 Terra High, Opus 5.5 Medium).
+
+Use AppKit only, no SwiftUI.
