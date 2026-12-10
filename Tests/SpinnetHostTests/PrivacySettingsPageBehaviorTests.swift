@@ -240,11 +240,15 @@ final class PrivacySettingsPageBehaviorTests: XCTestCase {
         let scroll = try XCTUnwrap(descendants(page, of: NSScrollView.self).first)
         let card = try XCTUnwrap(descendants(page, of: ClipboardHistorySettingsCardView.self).first)
         let document = try XCTUnwrap(scroll.documentView)
-        XCTAssertEqual(scroll.contentView.bounds.minY, card.exclusionsHeading.convert(card.exclusionsHeading.bounds, to: document).minY, accuracy: 0.5)
+        // The page scrolls on the main queue after the column settles.
+        let headingTop = { card.exclusionsHeading.convert(card.exclusionsHeading.bounds, to: document).minY }
+        ClipboardHistoryTestFixture.wait { abs(scroll.contentView.bounds.minY - headingTop()) <= 0.5 }
+        XCTAssertEqual(scroll.contentView.bounds.minY, headingTop(), accuracy: 0.5)
         scroll.contentView.scroll(to: .zero)
         fixture.clipboard.exclusionsFocus = UUID()
         flush(window)
-        XCTAssertEqual(scroll.contentView.bounds.minY, card.exclusionsHeading.convert(card.exclusionsHeading.bounds, to: document).minY, accuracy: 0.5)
+        ClipboardHistoryTestFixture.wait { abs(scroll.contentView.bounds.minY - headingTop()) <= 0.5 }
+        XCTAssertEqual(scroll.contentView.bounds.minY, headingTop(), accuracy: 0.5)
         XCTAssertTrue(descendants(page, of: ClipboardHistorySettingsCardView.self).first === card)
         XCTAssertFalse(descendants(page, of: NSView.self).contains { $0.hasAmbiguousLayout })
     }
