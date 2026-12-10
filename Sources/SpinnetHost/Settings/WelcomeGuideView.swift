@@ -325,15 +325,6 @@ struct WelcomeGuideSheet<TriggerControls: View>: View {
 
 @MainActor func makeWelcomeGuideSettingsSheet(model: SettingsWindowModel, openURL: @escaping (URL) -> Bool,
                                                  openAccessibilitySettings: @escaping () -> Void) -> NSViewController {
-    makeSettingsSheetHost(appearance: model.appearance) {
-        WelcomeGuideSheet(guide: model.welcomeGuide, officialPlugins: model.officialPlugins, privacy: model.privacy,
-                          openURL: openURL, triggerControls:
-            OpenMenuPanel(trigger: model.trigger, privacy: model.privacy, onMouseCaptureChanged: model.onMouseCaptureChanged,
-                          openAccessibilitySettings: openAccessibilitySettings)
-                .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(SwiftUIHostStyle.Chrome.glass(1)))
-                .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous)
-                    .strokeBorder(SwiftUIHostStyle.Chrome.line(0.08), lineWidth: 0.5))
-                .frame(maxWidth: .infinity),
-                          offersStarterMenu: { model.offersStarterMenu }, continueGuide: model.continueWelcomeGuide)
-    }
+    WelcomeGuideSheetViewController(model: model, openURL: openURL,
+                                    openAccessibilitySettings: openAccessibilitySettings)
 }
