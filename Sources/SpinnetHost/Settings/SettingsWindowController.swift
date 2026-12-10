@@ -81,7 +81,16 @@ final class SettingsWindowController: NSWindowController {
     private var updateSummaryObservation: AnyCancellable?
     private var updateSummaryAlert: NSAlert?
     private var updateReviewObservations: Set<AnyCancellable> = []
-    private var updateReviewSheet: NSWindow?
+    private var shownUpdateReview: UUID?
+    private lazy var updateReviewPresenter = HostSheetPresenter(onUserDismiss: { [weak self] in
+        guard let self, let id = shownUpdateReview else { return }
+        model.pluginUpdates.declineConfirmation(id)
+    }, onDidDismiss: { [weak self] in
+        guard let self else { return }
+        shownUpdateReview = nil
+        endUpdateReview()
+        DispatchQueue.main.async { [weak self] in self?.presentUpdateReview() }
+    })
 
     private func observeUpdateReviews(in window: NSWindow) {
         let notifications = NotificationCenter.default
@@ -97,28 +106,28 @@ final class SettingsWindowController: NSWindowController {
     }
 
     private func presentUpdateReview() {
+        let pending = model.pluginUpdates.pendingConfirmation
+        if let shownUpdateReview, pending?.id != shownUpdateReview || model.isQuitting {
+            endUpdateReview()
+        }
         guard !model.isQuitting, let window, window.isVisible, window.isKeyWindow,
-              window.attachedSheet == nil, updateReviewSheet == nil,
-              let confirmation = model.pluginUpdates.pendingConfirmation else { return }
-        let hosting = PluginUpdateReviewSheet.makeSettingsSheet(confirmation: confirmation, onDecline: { [weak self] in
-            self?.model.pluginUpdates.declineConfirmation(confirmation.id)
-            self?.endUpdateReview()
-        }, onUpdate: { [weak self] in
-            self?.model.pluginUpdates.confirmUpdate(confirmation.id)
-            self?.endUpdateReview()
-        })
-        let sheet = HostWindow(contentViewController: hosting)
-        sheet.title = localized("Review Plugin Updates")
-        updateReviewSheet = sheet
-        window.beginSheet(sheet) { [weak self, weak sheet] _ in
-            if self?.updateReviewSheet === sheet { self?.updateReviewSheet = nil }
+              window.attachedSheet == nil, !updateReviewPresenter.isPresented,
+              let confirmation = pending, let parent = window.contentViewController else { return }
+        shownUpdateReview = confirmation.id
+        updateReviewPresenter.update(isPresented: true, over: parent) {
+            PluginUpdateReviewSheetViewController(confirmation: confirmation, onDecline: { [weak self] in
+                self?.model.pluginUpdates.declineConfirmation(confirmation.id)
+                self?.endUpdateReview()
+            }, onUpdate: { [weak self] in
+                self?.model.pluginUpdates.confirmUpdate(confirmation.id)
+                self?.endUpdateReview()
+            })
         }
     }
 
     private func endUpdateReview() {
-        guard let sheet = updateReviewSheet else { return }
-        updateReviewSheet = nil
-        window?.endSheet(sheet)
+        guard let parent = window?.contentViewController else { return }
+        updateReviewPresenter.update(isPresented: false, over: parent) { parent }
     }
 
     /// Shows the update summary as a sheet on open Settings. Updates applied

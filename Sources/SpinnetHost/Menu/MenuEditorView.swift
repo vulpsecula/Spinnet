@@ -29,9 +29,9 @@ struct MenuEditorView: View {
     /// page change.
     @Binding var tab: Tab
 
-    @State private var searchText = ""
+    @State var searchText = ""
     @State private var libraryFilter: LibraryFilter = .all
-    @State private var libraryList: LibraryList = .installed
+    @State var libraryList: LibraryList = .installed
     @State private var marketplaceFilter: MarketplaceFilter = .all
     @State private var marketplaceSort: MarketplaceSort = .newest
     @State private var addsRepository = false
@@ -95,7 +95,7 @@ struct MenuEditorView: View {
 
     // MARK: Header
 
-    private var tabs: some View {
+    var tabs: some View {
         HStack(spacing: 0) {
             tabButton(.library, title: localized("Library"))
             tabButton(.marketplace, title: localized("Marketplace"))
@@ -127,7 +127,7 @@ struct MenuEditorView: View {
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 
-    private var searchRow: some View {
+    var searchRow: some View {
         HStack(spacing: 8) {
             HStack(spacing: 8) {
                 Phosphor(.magnifyingGlass, size: 15)
@@ -196,7 +196,7 @@ struct MenuEditorView: View {
 
     // MARK: Chips
 
-    @ViewBuilder private var chips: some View {
+    @ViewBuilder var chips: some View {
         switch tab {
         case .library:
             // All and the first Plugin Tags as chips; the rest under More.
@@ -318,7 +318,7 @@ struct MenuEditorView: View {
         }
     }
 
-    private func listTab(_ value: LibraryList, title: String, dot: Bool) -> some View {
+    func listTab(_ value: LibraryList, title: String, dot: Bool) -> some View {
         let isSelected = libraryList == value
         return Button { withAnimation(HostMotion.settle.animation) { libraryList = value } } label: {
             HStack(alignment: .top, spacing: 3) {
@@ -342,7 +342,7 @@ struct MenuEditorView: View {
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 
-    private func emptyState(title: String, detail: String) -> some View {
+    func emptyState(title: String, detail: String) -> some View {
         VStack(spacing: 6) {
             Phosphor(.magnifyingGlass, size: 22).foregroundStyle(SwiftUIHostStyle.Chrome.tertiary)
             Text(title).hostFont(HostStyle.TextStyle.bodyEmphasis)
@@ -423,7 +423,7 @@ struct MenuEditorView: View {
 
     /// An installed Plugin this launch did not load: listed in red so the
     /// user can see why and remove it.
-    private func refusedPluginRow(_ plugin: RefusedPlugin) -> some View {
+    func refusedPluginRow(_ plugin: RefusedPlugin) -> some View {
         HStack(alignment: .top, spacing: 12) {
             Phosphor(.warning, size: 24)
                 .foregroundStyle(SwiftUIHostStyle.Chrome.refused)
@@ -473,7 +473,7 @@ struct MenuEditorView: View {
 }
 
 /// The Library's refresh: Check All for Updates, turning while it checks.
-private struct LibraryRefreshButton: View {
+struct LibraryRefreshButton: View {
     @ObservedObject var updates: PluginUpdatesModel
 
     var body: some View {
@@ -486,7 +486,7 @@ private struct LibraryRefreshButton: View {
 }
 
 /// Lists the Marketplace's repository again; turns while it lists.
-private struct MarketplaceRefreshButton: View {
+struct MarketplaceRefreshButton: View {
     let repositories: PluginRepositoryModel?
 
     var body: some View {
@@ -509,7 +509,7 @@ private struct MarketplaceRefreshButton: View {
 
 /// The Library's options: Auto-update, the summary after updating and the
 /// recent updates.
-private struct LibraryUpdateSettings: View {
+struct LibraryUpdateSettings: View {
     @ObservedObject var updates: PluginUpdatesModel
 
     var body: some View {
@@ -520,7 +520,7 @@ private struct LibraryUpdateSettings: View {
 
 /// The Updates list: each Plugin with an update, Update All, and when the
 /// last check ran or why it failed.
-private struct UpdatesList<Row: View>: View {
+struct UpdatesList<Row: View>: View {
     @ObservedObject var updates: PluginUpdatesModel
     let presets: [MenuItemPreset]
     @ViewBuilder let rows: (MenuItemPreset) -> Row
@@ -557,7 +557,7 @@ private struct UpdatesList<Row: View>: View {
 }
 
 /// A round tool beside the search field: 32 points, on white.
-private struct CircleToolButton: View {
+struct CircleToolButton: View {
     let icon: PhosphorIcon
     let label: String
     var size: CGFloat = 32
@@ -592,7 +592,7 @@ private struct CircleToolButton: View {
 }
 
 /// A filter chip: the accent when chosen, white otherwise, with its icon.
-private struct FilterChip: View {
+struct FilterChip: View {
     let title: String
     let icon: PhosphorIcon?
     let isSelected: Bool
@@ -627,7 +627,7 @@ private struct FilterChip: View {
 
 /// The Library's way to the Marketplace: a pale accent card with a stack of
 /// puzzle tiles.
-private struct DiscoverCard: View {
+struct DiscoverCard: View {
     let browse: () -> Void
 
     var body: some View {
@@ -674,7 +674,7 @@ private struct DiscoverCard: View {
 }
 
 /// Two tilted glass tiles, the front one carrying a puzzle piece.
-private struct PuzzleTiles: View {
+struct PuzzleTiles: View {
     var body: some View {
         ZStack {
             tile(opacity: 0.45).offset(x: 6, y: 9)
@@ -698,7 +698,7 @@ private struct PuzzleTiles: View {
 }
 
 /// A row's card: white on the panel, a soft shadow under it.
-private struct LibraryRowCard: View {
+struct LibraryRowCard: View {
     var isHovered = false
 
     var body: some View {
@@ -711,7 +711,7 @@ private struct LibraryRowCard: View {
 }
 
 /// The Marketplace's repository choice, as menu items.
-private struct MarketplaceRepositoryItems: View {
+struct MarketplaceRepositoryItems: View {
     @ObservedObject var repositories: PluginRepositoryModel
     let addRepository: () -> Void
 
@@ -734,10 +734,10 @@ private struct MarketplaceRepositoryItems: View {
 }
 
 /// Adds a public GitHub repository to the Marketplace.
-private struct AddRepositorySheet: View {
+struct AddRepositorySheet: View {
     @ObservedObject var repositories: PluginRepositoryModel
     @Environment(\.dismiss) private var dismiss
-    @State private var input = ""
+    @State var input = ""
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -785,7 +785,7 @@ extension MenuEditorView.MarketplaceFilter {
 
 /// The Plugins published in the chosen repository: All Plugins with its
 /// count and order, then a row each with Install or where it stands.
-private struct MarketplaceList: View {
+struct MarketplaceList: View {
     @ObservedObject var repositories: PluginRepositoryModel
     let search: String
     let filter: MenuEditorView.MarketplaceFilter
@@ -912,7 +912,7 @@ private struct MarketplaceList: View {
 
 /// A published Plugin: its name, identifier and version, and Install, or
 /// Installed, or where its installation stands.
-private struct MarketplaceRow: View {
+struct MarketplaceRow: View {
     let plugin: PublishedPlugin
     let state: PluginRepositoryModel.InstallState
     let isBusy: Bool
@@ -983,7 +983,7 @@ private struct MarketplaceRow: View {
 /// An installed Plugin in the Library, as the Plugin Library design draws
 /// it: its icon, name and version, where its Menu Items are, Configure and
 /// Remove. Dragged onto the Menu it places its Preset.
-private struct PluginLibraryRow: View {
+struct PluginLibraryRow: View {
     let preset: MenuItemPreset
     let version: String
     let place: String

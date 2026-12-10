@@ -247,10 +247,10 @@ struct SettingsEditorMode: View {
             switch model.page {
             case .menu:
                 VStack(spacing: 0) {
-                MenuEditorView(
+                PluginLibraryPanelRepresentable(inputs: PluginLibraryPanelView.Inputs(
                     editor: model.editor,
                     app: menuEditor.editedAppID,
-                    selectedMenuIndex: $menuEditor.selectedMenuIndex,
+                    selectedMenuIndex: menuEditor.selectedMenuIndex,
                     placementMessage: menuEditor.placementMessage,
                     libraryPresetsForQuery: menuEditor.libraryPresets(matching:filter:),
                     libraryFilters: menuEditor.libraryFilters,
@@ -263,8 +263,9 @@ struct SettingsEditorMode: View {
                     onRemoveRefusedPlugin: menuEditor.requestPluginRemoval,
                     pluginUpdates: model.pluginUpdates,
                     repositories: model.pluginRepositories,
-                    tab: $model.pluginsPanelTab
-                )
+                    tab: model.pluginsPanelTab,
+                    selectTab: { model.pluginsPanelTab = $0 }
+                ))
                 }
                 .id(menuEditor.refreshToken)
                 .onAppear { privacy.refreshSystemPermissionStatus(includingBackgroundOperations: false) }
@@ -407,5 +408,26 @@ private struct AppearanceSettingsPanelRepresentable: NSViewRepresentable {
         if panel.hostEnvironment.textScale != textScale {
             panel.updateHostEnvironment { $0.textScale = textScale }
         }
+    }
+}
+
+
+private struct PluginLibraryPanelRepresentable: NSViewRepresentable {
+    let inputs: PluginLibraryPanelView.Inputs
+    @Environment(\.hostTextScale) private var textScale
+
+    func makeNSView(context: Context) -> PluginLibraryPanelView {
+        PluginLibraryPanelView(inputs: inputs)
+    }
+
+    func updateNSView(_ panel: PluginLibraryPanelView, context: Context) {
+        if panel.hostEnvironment.textScale != textScale {
+            panel.updateHostEnvironment { $0.textScale = textScale }
+        }
+        panel.update(inputs)
+    }
+
+    func sizeThatFits(_ proposal: ProposedViewSize, nsView: PluginLibraryPanelView, context: Context) -> CGSize? {
+        proposal.replacingUnspecifiedDimensions(by: CGSize(width: MenuEditorView.width, height: 0))
     }
 }

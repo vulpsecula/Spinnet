@@ -23,7 +23,8 @@ extension XCTestCase {
     /// Each appearance prints a `TWIN <name>/<light|dark>` line with the size
     /// difference, the changed-pixel ratio and the largest region. With
     /// SPINNET_TWIN_ARTIFACT_DIR set, a failing pair's images are written
-    /// there.
+    /// there; with SPINNET_TWIN_AX_DIR set, every pair's accessibility dumps,
+    /// whose frames give each element's position at the screen's pixel scale.
     @MainActor
     func twin<Original: View>(_ name: String, width: CGFloat? = nil, scale: CGFloat = 1, margin: CGFloat = 8,
                               compareAccessibility: Bool = true,
@@ -68,6 +69,16 @@ extension XCTestCase {
                                  id, delta.width, delta.height, pixels.changedRatio * 100, pixels.largestRegion)
             FileHandle.standardOutput.write(Data(metrics.utf8))
             XCTAssertTrue(pixels.passes, id)
+            if let output = ProcessInfo.processInfo.environment["SPINNET_TWIN_AX_DIR"] {
+                // Both dumps, for reading layout positions at this pixel scale.
+                let directory = URL(fileURLWithPath: output)
+                try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+                let file = id.replacingOccurrences(of: "/", with: "-")
+                try accessibilityDump(of: swiftView).write(to: directory.appendingPathComponent("\(file)-swiftui.txt"),
+                                                           atomically: true, encoding: .utf8)
+                try accessibilityDump(of: candidate.root).write(to: directory.appendingPathComponent("\(file)-appkit.txt"),
+                                                                atomically: true, encoding: .utf8)
+            }
             if compareAccessibility {
                 let originalAX = accessibilityDump(of: swiftView)
                 let candidateAX = accessibilityDump(of: candidate.root)

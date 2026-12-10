@@ -190,7 +190,7 @@ struct PluginUpdateReviewSheet: View {
     }
 }
 
-private struct PluginUpdateReviewRow: View {
+struct PluginUpdateReviewRow: View {
     let item: PluginUpdatesModel.Confirmation.Item
 
     var body: some View {
@@ -218,7 +218,7 @@ private struct PluginUpdateReviewRow: View {
 
 /// A recent Plugin update as one line of the add menu's Recent Plugin
 /// Updates: what changed, when, and what went wrong or still needs review.
-private enum PluginUpdateHistoryRow {
+enum PluginUpdateHistoryRow {
     static func title(of record: PluginUpdatesModel.Record) -> String {
         let what: String
         if let to = record.toVersion {
@@ -232,13 +232,5 @@ private enum PluginUpdateHistoryRow {
         if let failure = record.failure { parts.append(failure) }
         if record.leftNewAccessUndecided { parts.append(localized("Review new access in Plugin Settings")) }
         return parts.joined(separator: " · ")
-    }
-}
-
-extension PluginUpdateReviewSheet {
-    @MainActor static func makeSettingsSheet(confirmation: PluginUpdatesModel.Confirmation, onDecline: @escaping () -> Void,
-                                             onUpdate: @escaping () -> Void) -> NSViewController {
-        NSHostingController(rootView: PluginUpdateReviewSheet(confirmation: confirmation, onDecline: onDecline,
-                                                              onUpdate: onUpdate))
     }
 }
