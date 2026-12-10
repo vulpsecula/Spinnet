@@ -1,0 +1,221 @@
+import AppKit
+import SpinnetCore
+import XCTest
+@testable import SpinnetHost
+
+@MainActor
+final class SettingsEditorModeBehaviorTests: XCTestCase {
+    func testStageCallbacksAndPageIdentity() throws {
+        let model = try makeEditorModeTestModel()
+        let (window, page) = mount(model)
+        defer { window.close() }
+        let menu = try XCTUnwrap(page.stage?.menuView)
+        let editor = model.menuEditor
+
+        menu.onEditorSelection?(2)
+        XCTAssertEqual(editor.selectedMenuIndex, 2)
+        menu.onEditorEditRequested?(0)
+        XCTAssertEqual(editor.editingMenuIndex, 0)
+        editor.editingMenuIndex = nil
+        menu.onEditorSlotDeleteRequested?(2)
+        XCTAssertEqual(editor.slotPendingDeletion, editor.slotIDs[2])
+        editor.cancelSlotDeletion()
+
+        XCTAssertEqual(menu.presetPreview?("com.spinnet.fixture")?.title, "Fixture")
+        XCTAssertTrue(menu.onPresetDrop?("com.spinnet.fixture", 1) == true)
+        XCTAssertFalse(editor.menuSlots[1].isEmpty)
+        editor.editingMenuIndex = nil
+        XCTAssertTrue(menu.onPresetInsert?("com.spinnet.fixture", 2) == true)
+        XCTAssertFalse(editor.menuSlots[2].isEmpty)
+        editor.editingMenuIndex = nil
+
+        let order = Array(editor.slotIDs.reversed())
+        XCTAssertTrue(menu.onSlotDrop?(order, order[0]) == true)
+        XCTAssertEqual(editor.slotIDs, order)
+        page.layoutSubtreeIfNeeded()
+        XCTAssertTrue(page.stage?.menuView === menu)
+
+        XCTAssertTrue(editor.addApp(bundleIdentifier: "com.apple.Safari", name: "Safari"))
+        let occupied = try XCTUnwrap(editor.menuSlots.firstIndex { !$0.isEmpty })
+        menu.onEditorSlotEmptyRequested?(occupied)
+        XCTAssertTrue(editor.menuSlots[occupied].isEmpty)
+        menu.onEditorSlotResetRequested?(occupied)
+        XCTAssertFalse(editor.menuSlots[occupied].isEmpty)
+        editor.editApp(nil)
+
+        let well = try XCTUnwrap(find(SlotRemoveWellView.self, in: page))
+        menu.onSlotDragPhase?(.moving)
+        XCTAssertFalse(well.isHidden)
+        XCTAssertFalse(well.isHot)
+        menu.onSlotDragPhase?(.removing)
+        XCTAssertTrue(well.isHot)
+        XCTAssertTrue(menu.onEditorSlotRemove?(1) == true)
+        menu.onSlotDragPhase?(nil)
+        page.layoutSubtreeIfNeeded()
+        XCTAssertTrue(well.isHidden)
+        XCTAssertNotNil(editor.removalNotice)
+        XCTAssertFalse(try XCTUnwrap(find(SlotRemovalToastView.self, in: page)).isHidden)
+
+        model.selectPage(.appearance)
+        page.layoutSubtreeIfNeeded()
+        let preview = try XCTUnwrap(page.stage?.menuView)
+        XCTAssertFalse(preview === menu)
+        XCTAssertNil(preview.onEditorEditRequested)
+        model.appearance.menuSize = "Large"
+        page.layoutSubtreeIfNeeded()
+        XCTAssertTrue(page.stage?.menuView === preview)
+        model.selectPage(.menu)
+        page.layoutSubtreeIfNeeded()
+        XCTAssertFalse(page.stage?.menuView === menu)
+        XCTAssertFalse(page.stage?.menuView === preview)
+    }
+
+    func testPresetDropFromTheMountedLibrary() throws {
+        let model = try makeEditorModeTestModel()
+        let (window, page) = mount(model)
+        defer { window.close() }
+        let row = try XCTUnwrap(find(PluginLibraryRowView.self, in: page))
+        let menu = try XCTUnwrap(page.stage?.menuView)
+        let board = NSPasteboard(name: .init(UUID().uuidString))
+        defer { board.releaseGlobally() }
+        // Probe the service independently of the Library writer and the Menu drop.
+        let probe = UUID().uuidString
+        guard board.setString(probe, forType: .string), board.string(forType: .string) == probe else {
+            throw XCTSkip("The sandbox cannot write to the pasteboard.")
+        }
+        board.clearContents()
+        let filled = model.editor.configuration.menu.slots.filter { $0.item != nil }.count
+        XCTAssertTrue(board.writeObjects([try XCTUnwrap(row.dragPasteboardWriter())]))
+        let hub = menu.convert(NSPoint(x: menu.bounds.midX, y: menu.bounds.midY), to: nil)
+        let drag = SlotDraggingInfo(source: row, pasteboard: board, location: hub)
+        XCTAssertEqual(menu.draggingEntered(drag), .copy)
+        XCTAssertTrue(menu.performDragOperation(drag))
+        // The hub drop fills the first empty Slot.
+        XCTAssertEqual(model.editor.configuration.menu.slots.filter { $0.item != nil }.count, filled + 1)
+    }
+
+    func testRemovalNoticeUndoAndTimeoutRestart() async throws {
+        let model = try makeEditorModeTestModel()
+        let (window, page) = mount(model)
+        defer { window.close() }
+        let editor = model.menuEditor
+        let toast = try XCTUnwrap(find(SlotRemovalToastView.self, in: page))
+        let undo = try XCTUnwrap(find(NSButton.self, in: toast))
+        let count = editor.menuSlots.count
+
+        XCTAssertTrue(editor.removeSlotNow(at: 1))
+        page.layoutSubtreeIfNeeded()
+        XCTAssertFalse(toast.isHidden)
+        undo.performClick(nil)
+        page.layoutSubtreeIfNeeded()
+        XCTAssertEqual(editor.menuSlots.count, count)
+        XCTAssertTrue(toast.isHidden)
+
+        XCTAssertTrue(editor.removeSlotNow(at: 1))
+        page.layoutSubtreeIfNeeded()
+        try await Task.sleep(for: .milliseconds(1_500))
+        XCTAssertTrue(editor.removeSlotNow(at: 1))
+        page.layoutSubtreeIfNeeded()
+        let newer = try XCTUnwrap(editor.removalNotice?.id)
+        try await Task.sleep(for: .milliseconds(1_900))
+        XCTAssertEqual(editor.removalNotice?.id, newer)
+        XCTAssertFalse(toast.isHidden)
+        try await Task.sleep(for: .milliseconds(1_600))
+        page.layoutSubtreeIfNeeded()
+        XCTAssertNil(editor.removalNotice)
+        XCTAssertTrue(toast.isHidden)
+    }
+
+    func testPaletteActionsAndShortcuts() throws {
+        let model = try makeEditorModeTestModel()
+        let (window, page) = mount(model)
+        defer { window.close() }
+        let editor = model.menuEditor
+        let palette = try XCTUnwrap(find(MenuToolsPaletteView.self, in: page))
+        XCTAssertTrue(palette.add.isEnabled)
+        XCTAssertFalse(palette.undo.isEnabled)
+        XCTAssertFalse(palette.redo.isEnabled)
+        palette.add.performClick(nil)
+        page.layoutSubtreeIfNeeded()
+        XCTAssertTrue(palette.undo.isEnabled)
+        let count = editor.menuSlots.count
+
+        let undo = try key(.command, in: window)
+        let redo = try key([.command, .shift], in: window)
+        XCTAssertTrue(page.performKeyEquivalent(with: undo))
+        page.layoutSubtreeIfNeeded()
+        XCTAssertEqual(editor.menuSlots.count, count - 1)
+        XCTAssertFalse(palette.undo.isEnabled)
+        XCTAssertTrue(palette.redo.isEnabled)
+        XCTAssertTrue(page.performKeyEquivalent(with: redo))
+        XCTAssertEqual(editor.menuSlots.count, count)
+
+        let textEditor = NSTextView(frame: NSRect(x: 0, y: 0, width: 80, height: 24))
+        page.addSubview(textEditor)
+        XCTAssertTrue(window.makeFirstResponder(textEditor))
+        _ = page.performKeyEquivalent(with: undo)
+        XCTAssertEqual(editor.menuSlots.count, count)
+        window.makeFirstResponder(nil)
+        textEditor.removeFromSuperview()
+
+        for _ in editor.menuSlots.count..<12 { editor.addEmptySlot() }
+        page.layoutSubtreeIfNeeded()
+        XCTAssertFalse(palette.add.isEnabled)
+    }
+
+    func testAppSwitcherMenuAndEditingState() throws {
+        let model = try makeEditorModeTestModel()
+        let (window, page) = mount(model)
+        defer { window.close() }
+        let editor = model.menuEditor
+        let switcher = try XCTUnwrap(find(MenuAppSwitcherButton.self, in: page))
+        XCTAssertTrue(editor.addApp(bundleIdentifier: "com.apple.Safari", name: "Safari"))
+        page.layoutSubtreeIfNeeded()
+
+        let menu = switcher.makeMenu()
+        XCTAssertEqual(menu.items.filter { !$0.isSeparatorItem }.map(\.title),
+                       ["Default Menu", "Safari", "Add App", "Remove Safari…"])
+        XCTAssertEqual(menu.items.first(where: { $0.title == "Add App" })?.submenu?.items.last?.title,
+                       "Choose from Applications…")
+        menu.performActionForItem(at: 0)
+        page.layoutSubtreeIfNeeded()
+        XCTAssertNil(editor.editedApp)
+        switcher.makeMenu().performActionForItem(at: 2)
+        page.layoutSubtreeIfNeeded()
+        XCTAssertEqual(editor.editedApp?.name, "Safari")
+
+        editor.requestEdit(at: 0)
+        page.layoutSubtreeIfNeeded()
+        XCTAssertFalse(switcher.isEnabled)
+        editor.editingMenuIndex = nil
+        page.layoutSubtreeIfNeeded()
+        XCTAssertTrue(switcher.isEnabled)
+
+        let current = switcher.makeMenu()
+        let remove = try XCTUnwrap(current.items.firstIndex { $0.title == "Remove Safari…" })
+        current.performActionForItem(at: remove)
+        XCTAssertNil(editor.editedApp)
+        XCTAssertTrue(editor.switcherApps.isEmpty)
+    }
+
+    private func mount(_ model: SettingsWindowModel) -> (NSWindow, SettingsEditorModeView) {
+        let frame = NSRect(x: 0, y: 0, width: 1036, height: 736)
+        let window = NSWindow(contentRect: frame, styleMask: [.borderless], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        let page = SettingsEditorModeView(model: model)
+        window.contentView?.addSubview(page)
+        page.frame = frame
+        page.layoutSubtreeIfNeeded()
+        return (window, page)
+    }
+
+    private func find<View: NSView>(_ type: View.Type, in view: NSView) -> View? {
+        (view as? View) ?? view.subviews.lazy.compactMap { self.find(type, in: $0) }.first
+    }
+
+    private func key(_ modifiers: NSEvent.ModifierFlags, in window: NSWindow) throws -> NSEvent {
+        try XCTUnwrap(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: modifiers,
+                                     timestamp: 0, windowNumber: window.windowNumber, context: nil,
+                                     characters: "z", charactersIgnoringModifiers: "z", isARepeat: false, keyCode: 6))
+    }
+}

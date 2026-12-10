@@ -50,7 +50,7 @@ final class SettingsShellBehaviorTests: XCTestCase {
         }
 
         let editor = try hostedPage()
-        XCTAssertTrue(editor is NSHostingViewProtocol)
+        XCTAssertTrue(editor is SettingsEditorModeView)
         XCTAssertNotNil(findRadialMenu(in: editor))
         controller.select(page: .appearance)
         XCTAssertTrue(try hostedPage() === editor)

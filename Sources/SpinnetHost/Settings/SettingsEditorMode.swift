@@ -27,9 +27,7 @@ struct SettingsEditorMode: View {
     var body: some View { editorMode }
 
     @MainActor static func makeSettingsPage(model: SettingsWindowModel, openURL: @escaping (URL) -> Bool) -> NSView {
-        makeSettingsPageHost(appearance: model.appearance, soft: false) {
-            SettingsEditorMode(model: model)
-        }
+        SettingsEditorModeView(model: model)
     }
 
     /// The Menu on its stage (#145), placed as the Settings boards place
@@ -58,7 +56,7 @@ struct SettingsEditorMode: View {
                                                                                      y: canvas / 2 - centre.y),
                                                         dark: colorScheme == .dark)
             ZStack(alignment: .topLeading) {
-                MenuEditorModeRepresentable(
+                MenuEditorModeRepresentable(inputs: MenuEditorStageInputs(
                     slots: menuEditor.editorSlots,
                     selectedIndex: menuEditor.selectedMenuIndex,
                     appearance: isMenuPage ? appearance.configuration.atMediumSize : appearance.configuration,
@@ -83,7 +81,7 @@ struct SettingsEditorMode: View {
                         withAnimation(HostMotion.settle.animation) { slotDragPhase = phase }
                     },
                     presetPreview: { menuEditor.presetPreview(pluginID: $0) }
-                )
+                ))
                 .id(model.page)
                 .frame(width: canvas, height: canvas)
                 .accessibilityElement(children: .contain)
@@ -181,7 +179,7 @@ struct SettingsEditorMode: View {
         return localized("Double-click a Slot to edit · Drag it off the Menu to remove · ⌘Z to undo")
     }
 
-    private func paletteButton(_ icon: PhosphorIcon, size: CGFloat, label: String, action: @escaping () -> Void) -> some View {
+    func paletteButton(_ icon: PhosphorIcon, size: CGFloat, label: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Phosphor(icon, size: size)
                 .frame(width: 36, height: 36)
@@ -195,7 +193,7 @@ struct SettingsEditorMode: View {
     /// Chooses whether the Menu Editor edits the default Menu or one App's
     /// App Overrides: Default, each App with overrides, and Add App…. The
     /// Hub then shows that App.
-    private var appSwitcher: some View {
+    var appSwitcher: some View {
         VStack(spacing: 6) {
             Menu {
                 Button(localized("Default Menu")) { menuEditor.editApp(nil) }
@@ -282,9 +280,9 @@ struct SettingsEditorMode: View {
 
 /// The palette buttons' hover for a control that is not a Button, such as
 /// the App switcher's menu: the same well, and the icon rising a little.
-private struct SettingsPaletteHover: ViewModifier {
+struct SettingsPaletteHover: ViewModifier {
     @Environment(\.isEnabled) private var isEnabled
-    @State private var isHovered = false
+    @State var isHovered = false
 
     func body(content: Content) -> some View {
         content
@@ -299,7 +297,7 @@ private struct SettingsPaletteHover: ViewModifier {
 /// the pointer, faded to 32% while disabled.
 struct SettingsPaletteButtonStyle: ButtonStyle {
     @Environment(\.isEnabled) private var isEnabled
-    @State private var isHovered = false
+    @State var isHovered = false
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
@@ -311,88 +309,10 @@ struct SettingsPaletteButtonStyle: ButtonStyle {
 }
 
 private struct MenuEditorModeRepresentable: NSViewRepresentable {
-    let slots: [EditorMenuSlot]
-    let selectedIndex: Int
-    let appearance: MenuAppearanceConfiguration
-    let mode: RadialMenuPresentationMode
-    let allowsEditing: Bool
-    /// Whether Slots may be added, moved and deleted: only in the default
-    /// Menu.
-    let allowsArrangement: Bool
-    /// What the centre shows: the edited App, or Spinnet for the default
-    /// Menu.
-    let centre: MenuEditorCentre
-    let previewScale: CGFloat
-    let previewCanvasDiameter: CGFloat
-    var drawsAtMenuSize = false
-    /// The stage behind the Menu, which its keys are glass over.
-    var backdrop: MenuEditorStageView.Backdrop?
-    let onSelection: (Int) -> Void
-    let onEdit: (Int) -> Void
-    let onSlotDelete: (Int) -> Void
-    let onSlotEmpty: (Int) -> Void
-    let onSlotReset: (Int) -> Void
-    let onPresetDrop: (String, Int) -> Bool
-    let onPresetInsert: (String, Int) -> Bool
-    let onSlotDrop: ([UUID], UUID) -> Bool
-    var onSlotRemove: (Int) -> Bool = { _ in false }
-    var onSlotDragPhase: (RadialMenuView.SlotDragPhase?) -> Void = { _ in }
-    var presetPreview: (String) -> (title: String, icon: MenuItemIcon)? = { _ in nil }
+    let inputs: MenuEditorStageInputs
 
-    func makeNSView(context: Context) -> MenuEditorStageView {
-        let view = RadialMenuView(
-            slots: slots.map(\.presentation),
-            mode: mode,
-            allowsEditing: allowsEditing,
-            previewScale: previewScale,
-            previewCanvasDiameter: previewCanvasDiameter,
-            drawsAtMenuSize: drawsAtMenuSize
-        )
-        applyCallbacks(to: view)
-        view.updateEditorSlots(slots, appearance: appearance, allowsArrangement: allowsArrangement)
-        view.showEditorCentre(centre)
-        view.selectEditorItem(at: selectedIndex)
-        let stage = MenuEditorStageView(menuView: view)
-        stage.backdrop = backdrop
-        return stage
-    }
-
-    func updateNSView(_ stage: MenuEditorStageView, context: Context) {
-        if stage.backdrop != backdrop { stage.backdrop = backdrop }
-        let nsView = stage.menuView
-        applyCallbacks(to: nsView)
-        nsView.updateEditorSlots(slots, appearance: appearance, allowsArrangement: allowsArrangement)
-        nsView.showEditorCentre(centre)
-        nsView.selectEditorItem(at: selectedIndex)
-    }
-
-    private func applyCallbacks(to view: RadialMenuView) {
-        guard mode == .editor, allowsEditing else {
-            view.onEditorSelection = nil
-            view.onEditorEditRequested = nil
-            view.onEditorSlotDeleteRequested = nil
-            view.onEditorSlotEmptyRequested = nil
-            view.onEditorSlotResetRequested = nil
-            view.onPresetDrop = nil
-            view.onPresetInsert = nil
-            view.onSlotDrop = nil
-            view.onEditorSlotRemove = nil
-            view.onSlotDragPhase = nil
-            view.presetPreview = nil
-            return
-        }
-        view.onEditorSelection = onSelection
-        view.onEditorEditRequested = onEdit
-        view.onEditorSlotDeleteRequested = onSlotDelete
-        view.onEditorSlotEmptyRequested = onSlotEmpty
-        view.onEditorSlotResetRequested = onSlotReset
-        view.onPresetDrop = onPresetDrop
-        view.onPresetInsert = onPresetInsert
-        view.onSlotDrop = onSlotDrop
-        view.onEditorSlotRemove = onSlotRemove
-        view.onSlotDragPhase = onSlotDragPhase
-        view.presetPreview = presetPreview
-    }
+    func makeNSView(context: Context) -> MenuEditorStageView { inputs.makeStage() }
+    func updateNSView(_ stage: MenuEditorStageView, context: Context) { inputs.updateStage(stage) }
 }
 
 private struct AppearanceSettingsPanelRepresentable: NSViewRepresentable {
