@@ -11,7 +11,7 @@ struct SlotConfigurationSheet: View {
     let onSaved: (MenuItemSaveDraft) throws -> Void
     private let permissionModel: PrivacyPermissionsModel?
 
-    @StateObject private var draft: MenuItemConfigurationDraft
+    @StateObject var draft: MenuItemConfigurationDraft
     @State private var errorMessage: String?
     /// Secrets typed into credential fields, by credential reference. They go
     /// to the credential store on Save and never into an Action.
@@ -544,7 +544,7 @@ struct ConfigurationTextField: View {
     }
 }
 
-private struct ServiceNameField: View {
+struct ServiceNameField: View {
     @Binding var value: String
 
     var body: some View {
@@ -684,7 +684,7 @@ struct ResourcePathField: View {
     }
 }
 
-private struct ShortcutNameField: View {
+struct ShortcutNameField: View {
     @Binding var value: String
     @State private var shortcutNames: [String] = []
     @State private var isLoading = false
@@ -727,7 +727,7 @@ private struct ShortcutNameField: View {
         }
     }
 
-    private static func loadShortcutNames() -> [String] {
+    nonisolated static func loadShortcutNames() -> [String] {
         let process = Process()
         let outputURL = FileManager.default.temporaryDirectory
             .appendingPathComponent("spinnet-shortcuts-\(UUID().uuidString).txt")
@@ -778,14 +778,11 @@ private struct ShortcutNameField: View {
 
 extension SlotConfigurationSheet {
     @MainActor static func makeSettingsSheet(model: SettingsWindowModel) -> NSViewController {
-        makeSettingsSheetHost(appearance: model.appearance) {
-            HostedSlotConfiguration(model: model, menuEditor: model.menuEditor, privacy: model.privacy,
-                                    screenshots: model.screenshots)
-        }
+        SlotConfigurationSheetViewController(model: model)
     }
 }
 
-private struct HostedSlotConfiguration: View {
+struct HostedSlotConfiguration: View {
     @ObservedObject var model: SettingsWindowModel
     @ObservedObject var menuEditor: MenuEditorModel
     @ObservedObject var privacy: PrivacyPermissionsModel

@@ -833,9 +833,27 @@ final class PluginSheetCheckBox: NSButton, PluginSheetMeasuring, HostEnvironment
         return NSSize(width: min(width, size.width), height: size.height)
     }
 
+    /// Whether the baseline is the title's own: a line of the same text
+    /// centred in the checkbox, so a checkbox beside a field title sits on
+    /// its baseline as SwiftUI's Toggle does in an `HStack` aligned on
+    /// `.firstTextBaseline` (13 pt down for 13 pt text, 19 pt at 150%).
+    /// Off, it is the checkbox's centre plus 4 pt, which the Plugin settings
+    /// form's rows match.
+    var baselineFollowsTitle = false
+
     func firstBaseline(forWidth width: CGFloat) -> CGFloat {
-        pixelRounded(size(forWidth: width).height / 2 + 4, .toNearestOrEven)
+        guard baselineFollowsTitle else {
+            return pixelRounded(size(forWidth: width).height / 2 + 4, .toNearestOrEven)
+        }
+        let scale = hostEnvironment.textScale
+        titleLine.updateHostEnvironment { $0.textScale = scale }
+        let lineHeight = titleLine.size(forWidth: 0).height
+        let height = size(forWidth: width).height
+        return pixelRounded((height - lineHeight) / 2 + titleLine.firstBaseline(forWidth: 0), .toNearestOrEven)
     }
+
+    /// A body-text line, never shown, that measures the title's baseline.
+    private let titleLine = HostLabel("Xg") // Not localized: never shown; measures a body line
 
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()

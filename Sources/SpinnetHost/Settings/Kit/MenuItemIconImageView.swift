@@ -84,8 +84,12 @@ final class MenuItemIconImageView: HostView {
                 imageView.image = NSImage(systemSymbolName: icon.drawable.symbolName, accessibilityDescription: nil)?
                     .withSymbolConfiguration(configuration)
                 imageView.contentTintColor = tint
+                // `NSImage.size` rounds a symbol's width up to whole points;
+                // SwiftUI lays it out at its exact width (the alignment
+                // width), which a 2x screen keeps at half points.
                 let size = imageView.image?.size ?? .zero
-                imageSize = NSSize(width: pixelRounded(size.width, .up), height: pixelRounded(size.height, .up))
+                let width = imageView.image.map { $0.alignmentRect.width } ?? 0
+                imageSize = NSSize(width: pixelRounded(width, .up), height: pixelRounded(size.height, .up))
             }
         }
         invalidateIntrinsicContentSize()

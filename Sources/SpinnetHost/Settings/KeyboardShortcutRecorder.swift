@@ -7,19 +7,22 @@ struct KeyboardShortcutRecorder: NSViewRepresentable {
 
     func makeNSView(context: Context) -> KeyboardShortcutCaptureView {
         let view = KeyboardShortcutCaptureView()
-        view.shortcut = shortcut
-        view.onChange = { shortcut = $0 }
+        view.configure(shortcut: shortcut) { shortcut = $0 }
         return view
     }
 
     func updateNSView(_ nsView: KeyboardShortcutCaptureView, context: Context) {
-        nsView.shortcut = shortcut
-        nsView.onChange = { shortcut = $0 }
-        nsView.needsDisplay = true
+        nsView.configure(shortcut: shortcut) { shortcut = $0 }
     }
 }
 
 final class KeyboardShortcutCaptureView: NSView {
+    func configure(shortcut: MenuKeyboardShortcut?, onChange: @escaping (MenuKeyboardShortcut?) -> Void) {
+        self.shortcut = shortcut
+        self.onChange = onChange
+        needsDisplay = true
+    }
+
     var shortcut: MenuKeyboardShortcut? {
         didSet {
             updateRecordingPresentation()
@@ -278,7 +281,7 @@ final class KeyboardShortcutCaptureView: NSView {
     }
 }
 
-private enum ManualShortcutModifier: String, CaseIterable, Hashable, Identifiable {
+enum ManualShortcutModifier: String, CaseIterable, Hashable, Identifiable {
     case command
     case option
     case shift
@@ -314,7 +317,7 @@ private enum ManualShortcutModifier: String, CaseIterable, Hashable, Identifiabl
     }
 }
 
-private struct ManualShortcutKey: Identifiable, Hashable {
+struct ManualShortcutKey: Identifiable, Hashable {
     let title: String
     let keyCode: UInt16
 
@@ -330,12 +333,12 @@ struct KeyboardShortcutEditor: View {
     /// Opens with the manual chooser shown, as the Open Menu panel's
     /// Choose Manually… does.
     var startsWithManualChooser = false
-    @State private var manualEntryVisible = false
+    @State var manualEntryVisible = false
     @State private var manualModifiers: Set<ManualShortcutModifier> = []
     @State private var manualKeyCode = UInt16(kVK_ANSI_A)
-    @State private var manualError: String?
+    @State var manualError: String?
 
-    private static var manualKeys: [ManualShortcutKey] { [
+    static var manualKeys: [ManualShortcutKey] { [
         ManualShortcutKey(title: "A", keyCode: UInt16(kVK_ANSI_A)),
         ManualShortcutKey(title: "B", keyCode: UInt16(kVK_ANSI_B)),
         ManualShortcutKey(title: "C", keyCode: UInt16(kVK_ANSI_C)),

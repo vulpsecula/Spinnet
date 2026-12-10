@@ -1,0 +1,383 @@
+import AppKit
+import Carbon
+import SpinnetCore
+import SwiftUI
+import XCTest
+@testable import SpinnetHost
+
+@MainActor
+final class SlotConfigurationSheetBehaviorTests: XCTestCase {
+    /// A sheet checkbox is as tall as SwiftUI lays out its checkbox Toggle
+    /// on the screen's pixel grid (16.5 pt for 13 pt text on a 2x screen),
+    /// and beside a field title it shares the title's top, as in the Slot
+    /// sheet's Action Parameters.
+    func testSheetCheckBoxIsAsTallAsSwiftUIsAtTheScreensScale() throws {
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 600, height: 400), styleMask: [.borderless],
+                              backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        defer { window.close() }
+        let pixels = window.backingScaleFactor
+        for scale: CGFloat in [1, 1.5] {
+            let title = "Use Plugin Setting (> )"
+            var laidOut: CGFloat = 0
+            let swiftView = NSHostingView(rootView: Toggle(title, isOn: .constant(false))
+                .toggleStyle(.checkbox)
+                .hostFont(size: 13)
+                .environment(\.hostTextScale, scale)
+                .fixedSize()
+                .background(GeometryReader { proxy in
+                    Color.clear.onAppear { laidOut = proxy.size.height }
+                }))
+            window.contentView?.addSubview(swiftView)
+            swiftView.frame = NSRect(origin: .zero, size: swiftView.fittingSize)
+            swiftView.layoutSubtreeIfNeeded()
+            RunLoop.current.run(until: Date().addingTimeInterval(0.05))
+            let checkBox = PluginSheetCheckBox(title)
+            window.contentView?.addSubview(checkBox)
+            checkBox.updateHostEnvironment { $0.textScale = scale }
+            XCTAssertEqual(checkBox.size(forWidth: 400).height, (laidOut * pixels).rounded() / pixels,
+                           "scale \(scale) at \(pixels)x")
+
+            let label = HostLabel("Prefix")
+            let rowCheckBox = PluginSheetCheckBox(title)
+            rowCheckBox.baselineFollowsTitle = true
+            let row = PluginSheetRow([(label, .fixed(118)), (rowCheckBox, .remaining)], spacing: 12, baselineAligned: true)
+            window.contentView?.addSubview(row)
+            row.updateHostEnvironment { $0.textScale = scale }
+            row.frame = NSRect(origin: .zero, size: row.size(forWidth: 400))
+            row.layoutSubtreeIfNeeded()
+            XCTAssertEqual(rowCheckBox.frame.minY, label.frame.minY, "scale \(scale) at \(pixels)x")
+        }
+    }
+
+    func testMenuEditorPresentsSlotSheetAndOnlySavePersists() throws {
+        let fixture = try SlotSheetFixtures.simpleSheet()
+        let before = fixture.editor.configuration
+        let settings = SettingsWindowController(editor: fixture.editor, defaults: try SlotSheetFixtures.defaults())
+        settings.model.privacy.dismissPermissionGuide()
+        settings.present()
+        defer { settings.close() }
+        let window = try XCTUnwrap(settings.window)
+        var writes: [HostConfiguration] = []
+        settings.persistConfiguration = { writes.append($0) }
+
+        func open(line: UInt = #line) throws -> (NSWindow, SlotConfigurationSheetContentView) {
+            let menu = try find(RadialMenuView.self, in: try XCTUnwrap(window.contentView)) { $0.onEditorEditRequested != nil }
+            try XCTUnwrap(menu.onEditorEditRequested)(0)
+            XCTAssertEqual(settings.model.menuEditor.editingMenuIndex, 0, line: line)
+            window.contentView?.layoutSubtreeIfNeeded()
+            waitForWindowState { attachedSheet(to: window) != nil }
+            let sheet = try XCTUnwrap(attachedSheet(to: window), line: line)
+            let controller = try XCTUnwrap(sheet.contentViewController as? SlotConfigurationSheetViewController)
+            controller.view.layoutSubtreeIfNeeded()
+            return (sheet, try find(SlotConfigurationSheetContentView.self, in: controller.view))
+        }
+
+        let (first, firstContent) = try open()
+        try edit(try alias(in: firstContent), value: "Abandoned")
+        try findButton("Cancel", in: firstContent).performClick(nil)
+        window.contentView?.layoutSubtreeIfNeeded()
+        waitForWindowState { attachedSheet(to: window) == nil }
+        XCTAssertNil(settings.model.menuEditor.editingMenuIndex)
+        XCTAssertTrue(writes.isEmpty)
+        XCTAssertEqual(fixture.editor.configuration, before)
+        XCTAssertNil(first.sheetParent)
+
+        let (second, secondContent) = try open()
+        try edit(try alias(in: secondContent), value: "Also abandoned")
+        second.sendEvent(try key("\u{1b}", code: kVK_Escape, window: second))
+        window.contentView?.layoutSubtreeIfNeeded()
+        waitForWindowState { attachedSheet(to: window) == nil }
+        XCTAssertNil(settings.model.menuEditor.editingMenuIndex)
+        XCTAssertTrue(writes.isEmpty)
+
+        let (sheet, content) = try open()
+        try edit(try alias(in: content), value: "  My task  ")
+        let expected = MenuItemConfigurationDraft(editor: fixture.editor, slotIndex: 0)
+        expected.alias = "  My task  "
+        XCTAssertEqual(fixture.editor.configuration, before)
+        let save = try findButton("Save", in: content)
+        XCTAssertTrue(save.isEnabled)
+        XCTAssertFalse(save.frame.isEmpty)
+        XCTAssertTrue(sheet.defaultButtonCell === save.cell)
+        XCTAssertTrue(save.performKeyEquivalent(with: try key("\r", code: kVK_Return, window: sheet)))
+        XCTAssertEqual(writes, [try expected.makeConfiguration()])
+        XCTAssertEqual(fixture.editor.configuration, writes.last)
+        XCTAssertNil(settings.model.menuEditor.editingMenuIndex)
+    }
+
+    func testSavePersistsTheEditedMenuItemThroughTheModel() throws {
+        let fixture = try SlotSheetFixtures.simpleSheet()
+        let model = SettingsWindowModel(editor: fixture.editor, metadata: .current, defaults: try SlotSheetFixtures.defaults())
+        model.menuEditor.requestEdit(at: 0)
+        let controller = SlotConfigurationSheet.makeSettingsSheet(model: model)
+        let content = try find(SlotConfigurationSheetContentView.self, in: controller.view)
+        let before = fixture.editor.configuration
+        var writes: [HostConfiguration] = []
+        model.menuEditor.persistConfiguration = { writes.append($0) }
+        try edit(try alias(in: content), value: "  Renamed  ")
+        XCTAssertEqual(fixture.editor.configuration, before)
+        let expected = MenuItemConfigurationDraft(editor: fixture.editor, slotIndex: 0)
+        expected.alias = "  Renamed  "
+        try findButton("Save", in: content).performClick(nil)
+        XCTAssertEqual(writes, [try expected.makeConfiguration()])
+        XCTAssertEqual(fixture.editor.configuration, writes.last)
+        XCTAssertNil(model.menuEditor.editingMenuIndex)
+    }
+
+    func testDisabledSaveRejectsReturn() throws {
+        let fixture = try SlotSheetFixtures.simpleSheet()
+        var saves = 0
+        let controller = SlotConfigurationSheetViewController(editor: fixture.editor, slotIndex: 0,
+                                                              onSaved: { _ in saves += 1 })
+        let content = try find(SlotConfigurationSheetContentView.self, in: controller.view)
+        content.draft.primaryCommandID = CommandID("missing")
+        content.layoutSubtreeIfNeeded()
+        let save = try findButton("Save", in: content)
+        XCTAssertFalse(save.isEnabled)
+        XCTAssertFalse(save.performKeyEquivalent(with: try key("\r", code: kVK_Return)))
+        save.performClick(nil)
+        XCTAssertEqual(saves, 0)
+    }
+
+    func testPluginSettingsReturnsToTheSameDraft() throws {
+        let fixture = try SlotSheetFixtures.simpleSheet()
+        let settings = SettingsWindowController(editor: fixture.editor, defaults: try SlotSheetFixtures.defaults())
+        settings.model.privacy.dismissPermissionGuide()
+        settings.present()
+        defer { settings.close() }
+        let window = try XCTUnwrap(settings.window)
+        settings.model.menuEditor.requestEdit(at: 0)
+        XCTAssertEqual(settings.model.menuEditor.editingMenuIndex, 0)
+        window.contentView?.layoutSubtreeIfNeeded()
+        waitForWindowState { attachedSheet(to: window) != nil }
+        let sheet = try XCTUnwrap(attachedSheet(to: window))
+        let controller = try XCTUnwrap(sheet.contentViewController)
+        let content = try find(SlotConfigurationSheetContentView.self, in: controller.view)
+        try edit(try alias(in: content), value: "Still editing")
+        try findButton("Plugin Settings…", in: content).performClick(nil)
+        waitForWindowState { attachedSheet(to: sheet) != nil }
+        let settingsSheet = try XCTUnwrap(attachedSheet(to: sheet))
+        let settingsController = try XCTUnwrap(settingsSheet.contentViewController as? PluginSettingsSheetViewController)
+        try findButton("Done", in: settingsController.view).performClick(nil)
+        waitForWindowState { settingsSheet.sheetParent == nil }
+        XCTAssertNil(settingsSheet.sheetParent)
+        XCTAssertTrue(attachedSheet(to: window) === sheet)
+        XCTAssertEqual(content.draft.alias, "Still editing")
+        XCTAssertNil(settings.model.privacy.pluginSettingsManifest)
+    }
+
+    func testKeyedFieldsAndActionSelectionEditOnlyTheDraft() throws {
+        let fixture = try SlotSheetFixtures.keyedFieldsSheet()
+        let before = fixture.editor.configuration
+        var saved: MenuItemSaveDraft?
+        let controller = SlotConfigurationSheetViewController(editor: fixture.editor, slotIndex: 0, onSaved: { saved = $0 })
+        let content = try find(SlotConfigurationSheetContentView.self, in: controller.view)
+        content.layoutSubtreeIfNeeded()
+        let command = content.draft.primaryCommandID
+
+        try edit(try textField("Enter text", in: content), value: "Changed label")
+        let editor = try find(ConfigurationTextEditorView.self, in: content)
+        editor.textView.string = "Changed notes"
+        editor.textView.delegate?.textDidChange?(Notification(name: NSText.didChangeNotification, object: editor.textView))
+        try edit(try textField("Folder", in: content), value: "/private/tmp")
+        try edit(try textField("File", in: content), value: "/tmp/test-file")
+        try edit(try find(NSSecureTextField.self, in: content), value: "Typed secret")
+        let toggle = try find(NSSwitch.self, in: content)
+        toggle.state = .off
+        try sendAction(toggle)
+        let choice = try find(PluginSheetPopUp.self, in: content) { $0.spokenTitle == "Mode" }
+        choice.selectItem(withTitle: "Careful")
+        try sendAction(choice)
+
+        XCTAssertEqual(content.draft.fieldValue("label", for: command), .string("Changed label"))
+        XCTAssertEqual(content.draft.fieldValue("notes", for: command), .string("Changed notes"))
+        XCTAssertEqual(content.draft.fieldValue("folder", for: command), .string("/private/tmp"))
+        XCTAssertEqual(content.draft.fieldValue("file", for: command), .string("/tmp/test-file"))
+        XCTAssertEqual(content.draft.fieldValue("api_key", for: command), .string("main"))
+        XCTAssertEqual(content.draft.fieldValue("verbose", for: command), .bool(false))
+        XCTAssertEqual(content.draft.fieldValue("mode", for: command), .string("Careful"))
+        XCTAssertEqual(fixture.editor.configuration, before)
+        try findButton("Save", in: content).performClick(nil)
+        XCTAssertEqual(saved?.secrets, ["main": "Typed secret"])
+        XCTAssertEqual(saved?.configuration, try content.draft.makeConfiguration())
+
+        let primary = try find(PluginSheetPopUp.self, in: content) { $0.spokenTitle == "Primary Action" }
+        primary.selectItem(withTitle: "Secondary")
+        try sendAction(primary)
+        content.layoutSubtreeIfNeeded()
+        XCTAssertEqual(content.draft.selectedCommands.first?.title, "Secondary")
+        XCTAssertEqual(try alias(in: content).placeholderString, "Secondary")
+
+        let picker = try find(MenuItemIconPickerView.self, in: content)
+        let grid = picker.makeSymbolPicker()
+        try find(NSButton.self, in: grid) { $0.accessibilityLabel() == "star" }.performClick(nil)
+        XCTAssertEqual(content.draft.ownIcon, "star")
+        content.layoutSubtreeIfNeeded()
+        try findButton("Use Default", in: content).performClick(nil)
+        XCTAssertNil(content.draft.ownIcon)
+        XCTAssertEqual(fixture.editor.configuration, before)
+        assertUnambiguous(in: content)
+    }
+
+    func testEndpointConsentFollowsTheConfiguredHost() throws {
+        let fixture = try SlotSheetFixtures.endpointConsentSheet()
+        var saved: MenuItemSaveDraft?
+        let controller = SlotConfigurationSheetViewController(
+            editor: fixture.editor, slotIndex: 0, permissionModel: fixture.privacy,
+            onSaved: { saved = $0 }
+        )
+        let content = try find(SlotConfigurationSheetContentView.self, in: controller.view)
+        let check = try find(PluginSheetCheckBox.self, in: try find(EndpointConsentBoxView.self, in: content))
+        check.performClick(nil)
+        XCTAssertEqual(check.state, .on)
+        let field = try find(ConfigurationTextFieldView.self, in: content) { $0.stringValue == "https://self.example.org/v1" }
+        try edit(field, value: "https://other.example.org/v1")
+        content.layoutSubtreeIfNeeded()
+        XCTAssertEqual(check.state, .off)
+        XCTAssertTrue(check.title.contains("other.example.org"))
+        check.performClick(nil)
+        try findButton("Save", in: content).performClick(nil)
+        XCTAssertEqual(saved?.consent?.newHosts, ["other.example.org"])
+        XCTAssertTrue(saved?.allowedHosts.contains("other.example.org") == true)
+    }
+
+    func testShortcutAndServiceNamesAndManualShortcutEditTheDraft() throws {
+        let fixture = try SlotSheetFixtures.singleFieldsSheet()
+        let controller = SlotConfigurationSheetViewController(editor: fixture.editor, slotIndex: 0, onSaved: { _ in })
+        let content = try find(SlotConfigurationSheetContentView.self, in: controller.view)
+        try edit(try textField("Shortcut name", in: content), value: "Evening Routine")
+        try edit(try textField("Service name", in: content), value: "Text/Summarize")
+        XCTAssertEqual(content.draft.inputText(for: CommandID("single.shortcut")), "Evening Routine")
+        XCTAssertEqual(content.draft.inputText(for: CommandID("single.service")), "Text/Summarize")
+
+        let editor = try find(KeyboardShortcutEditorView.self, in: content)
+        let command = CommandID("single.hotkey")
+        editor.recorder.keyDown(with: try key("\u{7f}", code: kVK_Delete))
+        XCTAssertNil(content.draft.keyboardShortcut(for: command))
+        try findButton("Choose Manually…", in: editor).performClick(nil)
+        let set = try findButton("Set Shortcut", in: editor)
+        XCTAssertFalse(set.isEnabled)
+        try findButton("Option", in: editor).performClick(nil)
+        XCTAssertTrue(set.isEnabled)
+        let keys = try find(PluginSheetPopUp.self, in: editor)
+        keys.selectItem(withTitle: "K")
+        try sendAction(keys)
+        set.performClick(nil)
+        XCTAssertEqual(content.draft.keyboardShortcut(for: command), MenuKeyboardShortcut(manualText: "⌥K"))
+
+        editor.recorder.mouseDown(with: try XCTUnwrap(NSEvent.mouseEvent(with: .leftMouseDown, location: .zero,
+            modifierFlags: [], timestamp: 0, windowNumber: 0, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)))
+        XCTAssertTrue(editor.recorder.performKeyEquivalent(with: try key("h", code: kVK_ANSI_H, modifiers: .command)))
+        XCTAssertEqual(content.draft.keyboardShortcut(for: command), MenuKeyboardShortcut(manualText: "⌘H"))
+    }
+
+    func testUpdatingTheDraftKeepsTheFieldEditorAndMarkedText() throws {
+        let fixture = try SlotSheetFixtures.keyedFieldsSheet()
+        let controller = SlotConfigurationSheetViewController(editor: fixture.editor, slotIndex: 0, onSaved: { _ in })
+        let window = NSWindow(contentViewController: controller)
+        defer { window.close() }
+        let content = try find(SlotConfigurationSheetContentView.self, in: controller.view)
+        content.layoutSubtreeIfNeeded()
+        let alias = try alias(in: content)
+        let text = try textField("Enter text", in: content)
+        let notes = try find(ConfigurationTextEditorView.self, in: content)
+        window.recalculateKeyViewLoop()
+        XCTAssertTrue(window.makeFirstResponder(alias))
+        let fieldEditor = try XCTUnwrap(alias.currentEditor() as? NSTextView)
+        fieldEditor.string = "Typing"
+        content.draft.ownIcon = "star"
+        content.layoutSubtreeIfNeeded()
+        XCTAssertEqual(fieldEditor.string, "Typing")
+        XCTAssertTrue(alias.currentEditor() === fieldEditor)
+
+        fieldEditor.setMarkedText("文", selectedRange: NSRange(location: 1, length: 0),
+                                 replacementRange: NSRange(location: NSNotFound, length: 0))
+        XCTAssertTrue(fieldEditor.hasMarkedText())
+        let composition = fieldEditor.string
+        content.draft.alias = "External"
+        content.layoutSubtreeIfNeeded()
+        XCTAssertEqual(fieldEditor.string, composition)
+        XCTAssertTrue(fieldEditor.hasMarkedText())
+
+        fieldEditor.unmarkText()
+        let folder = try textField("Folder", in: content)
+        let file = try textField("File", in: content)
+        let secret = try find(NSSecureTextField.self, in: content)
+        XCTAssertTrue(window.makeFirstResponder(text))
+        window.selectKeyView(following: text)
+        XCTAssertTrue(window.firstResponder === notes.textView)
+        XCTAssertTrue(notes.textView.delegate?.textView?(notes.textView, doCommandBy: #selector(NSResponder.insertTab(_:))) == true)
+        XCTAssertTrue(window.firstResponder === folder.currentEditor() || window.firstResponder === folder)
+        // Step through key views until each subsequent text field is reached in order.
+        func stepToField(_ target: NSTextField, from start: NSView) {
+            var current: NSView = start
+            for _ in 0..<8 {
+                window.selectKeyView(following: current)
+                if window.firstResponder === target.currentEditor() || window.firstResponder === target { return }
+                guard let next = window.firstResponder as? NSView else { break }
+                current = next
+            }
+            XCTFail("Tab did not reach \(target.placeholderString ?? "field")")
+        }
+        stepToField(file, from: folder)
+        stepToField(secret, from: file)
+    }
+
+    private func attachedSheet(to parent: NSWindow) -> NSWindow? {
+        // Offscreen AppKit still sets sheetParent even when attachedSheet
+        // cannot report a sheet on a display.
+        NSApp.windows.first { $0.sheetParent === parent }
+    }
+
+    private func waitForWindowState(_ arrived: () -> Bool) {
+        let deadline = Date().addingTimeInterval(1)
+        while !arrived() && Date() < deadline {
+            RunLoop.current.run(until: Date().addingTimeInterval(0.01))
+        }
+    }
+
+    private func alias(in root: NSView) throws -> NSTextField {
+        try find(NSTextField.self, in: root) { $0.accessibilityLabel() == "Menu Item Alias" }
+    }
+
+    private func textField(_ placeholder: String, in root: NSView) throws -> NSTextField {
+        try find(NSTextField.self, in: root) { $0.placeholderString == placeholder }
+    }
+
+    private func findButton(_ title: String, in root: NSView) throws -> NSButton {
+        try find(NSButton.self, in: root) { $0.title == title }
+    }
+
+    private func find<T: NSView>(_ type: T.Type, in root: NSView, where predicate: (T) -> Bool = { _ in true },
+                                file: StaticString = #filePath, line: UInt = #line) throws -> T {
+        try XCTUnwrap(descendants(of: root).compactMap { $0 as? T }.first(where: predicate), file: file, line: line)
+    }
+
+    private func descendants(of view: NSView) -> [NSView] {
+        [view] + view.subviews.flatMap(descendants)
+    }
+
+    private func assertUnambiguous(in root: NSView) {
+        for view in descendants(of: root) {
+            XCTAssertFalse(view.hasAmbiguousLayout, "\(type(of: view)) has ambiguous layout")
+        }
+    }
+
+    private func edit(_ field: NSTextField, value: String) throws {
+        field.stringValue = value
+        let delegate = try XCTUnwrap(field.delegate)
+        delegate.controlTextDidChange?(Notification(name: NSControl.textDidChangeNotification, object: field))
+    }
+
+    private func sendAction(_ control: NSControl) throws {
+        XCTAssertTrue(control.sendAction(try XCTUnwrap(control.action), to: control.target))
+    }
+
+    private func key(_ characters: String, code: Int, window: NSWindow? = nil,
+                     modifiers: NSEvent.ModifierFlags = []) throws -> NSEvent {
+        try XCTUnwrap(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: modifiers, timestamp: 0,
+            windowNumber: window?.windowNumber ?? 0, context: nil, characters: characters,
+            charactersIgnoringModifiers: characters, isARepeat: false, keyCode: UInt16(code)))
+    }
+}
