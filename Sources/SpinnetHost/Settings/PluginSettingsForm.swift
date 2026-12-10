@@ -197,21 +197,6 @@ struct PluginSettingsForm: View {
         }
     }
 
-    /// What a row is called: its first filled-in text cell, or its position.
-    private func rowName(_ row: [String: String], field: CommandConfigurationField, index: Int) -> String {
-        field.columns.lazy.filter { $0.kind == .text }.compactMap { row[$0.key] }
-            .first { !$0.trimmingCharacters(in: .whitespaces).isEmpty } ?? localized("Row \(index + 1)")
-    }
-
-    /// The row's other filled-in cells, shown under its name while it is
-    /// closed.
-    private func rowSummary(_ row: [String: String], field: CommandConfigurationField, name: String) -> String? {
-        let cells = field.columns.compactMap { row[$0.key]?.trimmingCharacters(in: .whitespaces) }
-            .filter { !$0.isEmpty }
-        let others = cells.first == name ? Array(cells.dropFirst()) : cells.filter { $0 != name }
-        return others.isEmpty ? nil : others.joined(separator: " · ")
-    }
-
     private func cell(_ column: String, row index: Int, key: String) -> Binding<String> {
         Binding(
             get: {
@@ -239,7 +224,7 @@ struct PluginSettingsForm: View {
 struct CredentialField: View {
     @Binding var secret: String
     let placeholder: String?
-    @State private var isRevealed = false
+    @State var isRevealed = false
 
     var body: some View {
         HStack(spacing: 6) {
@@ -262,7 +247,7 @@ struct CredentialField: View {
 
 /// One `list` row open in the row sheet: its cells as they were, and whether
 /// it was just added, so cancelling removes it again.
-private struct ListRowEdit: Identifiable {
+struct ListRowEdit: Identifiable {
     let field: CommandConfigurationField
     let key: String
     let index: Int
@@ -273,7 +258,7 @@ private struct ListRowEdit: Identifiable {
 
 /// Edits one row's cells, each under its column's title, and hands them back
 /// only when the user saves.
-private struct ListRowSheet: View {
+struct ListRowSheet: View {
     let edit: ListRowEdit
     let onSave: ([String: String]) -> Void
     let onCancel: () -> Void
@@ -316,4 +301,19 @@ private struct ListRowSheet: View {
         .padding(20)
         .frame(width: 420)
     }
+}
+
+/// What a row is called: its first filled-in text cell, or its position.
+func rowName(_ row: [String: String], field: CommandConfigurationField, index: Int) -> String {
+    field.columns.lazy.filter { $0.kind == .text }.compactMap { row[$0.key] }
+        .first { !$0.trimmingCharacters(in: .whitespaces).isEmpty } ?? localized("Row \(index + 1)")
+}
+
+/// The row's other filled-in cells, shown under its name while it is
+/// closed.
+func rowSummary(_ row: [String: String], field: CommandConfigurationField, name: String) -> String? {
+    let cells = field.columns.compactMap { row[$0.key]?.trimmingCharacters(in: .whitespaces) }
+        .filter { !$0.isEmpty }
+    let others = cells.first == name ? Array(cells.dropFirst()) : cells.filter { $0 != name }
+    return others.isEmpty ? nil : others.joined(separator: " · ")
 }

@@ -1,0 +1,104 @@
+import AppKit
+
+final class CredentialFieldView: HostView, PluginSheetMeasuring, NSTextFieldDelegate {
+    private let secure = CredentialSecureTextField(frame: .zero)
+    private let revealed: ConfigurationTextFieldView
+    private let reveal = PluginSheetButton("", symbol: "eye", borderless: true, action: {})
+    private let onChange: (String) -> Void
+    private var isRevealed = false
+
+    init(secret: String, placeholder: String?, isRevealed: Bool = false, onChange: @escaping (String) -> Void) {
+        self.onChange = onChange
+        self.isRevealed = isRevealed
+        let hint = placeholder ?? localized("Not set")
+        revealed = ConfigurationTextFieldView(text: isRevealed ? secret : "", placeholder: hint, onChange: onChange)
+        super.init()
+        secure.isBezeled = true
+        secure.bezelStyle = .roundedBezel
+        secure.font = .systemFont(ofSize: 13)
+        secure.placeholderString = hint
+        secure.stringValue = secret
+        secure.delegate = self
+        revealed.isHidden = true
+        for child in [secure, revealed, reveal] { addSubview(child) }
+        reveal.run = { [weak self] in self?.toggleVisibility() }
+        let help = localized("Spinnet keeps this key in your Keychain and adds it to requests itself; the Plugin never reads it.")
+        toolTip = help
+        secure.toolTip = help
+        revealed.spokenHelp = help
+        reveal.spokenHelp = help
+        updateReveal()
+    }
+
+    required init?(coder: NSCoder) { fatalError("Not supported") }
+
+    private var activeField: NSTextField { isRevealed ? revealed : secure }
+
+    func updateSecret(_ value: String) {
+        if isRevealed {
+            revealed.updateText(value)
+        } else {
+            let editor = secure.currentEditor() as? NSTextView
+            guard editor?.hasMarkedText() != true, (editor?.string ?? secure.stringValue) != value else { return }
+            updateConfigurationFieldText(secure, editor: editor, text: value)
+        }
+    }
+
+    func controlTextDidChange(_ notification: Notification) { onChange(secure.stringValue) }
+
+    func size(forWidth width: CGFloat) -> NSSize {
+        let height = max(activeField.intrinsicContentSize.height, reveal.intrinsicContentSize.height)
+        return NSSize(width: !width.isFinite ? 150 : width, height: height)
+    }
+
+    override var intrinsicContentSize: NSSize { size(forWidth: .greatestFiniteMagnitude) }
+
+    func firstBaseline(forWidth width: CGFloat) -> CGFloat {
+        let child = activeField
+        return child.firstBaselineOffsetFromTop + (size(forWidth: width).height - child.intrinsicContentSize.height - 1) / 2
+    }
+
+    override func hostEnvironmentDidChange() {
+        super.hostEnvironmentDidChange()
+        secure.font = HostStyle.TextStyle.body.nsFont(scale: hostEnvironment.textScale)
+        invalidateIntrinsicContentSize()
+    }
+
+    override func layout() {
+        super.layout()
+        let size = reveal.intrinsicContentSize
+        let height = activeField.intrinsicContentSize.height
+        activeField.frame = NSRect(x: 0, y: pixelRounded((bounds.height - height) / 2, .toNearestOrEven),
+                                   width: max(0, bounds.width - size.width - 6), height: height)
+        reveal.frame = NSRect(x: bounds.width - size.width,
+                              y: pixelRounded((bounds.height - size.height) / 2, .toNearestOrEven),
+                              width: size.width, height: size.height)
+    }
+
+    private func toggleVisibility() {
+        let previous = activeField
+        let editor = previous.currentEditor() as? NSTextView
+        let value = editor?.string ?? previous.stringValue
+        let wasEditing = editor != nil
+        isRevealed.toggle()
+        activeField.stringValue = value
+        updateReveal()
+        if wasEditing { window?.makeFirstResponder(activeField) }
+        // Avoid keeping the revealed copy after it is hidden.
+        if !isRevealed { revealed.stringValue = "" }
+    }
+
+    private func updateReveal() {
+        secure.isHidden = isRevealed
+        revealed.isHidden = !isRevealed
+        reveal.setSymbol(isRevealed ? "eye.slash" : "eye")
+        reveal.toolTip = isRevealed ? localized("Hide") : localized("Show")
+        reveal.nameForAccessibility(isRevealed ? localized("Hide the key") : localized("Show the key"))
+        needsLayout = true
+    }
+}
+
+
+private final class CredentialSecureTextField: NSSecureTextField {
+    override func accessibilityFrame() -> NSRect { settingsAccessibilityFrame }
+}

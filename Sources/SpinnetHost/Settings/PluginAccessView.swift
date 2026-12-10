@@ -28,12 +28,7 @@ struct PluginAccessView: View {
                 }
             }
             if showsDecisions {
-                ForEach(manifest.capabilities.filter { capability in
-                    commandIDs == nil || disclosure.commands.contains {
-                        manifest.requiredCapabilities(for: $0, input: inputs[$0.id]).contains(capability)
-                            || manifest.optionalCapabilities(forCommand: $0).contains(capability)
-                    }
-                }, id: \.self) { capability in
+                ForEach(disclosureCapabilities(manifest: manifest, commands: disclosure.commands, commandIDs: commandIDs, inputs: inputs), id: \.self) { capability in
                     HStack {
                         let optional = disclosure.commands.contains {
                             manifest.optionalCapabilities(forCommand: $0).contains(capability)
@@ -210,7 +205,7 @@ struct PluginPermissionsPage: View {
     }
 }
 
-private struct PluginPermissionsLink: View {
+struct PluginPermissionsLink: View {
     let pluginName: String
     let open: () -> Void
 
@@ -322,18 +317,15 @@ struct MenuItemAccessSummary: View {
 
 extension PluginInstallSheet {
     @MainActor static func makeSettingsSheet(model: SettingsWindowModel, installation: PendingPluginInstallation) -> NSViewController {
-        makeSettingsSheetHost(appearance: model.appearance) {
-            PluginInstallSheet(installation: installation, onCancel: model.menuEditor.cancelPendingInstallation,
-                               onInstall: model.menuEditor.confirmPendingInstallation)
-        }
+        PluginInstallSheetViewController(installation: installation, appearance: model.appearance,
+                                         onCancel: model.menuEditor.cancelPendingInstallation,
+                                         onInstall: model.menuEditor.confirmPendingInstallation)
     }
 }
 
 extension PluginConsentSheet {
     @MainActor static func makeSettingsSheet(model: SettingsWindowModel) -> NSViewController {
-        makeSettingsSheetHost(appearance: model.appearance) {
-            HostedPluginConsentSheet(model: model, privacy: model.privacy)
-        }
+        PluginSettingsSheetViewController(model: model)
     }
 }
 
@@ -349,6 +341,16 @@ private struct HostedPluginConsentSheet: View {
                                screenshotSettings: manifest.commands.contains { $0.hostCommand?.captureSource != nil } ? model.screenshots : nil,
                                pluginSettings: model.pluginSettingsModel(for: manifest),
                                pluginStorage: model.pluginStorageModel(for: manifest))
+        }
+    }
+}
+
+func disclosureCapabilities(manifest: PluginManifest, commands: [CommandDeclaration], commandIDs: Set<CommandID>?,
+                            inputs: [CommandID: JSONValue]) -> [PluginCapability] {
+    manifest.capabilities.filter { capability in
+        commandIDs == nil || commands.contains {
+            manifest.requiredCapabilities(for: $0, input: inputs[$0.id]).contains(capability)
+                || manifest.optionalCapabilities(forCommand: $0).contains(capability)
         }
     }
 }

@@ -23,7 +23,7 @@ struct ExternalAppConnectionSettings: View {
     }
 }
 
-private struct ExternalAppConnectionRow: View {
+struct ExternalAppConnectionRow: View {
     let name: String
     let status: ExternalAppConnectionStatus
     let connect: () -> Void
@@ -40,7 +40,7 @@ private struct ExternalAppConnectionRow: View {
                         .disabled(status == .notInstalled || status == .capabilityDenied || status == .ownerInvalid)
                 }
             }
-            Text(message).font(.caption).foregroundStyle(.secondary)
+            Text(status.settingsMessage(for: name)).font(.caption).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             if status == .permissionDenied {
                 Button(localized("Open Automation Settings…")) {
@@ -52,8 +52,11 @@ private struct ExternalAppConnectionRow: View {
         }
     }
 
-    private var message: String {
-        switch status {
+}
+
+extension ExternalAppConnectionStatus {
+    func settingsMessage(for name: String) -> String {
+        switch self {
         case .ready: return localized("Connected")
         case .notRunning: return localized("Connected. Start \(name) to use its Actions.")
         case .notRunningUnchecked: return localized("Start \(name), then connect to check Automation permission.")

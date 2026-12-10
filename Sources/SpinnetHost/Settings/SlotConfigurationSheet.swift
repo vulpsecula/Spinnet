@@ -680,16 +680,7 @@ struct ResourcePathField: View {
     }
 
     private func chooseResource() {
-        let panel = HostDialogs.makeOpenPanel()
-        panel.allowsMultipleSelection = false
-        panel.canChooseFiles = kind != .folder
-        panel.canChooseDirectories = kind == .folder
-        panel.prompt = localized("Choose")
-        if kind == .application {
-            panel.allowedContentTypes = [.applicationBundle]
-        }
-        guard panel.runModal() == .OK, let url = panel.url else { return }
-        value = url.path
+        if let chosen = chooseConfigurationResource(kind: kind) { value = chosen }
     }
 }
 
