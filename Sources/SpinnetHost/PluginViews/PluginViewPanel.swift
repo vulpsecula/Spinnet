@@ -25,12 +25,32 @@ extension NSHostingController: HostingSizing {
 /// Whether the panel's content fills the panel (a user-sized panel) or sets
 /// its size (a panel following its content), and how it reports that size.
 final class PluginPanelFill: ObservableObject {
-    @Published var fillsPanel = false
+    @Published var fillsPanel = false {
+        didSet {
+            if fillsPanel { lastContentSize = nil }
+        }
+    }
     /// The content's own size, reported while it does not fill the panel.
     var onContentSize: ((NSSize) -> Void)?
     /// The smallest height the content can be drawn in without losing what
     /// lies outside its scrolling region (#80).
     var onMinimumHeight: ((CGFloat) -> Void)?
+
+    private var lastContentSize: NSSize?
+    private var lastMinimumHeight: CGFloat?
+
+    /// Called by the AppKit content at the end of layout. The panel queues
+    /// geometry changes so it can apply them after the pass has finished.
+    func reportLayout(contentSize: NSSize, minimumHeight: CGFloat) {
+        if !fillsPanel, contentSize != lastContentSize, let report = onContentSize {
+            lastContentSize = contentSize
+            report(contentSize)
+        }
+        if minimumHeight > 0, minimumHeight != lastMinimumHeight, let report = onMinimumHeight {
+            lastMinimumHeight = minimumHeight
+            report(minimumHeight)
+        }
+    }
 }
 
 /// The smallest height a page can be drawn in: everything outside its
@@ -54,7 +74,7 @@ extension EnvironmentValues {
 }
 
 /// The root of a panel's SwiftUI content, telling it whether it fills.
-private struct PluginPanelRoot<Content: View>: View {
+struct PluginPanelRoot<Content: View>: View {
     @ObservedObject var fill: PluginPanelFill
     let content: Content
 
@@ -275,8 +295,7 @@ final class PluginViewPanelWindow: NSObject, PluginViewWindow, NSWindowDelegate 
 
     convenience init(model: PluginViewModel) {
         let fill = PluginPanelFill()
-        self.init(content: NSHostingController(rootView: PluginPanelRoot(fill: fill,
-                                                                         content: PluginViewContent(model: model))),
+        self.init(content: PluginViewViewController(model: model, fill: fill),
                   fill: fill, title: model.title)
     }
 

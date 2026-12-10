@@ -18,8 +18,6 @@ final class PluginPageView: PageLayoutView {
     private var pageID: String?
     private let fill: PluginPanelFill
     private let announce: (String) -> Void
-    private var lastSize: NSSize?
-    private var lastMinimum: CGFloat?
     private var lastError: String?
     private var lastToast: String?
     private var updated = false
@@ -77,7 +75,6 @@ final class PluginPageView: PageLayoutView {
         lastError = model.error?.message
         updated = true
         updateBody()
-        if fill.fillsPanel { lastSize = nil }
         invalidatePageLayout()
         superview?.needsLayout = true
     }
@@ -211,15 +208,6 @@ final class PluginPageView: PageLayoutView {
         let width = fills ? bounds.width : preferredWidth
         let result = arrange(width: width, height: fills ? bounds.height : nil, placing: true)
         let size = NSSize(width: width, height: result.natural)
-        // The callbacks record these measurements. Window changes are queued
-        // by PluginViewPanelWindow so they happen after the layout pass.
-        if !fills, size != lastSize, let report = fill.onContentSize {
-            lastSize = size
-            report(size)
-        }
-        if result.minimum > 0, result.minimum != lastMinimum, let report = fill.onMinimumHeight {
-            lastMinimum = result.minimum
-            report(result.minimum)
-        }
+        fill.reportLayout(contentSize: size, minimumHeight: result.minimum)
     }
 }
