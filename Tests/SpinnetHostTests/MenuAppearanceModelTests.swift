@@ -1,4 +1,5 @@
-import SwiftUI
+import AppKit
+import Combine
 import XCTest
 @testable import SpinnetHost
 
@@ -185,6 +186,6 @@ final class MenuAppearanceModelTests: XCTestCase {
         XCTAssertEqual(MenuAppearanceModel(defaults: defaults).textScale, 1.2, accuracy: 0.0001)
         XCTAssertEqual(HostTextScale.clamped(.nan), 1)
         XCTAssertEqual(HostTextScale.clamped(3), 1.5)
-        XCTAssertEqual(HostTextStyle(size: 12, weight: .semibold).font(scale: 1.5), Font.system(size: 18, weight: .semibold))
+        XCTAssertEqual(HostTextStyle(size: 12, weight: .semibold).nsFont(scale: 1.5), NSFont.systemFont(ofSize: 18, weight: .semibold))
     }
 }

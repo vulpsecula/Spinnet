@@ -160,9 +160,6 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        #if DEBUG
-        if UIPreviewRenderer.renderIfRequested() { return }
-        #endif
         // Before anything reads or writes saved data.
         if HostSingleInstance.deferToRunningInstance() { exit(0) }
         NSApp.setActivationPolicy(.accessory)
@@ -1201,6 +1198,10 @@ if CommandLine.arguments.contains("--verify-localizations") {
         + "this launch: \(HostLocalization.locale.identifier), \(SettingsPage.general.title)") // Not localized: launcher terminal output
     exit(0)
 }
+
+#if DEBUG
+MainActor.assumeIsolated { UIPreviewRenderer.renderIfRequested() }
+#endif
 
 let application = NSApplication.shared
 let delegate = ApplicationDelegate()

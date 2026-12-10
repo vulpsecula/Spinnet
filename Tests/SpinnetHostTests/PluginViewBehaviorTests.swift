@@ -1,6 +1,5 @@
 import AppKit
 import SpinnetCore
-import SwiftUI
 import XCTest
 @testable import SpinnetHost
 
@@ -10,21 +9,19 @@ final class PluginViewBehaviorTests: XCTestCase {
 
     // Regression: the insertion target line's divider was one pixel thick,
     // half a point thinner than SwiftUI's Divider on a 2x screen.
-    func testTargetLineIsAsTallAsSwiftUIsAtTheScreensScale() throws {
+    func testTargetLineIncludesOnePointDividerAtTheScreensScale() throws {
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 440, height: 100), styleMask: [.borderless],
                               backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         defer { window.close() }
-        let original = NSHostingView(rootView: PluginFrameTargetLine(line: "Inserts into Notes").frame(width: 440))
         let line = PluginFrameTargetLineView()
         line.text = "Inserts into Notes"
-        window.contentView?.addSubview(original)
         window.contentView?.addSubview(line)
-        XCTAssertEqual(line.size(forWidth: 440).height, original.fittingSize.height,
+        XCTAssertEqual(line.size(forWidth: 440).height, 37,
                        "at \(window.backingScaleFactor)x")
     }
 
-    func testPanelFollowsSizeUntilUserSizesThenDetailFillsAndMinimumHeightMatchesSwiftUI() throws {
+    func testPanelFollowsSizeUntilUserSizesThenDetailFills() throws {
         let descriptions: [JSONValue] = [
             PluginViewHarness.form(title: "Simple", fields: [
                 .object(["key": .string("a"), "kind": .string("text"), "title": .string("A")])
@@ -36,19 +33,6 @@ final class PluginViewBehaviorTests: XCTestCase {
         ]
 
         for description in descriptions {
-            let swiftHarness = try PluginViewHarness()
-            try swiftHarness.present(description)
-            let swiftModel = try XCTUnwrap(swiftHarness.windows.model(for: swiftHarness.pluginID))
-            let swiftFill = PluginPanelFill()
-            var swiftMinimum: CGFloat = 0
-            swiftFill.onMinimumHeight = { swiftMinimum = $0 }
-            let original = NSHostingController(rootView: PluginPanelRoot(fill: swiftFill, content: PluginViewContent(model: swiftModel)))
-            original.stopSizingWindow()
-            let oldWindow = window(containing: original.view)
-            defer { oldWindow.close() }
-            original.view.layoutSubtreeIfNeeded()
-            settle()
-
             let harness = try PluginViewHarness()
             try harness.present(description)
             let model = try XCTUnwrap(harness.windows.model(for: harness.pluginID))
@@ -64,7 +48,6 @@ final class PluginViewBehaviorTests: XCTestCase {
             settle()
 
             XCTAssertFalse(descendants(controller.view).contains { String(describing: type(of: $0)).contains("NSHosting") })
-            XCTAssertEqual(reportedMinimum, swiftMinimum, accuracy: 0.5)
             XCTAssertEqual(reportedMinimum, 0)
             XCTAssertEqual(try XCTUnwrap(reportedSizes.last).width, PluginViewPanelWindow.width, accuracy: 0.5)
 

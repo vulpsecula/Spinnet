@@ -1,5 +1,4 @@
 import AppKit
-import SwiftUI
 
 final class MouseButtonCaptureSession {
     private let captureHandler: (Int) -> Void
@@ -10,29 +9,6 @@ final class MouseButtonCaptureSession {
 
     func capture(_ buttonNumber: Int) {
         captureHandler(buttonNumber)
-    }
-}
-
-struct MouseButtonRecorder: NSViewRepresentable {
-    @Binding var buttonNumber: Int
-    /// A capsule naming the button, as the Open Menu panel shows it,
-    /// instead of the card with a drawn mouse.
-    var compact = false
-    let onRecordingChanged: (Bool, MouseButtonCaptureSession) -> Void
-
-    func makeNSView(context: Context) -> MouseButtonCaptureView {
-        let view = MouseButtonCaptureView()
-        updateNSView(view, context: context)
-        return view
-    }
-
-    func updateNSView(_ view: MouseButtonCaptureView, context: Context) {
-        view.configure(buttonNumber: buttonNumber, compact: compact, onChange: { buttonNumber = $0 },
-                       onRecordingChanged: onRecordingChanged)
-    }
-
-    static func dismantleNSView(_ nsView: MouseButtonCaptureView, coordinator: ()) {
-        nsView.stopRecording()
     }
 }
 

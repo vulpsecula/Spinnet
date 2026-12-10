@@ -1,5 +1,4 @@
 import AppKit
-import SwiftUI
 import XCTest
 @testable import SpinnetHost
 
@@ -12,14 +11,10 @@ final class SettingsControlKitTwinTests: XCTestCase {
                     for enabled in [true, false] {
                         let title = "Install"
                         let name = "panel-pill/\(prominent ? "prominent" : "quiet")/\(height)/enabled=\(enabled)/scale=\(scale)"
-                        try twin(name, scale: scale) {
+                        try checkAppearance(name, scale: scale) {
                             let button = PanelPillButton(title: title, prominent: prominent, height: height, action: {})
                             button.isEnabled = enabled
                             return button
-                        } swiftUI: {
-                            Button(title, action: {})
-                                .buttonStyle(PanelPillButtonStyle(prominent: prominent, height: height))
-                                .disabled(!enabled)
                         }
                     }
                 }
@@ -30,14 +25,10 @@ final class SettingsControlKitTwinTests: XCTestCase {
     func testPanelOutline() throws {
         for scale: CGFloat in [1, 1.5] {
             for enabled in [true, false] {
-                try twin("outline/enabled=\(enabled)/scale=\(scale)", scale: scale) {
+                try checkAppearance("outline/enabled=\(enabled)/scale=\(scale)", scale: scale) {
                     let button = PanelOutlineButton(title: "Configure", action: {})
                     button.isEnabled = enabled
                     return button
-                } swiftUI: {
-                    Button("Configure", action: {})
-                        .buttonStyle(PanelOutlineButtonStyle())
-                        .disabled(!enabled)
                 }
             }
         }
@@ -45,10 +36,8 @@ final class SettingsControlKitTwinTests: XCTestCase {
 
     func testGlassAccentPill() throws {
         for scale: CGFloat in [1, 1.5] {
-            try twin("accent-pill/scale=\(scale)", scale: scale) {
+            try checkAppearance("accent-pill/scale=\(scale)", scale: scale) {
                 GlassAccentPillButton(title: "Enable", action: {})
-            } swiftUI: {
-                Button("Enable", action: {}).buttonStyle(GlassAccentPillStyle())
             }
         }
     }
@@ -58,21 +47,11 @@ final class SettingsControlKitTwinTests: XCTestCase {
         let sizes: [(CGFloat, CGFloat)] = [(16, 28), (20, 36)]
         for (iconSize, diameter) in sizes {
             for enabled in [true, false] {
-                try twin("palette/\(iconSize)-in-\(diameter)/enabled=\(enabled)") {
+                try checkAppearance("palette/\(iconSize)-in-\(diameter)/enabled=\(enabled)") {
                     let button = SettingsPaletteButton(icon: .plus, iconSize: iconSize, diameter: diameter,
                                                        label: label, action: {})
                     button.isEnabled = enabled
                     return button
-                } swiftUI: {
-                    Button(action: {}) {
-                        Phosphor(.plus, size: iconSize)
-                            .frame(width: diameter, height: diameter)
-                            .contentShape(Circle())
-                    }
-                    .buttonStyle(SettingsPaletteButtonStyle())
-                    .help(label)
-                    .accessibilityLabel(label)
-                    .disabled(!enabled)
                 }
             }
         }
@@ -82,10 +61,8 @@ final class SettingsControlKitTwinTests: XCTestCase {
     /// original does.
     func testRestartLink() throws {
         for scale: CGFloat in [1, 1.5] {
-            try twin("restart-link/scale=\(scale)", scale: scale) {
+            try checkAppearance("restart-link/scale=\(scale)", scale: scale) {
                 RestartSpinnetLinkButton(action: {})
-            } swiftUI: {
-                RestartSpinnetLink(action: {})
             }
         }
     }
@@ -93,10 +70,8 @@ final class SettingsControlKitTwinTests: XCTestCase {
     func testGlassSwitch() throws {
         for scale: CGFloat in [1, 1.5] {
             for isOn in [false, true] {
-                try twin("glass-switch/on=\(isOn)/scale=\(scale)", scale: scale, margin: 16) {
+                try checkAppearance("glass-switch/on=\(isOn)/scale=\(scale)", scale: scale, margin: 16) {
                     GlassStateSwitch(label: "Enable Spinnet", offTitle: "Off", onTitle: "On", isOn: isOn, onChange: { _ in })
-                } swiftUI: {
-                    SwiftUIGlassStateSwitch(isOn: .constant(isOn), label: "Enable Spinnet", offTitle: "Off", onTitle: "On")
                 }
             }
         }
@@ -106,13 +81,10 @@ final class SettingsControlKitTwinTests: XCTestCase {
         let range = 0.0...1.0
         for value in [0.0, 0.5, 1.0] {
             for enabled in [true, false] {
-                try twin("slider/value=\(value)/enabled=\(enabled)", width: 288, compareAccessibility: false) {
+                try checkAppearance("slider/value=\(value)/enabled=\(enabled)", width: 288, compareAccessibility: false) {
                     let slider = HostCapsuleSlider(value: value, range: range, step: 0.05, onChange: { _ in })
                     slider.isEnabled = enabled
                     return slider
-                } swiftUI: {
-                    SwiftUIHostCapsuleSlider(value: .constant(value), range: range, step: 0.05)
-                        .disabled(!enabled)
                 }
             }
         }
@@ -125,12 +97,8 @@ final class SettingsControlKitTwinTests: XCTestCase {
                     for width: CGFloat? in [nil, 240] {
                         for index in titles.indices {
                             let name = "segments/\(titles.count)/index=\(index)/\(height)/\(width == nil ? "fitting" : "240")/scale=\(scale)"
-                            try twin(name, width: width, scale: scale) {
+                            try checkAppearance(name, width: width, scale: scale) {
                                 CapsuleSegmentedControl(titles: titles, selectedIndex: index, height: height, onSelect: { _ in })
-                            } swiftUI: {
-                                CapsuleSegments(selection: .constant(index), options: Array(titles.indices), height: height) {
-                                    titles[$0]
-                                }
                             }
                         }
                     }
@@ -153,13 +121,8 @@ final class SettingsControlKitTwinTests: XCTestCase {
         ]
         let tint = HostStyle.Chrome.body
         for (name, icon) in cases {
-            try twin("menu-item-icon/\(name)") {
+            try checkAppearance("menu-item-icon/\(name)") {
                 MenuItemIconImageView(icon: icon, side: 26, symbolPointSize: 16, tint: tint)
-            } swiftUI: {
-                MenuItemIconImage(icon: icon, side: 26)
-                    .font(.system(size: 16))
-                    .foregroundStyle(Color(nsColor: tint))
-                    .accessibilityHidden(true)
             }
         }
     }

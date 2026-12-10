@@ -1,6 +1,5 @@
 import AppKit
 import SpinnetCore
-import SwiftUI
 import XCTest
 @testable import SpinnetHost
 
@@ -27,8 +26,7 @@ final class PluginPageModelTests: XCTestCase {
         XCTAssertEqual(model.operationProgress, status)
         XCTAssertEqual(model.selectedItem, selected)
         if let directory = ProcessInfo.processInfo.environment["SPINNET_OUTPUT_PREVIEW_DIR"] {
-            let view = NSHostingView(rootView: PluginPageContent(model: model)
-                .background(Color(nsColor: .windowBackgroundColor)).environment(\.colorScheme, .light))
+            let view = PluginPageView(model: model, fill: PluginPanelFill())
             let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: PluginViewPanelWindow.width, height: 500),
                 styleMask: [.titled], backing: .buffered, defer: false)
             window.isReleasedWhenClosed = false

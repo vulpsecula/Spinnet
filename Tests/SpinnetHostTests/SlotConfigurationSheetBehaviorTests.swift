@@ -1,7 +1,6 @@
 import AppKit
 import Carbon
 import SpinnetCore
-import SwiftUI
 import XCTest
 @testable import SpinnetHost
 
@@ -11,7 +10,7 @@ final class SlotConfigurationSheetBehaviorTests: XCTestCase {
     /// on the screen's pixel grid (16.5 pt for 13 pt text on a 2x screen),
     /// and beside a field title it shares the title's top, as in the Slot
     /// sheet's Action Parameters.
-    func testSheetCheckBoxIsAsTallAsSwiftUIsAtTheScreensScale() throws {
+    func testSheetCheckBoxHeightAndBaselineFollowThePixelGrid() throws {
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 600, height: 400), styleMask: [.borderless],
                               backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
@@ -19,23 +18,11 @@ final class SlotConfigurationSheetBehaviorTests: XCTestCase {
         let pixels = window.backingScaleFactor
         for scale: CGFloat in [1, 1.5] {
             let title = "Use Plugin Setting (> )"
-            var laidOut: CGFloat = 0
-            let swiftView = NSHostingView(rootView: Toggle(title, isOn: .constant(false))
-                .toggleStyle(.checkbox)
-                .hostFont(size: 13)
-                .environment(\.hostTextScale, scale)
-                .fixedSize()
-                .background(GeometryReader { proxy in
-                    Color.clear.onAppear { laidOut = proxy.size.height }
-                }))
-            window.contentView?.addSubview(swiftView)
-            swiftView.frame = NSRect(origin: .zero, size: swiftView.fittingSize)
-            swiftView.layoutSubtreeIfNeeded()
-            RunLoop.current.run(until: Date().addingTimeInterval(0.05))
             let checkBox = PluginSheetCheckBox(title)
             window.contentView?.addSubview(checkBox)
             checkBox.updateHostEnvironment { $0.textScale = scale }
-            XCTAssertEqual(checkBox.size(forWidth: 400).height, (laidOut * pixels).rounded() / pixels,
+            let expectedHeight: CGFloat = scale == 1 ? checkBox.pixelRounded(16.5, .down) : 24
+            XCTAssertEqual(checkBox.size(forWidth: 400).height, expectedHeight,
                            "scale \(scale) at \(pixels)x")
 
             let label = HostLabel("Prefix")
@@ -110,7 +97,7 @@ final class SlotConfigurationSheetBehaviorTests: XCTestCase {
         let fixture = try SlotSheetFixtures.simpleSheet()
         let model = SettingsWindowModel(editor: fixture.editor, metadata: .current, defaults: try SlotSheetFixtures.defaults())
         model.menuEditor.requestEdit(at: 0)
-        let controller = SlotConfigurationSheet.makeSettingsSheet(model: model)
+        let controller = SlotConfigurationSheetViewController(model: model)
         let content = try find(SlotConfigurationSheetContentView.self, in: controller.view)
         let before = fixture.editor.configuration
         var writes: [HostConfiguration] = []

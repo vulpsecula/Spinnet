@@ -63,6 +63,7 @@ final class ClipboardHistoryContentView: HostView {
             loading.isHidden = false
         case .message(let value, let access):
             list.removeFromSuperview()
+            message.alignment = access ? .left : .center
             message.text = value
             message.isHidden = false
             manageAccess.isHidden = !access

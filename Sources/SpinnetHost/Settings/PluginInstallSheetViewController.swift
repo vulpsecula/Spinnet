@@ -17,6 +17,12 @@ final class PluginInstallSheetViewController: HostViewController {
         if let appearance { observe(appearance) }
     }
 
+    convenience init(model: SettingsWindowModel, installation: PendingPluginInstallation) {
+        self.init(installation: installation, appearance: model.appearance,
+                  onCancel: model.menuEditor.cancelPendingInstallation,
+                  onInstall: model.menuEditor.confirmPendingInstallation)
+    }
+
     required init?(coder: NSCoder) { fatalError("Not supported") }
 
     override func loadView() {
@@ -500,6 +506,20 @@ class PluginSheetButton: NSButton, PluginSheetMeasuring, HostEnvironmentReading 
         setAccessibilityChildren([])
         keyEquivalentModifierMask = []
         if shortcut == .defaultAction { keyEquivalent = "\r" }
+    }
+
+    convenience init(title: String, label: String, hint: String? = nil, size: NSControl.ControlSize = .regular,
+                     action: @escaping () -> Void) {
+        self.init(title, size: size, action: action)
+        nameForAccessibility(label)
+        cell?.setAccessibilityTitle("")
+        updateHint(hint)
+    }
+
+    func updateHint(_ hint: String?) {
+        spokenHelp = hint
+        setAccessibilityHelp(hint)
+        cell?.setAccessibilityHelp(hint)
     }
 
     required init?(coder: NSCoder) { fatalError("Not supported") }

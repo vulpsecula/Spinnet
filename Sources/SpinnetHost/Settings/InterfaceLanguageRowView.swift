@@ -5,7 +5,7 @@ final class InterfaceLanguageRowView: HostView {
     private let language: InterfaceLanguageModel
     private let picker: SettingsCapsulePopUpButton
     private let note = HostLabel(color: .secondaryLabelColor)
-    private let relaunch: GeneralSettingsButton
+    private let relaunch: PluginSheetButton
     private let stack = GeneralSettingsStack()
     private let relaunchRow = NSStackView()
     private var lastChoice: InterfaceLanguage?
@@ -19,7 +19,7 @@ final class InterfaceLanguageRowView: HostView {
             language.choice = options[$0]
         }
         let buttonTitle = localized("Relaunch")
-        relaunch = GeneralSettingsButton(title: buttonTitle, label: buttonTitle, size: .small, action: language.relaunch)
+        relaunch = PluginSheetButton(title: buttonTitle, label: buttonTitle, size: .small, action: language.relaunch)
         super.init()
         picker.shownTitle = { InterfaceLanguageRow.selectedTitle(options[$0]) }
         let choiceRow = GeneralSettingsBalancedRow(title: label,

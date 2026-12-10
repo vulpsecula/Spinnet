@@ -1,6 +1,5 @@
 import AppKit
 import SpinnetCore
-import SwiftUI
 import XCTest
 @testable import SpinnetHost
 
@@ -47,7 +46,7 @@ final class SettingsShellPresentationTests: XCTestCase {
         }
     }
 
-    func testSheetsMatchSwiftUIAndFollowPresentationState() throws {
+    func testSheetsFitTheirContentAndFollowPresentationState() throws {
         for kind in Sheet.allCases {
             let controller = try makeSettings()
             let window = try XCTUnwrap(controller.window)
@@ -55,23 +54,11 @@ final class SettingsShellPresentationTests: XCTestCase {
             try kind.open(in: controller.model)
             let sheet = try XCTUnwrap(attachedSheet(in: window), "\(kind)")
 
-            let reference = SettingsWindowModel(editor: try makeEditor(), metadata: .current, defaults: try makeDefaults())
-            reference.privacy.dismissPermissionGuide()
-            let referenceWindow = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1280, height: 800),
-                styleMask: [.titled, .closable, .fullSizeContentView], backing: .buffered, defer: false)
-            referenceWindow.isReleasedWhenClosed = false
-            referenceWindow.contentView = NSHostingView(rootView: SettingsRootView(model: reference, openURL: { _ in false }))
-            referenceWindow.orderFrontRegardless()
-            defer {
-                reference.prepareToQuit()
-                referenceWindow.close()
-            }
-            try kind.open(in: reference)
-            let original = try XCTUnwrap(attachedSheet(in: referenceWindow), "SwiftUI \(kind)")
-            let nativeSize = try XCTUnwrap(sheet.contentView).bounds.size
-            let referenceSize = try XCTUnwrap(original.contentView).bounds.size
-            XCTAssertEqual(nativeSize.width, referenceSize.width, accuracy: 0.5, "\(kind)")
-            XCTAssertEqual(nativeSize.height, referenceSize.height, accuracy: 0.5, "\(kind)")
+            let content = try XCTUnwrap(sheet.contentView)
+            content.layoutSubtreeIfNeeded()
+            let controllerView = try XCTUnwrap(sheet.contentViewController?.view)
+            XCTAssertEqual(content.bounds.width, controllerView.fittingSize.width, accuracy: 0.5, "\(kind)")
+            XCTAssertEqual(content.bounds.height, controllerView.fittingSize.height, accuracy: 0.5, "\(kind)")
 
             controller.prepareToQuit(relaunching: false)
             XCTAssertNil(attachedSheet(in: window), "\(kind) during quit")

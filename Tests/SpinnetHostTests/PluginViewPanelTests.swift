@@ -1,6 +1,5 @@
 import AppKit
 import SpinnetCore
-import SwiftUI
 import XCTest
 @testable import SpinnetHost
 
@@ -259,8 +258,8 @@ final class PluginViewPanelTests: XCTestCase {
         window.show(near: NSPoint(x: 400, y: 500))
         RunLoop.main.run(until: Date().addingTimeInterval(0.2))
 
-        let alone = NSHostingView(rootView: PluginViewContent(model: model))
-        XCTAssertEqual(window.presentationSnapshot.frame.height, alone.fittingSize.height, accuracy: 1)
+        let alone = PluginViewComponentView(model: model, fill: PluginPanelFill())
+        XCTAssertEqual(window.presentationSnapshot.frame.height, alone.size(forWidth: PluginViewPanelWindow.width).height, accuracy: 1)
 
         // The header's pin and close buttons sit where the title bar is, and
         // a click there still reaches them rather than the title bar.

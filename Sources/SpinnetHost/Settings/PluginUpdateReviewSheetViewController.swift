@@ -18,12 +18,12 @@ final class PluginUpdateReviewSheetViewController: HostViewController {
     override func loadView() {
         let scroll = PluginLibraryScrollView(hostScroller: false)
         scroll.list.setViews(confirmation.items.map(PluginUpdateReviewRowView.init), spacing: 16)
-        let decline = GeneralSettingsButton(title: localized("Not Now"), label: localized("Not Now"), action: onDecline)
+        let decline = PluginSheetButton(title: localized("Not Now"), label: localized("Not Now"), action: onDecline)
         decline.keyEquivalent = "\r"
         decline.keyEquivalentModifierMask = []
         let count = confirmation.items.count
         let title = count == 1 ? localized("Update") : localized("Update \(count) Plugins")
-        let update = GeneralSettingsButton(title: title, label: title, action: onUpdate)
+        let update = PluginSheetButton(title: title, label: title, action: onUpdate)
         let actions = PluginLibraryLine([decline, NSView(), update], spacing: 8, flexible: 1)
         let size = NSSize(width: 600, height: 420)
         let root = PluginLibraryReviewSheetLayout(size: size, heading: [

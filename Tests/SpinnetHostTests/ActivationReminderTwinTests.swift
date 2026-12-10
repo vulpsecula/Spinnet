@@ -1,5 +1,4 @@
 import AppKit
-import SwiftUI
 import XCTest
 @testable import SpinnetHost
 
@@ -12,11 +11,9 @@ final class ActivationReminderTwinTests: XCTestCase {
     func testWithoutPurchaseURL() throws { try compare("activation-reminder-no-buy", url: nil) }
 
     private func compare(_ name: String, url: URL?) throws {
-        try twin(name, appKit: {
+        try checkAppearance(name) {
             ActivationReminderContent(purchaseURL: url, buy: { _ in }, enterCode: {}, later: {})
-        }, swiftUI: {
-            ActivationReminderView(purchaseURL: url, buy: { _ in }, enterCode: {}, later: {})
-        })
+        }
     }
 
     func testButtonsInvokeTheirActionsAndClose() throws {

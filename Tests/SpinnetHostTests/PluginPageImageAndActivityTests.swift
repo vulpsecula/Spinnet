@@ -1,7 +1,6 @@
 import AppKit
 import SpinnetCore
 import SpinnetTestSupport
-import SwiftUI
 import XCTest
 @testable import SpinnetHost
 
@@ -24,38 +23,25 @@ final class PluginPageImageAndActivityTests: XCTestCase {
         }
     }
 
-    func testLoadingImageMasksOnlyTheSpinner() throws {
+    func testLoadingImageCentersTheSpinner() throws {
         let harness = try PageHarness()
         try harness.open(readAnswer("spotify-track"))
         let model = try XCTUnwrap(harness.windows.pageModel(for: PageHarness.pluginID))
         guard case .image(let image)? = model.page.component("artwork") else { return XCTFail("Missing image") }
         let size = NSSize(width: CGFloat(image.width), height: CGFloat(image.height))
-        let original = NSHostingView(rootView: PageImageView(model: model, image: image, state: .loading))
-        original.frame.size = size
-        original.layoutSubtreeIfNeeded()
-        let originalSpinner = try XCTUnwrap(descendants(original).compactMap { $0 as? NSProgressIndicator }.first)
-        let mask = originalSpinner.frame.size
-        XCTAssertGreaterThan(mask.width, 0)
-        try twin("page-image/loading") {
+        try checkAppearance("page-image/loading") {
             let native = PageImageComponentView()
             native.update(image, state: .loading, retry: {})
             native.frame.size = size
             native.layoutSubtreeIfNeeded()
             let spinner = self.descendants(native).compactMap { $0 as? NSProgressIndicator }.first
-            XCTAssertEqual(spinner?.frame.size, mask)
+            XCTAssertNotNil(spinner)
             if let spinner {
+                XCTAssertGreaterThan(spinner.frame.width, 0)
                 XCTAssertEqual(spinner.frame.midX, size.width / 2)
                 XCTAssertEqual(spinner.frame.midY, size.height / 2)
             }
-            let cover = HostView()
-            cover.layer?.backgroundColor = NSColor.black.cgColor
-            cover.frame = NSRect(x: (size.width - mask.width) / 2, y: (size.height - mask.height) / 2,
-                                width: mask.width, height: mask.height)
-            native.addSubview(cover)
             return native
-        } swiftUI: {
-            PageImageView(model: model, image: image, state: .loading)
-                .overlay(Color.black.frame(width: mask.width, height: mask.height).accessibilityHidden(true))
         }
     }
 
@@ -101,22 +87,18 @@ final class PluginPageImageAndActivityTests: XCTestCase {
     }
 
     private func compareImage(_ image: PluginPageImage, model: PluginPageModel, state: PageImageState, name: String) throws {
-        try twin("page-image/\(name)") {
+        try checkAppearance("page-image/\(name)") {
             let native = PageImageComponentView()
             native.update(image, state: state, retry: {})
             return native
-        } swiftUI: {
-            PageImageView(model: model, image: image, state: state)
         }
     }
 
     private func compareActivities(_ model: HostActivityListModel, declaration: PluginPageActivityList, name: String) throws {
-        try twin("page-activities/\(name)", width: 320) {
+        try checkAppearance("page-activities/\(name)", width: 320) {
             let native = PluginPageActivityListComponentView(model: model)
             native.update(declaration)
             return native
-        } swiftUI: {
-            PluginPageActivityListView(model: model, declaration: declaration)
         }
     }
 

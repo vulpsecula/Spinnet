@@ -1,6 +1,5 @@
 import AppKit
 import SpinnetCore
-import SwiftUI
 import XCTest
 @testable import SpinnetHost
 
@@ -28,12 +27,10 @@ final class PrivacySettingsPageTwinTests: XCTestCase {
                         }
                     }
                     let size = NSSize(width: 1036, height: height)
-                    try twin("privacy/\(scenario)/\(Int(height))/\(scale)", scale: scale) {
+                    try checkAppearance("privacy/\(scenario)/\(Int(height))/\(scale)", scale: scale) {
                         PrivacyTwinStage(PrivacySettingsPageView(model: fixture.model, privacy: fixture.privacy,
                                                                  clipboardHistory: fixture.clipboard, openURL: { _ in false }),
                                          size: size)
-                    } swiftUI: {
-                        PrivacyTwinPage(fixture: fixture).frame(width: size.width, height: size.height)
                     }
                 }
             }
@@ -48,12 +45,8 @@ final class PrivacySettingsPageTwinTests: XCTestCase {
                 fixture.clipboard.collectionPaused = state == "paused"
                 fixture.clipboard.addExcludedApplication(bundleID: "com.apple.finder")
                 fixture.clipboard.addExcludedApplication(bundleID: "org.example.uninstalled")
-                try twin("privacy/clipboard/\(state)/\(scale)", width: 680, scale: scale) {
+                try checkAppearance("privacy/clipboard/\(state)/\(scale)", width: 680, scale: scale) {
                     PrivacyTwinStage(ClipboardHistorySettingsCardView(model: fixture.clipboard))
-                } swiftUI: {
-                    PrivacyClipboardReference {
-                        PrivacyCardReference { fixture.original.clipboardCard }
-                    }
                 }
             }
         }
@@ -76,43 +69,12 @@ final class PrivacySettingsPageTwinTests: XCTestCase {
                                                           capability: .readSelectedText)
                     model.toggleDetails(manifest.id)
                 }
-                let reference = PrivacyCardReference {
-                    PluginDataManagementView(model: model, privacy: fixture.privacy)
-                        .padding(.horizontal, 20).padding(.vertical, 2).settingsCard()
-                }
-                let height = try measuredPluginCardHeight(reference, scale: scale)
-                try twin("privacy/plugins/\(state)/\(scale)", width: 680, scale: scale) {
+                try checkAppearance("privacy/plugins/\(state)/\(scale)", width: 680, scale: scale) {
                     PrivacyTwinStage(PluginDataManagementCardView(model: model, privacy: fixture.privacy))
-                } swiftUI: {
-                    reference.frame(height: height, alignment: .topLeading)
                 }
             }
         }
     }
-    /// Give the LazyVStack room to realize its rows before measuring the card.
-    private func measuredPluginCardHeight<Content: View>(_ reference: Content, scale: CGFloat) throws -> CGFloat {
-        var height: CGFloat?
-        let root = reference.background {
-            GeometryReader { geometry in
-                Color.clear.preference(key: PrivacyCardHeightKey.self, value: geometry.size.height)
-            }
-        }
-        .onPreferenceChange(PrivacyCardHeightKey.self) { height = $0 }
-        .frame(width: 680, height: 1200, alignment: .topLeading)
-        .environment(\.hostTextScale, scale)
-        let host = NSHostingView(rootView: root)
-        let frame = NSRect(x: 0, y: 0, width: 680, height: 1200)
-        let window = NSWindow(contentRect: frame, styleMask: [.borderless], backing: .buffered, defer: false)
-        window.isReleasedWhenClosed = false
-        defer { window.close() }
-        window.contentView = host
-        host.frame = frame
-        host.layoutSubtreeIfNeeded()
-        RunLoop.main.run(until: Date().addingTimeInterval(0.03))
-        host.layoutSubtreeIfNeeded()
-        return try XCTUnwrap(height)
-    }
-
 
 }
 
@@ -124,20 +86,6 @@ struct PrivacyPageFixture {
     let counters: PrivacyPageCounters
     let finishBackgroundEnable: (() -> Void)?
 
-    var original: PrivacySettingsView {
-        PrivacySettingsView(pluginData: model.pluginData, privacy: privacy,
-                            clipboardCollectionEnabled: Binding(get: { clipboard.collectionEnabled }, set: { clipboard.collectionEnabled = $0 }),
-                            clipboardCollectionPaused: Binding(get: { clipboard.collectionPaused }, set: { clipboard.collectionPaused = $0 }),
-                            clipboardRetention: Binding(get: { clipboard.retention }, set: { clipboard.retention = $0 }),
-                            clipboardCollectionStatus: clipboard.status, clearHistory: { clipboard.clear() },
-                            turnOffHistory: clipboard.turnOff, excludedApplications: clipboard.excludedApplications,
-                            addExcludedApplication: clipboard.addExcludedApplication, removeExcludedApplication: clipboard.removeExcludedApplication,
-                            exclusionsFocus: clipboard.exclusionsFocus, openURL: { _ in false },
-                            backgroundOperationsStatus: privacy.backgroundOperationsStatus,
-                            backgroundOperationsError: privacy.backgroundOperationsError,
-                            backgroundOperationsEnabling: privacy.backgroundOperationsEnabling,
-                            manageBackgroundOperations: privacy.manageBackgroundOperations)
-    }
 }
 
 @MainActor
@@ -214,70 +162,4 @@ private final class PrivacyTwinStage: HostView {
 
     required init?(coder: NSCoder) { fatalError("Not supported") }
     override var intrinsicContentSize: NSSize { size ?? super.intrinsicContentSize }
-}
-
-private struct PrivacyTwinPage: NSViewRepresentable {
-    let fixture: PrivacyPageFixture
-
-    func makeNSView(context: Context) -> NSView {
-        makeSettingsPageHost(appearance: fixture.model.appearance, soft: true, page: .privacyAndPermissions) {
-            HostedPrivacySettings(model: fixture.model, privacy: fixture.privacy, clipboardHistory: fixture.clipboard, openURL: { _ in false })
-        }
-    }
-
-    func updateNSView(_ nsView: NSView, context: Context) {}
-
-    func sizeThatFits(_ proposal: ProposedViewSize, nsView: NSView, context: Context) -> CGSize? {
-        guard let width = proposal.width, let height = proposal.height else { return nil }
-        return CGSize(width: width, height: height)
-    }
-}
-
-/// A standalone hosting view also exposes the backing NSSwitch. The page
-/// exposes the two named Toggle elements, which are the ones to compare.
-private struct PrivacyClipboardReference<Content: View>: NSViewRepresentable {
-    @ViewBuilder let content: () -> Content
-    @Environment(\.hostTextScale) private var scale
-
-    func makeNSView(context: Context) -> NSView {
-        ClipboardTwinHostingView(rootView: content().environment(\.hostTextScale, scale).frame(width: 680))
-    }
-
-    func updateNSView(_ nsView: NSView, context: Context) {}
-
-    func sizeThatFits(_ proposal: ProposedViewSize, nsView: NSView, context: Context) -> CGSize? {
-        nsView.fittingSize
-    }
-}
-
-private final class ClipboardTwinHostingView<Content: View>: NSHostingView<Content> {
-    override func accessibilityChildren() -> [Any]? {
-        super.accessibilityChildren()?.filter { !($0 is NSSwitch) }
-    }
-
-    @available(macOS, deprecated: 10.10)
-    override func accessibilityAttributeValue(_ attribute: NSAccessibility.Attribute) -> Any? {
-        let value = super.accessibilityAttributeValue(attribute)
-        if attribute == .children { return (value as? [Any])?.filter { !($0 is NSSwitch) } }
-        return value
-    }
-}
-
-private struct PrivacyCardReference<Content: View>: View {
-    @ViewBuilder let content: () -> Content
-
-    var body: some View {
-        content()
-            .hostFont(size: 13)
-            .environment(\.settingsStage, SettingsStageInfo(size: NSSize(width: 680, height: 1100), soft: true))
-            .coordinateSpace(name: StageGlass.space)
-    }
-}
-
-
-private enum PrivacyCardHeightKey: PreferenceKey {
-    static let defaultValue: CGFloat? = nil
-    static func reduce(value: inout CGFloat?, nextValue: () -> CGFloat?) {
-        value = nextValue() ?? value
-    }
 }

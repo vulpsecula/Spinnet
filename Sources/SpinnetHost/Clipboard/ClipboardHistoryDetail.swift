@@ -2,7 +2,6 @@ import AppKit
 import SpinnetWindowing
 import Carbon
 import ImageIO
-import SwiftUI
 import SpinnetCore
 import UniformTypeIdentifiers
 
@@ -173,104 +172,6 @@ private final class ClipboardHistoryDetailPanel: HostPanel {
     override func cancelOperation(_ sender: Any?) { close() }
 }
 
-private final class ClipboardHistoryImageZoom: ClipboardHistoryZoom, ObservableObject {
-    @Published var magnification: CGFloat = 1
-}
-
-private struct ClipboardHistoryImageDetailView: View {
-    let image: NSImage?
-    let source: String
-    let restore: (_ paste: Bool) -> Void
-    @StateObject private var zoom = ClipboardHistoryImageZoom()
-
-    var body: some View {
-        VStack(spacing: 0) {
-            if let image {
-                ClipboardHistoryImageScrollView(image: image, zoom: zoom)
-            } else {
-                Text(localized("This image could not be read.")).foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-            }
-            Divider()
-            HStack(spacing: 8) {
-                Group {
-                    if let rep = image?.representations.first {
-                        Text("\(rep.pixelsWide) × \(rep.pixelsHigh) · \(source)")
-                    } else {
-                        Text(source)
-                    }
-                }.foregroundStyle(.secondary).lineLimit(1)
-                Spacer()
-                Button { zoom.zoom(by: 1 / 1.25) } label: { Image(systemName: "minus.magnifyingglass") }
-                    .help(localized("Zoom Out")).keyboardShortcut("-", modifiers: .command)
-                Text("\(Int((zoom.magnification * 100).rounded()))%").monospacedDigit().frame(minWidth: 44)
-                Button { zoom.zoom(by: 1.25) } label: { Image(systemName: "plus.magnifyingglass") }
-                    .help(localized("Zoom In")).keyboardShortcut("=", modifiers: .command)
-                Button(localized("Fit")) { zoom.fit() }.keyboardShortcut("9", modifiers: .command)
-                Button(localized("Actual Size")) { zoom.zoom(to: 1) }.keyboardShortcut("0", modifiers: .command)
-                Divider().frame(height: 16)
-                Button(localized("Copy")) { restore(false) }
-                Button(localized("Paste")) { restore(true) }.keyboardShortcut(.return, modifiers: .command)
-            }
-            .controlSize(.small).disabled(image == nil)
-            .padding(.horizontal, 12).padding(.vertical, 8)
-        }
-    }
-}
-
-private struct ClipboardHistoryImageScrollView: NSViewRepresentable {
-    let image: NSImage
-    let zoom: ClipboardHistoryImageZoom
-
-    func makeNSView(context: Context) -> NSScrollView {
-        let scrollView = ClipboardHistoryFittingScrollView()
-        scrollView.onFirstLayout = { [weak zoom] in zoom?.fit() }
-        scrollView.contentView = ClipboardHistoryCenteringClipView()
-        scrollView.hasVerticalScroller = true
-        scrollView.hasHorizontalScroller = true
-        scrollView.autohidesScrollers = true
-        scrollView.allowsMagnification = true
-        scrollView.minMagnification = 0.05
-        scrollView.maxMagnification = 16
-        scrollView.backgroundColor = .windowBackgroundColor
-        let imageView = NSImageView(frame: NSRect(origin: .zero, size: Self.pointSize(of: image)))
-        imageView.image = image
-        imageView.imageScaling = .scaleProportionallyUpOrDown
-        imageView.setAccessibilityLabel(localized("Copied image"))
-        scrollView.documentView = imageView
-        zoom.scrollView = scrollView
-        context.coordinator.observe(scrollView, zoom: zoom)
-        return scrollView
-    }
-
-    func updateNSView(_ scrollView: NSScrollView, context: Context) {}
-
-    func makeCoordinator() -> Coordinator { Coordinator() }
-
-    /// One image pixel per point at 100%, as Preview's Actual Size shows it.
-    private static func pointSize(of image: NSImage) -> NSSize {
-        guard let rep = image.representations.first, rep.pixelsWide > 0, rep.pixelsHigh > 0 else { return image.size }
-        return NSSize(width: rep.pixelsWide, height: rep.pixelsHigh)
-    }
-
-    /// Magnifying resizes the clip view's bounds, so one observer follows a
-    /// pinch and the zoom buttons alike.
-    final class Coordinator {
-        private var observer: NSObjectProtocol?
-
-        func observe(_ scrollView: NSScrollView, zoom: ClipboardHistoryImageZoom) {
-            scrollView.contentView.postsBoundsChangedNotifications = true
-            observer = NotificationCenter.default.addObserver(forName: NSView.boundsDidChangeNotification,
-                                                              object: scrollView.contentView, queue: .main) { [weak zoom, weak scrollView] _ in
-                guard let zoom, let scrollView, zoom.magnification != scrollView.magnification else { return }
-                zoom.magnification = scrollView.magnification
-            }
-        }
-
-        deinit { if let observer { NotificationCenter.default.removeObserver(observer) } }
-    }
-}
-
 /// Fits the image once the window has laid it out, when there is a size to
 /// fit it to.
 final class ClipboardHistoryFittingScrollView: NSScrollView {
@@ -292,65 +193,5 @@ final class ClipboardHistoryCenteringClipView: NSClipView {
         if bounds.width > document.width { bounds.origin.x = (document.width - bounds.width) / 2 }
         if bounds.height > document.height { bounds.origin.y = (document.height - bounds.height) / 2 }
         return bounds
-    }
-}
-
-struct ClipboardHistoryTextDetailView: View {
-    let original: String
-    let dropsOtherFormats: Bool
-    let source: String
-    let restore: (String, _ paste: Bool) -> Void
-    let save: (String, _ asNew: Bool, _ completion: @escaping (String?) -> Void) -> Void
-    @State private var text = ""
-    @State private var loaded = false
-    @State private var saving = false
-    @State private var error: String?
-
-    private var isBlank: Bool { text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
-
-    var body: some View {
-        VStack(spacing: 0) {
-            TextEditor(text: $text)
-                .font(.body)
-                .scrollContentBackground(.hidden)
-                .padding(8)
-                .background(Color(nsColor: .textBackgroundColor))
-            Divider()
-            VStack(alignment: .leading, spacing: 6) {
-                if let error {
-                    Label(error, systemImage: "exclamationmark.triangle").foregroundStyle(.red)
-                } else if dropsOtherFormats {
-                    Text(localized("Saving keeps only the plain text.")).foregroundStyle(.secondary)
-                }
-                HStack(spacing: 8) {
-                    Text(localized("\(text.count) characters · \(source)")).foregroundStyle(.secondary).monospacedDigit().lineLimit(1)
-                    if saving { ProgressView().controlSize(.small) }
-                    Spacer()
-                    Button(localized("Copy")) { restore(text, false) }.disabled(isBlank)
-                    Button(localized("Paste")) { restore(text, true) }.disabled(isBlank)
-                        .keyboardShortcut(.return, modifiers: .command)
-                    Button(localized("Save as New")) { run(asNew: true) }.disabled(isBlank || saving)
-                        .keyboardShortcut("s", modifiers: [.command, .shift])
-                    Button(localized("Save")) { run(asNew: false) }.disabled(isBlank || saving || text == original)
-                        .keyboardShortcut("s", modifiers: .command)
-                }
-            }
-            .font(.callout).controlSize(.small)
-            .padding(.horizontal, 12).padding(.vertical, 8)
-        }
-        .onAppear {
-            guard !loaded else { return }
-            loaded = true
-            text = original
-        }
-    }
-
-    private func run(asNew: Bool) {
-        saving = true
-        error = nil
-        save(text, asNew) { failure in
-            saving = false
-            error = failure
-        }
     }
 }

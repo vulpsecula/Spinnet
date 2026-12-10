@@ -4,8 +4,8 @@ final class PluginLibraryListTabsView: PluginLibraryLayout {
     private let line: PluginLibraryLine
     private let rule = PluginLibraryRule()
 
-    init(installed: Int, updates: Int?, selected: MenuEditorView.LibraryList, select: @escaping (MenuEditorView.LibraryList) -> Void) {
-        func button(_ value: MenuEditorView.LibraryList, title: String, dot: Bool) -> PluginLibraryButton {
+    init(installed: Int, updates: Int?, selected: PluginLibraryPresentation.LibraryList, select: @escaping (PluginLibraryPresentation.LibraryList) -> Void) {
+        func button(_ value: PluginLibraryPresentation.LibraryList, title: String, dot: Bool) -> PluginLibraryButton {
             let active = selected == value
             let target = PluginLibraryListTabContent(title: title, active: active, dot: dot)
             let button = PluginLibraryButton(title: title, content: target) { select(value) }

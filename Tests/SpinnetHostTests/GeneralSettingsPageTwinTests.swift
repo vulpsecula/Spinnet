@@ -1,5 +1,4 @@
 import AppKit
-import SwiftUI
 import XCTest
 @testable import SpinnetHost
 
@@ -26,11 +25,8 @@ final class GeneralSettingsPageTwinTests: XCTestCase {
                 }
                 if name == "relaunch" || name == "quit" { model.interfaceLanguage.choice = .simplifiedChinese }
 
-                try twin("general/\(name)/\(scale)", scale: scale) {
+                try checkAppearance("general/\(name)/\(scale)", scale: scale) {
                     GeneralTwinStage(GeneralSettingsPageView(model: model), size: self.stageSize)
-                } swiftUI: {
-                    GeneralTwinPageHost(model: model)
-                        .frame(width: self.stageSize.width, height: self.stageSize.height)
                 }
             }
         }
@@ -39,7 +35,7 @@ final class GeneralSettingsPageTwinTests: XCTestCase {
     func testNarrowScrollView() throws {
         let size = NSSize(width: 320, height: 210)
         for scale in scales {
-            try twin("settings-page-scroll/narrow/\(scale)", scale: scale) {
+            try checkAppearance("settings-page-scroll/narrow/\(scale)", scale: scale) {
                 let column = GeneralSettingsStack()
                 column.addRow(HostLabel("Leading edge"))
                 let stripes = NSView()
@@ -49,21 +45,6 @@ final class GeneralSettingsPageTwinTests: XCTestCase {
                 column.addRow(stripes)
                 let page = SettingsPageScrollView(page: .general, column: column, width: 640, top: 28, bottom: 28)
                 return GeneralTwinStage(page, size: size)
-            } swiftUI: {
-                ScrollView {
-                    HostScrolled {
-                        VStack(alignment: .leading, spacing: 0) {
-                            Text("Leading edge").hostFont(size: 13)
-                            Color(nsColor: .systemBlue).frame(height: 250)
-                        }
-                        .frame(width: 640, alignment: .leading)
-                        .padding(.vertical, 28)
-                        .frame(maxWidth: .infinity)
-                    }
-                }
-                .accessibilityElement(children: .contain)
-                .accessibilityLabel("General Page Content")
-                .frame(width: size.width, height: size.height)
             }
         }
     }
@@ -74,10 +55,8 @@ final class GeneralSettingsPageTwinTests: XCTestCase {
                 let fixture = try makeGeneralPageFixture()
                 let trigger = fixture.model.trigger
                 trigger.isEnabled = enabled
-                try twin("general-master/on=\(enabled)/\(scale)", width: 640, scale: scale) {
+                try checkAppearance("general-master/on=\(enabled)/\(scale)", width: 640, scale: scale) {
                     SpinnetMasterSwitchView(trigger: trigger)
-                } swiftUI: {
-                    SpinnetMasterSwitch(trigger: trigger)
                 }
             }
         }
@@ -86,10 +65,8 @@ final class GeneralSettingsPageTwinTests: XCTestCase {
     func testMenuBarPreview() throws {
         for scale in scales {
             for enabled in [true, false] {
-                try twin("general-menu-bar/show=\(enabled)/\(scale)", width: 600, scale: scale) {
+                try checkAppearance("general-menu-bar/show=\(enabled)/\(scale)", width: 600, scale: scale) {
                     MenuBarPreviewView(showsStatusItem: enabled)
-                } swiftUI: {
-                    MenuBarPreview(showsStatusItem: enabled)
                 }
             }
         }
@@ -101,10 +78,8 @@ final class GeneralSettingsPageTwinTests: XCTestCase {
                 let fixture = try makeGeneralPageFixture(canRelaunch: state == "relaunch")
                 let language = fixture.model.interfaceLanguage
                 if state != "system" { language.choice = .simplifiedChinese }
-                try twin("general-language/\(state)/\(scale)", scale: scale) {
+                try checkAppearance("general-language/\(state)/\(scale)", scale: scale) {
                     GeneralTwinColumn(InterfaceLanguageRowView(language: language), width: 600)
-                } swiftUI: {
-                    InterfaceLanguageRow(language: language).hostFont(size: 13).frame(width: 600, alignment: .leading)
                 }
             }
         }
@@ -131,25 +106,17 @@ final class GeneralSettingsPageTwinTests: XCTestCase {
                 }
                 let activation = fixture.model.activation
                 let info = SettingsStageInfo(size: stageSize, soft: true)
-                try twin("general-developer/\(state)/\(scale)", scale: scale, margin: 36) {
+                try checkAppearance("general-developer/\(state)/\(scale)", scale: scale, margin: 36) {
                     let section = DeveloperSettingsSectionView(tools: tools, activation: activation)
                     section.updateHostEnvironment {
                         $0.settingsStage = info
                         $0.settingsStageSpace = section
                     }
                     if state == "notice" {
-                        section.generalDescendants(of: GeneralSettingsButton.self)
+                        section.generalDescendants(of: PluginSheetButton.self)
                             .first { $0.accessibilityLabel() == "Copy Log Stream Command" }?.performClick(nil)
                     }
                     return GeneralTwinColumn(section, width: 640)
-                } swiftUI: {
-                    DeveloperTwinReference(width: 640) {
-                        DeveloperSettingsSection(tools: tools, activation: activation, diagnostics: tools.diagnostics(),
-                                                 notice: state == "notice" ? localized("Log stream command copied") : nil)
-                            .hostFont(size: 13)
-                            .environment(\.settingsStage, info)
-                            .coordinateSpace(name: StageGlass.space)
-                    }
                 }
             }
         }
@@ -157,21 +124,6 @@ final class GeneralSettingsPageTwinTests: XCTestCase {
     #endif
 }
 
-private struct GeneralTwinPageHost: NSViewRepresentable {
-    let model: SettingsWindowModel
-
-    func makeNSView(context: Context) -> NSView {
-        makeSettingsPageHost(appearance: model.appearance, soft: true, page: .general) {
-            GeneralSettingsView(model: model, launchAtLogin: model.launchAtLogin, pluginUpdates: model.pluginUpdates,
-                                interfaceLanguage: model.interfaceLanguage)
-        }
-    }
-
-    func updateNSView(_ view: NSView, context: Context) {}
-}
-
-/// Give the section its final width during the fitting pass. The twin's
-/// canvas has no measured height yet, so let the column grow below it.
 private final class GeneralTwinColumn: HostView {
     private let column: NSView
 
@@ -211,41 +163,3 @@ private final class GeneralTwinStage: HostView {
     required init?(coder: NSCoder) { fatalError("Not supported") }
     override var intrinsicContentSize: NSSize { size }
 }
-
-#if DEBUG
-/// Standalone hosting exposes SwiftUI's backing NSSwitch next to the named
-/// Toggle element. Compare the Toggle that the Settings page presents.
-private struct DeveloperTwinReference<Content: View>: NSViewRepresentable {
-    let width: CGFloat
-    @ViewBuilder let content: () -> Content
-    @Environment(\.hostTextScale) private var scale
-
-    func makeNSView(context: Context) -> NSView {
-        DeveloperTwinHostingView(rootView: content()
-            .environment(\.hostTextScale, scale)
-            .frame(width: width, alignment: .topLeading))
-    }
-
-    func updateNSView(_ view: NSView, context: Context) {}
-
-    func sizeThatFits(_ proposal: ProposedViewSize, nsView: NSView, context: Context) -> CGSize? {
-        nsView.fittingSize
-    }
-}
-
-private final class DeveloperTwinHostingView<Content: View>: NSHostingView<Content> {
-    override func accessibilityChildren() -> [Any]? {
-        withoutBackingSwitch(super.accessibilityChildren())
-    }
-
-    @available(macOS, deprecated: 10.10)
-    override func accessibilityAttributeValue(_ attribute: NSAccessibility.Attribute) -> Any? {
-        let value = super.accessibilityAttributeValue(attribute)
-        return attribute == .children ? withoutBackingSwitch(value as? [Any]) : value
-    }
-
-    private func withoutBackingSwitch(_ children: [Any]?) -> [Any]? {
-        children?.filter { !($0 is NSSwitch) }
-    }
-}
-#endif

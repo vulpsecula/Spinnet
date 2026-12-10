@@ -33,7 +33,7 @@ final class PluginLibrarySearchRowView: PluginLibraryLayout, NSTextFieldDelegate
 
     required init?(coder: NSCoder) { fatalError("Not supported") }
 
-    func update(tab: MenuEditorView.Tab) {
+    func update(tab: PluginLibraryPresentation.Tab) {
         let library = tab == .library
         placeholder = library ? localized("Search Plugins, Presets and Commands…") : localized("Search published Plugins…")
         updatePlaceholder()

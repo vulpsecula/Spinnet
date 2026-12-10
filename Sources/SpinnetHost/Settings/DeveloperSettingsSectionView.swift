@@ -13,11 +13,11 @@ final class DeveloperSettingsSectionView: HostView {
     private lazy var logFailure = caption(localized("Could not change Task log recording."), color: .systemRed)
     private let notice = GeneralSettingsSymbolLabel(font: .preferredFont(forTextStyle: .caption1),
                                                          color: .secondaryLabelColor, spacing: 8)
-    private var reinstall: GeneralSettingsButton!
-    private var remove: GeneralSettingsButton!
+    private var reinstall: PluginSheetButton!
+    private var remove: PluginSheetButton!
     private var recordLogs: GeneralSettingsToggle!
     private var revealDetail: HostLabel!
-    private var revealButton: GeneralSettingsButton!
+    private var revealButton: PluginSheetButton!
     private var appPath: HostLabel!
     private var version: HostLabel!
     private var plugins: HostLabel!
@@ -198,8 +198,8 @@ final class DeveloperSettingsSectionView: HostView {
 
     @discardableResult
     private func addAction(to section: GeneralSettingsStack, title: String, button: String, detail: String,
-                           action: @escaping () -> Void) -> (button: GeneralSettingsButton, detail: HostLabel) {
-        let control = GeneralSettingsButton(title: button, label: title, hint: detail, action: action)
+                           action: @escaping () -> Void) -> (button: PluginSheetButton, detail: HostLabel) {
+        let control = PluginSheetButton(title: button, label: title, hint: detail, action: action)
         let detailLabel = caption(detail)
         let row = GeneralSettingsStack(verticalInset: 12)
         row.addRow(actionContent(title, detail: detailLabel, control: control))

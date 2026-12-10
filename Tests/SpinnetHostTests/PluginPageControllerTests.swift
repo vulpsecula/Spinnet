@@ -1,26 +1,14 @@
 import AppKit
 import SpinnetCore
 import SpinnetTestSupport
-import SwiftUI
 import XCTest
 @testable import SpinnetHost
 
 @MainActor
 final class PluginPageControllerTests: XCTestCase {
-    func testMinimumHeightMatchesSwiftUIAndFillRetainsComponents() throws {
+    func testMinimumHeightLeavesContentVisibleAndFillRetainsComponents() throws {
         for name in PluginPageTwinFixture.names {
             let fixture = try PluginPageTwinFixture.model(named: name)
-            let originalFixture = try PluginPageTwinFixture.model(named: name)
-            var originalMinimum: CGFloat = 0
-            let original = NSHostingView(rootView: PluginPageContent(model: originalFixture.model)
-                .fixedSize().onPreferenceChange(PluginPanelMinimumHeightKey.self) { originalMinimum = $0 })
-            let oldWindow = window(containing: original)
-            defer { oldWindow.close() }
-            original.layoutSubtreeIfNeeded()
-            settle()
-            original.layoutSubtreeIfNeeded()
-            settle()
-
             let fill = PluginPanelFill()
             var natural: NSSize?
             var minimum: CGFloat?
@@ -31,11 +19,11 @@ final class PluginPageControllerTests: XCTestCase {
             defer { newWindow.close() }
             native.view.layoutSubtreeIfNeeded()
             settle()
-            XCTAssertGreaterThan(originalMinimum, 0, name)
-            XCTAssertEqual(try XCTUnwrap(minimum), originalMinimum, accuracy: 0.5, name)
-            let components = descendants(native.view).compactMap { $0 as? PageComponentContentView }
-            XCTAssertFalse(descendants(native.view).contains { ($0 as? NSHostingView<PluginPageContent>) != nil })
             let openSize = try XCTUnwrap(natural)
+            let minimumHeight = try XCTUnwrap(minimum)
+            XCTAssertGreaterThan(minimumHeight, 0, name)
+            XCTAssertLessThanOrEqual(minimumHeight, openSize.height, name)
+            let components = descendants(native.view).compactMap { $0 as? PageComponentContentView }
             XCTAssertEqual(openSize.width, 440, name)
             natural = nil
             fill.fillsPanel = true

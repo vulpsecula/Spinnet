@@ -173,10 +173,11 @@ final class SettingsRootViewController: HostViewController {
 
     private func makePage(for page: SettingsPage) -> NSView {
         switch page {
-        case .general: GeneralSettingsView.makeSettingsPage(model: model, openURL: openURL)
-        case .menu, .appearance: SettingsEditorMode.makeSettingsPage(model: model, openURL: openURL)
-        case .privacyAndPermissions: PrivacySettingsView.makeSettingsPage(model: model, openURL: openURL)
-        case .about: AboutSettingsView.makeSettingsPage(model: model, openURL: openURL)
+        case .general: GeneralSettingsPageView(model: model)
+        case .menu, .appearance: SettingsEditorModeView(model: model)
+        case .privacyAndPermissions: PrivacySettingsPageView(model: model, openURL: openURL)
+        case .about: AboutSettingsPageView(metadata: model.metadata, activation: model.activation, releases: model.spinnetReleases,
+                                                    openURL: openURL)
         }
     }
 
@@ -220,7 +221,9 @@ final class SettingsRootViewController: HostViewController {
         if model.isOpenMenuPanelOpen {
             if panelLayer == nil {
                 let layer = SettingsOpenMenuPanelLayer(
-                    content: makeOpenMenuPanelHost(model: model, openAccessibilitySettings: { [weak self] in
+                    content: OpenMenuPanelView(trigger: model.trigger, privacy: model.privacy,
+                                               onMouseCaptureChanged: model.onMouseCaptureChanged,
+                                               openAccessibilitySettings: { [weak self] in
                         self?.openAccessibilitySettings()
                     }, onPointerLeft: { [weak self] in self?.setPanelOpen(false, motion: .settle) },
                     onExit: { [weak self] in self?.setPanelOpen(false, motion: .openClose) }),

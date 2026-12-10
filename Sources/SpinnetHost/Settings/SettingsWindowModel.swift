@@ -34,7 +34,7 @@ final class SettingsWindowModel: ObservableObject {
     /// Whether the Open Menu panel is open over the stage.
     @Published var isOpenMenuPanelOpen = false
     /// The Plugins panel's tab on the Menu page.
-    @Published var pluginsPanelTab: MenuEditorView.Tab = .library
+    @Published var pluginsPanelTab: PluginLibraryPresentation.Tab = .library
     /// True while Spinnet quits. The window then shows no content, which
     /// takes down every sheet and alert in it: AppKit refuses to quit while a
     /// sheet is attached. Each keeps its own state for a cancelled quit.

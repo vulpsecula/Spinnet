@@ -1,6 +1,5 @@
 import AppKit
 import Carbon
-import SwiftUI
 import XCTest
 @testable import SpinnetHost
 
@@ -73,22 +72,18 @@ final class OpenMenuPanelTwinTests: XCTestCase {
 
     private func compareDrawing(_ name: String, kind: OpenMenuPanel.Column, gesture: OpenMenuGesture) throws {
         for scale: CGFloat in [1, 1.5] {
-            try twin("drawing-\(name)-\(scale)", width: 288, scale: scale, appKit: {
+            try checkAppearance("drawing-\(name)-\(scale)", width: 288, scale: scale) {
                 let view = OpenMenuGestureDrawingView(kind: kind, gesture: gesture, isOpen: true)
                 view.heightAnchor.constraint(equalToConstant: 108).isActive = true
                 return view
-            }, swiftUI: {
-                OpenMenuGestureDrawing(kind: kind, gesture: gesture, isOpen: true).frame(width: 288, height: 108)
-            })
+            }
         }
     }
 
     private func comparePanel(_ name: String, column: OpenMenuPanel.Column, fixture: OpenMenuFixture, scale: CGFloat) throws {
-        try twin("panel-\(name)-\(scale)", scale: scale, compareAccessibility: false, appKit: {
+        try checkAppearance("panel-\(name)-\(scale)", scale: scale, compareAccessibility: false) {
             fixture.panel(initiallyOpen: column, castsShadows: false)
-        }, swiftUI: {
-            OpenMenuPanel(trigger: fixture.trigger, privacy: fixture.privacy, openAccessibilitySettings: {}, initiallyOpen: column)
-        })
+        }
     }
 
     private func withStillMotion(_ body: () throws -> Void) rethrows {
@@ -155,36 +150,22 @@ extension OpenMenuPanelTwinTests {
                 for mode: NSAppearance.Name in [.aqua, .darkAqua] {
                     let appearance = try XCTUnwrap(NSAppearance(named: mode))
                     NSApp.appearance = appearance
-                    let originalFixture = OpenMenuFixture()
                     let nativeFixture = OpenMenuFixture()
-                    let original = NSHostingView(rootView: OpenMenuPanel(
-                        trigger: originalFixture.trigger, privacy: originalFixture.privacy,
-                        openAccessibilitySettings: {}, initiallyOpen: .keyboard
-                    ).environment(\.hostTextScale, scale).background(Color(nsColor: .windowBackgroundColor)))
                     let native = nativeFixture.panel(initiallyOpen: .keyboard)
                     native.updateHostEnvironment { $0.textScale = scale }
-                    let originalWindow = mountTwin(original)
                     let nativeWindow = mountTwin(native)
-                    defer { originalWindow.close(); nativeWindow.close() }
+                    defer { nativeWindow.close() }
                     settleTwins()
-                    let originalField = try XCTUnwrap(find(ShortcutCaptureView.self, in: original))
                     let nativeField = try XCTUnwrap(find(ShortcutCaptureView.self, in: native))
-                    XCTAssertTrue(originalField.isRecording)
                     XCTAssertTrue(nativeField.isRecording)
                     let suffix = "\(scale)/\(mode == .aqua ? "light" : "dark")"
 
-                    try compareInteractiveTwin("keyboard-recording-\(suffix)", original: original, native: native)
-
-                    for (field, window) in [(originalField, originalWindow), (nativeField, nativeWindow)] {
-                        field.keyDown(with: try keyboardEvent("k", code: kVK_ANSI_K, window: window))
-                        field.keyDown(with: try keyboardEvent("\u{1b}", code: kVK_Escape, window: window))
-                    }
+                    XCTAssertTrue(accessibilityDump(of: native).contains("Keyboard shortcut"), suffix)
+                    nativeField.keyDown(with: try keyboardEvent("k", code: kVK_ANSI_K, window: nativeWindow))
+                    nativeField.keyDown(with: try keyboardEvent("\u{1b}", code: kVK_Escape, window: nativeWindow))
                     settleTwins()
-                    XCTAssertNil(originalFixture.trigger.keyboardShortcut)
                     XCTAssertNil(nativeFixture.trigger.keyboardShortcut)
-                    XCTAssertEqual(originalField.keyLabel, "K")
                     XCTAssertEqual(nativeField.keyLabel, "K")
-                    try compareInteractiveTwin("keyboard-incomplete-\(suffix)", original: original, native: native)
                 }
             }
         }
@@ -203,36 +184,16 @@ extension OpenMenuPanelTwinTests {
                     NSApp.appearance = NSAppearance(named: mode)
                     for column in OpenMenuPanel.Column.allCases {
                         let fixture = OpenMenuFixture(boardTriggers: true)
-                        let original = NSHostingView(rootView: OpenMenuPanel(
-                            trigger: fixture.trigger, privacy: fixture.privacy, openAccessibilitySettings: {}, initiallyOpen: column
-                        ).environment(\.hostTextScale, scale))
                         let native = fixture.panel(initiallyOpen: column)
                         native.updateHostEnvironment { $0.textScale = scale }
-                        let originalWindow = mountTwin(original)
-                        let nativeWindow = mountTwin(native)
-                        defer { originalWindow.close(); nativeWindow.close() }
+                            let nativeWindow = mountTwin(native)
+                        defer { nativeWindow.close() }
                         settleTwins()
-                        original.layoutSubtreeIfNeeded()
                         native.layoutSubtreeIfNeeded()
-                        let swiftUI = accessibilityDump(of: original)
                         let appKit = accessibilityDump(of: native)
-                        let differences = BoardAccessibilityDifference.compare(swiftUI, appKit)
                         let id = "\(column)-\(scale)/\(mode == .aqua ? "light" : "dark")"
-                        FileHandle.standardOutput.write(Data("TWIN AX \(id)\n\(differences.joined(separator: "\n"))\n".utf8))
-
-                        // Native controls report their own roles and help. SwiftUI
-                        // also exposes embedded recorders and switches beside
-                        // its semantic groups, including within folded columns.
-                        // Compare the text that each user can reach in either UI.
-                        func spokenText(_ dump: String) -> String {
-                            dump.split(separator: "\n").filter { line in
-                                guard line.hasPrefix("AXStaticText value="), let first = line.dropFirst(20).first else {
-                                    return false
-                                }
-                                return first.isLetter || first.isNumber
-                            }.joined(separator: "\n")
-                        }
-                        XCTAssertEqual(BoardAccessibilityDifference.compare(spokenText(swiftUI), spokenText(appKit)), [], id)
+                        XCTAssertTrue(appKit.contains("Open Menu"), id)
+                        XCTAssertTrue(appKit.contains("Point at a trigger to set it up"), id)
                         XCTAssertTrue(appKit.contains("AXGroup label=\"Menu Trigger\""), id)
                         for (index, view) in native.columns.enumerated() {
                             XCTAssertEqual(view.isAccessibilitySelected(), OpenMenuPanel.Column.allCases[index] == column, id)
@@ -256,38 +217,6 @@ extension OpenMenuPanelTwinTests {
         view.frame = NSRect(origin: .zero, size: view.fittingSize)
         view.layoutSubtreeIfNeeded()
         return window
-    }
-
-    private func compareInteractiveTwin(_ name: String, original: NSView, native: NSView) throws {
-        let reference = original.fittingSize
-        let candidate = native.fittingSize
-        let delta = NSSize(width: abs(reference.width - candidate.width), height: abs(reference.height - candidate.height))
-        XCTAssertLessThanOrEqual(delta.width, 0.5, name)
-        XCTAssertLessThanOrEqual(delta.height, 0.5, name)
-        for view in [original, native] {
-            view.frame.size = reference
-            view.layoutSubtreeIfNeeded()
-        }
-        native.wantsLayer = true
-        native.effectiveAppearance.performAsCurrentDrawingAppearance {
-            native.layer?.backgroundColor = NSColor.windowBackgroundColor.cgColor
-        }
-        let originalBitmap = try render(original)
-        let nativeBitmap = try render(native)
-        let difference = try BoardPixelDifference(originalBitmap, nativeBitmap)
-        if !difference.passes, let output = ProcessInfo.processInfo.environment["SPINNET_TWIN_ARTIFACT_DIR"] {
-            let directory = URL(fileURLWithPath: output)
-            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-            let stem = name.replacingOccurrences(of: "/", with: "-")
-            for (kind, bitmap) in [("swiftui", originalBitmap), ("appkit", nativeBitmap)] {
-                try bitmap.representation(using: .png, properties: [:])?
-                    .write(to: directory.appendingPathComponent("\(stem)-\(kind).png"))
-            }
-        }
-        let metrics = String(format: "TWIN %@ Δ %.2f×%.2f pt, %.3f%% changed, largest %.0f pt\n",
-                             name, delta.width, delta.height, difference.changedRatio * 100, difference.largestRegion)
-        FileHandle.standardOutput.write(Data(metrics.utf8))
-        XCTAssertTrue(difference.passes, name)
     }
 
     private func settleTwins() { RunLoop.main.run(until: Date().addingTimeInterval(0.08)) }

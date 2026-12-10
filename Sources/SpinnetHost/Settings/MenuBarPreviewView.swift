@@ -3,6 +3,15 @@ import QuartzCore
 
 /// A sample menu bar, with a highlight where Spinnet's Status Item appears.
 final class MenuBarPreviewView: HostView {
+    private static let clock = "Mon 9:41" // Not localized: a sample clock
+
+    /// The Status Item's own template image, as StatusItemController loads it.
+    private static let statusItemImage: NSImage? = {
+        let url = Bundle.main.url(forResource: "StatusItemTemplate", withExtension: "pdf") // Not localized: a resource name
+            ?? Bundle.module.url(forResource: "StatusItemTemplate", withExtension: "pdf") // Not localized: a resource name
+        return url.flatMap(NSImage.init(contentsOf:))
+    }()
+
     var showsStatusItem: Bool {
         didSet {
             guard oldValue != showsStatusItem else { return }
@@ -17,7 +26,7 @@ final class MenuBarPreviewView: HostView {
     private let wifi = HostIconView(.wifiHigh, size: 15, color: HostStyle.Chrome.label)
     private let battery = HostIconView(.batteryFull, size: 17, color: HostStyle.Chrome.label)
     private let search = HostIconView(.magnifyingGlass, size: 14, color: HostStyle.Chrome.label)
-    private let clock = HostLabel(MenuBarPreview.clock,
+    private let clock = HostLabel(MenuBarPreviewView.clock,
                                   style: HostTextStyle(size: 12, weight: .medium, monospacedDigit: true),
                                   color: HostStyle.Chrome.label)
     private let border = CAShapeLayer()
@@ -32,7 +41,7 @@ final class MenuBarPreviewView: HostView {
         layer?.addSublayer(border)
         statusItem.layer?.cornerRadius = 6
         statusItem.layer?.cornerCurve = .continuous
-        if let image = MenuBarPreview.statusItemImage?.copy() as? NSImage {
+        if let image = MenuBarPreviewView.statusItemImage?.copy() as? NSImage {
             image.isTemplate = true
             template.image = image
         }

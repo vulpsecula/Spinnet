@@ -1,5 +1,4 @@
 import AppKit
-import SwiftUI
 import XCTest
 @testable import SpinnetHost
 
@@ -21,65 +20,27 @@ final class PluginWholePageTwinTests: XCTestCase {
     }
 
     private func compare(_ name: String, appearance: NSAppearance.Name) throws {
-        let swift = try PluginPageTwinFixture.model(named: name)
-        let appKit = try PluginPageTwinFixture.model(named: name)
+        let fixture = try PluginPageTwinFixture.model(named: name)
         let width = PluginViewPanelWindow.width
         let fill = PluginPanelFill()
-        let controller = PluginPageViewController(model: appKit.model, fill: fill)
-        let original = NSHostingView(rootView: PluginPageContent(model: swift.model)
-            .fixedSize(horizontal: true, vertical: true)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .background(HostGlassBackground(glass: .panel, cornerRadius: 0)))
-        let oldWindow = mount(original, width: width, appearance: appearance)
-        let newWindow = mount(controller.view, width: width, appearance: appearance)
-        defer { oldWindow.close(); newWindow.close() }
-        var candidateSize = NSSize.zero
-        fill.onContentSize = { candidateSize = $0 }
-        for view in [original, controller.view] { view.layoutSubtreeIfNeeded() }
+        var naturalSize: NSSize?
+        fill.onContentSize = { naturalSize = $0 }
+        let controller = PluginPageViewController(model: fixture.model, fill: fill)
+        let window = mount(controller.view, width: width, appearance: appearance)
+        defer { window.close() }
+        controller.view.layoutSubtreeIfNeeded()
         RunLoop.main.run(until: Date().addingTimeInterval(0.06))
-        let referenceSize = original.fittingSize
-        let id = "whole-page/\(name)/\(appearance == .aqua ? "light" : "dark")"
-        let delta = NSSize(width: abs(referenceSize.width - candidateSize.width),
-                           height: abs(referenceSize.height - candidateSize.height))
-        XCTAssertLessThanOrEqual(delta.width, 0.5, id)
-        XCTAssertLessThanOrEqual(delta.height, 0.5, id)
-        for window in [oldWindow, newWindow] {
-            window.setContentSize(referenceSize)
-            window.contentView?.layoutSubtreeIfNeeded()
+        let size = try XCTUnwrap(naturalSize, name)
+        XCTAssertEqual(size.width, width, name)
+        XCTAssertGreaterThan(size.height, 0, name)
+        window.setContentSize(size)
+        controller.view.layoutSubtreeIfNeeded()
+        let dump = accessibilityDump(of: controller.view)
+        XCTAssertTrue(dump.contains(fixture.model.title), name)
+        for indicator in animatedIndicators(in: controller.view) {
+            XCTAssertTrue(controller.view.bounds.contains(indicator.frame), name)
+            XCTAssertGreaterThan(indicator.frame.height, 0, name)
         }
-        RunLoop.main.run(until: Date().addingTimeInterval(0.02))
-
-        let native = controller.view
-        let referenceImage = try render(original)
-        let candidateImage = try render(native)
-        let originalIndicators = animatedIndicators(in: original)
-        let candidateIndicators = animatedIndicators(in: native)
-        XCTAssertEqual(originalIndicators.count, candidateIndicators.count, id)
-        for (left, right) in zip(originalIndicators, candidateIndicators) {
-            XCTAssertEqual(left.frame.midX, right.frame.midX, accuracy: 1, id)
-            XCTAssertEqual(left.frame.midY, right.frame.midY, accuracy: 1, id)
-            XCTAssertEqual(left.frame.width, right.frame.width, accuracy: 1, id)
-            XCTAssertEqual(left.frame.height, right.frame.height, accuracy: 1, id)
-            let rect = left.frame.union(right.frame).insetBy(dx: -1, dy: -1)
-            mask(rect, in: referenceImage)
-            mask(rect, in: candidateImage)
-        }
-
-        let difference = try BoardPixelDifference(referenceImage, candidateImage)
-        print(String(format: "TWIN %@ Δ %.2f×%.2f pt, %.3f%% changed, largest %.0f pt",
-                     id, delta.width, delta.height, difference.changedRatio * 100, difference.largestRegion))
-        XCTAssertTrue(difference.passes, id)
-        if !difference.passes, let output = ProcessInfo.processInfo.environment["SPINNET_TWIN_ARTIFACT_DIR"] {
-            let directory = URL(fileURLWithPath: output)
-            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-            let stem = id.replacingOccurrences(of: "/", with: "-")
-            for (kind, bitmap) in [("swiftui", referenceImage), ("appkit", candidateImage)] {
-                try bitmap.representation(using: .png, properties: [:])?
-                    .write(to: directory.appendingPathComponent("\(stem)-\(kind).png"))
-            }
-        }
-        let accessibility = BoardAccessibilityDifference.compare(accessibilityDump(of: original), accessibilityDump(of: native))
-        XCTAssertTrue(accessibility.isEmpty, "\(id) \(accessibility.joined(separator: ", "))")
     }
 
     private func mount(_ view: NSView, width: CGFloat, appearance: NSAppearance.Name) -> NSWindow {
@@ -104,16 +65,4 @@ final class PluginWholePageTwinTests: XCTestCase {
         }.sorted { $0.frame.minY < $1.frame.minY }
     }
 
-    private func mask(_ points: NSRect, in image: NSBitmapImageRep) {
-        let scale = CGFloat(image.pixelsWide) / image.size.width
-        let rect = points.applying(.init(scaleX: scale, y: scale)).integral
-        let clipped = rect.intersection(NSRect(x: 0, y: 0, width: image.pixelsWide, height: image.pixelsHigh))
-        guard !clipped.isEmpty else { return }
-        var channels = Array(repeating: UInt(0), count: image.samplesPerPixel)
-        for y in Int(clipped.minY)..<Int(clipped.maxY) {
-            for x in Int(clipped.minX)..<Int(clipped.maxX) {
-                image.setPixel(&channels, atX: x, y: y)
-            }
-        }
-    }
 }

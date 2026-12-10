@@ -381,66 +381,6 @@ final class GeneralSettingsToggle: NSSwitch {
     @objc private func change() { onChange(isOn) }
 }
 
-/// A native bordered button with the action and accessibility name of a SwiftUI button.
-final class GeneralSettingsButton: NSButton {
-    private let onPress: () -> Void
-    private let spokenName: String
-    private var spokenHint: String?
-
-    init(title: String, label: String, hint: String? = nil, size: NSControl.ControlSize = .regular,
-         action: @escaping () -> Void) {
-        onPress = action
-        spokenName = label
-        spokenHint = hint
-        super.init(frame: .zero)
-        self.title = title
-        controlSize = size
-        font = .systemFont(ofSize: NSFont.systemFontSize(for: size))
-        bezelStyle = .push
-        setButtonType(.momentaryPushIn)
-        target = self
-        self.action = #selector(press)
-        setAccessibilityElement(true)
-        setAccessibilityRole(.button)
-        setAccessibilityChildren([])
-        setAccessibilityLabel(label)
-        setAccessibilityHelp(hint)
-        cell?.setAccessibilityLabel(label)
-        cell?.setAccessibilityTitle("")
-        cell?.setAccessibilityHelp(hint)
-    }
-
-    required init?(coder: NSCoder) { fatalError("Not supported") }
-
-    override func accessibilityRole() -> NSAccessibility.Role? { .button }
-    override func accessibilityFrame() -> NSRect { settingsAccessibilityFrame }
-    override func accessibilityLabel() -> String? { spokenName }
-    override func accessibilityTitle() -> String? { nil }
-    override func accessibilityValue() -> Any? { nil }
-    override func accessibilityHelp() -> String? { spokenHint }
-
-    @available(macOS, deprecated: 10.10)
-    override func accessibilityAttributeValue(_ attribute: NSAccessibility.Attribute) -> Any? {
-        switch attribute {
-        case .role: return accessibilityRole()?.rawValue
-        case .title, .value: return nil
-        case .description: return spokenName
-        case .children: return []
-        case .enabled: return NSNumber(value: isEnabled)
-        case .help: return spokenHint
-        default: return super.accessibilityAttributeValue(attribute)
-        }
-    }
-
-    func updateHint(_ hint: String) {
-        spokenHint = hint
-        setAccessibilityHelp(hint)
-        cell?.setAccessibilityHelp(hint)
-    }
-
-    @objc private func press() { onPress() }
-}
-
 /// A footnote or warning backed by a system symbol and a wrapping label.
 final class GeneralSettingsSymbolLabel: HostView {
     private let image = GeneralSettingsDecorationImage()

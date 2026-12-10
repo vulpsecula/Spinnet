@@ -1,20 +1,18 @@
 import AppKit
-import SwiftUI
 import XCTest
 @testable import SpinnetHost
 
 /// A Plugin View's multiline field is one field of a form: Tab and
 /// Shift-Tab move to the next and previous field instead of typing a tab,
 /// and Escape closes the view as it does from any other field.
-final class FocusMovingTextViewTests: XCTestCase {
+final class FocusMovingTextEditorTests: XCTestCase {
     func testTabAndShiftTabMoveFocusAndEscapeReachesTheWindow() {
-        var text = "Note"
-        let coordinator = FocusMovingTextView.Coordinator(text: Binding(get: { text }, set: { text = $0 }))
+        let coordinator = FocusMovingTextEditor.TextDelegate(onChange: { _ in })
         let window = RecordingWindow()
         let textView = NSTextView()
         window.contentView = NSView()
         window.contentView?.addSubview(textView)
-        textView.string = text
+        textView.string = "Note"
 
         XCTAssertTrue(coordinator.textView(textView, doCommandBy: #selector(NSResponder.insertTab(_:))))
         XCTAssertTrue(coordinator.textView(textView, doCommandBy: #selector(NSResponder.insertBacktab(_:))))
@@ -32,8 +30,8 @@ final class FocusMovingTextViewTests: XCTestCase {
     /// The placeholder is drawn by the text view itself, where its text
     /// starts, so the two line up whatever the insets.
     func testThePlaceholderStartsWhereTheTextDoes() throws {
-        let scrollView = FocusMovingTextView.makeScrollView(text: "", placeholder: "Anything else", delegate: nil)
-        let textView = try XCTUnwrap(scrollView.documentView as? FocusMovingTextView.PlaceholderTextView)
+        let scrollView = FocusMovingTextEditor.makeScrollView(text: "", placeholder: "Anything else", delegate: nil)
+        let textView = try XCTUnwrap(scrollView.documentView as? FocusMovingTextEditor.PlaceholderTextView)
         XCTAssertEqual(textView.placeholder, "Anything else")
         XCTAssertEqual(textView.accessibilityPlaceholderValue(), "Anything else")
         let padding = try XCTUnwrap(textView.textContainer).lineFragmentPadding
@@ -44,10 +42,9 @@ final class FocusMovingTextViewTests: XCTestCase {
     /// In a form that submits on Return, Return submits and Shift-Return or
     /// Option-Return starts a new line.
     func testReturnSubmitsWhenTheFormSaysSo() {
-        var text = "Note"
         var submits = 0
         var modifiers: NSEvent.ModifierFlags = []
-        let coordinator = FocusMovingTextView.Coordinator(text: Binding(get: { text }, set: { text = $0 }),
+        let coordinator = FocusMovingTextEditor.TextDelegate(onChange: { _ in },
                                                           onReturn: { submits += 1 }, modifiers: { modifiers })
         let textView = NSTextView()
 
@@ -66,19 +63,19 @@ final class FocusMovingTextViewTests: XCTestCase {
     /// scrolls beyond it, so a long text shows in full where it fits.
     func testTheFieldGrowsWithItsText() {
         let width: CGFloat = 400
-        let one = FocusMovingTextView.idealHeight(of: "Hello", width: width)
-        let three = FocusMovingTextView.idealHeight(of: "One\nTwo\nThree", width: width)
-        let many = FocusMovingTextView.idealHeight(of: String(repeating: "Line\n", count: 100), width: width)
+        let one = FocusMovingTextEditor.idealHeight(of: "Hello", width: width)
+        let three = FocusMovingTextEditor.idealHeight(of: "One\nTwo\nThree", width: width)
+        let many = FocusMovingTextEditor.idealHeight(of: String(repeating: "Line\n", count: 100), width: width)
         XCTAssertGreaterThan(three, one * 2)
-        XCTAssertEqual(many, FocusMovingTextView.maximumHeight)
-        XCTAssertEqual(FocusMovingTextView.idealHeight(of: "", width: width), one, "An empty field is one line tall")
-        XCTAssertGreaterThan(FocusMovingTextView.idealHeight(of: "One\n", width: width), one,
+        XCTAssertEqual(many, FocusMovingTextEditor.maximumHeight)
+        XCTAssertEqual(FocusMovingTextEditor.idealHeight(of: "", width: width), one, "An empty field is one line tall")
+        XCTAssertGreaterThan(FocusMovingTextEditor.idealHeight(of: "One\n", width: width), one,
                              "A new line at the end shows at once")
     }
 
     /// Text starts at the top of the field, however tall the field is.
     func testTheTextStartsAtTheTopOfTheField() throws {
-        let scrollView = FocusMovingTextView.makeScrollView(text: "Hi", placeholder: "", delegate: nil)
+        let scrollView = FocusMovingTextEditor.makeScrollView(text: "Hi", placeholder: "", delegate: nil)
         scrollView.frame = NSRect(x: 0, y: 0, width: 400, height: 200)
         scrollView.layoutSubtreeIfNeeded()
         let textView = try XCTUnwrap(scrollView.documentView)
@@ -86,9 +83,15 @@ final class FocusMovingTextViewTests: XCTestCase {
                        "The text view fills the field, so its first line is at the top")
     }
 
-    func testTypingUpdatesTheBinding() {
+    func testReturnLeavesMarkedTextToTheInputMethod() {
+        let delegate = FocusMovingTextEditor.TextDelegate(onChange: { _ in }, onReturn: { XCTFail("Unexpected submit") })
+        let textView = ComposingTextView()
+        XCTAssertFalse(delegate.textView(textView, doCommandBy: #selector(NSResponder.insertNewline(_:))))
+    }
+
+    func testTypingReportsTheNewText() {
         var text = ""
-        let coordinator = FocusMovingTextView.Coordinator(text: Binding(get: { text }, set: { text = $0 }))
+        let coordinator = FocusMovingTextEditor.TextDelegate(onChange: { text = $0 })
         let textView = NSTextView()
         textView.string = "Hello"
         coordinator.textDidChange(Notification(name: NSText.didChangeNotification, object: textView))
@@ -103,4 +106,8 @@ private final class RecordingWindow: NSWindow {
     override func selectNextKeyView(_ sender: Any?) { moves.append("next") }
     override func selectPreviousKeyView(_ sender: Any?) { moves.append("previous") }
     override func cancelOperation(_ sender: Any?) { cancels += 1 }
+}
+
+private final class ComposingTextView: NSTextView {
+    override func hasMarkedText() -> Bool { true }
 }

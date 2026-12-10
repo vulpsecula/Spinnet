@@ -7,7 +7,7 @@ import XCTest
 final class PluginLibraryBehaviorTests: XCTestCase {
     func testSearchAndTabFollowPanelAndModel() throws {
         let editor = try makeEditor()
-        var tab = MenuEditorView.Tab.library
+        var tab = PluginLibraryPresentation.Tab.library
         var queries: [String] = []
         func inputs() -> PluginLibraryPanelView.Inputs {
             fixturePanelInputs(editor: editor, tab: tab, repositories: repositories, presets: { query, _ in

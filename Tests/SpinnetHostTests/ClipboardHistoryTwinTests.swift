@@ -1,5 +1,4 @@
 import AppKit
-import SwiftUI
 import XCTest
 @testable import SpinnetCore
 @testable import SpinnetHost
@@ -10,32 +9,27 @@ final class ClipboardHistoryTwinTests: XCTestCase {
         let snapshot = try ClipboardHistoryTestFixture.snapshot()
         let model = ClipboardHistoryWindowModel { _ in snapshot }
         let controller = makeController(model)
-        let original = ClipboardHistoryTestWindow(NSHostingView(rootView: makeOriginal(model)))
         let candidate = ClipboardHistoryTestWindow(controller.view)
-        defer { original.close(); candidate.close() }
+        defer { candidate.close() }
         model.refresh()
         ClipboardHistoryTestFixture.wait { model.snapshot != nil }
-        original.settle()
         candidate.settle()
-
-        let reference = try original.table()
         let table = try candidate.table()
-        let referenceScroll = try XCTUnwrap(reference.enclosingScrollView)
         let scroll = try XCTUnwrap(table.enclosingScrollView)
-        XCTAssertEqual(table.style, reference.style)
-        XCTAssertEqual(table.rowSizeStyle, reference.rowSizeStyle)
-        XCTAssertEqual(table.intercellSpacing, reference.intercellSpacing)
-        XCTAssertEqual(table.gridStyleMask, reference.gridStyleMask)
-        XCTAssertEqual(table.backgroundColor, reference.backgroundColor)
-        XCTAssertEqual(table.selectionHighlightStyle, reference.selectionHighlightStyle)
-        XCTAssertTrue(NSEdgeInsetsEqual(scroll.contentInsets, referenceScroll.contentInsets))
-        XCTAssertEqual(scroll.automaticallyAdjustsContentInsets, referenceScroll.automaticallyAdjustsContentInsets)
-        XCTAssertEqual(scroll.scrollerStyle, referenceScroll.scrollerStyle)
-        XCTAssertEqual(scroll.borderType, referenceScroll.borderType)
-        XCTAssertEqual(scroll.drawsBackground, referenceScroll.drawsBackground)
-        XCTAssertEqual(table.rowHeight, reference.rowHeight)
-        XCTAssertEqual(table.usesAlternatingRowBackgroundColors, reference.usesAlternatingRowBackgroundColors)
-        XCTAssertEqual(table.rect(ofRow: 0), reference.rect(ofRow: 0))
+        XCTAssertEqual(table.style, .inset)
+        XCTAssertEqual(table.rowSizeStyle, .custom)
+        XCTAssertEqual(table.intercellSpacing, NSSize(width: 17, height: 0))
+        XCTAssertEqual(table.gridStyleMask, [])
+        XCTAssertEqual(table.backgroundColor, .controlBackgroundColor)
+        XCTAssertEqual(table.selectionHighlightStyle, .regular)
+        XCTAssertTrue(NSEdgeInsetsEqual(scroll.contentInsets, NSEdgeInsets()))
+        XCTAssertTrue(scroll.automaticallyAdjustsContentInsets)
+        XCTAssertEqual(scroll.scrollerStyle, .overlay)
+        XCTAssertEqual(scroll.borderType, .noBorder)
+        XCTAssertTrue(scroll.drawsBackground)
+        XCTAssertEqual(table.rowHeight, 24)
+        XCTAssertFalse(table.usesAlternatingRowBackgroundColors)
+        XCTAssertGreaterThan(table.rect(ofRow: 0).height, 0)
     }
 
     func testLoading() throws {
@@ -100,18 +94,12 @@ final class ClipboardHistoryTwinTests: XCTestCase {
         try compare("text-detail-saving", size: NSSize(width: 640, height: 476), appKit: {
             ClipboardHistoryTextDetailContentView(original: text, dropsOtherFormats: false, source: source,
                                                   restore: { _, _ in }, save: save)
-        }, swiftUI: {
-            ClipboardHistoryTextDetailView(original: text, dropsOtherFormats: false, source: source,
-                                           restore: { _, _ in }, save: save)
         }) { try $0.press("Save as New") }
 
         let fail: (String, Bool, @escaping (String?) -> Void) -> Void = { _, _, completion in completion("Save failed.") }
         try compare("text-detail-error", size: NSSize(width: 640, height: 476), appKit: {
             ClipboardHistoryTextDetailContentView(original: text, dropsOtherFormats: false, source: source,
                                                   restore: { _, _ in }, save: fail)
-        }, swiftUI: {
-            ClipboardHistoryTextDetailView(original: text, dropsOtherFormats: false, source: source,
-                                           restore: { _, _ in }, save: fail)
         }) { try $0.press("Save as New") }
     }
 
@@ -129,13 +117,6 @@ final class ClipboardHistoryTwinTests: XCTestCase {
             openIgnoredApplications: {}, clearHistory: { $0(nil) }, deleteCopies: delete))
     }
 
-    private func makeOriginal(_ model: ClipboardHistoryWindowModel,
-                              delete: @escaping (Set<UUID>, @escaping (String?) -> Void) -> Void = { $1(nil) })
-        -> ClipboardHistoryView {
-        ClipboardHistoryView(model: model, openPrivacy: {}, openPluginSettings: {}, openIgnoredApplications: {},
-                             clearHistory: { $0(nil) }, deleteCopies: delete)
-    }
-
     private func compareHistory(_ name: String, model: ClipboardHistoryWindowModel, width: CGFloat = 560,
                                 maskLoadingSpinner: Bool = false,
                                 delete: @escaping (Set<UUID>, @escaping (String?) -> Void) -> Void = { $1(nil) },
@@ -145,16 +126,13 @@ final class ClipboardHistoryTwinTests: XCTestCase {
             let candidate = self.makeController(model, delete: delete)
             controller = candidate
             return candidate.view
-        }, swiftUI: {
-            self.makeOriginal(model, delete: delete)
         }, prepare: prepare)
         withExtendedLifetime(controller) {}
     }
 
-    /// Uses the shared comparator with mounted controls so both implementations
-    /// receive the same input before the comparison.
-    private func compare<Original: View>(_ name: String, size: NSSize, fixedHeight: Bool = true, maskLoadingSpinner: Bool = false,
-                                         appKit: () -> NSView, swiftUI: () -> Original,
+    /// Exercises the mounted controls and checks the resulting accessibility state.
+    private func compare(_ name: String, size: NSSize, fixedHeight: Bool = true, maskLoadingSpinner: Bool = false,
+                                         appKit: () -> NSView,
                                          prepare: (ClipboardHistoryTestWindow) throws -> Void) throws {
         let oldAppearance = NSApplication.shared.appearance
         defer { NSApp.appearance = oldAppearance }
@@ -162,24 +140,15 @@ final class ClipboardHistoryTwinTests: XCTestCase {
         for mode in [NSAppearance.Name.aqua, .darkAqua] {
             let appearance = try XCTUnwrap(NSAppearance(named: mode))
             NSApp.appearance = appearance
-            let original = ClipboardHistoryTestWindow(NSHostingView(rootView: swiftUI().frame(width: size.width, height: size.height, alignment: .topLeading)),
-                                                      size: size, appearance: appearance)
             let candidate = ClipboardHistoryTestWindow(appKit(), size: size, appearance: appearance)
-            defer { original.close(); candidate.close() }
-            original.settle()
+            defer { candidate.close() }
             candidate.settle()
-            try prepare(original)
-            original.settle()
             try prepare(candidate)
             candidate.settle()
-            original.settle()
-            original.window.makeFirstResponder(nil)
             candidate.window.makeFirstResponder(nil)
-            original.content.layoutSubtreeIfNeeded()
             candidate.content.layoutSubtreeIfNeeded()
 
             let id = "clipboard-history/\(name)/\(mode == .aqua ? "light" : "dark")"
-            let referenceSize = original.content.fittingSize
             var proposal = [candidate.content.widthAnchor.constraint(equalToConstant: size.width)]
             if fixedHeight {
                 // The window proposes a height to the detail's flexible editor.
@@ -188,46 +157,24 @@ final class ClipboardHistoryTwinTests: XCTestCase {
             NSLayoutConstraint.activate(proposal)
             let candidateSize = candidate.content.fittingSize
             NSLayoutConstraint.deactivate(proposal)
-            let delta = NSSize(width: abs(referenceSize.width - candidateSize.width), height: abs(referenceSize.height - candidateSize.height))
-            XCTAssertLessThanOrEqual(delta.width, 0.5, id)
-            XCTAssertLessThanOrEqual(delta.height, 0.5, id)
+            XCTAssertEqual(candidateSize.width, size.width, accuracy: 0.5, id)
+            if fixedHeight { XCTAssertEqual(candidateSize.height, size.height, accuracy: 0.5, id) }
             for view in ClipboardHistoryTestFixture.descendants(of: candidate.content)
             where !view.isHiddenOrHasHiddenAncestor && String(reflecting: type(of: view)).hasPrefix("SpinnetHost.") {
                 XCTAssertFalse(view.hasAmbiguousLayout, "\(id) \(type(of: view))")
             }
 
-            let reference = try render(original.renderView)
-            let pixels = try render(candidate.renderView)
+            let dump = accessibilityDump(of: candidate.content)
             if maskLoadingSpinner {
-                let spinner = try XCTUnwrap(ClipboardHistoryTestFixture.descendants(of: candidate.content)
-                    .compactMap { $0 as? NSProgressIndicator }.first { !$0.isHiddenOrHasHiddenAncestor })
-                let frame = spinner.convert(spinner.bounds, to: candidate.content).integral
-                for y in Int(frame.minY)..<Int(frame.maxY) {
-                    for x in Int(frame.minX)..<Int(frame.maxX) {
-                        if let color = reference.colorAt(x: x, y: y) { pixels.setColor(color, atX: x, y: y) }
-                    }
-                }
+                XCTAssertTrue(ClipboardHistoryTestFixture.descendants(of: candidate.content)
+                    .contains { $0 is NSProgressIndicator && !$0.isHiddenOrHasHiddenAncestor }, id)
             }
-            let difference = try BoardPixelDifference(reference, pixels)
-            let originalAX = accessibilityDump(of: original.content)
-            let candidateAX = accessibilityDump(of: candidate.content)
-            let ax = BoardAccessibilityDifference.compare(originalAX, candidateAX)
-            let metrics = String(format: "TWIN %@ Δ %.2f×%.2f pt, %.3f%% changed, largest %.0f pt\n",
-                                 id, delta.width, delta.height, difference.changedRatio * 100, difference.largestRegion)
-            FileHandle.standardOutput.write(Data(metrics.utf8))
-            XCTAssertTrue(difference.passes, id)
-            XCTAssertTrue(ax.isEmpty, "\(id): \(ax.joined(separator: "; "))")
-            if (!difference.passes || !ax.isEmpty),
-               let output = ProcessInfo.processInfo.environment["SPINNET_TWIN_ARTIFACT_DIR"] {
-                let directory = URL(fileURLWithPath: output)
-                try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-                let stem = id.replacingOccurrences(of: "/", with: "-")
-                for (kind, bitmap, dump) in [("swiftui", reference, originalAX), ("appkit", pixels, candidateAX)] {
-                    try bitmap.representation(using: .png, properties: [:])?
-                        .write(to: directory.appendingPathComponent("\(stem)-\(kind).png"))
-                    try dump.write(to: directory.appendingPathComponent("\(stem)-\(kind).ax.txt"), atomically: true, encoding: .utf8)
-                }
-            }
+            let expected = [
+                "search": "First", "no-matches": "Nothing", "access-denied": "Manage Access in Library…",
+                "management-error": "Could not delete the selected entry.",
+                "text-detail-saving": "Save", "text-detail-error": "Save failed."
+            ]
+            if let text = expected[name] { XCTAssertTrue(dump.contains(text), id) }
         }
     }
 }

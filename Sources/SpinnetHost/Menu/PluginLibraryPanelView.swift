@@ -18,17 +18,17 @@ final class PluginLibraryPanelView: PluginLibraryLayout {
         let onRemoveRefusedPlugin: (RefusedPlugin) -> Void
         let pluginUpdates: PluginUpdatesModel?
         let repositories: PluginRepositoryModel?
-        let tab: MenuEditorView.Tab
-        let selectTab: (MenuEditorView.Tab) -> Void
+        let tab: PluginLibraryPresentation.Tab
+        let selectTab: (PluginLibraryPresentation.Tab) -> Void
     }
 
     private var inputs: Inputs
-    private(set) var tab: MenuEditorView.Tab
+    private(set) var tab: PluginLibraryPresentation.Tab
     private(set) var searchText = ""
     private var libraryFilter: LibraryFilter = .all
-    private var libraryList: MenuEditorView.LibraryList = .installed
-    private var marketplaceFilter: MenuEditorView.MarketplaceFilter = .all
-    private var marketplaceSort: MenuEditorView.MarketplaceSort = .newest
+    private var libraryList: PluginLibraryPresentation.LibraryList = .installed
+    private var marketplaceFilter: PluginLibraryPresentation.MarketplaceFilter = .all
+    private var marketplaceSort: PluginLibraryPresentation.MarketplaceSort = .newest
     private let tabs: PluginLibraryTabsView
     let searchRow = PluginLibrarySearchRowView()
     private var filters: PluginLibraryFiltersView?
@@ -103,7 +103,7 @@ final class PluginLibraryPanelView: PluginLibraryLayout {
         setNeedsModelUpdate()
     }
 
-    private func select(_ tab: MenuEditorView.Tab) {
+    private func select(_ tab: PluginLibraryPresentation.Tab) {
         guard tab != self.tab else { return }
         updateTab(tab)
         tabs.update(tab, animated: true)
@@ -111,7 +111,7 @@ final class PluginLibraryPanelView: PluginLibraryLayout {
         layoutSubtreeIfNeeded()
     }
 
-    private func updateTab(_ tab: MenuEditorView.Tab) {
+    private func updateTab(_ tab: PluginLibraryPresentation.Tab) {
         guard tab != self.tab else { return }
         self.tab = tab
         searchText = ""
@@ -219,7 +219,7 @@ final class PluginLibraryPanelView: PluginLibraryLayout {
 
     private func makeFilters() -> PluginLibraryFiltersView {
         if tab == .marketplace {
-            let chips = MenuEditorView.MarketplaceFilter.allCases.map { filter in
+            let chips = PluginLibraryPresentation.MarketplaceFilter.allCases.map { filter in
                 PluginLibraryFilterChipView(title: filter.title, icon: filter.icon, isSelected: filter == marketplaceFilter) { [weak self] in
                     self?.marketplaceFilter = filter
                     self?.setNeedsModelUpdate()
@@ -230,7 +230,7 @@ final class PluginLibraryPanelView: PluginLibraryLayout {
         let active = inputs.libraryFilters.contains(libraryFilter) ? libraryFilter : .all
         let more = Array(inputs.libraryFilters.dropFirst(5))
         let chips = inputs.libraryFilters.prefix(5).map { filter in
-            PluginLibraryFilterChipView(title: filter.title, icon: MenuEditorView.icon(for: filter), isSelected: filter == active) { [weak self] in
+            PluginLibraryFilterChipView(title: filter.title, icon: PluginLibraryPresentation.icon(for: filter), isSelected: filter == active) { [weak self] in
                 self?.libraryFilter = filter
                 self?.setNeedsModelUpdate()
             }
@@ -330,7 +330,7 @@ final class PluginLibraryPanelView: PluginLibraryLayout {
         })
     }
 
-    override var intrinsicContentSize: NSSize { NSSize(width: MenuEditorView.width, height: NSView.noIntrinsicMetric) }
+    override var intrinsicContentSize: NSSize { NSSize(width: PluginLibraryPresentation.width, height: NSView.noIntrinsicMetric) }
 
     override func placeContent() {
         let width = max(1, bounds.width - 32)
@@ -355,5 +355,5 @@ final class PluginLibraryPanelView: PluginLibraryLayout {
 }
 
 private final class PluginLibraryTabSelection {
-    var onSelect: ((MenuEditorView.Tab) -> Void)?
+    var onSelect: ((PluginLibraryPresentation.Tab) -> Void)?
 }

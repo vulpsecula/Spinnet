@@ -115,7 +115,7 @@ final class GeneralSettingsPageBehaviorTests: XCTestCase {
         let labels = page.generalDescendants(of: HostLabel.self)
         let title = try XCTUnwrap(labels.first { $0.text == "Launch at Login" })
         let caption = try XCTUnwrap(labels.first { $0.attributedText?.string == "Relaunch Spinnet to use the new language." })
-        let native = try XCTUnwrap(page.generalDescendants(of: GeneralSettingsButton.self).first)
+        let native = try XCTUnwrap(page.generalDescendants(of: PluginSheetButton.self).first)
         let originalHeight = title.size(forWidth: 0).height
         let captionHeight = caption.size(forWidth: 0).height
         let buttonFont = native.font
@@ -169,7 +169,7 @@ final class GeneralSettingsPageBehaviorTests: XCTestCase {
         let window = mount(page)
         XCTAssertEqual(reads, 1)
         let section = try XCTUnwrap(page.generalDescendants(of: DeveloperSettingsSectionView.self).first)
-        let copy = try XCTUnwrap(section.generalDescendants(of: GeneralSettingsButton.self).first {
+        let copy = try XCTUnwrap(section.generalDescendants(of: PluginSheetButton.self).first {
             $0.accessibilityLabel() == "Copy Log Stream Command"
         })
         copy.performClick(nil)

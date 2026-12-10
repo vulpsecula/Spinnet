@@ -1,6 +1,5 @@
 import AppKit
 import SpinnetCore
-import SwiftUI
 import XCTest
 @testable import SpinnetHost
 
@@ -37,15 +36,14 @@ final class SettingsEditorModeTwinTests: XCTestCase {
     }
 
     func testSlotDragStates() throws {
-        let original = try makeEditorModeTestModel()
         let native = try makeEditorModeTestModel()
-        let frozen = FlowingStage.isFrozen
+        let frozen = FlowingStageLayerView.isFrozen
         let previousAppearance = NSApplication.shared.appearance
         defer {
             NSApp.appearance = previousAppearance
-            FlowingStage.isFrozen = frozen
+            FlowingStageLayerView.isFrozen = frozen
         }
-        FlowingStage.isFrozen = true
+        FlowingStageLayerView.isFrozen = true
         let setter = NSSelectorFromString("accessibilitySetValue:forAttribute:")
         for name in ["AXManualAccessibility", "AXEnhancedUserInterface"] where NSApp.responds(to: setter) {
             _ = NSApp.perform(setter, with: NSNumber(value: true), with: name as NSString)
@@ -54,49 +52,18 @@ final class SettingsEditorModeTwinTests: XCTestCase {
         for (name, appearance) in [("light", NSAppearance.Name.aqua), ("dark", .darkAqua)] {
             let mode = try XCTUnwrap(NSAppearance(named: appearance))
             NSApp.appearance = mode
-            let swiftUI = NSHostingView(rootView: SettingsEditorMode(model: original)
-                .frame(width: pageSize.width, height: pageSize.height))
             let appKit = SettingsEditorModeView(model: native)
-            let reference = mountDragTwin(swiftUI, appearance: mode)
             let candidate = mountDragTwin(appKit, appearance: mode)
-            defer { reference.close(); candidate.close() }
-            let originalCanvas = try XCTUnwrap(reference.contentView)
-            let nativeCanvas = try XCTUnwrap(candidate.contentView)
-            let originalMenu = try XCTUnwrap(swiftUI.descendant(of: RadialMenuView.self))
+            defer { candidate.close() }
             let nativeMenu = try XCTUnwrap(appKit.stage?.menuView)
-            let measured = swiftUI.fittingSize
-            let delta = CGSize(width: abs(measured.width - appKit.bounds.width),
-                               height: abs(measured.height - appKit.bounds.height))
-            XCTAssertLessThanOrEqual(delta.width, 0.5)
-            XCTAssertLessThanOrEqual(delta.height, 0.5)
+            XCTAssertEqual(appKit.bounds.size, pageSize)
             for (state, phase) in [("cool", RadialMenuView.SlotDragPhase.moving), ("hot", .removing)] {
-                originalMenu.onSlotDragPhase?(phase)
                 nativeMenu.onSlotDragPhase?(phase)
                 // Long enough for the settle spring even on a busy machine.
                 RunLoop.main.run(until: Date().addingTimeInterval(1.0))
-                swiftUI.layoutSubtreeIfNeeded()
                 appKit.layoutSubtreeIfNeeded()
                 let id = "editor-drag-\(state)/\(name)"
-                let originalImage = try render(originalCanvas)
-                let nativeImage = try render(nativeCanvas)
-                let pixels = try BoardPixelDifference(originalImage, nativeImage)
-                let metrics = String(format: "TWIN %@ Δ %.2f×%.2f pt, %.3f%% changed, largest %.0f pt\n",
-                                     id, delta.width, delta.height, pixels.changedRatio * 100, pixels.largestRegion)
-                FileHandle.standardOutput.write(Data(metrics.utf8))
-                XCTAssertTrue(pixels.passes, id)
-                if !pixels.passes, let output = ProcessInfo.processInfo.environment["SPINNET_TWIN_ARTIFACT_DIR"] {
-                    let directory = URL(fileURLWithPath: output)
-                    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-                    for (kind, image) in [("swiftui", originalImage), ("appkit", nativeImage)] {
-                        try image.representation(using: .png, properties: [:])?
-                            .write(to: directory.appendingPathComponent("editor-drag-\(state)-\(name)-\(kind).png"))
-                    }
-                }
-                let originalAX = accessibilityDump(of: swiftUI)
-                let nativeAX = accessibilityDump(of: appKit)
-                XCTAssertTrue(originalAX.contains("Release to remove"), id)
-                let differences = BoardAccessibilityDifference.compare(originalAX, nativeAX)
-                XCTAssertTrue(differences.isEmpty, "\(id) \(differences)")
+                XCTAssertTrue(accessibilityDump(of: appKit).contains("Release to remove"), id)
             }
         }
     }
@@ -108,29 +75,17 @@ final class SettingsEditorModeTwinTests: XCTestCase {
             model.menuEditor.editingMenuIndex = enabled ? nil : 0
             for hovered in [false, true] {
                 let state = "\(enabled ? "enabled" : "disabled")-\(hovered ? "hovered" : "resting")"
-                try twin("editor-switcher-\(state)") {
+                try checkAppearance("editor-switcher-\(state)") {
                     let button = MenuAppSwitcherButton(editor: model.menuEditor)
                     if hovered { button.mouseEntered(with: enter) }
                     return button
-                } swiftUI: {
-                    SettingsEditorMode(model: model).appSwitcher
-                        .modifier(SettingsPaletteHover(isHovered: hovered))
-                        .disabled(!enabled)
                 }
-                try twin("editor-palette-button-\(state)") {
+                try checkAppearance("editor-palette-button-\(state)") {
                     let button = SettingsPaletteButton(icon: .plus, iconSize: 19, diameter: 36,
                                                        label: "Add empty Slot", action: {})
                     button.isEnabled = enabled
                     if hovered { button.mouseEntered(with: enter) }
                     return button
-                } swiftUI: {
-                    Button(action: {}) {
-                        Phosphor(.plus, size: 19).frame(width: 36, height: 36).contentShape(Circle())
-                    }
-                    .buttonStyle(SettingsPaletteButtonStyle(isHovered: hovered))
-                    .help("Add empty Slot")
-                    .accessibilityLabel("Add empty Slot")
-                    .disabled(!enabled)
                 }
             }
         }
@@ -139,33 +94,12 @@ final class SettingsEditorModeTwinTests: XCTestCase {
     func testPaletteInIsolation() throws {
         let model = try makeEditorModeTestModel()
         let editor = model.menuEditor
-        let original = SettingsEditorMode(model: model)
         for canArrange in [true, false] {
             if !canArrange {
                 XCTAssertTrue(editor.addApp(bundleIdentifier: "com.apple.Safari", name: "Safari"))
             }
-            try twin("editor-tools-\(canArrange ? "default" : "app")") {
+            try checkAppearance("editor-tools-\(canArrange ? "default" : "app")") {
                 MenuToolsPaletteView(editor: editor)
-            } swiftUI: {
-                VStack(spacing: 2) {
-                    original.appSwitcher
-                    Rectangle().fill(SwiftUIHostStyle.Chrome.line(0.14))
-                        .frame(width: 22, height: 1).padding(.vertical, 4)
-                    original.paletteButton(.plus, size: 19, label: "Add empty Slot", action: {})
-                        .disabled(!canArrange)
-                    original.paletteButton(.arrowUUpLeft, size: 18, label: "Undo Slot edit", action: {})
-                        .disabled(!editor.canUndoSlotEdit)
-                    original.paletteButton(.arrowUUpRight, size: 18, label: "Redo Slot edit", action: {})
-                        .disabled(!editor.canRedoSlotEdit)
-                }
-                .padding(6)
-                .frame(width: 48)
-                .background(StageGlass(stageSize: .zero, cornerRadius: 24, veil: 0.62, blur: 24))
-                .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous)
-                    .strokeBorder(SwiftUIHostStyle.Chrome.line(0.06), lineWidth: 0.5))
-                .shadow(color: SwiftUIHostStyle.Chrome.shadow.opacity(0.16), radius: 13, y: 10)
-                .accessibilityElement(children: .contain)
-                .accessibilityLabel("Menu tools")
             }
         }
     }
@@ -176,17 +110,13 @@ final class SettingsEditorModeTwinTests: XCTestCase {
     }
 
     private func compare(_ name: String, configure: (SettingsWindowModel) -> Void) throws {
-        let original = try makeEditorModeTestModel()
         let native = try makeEditorModeTestModel()
-        configure(original)
         configure(native)
-        let wasFrozen = FlowingStage.isFrozen
-        FlowingStage.isFrozen = true
-        defer { FlowingStage.isFrozen = wasFrozen }
-        try twin("editor-\(name)") {
+        let wasFrozen = FlowingStageLayerView.isFrozen
+        FlowingStageLayerView.isFrozen = true
+        defer { FlowingStageLayerView.isFrozen = wasFrozen }
+        try checkAppearance("editor-\(name)") {
             EditorTwinCanvas(page: SettingsEditorModeView(model: native), size: pageSize)
-        } swiftUI: {
-            SettingsEditorMode(model: original).frame(width: pageSize.width, height: pageSize.height)
         }
     }
 

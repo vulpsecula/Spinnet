@@ -1,7 +1,6 @@
 import AppKit
 import SpinnetCore
 import SpinnetTestSupport
-import SwiftUI
 import XCTest
 @testable import SpinnetHost
 
@@ -80,12 +79,10 @@ final class PluginPageTwinTests: XCTestCase {
 
     private func compare(_ component: PluginPageComponent, model: PluginPageModel, width: CGFloat,
                          suffix: String = "") throws {
-        try twin("page-component/\(component.id)/\(Int(width))\(suffix)", width: width) {
+        try checkAppearance("page-component/\(component.id)/\(Int(width))\(suffix)", width: width) {
             let native = PageComponentContentView(component, model: model)
             native.preferredWidth = width
             return native
-        } swiftUI: {
-            PageComponentView(model: model, component: component)
         }
     }
 

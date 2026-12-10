@@ -6,7 +6,7 @@ final class AddRepositorySheetViewController: HostViewController, NSTextFieldDel
     private let input = RepositoryEntryField()
     private let error = HostLabel.librarySystem("", size: 10, color: .systemOrange)
     private let body = PluginLibraryStack()
-    private lazy var add = GeneralSettingsButton(title: localized("Add Repository"), label: localized("Add Repository")) { [weak self] in
+    private lazy var add = PluginSheetButton(title: localized("Add Repository"), label: localized("Add Repository")) { [weak self] in
         self?.submit()
     }
 
@@ -44,7 +44,7 @@ final class AddRepositorySheetViewController: HostViewController, NSTextFieldDel
         let title = HostLabel.librarySystem(localized("Add Repository"), size: 15, weight: .semibold)
         let detail = HostLabel.librarySystem(localized("Browse published Plugins from a public GitHub repository. Installing checks compatibility and any requested access."),
                                             size: 11, color: .secondaryLabelColor)
-        let cancel = GeneralSettingsButton(title: localized("Cancel"), label: localized("Cancel"), action: onClose)
+        let cancel = PluginSheetButton(title: localized("Cancel"), label: localized("Cancel"), action: onClose)
         cancel.keyEquivalent = "\u{1B}"
         cancel.keyEquivalentModifierMask = []
         let actions = PluginLibraryLine([NSView(), cancel, add], spacing: 8, flexible: 0)

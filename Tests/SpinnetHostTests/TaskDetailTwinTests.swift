@@ -1,6 +1,5 @@
 import AppKit
 import SpinnetCore
-import SwiftUI
 import XCTest
 @testable import SpinnetHost
 
@@ -54,95 +53,31 @@ final class TaskDetailTwinTests: XCTestCase {
         for (mode, theme) in [(light, "light"), (dark, "dark")] {
             NSApp.appearance = mode
             candidateWindow.appearance = mode
-            let background = TaskTwinBackdrop.color(dark: mode.isDark)
-            let original = NSHostingView(rootView: TaskDetailContent(model: model).frame(width: width)
-                .padding(margin).background(Color(nsColor: background)))
-            let referenceWindow = mount(original, appearance: mode)
-            defer { referenceWindow.close() }
-            let canvas = original.fittingSize
-            let referenceSize = NSSize(width: canvas.width - 2 * margin, height: canvas.height - 2 * margin)
-            original.frame.size = canvas
-            original.layoutSubtreeIfNeeded()
-
             candidate.frame.size.width = width
             let measured = candidate.fittingSize
-            let delta = NSSize(width: abs(referenceSize.width - measured.width), height: abs(referenceSize.height - measured.height))
-            XCTAssertLessThanOrEqual(delta.width, 0.5, "\(referenceSize) vs \(measured)")
-            XCTAssertLessThanOrEqual(delta.height, 0.5, "\(referenceSize) vs \(measured)")
-            backdrop.frame.size = canvas
-            backdrop.needsDisplay = true
-            candidate.frame = NSRect(origin: NSPoint(x: margin, y: margin), size: referenceSize)
+            XCTAssertEqual(measured.width, width, accuracy: 0.5)
+            XCTAssertGreaterThan(measured.height, 0)
+            backdrop.frame.size = NSSize(width: measured.width + 2 * margin, height: measured.height + 2 * margin)
+            candidate.frame = NSRect(origin: NSPoint(x: margin, y: margin), size: measured)
             candidate.layoutSubtreeIfNeeded()
             assertUnambiguous(candidate)
 
-            var reference = try render(original)
-            var bitmap = try render(backdrop)
-            let nativeAX = accessibilityDump(of: backdrop)
-            let swiftAX = accessibilityDump(of: original)
-            if state == "running" {
-                let bar = try compareProgress(swiftAX, nativeAX, status: model.activity.localizedStatus)
-                reference = try masking(bar, in: reference, with: background)
-                bitmap = try masking(bar, in: bitmap, with: background)
-            }
-            compareAccessibility(swiftAX, nativeAX, activity: model.activity)
-
-            let pixels = try BoardPixelDifference(reference, bitmap)
+            let dump = accessibilityDump(of: backdrop)
             let name = "\(title)/\(theme)"
-            let metrics = String(format: "TWIN %@ Δ %.2f×%.2f pt, %.3f%% changed, largest %.0f pt\n",
-                                 name, delta.width, delta.height, pixels.changedRatio * 100, pixels.largestRegion)
-            FileHandle.standardOutput.write(Data(metrics.utf8))
-            XCTAssertTrue(pixels.passes, name)
-            if !pixels.passes, let output = ProcessInfo.processInfo.environment["SPINNET_TWIN_ARTIFACT_DIR"] {
-                let directory = URL(fileURLWithPath: output)
-                try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-                for (toolkit, image) in [("swiftui", reference), ("appkit", bitmap)] {
-                    try image.representation(using: .png, properties: [:])?
-                        .write(to: directory.appendingPathComponent("\(title)-\(theme)-\(toolkit).png"))
-                }
+            XCTAssertTrue(dump.contains("label=\"Plugin Homebrew\""), name)
+            XCTAssertTrue(dump.contains("label=\"Status \(model.activity.localizedStatus)\""), name)
+            XCTAssertTrue(dump.contains("label=\"Stage \(stage)\""), name)
+            let busy = dump.split(separator: "\n").filter { $0.hasPrefix("AXBusyIndicator ") }
+            if state == "running" {
+                XCTAssertEqual(busy.count, 1, name)
+                let indicator = try XCTUnwrap(busy.first)
+                XCTAssertTrue(indicator.contains("label=\"\(model.activity.localizedStatus)\""), name)
+                XCTAssertTrue(indicator.contains("value=\"1\""), name)
+                XCTAssertTrue(backdrop.bounds.contains(try progressFrame(in: indicator)), name)
+            } else {
+                XCTAssertTrue(busy.isEmpty, name)
             }
         }
-    }
-
-    private func compareAccessibility(_ swiftUI: String, _ appKit: String, activity: HostActivity) {
-        // The selectable SwiftUI Text drops its specified names. Its
-        // representable likewise omits the accessible name and the
-        // disabled state of its native Stop button.
-        let expected = swiftUI.split(separator: "\n").compactMap { raw -> String? in
-            let line = String(raw)
-            if line.hasPrefix("AXBusyIndicator ") { return nil }
-            if line.hasPrefix("AXStaticText value=\"TASK · HOMEBREW\"") {
-                return line.replacingOccurrences(of: "AXStaticText ", with: "AXStaticText label=\"Plugin Homebrew\" ")
-            }
-            if line.hasPrefix("AXStaticText value=\"\(activity.localizedStatus)\"") {
-                return line.replacingOccurrences(of: "AXStaticText ",
-                    with: "AXStaticText label=\"Status \(activity.localizedStatus)\" ")
-            }
-            if line.hasPrefix("AXButton title=\"Stop\"") {
-                let named = line.replacingOccurrences(of: "title=\"Stop\"", with: "label=\"Stop \(activity.localizedName)\"")
-                return activity.canStop ? named : named.replacingOccurrences(of: " @", with: " disabled @")
-            }
-            return line
-        }.joined(separator: "\n")
-        let actual = appKit.split(separator: "\n").filter { !$0.hasPrefix("AXBusyIndicator ") }.joined(separator: "\n")
-        let differences = BoardAccessibilityDifference.compare(expected, actual)
-        XCTAssertTrue(differences.isEmpty, "\(differences)\nSwiftUI:\n\(swiftUI)\nAppKit:\n\(appKit)")
-    }
-
-    private func compareProgress(_ swiftUI: String, _ appKit: String, status: String) throws -> NSRect {
-        let swiftLines = swiftUI.split(separator: "\n").filter { $0.hasPrefix("AXBusyIndicator ") }
-        let nativeLines = appKit.split(separator: "\n").filter { $0.hasPrefix("AXBusyIndicator ") }
-        let label = "label=\"\(status)\""
-        XCTAssertEqual(nativeLines.count, 1)
-        let original = try XCTUnwrap(swiftLines.first { $0.contains(label) })
-        let native = try XCTUnwrap(nativeLines.first { $0.contains(label) })
-        XCTAssertTrue(native.contains("value=\"1\""), "The native indicator reports that it is animating")
-        let originalFrame = try progressFrame(in: original)
-        let candidateFrame = try progressFrame(in: native)
-        for (left, right) in zip([originalFrame.minX, originalFrame.minY, originalFrame.width, originalFrame.height],
-                                 [candidateFrame.minX, candidateFrame.minY, candidateFrame.width, candidateFrame.height]) {
-            XCTAssertEqual(left, right, accuracy: 1)
-        }
-        return originalFrame.union(candidateFrame).insetBy(dx: -1, dy: -1)
     }
 
     private func assertUnambiguous(_ view: NSView) {
@@ -274,20 +209,6 @@ final class TaskDetailTwinTests: XCTestCase {
         return NSRect(x: c[0], y: c[1], width: c[2], height: c[3])
     }
 
-    private func masking(_ rect: NSRect, in bitmap: NSBitmapImageRep, with color: NSColor) throws -> NSBitmapImageRep {
-        let scale = CGFloat(bitmap.pixelsWide) / bitmap.size.width
-        let context = try XCTUnwrap(CGContext(data: nil, width: bitmap.pixelsWide, height: bitmap.pixelsHigh,
-            bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!,
-            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
-        context.draw(try XCTUnwrap(bitmap.cgImage),
-                     in: NSRect(x: 0, y: 0, width: bitmap.pixelsWide, height: bitmap.pixelsHigh))
-        context.setFillColor(color.cgColor)
-        context.fill(NSRect(x: scale * rect.minX, y: scale * (bitmap.size.height - rect.maxY),
-                            width: scale * rect.width, height: scale * rect.height).integral)
-        let masked = NSBitmapImageRep(cgImage: try XCTUnwrap(context.makeImage()))
-        masked.size = bitmap.size
-        return masked
-    }
 }
 
 private final class TaskTwinBackdrop: NSView {

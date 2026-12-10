@@ -1,4 +1,5 @@
-import SwiftUI
+import Combine
+import Foundation
 import SpinnetCore
 
 /// How much one Plugin keeps in Plugin Storage, and Clear Stored Data. It is
@@ -40,38 +41,3 @@ final class PluginStorageModel: ObservableObject {
 }
 
 /// The Stored Data section of a Plugin's Plugin Settings sheet.
-struct PluginStorageSection: View {
-    @ObservedObject var model: PluginStorageModel
-    let pluginName: String
-    @State private var confirmingClear = false
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(localized("Stored Data")).font(.headline)
-            HStack {
-                Text(model.usageDescription)
-                    .accessibilityLabel(localized("Stored Data: \(model.usageDescription)"))
-                Spacer()
-                Button(localized("Clear Stored Data…")) { confirmingClear = true }
-                    .disabled(!model.canClear)
-                    .accessibilityLabel(localized("Clear Stored Data: \(pluginName)"))
-            }
-            if let failure = model.failure {
-                Label(failure, systemImage: "exclamationmark.triangle").font(.caption)
-            }
-            Text(localized("What \(pluginName) keeps for itself between runs. Removing the Plugin deletes it; an update keeps it."))
-                .font(.caption).foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-        .padding(14)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(.quaternary.opacity(0.3), in: RoundedRectangle(cornerRadius: 12))
-        .onAppear(perform: model.refresh)
-        .alert(localized("Clear Stored Data for \(pluginName)?"), isPresented: $confirmingClear) {
-            Button(localized("Cancel"), role: .cancel) {}
-            Button(localized("Clear Stored Data"), role: .destructive, action: model.clear)
-        } message: {
-            Text(localized("\(pluginName) forgets everything it kept for itself. Its settings, access, and Menu Items stay as they are."))
-        }
-    }
-}

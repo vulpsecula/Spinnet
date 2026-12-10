@@ -1,5 +1,4 @@
 import AppKit
-import SwiftUI
 import XCTest
 @testable import SpinnetCore
 @testable import SpinnetHost
@@ -14,10 +13,8 @@ final class PluginSheetsTwinTests: XCTestCase {
                     review: PluginInstallationReview(manifest: manifest, requestedAccess: manifest.capabilities,
                         prerequisites: requested ? [.init(kind: .externalApp(bundleID: "com.example.target", displayName: "Target App"),
                                                           commandIDs: manifest.commands.map(\.id), isSatisfied: false)] : []))
-                try twin("Installation-\(requested)-\(scale)", scale: scale) {
+                try checkAppearance("Installation-\(requested)-\(scale)", scale: scale) {
                     PluginInstallSheetViewController(installation: installation, onCancel: {}, onInstall: {}).view
-                } swiftUI: {
-                    PluginInstallSheet(installation: installation, onCancel: {}, onInstall: {}).hostFont(size: 13)
                 }
             }
         }
@@ -35,14 +32,9 @@ final class PluginSheetsTwinTests: XCTestCase {
                 let screenshot = variant == "screenshot" ? screenshots : nil
                 let connection = variant == "connection" ? connections.model : nil
                 let manifest = form?.manifest ?? (connection == nil ? plain : connections.manifest)
-                try twin("PluginSettings-\(variant)-\(scale)", scale: scale) {
+                try checkAppearance("PluginSettings-\(variant)-\(scale)", scale: scale) {
                     PluginSettingsSheetViewController(privacy: privacy, manifest: manifest, onDone: {}, onCancel: {},
                         connections: connection, requiresConnection: connection != nil, screenshotSettings: screenshot, settings: form).view
-                } swiftUI: {
-                    // Supply the stage's resolved font before SwiftUI measures the path fields.
-                    PluginConsentSheet(privacy: privacy, manifest: manifest, connections: connection,
-                                       requiresConnection: connection != nil, screenshotSettings: screenshot, pluginSettings: form)
-                        .font(.system(size: 13 * scale))
                 }
             }
         }
@@ -55,16 +47,11 @@ final class PluginSheetsTwinTests: XCTestCase {
         grants.setDecision(.denied, for: manifest.id, pluginVersion: manifest.version, capability: .writeClipboard)
         let privacy = try PluginSheetFixtures.privacy([manifest], grants: grants)
         for scale: CGFloat in [1, 1.5] {
-            try twin("PluginPermissions-\(scale)", scale: scale) {
+            try checkAppearance("PluginPermissions-\(scale)", scale: scale) {
                 PluginPermissionsPageView(privacy: privacy, manifest: manifest, onDone: {})
-            } swiftUI: {
-                PluginPermissionsPage(privacy: privacy, manifest: manifest, onDone: {}).hostFont(size: 13)
             }
-            try twin("PluginAccess-\(scale)", width: 552, scale: scale) {
+            try checkAppearance("PluginAccess-\(scale)", width: 552, scale: scale) {
                 PluginAccessDisclosureView(manifest: manifest, grants: privacy.capabilityGrants(for: manifest))
-            } swiftUI: {
-                PluginAccessView(manifest: manifest, grants: privacy.capabilityGrants(for: manifest), setDecision: { _, _, _, _ in })
-                    .hostFont(size: 13)
             }
         }
     }
@@ -85,12 +72,9 @@ final class PluginSheetsTwinTests: XCTestCase {
                     .object(["name": .string("Third")])
                 ]) : .array([])
                 let rows = populated ? "populated" : "empty"
-                try twin("PluginSettings-form-\(rows)-\(scale)", scale: scale) {
+                try checkAppearance("PluginSettings-form-\(rows)-\(scale)", scale: scale) {
                     PluginSettingsSheetViewController(privacy: privacy, manifest: manifest, onDone: {}, onCancel: {},
                                                       settings: model).view
-                } swiftUI: {
-                    PluginConsentSheet(privacy: privacy, manifest: manifest, pluginSettings: model)
-                        .font(.system(size: 13 * scale))
                 }
             }
         }
@@ -102,18 +86,13 @@ final class PluginSheetsTwinTests: XCTestCase {
                 let field = PluginSheetFixtures.listField(template: !new)
                 let edit = ListRowEdit(field: field, key: "rows", index: 0,
                                        cells: new ? [:] : ["name": "Search", "url": "https://example.com/?q={query}"], isNew: new)
-                try twin("PluginListRow-\(new)-\(scale)", scale: scale) {
+                try checkAppearance("PluginListRow-\(new)-\(scale)", scale: scale) {
                     PluginListRowSheetViewController(edit: edit, onSave: { _ in }, onCancel: {}).view
-                } swiftUI: {
-                    ListRowSheet(edit: edit, onSave: { _ in }, onCancel: {}).hostFont(size: 13)
                 }
             }
             for revealed in [false, true] {
-                try twin("PluginCredential-\(revealed)-\(scale)", width: 285, scale: scale) {
+                try checkAppearance("PluginCredential-\(revealed)-\(scale)", width: 285, scale: scale) {
                     CredentialFieldView(secret: "sample-key", placeholder: nil, isRevealed: revealed, onChange: { _ in })
-                } swiftUI: {
-                    CredentialField(secret: .constant("sample-key"), placeholder: nil, isRevealed: revealed)
-                        .font(.system(size: 13 * scale))
                 }
             }
         }
@@ -125,19 +104,15 @@ final class PluginSheetsTwinTests: XCTestCase {
         for scale: CGFloat in [1, 1.5] {
             for saving in [true, false] {
                 model.afterCapture = saving ? .copyAndSave : .copyToClipboard
-                try twin("ScreenshotSection-\(saving)-\(scale)", width: 552, scale: scale) {
+                try checkAppearance("ScreenshotSection-\(saving)-\(scale)", width: 552, scale: scale) {
                     ScreenshotSettingsSectionView(model: model)
-                } swiftUI: {
-                    ScreenshotSettingsView(model: model).hostFont(size: 13)
                 }
             }
             let statuses: [ExternalAppConnectionStatus] = [.ready, .notRunning, .notRunningUnchecked, .notInstalled,
                 .permissionNeeded, .permissionDenied, .capabilityDenied, .ownerInvalid, .busy, .failed("Test error")]
             for (index, status) in statuses.enumerated() {
-                try twin("AppConnection-\(index)-\(scale)", width: 524, scale: scale) {
+                try checkAppearance("AppConnection-\(index)-\(scale)", width: 524, scale: scale) {
                     ExternalAppConnectionsSectionView.ConnectionRow(name: "Spotify", status: status, connect: {})
-                } swiftUI: {
-                    ExternalAppConnectionRow(name: "Spotify", status: status, connect: {}).hostFont(size: 13)
                 }
             }
         }
@@ -155,10 +130,8 @@ final class PluginSheetsTwinTests: XCTestCase {
         model.clear()
         XCTAssertNotNil(model.failure)
         for scale: CGFloat in [1, 1.5] {
-            try twin("StoredData-\(scale)", width: 552, scale: scale) {
+            try checkAppearance("StoredData-\(scale)", width: 552, scale: scale) {
                 PluginStorageSectionView(model: model, pluginName: "Fixture")
-            } swiftUI: {
-                PluginStorageSection(model: model, pluginName: "Fixture").hostFont(size: 13)
             }
         }
     }
@@ -168,24 +141,18 @@ final class PluginSheetsTwinTests: XCTestCase {
             for value in ["", "First line\nSecond line"] {
                 let variant = value.isEmpty ? "empty" : "filled"
                 let text = value.replacingOccurrences(of: "\n", with: " ")
-                try twin("ConfigurationTextField-\(variant)-\(scale)", width: 285, scale: scale) {
+                try checkAppearance("ConfigurationTextField-\(variant)-\(scale)", width: 285, scale: scale) {
                     ConfigurationTextFieldView(text: text, placeholder: "Type here", onChange: { _ in })
-                } swiftUI: {
-                    ConfigurationTextField(text: .constant(text), placeholder: "Type here").hostFont(size: 13)
                 }
                 for focus in [false, true] {
-                    try twin("ConfigurationEditor-\(variant)-\(focus)-\(scale)", width: 285, scale: scale) {
+                    try checkAppearance("ConfigurationEditor-\(variant)-\(focus)-\(scale)", width: 285, scale: scale) {
                         ConfigurationTextEditorView(text: value, placeholder: "Type here", tabMovesFocus: focus, onChange: { _ in })
-                    } swiftUI: {
-                        ConfigurationTextEditor(text: .constant(value), placeholder: "Type here", tabMovesFocus: focus).hostFont(size: 13)
                     }
                 }
             }
             for (index, value) in ["", "/tmp", "/tmp/missing-field-folder"].enumerated() {
-                try twin("ResourcePath-\(index)-\(scale)", width: 285, scale: scale) {
+                try checkAppearance("ResourcePath-\(index)-\(scale)", width: 285, scale: scale) {
                     ResourcePathFieldView(kind: .folder, value: value, onChange: { _ in })
-                } swiftUI: {
-                    ResourcePathField(kind: .folder, value: .constant(value)).font(.system(size: 13 * scale))
                 }
             }
         }

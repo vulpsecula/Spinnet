@@ -1,7 +1,6 @@
 import AppKit
 import SpinnetCore
 import SpinnetTestSupport
-import SwiftUI
 import XCTest
 @testable import SpinnetHost
 
@@ -23,7 +22,7 @@ final class UISnapshotTests: XCTestCase {
         _ = NSApplication.shared
         originalAppearance = NSApp.appearance
         // The flowing stage at time zero is the boards' stage.
-        FlowingStage.isFrozen = true
+        FlowingStageLayerView.isFrozen = true
         // Spinnet's own Reduce Motion: drawings that loop (the Open Menu
         // gestures) show their still moment, so two runs draw the same.
         UserDefaults.standard.set(true, forKey: HostStyle.reduceMotionDefaultsKey)
@@ -41,7 +40,7 @@ final class UISnapshotTests: XCTestCase {
         // The Settings controllers save Text Size to the standard defaults.
         UserDefaults.standard.removeObject(forKey: HostTextScale.defaultsKey)
         UserDefaults.standard.removeObject(forKey: HostStyle.reduceMotionDefaultsKey)
-        FlowingStage.isFrozen = false
+        FlowingStageLayerView.isFrozen = false
         NSApp?.appearance = originalAppearance
     }
 
@@ -198,7 +197,7 @@ final class UISnapshotTests: XCTestCase {
             }
             // Two moments of the flowing stage, five seconds apart.
             if ProcessInfo.processInfo.environment["SPINNET_UI_SNAPSHOT_FLOW"] == "1" {
-                FlowingStage.isFrozen = false
+                FlowingStageLayerView.isFrozen = false
                 let flowing = try makeBoardController()
                 let flowingView = try XCTUnwrap(flowing.window?.contentView)
                 flowing.select(page: .menu)
@@ -206,7 +205,7 @@ final class UISnapshotTests: XCTestCase {
                 RunLoop.main.run(until: Date().addingTimeInterval(5))
                 try write(flowingView, "board-settings-menu-flow-b-\(appearance)")
                 flowing.close()
-                FlowingStage.isFrozen = true
+                FlowingStageLayerView.isFrozen = true
             }
             if ProcessInfo.processInfo.environment["SPINNET_UI_SNAPSHOT_SLOTS"] == "1" {
                 for index in 0..<8 {
@@ -301,15 +300,9 @@ final class UISnapshotTests: XCTestCase {
             trigger.trackpadTrigger = .threeFingers
             trigger.mouseOpeningDelay = 0.2
             for column in [OpenMenuPanel.Column.mouse, .keyboard, .trackpad] {
-                let panel = NSHostingView(rootView: OpenMenuPanel(trigger: trigger, privacy: controller.model.privacy,
-                                                                  openAccessibilitySettings: {}, initiallyOpen: column)
-                    .background(Color(nsColor: .windowBackgroundColor)))
-                panel.frame = NSRect(origin: .zero, size: panel.fittingSize)
-                let panelWindow = NSWindow(contentRect: panel.frame, styleMask: [.borderless], backing: .buffered, defer: false)
-                panelWindow.isReleasedWhenClosed = false
-                panelWindow.contentView = panel
-                try write(panel, "board-open-menu-\(column)-\(appearance)")
-                panelWindow.close()
+                try writeOpenMenuPanel(trigger: trigger, privacy: controller.model.privacy,
+                                       column: column, name: "board-open-menu-\(column)-\(appearance)",
+                                       opaqueBackground: true)
             }
         }
     }
@@ -330,15 +323,34 @@ final class UISnapshotTests: XCTestCase {
             try write(view, "settings-privacy-full-\(appearance)")
             // The Open Menu panel, as the sidebar's foot opens it.
             for column in [OpenMenuPanel.Column.mouse, .keyboard, .trackpad] {
-                let panel = NSHostingView(rootView: OpenMenuPanel(trigger: controller.model.trigger, privacy: controller.model.privacy,
-                                                                  openAccessibilitySettings: {}, initiallyOpen: column))
-                panel.frame = NSRect(origin: .zero, size: panel.fittingSize)
-                let panelWindow = NSWindow(contentRect: panel.frame, styleMask: [.borderless], backing: .buffered, defer: false)
-                panelWindow.isReleasedWhenClosed = false
-                panelWindow.contentView = panel
-                try write(panel, "settings-open-menu-panel-\(column)-\(appearance)")
-                panelWindow.close()
+                try writeOpenMenuPanel(trigger: controller.model.trigger, privacy: controller.model.privacy,
+                                       column: column, name: "settings-open-menu-panel-\(column)-\(appearance)",
+                                       opaqueBackground: false)
             }
+        }
+    }
+
+    private func writeOpenMenuPanel(trigger: MenuTriggerModel, privacy: PrivacyPermissionsModel,
+                                    column: OpenMenuPanel.Column, name: String, opaqueBackground: Bool) throws {
+        let panel = OpenMenuPanelView(trigger: trigger, privacy: privacy, openAccessibilitySettings: {},
+                                      initiallyOpen: column, castsShadows: false)
+        panel.frame = NSRect(origin: .zero, size: panel.intrinsicContentSize)
+        let window = NSWindow(contentRect: panel.frame, styleMask: [.borderless], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.appearance = NSApp.appearance
+        defer { window.close() }
+        if opaqueBackground {
+            let root = HostView()
+            root.frame = panel.frame
+            window.contentView = root
+            root.effectiveAppearance.performAsCurrentDrawingAppearance {
+                root.layer?.backgroundColor = NSColor.windowBackgroundColor.cgColor
+            }
+            root.addSubview(panel)
+            try write(root, name)
+        } else {
+            window.contentView = panel
+            try write(panel, name)
         }
     }
 

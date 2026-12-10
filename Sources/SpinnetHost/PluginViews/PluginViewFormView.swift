@@ -275,11 +275,11 @@ final class PluginViewFormView: PageLayoutView {
                 popUp.selectItem(at: index)
             }
         case .multiline(let view):
-            if let placeholderView = view.textView as? FocusMovingTextView.PlaceholderTextView {
+            if let placeholderView = view.textView as? FocusMovingTextEditor.PlaceholderTextView {
                 placeholderView.placeholder = field.placeholder ?? ""
             }
             view.textView.enclosingScrollView?.setAccessibilityLabel(field.title)
-            if let delegate = view.textView.delegate as? FocusMovingTextView.Coordinator {
+            if let delegate = view.textView.delegate as? FocusMovingTextEditor.TextDelegate {
                 delegate.onReturn = submitsOnReturn ? { [weak model] in model?.submit() } : nil
             }
             let isEditing = view.window?.firstResponder === view.textView

@@ -157,7 +157,7 @@ final class SettingsEditorModeView: HostView {
         tools?.setStageSpace(stageSpace)
 
         let isMenuPage = page == .menu
-        let panelWidth = isMenuPage ? MenuEditorView.width : SettingsEditorMode.stagePanelWidth
+        let panelWidth = isMenuPage ? PluginLibraryPresentation.width : 340
         let panelLeft = size.width - 12 - panelWidth
         let centre = CGPoint(x: pixelRounded((56 + panelLeft) / 2),
                              y: pixelRounded(size.height / 2 + (isMenuPage ? -12 : 18)))

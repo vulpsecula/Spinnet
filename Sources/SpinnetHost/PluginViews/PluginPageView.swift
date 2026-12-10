@@ -22,7 +22,7 @@ final class PluginPageView: PageLayoutView {
     private var lastToast: String?
     private var updated = false
 
-    init(model: PluginPageModel, fill: PluginPanelFill, announce: @escaping (String) -> Void = PluginPageContent.announce) {
+    init(model: PluginPageModel, fill: PluginPanelFill, announce: @escaping (String) -> Void = PluginPageView.announce) {
         self.model = model
         self.fill = fill
         self.announce = announce
@@ -77,6 +77,12 @@ final class PluginPageView: PageLayoutView {
         updateBody()
         invalidatePageLayout()
         superview?.needsLayout = true
+    }
+
+    private static func announce(_ text: String) {
+        NSAccessibility.post(element: NSApplication.shared, notification: .announcementRequested, userInfo: [
+            .announcement: text, .priority: NSAccessibilityPriorityLevel.high.rawValue
+        ])
     }
 
     private func updateBody() {
@@ -155,10 +161,10 @@ final class PluginPageView: PageLayoutView {
         let minimumScrollingHeight: CGFloat
         let region: NSView
         if let spec = model.collection, collection != nil {
-            scrollingHeight = PageCollectionView.height(of: spec)
-            least = PageCollectionView.rowHeight(of: spec)
-                + (spec.sections.contains { $0.title != nil } ? PageCollectionView.headerHeight : 0)
-            minimumScrollingHeight = PageCollectionView.listRowHeight
+            scrollingHeight = PageCollectionMetrics.height(of: spec)
+            least = PageCollectionMetrics.rowHeight(of: spec)
+                + (spec.sections.contains { $0.title != nil } ? PageCollectionMetrics.headerHeight : 0)
+            minimumScrollingHeight = PageCollectionMetrics.listRowHeight
             region = collectionContainer
         } else {
             scrollingHeight = viewport == nil ? min(max(documentHeight, 40), 460) : 460
@@ -171,7 +177,7 @@ final class PluginPageView: PageLayoutView {
         let outerHeight = titleSize.height + targetSize.height + 20 + CGFloat(parts.count + after.count) * 12
             + (parts + after).map { $0.size.height }.reduce(0, +)
         let regionHeight = height.map { max(minimumScrollingHeight, $0 - outerHeight) } ?? scrollingHeight
-        let regionWidth = collection != nil && height == nil ? PageCollectionView.contentWidth : bodyWidth
+        let regionWidth = collection != nil && height == nil ? PageCollectionMetrics.contentWidth : bodyWidth
         parts.append(.init(view: region, size: .init(width: regionWidth, height: regionHeight)))
         parts += after
         let total = outerHeight + regionHeight

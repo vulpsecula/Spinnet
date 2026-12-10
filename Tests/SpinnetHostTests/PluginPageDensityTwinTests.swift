@@ -1,6 +1,5 @@
 import AppKit
 import SpinnetCore
-import SwiftUI
 import XCTest
 @testable import SpinnetHost
 
@@ -14,13 +13,10 @@ final class PluginPageDensityTwinTests: XCTestCase {
         for (width, height, profile) in [(240.0, 170.0, "compact"), (680.0, 420.0, "spacious")] {
             let size = NSSize(width: width, height: height)
             XCTAssertEqual(ViewportChoice(adaptive: adaptive, fit: fit, size: size).profile.id, profile)
-            try twin("page-viewport/\(profile)") {
+            try checkAppearance("page-viewport/\(profile)") {
                 let region = PageViewportRegionView(model: fixture.model, onSizeChange: {})
                 region.update(adaptive, fit: fit)
                 return RegionFixture(region: region, size: size)
-            } swiftUI: {
-                PageViewportRegion(model: fixture.model, adaptive: adaptive, fit: fit)
-                    .frame(width: width, height: height)
             }
         }
     }
@@ -31,13 +27,10 @@ final class PluginPageDensityTwinTests: XCTestCase {
               case .column(let card)? = adaptive.content.first,
               case .text(let text)? = card.content.first else { return XCTFail("Missing text fixture") }
         let hidden = try PluginPageDensityTwinTests.hiddenOverride(for: text.id)
-        try twin("page-density/hidden", width: 220) {
+        try checkAppearance("page-density/hidden", width: 220) {
             let view = PageComponentContentView(.text(text), model: fixture.model)
             view.update(.text(text), overrides: [hidden])
             return view
-        } swiftUI: {
-            PageComponentView(model: fixture.model, component: .text(text))
-                .environment(\.pageDensityOverrides, [hidden])
         }
     }
 
@@ -60,10 +53,8 @@ final class PluginPageDensityTwinTests: XCTestCase {
             sources.setVisible(visible, pluginID: PageHarness.pluginID)
             XCTAssertEqual(model.sourceText("value")?.text, "25%")
             XCTAssertEqual(model.sourceText("value")?.isStale, !visible)
-            try twin("page-source/\(visible ? "fresh" : "stale")", width: 220) {
+            try checkAppearance("page-source/\(visible ? "fresh" : "stale")", width: 220) {
                 PageComponentContentView(component, model: model)
-            } swiftUI: {
-                PageComponentView(model: model, component: component)
             }
         }
     }

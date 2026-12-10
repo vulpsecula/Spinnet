@@ -1,6 +1,5 @@
 import AppKit
 import SpinnetCore
-import SwiftUI
 import XCTest
 @testable import SpinnetHost
 
@@ -9,18 +8,14 @@ final class PluginKitTwinTests: XCTestCase {
     func testFieldBox() throws {
         for (accent, focused) in [(nil, false), (nil, true), (.some(.teal), true)]
             + PluginViewAccent.allCases.map({ (Optional($0), false) }) {
-            try twin("plugin-field/\(accent?.rawValue ?? "quiet")/focused=\(focused)") {
+            try checkAppearance("plugin-field/\(accent?.rawValue ?? "quiet")/focused=\(focused)") {
                 FieldBoxFixture(accent: accent, focused: focused)
-            } swiftUI: {
-                Color.clear.frame(width: 220, height: PluginUIStyle.fieldHeight)
-                    .background(PluginFieldBox(accent: accent, focused: focused))
-                    .padding(5)
             }
         }
     }
 
     func testFieldBoxWithSearchField() throws {
-        try twin("plugin-field/clipboard-search", width: 220) {
+        try checkAppearance("plugin-field/clipboard-search", width: 220) {
             let container = HostView()
             Self.embed(PluginFieldBoxView(), in: container, fillWidth: true)
             let search = PlainSearchField(string: "")
@@ -43,22 +38,13 @@ final class PluginKitTwinTests: XCTestCase {
                 search.bottomAnchor.constraint(equalTo: container.bottomAnchor, constant: -7)
             ])
             return container
-        } swiftUI: {
-            HStack(spacing: 4) {
-                Phosphor(.magnifyingGlass, size: 14).foregroundStyle(.secondary)
-                TextField("Search", text: .constant("")).textFieldStyle(.plain)
-            }
-            .padding(.horizontal, 10).padding(.vertical, 7)
-            .background(PluginFieldBox(accent: nil, focused: false))
         }
     }
 
     func testShortcutChip() throws {
         for text in ["⌘1", "⌥⇧K"] {
-            try twin("plugin-chip/\(text)") {
+            try checkAppearance("plugin-chip/\(text)") {
                 PluginShortcutChipView(text: text)
-            } swiftUI: {
-                PluginShortcutChip(text: text)
             }
         }
     }
@@ -69,10 +55,8 @@ final class PluginKitTwinTests: XCTestCase {
                 ActionLabel("Insert"), ActionLabel("Insert", target: "Notes"),
                 ActionLabel("Insert", chip: "⌘1"), ActionLabel("Insert", target: "Notes", chip: "⌘1")
             ] {
-                try twin("plugin-action/target=\(label.target != nil)/chip=\(label.chip != nil)/prominent=\(prominent)") {
+                try checkAppearance("plugin-action/target=\(label.target != nil)/chip=\(label.chip != nil)/prominent=\(prominent)") {
                     label.native(prominent: prominent)
-                } swiftUI: {
-                    label.original(prominent: prominent)
                 }
             }
         }
@@ -81,12 +65,10 @@ final class PluginKitTwinTests: XCTestCase {
     func testDisabledActionButton() throws {
         for prominent in [false, true] {
             let label = ActionLabel("Insert", target: "Notes", chip: "⌘1")
-            try twin("plugin-action/disabled/prominent=\(prominent)") {
+            try checkAppearance("plugin-action/disabled/prominent=\(prominent)") {
                 let button = label.native(prominent: prominent)
                 button.isEnabled = false
                 return button
-            } swiftUI: {
-                label.original(prominent: prominent).disabled(true)
             }
         }
     }
@@ -95,14 +77,10 @@ final class PluginKitTwinTests: XCTestCase {
     /// than the width it was given, as SwiftUI's layout does.
     func testFlowLayoutWithAnOverwideView() throws {
         let labels = [ActionLabel("Insert the selected text"), ActionLabel("Copy")]
-        try twin("plugin-flow/overwide", width: 120) {
+        try checkAppearance("plugin-flow/overwide", width: 120) {
             let flow = HostFlowView()
             for label in labels { flow.addArrangedSubview(label.native(prominent: false)) }
             return flow
-        } swiftUI: {
-            PluginViewFlowLayout {
-                ForEach(labels, id: \.title) { $0.original(prominent: false) }
-            }
         }
     }
 
@@ -114,10 +92,8 @@ final class PluginKitTwinTests: XCTestCase {
         ]
         for (name, markdown, width) in examples {
             let blocks = PluginViewMarkdown.parse(markdown)
-            try twin("plugin-markdown/\(name)", width: width) {
+            try checkAppearance("plugin-markdown/\(name)", width: width) {
                 PluginMarkdownTextView(blocks: blocks)
-            } swiftUI: {
-                PluginViewMarkdownText(blocks: blocks)
             }
         }
     }
@@ -126,14 +102,10 @@ final class PluginKitTwinTests: XCTestCase {
         let labels = ["Copy", "Insert", "Open", "Save", "Dismiss"].map { ActionLabel($0) }
         for spacing: CGFloat in [6, 10] {
             for (width, rows): (CGFloat, Int) in [(450, 1), (250, 2), (152, 3)] {
-                try twin("plugin-flow/\(rows)-rows/spacing=\(Int(spacing))", width: width) {
+                try checkAppearance("plugin-flow/\(rows)-rows/spacing=\(Int(spacing))", width: width) {
                     let flow = HostFlowView(spacing: spacing)
                     for label in labels { flow.addArrangedSubview(label.native(prominent: false)) }
                     return flow
-                } swiftUI: {
-                    PluginViewFlowLayout(spacing: spacing) {
-                        ForEach(labels, id: \.title) { $0.original(prominent: false) }
-                    }
                 }
             }
         }
@@ -161,19 +133,6 @@ final class PluginKitTwinTests: XCTestCase {
             return button
         }
 
-        func original(prominent: Bool) -> some View {
-            Button {} label: {
-                HStack(spacing: 6) {
-                    Text(title)
-                    if let target { Text(target).foregroundStyle(.secondary) }
-                    if let chip { PluginShortcutChip(text: chip) }
-                }
-            }
-            .pluginActionButton(prominent: prominent)
-            .help(tooltip)
-            .accessibilityLabel(accessibilityName)
-            .accessibilityHint(chip ?? "")
-        }
     }
 }
 

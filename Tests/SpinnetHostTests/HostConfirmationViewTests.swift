@@ -1,6 +1,5 @@
 import AppKit
 import SpinnetCore
-import SwiftUI
 import XCTest
 @testable import SpinnetHost
 
@@ -26,38 +25,6 @@ final class HostConfirmationViewTests: XCTestCase {
         return HostConfirmation(title: "Upgrade 3 packages?",
                                 message: "Homebrew runs as you. If macOS needs your password, it asks for it directly; Spinnet never sees it.",
                                 confirmTitle: "Upgrade", isDestructive: false, details: details)
-    }
-
-    private func referencePanel(_ confirmation: HostConfirmation, requester: HostConfirmationRequester?) -> ConfirmationNSPanel {
-        let panel = ConfirmationNSPanel(contentRect: NSRect(x: 0, y: 0, width: 340, height: 140),
-                                        styleMask: [.titled, .fullSizeContentView, .nonactivatingPanel],
-                                        backing: .buffered, defer: false)
-        let screen = NSScreen.screens.first { $0.frame.contains(NSEvent.mouseLocation) } ?? NSScreen.main
-        let visible = screen?.visibleFrame.size ?? NSSize(width: 800, height: 600)
-        let width = min(confirmation.details == nil ? 340 : 620, max(240, visible.width - 32))
-        let height = min(640, max(240, visible.height - 32))
-        let hosting = NSHostingController(rootView: HostConfirmationContent(confirmation: confirmation,
-            requester: requester, contentWidth: width, maximumHeight: height, respond: { _ in })
-            .background(HostGlassBackground(glass: .sheet, cornerRadius: 0).ignoresSafeArea()))
-        hosting.sizingOptions = [.preferredContentSize]
-        panel.contentViewController = hosting
-        panel.titleVisibility = .hidden
-        panel.titlebarAppearsTransparent = true
-        panel.isOpaque = false
-        panel.backgroundColor = .clear
-        panel.level = .floating
-        panel.isFloatingPanel = true
-        panel.hidesOnDeactivate = false
-        panel.becomesKeyOnlyIfNeeded = false
-        panel.isReleasedWhenClosed = false
-        panel.collectionBehavior.insert(.transient)
-        for button in [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton] {
-            panel.standardWindowButton(button)?.isHidden = true
-        }
-        panel.setAccessibilityLabel(confirmation.localizedTitle)
-        panel.setFrame(NSRect(origin: .zero, size: hosting.view.fittingSize), display: true)
-        panel.makeKeyAndOrderFront(nil)
-        return panel
     }
 
     func testBoardOverlay() throws {
@@ -114,20 +81,17 @@ final class HostConfirmationViewTests: XCTestCase {
                                                     confirmTitle: simple.confirmTitle, isDestructive: destructive, details: details)
                 let name = "floating-\(details == nil ? "plain" : "details")-\(destructive ? "destructive" : "quiet")"
                 try eachAppearance { _, mode in
-                    let reference = referencePanel(confirmation, requester: nil)
-                    defer { reference.close() }
                     let presenter = HostConfirmationPanel(keyWindow: { nil })
                     let dismiss = presenter.confirm(confirmation, for: action) { _ in XCTFail("Unexpected answer") }
                     defer { dismiss() }
-                    let native = try activePanel(excluding: reference)
-                    let originalView = try XCTUnwrap(reference.contentView)
-                    let nativeView = try XCTUnwrap(native.contentView)
-                    nativeView.layoutSubtreeIfNeeded()
-                    let sheet = try XCTUnwrap(views(HostConfirmationSheetView.self, in: nativeView).first)
-                    XCTAssertEqual(sheet.frame.minY, originalView.safeAreaInsets.top, accuracy: 0.5)
-                    XCTAssertEqual(nativeView.fittingSize.height, originalView.fittingSize.height, accuracy: 0.5)
-                    XCTAssertEqual(native.contentMinSize, reference.contentMinSize)
-                    try compare("\(name)/\(mode)", original: originalView, native: nativeView)
+                    let native = try activePanel()
+                    let content = try XCTUnwrap(native.contentView)
+                    content.layoutSubtreeIfNeeded()
+                    let sheet = try XCTUnwrap(views(HostConfirmationSheetView.self, in: content).first)
+                    XCTAssertEqual(sheet.frame.minY, content.safeAreaInsets.top, accuracy: 0.5)
+                    XCTAssertGreaterThan(content.fittingSize.height, 0)
+                    XCTAssertEqual(native.accessibilityLabel(), confirmation.localizedTitle)
+                    try assertConfirmation(confirmation, in: content, id: "\(name)/\(mode)")
                 }
             }
         }
@@ -153,10 +117,12 @@ final class HostConfirmationViewTests: XCTestCase {
 
         NSApp.appearance = dark
         live.appearance = dark
-        let original = referenceOverlay(confirmation, requester: nil, size: size)
-        let window = mount(original, size: size, appearance: dark)
+        let fresh = HostConfirmationOverlayView(confirmation: confirmation, requester: nil, respond: { _ in })
+        let window = mount(fresh, size: size, appearance: dark)
         defer { window.close() }
-        try compare("overlay/live-dark", original: original, native: overlay)
+        let difference = try BoardPixelDifference(render(fresh), render(overlay))
+        XCTAssertTrue(difference.passes)
+        XCTAssertEqual(BoardAccessibilityDifference.compare(accessibilityDump(of: fresh), accessibilityDump(of: overlay)), [])
     }
 
     func testFloatingButtonsAndKeysAnswerOnce() throws {
@@ -306,34 +272,29 @@ final class HostConfirmationViewTests: XCTestCase {
     private func compareOverlay(_ name: String, _ confirmation: HostConfirmation,
                                 requester: HostConfirmationRequester? = nil, size: NSSize) throws {
         try eachAppearance { appearance, mode in
-            let original = referenceOverlay(confirmation, requester: requester, size: size)
             let native = HostConfirmationOverlayView(confirmation: confirmation, requester: requester, respond: { _ in })
-            let reference = mount(original, size: size, appearance: appearance)
             let window = mount(native, size: size, appearance: appearance)
-            defer { reference.close(); window.close() }
-            // Let SwiftUI finish configuring the outline column for disclosure rows.
-            RunLoop.main.run(until: Date().addingTimeInterval(0.1))
-            original.layoutSubtreeIfNeeded()
+            defer { window.close() }
             native.layoutSubtreeIfNeeded()
-            let glass = try XCTUnwrap(views(HostGlassView.self, in: original).first)
-            let sheet = try XCTUnwrap(views(HostConfirmationSheetView.self, in: native).first)
-            assertEqual(native.convert(sheet.bounds, from: sheet), original.convert(glass.bounds, from: glass),
-                        flipped: !original.isFlipped, height: size.height)
-            for name in [localized("Cancel"), confirmation.localizedConfirmTitle] {
-                let lhs = try button(name, in: original)
-                let rhs = try button(name, in: native)
-                assertEqual(native.convert(rhs.bounds, from: rhs), original.convert(lhs.bounds, from: lhs),
-                            flipped: !original.isFlipped, height: size.height)
-            }
-            try compare("overlay/\(name)/\(mode)", original: original, native: native)
+            XCTAssertEqual(native.bounds.size, size)
             assertLayoutIsDeterminate(native)
+            try assertConfirmation(confirmation, in: native, id: "overlay/\(name)/\(mode)")
+            if let requester {
+                XCTAssertTrue(accessibilityDump(of: native).contains(requester.name))
+            }
         }
     }
 
-    private func referenceOverlay(_ confirmation: HostConfirmation, requester: HostConfirmationRequester?,
-                                  size: NSSize) -> NSView {
-        NSHostingView(rootView: HostConfirmationOverlay(confirmation: confirmation, requester: requester, respond: { _ in })
-            .frame(width: size.width, height: size.height))
+    private func assertConfirmation(_ confirmation: HostConfirmation, in view: NSView, id: String) throws {
+        let dump = accessibilityDump(of: view)
+        XCTAssertTrue(dump.contains(confirmation.localizedTitle), id)
+        XCTAssertTrue(dump.contains(String(confirmation.localizedMessage.prefix(90))), id)
+        XCTAssertTrue(views(HostLabel.self, in: view).contains { $0.text == confirmation.localizedMessage }, id)
+        for name in [localized("Cancel"), confirmation.localizedConfirmTitle] {
+            let button = try button(name, in: view)
+            XCTAssertTrue(view.bounds.contains(view.convert(button.bounds, from: button)), id)
+            XCTAssertTrue(dump.contains(name), id)
+        }
     }
 
     private func eachAppearance(_ run: (NSAppearance, String) throws -> Void) throws {
@@ -354,64 +315,6 @@ final class HostConfirmationViewTests: XCTestCase {
         }
     }
 
-    private func compare(_ id: String, original: NSView, native: NSView) throws {
-        original.layoutSubtreeIfNeeded()
-        native.layoutSubtreeIfNeeded()
-        let delta = NSSize(width: abs(original.bounds.width - native.bounds.width),
-                           height: abs(original.bounds.height - native.bounds.height))
-        XCTAssertLessThanOrEqual(delta.width, 0.5, id)
-        XCTAssertLessThanOrEqual(delta.height, 0.5, id)
-        let images = try [render(original), render(native)]
-        let pixels = try BoardPixelDifference(images[0], images[1])
-        let metrics = String(format: "TWIN %@ Δ %.2f×%.2f pt, %.3f%% changed, largest %.0f pt\n",
-                             id, delta.width, delta.height, pixels.changedRatio * 100, pixels.largestRegion)
-        FileHandle.standardOutput.write(Data(metrics.utf8))
-        XCTAssertTrue(pixels.passes, id)
-        let dumps = [accessibilityDump(of: original), accessibilityDump(of: native)]
-        let differences = BoardAccessibilityDifference.compare(
-            comparisonDump(dumps[0], root: original), comparisonDump(dumps[1], root: native)
-        )
-        XCTAssertTrue(differences.isEmpty, "\(id): \(differences.prefix(20).joined(separator: "; "))")
-        if let path = ProcessInfo.processInfo.environment["SPINNET_TWIN_ARTIFACT_DIR"] {
-            let directory = URL(fileURLWithPath: path, isDirectory: true)
-            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-            let stem = id.replacingOccurrences(of: "/", with: "-")
-            for (index, kind) in ["swiftui", "appkit"].enumerated() {
-                try images[index].representation(using: .png, properties: [:])?
-                    .write(to: directory.appendingPathComponent("\(stem)-\(kind).png"))
-                try dumps[index].write(to: directory.appendingPathComponent("\(stem)-\(kind).ax.txt"),
-                                       atomically: true, encoding: .utf8)
-            }
-        }
-    }
-
-    /// SwiftUI estimates the unmeasured outline rows at 24 points each.
-    /// Check all their roles and words, and compare frames of rendered rows.
-    private func comparisonDump(_ dump: String, root: NSView) -> String {
-        guard let outline = views(NSOutlineView.self, in: root).first else { return dump }
-        let rect = outline.visibleRect
-        let detailsClipped = root.bounds.height == 120 && rect.isEmpty
-        let bounds = root.convert(rect, from: outline)
-        let top = root.isFlipped ? bounds.minY : root.bounds.maxY - bounds.maxY
-        let bottom = top + bounds.height
-        var inRows = false
-        return dump.split(separator: "\n").map { line in
-            if line.hasPrefix("AXOutline") { inRows = true }
-            if line.hasPrefix("AXColumn") { inRows = false }
-            guard let suffix = line.range(of: " @", options: .backwards) else { return String(line) }
-            // The minimum-height overlay clips the whole disclosure at rest.
-            if detailsClipped, line.hasPrefix("AXStaticText"), !line.contains(localized("Spinnet asks")) {
-                return String(line[..<suffix.lowerBound])
-            }
-            guard inRows else { return String(line) }
-            let coords = line[suffix.upperBound...].split(separator: ",").compactMap { Double($0) }
-            guard coords.count == 4, bounds.isEmpty || coords[1] >= bottom || coords[1] + coords[3] <= top else {
-                return String(line)
-            }
-            return String(line[..<suffix.lowerBound])
-        }.joined(separator: "\n")
-    }
-
     private func mount(_ view: NSView, size: NSSize, appearance: NSAppearance? = nil) -> NSWindow {
         let rect = NSRect(origin: .zero, size: size)
         view.frame = rect
@@ -423,13 +326,6 @@ final class HostConfirmationViewTests: XCTestCase {
         return window
     }
 
-    private func assertEqual(_ native: NSRect, _ original: NSRect, flipped: Bool, height: CGFloat,
-                             file: StaticString = #filePath, line: UInt = #line) {
-        XCTAssertEqual(native.minX, original.minX, accuracy: 0.5, file: file, line: line)
-        XCTAssertEqual(native.minY, flipped ? height - original.maxY : original.minY, accuracy: 0.5, file: file, line: line)
-        XCTAssertEqual(native.width, original.width, accuracy: 0.5, file: file, line: line)
-        XCTAssertEqual(native.height, original.height, accuracy: 0.5, file: file, line: line)
-    }
 
     private func assertLayoutIsDeterminate(_ view: NSView) {
         if view is HostView || view is HostLabel || view is NSControl {

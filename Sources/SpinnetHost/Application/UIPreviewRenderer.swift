@@ -1,7 +1,7 @@
 #if DEBUG
 import AppKit
 import SpinnetCore
-import SwiftUI
+import SpinnetWindowing
 
 /// Renders Host-rendered surfaces to PNGs so their layout can be looked at
 /// without clicking through the app. Debug builds only; `--render-ui <dir>`
@@ -9,9 +9,9 @@ import SwiftUI
 /// is drawn from a real window, so the images show real controls.
 @MainActor
 enum UIPreviewRenderer {
-    static func renderIfRequested() -> Bool {
+    static func renderIfRequested() {
         let arguments = CommandLine.arguments
-        guard let flag = arguments.firstIndex(of: "--render-ui"), arguments.count > flag + 1 else { return false }
+        guard let flag = arguments.firstIndex(of: "--render-ui"), arguments.count > flag + 1 else { return }
         let directory = URL(fileURLWithPath: arguments[flag + 1], isDirectory: true)
         do {
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
@@ -46,24 +46,43 @@ enum UIPreviewRenderer {
             onSaved: {}
         )
         model.values["sources"] = .array([.string("Google"), .string("DeepL"), .string("OpenAI")])
-        try inWindow(PluginSettingsForm(model: model).frame(width: 440).padding(12),
-                     size: NSSize(width: 464, height: 760), named: "plugin-settings", in: directory)
+        let size = NSSize(width: 464, height: 760)
+        let view = PluginSettingsFormView(model: model)
+        try render(view, size: size, to: directory.appendingPathComponent("plugin-settings.png"))
     }
 
-    /// Draws a view to a PNG. Interactive controls come out as placeholders,
-    /// which is enough to judge layout.
-    private static func inWindow(_ view: some View, size: NSSize, named name: String, in directory: URL) throws {
-        let renderer = ImageRenderer(
-            content: view
-                .frame(width: size.width, height: size.height, alignment: .top)
-                .background(Color(nsColor: .windowBackgroundColor))
-        )
-        renderer.scale = 2
-        guard let image = renderer.nsImage, let data = image.tiffRepresentation,
-              let png = NSBitmapImageRep(data: data)?.representation(using: .png, properties: [:]) else {
-            throw ConfigurationError.persistence("could not render \(name)")
+    private static func render(_ view: PluginSettingsFormView, size: NSSize, to url: URL) throws {
+        _ = NSApplication.shared
+        let bounds = NSRect(origin: .zero, size: size)
+        let window = HostWindow(contentRect: bounds, styleMask: .borderless, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        defer { window.close() }
+
+        let root = HostView()
+        root.frame = bounds
+        window.contentView = root
+        root.effectiveAppearance.performAsCurrentDrawingAppearance {
+            root.layer?.backgroundColor = NSColor.windowBackgroundColor.cgColor
         }
-        try png.write(to: directory.appendingPathComponent("\(name).png"))
+        root.addSubview(view)
+        let width = size.width - 24
+        view.frame = NSRect(x: 12, y: 12, width: width, height: view.size(forWidth: width).height)
+        root.layoutSubtreeIfNeeded()
+
+        let scale = 2
+        guard let bitmap = NSBitmapImageRep(
+            bitmapDataPlanes: nil, pixelsWide: Int(size.width) * scale, pixelsHigh: Int(size.height) * scale,
+            bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB,
+            bytesPerRow: 0, bitsPerPixel: 0
+        ) else {
+            throw ConfigurationError.persistence("could not allocate a bitmap for \(url.lastPathComponent)")
+        }
+        bitmap.size = size
+        root.cacheDisplay(in: bounds, to: bitmap)
+        guard let png = bitmap.representation(using: .png, properties: [:]) else {
+            throw ConfigurationError.persistence("could not render \(url.lastPathComponent)")
+        }
+        try png.write(to: url)
     }
 }
 #endif

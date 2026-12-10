@@ -1,5 +1,4 @@
 import AppKit
-import SwiftUI
 
 /// A multiline text field that behaves as one field of a form: Tab and
 /// Shift-Tab move to the next and previous field instead of typing a tab,
@@ -7,14 +6,7 @@ import SwiftUI
 /// other field. Return starts a new line, unless the form submits on Return,
 /// where Shift-Return and Option-Return do; Option-Tab still types a tab.
 /// The field is as tall as its text up to `maximumHeight`, then scrolls.
-/// SwiftUI's `TextEditor` types a tab, and macOS 13 has no way to intercept
-/// the key.
-struct FocusMovingTextView: NSViewRepresentable {
-    @Binding var text: String
-    var placeholder = ""
-    /// Called for Return without Shift when the form submits on Return.
-    var onReturn: (() -> Void)?
-
+enum FocusMovingTextEditor {
     static let font = NSFont.preferredFont(forTextStyle: .body)
     static let inset = NSSize(width: 0, height: 4)
     /// Past this the field scrolls rather than grows.
@@ -71,10 +63,6 @@ struct FocusMovingTextView: NSViewRepresentable {
         return scrollView
     }
 
-    func makeNSView(context: Context) -> NSScrollView {
-        Self.makeScrollView(text: text, placeholder: placeholder, delegate: context.coordinator)
-    }
-
     /// The height of `text` laid out at `width`, from one line up to
     /// `maximumHeight`. A new line at the end counts, as the cursor is there.
     static func idealHeight(of text: String, width: CGFloat, maximum: CGFloat = maximumHeight) -> CGFloat {
@@ -85,39 +73,22 @@ struct FocusMovingTextView: NSViewRepresentable {
         return min(ceil(bounds.height) + 2 * inset.height, maximum)
     }
 
-    func sizeThatFits(_ proposal: ProposedViewSize, nsView: NSScrollView, context: Context) -> CGSize? {
-        guard let width = proposal.width else { return nil }
-        return CGSize(width: width, height: Self.idealHeight(of: text, width: width))
-    }
-
-    func updateNSView(_ scrollView: NSScrollView, context: Context) {
-        context.coordinator.text = $text
-        context.coordinator.onReturn = onReturn
-        // Text being composed with an input method is not in the binding yet.
-        guard let textView = scrollView.documentView as? PlaceholderTextView else { return }
-        if textView.placeholder != placeholder { textView.placeholder = placeholder }
-        guard !textView.hasMarkedText(), textView.string != text else { return }
-        textView.string = text
-    }
-
-    func makeCoordinator() -> Coordinator { Coordinator(text: $text, onReturn: onReturn) }
-
-    final class Coordinator: NSObject, NSTextViewDelegate {
-        var text: Binding<String>
+    final class TextDelegate: NSObject, NSTextViewDelegate {
+        private let onChange: (String) -> Void
         var onReturn: (() -> Void)?
         /// The modifier keys held for the key being handled.
         private let modifiers: () -> NSEvent.ModifierFlags
 
-        init(text: Binding<String>, onReturn: (() -> Void)? = nil,
+        init(onChange: @escaping (String) -> Void, onReturn: (() -> Void)? = nil,
              modifiers: @escaping () -> NSEvent.ModifierFlags = { NSApp.currentEvent?.modifierFlags ?? [] }) {
-            self.text = text
+            self.onChange = onChange
             self.onReturn = onReturn
             self.modifiers = modifiers
         }
 
         func textDidChange(_ notification: Notification) {
             guard let textView = notification.object as? NSTextView else { return }
-            text.wrappedValue = textView.string
+            onChange(textView.string)
         }
 
         func textView(_ textView: NSTextView, doCommandBy selector: Selector) -> Bool {

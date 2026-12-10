@@ -121,7 +121,7 @@ final class PageSizingHostTests: XCTestCase {
         XCTAssertEqual(Double(PluginViewPanelWindow.width), PageSizing.minimumWidths.lowerBound)
         XCTAssertEqual(Double(PluginPanelLayout.minimumSize.width), PageSizing.minimumWidths.lowerBound)
         XCTAssertEqual(Double(PluginPanelLayout.minimumSize.height), PageSizing.minimumHeights.lowerBound)
-        XCTAssertEqual(Double(PageCollectionView.contentWidth), PageSizing.defaultItemsWidth)
+        XCTAssertEqual(Double(PageCollectionMetrics.contentWidth), PageSizing.defaultItemsWidth)
     }
 
     /// However small the user drags it, a resizable panel keeps everything

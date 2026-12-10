@@ -9,16 +9,16 @@ final class ConfigurationTextEditorView: HostView, PluginSheetMeasuring, NSTextV
     private let minimumHeight: CGFloat = 84
     var formLayout = false
     private let onChange: (String) -> Void
-    private var focusDelegate: FocusMovingTextView.Coordinator?
+    private var focusDelegate: FocusMovingTextEditor.TextDelegate?
 
     init(text: String, placeholder: String, tabMovesFocus: Bool = false,
          onReturn: (() -> Void)? = nil, onChange: @escaping (String) -> Void) {
         self.onChange = onChange
         focusMoving = tabMovesFocus
         if tabMovesFocus {
-            let editor = FocusMovingTextView.PlaceholderTextView()
+            let editor = FocusMovingTextEditor.PlaceholderTextView()
             textView = editor
-            scroll = FocusMovingTextView.makeScrollView(text: text, placeholder: placeholder, delegate: nil, textView: editor)
+            scroll = FocusMovingTextEditor.makeScrollView(text: text, placeholder: placeholder, delegate: nil, textView: editor)
             self.placeholder = nil
         } else {
             scroll = NSTextView.scrollableTextView()
@@ -49,8 +49,7 @@ final class ConfigurationTextEditorView: HostView, PluginSheetMeasuring, NSTextV
             placeholder.isHidden = !text.isEmpty
         }
         if focusMoving {
-            let delegate = FocusMovingTextView.Coordinator(text: .init(get: { [weak self] in self?.textView.string ?? "" },
-                                                                      set: { [weak self] in self?.textChanged($0) }),
+            let delegate = FocusMovingTextEditor.TextDelegate(onChange: { [weak self] in self?.textChanged($0) },
                                                           onReturn: onReturn)
             focusDelegate = delegate
             textView.delegate = delegate
@@ -84,7 +83,7 @@ final class ConfigurationTextEditorView: HostView, PluginSheetMeasuring, NSTextV
 
     func size(forWidth width: CGFloat) -> NSSize {
         let width = width.isFinite ? width : 200
-        let height = focusMoving ? FocusMovingTextView.idealHeight(of: textView.string, width: max(1, width - 8))
+        let height = focusMoving ? FocusMovingTextEditor.idealHeight(of: textView.string, width: max(1, width - 8))
             : minimumHeight + (formLayout ? formHeightAllowance : 0)
         return NSSize(width: width, height: height + 8)
     }

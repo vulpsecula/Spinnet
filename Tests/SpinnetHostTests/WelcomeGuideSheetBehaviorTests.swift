@@ -1,5 +1,4 @@
 import AppKit
-import SwiftUI
 import XCTest
 @testable import SpinnetCore
 @testable import SpinnetHost
@@ -9,10 +8,9 @@ final class WelcomeGuideSheetBehaviorTests: XCTestCase {
     func testFactoryCreatesNativeAppKitSheetWithNoHostingViewsAcrossSteps() throws {
         let model = try makeSettingsWindowModel()
         model.openWelcomeGuide()
-        let controller = makeWelcomeGuideSettingsSheet(
+        let controller = WelcomeGuideSheetViewController(
             model: model, openURL: { _ in true }, openAccessibilitySettings: {}
         )
-        XCTAssertTrue(controller is WelcomeGuideSheetViewController)
 
         let window = mount(controller)
         defer { window.close() }
@@ -384,20 +382,18 @@ final class WelcomeGuideSheetBehaviorTests: XCTestCase {
     // Regression: the You're Ready options' title symbols took NSImage's
     // whole-point height, half a point taller than SwiftUI lays them out on
     // a 2x screen.
-    func testMenuStartTitleSymbolsTakeSwiftUIsHeight() throws {
+    func testMenuStartTitleSymbolsUseTheMeasuredPixelSize() throws {
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 200, height: 100), styleMask: [.borderless],
                               backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         defer { window.close() }
         for symbol in WelcomeGuideMenuStartOptionButton.titleSymbolHeights.keys.sorted() {
-            let original = NSHostingView(rootView: Image(systemName: symbol).font(.headline).fixedSize())
-            window.contentView?.addSubview(original)
             let icon = WelcomeGuideSymbolView()
             window.contentView?.addSubview(icon)
             icon.configure(symbol: symbol, color: .labelColor, font: PluginSheetTypography.headline.font, weight: .bold)
             icon.layoutHeight = WelcomeGuideMenuStartOptionButton.titleSymbolHeights[symbol]
-            XCTAssertEqual(icon.intrinsicContentSize.height, original.fittingSize.height, symbol)
-            XCTAssertEqual(icon.intrinsicContentSize.width, original.fittingSize.width, symbol)
+            XCTAssertEqual(icon.intrinsicContentSize.height, icon.pixelRounded(try XCTUnwrap(icon.layoutHeight), .up), symbol)
+            XCTAssertEqual(icon.intrinsicContentSize.width, icon.pixelRounded(try XCTUnwrap(icon.image).alignmentRect.width), symbol)
         }
     }
 

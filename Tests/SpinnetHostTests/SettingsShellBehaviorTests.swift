@@ -1,6 +1,5 @@
 import AppKit
 import SpinnetCore
-import SwiftUI
 import XCTest
 @testable import SpinnetHost
 
@@ -71,7 +70,7 @@ final class SettingsShellBehaviorTests: XCTestCase {
         XCTAssertNotNil(findRadialMenu(in: root))
     }
 
-    func testTextSizeUpdatesShellAndSwiftUIEnvironment() throws {
+    func testTextSizeUpdatesShellAndPageEnvironment() throws {
         let controller = try makeSettingsController()
         defer { controller.close() }
         controller.select(page: .general)
@@ -252,6 +251,3 @@ final class SettingsShellBehaviorTests: XCTestCase {
             charactersIgnoringModifiers: characters, isARepeat: false, keyCode: code))
     }
 }
-
-private protocol NSHostingViewProtocol: AnyObject {}
-extension NSHostingView: NSHostingViewProtocol {}

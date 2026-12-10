@@ -1,15 +1,9 @@
 import AppKit
-import SwiftUI
 
 /// A read-only transcript, not a terminal input surface. Keep native selection
 /// and scroll position when a one-second source supplies another output frame.
-struct PluginCommandOutputView: NSViewRepresentable {
-    let text: String
+enum PluginCommandOutputView {
     private static var outputFont: NSFont { .monospacedSystemFont(ofSize: NSFont.systemFontSize, weight: .regular) }
-
-    func makeNSView(context: Context) -> NSScrollView {
-        Self.makeOutputView()
-    }
 
     static func makeOutputView() -> NSScrollView {
         let scroll = NSScrollView()
@@ -31,10 +25,6 @@ struct PluginCommandOutputView: NSViewRepresentable {
         view.setAccessibilityLabel(localized("Command output"))
         scroll.documentView = view
         return scroll
-    }
-
-    func updateNSView(_ scroll: NSScrollView, context: Context) {
-        Self.updateOutput(text, in: scroll)
     }
 
     static func updateOutput(_ text: String, in scroll: NSScrollView) {

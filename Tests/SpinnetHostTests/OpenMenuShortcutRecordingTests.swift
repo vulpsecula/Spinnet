@@ -1,6 +1,5 @@
 import AppKit
 import Carbon
-import SwiftUI
 import XCTest
 @testable import SpinnetHost
 
@@ -31,9 +30,9 @@ final class OpenMenuShortcutRecordingTests: XCTestCase {
                                               accessibilityPermissionCheck: { true }, defaults: defaults,
                                               screenRecordingPermissionCheck: { false },
                                               backgroundOperationsCheck: { .notEnabled })
-        let host = NSHostingView(rootView: OpenMenuPanel(trigger: trigger, privacy: privacy, openAccessibilitySettings: {},
-                                                         initiallyOpen: .keyboard))
-        host.frame = NSRect(origin: .zero, size: host.fittingSize)
+        let host = OpenMenuPanelView(trigger: trigger, privacy: privacy, openAccessibilitySettings: {},
+                                     initiallyOpen: .keyboard)
+        host.frame = NSRect(origin: .zero, size: host.intrinsicContentSize)
         let window = NSWindow(contentRect: host.frame, styleMask: [.titled], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         window.contentView = host

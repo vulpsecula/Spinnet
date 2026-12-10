@@ -1,6 +1,5 @@
 import AppKit
 import SpinnetCore
-import SwiftUI
 import XCTest
 import SpinnetTestSupport
 @testable import SpinnetHost

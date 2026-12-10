@@ -1,6 +1,5 @@
 import AppKit
 import SpinnetCore
-import SwiftUI
 import XCTest
 @testable import SpinnetHost
 
@@ -12,23 +11,8 @@ final class SettingsShellTwinTests: XCTestCase {
         for scale in scales {
             for page in [SettingsPage.about, .privacyAndPermissions] {
                 for selected in [false, true] {
-                    try twin("navigation/\(page.rawValue)/selected=\(selected)/\(scale)", width: 184, scale: scale) {
+                    try checkAppearance("navigation/\(page.rawValue)/selected=\(selected)/\(scale)", width: 184, scale: scale) {
                         SettingsNavigationButton(page: page, isSelected: selected, onSelect: {})
-                    } swiftUI: {
-                        Button {} label: {
-                            Label {
-                                Text(page.title).lineLimit(1).minimumScaleFactor(0.75)
-                            } icon: {
-                                Phosphor(page.phosphorIcon, size: 17)
-                            }
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(SettingsNavigationButtonStyle(isSelected: selected))
-                        .accessibilityLabel(page.title)
-                        .accessibilityIdentifier(page.accessibilityIdentifier.rawValue)
-                        .accessibilityHint("Show \(page.title) settings.")
-                        .accessibilityValue(selected ? "Selected" : "Not selected")
                     }
                 }
             }
@@ -56,10 +40,8 @@ final class SettingsShellTwinTests: XCTestCase {
                 let privacy = PrivacyPermissionsModel(grantStore: PluginCapabilityGrantStore(), manifests: { [] },
                     accessibilityPermissionCheck: { granted }, defaults: defaults, screenRecordingPermissionCheck: { false },
                     backgroundOperationsCheck: { .notEnabled })
-                try twin("status/\(name)/\(scale)", width: 204, scale: scale) {
+                try checkAppearance("status/\(name)/\(scale)", width: 204, scale: scale) {
                     SettingsTriggerStatusBarView(trigger: trigger, privacy: privacy, onToggle: {})
-                } swiftUI: {
-                    SettingsTriggerStatusBar(trigger: trigger, privacy: privacy, isPanelOpen: .constant(false))
                 }
             }
         }
@@ -68,11 +50,9 @@ final class SettingsShellTwinTests: XCTestCase {
     func testTrackpadGlyph() throws {
         for scale in scales {
             for size: CGFloat in [15, 22] {
-                try twin("trackpad/\(size)/\(scale)", scale: scale) {
+                try checkAppearance("trackpad/\(size)/\(scale)", scale: scale) {
                     let glyph = TrackpadFingersGlyphView()
                     return TrackpadGlyphTwinView(glyph: glyph, size: size)
-                } swiftUI: {
-                    TrackpadFingersGlyph().frame(width: size, height: size)
                 }
             }
         }
@@ -80,10 +60,8 @@ final class SettingsShellTwinTests: XCTestCase {
 
     func testPermissionGuideBanner() throws {
         for scale in scales {
-            try twin("permission-banner/\(scale)", scale: scale) {
+            try checkAppearance("permission-banner/\(scale)", scale: scale) {
                 PermissionGuideBannerView(openSettings: {}, dismiss: {})
-            } swiftUI: {
-                PermissionGuideBanner(openSettings: {}, dismiss: {})
             }
         }
     }

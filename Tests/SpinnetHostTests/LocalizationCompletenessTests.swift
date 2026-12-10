@@ -443,7 +443,6 @@ enum LocalizedSurfaces {
         "Application/LifecycleTestWindow.swift": "a Debug-only developer window",
         "Application/Migrations/ScreenshotPluginMigration.swift": "the Screenshot Plugin's manifest Command titles",
         "Application/UIPreviewRenderer.swift": "the developer --render-ui option and its fixtures",
-        "Clipboard/ClipboardHistoryPreview.swift": "Xcode preview fixtures",
         "Services/StageManagerStrip.swift": "system defaults keys",
         "Services/URLSessionHTTPSTransport.swift": "an HTTP header"
     ]

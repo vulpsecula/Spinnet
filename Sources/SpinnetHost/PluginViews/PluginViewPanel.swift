@@ -1,25 +1,11 @@
 import AppKit
 import SpinnetWindowing
 import SpinnetCore
-import SwiftUI
+import Combine
 
-/// What the panel asks of its SwiftUI content: to leave the window's size
-/// alone, and to run under the transparent title bar.
-protocol HostingSizing {
+/// Lets panel content lay out independently of the window size it reports.
+protocol PluginPanelSizing {
     func stopSizingWindow()
-}
-
-extension NSHostingController: HostingSizing {
-    func stopSizingWindow() {
-        // No size constraints of the hosting view's own: with any, AppKit
-        // pins the window to the content and fights a size the user chose.
-        // The content reports its size (`PluginPanelFill`) and
-        // `PluginPanelLayout` decides.
-        sizingOptions = []
-        // The view draws its own header, so the content runs under the
-        // transparent title bar instead of leaving an empty band above it.
-        if #available(macOS 13.3, *) { safeAreaRegions = [] }
-    }
 }
 
 /// Whether the panel's content fills the panel (a user-sized panel) or sets
@@ -53,58 +39,7 @@ final class PluginPanelFill: ObservableObject {
     }
 }
 
-/// The smallest height a page can be drawn in: everything outside its
-/// scrolling region, and the least of that region.
-struct PluginPanelMinimumHeightKey: PreferenceKey {
-    static let defaultValue: CGFloat = 0
-    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
-}
-
-private struct PluginPanelFillsKey: EnvironmentKey {
-    static let defaultValue = false
-}
-
-extension EnvironmentValues {
-    /// True when the content is in a panel the user sized: it fills the
-    /// panel and its scrolling region takes the height left.
-    var pluginPanelFills: Bool {
-        get { self[PluginPanelFillsKey.self] }
-        set { self[PluginPanelFillsKey.self] = newValue }
-    }
-}
-
-/// The root of a panel's SwiftUI content, telling it whether it fills.
-struct PluginPanelRoot<Content: View>: View {
-    @ObservedObject var fill: PluginPanelFill
-    let content: Content
-
-    var body: some View {
-        // One structure either way, so filling keeps the content's identity
-        // and state. Not filling, it is at its own size, measured for the
-        // panel to follow.
-        let fills = fill.fillsPanel
-        content
-            .environment(\.pluginPanelFills, fills)
-            .fixedSize(horizontal: !fills, vertical: !fills)
-            .background(GeometryReader { proxy in
-                Color.clear
-                    .onAppear { report(proxy.size) }
-                    .onChange(of: proxy.size) { report($0) }
-            })
-            .onPreferenceChange(PluginPanelMinimumHeightKey.self) { height in
-                if height > 0 { fill.onMinimumHeight?(height) }
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            // The panel is Host glass (#137); the content sits on it.
-            .background(HostGlassBackground(glass: .panel, cornerRadius: 0).ignoresSafeArea())
-    }
-
-    private func report(_ size: CGSize) {
-        if !fill.fillsPanel { fill.onContentSize?(size) }
-    }
-}
-
-/// A panel that takes typing without activating Spinnet, so the App the
+/// Non-activating floating panel for Plugin Views and Pages, so the App the
 /// user was in stays frontmost behind it and inserted text can go there.
 final class PluginViewNSPanel: HostPanel {
     private struct Confirmation {
@@ -280,7 +215,7 @@ final class PluginViewPanelWindow: NSObject, PluginViewWindow, NSWindowDelegate 
     var screens: () -> [PluginPanelScreen] = PluginPanelScreen.current
     private let panel: PluginViewNSPanel
     private weak var pageModel: PluginPageModel?
-    private let hosting: NSViewController & HostingSizing
+    private let hosting: NSViewController & PluginPanelSizing
     private let fill: PluginPanelFill
     private var layout: PluginPanelLayout?
     /// True while the panel applies `layout` itself, so the moves and
@@ -307,7 +242,7 @@ final class PluginViewPanelWindow: NSObject, PluginViewWindow, NSWindowDelegate 
         self.pageModel = pageModel
     }
 
-    private init(content hosting: NSViewController & HostingSizing, fill: PluginPanelFill, title: String) {
+    private init(content hosting: NSViewController & PluginPanelSizing, fill: PluginPanelFill, title: String) {
         panel = PluginViewNSPanel(contentRect: NSRect(x: 0, y: 0, width: Self.width, height: 160),
                                   styleMask: [.titled, .closable, .fullSizeContentView, .nonactivatingPanel],
                                   backing: .buffered, defer: false)

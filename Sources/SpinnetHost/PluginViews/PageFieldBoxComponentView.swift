@@ -35,7 +35,7 @@ final class PageFieldBoxComponentView: PageLayoutView {
             return field.intrinsicContentSize.height
         }
         return max(PageMultilineTextField.minimumHeight,
-                   FocusMovingTextView.idealHeight(of: text.string, width: width, maximum: PageMultilineTextField.maximumHeight))
+                   FocusMovingTextEditor.idealHeight(of: text.string, width: width, maximum: PageMultilineTextField.maximumHeight))
     }
 
     override func size(forWidth width: CGFloat) -> NSSize {

@@ -168,7 +168,7 @@ final class HostComponentBehaviorTests: XCTestCase {
         root.layoutSubtreeIfNeeded()
         // SwiftUI rounds a text's width up to the pixel grid: 97 points at
         // 1x, 96.5 at 2x.
-        let width: CGFloat = window.backingScaleFactor == 1 ? 97 : 96.5
+        let width = label.pixelRounded(96.5, .up)
         XCTAssertEqual(before, NSSize(width: width, height: 16))
         XCTAssertGreaterThan(label.frame.width, before.width)
         XCTAssertEqual(label.frame.height, 24)

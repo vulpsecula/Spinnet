@@ -2,7 +2,6 @@ import SpinnetTestSupport
 import AppKit
 import Carbon
 import SpinnetCore
-import SwiftUI
 import UniformTypeIdentifiers
 import XCTest
 @testable import SpinnetHost
@@ -520,12 +519,16 @@ final class MenuEditorWorkflowTests: XCTestCase {
         )
     }
 
-    func testLibraryPresetDragProviderPublishesStandardTextPayload() {
-        let provider = MenuEditorView.libraryPresetDragProvider(for: "com.spinnet.fixture")
-
-        XCTAssertTrue(
-            provider.registeredTypeIdentifiers.contains(NSPasteboard.PasteboardType.string.rawValue)
-        )
+    func testLibraryPresetDragProviderPublishesStandardTextPayload() throws {
+        let editor = try makeEditor()
+        let model = MenuEditorModel(editor: editor)
+        let preset = try XCTUnwrap(model.libraryPresets(matching: "", filter: .all).first)
+        let row = PluginLibraryRowView(preset: preset, version: "1", place: "Not in Menu", source: "",
+                                       updates: nil, help: "", canFillSelectedSlot: true,
+                                       onFill: {}, onSettings: {}, onRemove: {})
+        let writer = try XCTUnwrap(row.dragPasteboardWriter())
+        XCTAssertTrue(writer.writableTypes(for: .general).contains(.string))
+        XCTAssertEqual(writer.pasteboardPropertyList(forType: .string) as? String, preset.id)
     }
 
     func testReadyPresetAutosavesAndProducesTheSameRuntimeMenuAfterRestart() throws {

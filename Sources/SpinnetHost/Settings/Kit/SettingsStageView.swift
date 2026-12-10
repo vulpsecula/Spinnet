@@ -2,7 +2,7 @@ import AppKit
 
 /// SwiftUI's SettingsStage: the wallpaper every Settings page sits on. Not
 /// soft: the flowing stage (FlowingStageLayerView, or the painted still
-/// frame while FlowingStage.isFrozen or under Reduce Motion). Soft: the
+/// frame while FlowingStageLayerView.isFrozen or under Reduce Motion). Soft: the
 /// painted still. Hidden from VoiceOver.
 final class SettingsStageView: HostView {
     var soft: Bool { didSet { invalidateStage() } }

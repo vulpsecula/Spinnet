@@ -98,16 +98,16 @@ final class HostLabel: NSView, HostEnvironmentReading {
 
     override func viewDidChangeEffectiveAppearance() {
         super.viewDidChangeEffectiveAppearance()
-        updateText()
+        updateText(refreshAccessibility: false)
     }
 
     /// The text's frame follows the pixel grid of the screen it is on.
     override func viewDidChangeBackingProperties() {
         super.viewDidChangeBackingProperties()
-        updateText()
+        updateText(refreshAccessibility: false)
     }
 
-    func hostEnvironmentDidChange() { updateText() }
+    func hostEnvironmentDidChange() { updateText(refreshAccessibility: false) }
 
     // Some AppKit accessibility clients still use the attribute interface.
     // They must see the label's role and no backing text field.
@@ -157,7 +157,7 @@ final class HostLabel: NSView, HostEnvironmentReading {
         field.setContentCompressionResistancePriority(priority, for: .horizontal)
     }
 
-    private func updateText() {
+    private func updateText(refreshAccessibility: Bool = true) {
         let attributed = NSMutableAttributedString(attributedString: attributedText ?? NSAttributedString(string: text))
         if isUppercased {
             let original = NSAttributedString(attributedString: attributed)
@@ -185,7 +185,7 @@ final class HostLabel: NSView, HostEnvironmentReading {
         measured = nil
 
         field.attributedStringValue = attributed
-        updateAccessibilityText()
+        if refreshAccessibility { updateAccessibilityText() }
         // The cell needs to be width-dependent even when the visible text
         // has one line, since minimumScaleFactor can also change its height.
         field.cell?.wraps = true

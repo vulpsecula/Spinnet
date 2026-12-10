@@ -55,8 +55,8 @@ final class MarketplaceInstallSheetViewController: HostViewController {
         }
         let scroll = PluginLibraryScrollView(hostScroller: false)
         scroll.list.setViews(details + [access], spacing: 12)
-        let cancel = GeneralSettingsButton(title: localized("Cancel"), label: localized("Cancel"), action: onCancel)
-        let install = GeneralSettingsButton(title: localized("Install"), label: localized("Install"), action: onInstall)
+        let cancel = PluginSheetButton(title: localized("Cancel"), label: localized("Cancel"), action: onCancel)
+        let install = PluginSheetButton(title: localized("Install"), label: localized("Install"), action: onInstall)
         cancel.keyEquivalent = "\u{1B}"
         install.keyEquivalent = "\r"
         cancel.keyEquivalentModifierMask = []

@@ -1,7 +1,6 @@
 import AppKit
 import CryptoKit
 import SpinnetCore
-import SwiftUI
 import XCTest
 @testable import SpinnetHost
 
@@ -17,13 +16,10 @@ final class AboutSettingsPageTwinTests: XCTestCase {
             releases.isDevelopmentBuild = true
             let appearance = try makeGeneralPageFixture().model.appearance
             appearance.textScale = Double(scale)
-            try twin("about/page/\(scale)", scale: scale) {
+            try checkAppearance("about/page/\(scale)", scale: scale) {
                 let page = AboutSettingsPageView(metadata: .current, activation: model, releases: releases,
                                                 openURL: { _ in true })
                 return AboutTwinStage(page, size: self.stageSize)
-            } swiftUI: {
-                AboutTwinPageHost(appearance: appearance, activation: model, releases: releases)
-                    .frame(width: self.stageSize.width, height: self.stageSize.height)
             }
         }
     }
@@ -55,30 +51,12 @@ final class AboutSettingsPageTwinTests: XCTestCase {
                 default: break
                 }
                 let stage = SettingsStageInfo(size: stageSize, soft: true)
-                try twin("about/releases/\(state)/\(scale)", scale: scale, margin: 36) {
+                try checkAppearance("about/releases/\(state)/\(scale)", scale: scale, margin: 36) {
                     let card = SettingsCardView()
                     let column = GeneralSettingsStack(horizontalInset: 20, verticalInset: 2)
                     column.addRow(SpinnetReleaseChecksSectionView(releases: releases))
                     card.contentView.pinGeneralContent(column)
                     return AboutTwinColumn(card, stage: stage, masksSpinner: state == "checking")
-                } swiftUI: {
-                    AboutTwinReference {
-                        SpinnetReleaseChecksSection(releases: releases)
-                            .padding(.horizontal, 20)
-                            .padding(.vertical, 2)
-                            .settingsCard()
-                            .overlay(alignment: .bottomLeading) {
-                                if state == "checking" {
-                                    Color(nsColor: HostStyle.rgb(0x808080))
-                                        .frame(width: 16, height: 16)
-                                        .padding(.leading, 21)
-                                        .padding(.bottom, 20)
-                                        .accessibilityHidden(true)
-                                }
-                            }
-                            .environment(\.settingsStage, stage)
-                            .coordinateSpace(name: StageGlass.space)
-                    }
                 }
             }
         }
@@ -101,14 +79,8 @@ final class AboutSettingsPageTwinTests: XCTestCase {
                 default: break
                 }
                 let stage = SettingsStageInfo(size: stageSize, soft: true)
-                try twin("about/activation/\(state)/\(scale)", scale: scale, margin: 36) {
+                try checkAppearance("about/activation/\(state)/\(scale)", scale: scale, margin: 36) {
                     AboutTwinColumn(ActivationSectionView(activation: activation, openURL: { _ in true }), stage: stage)
-                } swiftUI: {
-                    AboutTwinReference {
-                        ActivationSection(activation: activation, openURL: { _ in true })
-                            .environment(\.settingsStage, stage)
-                            .coordinateSpace(name: StageGlass.space)
-                    }
                 }
             }
         }
@@ -146,20 +118,6 @@ final class AboutPageFixture {
     func validCode() throws -> String {
         try ActivationCodeSigner(privateKey: key).sign(serial: 0x1234, issued: now, edition: .lifetime)
     }
-}
-
-private struct AboutTwinPageHost: NSViewRepresentable {
-    let appearance: MenuAppearanceModel
-    let activation: ActivationModel
-    let releases: SpinnetReleaseChecksModel
-
-    func makeNSView(context: Context) -> NSView {
-        makeSettingsPageHost(appearance: appearance, soft: true, page: .about) {
-            AboutSettingsView(metadata: .current, activation: activation, releases: releases, openURL: { _ in true })
-        }
-    }
-
-    func updateNSView(_ view: NSView, context: Context) {}
 }
 
 private final class AboutTwinStage: HostView {
@@ -217,37 +175,6 @@ private final class AboutTwinColumn: HostView {
 /// Standalone SwiftUI hosting exposes backing controls alongside its own
 /// Toggle and ProgressView accessibility elements. Compare the views' own
 /// elements, which carry the switch name and the indeterminate state.
-private struct AboutTwinReference<Content: View>: NSViewRepresentable {
-    @ViewBuilder let content: () -> Content
-    @Environment(\.hostTextScale) private var scale
-
-    func makeNSView(context: Context) -> NSView {
-        AboutTwinHostingView(rootView: content()
-            .hostFont(size: 13)
-            .environment(\.hostTextScale, scale)
-            .frame(width: 640, alignment: .topLeading))
-    }
-
-    func updateNSView(_ view: NSView, context: Context) {}
-
-    func sizeThatFits(_ proposal: ProposedViewSize, nsView: NSView, context: Context) -> CGSize? {
-        nsView.fittingSize
-    }
-}
-
-private final class AboutTwinHostingView<Content: View>: NSHostingView<Content> {
-    override func accessibilityChildren() -> [Any]? {
-        super.accessibilityChildren()?.filter { !($0 is NSSwitch) && !($0 is NSProgressIndicator) }
-    }
-
-    @available(macOS, deprecated: 10.10)
-    override func accessibilityAttributeValue(_ attribute: NSAccessibility.Attribute) -> Any? {
-        let value = super.accessibilityAttributeValue(attribute)
-        return attribute == .children ? (value as? [Any])?.filter { !($0 is NSSwitch) && !($0 is NSProgressIndicator) } : value
-    }
-}
-
-/// The indeterminate animation can be on a different frame in each twin.
 private final class SpinnerPixelMask: HostView {
     override func draw(_ dirtyRect: NSRect) {
         HostStyle.rgb(0x808080).setFill()

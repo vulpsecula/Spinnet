@@ -86,6 +86,7 @@ enum SettingsStagePainter {
 /// shared player, placed the same way, so the stage and each glass over it
 /// move as one.
 final class FlowingStageLayerView: NSView {
+    @MainActor static var isFrozen = false
     struct Stage: Equatable {
         var size: CGSize
         var dark: Bool
@@ -94,7 +95,7 @@ final class FlowingStageLayerView: NSView {
     }
 
     /// Whether stages hold still: frozen for snapshots, or Reduce Motion.
-    @MainActor static var isStill: Bool { HostStyle.reduceMotion || FlowingStage.isFrozen }
+    @MainActor static var isStill: Bool { HostStyle.reduceMotion || FlowingStageLayerView.isFrozen }
 
     var stage: Stage? { didSet { if stage != oldValue { rebuild() } } }
     private let content = CALayer()
@@ -264,7 +265,7 @@ final class MenuEditorStageView: NSView {
         super.init(frame: menu.frame)
         // A frozen stage is a snapshot rendered off screen, where the
         // system's glass draws nothing: it keeps the painted glass.
-        if #available(macOS 26.0, *), !FlowingStage.isFrozen {
+        if #available(macOS 26.0, *), !FlowingStageLayerView.isFrozen {
             let pane = MenuLiquidGlassView(frame: bounds)
             liquid = pane
             addSubview(pane)

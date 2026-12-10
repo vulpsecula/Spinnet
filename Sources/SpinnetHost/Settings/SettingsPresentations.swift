@@ -90,11 +90,12 @@ final class SettingsPresentations {
         activeSheet = sheet
         presenter.update(isPresented: true, over: parent) {
             switch sheet {
-            case .pluginSettings: PluginConsentSheet.makeSettingsSheet(model: model)
-            case .installation(let installation): PluginInstallSheet.makeSettingsSheet(model: model, installation: installation)
-            case .welcomeGuide: makeWelcomeGuideSettingsSheet(model: model, openURL: openURL,
+            case .pluginSettings: PluginSettingsSheetViewController(model: model)
+            case .installation(let installation):
+                PluginInstallSheetViewController(model: model, installation: installation)
+            case .welcomeGuide: WelcomeGuideSheetViewController(model: model, openURL: openURL,
                                                               openAccessibilitySettings: openAccessibilitySettings)
-            case .slot: SlotConfigurationSheet.makeSettingsSheet(model: model)
+            case .slot: SlotConfigurationSheetViewController(model: model)
             }
         }
     }

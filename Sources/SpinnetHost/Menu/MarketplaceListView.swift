@@ -8,9 +8,9 @@ final class MarketplaceListView: PluginLibraryLayout {
     private let footnote: HostLabel
     private let repositories: PluginRepositoryModel
 
-    init(repositories: PluginRepositoryModel, search: String, filter: MenuEditorView.MarketplaceFilter,
-         sort: MenuEditorView.MarketplaceSort, scroll: PluginLibraryScrollView = PluginLibraryScrollView(),
-         onSort: @escaping (MenuEditorView.MarketplaceSort) -> Void) {
+    init(repositories: PluginRepositoryModel, search: String, filter: PluginLibraryPresentation.MarketplaceFilter,
+         sort: PluginLibraryPresentation.MarketplaceSort, scroll: PluginLibraryScrollView = PluginLibraryScrollView(),
+         onSort: @escaping (PluginLibraryPresentation.MarketplaceSort) -> Void) {
         self.repositories = repositories
         self.scroll = scroll
         let plugins = Self.plugins(in: repositories, search: search, filter: filter, sort: sort)
@@ -23,7 +23,7 @@ final class MarketplaceListView: PluginLibraryLayout {
         sortCapsule.roundsScaledContentDown = true
         let picker = PluginLibraryButton(title: sortTitle, content: sortCapsule)
         picker.menuItems = {
-            [(localized("Newest"), MenuEditorView.MarketplaceSort.newest), (localized("Name"), .name)].map { title, value in
+            [(localized("Newest"), PluginLibraryPresentation.MarketplaceSort.newest), (localized("Name"), .name)].map { title, value in
                 let item = HostMenuItem(title) { onSort(value) }
                 item.state = sort == value ? .on : .off
                 return item
@@ -79,7 +79,7 @@ final class MarketplaceListView: PluginLibraryLayout {
     }
 
     private static func plugins(in repositories: PluginRepositoryModel, search: String,
-                                filter: MenuEditorView.MarketplaceFilter, sort: MenuEditorView.MarketplaceSort) -> [PublishedPlugin] {
+                                filter: PluginLibraryPresentation.MarketplaceFilter, sort: PluginLibraryPresentation.MarketplaceSort) -> [PublishedPlugin] {
         guard case .loaded(let listing) = repositories.listing else { return [] }
         var plugins = listing.plugins.filter {
             search.isEmpty || $0.releaseTitle.localizedCaseInsensitiveContains(search)

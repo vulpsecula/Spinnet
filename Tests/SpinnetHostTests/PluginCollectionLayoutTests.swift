@@ -47,7 +47,7 @@ final class PluginCollectionLayoutTests: XCTestCase {
                 // attached) takes room from the viewport; an overlay one does not.
                 let scrollBar = scroll.scrollerStyle == .legacy
                     ? NSScroller.scrollerWidth(for: .regular, scrollerStyle: .legacy) : 0
-                let margins = PluginViewPanelWindow.width - PageCollectionView.contentWidth
+                let margins = PluginViewPanelWindow.width - PageCollectionMetrics.contentWidth
                 XCTAssertEqual(visibleWidth, width - margins - scrollBar, accuracy: 1,
                                "The viewport must follow the current window width")
                 let layout = try XCTUnwrap(collection.collectionViewLayout)

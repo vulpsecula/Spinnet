@@ -1,7 +1,6 @@
 import AppKit
 import Carbon
 import SpinnetCore
-import SwiftUI
 import XCTest
 @testable import SpinnetHost
 
@@ -19,8 +18,8 @@ final class EditorModeMenuTests: XCTestCase {
         // An off-screen render draws no Core Animation filters, which the
         // flowing stage's glass saturates with; the still stage is drawn
         // whole and is what the eye compares against.
-        FlowingStage.isFrozen = true
-        defer { FlowingStage.isFrozen = false }
+        FlowingStageLayerView.isFrozen = true
+        defer { FlowingStageLayerView.isFrozen = false }
         let controller = try makeController()
         guard let contentView = controller.window?.contentView else {
             return XCTFail("Settings window has no content view")

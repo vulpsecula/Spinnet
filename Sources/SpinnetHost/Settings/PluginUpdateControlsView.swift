@@ -31,12 +31,12 @@ final class PluginUpdateControlsView: PluginLibraryLayout {
                         HostLabel.librarySystem(localized("Checking for update…"), size: 10, color: .secondaryLabelColor)]
         case .available:
             let version = updates.availableVersion(for: pluginID) ?? ""
-            controls = [GeneralSettingsButton(title: localized("Update to \(version)"),
+            controls = [PluginSheetButton(title: localized("Update to \(version)"),
                                               label: localized("Update \(pluginName) to \(version)"), size: .small) { [updates, pluginID] in
                 updates.reviewUpdate(for: pluginID)
             }]
         default:
-            controls = [GeneralSettingsButton(title: localized("Check for Update"),
+            controls = [PluginSheetButton(title: localized("Check for Update"),
                                               label: localized("Check for Update: \(pluginName)"), size: .small) { [updates, pluginID] in
                 updates.checkForUpdate(pluginID)
             }]

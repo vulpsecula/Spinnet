@@ -1,6 +1,6 @@
 import AppKit
 
-final class PluginPageViewController: NSViewController, HostingSizing {
+final class PluginPageViewController: NSViewController, PluginPanelSizing {
     private let page: PluginPageView
 
     init(model: PluginPageModel, fill: PluginPanelFill) {

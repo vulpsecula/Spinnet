@@ -1,6 +1,5 @@
 import AppKit
 import SpinnetCore
-import SwiftUI
 
 /// A page's AppKit views that take the keyboard: its text fields, choice
 /// fields and the collection's key view. The page model moves the focus
@@ -26,15 +25,13 @@ extension PluginPageModel {
 /// again when it is new or reset. Up and Down, Return and Tab go to the
 /// page's keyboard roles only when no composition is open, because the
 /// input method sees every key first.
-struct PageTextField: NSViewRepresentable {
+struct PageTextField {
     let model: PluginPageModel
     let field: PluginPageTextField
     /// Changes when the Host replaces the field's text.
     let revision: Int
 
     func makeCoordinator() -> Coordinator { Coordinator(model: model, id: field.id) }
-
-    func makeNSView(context: Context) -> PageNSTextField { makeView(coordinator: context.coordinator) }
 
     func makeView(coordinator: Coordinator) -> PageNSTextField {
         let view = PageNSTextField(string: model.text(of: field.id))
@@ -60,10 +57,6 @@ struct PageTextField: NSViewRepresentable {
             return PluginPageCaret(location: range.location, length: range.length)
         }
         return view
-    }
-
-    func updateNSView(_ view: PageNSTextField, context: Context) {
-        updateView(view, coordinator: context.coordinator)
     }
 
     func updateView(_ view: PageNSTextField, coordinator: Coordinator) {
@@ -187,12 +180,10 @@ final class PageNSTextField: NSTextField, PluginPageFocusTarget {
 // MARK: - Choice field
 
 /// A pop-up of choices that is a Tab stop of the page.
-struct PageChoiceField: NSViewRepresentable {
+struct PageChoiceField {
     let model: PluginPageModel
     let field: PluginPageChoiceField
     let value: String
-
-    func makeNSView(context: Context) -> PagePopUpButton { makeView() }
 
     func makeView() -> PagePopUpButton {
         let view = PagePopUpButton(frame: .zero, pullsDown: false)
@@ -205,8 +196,6 @@ struct PageChoiceField: NSViewRepresentable {
         model.register(view)
         return view
     }
-
-    func updateNSView(_ view: PagePopUpButton, context: Context) { updateView(view) }
 
     func updateView(_ view: PagePopUpButton) {
         let titles = field.choices.map(\.title)
@@ -286,7 +275,7 @@ final class PagePopUpButton: NSPopUpButton, PluginPageFocusTarget {
 /// a new line; Tab and Shift-Tab move focus and Escape closes the view, only
 /// when no composition is open. It grows with its text from three lines,
 /// then scrolls.
-struct PageMultilineTextField: NSViewRepresentable {
+struct PageMultilineTextField {
     let model: PluginPageModel
     let field: PluginPageMultilineTextField
     /// Changes when the Host replaces the field's text.
@@ -297,14 +286,12 @@ struct PageMultilineTextField: NSViewRepresentable {
 
     func makeCoordinator() -> Coordinator { Coordinator(model: model, id: field.id) }
 
-    func makeNSView(context: Context) -> NSScrollView { makeView(coordinator: context.coordinator) }
-
     func makeView(coordinator: Coordinator) -> NSScrollView {
         let textView = PageNSTextView()
         textView.component = field.id
         textView.model = model
         let text = model.text(of: field.id)
-        let scrollView = FocusMovingTextView.makeScrollView(text: text, placeholder: field.placeholder ?? "",
+        let scrollView = FocusMovingTextEditor.makeScrollView(text: text, placeholder: field.placeholder ?? "",
                                                             delegate: coordinator, textView: textView)
         let caret = model.caret(of: field.id) ?? .end(of: text)
         let length = text.utf16.count
@@ -327,17 +314,6 @@ struct PageMultilineTextField: NSViewRepresentable {
             }
         }
         return scrollView
-    }
-
-    func sizeThatFits(_ proposal: ProposedViewSize, nsView: NSScrollView, context: Context) -> CGSize? {
-        guard let width = proposal.width else { return nil }
-        let text = (nsView.documentView as? NSTextView)?.string ?? model.text(of: field.id)
-        let height = FocusMovingTextView.idealHeight(of: text, width: width, maximum: Self.maximumHeight)
-        return CGSize(width: width, height: max(height, Self.minimumHeight))
-    }
-
-    func updateNSView(_ scrollView: NSScrollView, context: Context) {
-        updateView(scrollView, coordinator: context.coordinator)
     }
 
     func updateView(_ scrollView: NSScrollView, coordinator: Coordinator) {
@@ -422,7 +398,7 @@ struct PageMultilineTextField: NSViewRepresentable {
     }
 }
 
-final class PageNSTextView: FocusMovingTextView.PlaceholderTextView, PluginPageFocusTarget {
+final class PageNSTextView: FocusMovingTextEditor.PlaceholderTextView, PluginPageFocusTarget {
     var component = ""
     weak var model: PluginPageModel?
 
@@ -442,12 +418,10 @@ final class PageNSTextView: FocusMovingTextView.PlaceholderTextView, PluginPageF
 
 /// An on/off checkbox (#127) that is a Tab stop of the page. A click, or
 /// Space while it has focus, delivers `field_changed` at once.
-struct PageToggleField: NSViewRepresentable {
+struct PageToggleField {
     let model: PluginPageModel
     let field: PluginPageToggleField
     let isOn: Bool
-
-    func makeNSView(context: Context) -> PageCheckbox { makeView() }
 
     func makeView() -> PageCheckbox {
         let view = PageCheckbox()
@@ -460,8 +434,6 @@ struct PageToggleField: NSViewRepresentable {
         model.register(view)
         return view
     }
-
-    func updateNSView(_ view: PageCheckbox, context: Context) { updateView(view) }
 
     func updateView(_ view: PageCheckbox) {
         if view.title != field.title { view.title = field.title }

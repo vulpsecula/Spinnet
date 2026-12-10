@@ -1,7 +1,6 @@
 import SpinnetTestSupport
 import AppKit
 import SpinnetCore
-import SwiftUI
 import XCTest
 @testable import SpinnetHost
 
@@ -135,19 +134,17 @@ final class PluginPagePresentationTests: XCTestCase {
     /// Spinnet's non-activating panel always is. A window's capture is in
     /// the display's colour space, so colours are compared with a swatch
     /// captured the same way.
-    private func capture<V: View>(_ view: V, _ appearance: NSAppearance.Name) throws -> NSBitmapImageRep {
-        let hosting = NSHostingView(rootView: view)
-        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 300, height: 120), styleMask: [.borderless],
+    private func capture(_ view: NSView, _ appearance: NSAppearance.Name) throws -> NSBitmapImageRep {
+        let window = NSWindow(contentRect: view.frame, styleMask: [.borderless],
                               backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         window.appearance = NSAppearance(named: appearance)
-        window.contentView = hosting
+        window.contentView = view
         defer { window.close() }
-        hosting.frame.size = hosting.fittingSize
         settle()
-        hosting.layoutSubtreeIfNeeded()
-        let rep = try XCTUnwrap(hosting.bitmapImageRepForCachingDisplay(in: hosting.bounds))
-        hosting.cacheDisplay(in: hosting.bounds, to: rep)
+        view.layoutSubtreeIfNeeded()
+        let rep = try XCTUnwrap(view.bitmapImageRepForCachingDisplay(in: view.bounds))
+        view.cacheDisplay(in: view.bounds, to: rep)
         return rep
     }
 
@@ -161,9 +158,15 @@ final class PluginPagePresentationTests: XCTestCase {
         guard case .progress(let position)? = model.page.component("position") else { return XCTFail("No progress") }
         let green = NSColor(srgbRed: 0x1D / 255, green: 0xB9 / 255, blue: 0x54 / 255, alpha: 1)
         for appearance in [NSAppearance.Name.aqua, .darkAqua] {
-            let swatch = try capture(Rectangle().fill(Color(nsColor: green)).frame(width: 20, height: 20), appearance)
-            let expected = try XCTUnwrap(swatch.colorAt(x: 10, y: 10)?.usingColorSpace(.sRGB))
-            let bar = try capture(PageProgressView(model: model, progress: position).frame(width: 300), appearance)
+            let swatch = HostView()
+            swatch.frame.size = NSSize(width: 20, height: 20)
+            swatch.layer?.backgroundColor = green.cgColor
+            let pixels = try capture(swatch, appearance)
+            let expected = try XCTUnwrap(pixels.colorAt(x: 10, y: 10)?.usingColorSpace(.sRGB))
+            let progress = PageProgressComponentView()
+            progress.update(position, model: model)
+            progress.frame.size = progress.size(forWidth: 300)
+            let bar = try capture(progress, appearance)
             let drawn = (0..<bar.pixelsWide).contains { x in
                 (0..<bar.pixelsHigh).contains { y in
                     guard let colour = bar.colorAt(x: x, y: y)?.usingColorSpace(.sRGB) else { return false }

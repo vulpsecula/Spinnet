@@ -2,7 +2,6 @@ import SpinnetTestSupport
 import AppKit
 import XCTest
 import ImageIO
-import SwiftUI
 import SpinnetCore
 @testable import SpinnetHost
 

@@ -5,10 +5,10 @@ final class PluginLibraryTabsView: PluginLibraryLayout {
     private let labels: [HostLabel]
     private let capsules: [PluginLibraryCapsule]
 
-    init(tab: MenuEditorView.Tab, select: @escaping (MenuEditorView.Tab) -> Void) {
+    init(tab: PluginLibraryPresentation.Tab, select: @escaping (PluginLibraryPresentation.Tab) -> Void) {
         labels = [localized("Library"), localized("Marketplace")].map { .library($0, lines: 1) }
         capsules = labels.map { PluginLibraryCapsule([$0], padding: 0, height: 28) }
-        buttons = zip([MenuEditorView.Tab.library, .marketplace], zip(labels, capsules)).map { value, content in
+        buttons = zip([PluginLibraryPresentation.Tab.library, .marketplace], zip(labels, capsules)).map { value, content in
             PluginLibraryButton(title: content.0.text, content: content.1) { select(value) }
         }
         super.init()
@@ -20,7 +20,7 @@ final class PluginLibraryTabsView: PluginLibraryLayout {
 
     required init?(coder: NSCoder) { fatalError("Not supported") }
 
-    func update(_ tab: MenuEditorView.Tab, animated: Bool = false) {
+    func update(_ tab: PluginLibraryPresentation.Tab, animated: Bool = false) {
         for index in buttons.indices {
             let selected = index == (tab == .library ? 0 : 1)
             let label = labels[index]

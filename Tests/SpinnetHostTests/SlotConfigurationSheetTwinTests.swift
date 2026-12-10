@@ -1,7 +1,6 @@
 import AppKit
 import Carbon
 import SpinnetCore
-import SwiftUI
 import XCTest
 @testable import SpinnetHost
 
@@ -12,11 +11,8 @@ final class SlotConfigurationSheetTwinTests: XCTestCase {
         for scale: CGFloat in [1, 1.5] {
             for chosen: String? in [nil, "star"] {
                 let label = chosen ?? "default"
-                try twin("IconPicker-\(label)-\(scale)", width: 492, scale: scale) {
+                try checkAppearance("IconPicker-\(label)-\(scale)", width: 492, scale: scale) {
                     MenuItemIconPickerView(icon: chosen, defaultIcon: defaultIcon, onChange: { _ in })
-                } swiftUI: {
-                    MenuItemIconPicker(icon: .constant(chosen), defaultIcon: defaultIcon)
-                        .hostFont(size: 13)
                 }
             }
         }
@@ -29,36 +25,22 @@ final class SlotConfigurationSheetTwinTests: XCTestCase {
             displayValue: "⇧⌘K"
         )
         for scale: CGFloat in [1, 1.5] {
-            try twin("ShortcutEditor-empty-\(scale)", width: 492, scale: scale) {
+            try checkAppearance("ShortcutEditor-empty-\(scale)", width: 492, scale: scale) {
                 KeyboardShortcutEditorView(shortcut: nil, onChange: { _ in })
-            } swiftUI: {
-                KeyboardShortcutEditor(shortcut: .constant(nil))
-                    .hostFont(size: 13)
             }
 
-            try twin("ShortcutEditor-set-\(scale)", width: 492, scale: scale) {
+            try checkAppearance("ShortcutEditor-set-\(scale)", width: 492, scale: scale) {
                 KeyboardShortcutEditorView(shortcut: shortcut, onChange: { _ in })
-            } swiftUI: {
-                KeyboardShortcutEditor(shortcut: .constant(shortcut))
-                    .hostFont(size: 13)
             }
 
-            try twin("ShortcutEditor-manual-\(scale)", width: 492, scale: scale) {
+            try checkAppearance("ShortcutEditor-manual-\(scale)", width: 492, scale: scale) {
                 KeyboardShortcutEditorView(shortcut: shortcut, startsWithManualChooser: true, onChange: { _ in })
-            } swiftUI: {
-                KeyboardShortcutEditor(shortcut: .constant(shortcut), startsWithManualChooser: true,
-                                       manualEntryVisible: true)
-                    .hostFont(size: 13)
             }
 
             let errorText = localized("Choose at least one modifier.")
-            try twin("ShortcutEditor-error-\(scale)", width: 492, scale: scale) {
+            try checkAppearance("ShortcutEditor-error-\(scale)", width: 492, scale: scale) {
                 KeyboardShortcutEditorView(shortcut: nil, startsWithManualChooser: true,
                                            initialError: errorText, onChange: { _ in })
-            } swiftUI: {
-                KeyboardShortcutEditor(shortcut: .constant(nil), startsWithManualChooser: true,
-                                       manualEntryVisible: true, manualError: errorText)
-                    .hostFont(size: 13)
             }
         }
     }
@@ -67,20 +49,14 @@ final class SlotConfigurationSheetTwinTests: XCTestCase {
         for scale: CGFloat in [1, 1.5] {
             for value in ["", "Look Up in Dictionary"] {
                 let tag = value.isEmpty ? "empty" : "filled"
-                try twin("ServiceNameField-\(tag)-\(scale)", width: 492, scale: scale) {
+                try checkAppearance("ServiceNameField-\(tag)-\(scale)", width: 492, scale: scale) {
                     ServiceNameFieldView(value: value, onChange: { _ in })
-                } swiftUI: {
-                    ServiceNameField(value: .constant(value))
-                        .hostFont(size: 13)
                 }
             }
             for value in ["", "Morning Routine"] {
                 let tag = value.isEmpty ? "empty" : "filled"
-                try twin("ShortcutNameField-\(tag)-\(scale)", width: 492, scale: scale) {
+                try checkAppearance("ShortcutNameField-\(tag)-\(scale)", width: 492, scale: scale) {
                     ShortcutNameFieldView(value: value, onChange: { _ in })
-                } swiftUI: {
-                    ShortcutNameField(value: .constant(value))
-                        .hostFont(size: 13)
                 }
             }
         }
@@ -89,21 +65,13 @@ final class SlotConfigurationSheetTwinTests: XCTestCase {
     func testAccessSummaryCollapsed() throws {
         let fixture = try SlotSheetFixtures.accessFixture()
         for scale: CGFloat in [1, 1.5] {
-            try twin("AccessSummary-collapsed-\(scale)", width: 492, scale: scale) {
+            try checkAppearance("AccessSummary-collapsed-\(scale)", width: 492, scale: scale) {
                 MenuItemAccessSummaryView(
                     privacy: fixture.privacy,
                     manifest: fixture.manifest,
                     commandIDs: [CommandID("access.multi")],
                     inputs: [:]
                 )
-            } swiftUI: {
-                MenuItemAccessSummary(
-                    privacy: fixture.privacy,
-                    manifest: fixture.manifest,
-                    commandIDs: [CommandID("access.multi")],
-                    inputs: [:]
-                )
-                .hostFont(size: 13)
             }
         }
     }
@@ -128,16 +96,6 @@ final class SlotConfigurationSheetTwinTests: XCTestCase {
                     inputs: inputs,
                     isExpanded: true
                 )
-            } swiftUI: {
-                MenuItemAccessSummary(
-                    privacy: privacy,
-                    manifest: manifest,
-                    commandIDs: commandIDs,
-                    inputs: inputs
-                )
-                .hostFont(size: 13)
-            } prepareSwiftUI: { root in
-                XCTAssertTrue(self.expandDisclosure(in: root))
             }
         }
     }
@@ -148,28 +106,20 @@ final class SlotConfigurationSheetTwinTests: XCTestCase {
             SlotConfigurationSheetViewController(
                 editor: fixture.editor, slotIndex: 0, permissionModel: fixture.privacy, onSaved: { _ in }
             ).view
-        } swiftUI: {
-            disabledSaveOriginal(editor: fixture.editor, privacy: fixture.privacy)
         } prepareAppKit: { root in
             let content = self.findViews(in: root, of: SlotConfigurationSheetContentView.self).first
             XCTAssertNotNil(content)
             content?.draft.primaryCommandID = CommandID("missing")
-        } prepareSwiftUI: { root in
+            content?.applyModelState()
             XCTAssertTrue(accessibilityDump(of: root).contains("AXButton label=\"Save\" disabled"))
         }
-    }
-
-    private func disabledSaveOriginal(editor: HostConfigurationEditor, privacy: PrivacyPermissionsModel) -> some View {
-        let sheet = SlotConfigurationSheet(editor: editor, slotIndex: 0, permissionModel: privacy, onSaved: { _ in })
-        sheet.draft.primaryCommandID = CommandID("missing")
-        return sheet.hostFont(size: 13)
     }
 
     func testWholeSheetVariants() throws {
         // 1. One action, no parameters (with and without Plugin Settings button)
         let simple = try SlotSheetFixtures.simpleSheet()
         for scale: CGFloat in [1, 1.5] {
-            try twin("SlotSheet-simple-\(scale)", scale: scale) {
+            try checkAppearance("SlotSheet-simple-\(scale)", scale: scale) {
                 SlotConfigurationSheetViewController(
                     editor: simple.editor,
                     slotIndex: 0,
@@ -177,99 +127,58 @@ final class SlotConfigurationSheetTwinTests: XCTestCase {
                     onSaved: { _ in },
                     onOpenPluginSettings: { _ in }
                 ).view
-            } swiftUI: {
-                SlotConfigurationSheet(
-                    editor: simple.editor,
-                    slotIndex: 0,
-                    permissionModel: simple.privacy,
-                    onSaved: { _ in },
-                    pluginSettingsSheet: { _, _ in AnyView(EmptyView()) }
-                )
-                .hostFont(size: 13)
             }
         }
 
         // 2. Plugin unavailable
         let unavailable = try SlotSheetFixtures.unavailableSheet()
         for scale: CGFloat in [1, 1.5] {
-            try twin("SlotSheet-unavailable-\(scale)", scale: scale) {
+            try checkAppearance("SlotSheet-unavailable-\(scale)", scale: scale) {
                 SlotConfigurationSheetViewController(
                     editor: unavailable.editor,
                     slotIndex: 0,
                     permissionModel: unavailable.privacy,
                     onSaved: { _ in }
                 ).view
-            } swiftUI: {
-                SlotConfigurationSheet(
-                    editor: unavailable.editor,
-                    slotIndex: 0,
-                    permissionModel: unavailable.privacy,
-                    onSaved: { _ in }
-                )
-                .hostFont(size: 13)
             }
         }
 
         // 3. Keyed fields (text, multiline, folder, file, credential, toggle, choice)
         let keyed = try SlotSheetFixtures.keyedFieldsSheet()
-        try twin("SlotSheet-keyedFields", scale: 1) {
+        try checkAppearance("SlotSheet-keyedFields", scale: 1) {
             SlotConfigurationSheetViewController(
                 editor: keyed.editor,
                 slotIndex: 0,
                 permissionModel: keyed.privacy,
                 onSaved: { _ in }
             ).view
-        } swiftUI: {
-            SlotConfigurationSheet(
-                editor: keyed.editor,
-                slotIndex: 0,
-                permissionModel: keyed.privacy,
-                onSaved: { _ in }
-            )
-            .hostFont(size: 13)
         }
 
         // 4. Single fields (Shortcut name, Service name, keyboard shortcut)
         let singles = try SlotSheetFixtures.singleFieldsSheet()
-        try twin("SlotSheet-singleFields", scale: 1) {
+        try checkAppearance("SlotSheet-singleFields", scale: 1) {
             SlotConfigurationSheetViewController(
                 editor: singles.editor,
                 slotIndex: 0,
                 permissionModel: singles.privacy,
                 onSaved: { _ in }
             ).view
-        } swiftUI: {
-            SlotConfigurationSheet(
-                editor: singles.editor,
-                slotIndex: 0,
-                permissionModel: singles.privacy,
-                onSaved: { _ in }
-            )
-            .hostFont(size: 13)
         }
 
         // 5. Endpoint consent
         let consent = try SlotSheetFixtures.endpointConsentSheet()
-        try twin("SlotSheet-endpointConsent", scale: 1) {
+        try checkAppearance("SlotSheet-endpointConsent", scale: 1) {
             SlotConfigurationSheetViewController(
                 editor: consent.editor,
                 slotIndex: 0,
                 permissionModel: consent.privacy,
                 onSaved: { _ in }
             ).view
-        } swiftUI: {
-            SlotConfigurationSheet(
-                editor: consent.editor,
-                slotIndex: 0,
-                permissionModel: consent.privacy,
-                onSaved: { _ in }
-            )
-            .hostFont(size: 13)
         }
 
         // 6. Plugin Settings override rows (choice, toggle, text)
         let overrides = try SlotSheetFixtures.settingsOverrideSheet()
-        try twin("SlotSheet-settingsOverrides", scale: 1) {
+        try checkAppearance("SlotSheet-settingsOverrides", scale: 1) {
             SlotConfigurationSheetViewController(
                 editor: overrides.editor,
                 slotIndex: 0,
@@ -277,15 +186,6 @@ final class SlotConfigurationSheetTwinTests: XCTestCase {
                 onSaved: { _ in },
                 pluginSettings: { _ in overrides.resolvedSettings }
             ).view
-        } swiftUI: {
-            SlotConfigurationSheet(
-                editor: overrides.editor,
-                slotIndex: 0,
-                permissionModel: overrides.privacy,
-                onSaved: { _ in },
-                pluginSettings: { _ in overrides.resolvedSettings }
-            )
-            .hostFont(size: 13)
         }
 
         // 7. With an error (triggered by clicking Save when onSaved throws)
@@ -299,32 +199,20 @@ final class SlotConfigurationSheetTwinTests: XCTestCase {
                 permissionModel: simple.privacy,
                 onSaved: { _ in throw SaveFailure() }
             ).view
-        } swiftUI: {
-            SlotConfigurationSheet(
-                editor: simple.editor,
-                slotIndex: 0,
-                permissionModel: simple.privacy,
-                onSaved: { _ in throw SaveFailure() }
-            )
-            .hostFont(size: 13)
         } prepareAppKit: { root in
             self.clickButton("Save", in: root)
-        } prepareSwiftUI: { root in
-            XCTAssertTrue(self.pressAccessibilityButton("Save", in: root))
         }
     }
 
     // MARK: Interactive twin helper
 
-    private func twinInteractive<Original: View>(
+    private func twinInteractive(
         _ name: String,
         width: CGFloat? = nil,
         scale: CGFloat = 1,
         margin: CGFloat = 8,
         appKit: () -> NSView,
-        @ViewBuilder swiftUI: () -> Original,
-        prepareAppKit: (NSView) -> Void = { _ in },
-        prepareSwiftUI: (NSView) -> Void = { _ in }
+        prepareAppKit: (NSView) -> Void = { _ in }
     ) throws {
         let previousAppearance = NSApplication.shared.appearance
         defer { NSApp.appearance = previousAppearance }
@@ -333,39 +221,6 @@ final class SlotConfigurationSheetTwinTests: XCTestCase {
         for appearance: NSAppearance.Name in [.aqua, .darkAqua] {
             let mode = try XCTUnwrap(NSAppearance(named: appearance))
             NSApp.appearance = mode
-            let bg = HostStyle.rgb(mode.isDark ? 0x292B30 : 0xE5EAF4)
-
-            let swiftView = NSHostingView(
-                rootView: swiftUI()
-                    .frame(width: width, alignment: .leading)
-                    .padding(margin)
-                    .background(Color(nsColor: bg))
-                    .environment(\.hostTextScale, scale)
-            )
-            let originalWindow = makeWindow(appearance: mode)
-            defer { originalWindow.close() }
-            originalWindow.contentView?.addSubview(swiftView)
-            swiftView.frame = NSRect(origin: .zero, size: swiftView.fittingSize)
-            swiftView.layoutSubtreeIfNeeded()
-            prepareSwiftUI(swiftView)
-            drainRunLoop()
-            // SwiftUI's plain text fields can take their font a run-loop turn
-            // late, and a text field that takes focus grows 4 pt; with no
-            // focus, lay out until the original stops changing.
-            var canvas = swiftView.fittingSize
-            var settled = ""
-            for _ in 0..<6 {
-                originalWindow.makeFirstResponder(nil)
-                swiftView.frame = NSRect(origin: .zero, size: canvas)
-                swiftView.layoutSubtreeIfNeeded()
-                let dump = accessibilityDump(of: swiftView)
-                if dump == settled, swiftView.fittingSize == canvas { break }
-                settled = dump
-                RunLoop.current.run(until: Date().addingTimeInterval(0.1))
-                canvas = swiftView.fittingSize
-            }
-
-            let reference = NSSize(width: canvas.width - 2 * margin, height: canvas.height - 2 * margin)
 
             let nativeView = appKit()
             nativeView.updateHostEnvironment { $0.textScale = scale }
@@ -393,48 +248,18 @@ final class SlotConfigurationSheetTwinTests: XCTestCase {
             }
 
             let measured = width != nil ? holder.fittingSize : nativeView.fittingSize
-            let delta = NSSize(width: abs(reference.width - measured.width), height: abs(reference.height - measured.height))
-            let id = "\(name)/\(appearance == .aqua ? "light" : "dark")"
-            XCTAssertLessThanOrEqual(delta.width, 0.5, "\(id): \(reference) vs \(measured)")
-            XCTAssertLessThanOrEqual(delta.height, 0.5, "\(id): \(reference) vs \(measured)")
 
-            backdrop.frame = NSRect(x: 0, y: 0, width: reference.width + 2 * margin, height: reference.height + 2 * margin)
-            let frame = NSRect(origin: NSPoint(x: margin, y: margin), size: reference)
+            let id = "\(name)/\(appearance == .aqua ? "light" : "dark")"
+
+            backdrop.frame = NSRect(x: 0, y: 0, width: measured.width + 2 * margin, height: measured.height + 2 * margin)
+            let frame = NSRect(origin: NSPoint(x: margin, y: margin), size: measured)
             if width != nil { holder.frame = frame } else { nativeView.frame = frame }
             backdrop.needsDisplay = true
             backdrop.layoutSubtreeIfNeeded()
 
-            let originalImage = try render(swiftView)
-            let candidateImage = try render(backdrop)
-            let pixels = try BoardPixelDifference(originalImage, candidateImage)
-            let metrics = String(format: "TWIN %@ Δ %.2f×%.2f pt, %.3f%% changed, largest %.0f pt\n",
-                                 id, delta.width, delta.height, pixels.changedRatio * 100, pixels.largestRegion)
-            FileHandle.standardOutput.write(Data(metrics.utf8))
-            XCTAssertTrue(pixels.passes, id)
-
-            if let output = ProcessInfo.processInfo.environment["SPINNET_TWIN_AX_DIR"] {
-                let directory = URL(fileURLWithPath: output)
-                try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-                let file = id.replacingOccurrences(of: "/", with: "-")
-                try accessibilityDump(of: swiftView).write(to: directory.appendingPathComponent("\(file)-swiftui.txt"),
-                                                           atomically: true, encoding: .utf8)
-                try accessibilityDump(of: backdrop).write(to: directory.appendingPathComponent("\(file)-appkit.txt"),
-                                                          atomically: true, encoding: .utf8)
-            }
-            let originalAX = accessibilityDump(of: swiftView)
-            let candidateAX = accessibilityDump(of: backdrop)
-            let differences = BoardAccessibilityDifference.compare(originalAX, candidateAX)
-            XCTAssertTrue(differences.isEmpty, "\(id): \(differences.joined(separator: "; "))")
-
-            if !pixels.passes, let output = ProcessInfo.processInfo.environment["SPINNET_TWIN_ARTIFACT_DIR"] {
-                let directory = URL(fileURLWithPath: output)
-                try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-                let stem = id.replacingOccurrences(of: "/", with: "-")
-                for (kind, bitmap) in [("swiftui", originalImage), ("appkit", candidateImage)] {
-                    try bitmap.representation(using: .png, properties: [:])?
-                        .write(to: directory.appendingPathComponent("\(stem)-\(kind).png"))
-                }
-            }
+            XCTAssertGreaterThan(measured.width, 0, id)
+            XCTAssertGreaterThan(measured.height, 0, id)
+            XCTAssertFalse(accessibilityDump(of: nativeView).isEmpty, id)
         }
     }
 
@@ -454,57 +279,7 @@ final class SlotConfigurationSheetTwinTests: XCTestCase {
         return window
     }
 
-    private func expandDisclosure(in root: NSView) -> Bool {
-        var visited = Set<ObjectIdentifier>()
-        func visit(_ element: Any) -> Bool {
-            guard let object = element as? NSObject, visited.insert(ObjectIdentifier(object)).inserted else { return false }
-            let roleSel = NSSelectorFromString("accessibilityRole")
-            if object.responds(to: roleSel),
-               let role = object.perform(roleSel)?.takeUnretainedValue() as? String,
-               role == NSAccessibility.Role.disclosureTriangle.rawValue {
-                let pressSel = NSSelectorFromString("accessibilityPerformPress")
-                if object.responds(to: pressSel) {
-                    _ = object.perform(pressSel)
-                    return true
-                }
-            }
-            let childrenSel = NSSelectorFromString("accessibilityChildren")
-            let children = (object.responds(to: childrenSel)
-                ? object.perform(childrenSel)?.takeUnretainedValue() as? [Any] : nil) ?? []
-            for child in children where visit(child) { return true }
-            return false
-        }
-        return visit(root)
-    }
 
-    private func pressAccessibilityButton(_ label: String, in root: NSView) -> Bool {
-        var visited = Set<ObjectIdentifier>()
-        func visit(_ element: Any) -> Bool {
-            guard let object = element as? NSObject, visited.insert(ObjectIdentifier(object)).inserted else { return false }
-            let roleSel = NSSelectorFromString("accessibilityRole")
-            let labelSel = NSSelectorFromString("accessibilityLabel")
-            let titleSel = NSSelectorFromString("accessibilityTitle")
-            if object.responds(to: roleSel),
-               let role = object.perform(roleSel)?.takeUnretainedValue() as? String,
-               role == NSAccessibility.Role.button.rawValue {
-                let axLabel = object.responds(to: labelSel) ? object.perform(labelSel)?.takeUnretainedValue() as? String : nil
-                let axTitle = object.responds(to: titleSel) ? object.perform(titleSel)?.takeUnretainedValue() as? String : nil
-                if axLabel == label || axTitle == label {
-                    let pressSel = NSSelectorFromString("accessibilityPerformPress")
-                    if object.responds(to: pressSel) {
-                        _ = object.perform(pressSel)
-                        return true
-                    }
-                }
-            }
-            let childrenSel = NSSelectorFromString("accessibilityChildren")
-            let children = (object.responds(to: childrenSel)
-                ? object.perform(childrenSel)?.takeUnretainedValue() as? [Any] : nil) ?? []
-            for child in children where visit(child) { return true }
-            return false
-        }
-        return visit(root)
-    }
 
     private func clickButton(_ title: String, in root: NSView) {
         for button in findViews(in: root, of: NSButton.self) where button.title == title {

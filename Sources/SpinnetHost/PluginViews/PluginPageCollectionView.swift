@@ -1,17 +1,8 @@
 import AppKit
 import SpinnetCore
-import SwiftUI
 
-/// A page's List or Grid, drawn by AppKit: an `NSCollectionView` whose cells
-/// are reused as the user scrolls, so drawing a collection costs the cells on
-/// screen, not its items. The positions are the collection's `total`, so the
-/// scroll bar spans every item; a position whose item the Host does not hold
-/// is a placeholder. Selection, focus and keys are the page model's: the
-/// collection view draws them and hands it every click, key and menu choice.
-struct PageCollectionView: NSViewRepresentable {
-    let model: PluginPageModel
-    let collection: PluginPageCollection
-
+/// Measurements for a page’s List or Grid.
+enum PageCollectionMetrics {
     /// The panel's content width.
     static let contentWidth = PluginViewPanelWindow.width - 28
     static let headerHeight: CGFloat = 22
@@ -38,21 +29,8 @@ struct PageCollectionView: NSViewRepresentable {
         let headers = collection.sections.contains { $0.title != nil } ? headerHeight : 0
         return CGFloat(collection.rows) * rowHeight(of: collection) + headers
     }
-
-    func makeNSView(context: Context) -> PageCollectionScrollView {
-        let view = PageCollectionScrollView(model: model)
-        view.update(collection)
-        return view
-    }
-
-    func updateNSView(_ view: PageCollectionScrollView, context: Context) {
-        view.update(collection)
-    }
-
-    static func dismantleNSView(_ view: PageCollectionScrollView, coordinator: ()) {
-        view.detach()
-    }
 }
+
 
 /// Returning pages can first mount at the default width. A bounds-width
 /// change must discard cached item metrics as well as their positions.
@@ -89,7 +67,7 @@ final class PageCollectionScrollView: NSScrollView, PageCollectionDisplay {
     init(model: PluginPageModel) {
         self.model = model
         collectionView = PageNSCollectionView(frame: .zero)
-        super.init(frame: NSRect(x: 0, y: 0, width: PageCollectionView.contentWidth, height: 200))
+        super.init(frame: NSRect(x: 0, y: 0, width: PageCollectionMetrics.contentWidth, height: 200))
         hasVerticalScroller = true
         hasHorizontalScroller = false
         drawsBackground = false
@@ -153,7 +131,7 @@ final class PageCollectionScrollView: NSScrollView, PageCollectionDisplay {
     /// until the view is laid out.
     private var itemsWidth: CGFloat {
         let width = contentView.bounds.width
-        return width > 0 ? width : PageCollectionView.itemsWidth
+        return width > 0 ? width : PageCollectionMetrics.itemsWidth
     }
 
     /// Measures the collection for the page model, which fits an adaptive
@@ -199,7 +177,7 @@ final class PageCollectionScrollView: NSScrollView, PageCollectionDisplay {
     /// A Grid's square cell side for `columns` across `width`, or a List's
     /// row height.
     private static func rowHeight(of collection: PluginPageCollection, columns: Int, width: CGFloat) -> CGFloat {
-        guard collection.style == .grid else { return PageCollectionView.rowHeight(of: collection) }
+        guard collection.style == .grid else { return PageCollectionMetrics.rowHeight(of: collection) }
         return (width / CGFloat(columns)).rounded(.down)
     }
 
@@ -342,7 +320,7 @@ final class PageNSCollectionView: NSCollectionView, PluginPageFocusTarget, NSMen
     func pinnedHeaderHeight(at indexPath: IndexPath) -> CGFloat {
         let sections = sections
         guard sections.indices.contains(indexPath.section), sections[indexPath.section].title != nil else { return 0 }
-        return PageCollectionView.headerHeight
+        return PageCollectionMetrics.headerHeight
     }
 
     /// Draws the cells at `positions` again, if they are on screen.
@@ -581,7 +559,7 @@ final class PageCollectionSource: NSObject, NSCollectionViewDataSource, NSCollec
                         referenceSizeForHeaderInSection section: Int) -> NSSize {
         let sections = sections
         guard sections.indices.contains(section), sections[section].title != nil else { return .zero }
-        return NSSize(width: PageCollectionView.itemsWidth, height: PageCollectionView.headerHeight)
+        return NSSize(width: PageCollectionMetrics.itemsWidth, height: PageCollectionMetrics.headerHeight)
     }
 }
 
