@@ -1,4 +1,5 @@
 import AppKit
+import QuartzCore
 
 /// The Host System's foundations (#115, Host canvas "Foundations"): glass
 /// materials, type, shape, space and motion shared by every Host-owned
@@ -128,6 +129,7 @@ enum HostStyle {
     enum Settings {
         enum Radius {
             /// Sidebar selection, thumbnails.
+            static let iconWell: CGFloat = 7
             static let xs: CGFloat = 8
             /// Compact buttons, status pills, segmented thumbs, fields.
             static let sm: CGFloat = 10
@@ -164,9 +166,13 @@ enum HostStyle {
 
         /// The eight-step type scale, scaled by Text Size.
         enum Font {
+            static let footer = HostTextStyle(size: 11.5, weight: .medium)
             static let micro = HostTextStyle(size: 10, weight: .semibold)
             static let caption = HostTextStyle(size: 11, weight: .medium, monospacedDigit: true)
             static let bodySm = HostTextStyle(size: 12)
+            static let bodySmMedium = HostTextStyle(size: 12, weight: .medium)
+            static let bodySmStrong = HostTextStyle(size: 12, weight: .semibold)
+            static let footerLink = HostTextStyle(size: 11.5, weight: .medium)
             static let body = HostTextStyle(size: 13, weight: .medium)
             static let bodyStrong = HostTextStyle(size: 13, weight: .semibold)
             static let cta = HostTextStyle(size: 14, weight: .semibold)
@@ -175,6 +181,20 @@ enum HostStyle {
             static let titleSm = HostTextStyle(size: 20, weight: .semibold)
         }
 
+        enum Disclosure {
+            static let duration: TimeInterval = 0.24
+            static let controlPoints: [Float] = [0.22, 1, 0.36, 1]
+            static let timing = CAMediaTimingFunction(controlPoints: controlPoints[0], controlPoints[1],
+                                                     controlPoints[2], controlPoints[3])
+        }
+
+        static let badgeSize: CGFloat = 22
+        static let badgeTint: Double = 0.14
+        static let sectionHeadingGap: CGFloat = 6
+        static let footerHeight: CGFloat = 34
+        static let sidebarFootHeight: CGFloat = 52
+        static let sidebarBadgeRing = dynamic(light: 0xF8F8FA, dark: 0x292B30)
+
         /// The window's shape: a native sidebar beside the page, under a
         /// 52-point header that holds the window buttons and page title.
         /// Wide enough for Privacy & Permissions on one line at 13 pt.
@@ -182,8 +202,17 @@ enum HostStyle {
         static let headerHeight: CGFloat = 52
         /// The widest a page's column of cards grows.
         static let columnWidth: CGFloat = 560
+        /// The column beside the stage on the Menu and Appearance pages,
+        /// 20 from the window's right edge and 16 from the stage.
+        static let sideColumnWidth: CGFloat = 392
+        /// How far the stage sits in from the detail edges.
+        static let stageInset: CGFloat = 10
+        /// A Plugin card in the Library grid.
+        static let pluginCard = NSSize(width: 192, height: 96)
         /// The 0.5-point hairline inside and around single-layer cards.
         static let hairline: CGFloat = 0.5
+        static let navigationButtonWidth: CGFloat = 34
+        static let switchSize = NSSize(width: 52, height: 24)
 
         /// Segment tracks, search fields and chips at rest: Label at 5%.
         static let fill = dynamic(light: 0x000000, dark: 0xFFFFFF, lightAlpha: 0.05, darkAlpha: 0.05)

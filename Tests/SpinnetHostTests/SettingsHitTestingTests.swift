@@ -23,7 +23,9 @@ final class SettingsHitTestingTests: XCTestCase {
             func collect(_ view: NSView) {
                 // A disabled control rightly takes no clicks, nor does an
                 // overlay scroller while it is faded out.
-                if !view.isHiddenOrHasHiddenAncestor, (view as? NSControl)?.isEnabled ?? true, !(view is NSScroller),
+                // A Plugin card's ⋯ button takes clicks only once hovering shows it.
+                let hiddenMore = (view as? PluginLibraryMoreButton)?.content.alphaValue == 0
+                if !view.isHiddenOrHasHiddenAncestor, (view as? NSControl)?.isEnabled ?? true, !(view is NSScroller), !hiddenMore,
                    view is NSControl || view is RadialMenuView {
                     controls.append(view)
                 }

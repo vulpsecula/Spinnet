@@ -10,9 +10,9 @@ final class AppearanceSettingsPanelTwinTests: XCTestCase {
                 try withAppearanceModels { appearance, trigger in
                     appearance.textScale = scale
                     scenario.configure(appearance)
-                    try checkAppearance("appearance/\(scenario.rawValue)/scale=\(scale)", width: 340, scale: scale) {
+                    try checkAppearance("appearance/\(scenario.rawValue)/scale=\(scale)", width: 392, scale: scale) {
                         let panel = AppearanceSettingsPanelView(appearance: appearance, trigger: trigger)
-                        panel.heightAnchor.constraint(equalToConstant: 720).isActive = true
+                        panel.heightAnchor.constraint(equalToConstant: 738).isActive = true
                         return panel
                     }
                 }
@@ -25,7 +25,7 @@ final class AppearanceSettingsPanelTwinTests: XCTestCase {
             for value in ["Medium", "117"] {
                 try withAppearanceModels { appearance, _ in
                     appearance.menuSize = value
-                    try checkAppearance("menu-size/\(value)/scale=\(scale)", width: 308, scale: scale) {
+                    try checkAppearance("menu-size/\(value)/scale=\(scale)", width: 360, scale: scale) {
                         MenuSizeControlView(appearance: appearance)
                     }
                 }

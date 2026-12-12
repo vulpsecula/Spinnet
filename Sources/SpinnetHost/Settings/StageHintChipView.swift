@@ -35,7 +35,8 @@ final class StageHintChipView: HostView {
     override func layout() {
         super.layout()
         glass.frame = bounds
-        label.frame = bounds.insetBy(dx: 12, dy: 5)
+        let padding = HostStyle.Settings.Space.s3
+        label.frame = NSRect(x: padding, y: 5, width: max(0, bounds.width - 2 * padding), height: max(0, bounds.height - 10))
     }
 
     override func hitTest(_ point: NSPoint) -> NSView? { nil }

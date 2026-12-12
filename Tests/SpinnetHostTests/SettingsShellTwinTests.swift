@@ -40,7 +40,7 @@ final class SettingsShellTwinTests: XCTestCase {
                 let privacy = PrivacyPermissionsModel(grantStore: PluginCapabilityGrantStore(), manifests: { [] },
                     accessibilityPermissionCheck: { granted }, defaults: defaults, screenRecordingPermissionCheck: { false },
                     backgroundOperationsCheck: { .notEnabled })
-                try checkAppearance("status/\(name)/\(scale)", width: 204, scale: scale) {
+                try checkAppearance("status/\(name)/\(scale)", width: 200, scale: scale) {
                     SettingsTriggerStatusBarView(trigger: trigger, privacy: privacy, onToggle: {})
                 }
             }

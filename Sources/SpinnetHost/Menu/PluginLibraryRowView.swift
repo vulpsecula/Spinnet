@@ -1,7 +1,12 @@
 import AppKit
 import SpinnetCore
 
-final class PluginLibraryRowView: LibraryRowCardView, NSDraggingSource, NSGestureRecognizerDelegate, NSViewToolTipOwner {
+/// A Plugin card in the Library (DESIGN.md, Plugin card): 192 × 96 on the
+/// group-card fill, 12 in. The Plugin Icon at 28 with its state or Update
+/// button at the right; the name in 13 semibold; then the Slot locator,
+/// where the Plugin sits, and its version. The ⋯ button shows on hover and
+/// opens the card's menu; the card rings in the accent while it is open.
+final class PluginLibraryRowView: LibraryRowCardView, NSDraggingSource, NSGestureRecognizerDelegate, NSViewToolTipOwner, NSMenuDelegate {
     let preset: MenuItemPreset
     private let onFill: () -> Void
     private let onSettings: () -> Void
@@ -15,13 +20,23 @@ final class PluginLibraryRowView: LibraryRowCardView, NSDraggingSource, NSGestur
     private let detail: HostLabel
     private let versionLabel: HostLabel
     private let availableVersion: String?
+    private let installedVersion: String
     private let sourceHelp: String
     private var detailToolTip: NSView.ToolTipTag?
+    private let body: PluginCardBody
+    private let more: PluginLibraryMoreButton
+    var presentContextMenu: (NSMenu, NSPoint, NSView) -> Void = { menu, anchor, view in
+        menu.popUp(positioning: nil, at: anchor, in: view)
+    }
 
-    init(preset: MenuItemPreset, version: String, place: String, source: String, updates: PluginUpdatesModel?,
+    /// `place` names where the Plugin sits ("Slot 1", "Not on the Menu");
+    /// `slots` are its 1-based Slot numbers among `slotCount`.
+    init(preset: MenuItemPreset, version: String, place: String, slots: [Int] = [], slotCount: Int = 8,
+         source: String, updates: PluginUpdatesModel?,
          help: String, canFillSelectedSlot: Bool, draggable: Bool = true, onFill: @escaping () -> Void,
          onSettings: @escaping () -> Void, onRemove: @escaping () -> Void) {
         self.preset = preset
+        installedVersion = version
         self.updates = updates
         self.canFillSelectedSlot = canFillSelectedSlot
         canDrag = preset.isAvailable && draggable
@@ -29,79 +44,66 @@ final class PluginLibraryRowView: LibraryRowCardView, NSDraggingSource, NSGestur
         self.onSettings = onSettings
         self.onRemove = onRemove
         unavailableOpacity = preset.isAvailable ? 1 : 0.45
-        let icon = MenuItemIconImageView(icon: MenuItemIcon(preset: preset), side: 28, symbolPointSize: 22, tint: .controlAccentColor)
+        let icon = MenuItemIconImageView(icon: MenuItemIcon(preset: preset), side: 28, symbolPointSize: 17, tint: .controlAccentColor)
         self.icon = icon
         let status = updates?.status(for: preset.pluginID)
         let warning = (status == .failed || status == .refused) ? updates?.message(for: preset.pluginID) : nil
         let helpText = preset.localizedUnavailableReason ?? help
-        let name = HostLabel.library(preset.name, size: 13.5, weight: .semibold, lines: 1)
-        versionLabel = HostLabel.library(version, size: 12, weight: .medium, color: HostStyle.Chrome.tertiary, lines: 1)
-        var titleParts: [NSView] = [name, versionLabel]
-        if preset.isAvailable && preset.readiness != .readyToUse {
-            let label = HostLabel.library(localized("Setup"), size: 10.5, weight: .semibold,
-                                          color: HostStyle.dynamic(light: 0x9A4A00, dark: 0xFFB45C), lines: 1)
-            let setup = PluginLibraryCapsule([label], padding: 6, height: 17)
-            setup.fill = { (HostStyle.rgb(0xD96A00).withAlphaComponent(0.13), nil) }
-            setup.border = { .clear }
-            label.setAccessibilityHelp(helpText)
-            titleParts.append(setup)
-        }
+        let name = HostLabel(preset.name, style: HostStyle.Settings.Font.bodyStrong)
+        name.lineLimit = 1
+        versionLabel = HostLabel(version, style: HostStyle.Settings.Font.bodySm, color: HostStyle.Chrome.secondary)
+        versionLabel.lineLimit = 1
         availableVersion = status == .available ? updates?.availableVersion(for: preset.pluginID) : nil
-        let title = PluginLibraryLine(titleParts, spacing: 6)
-        title.centerRounding = .down
-        title.compressedChild = 0
-        detail = HostLabel.library(warning ?? place, size: 12, color: warning == nil ? HostStyle.Chrome.secondary : .systemOrange, lines: 1)
+        detail = HostLabel(place, style: HostStyle.Settings.Font.bodySm, color: HostStyle.Chrome.secondary)
+        detail.lineLimit = 1
         detail.truncationMode = .middle
         sourceHelp = warning ?? "\(place) · \(source)"
-        let text = PluginLibraryStack()
-        text.insets.right = 18
-        text.setViews([title, detail], spacing: 1)
 
-        let configureTitle = localized("Configure")
-        let configureCapsule = PluginLibraryCapsule([
-            PluginLibraryGlyphView(.gearSix, size: 14, color: HostStyle.Chrome.label),
-            HostLabel.library(configureTitle, size: 12, weight: .semibold, lines: 1)
-        ], padding: 11, height: 28)
-        configureCapsule.roundsScaledContentDown = true
-        configureCapsule.border = { HostStyle.Chrome.line(0.08) }
-        configureCapsule.shadowTint = { HostStyle.faded(HostStyle.Chrome.shadow, 0.08) }
-        let settings = PluginLibraryButton(title: localized("Plugin Settings: \(preset.name)"), content: configureCapsule, action: onSettings)
-        settings.highlightChanged = { [weak configureCapsule] pressed in
-            configureCapsule?.border = { HostStyle.Chrome.line(pressed ? 0.16 : 0.08) }
-            configureCapsule?.refreshLayerColors()
-        }
-        settings.toolTip = localized("Plugin Settings — Grant Access")
-        let remove = PluginLibraryToolButton(icon: .trash, label: localized("Remove Plugin: \(preset.name)"), size: 30, action: onRemove)
-        remove.toolTip = localized("Remove this Plugin from the Library")
-
-        let iconFrame = PluginLibraryFixedFrame(icon, width: 30, height: 30)
-        iconFrame.composesCentering = true
-        var children: [NSView] = [iconFrame, text]
+        var trailing: NSView?
         if status == .available, let updates {
-            let update = PanelPillButton(title: localized("Update"), prominent: true, height: 28) {
+            let update = PanelPillButton(title: localized("Update"), prominent: true, height: HostStyle.Settings.Control.sm) {
                 updates.reviewUpdate(for: preset.pluginID)
             }
             update.setAccessibilityLabel(localized("Update \(preset.name) to \(updates.availableVersion(for: preset.pluginID) ?? "")"))
-            children.append(update)
+            trailing = update
         } else if status == .checking {
-            children.append(PluginLibraryFixedFrame(PluginLibraryProgressIndicator(), width: 28, height: 28))
+            trailing = PluginLibraryFixedFrame(PluginLibraryProgressIndicator(), width: 28, height: 28)
+        } else if warning != nil {
+            trailing = SettingsStatusPill(text: localized("Update failed"), tone: .failed)
+        } else if !preset.isAvailable {
+            trailing = SettingsStatusPill(text: localized("Unavailable"), tone: .neutral)
+        } else if preset.readiness != .readyToUse || preset.needsPluginSettings {
+            trailing = SettingsStatusPill(text: localized("Needs setup"), tone: .attention)
         }
-        children.append(contentsOf: [settings, remove])
-        let line = PluginLibraryLine(children, spacing: 12, flexible: 1)
-        line.insets = NSEdgeInsets(top: 9, left: 12, bottom: 9, right: 10)
-        line.minimumHeight = 56
-        line.roundsScaledCenterDown = [remove]
-        super.init(content: line, label: preset.localizedAccessibilityLabel)
+        trailing?.setAccessibilityHelp(warning ?? helpText)
+        more = PluginLibraryMoreButton(icon: .dotsThree, label: localized("More Actions for \(preset.name)"),
+                                       size: HostStyle.Settings.Control.sm, tracksHover: false)
+        let well = PluginCardIconWell(icon)
+        body = PluginCardBody(icon: well, trailing: trailing, more: more, name: name,
+                              locator: PluginSlotLocatorView(slotCount: slotCount, litSlots: slots),
+                              place: detail, version: versionLabel)
+        super.init(content: PluginLibraryLine([body], spacing: 0, flexible: 0), label: preset.localizedAccessibilityLabel)
+        more.actionHandler = { [weak self] in self?.showMenu() }
         alphaValue = unavailableOpacity
         toolTip = helpText
-        for child in [name, versionLabel, detail, settings, remove] as [NSView] {
+        for child in [name, versionLabel, detail, more] as [NSView] {
             child.setAccessibilityHelp(helpText)
         }
         setAccessibilityHelp(nil)
-        setAccessibilityCustomActions([NSAccessibilityCustomAction(name: localized("Add \(preset.name) to selected Slot")) {
-            onFill()
-            return true
-        }])
+        setAccessibilityCustomActions([
+            NSAccessibilityCustomAction(name: localized("Add \(preset.name) to selected Slot")) {
+                onFill()
+                return true
+            },
+            NSAccessibilityCustomAction(name: localized("Plugin Settings: \(preset.name)")) {
+                onSettings()
+                return true
+            },
+            NSAccessibilityCustomAction(name: localized("Remove Plugin: \(preset.name)")) {
+                onRemove()
+                return true
+            }
+        ])
         if canDrag {
             let pan = NSPanGestureRecognizer(target: self, action: #selector(trackDrag(_:)))
             pan.delegate = self
@@ -114,17 +116,17 @@ final class PluginLibraryRowView: LibraryRowCardView, NSDraggingSource, NSGestur
     required init?(coder: NSCoder) { fatalError("Not supported") }
 
     override func hostEnvironmentDidChange() {
-        icon.symbolPointSize = 22 * hostEnvironment.textScale
+        icon.symbolPointSize = 17 * hostEnvironment.textScale
         updateVersionLabel()
         needsLayout = true
     }
 
     private func updateVersionLabel() {
         guard let availableVersion else { return }
-        let text = NSMutableAttributedString(string: versionLabel.text + " → ")
+        let text = NSMutableAttributedString(string: installedVersion + " → ")
         text.append(NSAttributedString(string: availableVersion, attributes: [
             .foregroundColor: NSColor.controlAccentColor,
-            .font: NSFont.systemFont(ofSize: 12 * hostEnvironment.textScale, weight: .semibold)
+            .font: HostStyle.Settings.Font.bodySmStrong.nsFont(scale: hostEnvironment.textScale)
         ]))
         versionLabel.attributedText = text
     }
@@ -140,7 +142,50 @@ final class PluginLibraryRowView: LibraryRowCardView, NSDraggingSource, NSGestur
         sourceHelp
     }
 
-    override func menu(for event: NSEvent) -> NSMenu? { contextMenu() }
+    override func menu(for event: NSEvent) -> NSMenu? {
+        let menu = contextMenu()
+        menu.delegate = self
+        return menu
+    }
+
+    func menuWillOpen(_ menu: NSMenu) { isMenuOpen = true }
+    func menuDidClose(_ menu: NSMenu) { isMenuOpen = false }
+
+    override func accessibilityPerformShowMenu() -> Bool {
+        showMenu()
+        return true
+    }
+
+    override func mouseEntered(with event: NSEvent) {
+        super.mouseEntered(with: event)
+        body.showsMore = true
+    }
+
+    override func mouseExited(with event: NSEvent) {
+        super.mouseExited(with: event)
+        if !isMenuOpen { body.showsMore = false }
+    }
+
+    private var isMenuOpen = false {
+        didSet {
+            ringed = isMenuOpen
+            body.showsMore = isMenuOpen || isHovering
+        }
+    }
+
+    private var isHovering: Bool {
+        guard let window else { return false }
+        return bounds.contains(convert(window.mouseLocationOutsideOfEventStream, from: nil))
+    }
+
+    /// Opens the card's menu under the ⋯ button.
+    func showMenu() {
+        isMenuOpen = true
+        defer { isMenuOpen = false }
+        layoutSubtreeIfNeeded()
+        let anchor = more.convert(NSPoint(x: 0, y: more.isFlipped ? more.bounds.maxY + 3 : -3), to: self)
+        presentContextMenu(contextMenu(), anchor, self)
+    }
 
     func contextMenu() -> NSMenu {
         let menu = NSMenu()

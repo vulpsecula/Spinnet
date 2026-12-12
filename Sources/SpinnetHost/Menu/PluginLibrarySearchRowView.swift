@@ -2,9 +2,11 @@ import AppKit
 
 final class PluginLibrarySearchRowView: PluginLibraryLayout, NSTextFieldDelegate {
     let field = PluginLibrarySearchField()
-    let options = PluginLibraryToolButton(icon: .faders, label: "", tracksHover: false)
-    private let search = PluginLibraryCapsule([], padding: 0, height: 32)
-    private let magnifier = PluginLibraryGlyphView(.magnifyingGlass, size: 15, color: HostStyle.Chrome.secondary)
+    let options = PluginLibraryToolButton(icon: .faders, label: "", size: HostStyle.Settings.Control.sm, tracksHover: false)
+    private let search = HostView()
+    private var repository: NSView?
+    private var sort: NSView?
+    private let magnifier = PluginLibraryGlyphView(.magnifyingGlass, size: 14, color: HostStyle.Chrome.secondary)
     private(set) var refresh: PluginLibraryToolButton?
     var onSearch: (String) -> Void = { _ in }
     private var pendingReset = false
@@ -26,7 +28,8 @@ final class PluginLibrarySearchRowView: PluginLibraryLayout, NSTextFieldDelegate
         field.delegate = self
         field.setAccessibilityElement(true)
         field.setAccessibilityRole(.textField)
-        search.shadowTint = { HostStyle.faded(HostStyle.Chrome.shadow, 0.08) }
+        search.layer?.cornerRadius = HostStyle.Settings.Radius.lg
+        search.layer?.backgroundColor = HostStyle.Settings.fill.cgColor
         for view in [search, magnifier, field, options] as [NSView] { addSubview(view) }
         update(tab: .library)
     }
@@ -81,31 +84,59 @@ final class PluginLibrarySearchRowView: PluginLibraryLayout, NSTextFieldDelegate
     }
 
     private func updatePlaceholder() {
-        let tint = HostStyle.dynamic(light: 0x000000, dark: 0xFFFFFF, lightAlpha: 0.75, darkAlpha: 0.80)
+        let tint = HostStyle.Chrome.tertiary
         field.placeholderAttributedString = NSAttributedString(
             string: placeholder, attributes: [.foregroundColor: tint, .font: field.font ?? NSFont.systemFont(ofSize: 13)])
     }
 
+    func setMarketplaceControls(repository: NSView?, sort: NSView?) {
+        guard self.repository !== repository || self.sort !== sort else { return }
+        self.repository?.removeFromSuperview()
+        self.sort?.removeFromSuperview()
+        self.repository = repository
+        self.sort = sort
+        if let repository { addSubview(repository) }
+        if let sort { addSubview(sort) }
+        needsLayout = true
+    }
+
+    override func updateLayerColors() {
+        search.layer?.backgroundColor = HostStyle.Settings.fill.cgColor
+    }
+
     override func measure(width: CGFloat) -> NSSize {
-        NSSize(width: width.isFinite ? width : 420, height: 32)
+        let control = HostStyle.Settings.Control.sm
+        return NSSize(width: width.isFinite ? width : HostStyle.Settings.sideColumnWidth,
+                      height: repository == nil ? control : 2 * control + HostStyle.Settings.Space.s3)
     }
 
     override func placeContent() {
-        let font = NSFont.systemFont(ofSize: 13 * hostEnvironment.textScale)
+        let font = HostStyle.Settings.Font.body.nsFont(scale: hostEnvironment.textScale)
         if field.font != font, (field.currentEditor() as? NSTextView)?.hasMarkedText() != true {
             field.font = font
             updatePlaceholder()
         }
-        let width = bounds.width - (refresh == nil ? 40 : 80)
-        search.frame = NSRect(x: 0, y: 0, width: width, height: 32)
-        place(magnifier, x: 12, y: 8.5, width: 15, height: 15)
-        // SwiftUI centres the text system's line height, which can be
-        // smaller than the cell's intrinsic height.
+        let control = HostStyle.Settings.Control.sm
+        let gap = HostStyle.Settings.Space.s2
+        let toolsWidth = (control + gap) * (refresh == nil ? 1 : 2)
+        let leadingWidth = bounds.width - toolsWidth
+        var searchWidth = leadingWidth
+        var y: CGFloat = 0
+        if let repository {
+            place(repository, x: 0, y: 0, width: leadingWidth, height: control)
+            y = control + HostStyle.Settings.Space.s3
+            let sortWidth = max(100, sort?.librarySize().width ?? 0)
+            searchWidth = bounds.width - sortWidth - gap
+            if let sort { place(sort, x: searchWidth + gap, y: y, width: sortWidth, height: control) }
+        }
+        place(search, x: 0, y: y, width: searchWidth, height: control)
+        place(magnifier, x: HostStyle.Settings.Space.s3, y: y + (control - 14) / 2, width: 14, height: 14)
         let height = textLayout.defaultLineHeight(for: field.font ?? font)
-        place(field, x: 35, y: (32 - height) / 2, width: width - 47, height: height)
-        refresh?.frame = NSRect(x: width + 8, y: 0, width: 32, height: 32)
-        options.frame = NSRect(x: bounds.width - 32, y: 0, width: 32, height: 32)
+        place(field, x: 33, y: y + (control - height) / 2, width: searchWidth - 45, height: height)
+        if let refresh { place(refresh, x: leadingWidth + gap, y: 0, width: control, height: control) }
+        place(options, x: bounds.width - control, y: 0, width: control, height: control)
     }
+
 }
 
 private final class PluginLibrarySearchCell: NSTextFieldCell {

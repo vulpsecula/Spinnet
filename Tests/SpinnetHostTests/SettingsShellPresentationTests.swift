@@ -85,7 +85,7 @@ final class SettingsShellPresentationTests: XCTestCase {
         try Sheet.installation.open(in: controller.model, source: "first")
         let first = try XCTUnwrap(attachedSheet(in: window))
         try Sheet.installation.open(in: controller.model, source: "second")
-        let second = try XCTUnwrap(attachedSheet(in: window))
+        let second = try XCTUnwrap(attachedSheet(in: window, replacing: first))
         XCTAssertFalse(first === second)
         XCTAssertNil(first.sheetParent)
         XCTAssertEqual(controller.model.menuEditor.pendingInstallation?.source.lastPathComponent, "second.spinnetplugin")
@@ -272,12 +272,13 @@ final class SettingsShellPresentationTests: XCTestCase {
         try XCTUnwrap(controller.model.editor.installedPlugins.menuItemPreset(PluginID("com.spinnet.fixture")))
     }
 
-    private func attachedSheet(in window: NSWindow, waiting: Bool = true) -> NSWindow? {
+    private func attachedSheet(in window: NSWindow, waiting: Bool = true, replacing previous: NSWindow? = nil) -> NSWindow? {
         // Offscreen AppKit windows have no window number. Their sheets
         // still have a parent and can receive the same dismissal events.
         // A dismissed alert's window keeps its parent until it is released.
         func sheet() -> NSWindow? {
-            window.attachedSheet ?? NSApp.windows.first { $0.sheetParent === window && $0.isVisible }
+            if let attached = window.attachedSheet, attached !== previous { return attached }
+            return NSApp.windows.first { $0 !== previous && $0.sheetParent === window && $0.isVisible }
         }
         settle(window)
         // The first sheet after the window opens can take a few more run-loop

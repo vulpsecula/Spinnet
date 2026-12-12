@@ -23,7 +23,7 @@ final class PluginUpdatesListView: PluginLibraryLayout {
         header.insets = NSEdgeInsets(top: 0, left: 4, bottom: 2, right: 4)
         super.init()
         stack.alignment = .fill
-        stack.setViews([header] + presets.map(row), spacing: 8)
+        stack.setViews([header, PluginLibraryCardGrid(presets.map(row))], spacing: 8)
         addSubview(stack)
     }
 

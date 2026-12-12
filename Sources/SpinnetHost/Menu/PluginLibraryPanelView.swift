@@ -26,20 +26,34 @@ final class PluginLibraryPanelView: PluginLibraryLayout {
     private(set) var tab: PluginLibraryPresentation.Tab
     private(set) var searchText = ""
     private var libraryFilter: LibraryFilter = .all
-    private var libraryList: PluginLibraryPresentation.LibraryList = .installed
+    private var showsUpdates = false
     private var marketplaceFilter: PluginLibraryPresentation.MarketplaceFilter = .all
     private var marketplaceSort: PluginLibraryPresentation.MarketplaceSort = .newest
-    private let tabs: PluginLibraryTabsView
+    private let tabs: CapsuleSegmentedControl
+    private let tabGroup = PluginLibraryLayout()
+    private let sectionSpacing: CGFloat = 14
     let searchRow = PluginLibrarySearchRowView()
     private var filters: PluginLibraryFiltersView?
-    private let discover: PluginLibraryDiscoverCardView
-    private var listTabs: PluginLibraryListTabsView?
+    private let discover: SettingsTextLinkButton
+    private var detail: MarketplaceDetailsView?
+    private var detailPlugin: PublishedPlugin?
+    private var detailSource: PluginUpdateSource?
+    private var showsDetails = false
+    private lazy var navigation = MarketplaceNavigationView(back: { [weak self] in self?.showMarketplaceList() },
+                                                            forward: { [weak self] in self?.showMarketplaceDetails() })
     private var marketplace: MarketplaceListView?
     private let libraryScroll = PluginLibraryScrollView()
-    private let marketplaceScroll = PluginLibraryScrollView()
     private let placement = HostLabel.library("", size: 11.5, color: HostStyle.Chrome.secondary)
     private let libraryRefresh: LibraryRefreshToolButton?
     private let marketplaceRefresh: MarketplaceRefreshToolButton?
+    private var repositoryPicker: PluginLibraryButton?
+    private var repositoryPickerSource: PluginUpdateSource?
+    private lazy var sortPicker = SettingsCapsulePopUpButton(label: localized("Sort by: Newest"),
+                                                             titles: [localized("Newest"), localized("Name")],
+                                                             selectedIndex: 0) { [weak self] index in
+        self?.marketplaceSort = index == 0 ? .newest : .name
+        self?.setNeedsModelUpdate()
+    }
     private let sheetAnchor = NSViewController()
     private var addsRepository = false
     private lazy var addPresenter = HostSheetPresenter(onUserDismiss: { [weak self] in self?.closeAddRepository() },
@@ -56,8 +70,10 @@ final class PluginLibraryPanelView: PluginLibraryLayout {
         marketplaceRefresh = inputs.repositories.map(MarketplaceRefreshToolButton.init)
         // Closures are installed after initialization so the controls never own the panel.
         let selection = PluginLibraryTabSelection()
-        tabs = PluginLibraryTabsView(tab: inputs.tab) { selection.onSelect?($0) }
-        discover = PluginLibraryDiscoverCardView { selection.onSelect?(.marketplace) }
+        tabs = CapsuleSegmentedControl(titles: [localized("Library"), localized("Marketplace")],
+                                       selectedIndex: inputs.tab == .library ? 0 : 1,
+                                       icons: [.books, .storefront]) { selection.onSelect?($0 == 0 ? .library : .marketplace) }
+        discover = SettingsTextLinkButton(title: localized("Discover More Plugins")) { selection.onSelect?(.marketplace) }
         super.init()
         selection.onSelect = { [weak self] in self?.select($0) }
         group(localized("Plugin Library"))
@@ -65,9 +81,13 @@ final class PluginLibraryPanelView: PluginLibraryLayout {
         anchor.setAccessibilityElement(false)
         sheetAnchor.view = anchor
         addSubview(anchor)
-        for view in [tabs, searchRow, discover, libraryScroll, placement] as [NSView] { addSubview(view) }
+        tabGroup.group(localized("Library or Marketplace"))
+        tabs.autoresizingMask = [.width, .height]
+        tabGroup.addSubview(tabs)
+        for view in [tabGroup, searchRow, libraryScroll, placement, navigation] as [NSView] { addSubview(view) }
+        discover.setAccessibilityLabel(localized("Discover More Plugins in the Marketplace"))
         placement.alignment = .center
-        libraryScroll.list.insets = NSEdgeInsets(top: 10, left: 0, bottom: 8, right: 0)
+        libraryScroll.list.insets.bottom = HostStyle.Settings.Space.s2
         searchRow.onSearch = { [weak self] text in
             guard let self, searchText != text else { return }
             searchText = text
@@ -106,7 +126,6 @@ final class PluginLibraryPanelView: PluginLibraryLayout {
     private func select(_ tab: PluginLibraryPresentation.Tab) {
         guard tab != self.tab else { return }
         updateTab(tab)
-        tabs.update(tab, animated: true)
         inputs.selectTab(tab)
         layoutSubtreeIfNeeded()
     }
@@ -117,14 +136,20 @@ final class PluginLibraryPanelView: PluginLibraryLayout {
         searchText = ""
         searchRow.reset()
         libraryScroll.contentView.scroll(to: .zero)
-        marketplaceScroll.contentView.scroll(to: .zero)
+        marketplace?.removeFromSuperview()
+        marketplace = nil
+        detail?.removeFromSuperview()
+        detail = nil
+        showsDetails = false
+        detailPlugin = nil
+        detailSource = nil
         didShowMarketplace = false
         setNeedsModelUpdate()
     }
 
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
         if event.modifierFlags.intersection([.command, .option, .control, .shift]) == .command,
-           event.charactersIgnoringModifiers == "k", searchRow.focus() { return true }
+           event.charactersIgnoringModifiers == "k", !showsDetails, searchRow.focus() { return true }
         return super.performKeyEquivalent(with: event)
     }
 
@@ -183,44 +208,131 @@ final class PluginLibraryPanelView: PluginLibraryLayout {
 
     override func applyModelState() {
         let library = tab == .library
-        tabs.update(tab)
+        tabs.selectedIndex = library ? 0 : 1
         searchRow.update(tab: tab)
         searchRow.setRefresh(library ? libraryRefresh : marketplaceRefresh)
         if let updates = inputs.pluginUpdates { libraryRefresh?.update(updates) }
         if let repositories = inputs.repositories { marketplaceRefresh?.update(repositories) }
+        if library {
+            searchRow.setMarketplaceControls(repository: nil, sort: nil)
+            updateLibrary()
+        } else if let repositories = inputs.repositories {
+            updateMarketplace(repositories)
+        }
         filters?.removeFromSuperview()
         let filters = makeFilters()
         self.filters = filters
-        addSubview(filters, positioned: .below, relativeTo: discover)
-        for view in [discover, libraryScroll, placement] { view.isHidden = !library }
-        listTabs?.isHidden = !library
-        if library {
-            marketplace?.removeFromSuperview()
-            marketplace = nil
-            updateLibrary()
-        } else if let repositories = inputs.repositories {
-            if window != nil && !didShowMarketplace {
-                didShowMarketplace = true
-                if !repositories.isPresented { repositories.open() }
-                else if repositories.listing == .idle { repositories.refresh() }
-            }
-            marketplace?.removeFromSuperview()
-            let view = MarketplaceListView(repositories: repositories, search: searchText, filter: marketplaceFilter,
-                                           sort: marketplaceSort, scroll: marketplaceScroll) { [weak self] in
-                self?.marketplaceSort = $0
-                self?.setNeedsModelUpdate()
-            }
-            marketplace = view
-            addSubview(view)
-        }
+        addSubview(filters)
+        searchRow.isHidden = showsDetails
+        filters.isHidden = showsDetails
+        libraryScroll.isHidden = !library
+        placement.isHidden = !library || inputs.placementMessage == nil
+        navigation.isHidden = library || detailPlugin == nil
+        navigation.update(showingDetails: showsDetails, canGoForward: !showsDetails && detailPlugin != nil)
         synchronizeSheets()
         needsLayout = true
     }
 
+    private func updateMarketplace(_ repositories: PluginRepositoryModel) {
+        if window != nil && !didShowMarketplace {
+            didShowMarketplace = true
+            if !repositories.isPresented { repositories.open() }
+            else if repositories.listing == .idle { repositories.refresh() }
+        }
+        let source = repositories.selectedSource
+        if detailSource != source {
+            showsDetails = false
+            detailPlugin = nil
+        } else if let selected = detailPlugin, case .loaded(let listing) = repositories.listing {
+            detailPlugin = listing.plugins.first { $0.id == selected.id }
+            if detailPlugin == nil { showsDetails = false }
+        }
+        detail?.removeFromSuperview()
+        detail = nil
+        marketplace?.isHidden = showsDetails
+        if showsDetails, let plugin = detailPlugin {
+            let view = MarketplaceDetailsView(plugin: plugin, repository: source, state: repositories.state(for: plugin),
+                                              isBusy: repositories.isInstalling, icon: installedIcon(plugin)) {
+                repositories.install(plugin)
+            }
+            detail = view
+            addSubview(view)
+            return
+        }
+        if repositoryPickerSource != source || repositoryPicker == nil {
+            let label = HostLabel(source.github, style: HostStyle.Settings.Font.body)
+            label.lineLimit = 1
+            let picker = PluginLibraryButton(title: localized("Repository: \(source.github)"),
+                                              content: makeRepositoryCapsule(label))
+            picker.menuItems = { [weak self] in
+                MarketplaceRepositoryItemsView.items(repositories: repositories) { self?.openAddRepository() }
+            }
+            repositoryPicker = picker
+            repositoryPickerSource = source
+        }
+        repositoryPicker?.isEnabled = !repositories.isInstalling
+        sortPicker.selectedIndex = marketplaceSort == .newest ? 0 : 1
+        sortPicker.setAccessibilityLabel(marketplaceSort == .newest ? localized("Sort by: Newest") : localized("Sort by: Name"))
+        searchRow.setMarketplaceControls(repository: repositoryPicker, sort: sortPicker)
+
+        let select: (PublishedPlugin) -> Void = { [weak self] in
+            guard let self else { return }
+            detailPlugin = $0
+            detailSource = source
+            showMarketplaceDetails()
+        }
+        if let marketplace {
+            marketplace.update(repositories: repositories, search: searchText, filter: marketplaceFilter,
+                               sort: marketplaceSort, icon: installedIcon, openDetails: select)
+        } else {
+            let view = MarketplaceListView(repositories: repositories, search: searchText, filter: marketplaceFilter,
+                                           sort: marketplaceSort, icon: installedIcon, openDetails: select)
+            marketplace = view
+            addSubview(view)
+        }
+    }
+
+    private func makeRepositoryCapsule(_ title: HostLabel) -> PluginLibraryLayout {
+        let icon = PluginLibraryGlyphView(.githubLogo, size: 14, color: HostStyle.Chrome.secondary)
+        let caret = PluginLibraryGlyphView(.caretUpDown, size: 12, color: HostStyle.Chrome.secondary)
+        let capsule = PluginLibraryCapsule([icon, title, caret], spacing: HostStyle.Settings.Space.s2,
+                                           padding: HostStyle.Settings.Space.s3, height: HostStyle.Settings.Control.sm,
+                                           width: HostStyle.Settings.sideColumnWidth - 2 * (HostStyle.Settings.Control.sm + HostStyle.Settings.Space.s2))
+        // Give the name the available width and keep the caret at the trailing edge.
+        capsule.parts.fillsChild = 1
+        capsule.stretchesContent = true
+        return capsule
+    }
+
+    private func installedIcon(_ plugin: PublishedPlugin) -> MenuItemIcon? {
+        let installed = inputs.editor.installedPlugins
+        guard let manifest = installed.manifest(plugin.id) else { return nil }
+        return MenuItemIcon(declaration: manifest.icon, packageRoot: installed.packageRoot(plugin.id))
+    }
+
+    private func showMarketplaceList() {
+        showsDetails = false
+        applyModelState()
+        layoutSubtreeIfNeeded()
+        window?.makeFirstResponder(navigation.forward)
+    }
+
+    private func showMarketplaceDetails() {
+        guard detailPlugin != nil else { return }
+        showsDetails = true
+        applyModelState()
+        layoutSubtreeIfNeeded()
+        window?.makeFirstResponder(navigation.back)
+    }
+
     private func makeFilters() -> PluginLibraryFiltersView {
         if tab == .marketplace {
+            let matching = inputs.repositories.map { MarketplaceListView.matchingPlugins(in: $0, search: searchText) } ?? []
             let chips = PluginLibraryPresentation.MarketplaceFilter.allCases.map { filter in
-                PluginLibraryFilterChipView(title: filter.title, icon: filter.icon, isSelected: filter == marketplaceFilter) { [weak self] in
+                let count = inputs.repositories.map { repositories in
+                    matching.filter { MarketplaceListView.includes($0, filter: filter, in: repositories) }.count
+                } ?? 0
+                return PluginLibraryFilterChipView(title: filter.title, count: count, isSelected: filter == marketplaceFilter) { [weak self] in
                     self?.marketplaceFilter = filter
                     self?.setNeedsModelUpdate()
                 }
@@ -228,97 +340,129 @@ final class PluginLibraryPanelView: PluginLibraryLayout {
             return PluginLibraryFiltersView(label: localized("Filter Marketplace"), chips: chips)
         }
         let active = inputs.libraryFilters.contains(libraryFilter) ? libraryFilter : .all
-        let more = Array(inputs.libraryFilters.dropFirst(5))
-        let chips = inputs.libraryFilters.prefix(5).map { filter in
-            PluginLibraryFilterChipView(title: filter.title, icon: PluginLibraryPresentation.icon(for: filter), isSelected: filter == active) { [weak self] in
-                self?.libraryFilter = filter
-                self?.setNeedsModelUpdate()
+        let tags = inputs.libraryFilters.filter { $0 != .all }
+        let more = Array(tags.dropFirst(2))
+        let chips = ([LibraryFilter.all] + tags.prefix(2)).map { filter in
+            PluginLibraryFilterChipView(title: filter.title, isSelected: !showsUpdates && filter == active) { [weak self] in
+                self?.selectLibraryFilter(filter)
             }
+        }
+        let updates = PluginLibraryFilterChipView(title: localized("Updates"), count: inputs.pluginUpdates?.availableUpdateCount ?? 0,
+                                                  isSelected: showsUpdates) { [weak self] in
+            self?.showsUpdates = true
+            self?.setNeedsModelUpdate()
         }
         var button: PluginLibraryButton?
         if !more.isEmpty {
-            let selected = more.contains(active)
-            let capsule = PluginLibraryCapsule([PluginLibraryGlyphView(.dotsThree, size: 15, color: selected ? .white : HostStyle.Chrome.body)],
-                                               padding: 0, height: 28, width: 34)
-            if selected { capsule.fill = { let c = HostStyle.accentGradient; return (c.top, c.bottom) } }
+            let selected = !showsUpdates && more.contains(active)
+            let side = HostStyle.Settings.Control.sm
+            let capsule = PluginLibraryCapsule([PluginLibraryGlyphView(.dotsThree, size: 14,
+                                                                        color: selected ? .controlAccentColor : HostStyle.Chrome.label)],
+                                               padding: 0, height: side, width: side)
+            capsule.fill = { (selected ? NSColor.controlAccentColor.withAlphaComponent(0.12) : HostStyle.Settings.fill, nil) }
+            capsule.border = { .clear }
             let menu = PluginLibraryButton(title: localized("More Plugin Tags"), content: capsule)
+            menu.selected = selected
             menu.menuItems = { [weak self] in
                 more.map { filter in
-                    HostMenuItem(filter.title) {
-                        self?.libraryFilter = filter
-                        self?.setNeedsModelUpdate()
-                    }
+                    let item = HostMenuItem(filter.title) { self?.selectLibraryFilter(filter) }
+                    item.state = selected && filter == active ? .on : .off
+                    return item
                 }
             }
             button = menu
         }
-        return PluginLibraryFiltersView(label: localized("Filter Library by Plugin Tag"), chips: chips, more: button)
+        return PluginLibraryFiltersView(label: localized("Filter Library by Plugin Tag"),
+                                        chips: [chips[0], updates] + chips.dropFirst(), more: button)
+    }
+
+    private func selectLibraryFilter(_ filter: LibraryFilter) {
+        showsUpdates = false
+        libraryFilter = filter
+        setNeedsModelUpdate()
     }
 
     private func updateLibrary() {
-        let filter = inputs.libraryFilters.contains(libraryFilter) ? libraryFilter : .all
+        let filter = !showsUpdates && inputs.libraryFilters.contains(libraryFilter) ? libraryFilter : .all
         let presets = inputs.libraryPresetsForQuery(searchText, filter)
-        let refused = inputs.refusedPluginsForQuery(searchText)
-        listTabs?.removeFromSuperview()
-        let tabs = PluginLibraryListTabsView(installed: presets.count, updates: inputs.pluginUpdates?.availableUpdateCount,
-                                             selected: libraryList) { [weak self] in
-            guard let self, libraryList != $0 else { return }
-            libraryList = $0
-            setNeedsModelUpdate()
-            HostMotion.settle.animate { self.layoutSubtreeIfNeeded() }
-        }
-        listTabs = tabs
-        addSubview(tabs, positioned: .below, relativeTo: libraryScroll)
-        placement.text = inputs.placementMessage ?? localized("Drag a Plugin onto the Menu.")
-        var rows: [NSView] = []
-        switch libraryList {
-        case .installed:
-            if presets.isEmpty && refused.isEmpty {
-                rows.append(PluginLibraryEmptyStateView(
-                    title: searchText.isEmpty ? localized("No Plugins Installed") : localized("No Presets Found"),
-                    detail: searchText.isEmpty ? localized("Browse the Marketplace or install a Plugin from a file.")
-                        : localized("Try a different search.")))
+        placement.text = inputs.placementMessage ?? ""
+        let slots = inputs.editor.configuration.menu.slots(for: inputs.app)
+        let actions = Dictionary(inputs.editor.configuration.actions.map { ($0.id, $0.pluginID) }, uniquingKeysWith: { first, _ in first })
+        var locations: [PluginID: [Int]] = [:]
+        for (index, slot) in slots.enumerated() {
+            if let action = slot.item?.primaryActionID, let plugin = actions[action] {
+                locations[plugin, default: []].append(index + 1)
             }
-            rows += presets.map { makeRow($0, draggable: true) }
+        }
+        func card(_ preset: MenuItemPreset, draggable: Bool) -> PluginLibraryRowView {
+            makeRow(preset, slotNumbers: locations[preset.pluginID] ?? [], slotCount: slots.count, draggable: draggable)
+        }
+        var views: [NSView] = []
+        if showsUpdates, let updates = inputs.pluginUpdates {
+            let available = presets.filter { updates.status(for: $0.pluginID) == .available }
+            views.append(PluginUpdatesListView(updates: updates, presets: available) { card($0, draggable: false) })
+        } else if showsUpdates {
+            views.append(PluginLibraryEmptyStateView(title: localized("All Plugins are up to date"), detail: ""))
+        } else {
+            let refused = inputs.refusedPluginsForQuery(searchText)
+            if presets.isEmpty && refused.isEmpty {
+                let isEmpty = searchText.isEmpty && filter == .all
+                let actions: [NSView] = isEmpty ? [
+                    PanelPillButton(title: localized("Install Plugin from File…"), prominent: false, action: inputs.onInstallPlugin),
+                    PanelPillButton(title: localized("Browse Marketplace"), prominent: true) { [weak self] in self?.select(.marketplace) }
+                ] : []
+                views.append(PluginLibraryEmptyStateView(
+                    title: isEmpty ? localized("No Plugins Installed") : localized("No Presets Found"),
+                    detail: isEmpty ? localized("Browse the Marketplace or install a Plugin from a file.")
+                        : localized("Try a different search."), actions: actions))
+            }
+            let onMenu = presets.filter { locations[$0.pluginID] != nil }.sorted {
+                (locations[$0.pluginID]?.first ?? 0) < (locations[$1.pluginID]?.first ?? 0)
+            }
+            let offMenu = presets.filter { locations[$0.pluginID] == nil }
+            for (title, members) in [(localized("On the Menu"), onMenu), (localized("Not on the Menu"), offMenu)] where !members.isEmpty {
+                views.append(PluginLibrarySectionView(title: title, count: members.count,
+                                                      content: PluginLibraryCardGrid(members.map { card($0, draggable: true) })))
+            }
             if !refused.isEmpty {
-                let label = HostLabel.panelSectionLabel(localized("Refused · \(refused.count)"), color: HostStyle.Chrome.refused)
-                let inset = PluginLibraryStack()
-                inset.insets = NSEdgeInsets(top: 6, left: 4, bottom: 0, right: 4)
-                inset.setViews([label], spacing: 0)
-                rows.append(inset)
-                rows += refused.map { plugin in
+                let stack = PluginLibraryStack()
+                stack.alignment = .fill
+                stack.setViews(refused.map { plugin in
                     RefusedPluginRowView(plugin: plugin, source: inputs.pluginSource(plugin.id).localizedTitle,
                                          updates: inputs.pluginUpdates) { [weak self] in
                         self?.inputs.onRemoveRefusedPlugin(plugin)
                     }
-                }
-            }
-        case .updates:
-            if let updates = inputs.pluginUpdates {
-                let available = presets.filter { updates.status(for: $0.pluginID) == .available }
-                rows.append(PluginUpdatesListView(updates: updates, presets: available) { makeRow($0, draggable: false) })
+                }, spacing: HostStyle.Settings.Space.s2)
+                views.append(PluginLibrarySectionView(title: localized("Refused"), count: refused.count,
+                                                      color: HostStyle.Chrome.refused, content: stack))
             }
         }
-        libraryScroll.list.setViews(rows, spacing: 8)
+        let footer = PluginLibraryStack()
+        footer.insets.left = HostStyle.Settings.Space.s1
+        footer.setViews([discover], spacing: 0)
+        var items = views.map { PluginLibraryStack.Item($0, after: sectionSpacing) }
+        if let last = items.popLast() { items.append(.init(last.view, after: HostStyle.Settings.Space.s4)) }
+        items.append(.init(footer))
+        libraryScroll.list.items = items
     }
 
-    private func makeRow(_ preset: MenuItemPreset, draggable: Bool) -> PluginLibraryRowView {
-        let configuration = inputs.editor.configuration
-        let slots = configuration.menu.slots(for: inputs.app)
+    private func makeRow(_ preset: MenuItemPreset, slotNumbers: [Int], slotCount: Int, draggable: Bool) -> PluginLibraryRowView {
+        let slots = inputs.editor.configuration.menu.slots(for: inputs.app)
         let occupied = slots.indices.contains(inputs.selectedMenuIndex) && slots[inputs.selectedMenuIndex].item != nil
-        let numbers = slots.enumerated().compactMap { index, slot -> Int? in
-            guard let item = slot.item,
-                  configuration.actions.first(where: { $0.id == item.primaryActionID })?.pluginID == preset.pluginID else { return nil }
-            return index + 1
-        }
         let help: String
         if !preset.isAvailable { help = localized("This Preset is unavailable") }
         else if preset.readiness != .readyToUse { help = localized("This Preset requires setup before it can be added") }
         else if occupied { help = localized("Drag this Preset to an empty Slot to add it") }
         else { help = localized("Add to selected empty Slot or drag it to a Slot") }
-        let place = numbers.isEmpty ? localized("Not in Menu") : localized("In Slot \(numbers.map(String.init).joined(separator: ", "))")
+        let location: String
+        switch slotNumbers.count {
+        case 0: location = localized("Not on the Menu")
+        case 1: location = localized("Slot \(slotNumbers[0])")
+        default: location = localized("Slots \(slotNumbers.map(String.init).joined(separator: ", "))")
+        }
         return PluginLibraryRowView(preset: preset, version: inputs.editor.installedPlugins.manifest(preset.pluginID)?.version.description ?? "",
-                                    place: place, source: inputs.pluginSource(preset.pluginID).localizedTitle, updates: inputs.pluginUpdates,
+                                    place: location, slots: slotNumbers, slotCount: slotCount,
+                                    source: inputs.pluginSource(preset.pluginID).localizedTitle, updates: inputs.pluginUpdates,
                                     help: help, canFillSelectedSlot: !occupied && preset.isAvailable, draggable: draggable,
                                     onFill: { [weak self] in
             guard let self, preset.isAvailable else { return }
@@ -330,26 +474,36 @@ final class PluginLibraryPanelView: PluginLibraryLayout {
         })
     }
 
-    override var intrinsicContentSize: NSSize { NSSize(width: PluginLibraryPresentation.width, height: NSView.noIntrinsicMetric) }
-
     override func placeContent() {
-        let width = max(1, bounds.width - 32)
-        place(tabs, x: 16, y: 16, width: width, height: 34)
-        place(searchRow, x: 16, y: 62, width: width, height: 32)
-        if let filters { place(filters, x: 16, y: 104, width: filters.measure(width: width).width, height: 28) }
+        let width = bounds.width
+        let height = HostStyle.Settings.Control.sm
+        let gap = HostStyle.Settings.Space.s3
+        let headerEnd = height + gap
+        place(tabGroup, x: 0, y: 0, width: width, height: height)
+        tabs.frame = tabGroup.bounds
+        if showsDetails, let detail {
+            place(navigation, x: 0, y: headerEnd, width: width, height: height)
+            let top = headerEnd + height + HostStyle.Settings.Space.s4
+            place(detail, x: 0, y: top, width: width, height: bounds.height - top)
+            return
+        }
+
+        let searchHeight = searchRow.measure(width: width).height
+        place(searchRow, x: 0, y: headerEnd, width: width, height: searchHeight)
+        let chipTop = headerEnd + searchHeight + gap
+        let chipHeight = filters?.measure(width: width).height ?? 0
+        if let filters { place(filters, x: 0, y: chipTop, width: width, height: chipHeight) }
+        let top = chipTop + chipHeight + sectionSpacing
         if tab == .marketplace, let marketplace {
-            place(marketplace, x: 16, y: 132, width: width, height: max(0, bounds.height - 132))
-        } else if let listTabs, tab == .library {
-            let card = discover.measure(width: width)
-            place(discover, x: 16, y: 146, width: width, height: card.height)
-            let top = 146 + card.height + 14
-            let tabsHeight = listTabs.measure(width: width).height
-            place(listTabs, x: 16, y: top, width: width, height: tabsHeight)
-            let footer = placement.librarySize(width: width - 16)
-            let end = max(top + tabsHeight, bounds.height - footer.height - 20)
-            place(libraryScroll, x: 16, y: top + tabsHeight, width: width, height: end - top - tabsHeight)
+            let end = bounds.height - (navigation.isHidden ? 0 : height + gap)
+            place(marketplace, x: 0, y: top, width: width, height: end - top)
+            place(navigation, x: 0, y: end + gap, width: width, height: height)
+        } else {
+            let footer = placement.isHidden ? 0 : placement.librarySize(width: width).height
+            let end = bounds.height - (placement.isHidden ? 0 : footer + gap)
+            place(libraryScroll, x: 0, y: top, width: width, height: end - top)
             libraryScroll.layoutList()
-            place(placement, x: 16 + (width - footer.width) / 2, y: end + 6, width: footer.width, height: footer.height)
+            place(placement, x: 0, y: end + gap, width: width, height: footer)
         }
     }
 }

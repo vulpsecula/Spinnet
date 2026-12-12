@@ -111,6 +111,7 @@ final class SettingsRootViewController: HostViewController {
             panelMotion = nil
             view.subviews.forEach { $0.removeFromSuperview() }
             panelLayer = nil
+            (pageView as? SettingsEditorModeView)?.column.removeFromSuperview()
             pageView?.removeFromSuperview()
             pageView = nil
             displayedPage = nil
@@ -127,10 +128,12 @@ final class SettingsRootViewController: HostViewController {
         let page = model.page
         if page != previousPage {
             if previousPage?.showsEditorMode != true || !page.showsEditorMode {
+                (pageView as? SettingsEditorModeView)?.column.removeFromSuperview()
                 pageView?.removeFromSuperview()
                 let content = makePage(for: page)
                 pageView = content
                 stage.addSubview(content)
+                if let editor = content as? SettingsEditorModeView { detail.addSubview(editor.column) }
                 navigation.buttons.last?.nextKeyView = content
                 content.nextKeyView = navigation.buttons.first
             }
@@ -207,9 +210,15 @@ final class SettingsRootViewController: HostViewController {
         // Menu and Appearance stage inset like the floating sidebar.
         let header = HostStyle.Settings.headerHeight
         let bounds = detail.bounds
-        if displayedPage?.showsEditorMode == true {
-            let inset = HostStyle.Settings.Space.s2_5
-            stage.frame = NSRect(x: inset, y: header, width: max(0, bounds.width - 2 * inset),
+        if let editor = pageView as? SettingsEditorModeView {
+            let inset = HostStyle.Settings.stageInset
+            let columnWidth = HostStyle.Settings.sideColumnWidth
+            let columnX = bounds.width - HostStyle.Settings.Space.s5 - columnWidth
+            let columnTop = displayedPage == .menu ? (header - HostStyle.Settings.Control.sm) / 2 : header
+            editor.column.frame = NSRect(x: columnX, y: columnTop, width: columnWidth,
+                                         height: max(0, bounds.height - columnTop - inset))
+            stage.frame = NSRect(x: inset, y: header,
+                                 width: max(0, columnX - HostStyle.Settings.Space.s4 - inset),
                                  height: max(0, bounds.height - header - inset))
         } else {
             stage.frame = NSRect(x: 0, y: header, width: bounds.width, height: max(0, bounds.height - header))

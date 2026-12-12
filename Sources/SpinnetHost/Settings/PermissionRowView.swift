@@ -3,15 +3,13 @@ import SpinnetCore
 
 struct PermissionTile {
     let icon: PhosphorIcon
-    let top: UInt32
-    let bottom: UInt32
 }
 
 extension PermissionTile {
     init(permission: PluginSystemPermission) {
         switch permission {
-        case .accessibility: self.init(icon: .handPalm, top: 0x5AA3FF, bottom: 0x1A62E0)
-        case .screenRecording: self.init(icon: .scan, top: 0xFF8F8F, bottom: 0xE5484D)
+        case .accessibility: self.init(icon: .handPalm)
+        case .screenRecording: self.init(icon: .scan)
         }
     }
 
@@ -20,24 +18,22 @@ extension PermissionTile {
 class PermissionRowView: PrivacyLayoutView {
     private let tile: PermissionTileView
     private let titleLabel: HostLabel
-    private let detail: HostLabel
     private let statusPill = PermissionStatusView()
     private let actionButton: PanelPillButton
     private let noteLabel = HostLabel(style: HostTextStyle(size: 11.5), color: .systemOrange)
     private let errorLabel = HostLabel(style: HostTextStyle(size: 11.5), color: .systemRed)
     private let restartButton = PermissionRestartLinkView()
 
-    init(tile: PermissionTile, title: String, detail: String, accessibilityName: String? = nil,
+    init(tile: PermissionTile, title: String, accessibilityName: String? = nil,
          action: @escaping () -> Void) {
         self.tile = PermissionTileView(tile)
-        titleLabel = HostLabel(title, style: HostTextStyle(size: 13, weight: .semibold), color: HostStyle.Chrome.label)
-        self.detail = HostLabel(detail, style: HostTextStyle(size: 12), color: HostStyle.Chrome.secondary)
+        titleLabel = HostLabel(title, style: HostStyle.Settings.Font.body, color: HostStyle.Chrome.label)
         actionButton = PanelPillButton(title: "", prominent: false, action: action)
         super.init()
         spokenRole = .group
         setAccessibilityLabel(accessibilityName ?? title)
         errorLabel.isSelectable = true
-        for view in [self.tile, titleLabel, statusPill, actionButton, self.detail, noteLabel, errorLabel, restartButton] {
+        for view in [self.tile, titleLabel, statusPill, actionButton, noteLabel, errorLabel, restartButton] {
             addSubview(view)
         }
     }
@@ -63,43 +59,33 @@ class PermissionRowView: PrivacyLayoutView {
         invalidatePrivacyLayout()
     }
 
-    override func accessibilityFrame() -> NSRect {
-        let content = bounds.insetBy(dx: 0, dy: 14)
-        return window.map { $0.convertToScreen(convert(content, to: nil)) } ?? .zero
-    }
-
-    // The row's wrapped permission text follows the half-point divider.
-    override var alignsLabelsToPixels: Bool { false }
-
     override func arrange(width: CGFloat, placing: Bool) -> CGFloat {
-        let top: CGFloat = 14
-        let leading: CGFloat = 42
-        let available = max(1, width - leading)
+        let inset = HostStyle.Settings.Space.s4
+        let gap = HostStyle.Settings.Space.s2
+        let badge = HostStyle.Settings.badgeSize
+        let leading = inset + badge + HostStyle.Settings.Space.s3
         let action = actionButton.intrinsicContentSize
-        let textWidth = max(1, available - action.width - 32)
-        let naturalTitle = titleLabel.intrinsicContentSize
-        // Give the title and pill an equal share when both are long. A
-        // shorter title leaves the balance to the pill's one-line text.
-        let pill = statusPill.size(forWidth: max(textWidth / 2, textWidth - naturalTitle.width))
+        let available = max(1, width - leading - inset)
+        let textWidth = max(1, available - action.width - 2 * gap)
+        let pill = statusPill.size(forWidth: max(textWidth / 2, textWidth - titleLabel.intrinsicContentSize.width))
         let title = titleLabel.size(forWidth: max(1, textWidth - pill.width))
-        let headerHeight = max(30, title.height)
-        place(tile, y: top, width: 30, height: 30, placing: placing)
-        place(titleLabel, x: leading, y: top + (headerHeight - title.height) / 2,
+        let height = max(HostStyle.Settings.Control.lg, title.height + 2 * gap, action.height)
+        place(tile, x: inset, y: (height - badge) / 2, width: badge, height: badge, placing: placing)
+        place(titleLabel, x: leading, y: (height - title.height) / 2,
               width: title.width, height: title.height, placing: placing)
-        place(statusPill, x: leading + title.width + 8, y: top + (headerHeight - pill.height) / 2,
+        place(statusPill, x: width - inset - action.width - gap - pill.width, y: (height - pill.height) / 2,
               width: pill.width, height: pill.height, placing: placing)
-        place(actionButton, x: width - action.width, y: top + (headerHeight - action.height) / 2,
+        place(actionButton, x: width - inset - action.width, y: (height - action.height) / 2,
               width: action.width, height: action.height, placing: placing)
 
-        var y = top + headerHeight
-        for view in [detail, noteLabel, errorLabel, restartButton] where !view.isHidden {
-            y += 4
+        var y = height
+        for view in [noteLabel, errorLabel, restartButton] where !view.isHidden {
             let height = contentHeight(of: view, width: available)
             let width = view === restartButton ? view.intrinsicContentSize.width : available
             place(view, x: leading, y: y, width: width, height: height, placing: placing)
-            y += height
+            y += height + gap
         }
-        return y + 14
+        return y
     }
 }
 
@@ -178,26 +164,23 @@ private final class PermissionRestartLinkView: HostView {
 
 private final class PermissionTileView: HostView {
     private let icon: HostIconView
-    private let gradient = CAGradientLayer()
-
     init(_ tile: PermissionTile) {
-        icon = HostIconView(tile.icon, size: 17, color: .white)
+        icon = HostIconView(tile.icon, size: 12, color: HostStyle.accent)
         super.init()
         setAccessibilityElement(false)
+        layer?.cornerRadius = HostStyle.Settings.badgeSize / 2
         addSubview(icon)
-        gradient.colors = [HostStyle.rgb(tile.top).cgColor, HostStyle.rgb(tile.bottom).cgColor]
-        gradient.startPoint = CGPoint(x: 0.33, y: 0)
-        gradient.endPoint = CGPoint(x: 0.67, y: 1)
-        gradient.cornerRadius = 8
-        gradient.cornerCurve = .continuous
-        layer?.addSublayer(gradient)
+        refreshLayerColors()
+    }
+
+    override func updateLayerColors() {
+        layer?.backgroundColor = HostStyle.faded(HostStyle.accent, HostStyle.Settings.badgeTint).cgColor
     }
 
     required init?(coder: NSCoder) { fatalError("Not supported") }
 
     override func layout() {
         super.layout()
-        withoutLayerActions { gradient.frame = bounds }
         let side = icon.size
         icon.frame = NSRect(x: pixelRounded(bounds.midX - side / 2), y: pixelRounded(bounds.midY - side / 2),
                             width: side, height: side)

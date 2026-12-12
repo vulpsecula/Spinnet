@@ -1,18 +1,21 @@
 import AppKit
 
 final class PluginLibraryFilterChipView: PluginLibraryButton {
-    init(title: String, icon: PhosphorIcon?, isSelected: Bool, action: @escaping () -> Void) {
-        let color = isSelected ? NSColor.white : HostStyle.Chrome.body
-        var parts: [NSView] = []
-        if let icon { parts.append(PluginLibraryGlyphView(icon, size: 14, color: color)) }
-        parts.append(HostLabel.library(title, size: 12.5, weight: .semibold, color: color, lines: 1))
-        let capsule = PluginLibraryCapsule(parts, padding: 12, height: 28)
-        if isSelected {
-            capsule.fill = { let colors = HostStyle.accentGradient; return (colors.top, colors.bottom) }
-            capsule.border = { .clear }
-            capsule.shadowTint = { HostStyle.faded(HostStyle.accentShadow, 0.30) }
+    init(title: String, count: Int? = nil, isSelected: Bool, action: @escaping () -> Void) {
+        let color: NSColor = isSelected ? .controlAccentColor : HostStyle.Chrome.label
+        let style = isSelected ? HostStyle.Settings.Font.bodySmStrong : HostStyle.Settings.Font.bodySmMedium
+        let label = HostLabel(title, style: style, color: color)
+        label.lineLimit = 1
+        var parts: [NSView] = [label]
+        if let count {
+            parts.append(HostLabel(String(count), style: HostStyle.Settings.Font.caption, color: HostStyle.Chrome.secondary))
         }
+        let capsule = PluginLibraryCapsule(parts, spacing: 6, padding: HostStyle.Settings.Space.s3,
+                                           height: HostStyle.Settings.Control.sm)
+        capsule.fill = { (isSelected ? NSColor.controlAccentColor.withAlphaComponent(0.12) : HostStyle.Settings.fill, nil) }
+        capsule.border = { .clear }
         super.init(title: title, content: capsule, action: action)
+        if let count { setAccessibilityHelp(String(count)) }
         selected = isSelected
     }
 
@@ -20,22 +23,40 @@ final class PluginLibraryFilterChipView: PluginLibraryButton {
 }
 
 final class PluginLibraryFiltersView: PluginLibraryLayout {
-    private let line: PluginLibraryLine
+    private let buttons: [PluginLibraryButton]
+    private let gap: CGFloat = 6
 
     init(label: String, chips: [PluginLibraryFilterChipView], more: PluginLibraryButton? = nil) {
-        line = PluginLibraryLine(chips.map { $0 as NSView } + (more.map { [$0] } ?? []), spacing: 6)
+        buttons = chips + (more.map { [$0] } ?? [])
         super.init()
         group(label)
-        addSubview(line)
+        buttons.forEach(addSubview)
     }
 
     required init?(coder: NSCoder) { fatalError("Not supported") }
 
+    private func frames(width: CGFloat) -> [NSRect] {
+        var x: CGFloat = 0
+        var y: CGFloat = 0
+        let height = HostStyle.Settings.Control.sm
+        return buttons.map { button in
+            let size = min(width, button.intrinsicContentSize.width)
+            if x > 0, x + size > width {
+                x = 0
+                y += height + gap
+            }
+            let frame = NSRect(x: x, y: y, width: size, height: height)
+            x += size + gap
+            return frame
+        }
+    }
+
     override func measure(width: CGFloat) -> NSSize {
-        NSSize(width: min(width, line.measure(width: width).width), height: 28)
+        let frames = frames(width: width)
+        return NSSize(width: frames.map(\.maxX).max() ?? 0, height: frames.last?.maxY ?? 0)
     }
 
     override func placeContent() {
-        line.frame = bounds
+        for (button, frame) in zip(buttons, frames(width: bounds.width)) { button.frame = frame }
     }
 }

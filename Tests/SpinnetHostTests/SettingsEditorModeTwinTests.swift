@@ -5,7 +5,7 @@ import XCTest
 
 @MainActor
 final class SettingsEditorModeTwinTests: XCTestCase {
-    private let pageSize = CGSize(width: 1036, height: 736)
+    private let pageSize = CGSize(width: 622, height: 738)
 
     func testMenuStates() throws {
         try compare("default") { _ in }

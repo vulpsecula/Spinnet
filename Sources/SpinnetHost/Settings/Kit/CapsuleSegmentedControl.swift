@@ -26,14 +26,17 @@ final class CapsuleSegmentedControl: HostView {
 
     private static let inset: CGFloat = 2
     private let height: CGFloat
+    private let icons: [PhosphorIcon?]
     private let well = SettingsCapsuleLayer()
     private let selection = SettingsCapsuleLayer()
     private var buttons: [SegmentButton] = []
 
-    init(titles: [String], selectedIndex: Int, height: CGFloat = HostStyle.Settings.Control.sm, onSelect: @escaping (Int) -> Void) {
+    init(titles: [String], selectedIndex: Int, height: CGFloat = HostStyle.Settings.Control.sm,
+         icons: [PhosphorIcon?] = [], onSelect: @escaping (Int) -> Void) {
         self.titles = titles
         self.selectedIndex = selectedIndex
         self.height = height
+        self.icons = icons
         self.onSelect = onSelect
         super.init()
         well.shapeRadius = HostStyle.Settings.Radius.md
@@ -92,7 +95,8 @@ final class CapsuleSegmentedControl: HostView {
     private func updateButtons() {
         for button in buttons { button.removeFromSuperview() }
         buttons = titles.enumerated().map { index, title in
-            let button = SegmentButton(title: title, index: index, target: self, action: #selector(choose(_:)))
+            let icon = icons.indices.contains(index) ? icons[index] : nil
+            let button = SegmentButton(title: title, icon: icon, index: index, target: self, action: #selector(choose(_:)))
             addSubview(button)
             return button
         }
@@ -141,22 +145,30 @@ final class CapsuleSegmentedControl: HostView {
 }
 
 private final class SegmentButton: NSButton, HostEnvironmentReading {
-    private static let textStyle = HostTextStyle(size: 13, weight: .semibold)
+    private var textStyle: HostTextStyle {
+        icon != nil && !isChosen ? HostStyle.Settings.Font.body : HostStyle.Settings.Font.bodyStrong
+    }
     private static let minimumScale = 0.6
     private let label: HostLabel
+    private let icon: HostIconView?
+    private var iconAllowance: CGFloat { icon.map { $0.size + 6 } ?? 0 }
     private(set) var labelSize = NSSize.zero
     /// Where the title is centred, in this button's coordinates; the
     /// bounds when nil.
     var titleRect: NSRect? { didSet { if titleRect != oldValue { needsLayout = true } } }
     var isChosen = false {
         didSet {
-            if oldValue != isChosen { NSAccessibility.post(element: self, notification: .selectedChildrenChanged) }
+            if oldValue != isChosen {
+                NSAccessibility.post(element: self, notification: .selectedChildrenChanged)
+                if icon != nil { hostEnvironmentDidChange() }
+            }
             refreshColors()
         }
     }
 
-    init(title: String, index: Int, target: AnyObject, action: Selector) {
-        label = HostLabel(title, style: Self.textStyle)
+    init(title: String, icon: PhosphorIcon?, index: Int, target: AnyObject, action: Selector) {
+        self.icon = icon.map { HostIconView($0, size: 14, color: HostStyle.Chrome.secondary) }
+        label = HostLabel(title, style: HostStyle.Settings.Font.bodyStrong)
         super.init(frame: .zero)
         installSettingsCell(title: title, target: target, action: action) { [weak self] in self?.refreshColors() }
         tag = index
@@ -164,25 +176,27 @@ private final class SegmentButton: NSButton, HostEnvironmentReading {
         label.lineLimit = 1
         label.alignment = .center
         addSubview(label)
+        if let icon = self.icon { addSubview(icon) }
     }
 
     required init?(coder: NSCoder) { fatalError("Not supported") }
 
     func hostEnvironmentDidChange() {
-        label.style = Self.textStyle
+        label.style = textStyle
         labelSize = label.intrinsicContentSize
+        labelSize.width += iconAllowance
         needsLayout = true
     }
 
     func fitLabel(to width: CGFloat, proposedWidth: CGFloat) -> CGFloat {
-        var style = Self.textStyle
+        var style = textStyle
         if width < labelSize.width {
             let scale = hostEnvironment.textScale
             let pointSize = style.size * scale
             let minimum = pointSize * Self.minimumScale
             // The HStack proposes the equal share before snapping the
             // segment's edges. Fit the font to that proposal in quarter points.
-            let available = min(width, proposedWidth)
+            let available = min(width, proposedWidth) - iconAllowance
             func lineWidth(_ pointSize: CGFloat) -> CGFloat {
                 let font = style.nsFont(scale: pointSize / style.size)
                 let line = CTLineCreateWithAttributedString(NSAttributedString(string: title, attributes: [.font: font]))
@@ -200,6 +214,14 @@ private final class SegmentButton: NSButton, HostEnvironmentReading {
 
     override func layout() {
         super.layout()
+        if let icon {
+            let size = label.size(forWidth: max(1, bounds.width - iconAllowance))
+            let x = pixelRounded((titleRect ?? bounds).midX - (size.width + iconAllowance) / 2)
+            icon.frame = NSRect(x: x, y: pixelRounded(bounds.midY - icon.size / 2), width: icon.size, height: icon.size)
+            label.frame = NSRect(x: x + iconAllowance, y: pixelRounded(bounds.midY - size.height / 2),
+                                 width: size.width, height: size.height)
+            return
+        }
         placeSettingsLabel(label, inside: bounds, rounding: .down)
         if let titleRect { label.frame.origin.x = pixelRounded(titleRect.midX - label.frame.width / 2) }
     }
@@ -230,6 +252,7 @@ private final class SegmentButton: NSButton, HostEnvironmentReading {
     private func refreshColors() {
         label.textColor = HostStyle.faded(isChosen ? HostStyle.Chrome.label : HostStyle.Chrome.secondary,
                                          isHighlighted && isEnabled ? 0.5 : 1)
+        icon?.color = label.textColor
     }
 
 }

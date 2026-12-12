@@ -65,6 +65,32 @@ final class PluginLibraryBehaviorTests: XCTestCase {
         XCTAssertEqual(panel.tab, .library)
     }
 
+    func testMarketplaceDetailsStayOpenWhenTheEditorRefreshesPlugins() throws {
+        let editor = try makeEditor()
+        let controller = SettingsWindowController(editor: editor)
+        defer { controller.close() }
+        let repositories = controller.model.pluginRepositories
+        repositories.listReleases = { _, _ in
+            PluginRepositoryListing(plugins: [
+                PublishedPlugin(id: PluginID("com.example.plugin"), releaseTitle: "Fixture Plugin", version: "1.0.0")
+            ], isTruncated: false)
+        }
+        repositories.runListingInBackground = { $0() }
+        repositories.deliver = { $0() }
+        controller.select(page: .menu)
+        controller.model.pluginsPanelTab = .marketplace
+        let root = try XCTUnwrap(controller.window?.contentView)
+        root.layoutSubtreeIfNeeded()
+        let panel = try XCTUnwrap(descendant(PluginLibraryPanelView.self, in: root))
+        try XCTUnwrap(button("Fixture Plugin details", in: panel)).performClick(nil)
+        controller.model.menuEditor.configurationDidChange(editor.configuration, alreadyPersisted: true)
+        root.layoutSubtreeIfNeeded()
+        XCTAssertTrue(descendant(PluginLibraryPanelView.self, in: root) === panel)
+        XCTAssertNotNil(descendant(MarketplaceDetailsView.self, in: panel))
+        try XCTUnwrap(button("Library", in: panel)).performClick(nil)
+        XCTAssertNil(descendant(MarketplaceDetailsView.self, in: panel))
+    }
+
     func testContextMenuCallbacksAndAvailability() throws {
         let preset = fixturePreset()
         var called: [String] = []
@@ -89,6 +115,89 @@ final class PluginLibraryBehaviorTests: XCTestCase {
         XCTAssertTrue(unavailable.gestureRecognizers.isEmpty)
         XCTAssertTrue(row.gestureRecognizers.first is NSPanGestureRecognizer)
         XCTAssertNil(MenuDragGhost.current, "Clicking a row action does not begin a drag")
+    }
+
+    func testMoreButtonPresentsTheContextMenuAndRingsTheCard() throws {
+        let row = PluginLibraryRowView(preset: fixturePreset(), version: "1", place: "Not on the Menu",
+                                       source: "Local file", updates: nil, help: "Help", canFillSelectedSlot: true,
+                                       onFill: {}, onSettings: {}, onRemove: {})
+        let more = try XCTUnwrap(button("More Actions for Fixture", in: row))
+        let expected = row.contextMenu().items.map(\.title)
+        var presented: [String]?
+        row.presentContextMenu = { menu, _, _ in
+            XCTAssertTrue(row.ringed)
+            presented = menu.items.map(\.title)
+        }
+        more.performClick(nil)
+        XCTAssertEqual(presented, expected)
+        XCTAssertFalse(row.ringed)
+    }
+
+    func testUpdatesChipAndDiscoverLink() throws {
+        let (updates, installed, offer) = try updateFixture()
+        updates.checkPluginUpdate = { id in
+            PluginUpdateCheck(pluginID: id, installedVersion: installed.version, update: offer, refusals: [])
+        }
+        updates.checkForUpdate(installed.id)
+        let preset = MenuItemPreset(pluginID: installed.id, name: installed.name, commands: [], declaration: .init())
+        let panel = PluginLibraryPanelView(inputs: fixturePanelInputs(editor: try makeEditor(), tab: .library,
+                                                                      repositories: fixtureRepositories(), updates: updates,
+                                                                      presets: { _, _ in [preset] }))
+        let window = mount(panel)
+        defer { window.close() }
+        try XCTUnwrap(button("Updates", in: panel)).performClick(nil)
+        panel.layoutSubtreeIfNeeded()
+        let list = try XCTUnwrap(descendant(PluginUpdatesListView.self, in: panel))
+        XCTAssertEqual(descendant(PluginLibraryCardGrid.self, in: list)?.cards.count, 1)
+        let discover = try XCTUnwrap(button("Discover More Plugins", in: panel))
+        XCTAssertEqual(discover.accessibilityLabel(), "Discover More Plugins in the Marketplace")
+        discover.performClick(nil)
+        XCTAssertEqual(panel.tab, .marketplace)
+    }
+
+    func testMarketplaceRowClickAndBackPreserveListingState() throws {
+        let repositories = fixtureRepositories()
+        let plugins = (0..<25).map {
+            PublishedPlugin(id: PluginID("com.example.fixture-\($0)"), releaseTitle: "Fixture \($0)", version: "1.0.0")
+        }
+        repositories.listReleases = { _, _ in PluginRepositoryListing(plugins: Array(plugins.reversed()), isTruncated: false) }
+        let panel = PluginLibraryPanelView(inputs: fixturePanelInputs(editor: try makeEditor(), tab: .marketplace,
+                                                                      repositories: repositories))
+        let window = mount(panel)
+        defer { window.close() }
+        panel.searchRow.field.stringValue = "Fixture"
+        panel.searchRow.controlTextDidChange(Notification(name: NSControl.textDidChangeNotification))
+        try XCTUnwrap(button("Not Installed", in: panel)).performClick(nil)
+        panel.layoutSubtreeIfNeeded()
+        let sort = try XCTUnwrap(descendant(SettingsCapsulePopUpButton.self, in: panel))
+        try XCTUnwrap(sort.selectionMenu()).performActionForItem(at: 1)
+        panel.layoutSubtreeIfNeeded()
+        let list = try XCTUnwrap(descendant(MarketplaceListView.self, in: panel))
+        let scroll = try XCTUnwrap(descendant(NSScrollView.self, in: list))
+        scroll.contentView.scroll(to: NSPoint(x: 0, y: 25))
+        let before = scroll.contentView.bounds.origin
+        XCTAssertGreaterThan(before.y, 0)
+        let row = try XCTUnwrap(descendant(MarketplaceRowView.self, in: list))
+        XCTAssertEqual(row.accessibilityLabel(), "Fixture 0")
+        let point = row.convert(NSPoint(x: 24, y: row.bounds.midY), to: nil)
+        let hit = row.hitTest(row.superview?.convert(point, from: nil) ?? .zero)
+        XCTAssertTrue(hit === row)
+        let click = try XCTUnwrap(NSEvent.mouseEvent(with: .leftMouseUp, location: point, modifierFlags: [], timestamp: 0,
+                                                   windowNumber: window.windowNumber, context: nil, eventNumber: 0,
+                                                   clickCount: 1, pressure: 0))
+        hit?.mouseUp(with: click)
+        XCTAssertNotNil(descendant(MarketplaceDetailsView.self, in: panel))
+        XCTAssertTrue(list.isHidden)
+        XCTAssertFalse(try XCTUnwrap(button("Forward", in: panel)).isEnabled)
+        try XCTUnwrap(button("Back to All Plugins", in: panel)).performClick(nil)
+        XCTAssertFalse(list.isHidden)
+        XCTAssertEqual(panel.searchText, "Fixture")
+        XCTAssertEqual(panel.searchRow.field.stringValue, "Fixture")
+        XCTAssertEqual(descendant(SettingsCapsulePopUpButton.self, in: panel)?.selectedIndex, 1)
+        XCTAssertTrue(try XCTUnwrap(button("Not Installed", in: panel)).isAccessibilitySelected())
+        XCTAssertEqual(scroll.contentView.bounds.origin, before)
+        try XCTUnwrap(button("Forward", in: panel)).performClick(nil)
+        XCTAssertNotNil(descendant(MarketplaceDetailsView.self, in: panel))
     }
 
     func testDragPayloadAndGhostLifecycle() throws {
@@ -129,6 +238,10 @@ final class PluginLibraryBehaviorTests: XCTestCase {
         defer { window.close() }
         let pasteboard = NSPasteboard(name: .init(UUID().uuidString))
         defer { pasteboard.releaseGlobally() }
+        let probe = UUID().uuidString
+        guard pasteboard.setString(probe, forType: .string), pasteboard.string(forType: .string) == probe else {
+            throw XCTSkip("The sandbox cannot write to the pasteboard.")
+        }
         pasteboard.clearContents()
         XCTAssertTrue(pasteboard.writeObjects([try XCTUnwrap(row.dragPasteboardWriter())]))
         XCTAssertEqual(RadialMenuView.libraryPresetID(from: pasteboard), preset.id)

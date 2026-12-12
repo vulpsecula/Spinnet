@@ -1,25 +1,21 @@
 import AppKit
 
-/// The trigger summary at the foot of Settings Navigation: a single-layer
-/// card 10 in from the sidebar's edges, its corners concentric with the
-/// window's (radius.lg). The sidebar is already glass, so the card is not.
+/// The Open Menu card at the foot of Settings Navigation.
 final class SettingsTriggerStatusBarView: HostView {
     private let trigger: MenuTriggerModel
     private let privacy: PrivacyPermissionsModel
     private let onToggle: () -> Void
+    private let glass = SettingsGlassView(cornerRadius: HostStyle.Settings.Radius.lg)
     private let panelButton = SettingsTriggerPanelButton()
-    private let indicators = HostView()
-    private let offLabel = HostLabel(localized("Spinnet is off"), style: HostTextStyle(size: 12, weight: .semibold),
-                                     color: HostStyle.Chrome.secondary)
-    private let turnOn: GlassAccentPillButton
+    private let badge = HostView()
+    private let mark = HostIconView(.mouse, size: 18, color: HostStyle.accent)
     private let dot = CALayer()
-    private let halo = CALayer()
-    private let mouse = HostIconView(.mouse, size: 15)
-    private let keyboard = HostIconView(.keyboard, size: 15)
-    private let trackpad = TrackpadFingersGlyphView()
-    private let warning = HostIconView(.warning, size: 13, color: .systemOrange)
-    private let caret = HostIconView(.caretRight, size: 11, color: HostStyle.Chrome.tertiary)
-    private var chips: [HostView] = []
+    private let dotRing = CALayer()
+    private let title = HostLabel(localized("Open Menu"), style: HostStyle.Settings.Font.bodyStrong)
+    private let reason = HostLabel(style: HostStyle.Settings.Font.caption, color: HostStyle.Chrome.secondary)
+    private let mouse = HostIconView(.mouse, size: 13, color: HostStyle.accent)
+    private let keyboard = HostIconView(.keyboard, size: 13, color: HostStyle.accent)
+    private let trackpad = TrackpadFingersGlyphView(tint: HostStyle.accent)
     private var state: SettingsTriggerStatusBar.State = .ready
     var isPanelOpen = false { didSet { if oldValue != isPanelOpen { refreshLayerColors() } } }
 
@@ -27,36 +23,33 @@ final class SettingsTriggerStatusBarView: HostView {
         self.trigger = trigger
         self.privacy = privacy
         self.onToggle = onToggle
-        turnOn = GlassAccentPillButton(title: localized("Turn On")) { trigger.isEnabled = true }
         super.init()
-        panelButton.installSettingsCell(title: "", target: self, action: #selector(toggle))
-        panelButton.focusRingType = .none
-        panelButton.toolTip = localized("Open Menu")
+        pinGeneralContent(glass)
+        let content = glass.contentView
+        panelButton.installSettingsCell(title: "", target: self, action: #selector(toggle)) { [weak self] in
+            self?.refreshLayerColors()
+        }
+        panelButton.layer?.cornerRadius = HostStyle.Settings.Radius.lg
+        panelButton.layer?.cornerCurve = .continuous
         panelButton.setAccessibilityHelp(localized("Open Menu"))
-        addSubview(panelButton)
-        addSubview(indicators)
-        indicators.layer?.addSublayer(halo)
-        indicators.layer?.addSublayer(dot)
-        for glyph in [mouse, keyboard, trackpad] {
-            let chip = HostView()
-            chip.layer?.cornerRadius = 7
-            chip.layer?.cornerCurve = .continuous
-            chip.addSubview(glyph)
-            chips.append(chip)
-            indicators.addSubview(chip)
+        mark.templateImage = SpinnetMark.templateImage(side: mark.size)
+        let badgeSide = HostStyle.Settings.Control.sm
+        badge.layer?.cornerRadius = badgeSide / 2
+        content.layer?.addSublayer(dotRing)
+        content.layer?.addSublayer(dot)
+        dotRing.zPosition = 1
+        dot.zPosition = 2
+        badge.addSubview(mark)
+        for label in [title, reason] {
+            label.accessibilityKind = .hidden
+            label.lineLimit = 1
+            label.minimumScaleFactor = 0.5
         }
-        indicators.addSubview(warning)
-        indicators.addSubview(caret)
-        addSubview(offLabel)
-        addSubview(turnOn)
-        for view in [self, panelButton] {
-            view.wantsLayer = true
-            view.layer?.cornerRadius = HostStyle.Settings.Radius.lg
-            view.layer?.cornerCurve = .continuous
-        }
-        layer?.borderWidth = HostStyle.Settings.hairline
-        observeDisplayOptionsForColors()
-        offLabel.lineLimit = 1
+        content.addSubview(panelButton)
+        // The card is one button: its artwork sits inside it, so every
+        // point of the card is the button's.
+        for view in [badge, title, reason, mouse, keyboard, trackpad] { panelButton.addSubview(view) }
+        setAccessibilityChildren([panelButton])
         observe(trigger)
         observe(privacy)
         applyModelState()
@@ -64,66 +57,66 @@ final class SettingsTriggerStatusBarView: HostView {
 
     required init?(coder: NSCoder) { fatalError("Not supported") }
 
-    override var intrinsicContentSize: NSSize { NSSize(width: 180, height: HostStyle.Settings.Control.lg) }
+    override var intrinsicContentSize: NSSize {
+        NSSize(width: HostStyle.Settings.sidebarWidth - 2 * HostStyle.Settings.Space.s2_5,
+               height: HostStyle.Settings.sidebarFootHeight)
+    }
 
     override func applyModelState() {
-        state = SettingsTriggerStatusBar.state(enabled: trigger.isEnabled,
-            accessibilityGranted: privacy.accessibilityPermissionGranted,
-            hasMouseConflict: !trigger.mouseInputConflicts.isEmpty, usesAccessibility: true)
-        let off = state == .off
-        panelButton.isHidden = off
-        offLabel.isHidden = !off
-        turnOn.isHidden = !off
-        chips.forEach { $0.isHidden = off }
-        caret.isHidden = off
-        warning.isHidden = state != .needsAttention
-        let spokenLabel = SettingsTriggerStatusBar.accessibilityLabel(state: state,
+        let accessibilityGranted = privacy.accessibilityPermissionGranted
+        let hasMouseConflict = !trigger.mouseInputConflicts.isEmpty
+        state = SettingsTriggerStatusBar.state(enabled: trigger.isEnabled, accessibilityGranted: accessibilityGranted,
+                                               hasMouseConflict: hasMouseConflict, usesAccessibility: true)
+        reason.text = SettingsTriggerStatusBar.detail(state: state, accessibilityGranted: accessibilityGranted)
+        reason.isHidden = state == .ready
+        mouse.isHidden = state != .ready
+        keyboard.isHidden = state != .ready || trigger.keyboardShortcut == nil
+        trackpad.isHidden = state != .ready || trigger.trackpadTrigger == .off
+        panelButton.setAccessibilityLabel(SettingsTriggerStatusBar.accessibilityLabel(state: state,
             mouse: MouseTriggerButton.displayName(for: trigger.mouseButton),
-            shortcut: trigger.keyboardShortcut?.displayValue, fingers: trigger.trackpadTrigger.fingerCount)
-        if off {
-            turnOn.spokenLabel = spokenLabel
-        } else {
-            panelButton.setAccessibilityLabel(spokenLabel)
-        }
-        setAccessibilityChildren(off ? [offLabel, turnOn] : [panelButton])
+            shortcut: trigger.keyboardShortcut?.displayValue, fingers: trigger.trackpadTrigger.fingerCount))
+        panelButton.toolTip = state == .off ? localized("Turn On") : localized("Open Menu")
         refreshLayerColors()
         needsLayout = true
     }
 
-    private func centred(_ height: CGFloat) -> CGFloat { pixelRounded((bounds.height - height) / 2) }
-
     override func layout() {
         super.layout()
         panelButton.frame = bounds
-        indicators.frame = bounds
+        let inset = HostStyle.Settings.Space.s2_5
+        let side = HostStyle.Settings.Control.sm
+        badge.frame = NSRect(x: inset, y: pixelRounded((bounds.height - side) / 2), width: side, height: side)
+        let markOffset = (side - mark.size) / 2
+        mark.frame = NSRect(x: markOffset, y: markOffset, width: mark.size, height: mark.size)
+        let dotSide = HostStyle.Settings.Space.s2
         withoutLayerActions {
-            // Centred in the bar, rounded to the pixel grid as SwiftUI does.
-            dot.frame = NSRect(x: 14, y: centred(7), width: 7, height: 7)
-            dot.cornerRadius = 3.5
-            halo.frame = NSRect(x: 11, y: centred(13), width: 13, height: 13)
-            halo.cornerRadius = 6.5
+            dot.frame = NSRect(x: badge.frame.maxX - dotSide + 1, y: badge.frame.maxY - dotSide + 1,
+                               width: dotSide, height: dotSide)
+            dot.cornerRadius = dotSide / 2
+            dotRing.frame = dot.frame.insetBy(dx: -1.5, dy: -1.5)
+            dotRing.cornerRadius = dotRing.bounds.width / 2
         }
-        for (index, chip) in chips.enumerated() {
-            chip.frame = NSRect(x: CGFloat(30 + index * 29), y: centred(24), width: 27, height: 24)
-            chip.subviews.first?.frame = NSRect(x: 6, y: pixelRounded(4.5), width: 15, height: 15)
-        }
-        warning.frame = NSRect(x: 123, y: centred(13), width: 13, height: 13)
-        caret.frame = NSRect(x: bounds.width - 21, y: centred(11), width: 11, height: 11)
 
-        let titleSpace = max(0, bounds.width - 30 - 10 - 6)
-        var buttonSize = turnOn.intrinsicContentSize
-        buttonSize.width = min(buttonSize.width, max(0, (titleSpace / 2).rounded(.down) - 1))
-        turnOn.frame = NSRect(x: bounds.width - 10 - buttonSize.width, y: centred(buttonSize.height),
-                              width: buttonSize.width, height: buttonSize.height)
-        let labelSize = offLabel.intrinsicContentSize
-        offLabel.frame = NSRect(x: 30, y: centred(labelSize.height),
-                                width: max(0, min(labelSize.width, turnOn.frame.minX - 36)), height: labelSize.height)
+        let x = badge.frame.maxX + inset
+        let width = max(0, bounds.width - x - inset)
+        let glyphSide = mouse.size
+        let titleHeight = settingsLabelHeight(title, width: width)
+        let detailHeight = reason.isHidden ? glyphSide : settingsLabelHeight(reason, width: width)
+        let gap: CGFloat = 2
+        let y = pixelRounded((bounds.height - titleHeight - gap - detailHeight) / 2)
+        title.frame = NSRect(x: x, y: y, width: width, height: titleHeight)
+        let detailY = y + titleHeight + gap
+        reason.frame = NSRect(x: x, y: detailY, width: width, height: detailHeight)
+        var glyphX = x
+        for glyph in [mouse, keyboard, trackpad] where !glyph.isHidden {
+            glyph.frame = NSRect(x: glyphX, y: detailY, width: glyphSide, height: glyphSide)
+            glyphX += glyphSide + 7
+        }
     }
 
     override func hitTest(_ point: NSPoint) -> NSView? {
-        guard !isHidden, bounds.contains(convert(point, from: superview)) else { return nil }
-        if state != .off { return panelButton }
-        return turnOn.hitTest(convert(point, from: superview))
+        guard !isHiddenOrHasHiddenAncestor, bounds.contains(convert(point, from: superview)) else { return nil }
+        return panelButton
     }
 
     override func updateLayerColors() {
@@ -132,22 +125,24 @@ final class SettingsTriggerStatusBarView: HostView {
         case .needsAttention: .systemOrange
         case .off: HostStyle.Chrome.tertiary
         }
+        // The glass content is hosted by AppKit. Resolve the text colour
+        // with the card's appearance before updating its separate content view.
+        if let secondary = HostStyle.Chrome.secondary.usingColorSpace(.sRGB), reason.textColor != secondary {
+            reason.textColor = secondary
+        }
         withoutLayerActions {
-            layer?.backgroundColor = HostStyle.Settings.cardFill.cgColor
-            layer?.borderColor = HostStyle.Settings.cardLine.cgColor
+            badge.layer?.backgroundColor = HostStyle.faded(HostStyle.accent, HostStyle.Settings.badgeTint).cgColor
             dot.backgroundColor = tint.cgColor
-            halo.backgroundColor = HostStyle.faded(tint, 0.18).cgColor
-            panelButton.layer?.backgroundColor = HostStyle.Chrome.well(isPanelOpen ? 0.06 : 0).cgColor
-            for (chip, lit) in zip(chips, [true, trigger.keyboardShortcut != nil, trigger.trackpadTrigger != .off]) {
-                chip.layer?.backgroundColor = (lit ? HostStyle.faded(HostStyle.accent, 0.12) : HostStyle.Chrome.well(0.05)).cgColor
-                let color = lit ? HostStyle.accent : HostStyle.faded(HostStyle.Chrome.tertiary, 0.6)
-                (chip.subviews.first as? HostIconView)?.color = color
-                (chip.subviews.first as? TrackpadFingersGlyphView)?.tint = color
-            }
+            dotRing.backgroundColor = HostStyle.Settings.sidebarBadgeRing.cgColor
+            panelButton.layer?.backgroundColor = (isPanelOpen || panelButton.isHighlighted
+                ? HostStyle.Settings.fill : .clear).cgColor
+            trackpad.tint = HostStyle.accent
         }
     }
 
-    @objc private func toggle() { onToggle() }
+    @objc private func toggle() {
+        if trigger.isEnabled { onToggle() } else { trigger.isEnabled = true }
+    }
 }
 
 private final class SettingsTriggerPanelButton: NSButton {

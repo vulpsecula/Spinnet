@@ -147,8 +147,6 @@ final class PrivacySettingsPageBehaviorTests: XCTestCase {
         let model = PluginDataManagementModel(manifests: { manifests }, refused: { [] })
         model.runInBackground = { $0() }
         model.deliver = { $0() }
-        var cleared: [PluginID] = []
-        model.clearPluginData = { cleared.append($0) }
         model.refresh()
         let card = PluginDataManagementCardView(model: model, privacy: fixture.privacy)
         let window = mount(card)
@@ -162,23 +160,61 @@ final class PrivacySettingsPageBehaviorTests: XCTestCase {
         XCTAssertEqual(model.search, "Privacy Plugin 0")
         XCTAssertEqual(model.visible.map(\.id), [manifests[0].id])
         flush(window)
-        let header = try button("Privacy Plugin 0", in: card)
+    }
+
+    func testPluginGroupHeaderTogglesAndExposesActions() throws {
+        let fixture = try makePrivacyPageFixture()
+        let manifest = try makePrivacyPlugin(0)
+        let model = PluginDataManagementModel(manifests: { [manifest] }, refused: { [] })
+        model.runInBackground = { $0() }
+        model.deliver = { $0() }
+        model.storedBytes = { _ in 48_000 }
+        model.refresh()
+        var removal: PluginID?
+        let card = PluginDataManagementCardView(model: model, privacy: fixture.privacy) { removal = $0.id }
+        let window = mount(card)
+        defer { window.close() }
+        let header = try button(manifest.name, in: card)
+        XCTAssertEqual(header.accessibilityRole(), .disclosureTriangle)
+        XCTAssertFalse(header.isAccessibilityExpanded())
+        XCTAssertEqual(header.frame.height, 44)
+        let caret = try XCTUnwrap(descendants(header, of: HostIconView.self).first { $0.icon == .caretDown })
+        let edge = header.convert(NSPoint(x: header.bounds.maxX - 1, y: header.bounds.midY), to: header.superview)
+        XCTAssertTrue(header.hitTest(edge) === header)
+        XCTAssertFalse(accessibilityDump(of: card).contains("Clear Plugin Data"))
+
         header.performClick(nil)
         flush(window)
-        XCTAssertTrue(model.expanded.contains(manifests[0].id))
-
+        XCTAssertTrue(header.isAccessibilityExpanded())
+        XCTAssertEqual(caret.icon, .caretUp)
+        XCTAssertTrue(model.expanded.contains(manifest.id))
         let capabilityName = PluginCapability.readSelectedText.localizedTitle
-        try button("Grant Access: Privacy Plugin 0, \(capabilityName)", in: card).performClick(nil)
+        let grant = try button("Grant Access: Privacy Plugin 0, \(capabilityName)", in: card)
+        XCTAssertFalse(grant.isHiddenOrHasHiddenAncestor)
+        grant.performClick(nil)
         flush(window)
-        let grant = { fixture.privacy.capabilityGrants(for: manifests[0]).first { $0.capability == .readSelectedText }?.decision }
-        XCTAssertEqual(grant(), .granted)
+        let decision = { fixture.privacy.capabilityGrants(for: manifest).first { $0.capability == .readSelectedText }?.decision }
+        XCTAssertEqual(decision(), .granted)
         try button("Revoke Access: Privacy Plugin 0, \(capabilityName)", in: card).performClick(nil)
-        XCTAssertEqual(grant(), .denied)
+        XCTAssertEqual(decision(), .denied)
+
+        let clear = try button("Clear Plugin Data: Privacy Plugin 0", in: card)
+        XCTAssertFalse(clear.isHiddenOrHasHiddenAncestor)
+        XCTAssertEqual(clear.accessibilityRole(), .link)
+        XCTAssertFalse(try button("Plugin Settings…", in: card).isHiddenOrHasHiddenAncestor)
+        try button("Remove Plugin…", in: card).performClick(nil)
+        XCTAssertEqual(removal, manifest.id)
+        let usage = ByteCountFormatter.string(fromByteCount: 48_000, countStyle: .file)
+        XCTAssertTrue(descendants(card, of: HostLabel.self).contains { $0.text == usage })
 
         header.performClick(nil)
         flush(window)
-        XCTAssertFalse(model.expanded.contains(manifests[0].id))
-        XCTAssertTrue(try button("Privacy Plugin 0", in: card) === header)
+        XCTAssertFalse(header.isAccessibilityExpanded())
+        XCTAssertEqual(caret.icon, .caretDown)
+        XCTAssertFalse(model.expanded.contains(manifest.id))
+        XCTAssertTrue(grant.isHiddenOrHasHiddenAncestor)
+        XCTAssertTrue(clear.isHiddenOrHasHiddenAncestor)
+        XCTAssertTrue(try button(manifest.name, in: card) === header)
     }
 
     func testPluginClearAndFailureAlerts() throws {

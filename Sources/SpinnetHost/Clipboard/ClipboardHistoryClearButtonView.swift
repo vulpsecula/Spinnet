@@ -1,11 +1,10 @@
 import AppKit
 
-final class ClipboardHistoryClearButtonView: PrivacyPlainButton {
+final class ClipboardHistoryClearButtonView: PrivacyFooterLink {
     private let presenter = HostAlertPresenter()
 
     init(action: @escaping () -> Void) {
-        super.init(title: localized("Clear History…"), style: HostTextStyle(size: 13, weight: .semibold),
-                   color: HostStyle.Chrome.refused)
+        super.init(localized("Clear History…"), destructive: true, action: {})
         onPress = { [weak self] in
             guard let self, let window = self.window, window.attachedSheet == nil else { return }
             let content = HostAlertContent(

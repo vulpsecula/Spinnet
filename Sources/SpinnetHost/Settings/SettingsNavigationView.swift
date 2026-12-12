@@ -231,7 +231,7 @@ final class SettingsRoundedChrome: CALayer {
         ring.addPath(StageGlassView.outline(in: bounds.insetBy(dx: 1, dy: 1), radius: radius - 1))
         highlightMask.path = ring
         border.frame = bounds
-        border.path = StageGlassView.outline(in: bounds.insetBy(dx: 0.25, dy: 0.25), radius: radius - 0.25)
+        resizeBorder()
         shadowPath = outer
     }
 
@@ -244,7 +244,18 @@ final class SettingsRoundedChrome: CALayer {
         highlight.colors = [top, top.copy(alpha: 0) ?? NSColor.clear.cgColor]
     }
 
-    func setBorder(_ color: NSColor) { border.strokeColor = color.cgColor }
+    func setBorder(_ color: NSColor, width: CGFloat = HostStyle.Settings.hairline) {
+        border.strokeColor = color.cgColor
+        if border.lineWidth != width {
+            border.lineWidth = width
+            resizeBorder()
+        }
+    }
+
+    private func resizeBorder() {
+        let inset = border.lineWidth / 2
+        border.path = StageGlassView.outline(in: bounds.insetBy(dx: inset, dy: inset), radius: radius - inset)
+    }
 
     func setShadow(_ color: NSColor, opacity: Float, radius: CGFloat, down: CGFloat) {
         shadowColor = color.cgColor

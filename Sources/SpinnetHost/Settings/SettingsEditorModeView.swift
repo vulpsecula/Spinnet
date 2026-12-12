@@ -14,11 +14,7 @@ final class SettingsEditorModeView: HostView {
     private(set) var stage: MenuEditorStageView?
 
     private let stageGroup = PluginLibraryLayout()
-    private let panelGroup = PluginLibraryLayout()
-    private let panelSurface = HostView()
-    private let panelGlass = StageGlassView(cornerRadius: 20, veil: 0.72)
-    private let panelMask = CAShapeLayer()
-    private let panelBorder = CAShapeLayer()
+    let column = PluginLibraryLayout()
     private let hint = StageHintChipView()
     private let removeWell = SlotRemoveWellView()
     private let toast: SlotRemovalToastView
@@ -37,13 +33,7 @@ final class SettingsEditorModeView: HostView {
         super.init()
         setAccessibilityElement(false)
         stageGroup.group(localized("Editor Mode"))
-        for view in [stageGroup, hint, removeWell, toast, panelGroup] { addSubview(view) }
-        panelGroup.addSubview(panelSurface)
-        panelSurface.addSubview(panelGlass)
-        panelSurface.layer?.mask = panelMask
-        panelGroup.layer?.addSublayer(panelBorder)
-        panelBorder.fillColor = nil
-        panelBorder.lineWidth = 0.5
+        for view in [stageGroup, hint, removeWell, toast] { addSubview(view) }
         removeWell.isHidden = true
         toast.isHidden = true
 
@@ -53,7 +43,6 @@ final class SettingsEditorModeView: HostView {
         observe(model.privacy)
         observe(model.menuEditor)
         observe(model.pluginRepositories)
-        refreshLayerColors()
         applyModelState()
     }
 
@@ -70,30 +59,35 @@ final class SettingsEditorModeView: HostView {
             tools = nil
             libraryRefreshToken = nil
             page = model.page
-            panelGroup.group(localized("\(model.page.title) Page Content"))
+            column.group(localized("\(model.page.title) Page Content"))
         }
         let isMenuPage = page == .menu
         if isMenuPage {
             if tools == nil {
                 let palette = MenuToolsPaletteView(editor: editor)
-                addSubview(palette, positioned: .below, relativeTo: panelGroup)
+                addSubview(palette, positioned: .below, relativeTo: hint)
                 tools = palette
             }
             tools?.update()
             let inputs = libraryInputs()
-            if libraryRefreshToken != editor.refreshToken {
-                panel?.removeFromSuperview()
+            if let library = panel as? PluginLibraryPanelView {
+                library.update(inputs)
+            } else {
                 let library = PluginLibraryPanelView(inputs: inputs)
-                panelSurface.addSubview(library)
+                column.addSubview(library)
+                library.autoresizingMask = [.width, .height]
+                library.frame = column.bounds
                 panel = library
+            }
+            if libraryRefreshToken != editor.refreshToken {
                 libraryRefreshToken = editor.refreshToken
                 if window != nil { refreshLibraryPermissions() }
-            } else {
-                (panel as? PluginLibraryPanelView)?.update(inputs)
             }
         } else if page == .appearance, panel == nil {
             let appearance = AppearanceSettingsPanelView(appearance: model.appearance, trigger: model.trigger)
-            panelSurface.addSubview(appearance)
+            column.addSubview(appearance)
+            appearance.autoresizingMask = [.width, .height]
+            appearance.frame = column.bounds
             panel = appearance
         }
 
@@ -151,17 +145,14 @@ final class SettingsEditorModeView: HostView {
             updateHostEnvironment { $0.settingsStage = SettingsStageInfo(size: size, soft: false) }
         }
         let stageSpace = hostEnvironment.settingsStageSpace ?? self
-        panelGlass.setEditorStageSpace(stageSpace)
         hint.setStageSpace(stageSpace)
         removeWell.setStageSpace(stageSpace)
         tools?.setStageSpace(stageSpace)
 
         let isMenuPage = page == .menu
-        let panelWidth = isMenuPage ? PluginLibraryPresentation.width : 340
-        let panelLeft = size.width - 12 - panelWidth
-        let centre = CGPoint(x: pixelRounded((56 + panelLeft) / 2),
+        let centre = CGPoint(x: pixelRounded(size.width / 2),
                              y: pixelRounded(size.height / 2 + (isMenuPage ? -12 : 18)))
-        let canvas = isMenuPage ? max(1, min(600, pixelRounded((panelLeft - centre.x) * 2 - 8))) : 760
+        let canvas = max(1, min(600, size.width - 128, size.height - 60))
         let backdrop = MenuEditorStageView.Backdrop(size: size,
             origin: CGPoint(x: canvas / 2 - centre.x, y: canvas / 2 - centre.y),
             dark: effectiveAppearance.isDark)
@@ -174,20 +165,6 @@ final class SettingsEditorModeView: HostView {
         toast.frame = centred(toast.intrinsicContentSize, at: CGPoint(x: centre.x, y: size.height - 22 - 18))
         if let tools {
             tools.frame = centred(tools.intrinsicContentSize, at: CGPoint(x: 14 + 24, y: size.height / 2))
-        }
-
-        panelGroup.frame = NSRect(x: pixelRounded(panelLeft), y: 12, width: panelWidth, height: max(size.height - 24, 0))
-        panelSurface.frame = panelGroup.bounds
-        panelGlass.frame = panelSurface.bounds
-        panel?.frame = panelSurface.bounds
-        withoutLayerActions {
-            let panelBounds = panelGroup.bounds
-            let outline = StageGlassView.outline(in: panelBounds, radius: 20)
-            panelMask.frame = panelBounds
-            panelMask.path = outline
-            panelGroup.layer?.shadowPath = outline
-            panelBorder.frame = panelBounds
-            panelBorder.path = StageGlassView.outline(in: panelBounds.insetBy(dx: 0.25, dy: 0.25), radius: 19.75)
         }
     }
 
@@ -234,7 +211,7 @@ final class SettingsEditorModeView: HostView {
 
     private var stageHint: String {
         guard page == .menu else {
-            return localized("Preview in Editor Mode · Appearance changes show here at once · Nothing runs")
+            return localized("Preview in Editor Mode")
         }
         if let app = editor.editedApp {
             return localized("Editing \(app.name) · Default Slots follow the default Menu · Right-click a Slot to reset it")
@@ -312,17 +289,6 @@ final class SettingsEditorModeView: HostView {
         }
         layer.add(group, forKey: "visibility")
         CATransaction.commit()
-    }
-
-    override func updateLayerColors() {
-        withoutLayerActions {
-            panelBorder.strokeColor = HostStyle.Chrome.line(0.08).cgColor
-            panelGroup.layer?.shadowColor = HostStyle.Chrome.shadow.cgColor
-            panelGroup.layer?.shadowOpacity = 0.20
-            panelGroup.layer?.shadowRadius = 22
-            panelGroup.layer?.shadowOffset = NSSize(width: 0, height: -18)
-        }
-        needsLayout = true
     }
 
     override func performKeyEquivalent(with event: NSEvent) -> Bool {

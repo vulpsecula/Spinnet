@@ -62,6 +62,7 @@ final class PrivacySettingsPageTwinTests: XCTestCase {
                 model.runInBackground = state == "loading" ? { _ in } : { $0() }
                 model.deliver = { $0() }
                 model.retainedPluginData = { [RetainedPluginData(id: PluginID("example.removed"), name: "Removed", source: .unknown)] }
+                model.storedBytes = { _ in 48_000 }
                 model.refresh()
                 if state == "no-match" { model.search = "Does not exist" }
                 if state == "open", let manifest = manifests.first {

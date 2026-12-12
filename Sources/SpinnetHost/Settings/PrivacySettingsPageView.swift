@@ -5,7 +5,10 @@ final class PrivacySettingsPageView: HostView {
     private let privacy: PrivacyPermissionsModel
     private let clipboardHistory: ClipboardHistorySettingsModel
     private let pluginData: PluginDataManagementModel
+    private let menuEditor: MenuEditorModel
+    private var pluginRefreshToken: Int
     private let scroll: SettingsPageScrollView
+    private let systemHeading = PrivacySectionHeading(localized("System Permissions"))
     private let permissions: [PluginSystemPermission: PermissionRowView]
     private let backgroundOperations: BackgroundOperationsPermissionRowView
     private let clipboardCard: ClipboardHistorySettingsCardView
@@ -20,45 +23,37 @@ final class PrivacySettingsPageView: HostView {
         self.privacy = privacy
         self.clipboardHistory = clipboardHistory
         pluginData = model.pluginData
+        menuEditor = model.menuEditor
+        pluginRefreshToken = menuEditor.refreshToken
         let column = PrivacyVerticalLayout(width: HostStyle.Settings.columnWidth)
-        let opening = HostLabel(localized("Three separate layers of authority: what macOS lets Spinnet do, what Spinnet itself collects, and what each Plugin may use."),
-                                style: HostStyle.Settings.Font.bodySm, color: HostStyle.Chrome.secondary)
-        opening.lineSpacing = 2.5
-        let introduction = PrivacyVerticalLayout(inset: 4, width: HostStyle.Settings.columnWidth)
-        introduction.append(opening)
-        column.append(introduction, bottom: 20)
-        column.append(Self.heading(localized("macOS grants Spinnet"), title: localized("System Permissions"),
-                                   detail: localized("Authority macOS gives Spinnet itself. Plugins never ask macOS directly.")),
-                      bottom: 8)
-        let systemRows = PrivacyVerticalLayout(inset: HostStyle.Settings.Space.s4, width: HostStyle.Settings.columnWidth, top: 2, bottom: 2)
+        column.append(systemHeading, bottom: HostStyle.Settings.sectionHeadingGap)
+        let systemRows = PrivacyVerticalLayout(width: HostStyle.Settings.columnWidth)
         var permissions: [PluginSystemPermission: PermissionRowView] = [:]
         for permission in PluginSystemPermission.allCases {
-            let row = PermissionRowView(tile: PermissionTile(permission: permission), title: permission.localizedTitle,
-                                        detail: permission.localizedExplanation) {
+            let row = PermissionRowView(tile: PermissionTile(permission: permission), title: permission.localizedTitle) {
                 privacy.performAction(for: permission, openURL: openURL)
             }
             permissions[permission] = row
             systemRows.append(row)
-            systemRows.append(SettingsRowDividerView())
+            systemRows.append(SettingsRowDividerView(inset: HostStyle.Settings.Space.s2_5))
         }
         self.permissions = permissions
         backgroundOperations = BackgroundOperationsPermissionRowView(manage: privacy.manageBackgroundOperations)
         systemRows.append(backgroundOperations)
-        systemRows.append(SettingsRowDividerView())
-        systemRows.append(HostLabel(localized("Input Monitoring is not requested. Screen Recording and app-specific Automation are requested only for an explicit feature action."),
-                                    style: HostTextStyle(size: 11), color: HostStyle.Chrome.tertiary), top: 10, bottom: 12)
-        column.append(PrivacyCardLayout(content: systemRows), bottom: 24)
+        column.append(PrivacyCardLayout(content: systemRows), bottom: HostStyle.Settings.Space.s5)
 
-        column.append(Self.heading(localized("Spinnet collects"), title: localized("Sensitive Data Collection"),
-                                   detail: localized("Host-owned data such as Clipboard History always needs its own opt-in.")),
-                      bottom: 8)
+        column.append(PrivacySectionHeading(localized("Sensitive Data Collection")), bottom: HostStyle.Settings.sectionHeadingGap)
         clipboardCard = ClipboardHistorySettingsCardView(model: clipboardHistory)
-        column.append(clipboardCard, bottom: 24)
-
-        column.append(Self.heading(localized("Plugins use"), title: localized("Plugin Access & Data"),
-                                   detail: localized("Each Plugin gets only the Capabilities you grant it, Plugin-wide.")),
-                      bottom: 8)
-        column.append(PluginDataManagementCardView(model: pluginData, privacy: privacy))
+        column.append(clipboardCard, bottom: HostStyle.Settings.Space.s5)
+        column.append(PluginDataManagementCardView(model: pluginData, privacy: privacy) { [weak model] entry in
+            guard let model else { return }
+            let plugins = model.editor.installedPlugins
+            if let preset = plugins.menuItemPreset(entry.id) {
+                model.menuEditor.requestPluginRemoval(preset)
+            } else if let refused = plugins.refusedPlugins.first(where: { $0.id == entry.id }) {
+                model.menuEditor.requestPluginRemoval(refused)
+            }
+        })
         scroll = SettingsPageScrollView(page: .privacyAndPermissions, column: column, width: HostStyle.Settings.columnWidth,
                                         top: HostStyle.Settings.Space.s5, bottom: HostStyle.Settings.Space.s8)
         super.init()
@@ -68,7 +63,7 @@ final class PrivacySettingsPageView: HostView {
         observe(model)
         observe(privacy)
         observe(clipboardHistory)
-        observe(pluginData)
+        observe(menuEditor)
         applyModelState()
     }
 
@@ -79,16 +74,25 @@ final class PrivacySettingsPageView: HostView {
         guard window != nil else { return }
         privacy.refreshSystemPermissionStatus(includingBackgroundOperations: false)
         privacy.refreshBackgroundOperationsStatusAsynchronously()
+        pluginRefreshToken = menuEditor.refreshToken
         pluginData.refresh()
         if clipboardHistory.exclusionsFocus != nil { scrollToExclusions() }
     }
 
     override func applyModelState() {
+        if window != nil, pluginRefreshToken != menuEditor.refreshToken {
+            pluginRefreshToken = menuEditor.refreshToken
+            pluginData.refresh()
+        }
+        let grantedCount = permissions.keys.filter { privacy.isGranted($0) }.count
+            + (privacy.backgroundOperationsStatus == .enabled ? 1 : 0)
+        let total = permissions.count + 1
+        systemHeading.count = localized("\(grantedCount) of \(total) granted")
         for (permission, row) in permissions {
             let granted = privacy.isGranted(permission)
             let status = privacy.statusTitle(for: permission)
             row.update(status: granted ? localized("Granted") : localized("Not granted"),
-                       tone: granted ? .good : .neutral,
+                       tone: granted ? .good : .attention,
                        note: !granted && status != localized("\(permission.localizedTitle) required") ? status : nil,
                        actionTitle: privacy.actionTitle(for: permission),
                        restart: privacy.offersRestart(for: permission) ? privacy.restart : nil)
@@ -108,16 +112,6 @@ final class PrivacySettingsPageView: HostView {
             guard let self, self.window != nil else { return }
             self.scroll.scroll(toTop: self.clipboardCard.exclusionsHeading)
         }
-    }
-
-    private static func heading(_ section: String, title: String, detail: String) -> NSView {
-        let heading = PrivacyVerticalLayout(inset: 4, width: HostStyle.Settings.columnWidth)
-        heading.append(HostLabel(section, style: HostStyle.Settings.Font.caption, color: HostStyle.Chrome.tertiary), bottom: 2)
-        let titleLabel = HostLabel(title, style: HostStyle.Settings.Font.cta, color: HostStyle.Chrome.label)
-        titleLabel.accessibilityKind = .heading
-        heading.append(titleLabel)
-        heading.append(HostLabel(detail, style: HostStyle.Settings.Font.bodySm, color: HostStyle.Chrome.secondary), top: 2)
-        return heading
     }
 }
 
@@ -358,4 +352,101 @@ class PrivacyPlainButton: NSButton, HostEnvironmentReading {
     }
 
     @objc private func press() { if isEnabled { onPress() } }
+}
+
+final class PrivacySectionHeading: PrivacyLayoutView {
+    let title: HostLabel
+    private let countLabel = HostLabel(style: HostStyle.Settings.Font.bodySm, color: HostStyle.Chrome.secondary)
+    private let trailing: NSView?
+
+    var count: String {
+        get { countLabel.text }
+        set {
+            guard countLabel.text != newValue else { return }
+            countLabel.text = newValue
+            invalidatePrivacyLayout()
+        }
+    }
+
+    init(_ text: String, trailing: NSView? = nil) {
+        title = HostLabel(text, style: HostStyle.Settings.Font.bodyStrong)
+        self.trailing = trailing
+        super.init()
+        title.accessibilityKind = .heading
+        addSubview(title)
+        addSubview(countLabel)
+        if let trailing { addSubview(trailing) }
+    }
+
+    required init?(coder: NSCoder) { fatalError("Not supported") }
+
+    override func arrange(width: CGFloat, placing: Bool) -> CGFloat {
+        let pad = HostStyle.Settings.Space.s1
+        let gap = HostStyle.Settings.Space.s2
+        let count = countLabel.intrinsicContentSize
+        let tail = trailing?.intrinsicContentSize ?? .zero
+        let available = max(1, width - 2 * pad - count.width - tail.width - 2 * gap)
+        let size = title.size(forWidth: available)
+        let height = max(HostStyle.Settings.Control.sm, size.height, tail.height)
+        place(title, x: pad, y: (height - size.height) / 2, width: size.width, height: size.height, placing: placing)
+        place(countLabel, x: pad + size.width + gap, y: (height - count.height) / 2,
+              width: count.width, height: count.height, placing: placing)
+        if let trailing {
+            place(trailing, x: width - pad - tail.width, y: (height - tail.height) / 2,
+                  width: tail.width, height: tail.height, placing: placing)
+        }
+        return height
+    }
+}
+
+class PrivacyFooterLink: PrivacyPlainButton {
+    init(_ title: String, accessibilityLabel: String? = nil, destructive: Bool = false, action: @escaping () -> Void) {
+        super.init(title: title, style: HostStyle.Settings.Font.footer,
+                   color: destructive ? HostStyle.Chrome.refusedText : HostStyle.accent,
+                   accessibilityLabel: accessibilityLabel)
+        label.attributedText = NSAttributedString(string: title, attributes: [
+            .underlineStyle: NSUnderlineStyle.single.rawValue
+        ])
+        onPress = action
+    }
+
+    required init?(coder: NSCoder) { fatalError("Not supported") }
+
+    override func accessibilityRole() -> NSAccessibility.Role? { .link }
+}
+
+final class PrivacyFooterStrip: PrivacyLayoutView {
+    private let links: [PrivacyFooterLink]
+    private let divider = SettingsRowDividerView(inset: HostStyle.Settings.Space.s2_5)
+
+    init(_ links: [PrivacyFooterLink]) {
+        self.links = links
+        super.init()
+        addSubview(divider)
+        links.forEach(addSubview)
+    }
+
+    required init?(coder: NSCoder) { fatalError("Not supported") }
+
+    override func arrange(width: CGFloat, placing: Bool) -> CGFloat {
+        let inset = HostStyle.Settings.Space.s4
+        let gap = HostStyle.Settings.Space.s3
+        var x = inset
+        var y: CGFloat = 0
+        var lineHeight = HostStyle.Settings.footerHeight
+        place(divider, y: 0, width: width, height: HostStyle.Settings.hairline, placing: placing)
+        for link in links {
+            let size = link.intrinsicContentSize
+            if x > inset && x + size.width > width - inset {
+                x = inset
+                y += lineHeight
+                lineHeight = HostStyle.Settings.footerHeight
+            }
+            lineHeight = max(lineHeight, size.height)
+            place(link, x: x, y: y + (lineHeight - size.height) / 2,
+                  width: min(size.width, max(0, width - 2 * inset)), height: size.height, placing: placing)
+            x += size.width + gap
+        }
+        return y + lineHeight
+    }
 }

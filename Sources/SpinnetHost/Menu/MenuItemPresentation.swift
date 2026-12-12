@@ -128,7 +128,7 @@ struct MenuItemIcon: Equatable, Hashable {
         self.init(declaration: preset.icon, packageRoot: preset.packageRoot)
     }
 
-    private init(declaration: IconDeclaration?, packageRoot: URL?) {
+    init(declaration: IconDeclaration?, packageRoot: URL?) {
         switch declaration {
         case .symbol(let name)?:
             self.init(symbolName: name)

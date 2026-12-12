@@ -70,6 +70,37 @@ final class SettingsShellBehaviorTests: XCTestCase {
         XCTAssertNotNil(findRadialMenu(in: root))
     }
 
+    func testStagePagesPlaceTheSideColumnAndCardsAtBoardSize() throws {
+        let controller = try makeSettingsController()
+        defer { controller.close() }
+        let window = try XCTUnwrap(controller.window)
+        window.setContentSize(NSSize(width: 1_280, height: 800))
+        let root = try XCTUnwrap(window.contentView)
+        for page in [SettingsPage.menu, .appearance] {
+            controller.select(page: page)
+            root.layoutSubtreeIfNeeded()
+            let views = descendants(of: root)
+            let editor = try XCTUnwrap(views.compactMap { $0 as? SettingsEditorModeView }.first)
+            let stage = try XCTUnwrap(root.hostEnvironment.settingsStageSpace)
+            let detail = try XCTUnwrap(stage.superview)
+            XCTAssertTrue(editor.column.superview === detail)
+            XCTAssertEqual(editor.column.frame.width, 392)
+            XCTAssertEqual(detail.bounds.maxX - editor.column.frame.maxX, 20)
+            XCTAssertEqual(editor.column.frame.minX - stage.frame.maxX, 16)
+            XCTAssertEqual(stage.frame.minX, 10)
+            XCTAssertEqual(stage.frame.minY, 52)
+            XCTAssertEqual(detail.bounds.maxY - stage.frame.maxY, 10)
+            if page == .menu {
+                XCTAssertEqual(editor.column.frame.minY, 12)
+                let card = try XCTUnwrap(views.compactMap { $0 as? PluginLibraryRowView }.first)
+                XCTAssertEqual(card.frame.size, NSSize(width: 192, height: 96))
+            } else {
+                XCTAssertEqual(editor.column.frame.minY, 52)
+                XCTAssertNotNil(views.first { $0 is AppearanceSettingsPanelView })
+            }
+        }
+    }
+
     func testTextSizeUpdatesShellAndPageEnvironment() throws {
         let controller = try makeSettingsController()
         defer { controller.close() }
@@ -100,11 +131,11 @@ final class SettingsShellBehaviorTests: XCTestCase {
         trigger.isEnabled = false
         root.layoutSubtreeIfNeeded()
         XCTAssertTrue(accessibilityDump(of: status).contains("Spinnet is off. Turn it on"))
-        try XCTUnwrap(descendants(of: status).compactMap { $0 as? GlassAccentPillButton }.first).performClick(nil)
+        let button = try XCTUnwrap(descendants(of: status).compactMap { $0 as? NSButton }.first)
+        button.performClick(nil)
         XCTAssertTrue(trigger.isEnabled)
         root.layoutSubtreeIfNeeded()
 
-        let button = try XCTUnwrap(descendants(of: status).compactMap { $0 as? NSButton }.first { !$0.isHidden })
         func label() -> String {
             let state = SettingsTriggerStatusBar.state(enabled: true,
                 accessibilityGranted: privacy.accessibilityPermissionGranted,
@@ -123,6 +154,26 @@ final class SettingsShellBehaviorTests: XCTestCase {
         XCTAssertTrue(controller.model.isOpenMenuPanelOpen)
         button.performClick(nil)
         XCTAssertFalse(controller.model.isOpenMenuPanelOpen)
+    }
+
+    func testTriggerCardSizeAndSidebarInsets() throws {
+        let controller = try makeSettingsController()
+        defer { controller.close() }
+        let window = try XCTUnwrap(controller.window)
+        window.setContentSize(NSSize(width: 1280, height: 800))
+        let root = try XCTUnwrap(window.contentView)
+        root.layoutSubtreeIfNeeded()
+
+        XCTAssertEqual(root.bounds.size, NSSize(width: 1280, height: 800))
+        let sidebar = try XCTUnwrap(descendants(of: root).compactMap { $0 as? SettingsNavigationView }.first)
+        let card = sidebar.statusBar
+        XCTAssertEqual(card.frame.size, NSSize(width: 200, height: 52))
+        XCTAssertEqual(card.frame.minX, 10)
+        XCTAssertEqual(sidebar.bounds.maxX - card.frame.maxX, 10)
+        XCTAssertEqual(sidebar.bounds.maxY - card.frame.maxY, 10)
+
+        let point = card.convert(NSPoint(x: 190, y: 40), to: sidebar)
+        XCTAssertTrue(card.hitTest(point) is NSButton)
     }
 
     func testOpenMenuPanelCapturesOnlyTheOutsideClick() throws {

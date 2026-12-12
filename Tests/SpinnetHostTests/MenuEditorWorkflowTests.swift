@@ -507,11 +507,16 @@ final class MenuEditorWorkflowTests: XCTestCase {
     }
 
 
-    func testRadialMenuAcceptsSwiftUIPresetTextPasteboardType() {
-        let pasteboard = NSPasteboard(name: NSPasteboard.Name("com.spinnet.tests.preset-drag"))
+    func testRadialMenuAcceptsPresetTextPasteboardType() throws {
+        let pasteboard = NSPasteboard(name: .init(UUID().uuidString))
+        defer { pasteboard.releaseGlobally() }
         let textType = NSPasteboard.PasteboardType.string
         pasteboard.declareTypes([textType], owner: nil)
-        pasteboard.setString("com.spinnet.fixture", forType: textType)
+        let probe = UUID().uuidString
+        guard pasteboard.setString(probe, forType: textType), pasteboard.string(forType: textType) == probe else {
+            throw XCTSkip("The sandbox cannot write to the pasteboard.")
+        }
+        XCTAssertTrue(pasteboard.setString("com.spinnet.fixture", forType: textType))
 
         XCTAssertEqual(
             RadialMenuView.libraryPresetID(from: pasteboard),

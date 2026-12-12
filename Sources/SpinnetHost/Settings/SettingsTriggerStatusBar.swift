@@ -1,9 +1,4 @@
-/// The foot of the Settings sidebar (#143): how the Menu opens, at a glance.
-/// A green dot when every set trigger works, an orange one and a warning
-/// when Accessibility is missing or another mouse utility may take the same
-/// button, and "Spinnet is off" with Turn On while the master switch is off.
-/// The lit icons are the triggers that are set, in the Open Menu panel's
-/// order: mouse, keyboard, trackpad. A click opens that panel.
+/// The trigger readiness and spoken summary for the sidebar foot card.
 enum SettingsTriggerStatusBar {
     enum State: Equatable { case ready, needsAttention, off }
 
@@ -12,6 +7,15 @@ enum SettingsTriggerStatusBar {
         guard enabled else { return .off }
         if (usesAccessibility && !accessibilityGranted) || hasMouseConflict { return .needsAttention }
         return .ready
+    }
+
+    static func detail(state: State, accessibilityGranted: Bool) -> String {
+        switch state {
+        case .ready: return ""
+        case .off: return localized("Spinnet is off")
+        case .needsAttention:
+            return accessibilityGranted ? localized("Mouse button conflict") : localized("Accessibility required")
+        }
     }
 
     /// What VoiceOver reads: each set trigger, or what needs attention.

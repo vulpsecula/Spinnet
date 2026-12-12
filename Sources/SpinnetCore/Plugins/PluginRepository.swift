@@ -8,10 +8,18 @@ public struct PublishedPlugin: Equatable, Sendable, Identifiable {
     public let releaseTitle: String
     public let version: String
 
-    public init(id: PluginID, releaseTitle: String, version: String) {
+    public let publishedAt: Date?
+    public let releaseNotes: String?
+    public let releaseURL: URL?
+
+    public init(id: PluginID, releaseTitle: String, version: String, publishedAt: Date? = nil,
+                releaseNotes: String? = nil, releaseURL: URL? = nil) {
         self.id = id
         self.releaseTitle = releaseTitle
         self.version = version
+        self.publishedAt = publishedAt
+        self.releaseNotes = releaseNotes
+        self.releaseURL = releaseURL
     }
 }
 
@@ -67,13 +75,19 @@ public final class PluginRepositoryBrowser {
         let draft: Bool?
         let prerelease: Bool?
         let assets: [Asset]
+        let publishedAt: String?
+        let body: String?
+        let htmlURL: String?
         enum CodingKeys: String, CodingKey {
-            case tag = "tag_name", name, draft, prerelease, assets
+            case tag = "tag_name", name, draft, prerelease, assets, body
+            case publishedAt = "published_at"
+            case htmlURL = "html_url"
         }
     }
 
     public func list(_ source: PluginUpdateSource,
                      cancellation: HostFetchedSections.Cancellation = .init()) throws -> PluginRepositoryListing {
+        let dates = ISO8601DateFormatter()
         var found: [PluginID: (version: PluginVersion, plugin: PublishedPlugin)] = [:]
         for page in 1...Self.maximumPages {
             let releases = try releases(in: source, page: page, cancellation: cancellation)
@@ -89,13 +103,28 @@ public final class PluginRepositoryBrowser {
                 if let current = found[id], current.version >= version { continue }
                 let suppliedName = release.name?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
                 let title = suppliedName.isEmpty ? id.rawValue : String(suppliedName.prefix(120))
-                found[id] = (version, PublishedPlugin(id: id, releaseTitle: title, version: writtenVersion))
+                let notes = release.body?.trimmingCharacters(in: .whitespacesAndNewlines)
+                let releaseURL = release.htmlURL.flatMap { Self.releaseURL($0, source: source, tag: release.tag) }
+                found[id] = (version, PublishedPlugin(id: id, releaseTitle: title, version: writtenVersion,
+                                                      publishedAt: release.publishedAt.flatMap(dates.date(from:)),
+                                                      releaseNotes: notes?.isEmpty == false ? notes : nil, releaseURL: releaseURL))
             }
             if releases.count < Self.releasesPerPage {
                 return listing(found, isTruncated: false)
             }
         }
         return listing(found, isTruncated: true)
+    }
+
+    private static func releaseURL(_ value: String, source: PluginUpdateSource, tag: String) -> URL? {
+        guard let components = URLComponents(string: value), components.scheme == "https",
+              components.host?.lowercased() == "github.com", components.user == nil, components.password == nil,
+              components.port == nil, components.query == nil, components.fragment == nil else { return nil }
+        let repository = "/\(source.github)"
+        let path = components.path
+        guard path.prefix(repository.count).lowercased() == repository.lowercased(),
+              path.dropFirst(repository.count) == "/releases/tag/\(tag)" else { return nil }
+        return components.url
     }
 
     private func listing(_ found: [PluginID: (version: PluginVersion, plugin: PublishedPlugin)],

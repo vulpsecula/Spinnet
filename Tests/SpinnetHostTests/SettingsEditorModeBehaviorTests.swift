@@ -74,7 +74,7 @@ final class SettingsEditorModeBehaviorTests: XCTestCase {
         let model = try makeEditorModeTestModel()
         let (window, page) = mount(model)
         defer { window.close() }
-        let row = try XCTUnwrap(find(PluginLibraryRowView.self, in: page))
+        let row = try XCTUnwrap(find(PluginLibraryRowView.self, in: page.column))
         let menu = try XCTUnwrap(page.stage?.menuView)
         let board = NSPasteboard(name: .init(UUID().uuidString))
         defer { board.releaseGlobally() }
@@ -199,13 +199,15 @@ final class SettingsEditorModeBehaviorTests: XCTestCase {
     }
 
     private func mount(_ model: SettingsWindowModel) -> (NSWindow, SettingsEditorModeView) {
-        let frame = NSRect(x: 0, y: 0, width: 1036, height: 736)
+        let frame = NSRect(x: 0, y: 0, width: 1060, height: 800)
         let window = NSWindow(contentRect: frame, styleMask: [.borderless], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         let page = SettingsEditorModeView(model: model)
         window.contentView?.addSubview(page)
-        page.frame = frame
-        page.layoutSubtreeIfNeeded()
+        window.contentView?.addSubview(page.column)
+        page.column.frame = NSRect(x: 648, y: 10, width: 392, height: 778)
+        page.frame = NSRect(x: 10, y: 10, width: 622, height: 738)
+        window.contentView?.layoutSubtreeIfNeeded()
         return (window, page)
     }
 

@@ -25,6 +25,8 @@ final class DesignTokensTests: XCTestCase {
         XCTAssertEqual(window["sidebar"], HostStyle.Settings.sidebarWidth)
         XCTAssertEqual(window["header"], HostStyle.Settings.headerHeight)
         XCTAssertEqual(window["column"], HostStyle.Settings.columnWidth)
+        XCTAssertEqual(window["sideColumn"], HostStyle.Settings.sideColumnWidth)
+        XCTAssertEqual(window["stageInset"], HostStyle.Settings.stageInset)
     }
 
     func testTypeScaleMatchesDesign() throws {
@@ -38,6 +40,18 @@ final class DesignTokensTests: XCTestCase {
             let size = line.split(separator: ":")[1].split(separator: " ").first.flatMap { Double($0) }
             XCTAssertEqual(size.map { CGFloat($0) }, style.size, name)
         }
+    }
+
+    func testDisclosureMotionMatchesDesign() throws {
+        let line = try XCTUnwrap(frontMatter().first { $0.trimmingCharacters(in: .whitespaces).hasPrefix("disclosure:") })
+        let start = try XCTUnwrap(line.firstIndex(of: "("))
+        let end = try XCTUnwrap(line.firstIndex(of: ")"))
+        let points = line[line.index(after: start)..<end].split(separator: ",").compactMap {
+            Float($0.trimmingCharacters(in: .whitespaces))
+        }
+        let duration = Double(line[line.index(after: end)...].trimmingCharacters(in: CharacterSet(charactersIn: " s")))
+        XCTAssertEqual(HostStyle.Settings.Disclosure.controlPoints, points)
+        XCTAssertEqual(HostStyle.Settings.Disclosure.duration, duration)
     }
 
     /// Spinnet's mark is the Status Item's own drawing wherever it appears.

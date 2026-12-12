@@ -143,6 +143,7 @@ final class PluginLibraryLine: PluginLibraryLayout {
     var roundsCenterDown: [NSView] = []
     var roundsScaledCenterDown: [NSView] = []
     var compressedChild: Int?
+    var fillsChild: Int?
     var centerRounding: FloatingPointRoundingRule = .toNearestOrAwayFromZero
 
     /// A flexible child takes the available width. An empty view in that
@@ -160,11 +161,11 @@ final class PluginLibraryLine: PluginLibraryLayout {
 
     private func sizes(width: CGFloat) -> [NSSize] {
         var sizes = views.map { $0.librarySize() }
-        guard let child = flexible ?? compressedChild, width.isFinite else { return sizes }
+        guard let child = flexible ?? fillsChild ?? compressedChild, width.isFinite else { return sizes }
         let fixed = sizes.enumerated().reduce(CGFloat.zero) { $0 + ($1.offset == child ? 0 : $1.element.width) }
         let available = max(1, width - fixed - spacing * CGFloat(max(0, views.count - 1)) - insets.left - insets.right)
         sizes[child] = views[child].librarySize(width: available)
-        if flexible != nil { sizes[child].width = available }
+        if flexible != nil || fillsChild != nil { sizes[child].width = available }
         return sizes
     }
 
@@ -236,6 +237,43 @@ final class PluginLibraryScrollView: NSScrollView {
     }
 }
 
-final class PluginLibraryRule: HostView {
-    override func updateLayerColors() { layer?.backgroundColor = HostStyle.Chrome.line(0.10).cgColor }
+/// A single group card for measured rows, with inset Settings hairlines.
+final class SettingsGroupedRowsView: PluginLibraryLayout {
+    private let card = SettingsCardView()
+    private let rows: [NSView]
+    private let dividers: [SettingsRowDividerView]
+
+    init(_ rows: [NSView]) {
+        self.rows = rows
+        dividers = (0..<max(0, rows.count - 1)).map { _ in SettingsRowDividerView() }
+        super.init()
+        addSubview(card)
+        rows.forEach(card.contentView.addSubview)
+        dividers.forEach(card.contentView.addSubview)
+    }
+
+    required init?(coder: NSCoder) { fatalError("Not supported") }
+
+    override func measure(width: CGFloat) -> NSSize {
+        let sizes = rows.map { $0.librarySize(width: width) }
+        return NSSize(width: width.isFinite ? width : sizes.map(\.width).max() ?? 0,
+                      height: sizes.reduce(0) { $0 + $1.height } + CGFloat(dividers.count) * HostStyle.Settings.hairline)
+    }
+
+    override func placeContent() {
+        card.frame = bounds
+        let inset = HostStyle.Settings.Space.s2_5
+        let width = bounds.width
+        var y: CGFloat = 0
+        for (index, row) in rows.enumerated() {
+            let height = row.librarySize(width: width).height
+            place(row, x: 0, y: y, width: width, height: height)
+            y += height
+            if dividers.indices.contains(index) {
+                let hairline = HostStyle.Settings.hairline
+                dividers[index].frame = NSRect(x: inset, y: y, width: max(0, width - 2 * inset), height: hairline)
+                y += hairline
+            }
+        }
+    }
 }

@@ -176,6 +176,7 @@ final class UISnapshotTests: XCTestCase {
     }
 
     func testSettingsBoardMenu() throws {
+        XCTAssertNotNil(StageVideo.poster)
         try eachAppearance { appearance in
             let controller = try makeBoardController()
             defer { controller.close() }
@@ -269,17 +270,36 @@ final class UISnapshotTests: XCTestCase {
             let repositories = controller.model.pluginRepositories
             repositories.listReleases = { _, _ in
                 PluginRepositoryListing(plugins: [
-                    PublishedPlugin(id: PluginID(rawValue: "com.spinnet.smart-jump"), releaseTitle: "Smart Jump", version: "1.3.0"),
-                    PublishedPlugin(id: PluginID(rawValue: "com.spinnet.dictionary"), releaseTitle: "Dictionary", version: "0.4.1"),
-                    PublishedPlugin(id: PluginID(rawValue: "com.spinnet.focus"), releaseTitle: "Focus", version: "1.0.0")
+                    PublishedPlugin(id: PluginID("com.spinnet.bob"), releaseTitle: "Bob", version: "1.1.1",
+                                    publishedAt: ISO8601DateFormatter().date(from: "2026-12-03T12:00:00Z"),
+                                    releaseNotes: "Translate Selection sends the selected text to Bob and shows the result in Bob’s window. Polish Selection rewrites it in place. Both need Bob 1.10 or later.",
+                                    releaseURL: URL(string: "https://github.com/vulpsecula/SpinnetPlugins/releases/tag/com.spinnet.bob/v1.1.1")),
+                    PublishedPlugin(id: PluginID("com.spinnet.shottr"), releaseTitle: "Shottr", version: "1.0.1"),
+                    PublishedPlugin(id: PluginID("com.spinnet.open-url"), releaseTitle: "Open URL", version: "1.0.0"),
+                    PublishedPlugin(id: PluginID("com.spinnet.homebrew"), releaseTitle: "Homebrew", version: "1.5.0"),
+                    PublishedPlugin(id: PluginID("com.spinnet.probe.current-app"), releaseTitle: "Current App", version: "2.0.1"),
+                    PublishedPlugin(id: PluginID("com.spinnet.copy-selected-text"), releaseTitle: "Copy Selected Text", version: "1.0.1"),
+                    PublishedPlugin(id: PluginID("com.spinnet.clipboard-history"), releaseTitle: "Clipboard History", version: "1.1.1"),
+                    PublishedPlugin(id: PluginID("com.spinnet.cut"), releaseTitle: "Cut", version: "1.0.1"),
+                    PublishedPlugin(id: PluginID("com.spinnet.paste"), releaseTitle: "Paste", version: "1.0.2"),
+                    PublishedPlugin(id: PluginID("com.spinnet.open-application"), releaseTitle: "Open Application", version: "1.0.0")
                 ], isTruncated: false)
             }
             repositories.runListingInBackground = { $0() }
             repositories.deliver = { $0() }
             controller.model.pluginsPanelTab = .marketplace
             try write(view, "board-settings-menu-marketplace-\(appearance)")
+            func detailButton(in content: NSView) -> NSButton? {
+                if let button = content as? NSButton, button.title == "Bob details" { return button }
+                return content.subviews.lazy.compactMap { detailButton(in: $0) }.first
+            }
+            try XCTUnwrap(detailButton(in: view)).performClick(nil)
+            try write(view, "board-settings-menu-marketplace-details-\(appearance)")
             controller.model.pluginsPanelTab = .library
             controller.select(page: .appearance)
+            controller.model.appearance.theme = MenuAppearanceConfiguration.Theme.system.rawValue
+            controller.model.appearance.menuItemNames = MenuAppearanceConfiguration.MenuItemNames.iconOnly.rawValue
+            controller.model.trigger.alternateActionMode = .alternateRing
             try write(view, "board-settings-appearance-\(appearance)")
             for page in [SettingsPage.general, .privacyAndPermissions, .about] {
                 controller.select(page: page)
@@ -317,10 +337,7 @@ final class UISnapshotTests: XCTestCase {
                 controller.select(page: page)
                 try write(view, "settings-\(page.rawValue)-\(appearance)")
             }
-            // Privacy at full length, as on its board.
-            controller.window?.setContentSize(NSSize(width: 1_360, height: 2_000))
-            controller.select(page: .privacyAndPermissions)
-            try write(view, "settings-privacy-full-\(appearance)")
+            try writePrivacyBoard(appearance)
             // The Open Menu panel, as the sidebar's foot opens it.
             for column in [OpenMenuPanel.Column.mouse, .keyboard, .trackpad] {
                 try writeOpenMenuPanel(trigger: controller.model.trigger, privacy: controller.model.privacy,
@@ -328,6 +345,74 @@ final class UISnapshotTests: XCTestCase {
                                        opaqueBackground: false)
             }
         }
+    }
+
+    private func writePrivacyBoard(_ appearance: String) throws {
+        let registry = PluginRegistry()
+        let command = CommandDeclaration(id: CommandID("board.run"), title: "Run", execution: .javascript, script: "run.js")
+        let translator = PluginID("com.example.translator")
+        let examples: [(PluginID, String, String, [PluginCapability])] = [
+            (translator, "Translator", "character.bubble", [.readSelectedText, .contactHTTPS, .writeClipboard]),
+            (PluginID("com.example.clipboard"), "Clipboard History", "doc.on.clipboard", [.readSelectedText, .writeClipboard]),
+            (PluginID("com.example.screenshot"), "Screenshot", "camera.viewfinder", [.captureScreen]),
+            (PluginID("com.example.smart-jump"), "Smart Jump", "app.badge", [.openURL, .readSelectedText])
+        ]
+        for (id, name, symbol, capabilities) in examples {
+            let scopes = id == translator ? [PluginCapabilityScope(capability: .contactHTTPS, commandIDs: [command.id],
+                                                                  httpsHosts: ["example.com"])] : []
+            let manifest = try PluginManifest(id: id, name: name, version: "1.0.0", icon: .symbol(symbol),
+                                              capabilities: capabilities,
+                                              optionalCapabilities: id == translator ? [.writeClipboard] : [],
+                                              capabilityScopes: scopes, commands: [command])
+            try registry.register(PluginPackage(rootURL: directory, manifest: manifest))
+        }
+        let legacy = try PluginManifest(id: PluginID("com.example.legacy-tabs"), name: "Legacy Tabs",
+                                        version: "1.0.0", commands: [command])
+        registry.recordRefused(RefusedPlugin(id: legacy.id, manifest: legacy, reason: "Unsupported version"))
+        let editor = HostConfigurationEditor(registry: registry, configuration: try HostConfiguration(
+            actions: [], menu: MenuConfiguration(slots: Array(repeating: .empty, count: 8))))
+        let suite = "UISnapshotTests.privacy.\(UUID())"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let model = SettingsWindowModel(editor: editor, metadata: .current, defaults: defaults,
+                                        accessibilityPermissionCheck: { true },
+                                        mouseInputConflictCheck: { _, _ in [] }, trackpadConflictCheck: { _ in [] })
+        model.appearance.textScale = Self.textScale
+        model.trigger.isEnabled = true
+        model.trigger.mouseButton = 4
+        model.trigger.keyboardShortcut = MenuKeyboardShortcut(manualText: "⌃⌥Space")
+        model.trigger.trackpadTrigger = .threeFingers
+        model.privacy.dismissPermissionGuide()
+        let manifest = try XCTUnwrap(editor.installedPlugins.manifest(translator))
+        for capability in [PluginCapability.readSelectedText, .contactHTTPS] {
+            model.privacy.setCapabilityDecision(.granted, for: translator, pluginVersion: manifest.version, capability: capability)
+        }
+        model.clipboardHistory.collectionEnabled = true
+        model.clipboardHistory.retention = .oneWeek
+        model.clipboardHistory.addExcludedApplication(bundleID: "com.1password.1password")
+        model.pluginData.runInBackground = { $0() }
+        model.pluginData.deliver = { $0() }
+        model.pluginData.retainedPluginData = { [RetainedPluginData(id: PluginID("com.example.bob"), name: "Bob", source: .unknown)] }
+        model.pluginData.storedBytes = { $0 == translator ? 48_000 : 0 }
+        model.pluginData.refresh()
+        model.pluginData.toggleDetails(translator)
+        model.selectPage(.privacyAndPermissions)
+
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1280, height: 1260),
+                              styleMask: [.titled, .closable, .miniaturizable, .fullSizeContentView],
+                              backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.appearance = NSApp.appearance
+        window.titleVisibility = .hidden
+        window.titlebarAppearsTransparent = true
+        window.backgroundColor = HostStyle.Chrome.window
+        let root = SettingsRootViewController(model: model, openURL: { _ in false })
+        let size = NSSize(width: 1280, height: 1260)
+        root.view.frame = NSRect(origin: .zero, size: size)
+        window.contentViewController = root
+        window.setContentSize(size)
+        defer { window.close() }
+        try write(root.view, "settings-privacy-full-\(appearance)")
     }
 
     private func writeOpenMenuPanel(trigger: MenuTriggerModel, privacy: PrivacyPermissionsModel,

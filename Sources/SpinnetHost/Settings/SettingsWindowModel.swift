@@ -113,7 +113,9 @@ final class SettingsWindowModel: ObservableObject {
     private var completedConnectionPlacement: (() -> Void)?
     var connectionSetupRequired: Bool { pendingConnectionPlacement != nil }
     /// Where Plugins keep their Plugin Storage, shown and cleared per Plugin.
-    var pluginStorage: PluginStorage?
+    var pluginStorage: PluginStorage? {
+        didSet { pluginData.storedBytes = pluginStorage?.usage(of:) }
+    }
     private var openPluginStorage: PluginStorageModel?
     var onMouseCaptureChanged: ((Bool, MouseButtonCaptureSession) -> Void)?
     /// Where Configuration Sheets keep secrets typed into credential fields.

@@ -2,9 +2,8 @@ import AppKit
 
 final class BackgroundOperationsPermissionRowView: PermissionRowView {
     init(manage: @escaping () -> Void) {
-        super.init(tile: .init(icon: .gearFine, top: 0xA3ABBC, bottom: 0x5D6577),
+        super.init(tile: .init(icon: .gearFine),
                    title: localized("Background Operations"),
-                   detail: localized("Allows Spinnet to perform system changes for Tasks you confirm. macOS may also ask for administrator approval for a specific operation."),
                    accessibilityName: localized("Spinnet Background Operations"), action: manage)
     }
 

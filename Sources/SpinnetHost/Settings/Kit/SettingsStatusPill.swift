@@ -4,10 +4,10 @@ import AppKit
 /// semantic dot and the state in font.caption (11 pt medium, monospaced
 /// digits), 6 apart, on a size.control.sm (28) rounded rectangle of
 /// radius.sm with a quiet fill, 10 in from each end. Good is green,
-/// attention orange, neutral the tertiary label colour. VoiceOver reads
+/// attention orange, failed red, neutral the tertiary label colour. VoiceOver reads
 /// its text.
 final class SettingsStatusPill: HostView {
-    enum Tone { case neutral, good, attention }
+    enum Tone { case neutral, good, attention, failed }
 
     var text: String { didSet { label.text = text; updateSize() } }
     var tone: Tone { didSet { refreshLayerColors() } }
@@ -63,9 +63,14 @@ final class SettingsStatusPill: HostView {
         case .neutral: HostStyle.Chrome.tertiary
         case .good: .systemGreen
         case .attention: .systemOrange
+        case .failed: .systemRed
         }
         withoutLayerActions {
             dot.backgroundColor = tint.cgColor
+            dot.shadowColor = tint.cgColor
+            dot.shadowOffset = .zero
+            dot.shadowRadius = 3
+            dot.shadowOpacity = 0.65
             layer?.backgroundColor = HostStyle.Chrome.well(0.06).cgColor
         }
     }
