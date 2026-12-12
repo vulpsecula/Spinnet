@@ -302,17 +302,19 @@ final class SettingsWindowController: NSWindowController {
         model.pluginSettingsStore = pluginSettingsStore
         model.pluginStorage = pluginStorage
 
-        // The Settings boards draw the window at 1280 × 800 with no title
-        // bar: the window buttons sit on the sidebar card.
+        // 1280 × 800 with no title bar: the window buttons sit on the
+        // native sidebar, centred in the 52-point header beside the page
+        // title. The Menu page needs the width for the Menu and the Library.
         let window = SettingsHostWindow(
             contentRect: NSRect(x: 0, y: 0, width: 1_280, height: 800),
             styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
             backing: .buffered,
             defer: false
         )
-        window.backgroundColor = HostStyle.dynamicNSColor(light: 0xF8FAFD, dark: 0x1E1F24)
+        window.backgroundColor = HostStyle.Chrome.window
         super.init(window: window)
-        windowButtons = InsetWindowButtons(window: window, firstCenter: CGPoint(x: 28, y: 29))
+        let header = HostStyle.Settings.headerHeight
+        windowButtons = InsetWindowButtons(window: window, firstCenter: CGPoint(x: HostStyle.Settings.Space.s5 + 7, y: header / 2))
 
         settingsRoot = SettingsRootViewController(model: model, openURL: openURL)
         window.title = localized("Spinnet Settings")

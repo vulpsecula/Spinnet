@@ -15,6 +15,9 @@ For usage, development commands or repository layout, read
 [HANDBOOK.md](HANDBOOK.md).
 
 Read `GLOSSARY.md`, use its domain terms and avoid its listed synonyms.
+
+Host UI work (colour, type, layout, Settings copy) follows
+[DESIGN.md](DESIGN.md).
 When local `docs/adr/` files are available,
 read the relevant decisions for the area being changed. They are optional
 local context: a clean checkout uses the committed glossary, `PluginAPI/`,

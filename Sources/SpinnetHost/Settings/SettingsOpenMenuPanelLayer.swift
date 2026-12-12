@@ -1,11 +1,11 @@
 import AppKit
 import QuartzCore
 
-/// Glass and the dismissing surface for the Open Menu panel.
+/// The Open Menu panel floating in system glass beside the sidebar foot,
+/// and the surface that dismisses it.
 final class SettingsOpenMenuPanelLayer: HostView {
     private let panel = NSView()
-    private let glass = StageGlassView(cornerRadius: 22, veil: 0.86, blur: 30)
-    private let outline = CAShapeLayer()
+    private let glass = SettingsGlassView(cornerRadius: HostStyle.Settings.Radius.x2l)
     private let content: NSView
     private let onOutsideClick: () -> Void
     private var transition: UInt = 0
@@ -21,9 +21,6 @@ final class SettingsOpenMenuPanelLayer: HostView {
         panel.layer?.masksToBounds = false
         addSubview(panel)
         panel.addSubview(glass)
-        outline.fillColor = nil
-        outline.lineWidth = 0.5
-        glass.layer?.addSublayer(outline)
         content.translatesAutoresizingMaskIntoConstraints = false
         panel.addSubview(content)
         NSLayoutConstraint.activate([
@@ -41,28 +38,10 @@ final class SettingsOpenMenuPanelLayer: HostView {
     override func layout() {
         super.layout()
         let size = content.intrinsicContentSize
-        panel.frame = NSRect(x: 224, y: bounds.height - 8 - size.height, width: size.width, height: size.height)
+        let inset = HostStyle.Settings.Space.s2_5
+        panel.frame = NSRect(x: HostStyle.Settings.sidebarWidth + inset, y: bounds.height - inset - size.height,
+                             width: size.width, height: size.height)
         glass.frame = panel.bounds
-        withoutLayerActions {
-            outline.frame = glass.bounds
-            outline.path = StageGlassView.outline(in: glass.bounds.insetBy(dx: 0.25, dy: 0.25), radius: 21.75)
-        }
-    }
-
-    override func updateLayerColors() {
-        withoutLayerActions {
-            outline.strokeColor = HostStyle.Chrome.line(0.12).cgColor
-            glass.shadow = shadow(opacity: 0.24, radius: 25, down: 18)
-            panel.shadow = shadow(opacity: 0.08, radius: 3, down: 2)
-        }
-    }
-
-    private func shadow(opacity: Double, radius: CGFloat, down: CGFloat) -> NSShadow {
-        let shadow = NSShadow()
-        shadow.shadowColor = HostStyle.faded(HostStyle.Chrome.shadow, opacity)
-        shadow.shadowBlurRadius = radius
-        shadow.shadowOffset = CGSize(width: 0, height: -down)
-        return shadow
     }
 
     override func hitTest(_ point: NSPoint) -> NSView? {

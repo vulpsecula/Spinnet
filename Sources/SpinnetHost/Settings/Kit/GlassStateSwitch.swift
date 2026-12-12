@@ -1,14 +1,15 @@
 import AppKit
 import QuartzCore
 
-/// SwiftUI's GlassStateSwitch: Off | On as a glass groove, 272 × 38 points
-/// at the Text Size, with a glossy thumb that slides to the chosen side.
+/// GlassStateSwitch: Off | On as a glass groove, 264 × 44 points (size.control.lg)
+/// at the Text Size, radius 14 (radius.lg), with a glossy thumb of radius 10
+/// (radius.sm), 4 in, that slides to the chosen side (DESIGN.md, General).
 /// - On: the thumb takes the accent and glows, and a band of light
 ///   (LightSweep) crosses it once as it arrives: 0.7 s ease-out after a
 ///   0.12 s delay, brightest midway. There is no sweep under Reduce Motion.
 /// - The slide uses HostMotion.settle.
-/// - Each half is a click target; the titles are 14 pt semibold and shrink
-///   to 0.7 before they are cut.
+/// - Each half is a click target; the titles are 14 pt semibold (font.cta),
+///   Secondary when not chosen, and shrink to 0.7 before they are cut.
 /// VoiceOver reads one switch named `label` with the value 0 or 1, as the
 /// SwiftUI original's Toggle representation does.
 final class GlassStateSwitch: NSControl, HostEnvironmentReading {
@@ -25,7 +26,9 @@ final class GlassStateSwitch: NSControl, HostEnvironmentReading {
     }
     var onChange: (Bool) -> Void
 
-    private static let inset: CGFloat = 3
+    private static let inset: CGFloat = 4
+    private static let trackRadius = HostStyle.Settings.Radius.lg
+    private static let thumbRadius = HostStyle.Settings.Radius.sm
     private static let sweepKey = "lightSweep"
     private let grooveLip = SettingsCapsuleLayer()
     private let groove = SettingsCapsuleLayer()
@@ -47,6 +50,9 @@ final class GlassStateSwitch: NSControl, HostEnvironmentReading {
         super.init(frame: .zero)
         wantsLayer = true
         focusRingType = .exterior
+        for part in [grooveLip, groove] { part.shapeRadius = Self.trackRadius }
+        thumb.shapeRadius = Self.thumbRadius
+        recessedShadow.radius = Self.trackRadius
         for part in [grooveLip, groove, thumbGlow] { layer?.addSublayer(part) }
         groove.insertUnderBorder(recessedShadow)
         thumbGlow.addSublayer(thumb)
@@ -75,7 +81,7 @@ final class GlassStateSwitch: NSControl, HostEnvironmentReading {
 
     override var intrinsicContentSize: NSSize {
         let scale = hostEnvironment.textScale
-        return NSSize(width: 272 * scale, height: 38 * scale)
+        return NSSize(width: 264 * scale, height: HostStyle.Settings.Control.lg * scale)
     }
 
     override var isEnabled: Bool {
@@ -90,7 +96,7 @@ final class GlassStateSwitch: NSControl, HostEnvironmentReading {
     override var acceptsFirstResponder: Bool { isEnabled }
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
     override var focusRingMaskBounds: NSRect { bounds }
-    override func drawFocusRingMask() { settingsCapsule(bounds).fill() }
+    override func drawFocusRingMask() { settingsCapsule(bounds, radius: Self.trackRadius).fill() }
 
     override func hitTest(_ point: NSPoint) -> NSView? { super.hitTest(point) == nil ? nil : self }
 
@@ -117,7 +123,7 @@ final class GlassStateSwitch: NSControl, HostEnvironmentReading {
             thumbGlow.bounds = artwork
             thumb.resize(to: artwork)
             sweepClip.frame = artwork
-            sweepClip.cornerRadius = min(size.width, size.height) / 2
+            sweepClip.cornerRadius = min(Self.thumbRadius, size.width / 2, size.height / 2)
             sweep.frame = CGRect(x: 0, y: 0, width: size.width * 0.4, height: size.height)
             updateGloss()
         }
@@ -221,8 +227,8 @@ final class GlassStateSwitch: NSControl, HostEnvironmentReading {
                 groove.setBorder(HostStyle.Chrome.line(0.10), width: 0.5)
                 recessedShadow.tint = HostStyle.rgb(0x142850, alpha: dark ? 0.40 : 0.14).cgColor
                 if isOn {
-                    thumb.setFill(HostStyle.faded(accent, 0.14), HostStyle.faded(accent, 0.26))
-                    thumb.setBorder(HostStyle.faded(accent, 0.35), width: 0.5)
+                    thumb.setFill(HostStyle.faded(accent, 0.14))
+                    thumb.setBorder(HostStyle.faded(accent, 0.22), width: 0.5)
                     thumb.setShadow(accent, radius: 7, down: 4, opacity: 0.24, followsFill: true)
                 } else {
                     thumb.setFill(dark ? HostStyle.rgb(0x3A3D47) : .white)
@@ -236,8 +242,8 @@ final class GlassStateSwitch: NSControl, HostEnvironmentReading {
                 updateGloss()
             }
         }
-        offLabel.textColor = isOn ? HostStyle.Chrome.tertiary : HostStyle.Chrome.label
-        onLabel.textColor = isOn ? HostStyle.accent : HostStyle.Chrome.tertiary
+        offLabel.textColor = isOn ? HostStyle.Chrome.secondary : HostStyle.Chrome.label
+        onLabel.textColor = isOn ? HostStyle.accent : HostStyle.Chrome.secondary
     }
 
     private func updateGloss() {
@@ -273,9 +279,10 @@ final class GlassStateSwitch: NSControl, HostEnvironmentReading {
 /// just its shadow.
 private final class GlassSwitchRecess: CALayer {
     var tint: CGColor? { didSet { setNeedsDisplay() } }
+    var radius: CGFloat? { didSet { setNeedsDisplay() } }
 
     override func draw(in context: CGContext) {
-        let outline = settingsCapsulePath(bounds)
+        let outline = settingsCapsulePath(bounds, radius: radius)
         let offset = bounds.width + 4
         context.addPath(outline)
         context.clip()

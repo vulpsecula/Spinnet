@@ -1,7 +1,9 @@
 import AppKit
 
-/// The Settings window's content (#143): Settings Navigation, the page title
-/// and stage, and the Open Menu panel. Presents the window's sheets and alerts
+/// The Settings window's content (#143): a native sidebar split view with
+/// Settings Navigation beside the page (its 52-point header with the page
+/// title, then the page; the Menu and Appearance pages on a live stage), and
+/// the Open Menu panel above both. Presents the window's sheets and alerts
 /// from the models' state.
 final class SettingsRootViewController: HostViewController {
     private let model: SettingsWindowModel
@@ -16,7 +18,9 @@ final class SettingsRootViewController: HostViewController {
             setPanelOpen(!model.isOpenMenuPanelOpen, motion: .openClose)
         }
     ), onSelect: { [weak self] in self?.select($0) })
-    private let pageTitle = HostLabel(style: HostTextStyle(size: 15, weight: .bold), color: HostStyle.Chrome.label)
+    private let pageTitle = HostLabel(style: HostStyle.Settings.Font.pageTitle, color: HostStyle.Chrome.label)
+    private let split = NSSplitViewController()
+    private let detail = HostView()
     private let stage = NSView()
     private let wallpaper = SettingsStageView()
     private var pageView: NSView?
@@ -60,12 +64,23 @@ final class SettingsRootViewController: HostViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
         pageTitle.accessibilityKind = .heading
-        pageTitle.tracking = -0.15
+        pageTitle.tracking = -0.2
         stage.wantsLayer = true
-        stage.layer?.cornerRadius = 18
         stage.layer?.cornerCurve = .continuous
         stage.layer?.masksToBounds = true
         stage.addSubview(wallpaper)
+
+        let sidebar = NSViewController()
+        sidebar.view = navigation
+        let page = NSViewController()
+        page.view = detail
+        let sidebarItem = NSSplitViewItem(sidebarWithViewController: sidebar)
+        sidebarItem.minimumThickness = HostStyle.Settings.sidebarWidth
+        sidebarItem.maximumThickness = HostStyle.Settings.sidebarWidth
+        sidebarItem.canCollapse = false
+        split.addSplitViewItem(sidebarItem)
+        split.addSplitViewItem(NSSplitViewItem(viewController: page))
+        addChild(split)
         applyModelState()
     }
 
@@ -103,10 +118,10 @@ final class SettingsRootViewController: HostViewController {
             return
         }
 
-        if stage.superview == nil {
-            view.addSubview(stage)
-            view.addSubview(navigation)
-            view.addSubview(pageTitle)
+        if split.view.superview == nil {
+            view.addSubview(split.view)
+            detail.addSubview(stage)
+            detail.addSubview(pageTitle)
         }
         let previousPage = displayedPage
         let page = model.page
@@ -121,6 +136,8 @@ final class SettingsRootViewController: HostViewController {
             }
             pageTitle.text = page.title
             wallpaper.soft = !page.showsEditorMode
+            wallpaper.isHidden = !page.showsEditorMode
+            stage.layer?.cornerRadius = page.showsEditorMode ? HostStyle.Settings.Radius.x2l : 0
             displayedPage = page
             for button in navigation.buttons {
                 button.setSelected(button.page == page, animated: previousPage != nil && view.window?.isVisible == true)
@@ -182,10 +199,21 @@ final class SettingsRootViewController: HostViewController {
     }
 
     private func layoutShell() {
-        guard !model.isQuitting, stage.superview != nil else { return }
+        guard !model.isQuitting, split.view.superview != nil else { return }
         let size = view.bounds.size
-        navigation.frame = NSRect(x: 8, y: 8, width: 204, height: max(0, size.height - 16))
-        stage.frame = NSRect(x: 232, y: 12, width: max(0, size.width - 244), height: max(0, size.height - 64))
+        split.view.frame = view.bounds
+        split.view.layoutSubtreeIfNeeded()
+        // The page: a 52-point header, then the page edge to edge, or the
+        // Menu and Appearance stage inset like the floating sidebar.
+        let header = HostStyle.Settings.headerHeight
+        let bounds = detail.bounds
+        if displayedPage?.showsEditorMode == true {
+            let inset = HostStyle.Settings.Space.s2_5
+            stage.frame = NSRect(x: inset, y: header, width: max(0, bounds.width - 2 * inset),
+                                 height: max(0, bounds.height - header - inset))
+        } else {
+            stage.frame = NSRect(x: 0, y: header, width: bounds.width, height: max(0, bounds.height - header))
+        }
         wallpaper.frame = stage.bounds
         pageView?.frame = stage.bounds
 
@@ -200,7 +228,7 @@ final class SettingsRootViewController: HostViewController {
             }
         }
         let titleSize = pageTitle.intrinsicContentSize
-        pageTitle.frame = NSRect(x: 240, y: size.height - 16 - titleSize.height,
+        pageTitle.frame = NSRect(x: HostStyle.Settings.Space.s5, y: detail.pixelRounded((header - titleSize.height) / 2),
                                  width: titleSize.width, height: titleSize.height)
         panelLayer?.frame = view.bounds
         if permissionBanner.superview != nil {

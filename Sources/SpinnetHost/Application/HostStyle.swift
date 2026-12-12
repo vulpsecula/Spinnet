@@ -121,26 +121,99 @@ enum HostStyle {
                 blue: CGFloat(hex & 0xFF) / 255, alpha: alpha)
     }
 
-    /// The Settings window's colours (Host canvas, Settings page). The
-    /// boards draw Light only; Dark keeps the same structure on the
-    /// system's dark window greys.
+    /// The Settings window's foundations, from the Liquid Glass Design
+    /// Spec (github.com/Duoasa/Liquid-Glass-Design-Spec, tokens.json):
+    /// only these radii, control heights, spacings and type sizes are used
+    /// in Settings. Nested corners are concentric: inner = outer − inset.
+    enum Settings {
+        enum Radius {
+            /// Sidebar selection, thumbnails.
+            static let xs: CGFloat = 8
+            /// Compact buttons, status pills, segmented thumbs, fields.
+            static let sm: CGFloat = 10
+            /// Grouped cards and segmented tracks.
+            static let md: CGFloat = 12
+            /// The sidebar foot card: the window's 24 less its 10 inset.
+            static let lg: CGFloat = 14
+            static let xl: CGFloat = 16
+            /// Live preview containers (the Menu and Appearance stage) and
+            /// floating panels.
+            static let x2l: CGFloat = 22
+            static let x3l: CGFloat = 24
+        }
+
+        /// The only control heights.
+        enum Control {
+            static let xs: CGFloat = 20
+            static let sm: CGFloat = 28
+            static let md: CGFloat = 36
+            static let lg: CGFloat = 44
+        }
+
+        /// The spacing ladder: 4 / 8 / 10 / 12 / 16 / 20 / 24 / 32.
+        enum Space {
+            static let s1: CGFloat = 4
+            static let s2: CGFloat = 8
+            static let s2_5: CGFloat = 10
+            static let s3: CGFloat = 12
+            static let s4: CGFloat = 16
+            static let s5: CGFloat = 20
+            static let s6: CGFloat = 24
+            static let s8: CGFloat = 32
+        }
+
+        /// The eight-step type scale, scaled by Text Size.
+        enum Font {
+            static let micro = HostTextStyle(size: 10, weight: .semibold)
+            static let caption = HostTextStyle(size: 11, weight: .medium, monospacedDigit: true)
+            static let bodySm = HostTextStyle(size: 12)
+            static let body = HostTextStyle(size: 13, weight: .medium)
+            static let bodyStrong = HostTextStyle(size: 13, weight: .semibold)
+            static let cta = HostTextStyle(size: 14, weight: .semibold)
+            /// The page title in the window's 52-point header.
+            static let pageTitle = HostTextStyle(size: 16, weight: .semibold)
+            static let titleSm = HostTextStyle(size: 20, weight: .semibold)
+        }
+
+        /// The window's shape: a native sidebar beside the page, under a
+        /// 52-point header that holds the window buttons and page title.
+        /// Wide enough for Privacy & Permissions on one line at 13 pt.
+        static let sidebarWidth: CGFloat = 220
+        static let headerHeight: CGFloat = 52
+        /// The widest a page's column of cards grows.
+        static let columnWidth: CGFloat = 560
+        /// The 0.5-point hairline inside and around single-layer cards.
+        static let hairline: CGFloat = 0.5
+
+        /// Segment tracks, search fields and chips at rest: Label at 5%.
+        static let fill = dynamic(light: 0x000000, dark: 0xFFFFFF, lightAlpha: 0.05, darkAlpha: 0.05)
+        /// A grouped card's fill: one quiet layer, no glass, no shadow.
+        static let cardFill = dynamic(light: 0x000000, dark: 0xFFFFFF, lightAlpha: 0.035, darkAlpha: 0.05)
+        /// The card outline and the dividers between its rows; the
+        /// increased-contrast stroke when the system asks for it.
+        static var cardLine: NSColor {
+            increaseContrast ? dynamic(light: 0x000000, dark: 0xFFFFFF, lightAlpha: 0.30, darkAlpha: 0.30)
+                : dynamic(light: 0x000000, dark: 0xFFFFFF, lightAlpha: 0.08, darkAlpha: 0.08)
+        }
+    }
+
+    /// The Settings window's colours: the system's own label and fill
+    /// colours, so Light and Dark follow macOS.
     enum Chrome {
-        static let window = dynamic(light: 0xF8FAFD, dark: 0x1E1F24)
-        static let sidebarTop = dynamic(light: 0xEEF2F9, dark: 0x2B2D34)
-        static let sidebarBottom = dynamic(light: 0xE8EDF6, dark: 0x26282E)
-        /// Hairlines and rings: rgba(20,36,80,a) in Light, white in Dark.
+        static let window = NSColor.windowBackgroundColor
+        /// Hairlines and rings: black in Light, white in Dark.
         static func line(_ opacity: Double) -> NSColor {
-            dynamic(light: 0x142450, dark: 0xFFFFFF, lightAlpha: opacity, darkAlpha: opacity * 0.8)
+            dynamic(light: 0x000000, dark: 0xFFFFFF, lightAlpha: opacity, darkAlpha: opacity * 0.8)
         }
-        /// Wells and quiet buttons: rgba(22,36,80,a) in Light, white in Dark.
+        /// Wells and quiet fills: black in Light, white in Dark.
         static func well(_ opacity: Double) -> NSColor {
-            dynamic(light: 0x162450, dark: 0xFFFFFF, lightAlpha: opacity, darkAlpha: opacity * 1.1)
+            dynamic(light: 0x000000, dark: 0xFFFFFF, lightAlpha: opacity * 0.75, darkAlpha: opacity * 1.1)
         }
-        static let label = dynamic(light: 0x1D1D1F, dark: 0xF2F3F7)
-        static let strongLabel = dynamic(light: 0x10131F, dark: 0xF5F6FA)
-        static let body = dynamic(light: 0x2B3040, dark: 0xD8DBE4)
-        static let secondary = dynamic(light: 0x4A5060, dark: 0xA9AEBC)
-        static let tertiary = dynamic(light: 0x6B7080, dark: 0x8C91A0)
+        static let label = NSColor.labelColor
+        static let strongLabel = NSColor.labelColor
+        static let body = NSColor.labelColor
+        static let secondary = NSColor.secondaryLabelColor
+        static let tertiary = NSColor.tertiaryLabelColor
         static let refused = dynamic(light: 0xC01F2F, dark: 0xFF6B76)
         static let refusedText = dynamic(light: 0x9B1C28, dark: 0xFF8A93)
         /// Glass panels on the stage: white at `opacity` in Light.

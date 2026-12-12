@@ -40,7 +40,8 @@ final class GeneralSettingsPageView: HostView {
         }
         super.init()
 
-        let scroll = SettingsPageScrollView(page: .general, column: column, width: 640, top: 28, bottom: 28)
+        let scroll = SettingsPageScrollView(page: .general, column: column, width: HostStyle.Settings.columnWidth,
+                                            top: HostStyle.Settings.Space.s5, bottom: HostStyle.Settings.Space.s8)
         scroll.translatesAutoresizingMaskIntoConstraints = false
         addSubview(scroll)
         NSLayoutConstraint.activate([
@@ -50,7 +51,7 @@ final class GeneralSettingsPageView: HostView {
             scroll.bottomAnchor.constraint(equalTo: bottomAnchor)
         ])
 
-        column.addRow(SpinnetMasterSwitchView(trigger: model.trigger), after: 26)
+        column.addRow(SpinnetMasterSwitchView(trigger: model.trigger), after: HostStyle.Settings.Space.s6)
 
         loginSettings.setAccessibilityLabel(localized("Open Login Items Settings"))
         loginSettings.setAccessibilityTitle("")
@@ -60,17 +61,17 @@ final class GeneralSettingsPageView: HostView {
         let startup = Self.addSection(to: column, title: localized("Startup"))
         startup.addRow(loginRow)
         loginSettingsFooter.addRow(loginSettings, fill: false)
-        loginSettingsFooter.addSpace(12)
+        loginSettingsFooter.addSpace(HostStyle.Settings.Space.s3)
         startup.addRow(loginSettingsFooter)
         loginFailureFooter.addRow(loginFailure)
-        loginFailureFooter.addSpace(12)
+        loginFailureFooter.addSpace(HostStyle.Settings.Space.s3)
         startup.addRow(loginFailureFooter)
 
         let menuBar = Self.addSection(to: column, title: localized("Menu bar"))
         menuBar.addRow(SettingsCardRowView(title: statusTitle,
                                            detail: localized("When off, it still appears for ongoing Tasks and Effects, and while ended Tasks are kept."),
                                            control: statusSwitch))
-        menuBar.addRow(preview, after: 14)
+        menuBar.addRow(preview, after: HostStyle.Settings.Space.s3)
         menuBar.addRow(GeneralSettingsHairline(precedingHairlines: 0))
         let retentionRow = SettingsCardRowView(title: retentionLabel,
                                                detail: localized("Clear ended Tasks from the Status Item after this time. History is also limited to make room for new Host Activities."),
@@ -78,7 +79,7 @@ final class GeneralSettingsPageView: HostView {
         retention.linkSettingsTitle(in: retentionRow)
         menuBar.addRow(retentionRow)
 
-        let languageHelp = Self.addSection(to: column, title: localized("Language and help"), after: 14)
+        let languageHelp = Self.addSection(to: column, title: localized("Language and help"))
         languageHelp.addRow(InterfaceLanguageRowView(language: model.interfaceLanguage))
         languageHelp.addRow(GeneralSettingsHairline(precedingHairlines: 1))
         let welcome = PanelPillButton(title: localized("Open…"), prominent: false, action: model.openWelcomeGuide)
@@ -124,7 +125,7 @@ final class GeneralSettingsPageView: HostView {
             if let developer { column.removeArrangedSubview(developer); developer.removeFromSuperview() }
             developer = model.developerTools.map { DeveloperSettingsSectionView(tools: $0, activation: model.activation) }
             if let developer {
-                if let note = column.arrangedSubviews.last { column.setCustomSpacing(18, after: note) }
+                if let note = column.arrangedSubviews.last { column.setCustomSpacing(HostStyle.Settings.Space.s6, after: note) }
                 column.addRow(developer)
             } else if let note = column.arrangedSubviews.last {
                 column.setCustomSpacing(0, after: note)
@@ -138,12 +139,12 @@ final class GeneralSettingsPageView: HostView {
     }
 
     private static func addSection(to column: GeneralSettingsStack, title: String,
-                                   after: CGFloat = 18) -> GeneralSettingsStack {
+                                   after: CGFloat = HostStyle.Settings.Space.s6) -> GeneralSettingsStack {
         let section = GeneralSettingsStack()
         section.sectionName = title
-        section.addRow(SettingsSectionLabelView(title: title), after: 6)
+        section.addRow(SettingsSectionLabelView(title: title), after: HostStyle.Settings.Space.s2)
         let card = SettingsCardView()
-        let rows = GeneralSettingsStack(horizontalInset: 20, verticalInset: 2)
+        let rows = GeneralSettingsStack(horizontalInset: HostStyle.Settings.Space.s4)
         card.contentView.pinGeneralContent(rows)
         section.addRow(card)
         column.addRow(section, after: after)
@@ -164,10 +165,10 @@ func retentionTitle(_ value: EndedTaskRetention) -> String {
 private final class GeneralSettingsClosingNote: HostView {
     override init() {
         super.init()
-        let icon = HostIconView(.info, size: 15, color: HostStyle.Chrome.body)
+        let icon = HostIconView(.info, size: 15, color: HostStyle.Chrome.secondary)
         let note = HostLabel(localized("Plugin updates live with Installed on the Menu page. How the Menu opens, and how long to hold the trigger, sit at the foot of the sidebar. Spinnet's own updates are in About."),
-                             style: HostTextStyle(size: 12), color: HostStyle.Chrome.body)
-        note.lineSpacing = 1.5
+                             style: HostStyle.Settings.Font.bodySm, color: HostStyle.Chrome.secondary)
+        note.lineSpacing = 2.5
         for view in [icon, note] {
             view.translatesAutoresizingMaskIntoConstraints = false
             addSubview(view)

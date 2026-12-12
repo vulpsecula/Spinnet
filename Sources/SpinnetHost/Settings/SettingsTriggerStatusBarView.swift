@@ -1,6 +1,8 @@
 import AppKit
 
-/// The trigger summary at the foot of Settings Navigation.
+/// The trigger summary at the foot of Settings Navigation: a single-layer
+/// card 10 in from the sidebar's edges, its corners concentric with the
+/// window's (radius.lg). The sidebar is already glass, so the card is not.
 final class SettingsTriggerStatusBarView: HostView {
     private let trigger: MenuTriggerModel
     private let privacy: PrivacyPermissionsModel
@@ -10,7 +12,6 @@ final class SettingsTriggerStatusBarView: HostView {
     private let offLabel = HostLabel(localized("Spinnet is off"), style: HostTextStyle(size: 12, weight: .semibold),
                                      color: HostStyle.Chrome.secondary)
     private let turnOn: GlassAccentPillButton
-    private let rule = CALayer()
     private let dot = CALayer()
     private let halo = CALayer()
     private let mouse = HostIconView(.mouse, size: 15)
@@ -48,8 +49,13 @@ final class SettingsTriggerStatusBarView: HostView {
         indicators.addSubview(caret)
         addSubview(offLabel)
         addSubview(turnOn)
-        layer?.addSublayer(rule)
-        rule.zPosition = 1
+        for view in [self, panelButton] {
+            view.wantsLayer = true
+            view.layer?.cornerRadius = HostStyle.Settings.Radius.lg
+            view.layer?.cornerCurve = .continuous
+        }
+        layer?.borderWidth = HostStyle.Settings.hairline
+        observeDisplayOptionsForColors()
         offLabel.lineLimit = 1
         observe(trigger)
         observe(privacy)
@@ -58,7 +64,7 @@ final class SettingsTriggerStatusBarView: HostView {
 
     required init?(coder: NSCoder) { fatalError("Not supported") }
 
-    override var intrinsicContentSize: NSSize { NSSize(width: 204, height: 42) }
+    override var intrinsicContentSize: NSSize { NSSize(width: 180, height: HostStyle.Settings.Control.lg) }
 
     override func applyModelState() {
         state = SettingsTriggerStatusBar.state(enabled: trigger.isEnabled,
@@ -91,7 +97,6 @@ final class SettingsTriggerStatusBarView: HostView {
         panelButton.frame = bounds
         indicators.frame = bounds
         withoutLayerActions {
-            rule.frame = NSRect(x: 0, y: 0, width: bounds.width, height: 0.5)
             // Centred in the bar, rounded to the pixel grid as SwiftUI does.
             dot.frame = NSRect(x: 14, y: centred(7), width: 7, height: 7)
             dot.cornerRadius = 3.5
@@ -99,7 +104,7 @@ final class SettingsTriggerStatusBarView: HostView {
             halo.cornerRadius = 6.5
         }
         for (index, chip) in chips.enumerated() {
-            chip.frame = NSRect(x: 30 + index * 29, y: 9, width: 27, height: 24)
+            chip.frame = NSRect(x: CGFloat(30 + index * 29), y: centred(24), width: 27, height: 24)
             chip.subviews.first?.frame = NSRect(x: 6, y: pixelRounded(4.5), width: 15, height: 15)
         }
         warning.frame = NSRect(x: 123, y: centred(13), width: 13, height: 13)
@@ -108,9 +113,10 @@ final class SettingsTriggerStatusBarView: HostView {
         let titleSpace = max(0, bounds.width - 30 - 10 - 6)
         var buttonSize = turnOn.intrinsicContentSize
         buttonSize.width = min(buttonSize.width, max(0, (titleSpace / 2).rounded(.down) - 1))
-        turnOn.frame = NSRect(x: bounds.width - 10 - buttonSize.width, y: 9, width: buttonSize.width, height: 24)
+        turnOn.frame = NSRect(x: bounds.width - 10 - buttonSize.width, y: centred(buttonSize.height),
+                              width: buttonSize.width, height: buttonSize.height)
         let labelSize = offLabel.intrinsicContentSize
-        offLabel.frame = NSRect(x: 30, y: pixelRounded((42 - labelSize.height) / 2),
+        offLabel.frame = NSRect(x: 30, y: centred(labelSize.height),
                                 width: max(0, min(labelSize.width, turnOn.frame.minX - 36)), height: labelSize.height)
     }
 
@@ -127,7 +133,8 @@ final class SettingsTriggerStatusBarView: HostView {
         case .off: HostStyle.Chrome.tertiary
         }
         withoutLayerActions {
-            rule.backgroundColor = HostStyle.Chrome.line(0.12).cgColor
+            layer?.backgroundColor = HostStyle.Settings.cardFill.cgColor
+            layer?.borderColor = HostStyle.Settings.cardLine.cgColor
             dot.backgroundColor = tint.cgColor
             halo.backgroundColor = HostStyle.faded(tint, 0.18).cgColor
             panelButton.layer?.backgroundColor = HostStyle.Chrome.well(isPanelOpen ? 0.06 : 0).cgColor

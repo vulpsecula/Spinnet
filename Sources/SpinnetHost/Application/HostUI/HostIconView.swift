@@ -7,6 +7,9 @@ final class HostIconView: NSView {
     var icon: PhosphorIcon { didSet { needsDisplay = true } }
     var size: CGFloat { didSet { invalidateIntrinsicContentSize(); needsDisplay = true } }
     var color: NSColor { didSet { needsDisplay = true } }
+    /// A template image drawn in `color` in place of the Phosphor glyph,
+    /// such as Spinnet's mark.
+    var templateImage: NSImage? { didSet { needsDisplay = true } }
 
     init(_ icon: PhosphorIcon, size: CGFloat = 16, color: NSColor = .labelColor) {
         self.icon = icon
@@ -27,6 +30,18 @@ final class HostIconView: NSView {
 
     override func draw(_ dirtyRect: NSRect) {
         guard let context = NSGraphicsContext.current?.cgContext else { return }
+        if let templateImage {
+            let rect = NSRect(x: bounds.midX - size / 2, y: bounds.midY - size / 2, width: size, height: size)
+            let color = color
+            // Tint in an image of its own, so the fill touches only the mark.
+            NSImage(size: rect.size, flipped: false) { frame in
+                templateImage.draw(in: frame)
+                color.set()
+                frame.fill(using: .sourceAtop)
+                return true
+            }.draw(in: rect)
+            return
+        }
         let font = icon.nsFont(size: size)
         let text = NSAttributedString(string: icon.glyph, attributes: [.font: font, .foregroundColor: color])
         let line = CTLineCreateWithAttributedString(text)

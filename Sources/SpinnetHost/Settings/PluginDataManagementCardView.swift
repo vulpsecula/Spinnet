@@ -4,7 +4,7 @@ import SpinnetCore
 final class PluginDataManagementCardView: PrivacyCardLayout, NSTextFieldDelegate {
     private let model: PluginDataManagementModel
     private let privacy: PrivacyPermissionsModel
-    private let rows = PrivacyVerticalLayout(width: 640)
+    private let rows = PrivacyVerticalLayout(width: HostStyle.Settings.columnWidth - 2 * HostStyle.Settings.Space.s4)
     private let results = PluginDataResultsView()
     private let searchRow = PluginSearchRow()
     private let empty = HostLabel(style: HostTextStyle(size: 12), color: HostStyle.Chrome.secondary)
@@ -17,7 +17,7 @@ final class PluginDataManagementCardView: PrivacyCardLayout, NSTextFieldDelegate
     init(model: PluginDataManagementModel, privacy: PrivacyPermissionsModel) {
         self.model = model
         self.privacy = privacy
-        let inset = PrivacyVerticalLayout(inset: 20, width: 680, top: 2, bottom: 2)
+        let inset = PrivacyVerticalLayout(inset: HostStyle.Settings.Space.s4, width: HostStyle.Settings.columnWidth, top: 2, bottom: 2)
         super.init(content: inset)
         inset.append(rows)
         rows.spokenRole = .group

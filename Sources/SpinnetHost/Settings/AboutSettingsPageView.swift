@@ -6,13 +6,13 @@ final class AboutSettingsPageView: HostView {
     init(metadata: ApplicationMetadata, activation: ActivationModel, releases: SpinnetReleaseChecksModel,
          openURL: @escaping (URL) -> Bool) {
         super.init()
-        let column = GeneralSettingsStack(spacing: 18)
-        let identity = SettingsCardView(cornerRadius: 20)
+        let column = GeneralSettingsStack(spacing: HostStyle.Settings.Space.s6)
+        let identity = SettingsCardView()
         identity.contentView.pinGeneralContent(AboutIdentityView(metadata: metadata, openURL: openURL))
         column.addRow(identity)
 
         let updates = SettingsCardView()
-        let updateRows = GeneralSettingsStack(horizontalInset: 20, verticalInset: 2)
+        let updateRows = GeneralSettingsStack(horizontalInset: HostStyle.Settings.Space.s4)
         updateRows.addRow(SpinnetReleaseChecksSectionView(releases: releases))
         updates.contentView.pinGeneralContent(updateRows)
         column.addRow(Self.section(localized("Spinnet updates"), card: updates))
@@ -22,13 +22,14 @@ final class AboutSettingsPageView: HostView {
         let credits = SettingsCardView()
         credits.contentView.pinGeneralContent(AboutCreditsView(metadata: metadata))
         column.addRow(Self.section(localized("Licence and credits"), card: credits))
-        pinGeneralContent(SettingsPageScrollView(page: .about, column: column, width: 640, top: 28, bottom: 28))
+        pinGeneralContent(SettingsPageScrollView(page: .about, column: column, width: HostStyle.Settings.columnWidth,
+                                                 top: HostStyle.Settings.Space.s5, bottom: HostStyle.Settings.Space.s8))
     }
 
     required init?(coder: NSCoder) { fatalError("Not supported") }
 
     private static func section(_ title: String, card: NSView) -> NSView {
-        let section = GeneralSettingsStack(spacing: 6)
+        let section = GeneralSettingsStack(spacing: HostStyle.Settings.Space.s2)
         let heading = SettingsSectionLabelView(title: title)
         if HostLocalization.locale.language.languageCode == .chinese {
             section.addRow(AboutLocalizedSectionHeading(heading))
@@ -74,14 +75,14 @@ private final class AboutIdentityView: HostView {
     private let version: HostLabel
     private let descriptionLabel: HostLabel
     private let source: AboutSourceButton
-    private let inset: CGFloat = 22
-    private let iconSide: CGFloat = 88
+    private let inset: CGFloat = HostStyle.Settings.Space.s5
+    private let iconSide: CGFloat = 68
     private let gap: CGFloat = 20
 
     init(metadata: ApplicationMetadata, openURL: @escaping (URL) -> Bool) {
         icon = AboutApplicationIcon(name: localized("\(metadata.name) application icon"))
-        name = HostLabel(metadata.name, style: HostTextStyle(size: 24, weight: .bold), color: HostStyle.Chrome.strongLabel)
-        version = HostLabel(metadata.versionAndBuild, style: HostTextStyle(size: 13), color: HostStyle.Chrome.secondary)
+        name = HostLabel(metadata.name, style: HostStyle.Settings.Font.titleSm, color: HostStyle.Chrome.strongLabel)
+        version = HostLabel(metadata.versionAndBuild, style: HostStyle.Settings.Font.bodySm, color: HostStyle.Chrome.secondary)
         descriptionLabel = HostLabel(metadata.description, style: HostTextStyle(size: 13), color: HostStyle.Chrome.label)
         source = AboutSourceButton { _ = openURL(metadata.sourceURL) }
         super.init()
@@ -93,7 +94,7 @@ private final class AboutIdentityView: HostView {
 
     private var textX: CGFloat { inset + iconSide + gap }
 
-    private var textWidth: CGFloat { max(1, (bounds.width > textX + inset ? bounds.width : 640) - textX - inset) }
+    private var textWidth: CGFloat { max(1, (bounds.width > textX + inset ? bounds.width : HostStyle.Settings.columnWidth) - textX - inset) }
 
     private var textRows: [(HostLabel, CGFloat, CGFloat)] {
         [(name, 0, name.size(forWidth: textWidth).height),
@@ -299,7 +300,7 @@ private final class AboutSourceButton: NSButton, HostEnvironmentReading {
 private final class AboutCreditsView: HostView {
     private let rows: [(title: HostLabel, value: HostLabel)]
     private let dividers = [SettingsRowDividerView(), SettingsRowDividerView()]
-    private let horizontalInset: CGFloat = 20
+    private let horizontalInset: CGFloat = HostStyle.Settings.Space.s4
     private let verticalInset: CGFloat = 2
     private let rowInset: CGFloat = 11
     private let titleWidth: CGFloat = 140
@@ -309,7 +310,7 @@ private final class AboutCreditsView: HostView {
         rows = [(localized("Licence"), metadata.licence),
                 (localized("Acknowledgements"), metadata.acknowledgements),
                 (localized("Copyright"), metadata.copyright)].map { title, value in
-            (HostLabel(title, style: HostTextStyle(size: 13, weight: .semibold), color: HostStyle.Chrome.label),
+            (HostLabel(title, style: HostStyle.Settings.Font.body, color: HostStyle.Chrome.label),
              HostLabel(value, style: HostTextStyle(size: 13), color: HostStyle.Chrome.secondary))
         }
         super.init()
@@ -334,7 +335,7 @@ private final class AboutCreditsView: HostView {
     }
 
     private func arrangeRows(width: CGFloat, place: Bool) -> CGFloat {
-        let rowWidth = (width > 0 ? width : 640) - 2 * horizontalInset
+        let rowWidth = (width > 0 ? width : HostStyle.Settings.columnWidth) - 2 * horizontalInset
         let valueWidth = max(1, rowWidth - titleWidth - gap)
         var y = verticalInset
         for (index, row) in rows.enumerated() {

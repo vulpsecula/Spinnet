@@ -5,7 +5,7 @@ import QuartzCore
 final class SpinnetMasterSwitchView: HostView {
     private let trigger: MenuTriggerModel
     private let icon = GeneralSettingsDecorationImage()
-    private let title = HostLabel("Spinnet", style: HostTextStyle(size: 22, weight: .bold))
+    private let title = HostLabel("Spinnet", style: HostStyle.Settings.Font.titleSm)
     private let stateSwitch: GlassStateSwitch
     private var lastEnabled: Bool?
 
@@ -32,18 +32,19 @@ final class SpinnetMasterSwitchView: HostView {
 
     override var intrinsicContentSize: NSSize {
         NSSize(width: stateSwitch.intrinsicContentSize.width,
-               height: 8 + iconSide + 10 + title.size(forWidth: 0).height + 16 + stateSwitch.intrinsicContentSize.height)
+               height: 8 + iconSide + 12 + title.size(forWidth: 0).height + 16 + stateSwitch.intrinsicContentSize.height)
     }
 
-    private var iconSide: CGFloat { 64 * hostEnvironment.textScale }
+    /// The About header's sizes: a 68 icon over the 20 pt name (DESIGN.md, General).
+    private var iconSide: CGFloat { 68 * hostEnvironment.textScale }
 
     override func layout() {
         super.layout()
         let titleSize = title.size(forWidth: 0)
         let switchSize = stateSwitch.intrinsicContentSize
         icon.frame = centeredFrame(size: NSSize(width: iconSide, height: iconSide), y: 8)
-        title.frame = centeredFrame(size: titleSize, y: 8 + iconSide + 10)
-        stateSwitch.frame = centeredFrame(size: switchSize, y: 8 + iconSide + 10 + titleSize.height + 16)
+        title.frame = centeredFrame(size: titleSize, y: 8 + iconSide + 12)
+        stateSwitch.frame = centeredFrame(size: switchSize, y: 8 + iconSide + 12 + titleSize.height + 16)
     }
 
     private func centeredFrame(size: NSSize, y: CGFloat) -> NSRect {

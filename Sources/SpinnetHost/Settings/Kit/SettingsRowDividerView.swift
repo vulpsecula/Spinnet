@@ -1,12 +1,19 @@
 import AppKit
 
-/// SwiftUI's SettingsRowDivider: a 0.5-point hairline of Chrome.line(0.10)
-/// across the width.
+/// The 0.5-point hairline between the rows of a single-layer card, in the
+/// card's line colour, across the width.
 final class SettingsRowDividerView: HostView {
+    override init() {
+        super.init()
+        observeDisplayOptionsForColors()
+    }
+
+    required init?(coder: NSCoder) { fatalError("Not supported") }
+
     override var intrinsicContentSize: NSSize { NSSize(width: NSView.noIntrinsicMetric, height: 0.5) }
 
     override func draw(_ dirtyRect: NSRect) {
-        HostStyle.Chrome.line(0.10).setFill()
+        HostStyle.Settings.cardLine.setFill()
         bounds.fill()
     }
 

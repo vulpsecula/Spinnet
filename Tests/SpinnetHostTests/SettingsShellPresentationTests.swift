@@ -61,20 +61,20 @@ final class SettingsShellPresentationTests: XCTestCase {
             XCTAssertEqual(content.bounds.height, controllerView.fittingSize.height, accuracy: 0.5, "\(kind)")
 
             controller.prepareToQuit(relaunching: false)
-            XCTAssertNil(attachedSheet(in: window), "\(kind) during quit")
+            XCTAssertNil(attachedSheet(in: window, waiting: false), "\(kind) during quit")
             XCTAssertTrue(kind.isPending(in: controller.model))
             controller.cancelQuit()
             let restored = try XCTUnwrap(attachedSheet(in: window), "\(kind) after cancelling quit")
             XCTAssertFalse(restored === sheet)
 
             kind.clear(in: controller.model)
-            XCTAssertNil(attachedSheet(in: window), "\(kind) after clearing state")
+            XCTAssertNil(attachedSheet(in: window, waiting: false), "\(kind) after clearing state")
             try kind.open(in: controller.model)
             let reopened = try XCTUnwrap(attachedSheet(in: window))
             reopened.sendEvent(try keyEvent("\u{1B}", code: 53, in: reopened))
             settle(window)
             XCTAssertFalse(kind.isPending(in: controller.model), "\(kind) after Esc")
-            XCTAssertNil(attachedSheet(in: window))
+            XCTAssertNil(attachedSheet(in: window, waiting: false))
         }
     }
 
@@ -170,7 +170,7 @@ final class SettingsShellPresentationTests: XCTestCase {
         XCTAssertNil(model.slotPendingDeletion)
         XCTAssertNil(model.pluginPendingRemoval)
         XCTAssertNil(model.presetPendingReplacement)
-        XCTAssertNil(attachedSheet(in: window))
+        XCTAssertNil(attachedSheet(in: window, waiting: false))
     }
 
     func testAlertButtonsAndProgrammaticDismissal() throws {
@@ -212,7 +212,7 @@ final class SettingsShellPresentationTests: XCTestCase {
         // The fixture's Preset has settings, so placing it opens its Slot.
         XCTAssertEqual(model.editingMenuIndex, 0)
         model.editingMenuIndex = nil
-        XCTAssertNil(attachedSheet(in: window))
+        XCTAssertNil(attachedSheet(in: window, waiting: false))
 
         let removalPreset = try preset(in: controller)
         for (open, clear) in [
@@ -225,7 +225,7 @@ final class SettingsShellPresentationTests: XCTestCase {
             open()
             XCTAssertNotNil(attachedSheet(in: window))
             clear()
-            XCTAssertNil(attachedSheet(in: window))
+            XCTAssertNil(attachedSheet(in: window, waiting: false))
         }
     }
 
@@ -238,7 +238,7 @@ final class SettingsShellPresentationTests: XCTestCase {
         controller.model.menuEditor.installationResult = result
         XCTAssertNotNil(attachedSheet(in: window))
         controller.prepareToQuit(relaunching: false)
-        XCTAssertNil(attachedSheet(in: window))
+        XCTAssertNil(attachedSheet(in: window, waiting: false))
         XCTAssertEqual(controller.model.menuEditor.installationResult, result)
         controller.cancelQuit()
         XCTAssertNotNil(attachedSheet(in: window))
@@ -272,12 +272,19 @@ final class SettingsShellPresentationTests: XCTestCase {
         try XCTUnwrap(controller.model.editor.installedPlugins.menuItemPreset(PluginID("com.spinnet.fixture")))
     }
 
-    private func attachedSheet(in window: NSWindow) -> NSWindow? {
-        settle(window)
+    private func attachedSheet(in window: NSWindow, waiting: Bool = true) -> NSWindow? {
         // Offscreen AppKit windows have no window number. Their sheets
         // still have a parent and can receive the same dismissal events.
         // A dismissed alert's window keeps its parent until it is released.
-        return window.attachedSheet ?? NSApp.windows.first { $0.sheetParent === window && $0.isVisible }
+        func sheet() -> NSWindow? {
+            window.attachedSheet ?? NSApp.windows.first { $0.sheetParent === window && $0.isVisible }
+        }
+        settle(window)
+        // The first sheet after the window opens can take a few more run-loop
+        // turns while the glass sidebar and buttons render for the first time.
+        let deadline = Date().addingTimeInterval(1)
+        while waiting, sheet() == nil, deadline > Date() { settle(window) }
+        return sheet()
     }
 
     private func settle(_ window: NSWindow) {
@@ -302,9 +309,10 @@ final class SettingsShellPresentationTests: XCTestCase {
         return buttons
     }
 
-    private func click(_ title: String, in window: NSWindow, destructive: Bool = false) throws {
-        let alert = try XCTUnwrap(attachedSheet(in: window))
-        let button = try XCTUnwrap(buttons(in: alert)[title], title)
+    private func click(_ title: String, in window: NSWindow, destructive: Bool = false,
+                       file: StaticString = #filePath, line: UInt = #line) throws {
+        let alert = try XCTUnwrap(attachedSheet(in: window), "No alert to press \(title)", file: file, line: line)
+        let button = try XCTUnwrap(buttons(in: alert)[title], title, file: file, line: line)
         XCTAssertEqual(button.hasDestructiveAction, destructive)
         button.performClick(nil)
         settle(window)

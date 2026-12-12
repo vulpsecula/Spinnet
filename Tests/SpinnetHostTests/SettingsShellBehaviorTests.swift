@@ -222,9 +222,14 @@ final class SettingsShellBehaviorTests: XCTestCase {
         controller.cancelQuit()
         root.layoutSubtreeIfNeeded()
         XCTAssertEqual(controller.currentPage, .about)
-        XCTAssertTrue(root.subviews.contains { $0 is SettingsNavigationView })
+        // The sidebar sits in the native split view's sidebar item.
+        XCTAssertTrue(root.subviews.contains { containsNavigation($0) })
         XCTAssertTrue(root.subviews.contains { $0 is SettingsOpenMenuPanelLayer })
         XCTAssertTrue(root.subviews.contains { $0 is PermissionGuideBannerView })
+    }
+
+    private func containsNavigation(_ view: NSView) -> Bool {
+        view is SettingsNavigationView || view.subviews.contains { containsNavigation($0) }
     }
 
     private func makeSettingsController(openURL: @escaping (URL) -> Bool = { _ in false },

@@ -72,16 +72,8 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     }
 
     private static func makeStatusItemImage() -> NSImage? {
-        // The launcher copies this vector template into the app; SwiftPM
-        // launches and tests use the module resource bundle instead.
-        let url = Bundle.main.url(forResource: "StatusItemTemplate", withExtension: "pdf") // Not localized: a resource name
-            ?? Bundle.module.url(forResource: "StatusItemTemplate", withExtension: "pdf") // Not localized: a resource name
-        guard let url, let image = NSImage(contentsOf: url) else {
-            return NSImage(systemSymbolName: "circle.hexagongrid.fill", accessibilityDescription: "Spinnet")
-        }
-        image.size = NSSize(width: 18, height: 18)
-        image.isTemplate = true
-        return image
+        SpinnetMark.templateImage(side: 18)
+            ?? NSImage(systemSymbolName: "circle.hexagongrid.fill", accessibilityDescription: "Spinnet")
     }
 
     func setShowsStatusItem(_ shows: Bool) {

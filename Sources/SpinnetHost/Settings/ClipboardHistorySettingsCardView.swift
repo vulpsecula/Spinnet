@@ -7,7 +7,7 @@ final class ClipboardHistorySettingsCardView: PrivacyCardLayout {
     let exclusionsHeading = HostLabel(localized("Excluded Applications"),
                                       style: HostTextStyle(size: 13, weight: .semibold), color: HostStyle.Chrome.label)
     private let model: ClipboardHistorySettingsModel
-    private let rows = PrivacyVerticalLayout(inset: 20, width: 680, top: 2, bottom: 2)
+    private let rows = PrivacyVerticalLayout(inset: HostStyle.Settings.Space.s4, width: HostStyle.Settings.columnWidth, top: 2, bottom: 2)
     private let exclusions = PrivacyVerticalLayout()
     private let collectTitle = HostLabel(localized("Collect Clipboard History"),
                                          style: HostTextStyle(size: 13, weight: .semibold), color: HostStyle.Chrome.label)

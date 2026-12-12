@@ -1,13 +1,14 @@
 import AppKit
 import QuartzCore
 
-/// The inset sidebar card and its keyboard navigation.
+/// Settings Navigation: the page list on the window's native sidebar
+/// (system Liquid Glass on macOS 26 and later, the sidebar material
+/// before), under the 52-point header that holds the window buttons, with
+/// the trigger summary card at its foot.
 final class SettingsNavigationView: HostView {
     let buttons: [SettingsNavigationButton]
     let statusBar: SettingsTriggerStatusBarView
-    private let title = HostLabel("Spinnet", style: HostTextStyle(size: 17, weight: .bold), color: HostStyle.Chrome.label)
-    private let chrome = SettingsRoundedChrome(radius: 14, highlightEnd: 0.02)
-    private let content = HostView()
+    private let title = HostLabel("Spinnet", style: HostStyle.Settings.Font.cta, color: HostStyle.Chrome.label)
 
     init(statusBar: SettingsTriggerStatusBarView, onSelect: @escaping (SettingsPage) -> Void) {
         buttons = SettingsPage.allCases.map { page in
@@ -19,43 +20,30 @@ final class SettingsNavigationView: HostView {
         setAccessibilityRole(.group)
         setAccessibilityLabel(localized("Settings Navigation"))
         setAccessibilityChildren([title] + buttons.map { $0 as NSView } + [statusBar])
-        layer?.addSublayer(chrome)
-        content.layer?.cornerRadius = 14
-        content.layer?.cornerCurve = .continuous
-        content.layer?.masksToBounds = true
-        addSubview(content)
-        title.tracking = -0.25
+        title.tracking = -0.2
         title.accessibilityKind = .heading
-        content.addSubview(title)
-        buttons.forEach(content.addSubview)
-        content.addSubview(statusBar)
+        addSubview(title)
+        buttons.forEach(addSubview)
+        addSubview(statusBar)
         for (button, next) in zip(buttons, buttons.dropFirst()) { button.nextKeyView = next }
-        NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(displayOptionsDidChange),
-            name: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification, object: nil)
-        refreshLayerColors()
     }
 
     required init?(coder: NSCoder) { fatalError("Not supported") }
 
     override func layout() {
         super.layout()
-        withoutLayerActions { chrome.resize(to: bounds) }
-        content.frame = bounds
+        let inset = HostStyle.Settings.Space.s2_5
+        let header = HostStyle.Settings.headerHeight
         let size = title.intrinsicContentSize
-        title.frame = NSRect(x: 20, y: pixelRounded(46 + (26 - size.height) / 2), width: size.width, height: size.height)
+        title.frame = NSRect(x: inset + 10, y: header + 4, width: size.width, height: size.height)
+        let rowHeight = HostStyle.Settings.Control.sm
+        let top = pixelRounded(title.frame.maxY + HostStyle.Settings.Space.s3)
         for (index, button) in buttons.enumerated() {
-            button.frame = NSRect(x: 10, y: 84 + 34 * index, width: 184, height: 32)
+            button.frame = NSRect(x: inset, y: top + (rowHeight + HostStyle.Settings.Space.s1) * CGFloat(index),
+                                  width: max(0, bounds.width - 2 * inset), height: rowHeight)
         }
-        statusBar.frame = NSRect(x: 0, y: bounds.height - 42, width: bounds.width, height: 42)
-    }
-
-    override func updateLayerColors() {
-        withoutLayerActions {
-            chrome.setFill(HostStyle.Chrome.sidebarTop, HostStyle.Chrome.sidebarBottom)
-            chrome.setHighlight(HostStyle.Chrome.highlight)
-            chrome.setBorder(HostStyle.increaseContrast ? HostStyle.quietFill(0.4) : HostStyle.Chrome.line(0.10))
-            chrome.setShadow(HostStyle.Chrome.shadow, opacity: 0.08, radius: 9, down: 6)
-        }
+        let foot = statusBar.intrinsicContentSize.height
+        statusBar.frame = NSRect(x: inset, y: bounds.height - inset - foot, width: max(0, bounds.width - 2 * inset), height: foot)
     }
 
     @available(macOS, deprecated: 10.10)
@@ -63,8 +51,6 @@ final class SettingsNavigationView: HostView {
         if attribute == .role { return NSAccessibility.Role.group.rawValue }
         return super.accessibilityAttributeValue(attribute)
     }
-
-    @objc private func displayOptionsDidChange() { refreshLayerColors() }
 }
 
 final class SettingsNavigationButton: NSButton, HostEnvironmentReading {
@@ -73,8 +59,8 @@ final class SettingsNavigationButton: NSButton, HostEnvironmentReading {
     private let label: HostLabel
     private let icon: HostIconView
     private let artwork = HostView()
-    private let chrome = SettingsRoundedChrome(radius: 9, highlightEnd: 0.12)
-    private let selection = SettingsRoundedChrome(radius: 9, highlightEnd: 0.12)
+    private let chrome = SettingsRoundedChrome(radius: HostStyle.Settings.Radius.xs)
+    private let selection = SettingsRoundedChrome(radius: HostStyle.Settings.Radius.xs)
     private var hover = false
     private var tracking: NSTrackingArea?
     private var selected: Bool
@@ -83,8 +69,9 @@ final class SettingsNavigationButton: NSButton, HostEnvironmentReading {
         self.page = page
         self.onSelect = onSelect
         selected = isSelected
-        label = HostLabel(page.title, style: HostTextStyle(size: 13, weight: isSelected ? .semibold : .medium))
+        label = HostLabel(page.title, style: isSelected ? HostStyle.Settings.Font.bodyStrong : HostStyle.Settings.Font.body)
         icon = HostIconView(page.phosphorIcon, size: 17)
+        if page.showsSpinnetMark { icon.templateImage = SpinnetMark.templateImage(side: 17) }
         super.init(frame: .zero)
         installSettingsCell(title: "", action: #selector(activate)) { [weak self] in self?.refreshColors() }
         focusRingType = .none
@@ -93,7 +80,7 @@ final class SettingsNavigationButton: NSButton, HostEnvironmentReading {
         setAccessibilityHelp(localized("Show \(page.title) settings."))
         label.accessibilityKind = .hidden
         label.lineLimit = 1
-        label.minimumScaleFactor = 0.75
+        label.minimumScaleFactor = 0.8
         label.fontSizingIncrement = 0.25
         artwork.layer?.addSublayer(chrome)
         artwork.layer?.addSublayer(selection)
@@ -107,7 +94,7 @@ final class SettingsNavigationButton: NSButton, HostEnvironmentReading {
 
     override var acceptsFirstResponder: Bool { true }
     override var canBecomeKeyView: Bool { !isHiddenOrHasHiddenAncestor && isEnabled }
-    override var intrinsicContentSize: NSSize { NSSize(width: 184, height: 32) }
+    override var intrinsicContentSize: NSSize { NSSize(width: 180, height: HostStyle.Settings.Control.sm) }
 
     func setSelected(_ selected: Bool, animated: Bool) {
         guard self.selected != selected else { return }
@@ -190,14 +177,9 @@ final class SettingsNavigationButton: NSButton, HostEnvironmentReading {
         icon.color = selected ? .white : HostStyle.accent
         effectiveAppearance.performAsCurrentDrawingAppearance {
             withoutLayerActions {
-                let colors = HostStyle.accentGradient
-                selection.setFill(colors.top, colors.bottom)
-                selection.setHighlight(NSColor(white: 1, alpha: 0.22))
-                selection.setShadow(HostStyle.accentShadow, opacity: 0.26, radius: 3, down: 2)
-                // The artwork is flipped inside an unflipped button.
-                selection.shadowOffset.height = 2
+                selection.setFill(HostStyle.accent)
                 selection.opacity = selected ? 1 : 0
-                chrome.setFill(HostStyle.Chrome.well(isHighlighted ? 0.10 : hover ? 0.05 : 0))
+                chrome.setFill(HostStyle.Chrome.well(isHighlighted ? 0.10 : hover ? 0.06 : 0))
             }
         }
     }

@@ -5,7 +5,7 @@ class LibraryRowCardView: PluginLibraryLayout {
     private var hoverArea: NSTrackingArea?
     private var hovering = false { didSet { refreshLayerColors() } }
     private let tracksHover: Bool
-    private let artwork = SettingsRoundedChrome(radius: 13)
+    private let artwork = SettingsRoundedChrome(radius: HostStyle.Settings.Radius.md)
 
     init(content: PluginLibraryLine, label: String, tracksHover: Bool = true) {
         self.content = content
@@ -15,6 +15,7 @@ class LibraryRowCardView: PluginLibraryLayout {
         group(label)
         clipsToBounds = false
         layer?.insertSublayer(artwork, at: 0)
+        observeDisplayOptionsForColors()
     }
 
     required init?(coder: NSCoder) { fatalError("Not supported") }
@@ -34,10 +35,10 @@ class LibraryRowCardView: PluginLibraryLayout {
 
     override func updateLayerColors() {
         withoutLayerActions {
-            artwork.setFill(HostStyle.Chrome.glass(1))
-            artwork.setBorder(HostStyle.Chrome.line(0.05))
-            artwork.setShadow(HostStyle.Chrome.shadow, opacity: hovering ? 0.12 : 0.06,
-                              radius: hovering ? 5 : 3, down: 1)
+            // A single-layer card (Liquid Glass Design Spec): a quiet fill and
+            // a half-point hairline, no shadow; hover deepens the fill.
+            artwork.setFill(hovering ? HostStyle.Chrome.well(0.07) : HostStyle.Settings.cardFill)
+            artwork.setBorder(HostStyle.Settings.cardLine)
         }
     }
 

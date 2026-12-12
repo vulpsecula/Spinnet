@@ -6,11 +6,7 @@ final class MenuBarPreviewView: HostView {
     private static let clock = "Mon 9:41" // Not localized: a sample clock
 
     /// The Status Item's own template image, as StatusItemController loads it.
-    private static let statusItemImage: NSImage? = {
-        let url = Bundle.main.url(forResource: "StatusItemTemplate", withExtension: "pdf") // Not localized: a resource name
-            ?? Bundle.module.url(forResource: "StatusItemTemplate", withExtension: "pdf") // Not localized: a resource name
-        return url.flatMap(NSImage.init(contentsOf:))
-    }()
+    private static let statusItemImage: NSImage? = SpinnetMark.templateImage(side: 18)
 
     var showsStatusItem: Bool {
         didSet {

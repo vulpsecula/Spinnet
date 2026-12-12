@@ -171,3 +171,15 @@ private final class HostModelUpdates {
         apply()
     }
 }
+
+extension HostView {
+    /// Repaints the layer colours when Increase Contrast or Reduce
+    /// Transparency changes, for views whose colours depend on them.
+    func observeDisplayOptionsForColors() {
+        NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(displayOptionsChangedForColors),
+                                                          name: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification,
+                                                          object: nil)
+    }
+
+    @objc private func displayOptionsChangedForColors() { refreshLayerColors() }
+}

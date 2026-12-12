@@ -1,7 +1,8 @@
 import AppKit
 
-/// SwiftUI's SettingsSectionLabel: a panel section label 4 points in from
-/// the leading edge, read by VoiceOver as a heading.
+/// A page section's heading above its card: font.body semibold in the
+/// label colour, 4 points in from the leading edge, read by VoiceOver as a
+/// heading.
 final class SettingsSectionLabelView: HostView {
     var title: String { didSet { label.text = title } }
 
@@ -9,7 +10,7 @@ final class SettingsSectionLabelView: HostView {
 
     init(title: String) {
         self.title = title
-        label = .panelSectionLabel(title)
+        label = .panelSectionLabel(title, color: HostStyle.Chrome.label)
         super.init()
         label.accessibilityKind = .heading
         label.translatesAutoresizingMaskIntoConstraints = false

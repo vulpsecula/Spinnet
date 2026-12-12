@@ -1,8 +1,9 @@
 import AppKit
 
-/// SwiftUI's SettingsCapsulePicker: the chosen title (13 pt, Chrome.label)
-/// and an 11-point up-down caret (Chrome.secondary), 8 apart, on a 26-point
-/// Chrome.well(0.07) capsule, 12 in at the leading end and 8 at the
+/// A Settings pop-up: the chosen title (13 pt, the label colour) and an
+/// 11-point up-down caret (secondary), 8 apart, on a size.control.sm (28)
+/// rounded rectangle of radius.sm in system Liquid Glass (macOS 26 and
+/// later; a quiet fill before), 12 in at the leading end and 8 at the
 /// trailing end. A click opens a menu of the titles with a tick on the
 /// chosen one. VoiceOver reads a pop-up button named `label` with the shown
 /// title as its value.
@@ -15,6 +16,7 @@ final class SettingsCapsulePopUpButton: NSButton, HostEnvironmentReading {
     var onSelect: (Int) -> Void
 
     private let titleLabel = HostLabel(color: HostStyle.Chrome.label)
+    private var glass: NSView?
     private let caret = HostIconView(.caretUpDown, size: 11, color: HostStyle.Chrome.secondary)
 
     init(label: String, titles: [String], selectedIndex: Int, onSelect: @escaping (Int) -> Void) {
@@ -29,7 +31,15 @@ final class SettingsCapsulePopUpButton: NSButton, HostEnvironmentReading {
         target = self
         action = #selector(openMenu)
         wantsLayer = true
-        layer?.cornerRadius = 13
+        layer?.cornerRadius = HostStyle.Settings.Radius.sm
+        layer?.cornerCurve = .continuous
+        if #available(macOS 26.0, *) {
+            let glass = NSGlassEffectView()
+            glass.cornerRadius = HostStyle.Settings.Radius.sm
+            if #available(macOS 27.0, *) { glass.effectIsInteractive = true }
+            addSubview(glass)
+            self.glass = glass
+        }
         setContentHuggingPriority(.defaultHigh, for: .horizontal)
         setAccessibilityElement(true)
         setAccessibilityRole(.popUpButton)
@@ -48,7 +58,7 @@ final class SettingsCapsulePopUpButton: NSButton, HostEnvironmentReading {
     override var isFlipped: Bool { true }
     override var isEnabled: Bool { didSet { refreshColors() } }
     override var intrinsicContentSize: NSSize {
-        NSSize(width: 12 + titleLabel.intrinsicContentSize.width + 8 + caret.size + 8, height: 26)
+        NSSize(width: 12 + titleLabel.intrinsicContentSize.width + 8 + caret.size + 8, height: HostStyle.Settings.Control.sm)
     }
 
     override func draw(_ dirtyRect: NSRect) {}
@@ -62,6 +72,7 @@ final class SettingsCapsulePopUpButton: NSButton, HostEnvironmentReading {
 
     override func layout() {
         super.layout()
+        glass?.frame = bounds
         let size = titleLabel.intrinsicContentSize
         let width = min(size.width, max(0, bounds.width - 39))
         titleLabel.frame = NSRect(x: 12, y: (bounds.height - size.height) / 2, width: width, height: size.height)
@@ -122,7 +133,7 @@ final class SettingsCapsulePopUpButton: NSButton, HostEnvironmentReading {
     }
 
     private var capsulePath: NSBezierPath {
-        let radius = min(bounds.width, bounds.height) / 2
+        let radius = HostStyle.Settings.Radius.sm
         return NSBezierPath(roundedRect: bounds, xRadius: radius, yRadius: radius)
     }
 
@@ -137,8 +148,9 @@ final class SettingsCapsulePopUpButton: NSButton, HostEnvironmentReading {
         let opacity = isEnabled ? 1.0 : 0.5
         titleLabel.textColor = HostStyle.faded(HostStyle.Chrome.label, opacity)
         caret.color = HostStyle.faded(HostStyle.Chrome.secondary, opacity)
+        glass?.alphaValue = opacity
         effectiveAppearance.performAsCurrentDrawingAppearance {
-            layer?.backgroundColor = HostStyle.faded(HostStyle.Chrome.well(0.07), opacity).cgColor
+            layer?.backgroundColor = glass == nil ? HostStyle.faded(HostStyle.Chrome.well(0.07), opacity).cgColor : nil
         }
     }
 

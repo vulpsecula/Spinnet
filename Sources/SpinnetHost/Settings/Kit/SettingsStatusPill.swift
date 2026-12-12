@@ -1,10 +1,11 @@
 import AppKit
 
-/// SwiftUI's SettingsStatusPill: a short state on a 20-point capsule, 8 in
-/// from each end, in 11 pt semibold, in the original's colours: good, a
-/// dark green (a light one in Dark) on green at 0.13; attention, a dark
-/// orange (a light one in Dark) on orange at 0.13; neutral,
-/// Chrome.secondary on Chrome.well(0.07). VoiceOver reads its text.
+/// A short state (Liquid Glass Design Spec, "Status Pill"): a 6-point
+/// semantic dot and the state in font.caption (11 pt medium, monospaced
+/// digits), 6 apart, on a size.control.sm (28) rounded rectangle of
+/// radius.sm with a quiet fill, 10 in from each end. Good is green,
+/// attention orange, neutral the tertiary label colour. VoiceOver reads
+/// its text.
 final class SettingsStatusPill: HostView {
     enum Tone { case neutral, good, attention }
 
@@ -12,23 +13,32 @@ final class SettingsStatusPill: HostView {
     var tone: Tone { didSet { refreshLayerColors() } }
 
     private let label: HostLabel
+    private let dot = CALayer()
+    private static let dotSize: CGFloat = 6
+    private static let gap: CGFloat = 6
 
     init(text: String, tone: Tone = .neutral) {
         self.text = text
         self.tone = tone
-        label = HostLabel(text, style: HostTextStyle(size: 11, weight: .semibold))
+        label = HostLabel(text, style: HostStyle.Settings.Font.caption, color: HostStyle.Chrome.label)
         super.init()
         label.lineLimit = 1
         setContentHuggingPriority(.defaultHigh, for: .horizontal)
         addSubview(label)
-        layer?.cornerRadius = 10
+        layer?.cornerRadius = HostStyle.Settings.Radius.sm
+        layer?.cornerCurve = .continuous
+        dot.cornerRadius = Self.dotSize / 2
+        layer?.addSublayer(dot)
         refreshLayerColors()
     }
 
     required init?(coder: NSCoder) { fatalError("Not supported") }
 
+    private var padding: CGFloat { HostStyle.Settings.Space.s2_5 }
+
     override var intrinsicContentSize: NSSize {
-        NSSize(width: label.intrinsicContentSize.width + 16, height: 20)
+        NSSize(width: padding + Self.dotSize + Self.gap + label.intrinsicContentSize.width + padding,
+               height: HostStyle.Settings.Control.sm)
     }
 
     override func hostEnvironmentDidChange() {
@@ -39,25 +49,25 @@ final class SettingsStatusPill: HostView {
     override func layout() {
         super.layout()
         let height = label.intrinsicContentSize.height
-        label.frame = NSRect(x: 8, y: (bounds.height - height) / 2, width: max(0, bounds.width - 16), height: height)
+        let textX = padding + Self.dotSize + Self.gap
+        label.frame = NSRect(x: textX, y: pixelRounded((bounds.height - height) / 2),
+                             width: max(0, bounds.width - textX - padding), height: height)
+        withoutLayerActions {
+            dot.frame = NSRect(x: padding, y: pixelRounded((bounds.height - Self.dotSize) / 2),
+                               width: Self.dotSize, height: Self.dotSize)
+        }
     }
 
     override func updateLayerColors() {
-        let foreground: NSColor
-        let fill: NSColor
-        switch tone {
-        case .neutral:
-            foreground = HostStyle.Chrome.secondary
-            fill = HostStyle.Chrome.well(0.07)
-        case .good:
-            foreground = HostStyle.dynamic(light: 0x12733A, dark: 0x5FD38A)
-            fill = HostStyle.rgb(0x1E9E4A, alpha: 0.13)
-        case .attention:
-            foreground = HostStyle.dynamic(light: 0x9A4A00, dark: 0xFFB45C)
-            fill = HostStyle.rgb(0xD96A00, alpha: 0.13)
+        let tint: NSColor = switch tone {
+        case .neutral: HostStyle.Chrome.tertiary
+        case .good: .systemGreen
+        case .attention: .systemOrange
         }
-        label.textColor = foreground
-        layer?.backgroundColor = fill.cgColor
+        withoutLayerActions {
+            dot.backgroundColor = tint.cgColor
+            layer?.backgroundColor = HostStyle.Chrome.well(0.06).cgColor
+        }
     }
 
     private func updateSize() {

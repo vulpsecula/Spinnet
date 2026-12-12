@@ -301,7 +301,7 @@ final class AppearanceSettingsPanelView: HostView {
         title: (Value) -> String, select: @escaping (Value) -> Void
     ) -> AppearanceSegmentGroup {
         let control = CapsuleSegmentedControl(titles: options.map(title), selectedIndex: options.firstIndex(of: value) ?? -1,
-                                              height: 28) { select(options[$0]) }
+                                              height: HostStyle.Settings.Control.sm) { select(options[$0]) }
         return AppearanceSegmentGroup(label: label, control: control)
     }
 

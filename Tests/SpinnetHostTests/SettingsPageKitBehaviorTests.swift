@@ -108,7 +108,7 @@ final class SettingsPageKitBehaviorTests: XCTestCase {
         ])
         content.layoutSubtreeIfNeeded()
         XCTAssertFalse(row.hasAmbiguousLayout)
-        XCTAssertEqual(row.frame.height, 13 + row.textView.fittingSize.height + 13)
+        XCTAssertEqual(row.frame.height, 12 + row.textView.fittingSize.height + 12)
     }
 
     private func makeStage() -> (window: NSWindow, stage: HostView) {

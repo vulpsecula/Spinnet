@@ -159,11 +159,18 @@ final class HostViewTests: XCTestCase {
         window.appearance = light
         let view = LayerColorView()
         window.contentView = view
-        XCTAssertEqual(view.layer?.backgroundColor, HostStyle.rgb(0xF8FAFD).cgColor)
+        // Chrome.window is the system window background, resolved per appearance.
+        func resolved(_ appearance: NSAppearance?) -> CGColor? {
+            var color: CGColor?
+            appearance?.performAsCurrentDrawingAppearance { color = NSColor.windowBackgroundColor.cgColor }
+            return color
+        }
+        XCTAssertEqual(view.layer?.backgroundColor, resolved(light))
 
         window.appearance = dark
 
-        XCTAssertEqual(view.layer?.backgroundColor, HostStyle.rgb(0x1E1F24).cgColor)
+        XCTAssertEqual(view.layer?.backgroundColor, resolved(dark))
+        XCTAssertNotEqual(resolved(light), resolved(dark))
     }
 
     @MainActor

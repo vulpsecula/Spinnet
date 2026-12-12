@@ -1,21 +1,22 @@
 import AppKit
 
-/// SwiftUI's SettingsRowText: the title (13 pt semibold, Chrome.label) over
-/// an optional detail (12 pt, Chrome.secondary, line spacing 1, wrapping),
-/// 2 points apart, filling the width at the leading edge.
+/// A Settings row's text: the title (font.body, 13 pt medium, the label
+/// colour) over an optional detail (font.bodySm, 12 pt, the secondary
+/// label colour, line spacing 2.5, wrapping), 2 points apart, filling the
+/// width at the leading edge.
 final class SettingsRowTextView: HostView {
     var title: String { didSet { titleLabel.text = title } }
     var detail: String? { didSet { updateDetail() } }
 
     private let titleLabel: HostLabel
-    private let detailLabel = HostLabel(style: HostTextStyle(size: 12), color: HostStyle.Chrome.secondary)
+    private let detailLabel = HostLabel(style: HostStyle.Settings.Font.bodySm, color: HostStyle.Chrome.secondary)
     private lazy var titleBottom = titleLabel.bottomAnchor.constraint(equalTo: bottomAnchor)
     private var detailConstraints: [NSLayoutConstraint] = []
 
     init(title: String, detail: String? = nil) {
         self.title = title
         self.detail = detail
-        titleLabel = HostLabel(title, style: HostTextStyle(size: 13, weight: .semibold), color: HostStyle.Chrome.label)
+        titleLabel = HostLabel(title, style: HostStyle.Settings.Font.body, color: HostStyle.Chrome.label)
         super.init()
         setContentHuggingPriority(.defaultLow, for: .horizontal)
         // Prefer the natural width of either line when no width is imposed.
@@ -25,7 +26,7 @@ final class SettingsRowTextView: HostView {
         }
         titleLabel.translatesAutoresizingMaskIntoConstraints = false
         detailLabel.translatesAutoresizingMaskIntoConstraints = false
-        detailLabel.lineSpacing = 1
+        detailLabel.lineSpacing = 2.5
         addSubview(titleLabel)
         NSLayoutConstraint.activate([
             titleLabel.topAnchor.constraint(equalTo: topAnchor),

@@ -112,13 +112,14 @@ func withoutLayerActions(_ updates: () -> Void) {
     CATransaction.commit()
 }
 
-func settingsCapsule(_ rect: NSRect) -> NSBezierPath {
-    let radius = max(0, min(rect.width, rect.height) / 2)
+/// A capsule, or a rounded rectangle when `radius` is given.
+func settingsCapsule(_ rect: NSRect, radius: CGFloat? = nil) -> NSBezierPath {
+    let radius = max(0, min(radius ?? .greatestFiniteMagnitude, rect.width / 2, rect.height / 2))
     return NSBezierPath(roundedRect: rect, xRadius: radius, yRadius: radius)
 }
 
-func settingsCapsulePath(_ rect: CGRect) -> CGPath {
-    let radius = max(0, min(rect.width, rect.height) / 2)
+func settingsCapsulePath(_ rect: CGRect, radius: CGFloat? = nil) -> CGPath {
+    let radius = max(0, min(radius ?? .greatestFiniteMagnitude, rect.width / 2, rect.height / 2))
     return CGPath(roundedRect: rect, cornerWidth: radius, cornerHeight: radius, transform: nil)
 }
 
@@ -137,6 +138,8 @@ final class SettingsCapsuleLayer: CALayer {
     private var glossInset: CGFloat = 0
     private var glossHeight: CGFloat = 0
     private var shadowFollowsFill = false
+    /// The corner radius; nil draws a capsule.
+    var shapeRadius: CGFloat?
 
     override init() {
         super.init()
@@ -157,7 +160,7 @@ final class SettingsCapsuleLayer: CALayer {
     func resize(to rect: CGRect) {
         frame = rect
         fill.frame = bounds
-        fill.cornerRadius = min(bounds.width, bounds.height) / 2
+        fill.cornerRadius = min(shapeRadius ?? .greatestFiniteMagnitude, bounds.width / 2, bounds.height / 2)
         edge.frame = bounds
         edgeMask.frame = bounds
         updateEdge()
@@ -206,7 +209,7 @@ final class SettingsCapsuleLayer: CALayer {
     }
 
     private func updateShadowPath() {
-        shadowPath = shadowFollowsFill ? nil : settingsCapsulePath(bounds)
+        shadowPath = shadowFollowsFill ? nil : settingsCapsulePath(bounds, radius: shapeRadius)
     }
 
     private func updateEdge() {
@@ -215,8 +218,9 @@ final class SettingsCapsuleLayer: CALayer {
             return
         }
         let ring = CGMutablePath()
-        ring.addPath(settingsCapsulePath(bounds))
-        ring.addPath(settingsCapsulePath(bounds.insetBy(dx: edgeWidth, dy: edgeWidth)))
+        ring.addPath(settingsCapsulePath(bounds, radius: shapeRadius))
+        ring.addPath(settingsCapsulePath(bounds.insetBy(dx: edgeWidth, dy: edgeWidth),
+                                         radius: shapeRadius.map { max(0, $0 - edgeWidth) }))
         edgeMask.path = ring
     }
 

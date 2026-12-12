@@ -26,7 +26,7 @@ final class ActivationSectionView: HostView {
         errorBottom.heightAnchor.constraint(equalToConstant: 0).isActive = true
         formRows.addRow(errorBottom)
 
-        let rows = GeneralSettingsStack(horizontalInset: 20, verticalInset: 2)
+        let rows = GeneralSettingsStack(horizontalInset: HostStyle.Settings.Space.s4)
         rows.addRow(statusRows)
         rows.addRow(formRows)
         let card = SettingsCardView()

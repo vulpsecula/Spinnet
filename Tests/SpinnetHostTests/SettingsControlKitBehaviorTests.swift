@@ -47,79 +47,57 @@ final class SettingsControlKitBehaviorTests: XCTestCase {
         }
     }
 
-    func testPanelPillAndOutlinePressColors() throws {
+    /// Settings buttons take AppKit's own Liquid Glass bezel (Liquid Glass
+    /// Design Spec), so press, hover and the accessibility display options
+    /// are the system's, at the spec's control heights only.
+    func testPanelPillAndAccentUseNativeGlassAtSpecHeights() throws {
         let pill = PanelPillButton(title: "Install", prominent: false, action: {})
+        let compact = PanelPillButton(title: "Show", prominent: true, height: 22, action: {})
+        let accent = GlassAccentPillButton(title: "Enable", action: {})
+        let root = NSView()
+        let window = mount(root, size: NSSize(width: 240, height: 140))
+        defer { window.close() }
+        for button in [pill as NSButton, compact, accent] {
+            root.addSubview(button)
+            XCTAssertFalse(button.subviews.contains { $0 is SettingsPillContent }, "\(type(of: button))")
+        }
+        XCTAssertEqual(pill.intrinsicContentSize.height, HostStyle.Settings.Control.sm)
+        XCTAssertEqual(accent.intrinsicContentSize.height, HostStyle.Settings.Control.sm)
+        XCTAssertEqual(compact.intrinsicContentSize.height, HostStyle.Settings.Control.xs)
+        // Unlabelled buttons read their title; reading them once recursed
+        // through NSButton's legacy description and crashed the test run.
+        compact.setAccessibilityLabel("Show More")
+        for (button, words) in [(pill as NSButton, "title=\"Install\""), (accent, "title=\"Enable\""),
+                                (compact, "label=\"Show More\"")] {
+            let dump = accessibilityDump(of: button)
+            XCTAssertTrue(dump.hasPrefix("AXButton ") && dump.contains(words), dump)
+        }
+        guard #available(macOS 26.0, *) else { return }
+        for button in [pill as NSButton, compact, accent] {
+            XCTAssertEqual(button.bezelStyle, .glass, "\(type(of: button))")
+            XCTAssertEqual(button.borderShape, .roundedRectangle, "\(type(of: button))")
+        }
+        XCTAssertEqual(pill.tintProminence, .automatic)
+        pill.prominent = true
+        XCTAssertEqual(pill.tintProminence, .primary)
+        XCTAssertEqual(accent.tintProminence, .primary)
+    }
+
+    func testOutlinePressColors() throws {
         let outline = PanelOutlineButton(title: "Configure", action: {})
         let root = NSView()
         let window = mount(root, size: NSSize(width: 240, height: 100))
         defer { window.close() }
-        for (index, button) in [pill as NSButton, outline].enumerated() {
-            root.addSubview(button)
-            button.frame = NSRect(origin: NSPoint(x: 16, y: 16 + index * 40), size: button.intrinsicContentSize)
-        }
+        root.addSubview(outline)
+        outline.frame = NSRect(origin: NSPoint(x: 16, y: 16), size: outline.intrinsicContentSize)
         root.layoutSubtreeIfNeeded()
-        try underAppearance(of: pill) {
-            let pillGradients = try gradients(of: pill)
-            try assertColor(pillGradients[0], at: 0, equals: HostStyle.Chrome.well(0.08))
-            pill.highlight(true)
-            try assertColor(pillGradients[0], at: 0, equals: HostStyle.Chrome.well(0.14))
-            pill.highlight(false)
-            try assertColor(pillGradients[0], at: 0, equals: HostStyle.Chrome.well(0.08))
-
-            pill.prominent = true
-            let original = try color(pillGradients[0], at: 0)
-            pill.highlight(true)
-            let pressed = try color(pillGradients[0], at: 0)
-            XCTAssertEqual(original.redComponent - pressed.redComponent, 0.06, accuracy: 0.002)
-            XCTAssertEqual(original.greenComponent - pressed.greenComponent, 0.06, accuracy: 0.002)
-            pill.highlight(false)
-            try assertColor(pillGradients[0], at: 0, equals: original)
-            pill.isEnabled = false
-            pill.highlight(true)
-            try assertColor(pillGradients[0], at: 0, equals: HostStyle.faded(original, 0.45))
-
+        try underAppearance(of: outline) {
             let edge = try gradients(of: outline)[2]
             try assertColor(edge, at: 0, equals: HostStyle.Chrome.line(0.08))
             outline.highlight(true)
             try assertColor(edge, at: 0, equals: HostStyle.Chrome.line(0.16))
             outline.highlight(false)
             try assertColor(edge, at: 0, equals: HostStyle.Chrome.line(0.08))
-        }
-    }
-
-    func testGlassAccentPressScaleFillAndReduceMotion() throws {
-        try withReduceMotion(false) {
-            let button = GlassAccentPillButton(title: "Enable", action: {})
-            let window = mount(button)
-            defer { window.close() }
-            let content = try XCTUnwrap(button.subviews.first?.layer)
-            let fill = try gradients(of: button)[0]
-            try underAppearance(of: button) {
-                try assertColor(fill, at: 0, equals: HostStyle.faded(HostStyle.accent, 0.12))
-                try assertColor(fill, at: 1, equals: HostStyle.faded(HostStyle.accent, 0.24))
-                button.highlight(true)
-                let scale: CGFloat = HostStyle.reduceMotion ? 1 : 0.96
-                XCTAssertEqual(content.transform.m11, scale, accuracy: 0.001)
-                XCTAssertEqual(content.transform.m41, button.bounds.midX * (1 - scale), accuracy: 0.001)
-                XCTAssertEqual(content.transform.m42, button.bounds.midY * (1 - scale), accuracy: 0.001)
-                if !HostStyle.reduceMotion {
-                    let motion = try XCTUnwrap(content.animation(forKey: "transform") as? CASpringAnimation)
-                    XCTAssertEqual(motion.stiffness, HostMotion.raise.caSpring.stiffness, accuracy: 0.001)
-                }
-                try assertColor(fill, at: 0, equals: HostStyle.faded(HostStyle.accent, 0.20))
-                try assertColor(fill, at: 1, equals: HostStyle.faded(HostStyle.accent, 0.32))
-                button.highlight(false)
-                XCTAssertEqual(content.transform.m11, 1, accuracy: 0.001)
-            }
-
-            try withReduceMotion(true) {
-                try underAppearance(of: button) {
-                    button.highlight(true)
-                    XCTAssertEqual(content.transform.m11, 1, accuracy: 0.001)
-                    XCTAssertNil(content.animation(forKey: "transform"))
-                    try assertColor(fill, at: 0, equals: HostStyle.faded(HostStyle.accent, 0.20))
-                }
-            }
         }
     }
 

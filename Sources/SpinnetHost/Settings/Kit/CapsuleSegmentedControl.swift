@@ -2,13 +2,13 @@ import AppKit
 import CoreText
 import QuartzCore
 
-/// SwiftUI's CapsuleSegments: the titles side by side on a Chrome.well(0.07)
-/// capsule with 2 points of padding, `height` high (26 by default). The row
+/// The segmented control (DESIGN.md): the titles side by side on a
+/// Settings.fill track of radius 12 with 2 points of padding, `height` high (size.control.sm, 28, by default). The row
 /// grows if the scaled titles need more space. Given a width, the segments
 /// share it equally; its fitting width is the sum of the titles' own widths
-/// plus the padding. The chosen one is on a raised capsule: Chrome.glass(1), a
+/// plus the padding. The chosen one is on a raised thumb of radius 10: Chrome.glass(1), a
 /// shadow (Chrome.shadow at 0.16, radius 1, 1 down) and a 0.5-point
-/// Chrome.line(0.05) hairline. The titles are 12.5 pt semibold:
+/// Chrome.line(0.05) hairline. The titles are 13 pt semibold:
 /// Chrome.label when chosen, Chrome.secondary otherwise. Each shrinks to
 /// 0.6 before it is cut. A new choice moves with HostMotion.settle.
 /// VoiceOver reads each title as a button, the chosen one selected.
@@ -30,12 +30,14 @@ final class CapsuleSegmentedControl: HostView {
     private let selection = SettingsCapsuleLayer()
     private var buttons: [SegmentButton] = []
 
-    init(titles: [String], selectedIndex: Int, height: CGFloat = 26, onSelect: @escaping (Int) -> Void) {
+    init(titles: [String], selectedIndex: Int, height: CGFloat = HostStyle.Settings.Control.sm, onSelect: @escaping (Int) -> Void) {
         self.titles = titles
         self.selectedIndex = selectedIndex
         self.height = height
         self.onSelect = onSelect
         super.init()
+        well.shapeRadius = HostStyle.Settings.Radius.md
+        selection.shapeRadius = HostStyle.Settings.Radius.sm
         layer?.addSublayer(well)
         layer?.addSublayer(selection)
         setAccessibilityElement(false)
@@ -80,7 +82,7 @@ final class CapsuleSegmentedControl: HostView {
 
     override func updateLayerColors() {
         withoutLayerActions {
-            well.setFill(HostStyle.Chrome.well(0.07))
+            well.setFill(HostStyle.Settings.fill)
             selection.setFill(HostStyle.Chrome.glass(1))
             selection.setBorder(HostStyle.Chrome.line(0.05), width: 0.5)
             selection.setShadow(HostStyle.Chrome.shadow, radius: 1, down: 1, opacity: 0.16)
@@ -139,7 +141,7 @@ final class CapsuleSegmentedControl: HostView {
 }
 
 private final class SegmentButton: NSButton, HostEnvironmentReading {
-    private static let textStyle = HostTextStyle(size: 12.5, weight: .semibold)
+    private static let textStyle = HostTextStyle(size: 13, weight: .semibold)
     private static let minimumScale = 0.6
     private let label: HostLabel
     private(set) var labelSize = NSSize.zero
@@ -203,9 +205,9 @@ private final class SegmentButton: NSButton, HostEnvironmentReading {
     }
 
     override var focusRingMaskBounds: NSRect { bounds }
-    override func drawFocusRingMask() { settingsCapsule(bounds).fill() }
+    override func drawFocusRingMask() { settingsCapsule(bounds, radius: HostStyle.Settings.Radius.md).fill() }
     override func hitTest(_ point: NSPoint) -> NSView? {
-        guard settingsCapsule(bounds).contains(convert(point, from: superview)) else { return nil }
+        guard settingsCapsule(bounds, radius: HostStyle.Settings.Radius.md).contains(convert(point, from: superview)) else { return nil }
         return super.hitTest(point) == nil ? nil : self
     }
 

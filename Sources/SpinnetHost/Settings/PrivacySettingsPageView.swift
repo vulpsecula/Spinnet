@@ -20,17 +20,17 @@ final class PrivacySettingsPageView: HostView {
         self.privacy = privacy
         self.clipboardHistory = clipboardHistory
         pluginData = model.pluginData
-        let column = PrivacyVerticalLayout(width: 680)
+        let column = PrivacyVerticalLayout(width: HostStyle.Settings.columnWidth)
         let opening = HostLabel(localized("Three separate layers of authority: what macOS lets Spinnet do, what Spinnet itself collects, and what each Plugin may use."),
-                                style: HostTextStyle(size: 12.5), color: HostStyle.Chrome.body)
-        opening.lineSpacing = 2
-        let introduction = PrivacyVerticalLayout(inset: 4, width: 680)
+                                style: HostStyle.Settings.Font.bodySm, color: HostStyle.Chrome.secondary)
+        opening.lineSpacing = 2.5
+        let introduction = PrivacyVerticalLayout(inset: 4, width: HostStyle.Settings.columnWidth)
         introduction.append(opening)
         column.append(introduction, bottom: 20)
         column.append(Self.heading(localized("macOS grants Spinnet"), title: localized("System Permissions"),
                                    detail: localized("Authority macOS gives Spinnet itself. Plugins never ask macOS directly.")),
                       bottom: 8)
-        let systemRows = PrivacyVerticalLayout(inset: 20, width: 680, top: 2, bottom: 2)
+        let systemRows = PrivacyVerticalLayout(inset: HostStyle.Settings.Space.s4, width: HostStyle.Settings.columnWidth, top: 2, bottom: 2)
         var permissions: [PluginSystemPermission: PermissionRowView] = [:]
         for permission in PluginSystemPermission.allCases {
             let row = PermissionRowView(tile: PermissionTile(permission: permission), title: permission.localizedTitle,
@@ -46,7 +46,7 @@ final class PrivacySettingsPageView: HostView {
         systemRows.append(backgroundOperations)
         systemRows.append(SettingsRowDividerView())
         systemRows.append(HostLabel(localized("Input Monitoring is not requested. Screen Recording and app-specific Automation are requested only for an explicit feature action."),
-                                    style: HostTextStyle(size: 11.5), color: HostStyle.Chrome.tertiary), top: 10, bottom: 14)
+                                    style: HostTextStyle(size: 11), color: HostStyle.Chrome.tertiary), top: 10, bottom: 12)
         column.append(PrivacyCardLayout(content: systemRows), bottom: 24)
 
         column.append(Self.heading(localized("Spinnet collects"), title: localized("Sensitive Data Collection"),
@@ -59,7 +59,8 @@ final class PrivacySettingsPageView: HostView {
                                    detail: localized("Each Plugin gets only the Capabilities you grant it, Plugin-wide.")),
                       bottom: 8)
         column.append(PluginDataManagementCardView(model: pluginData, privacy: privacy))
-        scroll = SettingsPageScrollView(page: .privacyAndPermissions, column: column, width: 680, top: 24, bottom: 28)
+        scroll = SettingsPageScrollView(page: .privacyAndPermissions, column: column, width: HostStyle.Settings.columnWidth,
+                                        top: HostStyle.Settings.Space.s5, bottom: HostStyle.Settings.Space.s8)
         super.init()
         setAccessibilityElement(false)
         pinGeneralContent(scroll)
@@ -110,13 +111,12 @@ final class PrivacySettingsPageView: HostView {
     }
 
     private static func heading(_ section: String, title: String, detail: String) -> NSView {
-        let heading = PrivacyVerticalLayout(inset: 4, width: 680)
-        heading.append(HostLabel.panelSectionLabel(section), bottom: 2)
-        let titleLabel = HostLabel(title, style: HostTextStyle(size: 15, weight: .bold), color: HostStyle.Chrome.label)
-        titleLabel.tracking = -0.15
+        let heading = PrivacyVerticalLayout(inset: 4, width: HostStyle.Settings.columnWidth)
+        heading.append(HostLabel(section, style: HostStyle.Settings.Font.caption, color: HostStyle.Chrome.tertiary), bottom: 2)
+        let titleLabel = HostLabel(title, style: HostStyle.Settings.Font.cta, color: HostStyle.Chrome.label)
         titleLabel.accessibilityKind = .heading
         heading.append(titleLabel)
-        heading.append(HostLabel(detail, style: HostTextStyle(size: 12), color: HostStyle.Chrome.secondary), top: 2)
+        heading.append(HostLabel(detail, style: HostStyle.Settings.Font.bodySm, color: HostStyle.Chrome.secondary), top: 2)
         return heading
     }
 }

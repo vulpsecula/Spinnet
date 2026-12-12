@@ -1,7 +1,8 @@
 import AppKit
 
-/// SwiftUI's SettingsCardRow: the row text at the left, its control at the
-/// right, 16 apart, centred vertically, 13 points above and below.
+/// A Settings row: the row text at the left, its control at the right, 16
+/// apart, centred vertically, 12 points above and below, and never shorter
+/// than size.control.lg (44).
 final class SettingsCardRowView: HostView {
     let textView: SettingsRowTextView
     var control: NSView {
@@ -23,10 +24,12 @@ final class SettingsCardRowView: HostView {
         // the default compression resistance, so it never squeezes either.
         let hug = heightAnchor.constraint(equalToConstant: 0)
         hug.priority = NSLayoutConstraint.Priority(749)
+        let floor = heightAnchor.constraint(greaterThanOrEqualToConstant: HostStyle.Settings.Control.lg)
+        floor.priority = NSLayoutConstraint.Priority(999)
         NSLayoutConstraint.activate([
             textView.leadingAnchor.constraint(equalTo: leadingAnchor),
             textView.centerYAnchor.constraint(equalTo: centerYAnchor),
-            hug
+            hug, floor
         ] + verticalInsets(for: textView))
         installControl()
     }
@@ -66,8 +69,8 @@ final class SettingsCardRowView: HostView {
 
     private func verticalInsets(for view: NSView) -> [NSLayoutConstraint] {
         let insets = [
-            view.topAnchor.constraint(greaterThanOrEqualTo: topAnchor, constant: 13),
-            view.bottomAnchor.constraint(lessThanOrEqualTo: bottomAnchor, constant: -13)
+            view.topAnchor.constraint(greaterThanOrEqualTo: topAnchor, constant: HostStyle.Settings.Space.s3),
+            view.bottomAnchor.constraint(lessThanOrEqualTo: bottomAnchor, constant: -HostStyle.Settings.Space.s3)
         ]
         // Allow the padding to collapse while a newly mounted row is zero-sized.
         for inset in insets { inset.priority = NSLayoutConstraint.Priority(999) }
