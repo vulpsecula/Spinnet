@@ -1,5 +1,5 @@
 import AppKit
-import SpinnetCore
+@testable import SpinnetCore
 import SpinnetTestSupport
 import XCTest
 @testable import SpinnetHost
@@ -156,7 +156,32 @@ final class UISnapshotTests: XCTestCase {
         for id in order { try registry.register(try XCTUnwrap(packages[id])) }
         let editor = HostConfigurationEditor(registry: registry, configuration: try HostConfiguration(
             actions: [], menu: MenuConfiguration(slots: Array(repeating: .empty, count: 8))))
-        let controller = SettingsWindowController(editor: editor)
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: "UISnapshotTests.board.\(UUID())"))
+        let activationStore = RecordedActivationStore()
+        let snapshotDate = Date(timeIntervalSince1970: 1_796_000_000)
+        activationStore.setTrialStart(snapshotDate.addingTimeInterval(-7 * 86_400))
+        let activation = ActivationModel(isOfficialBuild: true, store: activationStore, defaults: defaults,
+                                         purchaseURL: URL(string: "https://example.com/buy"), now: { snapshotDate })
+        let controller = SettingsWindowController(editor: editor, defaults: defaults, activation: activation)
+        controller.model.privacy.dismissPermissionGuide()
+        controller.model.trigger.isEnabled = true
+        controller.model.trigger.mouseButton = 4
+        controller.model.trigger.keyboardShortcut = MenuKeyboardShortcut(manualText: "⌃⌥Space")
+        controller.model.trigger.trackpadTrigger = .threeFingers
+        controller.model.trigger.mouseClickDragEnabled = true
+        controller.model.trigger.trackpadClickDragEnabled = true
+        controller.model.trigger.mouseOpeningDelay = 0.2
+        controller.model.trigger.trackpadOpeningDelay = 0.25
+        controller.model.appearance.menuItemNames = MenuAppearanceConfiguration.MenuItemNames.iconAndName.rawValue
+        controller.model.showsStatusItem = true
+        controller.model.endedTaskRetention = .oneDay
+        let releases = controller.model.spinnetReleases
+        releases.isDevelopmentBuild = false
+        releases.runningVersion = "0.1"
+        releases.runInBackground = { _, work in work() }
+        releases.deliver = { $0() }
+        releases.checkRelease = { .upToDate(latest: "0.1") }
+        releases.checkNow()
         // The Menu follows its own theme, not the window's: match the window.
         // Start from System so the board always shows an undoable theme change.
         controller.model.appearance.theme = MenuAppearanceConfiguration.Theme.system.rawValue
@@ -170,6 +195,22 @@ final class UISnapshotTests: XCTestCase {
             // A Preset that needs setup opens its sheet; leave it unset.
             if controller.model.menuEditor.editingMenuIndex != nil { controller.model.menuEditor.cancelPresetSetup() }
         }
+        let homebrew = try XCTUnwrap(packages["com.spinnet.homebrew"])
+        let installed = homebrew.manifest
+        let next = try PluginManifest(id: installed.id, name: installed.name, version: "9.0.0", commands: [CommandDeclaration(id: CommandID("snapshot"), title: "Open", hostServiceID: "open.url")],
+                                      updateSource: installed.updateSource)
+        let update = PluginUpdateOffer(tag: "v9.0.0", manifest: next,
+                                       review: PluginInstallationReview(manifest: next, requestedAccess: []),
+                                       packageURL: homebrew.rootURL)
+        let updates = controller.model.pluginUpdates
+        updates.runInBackground = { _, work in work() }
+        updates.deliver = { $0() }
+        updates.checkPluginUpdates = { _, _ in
+            let check = PluginUpdateCheck(pluginID: installed.id, installedVersion: installed.version, update: update, refusals: [])
+            return PluginUpdateRun(results: [(installed.id, .success(check))], stoppedBy: nil, cancelled: false)
+        }
+        updates.checkNow()
+        if let review = updates.pendingConfirmation { updates.declineConfirmation(review.id) }
         controller.model.menuEditor.selectMenuItem(at: 0)
         controller.window?.contentView?.layoutSubtreeIfNeeded()
         return controller
@@ -183,6 +224,33 @@ final class UISnapshotTests: XCTestCase {
             let view = try XCTUnwrap(controller.window?.contentView)
             controller.select(page: .menu)
             try write(view, "board-settings-menu-\(appearance)")
+            @MainActor func libraryCard(in content: NSView) -> PluginLibraryRowView? {
+                if let card = content as? PluginLibraryRowView, card.preset.pluginID.rawValue == "com.spinnet.smart-jump" {
+                    return card
+                }
+                return content.subviews.lazy.compactMap { libraryCard(in: $0) }.first
+            }
+            if let window = controller.window, let card = libraryCard(in: view) {
+                let point = window.convertPoint(toScreen: NSPoint(x: 520, y: 555))
+                card.beginGhost(in: window, at: point, followsPointer: false)
+                if let ghost = MenuDragGhost.current {
+                    try write(view, "board-settings-menu-library-drag-\(appearance)")
+                    ghost.cancel()
+                    RunLoop.main.run(until: Date().addingTimeInterval(0.45))
+                }
+            }
+            let sheet = SlotConfigurationSheetViewController(editor: controller.model.editor, slotIndex: 0,
+                                                              onSaved: { _ in }, onOpenPluginSettings: { _ in })
+            let sheetWindow = NSWindow(contentRect: sheet.view.bounds, styleMask: [.borderless], backing: .buffered, defer: false)
+            sheetWindow.isReleasedWhenClosed = false
+            sheetWindow.appearance = NSApp.appearance
+            sheetWindow.contentViewController = sheet
+            defer { sheetWindow.close() }
+            sheet.view.wantsLayer = true
+            sheet.view.effectiveAppearance.performAsCurrentDrawingAppearance {
+                sheet.view.layer?.backgroundColor = HostStyle.Chrome.window.cgColor
+            }
+            try write(sheet.view, "board-settings-menu-configuration-\(appearance)")
             // Safari's App Overrides: Default Slots and an emptied one.
             if ProcessInfo.processInfo.environment["SPINNET_UI_SNAPSHOT_OVERRIDE"] == "1" {
                 let editor = controller.model.menuEditor
@@ -266,6 +334,20 @@ final class UISnapshotTests: XCTestCase {
                 MenuDragGhost.current?.cancel()
                 RunLoop.main.run(until: Date().addingTimeInterval(0.6))
             }
+            let sample = PublishedPlugin(id: PluginID("com.example.open-url"), releaseTitle: "Open URL", version: "1.0.0")
+            let states: [PluginRepositoryModel.InstallState] = [.available, .downloading, .awaitingReview, .installed,
+                                                                 .failed("No compatible release")]
+            let cards = PluginLibraryCardGrid(states.map { state in
+                MarketplaceCardView(plugin: sample, state: state, isBusy: false, install: {})
+            })
+            let cardSize = cards.measure(width: HostStyle.Settings.sideColumnWidth)
+            let cardWindow = NSWindow(contentRect: NSRect(origin: .zero, size: cardSize), styleMask: [.borderless],
+                                      backing: .buffered, defer: false)
+            cardWindow.isReleasedWhenClosed = false
+            cardWindow.appearance = NSApp.appearance
+            cardWindow.contentView = cards
+            defer { cardWindow.close() }
+            try write(cards, "board-settings-marketplace-cards-\(appearance)")
             // Marketplace with a repository's releases, listed at once.
             let repositories = controller.model.pluginRepositories
             repositories.listReleases = { _, _ in
@@ -289,7 +371,7 @@ final class UISnapshotTests: XCTestCase {
             repositories.deliver = { $0() }
             controller.model.pluginsPanelTab = .marketplace
             try write(view, "board-settings-menu-marketplace-\(appearance)")
-            func detailButton(in content: NSView) -> NSButton? {
+            @MainActor func detailButton(in content: NSView) -> NSButton? {
                 if let button = content as? NSButton, button.title == "Bob details" { return button }
                 return content.subviews.lazy.compactMap { detailButton(in: $0) }.first
             }
@@ -306,7 +388,7 @@ final class UISnapshotTests: XCTestCase {
                 try write(view, "board-settings-\(page.rawValue)-\(appearance)")
             }
             // Privacy at full length, as its board draws it.
-            controller.window?.setContentSize(NSSize(width: 1_280, height: 1_764))
+            controller.window?.setContentSize(NSSize(width: 1_280, height: 1_260))
             controller.select(page: .privacyAndPermissions)
             try write(view, "board-settings-privacy-full-\(appearance)")
             controller.window?.setContentSize(NSSize(width: 1_280, height: 800))
@@ -319,8 +401,11 @@ final class UISnapshotTests: XCTestCase {
             trigger.keyboardShortcut = MenuKeyboardShortcut(manualText: "⌃⌥Space")
             trigger.trackpadTrigger = .threeFingers
             trigger.mouseOpeningDelay = 0.2
+            let granted = PrivacyPermissionsModel(grantStore: PluginCapabilityGrantStore(), manifests: { [] },
+                                                     accessibilityPermissionCheck: { true }, defaults: .standard)
+            granted.refreshSystemPermissionStatus(includingBackgroundOperations: false)
             for column in [OpenMenuPanel.Column.mouse, .keyboard, .trackpad] {
-                try writeOpenMenuPanel(trigger: trigger, privacy: controller.model.privacy,
+                try writeOpenMenuPanel(trigger: trigger, privacy: granted,
                                        column: column, name: "board-open-menu-\(column)-\(appearance)",
                                        opaqueBackground: true)
             }

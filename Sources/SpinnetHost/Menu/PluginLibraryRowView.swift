@@ -44,7 +44,7 @@ final class PluginLibraryRowView: LibraryRowCardView, NSDraggingSource, NSGestur
         self.onSettings = onSettings
         self.onRemove = onRemove
         unavailableOpacity = preset.isAvailable ? 1 : 0.45
-        let icon = MenuItemIconImageView(icon: MenuItemIcon(preset: preset), side: 28, symbolPointSize: 17, tint: .controlAccentColor)
+        let icon = MenuItemIconImageView(icon: MenuItemIcon(preset: preset), side: HostStyle.Settings.Control.sm, symbolPointSize: 17, tint: .controlAccentColor)
         self.icon = icon
         let status = updates?.status(for: preset.pluginID)
         let warning = (status == .failed || status == .refused) ? updates?.message(for: preset.pluginID) : nil
@@ -61,13 +61,19 @@ final class PluginLibraryRowView: LibraryRowCardView, NSDraggingSource, NSGestur
 
         var trailing: NSView?
         if status == .available, let updates {
-            let update = PanelPillButton(title: localized("Update"), prominent: true, height: HostStyle.Settings.Control.sm) {
-                updates.reviewUpdate(for: preset.pluginID)
-            }
-            update.setAccessibilityLabel(localized("Update \(preset.name) to \(updates.availableVersion(for: preset.pluginID) ?? "")"))
+            let title = HostLabel(localized("Update"), style: HostStyle.Settings.Font.bodyStrong, color: .white)
+            let capsule = PluginLibraryCapsule([title], padding: HostStyle.Settings.Space.s3,
+                                               height: HostStyle.Settings.Control.sm,
+                                               width: max(70, title.intrinsicContentSize.width + 2 * HostStyle.Settings.Space.s3),
+                                               cornerRadius: HostStyle.Settings.Radius.sm)
+            capsule.fill = { (HostStyle.accentGradient.top, HostStyle.accentGradient.bottom) }
+            capsule.border = { .clear }
+            let update = PluginLibraryButton(title: localized("Update \(preset.name) to \(updates.availableVersion(for: preset.pluginID) ?? "")"),
+                                             content: capsule) { updates.reviewUpdate(for: preset.pluginID) }
             trailing = update
         } else if status == .checking {
-            trailing = PluginLibraryFixedFrame(PluginLibraryProgressIndicator(), width: 28, height: 28)
+            let height = HostStyle.Settings.Control.sm
+            trailing = PluginLibraryFixedFrame(PluginLibraryProgressIndicator(), width: height, height: height)
         } else if warning != nil {
             trailing = SettingsStatusPill(text: localized("Update failed"), tone: .failed)
         } else if !preset.isAvailable {
@@ -231,16 +237,16 @@ final class PluginLibraryRowView: LibraryRowCardView, NSDraggingSource, NSGestur
         beginDraggingSession(with: [item], event: event, source: self).animatesToStartingPositionsOnCancelOrFail = false
     }
 
-    func beginGhost(in window: NSWindow, at point: NSPoint) {
+    func beginGhost(in window: NSWindow, at point: NSPoint, followsPointer: Bool = true) {
         guard canDrag, dragGhost == nil else { return }
         dragGhost = MenuDragGhost.begin(in: window,
             icon: MenuDragGhost.iconImage(icon.icon, appearance: window.effectiveAppearance),
-            title: preset.name, at: point, followsPointer: true, onEnd: { [weak self] in
+            title: preset.name, at: point, followsPointer: followsPointer, onEnd: { [weak self] in
                 guard let self else { return }
                 dragGhost = nil
                 alphaValue = unavailableOpacity
             })
-        if dragGhost != nil { alphaValue = 0.35 }
+        if dragGhost != nil { alphaValue = HostStyle.Settings.draggedPluginCardOpacity }
     }
 
     func draggingSession(_ session: NSDraggingSession, sourceOperationMaskFor context: NSDraggingContext) -> NSDragOperation {

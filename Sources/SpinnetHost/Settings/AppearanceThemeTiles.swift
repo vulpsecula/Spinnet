@@ -41,7 +41,7 @@ private final class AppearanceThemeTile: NSButton, HostEnvironmentReading {
     private let titleLabel: HostLabel
     private let picture: AppearanceThemePicture
     private let outline = SettingsRoundedChrome(radius: HostStyle.Settings.Radius.sm)
-    private let pictureHeight: CGFloat = 58
+    private let pictureHeight = HostStyle.Settings.themeTilePictureHeight + 2 * HostStyle.Settings.themeTilePadding
     var chosen = false {
         didSet {
             guard chosen != oldValue else { return }
@@ -83,7 +83,8 @@ private final class AppearanceThemeTile: NSButton, HostEnvironmentReading {
         super.layout()
         let frame = NSRect(x: 0, y: 0, width: bounds.width, height: pictureHeight)
         outline.resize(to: frame)
-        picture.frame = frame.insetBy(dx: 3, dy: 3)
+        let pad = HostStyle.Settings.themeTilePadding
+        picture.frame = NSRect(x: pad, y: pad, width: max(0, frame.width - 2 * pad), height: max(0, frame.height - 2 * pad))
         titleLabel.frame = NSRect(x: 0, y: pictureHeight + 6, width: bounds.width, height: titleLabel.intrinsicContentSize.height)
     }
 
@@ -98,8 +99,8 @@ private final class AppearanceThemeTile: NSButton, HostEnvironmentReading {
 
     private func refreshColors() {
         effectiveAppearance.performAsCurrentDrawingAppearance {
-            outline.setBorder(chosen ? HostStyle.Chrome.label.withAlphaComponent(0.72) : HostStyle.Settings.cardLine,
-                              width: chosen ? 1.5 : HostStyle.Settings.hairline)
+            outline.setBorder(chosen ? HostStyle.Chrome.label.withAlphaComponent(HostStyle.Settings.themeTileSelectionOpacity) : HostStyle.Settings.cardLine,
+                              width: chosen ? HostStyle.Settings.themeTileSelectionWidth : HostStyle.Settings.hairline)
         }
         titleLabel.style = HostTextStyle(size: HostStyle.Settings.Font.caption.size, weight: chosen ? .semibold : .medium)
         picture.alphaValue = isHighlighted ? 0.72 : 1

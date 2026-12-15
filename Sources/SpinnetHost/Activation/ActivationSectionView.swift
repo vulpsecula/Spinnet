@@ -3,9 +3,11 @@ import AppKit
 /// About's Activation card for both source builds and Official Builds.
 final class ActivationSectionView: HostView {
     private let activation: ActivationModel
-    private let status = HostLabel(color: HostStyle.Chrome.label)
+    private let status = HostLabel(style: HostStyle.Settings.Font.body)
+    private let remaining = SettingsStatusPill(text: "", tone: .attention)
+    private lazy var statusLine = PluginLibraryLine([status, remaining], spacing: HostStyle.Settings.Space.s3, flexible: 0)
     private let serial = HostLabel(color: HostStyle.Chrome.secondary)
-    private let statusRows = GeneralSettingsStack(verticalInset: 13, spacing: 4)
+    private let statusRows = GeneralSettingsStack(verticalInset: HostStyle.Settings.Space.s2, spacing: HostStyle.Settings.Space.s1)
     private let formRows = GeneralSettingsStack()
     private let errorLabel = GeneralSettingsSymbolLabel(font: .systemFont(ofSize: 12), color: .systemRed, spacing: 8)
     private let form: ActivationCodeForm
@@ -15,11 +17,12 @@ final class ActivationSectionView: HostView {
         form = ActivationCodeForm(activation: activation, openURL: openURL)
         super.init()
         serial.isSelectable = true
-        statusRows.addRow(status)
+        statusRows.addRow(statusLine)
+        statusRows.heightAnchor.constraint(greaterThanOrEqualToConstant: HostStyle.Settings.Control.lg).isActive = true
         statusRows.addRow(serial)
 
         errorLabel.combineAccessibility = true
-        formRows.addRow(AboutSettingsHairline(), after: 12)
+        formRows.addRow(AboutSettingsHairline(), after: HostStyle.Settings.Space.s2)
         formRows.addRow(form)
         formRows.addRow(errorLabel, after: 12)
         let errorBottom = NSView()
@@ -47,10 +50,18 @@ final class ActivationSectionView: HostView {
     }
 
     override func applyModelState() {
-        if status.attributedText?.string != activation.statusText {
-            status.attributedText = NSAttributedString(string: activation.statusText,
-                                                       attributes: [.font: NSFont.systemFont(ofSize: 13, weight: .semibold)])
+        if case .trial(let days) = activation.state {
+            status.text = localized("Trial")
+            remaining.text = days == 1 ? localized("1 day left") : localized("\(days) days left")
+            remaining.tone = .attention
+            remaining.isHidden = false
+        } else {
+            status.text = activation.statusText
+            remaining.text = ""
+            remaining.isHidden = true
         }
+        status.setAccessibilityHelp(activation.statusText)
+        statusLine.invalidateIntrinsicContentSize()
         if case .activated(let code) = activation.state {
             serial.attributedText = NSAttributedString(string: localized("Serial \(code.displaySerial)"),
                                                        attributes: [.font: NSFont.monospacedSystemFont(ofSize: 12, weight: .regular)])
@@ -64,7 +75,7 @@ final class ActivationSectionView: HostView {
             errorLabel.setText(error, symbol: "exclamationmark.triangle.fill")
         }
         errorLabel.isHidden = activation.activationError == nil
-        formRows.setCustomSpacing(activation.activationError == nil ? 14 : 6, after: form)
+        formRows.setCustomSpacing(activation.activationError == nil ? HostStyle.Settings.Space.s2 : 6, after: form)
     }
 
     @objc private func focusCodeField() {
@@ -79,7 +90,7 @@ private final class ActivationCodeForm: HostView {
     private let activateButton: PanelPillButton
     private let buyButton: PanelPillButton?
     private let spacing: CGFloat = 8
-    private let buttonTop: CGFloat = 2
+    private let buttonTop: CGFloat = 0
 
     init(activation: ActivationModel, openURL: @escaping (URL) -> Bool) {
         self.activation = activation
@@ -121,7 +132,7 @@ private final class ActivationCodeForm: HostView {
         if window?.defaultButtonCell === activateButton.cell { window?.defaultButtonCell = nil }
     }
 
-    private var buttons: [PanelPillButton] { [activateButton] + [buyButton].compactMap { $0 } }
+    private var buttons: [PanelPillButton] { [buyButton].compactMap { $0 } + [activateButton] }
 
     private var fieldWidth: CGFloat {
         max(1, (bounds.width > 0 ? bounds.width : 600)

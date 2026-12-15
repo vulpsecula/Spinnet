@@ -23,12 +23,8 @@ final class OpenMenuPanelView: HostView {
 
     private let ink = HostView()
     private let nearShadow = HostView()
-    private let heading = HostLabel(localized("Open Menu"), style: HostTextStyle(size: 13, weight: .semibold),
-                                    color: HostStyle.Chrome.label)
-    private let subtitle = HostLabel(localized("Point at a trigger to set it up"), style: HostTextStyle(size: 11),
-                                     color: HostStyle.Chrome.tertiary)
-    private let saved = HostLabel(localized("Auto-saved"), style: HostTextStyle(size: 11),
-                                  color: HostStyle.Chrome.tertiary)
+    private let heading = HostLabel(localized("Open Menu"), style: HostStyle.Settings.Font.cta)
+    private let permissionStatus = SettingsStatusPill(text: localized("Accessibility granted"), tone: .good)
     private let foot: OpenMenuAccessibilityFootView
     private let mouseRecorder = MouseButtonCaptureView()
     private lazy var mouseDrag = OpenMenuToggleRowView(title: localized("Click & Drag"),
@@ -55,12 +51,12 @@ final class OpenMenuPanelView: HostView {
         self?.trigger.trackpadTrigger = TrackpadTrigger.allCases[$0]
     }
     private lazy var trackpadDrag = OpenMenuToggleRowView(title: localized("Click & Drag"),
-                                                        note: localized("Fingers down, move, lift to run."), keepLastWordsTogether: true) { [weak self] in
+                                                        note: localized("Fingers down, move, lift to run.")) { [weak self] in
         self?.trigger.trackpadClickDragEnabled = $0
     }
     private lazy var trackpadDelay = OpenMenuDelayRowView(title: localized("Rest for"),
                                                          note: localized("A quick tap or swipe stays with macOS."),
-                                                         range: MenuTriggerConfiguration.trackpadOpeningDelayRange, keepLastWordsTogether: true) { [weak self] in
+                                                         range: MenuTriggerConfiguration.trackpadOpeningDelayRange) { [weak self] in
         self?.trigger.trackpadOpeningDelay = $0
     }
     private(set) var columns: [OpenMenuColumnView] = []
@@ -94,7 +90,7 @@ final class OpenMenuPanelView: HostView {
         ink.layer?.masksToBounds = false
         addSubview(nearShadow)
         nearShadow.addSubview(ink)
-        subtitle.lineLimit = 1
+        setAccessibilityHelp(localized("Point at a trigger to set it up"))
         fingers.setAccessibilityRole(.group)
         fingers.setAccessibilityElement(true)
 
@@ -110,7 +106,7 @@ final class OpenMenuPanelView: HostView {
                 trackpadDrag, trackpadDelay
             ])
         ]
-        for view in [heading, subtitle, saved, foot] { ink.addSubview(view) }
+        for view in [heading, permissionStatus, foot] { ink.addSubview(view) }
         for column in columns { addSubview(column) }
         columnSprings = columns.map { HostSpring($0.kind == open ? 1 : 0, motion: .layout) }
         setAccessibilityElement(true)
@@ -202,6 +198,7 @@ final class OpenMenuPanelView: HostView {
         let incomplete = pendingKey != nil || pendingModifiers != 0 && trigger.keyboardShortcut == nil
         keyboardHint.icon.icon = isRecordingShortcut ? .keyboard : .info
         keyboardHint.icon.color = isRecordingShortcut ? HostStyle.accent : incomplete ? Self.orange : HostStyle.Chrome.tertiary
+        keyboardHint.isHidden = !isRecordingShortcut && !incomplete
         keyboardHint.note.text = isRecordingShortcut
             ? localized("Hold any of ⌃ ⌥ ⇧ ⌘ and press a key. Esc stops.")
             : pendingKey != nil && pendingModifiers == 0
@@ -215,24 +212,21 @@ final class OpenMenuPanelView: HostView {
                           value: trigger.keyboardShortcut?.displayValue ?? localized("None"), gesture: gesture, warnings: [])
         columns[2].update(isOpen: open == .trackpad, isSet: configuredTrackpad, value: trigger.trackpadTrigger.displayName,
                           gesture: gesture, warnings: trigger.trackpadConflicts.map(\.guidance))
-        foot.update(granted: privacy.accessibilityPermissionGranted)
-        spokenChildren = [heading, subtitle, saved] + columns + foot.accessibilityChildrenForOpenMenu
+        let granted = privacy.accessibilityPermissionGranted
+        permissionStatus.isHidden = !granted
+        foot.isHidden = granted
+        spokenChildren = [heading] + permissionStatus.accessibilityChildrenForOpenMenu + columns + foot.accessibilityChildrenForOpenMenu
         needsLayout = true
         updateFittingHeight()
     }
 
     override var intrinsicContentSize: NSSize { NSSize(width: OpenMenuPanel.width, height: fittingHeight) }
 
-    private var headerHeight: CGFloat {
-        let baseline = heading.openMenuBaseline
-        return max(heading.size(forWidth: 0).height,
-                   baseline - subtitle.openMenuBaseline + subtitle.size(forWidth: 0).height,
-                   baseline - saved.openMenuBaseline + saved.size(forWidth: 0).height)
-    }
-
-    private var columnsHeight: CGFloat { columns.map(\.contentHeight).max() ?? 0 }
-    private var footWidth: CGFloat { OpenMenuPanel.width - 28 }
-    private var fittingHeight: CGFloat { 24 + headerHeight + 20 + columnsHeight + foot.height(at: footWidth) }
+    private var headerHeight: CGFloat { max(HostStyle.Settings.Control.sm, heading.intrinsicContentSize.height) }
+    private var columnsHeight: CGFloat { columns.first { $0.kind == open }?.contentHeight ?? 0 }
+    private var footWidth: CGFloat { OpenMenuPanel.width - 2 * HostStyle.Settings.Space.s4 }
+    private var footHeight: CGFloat { foot.isHidden ? 0 : HostStyle.Settings.Space.s2 + foot.height(at: footWidth) }
+    private var fittingHeight: CGFloat { HostStyle.Settings.Space.s2 + headerHeight + columnsHeight + HostStyle.Settings.Space.s2 + footHeight }
 
     private func updateFittingHeight() {
         let height = fittingHeight
@@ -255,18 +249,16 @@ final class OpenMenuPanelView: HostView {
         nearShadow.frame = bounds
         ink.frame = nearShadow.bounds
         let titleSize = heading.size(forWidth: footWidth)
-        let savedSize = saved.size(forWidth: footWidth)
-        let subtitleX = 14 + titleSize.width + 8
-        let savedX = OpenMenuPanel.width - 14 - savedSize.width
-        let subtitleSize = subtitle.size(forWidth: savedX - subtitleX - 16)
-        heading.frame = NSRect(origin: NSPoint(x: 14, y: 12), size: titleSize)
-        for (label, x, size) in [(subtitle, subtitleX, subtitleSize), (saved, savedX, savedSize)] {
-            label.frame = NSRect(origin: NSPoint(x: x, y: 12 + heading.openMenuBaseline - label.openMenuBaseline), size: size)
-        }
+        let inset = HostStyle.Settings.Space.s4
+        heading.frame = NSRect(x: inset, y: HostStyle.Settings.Space.s2 + (headerHeight - titleSize.height) / 2,
+                               width: titleSize.width, height: titleSize.height)
+        let status = permissionStatus.intrinsicContentSize
+        permissionStatus.frame = NSRect(x: OpenMenuPanel.width - HostStyle.Settings.Space.s3 - status.width, y: 6,
+                                        width: status.width, height: status.height)
 
-        let top = 12 + headerHeight + 10
+        let top = HostStyle.Settings.Space.s2 + headerHeight
         let height = columnsHeight
-        var left: CGFloat = 12
+        var left = HostStyle.Settings.Space.s2
         let fractions = columnSprings.map { min(max($0.value, 0), 1) }
         let total = fractions.reduce(0, +)
         for (column, share) in zip(columns, fractions) {
@@ -277,7 +269,7 @@ final class OpenMenuPanelView: HostView {
             column.display(openFraction: fraction)
             left += width + 6
         }
-        foot.frame = NSRect(x: 14, y: top + height + 10, width: footWidth, height: foot.height(at: footWidth))
+        foot.frame = NSRect(x: inset, y: top + height + HostStyle.Settings.Space.s2, width: footWidth, height: foot.height(at: footWidth))
         foot.needsLayout = true
         updateFittingHeight()
     }

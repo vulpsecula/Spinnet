@@ -7,7 +7,7 @@ import AppKit
 /// attention orange, failed red, neutral the tertiary label colour. VoiceOver reads
 /// its text.
 final class SettingsStatusPill: HostView {
-    enum Tone { case neutral, good, attention, failed }
+    enum Tone { case neutral, good, attention, failed, ongoing }
 
     var text: String { didSet { label.text = text; updateSize() } }
     var tone: Tone { didSet { refreshLayerColors() } }
@@ -64,6 +64,7 @@ final class SettingsStatusPill: HostView {
         case .good: .systemGreen
         case .attention: .systemOrange
         case .failed: .systemRed
+        case .ongoing: .controlAccentColor
         }
         withoutLayerActions {
             dot.backgroundColor = tint.cgColor

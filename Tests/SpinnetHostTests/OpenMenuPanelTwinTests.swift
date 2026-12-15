@@ -193,7 +193,7 @@ extension OpenMenuPanelTwinTests {
                         let appKit = accessibilityDump(of: native)
                         let id = "\(column)-\(scale)/\(mode == .aqua ? "light" : "dark")"
                         XCTAssertTrue(appKit.contains("Open Menu"), id)
-                        XCTAssertTrue(appKit.contains("Point at a trigger to set it up"), id)
+                        XCTAssertEqual(native.accessibilityHelp(), "Point at a trigger to set it up", id)
                         XCTAssertTrue(appKit.contains("AXGroup label=\"Menu Trigger\""), id)
                         for (index, view) in native.columns.enumerated() {
                             XCTAssertEqual(view.isAccessibilitySelected(), OpenMenuPanel.Column.allCases[index] == column, id)

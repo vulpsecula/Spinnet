@@ -7,10 +7,6 @@ import XCTest
 final class PluginLibraryTwinTests: XCTestCase {
     func testTabsAndSearch() throws {
         for tab: PluginLibraryPresentation.Tab in [.library, .marketplace] {
-            try checkAppearance("library-tabs/\(tab)", width: 420) {
-                CapsuleSegmentedControl(titles: ["Library", "Marketplace"], selectedIndex: tab == .library ? 0 : 1,
-                                        icons: [.books, .storefront], onSelect: { _ in })
-            }
             for query in ["", "Clipboard"] {
                 // SwiftUI's borderless options Menu drops its label and help
                 // from the dump; the port exposes them, checked below.
@@ -54,12 +50,7 @@ final class PluginLibraryTwinTests: XCTestCase {
     func testFilterSetsAndDiscoverLink() throws {
         for scale: CGFloat in [1, 1.5] {
             try checkAppearance("library-filters/scale=\(scale)", width: 392, scale: scale) {
-                PluginLibraryFiltersView(label: "Filter Library by Plugin Tag", chips: [
-                    PluginLibraryFilterChipView(title: "All", isSelected: false, action: {}),
-                    PluginLibraryFilterChipView(title: "Updates", count: 1, isSelected: true, action: {}),
-                    PluginLibraryFilterChipView(title: "Clipboard", isSelected: false, action: {}),
-                    PluginLibraryFilterChipView(title: "Media", isSelected: false, action: {})
-                ])
+                SettingsColumnPopUpButton(label: "Filter Library by Plugin Tag", width: 112, value: "All Plugins")
             }
             try checkAppearance("library-discover/scale=\(scale)", scale: scale) {
                 SettingsTextLinkButton(title: "Discover More Plugins", action: {})
@@ -126,7 +117,7 @@ final class PluginLibraryTwinTests: XCTestCase {
         let plugin = PublishedPlugin(id: PluginID("com.spinnet.dictionary"), releaseTitle: "Dictionary", version: "0.4.1")
         for state: PluginRepositoryModel.InstallState in [.available, .installed, .awaitingReview, .failed("Could not connect.")] {
             try checkAppearance("marketplace-row/\(state)", width: 420) {
-                MarketplaceRowView(plugin: plugin, state: state, isBusy: false, install: {})
+                MarketplaceCardView(plugin: plugin, state: state, isBusy: false, install: {})
             }
         }
     }
@@ -174,7 +165,6 @@ final class PluginLibraryTwinTests: XCTestCase {
         let checkDate = Date().addingTimeInterval(-2 * 24 * 60 * 60)
         updates.now = { checkDate }
         let offer = makeOffer(next)
-        let preset = MenuItemPreset(pluginID: installed.id, name: installed.name, commands: [], declaration: .init())
         for status: PluginUpdatesModel.Status in [.notChecked, .upToDate, .refused, .failed, .available, .checking] {
             if status != .notChecked {
                 updates.checkPluginUpdate = { id in
@@ -210,9 +200,10 @@ final class PluginLibraryTwinTests: XCTestCase {
                     PluginUpdateControlsView(updates: updates, pluginID: installed.id, pluginName: installed.name)
                 }
             }
-            let presets = status == .available ? [preset] : []
-            try checkAppearance("plugin-updates-list/\(status)", width: 420) {
-                PluginUpdatesListView(updates: updates, presets: presets) { HostLabel.library($0.name) }
+            if status == .available {
+                try checkAppearance("plugin-updates-block", width: 392) {
+                    PluginUpdatesBlockView(updates: updates, available: updates.availableUpdates)
+                }
             }
             if status == .checking {
                 let spinner = NSRect(x: 27, y: 12, width: 16, height: 16)
@@ -360,10 +351,11 @@ final class PluginLibraryTwinTests: XCTestCase {
 
 @MainActor
 func fixturePanelInputs(editor: HostConfigurationEditor, tab: PluginLibraryPresentation.Tab, repositories: PluginRepositoryModel? = nil,
-                        updates: PluginUpdatesModel? = nil, presets: @escaping (String, LibraryFilter) -> [MenuItemPreset] = { _, _ in [] },
+                        updates: PluginUpdatesModel? = nil, filters: [LibraryFilter] = [.all],
+                        presets: @escaping (String, LibraryFilter) -> [MenuItemPreset] = { _, _ in [] },
                         install: @escaping () -> Void = {}, selectTab: @escaping (PluginLibraryPresentation.Tab) -> Void = { _ in }) -> PluginLibraryPanelView.Inputs {
     PluginLibraryPanelView.Inputs(editor: editor, app: nil, selectedMenuIndex: 0, placementMessage: nil, libraryPresetsForQuery: presets,
-                                  libraryFilters: [.all], onPresetPlacement: { _, _ in true }, onInstallPlugin: install,
+                                  libraryFilters: filters, onPresetPlacement: { _, _ in true }, onInstallPlugin: install,
                                   pluginSource: { _ in .unknown }, onPluginSettings: { _ in }, onRemovePlugin: { _ in },
                                   refusedPluginsForQuery: { _ in [] }, onRemoveRefusedPlugin: { _ in }, pluginUpdates: updates,
                                   repositories: repositories, tab: tab, selectTab: selectTab)

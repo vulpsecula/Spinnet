@@ -26,7 +26,7 @@ final class SettingsCapsulePopUpButton: NSButton, HostEnvironmentReading {
         super.init(frame: .zero)
         title = ""
         isBordered = false
-        focusRingType = .exterior
+        focusRingType = .none
         setButtonType(.momentaryChange)
         target = self
         action = #selector(openMenu)

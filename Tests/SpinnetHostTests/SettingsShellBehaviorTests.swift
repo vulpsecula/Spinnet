@@ -88,17 +88,59 @@ final class SettingsShellBehaviorTests: XCTestCase {
             XCTAssertEqual(detail.bounds.maxX - editor.column.frame.maxX, 20)
             XCTAssertEqual(editor.column.frame.minX - stage.frame.maxX, 16)
             XCTAssertEqual(stage.frame.minX, 10)
-            XCTAssertEqual(stage.frame.minY, 52)
+            XCTAssertEqual(stage.frame.minY, 10)
+            let actions = try XCTUnwrap(views.compactMap { $0 as? SettingsStageActionsView }.first)
+            let controls: [NSButton] = [actions.primary, actions.undo, actions.redo]
+                + views.compactMap { $0 as? MenuAppSwitcherButton }
+            for control in controls {
+                XCTAssertEqual(window.contentView!.bounds.maxY - control.convert(control.bounds, to: nil).midY, 32)
+                XCTAssertEqual(control.bounds.height, 28)
+            }
+            let heading = try XCTUnwrap(detail.subviews.compactMap { $0 as? HostLabel }.first)
+            XCTAssertEqual(heading.text, page.title)
+            let scroll = try XCTUnwrap(descendants(of: editor.column).compactMap { $0 as? NSScrollView }.first)
             XCTAssertEqual(detail.bounds.maxY - stage.frame.maxY, 10)
             if page == .menu {
-                XCTAssertEqual(editor.column.frame.minY, 12)
+                XCTAssertEqual(heading.frame, .zero)
+                let library = try XCTUnwrap(views.compactMap { $0 as? PluginLibraryPanelView }.first)
+                XCTAssertEqual(window.contentView!.bounds.maxY - library.searchRow.convert(library.searchRow.bounds, to: nil).maxY, 56)
                 let card = try XCTUnwrap(views.compactMap { $0 as? PluginLibraryRowView }.first)
                 XCTAssertEqual(card.frame.size, NSSize(width: 192, height: 96))
             } else {
-                XCTAssertEqual(editor.column.frame.minY, 52)
+                XCTAssertEqual(heading.frame.minY, 22)
+                XCTAssertEqual(window.contentView!.bounds.maxY - scroll.convert(scroll.bounds, to: nil).maxY, 56)
                 XCTAssertNotNil(views.first { $0 is AppearanceSettingsPanelView })
             }
         }
+    }
+
+    func testStageResetRequiresConfirmationAndKeepsHistory() throws {
+        let controller = try makeSettingsController()
+        defer { controller.close() }
+        controller.select(page: .appearance)
+        let root = try XCTUnwrap(controller.window?.contentView)
+        let model = controller.model
+        model.appearance.theme = "Dark"
+        root.layoutSubtreeIfNeeded()
+        let actions = try XCTUnwrap(descendants(of: root).compactMap { $0 as? SettingsStageActionsView }.first)
+        let presentations = SettingsPresentations(model: model, openURL: { _ in false }, openAccessibilitySettings: {})
+        XCTAssertEqual(actions.primary.accessibilityLabel(), "Reset Appearance")
+        actions.primary.performClick(nil)
+        XCTAssertEqual(model.appearance.theme, "Dark")
+        XCTAssertEqual(presentations.nextAlert?.title, "Reset Appearance?")
+        presentations.performAlertAction("cancel-appearance-reset")
+        XCTAssertEqual(model.appearance.theme, "Dark")
+        XCTAssertNil(presentations.nextAlert)
+
+        actions.primary.performClick(nil)
+        presentations.performAlertAction("reset-appearance")
+        XCTAssertEqual(model.appearance.configuration, .defaultConfiguration)
+        root.layoutSubtreeIfNeeded()
+        actions.undo.performClick(nil)
+        XCTAssertEqual(model.appearance.theme, "Dark")
+        root.layoutSubtreeIfNeeded()
+        actions.redo.performClick(nil)
+        XCTAssertEqual(model.appearance.configuration, .defaultConfiguration)
     }
 
     func testTextSizeUpdatesShellAndPageEnvironment() throws {

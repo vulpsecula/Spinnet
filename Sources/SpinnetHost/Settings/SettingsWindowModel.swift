@@ -31,6 +31,7 @@ final class SettingsWindowModel: ObservableObject {
     let activation: ActivationModel
 
     @Published var page: SettingsPage = .menu
+    @Published var confirmsAppearanceReset = false
     /// Whether the Open Menu panel is open over the stage.
     @Published var isOpenMenuPanelOpen = false
     /// The Plugins panel's tab on the Menu page.

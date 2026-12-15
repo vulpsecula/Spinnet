@@ -64,7 +64,7 @@ extension NSButton {
         self.title = title
         cell.highlightChanged = highlightChanged
         isBordered = false
-        focusRingType = .exterior
+        focusRingType = .none
         setButtonType(.momentaryChange)
         self.target = target ?? self
         self.action = action

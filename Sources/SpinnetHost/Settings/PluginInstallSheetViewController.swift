@@ -494,6 +494,7 @@ class PluginSheetButton: NSButton, PluginSheetMeasuring, HostEnvironmentReading 
         self.borderless = borderless
         super.init(frame: .zero)
         self.title = title
+        focusRingType = .none
         isBordered = !borderless
         bezelStyle = .rounded
         controlSize = size
@@ -782,6 +783,7 @@ final class PluginSheetPopUp: NSPopUpButton, PluginSheetMeasuring {
     init(titles: [String], label: HostLabel) {
         spokenTitle = label.text
         super.init(frame: .zero, pullsDown: false)
+        focusRingType = .none
         let popUpCell = PluginSheetPopUpCell(textCell: "", pullsDown: false)
         popUpCell.spokenTitle = spokenTitle
         cell = popUpCell

@@ -12,7 +12,7 @@ final class SlotConfigurationSheetViewController: HostViewController {
     private var target: SheetTarget?
     private var contentView: SlotConfigurationSheetContentView?
     private var pluginSettingsPresenter: HostSheetPresenter?
-    private let sheetSize = NSSize(width: 540, height: 600)
+    private let sheetSize = HostStyle.Settings.configurationSheetSize
 
     init(model: SettingsWindowModel) {
         self.model = model
@@ -170,7 +170,7 @@ final class SlotConfigurationSheetViewController: HostViewController {
     }
 
     private final class SlotSheetContainerView: HostView {
-        override var intrinsicContentSize: NSSize { NSSize(width: 540, height: 600) }
+        override var intrinsicContentSize: NSSize { HostStyle.Settings.configurationSheetSize }
     }
 }
 
@@ -201,21 +201,15 @@ final class SlotConfigurationSheetContentView: HostView {
     private var errorMessage: String?
 
     private let scroll = NSScrollView()
-    private let document = PluginSheetStack(spacing: 20, padding: 24, fillsWidth: true)
-    private let footerDivider = SheetDividerView()
+    private let document = PluginSheetStack(spacing: 18, padding: HostStyle.Settings.Space.s5, topInset: HostStyle.Settings.Space.s1, fillsWidth: true)
     private let footerRow: PluginSheetRow
     private let pluginSettingsButton: PluginSheetButton?
     private let cancelButton: PluginSheetButton
     private let saveButton: PluginSheetButton
 
     private let header: SlotConfigurationHeaderView
-    private let aliasHint = PluginSheetParagraph(
-        localized("Change the name in place; a blank name follows the Primary Action."),
-        typography: .caption
-    )
     private let iconPicker: MenuItemIconPickerView
     private let actionSelection: SlotActionSelectionView?
-    private let parametersDivider = SheetDividerView()
     private let actionParameters: SlotActionParametersView?
     private var endpointConsentView: EndpointConsentBoxView?
     private let accessSummary: MenuItemAccessSummaryView?
@@ -244,10 +238,10 @@ final class SlotConfigurationSheetContentView: HostView {
         self.credentials = credentials
         let resolvedSettings = draft.manifest.map(pluginSettings) ?? [:]
 
-        header = SlotConfigurationHeaderView(draft: draft)
         iconPicker = MenuItemIconPickerView(icon: draft.ownIcon, defaultIcon: draft.defaultIcon) {
             draft.ownIcon = $0
         }
+        header = SlotConfigurationHeaderView(draft: draft, iconPicker: iconPicker)
 
         if let manifest = draft.manifest {
             actionSelection = SlotActionSelectionView(draft: draft, plugin: manifest)
@@ -281,7 +275,7 @@ final class SlotConfigurationSheetContentView: HostView {
         }
 
         if let manifest = draft.manifest, let onOpenPluginSettings {
-            let button = PluginSheetButton(localized("Plugin Settings…"), size: .large) {
+            let button = SlotSheetButton(localized("Plugin Settings…")) {
                 onOpenPluginSettings(manifest)
             }
             button.spokenHelp = localized("Plugin Settings: \(manifest.name)")
@@ -291,8 +285,8 @@ final class SlotConfigurationSheetContentView: HostView {
             pluginSettingsButton = nil
         }
 
-        cancelButton = PluginSheetButton(localized("Cancel"), size: .large, shortcut: .cancel, action: {})
-        saveButton = SlotSaveButton(localized("Save"), size: .large, shortcut: .defaultAction, action: {})
+        cancelButton = SlotSheetButton(localized("Cancel"), shortcut: .cancel, action: {})
+        saveButton = SlotSaveButton(localized("Save"), shortcut: .defaultAction, action: {})
 
         var footerItems: [NSView] = []
         if let pluginSettingsButton { footerItems.append(pluginSettingsButton) }
@@ -304,7 +298,7 @@ final class SlotConfigurationSheetContentView: HostView {
         cancelButton.run = { [weak self] in self?.onDismiss() }
         saveButton.run = { [weak self] in self?.save() }
 
-        frame.size = NSSize(width: 540, height: 600)
+        frame.size = HostStyle.Settings.configurationSheetSize
         scroll.drawsBackground = false
         scroll.verticalScroller = HostScroller()
         scroll.hasVerticalScroller = true
@@ -312,7 +306,7 @@ final class SlotConfigurationSheetContentView: HostView {
         scroll.autohidesScrollers = true
         scroll.documentView = document
 
-        for child in [scroll, footerDivider, footerRow] { addSubview(child) }
+        for child in [scroll, footerRow] { addSubview(child) }
 
         setAccessibilityElement(true)
         setAccessibilityRole(.group)
@@ -325,7 +319,7 @@ final class SlotConfigurationSheetContentView: HostView {
 
     required init?(coder: NSCoder) { fatalError("Not supported") }
 
-    override var intrinsicContentSize: NSSize { NSSize(width: 540, height: 600) }
+    override var intrinsicContentSize: NSSize { HostStyle.Settings.configurationSheetSize }
 
     func updatePluginSettings(_ settings: [String: JSONValue]) {
         actionParameters?.update(pluginSettings: settings)
@@ -345,13 +339,10 @@ final class SlotConfigurationSheetContentView: HostView {
         actionParameters?.update()
         saveButton.isEnabled = draft.canSave
 
-        var items: [NSView] = [header, aliasHint, iconPicker]
+        var items: [NSView] = [header]
         if let actionSelection {
             items.append(actionSelection)
-            if !draft.configurableCommands.isEmpty, let actionParameters {
-                items.append(parametersDivider)
-                items.append(actionParameters)
-            }
+            if let actionParameters { items.append(actionParameters) }
             if let consent = endpointConsent {
                 let allowed = Set(consent.newHosts).isSubset(of: allowedEndpointHosts)
                 let box = endpointConsentView ?? EndpointConsentBoxView(consent: consent, allowed: allowed) { [weak self] allow in
@@ -385,16 +376,13 @@ final class SlotConfigurationSheetContentView: HostView {
     override func layout() {
         super.layout()
         let width = bounds.width
-        let footerWidth = max(1, width - 48)
+        let inset = HostStyle.Settings.Space.s5
+        let footerWidth = max(1, width - 2 * inset)
         let footerHeight = footerRow.size(forWidth: footerWidth).height
-        let footerAreaHeight = footerHeight + 32
-        let dividerHeight: CGFloat = 1
-        let scrollHeight = max(0, bounds.height - footerAreaHeight - dividerHeight)
-
+        let scrollHeight = max(0, bounds.height - footerHeight - inset)
         scroll.frame = NSRect(x: 0, y: 0, width: width, height: scrollHeight)
         document.setFrameSize(NSSize(width: width, height: document.size(forWidth: width).height))
-        footerDivider.frame = NSRect(x: 0, y: scrollHeight, width: width, height: dividerHeight)
-        footerRow.frame = NSRect(x: 24, y: scrollHeight + dividerHeight + 16, width: footerWidth, height: footerHeight)
+        footerRow.frame = NSRect(x: inset, y: scrollHeight, width: footerWidth, height: footerHeight)
     }
 
     private func save() {
@@ -423,7 +411,26 @@ final class SlotConfigurationSheetContentView: HostView {
         }
     }
 
-    private final class SlotSaveButton: PluginSheetButton {
+    private class SlotSheetButton: PluginSheetButton {
+        init(_ title: String, shortcut: Shortcut? = nil, action: @escaping () -> Void) {
+            super.init(title, size: .large, shortcut: shortcut, action: action)
+            focusRingType = .none
+            font = HostStyle.Settings.Font.bodyStrong.nsFont(scale: hostEnvironment.textScale)
+            if #available(macOS 26.0, *) {
+                bezelStyle = .glass
+                borderShape = .roundedRectangle
+                tintProminence = shortcut == .defaultAction ? .primary : .automatic
+            }
+        }
+
+        required init?(coder: NSCoder) { fatalError("Not supported") }
+
+        override var intrinsicContentSize: NSSize {
+            NSSize(width: super.intrinsicContentSize.width, height: HostStyle.Settings.Control.sm)
+        }
+    }
+
+    private final class SlotSaveButton: SlotSheetButton {
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
             window?.defaultButtonCell = cell as? NSButtonCell
@@ -443,20 +450,4 @@ final class SlotConfigurationSheetContentView: HostView {
         }
     }
 
-    private final class SheetDividerView: HostView, PluginSheetMeasuring {
-        override var intrinsicContentSize: NSSize { NSSize(width: NSView.noIntrinsicMetric, height: 1) }
-
-        func size(forWidth width: CGFloat) -> NSSize {
-            NSSize(width: width.isFinite ? width : 0, height: 1)
-        }
-
-        override func draw(_ dirtyRect: NSRect) {
-            NSColor.separatorColor.setFill()
-            bounds.fill()
-        }
-
-        override func updateLayerColors() { needsDisplay = true }
-
-        override func hitTest(_ point: NSPoint) -> NSView? { nil }
-    }
 }

@@ -173,6 +173,7 @@ enum HostStyle {
             static let bodySmMedium = HostTextStyle(size: 12, weight: .medium)
             static let bodySmStrong = HostTextStyle(size: 12, weight: .semibold)
             static let footerLink = HostTextStyle(size: 11.5, weight: .medium)
+            static let bodyRegular = HostTextStyle(size: 13)
             static let body = HostTextStyle(size: 13, weight: .medium)
             static let bodyStrong = HostTextStyle(size: 13, weight: .semibold)
             static let cta = HostTextStyle(size: 14, weight: .semibold)
@@ -207,6 +208,36 @@ enum HostStyle {
         static let sideColumnWidth: CGFloat = 392
         /// How far the stage sits in from the detail edges.
         static let stageInset: CGFloat = 10
+        static let stageColumnContentTop: CGFloat = 56
+        static let stageColumnTitleTop: CGFloat = 22
+        static let paneTitleGap: CGFloat = 18
+        static let paneTitleHeight: CGFloat = 20
+        static let stageControlVeil: CGFloat = 0.62
+        static let stageControlBlur: CGFloat = 24
+        static let stageTextShadowOpacity: Float = 0.45
+        static let stageTextShadowRadius: CGFloat = 2
+        static let stageTextShadowDrop: CGFloat = 0.5
+        static let historyDividerHeight: CGFloat = 16
+        static let themeTilePictureHeight: CGFloat = 52
+        static let themeTilePadding: CGFloat = 3
+        static let themeTileSelectionWidth: CGFloat = 1.5
+        static let themeTileSelectionOpacity: CGFloat = 0.72
+        static let libraryUpdateButtonWidth: CGFloat = 90
+        static let libraryUpdateBlockHeight: CGFloat = 51
+        static let pageTitleTracking: CGFloat = -0.2
+        static let disabledStageControlOpacity: CGFloat = 0.35
+        static let draggedPluginCardOpacity: CGFloat = 0.4
+        static let librarySearchWidth: CGFloat = 200
+        static let marketplaceSearchWidth: CGFloat = 260
+        static let marketplaceSortWidth: CGFloat = 96
+        static let marketplaceDetailsBadge: CGFloat = 48
+        static let configurationSheetSize = NSSize(width: 520, height: 478)
+        static let selectedCardRing: CGFloat = 2
+        static let columnSectionGap: CGFloat = 14
+        static let popUpMenuMinimumWidth: CGFloat = 184
+        static var buttonGlass: (NSColor, NSColor?) {
+            (Chrome.glass(0.96), dynamic(light: 0xF7F7F9, dark: 0x2A2C34, lightAlpha: 0.92, darkAlpha: 0.98))
+        }
         /// A Plugin card in the Library grid.
         static let pluginCard = NSSize(width: 192, height: 96)
         /// The 0.5-point hairline inside and around single-layer cards.

@@ -37,6 +37,9 @@ final class DesignTokensTests: XCTestCase {
         let styles: [String: HostTextStyle] = ["micro": font.micro, "caption": font.caption, "bodySm": font.bodySm,
                                                "body": font.body, "bodyStrong": font.bodyStrong, "cta": font.cta,
                                                "pageTitle": font.pageTitle, "titleSm": font.titleSm]
+        let title = try map(at: ["typography", "pageTitle"])
+        XCTAssertEqual(try points(title.filter { $0.key == "letterSpacing" })["letterSpacing"],
+                       HostStyle.Settings.pageTitleTracking)
         let weights: [String: NSFont.Weight] = ["400": .regular, "500": .medium, "600": .semibold, "700": .bold]
         for (name, style) in styles {
             let entry = try map(at: ["typography", name])

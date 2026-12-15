@@ -10,9 +10,10 @@ final class MarketplaceDetailsView: PluginLibraryLayout {
         group(localized("\(plugin.releaseTitle) in the Marketplace"))
         addSubview(scroll)
 
-        let badge = MarketplacePluginBadge(title: plugin.releaseTitle, icon: icon, side: 48)
+        let badge = MarketplacePluginBadge(title: plugin.releaseTitle, icon: icon, side: HostStyle.Settings.marketplaceDetailsBadge)
         let name = HostLabel(plugin.releaseTitle, style: HostStyle.Settings.Font.pageTitle)
         name.lineLimit = 1
+        name.tracking = HostStyle.Settings.pageTitleTracking
         name.accessibilityKind = .heading
         let identifier = HostLabel(plugin.id.rawValue, style: HostStyle.Settings.Font.bodySm, color: HostStyle.Chrome.secondary)
         identifier.lineLimit = 1
@@ -20,27 +21,33 @@ final class MarketplaceDetailsView: PluginLibraryLayout {
         let labels = PluginLibraryStack()
         labels.setViews([name, identifier], spacing: 2)
         let action = MarketplaceInstallControl.make(plugin: plugin, state: state, isBusy: isBusy, prominent: true, install: install)
-        let header = PluginLibraryLine([badge, labels, action], spacing: HostStyle.Settings.Space.s3, flexible: 1)
-        let status = PluginLibraryLine([SettingsStatusPill(text: localized("Version \(plugin.version)")),
+        let header = PluginLibraryLine([badge, labels, action], spacing: HostStyle.Settings.columnSectionGap, flexible: 1)
+        let status = PluginLibraryLine([SettingsStatusPill(text: localized("Version \(plugin.version)"), tone: .ongoing),
                                       MarketplaceInstallControl.status(state)], spacing: HostStyle.Settings.Space.s2)
         var contents: [PluginLibraryStack.Item] = [.init(header, after: HostStyle.Settings.Space.s3),
                                                   .init(status, after: HostStyle.Settings.Space.s4)]
         if case .failed(let message) = state {
-            contents.append(.init(HostLabel(message, style: HostStyle.Settings.Font.bodySm, color: HostStyle.Chrome.refused),
+            contents.append(.init(HostLabel(message, style: HostStyle.Settings.Font.bodySm, color: HostStyle.Chrome.refusedText),
                                   after: HostStyle.Settings.Space.s4))
         }
         if plugin.releaseNotes != nil || plugin.releaseURL != nil {
-            let notes = PluginLibraryStack()
-            let padding = HostStyle.Settings.Space.s3
-            notes.insets = NSEdgeInsets(top: padding, left: padding, bottom: padding, right: padding)
-            var views: [NSView] = []
-            if let body = plugin.releaseNotes { views.append(HostLabel(body, style: HostStyle.Settings.Font.bodySm)) }
-            if let url = plugin.releaseURL {
-                views.append(SettingsTextLinkButton(title: localized("View Release on GitHub")) { NSWorkspace.shared.open(url) })
+            var rows: [NSView] = []
+            let inset = HostStyle.Settings.Space.s4
+            if let body = plugin.releaseNotes {
+                let notes = PluginLibraryLine([HostLabel(body, style: HostStyle.Settings.Font.bodySm)], spacing: 0, flexible: 0)
+                notes.insets = NSEdgeInsets(top: HostStyle.Settings.Space.s3, left: inset,
+                                           bottom: HostStyle.Settings.Space.s3, right: inset)
+                rows.append(notes)
             }
-            notes.setViews(views, spacing: HostStyle.Settings.Space.s2)
+            if let url = plugin.releaseURL {
+                let link = SettingsTextLinkButton(title: localized("View Release on GitHub")) { NSWorkspace.shared.open(url) }
+                let footer = PluginLibraryLine([link], spacing: 0)
+                footer.minimumHeight = HostStyle.Settings.footerHeight
+                footer.insets = NSEdgeInsets(top: 0, left: inset, bottom: 0, right: inset)
+                rows.append(footer)
+            }
             contents.append(.init(PluginLibrarySectionView(title: localized("Release notes"), count: nil,
-                                                           content: SettingsGroupedRowsView([notes])),
+                                                           content: SettingsGroupedRowsView(rows)),
                                   after: HostStyle.Settings.Space.s5))
         }
         var release: [NSView] = []
@@ -65,7 +72,7 @@ final class MarketplaceDetailsView: PluginLibraryLayout {
 
     private static func releaseRow(_ title: String, value: String) -> PluginLibraryLine {
         let label = HostLabel(title, style: HostStyle.Settings.Font.body)
-        let data = HostLabel(value, style: HostStyle.Settings.Font.bodySm, color: HostStyle.Chrome.secondary)
+        let data = HostLabel(value, style: HostStyle.Settings.Font.bodyRegular, color: HostStyle.Chrome.secondary)
         data.alignment = .right
         let row = PluginLibraryLine([label, data], spacing: HostStyle.Settings.Space.s2, flexible: 1)
         row.minimumHeight = HostStyle.Settings.Control.lg
@@ -80,7 +87,7 @@ final class MarketplaceNavigationView: PluginLibraryLayout {
     let forward: PluginLibraryButton
     private let divider = SettingsRowDividerView()
     private let capsule = SettingsCapsuleLayer()
-    private let listTitle = HostLabel(localized("All Plugins"), style: HostStyle.Settings.Font.body)
+    private let listTitle = HostLabel(localized("Published Plugins"), style: HostStyle.Settings.Font.body, color: HostStyle.Chrome.secondary)
     private let buttonWidth = HostStyle.Settings.navigationButtonWidth
 
     init(back: @escaping () -> Void, forward: @escaping () -> Void) {
@@ -97,9 +104,9 @@ final class MarketplaceNavigationView: PluginLibraryLayout {
 
     func update(showingDetails: Bool, canGoForward: Bool) {
         back.isEnabled = showingDetails
-        back.content.alphaValue = showingDetails ? 1 : 0.45
+        back.content.alphaValue = showingDetails ? 1 : HostStyle.Settings.disabledStageControlOpacity
         forward.isEnabled = canGoForward
-        forward.content.alphaValue = canGoForward ? 1 : 0.45
+        forward.content.alphaValue = canGoForward ? 1 : HostStyle.Settings.disabledStageControlOpacity
     }
 
     override func measure(width: CGFloat) -> NSSize {
@@ -114,8 +121,8 @@ final class MarketplaceNavigationView: PluginLibraryLayout {
         withoutLayerActions { capsule.resize(to: NSRect(x: 0, y: 0, width: capsuleWidth, height: height)) }
         place(back, x: 0, y: 0, width: buttonWidth, height: height)
         place(forward, x: buttonWidth + line, y: 0, width: buttonWidth, height: height)
-        divider.frame = NSRect(x: buttonWidth, y: HostStyle.Settings.Space.s1, width: line,
-                               height: height - 2 * HostStyle.Settings.Space.s1)
+        let dividerHeight = HostStyle.Settings.historyDividerHeight
+        divider.frame = NSRect(x: buttonWidth, y: (height - dividerHeight) / 2, width: line, height: dividerHeight)
         let size = listTitle.librarySize()
         place(listTitle, x: capsuleWidth + HostStyle.Settings.Space.s2, y: (height - size.height) / 2,
               width: size.width, height: size.height)
@@ -123,7 +130,8 @@ final class MarketplaceNavigationView: PluginLibraryLayout {
 
     override func updateLayerColors() {
         withoutLayerActions {
-            capsule.setFill(HostStyle.Chrome.glass(1))
+            let fill = HostStyle.Settings.buttonGlass
+            capsule.setFill(fill.0, fill.1)
             capsule.setBorder(HostStyle.Settings.cardLine, width: HostStyle.Settings.hairline)
         }
     }

@@ -4,35 +4,22 @@ import SpinnetCore
 final class SlotActionSelectionView: PluginSheetStack {
     private let draft: MenuItemConfigurationDraft
     private let plugin: PluginManifest
-    private let primaryLabel = HostLabel(localized("Primary Action"))
+    private let primaryLabel = HostLabel(localized("Primary Action"), style: HostStyle.Settings.Font.body)
     private let primaryPopUp: PluginSheetPopUp
     private let primaryRow: PluginSheetRow
-    private let primaryExplanation = PluginSheetParagraph("", typography: .caption)
-    private let primaryExplanationRow: PluginSheetRow
-    private let alternateStack = PluginSheetStack(spacing: 8, fillsWidth: true)
-    private let alternateHeading = pluginSheetLabel(localized("Alternate Actions"), .subheadlineEmphasis)
-    private let alternateEmpty = pluginSheetLabel(localized("This Plugin does not provide another Action."),
-                                                  .caption, color: .secondaryLabelColor)
+    private lazy var alternateHeader = PluginLibraryLine([alternateHeading, alternateCount], spacing: HostStyle.Settings.Space.s2, flexible: 0)
+    private let section = SlotConfigurationSectionView(title: localized("Actions"))
+    private let alternateHeading = HostLabel(localized("Alternate Actions"), style: HostStyle.Settings.Font.bodyStrong)
+    private let alternateCount = HostLabel(style: HostStyle.Settings.Font.bodyRegular, color: HostStyle.Chrome.secondary)
     private var alternateRows: [CommandID: AlternateRow] = [:]
 
     init(draft: MenuItemConfigurationDraft, plugin: PluginManifest) {
         self.draft = draft
         self.plugin = plugin
         primaryPopUp = PluginSheetPopUp(titles: plugin.commands.map(\.title), label: primaryLabel)
-        primaryRow = PluginSheetRow(
-            [(primaryLabel, .fixed(118)), (PluginSheetStack([primaryPopUp], spacing: 0), .remaining)],
-            spacing: 12, baselineAligned: true
-        )
-        primaryExplanationRow = PluginSheetRow([(PluginSheetRow.spacer(), .fixed(118)), (primaryExplanation, .remaining)],
-                                               spacing: 12)
-        let header = PluginSheetStack([
-            pluginSheetLabel(localized("Choose Actions"), .headline),
-            PluginSheetParagraph(
-                localized("Choose the Action used by the normal gesture, then select which other Plugin Actions appear in the runtime right-click menu."),
-                typography: .subheadline
-            )
-        ], spacing: 4, fillsWidth: true)
-        super.init([header, primaryRow, primaryExplanationRow, alternateStack], spacing: 12, fillsWidth: true)
+        primaryPopUp.focusRingType = .none
+        primaryRow = PluginSheetRow([(primaryLabel, .remaining), (primaryPopUp, .fixed(HostStyle.Settings.librarySearchWidth))], spacing: HostStyle.Settings.Space.s3)
+        super.init([section], spacing: 0, fillsWidth: true)
         primaryRow.setAccessibilityElement(true)
         primaryRow.setAccessibilityRole(.group)
         primaryRow.setAccessibilityLabel(localized("Primary Action"))
@@ -56,22 +43,16 @@ final class SlotActionSelectionView: PluginSheetStack {
         if primaryPopUp.indexOfSelectedItem != selectedIndex {
             primaryPopUp.selectItem(at: selectedIndex)
         }
-        let explanation = draft.command(draft.primaryCommandID)?.explanation
-        primaryExplanation.text = explanation ?? ""
-        primaryExplanationRow.isHidden = explanation == nil
-
+        primaryPopUp.toolTip = draft.command(draft.primaryCommandID)?.explanation
         let alternates = draft.alternateCommands
-        if alternates.isEmpty {
-            alternateStack.replaceItems([alternateHeading, alternateEmpty])
-        } else {
-            let rows: [NSView] = alternates.map { command in
-                let row = alternateRows[command.id] ?? AlternateRow(command: command, draft: draft)
-                alternateRows[command.id] = row
-                row.update(draft: draft)
-                return row
-            }
-            alternateStack.replaceItems([alternateHeading] + rows)
+        alternateCount.text = String(alternates.filter { draft.isAlternateEnabled($0.id) }.count)
+        let rows = alternates.map { command in
+            let row = alternateRows[command.id] ?? AlternateRow(command: command, draft: draft)
+            alternateRows[command.id] = row
+            row.update(draft: draft)
+            return row
         }
+        section.setRows([primaryRow, alternateHeader] + rows)
         invalidateSheetLayout()
     }
 
@@ -107,7 +88,7 @@ final class SlotActionSelectionView: PluginSheetStack {
 
         init(command: CommandDeclaration, draft: MenuItemConfigurationDraft) {
             self.command = command
-            toggle = AlternateCheckBox(command: command, icon: draft.icon(for: command.id)) { enabled in
+            toggle = AlternateCheckBox(command: command) { enabled in
                 draft.setAlternate(command.id, enabled: enabled)
             }
             up = PluginSheetButton("", symbol: "chevron.up", borderless: true) {
@@ -169,13 +150,11 @@ final class SlotActionSelectionView: PluginSheetStack {
 
     private final class AlternateCheckBox: HostView, PluginSheetMeasuring {
         private let button = NSButton(checkboxWithTitle: "", target: nil, action: nil)
-        private let iconView: MenuItemIconImageView
         private let titleLabel: HostLabel
-        private let explanationLabel: PluginSheetParagraph?
         private let parameterLabel: HostLabel
         private let onChange: (Bool) -> Void
         private let labelText: String
-        private let checkboxGap: CGFloat = 5
+        private let checkboxGap = HostStyle.Settings.Space.s3
 
         var isOn: Bool {
             get { button.state == .on }
@@ -186,16 +165,12 @@ final class SlotActionSelectionView: PluginSheetStack {
             }
         }
 
-        init(command: CommandDeclaration, icon: MenuItemIcon, onChange: @escaping (Bool) -> Void) {
+        init(command: CommandDeclaration, onChange: @escaping (Bool) -> Void) {
             self.onChange = onChange
             labelText = localized("Alternate Action \(command.title)")
-            iconView = MenuItemIconImageView(icon: icon, side: 16, symbolPointSize: 13)
-            titleLabel = HostLabel(command.title)
-            explanationLabel = command.explanation.map { PluginSheetParagraph($0, typography: .caption) }
-            parameterLabel = pluginSheetLabel(
-                command.isConfigurable ? localized("Supports parameters") : localized("No parameters"),
-                .caption, color: .secondaryLabelColor
-            )
+            titleLabel = HostLabel(command.title, style: HostStyle.Settings.Font.body)
+            parameterLabel = HostLabel(command.isConfigurable ? localized("Supports parameters") : localized("No parameters"),
+                                       style: HostStyle.Settings.Font.bodySm, color: HostStyle.Chrome.secondary)
             super.init()
             button.target = self
             button.action = #selector(toggled)
@@ -203,9 +178,10 @@ final class SlotActionSelectionView: PluginSheetStack {
             button.cell?.setAccessibilityElement(false)
             titleLabel.accessibilityKind = .hidden
             parameterLabel.accessibilityKind = .hidden
-            explanationLabel?.setAccessibilityElement(false)
-            for child in [button, iconView, titleLabel, parameterLabel] { addSubview(child) }
-            if let explanationLabel { addSubview(explanationLabel) }
+            button.focusRingType = .none
+            toolTip = command.explanation
+            setAccessibilityHelp(command.explanation)
+            for child in [button, titleLabel, parameterLabel] { addSubview(child) }
             setAccessibilityElement(true)
             setAccessibilityRole(.checkBox)
             setAccessibilityLabel(labelText)
@@ -216,7 +192,6 @@ final class SlotActionSelectionView: PluginSheetStack {
 
         override func hostEnvironmentDidChange() {
             super.hostEnvironmentDidChange()
-            iconView.symbolPointSize = 13 * hostEnvironment.textScale
             invalidateIntrinsicContentSize()
             needsLayout = true
         }
@@ -245,52 +220,16 @@ final class SlotActionSelectionView: PluginSheetStack {
             let boxSize = button.intrinsicContentSize
             let contentX = boxSize.width + checkboxGap
             let contentWidth = max(1, width - contentX)
-
-            let iconSize = iconView.intrinsicContentSize
-            let iconGap: CGFloat = 8
-            let titleWidth = max(1, contentWidth - iconSize.width - iconGap)
-            let titleSize = titleLabel.size(forWidth: titleWidth)
-            let headerHeight = max(iconSize.height, titleSize.height)
-            let headerWidth = iconSize.width + iconGap + titleSize.width
-
-            var y = headerHeight
-            var maxContentWidth = headerWidth
-
-            let explanationSize = explanationLabel?.size(forWidth: contentWidth)
-            if let explanationSize {
-                y += 2 + explanationSize.height
-                maxContentWidth = max(maxContentWidth, explanationSize.width)
-            }
+            let titleSize = titleLabel.size(forWidth: contentWidth)
             let parameterSize = parameterLabel.size(forWidth: contentWidth)
-            y += 2 + parameterSize.height
-            maxContentWidth = max(maxContentWidth, parameterSize.width)
-
-            let totalHeight = max(boxSize.height, y)
+            let height = max(boxSize.height, titleSize.height + 1 + parameterSize.height)
             if place {
-                let boxY = pixelRounded((headerHeight - boxSize.height) / 2, .toNearestOrEven)
-                button.frame = NSRect(x: 0, y: boxY, width: boxSize.width, height: boxSize.height)
-
-                let contentY = pixelRounded((totalHeight - y) / 2, .toNearestOrEven)
-                let iconY = pixelRounded(contentY + (headerHeight - iconSize.height) / 2)
-                let titleY = contentY + pixelRounded((headerHeight - titleSize.height) / 2, .toNearestOrEven)
-                iconView.frame = NSRect(x: contentX, y: iconY, width: iconSize.width, height: iconSize.height)
-                titleLabel.frame = NSRect(x: contentX + iconSize.width + iconGap, y: titleY,
-                                          width: titleSize.width, height: titleSize.height)
-
-                var rowY = contentY + headerHeight
-                if let explanationLabel, let explanationSize {
-                    rowY += 2
-                    let top = pixelRounded(rowY)
-                    explanationLabel.frame = NSRect(x: contentX, y: top, width: explanationSize.width,
-                                                    height: pixelRounded(rowY + explanationSize.height) - top)
-                    rowY += explanationSize.height
-                }
-                rowY += 2
-                let paramTop = pixelRounded(rowY)
-                parameterLabel.frame = NSRect(x: contentX, y: paramTop, width: parameterSize.width,
-                                              height: pixelRounded(rowY + parameterSize.height) - paramTop)
+                button.frame = NSRect(x: 0, y: (height - boxSize.height) / 2, width: boxSize.width, height: boxSize.height)
+                titleLabel.frame = NSRect(x: contentX, y: 0, width: titleSize.width, height: titleSize.height)
+                parameterLabel.frame = NSRect(x: contentX, y: titleSize.height + 1,
+                                              width: parameterSize.width, height: parameterSize.height)
             }
-            return NSSize(width: min(width, contentX + maxContentWidth), height: totalHeight)
+            return NSSize(width: min(width, contentX + max(titleSize.width, parameterSize.width)), height: height)
         }
 
         override func isAccessibilityEnabled() -> Bool { true }

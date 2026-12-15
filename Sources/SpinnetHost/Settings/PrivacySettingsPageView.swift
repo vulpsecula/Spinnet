@@ -380,6 +380,11 @@ final class PrivacySectionHeading: PrivacyLayoutView {
 
     required init?(coder: NSCoder) { fatalError("Not supported") }
 
+    override var intrinsicContentSize: NSSize {
+        NSSize(width: NSView.noIntrinsicMetric, height: arrange(width: bounds.width > 0 ? bounds.width : HostStyle.Settings.columnWidth,
+                                                               placing: false))
+    }
+
     override func arrange(width: CGFloat, placing: Bool) -> CGFloat {
         let pad = HostStyle.Settings.Space.s1
         let gap = HostStyle.Settings.Space.s2

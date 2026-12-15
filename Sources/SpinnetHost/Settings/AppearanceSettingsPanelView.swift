@@ -1,14 +1,13 @@
 import AppKit
 import SpinnetCore
 
-/// The Appearance page's scrolling controls and fixed foot in Editor Mode.
+/// The Appearance page's scrolling controls in Editor Mode.
 final class AppearanceSettingsPanelView: HostView {
     private let appearanceModel: MenuAppearanceModel
     private let trigger: MenuTriggerModel
 
     private let scrollView = AppearanceScrollView()
     private let document = PluginLibraryStack()
-    private let foot = HostView()
     private var shortcutMonitor: Any?
 
     private let theme: AppearanceThemeTiles
@@ -20,10 +19,6 @@ final class AppearanceSettingsPanelView: HostView {
     private let alternateActions: AppearanceSegmentGroup
     private let textSize: AppearanceSegmentGroup
     private let motion = AppearanceMotionSwitch()
-    private let undo: SettingsPaletteButton
-    private let redo: SettingsPaletteButton
-    private let reset: PanelPillButton
-
     private static let alternateModes: [AlternateActionMode] = [.rightClick, .alternateRing]
 
     init(appearance: MenuAppearanceModel, trigger: MenuTriggerModel) {
@@ -57,25 +52,16 @@ final class AppearanceSettingsPanelView: HostView {
         textSize = Self.segments(localized("Text Size"), options: HostTextScale.options, value: appearance.textScale,
                                  title: { "\(Int(($0 * 100).rounded()))%" }) { appearance.textScale = $0 }
 
-        undo = SettingsPaletteButton(icon: .arrowUUpLeft, iconSize: 16, diameter: HostStyle.Settings.Control.sm,
-                                     label: localized("Undo Appearance change"), glass: true, action: appearance.undo)
-        redo = SettingsPaletteButton(icon: .arrowUUpRight, iconSize: 16, diameter: HostStyle.Settings.Control.sm,
-                                     label: localized("Redo Appearance change"), glass: true, action: appearance.redo)
-        reset = PanelPillButton(title: localized("Reset…"), prominent: false, action: appearance.reset)
         super.init()
 
+        motion.focusRingType = .none
         motion.setAccessibilityLabel(localized("Reduce Motion"))
         motion.target = self
         motion.action = #selector(changeMotion)
-        reset.setAccessibilityLabel(localized("Reset Appearance"))
-        reset.setAccessibilityTitle("")
-        reset.cell?.setAccessibilityTitle("")
-
         scrollView.drawsBackground = false
         scrollView.installHostScroller()
         scrollView.documentView = document
         addSubview(scrollView)
-        addSubview(foot)
         document.alignment = .fill
         document.insets.bottom = HostStyle.Settings.Space.s2
         let menu = SettingsGroupedRowsView([
@@ -98,7 +84,6 @@ final class AppearanceSettingsPanelView: HostView {
             PluginLibrarySectionView(title: localized("Menu Font"), count: nil, content: font),
             PluginLibrarySectionView(title: localized("Settings Window"), count: nil, content: settings)
         ], spacing: 18)
-        [undo, redo, reset].forEach(foot.addSubview)
 
         observe(appearance)
         observe(trigger)
@@ -121,29 +106,15 @@ final class AppearanceSettingsPanelView: HostView {
         let namesHidden = appearanceModel.menuItemNames == MenuAppearanceConfiguration.MenuItemNames.iconOnly.rawValue
         for chooser in [typeface, weight, fontSize] { chooser.isEnabled = !namesHidden }
         motion.state = appearanceModel.reducesMotion ? .on : .off
-        undo.isEnabled = appearanceModel.canUndo
-        redo.isEnabled = appearanceModel.canRedo
         needsLayout = true
     }
 
     override func layout() {
         super.layout()
-        let gap = HostStyle.Settings.Space.s2
+        let top = HostStyle.Settings.stageColumnContentTop - HostStyle.Settings.stageColumnTitleTop
         let width = bounds.width
-        let height = max(HostStyle.Settings.Control.sm, reset.intrinsicContentSize.height)
-        let documentHeight = document.measure(width: width).height
-        // The footer follows the last card and stays visible while the cards scroll.
-        let top = max(0, min(bounds.height - height, documentHeight + HostStyle.Settings.Space.s2_5))
-        scrollView.frame = NSRect(x: 0, y: 0, width: width, height: max(0, top - gap))
-        document.frame.size = NSSize(width: width, height: documentHeight)
-        foot.frame = NSRect(x: 0, y: top, width: width, height: height)
-        for (index, button) in [undo, redo].enumerated() {
-            let side = HostStyle.Settings.Control.sm
-            button.frame = NSRect(x: CGFloat(index) * (side + gap), y: pixelRounded((height - side) / 2),
-                                  width: side, height: side)
-        }
-        let resetSize = reset.intrinsicContentSize
-        reset.frame = NSRect(x: width - resetSize.width, y: 0, width: resetSize.width, height: height)
+        scrollView.frame = NSRect(x: 0, y: top, width: width, height: max(0, bounds.height - top))
+        document.frame.size = NSSize(width: width, height: document.measure(width: width).height)
     }
 
     private static func inset(_ view: NSView, horizontal: CGFloat, vertical: CGFloat) -> PluginLibraryLine {

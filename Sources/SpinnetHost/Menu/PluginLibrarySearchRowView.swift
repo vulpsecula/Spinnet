@@ -2,10 +2,10 @@ import AppKit
 
 final class PluginLibrarySearchRowView: PluginLibraryLayout, NSTextFieldDelegate {
     let field = PluginLibrarySearchField()
-    let options = PluginLibraryToolButton(icon: .faders, label: "", size: HostStyle.Settings.Control.sm, tracksHover: false)
+    let options = PluginLibraryToolButton(icon: .dotsThree, label: "", size: HostStyle.Settings.Control.sm, tracksHover: false)
     private let search = HostView()
     private var repository: NSView?
-    private var sort: NSView?
+    private var filter: NSView?
     private let magnifier = PluginLibraryGlyphView(.magnifyingGlass, size: 14, color: HostStyle.Chrome.secondary)
     private(set) var refresh: PluginLibraryToolButton?
     var onSearch: (String) -> Void = { _ in }
@@ -21,7 +21,7 @@ final class PluginLibrarySearchRowView: PluginLibraryLayout, NSTextFieldDelegate
         field.isBordered = false
         field.isBezeled = false
         field.drawsBackground = false
-        field.textColor = HostStyle.dynamic(light: 0x000000, dark: 0xFFFFFF)
+        field.textColor = HostStyle.Chrome.label
         field.focusRingType = .none
         field.lineBreakMode = .byTruncatingTail
         field.usesSingleLineMode = true
@@ -38,12 +38,12 @@ final class PluginLibrarySearchRowView: PluginLibraryLayout, NSTextFieldDelegate
 
     func update(tab: PluginLibraryPresentation.Tab) {
         let library = tab == .library
-        placeholder = library ? localized("Search Plugins, Presets and Commands…") : localized("Search published Plugins…")
+        placeholder = library ? localized("Search Library") : localized("Search Marketplace")
         updatePlaceholder()
         field.spokenLabel = library ? localized("Search Library") : localized("Search Marketplace")
         let optionsTitle = library ? localized("Install Plugins and update settings") : localized("Repositories")
         options.title = optionsTitle
-        options.toolTip = optionsTitle
+        options.toolTip = library ? localized("Library options") : optionsTitle
         options.setAccessibilityHelp(optionsTitle)
     }
 
@@ -89,14 +89,14 @@ final class PluginLibrarySearchRowView: PluginLibraryLayout, NSTextFieldDelegate
             string: placeholder, attributes: [.foregroundColor: tint, .font: field.font ?? NSFont.systemFont(ofSize: 13)])
     }
 
-    func setMarketplaceControls(repository: NSView?, sort: NSView?) {
-        guard self.repository !== repository || self.sort !== sort else { return }
+    func setControls(repository: NSView?, filter: NSView) {
+        guard self.repository !== repository || self.filter !== filter else { return }
         self.repository?.removeFromSuperview()
-        self.sort?.removeFromSuperview()
+        self.filter?.removeFromSuperview()
         self.repository = repository
-        self.sort = sort
+        self.filter = filter
         if let repository { addSubview(repository) }
-        if let sort { addSubview(sort) }
+        addSubview(filter)
         needsLayout = true
     }
 
@@ -111,23 +111,21 @@ final class PluginLibrarySearchRowView: PluginLibraryLayout, NSTextFieldDelegate
     }
 
     override func placeContent() {
-        let font = HostStyle.Settings.Font.body.nsFont(scale: hostEnvironment.textScale)
+        let font = HostStyle.Settings.Font.bodyRegular.nsFont(scale: hostEnvironment.textScale)
         if field.font != font, (field.currentEditor() as? NSTextView)?.hasMarkedText() != true {
             field.font = font
             updatePlaceholder()
         }
         let control = HostStyle.Settings.Control.sm
         let gap = HostStyle.Settings.Space.s2
-        let toolsWidth = (control + gap) * (refresh == nil ? 1 : 2)
-        let leadingWidth = bounds.width - toolsWidth
-        var searchWidth = leadingWidth
-        var y: CGFloat = 0
-        if let repository {
-            place(repository, x: 0, y: 0, width: leadingWidth, height: control)
-            y = control + HostStyle.Settings.Space.s3
-            let sortWidth = max(100, sort?.librarySize().width ?? 0)
-            searchWidth = bounds.width - sortWidth - gap
-            if let sort { place(sort, x: searchWidth + gap, y: y, width: sortWidth, height: control) }
+        let leadingWidth = bounds.width - 2 * (control + gap)
+        let searchWidth = min(repository == nil ? HostStyle.Settings.librarySearchWidth : HostStyle.Settings.marketplaceSearchWidth,
+                              max(0, leadingWidth))
+        let y = repository == nil ? 0 : control + HostStyle.Settings.Space.s3
+        if let repository { place(repository, x: 0, y: 0, width: leadingWidth, height: control) }
+        if let filter {
+            let right = repository == nil ? leadingWidth : bounds.width
+            place(filter, x: searchWidth + gap, y: y, width: right - searchWidth - gap, height: control)
         }
         place(search, x: 0, y: y, width: searchWidth, height: control)
         place(magnifier, x: HostStyle.Settings.Space.s3, y: y + (control - 14) / 2, width: 14, height: 14)

@@ -240,16 +240,25 @@ final class PluginLibraryScrollView: NSScrollView {
 /// A single group card for measured rows, with inset Settings hairlines.
 final class SettingsGroupedRowsView: PluginLibraryLayout {
     private let card = SettingsCardView()
-    private let rows: [NSView]
-    private let dividers: [SettingsRowDividerView]
+    private var rows: [NSView] = []
+    private var dividers: [SettingsRowDividerView] = []
 
     init(_ rows: [NSView]) {
-        self.rows = rows
-        dividers = (0..<max(0, rows.count - 1)).map { _ in SettingsRowDividerView() }
         super.init()
         addSubview(card)
-        rows.forEach(card.contentView.addSubview)
+        setRows(rows)
+    }
+
+    func setRows(_ rows: [NSView]) {
+        guard !self.rows.elementsEqual(rows, by: { $0 === $1 }) else { return }
+        for row in self.rows where !rows.contains(where: { $0 === row }) { row.removeFromSuperview() }
+        for row in rows where row.superview !== card.contentView { card.contentView.addSubview(row) }
+        self.rows = rows
+        dividers.forEach { $0.removeFromSuperview() }
+        dividers = (0..<max(0, rows.count - 1)).map { _ in SettingsRowDividerView() }
         dividers.forEach(card.contentView.addSubview)
+        invalidateIntrinsicContentSize()
+        needsLayout = true
     }
 
     required init?(coder: NSCoder) { fatalError("Not supported") }

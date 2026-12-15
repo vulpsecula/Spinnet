@@ -140,6 +140,12 @@ final class SettingsPresentations {
                 .init(title: localized("Replace"), role: .destructive, isDefault: true, id: "replace")
             ])
         }
+        if model.confirmsAppearanceReset {
+            return HostAlertContent(title: localized("Reset Appearance?"), message: "", buttons: [
+                .init(title: localized("Cancel"), role: .cancel, id: "cancel-appearance-reset"),
+                .init(title: localized("Reset"), isDefault: true, id: "reset-appearance")
+            ])
+        }
         return nil
     }
 
@@ -154,6 +160,10 @@ final class SettingsPresentations {
         case "delete-data": editor.confirmPluginRemoval(keepingData: false)
         case "cancel-replacement": editor.cancelPresetReplacement()
         case "replace": editor.confirmPresetReplacement()
+        case "cancel-appearance-reset": model.confirmsAppearanceReset = false
+        case "reset-appearance":
+            model.confirmsAppearanceReset = false
+            model.appearance.reset()
         default: preconditionFailure("Unknown Settings alert action") // Not localized: an internal invariant
         }
     }

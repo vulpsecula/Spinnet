@@ -7,6 +7,7 @@ class PluginLibraryButton: NSButton, HostEnvironmentReading {
     var highlightChanged: ((Bool) -> Void)?
     var menuItems: (() -> [NSMenuItem])?
     private var spokenHelp: String?
+    var minimumMenuWidth: CGFloat = 0
     var selected = false { didSet { setAccessibilitySelected(selected) } }
 
     init(title: String, content: NSView, action: @escaping () -> Void = {}) {
@@ -41,7 +42,7 @@ class PluginLibraryButton: NSButton, HostEnvironmentReading {
         switch attribute {
         case .role: return accessibilityRole()?.rawValue
         case .children: return []
-        case .value: return nil
+        case .value: return accessibilityValue()
         case .title: return accessibilityTitle()
         case .description: return accessibilityLabel()
         case .enabled: return NSNumber(value: isEnabled)
@@ -53,6 +54,7 @@ class PluginLibraryButton: NSButton, HostEnvironmentReading {
     func makeMenu() -> NSMenu {
         let menu = NSMenu()
         menu.autoenablesItems = false
+        menu.minimumWidth = minimumMenuWidth
         for item in menuItems?() ?? [] { menu.addItem(item) }
         return menu
     }
@@ -66,6 +68,7 @@ class PluginLibraryButton: NSButton, HostEnvironmentReading {
     @objc private func activate() {
         guard isEnabled else { return }
         if menuItems != nil {
+            guard window != nil else { return }
             makeMenu().popUp(positioning: nil, at: NSPoint(x: 0, y: bounds.minY - 3), in: self)
         } else {
             actionHandler()

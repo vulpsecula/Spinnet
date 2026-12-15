@@ -3,9 +3,9 @@ import Carbon
 
 enum OpenMenuPanel {
     enum Column: CaseIterable, Hashable { case mouse, keyboard, trackpad }
-    static let openWidth: CGFloat = 312
+    static let openWidth: CGFloat = 320
     static let closedWidth: CGFloat = 56
-    static let width: CGFloat = 12 * 2 + openWidth + closedWidth * 2 + 6 * 2
+    static let width: CGFloat = HostStyle.Settings.Space.s2 * 2 + openWidth + closedWidth * 2 + 6 * 2
     static let leaveDelay: TimeInterval = 0.12
 }
 

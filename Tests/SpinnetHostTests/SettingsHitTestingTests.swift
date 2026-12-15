@@ -25,7 +25,9 @@ final class SettingsHitTestingTests: XCTestCase {
                 // overlay scroller while it is faded out.
                 // A Plugin card's ⋯ button takes clicks only once hovering shows it.
                 let hiddenMore = (view as? PluginLibraryMoreButton)?.content.alphaValue == 0
-                if !view.isHiddenOrHasHiddenAncestor, (view as? NSControl)?.isEnabled ?? true, !(view is NSScroller), !hiddenMore,
+                let displayLabel = (view as? NSTextField).map { !$0.isEditable && !$0.isSelectable } ?? false
+                if !view.isHiddenOrHasHiddenAncestor, (view as? NSControl)?.isEnabled ?? true, !displayLabel,
+                   !(view is NSScroller), !hiddenMore,
                    view is NSControl || view is RadialMenuView {
                     controls.append(view)
                 }

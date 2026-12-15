@@ -12,8 +12,8 @@ final class AppearanceMenuCapsuleButton: NSButton, HostEnvironmentReading {
 
     private let titles: [String]
     private let onSelect: (Int) -> Void
-    private let titleLabel = HostLabel(style: HostTextStyle(size: 13))
-    private let caret = HostIconView(.caretUpDown, size: 11)
+    private let titleLabel = HostLabel(style: HostStyle.Settings.Font.bodyRegular)
+    private let caret = HostIconView(.caretUpDown, size: 12)
 
     init(label: String, titles: [String], selectedIndex: Int, onSelect: @escaping (Int) -> Void) {
         self.titles = titles
@@ -34,13 +34,13 @@ final class AppearanceMenuCapsuleButton: NSButton, HostEnvironmentReading {
 
     override var isFlipped: Bool { true }
     override var intrinsicContentSize: NSSize {
-        NSSize(width: 12 + titleLabel.size(forWidth: 0).width + 4 + caret.size + 8,
-               height: 26 * hostEnvironment.textScale)
+        NSSize(width: 2 * HostStyle.Settings.Space.s3 + titleLabel.size(forWidth: 0).width + HostStyle.Settings.Space.s2 + caret.size,
+               height: max(HostStyle.Settings.Control.sm, titleLabel.intrinsicContentSize.height + HostStyle.Settings.Space.s2))
     }
 
     override func layout() {
         super.layout()
-        layer?.cornerRadius = bounds.height / 2
+        layer?.cornerRadius = HostStyle.Settings.Radius.sm
         let caretX = bounds.maxX - 8 - caret.size
         let available = max(0, caretX - 4 - 12)
         let size = titleLabel.size(forWidth: available)
@@ -81,7 +81,7 @@ final class AppearanceMenuCapsuleButton: NSButton, HostEnvironmentReading {
     override func drawFocusRingMask() { settingsCapsule(bounds).fill() }
 
     override func hitTest(_ point: NSPoint) -> NSView? {
-        guard settingsCapsule(bounds).contains(convert(point, from: superview)) else { return nil }
+        guard settingsCapsule(bounds, radius: HostStyle.Settings.Radius.sm).contains(convert(point, from: superview)) else { return nil }
         return super.hitTest(point) == nil ? nil : self
     }
 
@@ -122,7 +122,11 @@ final class AppearanceMenuCapsuleButton: NSButton, HostEnvironmentReading {
         titleLabel.textColor = HostStyle.faded(HostStyle.Chrome.label, opacity)
         caret.color = HostStyle.faded(HostStyle.Chrome.secondary, opacity)
         effectiveAppearance.performAsCurrentDrawingAppearance {
-            withoutLayerActions { layer?.backgroundColor = HostStyle.Chrome.well(0.07).cgColor }
+            withoutLayerActions {
+                layer?.backgroundColor = HostStyle.Settings.buttonGlass.0.cgColor
+                layer?.borderColor = HostStyle.Settings.cardLine.cgColor
+                layer?.borderWidth = HostStyle.Settings.hairline
+            }
         }
     }
 

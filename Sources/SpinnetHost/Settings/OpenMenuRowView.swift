@@ -18,7 +18,7 @@ final class OpenMenuRowView: HostView {
 
     required init?(coder: NSCoder) { fatalError("Not supported") }
 
-    func height(at width: CGFloat) -> CGFloat { max(minimumHeight, content.height(at: width)) }
+    func height(at width: CGFloat) -> CGFloat { content.isHidden ? 0 : max(minimumHeight, content.height(at: width)) }
 
     override func layout() {
         super.layout()
@@ -50,7 +50,7 @@ class OpenMenuRowContent: HostView {
     }
 
     static func title(_ text: String) -> HostLabel {
-        HostLabel(text, style: HostTextStyle(size: 12.5, weight: .semibold), color: HostStyle.Chrome.label)
+        HostLabel(text, style: HostStyle.Settings.Font.body, color: HostStyle.Chrome.label)
     }
 
     static func note(_ text: String, color: NSColor = HostStyle.Chrome.secondary,

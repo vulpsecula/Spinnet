@@ -22,10 +22,8 @@ final class InterfaceLanguageRowView: HostView {
         relaunch = PluginSheetButton(title: buttonTitle, label: buttonTitle, size: .small, action: language.relaunch)
         super.init()
         picker.shownTitle = { InterfaceLanguageRow.selectedTitle(options[$0]) }
-        let choiceRow = GeneralSettingsBalancedRow(title: label,
-                                           detail: localized("Spinnet's own text. Plugins show their text as they provide it."),
-                                           control: picker)
-        picker.linkSettingsTitle(in: choiceRow.row)
+        let choiceRow = SettingsCardRowView(title: label, control: picker, verticalPadding: HostStyle.Settings.Space.s2)
+        picker.linkSettingsTitle(in: choiceRow)
         pinGeneralContent(stack)
         stack.addRow(choiceRow)
 

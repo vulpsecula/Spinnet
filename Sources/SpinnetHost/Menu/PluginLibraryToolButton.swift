@@ -35,7 +35,9 @@ class PluginLibraryToolButton: PluginLibraryButton {
     override func mouseExited(with event: NSEvent) { hovering = false; refresh() }
 
     private func refresh() {
-        capsule.fill = { [quiet, hovering] in (quiet ? HostStyle.Chrome.well(hovering ? 0.08 : 0) : HostStyle.Chrome.glass(1), nil) }
+        capsule.fill = { [quiet, hovering] in
+            quiet ? (HostStyle.Chrome.well(hovering ? 0.08 : 0), nil) : HostStyle.Settings.buttonGlass
+        }
         capsule.border = { [quiet] in quiet ? .clear : HostStyle.Chrome.line(0.06) }
         capsule.shadowTint = { [quiet, hovering, enabled = isEnabled] in
             quiet ? .clear : HostStyle.faded(HostStyle.Chrome.shadow, hovering && enabled ? 0.16 : 0.08)

@@ -13,7 +13,6 @@ final class GeneralSettingsPageView: HostView {
     private let loginSettingsFooter = GeneralSettingsStack()
     private let loginFailureFooter = GeneralSettingsStack()
     private let statusSwitch: GeneralSettingsToggle
-    private let preview: MenuBarPreviewView
     private let retention: SettingsCapsulePopUpButton
     #if DEBUG
     private var developer: DeveloperSettingsSectionView?
@@ -29,11 +28,10 @@ final class GeneralSettingsPageView: HostView {
         let launch = model.launchAtLogin
         launchSwitch = GeneralSettingsToggle(label: loginTitle) { launch.setEnabled($0) }
         launchSwitchPlacement = LaunchAtLoginSwitchPlacement(launchSwitch)
-        loginRow = SettingsCardRowView(title: loginTitle, control: launchSwitchPlacement)
+        loginRow = SettingsCardRowView(title: loginTitle, control: launchSwitchPlacement, verticalPadding: HostStyle.Settings.Space.s2)
         loginSettings = PanelPillButton(title: localized("Open Login Items Settings…"), prominent: false,
                                        action: launch.openLoginItemsSettings)
         statusSwitch = GeneralSettingsToggle(label: statusTitle) { [weak model] in model?.showsStatusItem = $0 }
-        preview = MenuBarPreviewView(showsStatusItem: model.showsStatusItem)
         retention = SettingsCapsulePopUpButton(label: retentionLabel, titles: Self.retentions.map(retentionTitle),
                                               selectedIndex: Self.retentionIndex(model.endedTaskRetention)) { [weak model] in
             model?.endedTaskRetention = Self.retentions[$0]
@@ -68,14 +66,10 @@ final class GeneralSettingsPageView: HostView {
         startup.addRow(loginFailureFooter)
 
         let menuBar = Self.addSection(to: column, title: localized("Menu bar"))
-        menuBar.addRow(SettingsCardRowView(title: statusTitle,
-                                           detail: localized("When off, it still appears for ongoing Tasks and Effects, and while ended Tasks are kept."),
-                                           control: statusSwitch))
-        menuBar.addRow(preview, after: HostStyle.Settings.Space.s3)
+        statusSwitch.setAccessibilityHelp(localized("When off, it still appears for ongoing Tasks and Effects, and while ended Tasks are kept."))
+        menuBar.addRow(SettingsCardRowView(title: statusTitle, control: statusSwitch, verticalPadding: HostStyle.Settings.Space.s2))
         menuBar.addRow(GeneralSettingsHairline(precedingHairlines: 0))
-        let retentionRow = SettingsCardRowView(title: retentionLabel,
-                                               detail: localized("Clear ended Tasks from the Status Item after this time. History is also limited to make room for new Host Activities."),
-                                               control: retention)
+        let retentionRow = SettingsCardRowView(title: retentionLabel, control: retention, verticalPadding: HostStyle.Settings.Space.s2)
         retention.linkSettingsTitle(in: retentionRow)
         menuBar.addRow(retentionRow)
 
@@ -86,10 +80,7 @@ final class GeneralSettingsPageView: HostView {
         welcome.setAccessibilityLabel(localized("Open Welcome Guide"))
         welcome.setAccessibilityTitle("")
         welcome.cell?.setAccessibilityTitle("")
-        languageHelp.addRow(GeneralSettingsBalancedRow(title: localized("Welcome Guide"),
-                                                        detail: localized("Walk through System Permissions, how to open the Menu and which Official Plugins to install."),
-                                                        control: welcome))
-        column.addRow(GeneralSettingsClosingNote())
+        languageHelp.addRow(SettingsCardRowView(title: localized("Welcome Guide"), control: welcome, verticalPadding: HostStyle.Settings.Space.s2))
 
         observe(model)
         observe(model.launchAtLogin)
@@ -106,8 +97,7 @@ final class GeneralSettingsPageView: HostView {
 
     override func applyModelState() {
         let launch = model.launchAtLogin
-        let detail = launch.note ?? localized("Open Spinnet when you log in, so the Menu is ready.")
-        if loginRow.textView.detail != detail { loginRow.textView.detail = detail }
+        launchSwitch.setAccessibilityHelp(launch.note)
         launchSwitch.isOn = launch.isOn
         loginSettingsFooter.isHidden = !launch.needsApproval
         loginFailureFooter.isHidden = launch.failure == nil
@@ -116,7 +106,6 @@ final class GeneralSettingsPageView: HostView {
             loginFailure.setText(failure, symbol: "exclamationmark.triangle.fill")
         }
         statusSwitch.isOn = model.showsStatusItem
-        preview.showsStatusItem = model.showsStatusItem
         let index = Self.retentionIndex(model.endedTaskRetention)
         if retention.selectedIndex != index { retention.selectedIndex = index }
 
@@ -139,10 +128,10 @@ final class GeneralSettingsPageView: HostView {
     }
 
     private static func addSection(to column: GeneralSettingsStack, title: String,
-                                   after: CGFloat = HostStyle.Settings.Space.s6) -> GeneralSettingsStack {
+                                   after: CGFloat = HostStyle.Settings.Space.s5) -> GeneralSettingsStack {
         let section = GeneralSettingsStack()
         section.sectionName = title
-        section.addRow(SettingsSectionLabelView(title: title), after: HostStyle.Settings.Space.s2)
+        section.addRow(PrivacySectionHeading(title), after: HostStyle.Settings.sectionHeadingGap)
         let card = SettingsCardView()
         let rows = GeneralSettingsStack(horizontalInset: HostStyle.Settings.Space.s4)
         card.contentView.pinGeneralContent(rows)
@@ -160,30 +149,6 @@ func retentionTitle(_ value: EndedTaskRetention) -> String {
     case .sevenDays: return localized("After 7 days")
     case .never: return localized("Never")
     }
-}
-
-private final class GeneralSettingsClosingNote: HostView {
-    override init() {
-        super.init()
-        let icon = HostIconView(.info, size: 15, color: HostStyle.Chrome.secondary)
-        let note = HostLabel(localized("Plugin updates live with Installed on the Menu page. How the Menu opens, and how long to hold the trigger, sit at the foot of the sidebar. Spinnet's own updates are in About."),
-                             style: HostStyle.Settings.Font.bodySm, color: HostStyle.Chrome.secondary)
-        note.lineSpacing = 2.5
-        for view in [icon, note] {
-            view.translatesAutoresizingMaskIntoConstraints = false
-            addSubview(view)
-        }
-        NSLayoutConstraint.activate([
-            icon.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 4),
-            icon.topAnchor.constraint(equalTo: topAnchor, constant: 1),
-            note.leadingAnchor.constraint(equalTo: icon.trailingAnchor, constant: 10),
-            note.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -4),
-            note.topAnchor.constraint(equalTo: topAnchor),
-            note.bottomAnchor.constraint(equalTo: bottomAnchor)
-        ])
-    }
-
-    required init?(coder: NSCoder) { fatalError("Not supported") }
 }
 
 /// Snap the successive edges of the page's half-point dividers. On a
@@ -213,7 +178,8 @@ private final class GeneralSettingsHairline: HostView {
 
     override func layout() {
         super.layout()
-        divider.frame = bounds
+        let extra = HostStyle.Settings.Space.s4 - HostStyle.Settings.Space.s2_5
+        divider.frame = bounds.insetBy(dx: -extra, dy: 0)
     }
 }
 
@@ -356,6 +322,7 @@ final class GeneralSettingsToggle: NSSwitch {
     init(label: String, hint: String? = nil, onChange: @escaping (Bool) -> Void) {
         self.onChange = onChange
         super.init(frame: .zero)
+        focusRingType = .none
         target = self
         action = #selector(change)
         setAccessibilityLabel(label)

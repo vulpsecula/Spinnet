@@ -30,9 +30,7 @@ final class GlassStateSwitch: NSControl, HostEnvironmentReading {
     private static let trackRadius = HostStyle.Settings.Radius.lg
     private static let thumbRadius = HostStyle.Settings.Radius.sm
     private static let sweepKey = "lightSweep"
-    private let grooveLip = SettingsCapsuleLayer()
     private let groove = SettingsCapsuleLayer()
-    private let recessedShadow = GlassSwitchRecess()
     private let thumbGlow = CALayer()
     private let thumb = SettingsCapsuleLayer()
     private let sweepClip = CALayer()
@@ -44,17 +42,15 @@ final class GlassStateSwitch: NSControl, HostEnvironmentReading {
     init(label: String, offTitle: String, onTitle: String, isOn: Bool, onChange: @escaping (Bool) -> Void) {
         self.isOn = isOn
         self.onChange = onChange
-        let style = HostTextStyle(size: 14, weight: .semibold)
+        let style = HostStyle.Settings.Font.cta
         offLabel = HostLabel(offTitle, style: style)
         onLabel = HostLabel(onTitle, style: style)
         super.init(frame: .zero)
         wantsLayer = true
-        focusRingType = .exterior
-        for part in [grooveLip, groove] { part.shapeRadius = Self.trackRadius }
+        focusRingType = .none
+        groove.shapeRadius = Self.trackRadius
         thumb.shapeRadius = Self.thumbRadius
-        recessedShadow.radius = Self.trackRadius
-        for part in [grooveLip, groove, thumbGlow] { layer?.addSublayer(part) }
-        groove.insertUnderBorder(recessedShadow)
+        for part in [groove, thumbGlow] { layer?.addSublayer(part) }
         thumbGlow.addSublayer(thumb)
         thumb.insertUnderBorder(sweepClip)
         sweepClip.masksToBounds = true
@@ -112,11 +108,7 @@ final class GlassStateSwitch: NSControl, HostEnvironmentReading {
     override func layout() {
         super.layout()
         withoutLayerActions {
-            grooveLip.resize(to: bounds.offsetBy(dx: 0, dy: -1))
             groove.resize(to: bounds)
-            recessedShadow.frame = groove.bounds
-            recessedShadow.contentsScale = window?.backingScaleFactor ?? 1
-            recessedShadow.setNeedsDisplay()
 
             let size = thumbFrame.size
             let artwork = CGRect(origin: .zero, size: size)
@@ -195,8 +187,8 @@ final class GlassStateSwitch: NSControl, HostEnvironmentReading {
 
     private var thumbFrame: CGRect {
         let inset = Self.inset
-        return CGRect(x: isOn ? bounds.midX : bounds.minX + inset, y: bounds.minY + inset,
-                      width: max(0, bounds.width / 2 - inset), height: max(0, bounds.height - 2 * inset))
+        return CGRect(x: isOn ? bounds.midX + inset / 2 : bounds.minX + inset, y: bounds.minY + inset,
+                      width: max(0, bounds.width / 2 - 1.5 * inset), height: max(0, bounds.height - 2 * inset))
     }
 
     private func moveThumb(animated: Bool) {
@@ -217,15 +209,11 @@ final class GlassStateSwitch: NSControl, HostEnvironmentReading {
 
     private func refreshColors() {
         let dark = effectiveAppearance.isDark
-        let white: (CGFloat) -> NSColor = { NSColor(white: 1, alpha: $0) }
         effectiveAppearance.performAsCurrentDrawingAppearance {
             withoutLayerActions {
                 let accent = HostStyle.accent
-                grooveLip.setFill(white(dark ? 0.06 : 0.9))
-                let grooveTop = dark ? NSColor(white: 0, alpha: 0.25) : HostStyle.rgb(0x162450, alpha: 0.06)
-                groove.setFill(gradient(from: grooveTop, to: white(dark ? 0.04 : 0.35)))
-                groove.setBorder(HostStyle.Chrome.line(0.10), width: 0.5)
-                recessedShadow.tint = HostStyle.rgb(0x142850, alpha: dark ? 0.40 : 0.14).cgColor
+                groove.setFill(HostStyle.Settings.fill)
+                groove.setBorder(HostStyle.Chrome.line(0.06), width: HostStyle.Settings.hairline)
                 if isOn {
                     thumb.setFill(HostStyle.faded(accent, 0.14))
                     thumb.setBorder(HostStyle.faded(accent, 0.22), width: 0.5)
@@ -270,43 +258,5 @@ final class GlassStateSwitch: NSControl, HostEnvironmentReading {
         group.timingFunction = CAMediaTimingFunction(name: .easeOut)
         group.beginTime = sweep.convertTime(CACurrentMediaTime(), from: nil) + 0.12
         sweep.add(group, forKey: Self.sweepKey)
-    }
-}
-
-
-/// The 2-point stroke is blurred before clipping, so only the part that
-/// falls into the groove remains. Move the stroke's source offscreen to draw
-/// just its shadow.
-private final class GlassSwitchRecess: CALayer {
-    var tint: CGColor? { didSet { setNeedsDisplay() } }
-    var radius: CGFloat? { didSet { setNeedsDisplay() } }
-
-    override func draw(in context: CGContext) {
-        let outline = settingsCapsulePath(bounds, radius: radius)
-        let offset = bounds.width + 4
-        context.addPath(outline)
-        context.clip()
-        context.setShadow(offset: CGSize(width: -offset, height: -1), blur: 1, color: tint)
-        context.translateBy(x: offset, y: 0)
-        context.addPath(outline)
-        context.setStrokeColor(CGColor(gray: 0, alpha: 1))
-        context.setLineWidth(2)
-        context.strokePath()
-    }
-}
-
-/// Interpolate the groove's colour weighted by opacity, as SwiftUI does.
-/// Quartz's gradient otherwise mixes the more transparent colour at full
-/// strength into the stops between the endpoints.
-private func gradient(from top: NSColor, to bottom: NSColor) -> [NSColor] {
-    guard let top = top.usingColorSpace(.sRGB), let bottom = bottom.usingColorSpace(.sRGB) else { return [top, bottom] }
-    return (0...8).map { stop in
-        let t = CGFloat(stop) / 8
-        let start = (1 - t) * top.alphaComponent
-        let end = t * bottom.alphaComponent
-        let alpha = start + end
-        return NSColor(srgbRed: (start * top.redComponent + end * bottom.redComponent) / alpha,
-                       green: (start * top.greenComponent + end * bottom.greenComponent) / alpha,
-                       blue: (start * top.blueComponent + end * bottom.blueComponent) / alpha, alpha: alpha)
     }
 }

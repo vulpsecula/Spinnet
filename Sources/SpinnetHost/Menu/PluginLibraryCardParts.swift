@@ -128,20 +128,23 @@ final class PluginLibrarySectionView: PluginLibraryLayout {
     private let title: HostLabel
     private let count: HostLabel?
     let content: NSView
-    private var headerHeight: CGFloat { max(HostStyle.Settings.Control.sm, title.intrinsicContentSize.height) }
+    private let action: NSView?
+    private var headerHeight: CGFloat { max(HostStyle.Settings.Control.sm, title.intrinsicContentSize.height, action?.librarySize().height ?? 0) }
     private static let gap: CGFloat = 6
 
-    init(title: String, count: Int?, color: NSColor = HostStyle.Chrome.label, content: NSView) {
+    init(title: String, count: Int?, color: NSColor = HostStyle.Chrome.label, action: NSView? = nil, content: NSView) {
         self.title = HostLabel(title, style: HostStyle.Settings.Font.bodyStrong, color: color)
         self.title.lineLimit = 1
         self.title.accessibilityKind = .heading
         self.count = count.map { HostLabel(String($0), style: HostStyle.Settings.Font.bodySm, color: HostStyle.Chrome.secondary) }
         self.count?.accessibilityKind = .hidden
         self.content = content
+        self.action = action
         super.init()
         addSubview(self.title)
         if let label = self.count { addSubview(label) }
         addSubview(content)
+        if let action { addSubview(action) }
         group(count.map { "\(title), \($0)" } ?? title)
     }
 
@@ -154,11 +157,16 @@ final class PluginLibrarySectionView: PluginLibraryLayout {
 
     override func placeContent() {
         let inset = HostStyle.Settings.Space.s1
-        let size = title.librarySize(width: bounds.width - 2 * inset)
+        let actionSize = action?.librarySize() ?? .zero
+        let size = title.librarySize(width: max(0, bounds.width - 3 * inset - actionSize.width - (count?.librarySize().width ?? 0)))
+        if let action {
+            place(action, x: bounds.width - inset - actionSize.width, y: (headerHeight - actionSize.height) / 2,
+                  width: actionSize.width, height: actionSize.height)
+        }
         place(title, x: inset, y: (headerHeight - size.height) / 2, width: size.width, height: size.height)
         if let count {
             let countSize = count.librarySize()
-            place(count, x: inset + size.width + 6, y: (headerHeight - countSize.height) / 2,
+            place(count, x: inset + size.width + HostStyle.Settings.Space.s2, y: (headerHeight - countSize.height) / 2,
                   width: countSize.width, height: countSize.height)
         }
         let body = content.librarySize(width: bounds.width)

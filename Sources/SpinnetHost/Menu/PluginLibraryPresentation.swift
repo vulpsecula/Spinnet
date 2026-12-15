@@ -9,7 +9,7 @@ enum PluginLibraryPresentation {
 extension PluginLibraryPresentation.MarketplaceFilter {
     var title: String {
         switch self {
-        case .all: return localized("All")
+        case .all: return localized("All Plugins")
         case .notInstalled: return localized("Not Installed")
         case .installed: return localized("Installed")
         }

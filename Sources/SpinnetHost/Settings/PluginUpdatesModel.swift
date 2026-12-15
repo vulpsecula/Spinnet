@@ -169,6 +169,10 @@ final class PluginUpdatesModel: ObservableObject {
         manifests().map(\.id).filter { status(for: $0) == .available }
     }
 
+    var availableUpdates: [Confirmation.Item] {
+        availablePluginIDs.compactMap(availableUpdate(for:))
+    }
+
     /// How many installed Plugins have an update waiting to be applied.
     var availableUpdateCount: Int { availablePluginIDs.count }
 

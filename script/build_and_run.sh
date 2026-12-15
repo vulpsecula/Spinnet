@@ -203,7 +203,7 @@ cp "$HOST_RESOURCES/StatusItemTemplate.pdf" "$APP_RESOURCES/StatusItemTemplate.p
 cp "$HOST_RESOURCES/HubSpinnetSubject.png" "$APP_RESOURCES/HubSpinnetSubject.png"
 # The Menu and Appearance stage's looping video and its first frame.
 cp "$HOST_RESOURCES/StageVideo.mp4" "$APP_RESOURCES/StageVideo.mp4"
-cp "$HOST_RESOURCES/StagePoster.heic" "$APP_RESOURCES/StagePoster.heic"
+cp "$HOST_RESOURCES/StagePoster.jpg" "$APP_RESOURCES/StagePoster.jpg"
 # Phosphor (MIT, @phosphor-icons/web 2.1.2): the Host's functional icons.
 for font in Phosphor Phosphor-Bold Phosphor-Fill; do
     cp "$HOST_RESOURCES/$font.ttf" "$APP_RESOURCES/$font.ttf"

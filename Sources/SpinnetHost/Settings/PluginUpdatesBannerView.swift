@@ -40,8 +40,8 @@ final class PluginUpdatesBannerView: PluginLibraryLayout {
                                 icon: PluginLibraryFixedFrame(PluginLibraryProgressIndicator(exposesProgress: false), width: 22, height: 22),
                                 labels: [HostLabel.library(text, weight: .semibold)], spoken: text, busy: true))
         } else if updates.availableUpdateCount > 0 {
-            let text = PluginUpdatesListView.availableTitle(updates.availableUpdateCount)
-            let checked = PluginUpdatesListView.lastChecked(updates)
+            let text = PluginUpdatesBlockView.availableTitle(updates.availableUpdateCount)
+            let checked = PluginUpdatesBlockView.lastChecked(updates)
             var labels = [HostLabel.library(text, weight: .semibold)]
             if let checked { labels.append(.library(checked, size: 11.5, color: HostStyle.Chrome.secondary)) }
             views.append(banner(tint: .controlAccentColor, icon: PluginLibraryGlyphView(.arrowCircleUp, size: 22, color: .controlAccentColor),

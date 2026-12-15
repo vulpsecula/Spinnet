@@ -126,18 +126,18 @@ final class SettingsEditorModeBehaviorTests: XCTestCase {
         XCTAssertTrue(toast.isHidden)
     }
 
-    func testPaletteActionsAndShortcuts() throws {
+    func testStageActionsAndShortcuts() throws {
         let model = try makeEditorModeTestModel()
         let (window, page) = mount(model)
         defer { window.close() }
         let editor = model.menuEditor
-        let palette = try XCTUnwrap(find(MenuToolsPaletteView.self, in: page))
-        XCTAssertTrue(palette.add.isEnabled)
-        XCTAssertFalse(palette.undo.isEnabled)
-        XCTAssertFalse(palette.redo.isEnabled)
-        palette.add.performClick(nil)
+        let actions = try XCTUnwrap(find(SettingsStageActionsView.self, in: page))
+        XCTAssertTrue(actions.primary.isEnabled)
+        XCTAssertFalse(actions.undo.isEnabled)
+        XCTAssertFalse(actions.redo.isEnabled)
+        actions.primary.performClick(nil)
         page.layoutSubtreeIfNeeded()
-        XCTAssertTrue(palette.undo.isEnabled)
+        XCTAssertTrue(actions.undo.isEnabled)
         let count = editor.menuSlots.count
 
         let undo = try key(.command, in: window)
@@ -145,8 +145,8 @@ final class SettingsEditorModeBehaviorTests: XCTestCase {
         XCTAssertTrue(page.performKeyEquivalent(with: undo))
         page.layoutSubtreeIfNeeded()
         XCTAssertEqual(editor.menuSlots.count, count - 1)
-        XCTAssertFalse(palette.undo.isEnabled)
-        XCTAssertTrue(palette.redo.isEnabled)
+        XCTAssertFalse(actions.undo.isEnabled)
+        XCTAssertTrue(actions.redo.isEnabled)
         XCTAssertTrue(page.performKeyEquivalent(with: redo))
         XCTAssertEqual(editor.menuSlots.count, count)
 
@@ -160,7 +160,7 @@ final class SettingsEditorModeBehaviorTests: XCTestCase {
 
         for _ in editor.menuSlots.count..<12 { editor.addEmptySlot() }
         page.layoutSubtreeIfNeeded()
-        XCTAssertFalse(palette.add.isEnabled)
+        XCTAssertFalse(actions.primary.isEnabled)
     }
 
     func testAppSwitcherMenuAndEditingState() throws {
@@ -173,6 +173,7 @@ final class SettingsEditorModeBehaviorTests: XCTestCase {
         page.layoutSubtreeIfNeeded()
 
         let menu = switcher.makeMenu()
+        XCTAssertEqual(menu.items.first { $0.title == "Safari" }?.state, .on)
         XCTAssertEqual(menu.items.filter { !$0.isSeparatorItem }.map(\.title),
                        ["Default Menu", "Safari", "Add App", "Remove Safari…"])
         XCTAssertEqual(menu.items.first(where: { $0.title == "Add App" })?.submenu?.items.last?.title,

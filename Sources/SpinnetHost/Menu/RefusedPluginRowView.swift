@@ -3,7 +3,7 @@ import SpinnetCore
 
 final class RefusedPluginRowView: LibraryRowCardView {
     init(plugin: RefusedPlugin, source: String, updates: PluginUpdatesModel?, remove: @escaping () -> Void) {
-        let warning = PluginLibraryGlyphView(.warning, size: 18, color: HostStyle.Chrome.refused)
+        let warning = PluginLibraryGlyphView(.warning, size: 16, color: HostStyle.Chrome.refusedText)
         let name = HostLabel(plugin.libraryName, style: HostStyle.Settings.Font.body)
         let reason = HostLabel(plugin.reason, style: HostStyle.Settings.Font.bodySm, color: HostStyle.Chrome.refusedText)
         let labels = PluginLibraryStack()
@@ -16,11 +16,17 @@ final class RefusedPluginRowView: LibraryRowCardView {
         let title = HostLabel(localized("Remove…"), style: HostStyle.Settings.Font.bodyStrong, color: HostStyle.Chrome.refusedText)
         let capsule = PluginLibraryCapsule([title], padding: HostStyle.Settings.Space.s3, height: HostStyle.Settings.Control.sm,
                                            cornerRadius: HostStyle.Settings.Radius.sm)
+        capsule.fill = { HostStyle.Settings.buttonGlass }
+        capsule.border = { HostStyle.Settings.cardLine }
+        capsule.shadowTint = { HostStyle.faded(HostStyle.Chrome.shadow, 0.08) }
         let button = PluginLibraryButton(title: localized("Remove Plugin: \(plugin.libraryName)"), content: capsule, action: remove)
         button.toolTip = localized("Remove this Plugin from the Library")
         let side = HostStyle.Settings.Control.sm
-        let warningFrame = PluginLibraryFixedFrame(warning, width: side, height: side)
-        let line = PluginLibraryLine([warningFrame, labels, button], spacing: HostStyle.Settings.Space.s3, flexible: 1)
+        let warningWell = PluginLibraryCapsule([warning], padding: 0, height: side, width: side,
+                                               cornerRadius: HostStyle.Settings.Radius.iconWell)
+        warningWell.fill = { (HostStyle.Settings.fill, nil) }
+        warningWell.border = { .clear }
+        let line = PluginLibraryLine([warningWell, labels, button], spacing: HostStyle.Settings.Space.s3, flexible: 1)
         line.insets = NSEdgeInsets(top: HostStyle.Settings.Space.s2_5, left: HostStyle.Settings.Space.s4,
                                   bottom: HostStyle.Settings.Space.s2_5, right: HostStyle.Settings.Space.s4)
         super.init(content: line, label: plugin.libraryAccessibilityLabel, tracksHover: false)

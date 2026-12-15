@@ -34,7 +34,8 @@ final class ActivationSectionBehaviorTests: XCTestCase {
         let activate = try XCTUnwrap(card.aboutDescendants(of: PanelPillButton.self).first { $0.title == "Activate" })
         let buy = try XCTUnwrap(card.aboutDescendants(of: PanelPillButton.self).first { $0.title == "Buy Spinnet…" })
         let editor = try XCTUnwrap(card.aboutDescendants(of: NSTextView.self).first)
-        let status = try XCTUnwrap(card.aboutDescendants(of: HostLabel.self).first { $0.accessibilityValue() as? String == model.statusText })
+        let status = try XCTUnwrap(card.aboutDescendants(of: HostLabel.self).first { $0.accessibilityHelp() == model.statusText })
+        XCTAssertEqual(status.text, "Trial")
         XCTAssertFalse(activate.isEnabled)
         model.codeDraft = " \t "
         card.layoutSubtreeIfNeeded()

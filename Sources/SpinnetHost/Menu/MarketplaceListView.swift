@@ -6,17 +6,19 @@ final class MarketplaceListView: PluginLibraryLayout {
 
     init(repositories: PluginRepositoryModel, search: String, filter: PluginLibraryPresentation.MarketplaceFilter,
          sort: PluginLibraryPresentation.MarketplaceSort, scroll: PluginLibraryScrollView = PluginLibraryScrollView(),
+         sortControl: NSView? = nil, selected: PluginID? = nil,
          icon: (PublishedPlugin) -> MenuItemIcon? = { _ in nil }, openDetails: @escaping (PublishedPlugin) -> Void) {
         self.scroll = scroll
         super.init()
         addSubview(scroll)
-        update(repositories: repositories, search: search, filter: filter, sort: sort, icon: icon, openDetails: openDetails)
+        update(repositories: repositories, search: search, filter: filter, sort: sort, sortControl: sortControl, selected: selected, icon: icon, openDetails: openDetails)
     }
 
     required init?(coder: NSCoder) { fatalError("Not supported") }
 
     func update(repositories: PluginRepositoryModel, search: String, filter: PluginLibraryPresentation.MarketplaceFilter,
-                sort: PluginLibraryPresentation.MarketplaceSort, icon: (PublishedPlugin) -> MenuItemIcon?,
+                sort: PluginLibraryPresentation.MarketplaceSort, sortControl: NSView?, selected: PluginID?,
+                icon: (PublishedPlugin) -> MenuItemIcon?,
                 openDetails: @escaping (PublishedPlugin) -> Void) {
         group(localized("Marketplace"))
         var contents: [NSView] = []
@@ -26,10 +28,10 @@ final class MarketplaceListView: PluginLibraryLayout {
                                              PluginLibraryProgressIndicator()], spacing: HostStyle.Settings.Space.s2, flexible: 0)
             contents = [Self.notice(loading)]
         case .failed(let message):
-            let reason = HostLabel(message, style: HostStyle.Settings.Font.bodySm)
+            let reason = HostLabel(message, style: HostStyle.Settings.Font.body)
             let retry = PanelPillButton(title: localized("Retry"), prominent: false, action: repositories.refresh)
-            let line = PluginLibraryLine([PluginLibraryGlyphView(.warning, size: 14, color: .systemOrange), reason, retry],
-                                         spacing: HostStyle.Settings.Space.s2, flexible: 1)
+            let line = PluginLibraryLine([PluginLibraryGlyphView(.warning, size: 16, color: .systemOrange), reason, retry],
+                                         spacing: HostStyle.Settings.Space.s3, flexible: 1)
             contents = [Self.notice(line)]
         case .loaded(let listing):
             let matching = Self.matchingPlugins(in: repositories, search: search)
@@ -42,18 +44,20 @@ final class MarketplaceListView: PluginLibraryLayout {
             if plugins.isEmpty {
                 let message = search.isEmpty && filter == .all ? localized("No published Plugins found in this repository.")
                     : localized("No matching Plugins.")
-                contents.append(Self.notice(HostLabel(message, style: HostStyle.Settings.Font.bodySm)))
+                let notice = Self.notice(HostLabel(message, style: HostStyle.Settings.Font.body))
+                contents.append(PluginLibrarySectionView(title: localized("Published Plugins"), count: 0,
+                                                         action: sortControl, content: notice))
             } else {
                 let rows = plugins.map { plugin in
-                    MarketplaceRowView(plugin: plugin, state: repositories.state(for: plugin), isBusy: repositories.isInstalling,
-                                       icon: icon(plugin), openDetails: { openDetails(plugin) }) { repositories.install(plugin) }
+                    MarketplaceCardView(plugin: plugin, state: repositories.state(for: plugin), isBusy: repositories.isInstalling,
+                                       icon: icon(plugin), selected: selected == plugin.id, openDetails: { openDetails(plugin) }) { repositories.install(plugin) }
                 }
-                contents.append(PluginLibrarySectionView(title: localized("All Plugins"), count: plugins.count,
-                                                         content: SettingsGroupedRowsView(rows)))
+                contents.append(PluginLibrarySectionView(title: localized("Published Plugins"), count: plugins.count,
+                                                         action: sortControl, content: PluginLibraryCardGrid(rows)))
             }
             if listing.isTruncated {
                 contents.append(Self.notice(HostLabel(localized("Showing the first 1,000 releases; more may exist."),
-                                                      style: HostStyle.Settings.Font.bodySm)))
+                                                      style: HostStyle.Settings.Font.body)))
             }
         }
         scroll.list.setViews(contents, spacing: HostStyle.Settings.Space.s2)
@@ -61,10 +65,12 @@ final class MarketplaceListView: PluginLibraryLayout {
     }
 
     private static func notice(_ view: NSView) -> SettingsGroupedRowsView {
-        let line = PluginLibraryLine([view], spacing: 0, flexible: 0)
-        let inset = HostStyle.Settings.Space.s3
-        line.insets = NSEdgeInsets(top: inset, left: inset, bottom: inset, right: inset)
-        return SettingsGroupedRowsView([line])
+        let row = (view as? PluginLibraryLine) ?? PluginLibraryLine([view], spacing: 0, flexible: 0)
+        let x = HostStyle.Settings.Space.s4
+        let y = HostStyle.Settings.Space.s2
+        row.insets = NSEdgeInsets(top: y, left: x, bottom: y, right: x)
+        row.minimumHeight = HostStyle.Settings.Control.lg
+        return SettingsGroupedRowsView([row])
     }
 
     static func matchingPlugins(in repositories: PluginRepositoryModel, search: String) -> [PublishedPlugin] {

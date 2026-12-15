@@ -2,16 +2,15 @@ import AppKit
 
 final class SlotConfigurationHeaderView: PluginSheetRow {
     private let alias: AliasField
-    private let iconWell: SlotIconWell
 
-    init(draft: MenuItemConfigurationDraft) {
+    init(draft: MenuItemConfigurationDraft, iconPicker: MenuItemIconPickerView) {
         alias = AliasField(text: draft.alias, placeholder: "", onChange: { draft.alias = $0 })
-        iconWell = SlotIconWell(icon: draft.defaultIcon)
         let plugin = draft.manifest?.name ?? localized("Plugin unavailable")
         let subtitle = HostLabel(localized("Slot \(draft.slotIndex + 1) · \(plugin)"),
-                                 style: HostStyle.TextStyle.secondary, color: .secondaryLabelColor)
-        super.init([(iconWell, .fixed(52)), (PluginSheetStack([alias, subtitle], spacing: 3, fillsWidth: true), .remaining)],
-                   spacing: 14)
+                                 style: HostStyle.Settings.Font.bodySm, color: HostStyle.Chrome.secondary)
+        super.init([(iconPicker, .fixed(HostStyle.Settings.Control.lg)),
+                    (PluginSheetStack([alias, subtitle], spacing: 2, fillsWidth: true), .remaining)],
+                   spacing: HostStyle.Settings.Space.s3)
         setAccessibilityElement(true)
         setAccessibilityRole(.group)
         setAccessibilityLabel(localized("Configure Slot \(draft.slotIndex + 1)"))
@@ -21,7 +20,6 @@ final class SlotConfigurationHeaderView: PluginSheetRow {
     required init?(coder: NSCoder) { fatalError("Not supported") }
 
     func update(_ draft: MenuItemConfigurationDraft) {
-        iconWell.icon = draft.ownIcon.map(MenuItemIcon.init(symbolName:)) ?? draft.defaultIcon
         alias.placeholderString = draft.selectedCommands.first?.title ?? localized("Follow Primary Action")
         if alias.currentEditor() == nil { alias.updateText(draft.alias) }
     }
@@ -55,13 +53,13 @@ final class SlotConfigurationHeaderView: PluginSheetRow {
         required init?(coder: NSCoder) { fatalError("Not supported") }
 
         override var intrinsicContentSize: NSSize {
-            let font = font ?? HostStyle.Font.sheetTitle
+            let font = font ?? HostStyle.Settings.Font.pageTitle.nsFont(scale: hostEnvironment.textScale)
             return NSSize(width: super.intrinsicContentSize.width,
                           height: PluginSheetTypography.textLayout.defaultLineHeight(for: font))
         }
 
         override func hostEnvironmentDidChange() {
-            font = HostStyle.TextStyle.sheetTitle.nsFont(scale: hostEnvironment.textScale)
+            font = HostStyle.Settings.Font.pageTitle.nsFont(scale: hostEnvironment.textScale)
             invalidateIntrinsicContentSize()
         }
 

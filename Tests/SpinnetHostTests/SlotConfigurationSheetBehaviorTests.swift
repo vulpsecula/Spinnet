@@ -201,7 +201,7 @@ final class SlotConfigurationSheetBehaviorTests: XCTestCase {
         try find(NSButton.self, in: grid) { $0.accessibilityLabel() == "star" }.performClick(nil)
         XCTAssertEqual(content.draft.ownIcon, "star")
         content.layoutSubtreeIfNeeded()
-        try findButton("Use Default", in: content).performClick(nil)
+        try findButton("Use Default", in: picker.makeSymbolPicker()).performClick(nil)
         XCTAssertNil(content.draft.ownIcon)
         XCTAssertEqual(fixture.editor.configuration, before)
         assertUnambiguous(in: content)

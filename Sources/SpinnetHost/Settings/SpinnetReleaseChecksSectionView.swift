@@ -11,7 +11,7 @@ final class SpinnetReleaseChecksSectionView: HostView {
         let title = localized("Check for Spinnet updates automatically")
         let detail = Self.detail(for: releases)
         toggle = GeneralSettingsToggle(label: title, hint: detail) { releases.checksAutomatically = $0 }
-        let automaticRow = GeneralSettingsBalancedRow(title: title, detail: detail, control: toggle)
+        let automaticRow = SettingsCardRowView(title: title, control: toggle, verticalPadding: HostStyle.Settings.Space.s2)
         result = SpinnetReleaseResultView(releases: releases)
         super.init()
         let rows = GeneralSettingsStack()
@@ -40,15 +40,14 @@ final class SpinnetReleaseChecksSectionView: HostView {
 
 private final class SpinnetReleaseResultView: HostView {
     private let releases: SpinnetReleaseChecksModel
-    private let glyph = HostIconView(.clock, color: HostStyle.Chrome.tertiary)
     private let spinner = ReleaseCheckSpinner()
-    private let summary = HostLabel(style: HostTextStyle(size: 12.5, weight: .semibold), color: HostStyle.Chrome.label)
-    private let failure = HostLabel(style: HostTextStyle(size: 11.5), color: .systemOrange)
+    private let summary = HostLabel(style: HostStyle.Settings.Font.body)
+    private let checked = HostLabel(style: HostStyle.Settings.Font.bodySm, color: HostStyle.Chrome.secondary)
+    private let failure = HostLabel(style: HostStyle.Settings.Font.bodySm, color: HostStyle.Chrome.refusedText)
     private let releaseButton: PanelPillButton
     private let checkButton: PanelPillButton
     private let spacing: CGFloat = 10
-    private let verticalInset: CGFloat = 13
-    private let glyphColumn: CGFloat = 18
+    private let verticalInset = HostStyle.Settings.Space.s2
 
     init(releases: SpinnetReleaseChecksModel) {
         self.releases = releases
@@ -64,7 +63,7 @@ private final class SpinnetReleaseResultView: HostView {
         spinner.isIndeterminate = true
         spinner.isDisplayedWhenStopped = false
         spinner.isHidden = true
-        for view in [glyph, spinner, summary, failure, releaseButton, checkButton] { addSubview(view) }
+        for view in [spinner, summary, checked, failure, releaseButton, checkButton] { addSubview(view) }
     }
 
     required init?(coder: NSCoder) { fatalError("Not supported") }
@@ -75,26 +74,19 @@ private final class SpinnetReleaseResultView: HostView {
             spinner.isHidden = !checking
             if checking { spinner.startAnimation(nil) } else { spinner.stopAnimation(nil) }
         }
-        glyph.isHidden = checking
         releaseButton.isHidden = releases.availableRelease == nil
         checkButton.isEnabled = !checking
-        summary.text = releases.summary
+        if case .upToDate(let latest) = releases.status, latest != nil {
+            summary.text = localized("Spinnet \(releases.runningVersion) is the latest release")
+        } else {
+            summary.text = releases.summary
+        }
         let shownFailure = checking ? nil : releases.shownFailure
         failure.text = shownFailure ?? ""
         failure.isHidden = shownFailure == nil
-        if releases.availableRelease != nil {
-            glyph.icon = .arrowCircleUp
-            glyph.color = .controlAccentColor
-        } else if shownFailure != nil {
-            glyph.icon = .warning
-            glyph.color = .systemOrange
-        } else if case .upToDate = releases.status {
-            glyph.icon = .checkCircle
-            glyph.color = HostStyle.rgb(0x1E9E4A)
-        } else {
-            glyph.icon = .clock
-            glyph.color = HostStyle.Chrome.tertiary
-        }
+        let time = checking ? nil : releases.shownLastCheck
+        checked.text = time.map { localized("Last checked \($0.formatted(.relative(presentation: .named).locale(HostLocalization.locale)))") } ?? ""
+        checked.isHidden = time == nil
         invalidateIntrinsicContentSize()
         needsLayout = true
     }
@@ -103,11 +95,13 @@ private final class SpinnetReleaseResultView: HostView {
 
     private var summaryWidth: CGFloat {
         let buttonWidth = buttons.reduce(0) { $0 + $1.intrinsicContentSize.width + spacing }
-        return max(1, (bounds.width > 0 ? bounds.width : 600) - glyphColumn - spacing - buttonWidth)
+        return max(1, (bounds.width > 0 ? bounds.width : 600) - (spinner.isHidden ? 0 : 22) - buttonWidth)
     }
 
     private var textHeight: CGFloat {
-        summary.size(forWidth: summaryWidth).height + failure.size(forWidth: summaryWidth).height
+        summary.size(forWidth: summaryWidth).height
+            + (checked.isHidden ? 0 : 1 + checked.size(forWidth: summaryWidth).height)
+            + (failure.isHidden ? 0 : 1 + failure.size(forWidth: summaryWidth).height)
     }
 
     override var intrinsicContentSize: NSSize {
@@ -125,13 +119,16 @@ private final class SpinnetReleaseResultView: HostView {
         // The divider snaps to a pixel before the centres are resolved.
         // Text with a half-point centre shares the upper pixel at 1x.
         let y = verticalInset + pixelRounded((bounds.height - 2 * verticalInset - textHeight) / 2, .down)
-        summary.frame = NSRect(x: glyphColumn + spacing, y: y, width: summaryWidth, height: summarySize.height)
-        failure.frame = NSRect(x: summary.frame.minX, y: summary.frame.maxY, width: summaryWidth,
-                               height: failure.size(forWidth: summaryWidth).height)
-        for (view, size) in [(glyph as NSView, glyph.intrinsicContentSize), (spinner, spinner.fittingSize)] {
-            view.frame = NSRect(x: pixelRounded((glyphColumn - size.width) / 2),
-                                y: pixelRounded((bounds.height - size.height) / 2), width: size.width, height: size.height)
+        let left: CGFloat = spinner.isHidden ? 0 : 22
+        summary.frame = NSRect(x: left, y: y, width: summaryWidth, height: summarySize.height)
+        var bottom = summary.frame.maxY
+        for line in [checked, failure] where !line.isHidden {
+            let size = line.size(forWidth: summaryWidth)
+            line.frame = NSRect(x: left, y: bottom + 1, width: summaryWidth, height: size.height)
+            bottom = line.frame.maxY
         }
+        let spinnerSize = spinner.fittingSize
+        spinner.frame = NSRect(x: 0, y: (bounds.height - spinnerSize.height) / 2, width: spinnerSize.width, height: spinnerSize.height)
         var x = summary.frame.maxX
         for button in buttons {
             let size = button.intrinsicContentSize

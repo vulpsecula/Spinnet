@@ -9,7 +9,8 @@ final class SettingsEditorModeView: HostView {
     private var page: SettingsPage?
     private var libraryRefreshToken: Int?
     private var panel: NSView?
-    private var tools: MenuToolsPaletteView?
+    private var tools: SettingsStageActionsView?
+    private var appSwitcher: MenuAppSwitcherButton?
     private var stageIsDirty = true
     private(set) var stage: MenuEditorStageView?
 
@@ -57,18 +58,31 @@ final class SettingsEditorModeView: HostView {
             panel = nil
             tools?.removeFromSuperview()
             tools = nil
+            appSwitcher?.removeFromSuperview()
+            appSwitcher = nil
             libraryRefreshToken = nil
             page = model.page
             column.group(localized("\(model.page.title) Page Content"))
         }
         let isMenuPage = page == .menu
         if isMenuPage {
-            if tools == nil {
-                let palette = MenuToolsPaletteView(editor: editor)
-                addSubview(palette, positioned: .below, relativeTo: hint)
-                tools = palette
+            if appSwitcher == nil {
+                let switcher = MenuAppSwitcherButton(editor: editor)
+                addSubview(switcher)
+                appSwitcher = switcher
             }
-            tools?.update()
+            appSwitcher?.update()
+            if tools == nil {
+                let add = PluginLibraryGlyphView(.plus, size: 15, color: HostStyle.Chrome.label)
+                let actions = SettingsStageActionsView(label: localized("Menu tools"), title: localized("Add empty Slot"),
+                                                       content: add, iconOnly: true, action: editor.addEmptySlot,
+                                                       undoLabel: localized("Undo Slot edit"), redoLabel: localized("Redo Slot edit"),
+                                                       undo: editor.undoSlotEdit, redo: editor.redoSlotEdit)
+                addSubview(actions)
+                tools = actions
+            }
+            tools?.update(primaryEnabled: editor.menuSlots.count < 12 && editor.canArrangeSlots,
+                          canUndo: editor.canUndoSlotEdit, canRedo: editor.canRedoSlotEdit)
             let inputs = libraryInputs()
             if let library = panel as? PluginLibraryPanelView {
                 library.update(inputs)
@@ -90,7 +104,21 @@ final class SettingsEditorModeView: HostView {
             appearance.frame = column.bounds
             panel = appearance
         }
+        if page == .appearance {
+            if tools == nil {
+                let reset = SettingsStageControlContent.label(localized("Reset…"), style: HostStyle.Settings.Font.bodyStrong)
+                let actions = SettingsStageActionsView(label: localized("Appearance tools"), title: localized("Reset Appearance"),
+                                                       content: reset, action: { [weak model] in model?.confirmsAppearanceReset = true },
+                                                       undoLabel: localized("Undo Appearance change"),
+                                                       redoLabel: localized("Redo Appearance change"),
+                                                       undo: model.appearance.undo, redo: model.appearance.redo)
+                addSubview(actions)
+                tools = actions
+            }
+            tools?.update(canUndo: model.appearance.canUndo, canRedo: model.appearance.canRedo)
+        }
 
+        hint.isAppearancePreview = page == .appearance
         hint.text = stageHint
         updateDragViews(animated: !changedPage)
         stageIsDirty = true
@@ -147,7 +175,6 @@ final class SettingsEditorModeView: HostView {
         let stageSpace = hostEnvironment.settingsStageSpace ?? self
         hint.setStageSpace(stageSpace)
         removeWell.setStageSpace(stageSpace)
-        tools?.setStageSpace(stageSpace)
 
         let isMenuPage = page == .menu
         let centre = CGPoint(x: pixelRounded(size.width / 2),
@@ -160,11 +187,18 @@ final class SettingsEditorModeView: HostView {
         stageGroup.frame = centred(NSSize(width: canvas, height: canvas), at: centre)
         stage?.frame = stageGroup.bounds
 
-        hint.frame = centred(hint.intrinsicContentSize, at: CGPoint(x: centre.x, y: size.height - 46 + 12.5))
+        hint.frame = centred(hint.intrinsicContentSize, at: CGPoint(x: centre.x, y: size.height - (isMenuPage ? 33.5 : 30)))
         removeWell.frame = centred(removeWell.intrinsicContentSize, at: CGPoint(x: centre.x, y: size.height - 14 - 22))
         toast.frame = centred(toast.intrinsicContentSize, at: CGPoint(x: centre.x, y: size.height - 22 - 18))
+        let inset = HostStyle.Settings.Space.s2
         if let tools {
-            tools.frame = centred(tools.intrinsicContentSize, at: CGPoint(x: 14 + 24, y: size.height / 2))
+            let fitting = tools.intrinsicContentSize
+            tools.frame = NSRect(x: size.width - inset - fitting.width, y: inset, width: fitting.width, height: fitting.height)
+        }
+        if let appSwitcher {
+            let fitting = appSwitcher.intrinsicContentSize
+            let maximum = max(0, (tools?.frame.minX ?? size.width) - 2 * inset)
+            appSwitcher.frame = NSRect(x: inset, y: inset, width: min(maximum, fitting.width), height: fitting.height)
         }
     }
 

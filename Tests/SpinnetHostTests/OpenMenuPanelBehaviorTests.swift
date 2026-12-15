@@ -228,16 +228,22 @@ final class OpenMenuPanelBehaviorTests: XCTestCase {
         XCTAssertTrue(hold.delay.slider.accessibilityPerformIncrement())
         XCTAssertEqual(fixture.trigger.keyboardOpeningDelay, MenuOpeningDelayRow.step, accuracy: 0.0001)
 
+        panel.columns[0].mouseDown(with: try click(window))
+        wait(0.02)
+        shell.layoutSubtreeIfNeeded()
+        let mouseHeight = panel.intrinsicContentSize.height
+        XCTAssertEqual(panel.frame.height, mouseHeight)
+
         fixture.trigger.mouseOpeningDelay = 0.2
         wait(0.02)
         shell.layoutSubtreeIfNeeded()
-        XCTAssertGreaterThan(panel.intrinsicContentSize.height, delayHeight)
+        XCTAssertGreaterThan(panel.intrinsicContentSize.height, mouseHeight)
         XCTAssertEqual(panel.frame.height, panel.intrinsicContentSize.height)
         fixture.trigger.mouseOpeningDelay = 0
         wait(0.02)
         shell.layoutSubtreeIfNeeded()
-        XCTAssertEqual(panel.intrinsicContentSize.height, delayHeight)
-        XCTAssertEqual(panel.frame.height, delayHeight)
+        XCTAssertEqual(panel.intrinsicContentSize.height, mouseHeight)
+        XCTAssertEqual(panel.frame.height, mouseHeight)
     }
 
     func testDrawingUpdatesOnlyInAnOpenColumnInAVisibleWindowWithoutReduceMotion() throws {
