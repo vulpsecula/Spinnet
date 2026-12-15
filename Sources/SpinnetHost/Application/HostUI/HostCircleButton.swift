@@ -1,9 +1,7 @@
 import AppKit
 import QuartzCore
 
-/// A 28-point circle on a quiet fill (the label colour at 0.07, 0.12
-/// under the pointer) with a 15-point secondary glyph, or on the accent
-/// with a white glyph when on. A change of isOn animates with HostMotion.settle.
+/// A 28-point circle with a 15-point glyph and an accent fill when selected.
 final class HostCircleButton: NSButton {
     var icon: PhosphorIcon { didSet { glyph.icon = icon } }
     /// What VoiceOver calls it.
@@ -33,7 +31,7 @@ final class HostCircleButton: NSButton {
         super.init(frame: .zero)
         title = ""
         isBordered = false
-        focusRingType = .exterior
+        focusRingType = .none
         setAccessibilityElement(true)
         setAccessibilityRole(.button)
         setAccessibilityChildren([])
@@ -128,14 +126,11 @@ final class HostCircleButton: NSButton {
     }
 
     private func refreshColors(animated: Bool = false) {
-        glyph.color = isOn ? .white : .secondaryLabelColor
-        // The borderless SwiftUI button applies its secondary tint at
-        // half strength over the secondary label colour.
-        glyph.alphaValue = isOn ? 1 : 0.5
+        glyph.color = isOn ? .white : .labelColor
         effectiveAppearance.performAsCurrentDrawingAppearance {
             guard let layer else { return }
             let previous = layer.presentation()?.backgroundColor ?? layer.backgroundColor
-            let fill = isOn ? NSColor.controlAccentColor : HostStyle.quietFill(isHovered ? 0.12 : 0.07)
+            let fill = isOn ? NSColor.controlAccentColor : (isHovered ? HostStyle.quietFill(0.12) : HostStyle.panelButtonFill)
             CATransaction.begin()
             CATransaction.setDisableActions(true)
             layer.backgroundColor = fill.cgColor

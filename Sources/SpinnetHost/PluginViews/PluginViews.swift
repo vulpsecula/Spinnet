@@ -98,7 +98,8 @@ final class PluginViewModel: ObservableObject {
     var showsInsertionTargets: Bool { session.showsInsertionTargets && environment.insertionTargets != nil }
 
     /// The App the Host names as where text goes now, or nil for none.
-    var insertionTargetName: String? { environment.insertionTargets?.current?.name }
+    var insertionTargetApp: InsertionTargetApp? { environment.insertionTargets?.current }
+    var insertionTargetName: String? { insertionTargetApp?.name }
 
     /// The target line the Host draws when the view asks for it.
     var insertionTargetLine: String? {

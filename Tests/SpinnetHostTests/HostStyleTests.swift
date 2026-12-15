@@ -52,7 +52,7 @@ final class HostStyleTests: XCTestCase {
         XCTAssertEqual(HostGlass.key.cornerRadius, 10)
         XCTAssertEqual(HostGlass.selectedKey.cornerRadius, 16)
         XCTAssertEqual(HostGlass.panel.cornerRadius, 22)
-        XCTAssertEqual(HostGlass.sheet.cornerRadius, 26)
+        XCTAssertEqual(HostGlass.sheet.cornerRadius, 22)
         XCTAssertEqual(HostGlass.chip.cornerRadius, 12)
         XCTAssertTrue(HostGlass.key.shadows(dark: false).isEmpty, "Resting keys cast no shadow")
         XCTAssertEqual(HostGlass.selectedKey.shadows(dark: true).count, 2)

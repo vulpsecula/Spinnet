@@ -54,8 +54,7 @@ final class PluginViewComponentView: PageLayoutView {
         form.update()
         detail.update()
         actions.update()
-        target.isHidden = model.insertionTargetLine == nil
-        target.text = model.insertionTargetLine ?? ""
+        target.update(text: model.insertionTargetLine, app: model.insertionTargetApp)
         toast.update(model.toast, animated: updated && window != nil)
         if updated, window != nil {
             if let text = model.toast, text != lastToast { announce(text) }
@@ -90,19 +89,19 @@ final class PluginViewComponentView: PageLayoutView {
     }
 
     private func arrange(width: CGFloat, availableHeight: CGFloat?, placing: Bool) -> CGFloat {
-        let bodyWidth = max(1, width - 28)
+        let bodyWidth = max(1, width - 2 * HostStyle.panelContentInset)
         let headerSize = header.size(forWidth: width)
         let targetSize = target.isHidden ? .zero : target.size(forWidth: width)
         var parts: [(view: NSView, size: NSSize)] = []
         if !progress.isHidden { parts.append((progress, progress.size(forWidth: bodyWidth))) }
         if !settings.isHidden { parts.append((settings, settings.size(forWidth: bodyWidth))) }
-        if !error.isHidden { parts.append((error, error.size(forWidth: bodyWidth))) }
+        if !error.isHidden { parts.append((error, error.size(forWidth: bodyWidth - 4))) }
         if !form.isHidden { parts.append((form, form.size(forWidth: bodyWidth))) }
         if !detail.isHidden { parts.append((detail, detail.size(forWidth: bodyWidth))) }
         if !actions.isHidden { parts.append((actions, actions.size(forWidth: bodyWidth))) }
 
         let detailNatural = parts.first { $0.view === detail }?.size.height ?? 0
-        let natural = headerSize.height + 20 + parts.map(\.size.height).reduce(0, +)
+        let natural = headerSize.height + (target.isHidden ? HostStyle.panelContentInset : 0) + parts.map(\.size.height).reduce(0, +)
             + 12 * CGFloat(max(0, parts.count - 1)) + targetSize.height
         let detailHeight: CGFloat
         let contentHeight: CGFloat
@@ -116,11 +115,12 @@ final class PluginViewComponentView: PageLayoutView {
         }
         if placing {
             place(header, y: 0, size: headerSize)
-            var y = headerSize.height + 6
+            var y = headerSize.height
             for (view, naturalSize) in parts {
                 var size = naturalSize
                 if view === detail { size.height = detailHeight }
-                place(view, x: 14, y: y, size: size)
+                let x = view === error ? HostStyle.Settings.Space.s4 : HostStyle.panelContentInset
+                place(view, x: x, y: y, size: size)
                 y += size.height + 12
             }
             if !target.isHidden {

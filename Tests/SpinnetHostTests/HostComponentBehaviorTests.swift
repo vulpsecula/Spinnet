@@ -99,14 +99,14 @@ final class HostComponentBehaviorTests: XCTestCase {
                                                        timestamp: 0, windowNumber: window.windowNumber,
                                                        context: nil, eventNumber: 0, trackingNumber: 0, userData: nil))
         button.effectiveAppearance.performAsCurrentDrawingAppearance {
-            XCTAssertEqual(layer.backgroundColor, HostStyle.quietFill(0.07).cgColor)
+            XCTAssertEqual(layer.backgroundColor, HostStyle.panelButtonFill.cgColor)
             button.mouseEntered(with: event)
             XCTAssertEqual(layer.backgroundColor, HostStyle.quietFill(0.12).cgColor)
             button.mouseExited(with: event)
-            XCTAssertEqual(layer.backgroundColor, HostStyle.quietFill(0.07).cgColor)
+            XCTAssertEqual(layer.backgroundColor, HostStyle.panelButtonFill.cgColor)
             button.isEnabled = false
             button.mouseEntered(with: event)
-            XCTAssertEqual(layer.backgroundColor, HostStyle.quietFill(0.07).cgColor)
+            XCTAssertEqual(layer.backgroundColor, HostStyle.panelButtonFill.cgColor)
             XCTAssertEqual(button.alphaValue, 0.45)
         }
     }

@@ -13,6 +13,21 @@ final class DesignTokensTests: XCTestCase {
                                 "x3l": HostStyle.Settings.Radius.x3l])
     }
 
+    func testHostSurfacesReuseTheDesignRadiiAndControls() throws {
+        let radii = try points(try map(at: ["rounded"]))
+        XCTAssertEqual(HostStyle.Radius.sheet, radii["x2l"])
+        XCTAssertEqual(HostStyle.Radius.panel, radii["x2l"])
+        XCTAssertEqual(HostStyle.Radius.card, radii["md"])
+        XCTAssertEqual(HostStyle.Radius.chip, radii["md"])
+        XCTAssertEqual(HostStyle.Radius.field, radii["sm"])
+        let controls = try points(try map(at: ["spacing", "control"]))
+        XCTAssertEqual(HostStyle.buttonHeight, controls["sm"])
+        XCTAssertEqual(HostStyle.titleBarButton, controls["sm"])
+        XCTAssertEqual(HostStyle.titleBarHeight, controls["lg"])
+        let title = try map(at: ["typography", "pageTitle"])
+        XCTAssertEqual(HostStyle.TextStyle.sheetTitle.size, try points(title.filter { $0.key == "fontSize" })["fontSize"])
+    }
+
     func testControlHeightsAndSpacingMatchDesign() throws {
         let control = try points(try map(at: ["spacing", "control"]))
         XCTAssertEqual(control, ["xs": HostStyle.Settings.Control.xs, "sm": HostStyle.Settings.Control.sm,

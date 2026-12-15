@@ -404,7 +404,7 @@ final class HostConfirmationPanel: HostConfirming {
         if let pluginView = origin as? PluginViewNSPanel {
             return pluginView.presentConfirmation(confirmation, requester: requester, answer: answer)
         }
-        let panel = ConfirmationNSPanel(contentRect: NSRect(x: 0, y: 0, width: 340, height: 140),
+        let panel = ConfirmationNSPanel(contentRect: NSRect(x: 0, y: 0, width: HostStyle.confirmationWidth, height: 140),
                                         styleMask: [.titled, .fullSizeContentView, .nonactivatingPanel],
                                         backing: .buffered, defer: false)
         let token = UUID()
@@ -414,7 +414,7 @@ final class HostConfirmationPanel: HostConfirming {
         }
         let screen = NSScreen.screens.first { $0.frame.contains(NSEvent.mouseLocation) } ?? NSScreen.main
         let visible = screen?.visibleFrame.size ?? NSSize(width: 800, height: 600)
-        let width = min(confirmation.details == nil ? 340 : 620, max(240, visible.width - 32))
+        let width = min(confirmation.details == nil ? HostStyle.confirmationWidth : HostStyle.confirmationDetailsWidth, max(240, visible.width - 32))
         let height = min(640, max(240, visible.height - 32))
         let sheet = HostConfirmationSheetView(confirmation: confirmation, requester: requester,
                                              width: width, maximumHeight: height, embedded: false, respond: respond)

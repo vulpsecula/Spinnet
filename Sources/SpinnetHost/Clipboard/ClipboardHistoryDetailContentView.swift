@@ -1,6 +1,7 @@
 import AppKit
 
 final class ClipboardHistoryDetailContentView: HostView {
+    private let glass = HostGlassView(glass: .panel, cornerRadius: HostStyle.Radius.panel, veil: HostStyle.hostWindowLightVeil)
     private let titleBar: HostTitleBar
     private let content: NSView
 
@@ -8,6 +9,7 @@ final class ClipboardHistoryDetailContentView: HostView {
         titleBar = ClipboardHistoryControls.titleBar(title, close: close)
         self.content = content
         super.init()
+        addSubview(glass)
         addSubview(titleBar)
         addSubview(content)
     }
@@ -20,6 +22,7 @@ final class ClipboardHistoryDetailContentView: HostView {
 
     override func layout() {
         super.layout()
+        glass.frame = bounds
         let titleHeight = titleBar.intrinsicContentSize.height
         titleBar.frame = NSRect(x: 0, y: 0, width: bounds.width, height: titleHeight)
         content.frame = NSRect(x: 0, y: titleHeight, width: bounds.width, height: max(0, bounds.height - titleHeight))

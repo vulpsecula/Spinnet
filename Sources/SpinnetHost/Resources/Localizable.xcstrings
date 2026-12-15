@@ -1,7 +1,337 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "%@ left": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "剩余 %@"
+          }
+        }
+      }
+    },
+    "%@ · %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · %@"
+          }
+        }
+      }
+    },
+    "%@ → %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ → %@"
+          }
+        }
+      }
+    },
+    "%lld of %lld granted": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已授予 %lld 项，共 %lld 项"
+          }
+        }
+      }
+    },
+    "Accessibility required": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "需要辅助功能权限"
+          }
+        }
+      }
+    },
+    "Awaiting restart": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "等待重启"
+          }
+        }
+      }
+    },
+    "Awaiting restart · %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "等待重启 · %@"
+          }
+        }
+      }
+    },
+    "Clear": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "清除"
+          }
+        }
+      }
+    },
+    "Copied": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已复制"
+          }
+        }
+      }
+    },
+    "Ended %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "结束于 %@"
+          }
+        }
+      }
+    },
+    "Finished, but a restart is required. This needs you; Spinnet will not restart for you.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已完成，需要你手动重启。Spinnet 不会替你重启。"
+          }
+        }
+      }
+    },
+    "Insert into": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "插入到"
+          }
+        }
+      }
+    },
+    "kept %lld days": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保留 %lld 天"
+          }
+        }
+      }
+    },
+    "kept 1 day": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保留 1 天"
+          }
+        }
+      }
+    },
+    "Keychain Access": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "钥匙串访问"
+          }
+        }
+      }
+    },
+    "Minimize": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最小化"
+          }
+        }
+      }
+    },
+    "Mouse button conflict": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "鼠标按键冲突"
+          }
+        }
+      }
+    },
+    "No target was shown": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未显示插入目标"
+          }
+        }
+      }
+    },
     "Preview in Editor Mode": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "在编辑模式中预览"}}}},
+    "Optional · %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "可选 · %@"
+          }
+        }
+      }
+    },
+    "Passwords": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "密码"
+          }
+        }
+      }
+    },
+    "Remove Plugin…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "移除插件…"
+          }
+        }
+      }
+    },
+    "Removed · Data kept": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已移除 · 数据已保留"
+          }
+        }
+      }
+    },
+    "Running · %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "运行中 · %@"
+          }
+        }
+      }
+    },
+    "Running · in front": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "运行中 · 在前台"
+          }
+        }
+      }
+    },
+    "Search clipboard history": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "搜索剪贴板历史"
+          }
+        }
+      }
+    },
+    "Size unavailable": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "大小不可用"
+          }
+        }
+      }
+    },
+    "Spinnet %@ Is Available": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spinnet %@ 现已推出"
+          }
+        }
+      }
+    },
+    "Spinnet quits it as its own Quit menu item would. Unsaved changes may be lost.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spinnet 会按照该 App 自身的“退出”菜单项关闭它。未保存的更改可能会丢失。"
+          }
+        }
+      }
+    },
+    "Started %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "开始于 %@"
+          }
+        }
+      }
+    },
+    "Started %@ ago": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "开始于 %@ 前"
+          }
+        }
+      }
+    },
+    "Stopping": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在停止"
+          }
+        }
+      }
+    },
+    "Text · %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "文本 · %@"
+          }
+        }
+      }
+    },
+    "Until stopped · Mac and display": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "直到停止 · Mac 和显示器"
+          }
+        }
+      }
+    },
     "Update failed": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "更新失败"}}}},
     "Needs setup": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "需设置"}}}},
     "More Actions for %@": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "%@ 的更多动作"}}}},
@@ -18,6 +348,36 @@
     "Not installed": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "未安装"}}}},
     "Installation failed": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "安装失败"}}}},
     "%@ in the Marketplace": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "插件市场中的 %@"}}}},
+    "Upgrade %@ packages?": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "升级 %@ 个软件包？"
+          }
+        }
+      }
+    },
+    "Upgrade %@?": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "升级 %@？"
+          }
+        }
+      }
+    },
+    "Upgrading %lld packages": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在升级 %lld 个软件包"
+          }
+        }
+      }
+    },
     "Version %@": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "版本 %@"}}}},
     "Release notes": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "发布说明"}}}},
     "View Release on GitHub": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "在 GitHub 上查看发布"}}}},
@@ -10120,6 +10480,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Zap 会删除相关设置和文件，并可能删除多个 App 共用的文件。"
+          }
+        }
+      }
+    },
+    "Zoom": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "缩放"
           }
         }
       }

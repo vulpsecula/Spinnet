@@ -13,6 +13,7 @@ final class ClipboardHistoryViewController: HostViewController {
         var loadPreview: ((UUID) async -> NSImage?)?
         var deleteCopies: (Set<UUID>, @escaping (String?) -> Void) -> Void = { $1(nil) }
         var close: () -> Void = {}
+        var retentionDays: () -> Int? = { nil }
     }
 
     private let model: ClipboardHistoryWindowModel
@@ -51,10 +52,8 @@ final class ClipboardHistoryViewController: HostViewController {
         header.onBrowsingChange = { [weak self] in self?.changeBrowsing($0) }
         header.onSubmit = { [weak self] in self?.pasteSelection() }
         header.onRefresh = { [weak self] in self?.model.refresh() }
-        header.onClearHistory = { [weak self] in
-            guard let self else { return }
-            self.run(self.actions.clearHistory)
-        }
+        header.onClearHistory = { [weak self] in self?.confirmClearHistory() }
+        content.footer.onClear = header.onClearHistory
         header.onIgnoredApplications = actions.openIgnoredApplications
         header.onPluginSettings = actions.openPluginSettings
         header.onPrivacy = actions.openPrivacy
@@ -74,12 +73,15 @@ final class ClipboardHistoryViewController: HostViewController {
         list.onMenu = { [weak self] in self?.menu(for: $0) }
         list.onLoadMore = { [weak self] in self?.model.loadMore() }
         list.loadPreview = actions.loadPreview
-        content.footer.onPaste = list.onPaste
-        content.footer.onDelete = { [weak self] in
-            guard let self else { return }
-            self.delete(self.selection)
-        }
         applyModelState()
+    }
+
+    private func confirmClearHistory() {
+        guard !busy, let window = view.window else { return }
+        ClipboardHistoryClearConfirmation.present(over: window) { [weak self] in
+            guard let self else { return }
+            self.run(self.actions.clearHistory)
+        }
     }
 
     override func applyModelState() {
@@ -176,9 +178,10 @@ final class ClipboardHistoryViewController: HostViewController {
         }
         var parts = [state, entries]
         if selection.count > 1 { parts.append(localized("\(selection.count) selected")) }
-        parts.append(localized("Double-click or Return to paste · ⌘⌫ to delete"))
-        content.footer.update(state: snapshot.state, summary: parts.joined(separator: " · "),
-                              selectionCount: selection.count, busy: busy)
+        if let days = actions.retentionDays() {
+            parts.append(days == 1 ? localized("kept 1 day") : localized("kept \(days) days"))
+        }
+        content.footer.update(state: snapshot.state, summary: parts.joined(separator: " · "), busy: busy)
         content.needsLayout = true
     }
 

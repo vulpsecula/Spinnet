@@ -9,6 +9,8 @@ final class PluginFrameBusyLineView: HostView {
     private(set) var isBusy = false
     private var reduceMotion: Bool
     private let motionPreference: () -> Bool
+    private var storedAccessibilityRole: NSAccessibility.Role?
+    private var storedAccessibilityValue: Any?
 
     init(reduceMotion: @escaping () -> Bool = { HostStyle.reduceMotion }) {
         motionPreference = reduceMotion
@@ -52,8 +54,36 @@ final class PluginFrameBusyLineView: HostView {
         updateSweep()
     }
 
+    override func setAccessibilityRole(_ role: NSAccessibility.Role?) {
+        storedAccessibilityRole = role
+        super.setAccessibilityRole(role)
+    }
+
+    override func accessibilityRole() -> NSAccessibility.Role? {
+        storedAccessibilityRole
+    }
+
+    override func setAccessibilityValue(_ value: Any?) {
+        storedAccessibilityValue = value
+        super.setAccessibilityValue(value)
+    }
+
+    override func accessibilityValue() -> Any? {
+        storedAccessibilityValue
+    }
+
+    @available(macOS, deprecated: 10.10)
+    override func accessibilityAttributeValue(_ attribute: NSAccessibility.Attribute) -> Any? {
+        switch attribute {
+        case .role: return storedAccessibilityRole?.rawValue
+        case .value: return storedAccessibilityValue
+        case .children: return []
+        default: return super.accessibilityAttributeValue(attribute)
+        }
+    }
+
     override func updateLayerColors() {
-        track.backgroundColor = HostStyle.faded(.controlAccentColor, reduceMotion ? 1 : 0.25).cgColor
+        track.backgroundColor = HostStyle.faded(.controlAccentColor, 0.18).cgColor
         sweep.backgroundColor = NSColor.controlAccentColor.cgColor
     }
 
@@ -63,7 +93,9 @@ final class PluginFrameBusyLineView: HostView {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         track.frame = bounds
-        sweep.frame = CGRect(x: -bounds.width * 0.4, y: 0, width: bounds.width * 0.4, height: bounds.height)
+        track.cornerRadius = bounds.height / 2
+        sweep.cornerRadius = bounds.height / 2
+        sweep.frame = CGRect(x: bounds.width * 0.22, y: 0, width: bounds.width * 0.38, height: bounds.height)
         CATransaction.commit()
         if changed { updateSweep() }
     }
@@ -75,9 +107,9 @@ final class PluginFrameBusyLineView: HostView {
     }
 
     private func updateSweep() {
-        sweep.isHidden = reduceMotion || !isBusy
+        sweep.isHidden = !isBusy
         sweep.removeAnimation(forKey: "sweep")
-        guard !sweep.isHidden, bounds.width > 0 else { return }
+        guard !reduceMotion, !sweep.isHidden, bounds.width > 0 else { return }
         let animation = CABasicAnimation(keyPath: "position.x")
         animation.fromValue = -bounds.width * 0.2
         animation.toValue = bounds.width * 1.2

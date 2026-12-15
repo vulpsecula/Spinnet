@@ -88,7 +88,7 @@ final class HostConfirmationViewTests: XCTestCase {
                     let content = try XCTUnwrap(native.contentView)
                     content.layoutSubtreeIfNeeded()
                     let sheet = try XCTUnwrap(views(HostConfirmationSheetView.self, in: content).first)
-                    XCTAssertEqual(sheet.frame.minY, content.safeAreaInsets.top, accuracy: 0.5)
+                    XCTAssertEqual(sheet.frame.minY, 0, accuracy: 0.5)
                     XCTAssertGreaterThan(content.fittingSize.height, 0)
                     XCTAssertEqual(native.accessibilityLabel(), confirmation.localizedTitle)
                     try assertConfirmation(confirmation, in: content, id: "\(name)/\(mode)")

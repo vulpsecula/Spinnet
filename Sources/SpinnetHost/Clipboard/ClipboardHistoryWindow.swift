@@ -149,7 +149,8 @@ final class ClipboardHistoryWindow: NSWindowController, NSWindowDelegate {
          deleteCopies: @escaping (Set<UUID>, @escaping (String?) -> Void) -> Void,
          saveText: @escaping (UUID, String, _ asNew: Bool, @escaping (String?) -> Void) -> Void = { $3(nil) },
          notify: @escaping (String) -> Void,
-         paster: ClipboardHistoryPaster = ClipboardHistoryPaster()) {
+         paster: ClipboardHistoryPaster = ClipboardHistoryPaster(),
+         retentionDays: @escaping () -> Int? = { nil }) {
         self.pluginID = pluginID
         self.pins = pins
         self.grants = grants
@@ -159,13 +160,15 @@ final class ClipboardHistoryWindow: NSWindowController, NSWindowDelegate {
         self.paster = paster
         model = ClipboardHistoryWindowModel(query: query)
         model.isPinned = pins.isPinned(pluginID)
-        let window = ClipboardHistoryPanel(contentRect: NSRect(x: 0, y: 0, width: 640, height: 620),
+        let window = ClipboardHistoryPanel(contentRect: NSRect(x: 0, y: 0, width: 640, height: 640),
                               styleMask: [.titled, .closable, .resizable, .nonactivatingPanel], backing: .buffered, defer: false)
         super.init(window: window)
         window.title = localized("Clipboard History")
         // The title bar is the Host's own, drawn by the view.
         window.titleVisibility = .hidden
         window.titlebarAppearsTransparent = true
+        window.isOpaque = false
+        window.backgroundColor = .clear
         window.styleMask.insert(.fullSizeContentView)
         for button in [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton] {
             window.standardWindowButton(button)?.isHidden = true
@@ -183,10 +186,10 @@ final class ClipboardHistoryWindow: NSWindowController, NSWindowDelegate {
             open: { [weak self] copy in self?.open(copy) },
             toggle: { [weak self] copy in self?.toggle(copy) },
             loadPreview: { [weak self] copyID in await self?.preview(of: copyID) }, deleteCopies: deleteCopies,
-            close: { [weak window] in window?.performClose(nil) }))
+            close: { [weak window] in window?.performClose(nil) }, retentionDays: retentionDays))
         window.contentViewController = controller
         window.contentMinSize = NSSize(width: 560, height: 420)
-        window.setContentSize(NSSize(width: 640, height: 620))
+        window.setContentSize(NSSize(width: 640, height: 640))
         window.center()
         window.isFloatingPanel = model.isPinned
         window.level = model.isPinned ? .floating : .normal
@@ -261,7 +264,7 @@ final class ClipboardHistoryWindow: NSWindowController, NSWindowDelegate {
             if model.isPinned, let geometry = pins.geometry(for: pluginID) {
                 window?.setFrame(PluginPanelLayout.constrain(geometry.frame, to: PluginPanelScreen.current()), display: false)
             } else {
-                window?.setContentSize(NSSize(width: 640, height: 620))
+                window?.setContentSize(NSSize(width: 640, height: 640))
                 window?.center()
             }
         }

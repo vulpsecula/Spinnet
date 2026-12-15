@@ -3,16 +3,15 @@ import AppKit
 final class ClipboardHistoryImageDetailContentView: HostView {
     private typealias Controls = ClipboardHistoryControls
     private let zoom = ClipboardHistoryZoom()
-    private let divider = ClipboardHistoryControls.divider()
-    private let verticalDivider = ClipboardHistoryControls.divider()
+    private let card = HostCard(padding: 0)
     private let source: HostLabel
-    private let percent = ClipboardHistoryControls.label("100%", style: HostTextStyle(size: 11, monospacedDigit: true),
-                                                        color: .labelColor)
+    private let percent = ClipboardHistoryControls.label("100%", style: HostTextStyle(size: 12, monospacedDigit: true),
+                                                        color: .secondaryLabelColor)
     private let content: NSView
     private var magnificationObserver: NSObjectProtocol?
     private let restore: (Bool) -> Void
-    private lazy var zoomOut = zoomButton("minus.magnifyingglass", help: localized("Zoom Out"), key: "-") { $0.zoom(by: 1 / 1.25) }
-    private lazy var zoomIn = zoomButton("plus.magnifyingglass", help: localized("Zoom In"), key: "=") { $0.zoom(by: 1.25) }
+    private lazy var zoomOut = zoomButton(.minus, help: localized("Zoom Out"), key: "-") { $0.zoom(by: 1 / 1.25) }
+    private lazy var zoomIn = zoomButton(.plus, help: localized("Zoom In"), key: "=") { $0.zoom(by: 1.25) }
     private lazy var fit = ClipboardHistoryButton(localized("Fit"), small: true, key: "9") { [weak self] in self?.zoom.fit() }
     private lazy var actual = ClipboardHistoryButton(localized("Actual Size"), small: true, key: "0") { [weak self] in self?.zoom.zoom(to: 1) }
     private lazy var copy = ClipboardHistoryButton(localized("Copy"), small: true) { [weak self] in self?.restore(false) }
@@ -21,14 +20,22 @@ final class ClipboardHistoryImageDetailContentView: HostView {
     init(image: NSImage?, source: String, restore: @escaping (Bool) -> Void) {
         self.restore = restore
         if let rep = image?.representations.first {
-            self.source = Controls.label("\(rep.pixelsWide) × \(rep.pixelsHigh) · \(source)", style: HostTextStyle(size: 11))
+            self.source = Controls.label("\(rep.pixelsWide) × \(rep.pixelsHigh) · \(source)", style: HostStyle.Settings.Font.bodySm)
         } else {
-            self.source = Controls.label(source, style: HostTextStyle(size: 11))
+            self.source = Controls.label(source, style: HostStyle.Settings.Font.bodySm)
         }
         let scroll = image.map(Self.makeScrollView)
         content = scroll ?? Controls.label(localized("This image could not be read."))
         super.init()
-        for view in [content, divider, self.source, zoomOut, percent, zoomIn, fit, actual, verticalDivider, copy, paste] {
+        addSubview(card)
+        card.contentView.addSubview(content)
+        percent.alignment = .center
+        paste.isPrimary = true
+        fit.isBordered = false
+        fit.font = HostStyle.Settings.Font.bodySmStrong.nsFont(scale: 1)
+        actual.isBordered = false
+        actual.font = HostStyle.Settings.Font.bodySmStrong.nsFont(scale: 1)
+        for view in [self.source, zoomOut, percent, zoomIn, fit, actual, copy, paste] {
             addSubview(view)
         }
         for button in [zoomOut, zoomIn, fit, actual, copy, paste] { button.isEnabled = image != nil }
@@ -57,33 +64,40 @@ final class ClipboardHistoryImageDetailContentView: HostView {
 
     override func layout() {
         super.layout()
-        let bodyHeight = max(0, bounds.height - 37)
+        let inset = HostStyle.panelContentInset
+        let bodyHeight = max(0, bounds.height - 120)
+        card.frame = NSRect(x: inset, y: 0, width: max(0, bounds.width - 2 * inset), height: bodyHeight)
         if content is NSScrollView {
-            content.frame = NSRect(x: 0, y: 0, width: bounds.width, height: bodyHeight)
+            content.frame = NSRect(origin: .zero, size: card.frame.size)
+            content.wantsLayer = true
+            content.layer?.cornerRadius = HostStyle.Settings.Radius.md
+            content.layer?.masksToBounds = true
         } else {
-            Controls.place(content, x: (bounds.width - content.intrinsicContentSize.width) / 2, centerY: bodyHeight / 2)
+            Controls.place(content, x: (card.frame.width - content.intrinsicContentSize.width) / 2, centerY: bodyHeight / 2)
         }
-        divider.frame = NSRect(x: 0, y: bodyHeight, width: bounds.width, height: 1)
-        let footerMiddle = bounds.height - 18
-        var x = Controls.placeTrailing([copy, paste], edge: bounds.width - 12, centerY: footerMiddle, spacing: 8)
-        Controls.place(verticalDivider, x: x - 1, centerY: footerMiddle, size: NSSize(width: 1, height: 16))
-        x = Controls.placeTrailing([zoomIn, fit, actual], edge: x - 9, centerY: footerMiddle, spacing: 8)
-        let percentSize = percent.intrinsicContentSize
-        let percentWidth = max(44, percentSize.width)
-        Controls.place(percent, x: x - percentWidth + (percentWidth - percentSize.width) / 2, centerY: footerMiddle)
-        x = Controls.placeTrailing([zoomOut], edge: x - percentWidth - 8, centerY: footerMiddle, spacing: 8)
-        Controls.place(source, x: 12, centerY: footerMiddle,
-                       size: NSSize(width: max(0, min(source.intrinsicContentSize.width, x - 37)), height: 14))
+        _ = Controls.placeTrailing([copy, paste], edge: bounds.width - 16, centerY: bounds.height - 30, spacing: 8)
+        let center = bodyHeight + 22
+        var x = inset + 2
+        for view in [zoomOut, percent, zoomIn, fit, actual] as [NSView] {
+            if view === fit { x += 6 }
+            let size = view === percent ? NSSize(width: 36, height: 16) : view.intrinsicContentSize
+            Controls.place(view, x: x, centerY: center, size: size)
+            x = view.frame.maxX + 8
+        }
+        let width = min(max(0, bounds.width - inset - x), source.intrinsicContentSize.width)
+        Controls.place(source, x: bounds.width - inset - width, centerY: center,
+                       size: NSSize(width: width, height: 16))
     }
 
-    private func zoomButton(_ symbol: String, help: String, key: String,
+    private func zoomButton(_ icon: PhosphorIcon, help: String, key: String,
                             action: @escaping (ClipboardHistoryZoom) -> Void) -> ClipboardHistoryButton {
-        let button = ClipboardHistoryButton(small: true, image: Controls.symbol(symbol, size: 11), help: help, key: key) {
+        let button = ClipboardHistoryButton(small: true, image: icon.image(size: 13), help: help, key: key) {
             [weak self] in
             if let self { action(self.zoom) }
         }
+        button.isCircular = true
         button.accessibleName = help
-        button.preferredSize = NSSize(width: button.intrinsicContentSize.width, height: 19)
+        button.preferredSize = NSSize(width: 24, height: 24)
         button.clipsToBounds = true
         return button
     }
@@ -97,7 +111,7 @@ final class ClipboardHistoryImageDetailContentView: HostView {
         scrollView.allowsMagnification = true
         scrollView.minMagnification = 0.05
         scrollView.maxMagnification = 16
-        scrollView.backgroundColor = .windowBackgroundColor
+        scrollView.drawsBackground = false
         // Actual Size shows one image pixel per point.
         let rep = image.representations.first
         let pixelSize = NSSize(width: rep?.pixelsWide ?? 0, height: rep?.pixelsHigh ?? 0)

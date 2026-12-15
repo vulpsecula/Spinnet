@@ -39,9 +39,11 @@ enum HomebrewTaskNativeConfirmation {
         }
         var rows: [HostConfirmationDetails.Row] = []
         var totalBytes = 0
-        func add(_ id: String, _ title: HostText, _ detail: [HostText], presentation: HostConfirmationDetails.Row.Presentation = .action) throws {
+        func add(_ id: String, _ title: HostText, _ detail: [HostText], presentation: HostConfirmationDetails.Row.Presentation = .action,
+                 packageName: String? = nil, versions: HostText? = nil) throws {
             guard !cancellation.isCancelled else { throw HomebrewNativeInspection.Failure.authorizationCancelled }
-            let row = HostConfirmationDetails.Row(id: id, title: title, detail: detail, presentation: presentation)
+            let row = HostConfirmationDetails.Row(id: id, title: title, detail: detail, presentation: presentation,
+                                                  packageName: packageName, packageVersions: versions)
             let size = id.utf8.count + row.title.utf8.count + row.detail.utf8.count
             guard rows.count < HostConfirmationDetails.maximumRows, size <= HostConfirmationDetails.maximumBytes - totalBytes else {
                 throw PluginHostServiceError.tool(.outputTooLarge)
@@ -69,7 +71,8 @@ enum HomebrewTaskNativeConfirmation {
                 description.append(.verbatim(warnings.compactMap { if case .string(let text) = $0 { return text }; return nil }.joined(separator: "\n")))
             }
             try add("package-target/" + target.kind + "/" + target.name,
-                    HostText("%@ %@", HostText(key: operation, arguments: []), .verbatim(target.name)), description)
+                    HostText("%@ %@", HostText(key: operation, arguments: []), .verbatim(target.name)), description,
+                    packageName: target.name, versions: HostText("%@ → %@", from, to))
         }
         if case .array(let paths)? = plan.package.value(atPointer: "/repair_directories") {
             for (index, path) in paths.enumerated() {

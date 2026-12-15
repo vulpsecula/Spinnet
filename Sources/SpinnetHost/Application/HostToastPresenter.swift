@@ -13,7 +13,7 @@ final class HostToastPresenter {
     typealias Schedule = (TimeInterval, @escaping () -> Void) -> Void
 
     private let panel: NSPanel
-    private let label = NSTextField(labelWithString: "")
+    private let chip = HostToastChip(text: "")
     private let displayDuration: TimeInterval
     private let schedule: Schedule
     private var shown = 0
@@ -32,33 +32,17 @@ final class HostToastPresenter {
         panel.collectionBehavior.insert(.transient)
         panel.backgroundColor = .clear
         panel.isOpaque = false
-        panel.hasShadow = true
+        panel.hasShadow = false
         panel.setAccessibilityLabel(localized("Spinnet toast"))
 
-        let background = NSVisualEffectView()
-        background.material = .hudWindow
-        background.state = .active
-        background.wantsLayer = true
-        background.layer?.cornerRadius = 10
-        label.font = NSFont.systemFont(ofSize: 13, weight: .medium)
-        label.alignment = .center
-        label.maximumNumberOfLines = 2
-        label.lineBreakMode = .byTruncatingTail
-        label.preferredMaxLayoutWidth = 360
-        label.translatesAutoresizingMaskIntoConstraints = false
-        background.addSubview(label)
-        NSLayoutConstraint.activate([
-            label.leadingAnchor.constraint(equalTo: background.leadingAnchor, constant: 14),
-            label.trailingAnchor.constraint(equalTo: background.trailingAnchor, constant: -14),
-            label.centerYAnchor.constraint(equalTo: background.centerYAnchor)
-        ])
-        panel.contentView = background
+        panel.contentView = chip
     }
 
     func show(_ message: String, near pointer: NSPoint) {
-        label.stringValue = message
-        let fitted = label.fittingSize
-        let size = NSSize(width: min(max(fitted.width + 28, 120), 388), height: max(fitted.height + 16, 36))
+        chip.text = message
+        chip.symbolName = HostToastChip.symbol(for: message)
+        let fitted = chip.intrinsicContentSize
+        let size = NSSize(width: min(fitted.width, 388), height: fitted.height)
         let screen = NSScreen.screens.first { NSMouseInRect(pointer, $0.frame, false) } ?? NSScreen.main
         let visible = screen?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
         panel.setFrame(Self.frame(of: size, near: pointer, within: visible), display: true)
@@ -89,6 +73,6 @@ final class HostToastPresenter {
     }
 
     var presentationSnapshot: (message: String, isVisible: Bool, frame: NSRect) {
-        (label.stringValue, panel.isVisible, panel.frame)
+        (chip.text, panel.isVisible, panel.frame)
     }
 }
