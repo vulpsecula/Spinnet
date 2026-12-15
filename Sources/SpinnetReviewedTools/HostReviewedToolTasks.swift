@@ -161,10 +161,11 @@ public final class HostReviewedToolTasks {
             disclosure.append(HostText("Homebrew runs with your account and manages its own installers and scripts. Cask changes first try system Touch ID when available and configured for sudo. If sudo still needs your login password, Spinnet will ask for it in a separate password window. It is passed to sudo and is never shared with the Plugin or saved by Spinnet."))
             if ["upgrade", "upgradeAll", "upgradeSelected", "uninstall", "changeLanguage"].contains(input.operation), reviewedPackages.contains(where: { $0.value(atPointer: "/quits_app") == .bool(true) }) { disclosure.append(HostText("Homebrew may quit the affected App first.")) }
             disclosure.append(HostText("Dependencies and dependents may also change. Stopping does not undo changes. This Task prevents idle system sleep until it ends."))
+            let removesData = ["uninstall", "autoremove", "cleanup"].contains(input.operation)
             var plan = HomebrewTaskPlan(id: id, owner: owner, pluginName: String(pluginName.prefix(256)), input: input,
                 resolvedInput: resolved, package: package, executable: executable,
                 confirmation: .init(title: HostText("Confirm Homebrew: %@", HostText(key: input.displayOperation, arguments: [])), message: disclosure,
-                                    confirmTitle: HostText("Continue"), isDestructive: true), generation: generation)
+                                    confirmTitle: HostText("Continue"), isDestructive: true, usesRefusedFill: removesData), generation: generation)
             plan.scope = scope
             plan.steps = try steps(resolved, package: package)
             if (!plan.steps.isEmpty || input.operation == "upgradeSelected"), input.operation != "doctorFix" {
@@ -173,11 +174,19 @@ public final class HostReviewedToolTasks {
                 plan = HomebrewTaskPlan(id: plan.id, owner: plan.owner, pluginName: plan.pluginName, input: plan.input,
                     resolvedInput: plan.resolvedInput, package: plan.package, executable: plan.executable,
                     confirmation: .init(title: plan.confirmation.titleText, message: [HostText("Chosen packages: %@.", concrete)] + plan.confirmation.messageText,
-                        confirmTitle: plan.confirmation.confirmTitleText, isDestructive: true), scope: plan.scope, steps: plan.steps, generation: plan.generation)
+                        confirmTitle: plan.confirmation.confirmTitleText, isDestructive: true, usesRefusedFill: removesData), scope: plan.scope, steps: plan.steps, generation: plan.generation)
             }
             if (!plan.steps.isEmpty || ["upgradeSelected", "autoremove"].contains(input.operation)), plan.confirmation.details == nil {
                 let details = try HomebrewTaskNativeConfirmation.details(plan, cancellation: cancellation)
-                plan.confirmation = plan.confirmation.with(details: details)
+                if ["upgrade", "upgradeAll", "upgradeSelected"].contains(input.operation) {
+                    let targets = details.actionRows.compactMap(\.packageName)
+                    let title = targets.count == 1 ? HostText("Upgrade %@?", .verbatim(targets[0]))
+                        : HostText("Upgrade %@ packages?", .verbatim(String(targets.count)))
+                    plan.confirmation = HostConfirmation(title: title, message: plan.confirmation.messageText,
+                        confirmTitle: HostText("Upgrade"), isDestructive: true, details: details, usesRefusedFill: false)
+                } else {
+                    plan.confirmation = plan.confirmation.with(details: details)
+                }
             }
             lock.lock(); defer { lock.unlock() }
             guard pending?.id == id, generations[owner, default: 0] == generation, !exiting else { throw PluginHostServiceError.unavailable("The admitted Task owner changed") }
@@ -410,7 +419,17 @@ public final class HostReviewedToolTasks {
             detail["output_truncated"] = .bool(record.outputTruncated ?? false)
         }
         if !held, let result = record.result { detail["result"] = result }
-        activities.updateTask(record.id, status: held ? "\(state.capitalized): \(record.stage)" + (preventsSleep ? " — prevents idle system sleep" : " — idle sleep prevention unavailable") : "Ended: \(Self.text(record.result ?? .null, "outcome"))", detail: .object(detail), detached: record.detached, endedAt: record.ended)
+        let targets: Int? = if let input, ["upgrade", "upgradeAll", "upgradeSelected"].contains(input.operation),
+            case .array(let packages)? = record.package.value(atPointer: "/packages") {
+            packages.count
+        } else {
+            nil
+        }
+        let status = held
+            ? "\(state.capitalized): \(record.stage)" + (preventsSleep ? " — prevents idle system sleep" : " — idle sleep prevention unavailable")
+            : "Ended: \(Self.text(record.result ?? .null, "outcome"))"
+        activities.updateTask(record.id, status: status, detail: .object(detail), detached: record.detached,
+                              endedAt: record.ended, startedAt: record.started, packageCount: targets)
     }
     private func recover() {
         var info = stat()

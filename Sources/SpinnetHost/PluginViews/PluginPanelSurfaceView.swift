@@ -3,7 +3,7 @@ import AppKit
 /// The panel can resize freely because its content reports its own size
 /// explicitly. No intrinsic sizing constraints reach the window.
 final class PluginPanelSurfaceView: HostView {
-    private let glass = HostGlassContainer(glass: .panel, cornerRadius: 0)
+    private let glass = HostGlassContainer(glass: .panel)
     private let content: NSView
 
     init(content: NSView) {

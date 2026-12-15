@@ -32,7 +32,7 @@ enum PluginCommandOutputView {
         let selection = view.selectedRange(), origin = scroll.contentView.bounds.origin
         let followsTail = selection.length == 0 && (view.string.isEmpty || scroll.documentVisibleRect.maxY >= view.bounds.maxY - 8)
         if view.string != text {
-            view.textStorage?.setAttributedString(NSAttributedString(string: text, attributes: [.font: outputFont, .foregroundColor: NSColor.textColor]))
+            view.textStorage?.setAttributedString(NSAttributedString(string: text, attributes: [.font: view.font ?? outputFont, .foregroundColor: view.textColor ?? NSColor.textColor]))
         }
         if let container = view.textContainer { view.layoutManager?.ensureLayout(for: container) }
         if let container = view.textContainer, let layout = view.layoutManager {

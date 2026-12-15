@@ -18,6 +18,10 @@ class HostView: NSView, HostEnvironmentReading {
 
     required init?(coder: NSCoder) { fatalError("Not supported") }
 
+    deinit {
+        NSWorkspace.shared.notificationCenter.removeObserver(self)
+    }
+
     /// Redraws from `model`: each change marks this view out of date (the
     /// model is never read while it is changing, in willSet), and
     /// applyModelState() then runs once for the whole batch.

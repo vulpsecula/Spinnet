@@ -8,11 +8,10 @@ final class ClipboardHistoryTextDetailContentView: HostView, NSTextViewDelegate 
     private let restore: (String, Bool) -> Void
     private let save: (String, Bool, @escaping (String?) -> Void) -> Void
     private let scroll = NSTextView.scrollableTextView()
-    private let divider = ClipboardHistoryControls.divider()
     private let notice = ClipboardHistoryControls.label(
         localized("Saving keeps only the plain text."), style: ClipboardHistoryControls.callout, lines: nil)
     private let warning = ClipboardHistoryStatusLabel(symbol: "exclamationmark.triangle", color: .systemRed)
-    private let editorBackground = HostView()
+    private let editorBackground = HostCard(padding: 0)
     private let count = ClipboardHistoryControls.label(style: HostTextStyle(size: 12, monospacedDigit: true))
     private let spinner = ClipboardHistoryControls.smallProgress()
     private var saving = false
@@ -41,12 +40,14 @@ final class ClipboardHistoryTextDetailContentView: HostView, NSTextViewDelegate 
         editor.isRichText = false
         editor.importsGraphics = false
         editor.allowsUndo = true
-        editor.font = .systemFont(ofSize: 13)
-        editor.textContainerInset = .zero
+        editor.font = .systemFont(ofSize: HostStyle.Settings.Font.cta.size)
+        editor.textContainerInset = NSSize(width: 11, height: 12)
         editor.string = original
         editor.delegate = self
         addSubview(editorBackground)
-        for view in [scroll, divider, notice, warning, count, spinner] + buttons { addSubview(view) }
+        editorBackground.contentView.addSubview(scroll)
+        for view in [notice, warning, count, spinner] + buttons { addSubview(view) }
+        buttons.last?.isPrimary = true
         updateFooter()
     }
 
@@ -54,30 +55,24 @@ final class ClipboardHistoryTextDetailContentView: HostView, NSTextViewDelegate 
 
     override var intrinsicContentSize: NSSize { NSSize(width: NSView.noIntrinsicMetric, height: 280 - HostStyle.titleBarHeight) }
 
-    override func updateLayerColors() {
-        editorBackground.layer?.backgroundColor = NSColor.textBackgroundColor.cgColor
-    }
-
     override func layout() {
         super.layout()
-        let y = bounds.height - 18
-        let right = Controls.placeTrailing(buttons, edge: bounds.width - 12, centerY: y, spacing: 8)
+        let inset = HostStyle.panelContentInset
+        let footer = bounds.height - 30
+        _ = Controls.placeTrailing(buttons, edge: bounds.width - inset, centerY: footer, spacing: 8)
+        let editorHeight = max(0, bounds.height - 126)
+        editorBackground.frame = NSRect(x: inset, y: 0, width: max(0, bounds.width - 2 * inset), height: editorHeight)
+        scroll.frame = NSRect(origin: .zero, size: editorBackground.frame.size)
+        let lineY = editorHeight + 18
+        let available = max(0, bounds.width - 2 * inset - 12)
         let countSize = count.intrinsicContentSize
-        let countWidth = max(0, min(countSize.width, right - 12 - (saving ? 24 : 0)))
-        Controls.place(count, x: 12, centerY: y, size: NSSize(width: countWidth, height: countSize.height))
-        Controls.place(spinner, x: 12 + countWidth + 8, centerY: y, size: NSSize(width: 16, height: 16))
-        var footerTop = bounds.height - 36
-        if !notice.isHidden || !warning.isHidden {
-            let note: NSView = warning.isHidden ? notice : warning
-            let noteX: CGFloat = warning.isHidden ? 12 : 13
-            let width = max(0, min(note.intrinsicContentSize.width, bounds.width - noteX - 12))
-            let height = warning.isHidden ? notice.size(forWidth: width).height : warning.height(at: width)
-            footerTop -= 6 + height
-            Controls.place(note, x: noteX, centerY: footerTop + 8 + height / 2, size: NSSize(width: width, height: height))
-        }
-        divider.frame = NSRect(x: 0, y: footerTop - 1, width: bounds.width, height: 1)
-        editorBackground.frame = NSRect(x: 0, y: 0, width: bounds.width, height: footerTop - 1)
-        scroll.frame = NSRect(x: 8, y: 8, width: max(0, bounds.width - 16), height: max(0, footerTop - 17))
+        let countWidth = min(countSize.width, available * 0.52)
+        let countX = bounds.width - inset - 6 - countWidth
+        Controls.place(count, x: countX, centerY: lineY, size: NSSize(width: countWidth, height: countSize.height))
+        Controls.place(spinner, x: countX - 24, centerY: lineY, size: NSSize(width: 16, height: 16))
+        let note = warning.isHidden ? notice : warning
+        let noteWidth = max(0, min(note.intrinsicContentSize.width, countX - inset - (saving ? 36 : 16)))
+        Controls.place(note, x: inset + 6, centerY: lineY, size: NSSize(width: noteWidth, height: note.intrinsicContentSize.height))
     }
 
     func textDidChange(_ notification: Notification) { updateFooter() }

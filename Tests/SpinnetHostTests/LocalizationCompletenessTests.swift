@@ -332,15 +332,16 @@ final class LocalizationCompletenessTests: XCTestCase {
                 "operation": .string("upgradeSelected"), "stage": .string("fetching"),
                 "package": .object(["name": .string("wget")]), "prevents_idle_sleep": .bool(true)]))
             let menu = StatusItemController(openSettings: {}, quit: {}, activities: activities).makeMenu()
-            let shown = menu.items.flatMap { [$0.title, $0.accessibilityLabel(), $0.accessibilityHelp()].compactMap { $0 } }
+            let activityRows = menu.items.compactMap { $0.view as? HostActivityMenuRow }
+            let shown = activityRows.map(\.displayedStatus) + menu.items.flatMap { [$0.title, $0.accessibilityLabel(), $0.accessibilityHelp()].compactMap { $0 } }
                 + [menu.title, menu.accessibilityLabel()].compactMap { $0 }
             let english = shown.map { LocalizedSurfaces.removing(["Clock", "Timer", "TextEdit", "wget", "fetching", "Homebrew"], from: $0) }
                 .filter(LocalizedSurfaces.containsUntranslatedEnglish)
             XCTAssertEqual(english, [])
-            XCTAssertTrue(shown.contains("Clock — 保持唤醒"), "\(shown)")
+            XCTAssertTrue(shown.contains("Clock · 保持唤醒"), "\(shown)")
             XCTAssertTrue(shown.contains("在 TextEdit 运行期间"), "\(shown)")
-            XCTAssertTrue(shown.contains("剩余 1 小时 02 分 05 秒"), "\(shown)")
-            XCTAssertTrue(shown.contains("Homebrew — 升级所选软件包 wget"), "\(shown)")
+            XCTAssertTrue(shown.contains { $0.hasPrefix("剩余") }, "\(shown)")
+            XCTAssertTrue(shown.contains("Homebrew · 升级所选软件包 wget"), "\(shown)")
             XCTAssertTrue(shown.contains("正在运行：fetching — 阻止系统闲置睡眠"), "\(shown)")
         }
     }

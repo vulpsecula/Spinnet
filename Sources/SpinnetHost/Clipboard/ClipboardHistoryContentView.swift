@@ -9,6 +9,7 @@ final class ClipboardHistoryContentView: HostView {
         case list
     }
 
+    private let glass = HostGlassView(glass: .panel, cornerRadius: HostStyle.Radius.panel, veil: HostStyle.hostWindowLightVeil)
     let titleBar = ClipboardHistoryControls.titleBar(localized("Clipboard History"), close: {})
     let header = ClipboardHistoryHeaderView()
     let list = ClipboardHistoryListView()
@@ -31,6 +32,7 @@ final class ClipboardHistoryContentView: HostView {
 
     override init() {
         super.init()
+        addSubview(glass)
         message.alignment = .center
         for view in [titleBar, header, headerDivider, managementError, banner, privacy,
                      bannerDivider, footerDivider, footer, loading, message, manageAccess] {
@@ -77,11 +79,12 @@ final class ClipboardHistoryContentView: HostView {
 
     override func layout() {
         super.layout()
+        glass.frame = bounds
         let width = bounds.width
         let titleHeight = titleBar.intrinsicContentSize.height
         titleBar.frame = NSRect(x: 0, y: 0, width: width, height: titleHeight)
         header.frame = NSRect(x: 0, y: titleHeight, width: width, height: header.intrinsicContentSize.height)
-        headerDivider.frame = NSRect(x: 0, y: header.frame.maxY, width: width, height: 1)
+        headerDivider.frame = NSRect(x: 0, y: header.frame.maxY, width: width, height: 0)
         var y = headerDivider.frame.maxY
         if !managementError.isHidden {
             let width = max(0, min(managementError.intrinsicContentSize.width, width - 33))
@@ -120,7 +123,7 @@ final class ClipboardHistoryContentView: HostView {
         if list.superview != nil {
             let height = footer.intrinsicContentSize.height
             footer.frame = NSRect(x: 0, y: bounds.height - height, width: width, height: height)
-            footerDivider.frame = NSRect(x: 0, y: footer.frame.minY - 1, width: width, height: 1)
+            footerDivider.frame = NSRect(x: 0, y: footer.frame.minY, width: width, height: 0)
             list.frame = NSRect(x: 0, y: y, width: width, height: max(0, footerDivider.frame.minY - y))
         }
     }
@@ -146,7 +149,7 @@ final class ClipboardHistoryStatusLabel: HostView {
     }
 
     init(symbol: String, color: NSColor = .secondaryLabelColor) {
-        label = ClipboardHistoryControls.label(style: ClipboardHistoryControls.callout, color: color, lines: nil)
+        label = ClipboardHistoryControls.label(style: ClipboardHistoryControls.callout, color: .secondaryLabelColor, lines: nil)
         textOffset = switch symbol {
         case "pause.circle": 21
         case "exclamationmark.triangle": 21.5

@@ -1066,7 +1066,8 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
         }, saveText: { [weak self] copyID, text, asNew, completion in
             guard let self else { completion(localized("Host closed")); return }
             self.settings.saveClipboardHistoryText(text, editing: copyID, asNew: asNew, completion: completion)
-        }, notify: { [weak self] message in self?.feedback.showMessage(message) })
+        }, notify: { [weak self] message in self?.feedback.showMessage(message) },
+            retentionDays: { [weak self] in self?.clipboardStore.settings.retentionDays })
         clipboardWindow?.present()
     }
 

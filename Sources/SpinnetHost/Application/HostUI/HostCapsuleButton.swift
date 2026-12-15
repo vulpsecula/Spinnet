@@ -1,14 +1,9 @@
 import AppKit
 import QuartzCore
 
-/// A capsule with 14 points of horizontal title padding. Quiet uses
-/// medium label text on the label colour at 0.08, accent and destructive
-/// use semibold white text. A press settles to 0.8 opacity and 0.97 scale
-/// about the centre (unit scale under Reduce Motion); disabled, it is drawn
-/// at 0.45 opacity. As SwiftUI's opacity does, both fade the capsule and the
-/// title each on its own, so the fill shows through a faded title.
-final class HostCapsuleButton: NSButton, HostEnvironmentReading {
-    enum Role { case quiet, accent, destructive }
+/// A Host button with a neutral fill, or a filled primary action.
+class HostCapsuleButton: NSButton, HostEnvironmentReading {
+    enum Role { case quiet, accent, destructive, destructiveText }
     /// Return or Esc presses the button while its window is key.
     enum Shortcut { case defaultAction, cancelAction }
 
@@ -25,6 +20,9 @@ final class HostCapsuleButton: NSButton, HostEnvironmentReading {
         }
     }
     var actionHandler: () -> Void
+    var textStyle = HostStyle.Settings.Font.bodyStrong { didSet { updateTitle() } }
+    var accessibleName: String?
+    override func accessibilityLabel() -> String? { accessibleName ?? super.accessibilityLabel() }
 
     private let height: CGFloat
     private let surface = HostView()
@@ -40,7 +38,7 @@ final class HostCapsuleButton: NSButton, HostEnvironmentReading {
         cell = CapsuleCell(textCell: title)
         self.title = title
         isBordered = false
-        focusRingType = .exterior
+        focusRingType = .none
         setAccessibilityElement(true)
         setAccessibilityRole(.button)
         setAccessibilityChildren([])
@@ -49,7 +47,7 @@ final class HostCapsuleButton: NSButton, HostEnvironmentReading {
         self.action = #selector(performHostAction)
         keyEquivalentModifierMask = []
         wantsLayer = true
-        surface.layer?.cornerRadius = height / 2
+        surface.layer?.cornerRadius = HostStyle.Settings.Radius.sm
         // SwiftUI's opacity fades each layer on its own (no compositingGroup).
         surface.layer?.allowsGroupOpacity = false
         titleLabel.accessibilityKind = .hidden
@@ -66,7 +64,7 @@ final class HostCapsuleButton: NSButton, HostEnvironmentReading {
     override var title: String { didSet { updateTitle() } }
 
     override var intrinsicContentSize: NSSize {
-        NSSize(width: titleLabel.intrinsicContentSize.width + 28, height: height)
+        NSSize(width: titleLabel.intrinsicContentSize.width + 2 * HostStyle.Settings.Space.s3, height: height)
     }
 
     override var isEnabled: Bool { didSet { refreshColors(); updatePress(animated: false) } }
@@ -75,7 +73,7 @@ final class HostCapsuleButton: NSButton, HostEnvironmentReading {
         super.layout()
         surface.frame = bounds
         let size = titleLabel.intrinsicContentSize
-        let width = min(size.width, max(0, bounds.width - 28))
+        let width = min(size.width, max(0, bounds.width - 2 * HostStyle.Settings.Space.s3))
         titleLabel.frame = NSRect(x: pixelRounded((bounds.width - width) / 2), y: (bounds.height - size.height) / 2,
                                  width: width, height: size.height)
     }
@@ -132,13 +130,13 @@ final class HostCapsuleButton: NSButton, HostEnvironmentReading {
     }
 
     private var capsulePath: NSBezierPath {
-        let radius = min(bounds.width, bounds.height) / 2
+        let radius = min(HostStyle.Settings.Radius.sm, min(bounds.width, bounds.height) / 2)
         return NSBezierPath(roundedRect: bounds, xRadius: radius, yRadius: radius)
     }
 
     private func updateTitle() {
         titleLabel.text = title
-        titleLabel.style = HostTextStyle(size: 13, weight: role == .quiet ? .medium : .semibold)
+        titleLabel.style = textStyle
         invalidateIntrinsicContentSize()
         needsLayout = true
     }
@@ -151,13 +149,18 @@ final class HostCapsuleButton: NSButton, HostEnvironmentReading {
         // Disabled fades the colours rather than a layer: an offscreen
         // drawing (cacheDisplay) composites a faded layer as a group.
         let opacity = isEnabled ? 1 : 0.45
-        titleLabel.textColor = HostStyle.faded(role == .quiet ? .labelColor : .white, opacity)
+        let textColor: NSColor = switch role {
+        case .quiet: .labelColor
+        case .accent, .destructive: .white
+        case .destructiveText: HostStyle.Chrome.refusedText
+        }
+        titleLabel.textColor = HostStyle.faded(textColor, opacity)
         effectiveAppearance.performAsCurrentDrawingAppearance {
             let fill: NSColor
             switch role {
-            case .quiet: fill = HostStyle.quietFill(0.08)
+            case .quiet, .destructiveText: fill = HostStyle.Settings.fill
             case .accent: fill = .controlAccentColor
-            case .destructive: fill = .systemRed
+            case .destructive: fill = HostStyle.Chrome.refused
             }
             surface.layer?.backgroundColor = HostStyle.faded(fill, opacity).cgColor
         }

@@ -713,7 +713,8 @@ final class PluginPageModel: ObservableObject {
     // MARK: - Insertion target
 
     var showsInsertionTargets: Bool { session.showsInsertionTargets && environment.insertionTargets != nil }
-    var insertionTargetName: String? { environment.insertionTargets?.current?.name }
+    var insertionTargetApp: InsertionTargetApp? { environment.insertionTargets?.current }
+    var insertionTargetName: String? { insertionTargetApp?.name }
 
     /// The Host's line at the foot of a page that can insert.
     var insertionTargetLine: String? {

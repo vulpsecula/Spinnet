@@ -13,8 +13,13 @@ public struct HostConfirmationDetails: Equatable {
         public let title: String
         public let detail: String
         public let presentation: Presentation
-        public init(id: String, title: HostText, detail: [HostText], presentation: Presentation = .action) {
+        public let packageName: String?
+        public let packageVersions: HostText?
+        public init(id: String, title: HostText, detail: [HostText], presentation: Presentation = .action,
+                    packageName: String? = nil, packageVersions: HostText? = nil) {
             self.id = id; titleText = title; detailText = detail; self.presentation = presentation
+            self.packageName = packageName
+            self.packageVersions = packageVersions
             self.title = title.english; self.detail = detail.map(\.english).joined(separator: "\n")
         }
         /// A row shown in the same words in every language.
@@ -50,7 +55,12 @@ public struct HostConfirmationDetails: Equatable {
             guard !row.id.isEmpty, row.id.utf8.count <= 4096, row.title.utf8.count <= 512,
                   row.detail.utf8.count <= 512 * 1024, valid(row.id), valid(row.title), valid(row.detail),
                   seen.insert(row.id).inserted else { throw PluginHostServiceError.tool(.planChanged) }
+            let packageName = row.packageName ?? ""
+            let packageVersions = row.packageVersions?.english ?? ""
+            guard packageName.utf8.count <= 512, packageVersions.utf8.count <= 4096,
+                  valid(packageName), valid(packageVersions) else { throw PluginHostServiceError.tool(.planChanged) }
             let size = row.id.utf8.count + row.title.utf8.count + row.detail.utf8.count
+                + packageName.utf8.count + packageVersions.utf8.count
             guard size <= Self.maximumBytes - bytes else { throw PluginHostServiceError.tool(.outputTooLarge) }
             bytes += size
         }

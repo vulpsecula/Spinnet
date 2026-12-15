@@ -67,10 +67,18 @@ final class ClipboardHistoryAppKitBehaviorTests: XCTestCase {
             .first { $0.pullsDown })
         let menu = try XCTUnwrap(popup.menu)
         XCTAssertEqual(menu.items.dropFirst().map(menuTitle), [
-            "Clear History…", "Ignored Applications…", "—", "Plugin Settings…", "Privacy Settings…"
+            "Clear History…", "Ignored Applications…", "—", "Plugin Settings…", "Privacy Settings…", "—", "App", "Refresh"
         ])
         let clear = menu.items[1]
         send(clear)
+        let sheet = try XCTUnwrap(harness.window.window.attachedSheet ?? NSApp.windows.first {
+            $0.isVisible && $0.accessibilityLabel() == "Delete all retained clipboard entries?"
+        })
+        defer { sheet.orderOut(nil) }
+        XCTAssertTrue(harness.calls.more.isEmpty, "Clear History waits for Host Confirmation")
+        let confirm = try XCTUnwrap(Fixture.descendants(of: XCTUnwrap(sheet.contentView)).compactMap { $0 as? NSButton }
+            .first { $0.title == "Clear History" })
+        confirm.performClick(nil)
         XCTAssertFalse(clear.isEnabled)
         for index in [2, 4, 5] { send(menu.items[index]) }
         XCTAssertEqual(harness.calls.more, ["clear", "ignored", "plugin", "privacy"])

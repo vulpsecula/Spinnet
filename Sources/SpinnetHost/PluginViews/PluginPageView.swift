@@ -64,8 +64,7 @@ final class PluginPageView: PageLayoutView {
             error.update(message: message, guidance: model.repairRoute?.guidance,
                          repairTitle: model.repairRoute?.title, repair: { [weak model] in model?.repair() })
         }
-        target.isHidden = model.insertionTargetLine == nil
-        target.text = model.insertionTargetLine ?? ""
+        target.update(text: model.insertionTargetLine, app: model.insertionTargetApp)
         toast.update(model.toast, animated: updated && window != nil)
         if updated {
             if let text = model.toast, text != lastToast { announce(text) }
@@ -144,12 +143,12 @@ final class PluginPageView: PageLayoutView {
     }
 
     private func arrange(width: CGFloat, height: CGFloat?, placing: Bool) -> (natural: CGFloat, minimum: CGFloat) {
-        let bodyWidth = max(1, width - 28)
+        let bodyWidth = max(1, width - 2 * HostStyle.panelContentInset)
         let titleSize = header.size(forWidth: width)
         let targetSize = target.isHidden ? .zero : target.size(forWidth: width)
         var parts: [BodyPart] = []
         if !progress.isHidden { parts.append(.init(view: progress, size: progress.size(forWidth: bodyWidth))) }
-        if !error.isHidden { parts.append(.init(view: error, size: error.size(forWidth: bodyWidth))) }
+        if !error.isHidden { parts.append(.init(view: error, size: error.size(forWidth: bodyWidth - 4))) }
         if collection != nil {
             parts += leading.views.map { .init(view: $0, size: $0.size(forWidth: bodyWidth)) }
         }
@@ -174,7 +173,7 @@ final class PluginPageView: PageLayoutView {
         }
 
         let after = trailing.views.map { BodyPart(view: $0, size: $0.size(forWidth: bodyWidth)) }
-        let outerHeight = titleSize.height + targetSize.height + 20 + CGFloat(parts.count + after.count) * 12
+        let outerHeight = titleSize.height + targetSize.height + HostStyle.panelContentInset + CGFloat(parts.count + after.count) * 12
             + (parts + after).map { $0.size.height }.reduce(0, +)
         let regionHeight = height.map { max(minimumScrollingHeight, $0 - outerHeight) } ?? scrollingHeight
         let regionWidth = collection != nil && height == nil ? PageCollectionMetrics.contentWidth : bodyWidth
@@ -183,9 +182,10 @@ final class PluginPageView: PageLayoutView {
         let total = outerHeight + regionHeight
         if placing {
             place(header, y: 0, size: titleSize)
-            var y = titleSize.height + 6
+            var y = titleSize.height
             for part in parts {
-                place(part.view, x: 14, y: y, size: part.size)
+                let x = part.view === error ? HostStyle.Settings.Space.s4 : HostStyle.panelContentInset
+                place(part.view, x: x, y: y, size: part.size)
                 y += part.size.height + 12
             }
             collection?.frame = collectionContainer.bounds

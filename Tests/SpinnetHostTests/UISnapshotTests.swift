@@ -648,22 +648,138 @@ final class UISnapshotTests: XCTestCase {
     // MARK: - Host Confirmation
 
     func testHostConfirmation() throws {
-        let details = try HostConfirmationDetails(title: "Packages and Changes", summary: "3 packages",
-            rows: [.init(id: "formula/node", title: "Upgrade node", detail: "22.1.0 → 22.3.0"),
-                   .init(id: "formula/ripgrep", title: "Upgrade ripgrep", detail: "14.0 → 14.1"),
-                   .init(id: "formula/wget", title: "Upgrade wget", detail: "1.24.4 → 1.24.5")])
-        let confirmation = HostConfirmation(title: "Upgrade 3 packages?",
-                                            message: "Homebrew runs as you. If macOS needs your password, it asks for it directly; Spinnet never sees it.",
-                                            confirmTitle: "Upgrade", isDestructive: false, details: details)
-        try eachAppearance { appearance in
-            let host = HostConfirmationOverlayView(confirmation: confirmation, requester: nil, respond: { _ in })
-            host.frame = NSRect(x: 0, y: 0, width: 640, height: 520)
-            let window = NSWindow(contentRect: host.frame, styleMask: [.borderless], backing: .buffered, defer: false)
-            window.isReleasedWhenClosed = false
-            window.contentView = host
-            defer { window.close() }
-            try write(host, "host-confirmation-\(appearance)")
+        let packageRows = [
+            ("node", "22.1.0 → 22.3.0"), ("ripgrep", "14.0 → 14.1"), ("wget", "1.24.4 → 1.24.5")
+        ].map { name, versions in
+            HostConfirmationDetails.Row(id: name, title: .verbatim(name), detail: [],
+                                         packageName: name, packageVersions: .verbatim(versions))
         }
+        let details = try HostConfirmationDetails(title: "Packages and Changes", summary: "", rows: packageRows)
+        let notes = RunningAppIdentity(processIdentifier: -1, bundleIdentifier: "com.apple.Notes", launchDate: nil, name: "Notes")
+        let cases: [(String, HostConfirmation, HostConfirmationRequester?, String?)] = [
+            ("quit", .exit(.quit, of: "Notes", requestedBy: "Current App", target: notes),
+             .init(name: "Current App", icon: .init(symbolName: "macwindow")), nil),
+            ("upgrade", .init(title: "Upgrade 3 packages?",
+                              message: "Homebrew runs as you. If macOS needs your password, it asks for it directly; Spinnet never sees it.",
+                              confirmTitle: "Upgrade", isDestructive: false, details: details),
+             .init(name: "Homebrew", icon: .init(symbolName: "shippingbox")), nil),
+            ("clear", .init(title: "Delete all retained clipboard entries?",
+                            message: "This cannot be undone. Collection and Plugin grants do not change.",
+                            confirmTitle: "Clear History", isDestructive: true), nil, "Clipboard History")
+        ]
+        try eachAppearance { appearance in
+            for (name, confirmation, requester, hostName) in cases {
+                let sheet = HostConfirmationSheetView(confirmation: confirmation, requester: requester,
+                    width: confirmation.details == nil ? 372 : 620, maximumHeight: 640,
+                    embedded: false, hostName: hostName, respond: { _ in })
+                let content = HostConfirmationPanelContentView(sheet: sheet)
+                try writeOffscreen(content, size: content.fittingSize, name: "host-confirmation-\(name)-\(appearance)")
+            }
+        }
+    }
+
+    func testHostToast() throws {
+        try eachAppearance { appearance in
+            let presenter = HostToastPresenter(schedule: { _, _ in })
+            for (name, text) in [("copied", "Copied"), ("no-target", "No target was shown")] {
+                presenter.show(text, near: NSPoint(x: 600, y: 600))
+                let panel = try XCTUnwrap(NSApp.windows.first { $0.isVisible && $0.accessibilityLabel() == "Spinnet toast" })
+                try write(try XCTUnwrap(panel.contentView), "host-toast-\(name)-\(appearance)")
+            }
+            presenter.dismiss()
+        }
+    }
+
+    func testPluginViewFrameStates() throws {
+        try eachAppearance { appearance in
+            for state in ["default", "pinned", "error"] {
+                let content = HostView()
+                let panel = PluginPanelSurfaceView(content: content)
+                let header = PluginFrameTitleBarView()
+                let isPinned = state == "pinned"
+                let isError = state == "error"
+                let title = isError ? "Translator" : isPinned ? "Emoji" : "Greeter"
+                let subtitle = isError ? "Selection to German" : isPinned ? "Search by name" : "Say hello"
+                header.update(title: title, subtitle: subtitle, isPinned: isPinned, togglePin: {}, close: {},
+                              isBusy: isPinned, operationBusy: nil)
+                content.addSubview(header)
+                header.frame.size = header.size(forWidth: 440)
+                let picture = HostCard(padding: 0)
+                let height: CGFloat = isError ? 96 : 180
+                var top = header.frame.maxY
+                if isError {
+                    let error = PluginFrameErrorBannerView()
+                    error.update(message: "Spinnet needs your permission to write to the clipboard.",
+                                 guidance: nil, repairTitle: "Open Plugin Settings", repair: {})
+                    error.frame = NSRect(origin: NSPoint(x: 16, y: top), size: error.size(forWidth: 408))
+                    content.addSubview(error)
+                    top = error.frame.maxY + 10
+                }
+                picture.frame = NSRect(x: 14, y: top, width: 412, height: height)
+                content.addSubview(picture)
+                let total = picture.frame.maxY + (isError ? 36 : 14)
+                if isError {
+                    let line = PluginFrameTargetLineView()
+                    let app = InsertionTargetApp(processIdentifier: -1, bundleIdentifier: "com.apple.Notes", launchDate: nil, name: "Notes")
+                    line.update(text: "Inserts into Notes", app: app)
+                    line.frame = NSRect(origin: NSPoint(x: 0, y: picture.frame.maxY), size: line.size(forWidth: 440))
+                    content.addSubview(line)
+                }
+                if isPinned {
+                    let toast = PluginFrameToastView()
+                    toast.update("Copied", animated: false)
+                    let size = toast.size(forWidth: 440)
+                    toast.frame = NSRect(origin: NSPoint(x: (440 - size.width) / 2, y: total - size.height), size: size)
+                    content.addSubview(toast)
+                }
+                try writeOffscreen(panel, size: NSSize(width: 440, height: total), name: "plugin-view-frame-\(state)-\(appearance)")
+            }
+        }
+    }
+
+    func testHostActivityMenu() throws {
+        let activities = HostActivities()
+        _ = try activities.register(owner: PluginID("keep-awake"), pluginName: "Keep Awake", kind: "keep_awake",
+                                    status: "Until stopped", stop: {})
+        let running = try activities.register(owner: PluginID("brew"), pluginName: "Homebrew", kind: "task",
+                                              status: "Running", removesOnStop: false, stop: {})
+        activities.updateTask(running.id, status: "Running", detail: .object([
+            "name": .string("Upgrading 3 packages"), "status": .string("running"), "stage": .string("fetching")
+        ]), startedAt: Date().addingTimeInterval(-72))
+        let ended = try activities.register(owner: PluginID("brew"), pluginName: "Homebrew", kind: "task",
+                                            status: "Ended: awaiting restart", removesOnStop: false, stop: {})
+        activities.updateTask(ended.id, status: "Ended: awaiting restart", detail: .object([
+            "name": .string("Update Catalog"), "status": .string("ended"), "stage": .string("finished"),
+            "result": .object(["outcome": .string("awaiting restart")])
+        ]), endedAt: Date().addingTimeInterval(-240))
+        let controller = StatusItemController(openSettings: {}, quit: {}, activities: activities)
+        try eachAppearance { appearance in
+            let menu = controller.makeMenu()
+            let rows: [HostActivityMenuRow] = menu.items.compactMap { item in
+                guard let row = item.view as? HostActivityMenuRow else { return nil }
+                item.view = nil
+                return row
+            }
+            let size = NSSize(width: 340, height: CGFloat(rows.count) * 52)
+            let content = HostView()
+            content.frame = NSRect(origin: .zero, size: size)
+            content.layer?.backgroundColor = (appearance == "light" ? NSColor.white : HostStyle.rgb(0x1E1E20)).cgColor
+            for (index, row) in rows.enumerated() {
+                row.autoresizingMask = []
+                row.frame = NSRect(x: 0, y: CGFloat(index) * 52, width: 340, height: 52)
+                content.addSubview(row)
+            }
+            try writeOffscreen(content, size: size, name: "host-activity-rows-\(appearance)")
+        }
+    }
+
+    private func writeOffscreen(_ view: NSView, size: NSSize, name: String) throws {
+        view.frame.size = size
+        let window = NSWindow(contentRect: view.frame, styleMask: [.borderless], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = view
+        defer { window.close() }
+        try write(view, name)
     }
 
     // MARK: - Task details
@@ -676,27 +792,30 @@ final class UISnapshotTests: XCTestCase {
         let task = try activities.register(owner: PluginID("brew"), pluginName: "Homebrew", kind: "task",
                                            status: "Queued", stop: {})
         let output = """
-        ==> Fetching wget
-        ==> Downloading https://ghcr.io/v2/homebrew/core/wget/manifests/1.24.5
-        ==> Pouring wget--1.24.5.arm64_sequoia.bottle.tar.gz
+        ==> Upgrading node
+        ==> Downloading bottle
+        ######## 100.0%
+        ==> Pouring node--22.3.0
+        ==> Upgrading ripgrep
         """
         let states: [(name: String, status: String, detail: JSONValue)] = [
-            ("queued", "Queued", .object(["name": .string("Upgrade wget"), "status": .string("queued"),
-                                          "stage": .string("queued")])),
+            ("running", "Running", .object(["name": .string("Upgrading 3 packages"), "status": .string("running"),
+                                              "stage": .string("fetching"), "output": .string(output)])),
             ("needs-you", "Ended: awaiting restart", .object([
-                "name": .string("Upgrade wget"), "status": .string("ended"), "stage": .string("finished"),
+                "name": .string("Update Catalog"), "status": .string("ended"), "stage": .string("finished"),
                 "result": .object(["outcome": .string("awaiting restart")]),
-                "output": .string(output), "output_truncated": .bool(true)])),
+                "output": .string("==> Updating Homebrew\nAlready up-to-date.\n==> A restart is required to finish.")])),
         ]
         let windows = TaskDetailWindows(activities: activities)
         for state in states {
-            activities.updateTask(task.id, status: state.status, detail: state.detail)
+            activities.updateTask(task.id, status: state.status, detail: state.detail,
+                                  endedAt: Date().addingTimeInterval(-240), startedAt: Date().addingTimeInterval(-72))
             let title = try XCTUnwrap(activities.list().first { $0.id == task.id }).localizedName
             try eachAppearance { appearance in
                 windows.show(task.id)
                 let window = try XCTUnwrap(NSApp.windows.last { $0.isVisible && $0.title == title })
                 defer { window.close() }
-                restore(window, contentSize: NSSize(width: 700, height: 580))
+                restore(window, contentSize: NSSize(width: 370, height: 420))
                 try write(try XCTUnwrap(window.contentView), "task-detail-\(state.name)-\(appearance)")
             }
         }
@@ -722,26 +841,20 @@ final class UISnapshotTests: XCTestCase {
     // MARK: - Clipboard History
 
     func testClipboardHistoryWindow() throws {
-        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-        defer { try? FileManager.default.removeItem(at: directory) }
-        let store = try ClipboardHistoryStore(fileURL: directory.appendingPathComponent("history.json"))
-        try store.applyControl(.configure(enabled: true, paused: false, retentionDays: 7))
-        let texts = ["Ship the launch checklist before Friday", "https://developer.apple.com/documentation",
-                     "brew upgrade node", "Meet at noon on Friday. Bring the draft."]
-        for (index, text) in texts.enumerated() {
-            try store.observe(changeCount: index + 1, content: .init(text: text, type: .text), sourceName: "Notes", sourceBundleID: "notes")
-        }
+        let snapshot = try Self.clipboardSnapshot(state: "collecting")
         try eachAppearance { appearance in
             let controller = ClipboardHistoryWindow(
                 pluginID: PluginID("com.example.history"), pins: PluginViewPins(defaults: nil),
                 grants: PluginCapabilityGrantStore(),
-                query: { offset in try store.query(dataTypes: ["text"], offset: offset) },
-                restoration: { try store.restoration(copyID: $0, dataTypes: ["text"]) },
+                query: { _ in snapshot }, restoration: { _ in [] },
                 openPrivacy: {}, openPluginSettings: {}, openIgnoredApplications: {},
-                clearHistory: { $0(nil) }, deleteCopies: { $1(nil) }, notify: { _ in }, paster: ClipboardHistoryPaster())
+                clearHistory: { $0(nil) }, deleteCopies: { $1(nil) }, notify: { _ in }, paster: ClipboardHistoryPaster(),
+                retentionDays: { 7 })
             controller.present()
             let deadline = Date().addingTimeInterval(2)
             while controller.model.snapshot == nil, Date() < deadline { RunLoop.main.run(until: Date().addingTimeInterval(0.05)) }
+            controller.model.isPinned = true
+            restore(try XCTUnwrap(controller.window), contentSize: NSSize(width: 640, height: 640))
             try write(try XCTUnwrap(controller.window?.contentView), "clipboard-history-\(appearance)")
             controller.close()
         }
@@ -766,7 +879,7 @@ final class UISnapshotTests: XCTestCase {
                     clearHistory: { $0(nil) }, deleteCopies: { $1(nil) }, notify: { _ in }, paster: ClipboardHistoryPaster())
                 controller.present()
                 defer { controller.close() }
-                restore(try XCTUnwrap(controller.window), contentSize: NSSize(width: 640, height: 620))
+                restore(try XCTUnwrap(controller.window), contentSize: NSSize(width: 640, height: 640))
                 let deadline = Date().addingTimeInterval(2)
                 while controller.model.snapshot == nil, controller.model.error == nil, Date() < deadline {
                     RunLoop.main.run(until: Date().addingTimeInterval(0.05))
@@ -791,11 +904,11 @@ final class UISnapshotTests: XCTestCase {
         for detail in details {
             try eachAppearance { appearance in
                 let window = ClipboardHistoryDetailWindow(
-                    title: detail.title, source: "Notes · Dec 3, 2026 at 9:41 AM", detail: detail.detail,
+                    title: detail.title, source: detail.name == "text" ? "Notes" : "Screenshot", detail: detail.detail,
                     actions: .init(restoreOriginal: { _ in }, restoreText: { _, _ in }, save: { $2(nil) }))
                 window.present()
                 defer { window.close() }
-                restore(try XCTUnwrap(window.window), contentSize: NSSize(width: 640, height: 520))
+                restore(try XCTUnwrap(window.window), contentSize: NSSize(width: 492, height: 340))
                 try write(try XCTUnwrap(window.window?.contentView), "clipboard-history-detail-\(detail.name)-\(appearance)")
             }
         }
@@ -1118,8 +1231,12 @@ private final class FoundationsBoard: NSView {
     override var isFlipped: Bool { true }
 
     override func draw(_ dirtyRect: NSRect) {
-        NSGradient(starting: NSColor(srgbRed: 0.86, green: 0.91, blue: 1, alpha: 1),
-                   ending: NSColor(srgbRed: 0.74, green: 0.8, blue: 0.95, alpha: 1))?
+        let dark = effectiveAppearance.isDark
+        let start = dark ? NSColor(srgbRed: 0.16, green: 0.2, blue: 0.33, alpha: 1)
+                         : NSColor(srgbRed: 0.86, green: 0.91, blue: 1, alpha: 1)
+        let end = dark ? NSColor(srgbRed: 0.07, green: 0.08, blue: 0.14, alpha: 1)
+                       : NSColor(srgbRed: 0.74, green: 0.8, blue: 0.95, alpha: 1)
+        NSGradient(starting: start, ending: end)?
             .draw(from: .zero, to: NSPoint(x: 0, y: bounds.height), options: [])
     }
 }

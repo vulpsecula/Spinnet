@@ -11683,7 +11683,35 @@
           }
         }
       }
-    }
+    },
+    "%@ left": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "剩余 %@"}}}},
+    "%@ · %@": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "%@ · %@"}}}},
+    "%@ → %@": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "%@ → %@"}}}},
+    "Awaiting restart": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "等待重启"}}}},
+    "Awaiting restart · %@": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "等待重启 · %@"}}}},
+    "Clear": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "清除"}}}},
+    "Copied": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "已复制"}}}},
+    "Ended %@": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "结束于 %@"}}}},
+    "Finished, but a restart is required. This needs you; Spinnet will not restart for you.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "已完成，需要你手动重启。Spinnet 不会替你重启。"}}}},
+    "Insert into": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "插入到"}}}},
+    "kept %lld days": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "保留 %lld 天"}}}},
+    "kept 1 day": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "保留 1 天"}}}},
+    "Minimize": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "最小化"}}}},
+    "No target was shown": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "未显示插入目标"}}}},
+    "Running · %@": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "运行中 · %@"}}}},
+    "Running · in front": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "运行中 · 在前台"}}}},
+    "Search clipboard history": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "搜索剪贴板历史"}}}},
+    "Spinnet %@ Is Available": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "Spinnet %@ 现已推出"}}}},
+    "Spinnet quits it as its own Quit menu item would. Unsaved changes may be lost.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "Spinnet 会按照该 App 自身的“退出”菜单项关闭它。未保存的更改可能会丢失。"}}}},
+    "Started %@": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "开始于 %@"}}}},
+    "Started %@ ago": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "开始于 %@ 前"}}}},
+    "Stopping": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "正在停止"}}}},
+    "Text · %@": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "文本 · %@"}}}},
+    "Until stopped · Mac and display": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "直到停止 · Mac 和显示器"}}}},
+    "Upgrade %@ packages?": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "升级 %@ 个软件包？"}}}},
+    "Upgrade %@?": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "升级 %@？"}}}},
+    "Upgrading %lld packages": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "正在升级 %lld 个软件包"}}}},
+    "Zoom": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "缩放"}}}}
   },
   "version": "1.0"
 }

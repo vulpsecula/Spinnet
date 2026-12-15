@@ -6,13 +6,14 @@ import SpinnetCore
 final class TaskDetailWindows {
     private let activities: HostActivities
     private var windows: [String: TaskDetailWindow] = [:]
+    var pluginIcon: (PluginID) -> NSImage? = { _ in nil }
 
     init(activities: HostActivities) { self.activities = activities }
 
     func show(_ id: String) {
         guard let activity = activities.list().first(where: { $0.id == id && $0.kind == "task" }) else { return }
         if let window = windows[id] { window.present(); return }
-        let window = TaskDetailWindow(activity: activity, activities: activities)
+        let window = TaskDetailWindow(activity: activity, activities: activities, icon: pluginIcon(activity.owner))
         window.onClose = { [weak self] in self?.windows[id] = nil }
         windows[id] = window
         window.present()
@@ -23,18 +24,34 @@ private final class TaskDetailWindow: NSWindowController, NSWindowDelegate {
     var onClose: () -> Void = {}
     private let model: TaskDetailModel
 
-    init(activity: HostActivity, activities: HostActivities) {
+    init(activity: HostActivity, activities: HostActivities, icon: NSImage?) {
         model = TaskDetailModel(activity: activity, activities: activities)
-        let window = HostWindow(contentRect: NSRect(x: 0, y: 0, width: 700, height: 580),
-                              styleMask: [.titled, .closable, .resizable, .miniaturizable], backing: .buffered, defer: false)
+        let window = HostWindow(contentRect: NSRect(origin: .zero, size: TaskDetailView.boardSize),
+            styleMask: [.titled, .closable, .fullSizeContentView, .resizable, .miniaturizable],
+            backing: .buffered, defer: false)
         super.init(window: window)
         window.title = activity.localizedName
+        window.titleVisibility = .hidden
+        window.titlebarAppearsTransparent = true
+        window.isOpaque = false
+        window.backgroundColor = .clear
+        window.isMovableByWindowBackground = true
+        for button in [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton] {
+            window.standardWindowButton(button)?.isHidden = true
+        }
         window.setAccessibilityLabel(localized("Task details for \(activity.localizedName)"))
         window.isReleasedWhenClosed = false
         window.isRestorable = false
-        window.minSize = NSSize(width: 440, height: 360)
+        window.contentMinSize = TaskDetailView.boardSize
         window.delegate = self
-        let content = TaskDetailViewController(model: model)
+        let content = TaskDetailViewController(model: model, icon: icon, close: { [weak self] in self?.close() })
+        let windowActions = NSMenu()
+        let minimize = NSMenuItem(title: localized("Minimize"), action: #selector(NSWindow.performMiniaturize(_:)), keyEquivalent: "m")
+        let zoom = NSMenuItem(title: localized("Zoom"), action: #selector(NSWindow.performZoom(_:)), keyEquivalent: "")
+        minimize.target = window
+        zoom.target = window
+        windowActions.items = [minimize, zoom]
+        content.view.menu = windowActions
         content.view.frame = window.contentView?.bounds ?? .zero
         window.contentViewController = content
         model.onRemoval = { [weak self] in self?.close() }
@@ -73,15 +90,18 @@ final class TaskDetailModel: ObservableObject {
     }
 
     func stop() { activities.stop(activity.id) }
+    func clear() { activities.clearEndedTask(activity.id) }
     deinit { if let observation { activities.removeChangeObserver(observation) } }
 }
 
 final class TaskDetailViewController: HostViewController {
     private let model: TaskDetailModel
-    private let detailView = TaskDetailView()
+    private let detailView: TaskDetailView
 
-    init(model: TaskDetailModel) {
+    init(model: TaskDetailModel, icon: NSImage? = nil, close: @escaping () -> Void = {}) {
         self.model = model
+        detailView = TaskDetailView(pluginIcon: icon, stop: { [weak model] in model?.stop() },
+                                    clear: { [weak model] in model?.clear() }, close: close)
         super.init(nibName: nil, bundle: nil)
         observe(model)
     }
@@ -90,83 +110,109 @@ final class TaskDetailViewController: HostViewController {
 
     override func loadView() {
         view = detailView
-        detailView.stop.target = self
-        detailView.stop.action = #selector(stopTask)
         applyModelState()
     }
 
     override func applyModelState() { detailView.update(model.activity) }
-
-    @objc private func stopTask() { model.stop() }
 }
 
 private final class TaskDetailView: HostView {
-    private static let inset: CGFloat = 20
-    private static let spacing: CGFloat = 14
-    private static let minimumOutputHeight: CGFloat = 160
-
-    private let plugin = TaskDetailNamedLabel(HostLabel.sectionLabel(""))
-    private let name = HostLabel("", style: HostStyle.TextStyle.sheetTitle)
-    private let status = TaskDetailNamedLabel(HostLabel())
+    static let boardSize = NSSize(width: 370, height: 420)
+    private let inset = HostStyle.Settings.Space.s5
+    private let gap = HostStyle.Settings.Space.s3
+    private let glass = HostGlassView(glass: .panel, cornerRadius: HostStyle.Radius.panel, veil: HostStyle.hostWindowLightVeil)
+    private let titleBar = HostTitleBar(title: "", closeLabel: localized("Close"))
+    private let pluginIcon = NSImageView()
+    private let name = HostLabel(style: HostStyle.Settings.Font.pageTitle)
+    private let time = HostLabel(style: HostStyle.Settings.Font.bodySm, color: .secondaryLabelColor)
     private let stages = TaskDetailStages()
-    private let notice = TaskRestartNotice()
-    private let progress = NSProgressIndicator()
-    private let outputTitle = HostLabel.sectionLabel(localized("Task output"))
-    private let truncation = HostLabel(localized("Earlier output was truncated."), color: .secondaryLabelColor)
+    private let notice = PluginFrameErrorBannerView()
+    private let progress = PluginFrameBusyLineView()
+    private let progressLabel = HostLabel(localized("Running"), style: HostStyle.Settings.Font.bodySmStrong, color: .secondaryLabelColor)
+    private let truncation = HostLabel(localized("Earlier output was truncated."), style: HostStyle.Settings.Font.bodySm, color: .secondaryLabelColor)
+    private let well = HostCard(padding: 0)
     private let output = PluginCommandOutputView.makeOutputView()
-    let stop = TaskDetailStopButton(title: localized("Stop"), target: nil, action: nil)
+    private let stop: HostCapsuleButton
+    private let clear: HostCapsuleButton
+    private let close: HostCapsuleButton
     private var outputText = ""
+    private var activity: HostActivity?
+    private var ticker: (() -> Void)?
 
-    override init() {
+    init(pluginIcon: NSImage?, stop: @escaping () -> Void, clear: @escaping () -> Void, close: @escaping () -> Void) {
+        self.stop = HostCapsuleButton(title: localized("Stop"), role: .destructiveText, action: stop)
+        self.clear = HostCapsuleButton(title: localized("Clear"), action: clear)
+        self.close = HostCapsuleButton(title: localized("Close"), action: close)
         super.init()
-        for label in [name, status.label, truncation] {
-            label.updateHostEnvironment { $0.textScale = 1 }
+        titleBar.onClose = close
+        titleBar.setAccessibilityElement(true)
+        titleBar.setAccessibilityRole(.group)
+        self.pluginIcon.image = pluginIcon ?? PhosphorIcon.puzzlePiece.image(size: 24)
+        self.pluginIcon.contentTintColor = self.pluginIcon.image?.isTemplate == true ? HostStyle.accent : nil
+        self.pluginIcon.setAccessibilityElement(false)
+        self.stop.setAccessibilityHelp(localized("Stop this Host-owned activity."))
+        self.clear.setAccessibilityHelp(localized("Clear this ended Task."))
+        name.isSelectable = true
+        time.isSelectable = true
+        truncation.lineLimit = 1
+        output.borderType = .noBorder
+        output.scrollerStyle = .overlay
+        output.drawsBackground = false
+        if let transcript = output.documentView as? NSTextView {
+            transcript.drawsBackground = false
+            transcript.font = HostStyle.taskOutputFont
+            transcript.textColor = .labelColor
+            transcript.textContainerInset = NSSize(width: 7, height: 10)
         }
-        for label in [plugin.label, name, status.label] { label.isSelectable = true }
-        progress.style = .bar
-        progress.isIndeterminate = true
-        stop.contentTintColor = .systemRed
-        stop.setAccessibilityElement(true)
-        stop.setAccessibilityRole(.button)
-        stop.setAccessibilityHelp(localized("Stop this Host-owned activity."))
-        for part in [plugin, name, status, stages, notice, outputTitle, truncation, output, stop] {
-            addSubview(part)
-        }
+        well.setAccessibilityLabel(localized("Task output"))
+        well.contentView.addSubview(output)
+        for child in [glass, titleBar, self.pluginIcon, name, time, progress, progressLabel, notice,
+                      stages, truncation, well, self.stop, self.clear, self.close] as [NSView] { addSubview(child) }
     }
 
     required init?(coder: NSCoder) { fatalError("Not supported") }
 
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        ticker?()
+        ticker = window == nil ? nil : HostActivityListModel.schedule { [weak self] in self?.updateTime() }
+    }
+
+    deinit { ticker?() }
+
+    private func updateTime() {
+        guard let activity, time.text != activity.taskTimeLine else { return }
+        time.text = activity.taskTimeLine
+        needsLayout = true
+    }
+
     func update(_ activity: HostActivity) {
+        self.activity = activity
         let detail = activity.detail
         let stage = detail?.value(atPointer: "/stage")?.taskText ?? ""
         let state = detail?.value(atPointer: "/status")?.taskText ?? ""
         let outcome = detail?.value(atPointer: "/result/outcome")?.taskText ?? ""
-        let needsUser = outcome == "awaiting restart" // Not localized: SpinnetCore's outcome
-        let ended = state == "ended"
-        let ongoing = state == "running" || state == "stopping"
-        let colour = ended ? (needsUser ? HostStyle.Status.needsAttention : HostStyle.Status.done)
-            : HostStyle.Status.ongoing
+        let running = (state == "running" && stage != "queued") || state == "stopping"
+        titleBar.title = localized("Task · \(activity.pluginName)")
+        titleBar.setAccessibilityLabel(localized("Plugin") + " " + activity.pluginName)
+        name.text = activity.taskTitle
+        name.setAccessibilityLabel(activity.localizedName)
+        updateTime()
+        time.setAccessibilityLabel(localized("Status") + " " + activity.localizedStatus)
+        time.setAccessibilityValue(activity.localizedStatus)
 
-        let taskName = activity.localizedName
-        let taskStatus = activity.localizedStatus
-        plugin.update(text: localized("Task · \(activity.pluginName)"),
-                      spokenName: localized("Plugin") + " " + activity.pluginName)
-        if name.text != taskName { name.text = taskName }
-        status.update(text: taskStatus, spokenName: localized("Status") + " " + taskStatus)
-        if status.label.textColor != colour { status.label.textColor = colour }
-        let outcomeTitle = ended && !outcome.isEmpty && outcome != "succeeded"
-            ? outcome.capitalized : localized("Finished")
-        stages.update(title: outcomeTitle, stage: stage, step: ended ? 2 : ongoing ? 1 : 0, colour: colour)
-        notice.isHidden = !needsUser
-        if ongoing && progress.superview == nil {
-            addSubview(progress, positioned: .below, relativeTo: outputTitle)
-            progress.startAnimation(nil)
-        } else if !ongoing && progress.superview != nil {
-            progress.stopAnimation(nil)
-            progress.removeFromSuperview()
-        }
-        progress.setAccessibilityLabel(taskStatus)
-
+        let finalTitle = activity.taskAwaitsRestart ? localized("Awaiting restart") : localized("Finished")
+        stages.update(title: finalTitle, stage: stage, step: activity.taskIsEnded ? 2 : running ? 1 : 0,
+                      awaitingRestart: activity.taskAwaitsRestart, outcome: outcome)
+        notice.isHidden = !activity.taskAwaitsRestart
+        notice.update(message: localized("Finished, but a restart is required. This needs you; Spinnet will not restart for you."),
+                      guidance: nil, repairTitle: nil, repair: {})
+        progress.update(isBusy: running, label: activity.localizedStatus)
+        progress.setAccessibilityRole(running ? .busyIndicator : nil)
+        progress.setAccessibilityValue(running ? 1 : nil)
+        progress.isHidden = !running
+        progressLabel.isHidden = !running
+        progressLabel.text = state == "stopping" ? localized("Stopping") : localized("Running")
         truncation.isHidden = detail?.value(atPointer: "/output_truncated") != .bool(true)
         if let text = detail?.value(atPointer: "/output")?.taskText, !text.isEmpty {
             outputText = text
@@ -175,243 +221,119 @@ private final class TaskDetailView: HostView {
         } else {
             outputText = ""
         }
+        stop.isHidden = activity.taskIsEnded
         stop.isEnabled = activity.canStop
-        stop.spokenName = localized("Stop \(taskName)")
+        stop.accessibleName = localized("Stop \(activity.localizedName)")
+        clear.isHidden = !activity.taskIsEnded
+        clear.accessibleName = localized("Clear \(activity.localizedName)")
         needsLayout = true
     }
 
     override var fittingSize: NSSize {
-        let width = bounds.width > 0 ? bounds.width : 440
-        let layout = headerLayout(width: width)
-        return NSSize(width: width, height: pixelRounded(layout.end + Self.minimumOutputHeight
-                      + Self.spacing + stopHeight + Self.inset, .up))
+        NSSize(width: bounds.width > 0 ? bounds.width : Self.boardSize.width,
+               height: max(bounds.height, Self.boardSize.height))
     }
 
     override func layout() {
         super.layout()
-        let layout = headerLayout(width: bounds.width)
-        for (view, frame) in layout.items { view.frame = frame }
-        let outputTop = pixelRounded(layout.end)
-        let buttonTop = max(outputTop + Self.minimumOutputHeight + Self.spacing,
-                            pixelRounded(bounds.height - Self.inset - stopHeight))
-        stop.frame = NSRect(x: Self.inset + 8, y: buttonTop,
-                           width: max(0, layout.width - 8), height: stopHeight)
-        output.frame = NSRect(x: Self.inset, y: outputTop, width: layout.width,
-                             height: max(Self.minimumOutputHeight, buttonTop - Self.spacing - outputTop))
+        glass.frame = bounds
+        let width = max(0, bounds.width - 2 * inset)
+        titleBar.frame = NSRect(x: 0, y: 0, width: bounds.width, height: HostStyle.titleBarHeight)
+        pluginIcon.frame = NSRect(x: inset, y: 50, width: 30, height: 30)
+        let textX = inset + 42
+        let textWidth = max(0, width - 42)
+        let nameHeight = max(21, name.size(forWidth: textWidth).height)
+        name.frame = NSRect(x: textX, y: 50, width: textWidth, height: nameHeight)
+        let timeHeight = max(16, time.size(forWidth: textWidth).height)
+        time.frame = NSRect(x: textX, y: name.frame.maxY, width: textWidth, height: timeHeight)
+        var y = time.frame.maxY + gap
+        if !notice.isHidden {
+            let height = notice.size(forWidth: width).height
+            notice.frame = NSRect(x: inset, y: y, width: width, height: height)
+            y += height + gap
+        }
+        if !progress.isHidden {
+            let labelWidth = progressLabel.intrinsicContentSize.width
+            progress.frame = NSRect(x: inset, y: y + 5, width: max(0, width - labelWidth - 8), height: 6)
+            progressLabel.frame = NSRect(x: inset + width - labelWidth, y: y, width: labelWidth, height: 16)
+            y += 16 + gap
+        }
+        stages.frame = NSRect(x: inset, y: y, width: width, height: 16)
+        y = stages.frame.maxY + gap
+        if !truncation.isHidden {
+            truncation.frame = NSRect(x: inset, y: y, width: width, height: 16)
+            y += 20
+        }
+        let buttonY = bounds.height - 16 - HostStyle.buttonHeight
+        let height = min(max(0, buttonY - y - gap), (notice.isHidden ? 150 : 104) + max(0, bounds.height - Self.boardSize.height))
+        well.frame = NSRect(x: inset, y: y, width: width, height: height)
+        output.frame = NSRect(x: 0, y: 0, width: width, height: height)
+        let button = stop.isHidden ? clear : stop
+        button.frame = NSRect(x: inset, y: buttonY, width: button.intrinsicContentSize.width, height: HostStyle.buttonHeight)
+        close.frame = NSRect(x: bounds.width - inset - close.intrinsicContentSize.width, y: buttonY,
+                             width: close.intrinsicContentSize.width, height: HostStyle.buttonHeight)
         output.tile()
         PluginCommandOutputView.updateOutput(outputText, in: output)
     }
-
-    private var stopHeight: CGFloat { stop.intrinsicContentSize.height }
-
-    private func headerLayout(width: CGFloat) -> (items: [(NSView, NSRect)], end: CGFloat, width: CGFloat) {
-        let contentWidth = max(0, width - 2 * Self.inset)
-        var items: [(NSView, NSRect)] = []
-        var y = Self.inset
-        func place(_ view: NSView, size: NSSize, spacing: CGFloat) {
-            let top = pixelRounded(y)
-            let bottom = pixelRounded(y + size.height)
-            items.append((view, NSRect(x: Self.inset, y: top, width: size.width, height: bottom - top)))
-            y += size.height + spacing
-        }
-        place(plugin, size: plugin.label.size(forWidth: contentWidth), spacing: 10)
-        place(name, size: name.size(forWidth: contentWidth), spacing: 10)
-        place(status, size: status.label.size(forWidth: contentWidth), spacing: 10)
-        place(stages, size: stages.intrinsicContentSize, spacing: notice.isHidden ? Self.spacing : 10)
-        if !notice.isHidden {
-            place(notice, size: notice.size(forWidth: contentWidth), spacing: Self.spacing)
-        }
-        if progress.superview != nil {
-            place(progress, size: NSSize(width: contentWidth, height: progress.intrinsicContentSize.height),
-                  spacing: Self.spacing)
-        }
-        place(outputTitle, size: outputTitle.size(forWidth: contentWidth), spacing: 4)
-        if !truncation.isHidden {
-            place(truncation, size: truncation.size(forWidth: contentWidth), spacing: 4)
-        }
-        return (items, y, contentWidth)
-    }
-}
-
-/// The selectable text keeps its displayed value. The enclosing element
-/// gives VoiceOver the context the visible label does not need to repeat.
-private final class TaskDetailNamedLabel: HostView {
-    let label: HostLabel
-
-    init(_ label: HostLabel) {
-        self.label = label
-        super.init()
-        label.accessibilityKind = .hidden
-        addSubview(label)
-        setAccessibilityElement(true)
-        setAccessibilityRole(.staticText)
-    }
-
-    required init?(coder: NSCoder) { fatalError("Not supported") }
-
-    func update(text: String, spokenName: String) {
-        if label.text != text { label.text = text }
-        setAccessibilityLabel(spokenName)
-        setAccessibilityValue(label.isUppercased ? text.localizedUppercase : text)
-    }
-
-    override func layout() {
-        super.layout()
-        label.frame = bounds
-    }
-
-    @available(macOS, deprecated: 10.10)
-    override func accessibilityAttributeValue(_ attribute: NSAccessibility.Attribute) -> Any? {
-        switch attribute {
-        case .role: return NSAccessibility.Role.staticText.rawValue
-        case .children: return []
-        default: return super.accessibilityAttributeValue(attribute)
-        }
-    }
-}
-
-private final class TaskDetailStopButton: NSButton {
-    var spokenName = ""
-
-    @available(macOS, deprecated: 10.10)
-    override func accessibilityAttributeValue(_ attribute: NSAccessibility.Attribute) -> Any? {
-        switch attribute {
-        case .role: return NSAccessibility.Role.button.rawValue
-        case .description: return spokenName
-        case .title: return nil
-        default: return super.accessibilityAttributeValue(attribute)
-        }
-    }
-
-    override func accessibilityLabel() -> String? { spokenName }
-    override func accessibilityTitle() -> String? { nil }
-    override func accessibilityFrame() -> NSRect { settingsAccessibilityFrame }
 }
 
 private final class TaskDetailStages: HostView {
     private let titles = [localized("Queued"), localized("Running"), localized("Finished")].map {
-        HostLabel($0, style: HostStyle.TextStyle.secondary)
+        HostLabel($0, style: HostStyle.Settings.Font.bodySmStrong)
     }
-    private let icons = (0..<3).map { _ in NSImageView() }
-    private let bars = (0..<2).map { _ in CALayer() }
-    private var colours: [NSColor] = []
+    private let icons = (0..<3).map { _ in HostIconView(.circle, size: 14, color: .secondaryLabelColor) }
 
     override init() {
         super.init()
         setAccessibilityElement(true)
         setAccessibilityRole(.unknown)
         for title in titles {
-            title.updateHostEnvironment { $0.textScale = 1 }
             title.isSelectable = true
             title.accessibilityKind = .hidden
             addSubview(title)
         }
-        for icon in icons {
-            icon.setAccessibilityElement(false)
-            icon.cell?.setAccessibilityElement(false)
-            addSubview(icon)
-        }
-        for bar in bars { layer?.addSublayer(bar) }
+        for icon in icons { addSubview(icon) }
         setAccessibilityChildren([])
     }
 
     required init?(coder: NSCoder) { fatalError("Not supported") }
 
-    func update(title: String, stage: String, step: Int, colour: NSColor) {
+    func update(title: String, stage: String, step: Int, awaitingRestart: Bool, outcome: String) {
         titles[2].text = title
         setAccessibilityLabel(localized("Stage") + " " + stage)
         for (index, icon) in icons.enumerated() {
-            let symbol = index < step || step == 2 ? "checkmark.circle.fill" : index == step ? "circle.dotted" : "circle"
-            icon.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)?
-                .withSymbolConfiguration(.init(pointSize: NSFont.systemFontSize, weight: .regular))
-            icon.contentTintColor = index <= step ? colour : HostStyle.faded(.secondaryLabelColor, 0.6)
+            if index == 2 && awaitingRestart {
+                icon.icon = .warning.weight(.fill)
+                icon.color = HostStyle.warningGlyph
+            } else if index < step || (step == 2 && outcome == "succeeded") {
+                icon.icon = .checkCircle
+                icon.color = HostStyle.Status.done
+            } else if index == step {
+                icon.icon = step == 2 ? .warning.weight(.fill) : .circleDashed
+                icon.color = step == 2 ? HostStyle.Status.failed : HostStyle.accent
+            } else {
+                icon.icon = .circle
+                icon.color = .secondaryLabelColor
+            }
+            titles[index].style = index <= step ? HostStyle.Settings.Font.bodySmStrong : HostStyle.Settings.Font.bodySm
             titles[index].textColor = index <= step ? .labelColor : .secondaryLabelColor
         }
-        colours = bars.indices.map { $0 < step ? colour : HostStyle.quietFill(0.15) }
-        refreshLayerColors()
         needsLayout = true
     }
 
-    override var intrinsicContentSize: NSSize {
-        let sizes = titles.map { $0.size(forWidth: .infinity) }
-        return NSSize(width: zip(icons, sizes).reduce(0) { $0 + symbolWidth($1.0) + 5 + $1.1.width } + 2 * 30,
-                      height: sizes.map(\.height).max() ?? 0)
-    }
-
     override func layout() {
         super.layout()
+        let natural = titles.map { $0.intrinsicContentSize.width }
+        let available = max(0, bounds.width - 3 * 22)
+        let total = natural.reduce(0, +)
+        let widths = natural.map { $0 * min(1, available / max(1, total)) }
+        let spacing = max(0, (available - total) / 2)
         var x: CGFloat = 0
         for (index, icon) in icons.enumerated() {
-            if index > 0 {
-                withoutLayerActions {
-                    bars[index - 1].frame = NSRect(x: pixelRounded(x + 6), y: pixelRounded((bounds.height - 2) / 2),
-                                                  width: 18, height: 2)
-                }
-                x += 30
-            }
-            let width = symbolWidth(icon)
-            icon.frame = NSRect(x: pixelRounded(x), y: 0, width: width, height: bounds.height)
-            x += width + 5
-            let size = titles[index].size(forWidth: .infinity)
-            titles[index].frame = NSRect(x: pixelRounded(x), y: pixelRounded((bounds.height - size.height) / 2),
-                                         width: size.width, height: size.height)
-            x += size.width
+            icon.frame = NSRect(x: x, y: 1, width: 14, height: 14)
+            titles[index].frame = NSRect(x: x + 22, y: 0, width: max(0, widths[index]), height: bounds.height)
+            x += 22 + widths[index] + spacing
         }
-    }
-
-    override func updateLayerColors() {
-        withoutLayerActions {
-            for (bar, colour) in zip(bars, colours) { bar.backgroundColor = colour.cgColor }
-        }
-    }
-
-    private func symbolWidth(_ icon: NSImageView) -> CGFloat { icon.image?.size.width ?? 0 }
-}
-
-private final class TaskRestartNotice: HostView {
-    private let icon = NSImageView()
-    private let label = HostLabel(localized("This needs you; Spinnet will not restart for you."),
-                                  style: HostStyle.TextStyle.secondary, color: .systemOrange)
-    private let inset: CGFloat = 10
-    private let spacing: CGFloat = 8
-    // SwiftUI's Label aligns the symbol and text on their first baselines.
-    private let baselineOffset: CGFloat = 0.2
-
-    override init() {
-        super.init()
-        label.updateHostEnvironment { $0.textScale = 1 }
-        label.isSelectable = true
-        icon.image = NSImage(systemSymbolName: "exclamationmark.triangle.fill", accessibilityDescription: nil)?
-            .withSymbolConfiguration(.init(pointSize: 12, weight: .regular))
-        icon.contentTintColor = .systemOrange
-        icon.setAccessibilityElement(false)
-        icon.cell?.setAccessibilityElement(false)
-        layer?.cornerRadius = HostStyle.Radius.chip
-        addSubview(icon)
-        addSubview(label)
-    }
-
-    required init?(coder: NSCoder) { fatalError("Not supported") }
-
-    private var iconSize: NSSize { icon.image?.size ?? .zero }
-    private var labelX: CGFloat { inset + iconSize.width + spacing }
-
-    func size(forWidth width: CGFloat) -> NSSize {
-        let size = label.size(forWidth: max(1, width - labelX - inset))
-        return NSSize(width: width, height: 2 * inset + max(iconSize.height, size.height + baselineOffset))
-    }
-
-    override func layout() {
-        super.layout()
-        icon.frame = NSRect(x: inset, y: pixelRounded((bounds.height - iconSize.height) / 2),
-                            width: iconSize.width, height: iconSize.height)
-        let size = label.size(forWidth: max(1, bounds.width - labelX - inset))
-        label.frame = NSRect(x: pixelRounded(labelX), y: pixelRounded(inset + baselineOffset),
-                             width: size.width, height: size.height)
-    }
-
-    override func updateLayerColors() {
-        withoutLayerActions { layer?.backgroundColor = NSColor.systemOrange.withAlphaComponent(0.12).cgColor }
     }
 }
 

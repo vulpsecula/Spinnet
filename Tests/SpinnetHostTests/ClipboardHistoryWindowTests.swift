@@ -128,7 +128,7 @@ final class ClipboardHistoryWindowTests: XCTestCase {
         reopened.close()
         reopened.present()
         pump()
-        XCTAssertEqual(restoredWindow.contentRect(forFrameRect: restoredWindow.frame).size, NSSize(width: 640, height: 620))
+        XCTAssertEqual(restoredWindow.contentRect(forFrameRect: restoredWindow.frame).size, NSSize(width: 640, height: 640))
         XCTAssertFalse(PluginViewPins(defaults: defaults).isPinned(pluginID))
         XCTAssertFalse(restoredPins.isPinned(PluginID("com.example.other")), "Pin belongs only to the requesting Plugin")
     }
@@ -276,7 +276,7 @@ final class ClipboardHistoryWindowTests: XCTestCase {
     }
 
     private static func searchField(in view: NSView) -> NSTextField? {
-        if let field = view as? NSTextField, field.isEditable, field.placeholderString == "Search" { return field }
+        if let field = view as? NSTextField, field.isEditable, field.accessibilityLabel() == "Search" { return field }
         for subview in view.subviews { if let found = searchField(in: subview) { return found } }
         return nil
     }

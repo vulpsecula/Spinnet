@@ -12,11 +12,11 @@ enum HostStyle {
         static let key: CGFloat = 10
         static let keyInner: CGFloat = 6
         static let selectedKey: CGFloat = 16
-        static let chip: CGFloat = 12
-        static let panel: CGFloat = 22
-        static let sheet: CGFloat = 26
-        static let card: CGFloat = 14
-        static let field: CGFloat = 9
+        static let chip = Settings.Radius.md
+        static let panel = Settings.Radius.x2l
+        static let sheet = Settings.Radius.x2l
+        static let card = Settings.Radius.md
+        static let field = Settings.Radius.sm
     }
 
     enum Space {
@@ -29,10 +29,21 @@ enum HostStyle {
 
     /// The gutter between two Menu keys.
     static let gutter: CGFloat = 3
-    static let buttonHeight: CGFloat = 28
-    static let titleBarHeight: CGFloat = 44
-    static let titleBarButton: CGFloat = 28
-    static let titleBarInset: CGFloat = 14
+    static let buttonHeight = Settings.Control.sm
+    static let titleBarHeight = Settings.Control.lg
+    static let titleBarButton = Settings.Control.sm
+    static let titleBarInset = Settings.Radius.lg
+    static let panelContentInset: CGFloat = 14
+    static let panelSubtitleHeight: CGFloat = 22
+    static let hostWindowLightVeil: CGFloat = 0.74
+    static let confirmationWidth: CGFloat = 372
+    static let confirmationDetailsWidth: CGFloat = 620
+    static let contrastLine = dynamic(light: 0x1D1D1F, dark: 0xF5F5F7, lightAlpha: 0.30, darkAlpha: 0.30)
+
+    static let panelButtonFill = dynamic(light: 0x000000, dark: 0xFFFFFF, lightAlpha: 0.047, darkAlpha: 0.12)
+    static let warningFill = dynamic(light: 0xD96A00, dark: 0xFF9500, lightAlpha: 0.13, darkAlpha: 0.16)
+    static let taskOutputFont = NSFont.monospacedSystemFont(ofSize: 11.5, weight: .regular)
+    static let warningGlyph = dynamic(light: 0xB85800, dark: 0xFFB454)
 
     // MARK: Type
 
@@ -49,13 +60,13 @@ enum HostStyle {
     /// The same type, for Settings, where Text Size scales it
     /// (`nsFont(scale:)`, or `hostFont(_:)` in SwiftUI).
     enum TextStyle {
-        static let windowTitle = HostTextStyle(size: 14, weight: .semibold)
+        static let windowTitle = Settings.Font.cta
         static let body = HostTextStyle(size: 13)
         static let bodyEmphasis = HostTextStyle(size: 13, weight: .semibold)
         static let secondary = HostTextStyle(size: 12)
         static let sectionLabel = HostTextStyle(size: 11, weight: .semibold)
         static let mono = HostTextStyle(size: 12, design: .monospaced)
-        static let sheetTitle = HostTextStyle(size: 17, weight: .semibold)
+        static let sheetTitle = Settings.Font.pageTitle
     }
 
     // MARK: Colour
@@ -64,7 +75,7 @@ enum HostStyle {
     /// icons on the Menu and the controls of Host windows.
     static var accent: NSColor { .controlAccentColor }
 
-    /// Status colours, only on text and glyphs that report a state.
+    /// Status colours, only on dots and glyphs that report a state.
     enum Status {
         static let done = NSColor.systemGreen
         static let needsAttention = NSColor.systemOrange
@@ -450,7 +461,16 @@ enum HostGlass: CaseIterable {
     }
 
     /// The opaque colour used under Reduce Transparency.
-    func opaque(dark: Bool) -> NSColor { dark ? HostStyle.opaqueDark : HostStyle.opaqueLight }
+    func opaque(dark: Bool) -> NSColor {
+        switch self {
+        case .panel, .sheet:
+            return dark ? HostStyle.rgb(0x1E1E20) : .white
+        default:
+            return dark ? HostStyle.opaqueDark : HostStyle.opaqueLight
+        }
+    }
+
+    var isHostPanel: Bool { self == .panel || self == .sheet }
 }
 
 extension NSAppearance {
@@ -467,8 +487,11 @@ final class HostGlassView: NSView {
     private let tint = CAGradientLayer()
     private let border = CAShapeLayer()
     private var observers: [NSObjectProtocol] = []
+    private let increaseContrast: () -> Bool
 
-    init(glass: HostGlass, cornerRadius: CGFloat, veil: CGFloat? = nil) {
+    init(glass: HostGlass, cornerRadius: CGFloat, veil: CGFloat? = nil,
+         increaseContrast: @escaping () -> Bool = { HostStyle.increaseContrast }) {
+        self.increaseContrast = increaseContrast
         self.glass = glass
         self.cornerRadius = cornerRadius
         self.veil = veil
@@ -504,8 +527,14 @@ final class HostGlassView: NSView {
         CATransaction.setDisableActions(true)
         tint.frame = bounds
         border.frame = bounds
-        border.path = CGPath(roundedRect: bounds.insetBy(dx: 0.5, dy: 0.5), cornerWidth: cornerRadius,
-                             cornerHeight: cornerRadius, transform: nil)
+        let inset = border.lineWidth / 2
+        let rect = bounds.insetBy(dx: inset, dy: inset)
+        if rect.width > 0, rect.height > 0 {
+            let radius = min(max(0, cornerRadius - inset), rect.width / 2, rect.height / 2)
+            border.path = CGPath(roundedRect: rect, cornerWidth: radius, cornerHeight: radius, transform: nil)
+        } else {
+            border.path = nil
+        }
         CATransaction.commit()
     }
 
@@ -547,8 +576,7 @@ final class HostGlassView: NSView {
             effect = view
             var fill = glass.fill(dark: dark)
             if let veil {
-                let colour = dark ? NSColor(srgbRed: 42 / 255, green: 44 / 255, blue: 52 / 255, alpha: min(1, veil + 0.06))
-                    : NSColor(white: 1, alpha: veil)
+                let colour = dark ? fill.top : NSColor(white: 1, alpha: veil)
                 fill = (colour, colour)
             }
             tint.colors = [fill.top.cgColor, fill.bottom.cgColor]
@@ -557,10 +585,12 @@ final class HostGlassView: NSView {
             if tint.superlayer == nil { layer?.addSublayer(tint) }
         }
 
-        if HostStyle.increaseContrast {
-            border.fillColor = nil
-            border.strokeColor = NSColor.labelColor.withAlphaComponent(0.4).cgColor
-            border.lineWidth = 1
+        if increaseContrast() {
+            effectiveAppearance.performAsCurrentDrawingAppearance {
+                border.fillColor = nil
+                border.strokeColor = (glass.isHostPanel ? HostStyle.contrastLine : NSColor.labelColor.withAlphaComponent(0.4)).cgColor
+                border.lineWidth = glass.isHostPanel ? HostStyle.Settings.hairline : 1
+            }
             if border.superlayer == nil { layer?.addSublayer(border) }
         } else {
             border.removeFromSuperlayer()

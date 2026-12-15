@@ -82,7 +82,7 @@ final class ClipboardHistoryDetailWindow: NSWindowController, NSWindowDelegate {
 
     /// `source` says where and when the copy was made, under its content.
     init(title: String, source: String, detail: ClipboardHistoryDetail, actions: ClipboardHistoryDetailActions) {
-        let window = ClipboardHistoryDetailPanel(contentRect: NSRect(x: 0, y: 0, width: 640, height: 520),
+        let window = ClipboardHistoryDetailPanel(contentRect: NSRect(x: 0, y: 0, width: 492, height: 340),
                                                  styleMask: [.titled, .closable, .resizable, .miniaturizable], backing: .buffered, defer: false)
         super.init(window: window)
         window.title = title
@@ -95,6 +95,8 @@ final class ClipboardHistoryDetailWindow: NSWindowController, NSWindowDelegate {
         // the left and the title centred, drawn by the view.
         window.titleVisibility = .hidden
         window.titlebarAppearsTransparent = true
+        window.isOpaque = false
+        window.backgroundColor = .clear
         window.styleMask.insert(.fullSizeContentView)
         window.isMovableByWindowBackground = true
         for button in [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton] {
@@ -122,7 +124,18 @@ final class ClipboardHistoryDetailWindow: NSWindowController, NSWindowDelegate {
                     }
                 })
         }
-        let root = ClipboardHistoryDetailContentView(title: title, content: content, close: close)
+        let heading: String
+        switch detail {
+        case .text:
+            heading = localized("Text · \(source.components(separatedBy: " · ").first ?? source)")
+        case .image(let data):
+            if let rep = NSImage(data: data)?.representations.first {
+                heading = localized("Image") + " · \(rep.pixelsWide) × \(rep.pixelsHigh)"
+            } else {
+                heading = title
+            }
+        }
+        let root = ClipboardHistoryDetailContentView(title: heading, content: content, close: close)
         window.contentView = root
         window.initialFirstResponder = root
         window.center()

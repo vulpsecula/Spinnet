@@ -46,6 +46,11 @@ final class HostIconView: NSView {
         let text = NSAttributedString(string: icon.glyph, attributes: [.font: font, .foregroundColor: color])
         let line = CTLineCreateWithAttributedString(text)
         let width = CTLineGetTypographicBounds(line, nil, nil, nil)
+        context.saveGState()
+        defer { context.restoreGState() }
+        // A non-flipped view drawn inside a flipped table cell can inherit a
+        // flipped text matrix from earlier text draws on the same CGContext.
+        context.textMatrix = .identity
         context.textPosition = CGPoint(x: bounds.midX - width / 2,
                                        y: bounds.midY - size / 2 + (-font.descender).rounded())
         CTLineDraw(line, context)

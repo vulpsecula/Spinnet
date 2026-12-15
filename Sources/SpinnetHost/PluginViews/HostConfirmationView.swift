@@ -10,7 +10,7 @@ final class HostConfirmationOverlayView: HostView {
 
     init(confirmation: HostConfirmation, requester: HostConfirmationRequester?,
          respond: @escaping (HostConfirmationAnswer) -> Void) {
-        preferredWidth = confirmation.details == nil ? 372 : 620
+        preferredWidth = confirmation.details == nil ? HostStyle.confirmationWidth : HostStyle.confirmationDetailsWidth
         sheet = HostConfirmationSheetView(confirmation: confirmation, requester: requester,
                                           width: preferredWidth, maximumHeight: 240, embedded: true, respond: respond)
         super.init()
@@ -49,28 +49,20 @@ final class HostConfirmationSheetView: HostView {
 
     init(confirmation: HostConfirmation, requester: HostConfirmationRequester?,
          width: CGFloat, maximumHeight: CGFloat, embedded: Bool,
+         hostName: String? = nil, cancelShortcut: HostCapsuleButton.Shortcut = .defaultAction,
          respond: @escaping (HostConfirmationAnswer) -> Void) {
         self.width = width
         self.maximumHeight = maximumHeight
         self.embedded = embedded
-        provenance = ConfirmationProvenanceView(requester: requester)
+        provenance = ConfirmationProvenanceView(requester: requester, hostName: hostName)
         disclosure = ConfirmationDisclosureView(confirmation: confirmation)
-        if embedded {
-            cancel = ConfirmationKeyButton(title: localized("Cancel"), isDefault: true) { respond(.declined) }
-            confirm = ConfirmationKeyButton(title: confirmation.localizedConfirmTitle,
-                                            isDestructive: confirmation.isDestructive) { respond(.confirmed) }
-        } else {
-            let button = HostCapsuleButton(title: localized("Cancel"), role: .accent, height: 32, fillsWidth: true) {
-                respond(.declined)
-            }
-            button.shortcut = .defaultAction
-            cancel = button
-            confirm = HostCapsuleButton(title: confirmation.localizedConfirmTitle,
-                                        role: confirmation.isDestructive ? .destructive : .quiet,
-                                        height: 32, fillsWidth: true) { respond(.confirmed) }
-        }
+        let cancelButton = ConfirmationKeyButton(title: localized("Cancel"), action: { respond(.declined) })
+        cancelButton.shortcut = cancelShortcut
+        cancel = cancelButton
+        confirm = ConfirmationKeyButton(title: confirmation.localizedConfirmTitle,
+            role: confirmation.usesRefusedFill ? .destructive : .accent, action: { respond(.confirmed) })
         super.init()
-        // The SwiftUI confirmation uses fixed-size Host fonts throughout.
+        confirm.hasDestructiveAction = confirmation.isDestructive
         updateHostEnvironment { $0.textScale = 1 }
         setAccessibilityElement(false)
         addSubview(provenance)
@@ -81,13 +73,17 @@ final class HostConfirmationSheetView: HostView {
 
     required init?(coder: NSCoder) { fatalError("Not supported") }
 
-    private var buttonHeight: CGFloat { embedded ? 24 : 32 }
-    private var innerWidth: CGFloat { max(0, width - 48) }
+    private let inset = HostStyle.Settings.Space.s5
+    private let gap = HostStyle.Settings.Space.s3
+    private let buttonGap = HostStyle.Settings.Space.s2
+    private let buttonHeight = HostStyle.buttonHeight
+    private var innerWidth: CGFloat { max(0, width - 2 * inset) }
     private var provenanceHeight: CGFloat { provenance.intrinsicContentSize.height }
-    var minimumHeight: CGFloat { 44 + provenanceHeight + 28 + buttonHeight }
+    private var chromeHeight: CGFloat { 2 * inset + provenanceHeight + 2 * gap + buttonHeight }
+    var minimumHeight: CGFloat { chromeHeight + gap }
 
     override var fittingSize: NSSize {
-        NSSize(width: width, height: minimumHeight + disclosure.height(at: innerWidth, maximumHeight: maximumHeight))
+        NSSize(width: width, height: chromeHeight + disclosure.height(at: innerWidth, maximumHeight: maximumHeight))
     }
 
     override var intrinsicContentSize: NSSize { fittingSize }
@@ -99,18 +95,18 @@ final class HostConfirmationSheetView: HostView {
 
     override func layout() {
         super.layout()
-        let inner = min(innerWidth, max(0, bounds.width - 48))
-        provenance.frame = NSRect(x: 24, y: 22, width: min(inner, provenance.intrinsicContentSize.width),
+        let inner = min(innerWidth, max(0, bounds.width - 2 * inset))
+        provenance.frame = NSRect(x: inset, y: inset, width: min(inner, provenance.intrinsicContentSize.width),
                                   height: provenanceHeight)
 
-        let buttonY = bounds.height - 22 - buttonHeight
-        let half = max(0, (inner - 10) / 2)
-        cancel.frame = NSRect(x: 24, y: buttonY, width: half, height: buttonHeight)
-        confirm.frame = NSRect(x: 34 + half, y: buttonY, width: half, height: buttonHeight)
+        let buttonY = bounds.height - inset - buttonHeight
+        let half = max(0, (inner - buttonGap) / 2)
+        cancel.frame = NSRect(x: inset, y: buttonY, width: half, height: buttonHeight)
+        confirm.frame = NSRect(x: inset + buttonGap + half, y: buttonY, width: half, height: buttonHeight)
 
-        let y = provenance.frame.maxY + 14
+        let y = provenance.frame.maxY + gap
         let height = disclosure.height(at: inner, maximumHeight: maximumHeight)
-        let available = max(0, buttonY - 14 - y)
+        let available = max(0, buttonY - gap - y)
         if embedded && height > available {
             layoutScrollingDisclosure(width: inner, height: height, top: y, available: available)
         } else {
@@ -119,7 +115,7 @@ final class HostConfirmationSheetView: HostView {
                 disclosureScroll.removeFromSuperview()
                 addSubview(disclosure, positioned: .below, relativeTo: cancel)
             }
-            disclosure.frame = NSRect(x: 24, y: y, width: inner, height: height)
+            disclosure.frame = NSRect(x: inset, y: y, width: inner, height: height)
         }
     }
 
@@ -130,12 +126,10 @@ final class HostConfirmationSheetView: HostView {
             disclosureScroll.documentView = disclosureDocument
             addSubview(disclosureScroll, positioned: .below, relativeTo: cancel)
         }
-        // At the embedded sheet's minimum height, SwiftUI leaves the disclosure
-        // between two 14-point gaps with a zero-height viewport. Use those gaps
-        // for scrolling and start with the same blank area above the buttons.
-        let topPadding: CGFloat = available == 0 ? 28 : 0
+        let minimumViewport = buttonHeight + HostStyle.Settings.Space.s2
+        let topPadding = min(2 * gap, max(0, minimumViewport - available))
         let viewport = available + topPadding
-        disclosureScroll.frame = NSRect(x: 24, y: top - topPadding / 2, width: width, height: viewport)
+        disclosureScroll.frame = NSRect(x: inset, y: top - topPadding / 2, width: width, height: viewport)
         disclosureDocument.frame = NSRect(x: 0, y: 0, width: width, height: height + topPadding)
         disclosure.frame = NSRect(x: 0, y: topPadding, width: width, height: height)
     }
@@ -145,17 +139,19 @@ private final class ConfirmationProvenanceView: HostView {
     private let parts: [NSView]
     private let value: String
 
-    init(requester: HostConfirmationRequester?) {
-        let shield = MenuItemIconImageView(icon: MenuItemIcon(symbolName: "checkmark.shield.fill"), side: 18,
-                                           symbolPointSize: HostStyle.TextStyle.secondary.size, tint: .secondaryLabelColor)
+    init(requester: HostConfirmationRequester?, hostName: String?) {
+        let shield = HostIconView(.shieldCheck.weight(.fill), size: 16, color: .secondaryLabelColor)
         let asks = localized("Spinnet asks")
-        let name = HostLabel(asks, style: HostTextStyle(size: 12, weight: .semibold))
+        let name = HostLabel(asks, style: HostStyle.Settings.Font.bodySmStrong)
         if let requester {
             let requestedBy = localized("Requested by")
-            let icon = MenuItemIconImageView(icon: requester.icon, side: 18,
+            let icon = MenuItemIconImageView(icon: requester.icon, side: 16,
                                              symbolPointSize: HostStyle.TextStyle.secondary.size, tint: .controlAccentColor)
-            parts = [shield, name, Self.secondary("·"), Self.secondary(requestedBy), icon, Self.secondary(requester.name)]
+            parts = [shield, name, Self.secondary("·"), Self.secondary(requestedBy), icon, HostLabel(requester.name, style: HostStyle.Settings.Font.bodyStrong)]
             value = [asks, "·", requestedBy, requester.name].joined(separator: ", ")
+        } else if let hostName {
+            parts = [shield, name, Self.secondary("·"), Self.secondary(hostName)]
+            value = [asks, hostName].joined(separator: ", ")
         } else {
             parts = [shield, name]
             value = asks
@@ -215,6 +211,7 @@ private final class ConfirmationProvenanceView: HostView {
 private final class ConfirmationDisclosureView: HostView {
     private let title: HostLabel
     private let details: HostConfirmationDetailsView?
+    private let appTarget: ConfirmationAppTargetView?
     private let message: HostLabel
     private let messageScroll = ConfirmationScrollView()
     private var maximumHeight: CGFloat = 240
@@ -222,10 +219,15 @@ private final class ConfirmationDisclosureView: HostView {
     init(confirmation: HostConfirmation) {
         title = HostLabel(confirmation.localizedTitle, style: HostStyle.TextStyle.sheetTitle)
         details = confirmation.details.map(HostConfirmationDetailsView.init)
-        message = HostLabel(confirmation.localizedMessage, style: HostStyle.TextStyle.body)
+        appTarget = confirmation.appTarget.map(ConfirmationAppTargetView.init)
+        let consequence = confirmation.appExit == .quit && confirmation.appTarget != nil
+            ? localized("Spinnet quits it as its own Quit menu item would. Unsaved changes may be lost.")
+            : confirmation.localizedMessage
+        message = HostLabel(consequence, style: HostStyle.TextStyle.body)
         super.init()
         addSubview(title)
         if let details { addSubview(details) }
+        if let appTarget { addSubview(appTarget) }
         message.isSelectable = true
         let document = HostView()
         document.addSubview(message)
@@ -241,24 +243,32 @@ private final class ConfirmationDisclosureView: HostView {
             needsLayout = true
         }
         let detailsHeight = details.map { $0.height(at: width, height: max(100, maximumHeight - 270)) + 12 } ?? 0
-        return title.size(forWidth: width).height + 12 + detailsHeight + messageHeight
+        let targetHeight: CGFloat = appTarget == nil ? 0 : 72
+        let titleHeight = max(20, title.size(forWidth: width).height)
+        let contentHeight = titleHeight + 12 + targetHeight + detailsHeight
+        return contentHeight + messageHeight(at: width)
     }
 
-    private var messageHeight: CGFloat {
-        min(details == nil ? maximumHeight - 160 : 100, max(36, CGFloat(message.text.count / 46 + 1) * 19))
+    private func messageHeight(at width: CGFloat) -> CGFloat {
+        let measured = message.size(forWidth: width).height
+        return min(details == nil ? maximumHeight - 160 : 100, max(38, measured))
     }
 
     override func layout() {
         super.layout()
         let width = bounds.width
         title.frame = NSRect(origin: .zero, size: title.size(forWidth: width))
-        var y = title.frame.maxY + 12
+        var y = max(20, title.frame.maxY) + 12
+        if let appTarget {
+            appTarget.frame = NSRect(x: 0, y: y, width: width, height: 60)
+            y += 72
+        }
         if let details {
             let height = details.height(at: width, height: max(100, maximumHeight - 270))
             details.frame = NSRect(x: 0, y: y, width: width, height: height)
             y += height + 12
         }
-        messageScroll.frame = NSRect(x: 0, y: y, width: width, height: max(0, messageHeight))
+        messageScroll.frame = NSRect(x: 0, y: y, width: width, height: max(0, messageHeight(at: width)))
         message.frame = NSRect(origin: .zero, size: message.size(forWidth: width))
         messageScroll.documentView?.frame = NSRect(x: 0, y: 0, width: width, height: message.frame.height)
     }
@@ -278,34 +288,53 @@ private final class ConfirmationScrollView: NSScrollView {
     required init?(coder: NSCoder) { fatalError("Not supported") }
 }
 
-private final class ConfirmationKeyButton: NSButton {
-    private let onPress: () -> Void
+private final class ConfirmationKeyButton: HostCapsuleButton {
+    override var acceptsFirstResponder: Bool { true }
+    override var canBecomeKeyView: Bool { isEnabled && !isHiddenOrHasHiddenAncestor }
+    override func accessibilityFrame() -> NSRect { settingsAccessibilityFrame }
+}
 
-    init(title: String, isDefault: Bool = false, isDestructive: Bool = false, action: @escaping () -> Void) {
-        onPress = action
-        super.init(frame: .zero)
-        self.title = title
-        target = self
-        self.action = #selector(press)
-        bezelStyle = .push
-        controlSize = .large
-        hasDestructiveAction = isDestructive
-        if isDefault { keyEquivalent = "\r" }
+private final class ConfirmationAppTargetView: HostView {
+    private let card = HostCard(padding: 0)
+    private let icon = NSImageView()
+    private let name: HostLabel
+    private let state: HostLabel
+
+    init(target: RunningAppIdentity) {
+        name = HostLabel(target.name, style: HostStyle.Settings.Font.bodyStrong)
+        let app = NSRunningApplication(processIdentifier: target.processIdentifier)
+        let isInFront = NSWorkspace.shared.frontmostApplication?.processIdentifier == target.processIdentifier
+        state = HostLabel(isInFront ? localized("Running · in front") : localized("Running"),
+                          style: HostStyle.Settings.Font.bodySm, color: .secondaryLabelColor)
+        super.init()
+        icon.image = app?.icon ?? target.bundleIdentifier.flatMap { NSWorkspace.shared.urlForApplication(withBundleIdentifier: $0) }
+            .map { NSWorkspace.shared.icon(forFile: $0.path) }
+        icon.wantsLayer = true
+        icon.layer?.cornerRadius = HostStyle.Settings.Radius.xs
+        icon.layer?.masksToBounds = true
+        icon.setAccessibilityElement(false)
+        addSubview(card)
+        for view in [icon, name, state] { card.contentView.addSubview(view) }
+        name.lineLimit = 1
+        state.lineLimit = 1
     }
 
     required init?(coder: NSCoder) { fatalError("Not supported") }
 
-    override var acceptsFirstResponder: Bool { true }
-    override var canBecomeKeyView: Bool { isEnabled && !isHiddenOrHasHiddenAncestor }
-    override func accessibilityFrame() -> NSRect { settingsAccessibilityFrame }
-
-    @objc private func press() { onPress() }
+    override func layout() {
+        super.layout()
+        card.frame = bounds
+        icon.frame = NSRect(x: 12, y: 12, width: 36, height: 36)
+        name.frame = NSRect(x: 60, y: 14, width: max(0, bounds.width - 72), height: 16)
+        state.frame = NSRect(x: 60, y: 30, width: max(0, bounds.width - 72), height: 16)
+    }
 }
 
 /// The validated targets, with independent pages for actions and verification.
 final class HostConfirmationDetailsView: HostView, NSOutlineViewDataSource, NSOutlineViewDelegate {
     private static let callout = HostTextStyle(size: 12)
     private let title: HostLabel
+    private let card = HostCard(padding: 0)
     private let list = ConfirmationScrollView()
     private let outline = NSOutlineView()
     private let column = NSTableColumn(identifier: NSUserInterfaceItemIdentifier("confirmation"))
@@ -314,11 +343,14 @@ final class HostConfirmationDetailsView: HostView, NSOutlineViewDataSource, NSOu
     private let actions: Page
     private let evidence: Page
     private var listHeight: CGFloat = 70
+    private let compactPackages: Bool
     // AppKit requests row heights as the outline data is first installed.
     private var measuredWidth: CGFloat = 536
 
     init(details: HostConfirmationDetails) {
-        title = HostLabel(details.localizedTitle, style: HostTextStyle(size: 13, weight: .bold))
+        compactPackages = details.summaryText.isEmpty && (1...3).contains(details.rows.count)
+            && details.rows.allSatisfy { $0.packageVersions != nil && $0.detailText.isEmpty }
+        title = HostLabel(details.localizedTitle, style: HostStyle.Settings.Font.bodyStrong)
         summary = Item(.summary(details.localizedSummary))
         actions = Page(rows: details.actionRows)
         evidence = Page(rows: details.verificationRows)
@@ -329,10 +361,12 @@ final class HostConfirmationDetailsView: HostView, NSOutlineViewDataSource, NSOu
         setAccessibilityRole(.group)
         setAccessibilityLabel(details.localizedTitle)
         addSubview(title)
+        title.isHidden = compactPackages
+        addSubview(card)
 
-        outline.style = .inset
+        outline.style = compactPackages ? .plain : .inset
         outline.headerView = nil
-        outline.intercellSpacing = NSSize(width: 17, height: 0)
+        outline.intercellSpacing = compactPackages ? .zero : NSSize(width: 17, height: 0)
         outline.rowHeight = 24
         outline.selectionHighlightStyle = .none
         outline.columnAutoresizingStyle = .uniformColumnAutoresizingStyle
@@ -343,13 +377,13 @@ final class HostConfirmationDetailsView: HostView, NSOutlineViewDataSource, NSOu
         } else {
             outline.indentationPerLevel = 0
         }
-        outline.gridStyleMask = .solidHorizontalGridLineMask
+        outline.gridStyleMask = compactPackages ? [] : .solidHorizontalGridLineMask
         outline.dataSource = self
         outline.delegate = self
-        list.drawsBackground = true
-        list.backgroundColor = .controlBackgroundColor
+        outline.backgroundColor = .clear
+        list.drawsBackground = false
         list.documentView = outline
-        addSubview(list)
+        card.contentView.addSubview(list)
 
         actions.updateItems { [weak self] page in self?.changePage(ofVerification: false, to: page) }
         evidence.updateItems { [weak self] page in self?.changePage(ofVerification: true, to: page) }
@@ -364,19 +398,23 @@ final class HostConfirmationDetailsView: HostView, NSOutlineViewDataSource, NSOu
     }
 
     func height(at width: CGFloat, height: CGFloat) -> CGFloat {
-        let height = max(60, height - 30)
+        let height = compactPackages ? 8 + 36 * CGFloat(actions.items.count) : max(60, height - 30)
         if listHeight != height {
             listHeight = height
             needsLayout = true
         }
-        return title.size(forWidth: width).height + 8 + height
+        return compactPackages ? height : title.size(forWidth: width).height + 8 + height
     }
 
     override func layout() {
         super.layout()
         title.frame = NSRect(origin: .zero, size: title.size(forWidth: bounds.width))
-        list.frame = NSRect(x: 0, y: title.frame.maxY + 8, width: bounds.width, height: listHeight)
-        let width = max(0, list.contentSize.width - 32)
+        let top = compactPackages ? 0 : title.frame.maxY + 8
+        card.frame = NSRect(x: 0, y: top, width: bounds.width, height: listHeight)
+        let inset: CGFloat = compactPackages ? 4 : 0
+        let sideInset: CGFloat = compactPackages ? 12 : 0
+        list.frame = NSRect(x: sideInset, y: inset, width: max(0, bounds.width - 2 * sideInset), height: max(0, listHeight - 2 * inset))
+        let width = max(0, list.contentSize.width - (compactPackages ? 0 : 32))
         if measuredWidth != width {
             measuredWidth = width
             column.width = width
@@ -386,11 +424,12 @@ final class HostConfirmationDetailsView: HostView, NSOutlineViewDataSource, NSOu
 
     func outlineView(_ outlineView: NSOutlineView, numberOfChildrenOfItem item: Any?) -> Int {
         if item != nil { return item as? Item === verification ? evidence.items.count : 0 }
-        return 1 + actions.items.count + (verification == nil ? 0 : 1)
+        return (compactPackages ? 0 : 1) + actions.items.count + (verification == nil ? 0 : 1)
     }
 
     func outlineView(_ outlineView: NSOutlineView, child index: Int, ofItem item: Any?) -> Any {
         if item != nil { return evidence.items[index] }
+        if compactPackages { return actions.items[index] }
         if index == 0 { return summary }
         if index <= actions.items.count { return actions.items[index - 1] }
         return verification as Any
@@ -415,7 +454,7 @@ final class HostConfirmationDetailsView: HostView, NSOutlineViewDataSource, NSOu
 
     func outlineView(_ outlineView: NSOutlineView, rowViewForItem item: Any) -> NSTableRowView? {
         let row = ConfirmationOutlineRow()
-        row.hasSeparator = item as? Item !== summary && outlineView.row(forItem: item) < outlineView.numberOfRows - 1
+        row.hasSeparator = !compactPackages && item as? Item !== summary && outlineView.row(forItem: item) < outlineView.numberOfRows - 1
         return row
     }
 
@@ -465,6 +504,7 @@ final class HostConfirmationDetailsView: HostView, NSOutlineViewDataSource, NSOu
 
         private let title: HostLabel?
         private let detail: HostLabel?
+        private var versions: HostLabel?
         private let paging: ConfirmationPagingView?
 
         init(_ content: Content) {
@@ -475,8 +515,14 @@ final class HostConfirmationDetailsView: HostView, NSOutlineViewDataSource, NSOu
                 detail = nil
                 paging = nil
             case .target(let row):
-                title = HostLabel(row.localizedTitle, style: HostTextStyle(size: 12, weight: .medium))
-                detail = HostLabel(row.localizedDetail, style: HostTextStyle(size: 10), color: .secondaryLabelColor)
+                title = HostLabel(row.packageName ?? row.localizedTitle, style: HostStyle.Settings.Font.bodyStrong)
+                detail = row.detailText.isEmpty ? nil
+                    : HostLabel(row.localizedDetail, style: HostStyle.Settings.Font.bodySm, color: .secondaryLabelColor)
+                if let value = row.packageVersions {
+                    versions = HostLabel(localized(value), style: HostTextStyle(size: 13, monospacedDigit: true), color: .secondaryLabelColor)
+                    versions?.alignment = .right
+                    versions?.lineLimit = 1
+                }
                 detail?.isSelectable = true
                 paging = nil
             case .paging(let index, let count, let entries, let change):
@@ -492,6 +538,7 @@ final class HostConfirmationDetailsView: HostView, NSOutlineViewDataSource, NSOu
             super.init(frame: .zero)
             if let title { addSubview(title) }
             if let detail { addSubview(detail) }
+            if let versions { addSubview(versions) }
             if let paging { addSubview(paging) }
         }
 
@@ -503,7 +550,7 @@ final class HostConfirmationDetailsView: HostView, NSOutlineViewDataSource, NSOu
             if let paging { return paging.height(at: width) + 8 }
             let titleHeight = title?.size(forWidth: width).height ?? 0
             if let detail { return titleHeight + detail.size(forWidth: width).height + 21 }
-            return max(24, titleHeight + 8)
+            return max(versions == nil ? 24 : 36, titleHeight + 8)
         }
 
         override func setFrameSize(_ newSize: NSSize) {
@@ -515,9 +562,13 @@ final class HostConfirmationDetailsView: HostView, NSOutlineViewDataSource, NSOu
             super.layout()
             paging?.frame = bounds.insetBy(dx: 0, dy: 4)
             guard let title else { return }
-            let size = title.size(forWidth: bounds.width)
+            let versionWidth = min(versions?.intrinsicContentSize.width ?? 0, bounds.width * 0.5)
+            let titleWidth = max(0, bounds.width - versionWidth - (versionWidth > 0 ? 8 : 0))
+            let size = title.size(forWidth: titleWidth)
             title.frame = NSRect(origin: NSPoint(x: 0, y: detail == nil ? (bounds.height - size.height) / 2 : 9),
                                  size: size)
+            versions?.frame = NSRect(x: bounds.width - versionWidth, y: title.frame.minY,
+                                    width: versionWidth, height: title.frame.height)
             if let detail {
                 detail.frame = NSRect(origin: NSPoint(x: 0, y: title.frame.maxY + 3),
                                       size: detail.size(forWidth: bounds.width))
@@ -532,7 +583,7 @@ private final class ConfirmationOutlineRow: NSTableRowView {
     override func drawSeparator(in dirtyRect: NSRect) {
         guard hasSeparator else { return }
         NSColor.separatorColor.setFill()
-        let point = 1 / pixelScale
+        let point = HostStyle.Settings.hairline
         NSRect(x: 16, y: bounds.maxY - point, width: max(0, bounds.width - 32), height: point).fill()
     }
 }
@@ -541,7 +592,7 @@ private final class ConfirmationPagingView: HostView {
     private let previous: NSButton
     private let next: NSButton
     private let pageLabel = HostLabel(localized("Page"))
-    private let popUp = NSPopUpButton(frame: .zero, pullsDown: false)
+    private let popUp = HostPopupButton()
     private let entryCount: HostLabel
     private let change: (Int) -> Void
 
@@ -575,7 +626,7 @@ private final class ConfirmationPagingView: HostView {
     private func stacks(at width: CGFloat) -> Bool { width < buttonWidths + 24 + pickerMinimum + entryWidth }
 
     func height(at width: CGFloat) -> CGFloat {
-        stacks(at: width) ? 32 + entryCount.intrinsicContentSize.height : 24
+        stacks(at: width) ? HostStyle.buttonHeight + 8 + entryCount.intrinsicContentSize.height : HostStyle.buttonHeight
     }
 
     override func layout() {
@@ -586,23 +637,24 @@ private final class ConfirmationPagingView: HostView {
         let nextWidth = next.intrinsicContentSize.width
         let pickerWidth = max(0, min(170, width - buttonWidths - (stacked ? 16 : 24 + entryWidth)))
         let pickerX = previousWidth + 8
-        previous.frame = NSRect(x: 0, y: 0, width: previousWidth, height: 24)
+        let height = HostStyle.buttonHeight
+        let countHeight = entryCount.intrinsicContentSize.height
+        previous.frame = NSRect(x: 0, y: 0, width: previousWidth, height: height)
         pageLabel.frame = NSRect(x: pickerX, y: 4, width: pageLabel.intrinsicContentSize.width, height: 16)
         let popUpWidth = max(0, min(popUp.intrinsicContentSize.width, pickerWidth - pickerLabelWidth))
-        popUp.frame = NSRect(x: pickerX + pickerWidth - popUpWidth, y: 0, width: popUpWidth, height: 24)
-        next.frame = NSRect(x: pickerX + pickerWidth + 8, y: 0, width: nextWidth, height: 24)
-        entryCount.frame = NSRect(x: stacked ? 0 : width - entryWidth, y: stacked ? 32 : 5.5,
-                                  width: entryWidth, height: entryCount.intrinsicContentSize.height)
+        popUp.frame = NSRect(x: pickerX + pickerWidth - popUpWidth, y: 0, width: popUpWidth, height: height)
+        next.frame = NSRect(x: pickerX + pickerWidth + 8, y: 0, width: nextWidth, height: height)
+        entryCount.frame = NSRect(x: stacked ? 0 : width - entryWidth, y: stacked ? height + 8 : (height - countHeight) / 2,
+                                  width: entryWidth, height: countHeight)
     }
 
     @objc private func selectPage() { change(popUp.indexOfSelectedItem) }
 }
 
-/// The title bar remains part of the full-size content view. Keep the glass
-/// behind it and fit the sheet to the content layout area below it.
+/// Fits the floating confirmation and its glass to the same rounded bounds.
 final class HostConfirmationPanelContentView: HostView {
     private let sheet: HostConfirmationSheetView
-    private let glass = HostGlassView(glass: .sheet, cornerRadius: 0)
+    private let glass = HostGlassView(glass: .sheet, cornerRadius: HostStyle.Radius.sheet)
 
     init(sheet: HostConfirmationSheetView) {
         self.sheet = sheet
@@ -613,22 +665,11 @@ final class HostConfirmationPanelContentView: HostView {
 
     required init?(coder: NSCoder) { fatalError("Not supported") }
 
-    private var titleBarHeight: CGFloat {
-        guard let window else { return 0 }
-        // Placement queries fittingSize before the window lays out its safe area.
-        let style = window.styleMask.subtracting(.fullSizeContentView)
-        return max(safeAreaInsets.top, NSWindow.frameRect(forContentRect: .zero, styleMask: style).height)
-    }
-
-    override var fittingSize: NSSize {
-        let size = sheet.fittingSize
-        return NSSize(width: size.width, height: size.height + titleBarHeight)
-    }
+    override var fittingSize: NSSize { sheet.fittingSize }
 
     override func layout() {
         super.layout()
         glass.frame = bounds
-        sheet.frame = NSRect(x: 0, y: titleBarHeight, width: bounds.width,
-                             height: max(0, bounds.height - titleBarHeight))
+        sheet.frame = bounds
     }
 }
