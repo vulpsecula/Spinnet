@@ -181,7 +181,7 @@ final class ClipboardHistoryViewController: HostViewController {
         if let days = actions.retentionDays() {
             parts.append(days == 1 ? localized("kept 1 day") : localized("kept \(days) days"))
         }
-        content.footer.update(state: snapshot.state, summary: parts.joined(separator: " · "), busy: busy)
+        content.footer.update(state: snapshot.state, summary: parts.joined(separator: localized(", ")), busy: busy)
         content.needsLayout = true
     }
 

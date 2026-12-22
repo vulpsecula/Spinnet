@@ -4,7 +4,7 @@ import QuartzCore
 /// A Host button with a neutral fill, or a filled primary action.
 class HostCapsuleButton: NSButton, HostEnvironmentReading {
     /// `destructiveLink` is red text alone, with no fill and no inset (a
-    /// window foot's Clear History…).
+    /// window foot's Clear History).
     enum Role { case quiet, accent, destructive, destructiveText, destructiveLink }
     /// Return or Esc presses the button while its window is key.
     enum Shortcut { case defaultAction, cancelAction }

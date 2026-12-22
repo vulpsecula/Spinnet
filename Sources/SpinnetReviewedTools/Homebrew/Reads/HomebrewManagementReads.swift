@@ -59,11 +59,11 @@ public final class HomebrewManagementReads {
         let installer = artifacts.contains { $0["pkg"] != nil || $0["installer"] != nil }
         let confidence: String, reason: String
         if managed { confidence = "cannot"; reason = "Already managed by Homebrew" }
-        else if installer { confidence = "cannot"; reason = "Installer artifacts cannot adopt an existing App" }
-        else if !sameVersion && cask["auto_updates"] as? Bool != true { confidence = "cannot"; reason = "Installed App version differs from the current cask; Homebrew would refuse adoption" }
-        else if !exactArtifact { confidence = "unlikely"; reason = "Name matches but the cask App filename differs" }
-        else if quits.contains(app.bundleID) { confidence = "ready"; reason = "Cask bundle identifier and App artifact match; Host review is still required" }
-        else { confidence = "likely"; reason = "App filename and compatible version match; bundle identity is unverified" }
+        else if installer { confidence = "cannot"; reason = "Cask uses an installer, so it cannot be adopted" }
+        else if !sameVersion && cask["auto_updates"] as? Bool != true { confidence = "cannot"; reason = "Installed version differs from cask; Homebrew will not adopt it" }
+        else if !exactArtifact { confidence = "unlikely"; reason = "Unlikely match; name matches, but App filename differs" }
+        else if quits.contains(app.bundleID) { confidence = "ready"; reason = "Ready to adopt; bundle ID and App match (asks for confirmation)" }
+        else { confidence = "likely"; reason = "Likely match; App filename and version match (bundle ID not checked)" }
         return .object(["name": .string(token), "confidence": .string(confidence), "reason": .string(reason)])
     }
     private static func invalid() -> PluginHostServiceError { .invalidInput("Unsupported reviewed Homebrew management read") }
@@ -73,12 +73,12 @@ public final class HomebrewManagementReads {
         guard case .string(let operation)? = input.value(atPointer: "/operation") else { throw Self.invalid() }
         func run(_ args: [String]) throws -> HomebrewReadOutput {
             try stillAuthorized()
-            guard !cancellation.isCancelled else { throw PluginHostServiceError.unavailable("The reviewed read was cancelled") }
+            guard !cancellation.isCancelled else { throw PluginHostServiceError.unavailable("The read request was cancelled") }
             guard Date() < deadline else { throw PluginHostServiceError.tool(.timedOut) }
             let answer = try execute(executable, args, HomebrewReadProfile.environment, deadline, cancellation)
             guard answer.stdout.count <= ReviewedToolReads.stdoutBytes, answer.stderr.count <= ReviewedToolReads.stderrBytes else { throw PluginHostServiceError.tool(.outputTooLarge) }
             try stillAuthorized()
-            guard !cancellation.isCancelled else { throw PluginHostServiceError.unavailable("The reviewed read was cancelled") }
+            guard !cancellation.isCancelled else { throw PluginHostServiceError.unavailable("The read request was cancelled") }
             guard Date() < deadline else { throw PluginHostServiceError.tool(.timedOut) }
             return answer
         }
@@ -200,7 +200,7 @@ public final class HomebrewManagementReads {
             result.merge(["packages": .array(projected), "estimated": .bool(false), "dry_run": .bool(true), "available": .bool(true),
                 "succeeded": .bool(succeeded), "exit_status": exitStatus, "stdout": .string(stdout), "stderr": .string(stderr),
                 "stages": .array(stages), "warnings": .array(warnings),
-                "summary": .string(selections.isEmpty ? "No eligible unpinned upgrades in the current inventory." : succeeded ? "Homebrew dry-run. Versions, dependencies and warnings below come from Homebrew. Missing download sizes are unknown." : "Homebrew refused the dry-run. Review its diagnostics before choosing a Task.")]) { _, new in new }
+                "summary": .string(selections.isEmpty ? "No unpinned upgrades available." : succeeded ? "Homebrew dry run. Versions, dependencies and warnings below come from Homebrew. Download sizes appear only when Homebrew reports them." : "Homebrew dry run failed. Check the output below before choosing a Task.")]) { _, new in new }
             return .object(result)
         }
         if operation == "adoptionCandidates" {

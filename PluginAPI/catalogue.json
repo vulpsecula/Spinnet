@@ -1828,6 +1828,11 @@
   ],
   "builders": [
     {
+      "id": "localized",
+      "status": "offered",
+      "summary": "Translates English source text and substitutes named placeholders in one pass."
+    },
+    {
       "id": "ui.view",
       "status": "offered",
       "summary": "Builds part of a form/detail view."
@@ -2043,7 +2048,12 @@
     {
       "id": "environment.preferredLanguage",
       "status": "offered",
-      "summary": "Unchanged"
+      "summary": "The user's first preferred language."
+    },
+    {
+      "id": "environment.language",
+      "status": "offered",
+      "summary": "The language selected for this Plugin's text."
     }
   ],
   "globals": [

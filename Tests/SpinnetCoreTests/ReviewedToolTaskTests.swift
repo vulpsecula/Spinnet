@@ -231,9 +231,9 @@ final class ReviewedToolTaskTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: root) }
         let host = HostReviewedToolTasks(activities: HostActivities(), journal: root, runnerURL: URL(fileURLWithPath: "/missing"), executable: { URL(fileURLWithPath: "/opt/homebrew/bin/brew") }, preflight: { _ in .object([:]) }, trustedTaps: { [] })
         let plan = try host.prepare(input, owner: PluginID("updates"), pluginName: "Homebrew")
-        XCTAssertTrue(plan.confirmation.message.contains("Homebrew itself"))
-        XCTAssertTrue(plan.confirmation.message.contains("all configured taps"))
-        XCTAssertTrue(plan.confirmation.message.contains("package catalogs"))
+        XCTAssertTrue(plan.confirmation.message.contains("Homebrew will update itself"))
+        XCTAssertTrue(plan.confirmation.message.contains("all taps"))
+        XCTAssertTrue(plan.confirmation.message.contains("formula and cask definitions"))
         host.decline(plan)
     }
     func testTaskInputNamesExactlyOnePackageAndRejectsOptionsOrUnreviewedWork() throws {

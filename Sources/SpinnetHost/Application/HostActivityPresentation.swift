@@ -16,10 +16,10 @@ extension HostActivity {
     }
 
     var activityRowTitle: String {
-        if kind == "task" { return localized("\(String(pluginName.prefix(128))) · \(taskTitle)") }
+        if kind == "task" { return localized("\(String(pluginName.prefix(128))): \(taskTitle)") }
         let owner = String(pluginName.prefix(128))
         if localizedName == "\(owner) — \(owner)" { return owner }
-        return localizedName.replacingOccurrences(of: " — ", with: " · ")
+        return localizedName.replacingOccurrences(of: " — ", with: localized(": "))
     }
 
     var activityRowStatus: String {
@@ -28,16 +28,16 @@ extension HostActivity {
                 return localized("\(duration) left")
             }
             if expiresAt == nil, status == "Until stopped" { // Not localized: Effect status
-                return localized("Until stopped · Mac and display")
+                return localized("Until stopped (Mac and display)")
             }
         }
         if taskAwaitsRestart {
             let time = taskEndedAt.map(Self.relative)
-            return time.map { localized("Awaiting restart · \($0)") } ?? localized("Awaiting restart")
+            return time.map { localized("Awaiting restart (\($0))") } ?? localized("Awaiting restart")
         }
         if kind == "task", detail?.value(atPointer: "/status") == .string("running"),
            let startedAt = taskStartedAt, let duration = Self.duration(max(0, Int(Date().timeIntervalSince(startedAt)))) {
-            return localized("Running · \(duration)")
+            return localized("Running (\(duration))")
         }
         return localizedStatus
     }

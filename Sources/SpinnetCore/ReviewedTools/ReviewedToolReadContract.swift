@@ -98,18 +98,18 @@ public enum ReviewedToolFailure: String, Codable, Equatable {
     case alreadyInstalled = "already_installed", notOutdated = "not_outdated", taskNotFound = "task_not_found", taskFinished = "task_finished", planChanged = "plan_changed"
     public var message: String {
         switch self {
-        case .missing: return "Homebrew is unavailable at /opt/homebrew/bin/brew or /usr/local/bin/brew. See https://brew.sh for installation information."
-        case .timedOut: return "The reviewed Homebrew read exceeded its deadline."
-        case .failed: return "Homebrew could not complete the reviewed read."
-        case .outputTooLarge: return "Homebrew output exceeded the reviewed read limit."
-        case .busy: return "Another reviewed Homebrew Task is running or awaiting confirmation."
+        case .missing: return "Homebrew was not found at /opt/homebrew/bin/brew or /usr/local/bin/brew. Visit https://brew.sh to install it."
+        case .timedOut: return "Homebrew timed out."
+        case .failed: return "Could not load data from Homebrew."
+        case .outputTooLarge: return "Homebrew returned too much output."
+        case .busy: return "Another Homebrew Task is running or waiting for confirmation."
         case .packageNotFound: return "The selected package is no longer available."
-        case .sourceNotAllowed: return "The package source is not currently trusted in Homebrew."
+        case .sourceNotAllowed: return "This package's tap is not trusted in Homebrew."
         case .alreadyInstalled: return "This package is already installed."
-        case .notOutdated: return "This package has no eligible update or is pinned."
-        case .taskNotFound: return "No Task of this Plugin has this handle."
+        case .notOutdated: return "This package is already up to date or pinned."
+        case .taskNotFound: return "This Task could not be found."
         case .taskFinished: return "This Task has already ended."
-        case .planChanged: return "The reviewed plan changed. Review and confirm it again."
+        case .planChanged: return "Homebrew would now make different changes. Check them and confirm again."
         }
     }
 }

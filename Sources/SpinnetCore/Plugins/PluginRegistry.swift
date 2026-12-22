@@ -560,6 +560,10 @@ public final class PluginRegistry {
         return packages[pluginID]?.manifest.commands.first { $0.id == commandID }
     }
 
+    public func title(of action: ActionConfiguration) -> String {
+        package(for: action.pluginID)?.manifest.title(of: action) ?? action.title
+    }
+
     public func availability(for action: ActionConfiguration) -> ActionAvailability {
         let identity = identityAvailability(for: action)
         guard identity.isAvailable else { return identity }

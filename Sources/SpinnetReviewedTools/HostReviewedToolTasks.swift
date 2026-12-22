@@ -132,9 +132,10 @@ public final class HostReviewedToolTasks {
             try authorize()
             // The Host shows these words in the interface language; names,
             // versions and sources stay as Homebrew reports them.
-            let target = resolved.name.isEmpty ? HostText("eligible %@ packages", .verbatim(resolved.kind)) : .verbatim(resolved.name)
             let from = Self.text(package, "installed_version"), to = Self.text(package, "version"), tap = Self.text(package, "tap")
-            var disclosure = [HostText("Homebrew will %@ %@.", HostText(key: input.displayOperation.lowercased(), arguments: []), target)]
+            let action = HostText(key: input.displayOperation.lowercased(), arguments: [])
+            var disclosure = [resolved.name.isEmpty ? HostText("Homebrew will %@.", action)
+                : HostText("Homebrew will %@ %@.", action, .verbatim(resolved.name))]
             if ["link", "unlink"].contains(input.operation) {
                 if !from.isEmpty { disclosure.append(HostText("Installed version: %@.", .verbatim(from))) }
             } else if !from.isEmpty || !to.isEmpty {
@@ -142,7 +143,7 @@ public final class HostReviewedToolTasks {
                                            to.isEmpty ? HostText("current") : .verbatim(to)))
             }
             if !tap.isEmpty { disclosure.append(HostText("Source: %@.", .verbatim(tap))) }
-            if ["update", "refreshCatalog"].contains(input.operation) { disclosure = [HostText("Homebrew will update Homebrew itself, all configured taps and package catalogs. This is a global change even when requested from one package. Later package actions reload metadata and recheck source trust. Stopping does not undo an update already applied.")] }
+            if ["update", "refreshCatalog"].contains(input.operation) { disclosure = [HostText("Homebrew will update itself, all taps, and formula and cask definitions. This updates all of Homebrew, even when started from one package. Later package actions use the updated definitions and recheck tap sources. Stopping does not undo changes already made.")] }
             if ["trust", "tap"].contains(input.operation) { disclosure.append(HostText("This enables third-party code to run with your account's rights. Trust is your explicit choice.")) }
             if input.operation == "untap" || input.operation == "untrust" { disclosure.append(HostText("Existing packages may become unavailable to Homebrew.")) }
             if case .string(let language)? = input.fields["language"] { disclosure.append(HostText("Reinstalls the App with language %@.", .verbatim(language))) }
@@ -154,8 +155,8 @@ public final class HostReviewedToolTasks {
                                   : HostText("Every chosen formula is listed in the complete review below."),
                               HostText("Cask Apps and packages installed on request are retained. This differs from cleaning old versions and cached downloads.")]
             }
-            if input.operation == "cleanup" { disclosure.append(input.fields["pruneAll"] == .bool(true) ? HostText("All eligible Homebrew cache downloads and old package versions may be deleted.") : HostText("Eligible files older than the selected threshold and old package versions may be deleted.")) }
-            if input.operation.hasPrefix("service") { disclosure.append(HostText("Changes the selected user-owned service at login; this service may continue after Spinnet exits.")) }
+            if input.operation == "cleanup" { disclosure.append(input.fields["pruneAll"] == .bool(true) ? HostText("All cached Homebrew downloads and old package versions may be deleted.") : HostText("Cached Homebrew files older than the selected age and old package versions may be deleted.")) }
+            if input.operation.hasPrefix("service") { disclosure.append(HostText("Changes the selected service for your account, including launch at login. It may continue running after Spinnet exits.")) }
             let reviewedPackages: [JSONValue] = { if case .array(let values)? = package.value(atPointer: "/packages") { return values }; return [package] }()
             if case .string(let summary)? = package.value(atPointer: "/repair_summary") { disclosure.append(.verbatim(summary)) }
             disclosure.append(HostText("Homebrew runs with your account and manages its own installers and scripts. Cask changes first try system Touch ID when available and configured for sudo. If sudo still needs your login password, Spinnet will ask for it in a separate password window. It is passed to sudo and is never shared with the Plugin or saved by Spinnet."))

@@ -914,6 +914,8 @@ export interface Spinnet {
   readonly ui: UI;
   /** The running Host SemVer; capabilities remain separately granted. */
   readonly environment: Environment;
+  /** Translates English source text and replaces named placeholders in one pass. */
+  readonly localized: (text: string, values?: Readonly<Record<string, unknown>>) => string;
 }
 
 /** A current script's globals whose types differ from current. */

@@ -96,12 +96,18 @@ XCTAssertEqual(view.form?.submitTitle, "Send")
 does when it idles, and `helper.launchCount` counts the helpers started, so a
 test can check that a script keeps nothing between runs.
 
-Scripts run with the same `spinnet` SDK object as in the Host. Its
-`spinnet.environment` reports `PluginTestHelper.defaultEnvironment`, English
-and the current Host release version, whatever the machine running the tests
-prefers. To test another language, start the helper with one:
+Scripts run with the same `spinnet` SDK object as in the Host.
+`PluginUnderTest` defaults to English; to test a localized manifest and script,
+load it with `language: "zh-Hans"` (also available with `packageAt:`).
+The kit selects the package's translation table and sets
+`spinnet.environment.language` accordingly.
+
+The helper defaults to English for `preferredLanguage` and the current Host
+release version, whatever the machine running the tests prefers. To model a
+different preferred language, start the helper with one:
 
 ```swift
+let plugin = try PluginUnderTest(named: "Uppercase.spinnetplugin", language: "zh-Hans")
 let helper = try PluginTestHelper(environment: PluginRuntimeEnvironment(
     hostVersion: HostVersion.currentString, preferredLanguage: "zh-Hans-CN"
 ))
@@ -180,7 +186,7 @@ release or `PluginInterfaceContracts(members:)` to model an unavailable
 operation. A `PluginTestPage` uses the helper's contracts;
 `RecordedHostFetchedSections(contracts:)` accepts the same value.
 
-`spinnet.environment` contains only `hostVersion` and `preferredLanguage`.
+`spinnet.environment` contains `hostVersion`, `preferredLanguage` and `language`.
 Invocation identifiers remain available through the separate `pluginID`,
 `commandID`, `actionID` and `invocationID` globals.
 

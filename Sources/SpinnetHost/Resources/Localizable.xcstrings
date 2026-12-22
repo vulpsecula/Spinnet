@@ -780,12 +780,12 @@
         }
       }
     },
-    " · Other account": {
+    "%@ (other account)": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": " · 其他账户"
+            "value": "%@（其他账户）"
           }
         }
       }
@@ -1301,12 +1301,12 @@
         }
       }
     },
-    "%@ → %@ · %@": {
+    "%@ → %@ (%@)": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ → %2$@ · %3$@"
+            "value": "%1$@ → %2$@（%3$@）"
           }
         }
       }
@@ -1391,12 +1391,12 @@
         }
       }
     },
-    "%lld characters · %@": {
+    "%lld characters, %@": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$lld 个字符 · %2$@"
+            "value": "%1$lld 个字符，%2$@"
           }
         }
       }
@@ -1511,12 +1511,12 @@
         }
       }
     },
-    "%lld services · Changes require Host Confirmation": {
+    "%lld services (changes require Host Confirmation)": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%lld 个服务 · 更改需要宿主确认"
+            "value": "%lld 项服务（更改需要宿主确认）"
           }
         }
       }
@@ -1941,12 +1941,12 @@
         }
       }
     },
-    "All eligible Homebrew cache downloads and old package versions may be deleted.": {
+    "All cached Homebrew downloads and old package versions may be deleted.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "所有符合条件的 Homebrew 缓存下载项和旧软件包版本都可能被删除。"
+            "value": "可能会删除所有 Homebrew 缓存下载文件及旧版软件包。"
           }
         }
       }
@@ -2411,12 +2411,12 @@
         }
       }
     },
-    "Changes the selected user-owned service at login; this service may continue after Spinnet exits.": {
+    "Changes the selected service for your account, including launch at login. It may continue running after Spinnet exits.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "更改所选用户自有服务在登录时的运行；Spinnet 退出后，此服务可能继续运行。"
+            "value": "更改你账户下所选服务及其登录时启动设置。Spinnet 退出后，该服务可能仍会继续运行。"
           }
         }
       }
@@ -2797,16 +2797,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "清除历史"
-          }
-        }
-      }
-    },
-    "Clear History…": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "清除历史…"
           }
         }
       }
@@ -3731,12 +3721,12 @@
         }
       }
     },
-    "Double-click or Return to paste · ⌘⌫ to delete": {
+    "Double-click or Return to paste, ⌘⌫ to delete": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "连按或按 Return 粘贴 · ⌘⌫ 删除"
+            "value": "连按或按 Return 粘贴，按 ⌘⌫ 删除"
           }
         }
       }
@@ -3881,12 +3871,12 @@
         }
       }
     },
-    "Eligible files older than the selected threshold and old package versions may be deleted.": {
+    "Cached Homebrew files older than the selected age and old package versions may be deleted.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "早于所选阈值的符合条件的文件和旧软件包版本可能被删除。"
+            "value": "可能会删除超过所选时限的 Homebrew 缓存文件及旧版软件包。"
           }
         }
       }
@@ -4571,12 +4561,12 @@
         }
       }
     },
-    "Homebrew will update Homebrew itself, all configured taps and package catalogs. This is a global change even when requested from one package. Later package actions reload metadata and recheck source trust. Stopping does not undo an update already applied.": {
+    "Homebrew will update itself, all taps, and formula and cask definitions. This updates all of Homebrew, even when started from one package. Later package actions use the updated definitions and recheck tap sources. Stopping does not undo changes already made.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "Homebrew 将更新 Homebrew 本身、所有已配置的 tap 和软件包目录。即使是从某一个软件包发起，这也是全局更改。之后的软件包操作会重新载入元数据并重新检查来源信任。停止不会撤销已应用的更新。"
+            "value": "Homebrew 将更新自身、所有 tap，以及 formula 和 cask 的定义。即使从单个软件包发起，这也会更新整个 Homebrew。后续软件包操作会使用更新后的定义，并重新检查 tap 来源。中途停止不会撤销已完成的更改。"
           }
         }
       }
@@ -5261,12 +5251,12 @@
         }
       }
     },
-    "Manage packages, taps and user-owned services through reviewed tasks. Package changes require Host confirmation; a separately declared automatic catalog refresh runs when entering Plugin pages and updates Homebrew itself and configured catalogs. Tasks continue after the view closes, prevent idle system sleep and can be stopped without rollback.": {
+    "Manage packages, taps and services for your account through Tasks. Package changes require Host Confirmation. A separate permission allows automatic updates to Homebrew, taps, formulae and casks when opening Plugin pages. Tasks continue after the view closes, prevent idle sleep, and can be stopped without undoing changes already made.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "通过已审核的任务管理软件包、tap 和用户拥有的服务。软件包更改需要宿主确认；单独声明的自动目录刷新会在进入插件页面时运行，并更新 Homebrew 本身和已配置的目录。任务在视图关闭后继续运行，会阻止系统闲置睡眠，并可在不回滚的情况下停止。"
+            "value": "通过任务管理你账户下的软件包、tap 和服务。更改软件包需要宿主确认。打开插件页面时自动更新 Homebrew、tap、formula 和 cask 由另一项权限单独控制。视图关闭后任务仍会继续运行并防止闲置睡眠，中途停止不会撤销已完成的更改。"
           }
         }
       }
@@ -5821,12 +5811,12 @@
         }
       }
     },
-    "No user-owned Homebrew Services": {
+    "No Homebrew services for this account": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "没有用户拥有的 Homebrew 服务"
+            "value": "当前账户没有 Homebrew 服务"
           }
         }
       }
@@ -7071,12 +7061,12 @@
         }
       }
     },
-    "Read declared Homebrew package, tap, service, Doctor and application-adoption data. Vulnerability checks send installed upstream repository identities and source versions to api.osv.dev; selected-package analytics contacts formulae.brew.sh. Explicit previews may send chosen package and dependency names and recipe versions to ghcr.io for bounded bottle-size metadata. Reads never install, upgrade or change source trust.": {
+    "Read Homebrew packages, taps, services, brew doctor results, and installed Apps that Homebrew can adopt. Vulnerability checks send the source repositories and versions of installed packages to api.osv.dev. Viewing analytics for a selected package contacts formulae.brew.sh. Previewing a package action may send the chosen package and dependency names and versions to ghcr.io to check bottle sizes. Reading data never installs or upgrades packages or changes trusted sources.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "读取声明的 Homebrew 软件包、tap、服务、Doctor 和应用程序接管数据。漏洞检查会将已安装软件的上游仓库标识和源代码版本发送到 api.osv.dev；所选软件包的统计信息会联络 formulae.brew.sh。明确的预览可能会将所选软件包和依赖的名称及配方版本发送到 ghcr.io，以获取有限的 bottle 大小元数据。读取操作永远不会安装、升级或更改来源信任。"
+            "value": "读取 Homebrew 软件包、tap、服务、brew doctor 结果，以及可由 Homebrew 接管的已安装 App。漏洞检查会将已安装软件包的源码仓库和版本发送至 api.osv.dev。查看所选软件包的统计数据会连接 formulae.brew.sh。预览软件包操作时，可能会将所选软件包及依赖项的名称和版本发送至 ghcr.io，以查询 bottle 大小。读取数据绝不会安装或升级软件包，也不会更改信任的来源。"
           }
         }
       }
@@ -7481,12 +7471,12 @@
         }
       }
     },
-    "Repair Homebrew": {
+    "Apply Selected Doctor Fixes": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "修复 Homebrew"
+            "value": "应用所选 Doctor 修复项"
           }
         }
       }
@@ -7621,22 +7611,22 @@
         }
       }
     },
-    "Restore reviewed Homebrew directory ownership": {
+    "Restore Homebrew folder ownership": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "恢复已审查的 Homebrew 目录所有权"
+            "value": "恢复 Homebrew 文件夹所有权"
           }
         }
       }
     },
-    "Restore this reviewed directory's root-owned entries to the requesting account; permissions are not changed.": {
+    "Restore ownership of root-owned items in this Homebrew folder to your account. Permissions are not changed.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "将此已审查目录中归 root 所有的条目恢复给发起请求的账户；权限不会更改。"
+            "value": "将此 Homebrew 文件夹中属于 root 的项目所有权恢复给你的账户。权限不会更改。"
           }
         }
       }
@@ -8941,12 +8931,12 @@
         }
       }
     },
-    "Stop Trusting Tap": {
+    "Untrust Tap": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "停止信任 Tap"
+            "value": "取消信任 Tap"
           }
         }
       }
@@ -9831,12 +9821,12 @@
     "Update 1 Plugin": {
       "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "更新 1 个插件" } } }
     },
-    "Update Homebrew and Catalogs": {
+    "Update Homebrew": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "更新 Homebrew 和目录"
+            "value": "更新 Homebrew"
           }
         }
       }
@@ -9861,12 +9851,12 @@
         }
       }
     },
-    "Upgrade All Eligible Packages": {
+    "Upgrade Unpinned Outdated Packages": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "升级所有符合条件的软件包"
+            "value": "升级未固定的可升级软件包"
           }
         }
       }
@@ -9941,12 +9931,12 @@
         }
       }
     },
-    "User-owned Homebrew Services": {
+    "Homebrew Services for This Account": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "用户拥有的 Homebrew 服务"
+            "value": "当前账户的 Homebrew 服务"
           }
         }
       }
@@ -10291,12 +10281,12 @@
         }
       }
     },
-    "eligible %@ packages": {
+    "unpinned outdated %@ packages": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "符合条件的 %@ 软件包"
+            "value": "未固定的可升级 %@ 软件包"
           }
         }
       }
@@ -10421,12 +10411,12 @@
         }
       }
     },
-    "repair homebrew": {
+    "apply selected doctor fixes": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "修复 Homebrew"
+            "value": "应用所选 Doctor 修复项"
           }
         }
       }
@@ -10461,12 +10451,12 @@
         }
       }
     },
-    "stop trusting tap": {
+    "untrust tap": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "停止信任 tap"
+            "value": "取消信任 tap"
           }
         }
       }
@@ -10541,12 +10531,12 @@
         }
       }
     },
-    "update homebrew and catalogs": {
+    "update homebrew": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "更新 Homebrew 和目录"
+            "value": "更新 Homebrew"
           }
         }
       }
@@ -10561,12 +10551,12 @@
         }
       }
     },
-    "upgrade all eligible packages": {
+    "upgrade unpinned outdated packages": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "升级所有符合条件的软件包"
+            "value": "升级未固定的可升级软件包"
           }
         }
       }
@@ -11522,12 +11512,12 @@
         }
       }
     },
-    "Task · %@": {
+    "Task: %@": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "任务 · %@"
+            "value": "任务：%@"
           }
         }
       }
@@ -11713,10 +11703,10 @@
       }
     },
     "%@ left": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "剩余 %@"}}}},
-    "%@ · %@": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "%@ · %@"}}}},
+    "%@: %@": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "%1$@：%2$@"}}}},
     "%@ → %@": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "%@ → %@"}}}},
     "Awaiting restart": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "等待重启"}}}},
-    "Awaiting restart · %@": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "等待重启 · %@"}}}},
+    "Awaiting restart (%@)": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "等待重启（%@）"}}}},
     "Clear": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "清除"}}}},
     "Copied": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "已复制"}}}},
     "Ended %@": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "结束于 %@"}}}},
@@ -11726,20 +11716,25 @@
     "kept 1 day": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "保留 1 天"}}}},
     "Minimize": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "最小化"}}}},
     "No target was shown": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "未显示插入目标"}}}},
-    "Running · %@": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "运行中 · %@"}}}},
-    "Running · in front": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "运行中 · 在前台"}}}},
+    "Running (%@)": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "运行中（%@）"}}}},
+    "Running, in front": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "运行中，在前台"}}}},
     "Search clipboard history": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "搜索剪贴板历史"}}}},
     "Spinnet %@ Is Available": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "Spinnet %@ 现已推出"}}}},
     "Spinnet quits it as its own Quit menu item would. Unsaved changes may be lost.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "Spinnet 会按照该 App 自身的“退出”菜单项关闭它。未保存的更改可能会丢失。"}}}},
     "Started %@": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "开始于 %@"}}}},
     "Started %@ ago": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "开始于 %@ 前"}}}},
     "Stopping": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "正在停止"}}}},
-    "Text · %@": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "文本 · %@"}}}},
-    "Until stopped · Mac and display": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "直到停止 · Mac 和显示器"}}}},
+    "Text from %@": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "来自 %@ 的文本"}}}},
+    "Until stopped (Mac and display)": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "直到停止（Mac 和显示器）"}}}},
     "Upgrade %@ packages?": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "升级 %@ 个软件包？"}}}},
     "Upgrade %@?": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "升级 %@？"}}}},
     "Upgrading %lld packages": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "正在升级 %lld 个软件包"}}}},
-    "Zoom": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "缩放"}}}}
+    "Zoom": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "缩放"}}}},
+    "Image, %lld × %lld": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "图像，%1$lld × %2$lld"}}}},
+    "%lld × %lld, %@": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "%1$lld × %2$lld，%3$@"}}}},
+    "%@, %@": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "%1$@，%2$@"}}}},
+    ": ": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "："}}}},
+    "Homebrew will %@.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "Homebrew 将执行“%@”。"}}}}
   },
   "version": "1.0"
 }

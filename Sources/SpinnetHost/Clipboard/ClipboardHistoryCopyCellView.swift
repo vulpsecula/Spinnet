@@ -77,14 +77,14 @@ final class ClipboardHistoryCopyCellView: NSTableCellView, NSViewToolTipOwner {
         captions = [caption(ClipboardHistoryTextPresentation(entry: entry).typeLabel)]
         if let preview = entry.imagePreview {
             let number = IntegerFormatStyle<Int>.number.locale(HostLocalization.locale)
-            captions += [caption("·"), Controls.label("\(preview.pixelWidth.formatted(number)) × \(preview.pixelHeight.formatted(number))",
+            captions += [Controls.label("\(preview.pixelWidth.formatted(number)) × \(preview.pixelHeight.formatted(number))",
                                                      style: HostTextStyle(size: 12, monospacedDigit: true))]
         }
         let app = caption(entry.sourceApplicationName)
         application = app
         applicationTooltip = entry.sourceBundleIdentifier
         applicationTooltipTag = nil
-        captions += [caption("·"), app, caption("·"), age]
+        captions += [app, age]
         for label in captions {
             label.setAccessibilityHelp(date)
             addSubview(label)
@@ -181,7 +181,7 @@ final class ClipboardHistoryCopyCellView: NSTableCellView, NSViewToolTipOwner {
         for caption in captions {
             let width = max(0, min(caption.intrinsicContentSize.width, textX + textWidth - x))
             caption.frame = NSRect(x: x, y: captionY, width: width, height: Self.captionHeight)
-            x += width + 6
+            x += width + 12
         }
         if let application {
             if let applicationTooltipTag { application.removeToolTip(applicationTooltipTag) }
@@ -258,5 +258,5 @@ final class ClipboardHistoryCopyCellView: NSTableCellView, NSViewToolTipOwner {
         return measuring.size(forWidth: max(1, width)).height
     }
 
-    private static var captionHeight: CGFloat { height("·", style: Controls.caption, width: .infinity, limit: 1) }
+    private static var captionHeight: CGFloat { height("X", style: Controls.caption, width: .infinity, limit: 1) }
 }

@@ -29,6 +29,6 @@ enum HomebrewDryRunReads {
         return ["available": .bool(true), "estimated": .bool(false), "dry_run": .bool(true), "succeeded": .bool(answer.status == 0),
                 "exit_status": .number(Double(answer.status)), "stdout": .string(output), "stderr": .string(diagnostics),
                 "stages": .array(Array(stages.prefix(256))), "warnings": .array(Array(warnings.prefix(128))),
-                "summary": .string(answer.status == 0 ? "Homebrew dry-run. No packages, taps or trust settings changed. Missing download sizes are unknown." : "Homebrew refused the dry-run. Review its diagnostics before choosing a Task.")]
+                "summary": .string(answer.status == 0 ? "Homebrew dry run. No packages, taps or trust settings were changed. Download sizes appear only when Homebrew reports them." : "Homebrew dry run failed. Check the output below before choosing a Task.")]
     }
 }

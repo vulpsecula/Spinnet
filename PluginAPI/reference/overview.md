@@ -2,6 +2,8 @@
 
 Declare Host compatibility in the [manifest](manifest.md); all compatible Plugins use these current names and behaviours.
 
+Plugins can carry [translations](localization.md) for their manifest and script text.
+
 ### Host Services, by ID
 
 Every Host Service has one ID, `namespace.verb`, the same string in a

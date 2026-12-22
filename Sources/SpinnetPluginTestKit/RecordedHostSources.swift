@@ -58,7 +58,7 @@ public final class RecordedHostSources {
         let recorded = RecordedHostServices(operations: operations)
         let toolSource = HostSourceAdapter(deadline: tools.deadline, ownerIdentity: tools.ownerIdentity, authorize: tools.authorize,
             sample: { action, source, cancellation in
-                guard !cancellation.isCancelled else { throw PluginHostServiceError.unavailable("The reviewed read was cancelled") }
+                guard !cancellation.isCancelled else { throw PluginHostServiceError.unavailable("The read request was cancelled") }
                 return try recorded.execute(request: PluginRuntimeHostServiceRequest(invocationID: UUID().uuidString,
                     actionID: action.id, service: .reviewedToolRead, input: source.input, operation: ReviewedToolReads.id), for: plugin.package, action: action)
             })

@@ -154,7 +154,11 @@ final class DeepLinkMigrationTests: XCTestCase {
         XCTAssertEqual(moved.deepLinkTemplate, "delayed")
         XCTAssertNil(moved.script)
         XCTAssertEqual(registry.availability(for: moved), .available)
-        XCTAssertEqual(migrated.actions[1], retitled, "a Command whose title changed is not the same Command")
+        let movedRetitled = migrated.actions[1]
+        XCTAssertEqual(movedRetitled.id, retitled.id)
+        XCTAssertEqual(movedRetitled.input, retitled.input)
+        XCTAssertEqual(movedRetitled.hostServiceID, HostServiceCatalogue.deepLinkOperation)
+        XCTAssertEqual(registry.availability(for: movedRetitled), .available)
         XCTAssertEqual(migrated.menu, configuration.menu)
         XCTAssertNil(try DeepLinkMigration.migrate(migrated, registry: registry), "it runs once")
     }

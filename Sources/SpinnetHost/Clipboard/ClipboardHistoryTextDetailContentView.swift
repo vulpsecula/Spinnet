@@ -85,7 +85,7 @@ final class ClipboardHistoryTextDetailContentView: HostView, NSTextViewDelegate 
     private var isBlank: Bool { editor.string.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
     private func updateFooter() {
-        count.text = localized("\(editor.string.count) characters · \(source)")
+        count.text = localized("\(editor.string.count) characters, \(source)")
         notice.isHidden = error != nil || !dropsOtherFormats
         warning.text = error ?? ""
         warning.isHidden = error == nil

@@ -332,18 +332,19 @@ final class ClipboardHistoryWindow: NSWindowController, NSWindowDelegate {
                         return
                     }
                     self.present(detail, of: copy.id, title: presentation.title(for: entry),
-                                 source: entry.sourceApplicationName + " · "
-                                    + entry.copiedAt.formatted(date: .abbreviated, time: .shortened))
+                                 application: entry.sourceApplicationName,
+                                 copied: entry.copiedAt.formatted(date: .abbreviated, time: .shortened))
                 }
             }
         }
     }
 
-    private func present(_ detail: ClipboardHistoryDetail, of copyID: UUID, title: String, source: String) {
+    private func present(_ detail: ClipboardHistoryDetail, of copyID: UUID, title: String, application: String, copied: String) {
         let text: (String) -> [ClipboardHistoryRestoredItem] = {
             [ClipboardHistoryRestoredItem(representations: [.init(format: "public.utf8-plain-text", data: Data($0.utf8))])]
         }
-        let window = ClipboardHistoryDetailWindow(title: title, source: source, detail: detail, actions: .init(
+        let window = ClipboardHistoryDetailWindow(title: title, application: application, source: localized("\(application), \(copied)"),
+                                                  detail: detail, actions: .init(
             restoreOriginal: { [weak self] paste in self?.restore(copyID, paste: paste) },
             restoreText: { [weak self] value, paste in self?.put(text(value), paste: paste) },
             save: { [weak self] value, asNew, completion in

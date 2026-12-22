@@ -374,15 +374,15 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
             }
             menu.onDismiss = { [weak self] in self?.triggers?.unregisterEscape() }
             let placement = feedbackPlacement
-            feedback = HostFeedbackPresenter(placement: placement)
+            feedback = HostFeedbackPresenter(placement: placement, actionTitle: registry.title(of:))
             actionDispatcher = HostActionDispatcher(
                 runner: actionRunner, registry: registry, sessions: viewSessions, feedback: feedback,
-                makeFeedback: {
+                makeFeedback: { [registry] in
                     #if DEBUG
                     HostFeedbackPresenter(displayDuration: CommandLine.arguments.contains("--lifecycle-check") ? 10 : 3,
-                                          placement: placement)
+                                          placement: placement, actionTitle: registry.title(of:))
                     #else
-                    HostFeedbackPresenter(placement: placement)
+                    HostFeedbackPresenter(placement: placement, actionTitle: registry.title(of:))
                     #endif
                 },
                 willStart: { [weak self] in
@@ -891,7 +891,7 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
             // An outcome no view shows is told near the pointer, as the
             // Plugin's own.
             reportOperation: { [weak self] action, message in
-                self?.feedback?.showMessage(localized("\(action.title) failed"),
+                self?.feedback?.showMessage(localized("\(registry.title(of: action)) failed"),
                                             reason: HostFailureWording.reason(forOperationMessage: message))
             }
         )
@@ -972,7 +972,8 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
                 executor: { DispatchQueue.main.async(execute: $0) }
             ),
             sources: sources,
-            activities: activities
+            activities: activities,
+            actionTitle: registry.title(of:)
         )
         let windows = PluginViewWindows(
             environment: environment,
@@ -1159,6 +1160,9 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
 // anything reads either, the interface language included.
 HostIdentityMigration.prepareAtLaunch()
 
+// This launch's interface language, from General's choice.
+HostLocalization.applyPreferredLanguage()
+
 // Read-only signed transport check. No user configuration, password UI,
 // background registration, sudo or Homebrew command is opened by this path.
 if CommandLine.arguments.contains("--verify-homebrew-transport") {
@@ -1198,9 +1202,6 @@ if let status = DevelopmentPluginInstall.runIfRequested(arguments: CommandLine.a
     exit(status)
 }
 #endif
-
-// This launch's interface language, from General's choice.
-HostLocalization.applyPreferredLanguage()
 
 // The packaging check that the app carries the String Catalog in its own
 // resources, so the Host and AppKit can run in each interface language.

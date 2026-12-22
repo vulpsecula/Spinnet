@@ -157,7 +157,7 @@ extension ReviewedServicesSurfaceTests {
         try surface.choose(.restart, name: "redis")
         XCTAssertEqual(confirmation.shown.count, 1)
         XCTAssertTrue(confirmation.shown[0].message.contains("redis"))
-        XCTAssertTrue(confirmation.shown[0].message.contains("user-owned service"))
+        XCTAssertTrue(confirmation.shown[0].message.contains("selected service for your account"))
         XCTAssertFalse(tasks.hasRunningTasks, "Declining cannot launch a service mutation")
         surface.close()
     }

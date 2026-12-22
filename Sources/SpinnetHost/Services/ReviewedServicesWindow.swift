@@ -43,7 +43,7 @@ final class ReviewedServicesWindowController: NSObject, NSWindowDelegate, NSTabl
     func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView? {
         guard let model, model.rows.indices.contains(row) else { return nil }
         let service = model.rows[row]
-        let text = tableColumn?.identifier.rawValue == "name" ? service.name : service.status + (service.userOwned ? "" : localized(" · Other account"))
+        let text = tableColumn?.identifier.rawValue == "name" ? service.name : service.localizedStatus
         let label = NSTextField(labelWithString: text)
         label.lineBreakMode = .byTruncatingTail
         return label
@@ -61,7 +61,7 @@ final class ReviewedServicesWindowController: NSObject, NSWindowDelegate, NSTabl
         panel.minSize = NSSize(width: 440, height: 280)
         let root = NSStackView(); root.orientation = .vertical; root.alignment = .leading; root.spacing = 12
         root.edgeInsets = NSEdgeInsets(top: 16, left: 16, bottom: 16, right: 16)
-        let heading = NSTextField(labelWithString: localized("User-owned Homebrew Services"))
+        let heading = NSTextField(labelWithString: localized("Homebrew Services for This Account"))
         heading.font = .boldSystemFont(ofSize: 15)
         root.addArrangedSubview(heading)
         let detail = NSTextField(wrappingLabelWithString: localized("Start, stop or restart a selected service after Spinnet confirms its target. Status refreshes while this surface is visible."))

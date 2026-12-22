@@ -196,7 +196,8 @@ General's Language chooses System (the default), English or 简体中文 for
 Spinnet's own text, and offers Relaunch: the choice is saved as the app's
 preferred language and applies from the next launch. Plugin-supplied text,
 such as Plugin names, Command titles, Plugin Settings labels and Plugin View
-content, is shown as the Plugin provides it. The Settings window is
+content, uses the Plugin's own translations when available, following the
+same language preference. English is the fallback. The Settings window is
 translated; the remaining Host surfaces follow.
 
 ### Privacy and ongoing work

@@ -43,8 +43,8 @@ final class HostActionRunnerTests: XCTestCase {
             version: "1.0.0",
             commands: [CommandDeclaration(
                 id: action.commandID,
-                title: "Changed title",
-                hostServiceID: "open.url"
+                title: action.title,
+                hostServiceID: "open.application"
             )]
         )
         try registry.register(PluginPackage(
@@ -61,6 +61,22 @@ final class HostActionRunnerTests: XCTestCase {
         }
         XCTAssertEqual(failure.category, .commandUnavailable)
         XCTAssertEqual(failure.userMessage, "com.example.fixture — action-1 failed (command_unavailable)")
+    }
+
+    func testRetitledHostCommandRemainsAvailableAndRuns() throws {
+        let action = try makeURLAction()
+        let registry = PluginRegistry()
+        let command = CommandDeclaration(id: action.commandID, title: "打开网址", hostServiceID: "open.url")
+        try registry.register(PluginPackage(rootURL: URL(fileURLWithPath: "/tmp/fixture.spinnetplugin"),
+            manifest: PluginManifest(id: action.pluginID, name: "Fixture", version: "1.0.0", commands: [command])))
+        let retitled = try ActionConfiguration(id: action.id, pluginID: action.pluginID, command: command, input: action.input)
+        XCTAssertTrue(action.doesTheSame(as: retitled))
+        XCTAssertEqual(registry.availability(for: action), .available)
+        let executor = RecordingCatalogueExecutor()
+        let outcome = HostActionRunner(executor: executor).invoke(action, using: registry)
+        XCTAssertEqual(outcome.terminal, .succeeded(.null))
+        XCTAssertEqual(outcome.title, command.title)
+        XCTAssertEqual(executor.performed.count, 1)
     }
 
     func testMissingResourceDoesNotReachExecutorWhenResourceCheckingIsEnabled() throws {
@@ -119,19 +135,21 @@ final class HostActionRunnerTests: XCTestCase {
                 id: action.pluginID,
                 name: "Fixture",
                 version: "1.0.0",
-                commands: [command]
+                commands: [CommandDeclaration(id: command.id, title: "转换文本", execution: .javascript, script: command.script)]
             )
         ))
         let executor = RecordingScriptedActionExecutor(result: .success(
             .object(["transformed": .string("SPINNET-FIXTURE")])
         ))
 
+        XCTAssertEqual(registry.availability(for: action), .available)
         let outcome = HostActionRunner(
             executor: RecordingHostCommandExecutor(result: .success(.null)),
             scriptedExecutor: executor
         ).invoke(action, using: registry)
 
         XCTAssertEqual(executor.actions, [action])
+        XCTAssertEqual(outcome.title, "转换文本")
         guard case .succeeded(let result) = outcome.terminal else {
             return XCTFail("The configured scripted Action should succeed")
         }

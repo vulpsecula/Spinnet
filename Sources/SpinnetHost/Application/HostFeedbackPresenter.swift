@@ -14,6 +14,7 @@ final class HostFeedbackPresenter: HostActionFeedback {
     static let successDuration: TimeInterval = 1.5
 
     var onDismiss: (() -> Void)?
+    private let actionTitle: (ActionConfiguration) -> String
     private let chip: HostToastPresenter
     private let displayDuration: TimeInterval
     private var showedProgress = false
@@ -24,8 +25,10 @@ final class HostFeedbackPresenter: HostActionFeedback {
          schedule: @escaping HostToastPresenter.Schedule = { delay, operation in
              DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: operation)
          },
-         placement: HostFeedbackPlacement = HostFeedbackPlacement()) {
+         placement: HostFeedbackPlacement = HostFeedbackPlacement(),
+         actionTitle: @escaping (ActionConfiguration) -> String = { $0.title }) {
         self.displayDuration = displayDuration
+        self.actionTitle = actionTitle
         chip = HostToastPresenter(displayDuration: displayDuration, accessibilityLabel: localized("Spinnet feedback"),
                                   placement: placement, schedule: schedule)
         chip.onTimeout = { [weak self] in self?.finish() }
@@ -35,7 +38,7 @@ final class HostFeedbackPresenter: HostActionFeedback {
         showedProgress = true
         chip.present(for: nil) { chip in
             chip.isActionFeedback = true
-            chip.text = action.title
+            chip.text = actionTitle(action)
             chip.symbolName = nil
             chip.showsSpinner = true
             chip.setAction(localized("Cancel"), accessibilityLabel: localized("Cancel Action"), perform: cancel)

@@ -72,7 +72,7 @@ enum DeepLinkMigration {
     }
 
     /// Actions built when a Command ran a script, whose Plugin now runs the
-    /// same Command, by ID and title, as a Deep Link Template, move onto it
+    /// same Command, by ID, as a Deep Link Template, move onto it
     /// with their IDs and inputs. The template is narrower than the script
     /// was, and it still needs the Plugin's grant. Nil when nothing moves.
     static func migrate(_ configuration: HostConfiguration, registry: PluginRegistry) throws -> HostConfiguration? {
@@ -80,8 +80,7 @@ enum DeepLinkMigration {
         let actions = try configuration.actions.map { action -> ActionConfiguration in
             guard action.execution == .javascript,
                   let command = registry.command(for: action.pluginID, commandID: action.commandID),
-                  command.hostServiceID == HostServiceCatalogue.deepLinkOperation,
-                  command.title == action.title else { return action }
+                  command.hostServiceID == HostServiceCatalogue.deepLinkOperation else { return action }
             changed = true
             return try ActionConfiguration(id: action.id, pluginID: action.pluginID, command: command, input: action.input)
         }

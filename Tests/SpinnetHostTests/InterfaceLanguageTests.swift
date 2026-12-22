@@ -1,4 +1,5 @@
 import AppKit
+import SpinnetCore
 import XCTest
 @testable import SpinnetHost
 
@@ -61,12 +62,16 @@ final class InterfaceLanguageTests: XCTestCase {
 
     func testTheNextLaunchShowsSettingsInTheChosenLanguage() throws {
         let (defaults, _) = try makeDefaults()
-        let launchLocale = HostLocalization.locale
-        defer { HostLocalization.locale = launchLocale }
+        let launchLocale = HostLocalization.locale, pluginLanguages = PluginLanguage.preferences
+        defer {
+            HostLocalization.locale = launchLocale
+            PluginLanguage.preferences = pluginLanguages
+        }
 
         InterfaceLanguageModel(defaults: defaults, canRelaunch: true, relaunch: {}).choice = .simplifiedChinese
         HostLocalization.applyPreferredLanguage(from: defaults)
         XCTAssertEqual(SettingsPage.general.title, "通用")
+        XCTAssertEqual(PluginLanguage.preferences.first, "zh-Hans", "Plugins follow the same choice")
         XCTAssertEqual(SettingsWindowController(editor: try makeEditor(), defaults: defaults).window?.title,
                        "Spinnet 设置")
 

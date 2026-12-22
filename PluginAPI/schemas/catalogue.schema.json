@@ -128,9 +128,9 @@
       "pattern": "^[a-z][a-zA-Z0-9]*\\.[a-z][a-zA-Z0-9]*$"
     },
     "sdk_path": {
-      "description": "A builder's or value's path in the SDK after spinnet.: lowerCamelCase segments, such as ui.page, ui.components.list or environment.hostVersion. Builders and values are not operations and have no wire ID.",
+      "description": "A builder's or value's path in the SDK after spinnet.: lowerCamelCase segments, such as localized, ui.page, ui.components.list or environment.hostVersion. Builders and values are not operations and have no wire ID.",
       "type": "string",
-      "pattern": "^[a-z][a-zA-Z0-9]*(\\.[a-z][a-zA-Z0-9]*){1,2}$"
+      "pattern": "^[a-z][a-zA-Z0-9]*(\\.[a-z][a-zA-Z0-9]*){0,2}$"
     },
     "namespace_name": {
       "type": "string",

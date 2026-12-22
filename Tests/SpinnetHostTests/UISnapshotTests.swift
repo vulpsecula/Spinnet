@@ -928,7 +928,8 @@ final class UISnapshotTests: XCTestCase {
         for detail in details {
             try eachAppearance { appearance in
                 let window = ClipboardHistoryDetailWindow(
-                    title: detail.title, source: detail.name == "text" ? "Notes" : "Screenshot", detail: detail.detail,
+                    title: detail.title, application: detail.name == "text" ? "Notes" : "Screenshot",
+                    source: detail.name == "text" ? "Notes" : "Screenshot", detail: detail.detail,
                     actions: .init(restoreOriginal: { _ in }, restoreText: { _, _ in }, save: { $2(nil) }))
                 window.present()
                 defer { window.close() }

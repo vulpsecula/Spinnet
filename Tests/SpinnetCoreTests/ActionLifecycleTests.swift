@@ -9,6 +9,7 @@ final class ActionLifecycleTests: XCTestCase {
         var updates: [ActionExecutionState] = []
         let lifecycle = ActionLifecycle(
             action: action,
+            title: { _ in "Current title" },
             now: { clock.now },
             schedule: clock.schedule,
             execute: { _, _, finish in completion = finish },
@@ -24,6 +25,7 @@ final class ActionLifecycleTests: XCTestCase {
               case .failed(let failure) = outcome.terminal else {
             return XCTFail("Cancellation must clear Progress and publish a terminal result")
         }
+        XCTAssertEqual(outcome.title, "Current title")
         XCTAssertEqual(failure.category, .cancelled)
         XCTAssertEqual(failure.pluginID, action.pluginID)
         XCTAssertEqual(failure.actionID, action.id)

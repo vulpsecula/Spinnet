@@ -212,9 +212,14 @@ private extension String {
 extension ReviewedServicesSurface {
     /// Its status line; a read failure stays as it is.
     var localizedMessage: String {
-        if !rows.isEmpty, message.hasSuffix(" services · Changes require Host Confirmation") { // Not localized: SpinnetCore's English
-            return localized("\(rows.count) services · Changes require Host Confirmation")
+        if !rows.isEmpty, message.hasSuffix(" services (changes require Host Confirmation)") { // Not localized: SpinnetCore's English
+            return localized("\(rows.count) services (changes require Host Confirmation)")
         }
         return localized(key: message)
     }
+}
+
+extension ReviewedServicesSurface.Row {
+    /// Its status, saying when another account owns the service.
+    var localizedStatus: String { userOwned ? status : localized("\(status) (other account)") }
 }

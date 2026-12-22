@@ -3,7 +3,7 @@ import SpinnetCore
 
 final class ClipboardHistoryClearButtonView: PrivacyFooterLink {
     init(action: @escaping () -> Void) {
-        super.init(localized("Clear History…"), destructive: true, action: {})
+        super.init(localized("Clear History"), destructive: true, action: {})
         onPress = { [weak self] in
             guard let window = self?.window else { return }
             ClipboardHistoryClearConfirmation.present(over: window, clear: action)

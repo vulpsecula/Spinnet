@@ -730,7 +730,7 @@ extension HostActionRunner {
                 try catalogueExecutor(executor).showPluginSettings(for: action)
                 result = .null
             }
-            return ActionOutcome(actionID: action.id, pluginID: action.pluginID, title: action.title,
+            return ActionOutcome(actionID: action.id, pluginID: action.pluginID, title: package.manifest.title(of: action),
                                  terminal: .succeeded(result))
         } catch {
             let category: ActionFailureCategory
@@ -744,7 +744,7 @@ extension HostActionRunner {
             default:
                 category = .hostServiceFailed
             }
-            return ActionOutcome(actionID: action.id, pluginID: action.pluginID, title: action.title,
+            return ActionOutcome(actionID: action.id, pluginID: action.pluginID, title: package.manifest.title(of: action),
                                  terminal: .failed(ActionFailure(pluginID: action.pluginID, actionID: action.id,
                                                                  category: category, message: error.localizedDescription)))
         }

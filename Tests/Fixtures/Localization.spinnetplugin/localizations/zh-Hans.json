@@ -1,0 +1,7 @@
+{
+  "Greeting": "问候",
+  "Say hello": "打招呼",
+  "Hello, {name}!": "你好，{name}！",
+  "Again {x}, {name}, {x}": "{name}，{x}，{x}",
+  "__proto__": "原型"
+}

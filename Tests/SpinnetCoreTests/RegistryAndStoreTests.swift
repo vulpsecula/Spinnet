@@ -96,8 +96,9 @@ final class RegistryAndStoreTests: XCTestCase {
         ))
         XCTAssertEqual(
             registry.availability(for: action),
-            .unavailable(.commandChanged)
+            .available
         )
+        XCTAssertEqual(registry.title(of: action), "Open a URL")
 
         let missingCommandManifest = try makeManifest(
             title: "Another Command",

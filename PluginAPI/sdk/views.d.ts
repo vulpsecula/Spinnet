@@ -199,6 +199,8 @@ export interface Environment {
   readonly hostVersion: string;
   /** The BCP 47 code of the user's first preferred language, such as `en-US`. */
   readonly preferredLanguage: string;
+  /** The language selected for this Plugin's text, including English fallback. */
+  readonly language: string;
 }
 
 // View Sessions (ADR 0010). While a script's Plugin View is open, the Host

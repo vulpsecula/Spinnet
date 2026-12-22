@@ -20,7 +20,7 @@ final class ClipboardHistoryImageDetailContentView: HostView {
     init(image: NSImage?, source: String, restore: @escaping (Bool) -> Void) {
         self.restore = restore
         if let rep = image?.representations.first {
-            self.source = Controls.label("\(rep.pixelsWide) × \(rep.pixelsHigh) · \(source)", style: HostStyle.Settings.Font.bodySm)
+            self.source = Controls.label(localized("\(rep.pixelsWide) × \(rep.pixelsHigh), \(source)"), style: HostStyle.Settings.Font.bodySm)
         } else {
             self.source = Controls.label(source, style: HostStyle.Settings.Font.bodySm)
         }
