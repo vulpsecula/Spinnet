@@ -22,12 +22,12 @@ final class MenuDismissalTests: XCTestCase {
         XCTAssertFalse(menu.isOpen)
         XCTAssertFalse(panel.isVisible)
         XCTAssertEqual(panel.requestedAlphaValue, 0, "nothing is left to see")
-        XCTAssertTrue(panel.ignoresMouseEvents, "nothing is left to click")
+        XCTAssertTrue(panel.requestedIgnoresMouseEvents, "nothing is left to click")
 
         menu.open(at: point)
         XCTAssertTrue(panel.isVisible)
         XCTAssertEqual(panel.requestedAlphaValue, 1)
-        XCTAssertFalse(panel.ignoresMouseEvents)
+        XCTAssertFalse(panel.requestedIgnoresMouseEvents)
     }
 
     /// Delivers the press the way the running App does, through its event

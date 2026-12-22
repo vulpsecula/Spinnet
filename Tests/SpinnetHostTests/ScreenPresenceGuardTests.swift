@@ -5,7 +5,7 @@ import SpinnetWindowing
 /// A test run must leave the user's front App in front and put nothing on
 /// screen. `HostScreenPresence` is the one place Spinnet activates an App,
 /// changes its activation policy or shows a window that is not a Host window;
-/// Host windows draw themselves transparent in a test run. This keeps every
+/// Host windows draw themselves transparent and let clicks through in a test run. This keeps every
 /// other path out of the Host and its tests.
 final class ScreenPresenceGuardTests: XCTestCase {
     private struct Rule {
@@ -37,6 +37,8 @@ final class ScreenPresenceGuardTests: XCTestCase {
              "make AppKit dialogs with HostDialogs"),
         Rule(#"\.show\(relativeTo:"#,
              "show a popover with HostScreenPresence.show(_:relativeTo:of:preferredEdge:)"),
+        Rule(#"\.beginSheetModal\("#,
+             "show an alert as a sheet with HostScreenPresence.beginSheet(_:for:completionHandler:)"),
         Rule(#"\bNSStatusBar\.system\.statusItem\("#,
              "make the Status Item with HostScreenPresence.makeStatusItem(withLength:)")
     ]
@@ -95,6 +97,7 @@ final class ScreenPresenceGuardTests: XCTestCase {
             "final class Sheet: NSPanel {",
             "let alert = NSAlert()",
             "popover.show(relativeTo: view.bounds, of: view, preferredEdge: .maxY)",
+            "alert.beginSheetModal(for: window) { _ in }",
             "let item = NSStatusBar.system.statusItem(withLength: 22)"
         ]
         for sample in samples {
@@ -151,6 +154,10 @@ final class ScreenPresenceGuardTests: XCTestCase {
             XCTAssertEqual(window.requestedAlphaValue, 0.6, accuracy: 0.001, "Tests read back what the code set")
             XCTAssertEqual(window.animationBehavior, .none, "AppKit's order animations draw the window opaque")
             XCTAssertEqual(drawnAlpha(window), 0, "\(type(of: window)) is on screen but must not be seen during a test run")
+            XCTAssertFalse(window.requestedIgnoresMouseEvents, "Tests read back what the code set")
+            XCTAssertNotEqual(NSWindow.windowNumber(at: NSPoint(x: window.frame.midX, y: window.frame.midY),
+                                                    belowWindowWithWindowNumber: 0), window.windowNumber,
+                              "The user's click must pass through \(type(of: window)) during a test run")
         }
     }
 
@@ -177,5 +184,72 @@ final class ScreenPresenceGuardTests: XCTestCase {
         let onScreen = drawn.compactMap { $0 }
         XCTAssertFalse(onScreen.isEmpty, "The sheet was never on screen")
         XCTAssertEqual(onScreen.max(), 0, "Drawn opacity while the sheet opened and closed: \(drawn)")
+    }
+
+    /// AppKit shows an alert through a glass window of its own, which took
+    /// the user's clicks although the alert's window let them through.
+    @MainActor
+    func testAnAlertLetsClicksThroughWhileItIsUp() throws {
+        try XCTSkipIf(NSScreen.screens.isEmpty, "The window server reports no screen")
+        _ = NSApplication.shared
+        let parent = HostWindow(contentRect: NSRect(x: 300, y: 300, width: 600, height: 500), styleMask: [.titled],
+                                backing: .buffered, defer: false)
+        parent.isReleasedWhenClosed = false
+        parent.orderFront(nil)
+        defer { parent.orderOut(nil) }
+        let alert = HostDialogs.makeAlert()
+        alert.messageText = "Clear History?"
+        pump(0.2)
+        // Presenting blocks the main thread while AppKit animates, so another
+        // thread looks at where a click would land meanwhile.
+        let watch = ClickWatch(at: NSPoint(x: parent.frame.midX, y: parent.frame.midY))
+        HostScreenPresence.beginSheet(alert, for: parent)
+        Thread.sleep(forTimeInterval: 0.1)
+        XCTAssertEqual(watch.stop(), 0, "The alert took clicks while it opened")
+        defer { parent.endSheet(alert.window) }
+        for turn in 0..<8 {
+            // The first look comes before the run loop has turned, as in a
+            // busy test; the window server takes a moment to catch up.
+            if turn > 0 { pump(0.05) } else { Thread.sleep(forTimeInterval: 0.1) }
+            XCTAssertTrue(alert.window.isVisible)
+            let own = Set(NSApp.windows.map(\.windowNumber))
+            XCTAssertTrue(NSApp.windows.allSatisfy { !$0.isVisible || $0.alphaValue == 0 })
+            for x in stride(from: parent.frame.minX + 10, to: parent.frame.maxX, by: 40) {
+                for y in stride(from: parent.frame.minY + 10, to: parent.frame.maxY, by: 40) {
+                    let hit = NSWindow.windowNumber(at: NSPoint(x: x, y: y), belowWindowWithWindowNumber: 0)
+                    guard own.contains(hit) else { continue }
+                    let window = NSApp.window(withWindowNumber: hit)
+                    return XCTFail("Turn \(turn): a click at \(x), \(y) reaches \(window.map { "\(type(of: $0)), ignoring the mouse: \($0.ignoresMouseEvents)" } ?? "a test window")")
+                }
+            }
+        }
+    }
+}
+
+/// Counts the looks, a few milliseconds apart, at which a click at a point
+/// would reach a window of this process.
+private final class ClickWatch: @unchecked Sendable {
+    private let lock = NSLock()
+    private var stopped = false
+    private var hits = 0
+    private let done = DispatchSemaphore(value: 0)
+
+    init(at point: NSPoint) {
+        Thread.detachNewThread { [self] in
+            while !lock.withLock({ stopped }) {
+                let number = NSWindow.windowNumber(at: point, belowWindowWithWindowNumber: 0)
+                let info = number > 0
+                    ? CGWindowListCopyWindowInfo(.optionIncludingWindow, CGWindowID(number)) as? [[String: Any]] : nil
+                if info?.first?[kCGWindowOwnerPID as String] as? Int32 == getpid() { lock.withLock { hits += 1 } }
+                usleep(5_000)
+            }
+            done.signal()
+        }
+    }
+
+    func stop() -> Int {
+        lock.withLock { stopped = true }
+        done.wait()
+        return hits
     }
 }

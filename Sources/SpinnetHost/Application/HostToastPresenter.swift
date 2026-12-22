@@ -148,7 +148,7 @@ final class HostToastPresenter {
 
     /// The chip as shown, for tests.
     var shownChip: HostToastChip { chip }
-    var takesClicks: Bool { !panel.ignoresMouseEvents }
+    var takesClicks: Bool { !panel.requestedIgnoresMouseEvents }
     var canTakeFocus: Bool { panel.canBecomeKey || panel.canBecomeMain }
     /// The window the chip is shown in, for tests.
     var window: NSWindow { panel }

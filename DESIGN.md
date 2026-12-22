@@ -192,8 +192,9 @@ one line at 13 pt (the spec's 180 is too narrow for it).
 
 Four layers, top down: controls in glass, reading content on matte cards,
 the stage's light, the window base. **Glass** is for the sidebar, buttons, the Menu, floating panels such as Open
-Menu, and the stage's chips and controls. Stage controls are clear glass, so
-the wallpaper shows through them; the rest is regular glass. Glass never sits
+Menu, and the stage's chips, and is regular glass. Stage controls are lighter: a
+thin white veil with a hairline edge, so the wallpaper keeps its own colour
+behind them. Glass never sits
 on glass, except a glass button such as the sidebar foot card; a card inside a
 glass panel is solid white.
 
@@ -241,8 +242,8 @@ unit keeps both ("128 entries", "23 days left").
 | Pop-up | 28 high | radius 10, glass, up-down chevron |
 | Pop-up menu | items 24 high | radius 12 panel, 4 padding, items of radius 8; a check column, the title, a Secondary count at the right; separators inset 8; the chosen item names the pop-up |
 | Pane title | `pageTitle`, 20 apart | a tab list of plain titles: the chosen pane in Label, the others in Secondary |
-| Stage control | 28 high | clear glass, radius 14 (an icon button is a 28 circle); text takes the spec's light-glass shadow, white at 45%, 2 radius, 0.5 down |
-| Two-button capsule | 28 high | glass capsule of two 36-wide buttons with a 0.5 pt divider: Back and Forward in Plugin details, Undo and Redo on the stage; a button dims when it has nothing to do |
+| Stage control | 28 high | white veil at 28% (Dark 10%) with a 0.5 pt white edge at 55% (Dark 18%), radius 14 (an icon button is a 28 circle), no blur or shadow; text takes the spec's light-glass shadow, white at 45%, 2 radius, 0.5 down |
+| Two-button capsule | 28 high | capsule of two 36-wide buttons with a 0.5 pt divider: Back and Forward in Plugin details in glass, Undo and Redo on the stage as a stage control; a button dims when it has nothing to do |
 | Switch | 52 × 24 | accent when on, `fill` when off |
 | Segmented control | 28 high | `fill` track radius 12, white thumb radius 10, 2 inset |
 | Visual Choice Tile | 52 picture | picture radius 6 inside 4 padding; chosen: 1.5 pt Label-at-72% frame of radius 10; 11 pt title below |

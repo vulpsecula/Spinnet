@@ -114,7 +114,7 @@ struct HostAlertContent: Equatable {
         self.alert = alert
         self.action = action
         if let window {
-            alert.beginSheetModal(for: window) { [weak self, weak alert] response in
+            HostScreenPresence.beginSheet(alert, for: window) { [weak self, weak alert] response in
                 guard let alert else { return }
                 self?.didDismiss(alert, response: response)
             }

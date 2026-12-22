@@ -6,8 +6,9 @@ import AppKit
 ///
 /// A test run is headless: Host windows are still ordered in, keyed and given
 /// sheets as usual, so a test sees real AppKit state, but the window server
-/// draws them fully transparent and Spinnet never activates itself or another
-/// App, so the user's front App keeps focus and nothing covers it. The packaged
+/// draws them fully transparent, the user's mouse passes through them and
+/// Spinnet never activates itself or another App, so the user's front App
+/// keeps focus and nothing covers it. The packaged
 /// app never loads XCTest, so it is never headless.
 public enum HostScreenPresence {
     /// Set `SPINNET_TEST_WINDOWS_ON_SCREEN=1` to watch a test run's windows.
@@ -41,10 +42,13 @@ public enum HostScreenPresence {
     }
 
     /// The menu bar's Status Item. In a test run it occupies its place but
-    /// draws nothing.
+    /// draws nothing and takes no clicks.
     public static func makeStatusItem(withLength length: CGFloat) -> NSStatusItem {
         let item = NSStatusBar.system.statusItem(withLength: length)
-        if isHeadless { item.button?.alphaValue = 0 }
+        if isHeadless {
+            item.button?.alphaValue = 0
+            item.button?.window?.ignoresMouseEvents = true
+        }
         return item
     }
 
@@ -54,12 +58,57 @@ public enum HostScreenPresence {
                             preferredEdge: NSRectEdge) {
         if isHeadless { popover.animates = false }
         popover.show(relativeTo: rect, of: view, preferredEdge: preferredEdge)
-        if isHeadless { popover.contentViewController?.view.window?.alphaValue = 0 }
+        if let window = popover.contentViewController?.view.window { conceal(window) }
     }
 
-    /// Makes an AppKit-owned window, such as an alert's, transparent in a
-    /// test run. Host windows do this themselves.
+    /// Shows an alert as a sheet. AppKit draws it in a glass window it makes
+    /// here and animates before returning, for about 0.3 s. A test run hides
+    /// that window in the same transaction that puts it on screen, so it never
+    /// takes a click.
+    public static func beginSheet(_ alert: NSAlert, for window: NSWindow,
+                                  completionHandler: ((NSApplication.ModalResponse) -> Void)? = nil) {
+        guard isHeadless else {
+            alert.beginSheetModal(for: window, completionHandler: completionHandler)
+            return
+        }
+        NSAnimationContext.beginGrouping()
+        NSAnimationContext.current.duration = 0
+        alert.beginSheetModal(for: window, completionHandler: completionHandler)
+        hideAppKitWindows()
+        NSAnimationContext.endGrouping()
+        CATransaction.flush()
+    }
+
+    /// Makes an AppKit-owned window, such as an alert's, transparent and
+    /// click-through in a test run. Host windows do this themselves.
     static func conceal(_ window: NSWindow) {
-        if isHeadless { window.alphaValue = 0 }
+        guard isHeadless else { return }
+        concealAppKitWindows
+        hide(window)
+    }
+
+    /// AppKit makes windows of its own that no code here is handed, such as
+    /// the glass window that shows an alert. In a headless run every turn of
+    /// the main run loop hides the ones that are up. Made once, by the first
+    /// Host window or concealed window.
+    static let concealAppKitWindows: Void = {
+        let observer = CFRunLoopObserverCreateWithHandler(
+            nil, CFRunLoopActivity([.entry, .beforeTimers, .beforeWaiting]).rawValue, true, 0
+        ) { _, _ in
+            hideAppKitWindows()
+        }
+        CFRunLoopAddObserver(CFRunLoopGetMain(), observer, .commonModes)
+    }()
+
+    private static func hideAppKitWindows() {
+        guard isHeadless, let app = NSApp else { return }
+        for window in app.windows where !(window is HostWindow || window is HostPanel || window is HostFeedbackPanel) {
+            hide(window)
+        }
+    }
+
+    private static func hide(_ window: NSWindow) {
+        if window.alphaValue != 0 { window.alphaValue = 0 }
+        if !window.ignoresMouseEvents { window.ignoresMouseEvents = true }
     }
 }

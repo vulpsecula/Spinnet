@@ -26,11 +26,17 @@ private extension NSWindow {
 /// In a headless test run (`HostScreenPresence`) the window server draws a
 /// Host window fully transparent whatever opacity its code asks for, and
 /// `alphaValue` reports what is drawn: AppKit's sheet animation reads it and
-/// draws the sheet at that opacity. AppKit's own order-in and order-out
-/// animations draw the window opaque, so they are off too.
-private struct HostWindowOpacity {
+/// draws the sheet at that concealment. AppKit's own order-in and order-out
+/// animations draw the window opaque, so they are off too. The user's mouse
+/// passes through the window as well: a transparent window still takes clicks,
+/// and shows the wait cursor while the test is busy. Events a test sends to
+/// the window itself arrive as usual.
+private struct HostWindowConcealment {
     let isHeadless = HostScreenPresence.isHeadless
     var requested: CGFloat = 1
+    var requestedIgnoresMouse = false
+
+    init() { if isHeadless { HostScreenPresence.concealAppKitWindows } }
 
     func drawn(_ value: CGFloat) -> CGFloat { isHeadless ? 0 : value }
     func animation(_ value: NSWindow.AnimationBehavior) -> NSWindow.AnimationBehavior { isHeadless ? .none : value }
@@ -68,14 +74,14 @@ public enum HostClickFocus {
 /// interaction without being able to override the Desktop constraint or a
 /// headless test run's transparency.
 open class HostWindow: NSWindow {
-    fileprivate var opacity = HostWindowOpacity()
+    fileprivate var concealment = HostWindowConcealment()
 
     public override init(contentRect: NSRect, styleMask style: NSWindow.StyleMask,
                          backing backingStoreType: NSWindow.BackingStoreType, defer flag: Bool) {
         super.init(contentRect: contentRect, styleMask: style, backing: backingStoreType, defer: flag)
         super.collectionBehavior = HostDesktopPolicy.behavior(super.collectionBehavior)
-        // Through the overrides: drawn transparent, never animated.
-        if opacity.isHeadless { alphaValue = 1; animationBehavior = .none }
+        // Through the overrides: drawn transparent, never animated or clicked.
+        if concealment.isHeadless { alphaValue = 1; animationBehavior = .none; ignoresMouseEvents = false }
     }
 
     public final override var collectionBehavior: NSWindow.CollectionBehavior {
@@ -85,12 +91,20 @@ open class HostWindow: NSWindow {
 
     public final override var alphaValue: CGFloat {
         get { super.alphaValue }
-        set { opacity.requested = newValue; super.alphaValue = opacity.drawn(newValue) }
+        set { concealment.requested = newValue; super.alphaValue = concealment.drawn(newValue) }
+    }
+
+    public final override var ignoresMouseEvents: Bool {
+        get { super.ignoresMouseEvents }
+        set {
+            concealment.requestedIgnoresMouse = newValue
+            super.ignoresMouseEvents = concealment.isHeadless || newValue
+        }
     }
 
     public final override var animationBehavior: NSWindow.AnimationBehavior {
         get { super.animationBehavior }
-        set { super.animationBehavior = opacity.animation(newValue) }
+        set { super.animationBehavior = concealment.animation(newValue) }
     }
 
     public override func performKeyEquivalent(with event: NSEvent) -> Bool {
@@ -105,14 +119,14 @@ open class HostWindow: NSWindow {
 /// The same Desktop constraint for panels, including non-activating panels
 /// shown over a full-screen App. Pinning changes level, never Desktop scope.
 open class HostPanel: NSPanel {
-    fileprivate var opacity = HostWindowOpacity()
+    fileprivate var concealment = HostWindowConcealment()
 
     public override init(contentRect: NSRect, styleMask style: NSWindow.StyleMask,
                          backing backingStoreType: NSWindow.BackingStoreType, defer flag: Bool) {
         super.init(contentRect: contentRect, styleMask: style, backing: backingStoreType, defer: flag)
         super.collectionBehavior = HostDesktopPolicy.behavior(super.collectionBehavior).union(.fullScreenAuxiliary)
-        // Through the overrides: drawn transparent, never animated.
-        if opacity.isHeadless { alphaValue = 1; animationBehavior = .none }
+        // Through the overrides: drawn transparent, never animated or clicked.
+        if concealment.isHeadless { alphaValue = 1; animationBehavior = .none; ignoresMouseEvents = false }
     }
 
     public final override var collectionBehavior: NSWindow.CollectionBehavior {
@@ -122,12 +136,20 @@ open class HostPanel: NSPanel {
 
     public final override var alphaValue: CGFloat {
         get { super.alphaValue }
-        set { opacity.requested = newValue; super.alphaValue = opacity.drawn(newValue) }
+        set { concealment.requested = newValue; super.alphaValue = concealment.drawn(newValue) }
+    }
+
+    public final override var ignoresMouseEvents: Bool {
+        get { super.ignoresMouseEvents }
+        set {
+            concealment.requestedIgnoresMouse = newValue
+            super.ignoresMouseEvents = concealment.isHeadless || newValue
+        }
     }
 
     public final override var animationBehavior: NSWindow.AnimationBehavior {
         get { super.animationBehavior }
-        set { super.animationBehavior = opacity.animation(newValue) }
+        set { super.animationBehavior = concealment.animation(newValue) }
     }
 
     open override func performKeyEquivalent(with event: NSEvent) -> Bool {
@@ -145,7 +167,7 @@ open class HostPanel: NSPanel {
 /// front, stays put while Desktops change, and never joins window cycling
 /// or takes focus. Its level and Desktop scope are fixed here.
 public final class HostFeedbackPanel: NSPanel {
-    fileprivate var opacity = HostWindowOpacity()
+    fileprivate var concealment = HostWindowConcealment()
 
     public static let feedbackLevel = NSWindow.Level.statusBar
     public static let feedbackBehavior: NSWindow.CollectionBehavior = [
@@ -160,18 +182,26 @@ public final class HostFeedbackPanel: NSPanel {
         isFloatingPanel = true
         hidesOnDeactivate = false
         becomesKeyOnlyIfNeeded = true
-        // Through the overrides: drawn transparent, never animated.
-        if opacity.isHeadless { alphaValue = 1; animationBehavior = .none }
+        // Through the overrides: drawn transparent, never animated or clicked.
+        if concealment.isHeadless { alphaValue = 1; animationBehavior = .none; ignoresMouseEvents = false }
     }
 
     public override var alphaValue: CGFloat {
         get { super.alphaValue }
-        set { opacity.requested = newValue; super.alphaValue = opacity.drawn(newValue) }
+        set { concealment.requested = newValue; super.alphaValue = concealment.drawn(newValue) }
+    }
+
+    public override var ignoresMouseEvents: Bool {
+        get { super.ignoresMouseEvents }
+        set {
+            concealment.requestedIgnoresMouse = newValue
+            super.ignoresMouseEvents = concealment.isHeadless || newValue
+        }
     }
 
     public override var animationBehavior: NSWindow.AnimationBehavior {
         get { super.animationBehavior }
-        set { super.animationBehavior = opacity.animation(newValue) }
+        set { super.animationBehavior = concealment.animation(newValue) }
     }
 
     public override var collectionBehavior: NSWindow.CollectionBehavior {
@@ -192,10 +222,20 @@ public extension NSWindow {
     /// The opacity the Host's code last gave the window. It is `alphaValue`
     /// except in a headless test run, where a Host window is drawn at 0.
     var requestedAlphaValue: CGFloat {
-        if let window = self as? HostWindow, window.opacity.isHeadless { return window.opacity.requested }
-        if let panel = self as? HostPanel, panel.opacity.isHeadless { return panel.opacity.requested }
-        if let panel = self as? HostFeedbackPanel, panel.opacity.isHeadless { return panel.opacity.requested }
+        if let window = self as? HostWindow, window.concealment.isHeadless { return window.concealment.requested }
+        if let panel = self as? HostPanel, panel.concealment.isHeadless { return panel.concealment.requested }
+        if let panel = self as? HostFeedbackPanel, panel.concealment.isHeadless { return panel.concealment.requested }
         return alphaValue
+    }
+
+    /// Whether the Host's code last let clicks through the window. It is
+    /// `ignoresMouseEvents` except in a headless test run, where the user's
+    /// mouse passes through every Host window.
+    var requestedIgnoresMouseEvents: Bool {
+        if let window = self as? HostWindow, window.concealment.isHeadless { return window.concealment.requestedIgnoresMouse }
+        if let panel = self as? HostPanel, panel.concealment.isHeadless { return panel.concealment.requestedIgnoresMouse }
+        if let panel = self as? HostFeedbackPanel, panel.concealment.isHeadless { return panel.concealment.requestedIgnoresMouse }
+        return ignoresMouseEvents
     }
 }
 
@@ -212,6 +252,7 @@ public enum HostDialogs {
     public static func makeOpenPanel() -> NSOpenPanel {
         let panel = NSOpenPanel()
         panel.collectionBehavior = HostDesktopPolicy.behavior(panel.collectionBehavior)
+        HostScreenPresence.conceal(panel)
         return panel
     }
 }

@@ -144,7 +144,7 @@ final class SettingsWindowController: NSWindowController {
         alert.showsSuppressionButton = true
         alert.suppressionButton?.title = localized("Don’t show update summaries")
         updateSummaryAlert = alert
-        alert.beginSheetModal(for: window) { [weak self, weak alert] response in
+        HostScreenPresence.beginSheet(alert, for: window) { [weak self, weak alert] response in
             guard let self, let alert, updateSummaryAlert === alert else { return }
             updateSummaryAlert = nil
             if response != .abort, alert.suppressionButton?.state == .on {

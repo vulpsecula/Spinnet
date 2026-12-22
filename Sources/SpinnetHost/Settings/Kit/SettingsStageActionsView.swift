@@ -6,8 +6,7 @@ final class SettingsStageActionsView: PluginLibraryLayout {
     let undo: PluginLibraryButton
     let redo: PluginLibraryButton
 
-    private let history = StageGlassView(cornerRadius: HostStyle.Settings.Radius.lg, veil: HostStyle.Settings.stageControlVeil,
-                                         blur: HostStyle.Settings.stageControlBlur)
+    private let history = SettingsStageControlShape()
     private let divider = SettingsRowDividerView()
 
     init(label: String, title: String, content: NSView, iconOnly: Bool = false, action: @escaping () -> Void,
@@ -64,10 +63,38 @@ final class SettingsStageActionsView: PluginLibraryLayout {
     }
 }
 
-/// A clear control samples the wallpaper at its position on the stage.
+/// The shape of a stage control: a light neutral veil with a bright hairline
+/// edge. The stage behind keeps its own colour, neither blurred nor saturated.
+/// Reduce Transparency fills it; Increase Contrast darkens the edge.
+final class SettingsStageControlShape: HostView {
+    override init() {
+        super.init()
+        setAccessibilityElement(false)
+        layer?.cornerCurve = .continuous
+        layer?.cornerRadius = HostStyle.Settings.Radius.lg
+        layer?.borderWidth = HostStyle.Settings.hairline
+        observeDisplayOptionsForColors()
+    }
+
+    required init?(coder: NSCoder) { fatalError("Not supported") }
+
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+    override func updateLayerColors() {
+        let dark = effectiveAppearance.isDark
+        let veil = NSColor.white.withAlphaComponent(HostStyle.Settings.stageControlVeil(dark: dark))
+        let edge = NSColor.white.withAlphaComponent(HostStyle.Settings.stageControlEdge(dark: dark))
+        withoutLayerActions {
+            layer?.backgroundColor = (HostStyle.reduceTransparency
+                ? (dark ? HostStyle.opaqueDark : HostStyle.opaqueLight) : veil).cgColor
+            layer?.borderColor = (HostStyle.increaseContrast ? HostStyle.Settings.cardLine : edge).cgColor
+        }
+    }
+}
+
+/// A control's text or glyph on its veil.
 final class SettingsStageControlContent: PluginLibraryLayout {
-    private let glass = StageGlassView(cornerRadius: HostStyle.Settings.Radius.lg, veil: HostStyle.Settings.stageControlVeil,
-                                         blur: HostStyle.Settings.stageControlBlur)
+    private let shape = SettingsStageControlShape()
     private let content: NSView
     private let padding: CGFloat
     private let fixedWidth: CGFloat?
@@ -77,7 +104,7 @@ final class SettingsStageControlContent: PluginLibraryLayout {
         self.padding = padding
         self.fixedWidth = fixedWidth
         super.init()
-        addSubview(glass)
+        addSubview(shape)
         addSubview(content)
     }
 
@@ -89,7 +116,7 @@ final class SettingsStageControlContent: PluginLibraryLayout {
     }
 
     override func placeContent() {
-        glass.frame = bounds
+        shape.frame = bounds
         let size = content.librarySize(width: max(0, bounds.width - 2 * padding))
         content.frame = NSRect(x: (bounds.width - size.width) / 2, y: (bounds.height - size.height) / 2,
                                width: size.width, height: size.height)

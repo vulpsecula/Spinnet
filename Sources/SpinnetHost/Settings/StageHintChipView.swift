@@ -16,7 +16,7 @@ final class StageHintChipView: HostView {
         didSet {
             guard oldValue != isAppearancePreview else { return }
             glass.cornerRadius = isAppearancePreview ? HostStyle.Settings.Radius.sm : HostStyle.Settings.Radius.md
-            glass.veil = isAppearancePreview ? HostStyle.Settings.stageControlVeil : 0.52
+            glass.veil = isAppearancePreview ? 0.62 : 0.52
             label.style = isAppearancePreview ? HostStyle.Settings.Font.caption : HostStyle.Settings.Font.footer
             invalidateIntrinsicContentSize()
             needsLayout = true

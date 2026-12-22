@@ -260,8 +260,9 @@ enum HostStyle {
         static let popUpPadding = Space.s2
         static let paneTitleGap = Space.s5
         static let paneTitleHeight: CGFloat = 20
-        static let stageControlVeil: CGFloat = 0.62
-        static let stageControlBlur: CGFloat = 24
+        /// DESIGN.md, Stage control: the white veil and its hairline edge.
+        static func stageControlVeil(dark: Bool) -> CGFloat { dark ? 0.10 : 0.28 }
+        static func stageControlEdge(dark: Bool) -> CGFloat { dark ? 0.18 : 0.55 }
         static let stageTextShadowOpacity: Float = 0.45
         static let stageTextShadowRadius: CGFloat = 2
         static let stageTextShadowDrop: CGFloat = 0.5

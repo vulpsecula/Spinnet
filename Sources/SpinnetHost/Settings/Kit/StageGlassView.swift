@@ -173,7 +173,8 @@ final class StageGlassView: HostView {
 
         override func draw(_ dirtyRect: NSRect) {
             guard let glass, let context = NSGraphicsContext.current?.cgContext else { return }
-            let fill = HostStyle.reduceTransparency ? HostStyle.opaqueLight : HostStyle.Chrome.glass(glass.veil)
+            let opaque = effectiveAppearance.isDark ? HostStyle.opaqueDark : HostStyle.opaqueLight
+            let fill = HostStyle.reduceTransparency ? opaque : HostStyle.Chrome.glass(glass.veil)
             context.setFillColor(fill.cgColor)
             context.addPath(StageGlassView.outline(in: bounds, radius: glass.cornerRadius))
             context.fillPath()

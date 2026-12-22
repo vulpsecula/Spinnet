@@ -212,6 +212,34 @@ final class SettingsEditorModeBehaviorTests: XCTestCase {
         XCTAssertFalse(actions.primary.isEnabled)
     }
 
+    /// The controls at the top of the stage are a translucent neutral veil
+    /// with a visible edge, on both stage pages: not a pale blue fill, and
+    /// not bare text either.
+    func testStageControlsAreTranslucentWithAnEdge() throws {
+        let model = try makeEditorModeTestModel()
+        let (window, page) = mount(model)
+        defer { window.close() }
+        for (settingsPage, count) in [(SettingsPage.menu, 3), (.appearance, 2)] {
+            model.selectPage(settingsPage)
+            page.layoutSubtreeIfNeeded()
+            let controls = [find(MenuAppSwitcherButton.self, in: page), find(SettingsStageActionsView.self, in: page)]
+                .compactMap { $0 as NSView? }
+            let shapes = controls.flatMap { findAll(SettingsStageControlShape.self, in: $0) }
+            XCTAssertEqual(shapes.count, count)
+            XCTAssertTrue(controls.allSatisfy { find(StageGlassView.self, in: $0) == nil })
+            for shape in shapes where !HostStyle.reduceTransparency {
+                shape.updateLayerColors()
+                let layer = try XCTUnwrap(shape.layer)
+                let fill = try XCTUnwrap(NSColor(cgColor: XCTUnwrap(layer.backgroundColor))?.usingColorSpace(.sRGB))
+                XCTAssertEqual(fill.saturationComponent, 0, accuracy: 0.01)
+                XCTAssertGreaterThan(fill.alphaComponent, 0.05)
+                XCTAssertLessThan(fill.alphaComponent, 0.4)
+                XCTAssertGreaterThan(layer.borderWidth, 0)
+                XCTAssertGreaterThan(try XCTUnwrap(layer.borderColor).alpha, fill.alphaComponent)
+            }
+        }
+    }
+
     func testAppSwitcherMenuAndEditingState() throws {
         let model = try makeEditorModeTestModel()
         let (window, page) = mount(model)
@@ -259,6 +287,10 @@ final class SettingsEditorModeBehaviorTests: XCTestCase {
         page.frame = NSRect(x: 10, y: 10, width: 622, height: 738)
         window.contentView?.layoutSubtreeIfNeeded()
         return (window, page)
+    }
+
+    private func findAll<View: NSView>(_ type: View.Type, in view: NSView) -> [View] {
+        ((view as? View).map { [$0] } ?? []) + view.subviews.flatMap { findAll(type, in: $0) }
     }
 
     private func find<View: NSView>(_ type: View.Type, in view: NSView) -> View? {

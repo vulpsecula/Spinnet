@@ -291,8 +291,8 @@ whole repository. Each calls `XCTSkipIf(SlowTests.skipped, …)` from
 reasons. Report the full `swift test` run, never the fast one.
 
 A test run stays out of the way: under XCTest, Host windows are ordered in as
-usual but drawn fully transparent, and Spinnet never activates itself or
-another App, so the front App keeps focus. `HostScreenPresence` in
+usual but drawn fully transparent and let clicks through, and Spinnet never
+activates itself or another App, so the front App keeps focus. `HostScreenPresence` in
 `Sources/SpinnetWindowing` is the only place that activates, changes the
 activation policy or shows a window that is not a `HostWindow` or `HostPanel`;
 `ScreenPresenceGuardTests` fails on any other path. To watch a run's windows,
