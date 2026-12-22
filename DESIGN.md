@@ -267,7 +267,7 @@ unit keeps both ("128 entries", "23 days left").
 
 The Menu is a translucent glass plate: the Hub on top as a cap with no colour
 of its own, then a selected key raised, then the other keys. The accent tints
-single-colour glyphs only; full-colour logos rest at 75%. Key corners are 10
+single-colour glyphs only; full-colour icons show in full. Key corners are 10
 outside and 6 inside, 16 on the selected key, with a 3 pt gutter between keys
 and around the Hub. Increase Contrast strokes keys and the Hub with 1 pt at
 40% Label.

@@ -108,11 +108,8 @@ final class RadialMenuView: NSView {
         /// The picture is tinted with `color`, like a symbol.
         var isTemplate = false
         /// How opaque a picture is drawn: full-colour pictures fade where
-        /// a symbol takes the dimmed colour, and rest a little faded.
+        /// a symbol takes the dimmed colour.
         var opacity: CGFloat = 1
-        /// How much of a full-colour picture's colour is kept: a resting one
-        /// gives up a little, so the logos round the ring stay quiet.
-        var saturation: CGFloat = 1
     }
 
     private struct MenuIconImageKey: Hashable {
@@ -123,7 +120,6 @@ final class RadialMenuView: NSView {
         let isDark: Bool
         let isTemplate: Bool
         let opacity: CGFloat
-        let saturation: CGFloat
     }
     private var menuIconImageCache: [MenuIconImageKey: NSImage] = [:]
 
@@ -3104,17 +3100,8 @@ final class RadialMenuView: NSView {
         let slot = slots[index]
         guard let item = slot.item, let rect = metrics.iconRect else { return nil }
         // An unavailable Menu Item keeps its icon, dimmed to 40%.
-        var drawing = iconDrawing(item.icon, in: rect, colour: glyphColour(dimmed: !item.primaryAction.isAvailable),
-                                  isDimmed: slot.isInherited || !item.primaryAction.isAvailable)
-        // A full-colour logo rests a little faded and paler and comes up to
-        // full as its key rises, in steps of 0.05 so the images it is drawn
-        // from stay few.
-        if drawing.pictureURL != nil, !drawing.isTemplate {
-            let lift = (min(max(raiseValue(at: index), 0), 1) * 20).rounded() / 20
-            drawing.opacity *= 0.75 + 0.25 * lift
-            drawing.saturation = 0.85 + 0.15 * lift
-        }
-        return drawing
+        return iconDrawing(item.icon, in: rect, colour: glyphColour(dimmed: !item.primaryAction.isAvailable),
+                           isDimmed: slot.isInherited || !item.primaryAction.isAvailable)
     }
 
     /// The colour of the Menu's single-colour glyphs: the accent at the
@@ -3191,13 +3178,12 @@ final class RadialMenuView: NSView {
 
     private func menuIconImage(for icon: MenuIconDrawing) -> NSImage? {
         let key = MenuIconImageKey(symbolName: icon.symbolName, side: Int(icon.rect.width.rounded()), color: icon.color,
-                                   picture: icon.picture, isDark: icon.isDark, isTemplate: icon.isTemplate, opacity: icon.opacity,
-                                   saturation: icon.saturation)
+                                   picture: icon.picture, isDark: icon.isDark, isTemplate: icon.isTemplate, opacity: icon.opacity)
         if let cached = menuIconImageCache[key] { return cached }
         if let picture = icon.picture, let source = PackagePictures.image(of: picture, isDark: icon.isDark), source.size.width > 0, source.size.height > 0 {
             let live = icon.rect.width * (icon.isTemplate ? MenuIconProportion.templatePicture : MenuIconProportion.colourPicture)
             let image = Self.pictureImage(source, side: live, tint: icon.isTemplate ? icon.color : nil,
-                                          opacity: icon.opacity, saturation: icon.saturation)
+                                          opacity: icon.opacity)
             menuIconImageCache[key] = image
             return image
         }
@@ -3214,10 +3200,8 @@ final class RadialMenuView: NSView {
     /// image draws its source each time it is drawn, at the destination's
     /// resolution, so a PDF stays vectors and a PNG is resampled from its own
     /// pixels at every Menu Size and display scale. A `tint` fills the
-    /// picture's shape, as a template; otherwise `saturation` below 1 moves
-    /// its colours that far towards grey.
-    static func pictureImage(_ source: NSImage, side: CGFloat, tint: NSColor?, opacity: CGFloat,
-                             saturation: CGFloat = 1) -> NSImage {
+    /// picture's shape, as a template; otherwise its colours stay its own.
+    static func pictureImage(_ source: NSImage, side: CGFloat, tint: NSColor?, opacity: CGFloat) -> NSImage {
         NSImage(size: NSSize(width: side, height: side), flipped: false) { bounds in
             let fit = min(bounds.width / source.size.width, bounds.height / source.size.height)
             let size = NSSize(width: source.size.width * fit, height: source.size.height * fit)
@@ -3233,18 +3217,6 @@ final class RadialMenuView: NSView {
                 source.draw(in: drawn, from: .zero, operation: .sourceOver, fraction: 1)
                 tint.setFill()
                 drawn.fill(using: .sourceIn)
-                context.endTransparencyLayer()
-                context.restoreGState()
-            } else if saturation < 1, let context = NSGraphicsContext.current?.cgContext {
-                // Grey laid on in saturation mode takes the colour down,
-                // then the picture's own alpha cuts the layer back to it.
-                context.saveGState()
-                context.setAlpha(opacity)
-                context.beginTransparencyLayer(auxiliaryInfo: nil)
-                source.draw(in: drawn, from: .zero, operation: .sourceOver, fraction: 1)
-                NSColor(white: 0.5, alpha: 1 - saturation).setFill()
-                drawn.fill(using: .saturation)
-                source.draw(in: drawn, from: .zero, operation: .destinationIn, fraction: 1)
                 context.endTransparencyLayer()
                 context.restoreGState()
             } else {

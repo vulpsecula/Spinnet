@@ -324,8 +324,6 @@ final class MenuItemIconTests: XCTestCase {
                 let picture = MenuItemIcon.Picture(url: root.appendingPathComponent(name), darkURL: nil, isTemplate: false)
                 let view = RadialMenuView(slots: [try pictureItem(picture), .empty, .empty, .empty], mode: .runtime)
                 view.applyAppearance(MenuAppearanceConfiguration(menuSize: size))
-                // Raised, the picture shows in full.
-                raiseFirstSlot(of: view)
                 let image = try XCTUnwrap(view.menuIconImage(at: 0), "\(name) \(size)")
                 // A full-colour picture's body takes 31 of the 38-point icon box.
                 XCTAssertEqual(image.size.width, try XCTUnwrap(view.menuIcon(at: 0)).rect.width * 31 / 38, accuracy: 0.5)
@@ -342,26 +340,55 @@ final class MenuItemIconTests: XCTestCase {
         }
     }
 
-    /// Round the ring a full-colour logo rests a little faded and paler, so
-    /// the many colours stay quiet; the raised one shows in full. Template
-    /// pictures and symbols keep their colour.
-    func testAFullColourPictureRestsFadedAndShowsInFullWhenRaised() throws {
+    /// A full-colour picture brings its own colour: it shows in full at rest
+    /// as when raised, and only an inherited Menu Item's fades.
+    func testAFullColourPictureShowsInFullAtRestAndRaised() throws {
         let root = try writePictures(["mark.png": IconPictureFixtures.bitmap(width: 256, height: 256)])
         let picture = MenuItemIcon.Picture(url: root.appendingPathComponent("mark.png"), darkURL: nil, isTemplate: false)
-        let view = RadialMenuView(slots: [try pictureItem(picture), try iconicItem(), .empty, .empty], mode: .runtime)
-        let resting = try XCTUnwrap(view.menuIcon(at: 0))
-        XCTAssertEqual(resting.opacity, 0.75, accuracy: 0.001)
-        XCTAssertEqual(resting.saturation, 0.85, accuracy: 0.001)
-        let symbol = try XCTUnwrap(view.menuIcon(at: 1))
-        XCTAssertEqual(symbol.opacity, 1)
-        XCTAssertEqual(symbol.saturation, 1)
+        let view = RadialMenuView(slots: [try pictureItem(picture), .empty, .empty, .empty], mode: .runtime)
+        XCTAssertEqual(try XCTUnwrap(view.menuIcon(at: 0)).opacity, 1)
         let bitmap = try render(XCTUnwrap(view.menuIconImage(at: 0)), scale: 2)
-        XCTAssertEqual(bitmap.colorAt(x: bitmap.pixelsWide / 4, y: bitmap.pixelsHigh / 2)?.alphaComponent ?? 0, 0.75, accuracy: 0.05)
+        XCTAssertEqual(bitmap.colorAt(x: bitmap.pixelsWide / 4, y: bitmap.pixelsHigh / 2)?.alphaComponent ?? 0, 1, accuracy: 0.05)
 
         raiseFirstSlot(of: view)
-        let raised = try XCTUnwrap(view.menuIcon(at: 0))
-        XCTAssertEqual(raised.opacity, 1)
-        XCTAssertEqual(raised.saturation, 1)
+        XCTAssertEqual(try XCTUnwrap(view.menuIcon(at: 0)).opacity, 1)
+    }
+
+    /// The screen draws in 16-bit float, where a blend that is neutral in
+    /// 8 bits can tint: white in a resting icon came out pale blue there.
+    func testAWhitePictureStaysNeutralInTheScreensColourDepth() throws {
+        let white = try XCTUnwrap(NSBitmapImageRep(
+            bitmapDataPlanes: nil, pixelsWide: 64, pixelsHigh: 64, bitsPerSample: 8, samplesPerPixel: 4,
+            hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0
+        )?.retagging(with: .sRGB))
+        memset(try XCTUnwrap(white.bitmapData), 255, white.bytesPerRow * white.pixelsHigh)
+        let root = try writePictures(["white.png": XCTUnwrap(white.representation(using: .png, properties: [:]))])
+        let picture = MenuItemIcon.Picture(url: root.appendingPathComponent("white.png"), darkURL: nil, isTemplate: false)
+        let view = RadialMenuView(slots: [try pictureItem(picture), .empty, .empty, .empty], mode: .runtime)
+        let image = try XCTUnwrap(view.menuIconImage(at: 0))
+        for name in [CGColorSpace.extendedSRGB, CGColorSpace.displayP3] {
+            var pixel = [Float](repeating: 0, count: 4)
+            let side = 32
+            let context = try XCTUnwrap(CGContext(
+                data: nil, width: side, height: side, bitsPerComponent: 16, bytesPerRow: side * 8,
+                space: XCTUnwrap(CGColorSpace(name: name)),
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue | CGBitmapInfo.floatComponents.rawValue
+                    | CGBitmapInfo.byteOrder16Little.rawValue))
+            let bounds = CGRect(x: 0, y: 0, width: side, height: side)
+            context.setFillColor(CGColor(gray: 0, alpha: 1))
+            context.fill(bounds)
+            NSGraphicsContext.saveGraphicsState()
+            NSGraphicsContext.current = NSGraphicsContext(cgContext: context, flipped: false)
+            image.draw(in: bounds)
+            NSGraphicsContext.restoreGraphicsState()
+            let row = try XCTUnwrap(context.data).advanced(by: side / 2 * context.bytesPerRow + side / 2 * 8)
+            for channel in 0..<4 {
+                pixel[channel] = Float(Float16(bitPattern: row.load(fromByteOffset: channel * 2, as: UInt16.self)))
+            }
+            for channel in 0..<3 {
+                XCTAssertEqual(pixel[channel], 1, accuracy: 0.01, "\(name) \(pixel)")
+            }
+        }
     }
 
     private func raiseFirstSlot(of view: RadialMenuView) {
