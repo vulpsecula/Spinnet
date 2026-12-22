@@ -16,6 +16,7 @@ final class PluginLibraryPanelView: PluginLibraryLayout {
         let onRemovePlugin: (MenuItemPreset) -> Void
         let refusedPluginsForQuery: (String) -> [RefusedPlugin]
         let onRemoveRefusedPlugin: (RefusedPlugin) -> Void
+        let onRemovePublishedPlugin: (PluginID) -> Void
         let pluginUpdates: PluginUpdatesModel?
         let repositories: PluginRepositoryModel?
         let tab: PluginLibraryPresentation.Tab
@@ -253,7 +254,8 @@ final class PluginLibraryPanelView: PluginLibraryLayout {
         }
         searchRow.isHidden = showsDetails
         libraryScroll.isHidden = !library
-        placement.isHidden = !library || inputs.placementMessage == nil
+        placement.isHidden = inputs.placementMessage == nil
+        placement.text = inputs.placementMessage ?? ""
         navigation.isHidden = library || detailPlugin == nil
         navigation.update(showingDetails: showsDetails, canGoForward: !showsDetails && detailPlugin != nil)
         synchronizeSheets()
@@ -279,7 +281,8 @@ final class PluginLibraryPanelView: PluginLibraryLayout {
         marketplace?.isHidden = showsDetails
         if showsDetails, let plugin = detailPlugin {
             let view = MarketplaceDetailsView(plugin: plugin, repository: source, state: repositories.state(for: plugin),
-                                              isBusy: repositories.isInstalling, icon: installedIcon(plugin)) {
+                                              isBusy: repositories.isInstalling, icon: marketplaceIcon(plugin),
+                                              remove: { [weak self] in self?.inputs.onRemovePublishedPlugin(plugin.id) }) {
                 repositories.install(plugin)
             }
             detail = view
@@ -300,21 +303,25 @@ final class PluginLibraryPanelView: PluginLibraryLayout {
             detailSource = source
             showMarketplaceDetails()
         }
+        let remove: (PluginID) -> Void = { [weak self] in self?.inputs.onRemovePublishedPlugin($0) }
         if let marketplace {
             marketplace.update(repositories: repositories, search: searchText, filter: marketplaceFilter,
-                               sort: marketplaceSort, sortControl: sortPicker, selected: detailPlugin?.id, icon: installedIcon, openDetails: select)
+                               sort: marketplaceSort, sortControl: sortPicker, selected: detailPlugin?.id, icon: marketplaceIcon,
+                               remove: remove, openDetails: select)
         } else {
             let view = MarketplaceListView(repositories: repositories, search: searchText, filter: marketplaceFilter,
-                                           sort: marketplaceSort, sortControl: sortPicker, selected: detailPlugin?.id, icon: installedIcon, openDetails: select)
+                                           sort: marketplaceSort, sortControl: sortPicker, selected: detailPlugin?.id, icon: marketplaceIcon,
+                                           remove: remove, openDetails: select)
             marketplace = view
             addSubview(view)
         }
     }
 
-    private func installedIcon(_ plugin: PublishedPlugin) -> MenuItemIcon? {
+    /// The installed Plugin's icon, else the one its release publishes.
+    private func marketplaceIcon(_ plugin: PublishedPlugin) -> MenuItemIcon? {
         let installed = inputs.editor.installedPlugins
-        guard let manifest = installed.manifest(plugin.id) else { return nil }
-        return MenuItemIcon(declaration: manifest.icon, packageRoot: installed.packageRoot(plugin.id))
+        guard let manifest = installed.manifest(plugin.id) else { return inputs.repositories?.icon(for: plugin) }
+        return MenuItemIcon(manifest: manifest, packageRoot: installed.packageRoot(plugin.id))
     }
 
     private func showMarketplaceList() {
@@ -395,7 +402,6 @@ final class PluginLibraryPanelView: PluginLibraryLayout {
         let filter = showsUpdates ? .all : libraryFilter
         let matching = inputs.libraryPresetsForQuery(searchText, filter)
         let presets = showsUpdates ? matching.filter { inputs.pluginUpdates?.status(for: $0.pluginID) == .available } : matching
-        placement.text = inputs.placementMessage ?? ""
         let slots = inputs.editor.configuration.menu.slots(for: inputs.app)
         let actions = Dictionary(inputs.editor.configuration.actions.map { ($0.id, $0.pluginID) }, uniquingKeysWith: { first, _ in first })
         var locations: [PluginID: [Int]] = [:]
@@ -532,10 +538,13 @@ final class PluginLibraryPanelView: PluginLibraryLayout {
         let tabSize = tabGroup.librarySize()
         place(tabGroup, x: HostStyle.Settings.Space.s1, y: 0, width: tabSize.width,
               height: max(HostStyle.Settings.paneTitleHeight, tabSize.height))
+        let footer = placement.isHidden ? 0 : placement.librarySize(width: width).height
+        place(placement, x: 0, y: bounds.height - footer, width: width, height: footer)
+        let bottom = bounds.height - (placement.isHidden ? 0 : footer + gap)
         if showsDetails, let detail {
             place(navigation, x: 0, y: headerEnd, width: width, height: height)
             let top = headerEnd + height + HostStyle.Settings.Space.s4
-            place(detail, x: 0, y: top, width: width, height: bounds.height - top)
+            place(detail, x: 0, y: top, width: width, height: bottom - top)
             return
         }
 
@@ -549,15 +558,12 @@ final class PluginLibraryPanelView: PluginLibraryLayout {
         place(searchRow, x: 0, y: searchTop, width: width, height: searchHeight)
         let top = searchTop + searchHeight + HostStyle.Settings.columnSectionGap
         if tab == .marketplace, let marketplace {
-            let end = bounds.height - (navigation.isHidden ? 0 : height + gap)
+            let end = bottom - (navigation.isHidden ? 0 : height + gap)
             place(marketplace, x: 0, y: top, width: width, height: end - top)
             place(navigation, x: 0, y: end + gap, width: width, height: height)
         } else {
-            let footer = placement.isHidden ? 0 : placement.librarySize(width: width).height
-            let end = bounds.height - (placement.isHidden ? 0 : footer + gap)
-            place(libraryScroll, x: 0, y: top, width: width, height: end - top)
+            place(libraryScroll, x: 0, y: top, width: width, height: bottom - top)
             libraryScroll.layoutList()
-            place(placement, x: 0, y: end + gap, width: width, height: footer)
         }
     }
 }

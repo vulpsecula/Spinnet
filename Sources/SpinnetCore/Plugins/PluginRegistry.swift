@@ -154,14 +154,14 @@ public enum ActionResourceAvailability {
         return pathExists(trimmed, isDirectory: true)
     }
 
-    private static func looksLikePath(_ value: String) -> Bool {
+    static func looksLikePath(_ value: String) -> Bool {
         value.hasPrefix("/")
             || value.hasPrefix("~")
             || value.contains("/")
             || value.hasSuffix(".app")
     }
 
-    private static func fileURL(for path: String) -> URL {
+    static func fileURL(for path: String) -> URL {
         URL(fileURLWithPath: (path as NSString).expandingTildeInPath)
     }
 
@@ -537,7 +537,8 @@ public final class PluginRegistry {
                         ? .pluginDisabled
                         : missingExternalAppForPreset(in: package.manifest),
                     needsPluginSettings: needsPluginSettings(package.manifest),
-                    icon: package.manifest.icon,
+                    icon: package.manifest.identityIcon,
+                    representedApp: package.manifest.representedApp,
                     packageRoot: package.rootURL,
                     tags: package.manifest.vocabularyTags
                 )

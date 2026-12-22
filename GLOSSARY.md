@@ -107,7 +107,7 @@ A user-defined display name for one Menu Item, independent of its Preset, Plugin
 _Avoid_: Action title, Plugin name
 
 **Menu Item Icon**:
-The icon a Menu Item shows: the user's own choice for it, else the Command Icon of its Primary Action, else its Plugin Icon.
+The icon a Menu Item shows: the user's own choice for it, else the icon of the website, file, folder or App its Primary Action opens, else its Plugin Icon as the Library shows it. A Menu Item given another Primary Action than its Preset's default shows that Command's Command Icon, unless its Plugin stands for an App.
 _Avoid_: Slot icon, Action icon
 
 **Menu Item Configuration**:

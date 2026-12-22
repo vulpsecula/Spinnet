@@ -19,6 +19,8 @@ struct PluginDataEntry: Identifiable, Equatable {
     let name: String
     let status: Status
     let manifest: PluginManifest?
+    /// The installed package, which icon pictures are read from.
+    var packageRoot: URL? = nil
 }
 
 final class PluginDataManagementModel: ObservableObject {
@@ -36,6 +38,7 @@ final class PluginDataManagementModel: ObservableObject {
     var retainedPluginData: () throws -> [RetainedPluginData] = { [] }
     var clearPluginData: ((PluginID) throws -> Void)?
     var afterClear: () -> Void = {}
+    var packageRoot: (PluginID) -> URL? = { _ in nil }
     var runInBackground: (@escaping () -> Void) -> Void = { DispatchQueue.global(qos: .userInitiated).async(execute: $0) }
     var deliver: (@escaping () -> Void) -> Void = { DispatchQueue.main.async(execute: $0) }
     private let manifests: () -> [PluginManifest]
@@ -48,7 +51,8 @@ final class PluginDataManagementModel: ObservableObject {
     }
 
     func refresh() {
-        let installed = manifests().map { PluginDataEntry(id: $0.id, name: $0.name, status: .installed, manifest: $0) }
+        let installed = manifests().map { PluginDataEntry(id: $0.id, name: $0.name, status: .installed, manifest: $0,
+                                                       packageRoot: packageRoot($0.id)) }
         let rejected = refused().map { PluginDataEntry(id: $0.id, name: $0.libraryName, status: .refused, manifest: $0.manifest) }
         let active = installed + rejected
         let activeIDs = Set(active.map(\.id))

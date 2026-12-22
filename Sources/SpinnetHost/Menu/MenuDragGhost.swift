@@ -325,9 +325,7 @@ final class MenuDragGhost {
     /// picture as it is, a symbol or template in the accent on a light tile.
     static func iconImage(_ icon: MenuItemIcon?, side: CGFloat = 32, appearance: NSAppearance) -> NSImage {
         let dark = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
-        let pictureURL = icon?.picture.flatMap { (dark ? $0.darkURL : nil) ?? $0.url }
-            .flatMap { FileManager.default.fileExists(atPath: $0.path) ? $0 : nil }
-        let source = pictureURL.flatMap(NSImage.init(contentsOf:))
+        let source = icon?.picture.flatMap { PackagePictures.image(of: $0, isDark: dark) }
         let isTemplate = icon?.picture?.isTemplate == true
         return NSImage(size: NSSize(width: side, height: side), flipped: false) { bounds in
             var accent = NSColor.controlAccentColor

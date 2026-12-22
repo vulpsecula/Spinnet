@@ -5,8 +5,9 @@ import XCTest
 @testable import SpinnetHost
 
 /// What a Menu Item and its Alternate Actions show once Commands declare
-/// Command Icons: the Command Icon of the Action's own Command, else the
-/// Plugin Icon, else the neutral symbol, with the user's own icon first.
+/// Command Icons: a Menu Item running its Preset's default Command shows the
+/// Plugin Icon, as the Library does; one running another Command shows that
+/// Command's, and so does each Alternate Action. The user's own icon is first.
 final class CommandIconPresentationTests: XCTestCase {
     override class func setUp() {
         super.setUp()
@@ -68,18 +69,22 @@ final class CommandIconPresentationTests: XCTestCase {
 
     // MARK: Menu Items
 
-    func testMenuItemsFromOnePluginShowTheCommandIconsOfTheirPrimaryActions() throws {
-        let slots = try makeFixture(manifest()).model.menuSlots
-        XCTAssertEqual(slots[0].item?.icon, MenuItemIcon(symbolName: "rectangle.lefthalf.filled"))
+    func testAMenuItemShowsTheLibrarysIconUntilTheUserChoosesAnotherPrimaryAction() throws {
+        let model = try makeFixture(manifest()).model
+        let slots = model.menuSlots
+        XCTAssertEqual(slots[0].item?.icon, MenuItemIcon(symbolName: "macwindow"))
+        XCTAssertEqual(slots[0].item?.icon, model.presetPreview(pluginID: pluginID.rawValue)?.icon)
         XCTAssertEqual(slots[1].item?.icon, MenuItemIcon(symbolName: "rectangle.righthalf.filled"))
         XCTAssertEqual(slots[2].item?.icon, MenuItemIcon(symbolName: "macwindow"),
                        "A Command without an icon inherits the Plugin Icon")
     }
 
-    func testACommandIconShowsEvenWhenThePluginDeclaresNoIcon() throws {
-        let slots = try makeFixture(manifest(pluginIcon: nil)).model.menuSlots
-        XCTAssertEqual(slots[0].item?.icon, MenuItemIcon(symbolName: "rectangle.lefthalf.filled"))
-        XCTAssertEqual(slots[2].item?.icon, .neutral)
+    func testAPluginWithoutAnIconIsIdentifiedByItsDefaultCommandsIcon() throws {
+        let model = try makeFixture(manifest(pluginIcon: nil)).model
+        let expected = MenuItemIcon(symbolName: "rectangle.lefthalf.filled")
+        XCTAssertEqual(model.menuSlots[0].item?.icon, expected)
+        XCTAssertEqual(model.menuSlots[2].item?.icon, expected)
+        XCTAssertEqual(model.presetPreview(pluginID: pluginID.rawValue)?.icon, expected)
     }
 
     func testTheUsersOwnIconComesBeforeTheCommandIcon() throws {
@@ -104,9 +109,9 @@ final class CommandIconPresentationTests: XCTestCase {
     }
 
     func testACommandIconPictureIsLocatedInTheInstalledPackage() throws {
-        let fixture = try makeFixture(manifest(icons: ["left": .picture(IconPicture(path: "icons/left.pdf", isTemplate: true))]),
+        let fixture = try makeFixture(manifest(icons: ["right": .picture(IconPicture(path: "icons/left.pdf", isTemplate: true))]),
                                       files: ["icons/left.pdf": IconPictureFixtures.pdf()])
-        XCTAssertEqual(fixture.model.menuSlots[0].item?.icon.picture,
+        XCTAssertEqual(fixture.model.menuSlots[1].item?.icon.picture,
                        MenuItemIcon.Picture(url: fixture.root.appendingPathComponent("icons/left.pdf"), darkURL: nil,
                                             isTemplate: true))
     }
@@ -171,17 +176,17 @@ final class CommandIconPresentationTests: XCTestCase {
         XCTAssertEqual(fixture.model.editor.configuration, arranged)
         let item = try XCTUnwrap(fixture.model.menuSlots[0].item)
         XCTAssertTrue(([item.primaryAction] + item.alternateActions).allSatisfy(\.isAvailable))
-        XCTAssertEqual(item.icon, MenuItemIcon(symbolName: "arrow.left"))
+        XCTAssertEqual(item.primaryAction.icon, MenuItemIcon(symbolName: "arrow.left"))
         XCTAssertEqual(item.alternateActions.map(\.icon), [MenuItemIcon(symbolName: "macwindow"), MenuItemIcon(symbolName: "square")])
     }
 
     // MARK: Configuration Sheet
 
-    func testTheConfigurationSheetDefaultIconIsThePrimaryActionsCommandIcon() throws {
+    func testTheConfigurationSheetDefaultIconIsWhatTheMenuItemWouldShow() throws {
         let fixture = try makeFixture(manifest(), ownIcon: "star")
         let draft = MenuItemConfigurationDraft(editor: fixture.model.editor, slotIndex: 0)
         XCTAssertEqual(draft.ownIcon, "star")
-        XCTAssertEqual(draft.defaultIcon, MenuItemIcon(symbolName: "rectangle.lefthalf.filled"))
+        XCTAssertEqual(draft.defaultIcon, MenuItemIcon(symbolName: "macwindow"))
         XCTAssertEqual(MenuItemConfigurationDraft(editor: fixture.model.editor, slotIndex: 2).defaultIcon,
                        MenuItemIcon(symbolName: "macwindow"))
     }

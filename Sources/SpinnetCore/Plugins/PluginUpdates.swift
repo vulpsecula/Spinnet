@@ -11,6 +11,11 @@ public enum PluginUpdateBudgets {
     public static let maximumAnswerBytes = 4 * 1024 * 1024
     /// Largest zipped package the Host downloads.
     public static let maximumPackageBytes = 16 * 1024 * 1024
+    /// Largest zipped package the Host downloads to show the Plugin Icon of
+    /// a Plugin that is not installed.
+    public static let maximumIconPackageBytes = 2 * 1024 * 1024
+    /// Most Plugins of one repository listing whose icons are fetched.
+    public static let maximumListedIcons = 100
     /// Largest total a package archive may unpack to.
     public static let maximumUnpackedBytes = PluginPackageArchive.maximumUnpackedBytes
     /// Most entries a package archive may hold.
@@ -523,7 +528,8 @@ public final class PluginUpdater {
             }
             budget.downloads += 1
             do {
-                package = try PluginPackageArchive.unpack(download(url, cancellation: cancellation), into: directory)
+                package = try PluginPackageArchive.unpack(
+                    Self.download(url, over: transport, cancellation: cancellation), into: directory)
             } catch let refusal as PluginPackageArchive.Refusal {
                 throw Refusal(.verbatim(refusal.reason + "."))
             }
@@ -597,8 +603,8 @@ public final class PluginUpdater {
         }
     }
 
-    private func send(_ url: URL, accept: String, timeout: TimeInterval, limit: Int,
-                      cancellation: HostFetchedSections.Cancellation? = nil) throws -> HTTPSTransportResponse {
+    private static func send(_ url: URL, over transport: HTTPSTransport, accept: String, timeout: TimeInterval, limit: Int,
+                             cancellation: HostFetchedSections.Cancellation? = nil) throws -> HTTPSTransportResponse {
         let request = HTTPSTransportRequest(method: "GET", url: url, headers: [
             "Accept": accept, "X-GitHub-Api-Version": "2022-11-28"
         ], body: nil, timeout: timeout, maximumResponseBytes: limit)
@@ -610,16 +616,16 @@ public final class PluginUpdater {
         } catch HTTPSTransportError.timedOut {
             throw PluginUpdateError.timedOut
         } catch HTTPSTransportError.responseTooLarge {
-            throw Refusal(Self.tooLarge, tooLarge: true)
+            throw Refusal(tooLarge, tooLarge: true)
         } catch {
             throw PluginUpdateError.offline
         }
     }
 
     private func askAPI(_ path: String, cancellation: HostFetchedSections.Cancellation? = nil) throws -> HTTPSTransportResponse {
-        let response = try send(URL(string: "https://api.github.com/" + path)!, accept: "application/vnd.github+json",
-                                timeout: PluginUpdateBudgets.answerTimeout, limit: PluginUpdateBudgets.maximumAnswerBytes,
-                                cancellation: cancellation)
+        let response = try Self.send(URL(string: "https://api.github.com/" + path)!, over: transport,
+                                     accept: "application/vnd.github+json", timeout: PluginUpdateBudgets.answerTimeout,
+                                     limit: PluginUpdateBudgets.maximumAnswerBytes, cancellation: cancellation)
         if response.status == 429 || (response.status == 403 && response.headers["x-ratelimit-remaining"] == "0") {
             let reset = response.headers["x-ratelimit-reset"].flatMap(TimeInterval.init).map(Date.init(timeIntervalSince1970:))
             throw PluginUpdateError.rateLimited(resetsAt: reset)
@@ -676,11 +682,12 @@ public final class PluginUpdater {
     }
 
     /// Follows GitHub's redirects to its download storage, and nowhere else.
-    private func download(_ asset: URL, cancellation: HostFetchedSections.Cancellation?) throws -> Data {
+    static func download(_ asset: URL, over transport: HTTPSTransport, limit: Int = PluginUpdateBudgets.maximumPackageBytes,
+                         cancellation: HostFetchedSections.Cancellation?) throws -> Data {
         var url = asset
         for _ in 0...PluginUpdateBudgets.maximumRedirects {
-            let response = try send(url, accept: "application/octet-stream", timeout: PluginUpdateBudgets.downloadTimeout,
-                                    limit: PluginUpdateBudgets.maximumPackageBytes, cancellation: cancellation)
+            let response = try send(url, over: transport, accept: "application/octet-stream",
+                                    timeout: PluginUpdateBudgets.downloadTimeout, limit: limit, cancellation: cancellation)
             switch response.status {
             case 200:
                 return response.body

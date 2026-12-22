@@ -1,0 +1,300 @@
+import CoreGraphics
+import CryptoKit
+import Foundation
+import ImageIO
+
+/// The bounds of fetching a website's icon.
+public enum WebsiteIconBudgets {
+    public static let maximumPageBytes = 4 * 1_024 * 1_024
+    public static let maximumImageBytes = 1_024 * 1_024
+    public static let maximumImageEdge = 4_096
+    public static let maximumRedirects = 5
+    /// The most pictures tried for one site.
+    public static let maximumCandidates = 6
+    public static let requestTimeout: TimeInterval = 10
+    /// How long a kept icon is shown before it is asked for again.
+    public static let refreshInterval: TimeInterval = 7 * 24 * 60 * 60
+    /// How long a site without an answer is left alone.
+    public static let retryInterval: TimeInterval = 60 * 60
+}
+
+/// The icons of the websites configured Actions open, fetched from the sites
+/// themselves and kept as PNG tiles.
+///
+/// Only a site's front page and icon files are asked for, over HTTPS and
+/// without cookies: never the configured address, which may carry a secret
+/// or do something when it is opened. Hosts on the local network are left
+/// alone, since reaching them would ask the user for access.
+public final class WebsiteIcons {
+    private let transport: HTTPSTransport
+    private let directory: URL
+    private let now: () -> Date
+    private let runInBackground: (@escaping () -> Void) -> Void
+    private let lock = NSLock()
+    /// The kept file of each site, by the site's name in `directory`.
+    private var kept: [String: URL] = [:]
+    private var wanted: Set<String> = []
+    private var attempts: [String: Date] = [:]
+    private var inFlight: Set<String> = []
+
+    /// Called, on the thread that fetched it, when a site's icon changes.
+    public var onChange: () -> Void = {}
+
+    /// `directory` holds the kept icons and may be emptied at any time.
+    public init(transport: HTTPSTransport, directory: URL, now: @escaping () -> Date = Date.init,
+                runInBackground: ((@escaping () -> Void) -> Void)? = nil) {
+        self.transport = transport
+        self.directory = directory
+        self.now = now
+        if let runInBackground {
+            self.runInBackground = runInBackground
+        } else {
+            let queue = OperationQueue()
+            queue.maxConcurrentOperationCount = 2
+            queue.qualityOfService = .utility
+            self.runInBackground = { queue.addOperation($0) }
+        }
+        // A file is "<site>.<content>.png", so a changed icon is a new file
+        // and nothing drawn from the old one is mistaken for it.
+        for file in (try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)) ?? []
+        where file.pathExtension == "png" {
+            kept[String(file.lastPathComponent.prefix { $0 != "." })] = file
+        }
+    }
+
+    /// The kept icon of the site `url` is on. Reads no network.
+    public func icon(for url: URL) -> URL? {
+        guard let site = Self.frontPage(of: url) else { return nil }
+        guard let file = lock.withLock({ kept[Self.name(of: site)] }),
+              FileManager.default.fileExists(atPath: file.path) else { return nil }
+        return file
+    }
+
+    /// Fetches the icons of the sites `urls` are on that are missing or due,
+    /// and forgets those of every other site.
+    public func prepare(for urls: [URL]) {
+        let sites = Dictionary(urls.compactMap(Self.frontPage).map { (Self.name(of: $0), $0) }) { first, _ in first }
+        let (forgotten, due) = lock.withLock { () -> ([URL], [(String, URL)]) in
+            wanted = Set(sites.keys)
+            let forgotten = kept.filter { !wanted.contains($0.key) }
+            forgotten.keys.forEach { kept[$0] = nil }
+            let due = sites.filter { name, _ in
+                guard !inFlight.contains(name) else { return false }
+                if let attempt = attempts[name], now().timeIntervalSince(attempt) < WebsiteIconBudgets.retryInterval,
+                   now() >= attempt { return false }
+                guard let file = kept[name],
+                      let fetched = try? FileManager.default.attributesOfItem(atPath: file.path)[.modificationDate] as? Date
+                else { return true }
+                return now().timeIntervalSince(fetched) >= WebsiteIconBudgets.refreshInterval
+            }
+            for name in due.keys { inFlight.insert(name); attempts[name] = now() }
+            return (Array(forgotten.values), due.map { ($0.key, $0.value) })
+        }
+        forgotten.forEach { try? FileManager.default.removeItem(at: $0) }
+        for (name, site) in due {
+            runInBackground { [weak self] in
+                guard let self else { return }
+                let tile = self.lock.withLock { self.wanted.contains(name) } ? self.fetch(site) : nil
+                self.keep(tile, name)
+            }
+        }
+    }
+
+    private func keep(_ tile: Data?, _ name: String) {
+        let changed = lock.withLock { () -> Bool in
+            inFlight.remove(name)
+            guard let tile, wanted.contains(name) else { return false }
+            let files = FileManager.default
+            let file = directory.appendingPathComponent("\(name).\(Self.digest(tile).prefix(16)).png")
+            try? files.createDirectory(at: directory, withIntermediateDirectories: true)
+            // Written again even when unchanged: its date is when it was fetched.
+            guard (try? tile.write(to: file, options: .atomic)) != nil else { return false }
+            try? files.setAttributes([.modificationDate: now()], ofItemAtPath: file.path)
+            let old = kept.updateValue(file, forKey: name)
+            guard old?.lastPathComponent != file.lastPathComponent else { return false }
+            if let old { try? files.removeItem(at: old) }
+            return true
+        }
+        if changed { onChange() }
+    }
+
+    // MARK: Sites
+
+    /// The HTTPS front page of the site `url` is on, without its path, query
+    /// or account; nil for a host on the local network.
+    static func frontPage(of url: URL) -> URL? {
+        guard let parts = URLComponents(url: url, resolvingAgainstBaseURL: true), isPublicHost(parts.host) else { return nil }
+        var page = URLComponents()
+        page.scheme = "https"
+        page.host = parts.host?.lowercased()
+        if let port = parts.port, !(port == 80 && parts.scheme == "http"), port != 443 { page.port = port }
+        page.path = "/"
+        return page.url
+    }
+
+    private static func isPublicHost(_ host: String?) -> Bool {
+        guard let host = host?.lowercased(), host.contains("."), !host.contains(":") else { return false }
+        let last = host.split(separator: ".").last ?? ""
+        return !last.isEmpty && !last.allSatisfy(\.isNumber)
+            && !["local", "localhost", "internal", "lan", "home", "arpa", "test"].contains(String(last))
+    }
+
+    private static func name(of site: URL) -> String { String(digest(Data(site.absoluteString.utf8)).prefix(32)) }
+
+    private static func digest(_ data: Data) -> String {
+        SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+    }
+
+    // MARK: Fetching
+
+    private func fetch(_ site: URL) -> Data? {
+        var page = site
+        var declared: [(url: URL, isTouch: Bool)] = []
+        if let answer = get(site, accept: "text/html", limit: WebsiteIconBudgets.maximumPageBytes) {
+            page = answer.url
+            declared = Self.icons(in: String(decoding: answer.body, as: UTF8.self), at: page)
+        }
+        let wellKnown = { (path: String) in URL(string: path, relativeTo: page)?.absoluteURL }
+        // The icon a browser's tab shows is the one the user knows the site
+        // by; a touch icon may be another drawing, so it only fills in.
+        let half = WebsiteIconBudgets.maximumCandidates / 2 - 1
+        var candidates = Array(declared.filter { !$0.isTouch }.map(\.url).prefix(half))
+        candidates += [wellKnown("/favicon.ico")].compactMap { $0 }
+        candidates += declared.filter(\.isTouch).map(\.url).prefix(half)
+        candidates += [wellKnown("/apple-touch-icon.png")].compactMap { $0 }
+        var tried: Set<URL> = []
+        for candidate in candidates where tried.insert(candidate).inserted {
+            if let answer = get(candidate, accept: "image/*", limit: WebsiteIconBudgets.maximumImageBytes),
+               let tile = Self.tile(from: answer.body) { return tile }
+        }
+        return nil
+    }
+
+    private func get(_ url: URL, accept: String, limit: Int) -> (url: URL, body: Data)? {
+        var url = url
+        for _ in 0...WebsiteIconBudgets.maximumRedirects {
+            guard url.scheme?.lowercased() == "https", Self.isPublicHost(url.host), url.user == nil,
+                  let response = try? transport.send(HTTPSTransportRequest(
+                    method: "GET", url: url, headers: ["Accept": accept], body: nil,
+                    timeout: WebsiteIconBudgets.requestTimeout, maximumResponseBytes: limit)) else { return nil }
+            if response.status == 200 { return (url, response.body) }
+            guard [301, 302, 303, 307, 308].contains(response.status),
+                  let location = response.headers.first(where: { $0.key.lowercased() == "location" })?.value,
+                  let next = URL(string: location, relativeTo: url)?.absoluteURL else { return nil }
+            url = next
+        }
+        return nil
+    }
+
+    // MARK: The page's icons
+
+    private static let linkTag = try! NSRegularExpression(pattern: "<link\\b[^>]*>", options: .caseInsensitive)
+    private static let attribute = try! NSRegularExpression(
+        pattern: "([a-z-]+)\\s*=\\s*(?:\"([^\"]*)\"|'([^']*)'|([^\\s\"'>]+))", options: .caseInsensitive)
+
+    /// The icons `html` links to, the largest first: those for a browser's
+    /// tab, and the touch icons made for a phone's Home Screen. One for a
+    /// Dark browser is left out, since the tile under it is white.
+    static func icons(in html: String, at page: URL) -> [(url: URL, isTouch: Bool)] {
+        let text = html as NSString
+        var found: [(url: URL, side: Int, isTouch: Bool)] = []
+        for tag in linkTag.matches(in: html, range: NSRange(location: 0, length: text.length)) {
+            let link = text.substring(with: tag.range) as NSString
+            var values: [String: String] = [:]
+            for match in attribute.matches(in: link as String, range: NSRange(location: 0, length: link.length)) {
+                guard let value = (2...4).map(match.range(at:)).first(where: { $0.location != NSNotFound }) else { continue }
+                values[link.substring(with: match.range(at: 1)).lowercased()] = link.substring(with: value)
+            }
+            let relations = (values["rel"] ?? "").lowercased().split(whereSeparator: \.isWhitespace)
+            let isTouch = relations.contains { $0.hasPrefix("apple-touch-icon") }
+            guard isTouch || relations.contains("icon"), values["type"]?.lowercased().contains("svg") != true,
+                  values["media"]?.lowercased().contains("dark") != true,
+                  let href = values["href"]?.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: "&amp;", with: "&"),
+                  !href.isEmpty, let url = URL(string: href, relativeTo: page)?.absoluteURL,
+                  url.pathExtension.lowercased() != "svg" else { continue }
+            let side = (values["sizes"] ?? "").lowercased().split(whereSeparator: \.isWhitespace)
+                .compactMap { $0.split(separator: "x").first.flatMap { Int($0) } }.max()
+            found.append((url, side ?? (isTouch ? 180 : 32), isTouch))
+        }
+        return found.enumerated().sorted { first, second in
+            let (a, b) = (first.element, second.element)
+            return a.side == b.side ? first.offset < second.offset : a.side > b.side
+        }.map { ($0.element.url, $0.element.isTouch) }
+    }
+
+    // MARK: The tile
+
+    private static let tileSide = 256
+
+    /// `data`'s picture as a rounded tile the size of an App icon's body. A
+    /// picture that fills its square is cut to the tile's shape. A small or
+    /// transparent one lies on a white tile, so a dark mark stays visible in
+    /// a Dark Menu and a few pixels are not blown up.
+    static func tile(from data: Data) -> Data? {
+        guard let source = CGImageSourceCreateWithData(data as CFData, [kCGImageSourceShouldCache: false] as CFDictionary) else { return nil }
+        // An .ico holds several sizes.
+        let sizes = (0..<min(CGImageSourceGetCount(source), 32)).compactMap { index -> (index: Int, side: Int)? in
+            guard let properties = CGImageSourceCopyPropertiesAtIndex(source, index, nil) as? [CFString: Any],
+                  let width = properties[kCGImagePropertyPixelWidth] as? Int,
+                  let height = properties[kCGImagePropertyPixelHeight] as? Int,
+                  min(width, height) >= 16, max(width, height) <= WebsiteIconBudgets.maximumImageEdge else { return nil }
+            return (index, max(width, height))
+        }
+        guard let best = sizes.max(by: { $0.side < $1.side }),
+              let image = CGImageSourceCreateThumbnailAtIndex(source, best.index, [
+                kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceThumbnailMaxPixelSize: tileSide
+              ] as CFDictionary),
+              let plain = bitmap({ $0.draw(image, in: fitted(image, side: CGFloat(tileSide))) }) else { return nil }
+
+        let bounds = CGRect(x: 0, y: 0, width: tileSide, height: tileSide)
+        let radius = CGFloat(tileSide) * 0.225
+        let shape = CGPath(roundedRect: bounds, cornerWidth: radius, cornerHeight: radius, transform: nil)
+        let covered = coverage(of: plain)
+        guard covered > 0, let tile = bitmap({ context in
+            context.addPath(shape)
+            context.clip()
+            if best.side >= 64, covered >= 0.9 {
+                context.draw(image, in: fitted(image, side: CGFloat(tileSide)))
+            } else {
+                context.setFillColor(CGColor(srgbRed: 1, green: 1, blue: 1, alpha: 1))
+                context.fill(bounds)
+                context.draw(image, in: fitted(image, side: CGFloat(tileSide) * (best.side >= 64 ? 0.72 : 0.56)))
+                context.addPath(shape)
+                context.setStrokeColor(CGColor(srgbRed: 0, green: 0, blue: 0, alpha: 0.12))
+                context.setLineWidth(4)
+                context.strokePath()
+            }
+        })?.makeImage() else { return nil }
+        let encoded = NSMutableData()
+        guard let destination = CGImageDestinationCreateWithData(encoded, "public.png" as CFString, 1, nil) else { return nil }
+        CGImageDestinationAddImage(destination, tile, nil)
+        return CGImageDestinationFinalize(destination) ? encoded as Data : nil
+    }
+
+    private static func fitted(_ image: CGImage, side: CGFloat) -> CGRect {
+        let scale = side / CGFloat(max(image.width, image.height))
+        let size = CGSize(width: CGFloat(image.width) * scale, height: CGFloat(image.height) * scale)
+        return CGRect(x: (CGFloat(tileSide) - size.width) / 2, y: (CGFloat(tileSide) - size.height) / 2,
+                      width: size.width, height: size.height)
+    }
+
+    private static func bitmap(_ draw: (CGContext) -> Void) -> CGContext? {
+        guard let space = CGColorSpace(name: CGColorSpace.sRGB),
+              let context = CGContext(data: nil, width: tileSide, height: tileSide, bitsPerComponent: 8, bytesPerRow: 0,
+                                      space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+        context.interpolationQuality = .high
+        draw(context)
+        return context
+    }
+
+    /// The share of the square `context` drew solidly.
+    private static func coverage(of context: CGContext) -> Double {
+        guard let data = context.data else { return 0 }
+        let bytes = data.assumingMemoryBound(to: UInt8.self)
+        var solid = 0
+        for row in 0..<context.height {
+            for column in 0..<context.width where bytes[row * context.bytesPerRow + column * 4 + 3] >= 128 { solid += 1 }
+        }
+        return Double(solid) / Double(context.width * context.height)
+    }
+}

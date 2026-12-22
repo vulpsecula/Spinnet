@@ -354,11 +354,13 @@ final class PluginLibraryTwinTests: XCTestCase {
 func fixturePanelInputs(editor: HostConfigurationEditor, tab: PluginLibraryPresentation.Tab, repositories: PluginRepositoryModel? = nil,
                         updates: PluginUpdatesModel? = nil, filters: [LibraryFilter] = [.all],
                         presets: @escaping (String, LibraryFilter) -> [MenuItemPreset] = { _, _ in [] },
-                        install: @escaping () -> Void = {}, selectTab: @escaping (PluginLibraryPresentation.Tab) -> Void = { _ in }) -> PluginLibraryPanelView.Inputs {
-    PluginLibraryPanelView.Inputs(editor: editor, app: nil, selectedMenuIndex: 0, placementMessage: nil, libraryPresetsForQuery: presets,
+                        install: @escaping () -> Void = {}, remove: @escaping (PluginID) -> Void = { _ in },
+                        placement: String? = nil, selectTab: @escaping (PluginLibraryPresentation.Tab) -> Void = { _ in }) -> PluginLibraryPanelView.Inputs {
+    PluginLibraryPanelView.Inputs(editor: editor, app: nil, selectedMenuIndex: 0, placementMessage: placement, libraryPresetsForQuery: presets,
                                   libraryFilters: filters, onPresetPlacement: { _, _ in true }, onInstallPlugin: install,
                                   pluginSource: { _ in .unknown }, onPluginSettings: { _ in }, onRemovePlugin: { _ in },
-                                  refusedPluginsForQuery: { _ in [] }, onRemoveRefusedPlugin: { _ in }, pluginUpdates: updates,
+                                  refusedPluginsForQuery: { _ in [] }, onRemoveRefusedPlugin: { _ in }, onRemovePublishedPlugin: remove,
+                                  pluginUpdates: updates,
                                   repositories: repositories, tab: tab, selectTab: selectTab)
 }
 

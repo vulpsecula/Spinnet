@@ -164,6 +164,7 @@ final class SettingsWindowModel: ObservableObject {
         screenshots = ScreenshotSettingsModel(defaults: defaults)
         pluginData = PluginDataManagementModel(manifests: { [editor] in editor.installedPlugins.manifests },
                                                refused: { [editor] in editor.installedPlugins.refusedPlugins })
+        pluginData.packageRoot = { [editor] in editor.installedPlugins.packageRoot($0) }
         // A refused Plugin can be updated too, to a version this Host runs.
         pluginUpdates = PluginUpdatesModel(manifests: { [editor] in
             let installed = editor.installedPlugins

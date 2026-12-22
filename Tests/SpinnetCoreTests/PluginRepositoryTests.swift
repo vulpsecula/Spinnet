@@ -27,6 +27,10 @@ final class PluginRepositoryTests: XCTestCase {
                             "browser_download_url": "https://github.com/\(assetRepository ?? repository)/releases/download/\(tag)/\(asset)"]]]
     }
 
+    private func packageURL(_ id: String, _ version: String) -> URL? {
+        URL(string: "https://github.com/\(repository)/releases/download/\(id)/v\(version)/\(id).spinnetplugin.zip")
+    }
+
     private func answer(_ page: Int, _ releases: [[String: Any]]) throws {
         transport.answer(url(page), body: try JSONSerialization.data(withJSONObject: releases))
     }
@@ -44,8 +48,10 @@ final class PluginRepositoryTests: XCTestCase {
 
         let result = try browser.list(source)
 
-        XCTAssertEqual(result.plugins, [PublishedPlugin(id: PluginID("com.example.alpha"), releaseTitle: "Alpha 2.0.0", version: "2.0.0"),
-                                        PublishedPlugin(id: PluginID("com.example.beta"), releaseTitle: "Beta", version: "1.0.0")])
+        XCTAssertEqual(result.plugins, [PublishedPlugin(id: PluginID("com.example.alpha"), releaseTitle: "Alpha 2.0.0", version: "2.0.0",
+                                                        packageURL: packageURL("com.example.alpha", "2.0.0")),
+                                        PublishedPlugin(id: PluginID("com.example.beta"), releaseTitle: "Beta", version: "1.0.0",
+                                                        packageURL: packageURL("com.example.beta", "1.0.0"))])
         XCTAssertFalse(result.isTruncated)
         XCTAssertEqual(transport.requestedURLs, [url(1), url(2)])
     }

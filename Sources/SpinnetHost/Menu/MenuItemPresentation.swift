@@ -13,8 +13,7 @@ struct MenuActionPresentation: Equatable {
     let availability: ActionAvailability
     /// What the Action's Command does, from its Plugin's `description`.
     var explanation: String? = nil
-    /// The icon of the Action's Command, as `MenuItemIcon.resolve` gives it
-    /// without a user icon: shown for an Alternate Action in the Alternate
+    /// The Action's own icon, as `MenuItemIcon.resolve(command:)` gives it: shown for an Alternate Action in the Alternate
     /// Ring and for every Action in the runtime Actions menu.
     var icon: MenuItemIcon = .neutral
 
@@ -40,92 +39,133 @@ struct MenuActionPresentation: Equatable {
     }
 }
 
-/// The Menu Item Icon a Menu Item shows. The Host resolves it in one place,
-/// `resolve(ownIcon:commandIcon:pluginIcon:packageRoot:primaryAvailability:)`,
-/// fed from the installed Plugins by `resolve(ownIcon:command:of:in:availability:)`;
-/// an Alternate Action's icon, and each Command's in a Configuration Sheet,
-/// resolves there too, from its own Command and without a user icon.
+/// The icon a Menu Item, an Action or a Plugin shows. The Host resolves it
+/// here for every surface, so the Library, the Menu Editor, the Configuration
+/// Sheet and the radial Menu show the same one.
 struct MenuItemIcon: Equatable, Hashable {
-    /// A system symbol name. For a package picture, the neutral symbol the
-    /// Menu draws should the picture be gone when it draws.
+    /// A system symbol name. For a picture, the neutral symbol the Menu
+    /// draws should the picture be gone when it draws.
     let symbolName: String
-    /// The package picture, read from the installed package each time the
-    /// Menu draws it; nil for a system symbol.
+    /// The picture, read from disk when the Menu draws it; nil for a system
+    /// symbol.
     let picture: Picture?
 
-    /// A package picture's files, located in the installed package.
+    /// A picture's files: in the installed package, a website's kept icon,
+    /// or anything Finder shows an icon for.
     struct Picture: Equatable, Hashable {
         let url: URL
         /// Drawn in a Dark appearance instead of `url`, when given.
         let darkURL: URL?
         /// Tinted like a system symbol.
         let isTemplate: Bool
+        /// The picture is the icon Finder shows for `url`, not its contents.
+        var isFinderIcon = false
+        /// When `url` last took another Finder icon, as far as it tells.
+        var revision: Date?
     }
 
     /// The neutral Host symbol shown when there is no Plugin Icon to show,
     /// so the ring never has a gap.
     static let neutral = MenuItemIcon(symbolName: "puzzlepiece.extension")
 
-    /// The user's own icon for the Menu Item, else the Command Icon of its
-    /// Primary Action's Command, else the Plugin's Plugin Icon, else the
-    /// neutral symbol. The user's icon is saved with the Menu Item, so it
-    /// shows whatever the Plugin's state. A Menu Item whose Plugin is
-    /// removed or refused, or whose Command is gone, has no Plugin to take
-    /// an icon from and otherwise shows the neutral symbol in its
-    /// unavailable treatment; the Host keeps no copy of a Plugin's icons. A
-    /// picture is located in `packageRoot`, the installed package; without
-    /// one it cannot be shown either.
+    /// What a Menu Item with `ownIcon` shows. The user's icon is saved with
+    /// the Menu Item, so it shows whatever the Plugin's state. Without one,
+    /// it is the icon of what the Primary Action opens, else the icon the
+    /// Library shows for the Plugin. Only a Menu Item the user gave another
+    /// Primary Action than the Preset's shows that Command's icon, and never
+    /// for a Plugin that stands for an App.
     static func resolve(
-        ownIcon: String? = nil,
-        commandIcon: IconDeclaration? = nil,
-        pluginIcon: IconDeclaration?,
-        packageRoot: URL? = nil,
-        primaryAvailability: ActionAvailability
-    ) -> MenuItemIcon {
-        if let ownIcon { return MenuItemIcon(symbolName: ownIcon) }
-        switch primaryAvailability.reason {
-        case .pluginMissing?, .pluginRefused?, .commandMissing?:
-            return .neutral
-        default:
-            return MenuItemIcon(declaration: commandIcon ?? pluginIcon, packageRoot: packageRoot)
-        }
-    }
-
-    /// The icon for `action`, or for a Menu Item whose Primary Action it is,
-    /// as the installed `plugins` picture it; nil for an Action the
-    /// configuration lacks.
-    static func resolve(
-        ownIcon: String? = nil,
-        of action: ActionConfiguration?,
+        ownIcon: String?,
+        primary action: ActionConfiguration?,
         in plugins: InstalledPlugins,
         availability: ActionAvailability
     ) -> MenuItemIcon {
-        resolve(ownIcon: ownIcon, command: action?.commandID, of: action?.pluginID,
+        resolve(ownIcon: ownIcon, primary: action?.commandID, input: action?.input ?? .null, of: action?.pluginID,
                 in: plugins, availability: availability)
     }
 
-    /// The icon for an Action of `commandID`, declared by `pluginID`, as the
-    /// installed `plugins` picture it.
     static func resolve(
         ownIcon: String? = nil,
-        command commandID: CommandID?,
+        primary commandID: CommandID?,
+        input: JSONValue,
         of pluginID: PluginID?,
         in plugins: InstalledPlugins,
         availability: ActionAvailability
     ) -> MenuItemIcon {
-        let manifest = pluginID.flatMap(plugins.manifest)
-        return resolve(
-            ownIcon: ownIcon,
-            commandIcon: commandID.flatMap { manifest?.command($0)?.icon },
-            pluginIcon: manifest?.icon,
-            packageRoot: pluginID.flatMap(plugins.packageRoot),
-            primaryAvailability: availability
-        )
+        if let ownIcon { return MenuItemIcon(symbolName: ownIcon) }
+        guard let (manifest, root) = declaring(pluginID, in: plugins, availability: availability) else { return .neutral }
+        let command = commandID.flatMap(manifest.command)
+        if let command, let target = MenuItemIcon(targetOf: command, input: input) { return target }
+        guard manifest.representedApp == nil, command?.id != manifest.defaultPrimaryCommand?.id,
+              let declared = command?.icon else { return MenuItemIcon(manifest: manifest, packageRoot: root) }
+        return MenuItemIcon(declaration: declared, packageRoot: root)
+    }
+
+    /// What one Action shows beside the others of its Menu Item, in the
+    /// Alternate Ring, the runtime Actions menu and the Configuration Sheet:
+    /// its Command Icon, else the icon of what it opens, else the Plugin's.
+    static func resolve(
+        command commandID: CommandID?,
+        input: JSONValue,
+        of pluginID: PluginID?,
+        in plugins: InstalledPlugins,
+        availability: ActionAvailability
+    ) -> MenuItemIcon {
+        guard let (manifest, root) = declaring(pluginID, in: plugins, availability: availability) else { return .neutral }
+        let command = commandID.flatMap(manifest.command)
+        if let declared = command?.icon { return MenuItemIcon(declaration: declared, packageRoot: root) }
+        return command.flatMap { MenuItemIcon(targetOf: $0, input: input) } ?? MenuItemIcon(manifest: manifest, packageRoot: root)
+    }
+
+    /// The Plugin an icon is taken from. One that is removed or refused, or
+    /// whose Command is gone, gives none: the Host keeps no copy of a
+    /// Plugin's icons, and the neutral symbol shows instead.
+    private static func declaring(_ pluginID: PluginID?, in plugins: InstalledPlugins,
+                                  availability: ActionAvailability) -> (PluginManifest, URL?)? {
+        switch availability.reason {
+        case .pluginMissing?, .pluginRefused?, .commandMissing?: return nil
+        default: return pluginID.flatMap { id in plugins.manifest(id).map { ($0, plugins.packageRoot(id)) } }
+        }
+    }
+
+    /// The icon of what `command` opens with `input`; nil when it opens
+    /// nothing, the Command has an icon of its own, or there is none to show.
+    private init?(targetOf command: CommandDeclaration, input: JSONValue) {
+        guard command.icon == nil else { return nil }
+        switch ActionTarget(command: command, input: input) {
+        case .path(let url)?: self.init(finderIconOf: url)
+        case .app(let bundleID)?: self.init(app: bundleID)
+        case .website(let url)?:
+            guard let icon = WebsiteIcons.current?.icon(for: url) else { return nil }
+            self.init(picture: Picture(url: icon, darkURL: nil, isTemplate: false))
+        case nil: return nil
+        }
+    }
+
+    private init?(finderIconOf url: URL) {
+        guard FileManager.default.fileExists(atPath: url.path) else { return nil }
+        self.init(picture: Picture(url: url, darkURL: nil, isTemplate: false, isFinderIcon: true,
+                                   revision: PackagePictures.finderIconRevision(of: url)))
+    }
+
+    private init?(app bundleID: String) {
+        guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) else { return nil }
+        self.init(finderIconOf: url)
+    }
+
+    /// The icon that identifies a Plugin wherever it is named.
+    init(manifest: PluginManifest, packageRoot: URL?) {
+        self.init(declaration: manifest.identityIcon, representedApp: manifest.representedApp, packageRoot: packageRoot)
     }
 
     /// The icon the Library shows beside a Menu Item Preset.
     init(preset: MenuItemPreset) {
-        self.init(declaration: preset.icon, packageRoot: preset.packageRoot)
+        self.init(declaration: preset.icon, representedApp: preset.representedApp, packageRoot: preset.packageRoot)
+    }
+
+    /// The icon of the installed `representedApp`, else the declared one.
+    init(declaration: IconDeclaration?, representedApp: String?, packageRoot: URL?) {
+        self = representedApp.flatMap(MenuItemIcon.init(app:)) ?? MenuItemIcon(declaration: declaration, packageRoot: packageRoot)
     }
 
     init(declaration: IconDeclaration?, packageRoot: URL?) {
@@ -163,7 +203,7 @@ struct MenuItemIcon: Equatable, Hashable {
     /// `appearance`. No accessibility description: VoiceOver reads the title.
     func menuImage(side: CGFloat, appearance: NSAppearance) -> NSImage? {
         let isDark = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
-        if let picture, let source = PackagePictures.image(at: (isDark ? picture.darkURL : nil) ?? picture.url),
+        if let picture, let source = PackagePictures.image(of: picture, isDark: isDark),
            source.size.width > 0, source.size.height > 0 {
             let image = RadialMenuView.pictureImage(source, side: side, tint: nil, opacity: 1)
             image.isTemplate = picture.isTemplate

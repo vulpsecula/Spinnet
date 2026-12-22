@@ -69,6 +69,10 @@ final class SettingsWindowController: NSWindowController {
         get { model.pluginRepositories.lookUpRelease }
         set { model.pluginRepositories.lookUpRelease = newValue }
     }
+    var readPublishedPluginIcon: ((PublishedPlugin, PluginUpdateSource, HostFetchedSections.Cancellation) throws -> PublishedPluginIcon?)? {
+        get { model.pluginRepositories.readIcon }
+        set { model.pluginRepositories.readIcon = newValue }
+    }
     /// Schedules General's daily check of every Plugin; asks nothing until due.
     /// From then on Settings summarizes applied updates whenever it is open.
     func startAutomaticPluginUpdateChecks() {

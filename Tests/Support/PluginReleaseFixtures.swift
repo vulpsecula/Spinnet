@@ -71,8 +71,14 @@ public enum PluginReleaseFixture {
     }
 
     /// The package zipped the way Finder or `ditto` zips a folder.
-    public static func zipped(_ manifest: [String: Any], in directory: URL, strings: [String: String] = [:]) throws -> Data {
+    public static func zipped(_ manifest: [String: Any], in directory: URL, strings: [String: String] = [:],
+                              files: [String: Data] = [:]) throws -> Data {
         let package = try package(manifest, in: directory, strings: strings)
+        for (path, data) in files {
+            let file = package.appendingPathComponent(path)
+            try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try data.write(to: file)
+        }
         let archive = package.deletingLastPathComponent().appendingPathComponent("package.zip")
         let ditto = Process()
         ditto.executableURL = URL(fileURLWithPath: "/usr/bin/ditto")

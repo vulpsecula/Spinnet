@@ -68,7 +68,7 @@ final class SlotActionSelectionView: PluginSheetStack {
 
     private static func menuImage(for icon: MenuItemIcon, side: CGFloat, dark: Bool) -> NSImage? {
         if let picture = icon.picture,
-           let source = PackagePictures.image(at: (dark ? picture.darkURL : nil) ?? picture.url),
+           let source = PackagePictures.image(of: picture, isDark: dark),
            source.size.width > 0, source.size.height > 0 {
             let scale = side / max(source.size.width, source.size.height)
             source.size = NSSize(width: source.size.width * scale, height: source.size.height * scale)

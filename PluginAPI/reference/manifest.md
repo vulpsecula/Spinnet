@@ -80,12 +80,13 @@ holding two together, at most 64 characters. Any other value, including
 naming `icon`. The [TypeScript types](../sdk/plugin-icon.d.ts) describe this
 manifest data.
 
-The Library shows the Plugin Icon beside the Plugin's Menu Item Preset, and the
-radial Menu draws it with the title of each Menu Item made from the Plugin
-whose Primary Action's Command declares no [Command Icon](#command-icons),
-tinted with the Menu's accent colour and scaled with its size. A Plugin
-without an icon, and a Menu Item whose Plugin is removed or refused or whose
-Command is gone, shows a neutral Host symbol instead, so the ring has no gap.
+The Library shows the Plugin Icon beside the Plugin's Menu Item Preset, and a
+Menu Item made from the Preset shows the same one, with a symbol or template
+tinted in the Menu's accent colour and scaled with its size
+([which icon a Menu Item shows](#which-icon-a-menu-item-shows)). A Plugin
+without an icon is identified by its default Primary Action's Command Icon,
+and with neither by a neutral Host symbol. A Menu Item whose Plugin is removed or refused or whose
+Command is gone, shows the neutral symbol too, so the ring has no gap.
 Any other unavailable Menu Item, such as one whose Plugin is disabled or whose
 Command changed, keeps its icon and is dimmed. A
 name the running macOS lacks also shows the neutral symbol. VoiceOver keeps
@@ -109,14 +110,46 @@ same shape and under the same rules as the Plugin Icon, including
 An invalid Command Icon refuses the package with the Plugin Icon's reason,
 naming the Command, such as `Command left's icon`.
 
-A Menu Item shows the Command Icon of its Primary Action's Command, else the
-Plugin Icon, else the neutral symbol; a user's own icon for the Menu Item
-comes first. Each Alternate Action shows the icon of its own Command the same
-way, in the Alternate Ring and the runtime Actions menu, and the Configuration
-Sheet shows each Command's icon in the Primary Action picker and the
-Alternate Action list. So Menu Items made from one Plugin look different when
-they do different things. Declare Command Icons only where they help; a
-Command without one inherits the Plugin Icon.
+Each Action shows the icon of its own Command in the Alternate Ring, the
+runtime Actions menu and the Configuration Sheet's Primary Action picker and
+Alternate Action list. Declare Command Icons only where they help; a Command
+without one inherits the Plugin Icon.
+
+### Which icon a Menu Item shows
+
+The first of these that applies:
+
+1. the user's own icon for the Menu Item;
+2. the icon of [what its Primary Action opens](#icons-of-what-an-action-opens);
+3. the Plugin Icon, as the Library shows it, while the Primary Action runs the
+   Preset's default Command, or when the Plugin [stands for an
+   App](#plugins-that-stand-for-an-app);
+4. the Command Icon of the Primary Action's Command, once the user chooses
+   another than the default, so Menu Items made from one Plugin look different
+   when they do different things;
+5. the Plugin Icon.
+
+### Icons of what an Action opens
+
+A configurable Command that runs `open.path`, `open.application` or `open.url`
+and declares no Command Icon shows the icon of what the user configured: the
+one Finder shows for the file, folder or App, or the website's own. While
+there is none to show, as for a missing file, it shows its usual icon.
+
+The Host fetches a website's icon itself, for configured Actions only, and
+keeps it for 7 days before asking again. It shows the icon a browser shows in
+the site's tab, at the largest size offered, and the touch icon only when
+there is no other. It asks for the site's front page,
+the icons that page names, `/favicon.ico` and `/apple-touch-icon.png`, over
+HTTPS and without cookies, and never for the configured address. It leaves
+out SVG icons, and does not contact hosts on the local network.
+
+### Plugins that stand for an App
+
+A Plugin whose Plugin Icon is a full-colour picture, and whose Capability
+Scopes name one external App only, stands for that App: wherever the Plugin
+Icon is shown, the Host shows the icon of the installed App instead. The
+packaged picture shows while the App is not installed.
 
 ### Icon pictures
 

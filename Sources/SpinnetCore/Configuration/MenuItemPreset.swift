@@ -86,8 +86,10 @@ public struct MenuItemPreset: Equatable {
     /// The Plugin declares Plugin Settings and one has no usable value yet.
     /// The Preset can still be placed; its Menu Items wait for the settings.
     public let needsPluginSettings: Bool
-    /// The Plugin's Plugin Icon, nil when it declares none.
+    /// The Plugin's `identityIcon`, nil when it declares none.
     public let icon: IconDeclaration?
+    /// The App whose installed icon is shown instead of `icon`.
+    public let representedApp: String?
     /// The installed package a picture icon is read from.
     public let packageRoot: URL?
     /// The Plugin's declared Plugin Tags the Host's vocabulary knows, in
@@ -122,6 +124,7 @@ public struct MenuItemPreset: Equatable {
         unavailableReason: ActionUnavailableReason? = nil,
         needsPluginSettings: Bool = false,
         icon: IconDeclaration? = nil,
+        representedApp: String? = nil,
         packageRoot: URL? = nil,
         tags: [PluginTag] = []
     ) {
@@ -132,6 +135,7 @@ public struct MenuItemPreset: Equatable {
         self.unavailableReason = unavailableReason
         self.needsPluginSettings = needsPluginSettings
         self.icon = icon
+        self.representedApp = representedApp
         self.packageRoot = packageRoot
         self.tags = tags
     }

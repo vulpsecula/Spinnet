@@ -72,7 +72,7 @@ final class MenuItemConfigurationDraftTests: XCTestCase {
         XCTAssertEqual(draft.primaryCommandID, CommandID("speak"))
         XCTAssertEqual(draft.icon(for: CommandID("speak")), MenuItemIcon(symbolName: "speaker.wave.2"))
         XCTAssertEqual(draft.icon(for: CommandID("listen")), MenuItemIcon(symbolName: "waveform"))
-        XCTAssertEqual(draft.defaultIcon, MenuItemIcon(symbolName: "speaker.wave.2"))
+        XCTAssertEqual(draft.defaultIcon, MenuItemIcon(symbolName: "waveform"), "The Preset's own Action shows the Plugin Icon")
 
         try model.saveMenuItemConfiguration(draft.makeConfiguration())
         XCTAssertEqual(model.menuSlots[0].item?.icon, draft.defaultIcon, "The sheet showed what the Menu Item shows")

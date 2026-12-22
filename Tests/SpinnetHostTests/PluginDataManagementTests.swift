@@ -10,6 +10,22 @@ final class PluginDataManagementTests: XCTestCase {
         return try JSONDecoder().decode(PluginManifest.self, from: JSONSerialization.data(withJSONObject: fields))
     }
 
+    func testAnInstalledPluginsPictureIsReadFromItsPackage() throws {
+        let manifest = try PluginManifest(
+            id: PluginID("com.example.pictured"), name: "Pictured", version: "1.0.0",
+            icon: .picture(IconPicture(path: "icons/app.png")),
+            commands: [CommandDeclaration(id: CommandID("run"), title: "Run", execution: .javascript,
+                                          isConfigurable: false, script: "run.js")])
+        let root = URL(fileURLWithPath: "/tmp/Pictured.spinnetplugin")
+        let model = PluginDataManagementModel(manifests: { [manifest] }, refused: { [] })
+        model.packageRoot = { $0 == manifest.id ? root : nil }
+        model.runInBackground = { $0() }
+        model.deliver = { $0() }
+        model.refresh()
+        XCTAssertEqual(model.entries.first?.managementIcon, MenuItemIcon(manifest: manifest, packageRoot: root))
+        XCTAssertEqual(model.entries.first?.managementIcon.picture?.url, root.appendingPathComponent("icons/app.png"))
+    }
+
     func testManagementPagesRowsAndConstructsAccessDetailsOnlyOnRequest() throws {
         let manifests = try (0..<25).map(manifest)
         let model = PluginDataManagementModel(manifests: { manifests }, refused: { [] })

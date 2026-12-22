@@ -5,7 +5,7 @@ final class MarketplaceDetailsView: PluginLibraryLayout {
     private let scroll = PluginLibraryScrollView()
 
     init(plugin: PublishedPlugin, repository: PluginUpdateSource, state: PluginRepositoryModel.InstallState,
-         isBusy: Bool, icon: MenuItemIcon?, install: @escaping () -> Void) {
+         isBusy: Bool, icon: MenuItemIcon?, remove: (() -> Void)? = nil, install: @escaping () -> Void) {
         super.init()
         group(localized("\(plugin.releaseTitle) in the Marketplace"))
         addSubview(scroll)
@@ -20,7 +20,8 @@ final class MarketplaceDetailsView: PluginLibraryLayout {
         identifier.truncationMode = .middle
         let labels = PluginLibraryStack()
         labels.setViews([name, identifier], spacing: HostStyle.Settings.subtitleGap)
-        let action = MarketplaceInstallControl.make(plugin: plugin, state: state, isBusy: isBusy, prominent: true, install: install)
+        let action = MarketplaceInstallControl.make(plugin: plugin, state: state, isBusy: isBusy, prominent: true,
+                                                     remove: remove, install: install)
         let header = PluginLibraryLine([badge, labels, action], spacing: HostStyle.Settings.marketplaceHeaderGap, flexible: 1)
         let status = PluginLibraryLine([SettingsStatusPill(text: localized("Version \(plugin.version)"), tone: .ongoing),
                                       MarketplaceInstallControl.status(state)], spacing: HostStyle.Settings.Space.s2)

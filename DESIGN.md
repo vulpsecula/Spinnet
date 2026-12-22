@@ -85,8 +85,13 @@ setting of Spinnet's own. It marks exactly these things:
 or as a stage glyph (a check, a warning sign); the words stay Label or
 Secondary. Destructive titles (Clear History, Remove…) use `refusedText`.
 
-**Icons bring their own colour.** An App icon or a full-colour Plugin Icon is
-shown as it is.
+**Icons bring their own colour.** An App icon, a Finder icon, a website's icon
+or a full-colour Plugin Icon is shown as it is. A website's icon is a tile of
+an App icon's shape; a small or transparent one lies on white.
+
+**One Plugin, one icon.** A Menu Item placed from the Library shows the icon
+the Library shows, except where it opens a website, file, folder or App with an
+icon of its own.
 
 **The stage carries the colour.** Behind the Menu on the stage pages, and in
 the Appearance tiles, sits the flowing wallpaper: many-coloured ribbons and
@@ -254,7 +259,7 @@ unit keeps both ("128 entries", "23 days left").
 | App chip | 28 high, capsule | `fill`, 18 App icon of radius 5, 12 pt title; chosen: accent at 14% with accent semibold text |
 | Action feedback chip | 32 high, radius 12; 52 high, radius 14 with a reason line | the toast's inverse chip, text 12 in: status glyph or spinner, 13 pt title, optional 12 pt reason under it, one 24-high action of radius 8, 4 from the edge (6 on the two-line chip) |
 | Search field | 28 high, capsule | `fill`, 14 pt magnifying glass in Secondary |
-| Plugin card | 192 × 96 | radius 12 on `groupCard`, 28 pt icon, name, Slot locator with Slot and version; in the Marketplace, initials (the icon once installed), the name, the version and identifier, and one state at the top right. A click off its button opens its details; while they are open, the card has a 2 pt accent ring |
+| Plugin card | 192 × 96 | radius 12 on `groupCard`, 28 pt icon, name, Slot locator with Slot and version; in the Marketplace, the icon (initials until it has loaded), the name, the version and identifier, and one state at the top right, where Installed opens a menu with Remove…. A click off its button opens its details; while they are open, the card has a 2 pt accent ring |
 | Sidebar foot card | 200 × 52 | glass, radius 14; 28 badge with Spinnet's mark and an 8 pt status dot; 13 semibold title over an 11 pt line |
 | Spinnet's mark | 16–18 | the Status Item's drawing, `Resources/IconDesign/StatusItem.svg`, in one colour: the Menu page's sidebar icon and the sidebar foot card's badge. A drawing of the Menu itself (theme tiles, Slot locators) keeps the Menu's proportions |
 

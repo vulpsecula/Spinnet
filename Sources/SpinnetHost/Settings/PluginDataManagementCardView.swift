@@ -418,7 +418,7 @@ private final class PluginDataRowButton: PrivacyPlainButton {
             status.tone = entry.status == .refused ? .failed : .neutral
         }
         icon.icon = entry.managementIcon
-        icon.isHidden = entry.manifest?.icon == nil
+        icon.isHidden = entry.manifest?.identityIcon == nil
         fallback.isHidden = !icon.isHidden
         fallback.color = installed ? HostStyle.accent : HostStyle.Chrome.secondary
         icon.tint = installed ? HostStyle.accent : HostStyle.Chrome.secondary
@@ -492,7 +492,7 @@ private final class PluginDataRowButton: PrivacyPlainButton {
 extension PluginDataEntry {
     var managementIcon: MenuItemIcon {
         guard let manifest, status != .removed else { return .neutral }
-        return MenuItemIcon.resolve(pluginIcon: manifest.icon, primaryAvailability: .available)
+        return MenuItemIcon(manifest: manifest, packageRoot: packageRoot)
     }
 
     var managementStatus: String {

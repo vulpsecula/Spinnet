@@ -80,7 +80,7 @@ and can be removed from the browser without removing their installed Plugins.
 Search the selected repository and choose Install. Spinnet downloads the newest
 compatible release and asks about any access it requests before installing it.
 An already installed Plugin is marked Installed and is updated from its own
-Update Source instead. Installing does not place a Menu Item in a Slot. The
+Update Source instead; click Installed to remove it. Installing does not place a Menu Item in a Slot. The
 existing Install or Update Plugin button still chooses a local package.
 The browser reads published releases on request, shows failures and lets the
 user retry. Its list is limited to the first 1,000 releases, with a notice when
@@ -214,6 +214,12 @@ copies locally in owner-only storage. A Plugin needs a type-scoped
 `read_clipboard_history` Capability to read them. The same grant allows a
 Plugin to open the Host-rendered history window: the user reads their own
 data there, and the Plugin learns nothing from the window.
+
+A Menu Item that opens a website shows that site's icon. Spinnet fetches it
+from the site over HTTPS, asking only for its front page and icon files,
+without cookies and never for the configured address. The icon is kept in
+Spinnet's caches, asked for again after 7 days, and deleted once no Menu Item
+opens the site. Hosts on the local network are not contacted.
 
 The Status Item shows ongoing Effects and Tasks and offers their Stop
 controls. Open a Task there to see its live status, stage and output in

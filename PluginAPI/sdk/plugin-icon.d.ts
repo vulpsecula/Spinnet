@@ -27,6 +27,6 @@ export interface PluginIconManifest {
 }
 /** The icon member of one manifest Command; see reference/manifest.md#command-icons. */
 export interface CommandIconDeclaration {
-  /** The Command Icon of Menu Items and Alternate Actions that run this Command. Absent, the Plugin Icon. */
+  /** The Command Icon of Actions that run this Command, and of Menu Items the user gave it as another Primary Action than the default. Absent, the Plugin Icon. */
   icon?: IconDeclaration;
 }

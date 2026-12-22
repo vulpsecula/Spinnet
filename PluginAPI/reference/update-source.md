@@ -72,7 +72,13 @@ versions by Plugin identity and showing the release title. The title is
 supplied by the release; the package's manifest is checked when the user
 chooses Install. A repository does not need a separate index file. The browser
 reads up to 10 pages of 100 releases and reports when more may exist. Opening
-the list does not download or install a package.
+the list installs nothing.
+
+To show the [Plugin Icon](manifest.md) of a listed Plugin that is not
+installed, the Host downloads the package of its newest listed release and
+keeps only the icon, so each version is downloaded once. It does this for up
+to 100 Plugins of a repository and for packages up to 2 MiB; any other Plugin
+shows its initials until it is installed.
 
 Installing looks up the newest acceptable release for the chosen identity,
 using the same package checks and per-Plugin lookup and download bounds as a
@@ -135,6 +141,8 @@ retried sooner. Each accepted update found by that check is applied.
 | Packages downloaded per check | 5 |
 | Tag list or release answer size | 4 MiB |
 | Package asset size | 16 MiB |
+| Package asset size for a Plugin Icon in the Library's list | 2 MiB |
+| Plugins of one listing whose icons are fetched | 100 |
 | Unpacked package size | 64 MiB |
 | Archive entries | 2048 |
 | Download redirects | 3 |

@@ -357,6 +357,7 @@ final class SettingsEditorModeView: HostView {
             onRemovePlugin: editor.requestPluginRemoval,
             refusedPluginsForQuery: editor.libraryRefusedPlugins(matching:),
             onRemoveRefusedPlugin: editor.requestPluginRemoval,
+            onRemovePublishedPlugin: editor.requestPluginRemoval,
             pluginUpdates: model.pluginUpdates,
             repositories: model.pluginRepositories,
             tab: model.pluginsPanelTab,

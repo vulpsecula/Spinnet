@@ -352,7 +352,7 @@ final class UISnapshotTests: XCTestCase {
             let states: [PluginRepositoryModel.InstallState] = [.available, .downloading, .awaitingReview, .installed,
                                                                  .failed("No compatible release")]
             let cards = PluginLibraryCardGrid(states.map { state in
-                MarketplaceCardView(plugin: sample, state: state, isBusy: false, install: {})
+                MarketplaceCardView(plugin: sample, state: state, isBusy: false, icon: MenuItemIcon(symbolName: "link"), remove: {}, install: {})
             })
             let cardSize = cards.measure(width: HostStyle.Settings.sideColumnWidth)
             let cardWindow = HostWindow(contentRect: NSRect(origin: .zero, size: cardSize), styleMask: [.borderless],

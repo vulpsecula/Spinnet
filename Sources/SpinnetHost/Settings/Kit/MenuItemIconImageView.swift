@@ -97,7 +97,7 @@ final class MenuItemIconImageView: HostView {
     private func updateImage() {
         effectiveAppearance.performAsCurrentDrawingAppearance {
             if let picture = icon.picture,
-               let source = PackagePictures.image(at: (effectiveAppearance.isDark ? picture.darkURL : nil) ?? picture.url),
+               let source = PackagePictures.image(of: picture, isDark: effectiveAppearance.isDark),
                source.size.width > 0, source.size.height > 0 {
                 packagePicture = source
                 imageView.image = nil

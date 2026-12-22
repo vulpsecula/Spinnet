@@ -14,17 +14,21 @@ final class SettingsStatusPill: HostView {
 
     private let label: HostLabel
     private let dot = CALayer()
+    /// Shown when a click on the pill opens a menu.
+    private let caret: PluginLibraryGlyphView?
     private static let dotSize: CGFloat = 6
     private static let gap = HostStyle.Settings.glyphGap
 
-    init(text: String, tone: Tone = .neutral) {
+    init(text: String, tone: Tone = .neutral, opensMenu: Bool = false) {
         self.text = text
         self.tone = tone
         label = HostLabel(text, style: HostStyle.Settings.Font.caption, color: HostStyle.Chrome.label)
+        caret = opensMenu ? PluginLibraryGlyphView(.caretDown, size: 10, color: HostStyle.Chrome.secondary) : nil
         super.init()
         label.lineLimit = 1
         setContentHuggingPriority(.defaultHigh, for: .horizontal)
         addSubview(label)
+        if let caret { addSubview(caret) }
         layer?.cornerRadius = HostStyle.Settings.Radius.sm
         layer?.cornerCurve = .continuous
         dot.cornerRadius = Self.dotSize / 2
@@ -35,9 +39,10 @@ final class SettingsStatusPill: HostView {
     required init?(coder: NSCoder) { fatalError("Not supported") }
 
     private var padding: CGFloat { HostStyle.Settings.Space.s2_5 }
+    private var caretWidth: CGFloat { caret.map { Self.gap + $0.intrinsicContentSize.width } ?? 0 }
 
     override var intrinsicContentSize: NSSize {
-        NSSize(width: padding + Self.dotSize + Self.gap + label.intrinsicContentSize.width + padding,
+        NSSize(width: padding + Self.dotSize + Self.gap + label.intrinsicContentSize.width + caretWidth + padding,
                height: HostStyle.Settings.Control.sm)
     }
 
@@ -51,7 +56,12 @@ final class SettingsStatusPill: HostView {
         let height = label.intrinsicContentSize.height
         let textX = padding + Self.dotSize + Self.gap
         label.frame = NSRect(x: textX, y: pixelRounded((bounds.height - height) / 2),
-                             width: max(0, bounds.width - textX - padding), height: height)
+                             width: max(0, bounds.width - textX - caretWidth - padding), height: height)
+        if let caret {
+            let size = caret.intrinsicContentSize
+            caret.frame = NSRect(x: bounds.width - padding - size.width, y: pixelRounded((bounds.height - size.height) / 2),
+                                 width: size.width, height: size.height)
+        }
         withoutLayerActions {
             dot.frame = NSRect(x: padding, y: pixelRounded((bounds.height - Self.dotSize) / 2),
                                width: Self.dotSize, height: Self.dotSize)

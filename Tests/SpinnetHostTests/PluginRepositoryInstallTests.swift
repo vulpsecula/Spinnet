@@ -133,6 +133,49 @@ final class PluginRepositoryInstallTests: XCTestCase {
         XCTAssertEqual(transport.requests.count, count)
     }
 
+    func testListedIconsAreReadForPluginsThatAreNotInstalled() throws {
+        var read: [PluginID] = []
+        model.runIconInBackground = { $0() }
+        model.readIcon = { plugin, _, _ in
+            read.append(plugin.id)
+            return PublishedPluginIcon(declaration: .symbol("link"), root: URL(fileURLWithPath: "/"))
+        }
+        let plugin = try openPublishedPlugin()
+        XCTAssertEqual(model.icon(for: plugin), MenuItemIcon(symbolName: "link"))
+        XCTAssertEqual(read, [pluginID])
+
+        model.install(plugin)
+        model.confirmReview()
+        model.refresh()
+        XCTAssertEqual(read, [pluginID], "An installed Plugin has its own icon")
+    }
+
+    func testAnIconReadAfterClosingIsDropped() throws {
+        var work: [() -> Void] = []
+        model.runIconInBackground = { work.append($0) }
+        model.readIcon = { _, _, _ in PublishedPluginIcon(declaration: .symbol("link"), root: URL(fileURLWithPath: "/")) }
+        let plugin = try openPublishedPlugin()
+        XCTAssertEqual(work.count, 1)
+        model.close()
+        work.forEach { $0() }
+        XCTAssertNil(model.icon(for: plugin))
+    }
+
+    func testAnInstalledPluginIsRemovedByItsIdentity() throws {
+        let plugin = try openPublishedPlugin()
+        settings.menuEditor.removePluginKeepingData = { [store] in try store!.uninstall($0, keepingData: $1) }
+        settings.menuEditor.requestPluginRemoval(pluginID)
+        XCTAssertNil(settings.menuEditor.pluginPendingRemoval, "Nothing to remove yet")
+        model.install(plugin)
+        model.confirmReview()
+
+        settings.menuEditor.requestPluginRemoval(pluginID)
+        XCTAssertEqual(settings.menuEditor.pluginPendingRemoval?.name, "Updatable")
+        XCTAssertEqual(model.state(for: plugin), .installed, "Removal waits for its confirmation")
+        settings.menuEditor.confirmPluginRemoval()
+        XCTAssertEqual(model.state(for: plugin), .available)
+    }
+
     func testAPluginRequestingNoAccessInstallsWhenChosen() throws {
         try publish(capabilities: [])
         model.open()

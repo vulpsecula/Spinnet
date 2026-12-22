@@ -11,15 +11,21 @@ public struct PublishedPlugin: Equatable, Sendable, Identifiable {
     public let publishedAt: Date?
     public let releaseNotes: String?
     public let releaseURL: URL?
+    /// The release asset holding the zipped package, and its size.
+    public let packageURL: URL?
+    public let packageBytes: Int?
 
     public init(id: PluginID, releaseTitle: String, version: String, publishedAt: Date? = nil,
-                releaseNotes: String? = nil, releaseURL: URL? = nil) {
+                releaseNotes: String? = nil, releaseURL: URL? = nil,
+                packageURL: URL? = nil, packageBytes: Int? = nil) {
         self.id = id
         self.releaseTitle = releaseTitle
         self.version = version
         self.publishedAt = publishedAt
         self.releaseNotes = releaseNotes
         self.releaseURL = releaseURL
+        self.packageURL = packageURL
+        self.packageBytes = packageBytes
     }
 }
 
@@ -65,8 +71,9 @@ public final class PluginRepositoryBrowser {
         struct Asset: Decodable {
             let name: String
             let downloadURL: String
+            let size: Int?
             enum CodingKeys: String, CodingKey {
-                case name
+                case name, size
                 case downloadURL = "browser_download_url"
             }
         }
@@ -107,7 +114,8 @@ public final class PluginRepositoryBrowser {
                 let releaseURL = release.htmlURL.flatMap { Self.releaseURL($0, source: source, tag: release.tag) }
                 found[id] = (version, PublishedPlugin(id: id, releaseTitle: title, version: writtenVersion,
                                                       publishedAt: release.publishedAt.flatMap(dates.date(from:)),
-                                                      releaseNotes: notes?.isEmpty == false ? notes : nil, releaseURL: releaseURL))
+                                                      releaseNotes: notes?.isEmpty == false ? notes : nil, releaseURL: releaseURL,
+                                                      packageURL: url, packageBytes: asset.size))
             }
             if releases.count < Self.releasesPerPage {
                 return listing(found, isTruncated: false)

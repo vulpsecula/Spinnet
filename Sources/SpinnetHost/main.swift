@@ -130,7 +130,7 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
         let manifest = package.manifest
         return HostConfirmationRequester(
             name: manifest.name,
-            icon: MenuItemIcon.resolve(pluginIcon: manifest.icon, packageRoot: package.rootURL, primaryAvailability: .available))
+            icon: MenuItemIcon(manifest: manifest, packageRoot: package.rootURL))
     }
     private lazy var selectedTextReader = SelectedTextReader(
         clipboardObservationGate: clipboardObservationGate
@@ -354,6 +354,18 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
                 configuration: configuration,
                 resourceAvailability: HostResourceAvailability.missingReason
             )
+            let websiteIcons = WebsiteIcons(
+                transport: URLSessionHTTPSTransport(),
+                directory: Self.cachesDirectory.appendingPathComponent("Website Icons", isDirectory: true) // Not localized: a folder name
+            )
+            websiteIcons.onChange = { [weak self] in
+                DispatchQueue.main.async {
+                    guard let self, let configuration = self.currentConfiguration else { return }
+                    self.menu?.reload(items: self.makeMenuSlots(from: configuration))
+                    self.settings?.refreshMenuSlots()
+                }
+            }
+            WebsiteIcons.current = websiteIcons
             applyConfiguration(configuration)
 
             let menuSlots = makeMenuSlots(from: configuration)
@@ -487,6 +499,11 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
                 try repositoryUpdater.newestRelease(of: plugin.id, named: plugin.releaseTitle, from: source,
                                                     cancellation: cancellation)
             }
+            let publishedIcons = PublishedPluginIcons(
+                transport: URLSessionHTTPSTransport(),
+                directory: Self.cachesDirectory.appendingPathComponent("Marketplace Icons", isDirectory: true) // Not localized: a folder name
+            )
+            settings.readPublishedPluginIcon = { try publishedIcons.icon(of: $0, from: $1, cancellation: $2) }
             // A single timer for the next due check; nothing is asked at launch.
             settings.startAutomaticPluginUpdateChecks()
             // Only a released Official Build updates itself.
@@ -616,7 +633,10 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
     func applicationDidBecomeActive(_ notification: Notification) {
         triggers?.retryMouseInterceptionIfAuthorized()
         settings?.refreshForApplicationActivation()
-        if let configuration = currentConfiguration { menu?.reload(items: makeMenuSlots(from: configuration)) }
+        if let configuration = currentConfiguration {
+            menu?.reload(items: makeMenuSlots(from: configuration))
+            prepareIcons(for: configuration)
+        }
     }
 
     /// A first launch opens an empty Menu. Every Slot is left unbound so the
@@ -656,6 +676,20 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
             reviewedServicesWindow.close(); statusItemController?.closeServices(); reviewedServicesAction = nil
         }
         menu?.reload(items: makeMenuSlots(from: configuration))
+        prepareIcons(for: configuration)
+    }
+
+    /// Fetches the icons of the websites the Menu opens, when missing or
+    /// due, and renders the ones Finder gives before the Menu first shows.
+    private func prepareIcons(for configuration: HostConfiguration) {
+        let plugins = InstalledPlugins(registry: registry, resourceAvailability: HostResourceAvailability.missingReason)
+        WebsiteIcons.current?.prepare(for: plugins.websites(of: configuration.actions))
+        PackagePictures.warm(makeMenuSlots(from: configuration))
+    }
+
+    private static var cachesDirectory: URL {
+        (FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first ?? FileManager.default.temporaryDirectory)
+            .appendingPathComponent(Bundle.main.bundleIdentifier ?? "SpinnetHost", isDirectory: true) // Not localized: a folder name
     }
 
     /// The Slots presented for the Menu's Current App, the App in front at
@@ -707,9 +741,8 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
         )
         controller.pluginIcon = { [weak self] pluginID in
             guard let self, let package = self.registry.package(for: pluginID) else { return nil }
-            let icon = MenuItemIcon.resolve(pluginIcon: package.manifest.icon, packageRoot: package.rootURL,
-                                            primaryAvailability: .available)
-            if let picture = icon.picture, let image = PackagePictures.image(at: picture.url) {
+            let icon = MenuItemIcon(manifest: package.manifest, packageRoot: package.rootURL)
+            if let picture = icon.picture, let image = PackagePictures.image(of: picture, isDark: false) {
                 image.isTemplate = picture.isTemplate
                 return image
             }

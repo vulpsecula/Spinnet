@@ -7,18 +7,20 @@ final class MarketplaceListView: PluginLibraryLayout {
     init(repositories: PluginRepositoryModel, search: String, filter: PluginLibraryPresentation.MarketplaceFilter,
          sort: PluginLibraryPresentation.MarketplaceSort, scroll: PluginLibraryScrollView = PluginLibraryScrollView(),
          sortControl: NSView? = nil, selected: PluginID? = nil,
-         icon: (PublishedPlugin) -> MenuItemIcon? = { _ in nil }, openDetails: @escaping (PublishedPlugin) -> Void) {
+         icon: (PublishedPlugin) -> MenuItemIcon? = { _ in nil }, remove: ((PluginID) -> Void)? = nil,
+         openDetails: @escaping (PublishedPlugin) -> Void) {
         self.scroll = scroll
         super.init()
         addSubview(scroll)
-        update(repositories: repositories, search: search, filter: filter, sort: sort, sortControl: sortControl, selected: selected, icon: icon, openDetails: openDetails)
+        update(repositories: repositories, search: search, filter: filter, sort: sort, sortControl: sortControl, selected: selected, icon: icon,
+               remove: remove, openDetails: openDetails)
     }
 
     required init?(coder: NSCoder) { fatalError("Not supported") }
 
     func update(repositories: PluginRepositoryModel, search: String, filter: PluginLibraryPresentation.MarketplaceFilter,
                 sort: PluginLibraryPresentation.MarketplaceSort, sortControl: NSView?, selected: PluginID?,
-                icon: (PublishedPlugin) -> MenuItemIcon?,
+                icon: (PublishedPlugin) -> MenuItemIcon?, remove: ((PluginID) -> Void)?,
                 openDetails: @escaping (PublishedPlugin) -> Void) {
         group(localized("Marketplace"))
         var contents: [NSView] = []
@@ -51,7 +53,8 @@ final class MarketplaceListView: PluginLibraryLayout {
             } else {
                 let rows = plugins.map { plugin in
                     MarketplaceCardView(plugin: plugin, state: repositories.state(for: plugin), isBusy: repositories.isInstalling,
-                                       icon: icon(plugin), selected: selected == plugin.id, openDetails: { openDetails(plugin) }) { repositories.install(plugin) }
+                                       icon: icon(plugin), selected: selected == plugin.id, openDetails: { openDetails(plugin) },
+                                       remove: remove.map { remove in { remove(plugin.id) } }) { repositories.install(plugin) }
                 }
                 contents.append(PluginLibrarySectionView(title: localized("Published Plugins"), count: plugins.count,
                                                          action: sortControl, content: PluginLibraryCardGrid(rows)))

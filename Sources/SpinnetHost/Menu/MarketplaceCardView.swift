@@ -10,7 +10,8 @@ final class MarketplaceCardView: PluginLibraryLayout {
     private let detailButton: PluginLibraryButton?
 
     init(plugin: PublishedPlugin, state: PluginRepositoryModel.InstallState, isBusy: Bool,
-         icon: MenuItemIcon? = nil, selected: Bool = false, openDetails: (() -> Void)? = nil, install: @escaping () -> Void) {
+         icon: MenuItemIcon? = nil, selected: Bool = false, openDetails: (() -> Void)? = nil,
+         remove: (() -> Void)? = nil, install: @escaping () -> Void) {
         badge = MarketplacePluginBadge(title: plugin.releaseTitle, icon: icon, side: HostStyle.Settings.Control.sm)
         name = HostLabel(plugin.releaseTitle, style: HostStyle.Settings.Font.bodyStrong)
         name.lineLimit = 1
@@ -26,7 +27,7 @@ final class MarketplaceCardView: PluginLibraryLayout {
             metadata = PluginLibraryLine([version, identifier], spacing: HostStyle.Settings.Space.s2, flexible: 1)
         }
         trailing = MarketplaceInstallControl.make(plugin: plugin, state: state, isBusy: isBusy,
-                                                   prominent: false, install: install)
+                                                   prominent: false, remove: remove, install: install)
         detailButton = openDetails.map { action in
             PluginLibraryButton(title: localized("\(plugin.releaseTitle) details"), content: NSView(), action: action)
         }
@@ -121,10 +122,15 @@ final class MarketplacePluginBadge: PluginLibraryLayout {
 
 enum MarketplaceInstallControl {
     static func make(plugin: PublishedPlugin, state: PluginRepositoryModel.InstallState, isBusy: Bool,
-                     prominent: Bool = false, install: @escaping () -> Void) -> NSView {
+                     prominent: Bool = false, remove: (() -> Void)? = nil, install: @escaping () -> Void) -> NSView {
         switch state {
         case .installed:
-            return SettingsStatusPill(text: localized("Installed"), tone: .good)
+            let pill = SettingsStatusPill(text: localized("Installed"), tone: .good, opensMenu: remove != nil)
+            guard let remove else { return pill }
+            let button = PluginLibraryButton(title: localized("Installed"), content: pill)
+            button.menuItems = { [HostMenuItem(localized("Remove…"), action: remove)] }
+            button.setAccessibilityHelp(localized("More Actions for \(plugin.releaseTitle)"))
+            return button
         case .downloading:
             return PluginLibraryLine([PluginLibraryProgressIndicator(label: localized("Installing \(plugin.releaseTitle)")),
                                       HostLabel(localized("Installing…"), style: HostStyle.Settings.Font.bodySmMedium,

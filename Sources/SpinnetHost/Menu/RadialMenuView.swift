@@ -102,6 +102,9 @@ final class RadialMenuView: NSView {
         /// The package picture drawn instead of the symbol, chosen for the
         /// Menu's Light or Dark theme; nil for a symbol.
         var pictureURL: URL? = nil
+        /// The picture `pictureURL` belongs to, and the theme it is drawn in.
+        var picture: MenuItemIcon.Picture? = nil
+        var isDark = false
         /// The picture is tinted with `color`, like a symbol.
         var isTemplate = false
         /// How opaque a picture is drawn: full-colour pictures fade where
@@ -116,7 +119,8 @@ final class RadialMenuView: NSView {
         let symbolName: String
         let side: Int
         let color: NSColor
-        let pictureURL: URL?
+        let picture: MenuItemIcon.Picture?
+        let isDark: Bool
         let isTemplate: Bool
         let opacity: CGFloat
         let saturation: CGFloat
@@ -3145,7 +3149,7 @@ final class RadialMenuView: NSView {
         let isTemplate = pictureURL != nil && icon.picture?.isTemplate == true
         return MenuIconDrawing(
             symbolName: icon.drawable.symbolName, rect: rect, color: resolved,
-            pictureURL: pictureURL, isTemplate: isTemplate,
+            pictureURL: pictureURL, picture: pictureURL == nil ? nil : icon.picture, isDark: isDark, isTemplate: isTemplate,
             // A full-colour picture cannot take the dimmed colour; it fades.
             opacity: pictureURL != nil && !isTemplate && isDimmed ? 0.4 : 1
         )
@@ -3187,10 +3191,10 @@ final class RadialMenuView: NSView {
 
     private func menuIconImage(for icon: MenuIconDrawing) -> NSImage? {
         let key = MenuIconImageKey(symbolName: icon.symbolName, side: Int(icon.rect.width.rounded()), color: icon.color,
-                                   pictureURL: icon.pictureURL, isTemplate: icon.isTemplate, opacity: icon.opacity,
+                                   picture: icon.picture, isDark: icon.isDark, isTemplate: icon.isTemplate, opacity: icon.opacity,
                                    saturation: icon.saturation)
         if let cached = menuIconImageCache[key] { return cached }
-        if let url = icon.pictureURL, let source = PackagePictures.image(at: url), source.size.width > 0, source.size.height > 0 {
+        if let picture = icon.picture, let source = PackagePictures.image(of: picture, isDark: icon.isDark), source.size.width > 0, source.size.height > 0 {
             let live = icon.rect.width * (icon.isTemplate ? MenuIconProportion.templatePicture : MenuIconProportion.colourPicture)
             let image = Self.pictureImage(source, side: live, tint: icon.isTemplate ? icon.color : nil,
                                           opacity: icon.opacity, saturation: icon.saturation)

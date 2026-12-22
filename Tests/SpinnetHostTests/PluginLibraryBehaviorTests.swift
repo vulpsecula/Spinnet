@@ -251,6 +251,28 @@ final class PluginLibraryBehaviorTests: XCTestCase {
         XCTAssertNotNil(descendant(MarketplaceDetailsView.self, in: panel))
     }
 
+    func testInstalledOffersRemovalOnTheCardAndInDetails() throws {
+        var removed: [PluginID] = []
+        let panel = PluginLibraryPanelView(inputs: fixturePanelInputs(editor: try makeEditor(), tab: .marketplace,
+                                                                      repositories: fixtureRepositories(),
+                                                                      remove: { removed.append($0) }))
+        let window = mount(panel)
+        defer { window.close() }
+        let filter = try XCTUnwrap(button("Filter Marketplace", in: panel) as? SettingsColumnPopUpButton)
+        filter.makeMenu().performActionForItem(at: 0)
+        panel.layoutSubtreeIfNeeded()
+        for step in ["card", "details"] {
+            let installed = try XCTUnwrap(button("Installed", in: panel) as? PluginLibraryButton, step)
+            XCTAssertEqual(installed.accessibilityHelp(), "More Actions for Smart Jump")
+            let menu = installed.makeMenu()
+            XCTAssertEqual(menu.items.map(\.title), ["Remove…"])
+            menu.performActionForItem(at: 0)
+            if step == "card" { try XCTUnwrap(button("Smart Jump details", in: panel)).performClick(nil) }
+        }
+        let id = PluginID("com.spinnet.smart-jump")
+        XCTAssertEqual(removed, [id, id])
+    }
+
     func testDragPayloadAndGhostLifecycle() throws {
         let preset = fixturePreset()
         let row = PluginLibraryRowView(preset: preset, version: "1", place: "Not in Menu", source: "Local file",

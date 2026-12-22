@@ -66,7 +66,7 @@ final class MenuItemConfigurationDraft: ObservableObject {
         alias = item?.alias ?? ""
         ownIcon = item?.icon
         savedDefaultIcon = MenuItemIcon.resolve(
-            of: primaryAction, in: plugins,
+            ownIcon: nil, primary: primaryAction, in: plugins,
             availability: primaryAction.map(plugins.availability(of:)) ?? .unavailable(.commandMissing)
         )
 
@@ -280,17 +280,20 @@ final class MenuItemConfigurationDraft: ObservableObject {
 
     // MARK: Menu Item Icon
 
-    /// What the Menu Item shows without the user's own icon: the Primary
-    /// Action's Command Icon, else the Plugin Icon, else the neutral symbol.
+    /// What the Menu Item shows without the user's own icon.
     var defaultIcon: MenuItemIcon {
-        manifest == nil ? savedDefaultIcon : icon(for: primaryCommandID)
+        guard manifest != nil else { return savedDefaultIcon }
+        guard command(primaryCommandID) != nil else { return .neutral }
+        return MenuItemIcon.resolve(primary: primaryCommandID, input: inputValue(for: primaryCommandID), of: pluginID,
+                                    in: plugins, availability: .available)
     }
 
     /// The icon shown beside `commandID` in the Primary Action picker and
-    /// the Alternate Action list: its Command Icon, else the Plugin Icon.
+    /// the Alternate Action list.
     func icon(for commandID: CommandID) -> MenuItemIcon {
         guard command(commandID) != nil else { return .neutral }
-        return MenuItemIcon.resolve(command: commandID, of: pluginID, in: plugins, availability: .available)
+        return MenuItemIcon.resolve(command: commandID, input: inputValue(for: commandID), of: pluginID, in: plugins,
+                                    availability: .available)
     }
 
     // MARK: Saving
