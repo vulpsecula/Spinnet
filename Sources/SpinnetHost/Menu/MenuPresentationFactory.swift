@@ -22,7 +22,7 @@ enum MenuPresentationFactory {
             let availability = plugins.availability(of: action)
             return MenuActionPresentation(
                 actionID: action.id,
-                title: action.title,
+                title: plugins.title(of: action),
                 availability: availability,
                 explanation: plugins.command(for: action)?.explanation,
                 icon: MenuItemIcon.resolve(of: action, in: plugins, availability: availability)

@@ -202,7 +202,7 @@ final class ReviewedToolReadTests: XCTestCase {
                     ["-c", "(sleep 0.5; echo survivor > \"$2\") & echo started > \"$1\"; exit 0", "source-fixture", started.path, survivor.path],
                     HomebrewReadProfile.environment, Date().addingTimeInterval(15), cancellation)
                 XCTFail("The cancelled read returned an answer")
-            } catch { XCTAssertEqual(error as? PluginHostServiceError, .unavailable("The reviewed read was cancelled")) }
+            } catch { XCTAssertEqual(error as? PluginHostServiceError, .unavailable("The read request was cancelled")) }
         }
         let deadline = Date().addingTimeInterval(1)
         while !FileManager.default.fileExists(atPath: started.path), Date() < deadline { Thread.sleep(forTimeInterval: 0.002) }

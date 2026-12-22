@@ -467,8 +467,8 @@ final class SpinnetSDKTests: XCTestCase {
         let plugin = try writePlugin(capabilities: [], script: "({environment:spinnet.environment,environmentKeys:Object.keys(spinnet.environment).sort(),pluginID,commandID,actionID,invocationID})")
         let run = helper.run(PluginTestInvocation("example.run", actionID: "action-7"), of: plugin, answering: RecordedHostServices())
         let value = try run.result.get()
-        XCTAssertEqual(value.value(atPointer: "/environment"), .object(["hostVersion": .string("9.8.7"), "preferredLanguage": .string("zh-Hans-CN")]))
-        XCTAssertEqual(value.value(atPointer: "/environmentKeys"), .array([.string("hostVersion"), .string("preferredLanguage")]),
+        XCTAssertEqual(value.value(atPointer: "/environment"), .object(["hostVersion": .string("9.8.7"), "preferredLanguage": .string("zh-Hans-CN"), "language": .string("en")]))
+        XCTAssertEqual(value.value(atPointer: "/environmentKeys"), .array([.string("hostVersion"), .string("language"), .string("preferredLanguage")]),
                        "Undefined properties must not retain retired environment members")
         XCTAssertEqual(value.value(atPointer: "/pluginID"), .string("com.example.sdk"))
         XCTAssertEqual(value.value(atPointer: "/commandID"), .string("example.run"))
@@ -512,7 +512,7 @@ final class SpinnetSDKTests: XCTestCase {
     /// cover execution, grants and failures. Reviewed reads get valid input.
     private func sdkProbe(_ expression: String) throws -> JSONValue {
         let context = try XCTUnwrap(JSContext())
-        context.evaluateScript("var requests=[]; function requestHostService(id,input){requests.push({id,input});return null;} var environment={hostVersion:'1.0.0',preferredLanguage:'en'};")
+        context.evaluateScript("var requests=[]; function requestHostService(id,input){requests.push({id,input});return null;} var environment={hostVersion:'1.0.0',preferredLanguage:'en',language:'en'};")
         for (index, source) in [SpinnetSDK.source, SpinnetSDK.currentSource, SpinnetSDK.adaptiveSource, SpinnetSDK.autoremoveSource, SpinnetSDK.commandOutputSource].enumerated() {
             let factory = try XCTUnwrap(context.evaluateScript(source))
             let request = try XCTUnwrap(context.objectForKeyedSubscript("requestHostService"))
@@ -526,6 +526,7 @@ final class SpinnetSDKTests: XCTestCase {
                 else { args = [sdk] }
             }
             context.setObject(try XCTUnwrap(factory.call(withArguments: args)), forKeyedSubscript: "spinnet" as NSString)
+            XCTAssertEqual(context.evaluateScript("spinnet.localized('Hello {name}', {name: 'Ada'})")?.toString(), "Hello Ada")
             XCTAssertNil(context.exception, context.exception?.toString() ?? "")
         }
         let result = try XCTUnwrap(context.evaluateScript("JSON.stringify(" + expression + ")")?.toString())
@@ -536,7 +537,7 @@ final class SpinnetSDKTests: XCTestCase {
     private func wrappedServices() throws -> [String: String] {
         let value = try sdkProbe("""
             (()=>{const result={};for(const area of Object.keys(spinnet)){
-              if(area==='ui'||area==='environment')continue;
+              if(area==='ui'||area==='environment'||area==='localized')continue;
               for(const name of Object.keys(spinnet[area])){
                 if(typeof spinnet[area][name]!=='function')continue;
                 const id=area+'.'+name;
@@ -553,7 +554,7 @@ final class SpinnetSDKTests: XCTestCase {
     }
 
     private func sdkAreas() throws -> Set<String> {
-        guard case .array(let values) = try sdkProbe("Object.keys(spinnet)") else { return [] }
+        guard case .array(let values) = try sdkProbe("Object.keys(spinnet).filter(key => key !== 'localized')") else { return [] }
         return Set(values.compactMap { if case .string(let text) = $0 { return text }; return nil })
     }
 

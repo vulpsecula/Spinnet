@@ -193,7 +193,7 @@ private final class TaskDetailView: HostView {
         let state = detail?.value(atPointer: "/status")?.taskText ?? ""
         let outcome = detail?.value(atPointer: "/result/outcome")?.taskText ?? ""
         let running = (state == "running" && stage != "queued") || state == "stopping"
-        titleBar.title = localized("Task · \(activity.pluginName)")
+        titleBar.title = localized("Task: \(activity.pluginName)")
         titleBar.setAccessibilityLabel(localized("Plugin") + " " + activity.pluginName)
         name.text = activity.taskTitle
         name.setAccessibilityLabel(activity.localizedName)

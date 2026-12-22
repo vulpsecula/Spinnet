@@ -284,7 +284,7 @@ extension PluginHostCompatibilityTests {
         XCTAssertNil(try currentAdapterManifest("screen.capture", fixedInput: .object(["source": .string("window")])).migrate(screenshot))
         XCTAssertNil(try currentAdapterManifest("open.url").migrate(screenshot))
         let url = try savedAdapterConfiguration(.openURL, input: .string("https://example.com"))
-        XCTAssertNil(try currentAdapterManifest("open.url", title: "Different command").migrate(url))
+        XCTAssertNotNil(try currentAdapterManifest("open.url", title: "Translated command").migrate(url))
         XCTAssertNil(try currentAdapterManifest("open.application").migrate(url))
     }
     func testDeepLinkAdapterMigrationRequiresTheSameDeclaredTemplateAndNoNewFixedInput() throws {

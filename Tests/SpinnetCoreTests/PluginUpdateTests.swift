@@ -64,6 +64,33 @@ final class PluginUpdateTests: XCTestCase {
         return (try? FileManager.default.contentsOfDirectory(atPath: workspace.path)) ?? []
     }
 
+    func testInstallationAndDownloadedUpdateUseTheSameSelectedLocalization() throws {
+        let previous = PluginLanguage.preferences
+        defer { PluginLanguage.preferences = previous }
+        PluginLanguage.preferences = ["zh-Hans"]
+        let installed = try store.install(from: PluginReleaseFixture.package(
+            PluginReleaseFixture.manifest(version: "1.0.0", capabilities: []), in: directory,
+            strings: ["Updatable": "可更新", "Run": "运行"]))
+        XCTAssertEqual(installed.name, "可更新")
+        let action = try ActionConfiguration(id: .init("saved"), pluginID: installed.id,
+                                            command: installed.commands[0], input: .null)
+        XCTAssertEqual(registry.package(for: installed.id)?.language, "zh-Hans")
+        XCTAssertEqual(registry.title(of: action), "运行")
+
+        let version = "1.1.0"
+        try publish([.init(tag: tag(version))])
+        transport.answer(PluginReleaseFixture.assetURL(tag: tag(version)), body: try PluginReleaseFixture.zipped(
+            PluginReleaseFixture.manifest(version: version, capabilities: []), in: directory,
+            strings: ["Updatable": "已更新", "Run": "执行"]))
+        let offer = try XCTUnwrap(try updater.check(installed.id).update)
+        XCTAssertEqual(offer.manifest.name, "已更新")
+        let applied = try updater.apply(offer)
+        XCTAssertEqual(applied, offer.manifest)
+        XCTAssertEqual(registry.package(for: installed.id)?.strings["Run"], "执行")
+        XCTAssertEqual(registry.availability(for: action), .available)
+        XCTAssertEqual(registry.title(of: action), "执行")
+    }
+
     func testTheHighestAcceptedVersionIsOfferedAndApplyingRegistersIt() throws {
         try install(version: "1.0.0")
         try publish([

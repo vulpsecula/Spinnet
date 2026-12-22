@@ -1,0 +1,11 @@
+{
+  "protocol_version": "1.0",
+  "engines": {"spinnet": "^1.0.0"},
+  "id": "com.example.localization",
+  "name": "Greeting",
+  "version": "1.0.0",
+  "commands": [
+    {"id": "greet", "title": "Say hello", "description": "Greets someone.",
+     "execution": "javascript", "is_configurable": false, "script": "greet.js"}
+  ]
+}

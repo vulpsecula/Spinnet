@@ -301,11 +301,11 @@ final class LocalizationCompletenessTests: XCTestCase {
                 title: HostText("Packages and Changes"),
                 summary: [HostText("Review the selected packages and any additional changes below.")],
                 rows: [.init(id: "wget", title: HostText("%@ %@", HostText("Upgrade"), .verbatim("wget")),
-                             detail: [HostText("%@ → %@ · %@", .verbatim("1.0"), HostText("unknown"), .verbatim("formula")),
+                             detail: [HostText("%@ → %@ (%@)", .verbatim("1.0"), HostText("unknown"), .verbatim("formula")),
                                       HostText("Source: %@", .verbatim("homebrew/core"))])])
             XCTAssertEqual(details.localizedTitle, "软件包与更改")
             XCTAssertEqual(details.rows[0].localizedTitle, "升级 wget")
-            XCTAssertEqual(details.rows[0].localizedDetail, "1.0 → 未知 · formula\n来源：homebrew/core")
+            XCTAssertEqual(details.rows[0].localizedDetail, "1.0 → 未知（formula）\n来源：homebrew/core")
         }
         let english = HostConfirmation.exit(.close, of: "TextEdit", requestedBy: "Fixture")
         XCTAssertEqual(english.localizedMessage, english.message)
@@ -338,10 +338,10 @@ final class LocalizationCompletenessTests: XCTestCase {
             let english = shown.map { LocalizedSurfaces.removing(["Clock", "Timer", "TextEdit", "wget", "fetching", "Homebrew"], from: $0) }
                 .filter(LocalizedSurfaces.containsUntranslatedEnglish)
             XCTAssertEqual(english, [])
-            XCTAssertTrue(shown.contains("Clock · 保持唤醒"), "\(shown)")
+            XCTAssertTrue(shown.contains("Clock：保持唤醒"), "\(shown)")
             XCTAssertTrue(shown.contains("在 TextEdit 运行期间"), "\(shown)")
             XCTAssertTrue(shown.contains { $0.hasPrefix("剩余") }, "\(shown)")
-            XCTAssertTrue(shown.contains("Homebrew · 升级所选软件包 wget"), "\(shown)")
+            XCTAssertTrue(shown.contains("Homebrew：升级所选软件包 wget"), "\(shown)")
             XCTAssertTrue(shown.contains("正在运行：fetching — 阻止系统闲置睡眠"), "\(shown)")
         }
     }
@@ -474,8 +474,8 @@ enum LocalizedSurfaces {
     /// Host Activity statuses and Homebrew Services lines SpinnetCore and the
     /// Reviewed Tools set as they are; the Host shows each from the catalog.
     static let fixedCoreTexts = [
-        "Reading Homebrew Services…", "No user-owned Homebrew Services",
-        "%lld services · Changes require Host Confirmation",
+        "Reading Homebrew Services…", "No Homebrew services for this account",
+        "%lld services (changes require Host Confirmation)",
         "Until stopped", "Starting — prevents idle system sleep", "Recovering inspection status; never replaying work",
         "Inspection status unavailable; shared lane retained; no replay",
         "Stopping inspection; waiting for owned worker to reap"

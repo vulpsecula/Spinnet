@@ -204,11 +204,15 @@ struct SpinnetPluginHelperMain {
     private static func injectSDK(into context: JSContext, for invocation: PluginRuntimeInvocation) -> Bool {
         let environment: [String: Any] = [
             "hostVersion": invocation.environment.hostVersion,
-            "preferredLanguage": invocation.environment.preferredLanguage
+            "preferredLanguage": invocation.environment.preferredLanguage,
+            "language": invocation.environment.language
         ]
-        guard let makeSDK = context.evaluateScript(SpinnetSDK.source), makeSDK.isObject,
+        guard let stringsData = try? JSONEncoder().encode(invocation.strings),
+              let strings = context.objectForKeyedSubscript("JSON")?.invokeMethod("parse",
+                  withArguments: [String(decoding: stringsData, as: UTF8.self)]),
+              let makeSDK = context.evaluateScript(SpinnetSDK.source), makeSDK.isObject,
               let requestHostService = context.objectForKeyedSubscript("requestHostService"),
-              var sdk = makeSDK.call(withArguments: [requestHostService, environment]), sdk.isObject else {
+              var sdk = makeSDK.call(withArguments: [requestHostService, environment, strings]), sdk.isObject else {
             return false
         }
         guard let makeCurrent = context.evaluateScript(SpinnetSDK.currentSource), makeCurrent.isObject,

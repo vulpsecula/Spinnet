@@ -37,6 +37,6 @@ enum HomebrewLinkPreview {
                 "complete": .bool(output.status == 0), "no_op": .bool(output.status == 0 && stdout.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && stderr.isEmpty), "truncated": .bool(false),
                 "exit_status": .number(Double(output.status)), "paths": .array(paths.map(JSONValue.string)), "paths_fingerprint": .string(fingerprint),
                 "changes": .array([]), "stdout": .string(stdout), "stderr": .string(stderr), "warnings": .array([]),
-                "summary": .string("Native Homebrew dry-run output. This preview is informational; Homebrew determines the changes when the command runs. No force or overwrite flag is used.")]
+                "summary": .string("Homebrew dry run. Paths and warnings below come from Homebrew. Homebrew decides the actual changes when the command runs. Spinnet does not use --force or --overwrite.")]
     }
 }

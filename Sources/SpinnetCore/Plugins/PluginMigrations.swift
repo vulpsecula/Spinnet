@@ -138,12 +138,12 @@ public extension PluginManifest {
 
 private extension CommandDeclaration {
     /// The first current interface replaced saved internal adapter names with
-    /// catalogue IDs. Rebind only when the ID, title, executable kind and
+    /// catalogue IDs. Rebind only when the ID, executable kind and
     /// target are unchanged and both routes produce exactly the same input.
     /// Unknown or changed definitions remain unavailable for explicit repair.
     func preservesHistoricalExecution(of action: ActionConfiguration) -> Bool {
         guard execution == .host, action.execution == .host,
-              id == action.commandID, title == action.title,
+              id == action.commandID,
               script == action.script, deepLinkTemplate == action.deepLinkTemplate,
               hostCommand == nil, let adapter = action.hostCommand,
               let serviceID = hostServiceID,

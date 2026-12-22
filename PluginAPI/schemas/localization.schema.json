@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Spinnet Plugin translation table",
+  "description": "A flat mapping from English source text to translated text. The Host also checks file names, package and file budgets, matching placeholders, and the localized manifest.",
+  "type": "object",
+  "maxProperties": 2000,
+  "propertyNames": {
+    "$ref": "#/$defs/text"
+  },
+  "additionalProperties": {
+    "$ref": "#/$defs/text"
+  },
+  "$defs": {
+    "text": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 4096,
+      "pattern": "[^\\s\\u200B]"
+    }
+  }
+}

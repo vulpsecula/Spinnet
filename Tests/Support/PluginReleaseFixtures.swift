@@ -56,18 +56,23 @@ public enum PluginReleaseFixture {
     }
 
     /// A package directory on disk.
-    public static func package(_ manifest: [String: Any], in directory: URL) throws -> URL {
+    public static func package(_ manifest: [String: Any], in directory: URL, strings: [String: String] = [:]) throws -> URL {
         let url = directory.appendingPathComponent(UUID().uuidString)
             .appendingPathComponent("Updatable.spinnetplugin")
         try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
         try JSONSerialization.data(withJSONObject: manifest).write(to: url.appendingPathComponent("manifest.json"))
         try Data("spinnet.answer(null)".utf8).write(to: url.appendingPathComponent("run.js"))
+        if !strings.isEmpty {
+            let localization = url.appendingPathComponent("localizations")
+            try FileManager.default.createDirectory(at: localization, withIntermediateDirectories: true)
+            try JSONEncoder().encode(strings).write(to: localization.appendingPathComponent("zh-Hans.json"))
+        }
         return url
     }
 
     /// The package zipped the way Finder or `ditto` zips a folder.
-    public static func zipped(_ manifest: [String: Any], in directory: URL) throws -> Data {
-        let package = try package(manifest, in: directory)
+    public static func zipped(_ manifest: [String: Any], in directory: URL, strings: [String: String] = [:]) throws -> Data {
+        let package = try package(manifest, in: directory, strings: strings)
         let archive = package.deletingLastPathComponent().appendingPathComponent("package.zip")
         let ditto = Process()
         ditto.executableURL = URL(fileURLWithPath: "/usr/bin/ditto")

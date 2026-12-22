@@ -16,11 +16,11 @@ private final class HomebrewReadAdmission {
         condition.lock(); defer { condition.unlock() }
         while owners.filter({ $0 == owner }).count >= ReviewedToolReads.maximumConcurrentReadsPerPlugin
             || owners.count >= ReviewedToolReads.maximumConcurrentReads {
-            guard !cancellation.isCancelled else { throw PluginHostServiceError.unavailable("The reviewed read was cancelled") }
+            guard !cancellation.isCancelled else { throw PluginHostServiceError.unavailable("The read request was cancelled") }
             guard Date() < deadline else { throw PluginHostServiceError.tool(.timedOut) }
             _ = condition.wait(until: min(deadline, Date().addingTimeInterval(0.05)))
         }
-        guard !cancellation.isCancelled else { throw PluginHostServiceError.unavailable("The reviewed read was cancelled") }
+        guard !cancellation.isCancelled else { throw PluginHostServiceError.unavailable("The read request was cancelled") }
         guard Date() < deadline else { throw PluginHostServiceError.tool(.timedOut) }
         owners.insert(owner)
     }
@@ -109,7 +109,7 @@ public final class HomebrewReadProfile {
         while !runs.isEmpty {
             let (kind, names) = runs.removeFirst()
             try stillAuthorized()
-            guard !cancellation.isCancelled else { throw PluginHostServiceError.unavailable("The reviewed read was cancelled") }
+            guard !cancellation.isCancelled else { throw PluginHostServiceError.unavailable("The read request was cancelled") }
             let arguments = request.arguments(kind: kind, names: names)
             let output = try execute(executable, arguments, Self.environment, deadline, cancellation)
             guard Date() < deadline else { throw PluginHostServiceError.tool(.timedOut) }
@@ -233,7 +233,7 @@ public final class HomebrewReadProfile {
         result["packages"] = .array(bounded)
         if !truncated { result.removeValue(forKey: "truncated") }
         guard Date() < deadline else { throw PluginHostServiceError.tool(.timedOut) }
-        guard !cancellation.isCancelled else { throw PluginHostServiceError.unavailable("The reviewed read was cancelled") }
+        guard !cancellation.isCancelled else { throw PluginHostServiceError.unavailable("The read request was cancelled") }
         try stillAuthorized(); return .object(result)
     }
     private static func validReturnedName(_ name: String) -> Bool { name.range(of: "^([a-z0-9][a-z0-9_.-]*/[a-z0-9][a-z0-9_.-]*/)?[a-z0-9][a-z0-9+_.@-]*$", options: .regularExpression) != nil && name.count <= 160 }
@@ -407,7 +407,7 @@ public final class HomebrewReadProfile {
         let argv = ([launcher] + sandboxArguments).map { strdup($0) } + [nil], env = environment.map { strdup($0.key + "=" + $0.value) } + [nil]
         defer { for item in argv + env { if let item { free(item) } } }
         var pid: pid_t = 0
-        guard !cancellation.isCancelled else { throw PluginHostServiceError.unavailable("The reviewed read was cancelled") }
+        guard !cancellation.isCancelled else { throw PluginHostServiceError.unavailable("The read request was cancelled") }
         guard Date() < deadline else { throw PluginHostServiceError.tool(.timedOut) }
         let spawn = argv.withUnsafeBufferPointer { a in env.withUnsafeBufferPointer { e in
             posix_spawn(&pid, launcher, &actions, &attributes, UnsafeMutablePointer(mutating: a.baseAddress!), UnsafeMutablePointer(mutating: e.baseAddress!))
@@ -424,7 +424,7 @@ public final class HomebrewReadProfile {
         }
 
         func timeRemaining() throws -> TimeInterval {
-            guard !cancellation.isCancelled else { throw PluginHostServiceError.unavailable("The reviewed read was cancelled") }
+            guard !cancellation.isCancelled else { throw PluginHostServiceError.unavailable("The read request was cancelled") }
             let remaining = deadline.timeIntervalSinceNow
             guard remaining > 0 else { kill(-pid, SIGKILL); throw PluginHostServiceError.tool(.timedOut) }
             return remaining

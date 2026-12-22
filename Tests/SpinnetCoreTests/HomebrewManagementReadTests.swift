@@ -261,7 +261,7 @@ extension HomebrewManagementReadTests {
             HomebrewReadOutput(status: 0, stdout: Data("Homebrew 7.0.0\n".utf8))
         }, management: HomebrewManagementReads(transport: network))
         XCTAssertThrowsError(try profile.read(.object(["tool": .string("homebrew"), "operation": .string("vulnerabilityDetail"), "id": .string("CVE-2023-38545")]), owner: PluginID("management"), cancellation: cancellation)) { error in
-            XCTAssertEqual(error as? PluginHostServiceError, .unavailable("The reviewed read was cancelled"))
+            XCTAssertEqual(error as? PluginHostServiceError, .unavailable("The read request was cancelled"))
         }
     }
 }

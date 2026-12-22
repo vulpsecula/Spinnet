@@ -14,6 +14,7 @@ public final class ActionLifecycle {
 
     public let action: ActionConfiguration
     public private(set) var state: ActionExecutionState = .running(progressVisible: false)
+    private let title: (ActionConfiguration) -> String
     private let now: () -> TimeInterval
     private let schedule: Schedule
     private let execute: Execute
@@ -23,6 +24,7 @@ public final class ActionLifecycle {
 
     public init(
         action: ActionConfiguration,
+        title: @escaping (ActionConfiguration) -> String = { $0.title },
         now: @escaping () -> TimeInterval = { ProcessInfo.processInfo.systemUptime },
         schedule: @escaping Schedule = { delay, operation in
             DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: operation)
@@ -31,6 +33,7 @@ public final class ActionLifecycle {
         onChange: @escaping (ActionExecutionState) -> Void
     ) {
         self.action = action
+        self.title = title
         self.now = now
         self.schedule = schedule
         self.execute = execute
@@ -57,7 +60,7 @@ public final class ActionLifecycle {
     private func stop(_ error: PluginRuntimeError) {
         guard case .running = state else { return }
         control?.stop(error)
-        publish(ActionOutcome(actionID: action.id, pluginID: action.pluginID, title: action.title,
+        publish(ActionOutcome(actionID: action.id, pluginID: action.pluginID, title: title(action),
             terminal: .failed(ActionFailure(pluginID: action.pluginID, actionID: action.id,
                 category: error.failureCategory, message: error.description))))
     }

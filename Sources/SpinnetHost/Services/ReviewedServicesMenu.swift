@@ -68,7 +68,7 @@ final class ReviewedServicesMenuController: NSObject, NSMenuDelegate {
         let message = NSMenuItem(title: model.message.isEmpty ? localized("Open to read service status") : model.localizedMessage, action: nil, keyEquivalent: "")
         message.isEnabled = false; menu.addItem(message)
         for row in model.rows {
-            let item = NSMenuItem(title: row.name + " · " + row.status + (row.userOwned ? "" : localized(" · Other account")), action: nil, keyEquivalent: "")
+            let item = NSMenuItem(title: localized("\(row.name): \(row.localizedStatus)"), action: nil, keyEquivalent: "")
             if row.userOwned {
                 let controls = NSMenu(title: row.name); controls.autoenablesItems = false
                 for operation in ReviewedServicesSurface.Operation.allCases {

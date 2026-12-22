@@ -38,7 +38,7 @@ names and saved Plugin/Command IDs are unchanged.
 Form/detail `view` answers and `page` answers are both current shapes. Their
 respective component/state rules follow the shape, using the same catalogue
 names, authority and current Host behaviours. `spinnet.environment` reports
-`hostVersion` and `preferredLanguage`; invocation IDs are separate globals. It has no
+`hostVersion`, `preferredLanguage` and `language`; invocation IDs are separate globals. It has no
 API-Level field. The helper protocol rejects obsolete declaration fields.
 
 A saved Action moves to an equivalent catalogue Command only when the Host can

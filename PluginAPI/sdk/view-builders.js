@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Pure form/detail View builders and invocation environment. No Host Service calls.
-(function (requestHostService, environment) {
+(function (requestHostService, environment, strings) {
   "use strict";
 
   function area(wrappers) {
@@ -97,9 +97,17 @@
         return compact({ close: true, toast: o.toast });
       }
     }),
+    localized: function (text, values) {
+      if (typeof text !== "string") throw new TypeError("localized text must be a string");
+      const owns = (object, key) => object != null && Object.prototype.hasOwnProperty.call(object, key);
+      const translated = owns(strings, text) ? strings[text] : text;
+      return translated.replace(/\{([A-Za-z_][A-Za-z0-9_]*)\}/g, (token, name) =>
+        owns(values, name) ? String(values[name]) : token);
+    },
     environment: area({
       hostVersion: environment.hostVersion,
-      preferredLanguage: environment.preferredLanguage
+      preferredLanguage: environment.preferredLanguage,
+      language: environment.language
     })
   });
 })

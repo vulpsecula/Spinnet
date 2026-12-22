@@ -299,6 +299,7 @@
   };
   sdk.ui = Object.freeze(ui);
   sdk.environment = base.environment;
+  sdk.localized = base.localized;
 
   return Object.freeze(sdk);
 })

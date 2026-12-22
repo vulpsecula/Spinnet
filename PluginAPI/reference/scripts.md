@@ -33,7 +33,9 @@ accepts callable catalogue IDs only.
 
 `spinnet.environment` is decided by the Host: `hostVersion` is the running Host
 release; `preferredLanguage` is the BCP 47 code of the user's first preferred
-language, such as `en-US`. Invocation IDs are separate globals. No environment
+language, such as `en-US`; `language` is the language selected for the Plugin’s
+text. `spinnet.localized(text, values)` uses the selected
+[translation table](localization.md). Invocation IDs are separate globals. No environment
 value grants authority.
 
 ## The answer
@@ -118,11 +120,15 @@ Host starts an invocation:
   "script_path": "transform.js",
   "script_source": "input",
   "input": "Selected text",
-  "environment": {"host_version": "1.0.0", "preferred_language": "en-US"},
+  "environment": {"host_version": "1.0.0", "preferred_language": "zh-Hans-CN", "language": "zh-Hans"},
+  "strings": {"Selected text": "所选文本"},
   "event": null,
   "state": null
 }
 ```
+
+The Host omits `strings` when the selected translation table is empty. The
+1 MiB message limit includes the translation table.
 
 The helper always installs the current SDK. Obsolete declaration members are
 protocol errors; no invocation selects a historical mode.

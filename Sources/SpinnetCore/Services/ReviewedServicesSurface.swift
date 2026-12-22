@@ -64,7 +64,7 @@ public final class ReviewedServicesSurface {
                 do {
                     try self.authorizeRead()
                     self.rows = try Self.parse(answer.get())
-                    self.message = self.rows.isEmpty ? "No user-owned Homebrew Services" : "\(self.rows.count) services · Changes require Host Confirmation"
+                    self.message = self.rows.isEmpty ? "No Homebrew services for this account" : "\(self.rows.count) services (changes require Host Confirmation)"
                 } catch {
                     self.rows = []; self.message = FetchedAnswer.message(for: error)
                 }
@@ -82,7 +82,7 @@ public final class ReviewedServicesSurface {
         do { try authorizeRead(); try authorizeControl(operation, name); return true } catch { return false }
     }
     public func choose(_ operation: Operation, name: String) throws {
-        guard visible, !closed, !isControlling, rows.contains(where: { $0.name == name && $0.userOwned }) else { throw PluginHostServiceError.unavailable("Only a currently shown user-owned service can be changed") }
+        guard visible, !closed, !isControlling, rows.contains(where: { $0.name == name && $0.userOwned }) else { throw PluginHostServiceError.unavailable("Only services currently shown for this account can be changed") }
         try authorizeRead(); try authorizeControl(operation, name)
         isControlling = true; message = "Review the Host's service confirmation"; onChange?()
         control(operation.rawValue, name) { [weak self] error in

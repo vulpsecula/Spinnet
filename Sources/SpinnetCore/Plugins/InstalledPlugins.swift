@@ -91,6 +91,10 @@ public struct InstalledPlugins {
         manifest(action.pluginID)?.command(action.commandID)
     }
 
+    public func title(of action: ActionConfiguration) -> String {
+        manifest(action.pluginID)?.title(of: action) ?? action.title
+    }
+
     public func commandIcon(for action: ActionConfiguration) -> IconDeclaration? {
         command(for: action)?.icon
     }

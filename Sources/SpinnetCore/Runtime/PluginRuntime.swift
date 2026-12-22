@@ -312,10 +312,13 @@ public struct PluginRuntimeEnvironment: Codable, Equatable, Hashable {
     /// The BCP 47 code of the user's first preferred language, such as
     /// `en-US` or `zh-Hans-CN`.
     public let preferredLanguage: String
+    /// The language selected for this Plugin's text.
+    public let language: String
 
-    public init(hostVersion: String, preferredLanguage: String) {
+    public init(hostVersion: String, preferredLanguage: String, language: String = "en") {
         self.hostVersion = hostVersion
         self.preferredLanguage = preferredLanguage
+        self.language = language
     }
 
     /// The running Host's environment, read afresh so a change to the user's
@@ -336,16 +339,18 @@ public struct PluginRuntimeEnvironment: Codable, Equatable, Hashable {
     private enum CodingKeys: String, CodingKey {
         case hostVersion = "host_version"
         case preferredLanguage = "preferred_language"
+        case language
     }
 
     public init(from decoder: Decoder) throws {
         let raw = try decoder.singleValueContainer().decode([String: JSONValue].self)
-        guard Set(raw.keys).isSubset(of: ["host_version", "preferred_language"]) else {
-            throw PluginRuntimeError.protocolViolation("Environment accepts only host_version and preferred_language")
+        guard Set(raw.keys).isSubset(of: ["host_version", "preferred_language", "language"]) else {
+            throw PluginRuntimeError.protocolViolation("Environment accepts only host_version, preferred_language and language")
         }
         let container = try decoder.container(keyedBy: CodingKeys.self)
         hostVersion = try container.decode(String.self, forKey: .hostVersion)
         preferredLanguage = try container.decode(String.self, forKey: .preferredLanguage)
+        language = try container.decode(String.self, forKey: .language)
     }
 }
 
@@ -359,6 +364,7 @@ public struct PluginRuntimeInvocation: Codable, Equatable, Hashable {
     public let scriptSource: String
     public let input: JSONValue
     public let environment: PluginRuntimeEnvironment
+    public let strings: [String: String]
     /// The View Event this invocation answers, as JSON, or null when the
     /// Action starts (ADR 0010).
     public let event: JSONValue
@@ -375,6 +381,7 @@ public struct PluginRuntimeInvocation: Codable, Equatable, Hashable {
         scriptSource: String,
         input: JSONValue,
         environment: PluginRuntimeEnvironment = .current,
+        strings: [String: String] = [:],
         event: JSONValue = .null,
         state: JSONValue = .null
     ) {
@@ -387,6 +394,7 @@ public struct PluginRuntimeInvocation: Codable, Equatable, Hashable {
         self.scriptSource = scriptSource
         self.input = input
         self.environment = environment
+        self.strings = strings
         self.event = event
         self.state = state
     }
@@ -402,6 +410,7 @@ public struct PluginRuntimeInvocation: Codable, Equatable, Hashable {
         case scriptSource = "script_source"
         case input
         case environment
+        case strings
         case event
         case state
     }
@@ -419,6 +428,7 @@ public struct PluginRuntimeInvocation: Codable, Equatable, Hashable {
         try container.encode(scriptSource, forKey: .scriptSource)
         try container.encode(input, forKey: .input)
         try container.encode(environment, forKey: .environment)
+        if !strings.isEmpty { try container.encode(strings, forKey: .strings) }
         try container.encode(event, forKey: .event)
         try container.encode(state, forKey: .state)
     }
@@ -443,6 +453,7 @@ public struct PluginRuntimeInvocation: Codable, Equatable, Hashable {
             scriptSource: try container.decode(String.self, forKey: .scriptSource),
             input: try container.decode(JSONValue.self, forKey: .input),
             environment: try container.decode(PluginRuntimeEnvironment.self, forKey: .environment),
+            strings: container.contains(.strings) ? try container.decode([String: String].self, forKey: .strings) : [:],
             event: try container.decode(JSONValue.self, forKey: .event),
             state: try container.decode(JSONValue.self, forKey: .state)
         )
@@ -1376,6 +1387,7 @@ public final class PluginRuntimeSupervisor: ScriptedActionExecutor {
             throw PluginRuntimeError.invalidAction("Script \(scriptPath) could not be read")
         }
 
+        let hostEnvironment = environment()
         let invocation = PluginRuntimeInvocation(
             pluginID: action.pluginID,
             actionID: action.id,
@@ -1383,7 +1395,9 @@ public final class PluginRuntimeSupervisor: ScriptedActionExecutor {
             scriptPath: scriptPath,
             scriptSource: scriptSource,
             input: action.input,
-            environment: environment(),
+            environment: PluginRuntimeEnvironment(hostVersion: hostEnvironment.hostVersion,
+                preferredLanguage: hostEnvironment.preferredLanguage, language: package.language),
+            strings: package.strings,
             event: delivery.event?.json ?? .null,
             state: delivery.state
         )

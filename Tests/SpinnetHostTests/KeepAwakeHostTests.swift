@@ -31,8 +31,8 @@ final class KeepAwakeHostTests: XCTestCase {
             status: "For 60 seconds", stop: { otherHeld = false })
         let controller = StatusItemController(openSettings: {}, quit: {}, activities: activities)
         let menu = controller.makeMenu()
-        XCTAssertTrue(menu.items.contains { $0.title == "Coffee · Keep Awake" })
-        XCTAssertTrue(menu.items.contains { $0.title == "Other · Keep Awake" })
+        XCTAssertTrue(menu.items.contains { $0.title == "Coffee: Keep Awake" })
+        XCTAssertTrue(menu.items.contains { $0.title == "Other: Keep Awake" })
         let rows = menu.items.compactMap { $0.view as? HostActivityMenuRow }
         XCTAssertTrue(rows.contains { $0.displayedStatus.contains("Mac and display") })
         XCTAssertTrue(rows.contains { $0.toolTip?.contains("lid closure") == true })
@@ -41,7 +41,7 @@ final class KeepAwakeHostTests: XCTestCase {
         menu.performActionForItem(at: menu.index(of: stop))
         XCTAssertFalse(coffeeHeld)
         XCTAssertTrue(otherHeld)
-        XCTAssertFalse(controller.makeMenu().items.contains { $0.title == "Coffee · Keep Awake" })
+        XCTAssertFalse(controller.makeMenu().items.contains { $0.title == "Coffee: Keep Awake" })
         activities.shutdown()
         XCTAssertFalse(otherHeld)
     }

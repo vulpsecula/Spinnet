@@ -61,7 +61,7 @@ enum HomebrewTaskNativeConfirmation {
             func value(_ field: String) -> String? { if case .string(let text)? = record?.value(atPointer: "/" + field) { return text }; return nil }
             let from = value("installed_version").map(HostText.verbatim) ?? HostText("not installed")
             let to = value("version").map(HostText.verbatim) ?? HostText("unknown")
-            var description = [HostText("%@ → %@ · %@", from, to, .verbatim(target.kind)),
+            var description = [HostText("%@ → %@ (%@)", from, to, .verbatim(target.kind)),
                                HostText("Source: %@", value("tap").map(HostText.verbatim) ?? HostText("unknown"))]
             if case .array(let dependencies)? = record?.value(atPointer: "/dependencies"), !dependencies.isEmpty {
                 description.append(HostText("Declared dependencies: %@", .verbatim(dependencies.compactMap { if case .string(let text) = $0 { return text }; return nil }.joined(separator: ", "))))
@@ -77,8 +77,8 @@ enum HomebrewTaskNativeConfirmation {
         if case .array(let paths)? = plan.package.value(atPointer: "/repair_directories") {
             for (index, path) in paths.enumerated() {
                 guard case .string(let text) = path else { throw PluginHostServiceError.tool(.planChanged) }
-                try add("repair/\(index)", HostText("Restore reviewed Homebrew directory ownership"),
-                        [.verbatim(text), HostText("Restore this reviewed directory's root-owned entries to the requesting account; permissions are not changed.")])
+                try add("repair/\(index)", HostText("Restore Homebrew folder ownership"),
+                        [.verbatim(text), HostText("Restore ownership of root-owned items in this Homebrew folder to your account. Permissions are not changed.")])
             }
         }
         return try HostConfirmationDetails(title: HostText("Packages and Changes"), summary: [HostText("Review the selected packages and any additional changes below.")], rows: rows)

@@ -158,10 +158,10 @@ private final class ConfirmationProvenanceView: HostView {
             let requestedBy = localized("Requested by")
             let icon = MenuItemIconImageView(icon: requester.icon, side: 16,
                                              symbolPointSize: HostStyle.TextStyle.secondary.size, tint: .controlAccentColor)
-            parts = [shield, name, Self.secondary("·"), Self.secondary(requestedBy), icon, HostLabel(requester.name, style: HostStyle.Settings.Font.bodySmStrong)]
-            value = [asks, "·", requestedBy, requester.name].joined(separator: ", ")
+            parts = [shield, name, Self.secondary(requestedBy), icon, HostLabel(requester.name, style: HostStyle.Settings.Font.bodySmStrong)]
+            value = [asks, requestedBy, requester.name].joined(separator: ", ")
         } else if let hostName {
-            parts = [shield, name, Self.secondary("·"), Self.secondary(hostName)]
+            parts = [shield, name, Self.secondary(hostName)]
             value = [asks, hostName].joined(separator: ", ")
         } else {
             parts = [shield, name]
@@ -315,7 +315,7 @@ private final class ConfirmationAppTargetView: HostView {
         name = HostLabel(target.name, style: HostStyle.Settings.Font.bodyStrong)
         let app = NSRunningApplication(processIdentifier: target.processIdentifier)
         let isInFront = NSWorkspace.shared.frontmostApplication?.processIdentifier == target.processIdentifier
-        state = HostLabel(isInFront ? localized("Running · in front") : localized("Running"),
+        state = HostLabel(isInFront ? localized("Running, in front") : localized("Running"),
                           style: HostStyle.Settings.Font.bodySm, color: .secondaryLabelColor)
         super.init()
         icon.image = app?.icon ?? target.bundleIdentifier.flatMap { NSWorkspace.shared.urlForApplication(withBundleIdentifier: $0) }

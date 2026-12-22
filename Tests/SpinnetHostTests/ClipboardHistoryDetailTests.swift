@@ -63,7 +63,7 @@ final class ClipboardHistoryDetailTests: XCTestCase {
             RunLoop.main.run(until: Date().addingTimeInterval(0.1))
         }
         func present(_ detail: ClipboardHistoryDetail) throws -> NSWindow {
-            let controller = ClipboardHistoryDetailWindow(title: "Detail", source: "Notes", detail: detail, actions: actions)
+            let controller = ClipboardHistoryDetailWindow(title: "Detail", application: "Notes", source: "Notes, Dec 22", detail: detail, actions: actions)
             controller.present()
             RunLoop.main.run(until: Date().addingTimeInterval(0.3))
             return try XCTUnwrap(controller.window)

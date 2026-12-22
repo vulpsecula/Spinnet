@@ -29,4 +29,5 @@ View Events arrive as the script's `event` global: `field_changed`,
 Section, sent by the Host with the Plugin's Credential Uses applied.
 
 
-The [current types](../sdk/spinnet.d.ts) also cover pages, catalogue calls and Requested Host Operations. `spinnet.environment` reports Host version and language; invocation IDs are separate globals.
+The [current types](../sdk/spinnet.d.ts) also cover pages, catalogue calls and Requested Host Operations. `spinnet.environment` reports `hostVersion`, `preferredLanguage` and the Plugin's selected `language`; invocation IDs are separate globals.
+Use `spinnet.localized(text, values)` to translate source text and substitute named placeholders. See [Localization](localization.md).

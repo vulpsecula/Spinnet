@@ -423,12 +423,10 @@ public struct CommandDeclaration: Codable, Equatable, Hashable, Sendable {
         try container.encodeIfPresent(icon, forKey: .icon)
     }
 
-    /// Configuration metadata may change without invalidating an existing
-    /// executable Action. The Host still needs the other Command fields to
-    /// match before it can run a persisted Action.
+    /// Display text and configuration metadata may change without invalidating
+    /// an existing Action. Its executable definition still needs to match.
     public func matchesExecutableDefinition(_ other: CommandDeclaration) -> Bool {
         id == other.id
-            && title == other.title
             && execution == other.execution
             && hostCommand == other.hostCommand
             && hostServiceID == other.hostServiceID
@@ -470,6 +468,13 @@ public struct PluginManifest: Codable, Equatable, Sendable {
     public func command(_ id: CommandID) -> CommandDeclaration? {
         commands.first { $0.id == id }
     }
+
+    /// The current Command title, or the saved title when it is missing.
+    public func title(of action: ActionConfiguration) -> String {
+        guard id == action.pluginID else { return action.title }
+        return command(action.commandID)?.title ?? action.title
+    }
+
     public let preset: MenuItemPresetDeclaration
     /// Plugin Settings: fields shared by every Menu Item made from this
     /// Plugin, filled in from the Library. Written as `settings_fields`.
@@ -1077,6 +1082,8 @@ public struct PluginPackage {
     /// The package directory on disk.
     public let rootURL: URL
     public let manifest: PluginManifest
+    public let language: String
+    public let strings: [String: String]
     /// Compatibility packages can remain registered for persisted Actions
     /// without adding another user-facing Library entry.
     public let isVisibleInLibrary: Bool
@@ -1084,11 +1091,15 @@ public struct PluginPackage {
     public init(
         rootURL: URL,
         manifest: PluginManifest,
-        isVisibleInLibrary: Bool = true
+        isVisibleInLibrary: Bool = true,
+        language: String = "en",
+        strings: [String: String] = [:]
     ) {
         self.rootURL = rootURL
         self.manifest = manifest
         self.isVisibleInLibrary = isVisibleInLibrary
+        self.language = language
+        self.strings = strings
     }
 }
 
@@ -1103,7 +1114,7 @@ public enum PluginManifestLoader {
         }
     }
 
-    public static func load(packageAt rootURL: URL) throws -> PluginPackage {
+    public static func load(packageAt rootURL: URL, languages: [String] = PluginLanguage.preferences) throws -> PluginPackage {
         var isDirectory: ObjCBool = false
         guard FileManager.default.fileExists(atPath: rootURL.path, isDirectory: &isDirectory),
               isDirectory.boolValue else {
@@ -1112,7 +1123,11 @@ public enum PluginManifestLoader {
         let manifestURL = rootURL.appendingPathComponent("manifest.json")
         let manifest = try decode(Data(contentsOf: manifestURL))
         try manifest.checkIconPictures(in: rootURL)
-        return PluginPackage(rootURL: rootURL, manifest: manifest)
+        let tables = try PluginLocalization.load(in: rootURL, manifest: manifest)
+        let language = PluginLanguage.best(among: Array(tables.keys), for: languages)
+        let strings = tables[language] ?? [:]
+        return PluginPackage(rootURL: rootURL, manifest: try manifest.localized(by: strings),
+                             language: language, strings: strings)
     }
 }
 
@@ -1179,9 +1194,9 @@ public struct ActionConfiguration: Codable, Equatable, Hashable {
 
 
     /// Whether `other` runs the same Command of the same Plugin with the same
-    /// input, whatever its ID.
+    /// input, whatever its ID or display title.
     public func doesTheSame(as other: ActionConfiguration) -> Bool {
-        pluginID == other.pluginID && commandID == other.commandID && title == other.title
+        pluginID == other.pluginID && commandID == other.commandID
             && execution == other.execution && isConfigurable == other.isConfigurable
             && hostCommand == other.hostCommand && script == other.script
             && deepLinkTemplate == other.deepLinkTemplate && hostServiceID == other.hostServiceID
@@ -1703,7 +1718,7 @@ public struct HostActionRunner {
               let package = registry.package(for: action.pluginID),
               let admission = broker.keepAwakeAdmission(for: package) else {
             return { failure(for: action, category: .commandUnavailable,
-                             message: "Keep Awake had no current owner when invoked") }
+                             message: "Keep Awake had no current owner when invoked", title: registry.title(of: action)) }
         }
         return {
             invoke(action, using: registry, control: ActionExecutionControl(), delivering: .actionStart,
@@ -1714,6 +1729,15 @@ public struct HostActionRunner {
     private func invoke(_ action: ActionConfiguration, using registry: PluginRegistry,
                         control: ActionExecutionControl, delivering delivery: ViewEventDelivery,
                         admittedKeepAwake: KeepAwakeAdmission?) -> ActionOutcome {
+        let outcome = invokeRegistered(action, using: registry, control: control, delivering: delivery,
+                                       admittedKeepAwake: admittedKeepAwake)
+        return ActionOutcome(actionID: outcome.actionID, pluginID: outcome.pluginID,
+                             title: registry.title(of: action), terminal: outcome.terminal)
+    }
+
+    private func invokeRegistered(_ action: ActionConfiguration, using registry: PluginRegistry,
+                                  control: ActionExecutionControl, delivering delivery: ViewEventDelivery,
+                                  admittedKeepAwake: KeepAwakeAdmission?) -> ActionOutcome {
         switch registry.availability(
             for: action,
             resourceAvailability: resourceAvailability
@@ -1837,12 +1861,13 @@ public struct HostActionRunner {
     private func failure(
         for action: ActionConfiguration,
         category: ActionFailureCategory,
-        message: String
+        message: String,
+        title: String? = nil
     ) -> ActionOutcome {
         ActionOutcome(
             actionID: action.id,
             pluginID: action.pluginID,
-            title: action.title,
+            title: title ?? action.title,
             terminal: .failed(ActionFailure(
                 pluginID: action.pluginID,
                 actionID: action.id,

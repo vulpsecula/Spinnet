@@ -15,7 +15,7 @@ public final class HomebrewManagementRemoteReads {
         var totalBytes = 0
         func request(_ url: URL, body: JSONValue? = nil) throws -> JSONValue {
             try stillAuthorized()
-            guard !cancellation.isCancelled else { throw PluginHostServiceError.unavailable("The reviewed read was cancelled") }
+            guard !cancellation.isCancelled else { throw PluginHostServiceError.unavailable("The read request was cancelled") }
             guard Date() < deadline else { throw PluginHostServiceError.tool(.timedOut) }
             let data = try body.map { try JSONEncoder().encode($0) }
             let response: HTTPSTransportResponse
@@ -25,13 +25,13 @@ public final class HomebrewManagementRemoteReads {
                     timeout: max(0.001, deadline.timeIntervalSinceNow), maximumResponseBytes: Self.maximumResponseBytes), cancellation: cancellation)
             } catch HTTPSTransportError.responseTooLarge { throw PluginHostServiceError.tool(.outputTooLarge) }
             catch HTTPSTransportError.timedOut { throw PluginHostServiceError.tool(.timedOut) }
-            catch HTTPSTransportError.cancelled { throw PluginHostServiceError.unavailable("The reviewed read was cancelled") }
+            catch HTTPSTransportError.cancelled { throw PluginHostServiceError.unavailable("The read request was cancelled") }
             catch { throw PluginHostServiceError.tool(.failed) }
             totalBytes += response.body.count
             guard response.body.count <= Self.maximumResponseBytes, totalBytes <= Self.maximumReadBytes else { throw PluginHostServiceError.tool(.outputTooLarge) }
             guard (200..<300).contains(response.status) else { throw PluginHostServiceError.tool(.failed) }
             try stillAuthorized()
-            guard !cancellation.isCancelled else { throw PluginHostServiceError.unavailable("The reviewed read was cancelled") }
+            guard !cancellation.isCancelled else { throw PluginHostServiceError.unavailable("The read request was cancelled") }
             guard Date() < deadline else { throw PluginHostServiceError.tool(.timedOut) }
             return try JSONDecoder().decode(JSONValue.self, from: response.body)
         }

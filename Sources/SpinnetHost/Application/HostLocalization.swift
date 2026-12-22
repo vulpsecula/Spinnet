@@ -2,7 +2,7 @@ import Foundation
 import SpinnetCore
 
 /// A language the Host's own interface text can appear in. Plugin-supplied
-/// text is always shown as the Plugin provides it.
+/// text uses the translations supplied in its package.
 enum InterfaceLanguage: String, CaseIterable, Identifiable {
     /// Follows the macOS language order.
     case system
@@ -53,6 +53,7 @@ enum HostLocalization {
         let preferred = Bundle.preferredLocalizations(from: InterfaceLanguage.localizations,
                                                       forPreferences: preferences).first
         locale = Locale(identifier: preferred ?? InterfaceLanguage.english.rawValue)
+        PluginLanguage.preferences = preferences ?? [preferred ?? InterfaceLanguage.english.rawValue]
     }
 
     /// Runs `body` with Host text in `language`, then restores this launch's.
@@ -75,7 +76,7 @@ enum HostLocalization {
 }
 
 /// Host-owned interface text from the String Catalog. Never pass
-/// Plugin-supplied text: it is shown as the Plugin provides it.
+/// Plugin-supplied text: a Plugin brings its own translations.
 func localized(_ key: String.LocalizationValue) -> String {
     HostLocalization.string(key)
 }

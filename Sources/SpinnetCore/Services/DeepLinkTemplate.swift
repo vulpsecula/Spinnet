@@ -268,7 +268,7 @@ public extension PluginManifest {
         var fields: [String: JSONValue] = ["template": .string(id)]
         if !template.parameters.isEmpty {
             guard case .object(let values) = action.input else {
-                throw PluginHostServiceError.invalidInput("\(action.title) needs its configured values")
+                throw PluginHostServiceError.invalidInput("\(title(of: action)) needs its configured values")
             }
             let keys = Set(template.parameters.map(\.key))
             fields["parameters"] = .object(values.filter { keys.contains($0.key) })

@@ -9,8 +9,8 @@ public struct PluginUnderTest {
     public var manifest: PluginManifest { package.manifest }
 
     /// Loads the package at `url`, as the Host loads an installed Plugin.
-    public init(packageAt url: URL) throws {
-        package = try PluginManifestLoader.load(packageAt: url)
+    public init(packageAt url: URL, language: String = "en") throws {
+        package = try PluginManifestLoader.load(packageAt: url, languages: [language])
     }
 
     /// Loads the package called `name`, such as `Translator.spinnetplugin`,
@@ -18,12 +18,12 @@ public struct PluginUnderTest {
     /// directly or in a `Plugins` directory. The default `path` is the calling
     /// test file, so an independent Plugin repository can keep packages under `Plugins/`.
     /// Host-owned fixtures should use `init(packageAt:)` explicitly.
-    public init(named name: String, searchingFrom path: String = #filePath) throws {
+    public init(named name: String, searchingFrom path: String = #filePath, language: String = "en") throws {
         var directory = URL(fileURLWithPath: path).deletingLastPathComponent()
         while true {
             for candidate in [directory.appendingPathComponent(name), directory.appendingPathComponent("Plugins/\(name)")]
             where FileManager.default.fileExists(atPath: candidate.appendingPathComponent("manifest.json").path) {
-                try self.init(packageAt: candidate)
+                try self.init(packageAt: candidate, language: language)
                 return
             }
             guard directory.pathComponents.count > 1 else { throw PluginTestKitError.packageNotFound(name) }

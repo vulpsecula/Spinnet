@@ -12,11 +12,36 @@ final class PluginRuntimeWireTests: XCTestCase {
         let value = invocation()
         let data = try JSONEncoder().encode(value)
         let fields = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        XCTAssertNil(fields["strings"])
         XCTAssertNil(fields["api_level"])
         XCTAssertNil(fields["candidate_contracts"])
         let environment = try XCTUnwrap(fields["environment"] as? [String: Any])
-        XCTAssertEqual(Set(environment.keys), ["host_version", "preferred_language"])
+        XCTAssertEqual(Set(environment.keys), ["host_version", "preferred_language", "language"])
         XCTAssertEqual(try JSONDecoder().decode(PluginRuntimeInvocation.self, from: data), value)
+    }
+
+    func testLocalizedInvocationRoundTripsAndRejectsInvalidMembers() throws {
+        let value = PluginRuntimeInvocation(pluginID: .init("com.example.wire"), actionID: .init("action"),
+            commandID: .init("run"), scriptPath: "run.js", scriptSource: "null", input: .null,
+            environment: .init(hostVersion: "1.0.0", preferredLanguage: "zh-Hans-CN", language: "zh-Hans"),
+            strings: ["Hello {name}": "你好，{name}"])
+        let data = try JSONEncoder().encode(value)
+        XCTAssertEqual(try JSONDecoder().decode(PluginRuntimeInvocation.self, from: data), value)
+        let original = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        for invalid in [NSNull() as Any, ["Hello": 1], [] as [String]] {
+            var fields = original
+            fields["strings"] = invalid
+            XCTAssertThrowsError(try JSONDecoder().decode(PluginRuntimeInvocation.self,
+                from: JSONSerialization.data(withJSONObject: fields)))
+        }
+        for invalid in [NSNull() as Any, 1 as Any, nil] {
+            var fields = original
+            var environment = try XCTUnwrap(fields["environment"] as? [String: Any])
+            environment["language"] = invalid
+            fields["environment"] = environment
+            XCTAssertThrowsError(try JSONDecoder().decode(PluginRuntimeInvocation.self,
+                from: JSONSerialization.data(withJSONObject: fields)))
+        }
     }
 
     func testRetiredOrUnknownInvocationMembersAreRefusedEvenWhenNull() throws {
@@ -51,5 +76,6 @@ final class PluginRuntimeWireTests: XCTestCase {
             XCTAssertEqual(environment.hostVersion, HostVersion.currentString)
         }
         XCTAssertEqual(environment.preferredLanguage, "en")
+        XCTAssertEqual(environment.language, "en")
     }
 }

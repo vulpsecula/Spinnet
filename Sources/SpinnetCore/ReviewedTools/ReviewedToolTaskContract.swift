@@ -16,18 +16,18 @@ public struct HomebrewTaskInput: Equatable {
     /// language.
     public static func displayOperation(of operation: String) -> String {
         switch operation {
-        case "update", "refreshCatalog": return "Update Homebrew and Catalogs"
+        case "update", "refreshCatalog": return "Update Homebrew"
         case "upgradeSelected": return "Upgrade Selected Packages"
-        case "upgradeAll": return "Upgrade All Eligible Packages"
+        case "upgradeAll": return "Upgrade Unpinned Outdated Packages"
         case "serviceStart": return "Start Service"
         case "serviceStop": return "Stop Service"
         case "serviceRestart": return "Restart Service"
-        case "doctorFix": return "Repair Homebrew"
+        case "doctorFix": return "Apply Selected Doctor Fixes"
         case "changeLanguage": return "Change App Language"
         case "adopt": return "Adopt App"
         case "cleanup": return "Clean Up"
         case "autoremove": return "Remove Unused Dependencies"
-        case "untrust": return "Stop Trusting Tap"
+        case "untrust": return "Untrust Tap"
         case "untap": return "Remove Tap"
         case "tap": return "Add Tap"
         default: return operation.capitalized

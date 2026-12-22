@@ -157,7 +157,7 @@ final class NamespacesProbeRuntimeTests: XCTestCase {
             const reached = [];
             let toolResult = null;
             for (const area of Object.keys(spinnet).sort()) {
-              if (area === "ui" || area === "environment") continue;
+              if (area === "ui" || area === "environment" || area === "localized") continue;
               for (const verb of Object.keys(spinnet[area]).sort()) {
                 const member = spinnet[area][verb];
                 if (typeof member !== "function") continue;
@@ -179,7 +179,7 @@ final class NamespacesProbeRuntimeTests: XCTestCase {
             return XCTFail("The probe did not report the SDK")
         }
         XCTAssertEqual(values[0], .array(ids.sorted().map(JSONValue.string)))
-        XCTAssertEqual(values[1], .array(["activities", "apps", "clipboard", "clipboardHistory", "environment", "host", "http", "open",
+        XCTAssertEqual(values[1], .array(["activities", "apps", "clipboard", "clipboardHistory", "environment", "host", "http", "localized", "open",
                                           "screen", "selection", "storage", "system", "text", "tools", "ui", "window"].map(JSONValue.string)))
         XCTAssertEqual(values[2], .array([.string("action"), .string("operation")]))
         XCTAssertEqual(values[3], .string("function"), "Form/detail View builders remain available")

@@ -7,14 +7,14 @@ final class ClipboardHistoryFooterView: HostView {
     /// (orange), Off (grey).
     let summary = SettingsStatusPill(text: "")
     private var state: ClipboardHistorySnapshot.State = .collecting
-    private lazy var clear = HostCapsuleButton(title: localized("Clear History…"), role: .destructiveLink) { [weak self] in
+    private lazy var clear = HostCapsuleButton(title: localized("Clear History"), role: .destructiveLink) { [weak self] in
         self?.onClear()
     }
     var onClear: () -> Void = {}
 
     override init() {
         super.init()
-        summary.setAccessibilityHelp(localized("Double-click or Return to paste · ⌘⌫ to delete"))
+        summary.setAccessibilityHelp(localized("Double-click or Return to paste, ⌘⌫ to delete"))
         for view in [summary, clear] { addSubview(view) }
     }
 

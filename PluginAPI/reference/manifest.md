@@ -215,15 +215,16 @@ a UTF-8 file relative to the package root that does not leave it (see
 A Command may add an optional `description`: one sentence saying what it does,
 under the same non-empty, 256-character rule as its title. The Host shows it in
 the Configuration Sheet under the Primary Action picker, each Alternate Action,
-and each parameter field, and as the tooltip of the runtime Actions menu. It is
-display text only: rewording it does not make a configured Action's Command
-count as changed, and existing Actions show the description of the Command
-registered now.
+and each parameter field, and as the tooltip of the runtime Actions menu.
+The title and description are display text and may change, including through
+[localization](localization.md). Existing Actions show the Command's current
+title and description.
 
-An Action keeps the Command definition it was configured from. Before it runs,
-the Host compares that with the Command registered now; a missing or disabled
-Plugin, a missing Command, or a changed one leaves the Action unavailable with
-the `command_unavailable` outcome, and nothing runs.
+An Action keeps the Command's ID, execution and target it was configured from.
+Before it runs, the Host compares these with the Command registered now. A
+missing or disabled Plugin, a missing Command, or a changed executable
+definition leaves the Action unavailable with the `command_unavailable`
+outcome.
 
 ### Host Commands
 

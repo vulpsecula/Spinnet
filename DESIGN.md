@@ -83,7 +83,7 @@ setting of Spinnet's own. It marks exactly these things:
 
 **Status colours report state** as a dot (in a status pill or beside a word)
 or as a stage glyph (a check, a warning sign); the words stay Label or
-Secondary. Destructive titles (Clear History…, Remove…) use `refusedText`.
+Secondary. Destructive titles (Clear History, Remove…) use `refusedText`.
 
 **Icons bring their own colour.** An App icon or a full-colour Plugin Icon is
 shown as it is.

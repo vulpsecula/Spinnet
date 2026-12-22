@@ -58,14 +58,14 @@ final class HostActionDispatcher {
 
     init(runner: HostActionRunner, registry: PluginRegistry, sessions: HostActionSessions,
          feedback: HostActionFeedback,
-         makeFeedback: @escaping () -> HostActionFeedback = { HostFeedbackPresenter() },
+         makeFeedback: (() -> HostActionFeedback)? = nil,
          scheduling: Scheduling = .live(),
          willStart: @escaping () -> Void = {}, didDismiss: @escaping () -> Void = {}) {
         self.runner = runner
         self.registry = registry
         self.sessions = sessions
         self.feedback = feedback
-        self.makeFeedback = makeFeedback
+        self.makeFeedback = makeFeedback ?? { HostFeedbackPresenter(actionTitle: registry.title(of:)) }
         self.scheduling = scheduling
         self.willStart = willStart
         self.didDismiss = didDismiss
@@ -95,7 +95,7 @@ final class HostActionDispatcher {
             let presenter = makeFeedback()
             executionFeedback[action.id] = presenter
             let enqueue = scheduling.enqueue
-            let lifecycle = ActionLifecycle(action: action, now: scheduling.now, schedule: scheduling.schedule,
+            let lifecycle = ActionLifecycle(action: action, title: registry.title(of:), now: scheduling.now, schedule: scheduling.schedule,
                 execute: { action, control, finish in
                     // Initial Actions keep their deadline while waiting on the
                     // Plugin queue. View Events restart theirs only when run.

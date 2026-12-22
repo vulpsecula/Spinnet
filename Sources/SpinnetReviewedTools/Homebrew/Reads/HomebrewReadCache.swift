@@ -23,7 +23,7 @@ final class HomebrewReadCache {
             let source = URL(fileURLWithPath: environment["HOMEBREW_CACHE"] ?? (environment["HOME"] ?? NSHomeDirectory()) + "/Library/Caches/Homebrew").appendingPathComponent("api")
             var bytes = 0, entries = 0
             func check() throws {
-                guard !cancellation.isCancelled else { throw PluginHostServiceError.unavailable("The reviewed read was cancelled") }
+                guard !cancellation.isCancelled else { throw PluginHostServiceError.unavailable("The read request was cancelled") }
                 guard Date() < deadline else { throw PluginHostServiceError.tool(.timedOut) }
             }
             func copy(_ source: URL, _ destination: URL, depth: Int) throws {

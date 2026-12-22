@@ -94,7 +94,7 @@ final class ClipboardHistoryAppKitBehaviorTests: XCTestCase {
         XCTAssertEqual(pill.tone, .good)
     }
 
-    /// Clear History… sits at the foot as a borderless red text button, not
+    /// Clear History sits at the foot as a borderless red text button, not
     /// in the … menu, and still asks first.
     func testMoreActionsAndClearHistoryAtTheFoot() throws {
         let snapshot = try Fixture.snapshot()
@@ -107,7 +107,7 @@ final class ClipboardHistoryAppKitBehaviorTests: XCTestCase {
             "Ignored Applications…", "—", "Plugin Settings…", "Privacy Settings…", "—", "Refresh"
         ])
         let clear = try XCTUnwrap(Fixture.descendants(of: harness.window.content)
-            .compactMap { $0 as? HostCapsuleButton }.first { $0.title == "Clear History…" })
+            .compactMap { $0 as? HostCapsuleButton }.first { $0.title == "Clear History" })
         XCTAssertEqual(clear.role, .destructiveLink)
         XCTAssertEqual(clear.textStyle, HostStyle.Settings.Font.bodyStrong)
         clear.performClick(nil)
@@ -241,7 +241,7 @@ final class ClipboardHistoryAppKitBehaviorTests: XCTestCase {
         XCTAssertFalse(detail.performKeyEquivalent(with: try key(kVK_ANSI_S, "s", [.command], in: fixture.window)))
         editor.insertText("!", replacementRange: NSRange(location: 5, length: 0))
         XCTAssertTrue(save.isEnabled)
-        XCTAssertTrue(Fixture.descendants(of: detail).compactMap { $0 as? HostLabel }.contains { $0.text == "6 characters · Notes" })
+        XCTAssertTrue(Fixture.descendants(of: detail).compactMap { $0 as? HostLabel }.contains { $0.text == "6 characters, Notes" })
         XCTAssertTrue(detail.performKeyEquivalent(with: try key(kVK_ANSI_S, "s", [.command], in: fixture.window)))
         XCTAssertFalse(save.isEnabled)
         XCTAssertEqual(saved.map { $0.0 }, ["hello!"])

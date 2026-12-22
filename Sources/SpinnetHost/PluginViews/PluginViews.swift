@@ -29,6 +29,7 @@ struct PluginViewEnvironment {
     var images: PluginPageImageProvider? = nil
     var sources: HostRunSources? = nil
     var activities: HostActivities? = nil
+    var actionTitle: (ActionConfiguration) -> String = { $0.title }
 }
 
 /// What a Detail section shows.
@@ -240,7 +241,7 @@ final class PluginViewModel: ObservableObject {
         guard let error else { return }
         let failure = environment.hostActions.failure(error, for: session.action)
         if session.isEnded {
-            environment.report("\(pluginName) — \(session.action.title): \(failure.message)")
+            environment.report("\(pluginName) — \(environment.actionTitle(session.action)): \(failure.message)")
         } else {
             hostError = failure
         }
@@ -521,7 +522,7 @@ final class PluginViewWindows: PluginViewRenderer {
         } catch {
             // The sessions read every view before it gets here, so this is
             // a Host fault; the view cannot be drawn either way.
-            report("\(environment.pluginName(session.pluginID)) — \(session.action.title): \(error)")
+            report("\(environment.pluginName(session.pluginID)) — \(environment.actionTitle(session.action)): \(error)")
             DispatchQueue.main.async { [weak session] in session?.close() }
             return
         }
@@ -696,7 +697,7 @@ final class PluginViewWindows: PluginViewRenderer {
         if reason == .capabilityRevoked {
             report(localized("Access revoked; \(environment.pluginName(session.pluginID)) window closed."))
         } else if case .failed(let failure) = reason {
-            let title = entry.model?.title ?? entry.page?.title ?? session.action.title
+            let title = entry.model?.title ?? entry.page?.title ?? environment.actionTitle(session.action)
             report(localized("\(environment.pluginName(session.pluginID)) — \(title) closed: \(failure.message)"))
         }
     }
