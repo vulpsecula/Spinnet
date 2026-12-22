@@ -23,7 +23,13 @@ final class ClipboardHistoryWindowModel: ObservableObject {
     func focusList() { listFocusRequests += 1 }
     private let queryQueue = DispatchQueue(label: "com.spinnet.clipboard-history-query", qos: .userInitiated)
     private var queryRevision = UUID()
-    private var queuedQuery: (id: UUID, offset: Int, append: Bool)?
+    private enum Query {
+        case reload
+        case append(offset: Int)
+        /// Reads again at least as many entries as the list shows.
+        case recheck(entries: Int)
+    }
+    private var queuedQuery: (id: UUID, query: Query)?
     private var querying = false
     private var loadingEveryPage = false
     private var expiration: DispatchWorkItem?
@@ -40,14 +46,24 @@ final class ClipboardHistoryWindowModel: ObservableObject {
         error = nil
         accessDenied = false
         isLoading = true
-        queuedQuery = (queryRevision, 0, false)
+        queuedQuery = (queryRevision, .reload)
+        runNextQuery()
+    }
+
+    /// Reads the history again behind the list, which changes only when the
+    /// history did. The window regains the keyboard after its own sheets and
+    /// details as well as after another App, so that alone never reloads it.
+    func recheck() {
+        guard !isLoading else { return }
+        guard let snapshot, !isLoadingMore else { return refresh() }
+        queuedQuery = (queryRevision, .recheck(entries: snapshot.entries.count))
         runNextQuery()
     }
 
     func loadMore() {
         guard !isLoading, !isLoadingMore, canLoadMore, let next = snapshot?.nextOffset else { return }
         isLoadingMore = true
-        queuedQuery = (queryRevision, next, true)
+        queuedQuery = (queryRevision, .append(offset: next))
         runNextQuery()
     }
 
@@ -64,21 +80,42 @@ final class ClipboardHistoryWindowModel: ObservableObject {
         queuedQuery = nil
         querying = true
         queryQueue.async { [self] in
-            let result = Result { try query(request.offset) }
+            let result = Result { try read(request.query) }
             DispatchQueue.main.async { [self] in
                 querying = false
-                if queryRevision == request.id { apply(result, append: request.append) }
+                if queryRevision == request.id { apply(result, of: request.query) }
                 runNextQuery()
             }
         }
     }
 
-    private func apply(_ response: Result<ClipboardHistorySnapshot, Error>, append: Bool) {
+    private func read(_ request: Query) throws -> ClipboardHistorySnapshot {
+        switch request {
+        case .reload: return try query(0)
+        case .append(let offset): return try query(offset)
+        case .recheck(let entries):
+            var result = try query(0)
+            while result.entries.count < entries, let next = result.nextOffset {
+                let page = try query(next)
+                guard !page.entries.isEmpty else { break }
+                result = result.appending(page)
+            }
+            return result
+        }
+    }
+
+    private func apply(_ response: Result<ClipboardHistorySnapshot, Error>, of request: Query) {
+        if case .recheck = request {
+            if case .success(let result) = response, result == snapshot { return }
+            // A page queued meanwhile would continue the list being replaced.
+            invalidateQueries()
+            if case .failure = response { snapshot = nil }
+        }
         isLoading = false
         isLoadingMore = false
         do {
             var result = try response.get()
-            if append, let snapshot { result = snapshot.appending(result) }
+            if case .append = request, let snapshot { result = snapshot.appending(result) }
             if let expiry = result.expiresAt {
                 guard expiry > Date() else {
                     discardSnapshot()
@@ -104,6 +141,11 @@ final class ClipboardHistoryWindowModel: ObservableObject {
     }
 
     func discardSnapshot() {
+        invalidateQueries()
+        snapshot = nil
+    }
+
+    private func invalidateQueries() {
         queryRevision = UUID()
         queuedQuery = nil
         isLoading = false
@@ -111,7 +153,6 @@ final class ClipboardHistoryWindowModel: ObservableObject {
         loadingEveryPage = false
         expiration?.cancel()
         expiration = nil
-        snapshot = nil
     }
     deinit { expiration?.cancel() }
 }
@@ -274,7 +315,7 @@ final class ClipboardHistoryWindow: NSWindowController, NSWindowDelegate {
         window?.orderFrontRegardless()
         rememberGeometry()
     }
-    func windowDidBecomeKey(_ notification: Notification) { model.refresh() }
+    func windowDidBecomeKey(_ notification: Notification) { model.recheck() }
 
     func windowDidMove(_ notification: Notification) { rememberGeometry() }
     func windowDidResize(_ notification: Notification) { rememberGeometry() }

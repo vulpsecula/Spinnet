@@ -245,12 +245,10 @@ final class PluginRepositoryModel: ObservableObject {
         }
     }
 
+    /// Cancel is the user's choice, not a failure: the Plugin can be installed again.
     func cancelReview() {
-        guard let pending = pendingReview else { return }
+        guard pendingReview != nil else { return }
         pendingReview = nil
-        failures[pending.review.manifest.id] = pending.review.requestedAccess.isEmpty
-            ? localized("Plugin Not Installed")
-            : localized("Not installed: its access was not allowed.")
         activePlugin = nil
     }
 }

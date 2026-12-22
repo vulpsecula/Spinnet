@@ -43,6 +43,61 @@ final class ClipboardHistoryWindowTests: XCTestCase {
         XCTAssertTrue((window.firstResponder as? NSTextView)?.delegate === field, "the search field lost focus")
     }
 
+    /// Cancelling Clear History or closing a detail hands the keyboard back to
+    /// the window. The list stays as it is unless the history has changed.
+    func testRegainingTheKeyboardKeepsAnUnchangedList() throws {
+        let (controller, store) = try makeWindow(texts: ["alpha", "beta"])
+        defer { controller.close() }
+        let model = controller.model
+        pump { model.snapshot != nil && !model.isLoading }
+        let regainKey = { controller.windowDidBecomeKey(Notification(name: NSWindow.didBecomeKeyNotification)) }
+        var published: [Int?] = []
+        var loads = 0
+        let snapshots = model.$snapshot.dropFirst().sink { published.append($0?.copies.count) }
+        let loading = model.$isLoading.dropFirst().sink { if $0 { loads += 1 } }
+        defer { snapshots.cancel(); loading.cancel() }
+
+        regainKey()
+        for _ in 0..<5 { pump() }
+        XCTAssertEqual(published, [], "An unchanged history leaves the list alone")
+
+        try store.observe(changeCount: 100, content: .init(text: "gamma", type: .text),
+                          sourceName: "Notes", sourceBundleID: "notes")
+        regainKey()
+        pump { model.snapshot?.copies.count == 3 }
+        XCTAssertEqual(published, [3], "A new copy appears without emptying the list first")
+        XCTAssertEqual(loads, 0, "The list never gives way to the loading state")
+    }
+
+    /// A recheck covers every loaded page, and drops what it may no longer read.
+    func testRecheckKeepsLoadedPagesAndDropsUnreadableHistory() throws {
+        let first = try ClipboardHistoryTestFixture.snapshot(next: 2)
+        let second = try ClipboardHistoryTestFixture.snapshot(start: 2)
+        var denied = false
+        var offsets: [Int] = []
+        let model = ClipboardHistoryWindowModel(query: { offset in
+            offsets.append(offset)
+            if denied { throw PluginHostServiceError.capabilityDenied(.readClipboardHistory) }
+            return offset == 0 ? first : second
+        })
+        model.refresh()
+        pump { model.snapshot != nil }
+        model.loadMore()
+        pump { model.snapshot?.copies.count == 4 }
+
+        model.recheck()
+        pump { offsets.count == 4 }
+        for _ in 0..<5 { pump() }
+        XCTAssertEqual(offsets, [0, 2, 0, 2])
+        XCTAssertEqual(model.snapshot?.copies.count, 4)
+
+        denied = true
+        model.recheck()
+        pump { model.snapshot == nil }
+        XCTAssertNil(model.snapshot)
+        XCTAssertTrue(model.accessDenied)
+    }
+
     /// Space opens the selected copy and closes it again, as Quick Look does:
     /// the detail does not take the keyboard, so the list keeps it throughout.
     func testSpaceOpensAndClosesTheSelectedCopyWhileTheListKeepsTheKeyboard() throws {

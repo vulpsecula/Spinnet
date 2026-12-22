@@ -5881,16 +5881,6 @@
         }
       }
     },
-    "Not installed: its access was not allowed.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "未安装：其访问权限未获允许。"
-          }
-        }
-      }
-    },
     "Not looked up: a check looks up at most %@ releases.": {
       "localizations": {
         "zh-Hans": {

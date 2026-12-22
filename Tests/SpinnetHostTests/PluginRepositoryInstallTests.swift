@@ -118,7 +118,8 @@ final class PluginRepositoryInstallTests: XCTestCase {
         model.install(plugin)
         model.cancelReview()
         XCTAssertNil(registry.package(for: pluginID))
-        XCTAssertEqual(model.state(for: plugin), .failed("Not installed: its access was not allowed."))
+        XCTAssertEqual(model.state(for: plugin), .available, "Cancel is not reported as a failure")
+        XCTAssertFalse(model.isInstalling)
 
         model.install(plugin)
         XCTAssertNotNil(model.pendingReview)
