@@ -4,8 +4,8 @@ import CoreImage
 import CoreImage.CIFilterBuiltins
 
 /// Paints the Settings stage still: the first frame of the stage's video
-/// (`StageVideo`), filled into the stage as the video is, darkened for Dark
-/// and paler for the content pages, or blurred and saturated for the glass
+/// (`StageVideo`) for Light or Dark, filled into the stage as the video is,
+/// quieter for the content pages, or blurred and saturated for the glass
 /// over it. The stage and its glass come from the same pixels, so the blur
 /// behind a panel is exactly the stage it covers.
 enum SettingsStagePainter {
@@ -49,14 +49,11 @@ enum SettingsStagePainter {
         return result
     }
 
-    /// The veil over the video in Dark: a deep blue, so the light glows
-    /// through dimly, as the Dark boards' stage does.
-    static func darkVeil(soft: Bool) -> (color: CGColor, opacity: CGFloat) {
-        (CGColor(srgbRed: 14 / 255, green: 19 / 255, blue: 34 / 255, alpha: 1), soft ? 0.86 : 0.76)
+    /// The content pages' quieter light: a veil of white over the picture in
+    /// Light, of deep blue in Dark.
+    private static func softVeil(dark: Bool) -> CGColor {
+        dark ? CGColor(srgbRed: 14 / 255, green: 19 / 255, blue: 34 / 255, alpha: 0.5) : CGColor(gray: 1, alpha: 0.4)
     }
-
-    /// The content pages' paler light: white over the video in Light.
-    static let softVeil: CGFloat = 0.4
 
     private static func paint(size: CGSize, scale: CGFloat, dark: Bool, soft: Bool) -> CGImage? {
         let width = Int((size.width * scale).rounded()), height = Int((size.height * scale).rounded())
@@ -65,25 +62,20 @@ enum SettingsStagePainter {
                                   bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
         ctx.scaleBy(x: scale, y: scale)
         ctx.interpolationQuality = .high
-        if let poster = StageVideo.poster {
+        if let poster = StageVideo.poster(dark: dark) {
             ctx.draw(poster, in: StageVideo.frame(in: size, picture: CGSize(width: poster.width, height: poster.height)))
         }
-        let whole = CGRect(origin: .zero, size: size)
-        if dark {
-            let veil = darkVeil(soft: soft)
-            ctx.setFillColor(veil.color.copy(alpha: veil.opacity) ?? veil.color)
-            ctx.fill(whole)
-        } else if soft {
-            ctx.setFillColor(CGColor(gray: 1, alpha: softVeil))
-            ctx.fill(whole)
+        if soft {
+            ctx.setFillColor(softVeil(dark: dark))
+            ctx.fill(CGRect(origin: .zero, size: size))
         }
         return ctx.makeImage()
     }
 }
 
-/// The flowing stage in layers: the stage's video, darkened for Dark, then
-/// blurred and saturated together for glass. Every instance shows the one
-/// shared player, placed the same way, so the stage and each glass over it
+/// The flowing stage: the stage's video for Light or Dark, blurred and
+/// saturated for glass. Every instance of one appearance shows the same
+/// player, placed the same way, so the stage and each glass over it
 /// move as one.
 final class FlowingStageLayerView: NSView {
     @MainActor static var isFrozen = false
@@ -170,18 +162,10 @@ final class FlowingStageLayerView: NSView {
         }
         // This view's layer runs y up; the video's frame is placed the same
         // either way up, as it is centred.
-        let video = AVPlayerLayer(player: StageVideo.shared.player)
+        let video = AVPlayerLayer(player: StageVideo.shared(dark: stage.dark).player)
         video.videoGravity = .resize
         video.frame = StageVideo.frame(in: size, picture: StageVideo.pictureSize)
         content.addSublayer(video)
-        if stage.dark {
-            let veil = CALayer()
-            let colour = SettingsStagePainter.darkVeil(soft: false)
-            veil.backgroundColor = colour.color
-            veil.opacity = Float(colour.opacity)
-            veil.frame = video.frame
-            content.addSublayer(veil)
-        }
         var filters: [CIFilter] = []
         if stage.blur > 0, let blur = CIFilter(name: "CIGaussianBlur") { // Not localized: a filter name
             blur.setDefaults()
@@ -231,7 +215,9 @@ final class FlowingStageLayerView: NSView {
     private func updatePlayback() {
         let showing = !Self.isStill && stage != nil && !isHiddenOrHasHiddenAncestor
             && window.map { $0.isVisible && $0.isKeyWindow && $0.occlusionState.contains(.visible) } == true
-        StageVideo.shared.setShowing(showing, by: self)
+        for dark in [false, true] {
+            StageVideo.shared(dark: dark).setShowing(showing && stage?.dark == dark, by: self)
+        }
     }
 }
 

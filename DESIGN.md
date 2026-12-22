@@ -94,9 +94,11 @@ the Library shows, except where it opens a website, file, folder or App with an
 icon of its own.
 
 **The stage carries the colour.** Behind the Menu on the stage pages, and in
-the Appearance tiles, sits the flowing wallpaper: many-coloured ribbons and
-silky wisps in the manner of an Apple desktop picture, undimmed, so the Menu's
-glass has light to bend. Everything else is neutral: form pages sit on
+the Appearance tiles, sits the flowing wallpaper: Pearl, a pearly liquid in
+the manner of Apple's Iridescence, its colour following its folds, so the Menu's
+glass has light to bend. Its crests are in focus and its depths blurred; blurred
+all over, it would seem to stand still. Dark has a picture of its own, a black
+film with the same colours, never the light one under a veil. Everything else is neutral: form pages sit on
 `windowBackground`, cards on `groupCard`.
 
 ## Typography
@@ -227,7 +229,7 @@ appearing and leaving by the same path; `layout`, 0.36 s at 1.0, for a layout
 change inside a window. A glass control grows to 1.01 on hover (0.14 s) and
 shrinks to 0.985 on press (0.09 s); under Reduce Motion it changes tint only.
 A collapsible group opens on `disclosure`. The stage's
-wallpaper drifts back and forth over 38–52 s. Under Reduce Motion every spring
+wallpaper flows onward through a seamless 24 s loop, never swaying in place. Under Reduce Motion every spring
 becomes the `reduceMotion` cross-fade and the wallpaper holds still.
 
 ## Voice & Content Strategy

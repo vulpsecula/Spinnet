@@ -219,7 +219,8 @@ final class UISnapshotTests: XCTestCase {
     }
 
     func testSettingsBoardMenu() throws {
-        XCTAssertNotNil(StageVideo.poster)
+        XCTAssertNotNil(StageVideo.poster(dark: false))
+        XCTAssertNotNil(StageVideo.poster(dark: true))
         try eachAppearance { appearance in
             let controller = try makeBoardController()
             defer { controller.close() }

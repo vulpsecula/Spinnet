@@ -34,7 +34,7 @@ final class AppearanceThemeTiles: PluginLibraryLayout {
     }
 }
 
-private final class AppearanceThemeTile: NSButton, HostEnvironmentReading {
+final class AppearanceThemeTile: NSButton, HostEnvironmentReading {
     typealias Theme = MenuAppearanceConfiguration.Theme
 
     private let actionHandler: () -> Void
@@ -109,7 +109,7 @@ private final class AppearanceThemeTile: NSButton, HostEnvironmentReading {
     @objc private func activate() { if isEnabled { actionHandler() } }
 }
 
-private final class AppearanceThemePicture: NSView {
+final class AppearanceThemePicture: NSView {
     private let theme: AppearanceThemeTile.Theme
 
     init(theme: AppearanceThemeTile.Theme) {
@@ -144,7 +144,7 @@ private final class AppearanceThemePicture: NSView {
         }
         let centre = NSPoint(x: bounds.midX, y: bounds.midY)
         let geometry = RadialMenuLayout(itemCount: 8, innerRadius: 6, outerRadius: 20, itemCenterRadius: 13)
-        let plate = dark ? HostStyle.rgb(0x171B2D).withAlphaComponent(0.78) : NSColor.white.withAlphaComponent(0.7)
+        let plate = NSColor.white.withAlphaComponent(dark ? 0.3 : 0.7)
         plate.setFill()
         for index in 0..<geometry.itemCount {
             let middle = 90 - CGFloat(index) * 45

@@ -2,16 +2,19 @@ import AVFoundation
 import AppKit
 import ImageIO
 
-/// The light of the Menu and Appearance stage: one looping video that the
-/// stage and every glass over it show from the same player, so it is
-/// decoded once and all of them move together.
+/// The light of the Menu and Appearance stage: a looping video, one for
+/// Light and one for Dark, that the stage and every glass over it show from
+/// the same player, so it is decoded once and all of them move together.
 ///
-/// The boards' coloured ribbons drift through a 48-second loop. The video
-/// and its still poster both extend 120 points beyond the board's stage
-/// so that the glass can sample the image at the edges.
+/// Pearl, a slow pearly liquid, folds over itself in a 24-second loop;
+/// `script/render_stage_video.swift` draws it. Each video and its still
+/// poster extend 120 points beyond the board's stage so that the glass can
+/// sample the image at the edges.
 @MainActor
 final class StageVideo {
-    static let shared = StageVideo()
+    private static let light = StageVideo(dark: false)
+    private static let dark = StageVideo(dark: true)
+    static func shared(dark: Bool) -> StageVideo { dark ? Self.dark : light }
 
     let player = AVQueuePlayer()
     private var looper: AVPlayerLooper?
@@ -29,12 +32,17 @@ final class StageVideo {
         Bundle.main.url(forResource: name, withExtension: type) ?? Bundle.module.url(forResource: name, withExtension: type)
     }
 
+    nonisolated private static let lightPoster = readPoster("StagePoster") // Not localized: a resource name
+    nonisolated private static let darkPoster = readPoster("StagePosterDark") // Not localized: a resource name
+
     /// The video's first frame.
-    nonisolated static let poster: CGImage? = {
-        guard let url = resource("StagePoster", "jpg"), // Not localized: a resource name
+    nonisolated static func poster(dark: Bool) -> CGImage? { dark ? darkPoster : lightPoster }
+
+    nonisolated private static func readPoster(_ name: String) -> CGImage? {
+        guard let url = resource(name, "jpg"), // Not localized: a file type
               let source = CGImageSourceCreateWithURL(url as CFURL, nil) else { return nil }
         return CGImageSourceCreateImageAtIndex(source, 0, nil)
-    }()
+    }
 
     /// Where the picture goes for a stage of `size`: filling the stage and
     /// its margin, centred, cropped rather than stretched.
@@ -47,11 +55,11 @@ final class StageVideo {
                       width: fitted.width, height: fitted.height)
     }
 
-    private init() {
+    private init(dark: Bool) {
         player.isMuted = true
         player.preventsDisplaySleepDuringVideoPlayback = false
         player.allowsExternalPlayback = false
-        if let url = Self.resource("StageVideo", "mp4") { // Not localized: a resource name
+        if let url = Self.resource(dark ? "StageVideoDark" : "StageVideo", "mp4") { // Not localized: a resource name
             looper = AVPlayerLooper(player: player, templateItem: AVPlayerItem(url: url))
         }
     }

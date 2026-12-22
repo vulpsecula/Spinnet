@@ -52,7 +52,8 @@ if name == "swift":
         strings.mkdir(parents=True, exist_ok=True)
         (strings / "Localizable.strings").write_text("fixture")
         (strings.parent / "StatusItemTemplate.pdf").write_text("fixture template")
-        for name in ["HubSpinnetSubject.png", "StageVideo.mp4", "StagePoster.jpg", "Phosphor.ttf",
+        for name in ["HubSpinnetSubject.png", "StageVideo.mp4", "StageVideoDark.mp4",
+                     "StagePoster.jpg", "StagePosterDark.jpg", "Phosphor.ttf",
                      "Phosphor-Bold.ttf", "Phosphor-Fill.ttf", "Phosphor-LICENSE.txt",
                      "Sparkle-LICENSE.txt"]:
             (strings.parent / name).write_text("fixture")
