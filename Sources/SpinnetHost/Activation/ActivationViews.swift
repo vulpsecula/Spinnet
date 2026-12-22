@@ -49,7 +49,7 @@ final class ActivationReminderWindowController: NSWindowController {
         activation.recordReminderShown()
         showWindow(nil)
         window?.makeKeyAndOrderFront(nil)
-        NSApp.activate(ignoringOtherApps: true)
+        HostScreenPresence.activateSpinnet()
         return true
     }
 

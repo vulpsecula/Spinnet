@@ -59,7 +59,7 @@ final class LifecycleTestWindow: NSObject {
     func show() {
         window.center()
         window.makeKeyAndOrderFront(nil)
-        NSApp.activate(ignoringOtherApps: true)
+        HostScreenPresence.activateSpinnet()
     }
 
     @objc private func run(_ sender: NSButton) {

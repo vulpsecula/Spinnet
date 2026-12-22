@@ -1,5 +1,6 @@
 import AppKit
 import XCTest
+import SpinnetWindowing
 @testable import SpinnetHost
 
 final class HostPresentationTests: XCTestCase {
@@ -116,7 +117,7 @@ final class HostPresentationTests: XCTestCase {
     @MainActor
     private func makeParentWindow() -> NSWindow {
         _ = NSApplication.shared
-        let window = NSWindow(contentViewController: makeContent())
+        let window = HostWindow(contentViewController: makeContent())
         window.isReleasedWhenClosed = false
         window.orderFrontRegardless()
         return window

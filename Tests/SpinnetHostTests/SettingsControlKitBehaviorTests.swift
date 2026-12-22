@@ -1,6 +1,7 @@
 import AppKit
 import QuartzCore
 import XCTest
+import SpinnetWindowing
 @testable import SpinnetHost
 
 @MainActor
@@ -296,7 +297,7 @@ final class SettingsControlKitBehaviorTests: XCTestCase {
 
     private func mount(_ view: NSView, size: NSSize? = nil) -> NSWindow {
         _ = NSApplication.shared
-        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 420, height: 260),
+        let window = HostWindow(contentRect: NSRect(x: 0, y: 0, width: 420, height: 260),
                               styleMask: [.titled], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         window.contentView?.addSubview(view)

@@ -2,6 +2,7 @@ import SpinnetTestSupport
 import AppKit
 import SpinnetCore
 import XCTest
+import SpinnetWindowing
 @testable import SpinnetHost
 
 /// Styles, images and progress on a page (#81) as the Host draws them: the
@@ -135,7 +136,7 @@ final class PluginPagePresentationTests: XCTestCase {
     /// the display's colour space, so colours are compared with a swatch
     /// captured the same way.
     private func capture(_ view: NSView, _ appearance: NSAppearance.Name) throws -> NSBitmapImageRep {
-        let window = NSWindow(contentRect: view.frame, styleMask: [.borderless],
+        let window = HostWindow(contentRect: view.frame, styleMask: [.borderless],
                               backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         window.appearance = NSAppearance(named: appearance)

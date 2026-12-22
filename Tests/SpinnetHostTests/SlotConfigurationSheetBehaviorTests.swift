@@ -2,6 +2,7 @@ import AppKit
 import Carbon
 import SpinnetCore
 import XCTest
+import SpinnetWindowing
 @testable import SpinnetHost
 
 @MainActor
@@ -11,7 +12,7 @@ final class SlotConfigurationSheetBehaviorTests: XCTestCase {
     /// and beside a field title it shares the title's top, as in the Slot
     /// sheet's Action Parameters.
     func testSheetCheckBoxHeightAndBaselineFollowThePixelGrid() throws {
-        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 600, height: 400), styleMask: [.borderless],
+        let window = HostWindow(contentRect: NSRect(x: 0, y: 0, width: 600, height: 400), styleMask: [.borderless],
                               backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         defer { window.close() }
@@ -262,7 +263,7 @@ final class SlotConfigurationSheetBehaviorTests: XCTestCase {
     func testUpdatingTheDraftKeepsTheFieldEditorAndMarkedText() throws {
         let fixture = try SlotSheetFixtures.keyedFieldsSheet()
         let controller = SlotConfigurationSheetViewController(editor: fixture.editor, slotIndex: 0, onSaved: { _ in })
-        let window = NSWindow(contentViewController: controller)
+        let window = HostWindow(contentViewController: controller)
         defer { window.close() }
         let content = try find(SlotConfigurationSheetContentView.self, in: controller.view)
         content.layoutSubtreeIfNeeded()

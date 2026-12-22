@@ -1,5 +1,6 @@
 import AppKit
 import XCTest
+import SpinnetWindowing
 @testable import SpinnetHost
 
 @MainActor
@@ -44,7 +45,7 @@ final class PluginWholePageTwinTests: XCTestCase {
     }
 
     private func mount(_ view: NSView, width: CGFloat, appearance: NSAppearance.Name) -> NSWindow {
-        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: width, height: 650),
+        let window = HostWindow(contentRect: NSRect(x: 0, y: 0, width: width, height: 650),
                               styleMask: [.borderless], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         window.appearance = NSAppearance(named: appearance)

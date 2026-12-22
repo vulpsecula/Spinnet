@@ -1,6 +1,7 @@
 import AppKit
 import SpinnetCore
 import XCTest
+import SpinnetWindowing
 @testable import SpinnetHost
 
 /// Pages of a Plugin, drawn by
@@ -27,7 +28,7 @@ final class PluginPageModelTests: XCTestCase {
         XCTAssertEqual(model.selectedItem, selected)
         if let directory = ProcessInfo.processInfo.environment["SPINNET_OUTPUT_PREVIEW_DIR"] {
             let view = PluginPageView(model: model, fill: PluginPanelFill())
-            let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: PluginViewPanelWindow.width, height: 500),
+            let window = HostWindow(contentRect: NSRect(x: 0, y: 0, width: PluginViewPanelWindow.width, height: 500),
                 styleMask: [.titled], backing: .buffered, defer: false)
             window.isReleasedWhenClosed = false
             defer { window.close() }

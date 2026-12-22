@@ -1,5 +1,6 @@
 import AppKit
 import XCTest
+import SpinnetWindowing
 @testable import SpinnetHost
 
 extension XCTestCase {
@@ -68,7 +69,7 @@ private enum AppearanceTestSupport {
     /// its content view, framed by hand, so neither the twin's constraints
     /// nor an earlier content view can resize the window or the twin.
     @MainActor static func window(appearance: NSAppearance) -> NSWindow {
-        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 2000, height: 1500), styleMask: [.borderless],
+        let window = HostWindow(contentRect: NSRect(x: 0, y: 0, width: 2000, height: 1500), styleMask: [.borderless],
                               backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         window.appearance = appearance

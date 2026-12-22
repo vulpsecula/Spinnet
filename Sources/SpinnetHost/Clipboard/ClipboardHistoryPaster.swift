@@ -1,4 +1,5 @@
 import AppKit
+import SpinnetWindowing
 import SpinnetCore
 
 /// Puts a retained copy back on the general pasteboard and pastes it into the
@@ -15,12 +16,12 @@ struct ClipboardHistoryPaster {
         guard write(items) else { completion(localized("The clipboard could not be updated")); return }
         guard let target, !target.isTerminated else { completion(localized("Copied to the clipboard")); return }
         guard isTrusted() else {
-            target.activate()
+            HostScreenPresence.activate(target)
             if NSApp.keyWindow != nil { NSApp.deactivate() }
             completion(localized("Copied to the clipboard. Allow Accessibility to paste automatically."))
             return
         }
-        target.activate()
+        HostScreenPresence.activate(target)
         // A non-activating pinned panel can hold the keyboard even while
         // the target is already frontmost. Give it up before sending Paste.
         if NSApp.keyWindow != nil { NSApp.deactivate() }

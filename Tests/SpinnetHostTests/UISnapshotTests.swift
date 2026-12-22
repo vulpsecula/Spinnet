@@ -2,6 +2,7 @@ import AppKit
 import SpinnetCore
 import SpinnetTestSupport
 import XCTest
+import SpinnetWindowing
 @testable import SpinnetHost
 
 /// Before/after images for the Host UI rebuild (#115). Runs only with
@@ -12,6 +13,7 @@ import XCTest
 final class UISnapshotTests: XCTestCase {
     private var directory: URL!
     private var originalAppearance: NSAppearance?
+    private var wasHeadless = HostScreenPresence.isHeadless
 
     override func setUp() async throws {
         guard let path = ProcessInfo.processInfo.environment["SPINNET_UI_SNAPSHOT_DIR"], !path.isEmpty else {
@@ -26,6 +28,8 @@ final class UISnapshotTests: XCTestCase {
         // Spinnet's own Reduce Motion: drawings that loop (the Open Menu
         // gestures) show their still moment, so two runs draw the same.
         UserDefaults.standard.set(true, forKey: HostStyle.reduceMotionDefaultsKey)
+        // Captured from the window server, a window must be drawn.
+        if Self.capturesOnScreen { HostScreenPresence.isHeadless = false }
         if Self.dumpsAccessibility {
             // SwiftUI builds its accessibility elements only once an
             // assistive app has asked for them; this is that request.
@@ -41,6 +45,7 @@ final class UISnapshotTests: XCTestCase {
         UserDefaults.standard.removeObject(forKey: HostTextScale.defaultsKey)
         UserDefaults.standard.removeObject(forKey: HostStyle.reduceMotionDefaultsKey)
         FlowingStageLayerView.isFrozen = false
+        HostScreenPresence.isHeadless = wasHeadless
         NSApp?.appearance = originalAppearance
     }
 
@@ -335,7 +340,7 @@ final class UISnapshotTests: XCTestCase {
         let panel = OpenMenuPanelView(trigger: trigger, privacy: privacy, openAccessibilitySettings: {},
                                       initiallyOpen: column, castsShadows: false)
         panel.frame = NSRect(origin: .zero, size: panel.intrinsicContentSize)
-        let window = NSWindow(contentRect: panel.frame, styleMask: [.borderless], backing: .buffered, defer: false)
+        let window = HostWindow(contentRect: panel.frame, styleMask: [.borderless], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         window.appearance = NSApp.appearance
         defer { window.close() }
@@ -397,7 +402,7 @@ final class UISnapshotTests: XCTestCase {
                 // itself is not captured.
                 let wallpaper = Self.wallpaper(size: view.bounds.size, dark: appearance == "dark")
                 wallpaper.addSubview(view)
-                let window = NSWindow(contentRect: view.bounds, styleMask: [.borderless], backing: .buffered, defer: false)
+                let window = HostWindow(contentRect: view.bounds, styleMask: [.borderless], backing: .buffered, defer: false)
                 window.isReleasedWhenClosed = false
                 window.contentView = wallpaper
                 try write(wallpaper, "menu-runtime-\(size.rawValue.lowercased())-\(appearance)")
@@ -488,7 +493,7 @@ final class UISnapshotTests: XCTestCase {
         try eachAppearance { appearance in
             let host = HostConfirmationOverlayView(confirmation: confirmation, requester: nil, respond: { _ in })
             host.frame = NSRect(x: 0, y: 0, width: 640, height: 520)
-            let window = NSWindow(contentRect: host.frame, styleMask: [.borderless], backing: .buffered, defer: false)
+            let window = HostWindow(contentRect: host.frame, styleMask: [.borderless], backing: .buffered, defer: false)
             window.isReleasedWhenClosed = false
             window.contentView = host
             defer { window.close() }
@@ -757,7 +762,7 @@ final class UISnapshotTests: XCTestCase {
             card.frame = NSRect(x: 40, y: toast.frame.maxY + 16, width: 480, height: card.fittingSize.height)
             board.addSubview(card)
             board.frame.size = NSSize(width: 560, height: card.frame.maxY + 40)
-            let window = NSWindow(contentRect: board.frame, styleMask: [.borderless], backing: .buffered, defer: false)
+            let window = HostWindow(contentRect: board.frame, styleMask: [.borderless], backing: .buffered, defer: false)
             window.isReleasedWhenClosed = false
             window.contentView = board
             defer { window.close() }
@@ -778,7 +783,7 @@ final class UISnapshotTests: XCTestCase {
             let screen = try XCTUnwrap(NSScreen.main)
             menu.open(at: CGPoint(x: screen.frame.midX, y: screen.frame.midY))
             let panel = try XCTUnwrap(NSApp.windows.first { $0.level == .popUpMenu && $0.isVisible })
-            let desk = NSWindow(contentRect: panel.frame, styleMask: [.borderless], backing: .buffered, defer: false)
+            let desk = HostWindow(contentRect: panel.frame, styleMask: [.borderless], backing: .buffered, defer: false)
             desk.isReleasedWhenClosed = false
             desk.level = .floating
             desk.contentView = SnapshotDeskView(frame: NSRect(origin: .zero, size: panel.frame.size), dark: appearance == "dark")
@@ -817,7 +822,7 @@ final class UISnapshotTests: XCTestCase {
             let screen = try XCTUnwrap(NSScreen.main)
             menu.open(at: CGPoint(x: screen.frame.midX, y: screen.frame.midY))
             let panel = try XCTUnwrap(NSApp.windows.first { $0.level == .popUpMenu && $0.isVisible })
-            let desk = NSWindow(contentRect: panel.frame, styleMask: [.borderless], backing: .buffered, defer: false)
+            let desk = HostWindow(contentRect: panel.frame, styleMask: [.borderless], backing: .buffered, defer: false)
             desk.isReleasedWhenClosed = false
             desk.level = .floating
             desk.contentView = SnapshotDeskView(frame: NSRect(origin: .zero, size: panel.frame.size), dark: appearance == "dark")
@@ -860,7 +865,7 @@ final class UISnapshotTests: XCTestCase {
             view.alternateActionMode = .alternateRing
             let wallpaper = Self.wallpaper(size: view.bounds.size, dark: appearance == "dark")
             wallpaper.addSubview(view)
-            let window = NSWindow(contentRect: view.bounds, styleMask: [.borderless], backing: .buffered, defer: false)
+            let window = HostWindow(contentRect: view.bounds, styleMask: [.borderless], backing: .buffered, defer: false)
             window.isReleasedWhenClosed = false
             window.contentView = wallpaper
             defer { window.close() }
@@ -935,7 +940,7 @@ final class UISnapshotTests: XCTestCase {
             view.showCurrentApp(app, icon: icon)
             let wallpaper = Self.wallpaper(size: view.bounds.size, dark: false)
             wallpaper.addSubview(view)
-            let window = NSWindow(contentRect: view.bounds, styleMask: [.borderless], backing: .buffered, defer: false)
+            let window = HostWindow(contentRect: view.bounds, styleMask: [.borderless], backing: .buffered, defer: false)
             window.isReleasedWhenClosed = false
             window.contentView = wallpaper
             defer { window.close() }

@@ -1,5 +1,6 @@
 import AppKit
 import XCTest
+import SpinnetWindowing
 @testable import SpinnetHost
 
 @MainActor
@@ -121,7 +122,7 @@ final class AboutSettingsPageBehaviorTests: XCTestCase {
 
 @MainActor
 private func mountAboutView(_ view: NSView, width: CGFloat, height: CGFloat) -> NSWindow {
-    let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: width, height: height), styleMask: [.titled],
+    let window = HostWindow(contentRect: NSRect(x: 0, y: 0, width: width, height: height), styleMask: [.titled],
                           backing: .buffered, defer: false)
     window.isReleasedWhenClosed = false
     let container = HostView()

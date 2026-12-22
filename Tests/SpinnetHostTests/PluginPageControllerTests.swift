@@ -2,6 +2,7 @@ import AppKit
 import SpinnetCore
 import SpinnetTestSupport
 import XCTest
+import SpinnetWindowing
 @testable import SpinnetHost
 
 @MainActor
@@ -145,7 +146,7 @@ final class PluginPageControllerTests: XCTestCase {
     private func descendants(_ view: NSView) -> [NSView] { [view] + view.subviews.flatMap(descendants) }
 
     private func window(containing view: NSView) -> NSWindow {
-        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 440, height: 540),
+        let window = HostWindow(contentRect: NSRect(x: 0, y: 0, width: 440, height: 540),
                               styleMask: [.borderless], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         window.contentView = view

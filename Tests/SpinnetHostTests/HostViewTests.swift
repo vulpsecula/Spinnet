@@ -1,6 +1,7 @@
 import AppKit
 import Combine
 import XCTest
+import SpinnetWindowing
 @testable import SpinnetHost
 
 final class HostViewTests: XCTestCase {
@@ -181,7 +182,7 @@ final class HostViewTests: XCTestCase {
     @MainActor
     private func makeWindow() -> NSWindow {
         _ = NSApplication.shared
-        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 400, height: 160),
+        let window = HostWindow(contentRect: NSRect(x: 0, y: 0, width: 400, height: 160),
                               styleMask: [.titled], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         return window

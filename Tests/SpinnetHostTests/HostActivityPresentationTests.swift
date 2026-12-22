@@ -4,6 +4,7 @@ import SpinnetPluginTestKit
 import SpinnetReviewedTools
 import XCTest
 import SpinnetTestSupport
+import SpinnetWindowing
 @testable import SpinnetHost
 
 final class HostActivityPresentationTests: XCTestCase {
@@ -300,8 +301,8 @@ final class HostActivityPresentationTests: XCTestCase {
         try XCTSkipIf(SlowTests.skipped, SlowTests.reason)
         _ = NSApplication.shared
         let oldPolicy = NSApplication.shared.activationPolicy()
-        _ = NSApplication.shared.setActivationPolicy(.accessory)
-        defer { _ = NSApplication.shared.setActivationPolicy(oldPolicy) }
+        _ = HostScreenPresence.setActivationPolicy(.accessory)
+        defer { _ = HostScreenPresence.setActivationPolicy(oldPolicy) }
         NSApplication.shared.finishLaunching()
         let recorded = RecordedKeepAwake()
         try recorded.effects.start(KeepAwakeRequest(mode: .duration(60)), owner: PageHarness.pluginID, pluginName: "Clock")

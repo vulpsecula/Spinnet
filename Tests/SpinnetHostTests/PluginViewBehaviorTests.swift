@@ -1,6 +1,7 @@
 import AppKit
 import SpinnetCore
 import XCTest
+import SpinnetWindowing
 @testable import SpinnetHost
 
 @MainActor
@@ -10,7 +11,7 @@ final class PluginViewBehaviorTests: XCTestCase {
     // Regression: the insertion target line's divider was one pixel thick,
     // half a point thinner than SwiftUI's Divider on a 2x screen.
     func testTargetLineIncludesOnePointDividerAtTheScreensScale() throws {
-        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 440, height: 100), styleMask: [.borderless],
+        let window = HostWindow(contentRect: NSRect(x: 0, y: 0, width: 440, height: 100), styleMask: [.borderless],
                               backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         defer { window.close() }
@@ -456,7 +457,7 @@ final class PluginViewBehaviorTests: XCTestCase {
     }
 
     private func window(containing view: NSView) -> NSWindow {
-        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: PluginViewPanelWindow.width, height: 500),
+        let window = HostWindow(contentRect: NSRect(x: 0, y: 0, width: PluginViewPanelWindow.width, height: 500),
                               styleMask: [.titled], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         window.contentView = view

@@ -1,5 +1,6 @@
 import AppKit
 import XCTest
+import SpinnetWindowing
 @testable import SpinnetHost
 
 /// A Plugin View's multiline field is one field of a form: Tab and
@@ -99,7 +100,7 @@ final class FocusMovingTextEditorTests: XCTestCase {
     }
 }
 
-private final class RecordingWindow: NSWindow {
+private final class RecordingWindow: HostWindow {
     var moves: [String] = []
     var cancels = 0
 

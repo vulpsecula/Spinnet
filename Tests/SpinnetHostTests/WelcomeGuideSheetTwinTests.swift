@@ -1,5 +1,6 @@
 import AppKit
 import XCTest
+import SpinnetWindowing
 @testable import SpinnetCore
 @testable import SpinnetHost
 
@@ -62,7 +63,7 @@ final class WelcomeGuideSheetTwinTests: XCTestCase {
             )
             installing.advance(to: .officialPlugins)
             let view = installing.appKitView()
-            let window = NSWindow(contentRect: NSRect(origin: .zero, size: view.fittingSize),
+            let window = HostWindow(contentRect: NSRect(origin: .zero, size: view.fittingSize),
                                   styleMask: [.borderless], backing: .buffered, defer: false)
             window.isReleasedWhenClosed = false
             defer { window.close() }

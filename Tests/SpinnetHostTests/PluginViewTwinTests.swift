@@ -1,6 +1,7 @@
 import AppKit
 import SpinnetCore
 import XCTest
+import SpinnetWindowing
 @testable import SpinnetHost
 
 @MainActor
@@ -270,7 +271,7 @@ final class PluginViewTwinTests: XCTestCase {
     }
 
     private func mount(_ view: NSView, width: CGFloat, appearance: NSAppearance) -> NSWindow {
-        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: width, height: 650),
+        let window = HostWindow(contentRect: NSRect(x: 0, y: 0, width: width, height: 650),
                               styleMask: [.borderless], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         window.appearance = appearance

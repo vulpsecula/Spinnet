@@ -211,7 +211,7 @@ struct HostAlertContent: Equatable {
         popover.contentViewController = make()
         hasShown = true
         self.popover = popover
-        popover.show(relativeTo: view.bounds, of: view, preferredEdge: preferredEdge)
+        HostScreenPresence.show(popover, relativeTo: view.bounds, of: view, preferredEdge: preferredEdge)
     }
 
     func popoverDidClose(_ notification: Notification) {

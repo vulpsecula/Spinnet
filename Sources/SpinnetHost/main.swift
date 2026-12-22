@@ -162,7 +162,7 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         // Before anything reads or writes saved data.
         if HostSingleInstance.deferToRunningInstance() { exit(0) }
-        NSApp.setActivationPolicy(.accessory)
+        HostScreenPresence.setActivationPolicy(.accessory)
         // Never shown, but it is how editing shortcuts reach text fields.
         NSApp.mainMenu = HostEditMenu.make()
         StoredDataMigration.removeRetiredDefaults(from: .standard)

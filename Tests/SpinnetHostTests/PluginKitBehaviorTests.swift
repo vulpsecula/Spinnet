@@ -1,6 +1,7 @@
 import AppKit
 import SpinnetCore
 import XCTest
+import SpinnetWindowing
 @testable import SpinnetHost
 
 @MainActor
@@ -166,7 +167,7 @@ final class PluginKitBehaviorTests: XCTestCase {
     }
 
     private func mountFlow(_ flow: HostFlowView, width: CGFloat) -> NSWindow {
-        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: width, height: 170),
+        let window = HostWindow(contentRect: NSRect(x: 0, y: 0, width: width, height: 170),
                               styleMask: [.borderless], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         let content = window.contentView!
@@ -190,7 +191,7 @@ final class PluginKitBehaviorTests: XCTestCase {
     }
 
     private func makeWindow() -> NSWindow {
-        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 420, height: 260),
+        let window = HostWindow(contentRect: NSRect(x: 0, y: 0, width: 420, height: 260),
                               styleMask: [.titled], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         return window

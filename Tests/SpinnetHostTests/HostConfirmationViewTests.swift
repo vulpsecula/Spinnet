@@ -1,6 +1,7 @@
 import AppKit
 import SpinnetCore
 import XCTest
+import SpinnetWindowing
 @testable import SpinnetHost
 
 @MainActor
@@ -318,7 +319,7 @@ final class HostConfirmationViewTests: XCTestCase {
     private func mount(_ view: NSView, size: NSSize, appearance: NSAppearance? = nil) -> NSWindow {
         let rect = NSRect(origin: .zero, size: size)
         view.frame = rect
-        let window = NSWindow(contentRect: rect, styleMask: [.borderless], backing: .buffered, defer: false)
+        let window = HostWindow(contentRect: rect, styleMask: [.borderless], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         window.appearance = appearance
         window.contentView = view

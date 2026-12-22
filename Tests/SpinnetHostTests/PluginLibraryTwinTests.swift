@@ -1,4 +1,5 @@
 import AppKit
+import SpinnetWindowing
 @testable import SpinnetCore
 import XCTest
 @testable import SpinnetHost
@@ -25,7 +26,7 @@ final class PluginLibraryTwinTests: XCTestCase {
             let search = PluginLibrarySearchRowView()
             search.update(tab: tab)
             search.options.menuItems = { [] }
-            let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 420, height: 60), styleMask: [.borderless],
+            let window = HostWindow(contentRect: NSRect(x: 0, y: 0, width: 420, height: 60), styleMask: [.borderless],
                                   backing: .buffered, defer: false)
             window.isReleasedWhenClosed = false
             defer { window.close() }
@@ -271,7 +272,7 @@ final class PluginLibraryTwinTests: XCTestCase {
         }
         let appearance = try XCTUnwrap(NSAppearance(named: .aqua))
         func window() -> NSWindow {
-            let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 2000, height: 1500), styleMask: [.borderless],
+            let window = HostWindow(contentRect: NSRect(x: 0, y: 0, width: 2000, height: 1500), styleMask: [.borderless],
                                   backing: .buffered, defer: false)
             window.isReleasedWhenClosed = false
             window.appearance = appearance

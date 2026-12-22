@@ -1,6 +1,7 @@
 import AppKit
 import Carbon
 import XCTest
+import SpinnetWindowing
 @testable import SpinnetHost
 
 @MainActor
@@ -209,7 +210,7 @@ extension OpenMenuPanelTwinTests {
     }
 
     private func mountTwin(_ view: NSView) -> NSWindow {
-        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1000, height: 900),
+        let window = HostWindow(contentRect: NSRect(x: 0, y: 0, width: 1000, height: 900),
                               styleMask: [.borderless], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         window.appearance = NSApp.appearance

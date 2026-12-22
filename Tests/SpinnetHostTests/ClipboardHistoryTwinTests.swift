@@ -1,5 +1,6 @@
 import AppKit
 import XCTest
+import SpinnetWindowing
 @testable import SpinnetCore
 @testable import SpinnetHost
 
@@ -188,7 +189,7 @@ final class ClipboardHistoryTestWindow {
     init(_ content: NSView, size: NSSize = NSSize(width: 560, height: 420), appearance: NSAppearance? = nil) {
         _ = NSApplication.shared
         self.content = content
-        window = NSWindow(contentRect: NSRect(origin: .zero, size: size), styleMask: .borderless, backing: .buffered, defer: false)
+        window = HostWindow(contentRect: NSRect(origin: .zero, size: size), styleMask: .borderless, backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         window.appearance = appearance
         if let appearance {

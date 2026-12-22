@@ -388,7 +388,7 @@ final class SettingsWindowController: NSWindowController {
         window?.makeKeyAndOrderFront(nil)
         settingsRoot.applyModelState()
         settingsRoot.focusNavigation()
-        NSApp.activate(ignoringOtherApps: true)
+        HostScreenPresence.activateSpinnet()
         presentUpdateSummary()
     }
 

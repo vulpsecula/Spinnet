@@ -1,6 +1,7 @@
 import AppKit
 import QuartzCore
 import XCTest
+import SpinnetWindowing
 @testable import SpinnetHost
 
 @MainActor
@@ -194,7 +195,7 @@ final class GeneralSettingsPageBehaviorTests: XCTestCase {
     }
 
     private func mount(_ view: NSView, size: NSSize = NSSize(width: 1036, height: 736)) -> NSWindow {
-        let window = NSWindow(contentRect: NSRect(origin: .zero, size: size), styleMask: [.borderless],
+        let window = HostWindow(contentRect: NSRect(origin: .zero, size: size), styleMask: [.borderless],
                               backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         view.frame = NSRect(origin: .zero, size: size)

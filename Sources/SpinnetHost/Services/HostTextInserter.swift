@@ -1,4 +1,5 @@
 import AppKit
+import SpinnetWindowing
 import ApplicationServices
 import SpinnetCore
 
@@ -270,14 +271,10 @@ extension HostTextInserter.Environment {
             frontmost: { NSWorkspace.shared.frontmostApplication?.processIdentifier },
             activate: { processIdentifier in
                 guard let app = NSRunningApplication(processIdentifier: processIdentifier) else { return }
-                if #available(macOS 14, *) {
-                    // Cooperative activation: Spinnet, active while its panel
-                    // is key, hands activation over explicitly.
-                    NSApp.yieldActivation(to: app)
-                    app.activate()
-                } else {
-                    app.activate(options: [])
-                }
+                // Cooperative activation: Spinnet, active while its panel
+                // is key, hands activation over explicitly.
+                if #available(macOS 14, *) { NSApp.yieldActivation(to: app) }
+                HostScreenPresence.activate(app)
                 // A Plugin View's panel can keep the keyboard while the App
                 // is already reported in front, and activating that App then
                 // changes nothing; Spinnet steps back itself so the App's own

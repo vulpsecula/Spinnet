@@ -1,4 +1,5 @@
 import AppKit
+import SpinnetWindowing
 import Combine
 import SpinnetCore
 
@@ -60,7 +61,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
 
     func install() {
         guard statusItem == nil else { return }
-        let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+        let statusItem = HostScreenPresence.makeStatusItem(withLength: NSStatusItem.squareLength)
         statusItem.autosaveName = "Spinnet Status Item" // Not localized: the saved position's name
         statusItem.button?.image = Self.makeStatusItemImage()
         statusItem.button?.setAccessibilityLabel(localized("Spinnet Status Item"))

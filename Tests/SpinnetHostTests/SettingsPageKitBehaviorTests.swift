@@ -1,5 +1,6 @@
 import AppKit
 import XCTest
+import SpinnetWindowing
 @testable import SpinnetHost
 
 @MainActor
@@ -92,7 +93,7 @@ final class SettingsPageKitBehaviorTests: XCTestCase {
     /// A card row is as tall as its content, as SwiftUI's padded HStack is,
     /// even when only its top is pinned in a taller container.
     func testCardRowHugsItsContentVertically() throws {
-        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 360, height: 300),
+        let window = HostWindow(contentRect: NSRect(x: 0, y: 0, width: 360, height: 300),
                               styleMask: [.borderless], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         defer { window.close() }
@@ -113,7 +114,7 @@ final class SettingsPageKitBehaviorTests: XCTestCase {
 
     private func makeStage() -> (window: NSWindow, stage: HostView) {
         let rect = NSRect(x: 0, y: 0, width: 600, height: 400)
-        let window = NSWindow(contentRect: rect, styleMask: [.borderless], backing: .buffered, defer: false)
+        let window = HostWindow(contentRect: rect, styleMask: [.borderless], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         window.appearance = NSAppearance(named: .aqua)
         let stage = PlacementTestCanvas()

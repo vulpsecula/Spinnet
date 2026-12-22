@@ -289,6 +289,14 @@ seconds: timing budgets, real processes and tools on this Mac, and scans of the
 whole repository. Each calls `XCTSkipIf(SlowTests.skipped, …)` from
 `Tests/Support/SlowTests.swift`; mark a new test that way only for one of those
 reasons. Report the full `swift test` run, never the fast one.
+
+A test run stays out of the way: under XCTest, Host windows are ordered in as
+usual but drawn fully transparent, and Spinnet never activates itself or
+another App, so the front App keeps focus. `HostScreenPresence` in
+`Sources/SpinnetWindowing` is the only place that activates, changes the
+activation policy or shows a window that is not a `HostWindow` or `HostPanel`;
+`ScreenPresenceGuardTests` fails on any other path. To watch a run's windows,
+set `SPINNET_TEST_WINDOWS_ON_SCREEN=1`.
 Passing package tests does not establish native permissions or actual App
 behaviour. Report native acceptance with the change being verified.
 

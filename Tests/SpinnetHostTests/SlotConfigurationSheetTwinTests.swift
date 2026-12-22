@@ -2,6 +2,7 @@ import AppKit
 import Carbon
 import SpinnetCore
 import XCTest
+import SpinnetWindowing
 @testable import SpinnetHost
 
 @MainActor
@@ -271,7 +272,7 @@ final class SlotConfigurationSheetTwinTests: XCTestCase {
     }
 
     private func makeWindow(appearance: NSAppearance) -> NSWindow {
-        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 2000, height: 1500), styleMask: [.borderless],
+        let window = HostWindow(contentRect: NSRect(x: 0, y: 0, width: 2000, height: 1500), styleMask: [.borderless],
                               backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         window.appearance = appearance

@@ -1,5 +1,6 @@
 import AppKit
 import XCTest
+import SpinnetWindowing
 @testable import SpinnetHost
 
 /// Real NSPanel visibility and workspace notifications at the native Host seam.
@@ -38,8 +39,8 @@ final class HostRunSourcesNativeTests: XCTestCase {
     func testPanelVisibilityFollowsOcclusionDisplayAndActiveSessionThenCloses() throws {
         _ = NSApplication.shared
         let oldPolicy = NSApplication.shared.activationPolicy()
-        _ = NSApplication.shared.setActivationPolicy(.accessory)
-        defer { _ = NSApplication.shared.setActivationPolicy(oldPolicy) }
+        _ = HostScreenPresence.setActivationPolicy(.accessory)
+        defer { _ = HostScreenPresence.setActivationPolicy(oldPolicy) }
         NSApplication.shared.finishLaunching()
         let harness = try PluginViewHarness()
         try harness.present(PluginViewHarness.form(title: "Source visibility probe"))

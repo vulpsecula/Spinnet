@@ -2,6 +2,7 @@ import AppKit
 import Carbon
 import SpinnetCore
 import XCTest
+import SpinnetWindowing
 @testable import SpinnetHost
 
 /// The radial Menu as the Menu Editor presents it: selecting a Slot without
@@ -137,7 +138,7 @@ final class EditorModeMenuTests: XCTestCase {
             alternateActions: []
         )
         let view = RadialMenuView(items: [item], mode: .editor)
-        let window = NSWindow(
+        let window = HostWindow(
             contentRect: view.bounds,
             styleMask: .borderless,
             backing: .buffered,
@@ -237,7 +238,7 @@ final class EditorModeMenuTests: XCTestCase {
         )
         view.applyAppearance(MenuAppearanceConfiguration(theme: "Dark"))
         view.selectEditorItem(at: 3)
-        let window = NSWindow(
+        let window = HostWindow(
             contentRect: view.bounds,
             styleMask: .borderless,
             backing: .buffered,
@@ -324,7 +325,7 @@ final class EditorModeMenuTests: XCTestCase {
         )
         let appearance = MenuAppearanceConfiguration(theme: "Dark", menuSize: "150", font: "SF Mono")
         view.updateEditorSlots(slots, appearance: appearance)
-        let window = NSWindow(contentRect: view.bounds, styleMask: .borderless, backing: .buffered, defer: false)
+        let window = HostWindow(contentRect: view.bounds, styleMask: .borderless, backing: .buffered, defer: false)
         window.contentView = view
         var committed = false
         view.onSlotDrop = { _, _ in committed = true; return true }
@@ -398,7 +399,7 @@ final class EditorModeMenuTests: XCTestCase {
                      EditorMenuSlot(id: UUID(), presentation: .empty)]
         let view = RadialMenuView(slots: slots.map(\.presentation), mode: .editor)
         view.updateEditorSlots(slots, appearance: MenuAppearanceConfiguration())
-        let window = NSWindow(contentRect: view.bounds, styleMask: .borderless, backing: .buffered, defer: false)
+        let window = HostWindow(contentRect: view.bounds, styleMask: .borderless, backing: .buffered, defer: false)
         window.contentView = view
         let pasteboard = NSPasteboard(name: .init(UUID().uuidString))
         defer { pasteboard.releaseGlobally() }
@@ -458,7 +459,7 @@ final class EditorModeMenuTests: XCTestCase {
         let slots = (0..<4).map { _ in EditorMenuSlot(id: UUID(), presentation: .empty) }
         let view = RadialMenuView(slots: slots.map(\.presentation), mode: .editor)
         view.updateEditorSlots(slots, appearance: MenuAppearanceConfiguration())
-        let window = NSWindow(contentRect: view.bounds, styleMask: .borderless, backing: .buffered, defer: false)
+        let window = HostWindow(contentRect: view.bounds, styleMask: .borderless, backing: .buffered, defer: false)
         window.contentView = view
         var removed: [Int] = []
         var phases: [RadialMenuView.SlotDragPhase?] = []
@@ -500,7 +501,7 @@ final class EditorModeMenuTests: XCTestCase {
         let slots = (0..<4).map { _ in EditorMenuSlot(id: UUID(), presentation: .empty) }
         let view = RadialMenuView(slots: slots.map(\.presentation), mode: .editor)
         view.updateEditorSlots(slots, appearance: MenuAppearanceConfiguration())
-        let window = NSWindow(contentRect: view.bounds, styleMask: .borderless, backing: .buffered, defer: false)
+        let window = HostWindow(contentRect: view.bounds, styleMask: .borderless, backing: .buffered, defer: false)
         window.contentView = view
         var removed: [Int] = []
         view.onEditorSlotRemove = { removed.append($0); return true }
@@ -528,7 +529,7 @@ final class EditorModeMenuTests: XCTestCase {
         let slots = [EditorMenuSlot(id: UUID(), presentation: .empty)]
         let view = RadialMenuView(slots: slots.map(\.presentation), mode: .editor)
         view.updateEditorSlots(slots, appearance: MenuAppearanceConfiguration())
-        let window = NSWindow(contentRect: view.bounds, styleMask: .borderless, backing: .buffered, defer: false)
+        let window = HostWindow(contentRect: view.bounds, styleMask: .borderless, backing: .buffered, defer: false)
         window.contentView = view
         var removed: [Int] = []
         view.onEditorSlotRemove = { removed.append($0); return true }
@@ -553,7 +554,7 @@ final class EditorModeMenuTests: XCTestCase {
                      EditorMenuSlot(id: UUID(), presentation: .empty)]
         let view = RadialMenuView(slots: slots.map(\.presentation), mode: .editor)
         view.updateEditorSlots(slots, appearance: MenuAppearanceConfiguration())
-        let window = NSWindow(contentRect: view.bounds, styleMask: .borderless, backing: .buffered, defer: false)
+        let window = HostWindow(contentRect: view.bounds, styleMask: .borderless, backing: .buffered, defer: false)
         window.contentView = view
         let pasteboard = NSPasteboard(name: .init(UUID().uuidString))
         defer { pasteboard.releaseGlobally() }
@@ -617,7 +618,7 @@ final class EditorModeMenuTests: XCTestCase {
         let configuration = model.editor.configuration
         let view = RadialMenuView(slots: original.map(\.presentation), mode: .editor)
         view.updateEditorSlots(original, appearance: MenuAppearanceConfiguration())
-        let window = NSWindow(contentRect: view.bounds, styleMask: .borderless, backing: .buffered, defer: false)
+        let window = HostWindow(contentRect: view.bounds, styleMask: .borderless, backing: .buffered, defer: false)
         window.contentView = view
         let board = NSPasteboard(name: .init(UUID().uuidString))
         defer { board.releaseGlobally() }
@@ -685,7 +686,7 @@ final class EditorModeMenuTests: XCTestCase {
             alternateActions: []
         )
         let view = RadialMenuView(items: [item], mode: .editor, allowsEditing: false)
-        let window = NSWindow(
+        let window = HostWindow(
             contentRect: view.bounds,
             styleMask: .borderless,
             backing: .buffered,
@@ -768,7 +769,7 @@ final class EditorModeMenuTests: XCTestCase {
             alternateActions: []
         )
         let view = RadialMenuView(items: [item], mode: .editor)
-        let window = NSWindow(
+        let window = HostWindow(
             contentRect: view.bounds,
             styleMask: .borderless,
             backing: .buffered,
@@ -813,7 +814,7 @@ final class EditorModeMenuTests: XCTestCase {
             alternateActions: []
         )
         let view = RadialMenuView(items: [item], mode: .editor)
-        let window = NSWindow(
+        let window = HostWindow(
             contentRect: view.bounds,
             styleMask: .borderless,
             backing: .buffered,
@@ -847,7 +848,7 @@ final class EditorModeMenuTests: XCTestCase {
         let slots = MenuPresentationFactory.makeSlots(configuration: editor.configuration,
                                                       plugins: editor.installedPlugins)
         let view = RadialMenuView(slots: slots, mode: .editor)
-        let window = NSWindow(
+        let window = HostWindow(
             contentRect: view.bounds,
             styleMask: .borderless,
             backing: .buffered,
@@ -898,7 +899,7 @@ final class EditorModeMenuTests: XCTestCase {
         let view = RadialMenuView(slots: slots, mode: .editor)
         view.updateEditorSlots(slots.map { EditorMenuSlot(id: UUID(), presentation: $0) },
                                appearance: MenuAppearanceConfiguration(), allowsArrangement: false)
-        let window = NSWindow(contentRect: view.bounds, styleMask: .borderless, backing: .buffered, defer: false)
+        let window = HostWindow(contentRect: view.bounds, styleMask: .borderless, backing: .buffered, defer: false)
         window.contentView = view
         let event = try XCTUnwrap(NSEvent.mouseEvent(
             with: .rightMouseDown, location: NSPoint(x: view.bounds.midX, y: view.bounds.midY + 90),
@@ -1100,7 +1101,7 @@ final class EditorModeMenuTests: XCTestCase {
         // Away from the pointer, wherever it is.
         let pointer = NSEvent.mouseLocation
         let origin = NSPoint(x: pointer.x > 900 ? pointer.x - 800 : pointer.x + 400, y: pointer.y)
-        let window = NSWindow(contentRect: NSRect(origin: origin, size: view.bounds.size), styleMask: .borderless,
+        let window = HostWindow(contentRect: NSRect(origin: origin, size: view.bounds.size), styleMask: .borderless,
                               backing: .buffered, defer: false)
         window.contentView = view
         RunLoop.main.run(until: Date().addingTimeInterval(0.1))

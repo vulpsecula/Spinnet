@@ -45,7 +45,7 @@ private final class TaskDetailWindow: NSWindowController, NSWindowDelegate {
 
     func present() {
         window?.makeKeyAndOrderFront(nil)
-        NSApp.activate(ignoringOtherApps: true)
+        HostScreenPresence.activateSpinnet()
     }
 
     func windowWillClose(_ notification: Notification) { onClose() }

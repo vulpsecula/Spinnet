@@ -1,4 +1,5 @@
 import AppKit
+import SpinnetWindowing
 import Darwin
 
 /// Only one Spinnet runs at a time. Two can start together: System Settings'
@@ -46,7 +47,7 @@ enum HostSingleInstance {
                                     from: own),
               let other = running.first(where: { $0.processIdentifier == target.processIdentifier }) else { return false }
         HostLog.lifecycle.notice("Spinnet \(other.processIdentifier, privacy: .public) is already running; this launch exits")
-        other.activate()
+        HostScreenPresence.activate(other)
         return true
     }
 }

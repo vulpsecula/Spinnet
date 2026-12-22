@@ -1,5 +1,6 @@
 import AppKit
 import XCTest
+import SpinnetWindowing
 @testable import SpinnetCore
 @testable import SpinnetHost
 
@@ -383,7 +384,7 @@ final class WelcomeGuideSheetBehaviorTests: XCTestCase {
     // whole-point height, half a point taller than SwiftUI lays them out on
     // a 2x screen.
     func testMenuStartTitleSymbolsUseTheMeasuredPixelSize() throws {
-        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 200, height: 100), styleMask: [.borderless],
+        let window = HostWindow(contentRect: NSRect(x: 0, y: 0, width: 200, height: 100), styleMask: [.borderless],
                               backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         defer { window.close() }
@@ -410,7 +411,7 @@ final class WelcomeGuideSheetBehaviorTests: XCTestCase {
     }
 
     private func mount(_ controller: NSViewController) -> NSWindow {
-        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 620, height: 600), styleMask: [.titled],
+        let window = HostWindow(contentRect: NSRect(x: 0, y: 0, width: 620, height: 600), styleMask: [.titled],
                               backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         window.contentViewController = controller

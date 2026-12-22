@@ -1,6 +1,7 @@
 import AppKit
 import SpinnetCore
 import XCTest
+import SpinnetWindowing
 @testable import SpinnetHost
 
 /// Appearance as it reaches the screen: title wrapping and font selection, the
@@ -180,7 +181,7 @@ final class MenuAppearanceRenderingTests: XCTestCase {
                     index: 0,
                     center: editorCenter
                 )
-                let editorWindow = NSWindow(
+                let editorWindow = HostWindow(
                     contentRect: editorView.bounds,
                     styleMask: .borderless,
                     backing: .buffered,

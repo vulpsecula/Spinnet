@@ -1,6 +1,7 @@
 import AppKit
 import Carbon
 import XCTest
+import SpinnetWindowing
 @testable import SpinnetHost
 
 /// The Open Menu panel's shortcut is one field that records from the
@@ -33,7 +34,7 @@ final class OpenMenuShortcutRecordingTests: XCTestCase {
         let host = OpenMenuPanelView(trigger: trigger, privacy: privacy, openAccessibilitySettings: {},
                                      initiallyOpen: .keyboard)
         host.frame = NSRect(origin: .zero, size: host.intrinsicContentSize)
-        let window = NSWindow(contentRect: host.frame, styleMask: [.titled], backing: .buffered, defer: false)
+        let window = HostWindow(contentRect: host.frame, styleMask: [.titled], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         window.contentView = host
         host.layoutSubtreeIfNeeded()

@@ -1,5 +1,6 @@
 import AppKit
 import XCTest
+import SpinnetWindowing
 @testable import SpinnetHost
 
 @MainActor
@@ -258,7 +259,7 @@ final class AppearanceSettingsPanelBehaviorTests: XCTestCase {
     }
 
     private func mount(_ panel: AppearanceSettingsPanelView) -> NSWindow {
-        let window = NSWindow(contentRect: panel.frame, styleMask: [.titled], backing: .buffered, defer: false)
+        let window = HostWindow(contentRect: panel.frame, styleMask: [.titled], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         window.contentMinSize = panel.bounds.size
         window.contentView?.addSubview(panel)

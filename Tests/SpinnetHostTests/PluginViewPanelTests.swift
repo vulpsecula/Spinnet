@@ -1,6 +1,7 @@
 import AppKit
 import SpinnetCore
 import XCTest
+import SpinnetWindowing
 @testable import SpinnetHost
 
 /// The Host's window for a Plugin View: near the pointer, on screen, taking
@@ -279,7 +280,7 @@ final class HostConfirmationFocusTests: XCTestCase {
     }
 
     func testCompletePagedDisclosureFitsVisibleScreenAndKeepsCancelFocusBehavior() throws {
-        let origin = NSPanel(contentRect: NSRect(x: 100, y: 100, width: 500, height: 400),
+        let origin = HostPanel(contentRect: NSRect(x: 100, y: 100, width: 500, height: 400),
                              styleMask: [.titled, .nonactivatingPanel], backing: .buffered, defer: false)
         origin.isReleasedWhenClosed = false
         origin.makeKeyAndOrderFront(nil)

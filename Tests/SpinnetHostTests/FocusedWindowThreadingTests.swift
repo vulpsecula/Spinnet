@@ -1,11 +1,12 @@
 import AppKit
 import XCTest
 import SpinnetCore
+import SpinnetWindowing
 @testable import SpinnetHost
 
 final class FocusedWindowThreadingTests: XCTestCase {
     func testWorkerWindowServicesRunLocalAppKitCallbacksOnMainAndPreserveRestore() throws {
-        let window = NSWindow(contentRect: NSRect(x: 80, y: 80, width: 400, height: 300),
+        let window = HostWindow(contentRect: NSRect(x: 80, y: 80, width: 400, height: 300),
             styleMask: [.titled, .resizable], backing: .buffered, defer: false)
         window.setFrame(NSRect(x: 80, y: 80, width: 400, height: 300), display: false)
         window.isReleasedWhenClosed = false

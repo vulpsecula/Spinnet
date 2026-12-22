@@ -1,6 +1,7 @@
 import AppKit
 import SpinnetCore
 import XCTest
+import SpinnetWindowing
 @testable import SpinnetHost
 
 @MainActor
@@ -200,7 +201,7 @@ final class SettingsEditorModeBehaviorTests: XCTestCase {
 
     private func mount(_ model: SettingsWindowModel) -> (NSWindow, SettingsEditorModeView) {
         let frame = NSRect(x: 0, y: 0, width: 1036, height: 736)
-        let window = NSWindow(contentRect: frame, styleMask: [.borderless], backing: .buffered, defer: false)
+        let window = HostWindow(contentRect: frame, styleMask: [.borderless], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         let page = SettingsEditorModeView(model: model)
         window.contentView?.addSubview(page)

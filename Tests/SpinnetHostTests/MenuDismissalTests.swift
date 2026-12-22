@@ -1,5 +1,6 @@
 import AppKit
 import XCTest
+import SpinnetWindowing
 @testable import SpinnetHost
 
 /// A press on the Menu that lands on no Menu Item closes it. Ordered out while
@@ -20,12 +21,12 @@ final class MenuDismissalTests: XCTestCase {
 
         XCTAssertFalse(menu.isOpen)
         XCTAssertFalse(panel.isVisible)
-        XCTAssertEqual(panel.alphaValue, 0, "nothing is left to see")
+        XCTAssertEqual(panel.requestedAlphaValue, 0, "nothing is left to see")
         XCTAssertTrue(panel.ignoresMouseEvents, "nothing is left to click")
 
         menu.open(at: point)
         XCTAssertTrue(panel.isVisible)
-        XCTAssertEqual(panel.alphaValue, 1)
+        XCTAssertEqual(panel.requestedAlphaValue, 1)
         XCTAssertFalse(panel.ignoresMouseEvents)
     }
 

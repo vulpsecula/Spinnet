@@ -1,4 +1,5 @@
 import AppKit
+import SpinnetWindowing
 
 /// Gives keyboard focus back to the window the user acted in once a system
 /// dialog shown for another process closes. macOS's administrator dialog
@@ -23,6 +24,6 @@ struct HostFocusReturn {
     func restore() {
         guard wasActive, let window, window.isVisible else { return }
         window.makeKeyAndOrderFront(nil)
-        NSApp?.activate(ignoringOtherApps: true)
+        HostScreenPresence.activateSpinnet()
     }
 }

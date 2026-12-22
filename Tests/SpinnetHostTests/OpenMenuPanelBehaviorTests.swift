@@ -1,6 +1,7 @@
 import AppKit
 import Carbon
 import XCTest
+import SpinnetWindowing
 @testable import SpinnetHost
 
 @MainActor
@@ -287,7 +288,7 @@ final class OpenMenuPanelBehaviorTests: XCTestCase {
     private func mount(_ view: NSView, size: NSSize) -> NSWindow {
         _ = NSApplication.shared
         let frame = NSRect(origin: .zero, size: size)
-        let window = NSWindow(contentRect: frame, styleMask: [.titled], backing: .buffered, defer: false)
+        let window = HostWindow(contentRect: frame, styleMask: [.titled], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         view.frame = frame
         window.contentView?.addSubview(view)

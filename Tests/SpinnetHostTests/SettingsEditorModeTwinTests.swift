@@ -1,6 +1,7 @@
 import AppKit
 import SpinnetCore
 import XCTest
+import SpinnetWindowing
 @testable import SpinnetHost
 
 @MainActor
@@ -122,7 +123,7 @@ final class SettingsEditorModeTwinTests: XCTestCase {
 
     private func mountDragTwin(_ view: NSView, appearance: NSAppearance) -> NSWindow {
         let frame = NSRect(origin: .zero, size: pageSize)
-        let window = NSWindow(contentRect: frame, styleMask: [.borderless], backing: .buffered, defer: false)
+        let window = HostWindow(contentRect: frame, styleMask: [.borderless], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         window.appearance = appearance
         let canvas = HostView()

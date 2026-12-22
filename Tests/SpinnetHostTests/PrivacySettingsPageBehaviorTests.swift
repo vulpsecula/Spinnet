@@ -1,6 +1,7 @@
 import AppKit
 import SpinnetCore
 import XCTest
+import SpinnetWindowing
 @testable import SpinnetHost
 
 @MainActor
@@ -270,7 +271,7 @@ final class PrivacySettingsPageBehaviorTests: XCTestCase {
 
     private func mount(_ content: NSView, size: NSSize = NSSize(width: 680, height: 1150), show: Bool = false) -> NSWindow {
         _ = NSApplication.shared
-        let window = NSWindow(contentRect: NSRect(origin: .zero, size: size), styleMask: [.titled],
+        let window = HostWindow(contentRect: NSRect(origin: .zero, size: size), styleMask: [.titled],
                               backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         window.contentView = content

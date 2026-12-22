@@ -1,5 +1,6 @@
 import AppKit
 import SpinnetCore
+import SpinnetWindowing
 @testable import SpinnetReviewedTools
 import XCTest
 @testable import SpinnetHost
@@ -54,7 +55,7 @@ final class PluginCommandOutputViewTests: XCTestCase {
 
     func testNarrowOutputWindowCanRevealTheEndOfAnUnwrappedProgressLine() throws {
         _ = NSApplication.shared
-        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 760, height: 150),
+        let window = HostWindow(contentRect: NSRect(x: 0, y: 0, width: 760, height: 150),
             styleMask: [.titled, .resizable], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         defer { window.close() }

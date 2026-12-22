@@ -1,6 +1,7 @@
 import AppKit
 import SpinnetCore
 import XCTest
+import SpinnetWindowing
 @testable import SpinnetHost
 
 @MainActor
@@ -194,7 +195,7 @@ final class TaskDetailTwinTests: XCTestCase {
 
     private func mount(_ view: NSView, appearance: NSAppearance? = nil) -> NSWindow {
         _ = NSApplication.shared
-        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 2000, height: 1500),
+        let window = HostWindow(contentRect: NSRect(x: 0, y: 0, width: 2000, height: 1500),
                               styleMask: [.borderless], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         window.appearance = appearance
