@@ -360,6 +360,10 @@ _Avoid_: GPL Plugin, bundled code, Host module
 A Host built with `SPINNET_OFFICIAL_BUILD` and signed with the Vulpsecula Software certificate, as the released DMG and Homebrew builds are. Only an Official Build has a Trial and takes an Activation Code; any other build is a source build and is never limited. Either way the recipient keeps every GPL right.
 _Avoid_: Paid version, release build, licensed build
 
+**Spinnet Update**:
+Replacing a released Official Build with a newer one from Spinnet's signed update feed, keeping saved data and System Permissions. A source build never receives one.
+_Avoid_: Host upgrade, release check, Plugin Update
+
 **Trial**:
 The 30 days from an Official Build's first launch on a Mac, with every feature. After it every feature keeps working, and the Host shows its state and a reminder at most once a day at launch.
 _Avoid_: Demo, evaluation period, free tier
@@ -380,6 +384,7 @@ The Chinese for each term, chosen once for the interface's 简体中文. Host-ow
 | Refused Plugin | 被拒插件 |
 | Plugin Removal | 移除插件 |
 | Plugin Update | 插件更新 |
+| Spinnet Update | Spinnet 更新 |
 | Update Source | 更新源 |
 | Plugin Installation Source | 插件安装来源 |
 | Plugin Data Clearing | 清理插件数据 |

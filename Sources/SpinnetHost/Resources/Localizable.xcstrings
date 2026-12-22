@@ -1,6 +1,126 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "Download and install Spinnet updates automatically": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自动下载并安装 Spinnet 更新"
+          }
+        }
+      }
+    },
+    "Receive beta updates": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "接收 beta 更新"
+          }
+        }
+      }
+    },
+    "Betas come out earlier and are less tested.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "beta 版本发布更早，但测试较少。"
+          }
+        }
+      }
+    },
+    "Check once a day for a newer Spinnet.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "每天检查一次 Spinnet 新版本。"
+          }
+        }
+      }
+    },
+    "Updates are installed when Spinnet quits.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更新会在 Spinnet 退出时安装。"
+          }
+        }
+      }
+    },
+    "This source build does not update itself.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此源代码构建版本不会自行更新。"
+          }
+        }
+      }
+    },
+    "Update…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更新…"
+          }
+        }
+      }
+    },
+    "Update Spinnet…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更新 Spinnet…"
+          }
+        }
+      }
+    },
+    "View Releases": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "查看所有版本"
+          }
+        }
+      }
+    },
+    "Open Spinnet's releases on GitHub.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在 GitHub 上打开 Spinnet 的版本列表。"
+          }
+        }
+      }
+    },
+    "Show what is new and install the update.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "查看新内容并安装更新。"
+          }
+        }
+      }
+    },
+    "Spinnet %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spinnet %@"
+          }
+        }
+      }
+    },
     "“%@” is no longer there. Choose a replacement.": {
       "localizations": {
         "zh-Hans": {
@@ -43,7 +163,6 @@
     "Trial": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "试用期"}}}},
     "1 day left": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "剩余 1 天"}}}},
     "%lld days left": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "剩余 %lld 天"}}}},
-    "Spinnet %@ is the latest release": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "Spinnet %@ 是最新版本"}}}},
     "Passwords": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "密码"}}}},
     "Keychain Access": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "钥匙串访问"}}}},
     "Optional · %@": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "可选 · %@"}}}},
@@ -2142,12 +2261,12 @@
         }
       }
     },
-    "Built with Swift and AppKit.": {
+    "Built with Swift, AppKit and Sparkle.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "使用 Swift 和 AppKit 构建。"
+            "value": "使用 Swift、AppKit 和 Sparkle 构建。"
           }
         }
       }
@@ -2388,16 +2507,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "正在检查连接…"
-          }
-        }
-      }
-    },
-    "Checking for Spinnet updates…": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "正在检查 Spinnet 更新…"
           }
         }
       }
@@ -4262,16 +4371,6 @@
         }
       }
     },
-    "GitHub's newest Spinnet release could not be read: %@": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "无法读取 GitHub 上最新的 Spinnet 发布版本：%@"
-          }
-        }
-      }
-    },
     "GitHub's release tags could not be read: %@": {
       "localizations": {
         "zh-Hans": {
@@ -4878,16 +4977,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "大"
-          }
-        }
-      }
-    },
-    "Last checked %@.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "上次检查：%@。"
           }
         }
       }
@@ -5652,16 +5741,6 @@
         }
       }
     },
-    "No Spinnet release is published yet.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Spinnet 尚未发布任何版本。"
-          }
-        }
-      }
-    },
     "No acceptable update. %@: %@": {
       "localizations": {
         "zh-Hans": {
@@ -5942,16 +6021,6 @@
         }
       }
     },
-    "Once a day, ask GitHub for a newer Spinnet release. Nothing downloads or installs.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "每天一次向 GitHub 询问是否有更新的 Spinnet 版本。不会下载或安装任何内容。"
-          }
-        }
-      }
-    },
     "Only %@'s Menu Item in this Slot is replaced. The default Menu stays unchanged.": {
       "localizations": {
         "zh-Hans": {
@@ -6218,16 +6287,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "打开此菜单项的配置。"
-          }
-        }
-      }
-    },
-    "Open the release page on GitHub. Nothing is downloaded.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "在 GitHub 上打开版本页面。不会下载任何内容。"
           }
         }
       }
@@ -9202,16 +9261,6 @@
         }
       }
     },
-    "The last check did not complete.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "上次检查未完成。"
-          }
-        }
-      }
-    },
     "The package cannot be read: %@": {
       "localizations": {
         "zh-Hans": {
@@ -9412,32 +9461,12 @@
         }
       }
     },
-    "This Spinnet's version, %@, is not a SemVer version, so it cannot be compared.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "此 Spinnet 的版本 %@ 不是 SemVer 版本，因此无法比较。"
-          }
-        }
-      }
-    },
     "This cannot be undone. Collection and Plugin grants do not change.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
             "value": "此操作无法撤销。收集设置和插件授权不会改变。"
-          }
-        }
-      }
-    },
-    "This development build does not check automatically. Use Check Now.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "此开发版本不会自动检查。请使用“立即检查”。"
           }
         }
       }
@@ -9992,16 +10021,6 @@
         }
       }
     },
-    "View Release": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "查看版本"
-          }
-        }
-      }
-    },
     "View the image (Space)": {
       "localizations": {
         "zh-Hans": {
@@ -10302,52 +10321,12 @@
         }
       }
     },
-    "it is a draft or a prerelease.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "它是草稿或预发布版本。"
-          }
-        }
-      }
-    },
     "it is not a list of tags.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
             "value": "回应不是标签列表。"
-          }
-        }
-      }
-    },
-    "it is not a release.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "回应不是发布版本。"
-          }
-        }
-      }
-    },
-    "it is too large.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "回应过大。"
-          }
-        }
-      }
-    },
-    "its tag %@ does not name a SemVer version.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "其标签 %@ 未指明 SemVer 版本。"
           }
         }
       }

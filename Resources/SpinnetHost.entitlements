@@ -4,5 +4,11 @@
 <dict>
   <key>com.apple.security.automation.apple-events</key>
   <true/>
+  <!-- The release certificate is self-signed and has no Team ID, so library
+       validation would refuse the embedded Sparkle.framework. The app's own
+       signature still seals the framework, and the hardened runtime still
+       ignores DYLD_ variables. -->
+  <key>com.apple.security.cs.disable-library-validation</key>
+  <true/>
 </dict>
 </plist>

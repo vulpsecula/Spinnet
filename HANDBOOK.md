@@ -170,17 +170,25 @@ Recent Plugin Updates shows the last 20 applied updates and failures and
 notes when a version introduced undecided access. Authors publish releases
 as described in [Update Source](PluginAPI/reference/update-source.md).
 
-### Spinnet releases
+### Spinnet updates
 
-General's "Check for Spinnet updates automatically" (on by default) asks
-GitHub once a day for this repository's newest release that is neither a
-draft nor a prerelease, and compares its tag's version by SemVer with the
-running one. Check Now asks at once. A newer release is shown on General and
-first in the Status Item, both opening its release page; nothing is
-downloaded or installed. It stays shown across launches until that version
-runs. A development build says so and checks only on Check Now. A failure or
-GitHub's rate limit is reported on General, not in an alert, and is not
-retried before the next check.
+A released Official Build updates itself through
+[Sparkle](https://sparkle-project.org). About's "Check for Spinnet updates
+automatically" (on by default) reads Spinnet's update feed once a day, and
+Check Now reads it at once. An update found by the daily check opens no
+window: it is shown on About and first in the Status Item, also after a
+relaunch, until it is installed or skipped. Opening it shows what is new and
+downloads, verifies and installs it, then reopens Spinnet. "Download and
+install Spinnet updates automatically" (off by default) downloads it in the
+background and installs it when Spinnet quits. "Receive beta updates" offers
+pre-releases too; until it is changed, it is on in a pre-release and off in a
+release. Turning it off stops offering betas but keeps the running one, until
+a newer release comes out.
+
+The feed and each download must carry a valid signature from Spinnet's update
+key, and the feed must name this app. A source build carries no feed and never
+updates itself, so it is never replaced by an Official Build, which has a
+Trial; its About page links to the releases on GitHub.
 
 ### Language
 
@@ -463,7 +471,11 @@ Software" certificate, not an Apple Developer ID, and are not notarized: on
 first open macOS cannot verify the developer, and the user allows Spinnet in
 System Settings › Privacy & Security. Every release is signed with that same
 certificate, so Accessibility consent survives updates; signing with another
-certificate makes macOS treat Spinnet as a new app. Keep the certificate and
+certificate makes macOS treat Spinnet as a new app. The certificate has no Team
+ID, so the login Keychain still ties each saved Plugin credential to the build
+that wrote it: after any new version, macOS asks for the login password the
+first time one is used. The same happens once for an Activation Code saved by
+1.0.0-beta.2 or earlier. Keep the certificate and
 its private key backed up outside the repository. Buy in About opens the website's pricing. Distributed binaries, including sold builds, retain the recipient's
 rights under the GPL.
 
@@ -488,7 +500,29 @@ HEAD: an Official Build in the release configuration, signed with the
 Vulpsecula Software certificate, as `Spinnet.app` in
 `dist/release/Spinnet-1.0.0-beta.1.dmg` with its SHA-256 beside it. The label
 is the Host version, optionally with a pre-release suffix, and the release
-tag is `v` followed by it.
+tag is `v` followed by it. `--notes FILE` adds the Markdown the update window
+shows.
+
+It also writes `dist/release/appcast.xml`, the signed update feed: the one
+published at `https://spinnet.vulpsecula.com/appcast.xml` with this release
+added. The first release starts it with `--new-feed`. Publish in this order:
+the tag and the DMG on GitHub Releases, then the feed on the website, since
+installed copies download what the feed names. Do not edit the feed by hand;
+any change breaks its signature. Updates are compared by `CFBundleVersion`,
+the number of commits in the release, so release from `main` only.
+
+Updates are signed with Sparkle's own EdDSA key, kept in the login Keychain
+of the Mac that packages releases:
+
+```sh
+.build/artifacts/sparkle/Sparkle/bin/generate_keys --account spinnet
+.build/artifacts/sparkle/Sparkle/bin/generate_keys --account spinnet -x ~/.spinnet/sparkle-signing.key
+```
+
+The first command prints the public key for `UPDATE_PUBLIC_KEY` in
+`script/build_and_run.sh`; the second exports a backup to keep outside the
+repository. Without a Developer ID the key cannot be replaced by an update: if
+it is lost, everyone has to download Spinnet again by hand.
 
 `SpinnetActivationSigner` makes the signing key and signs codes. The private
 key never enters the repository; keep it, and a backup, outside it:

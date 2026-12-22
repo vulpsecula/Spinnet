@@ -11,9 +11,9 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         didSet { taskWindows?.pluginIcon = pluginIcon }
     }
     private let taskWindows: TaskDetailWindows?
-    /// A newer Spinnet release is listed first and opens its release page.
-    private let releases: SpinnetReleaseChecksModel?
-    private var releaseObservation: AnyCancellable?
+    /// A newer Spinnet is listed first and opens its update.
+    private let updates: SpinnetUpdatesModel?
+    private var updateObservation: AnyCancellable?
     private let services = ReviewedServicesMenuController()
     private var observation: UUID?
     private weak var openMenu: NSMenu?
@@ -29,20 +29,20 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     private var showsStatusItem = true
 
     init(openSettings: @escaping () -> Void, quit: @escaping () -> Void, activities: HostActivities? = nil,
-         releases: SpinnetReleaseChecksModel? = nil,
+         updates: SpinnetUpdatesModel? = nil,
          scheduleTick: @escaping (@escaping () -> Void) -> (() -> Void) = HostActivityListModel.schedule) {
         self.scheduleTick = scheduleTick
         self.activities = activities
-        self.releases = releases
+        self.updates = updates
         let taskWindows = activities.map { TaskDetailWindows(activities: $0) }
         self.taskWindows = taskWindows
         actionTarget = StatusItemActionTarget(openSettings: openSettings, quit: quit,
                                               stop: { activities?.stop($0) },
                                               openTask: { taskWindows?.show($0) },
                                               clearEndedTasks: { activities?.clearEndedTasks() },
-                                              openRelease: { releases?.openAvailableRelease() })
+                                              openUpdate: { updates?.checkForUpdates() })
         super.init()
-        releaseObservation = releases?.$status.dropFirst().removeDuplicates().sink { [weak self] _ in
+        updateObservation = updates?.$available.dropFirst().removeDuplicates().sink { [weak self] _ in
             DispatchQueue.main.async {
                 guard let self else { return }
                 if let menu = self.openMenu { self.replaceItems(in: menu) } else { self.statusItem?.menu = self.makeMenu() }
@@ -114,16 +114,16 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         menu.delegate = self
         menu.setAccessibilityLabel(localized("Spinnet Status Item Menu"))
 
-        if let release = releases?.availableRelease {
-            let releaseItem = NSMenuItem(title: localized("Spinnet \(release.version) Is Available"),
-                                         action: #selector(StatusItemActionTarget.openRelease(_:)), keyEquivalent: "")
-            releaseItem.image = PhosphorIcon.arrowCircleUp.image(size: 17, color: HostStyle.accent)
-            releaseItem.attributedTitle = NSAttributedString(string: releaseItem.title, attributes: [
+        if let update = updates?.available {
+            let updateItem = NSMenuItem(title: localized("Spinnet \(update.version) Is Available"),
+                                         action: #selector(StatusItemActionTarget.openUpdate(_:)), keyEquivalent: "")
+            updateItem.image = PhosphorIcon.arrowCircleUp.image(size: 17, color: HostStyle.accent)
+            updateItem.attributedTitle = NSAttributedString(string: updateItem.title, attributes: [
                 .font: HostStyle.Settings.Font.bodyStrong.nsFont(scale: 1), .foregroundColor: HostStyle.accent
             ])
-            releaseItem.target = actionTarget
-            releaseItem.setAccessibilityHelp(localized("Open the release page on GitHub. Nothing is downloaded."))
-            menu.addItem(releaseItem)
+            updateItem.target = actionTarget
+            updateItem.setAccessibilityHelp(localized("Show what is new and install the update."))
+            menu.addItem(updateItem)
             menu.addItem(.separator())
         }
 
@@ -237,21 +237,21 @@ private final class StatusItemActionTarget: NSObject {
     private let stopAction: (String) -> Void
     private let openTaskAction: (String) -> Void
     private let clearEndedTasksAction: () -> Void
-    private let openReleaseAction: () -> Void
+    private let openUpdateAction: () -> Void
 
     init(openSettings: @escaping () -> Void, quit: @escaping () -> Void, stop: @escaping (String) -> Void,
          openTask: @escaping (String) -> Void, clearEndedTasks: @escaping () -> Void,
-         openRelease: @escaping () -> Void) {
+         openUpdate: @escaping () -> Void) {
         openSettingsAction = openSettings
         quitAction = quit
         stopAction = stop
         openTaskAction = openTask
         clearEndedTasksAction = clearEndedTasks
-        openReleaseAction = openRelease
+        openUpdateAction = openUpdate
     }
 
-    @objc func openRelease(_ sender: Any?) {
-        openReleaseAction()
+    @objc func openUpdate(_ sender: Any?) {
+        openUpdateAction()
     }
 
     @objc func openSettings(_ sender: Any?) {

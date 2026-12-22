@@ -91,7 +91,7 @@ final class SettingsWindowModel: ObservableObject {
     let pluginUpdates: PluginUpdatesModel
     /// General's checks for a newer Spinnet release, also shown in the
     /// Status Item.
-    let spinnetReleases: SpinnetReleaseChecksModel
+    let spinnetUpdates: SpinnetUpdatesModel
     /// The first-run Welcome Guide, also reopened from General.
     let welcomeGuide: WelcomeGuideModel
     /// The Welcome Guide's checklist of Official Plugins.
@@ -170,7 +170,7 @@ final class SettingsWindowModel: ObservableObject {
             return installed.manifests + installed.refusedPlugins.compactMap(\.manifest)
         }, defaults: defaults)
         pluginUpdates.startUpdate = { [weak menuEditor] in menuEditor?.installPluginUpdate($0) }
-        spinnetReleases = SpinnetReleaseChecksModel(defaults: defaults)
+        spinnetUpdates = SpinnetUpdatesModel(defaults: defaults)
         // A Refused Plugin is installed too.
         welcomeGuide = WelcomeGuideModel(defaults: defaults, hasInstalledPlugins: { [editor] in
             !editor.installedPlugins.isEmpty
@@ -445,7 +445,7 @@ final class SettingsWindowModel: ObservableObject {
                 names.append(note)
             }
             names.append(contentsOf: pluginUpdates.accessibleNames)
-            names.append(contentsOf: spinnetReleases.accessibleNames)
+            names.append(contentsOf: spinnetUpdates.accessibleNames)
             #if DEBUG
             if developerTools != nil { names.append(contentsOf: DeveloperSettingsSection.accessibleNames) }
             #endif

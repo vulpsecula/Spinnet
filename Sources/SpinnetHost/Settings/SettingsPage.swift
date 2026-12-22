@@ -47,12 +47,12 @@ struct ApplicationMetadata {
 
     static var current: ApplicationMetadata { ApplicationMetadata(
         name: "Spinnet",
-        version: "0.1",
-        build: localized("Development"),
+        version: SpinnetReleaseLabel.current(),
+        build: SpinnetReleaseLabel.build() ?? localized("Development"),
         description: localized("A mouse-first macOS action environment centered on a radial Menu."),
         sourceURL: URL(string: "https://github.com/vulpsecula/Spinnet")!,
         licence: "GPL-3.0-only", // Not localized: a licence identifier
-        acknowledgements: localized("Built with Swift and AppKit."),
+        acknowledgements: localized("Built with Swift, AppKit and Sparkle."),
         copyright: "© 2026 Vulpsecula Software" // Not localized: a name
     ) }
 }

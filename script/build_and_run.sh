@@ -88,6 +88,13 @@ if [[ ! "$APP_VERSION" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]
     echo "error: cannot read the Host release version from $VERSION_SOURCE" >&2
     exit 1
 fi
+# What the user sees as this build's version: package_release.sh passes the
+# release label, such as 1.0.0-beta.3, for the same Host version.
+RELEASE_LABEL="${SPINNET_RELEASE_LABEL:-$APP_VERSION}"
+if [[ ! "$RELEASE_LABEL" =~ ^${APP_VERSION//./\\.}(-[0-9A-Za-z]+(\.[0-9A-Za-z]+)*)?$ ]]; then
+    echo "error: release label $RELEASE_LABEL must be the Host version $APP_VERSION, optionally with a suffix such as -beta.1" >&2
+    exit 1
+fi
 DIST_DIR="${SPINNET_DIST_DIR:-$ROOT_DIR/dist}"
 APP_BUNDLE="$DIST_DIR/$APP_NAME.app"
 APP_CONTENTS="$APP_BUNDLE/Contents"
@@ -139,10 +146,49 @@ if [[ -z "$SIGNING_IDENTITY" && "$ALLOW_ADHOC_SIGNING" != "1" ]]; then
     exit 1
 fi
 
+# Only a released Official Build updates itself. A source build must never be
+# replaced by an Official Build, which has a Trial, so it carries no feed.
+# The public half of the key package_release.sh signs updates with; the
+# private half stays in the release Mac's Keychain (HANDBOOK.md, Source and binaries).
+UPDATE_FEED_URL="${SPINNET_UPDATE_FEED_URL:-https://spinnet.vulpsecula.com/appcast.xml}"
+UPDATE_PUBLIC_KEY="${SPINNET_UPDATE_PUBLIC_KEY:-KBnWfef8W5qYKwqSpnbnp+J0E0J0DT/5KVZ9mARXSNI=}"
+UPDATE_KEYS=""
+if [[ "$OFFICIAL_BUILD" == 1 && "$BUILD_CONFIGURATION" == release ]]; then
+    if [[ ! "$UPDATE_PUBLIC_KEY" =~ ^[A-Za-z0-9+/]{43}=$ ]]; then
+        echo "error: an Official release build needs the Sparkle public key in UPDATE_PUBLIC_KEY (script/build_and_run.sh)" >&2
+        exit 1
+    fi
+    UPDATE_KEYS="  <key>SUFeedURL</key>
+  <string>$UPDATE_FEED_URL</string>
+  <key>SUPublicEDKey</key>
+  <string>$UPDATE_PUBLIC_KEY</string>
+  <key>SUEnableAutomaticChecks</key>
+  <true/>
+  <key>SUVerifyUpdateBeforeExtraction</key>
+  <true/>
+  <key>SURequireSignedFeed</key>
+  <true/>
+  <key>SURequireFeedBundleIdentifier</key>
+  <true/>
+  <key>SUAllowsPackageUpdates</key>
+  <false/>"
+fi
+
 # The commit a DEBUG Host reports in Developer > Copy Diagnostics.
 SOURCE_REVISION="$(git -C "$ROOT_DIR" rev-parse --short HEAD 2>/dev/null || echo unknown)"
 if [[ "$SOURCE_REVISION" != unknown ]] && ! git -C "$ROOT_DIR" diff --quiet HEAD -- 2>/dev/null; then
     SOURCE_REVISION="$SOURCE_REVISION-dirty"
+fi
+
+# Sparkle compares builds by CFBundleVersion. The number of commits grows
+# with every release from main and is the same for anyone building the tag.
+BUILD_NUMBER="$(git -C "$ROOT_DIR" rev-list --count HEAD 2>/dev/null || true)"
+if [[ ! "$BUILD_NUMBER" =~ ^[1-9][0-9]*$ ]]; then
+    if [[ -n "$UPDATE_KEYS" ]]; then
+        echo "error: cannot count this checkout's commits for CFBundleVersion" >&2
+        exit 1
+    fi
+    BUILD_NUMBER=0
 fi
 
 if [[ "$MODE" != "--package" ]]; then
@@ -173,6 +219,19 @@ rm -rf "$APP_BUNDLE"
 mkdir -p "$APP_MACOS" "$APP_RESOURCES"
 cp "$BUILD_BINARY" "$APP_BINARY"
 chmod +x "$APP_BINARY"
+# Sparkle, without the XPC services only a sandboxed app uses. SwiftPM puts
+# the framework beside the executable; the app keeps it in Frameworks.
+SPARKLE="$APP_CONTENTS/Frameworks/Sparkle.framework"
+mkdir -p "$APP_CONTENTS/Frameworks"
+cp -R "$BUILD_DIR/Sparkle.framework" "$SPARKLE"
+rm -rf "$SPARKLE/XPCServices" "$SPARKLE/Versions/B/XPCServices"
+# Library validation is off for the Host (SpinnetHost.entitlements), so it may
+# look for the framework only in its own sealed bundle: drop the build
+# machine's search paths.
+while IFS= read -r search_path; do
+    xcrun install_name_tool -delete_rpath "$search_path" "$APP_BINARY"
+done < <(xcrun otool -l "$APP_BINARY" | awk '/LC_RPATH/ { found = 1 } found && $1 == "path" { sub(/^ *path /, ""); sub(/ \(offset [0-9]+\)$/, ""); if ($0 != "/usr/lib/swift") print; found = 0 }')
+xcrun install_name_tool -add_rpath "@executable_path/../Frameworks" "$APP_BINARY"
 mkdir -p "$APP_CONTENTS/Helpers"
 for specification in "${HELPER_SPECS[@]}"; do
     tool="${specification%%|*}"
@@ -221,6 +280,7 @@ for font in Phosphor Phosphor-Bold Phosphor-Fill; do
     cp "$HOST_RESOURCES/$font.ttf" "$APP_RESOURCES/$font.ttf"
 done
 cp "$HOST_RESOURCES/Phosphor-LICENSE.txt" "$APP_RESOURCES/Phosphor-LICENSE.txt"
+cp "$HOST_RESOURCES/Sparkle-LICENSE.txt" "$APP_RESOURCES/Sparkle-LICENSE.txt"
 # Compile the editable Icon Composer document for current macOS appearances
 # and the minimum supported macOS. actool emits Assets.car and AppIcon.icns.
 xcrun actool "$ROOT_DIR/Resources/AppIcon.icon" \
@@ -259,8 +319,13 @@ cat >"$INFO_PLIST" <<PLIST
   </array>
   <key>CFBundleShortVersionString</key>
   <string>$APP_VERSION</string>
+  <key>CFBundleVersion</key>
+  <string>$BUILD_NUMBER</string>
+  <key>SpinnetReleaseLabel</key>
+  <string>$RELEASE_LABEL</string>
   <key>SpinnetSourceRevision</key>
   <string>$SOURCE_REVISION</string>
+$UPDATE_KEYS
   <key>CFBundlePackageType</key>
   <string>APPL</string>
   <key>LSMinimumSystemVersion</key>
@@ -286,6 +351,10 @@ for specification in "${HELPER_SPECS[@]}"; do
     arguments=("${SIGNING_ARGUMENTS[@]}")
     if [[ -n "$identifier" ]]; then arguments+=(--identifier "$identifier"); fi
     codesign "${arguments[@]}" "$APP_CONTENTS/Helpers/$tool"
+done
+# Sparkle's own tools first, then the framework that seals them.
+for nested in Versions/B/Autoupdate Versions/B/Updater.app ""; do
+    codesign "${SIGNING_ARGUMENTS[@]}" "$SPARKLE${nested:+/$nested}"
 done
 codesign "${SIGNING_ARGUMENTS[@]}" --entitlements "$HOST_ENTITLEMENTS" "$APP_BUNDLE"
 if [[ "$ALLOW_ADHOC_SIGNING" == "1" && ( -z "$SIGNING_IDENTITY" || "$SIGNING_IDENTITY" == "-" ) ]]; then

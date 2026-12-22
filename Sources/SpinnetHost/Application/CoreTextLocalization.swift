@@ -108,13 +108,12 @@ extension ActionUnavailableReason {
     }
 }
 
-/// A failure the Host shows itself: a Plugin Update check's or a Spinnet
-/// release check's from the catalog, with a reset time written as the
-/// interface language writes times; any other as it describes itself.
+/// A failure the Host shows itself: a Plugin Update check's from the
+/// catalog, with a reset time written as the interface language writes
+/// times; any other as it describes itself.
 func localizedFailure(_ error: Error) -> String {
     switch error {
     case let failure as PluginUpdateError: return localized(failure.text(resetTime: localizedResetTime))
-    case let failure as SpinnetReleaseCheckError: return localized(failure.text(resetTime: localizedResetTime))
     case let failure as PluginRepositoryError: return localized(failure.text(resetTime: localizedResetTime))
     default: return error.localizedDescription
     }

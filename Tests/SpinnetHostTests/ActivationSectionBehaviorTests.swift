@@ -90,16 +90,14 @@ final class ActivationSectionBehaviorTests: XCTestCase {
 
 @MainActor
 final class AboutSettingsPageBehaviorTests: XCTestCase {
-    func testSourceAndReleaseControlsAndInPlaceModelUpdates() throws {
+    func testSourceAndUpdateControlsAndInPlaceModelUpdates() throws {
         let fixture = try AboutPageFixture()
-        let releases = fixture.releases
+        let updates = fixture.updates, updater = fixture.updater
+        updates.start(updater, runningBuild: "1")
         let activation = fixture.activation(isOfficial: false)
         let metadata = ApplicationMetadata.current
         var opened: [URL] = []
-        var checks = 0
-        releases.openReleasePage = { opened.append($0) }
-        releases.checkRelease = { checks += 1; return .newer(fixture.release) }
-        let page = AboutSettingsPageView(metadata: metadata, activation: activation, releases: releases) {
+        let page = AboutSettingsPageView(metadata: metadata, activation: activation, updates: updates) {
             opened.append($0)
             return true
         }
@@ -107,23 +105,25 @@ final class AboutSettingsPageBehaviorTests: XCTestCase {
         defer { window.close() }
         let source = try XCTUnwrap(page.aboutDescendants(of: NSButton.self).first { $0.title == "Source on GitHub" })
         let check = try XCTUnwrap(page.aboutDescendants(of: PanelPillButton.self).first { $0.title == "Check Now" })
-        let release = try XCTUnwrap(page.aboutDescendants(of: PanelPillButton.self).first { $0.title == "View Release" })
         let toggle = try XCTUnwrap(page.aboutDescendants(of: NSSwitch.self).first)
-        let summary = try XCTUnwrap(page.aboutDescendants(of: HostLabel.self).first { $0.text == releases.summary })
-        XCTAssertTrue(release.isHidden)
+        let summary = try XCTUnwrap(page.aboutDescendants(of: HostLabel.self).first { $0.text == updates.summary })
         source.performClick(nil)
         check.performClick(nil)
+        XCTAssertEqual(updater.checks, 1)
+        updater.onEvent(.found(fixture.update))
+        page.applyModelState()
         page.layoutSubtreeIfNeeded()
-        XCTAssertEqual(checks, 1)
-        XCTAssertFalse(release.isHidden)
-        XCTAssertEqual(summary.text, releases.summary)
-        release.performClick(nil)
-        XCTAssertEqual(opened, [metadata.sourceURL, fixture.release.page])
+        XCTAssertEqual(summary.text, updates.summary)
+        XCTAssertEqual(check.title, "Update…")
+        XCTAssertTrue(check.prominent)
+        check.performClick(nil)
+        XCTAssertEqual(updater.checks, 2)
+        XCTAssertEqual(opened, [metadata.sourceURL])
 
         toggle.state = .off
         XCTAssertTrue(toggle.sendAction(toggle.action, to: toggle.target))
-        XCTAssertFalse(releases.checksAutomatically)
-        releases.checksAutomatically = true
+        XCTAssertFalse(updates.checksAutomatically)
+        updates.checksAutomatically = true
         page.layoutSubtreeIfNeeded()
         XCTAssertEqual(toggle.state, .on)
         XCTAssertTrue(page.aboutDescendants(of: NSSwitch.self).contains { $0 === toggle })

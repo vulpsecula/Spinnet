@@ -3,7 +3,7 @@ import CoreImage
 
 /// About on the Settings stage.
 final class AboutSettingsPageView: HostView {
-    init(metadata: ApplicationMetadata, activation: ActivationModel, releases: SpinnetReleaseChecksModel,
+    init(metadata: ApplicationMetadata, activation: ActivationModel, updates: SpinnetUpdatesModel,
          openURL: @escaping (URL) -> Bool) {
         super.init()
         let column = GeneralSettingsStack(spacing: HostStyle.Settings.Space.s5)
@@ -11,11 +11,11 @@ final class AboutSettingsPageView: HostView {
         column.addRow(Self.section(localized("Activation"),
                                    card: ActivationSectionView(activation: activation, openURL: openURL)))
 
-        let updates = SettingsCardView()
+        let updatesCard = SettingsCardView()
         let updateRows = GeneralSettingsStack(horizontalInset: HostStyle.Settings.Space.s4)
-        updateRows.addRow(SpinnetReleaseChecksSectionView(releases: releases))
-        updates.contentView.pinGeneralContent(updateRows)
-        column.addRow(Self.section(localized("Spinnet updates"), card: updates))
+        updateRows.addRow(SpinnetUpdatesSectionView(updates: updates))
+        updatesCard.contentView.pinGeneralContent(updateRows)
+        column.addRow(Self.section(localized("Spinnet updates"), card: updatesCard))
 
         let credits = SettingsCardView()
         credits.contentView.pinGeneralContent(AboutCreditsView(metadata: metadata))

@@ -112,7 +112,7 @@ final class SettingsWindowControllerTests: XCTestCase {
         let names = controller.presentationSnapshot.accessibleNames
         for expectedName in [
             "Spinnet",
-            "Version 0.1 (Build Development)",
+            "Version 1.0.0 (Build Development)",
             "A mouse-first macOS action environment centered on a radial Menu.",
             "Source on GitHub",
             "Licence",

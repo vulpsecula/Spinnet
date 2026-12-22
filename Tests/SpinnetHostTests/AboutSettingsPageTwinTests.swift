@@ -12,51 +12,38 @@ final class AboutSettingsPageTwinTests: XCTestCase {
         for scale: CGFloat in [1, 1.5] {
             let fixture = try AboutPageFixture()
             let model = fixture.activation(isOfficial: false)
-            let releases = fixture.releases
-            releases.isDevelopmentBuild = true
             let appearance = try makeGeneralPageFixture().model.appearance
             appearance.textScale = Double(scale)
             try checkAppearance("about/page/\(scale)", scale: scale) {
-                let page = AboutSettingsPageView(metadata: .current, activation: model, releases: releases,
+                let page = AboutSettingsPageView(metadata: .current, activation: model, updates: fixture.updates,
                                                 openURL: { _ in true })
                 return AboutTwinStage(page, size: self.stageSize)
             }
         }
     }
 
-    func testReleaseChecks() throws {
+    func testSpinnetUpdates() throws {
         for scale: CGFloat in [1, 1.5] {
-            for state in ["checking", "up-to-date", "available", "failed", "never-checked", "development"] {
+            for state in ["never-checked", "up-to-date", "available", "checking", "source"] {
                 let fixture = try AboutPageFixture()
-                let releases = fixture.releases
+                if state != "source" { fixture.updates.start(fixture.updater, runningBuild: "1") }
                 switch state {
-                case "checking":
-                    releases.checkRelease = { .upToDate(latest: nil) }
-                    releases.runInBackground = { _, _ in }
-                    releases.checkNow()
                 case "up-to-date":
                     // The relative "Last checked" text reads the real clock;
                     // a check two days back keeps it the same in both renders.
-                    let checked = Date().addingTimeInterval(-2 * 86_400)
-                    releases.now = { checked }
-                    releases.checkRelease = { .upToDate(latest: "0.1") }
-                    releases.checkNow()
-                case "available":
-                    releases.checkRelease = { .newer(fixture.release) }
-                    releases.checkNow()
-                case "failed":
-                    releases.checkRelease = { throw SpinnetReleaseCheckError.offline }
-                    releases.checkNow()
-                case "development": releases.isDevelopmentBuild = true
+                    fixture.updater.lastCheck = Date().addingTimeInterval(-2 * 86_400)
+                    fixture.updater.onEvent(.upToDate)
+                case "available": fixture.updater.onEvent(.found(fixture.update))
+                case "checking": fixture.updater.canCheck = false
                 default: break
                 }
                 let stage = SettingsStageInfo(size: stageSize, soft: true)
-                try checkAppearance("about/releases/\(state)/\(scale)", scale: scale, margin: 36) {
+                try checkAppearance("about/updates/\(state)/\(scale)", scale: scale, margin: 36) {
                     let card = SettingsCardView()
                     let column = GeneralSettingsStack(horizontalInset: 20, verticalInset: 2)
-                    column.addRow(SpinnetReleaseChecksSectionView(releases: releases))
+                    column.addRow(SpinnetUpdatesSectionView(updates: fixture.updates))
                     card.contentView.pinGeneralContent(column)
-                    return AboutTwinColumn(card, stage: stage, masksSpinner: state == "checking")
+                    return AboutTwinColumn(card, stage: stage)
                 }
             }
         }
@@ -95,16 +82,14 @@ final class AboutPageFixture {
     let store = RecordedActivationStore()
     var now = Date(timeIntervalSince1970: 1_790_000_000)
     let purchaseURL = URL(string: "https://example.com/buy")!
-    let release = SpinnetRelease(version: "1.2.3", page: URL(string: "https://example.com/release")!)
-    let releases: SpinnetReleaseChecksModel
+    let update = SpinnetUpdate(version: "1.2.3", build: "2")
+    let updater = RecordedSpinnetUpdater()
+    let updates: SpinnetUpdatesModel
 
     init() throws {
         defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
-        releases = SpinnetReleaseChecksModel(defaults: defaults)
-        releases.runningVersion = "0.1"
-        releases.isDevelopmentBuild = false
-        releases.runInBackground = { _, work in work() }
-        releases.deliver = { $0() }
+        updates = SpinnetUpdatesModel(defaults: defaults)
+        updates.runningVersion = "0.1"
     }
 
     deinit { UserDefaults.standard.removePersistentDomain(forName: suite) }
@@ -139,11 +124,9 @@ private final class AboutTwinStage: HostView {
 
 private final class AboutTwinColumn: HostView {
     private let card: NSView
-    private let spinnerMask: SpinnerPixelMask?
 
-    init(_ card: NSView, stage: SettingsStageInfo, masksSpinner: Bool = false) {
+    init(_ card: NSView, stage: SettingsStageInfo) {
         self.card = card
-        spinnerMask = masksSpinner ? SpinnerPixelMask() : nil
         super.init()
         card.translatesAutoresizingMaskIntoConstraints = false
         addSubview(card)
@@ -156,28 +139,12 @@ private final class AboutTwinColumn: HostView {
             $0.settingsStage = stage
             $0.settingsStageSpace = self
         }
-        if let spinnerMask { addSubview(spinnerMask) }
     }
 
     required init?(coder: NSCoder) { fatalError("Not supported") }
 
-    override func layout() {
-        super.layout()
-        spinnerMask?.frame = NSRect(x: 21, y: pixelRounded(card.frame.height - 36), width: 16, height: 16)
-    }
-
     override var fittingSize: NSSize {
         layoutSubtreeIfNeeded()
         return card.fittingSize
-    }
-}
-
-/// Standalone SwiftUI hosting exposes backing controls alongside its own
-/// Toggle and ProgressView accessibility elements. Compare the views' own
-/// elements, which carry the switch name and the indeterminate state.
-private final class SpinnerPixelMask: HostView {
-    override func draw(_ dirtyRect: NSRect) {
-        HostStyle.rgb(0x808080).setFill()
-        bounds.fill()
     }
 }

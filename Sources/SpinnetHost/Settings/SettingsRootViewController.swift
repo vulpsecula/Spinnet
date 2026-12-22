@@ -196,7 +196,7 @@ final class SettingsRootViewController: HostViewController {
         case .general: GeneralSettingsPageView(model: model)
         case .menu, .appearance: SettingsEditorModeView(model: model)
         case .privacyAndPermissions: PrivacySettingsPageView(model: model, openURL: openURL)
-        case .about: AboutSettingsPageView(metadata: model.metadata, activation: model.activation, releases: model.spinnetReleases,
+        case .about: AboutSettingsPageView(metadata: model.metadata, activation: model.activation, updates: model.spinnetUpdates,
                                                     openURL: openURL)
         }
     }

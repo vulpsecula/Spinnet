@@ -180,13 +180,10 @@ final class UISnapshotTests: XCTestCase {
         controller.model.appearance.menuItemNames = MenuAppearanceConfiguration.MenuItemNames.iconAndName.rawValue
         controller.model.showsStatusItem = true
         controller.model.endedTaskRetention = .oneDay
-        let releases = controller.model.spinnetReleases
-        releases.isDevelopmentBuild = false
-        releases.runningVersion = "0.1"
-        releases.runInBackground = { _, work in work() }
-        releases.deliver = { $0() }
-        releases.checkRelease = { .upToDate(latest: "0.1") }
-        releases.checkNow()
+        let spinnetUpdates = controller.model.spinnetUpdates, updater = RecordedSpinnetUpdater()
+        spinnetUpdates.runningVersion = "1.0.0"
+        spinnetUpdates.start(updater, runningBuild: "1")
+        updater.onEvent(.upToDate)
         // The Menu follows its own theme, not the window's: match the window.
         // Start from System so the board always shows an undoable theme change.
         controller.model.appearance.theme = MenuAppearanceConfiguration.Theme.system.rawValue

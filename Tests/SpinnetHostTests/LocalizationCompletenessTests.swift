@@ -214,7 +214,7 @@ final class LocalizationCompletenessTests: XCTestCase {
         XCTAssertEqual(LocalizedSurfaces.hostTextKeys(in: source), ["Quit %@?", "Source: %@."])
     }
 
-    /// Every failure of a Plugin Update check or a Spinnet release check, and
+    /// Every failure of a Plugin Update check, and
     /// every refusal reason the Plugin updater gives itself, is shown from
     /// the catalog rather than as SpinnetCore's English, and reads in English
     /// as SpinnetCore describes it.
@@ -227,17 +227,10 @@ final class LocalizationCompletenessTests: XCTestCase {
             .changedSinceCheck(HostText("The downloaded package changed.")),
             .changedSinceCheck(HostText("%@ changed during the check.", .verbatim("Clock")))
         ]
-        let releaseFailures: [SpinnetReleaseCheckError] = [
-            .offline, .timedOut, .rateLimited(resetsAt: nil), .unexpectedStatus(500),
-            .unreadableAnswer(HostText("it is not a release.")), .unreadableAnswer(HostText("it is too large.")),
-            .unreadableAnswer(HostText("it is a draft or a prerelease.")),
-            .unreadableAnswer(HostText("its tag %@ does not name a SemVer version.", .verbatim("nightly"))),
-            .runningVersionNotSemVer("dev-build")
-        ]
         let repositoryFailures: [PluginRepositoryError] = [
             .rateLimited(resetsAt: nil), .unreadableAnswer(HostText("it is not a list of releases."))
         ]
-        let failures: [Error] = pluginFailures + releaseFailures + repositoryFailures
+        let failures: [Error] = pluginFailures + repositoryFailures
         let names = ["com.example.clock", "Clock", "vulpsecula/SpinnetPlugins", "nightly", "dev-build", "SemVer"]
         for failure in failures {
             XCTAssertEqual(localizedFailure(failure), failure.localizedDescription)
@@ -268,7 +261,6 @@ final class LocalizationCompletenessTests: XCTestCase {
                 let time = reset.formatted(Date.FormatStyle(date: .omitted, time: .shortened)
                     .locale(Locale(identifier: language.rawValue)))
                 for failure in [PluginUpdateError.rateLimited(resetsAt: reset) as Error,
-                                SpinnetReleaseCheckError.rateLimited(resetsAt: reset),
                                 PluginRepositoryError.rateLimited(resetsAt: reset)] {
                     let shown = localizedFailure(failure)
                     XCTAssertTrue(shown.contains(time), "\(language): \(shown) does not say \(time)")
@@ -452,7 +444,7 @@ enum LocalizedSurfaces {
     /// Names that stay as they are in every language, and the Plugin-supplied
     /// text of the Settings test fixtures.
     static let untranslatedNames: [String] = [
-        "Spinnet", "GitHub", "macOS", "Mac", "App", "GPL-3.0-only", "Swift", "AppKit", "vulpsecula", "Vulpsecula Software",
+        "Spinnet", "GitHub", "macOS", "Mac", "App", "GPL-3.0-only", "Swift", "AppKit", "Sparkle", "vulpsecula", "Vulpsecula Software",
         "English", "Fixture", "Open URL", "Transform Text", "https://example.com",
         "Command", "Option", "Shift", "Control", "Return", "Esc", "Home", "End", "Page Up", "Page Down", "Help"
     ]

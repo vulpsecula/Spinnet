@@ -2,6 +2,7 @@
 import json
 import re
 import os
+import plistlib
 from pathlib import Path
 import shlex
 import shutil
@@ -51,11 +52,24 @@ if name == "swift":
         strings.mkdir(parents=True, exist_ok=True)
         (strings / "Localizable.strings").write_text("fixture")
         (strings.parent / "StatusItemTemplate.pdf").write_text("fixture template")
+        for name in ["HubSpinnetSubject.png", "StageVideo.mp4", "StagePoster.jpg", "Phosphor.ttf",
+                     "Phosphor-Bold.ttf", "Phosphor-Fill.ttf", "Phosphor-LICENSE.txt",
+                     "Sparkle-LICENSE.txt"]:
+            (strings.parent / name).write_text("fixture")
+        for part in ["Autoupdate", "Updater.app/Contents", "XPCServices/Installer.xpc"]:
+            (build / "Sparkle.framework/Versions/B" / part).mkdir(parents=True, exist_ok=True)
 elif name == "xcrun" and args[0] == "actool":
     resources = Path(args[args.index("--compile") + 1])
     (resources / "AppIcon.icns").write_text("fixture icon")
     (resources / "Assets.car").write_text("fixture compiled icon")
     Path(args[args.index("--output-partial-info-plist") + 1]).write_text("fixture icon metadata")
+elif name == "xcrun" and "--show-sdk-version" in args:
+    print("27.0")
+elif name == "xcrun" and args[0] == "vtool":
+    print("      sdk 27.0")
+elif name == "xcrun" and args[0] == "otool":
+    for path in ["/usr/lib/swift", "@loader_path", "/build machine/Products"]:
+        print("          cmd LC_RPATH\n      cmdsize 32\n         path " + path + " (offset 12)")
 elif name == "security":
     print('1) FIXTURE_ID "Apple Development: Fixture"')
     if os.environ.get("LAUNCHER_TEST_RELEASE_IDENTITY"):
@@ -63,6 +77,8 @@ elif name == "security":
 elif name == "git":
     if "rev-parse" in args:
         print("fixture")
+    elif "rev-list" in args:
+        print(os.environ.get("LAUNCHER_TEST_COMMITS", "1234"))
 elif name == "ditto":
     shutil.copytree(args[0], args[1], dirs_exist_ok=True)
 elif name == "SpinnetHost" and "--report-installed-plugins" in args:
@@ -184,13 +200,13 @@ class LauncherTests(unittest.TestCase):
                               (contents / "Info.plist").read_text())
                 self.assertIn("<key>CFBundleIconName</key>\n  <string>AppIcon</string>",
                               (contents / "Info.plist").read_text())
-                icon_compile = next(call["args"] for call in commands if call["tool"] == "xcrun")
+                icon_compile = next(call["args"] for call in commands if call["tool"] == "xcrun" and call["args"][0] == "actool")
                 self.assertEqual(icon_compile[0], "actool")
                 self.assertEqual(icon_compile[icon_compile.index("--minimum-deployment-target") + 1], "13.0")
                 self.assertIn(["--verify-localizations"],
                               [call["args"] for call in commands if call["tool"] == "SpinnetHost"])
                 signed = [call["args"] for call in commands if call["tool"] == "codesign" and "--sign" in call["args"]]
-                self.assertEqual(len(signed), len(HELPERS) + 1)
+                self.assertEqual(len(signed), len(HELPERS) + 4)
                 for name, suffix in HELPERS.items():
                     args = next(args for args in signed if args[-1] == str(contents / "Helpers" / name))
                     self.assertEqual(args[args.index("--sign") + 1], identity)
@@ -199,6 +215,17 @@ class LauncherTests(unittest.TestCase):
                         self.assertEqual(args[args.index("--identifier") + 1], "com.vulpsecula.SpinnetHost.dev." + suffix)
                     else:
                         self.assertNotIn("--identifier", args)
+                rpaths = [call["args"][1:3] for call in commands
+                          if call["tool"] == "xcrun" and call["args"][0] == "install_name_tool"]
+                self.assertEqual(rpaths, [["-delete_rpath", "@loader_path"], ["-delete_rpath", "/build machine/Products"],
+                                          ["-add_rpath", "@executable_path/../Frameworks"]],
+                                 "Without library validation the Host loads frameworks only from its own bundle")
+                sparkle = str(contents / "Frameworks/Sparkle.framework")
+                self.assertEqual([args[-1] for args in signed[-4:]],
+                                 [sparkle + "/Versions/B/Autoupdate", sparkle + "/Versions/B/Updater.app", sparkle,
+                                  str(contents.parent)], "Nested code is signed before what seals it")
+                self.assertFalse((contents / "Frameworks/Sparkle.framework/Versions/B/XPCServices").exists())
+                self.assertIn("<key>CFBundleVersion</key>\n  <string>1234</string>", (contents / "Info.plist").read_text())
                 host_sign = next(args for args in signed if args[-1] == str(contents.parent))
                 self.assertEqual(host_sign[host_sign.index("--entitlements") + 1], str(self.root / "Resources/SpinnetHost.entitlements"))
                 self.assertNotIn("pkill", [call["tool"] for call in commands])
@@ -251,6 +278,38 @@ class LauncherTests(unittest.TestCase):
                 for build in builds:
                     self.assertEqual(build[1:5] == official, is_official, build)
                     self.assertEqual("-DSPINNET_OFFICIAL_BUILD" in build, is_official, build)
+
+    def test_only_a_released_official_build_carries_an_update_feed(self):
+        key = "A" * 43 + "="
+        for official, configuration, updates in [("0", "debug", False), ("1", "debug", False),
+                                                 ("0", "release", False), ("1", "release", True)]:
+            with self.subTest(official=official, configuration=configuration):
+                result, _ = self.launch("--package", SPINNET_CODESIGN_IDENTITY="FIXTURE_ID",
+                                        SPINNET_OFFICIAL_BUILD=official, SPINNET_BUILD_CONFIGURATION=configuration,
+                                        SPINNET_UPDATE_PUBLIC_KEY=key, SPINNET_RELEASE_LABEL="1.0.0-beta.9")
+                self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
+                info = plistlib.loads((self.root / "dist/SpinnetHost.app/Contents/Info.plist").read_bytes())
+                self.assertEqual(info["SpinnetReleaseLabel"], "1.0.0-beta.9")
+                self.assertEqual(info["CFBundleShortVersionString"], "1.0.0", "Plugins compare the Host version")
+                self.assertEqual("SUFeedURL" in info, updates)
+                if updates:
+                    self.assertEqual(info["SUPublicEDKey"], key)
+                    for required in ["SUVerifyUpdateBeforeExtraction", "SURequireSignedFeed", "SURequireFeedBundleIdentifier"]:
+                        self.assertIs(info[required], True)
+                    self.assertIs(info["SUAllowsPackageUpdates"], False)
+
+    def test_a_released_official_build_needs_a_key_a_build_number_and_a_matching_label(self):
+        good = dict(SPINNET_CODESIGN_IDENTITY="FIXTURE_ID", SPINNET_OFFICIAL_BUILD="1",
+                    SPINNET_BUILD_CONFIGURATION="release", SPINNET_UPDATE_PUBLIC_KEY="A" * 43 + "=")
+        for change, message in [({"SPINNET_UPDATE_PUBLIC_KEY": "short"}, "Sparkle public key"),
+                                ({"LAUNCHER_TEST_COMMITS": ""}, "CFBundleVersion"),
+                                ({"SPINNET_RELEASE_LABEL": "2.0.0"}, "release label")]:
+            with self.subTest(change=change):
+                result, commands = self.launch("--package", **{**good, **change})
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn(message, result.stderr)
+                self.assertNotIn("swift", [call["tool"] for call in commands])
+                self.assertEqual(self.sentinel.read_text(), "existing app")
 
     def test_the_release_configuration_reaches_every_build_and_dist_can_move(self):
         dist = self.root / "release dist"

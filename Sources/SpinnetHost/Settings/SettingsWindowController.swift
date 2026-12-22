@@ -153,8 +153,8 @@ final class SettingsWindowController: NSWindowController {
             presentUpdateSummary()
         }
     }
-    /// General's Spinnet release checks, also shown in the Status Item.
-    var spinnetReleases: SpinnetReleaseChecksModel { model.spinnetReleases }
+    /// About's Spinnet updates, also shown in the Status Item.
+    var spinnetUpdates: SpinnetUpdatesModel { model.spinnetUpdates }
     var removePlugin: ((PluginID) throws -> Void)? {
         get { model.menuEditor.removePlugin }
         set { model.menuEditor.removePlugin = newValue }

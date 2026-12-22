@@ -25,6 +25,11 @@ let package = Package(
         .executable(name: "SpinnetPathRemoval", targets: ["SpinnetPathRemoval"]),
         .executable(name: "SpinnetLaunchServiceInventory", targets: ["SpinnetLaunchServiceInventory"])
     ],
+    dependencies: [
+        // Updates Official Builds. Only the Host links it; the launcher embeds
+        // and signs the framework.
+        .package(url: "https://github.com/sparkle-project/Sparkle", exact: "2.11.0")
+    ],
     targets: [
         .target(name: "SpinnetPathCancellation", publicHeadersPath: "include"),
         .executableTarget(name: "SpinnetArchiveBootstrap"),
@@ -49,7 +54,8 @@ let package = Package(
         .executableTarget(name: "SpinnetPathRemoval", dependencies: ["SpinnetReviewedTools", "SpinnetCore", "SpinnetPathCancellation"]),
         .executableTarget(
             name: "SpinnetHost",
-            dependencies: ["SpinnetCore", "SpinnetReviewedTools", "SpinnetWindowing"],
+            dependencies: ["SpinnetCore", "SpinnetReviewedTools", "SpinnetWindowing",
+                           .product(name: "Sparkle", package: "Sparkle")],
             // Host-owned interface text (Localizable.xcstrings).
             resources: [.process("Resources")],
             linkerSettings: [

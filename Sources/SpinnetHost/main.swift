@@ -489,11 +489,8 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
             }
             // A single timer for the next due check; nothing is asked at launch.
             settings.startAutomaticPluginUpdateChecks()
-            // Spinnet release checks ask GitHub for the newest release and
-            // only link to it; a development build checks only when asked.
-            let releaseChecker = SpinnetReleaseChecker(transport: URLSessionHTTPSTransport())
-            settings.spinnetReleases.checkRelease = { try releaseChecker.check() }
-            settings.spinnetReleases.startAutomaticChecks()
+            // Only a released Official Build updates itself.
+            settings.spinnetUpdates.start(SparkleUpdater())
             settings.removePluginKeepingData = { [unowned self] pluginID, keep in
                 defer {
                     pluginUpdater.discardOffers(for: pluginID)
@@ -706,7 +703,7 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
     private func installStatusItem() {
         let controller = StatusItemController(
             openSettings: { [weak self] in self?.settings.present() },
-            quit: { HostQuit.shared.quit() }, activities: activities, releases: settings.spinnetReleases
+            quit: { HostQuit.shared.quit() }, activities: activities, updates: settings.spinnetUpdates
         )
         controller.pluginIcon = { [weak self] pluginID in
             guard let self, let package = self.registry.package(for: pluginID) else { return nil }

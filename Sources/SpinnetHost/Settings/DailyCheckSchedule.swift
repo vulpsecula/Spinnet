@@ -5,7 +5,7 @@ import Foundation
 /// due, and where a check runs. It keeps a single timer for the next due
 /// check, never sooner than `launchDelay` after launch, records when the
 /// last check started, and follows clock changes. General's Plugin Update
-/// checks and Spinnet release checks each keep one.
+/// checks keep one.
 final class DailyCheckSchedule {
     /// How long after launch an overdue automatic check waits, so it never
     /// competes with starting up.
