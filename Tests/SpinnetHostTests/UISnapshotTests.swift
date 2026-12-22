@@ -662,6 +662,57 @@ final class UISnapshotTests: XCTestCase {
 
     // MARK: - Host Confirmation
 
+    /// Every step of the Welcome Guide, and the states its stage and practice
+    /// take, over a Host with no Menu Item yet.
+    func testWelcomeGuide() throws {
+        try eachAppearance { appearance in
+            for chinese in [false, true] {
+                try HostLocalization.withLanguage(chinese ? .simplifiedChinese : .english) {
+                    let suite = "UISnapshotTests.guide.\(UUID())"
+                    let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+                    defer { defaults.removePersistentDomain(forName: suite) }
+                    var granted = false
+                    let registry = PluginRegistry()
+                    let editor = HostConfigurationEditor(registry: registry, configuration: try HostConfiguration(
+                        actions: [], menu: MenuConfiguration(slots: Array(repeating: .empty, count: 8))))
+                    let model = SettingsWindowModel(editor: editor, metadata: .current, defaults: defaults,
+                                                    accessibilityPermissionCheck: { granted }, mouseInputConflictCheck: { _ in [] })
+                    model.appearance.textScale = Self.textScale
+                    model.trigger.keyboardShortcut = MenuKeyboardShortcut(manualText: "⌃⌥Space")
+                    model.openWelcomeGuide()
+                    let guide = WelcomeGuideSheetViewController(model: model, openURL: { _ in true }, openAccessibilitySettings: {})
+                    let window = HostWindow(contentRect: NSRect(x: 0, y: 0, width: 960, height: 640), styleMask: [.titled, .fullSizeContentView],
+                                            backing: .buffered, defer: false)
+                    window.titlebarAppearsTransparent = true
+                    window.titleVisibility = .hidden
+                    window.isReleasedWhenClosed = false
+                    window.contentViewController = guide
+                    if Self.capturesOnScreen { window.center(); window.orderFrontRegardless() }
+                    defer { window.close() }
+                    let suffix = "\(chinese ? "zh" : "en")-\(appearance)"
+                    @MainActor func snap(_ name: String) throws { try write(guide.view, "guide-\(name)-\(suffix)") }
+                    try snap("1-welcome")
+                    model.welcomeGuide.next()
+                    try snap("2-permissions")
+                    model.welcomeGuide.next()
+                    granted = true
+                    model.privacy.refreshSystemPermissionStatus(includingBackgroundOperations: false)
+                    try snap("3-trigger")
+                    model.welcomeGuide.next()
+                    try snap("4-plugins")
+                    for package in try OfficialPluginFixtures.all() where OfficialPlugin.starterMenu.contains(package.manifest.id) {
+                        try registry.register(package)
+                    }
+                    model.welcomeGuide.next()
+                    try snap("5-practice")
+                    model.menuDidOpen()
+                    model.actionWillRun(of: OfficialPlugin.copySelectedText)
+                    try snap("5-practice-opened")
+                }
+            }
+        }
+    }
+
     func testHostConfirmation() throws {
         let packageRows = [
             ("node", "22.1.0 → 22.3.0"), ("ripgrep", "14.0 → 14.1"), ("wget", "1.24.4 → 1.24.5")

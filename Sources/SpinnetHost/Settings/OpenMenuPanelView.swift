@@ -67,6 +67,8 @@ final class OpenMenuPanelView: HostView {
     private var leaveCheck: DispatchWorkItem?
     private var isPointerInside = false
     private var measuredHeight: CGFloat = 0
+    /// Tells a frame-based container to place the panel again.
+    var onHeightChange: (() -> Void)?
     /// The height the panel had before a shorter column opened under the
     /// pointer, until the pointer is back inside.
     private var shrunkFrom: CGFloat?
@@ -243,6 +245,7 @@ final class OpenMenuPanelView: HostView {
         invalidateIntrinsicContentSize()
         // The shell positions its glass and panel using the content's intrinsic size.
         if let panelLayer = superview?.superview as? SettingsOpenMenuPanelLayer { panelLayer.needsLayout = true }
+        onHeightChange?()
     }
 
     override func hostEnvironmentDidChange() {

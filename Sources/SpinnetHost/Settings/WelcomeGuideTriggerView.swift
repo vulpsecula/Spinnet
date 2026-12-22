@@ -1,122 +1,77 @@
 import AppKit
 
-/// The Welcome Guide's Open the Menu step: the AppKit Open Menu panel on its
-/// rounded card inside a vertical scroll view, with no pointer-leave closing.
+/// The Open the Menu step's column: what each trigger is for, and a line that
+/// is ticked off when the user's own trigger opens the Menu.
+final class WelcomeGuideTriggerColumnView: WelcomeGuideColumnView {
+    private let practice: WelcomeGuidePracticeModel
+    private let trigger: MenuTriggerModel
+    private let privacy: PrivacyPermissionsModel
+    private let row = WelcomeGuideRowView(.icon(.mouse), title: "")
+
+    init(practice: WelcomeGuidePracticeModel, trigger: MenuTriggerModel, privacy: PrivacyPermissionsModel) {
+        self.practice = practice
+        self.trigger = trigger
+        self.privacy = privacy
+        super.init()
+        appendText(localized("Choose how you open the Menu. A side button on your mouse is quickest. Without one, record a keyboard shortcut or use the trackpad."))
+        appendCard([row])
+        updateTrigger()
+    }
+
+    required init?(coder: NSCoder) { fatalError("Not supported") }
+
+    func updateTrigger() {
+        let opened = practice.done.contains(.openMenu)
+        row.update(opened ? .done : .icon(.mouse),
+                   title: opened ? localized("The Menu opened") : localized("Try it now"),
+                   detail: trigger.openingInstruction(accessibilityGranted: privacy.accessibilityPermissionGranted))
+    }
+}
+
+/// The Open the Menu step's stage: the Open Menu panel as Settings shows it,
+/// centred, scrolling when its open column is taller than the stage.
 final class WelcomeGuideTriggerView: HostView {
-    let panel: OpenMenuPanelView
-    private let scrollView = NSScrollView()
+    private(set) var panel: OpenMenuPanelView!
+    private let scrollView = HostScrollView()
     private let document = HostView()
-    private let card = WelcomeGuideTriggerCardView()
-    private var cardCenterX: NSLayoutConstraint!
+    private let glass = StageGlassView(cornerRadius: HostStyle.Settings.Radius.x2l, veil: 0.86, blur: 30)
 
     init(trigger: MenuTriggerModel, privacy: PrivacyPermissionsModel,
          onMouseCaptureChanged: ((Bool, MouseButtonCaptureSession) -> Void)?,
          openAccessibilitySettings: @escaping () -> Void) {
-        panel = OpenMenuPanelView(trigger: trigger, privacy: privacy,
-                                  onMouseCaptureChanged: onMouseCaptureChanged,
-                                  openAccessibilitySettings: openAccessibilitySettings,
-                                  onPointerLeft: nil, castsShadows: false)
         super.init()
+        // The keyboard column records whatever is pressed while it is open.
+        // Away from the panel the user is trying the shortcut out.
+        panel = OpenMenuPanelView(trigger: trigger, privacy: privacy, onMouseCaptureChanged: onMouseCaptureChanged,
+                                  openAccessibilitySettings: openAccessibilitySettings,
+                                  onPointerLeft: { [weak self] in self?.stopRecording() }, castsShadows: false)
         setAccessibilityElement(false)
         document.setAccessibilityElement(false)
         scrollView.drawsBackground = false
         scrollView.borderType = .noBorder
         scrollView.documentView = document
+        scrollView.installHostScroller()
         addSubview(scrollView)
-        installScroller()
-
-        panel.translatesAutoresizingMaskIntoConstraints = false
-        card.addSubview(panel)
-        NSLayoutConstraint.activate([
-            panel.leadingAnchor.constraint(equalTo: card.leadingAnchor),
-            panel.trailingAnchor.constraint(equalTo: card.trailingAnchor),
-            panel.topAnchor.constraint(equalTo: card.topAnchor),
-            panel.bottomAnchor.constraint(equalTo: card.bottomAnchor)
-        ])
-
-        card.translatesAutoresizingMaskIntoConstraints = false
-        document.addSubview(card)
-        cardCenterX = card.centerXAnchor.constraint(equalTo: document.centerXAnchor)
-        NSLayoutConstraint.activate([
-            cardCenterX,
-            card.topAnchor.constraint(equalTo: document.topAnchor)
-        ])
-
-        card.postsFrameChangedNotifications = true
-        NotificationCenter.default.addObserver(self, selector: #selector(cardFrameChanged),
-                                               name: NSView.frameDidChangeNotification, object: card)
-        NotificationCenter.default.addObserver(self, selector: #selector(installScroller),
-                                               name: NSScroller.preferredScrollerStyleDidChangeNotification, object: nil)
-        observe(trigger)
-        observe(privacy)
+        document.addSubview(glass)
+        document.addSubview(panel)
+        panel.onHeightChange = { [weak self] in self?.needsLayout = true }
     }
 
     required init?(coder: NSCoder) { fatalError("Not supported") }
 
-    override func applyModelState() {
-        needsLayout = true
-    }
-
-    override func hostEnvironmentDidChange() {
-        super.hostEnvironmentDidChange()
-        needsLayout = true
+    private func stopRecording() {
+        guard let focused = window?.firstResponder as? NSView, focused.isDescendant(of: panel) else { return }
+        window?.makeFirstResponder(nil)
     }
 
     override func layout() {
         super.layout()
         scrollView.frame = bounds
-        sizeDocument()
-    }
-
-    @objc private func cardFrameChanged() { sizeDocument() }
-
-    private func sizeDocument() {
-        let viewportWidth = max(1, scrollView.contentView.frame.width)
-        let cardHeight = panel.intrinsicContentSize.height
-        let size = NSSize(width: viewportWidth, height: cardHeight)
-        if document.frame.size != size { document.setFrameSize(size) }
-    }
-
-    @objc private func installScroller() {
-        if !(scrollView.verticalScroller is HostScroller) { scrollView.verticalScroller = HostScroller() }
-        if !scrollView.hasVerticalScroller { scrollView.hasVerticalScroller = true }
-        if scrollView.hasHorizontalScroller { scrollView.hasHorizontalScroller = false }
-        if scrollView.scrollerStyle != .overlay { scrollView.scrollerStyle = .overlay }
-        if !scrollView.autohidesScrollers { scrollView.autohidesScrollers = true }
-    }
-}
-
-private final class WelcomeGuideTriggerCardView: HostView {
-    private let background = CAShapeLayer()
-    private let border = CAShapeLayer()
-
-    override init() {
-        super.init()
-        setAccessibilityElement(false)
-        layer?.masksToBounds = false
-        border.fillColor = nil
-        border.lineWidth = 0.5
-        layer?.addSublayer(background)
-        layer?.addSublayer(border)
-        refreshLayerColors()
-    }
-
-    required init?(coder: NSCoder) { fatalError("Not supported") }
-
-    override func layout() {
-        super.layout()
-        withoutLayerActions {
-            background.frame = bounds
-            background.path = StageGlassView.outline(in: bounds, radius: 20)
-            border.frame = bounds
-            border.path = StageGlassView.outline(in: bounds.insetBy(dx: 0.25, dy: 0.25), radius: 19.75)
-        }
-    }
-
-    override func updateLayerColors() {
-        withoutLayerActions {
-            background.fillColor = HostStyle.Chrome.glass(1).cgColor
-            border.strokeColor = HostStyle.Chrome.line(0.08).cgColor
-        }
+        let size = panel.intrinsicContentSize
+        let inset = HostStyle.Settings.Space.s4
+        document.frame = NSRect(x: 0, y: 0, width: bounds.width, height: max(bounds.height, size.height + 2 * inset))
+        panel.frame = NSRect(x: pixelRounded((document.frame.width - size.width) / 2),
+                             y: pixelRounded((document.frame.height - size.height) / 2), width: size.width, height: size.height)
+        glass.frame = panel.frame
     }
 }

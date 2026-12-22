@@ -104,8 +104,8 @@ film with the same colours, never the light one under a veil. Everything else is
 ## Typography
 
 Hierarchy comes from weight, size and order together. `pageTitle` is the
-largest text in a page's content area; only the app name on About and General
-is larger, in `titleSm`. Values and states are 13 pt or smaller: a state goes
+largest text in a page's content area; only the app name on About, General and
+the Welcome Guide's first step is larger, in `titleSm`. Values and states are 13 pt or smaller: a state goes
 in a status pill, a number beside its label, in tabular digits.
 
 Text is Label or Secondary. A secondary line under a row title carries data (a
@@ -161,6 +161,14 @@ one line at 13 pt (the spec's 180 is too narrow for it).
   - **Appearance**: the page title is the column's title, and Reset… sits
     beside Undo | Redo. The column holds Menu Theme as Visual Choice Tiles,
     then Menu, Menu Font and Settings Window as group cards.
+- **The Welcome Guide** is a sheet laid out as a stage page: stage left,
+  column right, at the same insets. The stage and the footer stay while the
+  column's content and what stands on the stage change with the step. The stage
+  shows the step's result as it is chosen, on the user's own Menu where there
+  is one, and what the user tries out happens there. Progress is a Slot ring
+  with one Slot per step beside the title. The footer keeps Skip at the left,
+  Back and the step's one filled button at the right; that button never waits
+  for a practice. Nothing on the stage carries meaning the column does not say.
 - **Sidebar foot**: one glass card 10 in from the sidebar's edges, with two
   single lines that never truncate: the title, then the set triggers as glyphs
   or the reason something needs attention. A click opens the Open Menu panel,

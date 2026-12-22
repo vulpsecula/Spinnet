@@ -15,6 +15,19 @@ struct OfficialPlugin: Identifiable, Equatable {
     /// Part of the Starter Menu, which only a Ready-to-Use Preset can be.
     let inStarterMenu: Bool
 
+    /// The icon the Plugin declares, until it is installed and shows its own;
+    /// nil when that is a picture from its package.
+    let symbolName: String?
+    /// The System Permission its Menu Item waits for, where the guide's
+    /// stage shows it.
+    let systemPermission: PluginSystemPermission?
+    /// What it does in the Welcome Guide's practice, if it takes part.
+    let practice: Practice?
+
+    enum Practice { case copy, paste }
+
+    /// Its name as the installed Plugin gives it in the interface language.
+    var title: String { localized(key: name) }
     /// One line saying what it does, in the interface language.
     var summary: String { localized(key: summaryKey) }
 }
@@ -27,33 +40,35 @@ extension OfficialPlugin {
     /// are the Plugins' own.
     static let all: [OfficialPlugin] = {
         let source = try! PluginUpdateSource(github: repository)
-        func plugin(_ id: String, _ name: String, _ summary: String, starter: Bool = false, menu: Bool = false) -> OfficialPlugin {
+        func plugin(_ id: String, _ name: String, _ summary: String, symbol: String? = nil,
+                    starter: Bool = false, menu: Bool = false, needs: PluginSystemPermission? = nil,
+                    practice: Practice? = nil) -> OfficialPlugin {
             OfficialPlugin(id: PluginID(id), name: name, summaryKey: summary, updateSource: source,
-                           isStarter: starter, inStarterMenu: menu)
+                           isStarter: starter, inStarterMenu: menu, symbolName: symbol, systemPermission: needs, practice: practice)
         }
         return [
-            plugin("com.spinnet.builtin.copy-selected-text", "Copy Selected Text", "Copies the selected text.", starter: true, menu: true), // Not localized: the Plugin name; the summary is its catalog key
-            plugin("com.spinnet.builtin.cut", "Cut", "Cuts the selection.", starter: true, menu: true), // Not localized: the Plugin name; the summary is its catalog key
-            plugin("com.spinnet.builtin.paste", "Paste", "Pastes what is on the clipboard.", starter: true, menu: true), // Not localized: the Plugin name; the summary is its catalog key
-            plugin("com.spinnet.builtin.open-application", "Open Application", "Opens an App you choose.", starter: true), // Not localized: the Plugin name; the summary is its catalog key
-            plugin("com.spinnet.builtin.open-url", "Open URL", "Opens a web address you choose.", starter: true), // Not localized: the Plugin name; the summary is its catalog key
-            plugin("com.spinnet.builtin.screenshot", "Screenshot", "Captures an area, a window or the full screen.", starter: true, menu: true), // Not localized: the Plugin name; the summary is its catalog key
-            plugin("com.spinnet.probe.current-app", "Current App", "Closes the current window or quits the Current App.", starter: true, menu: true), // Not localized: the Plugin name; the summary is its catalog key
-            plugin("com.spinnet.coffee", "Keep Awake", "Keeps the Mac awake until stopped, for a while or while an App runs.", starter: true, menu: true), // Not localized: the Plugin name; the summary is its catalog key
-            plugin("com.spinnet.bob", "Bob", "Translates the selection, typed text, the clipboard or a capture with Bob."), // Not localized: the Plugin name; the summary is its catalog key
-            plugin("com.spinnet.clipboard-history", "Clipboard History", "Browses what you copied earlier."), // Not localized: the Plugin name; the summary is its catalog key
-            plugin("com.spinnet.homebrew", "Homebrew", "Shows, searches and updates Homebrew packages."), // Not localized: the Plugin name; the summary is its catalog key
-            plugin("com.spinnet.builtin.open-file", "Open File", "Opens a file you choose."), // Not localized: the Plugin name; the summary is its catalog key
-            plugin("com.spinnet.builtin.open-folder", "Open Folder", "Opens a folder you choose."), // Not localized: the Plugin name; the summary is its catalog key
-            plugin("com.spinnet.builtin.keyboard-shortcut", "Run Keyboard Shortcut", "Presses a keyboard shortcut you choose."), // Not localized: the Plugin name; the summary is its catalog key
-            plugin("com.spinnet.builtin.service", "Run macOS Service", "Runs a macOS Service you choose."), // Not localized: the Plugin name; the summary is its catalog key
-            plugin("com.spinnet.builtin.run-shortcut", "Run Shortcut", "Runs a shortcut from the Shortcuts App."), // Not localized: the Plugin name; the summary is its catalog key
-            plugin("com.spinnet.shottr", "Shottr", "Captures the screen with Shottr."), // Not localized: the Plugin name; the summary is its catalog key
-            plugin("com.spinnet.smart-jump", "Smart Jump", "Opens the link, path or search in the selected text."), // Not localized: the Plugin name; the summary is its catalog key
-            plugin("com.spinnet.external.spotify", "Spotify", "Plays, pauses and skips songs in Spotify."), // Not localized: the Plugin name; the summary is its catalog key
-            plugin("com.spinnet.system-monitor", "System Monitor", "Shows how busy the Mac is."), // Not localized: the Plugin name; the summary is its catalog key
-            plugin("com.spinnet.translator", "Translator", "Translates the selection, typed text or the clipboard."), // Not localized: the Plugin name; the summary is its catalog key
-            plugin("com.spinnet.window-position", "Window Position", "Centres, maximises or moves the front window to one half."), // Not localized: the Plugin name; the summary is its catalog key
+            plugin("com.spinnet.builtin.copy-selected-text", "Copy Selected Text", "Copies the selected text.", symbol: "doc.on.doc", starter: true, menu: true, needs: .accessibility, practice: .copy), // Not localized: identifiers; the name and summary are catalog keys
+            plugin("com.spinnet.builtin.cut", "Cut", "Cuts the selection.", symbol: "scissors", starter: true, menu: true, needs: .accessibility), // Not localized: identifiers; the name and summary are catalog keys
+            plugin("com.spinnet.builtin.paste", "Paste", "Pastes what is on the clipboard.", symbol: "doc.on.clipboard", starter: true, menu: true, needs: .accessibility, practice: .paste), // Not localized: identifiers; the name and summary are catalog keys
+            plugin("com.spinnet.builtin.open-application", "Open Application", "Opens an App you choose.", symbol: "app.dashed", starter: true), // Not localized: identifiers; the name and summary are catalog keys
+            plugin("com.spinnet.builtin.open-url", "Open URL", "Opens a web address you choose.", symbol: "link", starter: true), // Not localized: identifiers; the name and summary are catalog keys
+            plugin("com.spinnet.builtin.screenshot", "Screenshot", "Captures an area, a window or the full screen.", symbol: "camera.viewfinder", starter: true, menu: true, needs: .screenRecording), // Not localized: identifiers; the name and summary are catalog keys
+            plugin("com.spinnet.probe.current-app", "Current App", "Closes the current window or quits the Current App.", symbol: "macwindow", starter: true, menu: true, needs: .accessibility), // Not localized: identifiers; the name and summary are catalog keys
+            plugin("com.spinnet.coffee", "Keep Awake", "Keeps the Mac awake until stopped, for a while or while an App runs.", symbol: "cup.and.saucer", starter: true, menu: true), // Not localized: identifiers; the name and summary are catalog keys
+            plugin("com.spinnet.bob", "Bob", "Translates the selection, typed text, the clipboard or a capture with Bob."), // Not localized: identifiers; the name and summary are catalog keys
+            plugin("com.spinnet.clipboard-history", "Clipboard History", "Browses what you copied earlier.", symbol: "list.clipboard"), // Not localized: identifiers; the name and summary are catalog keys
+            plugin("com.spinnet.homebrew", "Homebrew", "Shows, searches and updates Homebrew packages."), // Not localized: identifiers; the name and summary are catalog keys
+            plugin("com.spinnet.builtin.open-file", "Open File", "Opens a file you choose.", symbol: "doc"), // Not localized: identifiers; the name and summary are catalog keys
+            plugin("com.spinnet.builtin.open-folder", "Open Folder", "Opens a folder you choose.", symbol: "folder"), // Not localized: identifiers; the name and summary are catalog keys
+            plugin("com.spinnet.builtin.keyboard-shortcut", "Run Keyboard Shortcut", "Presses a keyboard shortcut you choose.", symbol: "command"), // Not localized: identifiers; the name and summary are catalog keys
+            plugin("com.spinnet.builtin.service", "Run macOS Service", "Runs a macOS Service you choose.", symbol: "gearshape.2"), // Not localized: identifiers; the name and summary are catalog keys
+            plugin("com.spinnet.builtin.run-shortcut", "Run Shortcut", "Runs a shortcut from the Shortcuts App.", symbol: "square.2.layers.3d"), // Not localized: identifiers; the name and summary are catalog keys
+            plugin("com.spinnet.shottr", "Shottr", "Captures the screen with Shottr."), // Not localized: identifiers; the name and summary are catalog keys
+            plugin("com.spinnet.smart-jump", "Smart Jump", "Opens the link, path or search in the selected text.", symbol: "arrow.up.forward.app"), // Not localized: identifiers; the name and summary are catalog keys
+            plugin("com.spinnet.external.spotify", "Spotify", "Plays, pauses and skips songs in Spotify."), // Not localized: identifiers; the name and summary are catalog keys
+            plugin("com.spinnet.system-monitor", "System Monitor", "Shows how busy the Mac is.", symbol: "gauge.with.dots.needle.33percent"), // Not localized: identifiers; the name and summary are catalog keys
+            plugin("com.spinnet.translator", "Translator", "Translates the selection, typed text or the clipboard.", symbol: "character.bubble"), // Not localized: identifiers; the name and summary are catalog keys
+            plugin("com.spinnet.window-position", "Window Position", "Centres, maximises or moves the front window to one half.", symbol: "rectangle.split.2x1"), // Not localized: identifiers; the name and summary are catalog keys
         ]
     }()
 }
@@ -61,13 +76,24 @@ extension OfficialPlugin {
 extension OfficialPlugin {
     /// The Starter Menu's Plugins, in Slot order.
     static var starterMenu: [PluginID] { all.filter(\.inStarterMenu).map(\.id) }
+
+    /// The two the Welcome Guide's practice runs.
+    static let copySelectedText = plugin(for: .copy)
+    static let paste = plugin(for: .paste)
+
+    private static func plugin(for practice: Practice) -> PluginID {
+        guard let plugin = all.first(where: { $0.practice == practice }) else {
+            preconditionFailure("No Official Plugin for the practice") // Not localized: an internal invariant
+        }
+        return plugin.id
+    }
 }
 
 /// The Welcome Guide's Official Plugins step: a checklist that installs each
 /// checked Plugin's newest acceptable version from its Update Source with the
 /// access it asks for, as allowing the Library's installation review would;
 /// the step says access can be revoked in Plugin Settings. Each Plugin shows
-/// its own progress and failure, and nothing is placed into Slots.
+/// its own progress and failure; placing the Starter Menu is the guide's.
 final class OfficialPluginInstallModel: ObservableObject {
     enum State: Equatable {
         case notInstalled
@@ -84,6 +110,8 @@ final class OfficialPluginInstallModel: ObservableObject {
     var pendingReview: PendingPluginInstallation? { reviews.first }
     /// Every Plugin the user chose to install since the guide opened.
     private(set) var started: Set<PluginID> = []
+    /// Every started install has installed, failed or been cancelled.
+    var onInstallsDone: (() -> Void)?
 
     /// Finds the newest acceptable version at the Plugin's Update Source; it
     /// reaches the network.
@@ -138,7 +166,7 @@ final class OfficialPluginInstallModel: ObservableObject {
 
     /// The guide's Continue on this step, which installs what is checked.
     var continueTitle: String {
-        canInstallSelected ? localized("Continue & Install Selected") : localized("Continue")
+        canInstallSelected ? localized("Install & Continue") : localized("Continue")
     }
 
     private func canStart(_ pluginID: PluginID) -> Bool {
@@ -167,13 +195,18 @@ final class OfficialPluginInstallModel: ObservableObject {
         }
     }
 
+    private func installEnded() {
+        if !hasInstallsUnderWay { onInstallsDone?() }
+    }
+
     private func finishLookup(of plugin: OfficialPlugin, _ result: Result<PluginReleaseLookup, Error>) {
+        defer { installEnded() }
         do {
             let lookup = try result.get()
             guard let offer = lookup.offer else {
                 let reason = lookup.refusals.first.map { localized("\($0.version) was refused: \($0.localizedReason)") }
                 states[plugin.id] = .failed(HostLocalization.joiningSentences(
-                    [localized("SpinnetPlugins has no release of \(plugin.name) that Spinnet can install.")] + [reason].compactMap { $0 }))
+                    [localized("SpinnetPlugins has no release of \(plugin.title) that Spinnet can install.")] + [reason].compactMap { $0 }))
                 return
             }
             let pending = PendingPluginInstallation(source: offer.packageURL, review: try review(offer.packageURL),
@@ -193,6 +226,7 @@ final class OfficialPluginInstallModel: ObservableObject {
 
     func confirmReview() {
         guard let pending = pendingReview else { return }
+        defer { installEnded() }
         let id = pending.review.manifest.id
         do {
             if isInstalled(id) {
@@ -221,14 +255,19 @@ final class OfficialPluginInstallModel: ObservableObject {
         selection.remove(id)
         started.remove(id)
         reviews.removeFirst()
+        installEnded()
     }
 
-    /// The names of the Starter Menu's Plugins that are installed or being
-    /// installed, in Slot order: what the Starter Menu will place.
-    var starterMenuNames: [String] {
-        OfficialPlugin.starterMenu.compactMap { id in
-            guard started.contains(id) || isInstalled(id) else { return nil }
-            return plugins.first { $0.id == id }?.name
+    /// The Plugins whose install failed, by name.
+    var failedNames: [String] {
+        plugins.filter { if case .failed = state(for: $0.id) { return true } else { return false } }.map(\.title)
+    }
+
+    /// Whether the Plugin is, or is about to be, there for the Menu.
+    func isWanted(_ pluginID: PluginID) -> Bool {
+        switch state(for: pluginID) {
+        case .installed, .downloading: return true
+        case .notInstalled, .failed: return isSelected(pluginID)
         }
     }
 
@@ -236,8 +275,8 @@ final class OfficialPluginInstallModel: ObservableObject {
     var accessibleNames: [String] {
         var names: [String] = []
         for plugin in plugins {
-            names.append(plugin.name)
-            if case .failed = state(for: plugin.id) { names.append(localized("Retry \(plugin.name)")) }
+            names.append(plugin.title)
+            if case .failed = state(for: plugin.id) { names.append(localized("Retry \(plugin.title)")) }
         }
         names.append(localized("You can revoke access later in Plugin Settings."))
         return names

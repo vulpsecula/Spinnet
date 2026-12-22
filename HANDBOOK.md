@@ -10,11 +10,15 @@ behaviour and Plugin development live in
 A first launch without a saved Menu starts with eight empty Slots. A launch
 with no Plugin installed opens the Welcome Guide, which walks through System
 Permissions and how to open the Menu, offers the Official Plugins as a
-checklist with a starter set checked, then finishes in the Menu Editor. Install
-Selected downloads each checked Plugin's newest acceptable version from
-SpinnetPlugins and installs it through the Library's review, one row at a time
-with its own progress, failure and Retry; nothing is placed into Slots. Open
-Menu Editor waits, and says so, until every install the guide started has
+checklist with the recommended ones checked, then has the user run Spinnet
+once. Install & Continue downloads each checked Plugin's newest acceptable
+version from SpinnetPlugins and installs it through the Library's review, one
+row at a time with its own progress, failure and Retry. If the default Menu is
+empty, the last step places the Starter Menu, unless the user chose an empty
+one. There the user opens the real Menu with their own trigger, runs Copy
+Selected Text on a sample text and Paste into an empty box; each part is
+ticked off as it really happens, and none has to be done to finish. Open Menu
+Editor waits, and says so, until every install the guide started has
 installed or failed, so no lookup or review is left behind the closed guide. Once
 completed or skipped it does not open by itself again; General's Open Welcome
 Guide… reopens it. Open Settings → Menu and add a Plugin's Preset to a Slot. Each Menu Item has one

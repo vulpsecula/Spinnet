@@ -1226,13 +1226,15 @@ final class RadialMenuView: NSView {
         }
     }
 
-    /// A Library Preset's name and icon as a Slot shows them, for the drag.
-    private static func previewSlot(title: String, icon: MenuItemIcon) -> MenuSlotPresentation? {
+    /// A Library Preset's name and icon as a Slot shows them, for the drag
+    /// and the Welcome Guide's stage.
+    static func previewSlot(title: String, icon: MenuItemIcon,
+                            availability: ActionAvailability = .available) -> MenuSlotPresentation? {
         let id = ActionID("spinnet.drag-preview") // Not localized: an identifier no Action has
         guard let configuration = try? MenuItemConfiguration(primaryActionID: id) else { return nil }
         return .occupied(MenuItemPresentation(
             configuration: configuration,
-            primaryAction: MenuActionPresentation(actionID: id, title: title, availability: .available),
+            primaryAction: MenuActionPresentation(actionID: id, title: title, availability: availability),
             alternateActions: [], defaultTitle: title, icon: icon))
     }
 
@@ -1616,7 +1618,20 @@ final class RadialMenuView: NSView {
         setNeedsDisplay(NSRect(x: bounds.midX - hub, y: bounds.midY - hub, width: hub * 2, height: hub * 2))
     }
 
+    /// The Welcome Guide moves the raised Slot itself: the real pointer is
+    /// ignored, and `demonstrate(_:pressed:)` says what is under the drawn one.
+    var isDemonstration = false {
+        didSet { if isDemonstration { demonstrate(nil) } }
+    }
+
+    func demonstrate(_ index: Int?, pressed: Bool = false) {
+        guard isPreview, isDemonstration else { return }
+        selectedIndex = index.flatMap { slots.indices.contains($0) ? $0 : nil }
+        pressedIndex = pressed ? selectedIndex : nil
+    }
+
     private func updateHover(at point: CGPoint?) {
+        guard !isDemonstration else { return }
         let nextIndex = point.flatMap(slotIndex(at:))
         guard hoveredIndex != nextIndex else { return }
         let previous = hoveredIndex

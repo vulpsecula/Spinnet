@@ -122,6 +122,8 @@ final class SettingsWindowModel: ObservableObject {
     /// Where Configuration Sheets keep secrets typed into credential fields.
     var credentialStore: PluginCredentialStore?
     private let defaults: UserDefaults
+    /// The open Welcome Guide filled the default Menu itself.
+    private var placedStarterMenu = false
 
     init(
         editor: HostConfigurationEditor,
@@ -202,15 +204,22 @@ final class SettingsWindowModel: ObservableObject {
             privacy?.refreshCapabilityGrants()
             menuEditor?.refreshMenuSlots()
         }
-        welcomeGuide.onOpen = { [weak officialPlugins] in officialPlugins?.reset() }
+        welcomeGuide.onOpen = { [weak self] in
+            self?.placedStarterMenu = false
+            self?.officialPlugins.reset()
+        }
+        // The practice runs what the Starter Menu places, so it is placed
+        // as the step begins, or once the last install of it is done.
+        welcomeGuide.onTryIt = { [weak self] in self?.placeStarterMenu() }
+        officialPlugins.onInstallsDone = { [weak self] in
+            guard let self, welcomeGuide.isPresented, welcomeGuide.step == .tryIt else { return }
+            placeStarterMenu()
+        }
         welcomeGuide.hasInstallsUnderWay = { [weak officialPlugins] in officialPlugins?.hasInstallsUnderWay ?? false }
         // The guide's permission step stood in for the first-run banner.
         welcomeGuide.onComplete = { [weak self] in
             guard let self else { return }
             privacy.dismissPermissionGuide()
-            if offersStarterMenu, welcomeGuide.menuStart == .starterMenu {
-                menuEditor.fillEmptySlots(withPresetsOf: OfficialPlugin.starterMenu)
-            }
             selectPage(.menu)
         }
         // The Library bumps its token after each install, update or removal.
@@ -259,11 +268,76 @@ final class SettingsWindowModel: ObservableObject {
         welcomeGuide.next()
     }
 
-    /// The finish step offers the Starter Menu when the user chose to install
-    /// a Plugin of it in this guide and the default Menu has no Menu Item.
+    /// The Official Plugins step offers the Starter Menu while the default
+    /// Menu has no Menu Item and a Plugin of it is installed or chosen.
     var offersStarterMenu: Bool {
-        !officialPlugins.started.isDisjoint(with: OfficialPlugin.starterMenu)
-            && editor.configuration.menu.slots.allSatisfy { $0.item == nil }
+        editor.configuration.menu.slots.allSatisfy { $0.item == nil }
+            && OfficialPlugin.starterMenu.contains(where: officialPlugins.isWanted)
+    }
+
+    /// Places the Starter Menu, unless the user chose an empty Menu or the
+    /// default Menu held Menu Items when the guide opened. A Plugin that
+    /// failed and was retried joins the ones already placed.
+    private func placeStarterMenu() {
+        guard welcomeGuide.menuStart == .starterMenu, !officialPlugins.hasInstallsUnderWay,
+              offersStarterMenu || placedStarterMenu else { return }
+        let onMenu = Set(welcomeGuideSlotPlugins.compactMap { $0 })
+        if menuEditor.fillEmptySlots(withPresetsOf: OfficialPlugin.starterMenu.filter { !onMenu.contains($0) }) > 0 {
+            placedStarterMenu = true
+        }
+    }
+
+    /// The Plugin of each default Menu Slot's Primary Action.
+    private var welcomeGuideSlotPlugins: [PluginID?] {
+        let configuration = editor.configuration
+        let plugins = Dictionary(configuration.actions.map { ($0.id, $0.pluginID) }, uniquingKeysWith: { first, _ in first })
+        return configuration.menu.slots.map { $0.item.flatMap { plugins[$0.primaryActionID] } }
+    }
+
+    /// The default Menu as the guide's practice reads it.
+    var welcomeGuideMenu: WelcomeGuideMenu {
+        let plugins = welcomeGuideSlotPlugins
+        return WelcomeGuideMenu(slotCount: plugins.count,
+                                copySlot: plugins.firstIndex(of: OfficialPlugin.copySelectedText),
+                                pasteSlot: plugins.firstIndex(of: OfficialPlugin.paste),
+                                isEmpty: editor.configuration.menu.slots.allSatisfy { $0.item == nil })
+    }
+
+    /// The Menu on the guide's stage: the default Menu once it holds Menu
+    /// Items, else what the guide would place there.
+    var welcomeGuideStageSlots: [EditorMenuSlot] {
+        let current = menuEditor.editorSlots
+        guard current.allSatisfy(\.presentation.isEmpty) else { return current }
+        var plugins = OfficialPlugin.all.filter(\.inStarterMenu)
+        if welcomeGuide.step == .officialPlugins || welcomeGuide.step == .tryIt {
+            plugins = welcomeGuide.menuStart == .empty ? [] : plugins.filter { officialPlugins.isWanted($0.id) }
+        }
+        return current.enumerated().map { index, slot in
+            guard index < plugins.count, let presentation = welcomeGuideSlot(for: plugins[index]) else { return slot }
+            return EditorMenuSlot(id: slot.id, presentation: presentation)
+        }
+    }
+
+    /// The Menu Item the Plugin would have, dimmed on the System Permissions
+    /// step while it waits for one.
+    private func welcomeGuideSlot(for plugin: OfficialPlugin) -> MenuSlotPresentation? {
+        let installed = menuEditor.presetPreview(pluginID: plugin.id.rawValue)
+        guard let icon = installed?.icon ?? plugin.symbolName.map(MenuItemIcon.init(symbolName:)) else { return nil }
+        var availability = ActionAvailability.available
+        if welcomeGuide.step == .systemPermissions, let permission = plugin.systemPermission, !privacy.isGranted(permission) {
+            availability = .unavailable(permission == .screenRecording ? .screenRecordingDenied : .systemPermissionDenied)
+        }
+        return RadialMenuView.previewSlot(title: installed?.title ?? plugin.title, icon: icon, availability: availability)
+    }
+
+    /// The Host opened the Menu for the user.
+    func menuDidOpen() {
+        if welcomeGuide.isPresented { welcomeGuide.practice.menuDidOpen() }
+    }
+
+    /// The user chose an Action on the Menu, and it is about to run.
+    func actionWillRun(of pluginID: PluginID) {
+        if welcomeGuide.isPresented { welcomeGuide.practice.actionWillRun(of: pluginID) }
     }
 
     /// General's Open Welcome Guide…, available whatever is installed.

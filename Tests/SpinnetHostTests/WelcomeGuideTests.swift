@@ -62,11 +62,11 @@ final class WelcomeGuideTests: XCTestCase {
         XCTAssertFalse(guide.canGoBack)
 
         var visited = [guide.step]
-        while guide.step != .finish {
+        while guide.step != .tryIt {
             guide.next()
             visited.append(guide.step)
         }
-        XCTAssertEqual(visited, [.welcome, .systemPermissions, .menuTrigger, .officialPlugins, .finish])
+        XCTAssertEqual(visited, [.welcome, .systemPermissions, .menuTrigger, .officialPlugins, .tryIt])
 
         guide.back()
         XCTAssertEqual(guide.step, .officialPlugins)
@@ -173,7 +173,7 @@ final class WelcomeGuideTests: XCTestCase {
     func testCompletingTheGuideOpensTheMenuEditorAndItDoesNotReappear() throws {
         let first = try launch()
         first.selectPage(.general)
-        while first.welcomeGuide.step != .finish { first.welcomeGuide.next() }
+        while first.welcomeGuide.step != .tryIt { first.welcomeGuide.next() }
 
         first.welcomeGuide.complete()
 
@@ -184,7 +184,7 @@ final class WelcomeGuideTests: XCTestCase {
 
     func testGeneralReopensTheGuideAtWelcomeAfterItWasCompleted() throws {
         let first = try launch()
-        while first.welcomeGuide.step != .finish { first.welcomeGuide.next() }
+        while first.welcomeGuide.step != .tryIt { first.welcomeGuide.next() }
         first.welcomeGuide.complete()
 
         let later = try launch(withPlugins: true)
@@ -219,7 +219,7 @@ final class WelcomeGuideTests: XCTestCase {
         XCTAssertTrue(model.privacy.permissionGuidePresented)
         XCTAssertFalse(model.accessibleNames.contains("Spinnet Permissions"))
 
-        while model.welcomeGuide.step != .finish { model.welcomeGuide.next() }
+        while model.welcomeGuide.step != .tryIt { model.welcomeGuide.next() }
         model.welcomeGuide.complete()
 
         XCTAssertFalse(model.privacy.permissionGuidePresented)

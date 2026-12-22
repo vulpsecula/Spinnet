@@ -262,16 +262,6 @@
     "Choose at least one of ⌃ ⌥ ⇧ ⌘ to finish the shortcut.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "至少选择 ⌃ ⌥ ⇧ ⌘ 中的一个以完成快捷键。"}}}},
     "Press a key…": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "请按一个键…"}}}},
     "Changes take effect immediately and apply to all Actions from this Plugin.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "更改会立即生效，并应用于此插件的所有动作。"}}}},
-    "%@ fill your empty Slots, ready to use. Rearrange or replace them at any time.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ 将放入空槽位，即刻可用。之后可随时调整顺序或替换。"
-          }
-        }
-      }
-    },
     "%@ isn’t installed on this Mac. Install it to use %lld Commands.": {
       "localizations": {
         "zh-Hans": {
@@ -357,16 +347,7 @@
         }
       }
     },
-    "Continue & Install Selected": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "继续并安装所选"
-          }
-        }
-      }
-    },
+    "Install & Continue": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "安装并继续"}}}},
     "Empty Menu": {
       "localizations": {
         "zh-Hans": {
@@ -383,26 +364,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "请在隐私与权限中启用 Spinnet 后台操作，以运行这些任务"
-          }
-        }
-      }
-    },
-    "Every Slot starts empty, and you add Menu Items from the Library yourself.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "所有槽位保持为空，由你自己从资源库添加菜单项。"
-          }
-        }
-      }
-    },
-    "How should your Menu start? You can change everything later in the Menu Editor.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "你希望菜单以什么方式开始？之后都可以在菜单编辑器中更改。"
           }
         }
       }
@@ -5651,16 +5612,6 @@
         }
       }
     },
-    "Next, add Menu Items to your Slots in the Menu Editor. Plugins from the Library provide them.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "接下来，在菜单编辑器中将菜单项添加到槽位。菜单项由资源库中的插件提供。"
-          }
-        }
-      }
-    },
     "No App to insert into": {
       "localizations": {
         "zh-Hans": {
@@ -5957,16 +5908,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "关闭 — 不收集新条目"
-          }
-        }
-      }
-    },
-    "Official Plugins are published in SpinnetPlugins. Choose the ones to install now; installed Plugins wait in the Library until you add them to Slots.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "官方插件发布在 SpinnetPlugins 中。请选择现在要安装的插件；已安装的插件会留在资源库中，直到你将它们添加到槽位。"
           }
         }
       }
@@ -8671,16 +8612,6 @@
         }
       }
     },
-    "Spinnet opens a radial Menu wherever you are. This guide sets up the System Permissions Spinnet needs and how you open the Menu, and installs Official Plugins.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "无论你在哪里，Spinnet 都能打开环形菜单。本指南会设置 Spinnet 所需的系统权限和打开菜单的方式，并安装官方插件。"
-          }
-        }
-      }
-    },
     "Spinnet or no App is in front. Nothing was inserted.": {
       "localizations": {
         "zh-Hans": {
@@ -10167,16 +10098,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "你之后可以在插件设置中撤销访问权限。"
-          }
-        }
-      }
-    },
-    "You're Ready": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "一切就绪"
           }
         }
       }
@@ -11724,7 +11645,62 @@
     "%lld × %lld, %@": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "%1$lld × %2$lld，%3$@"}}}},
     "%@, %@": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "%1$@，%2$@"}}}},
     ": ": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "："}}}},
-    "Homebrew will %@.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "Homebrew 将执行“%@”。"}}}}
+    "Homebrew will %@.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "Homebrew 将执行“%@”。"}}}},
+    "Copy Selected Text": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "拷贝所选文本"}}}},
+    "Open Application": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "打开应用程序"}}}},
+    "Open URL": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "打开 URL"}}}},
+    "Screenshot": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "截图"}}}},
+    "Current App": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "当前 App"}}}},
+    "Keep Awake": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "保持唤醒"}}}},
+    "Open File": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "打开文件"}}}},
+    "Open Folder": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "打开文件夹"}}}},
+    "Run Keyboard Shortcut": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "运行键盘快捷键"}}}},
+    "Run macOS Service": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "运行 macOS 服务"}}}},
+    "Run Shortcut": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "运行快捷指令"}}}},
+    "Smart Jump": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "智能跳转"}}}},
+    "System Monitor": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "系统监视器"}}}},
+    "Translator": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "翻译"}}}},
+    "Window Position": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "窗口位置"}}}},
+    "Bob": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "Bob"}}}},
+    "Homebrew": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "Homebrew"}}}},
+    "Shottr": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "Shottr"}}}},
+    "Spotify": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "Spotify"}}}},
+    "Plugins give the Menu its Actions. The recommended ones are checked and take their places on the Menu.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "插件为菜单提供动作。推荐的插件已勾选，装好后会放进菜单。"}}}},
+    "Installing a Plugin allows the access it asks for. You can revoke access later in Plugin Settings.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "安装插件即允许它请求的访问权限。之后可以在插件设置中撤销。"}}}},
+    "Recommended": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "推荐"}}}},
+    "More Plugins": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "更多插件"}}}},
+    "Installing Plugins…": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "正在安装插件…"}}}},
+    "Now run Spinnet for real. Everything you do on the left works the same way in any App.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "现在真正用一次 Spinnet。左侧的操作在任何 App 里都一样。"}}}},
+    "Click it, or keep holding, move to it and let go. The highlighted text is copied.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "点按它；也可以按住不放，移到它上面再松开。高亮的文本会被拷贝。"}}}},
+    "Click it. The highlighted text is copied.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "点按它，高亮的文本会被拷贝。"}}}},
+    "The text lands in the empty box.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "文本会出现在空白框里。"}}}},
+    "Click it, or keep holding, move to it and let go.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "点按它；也可以按住不放，移到它上面再松开。"}}}},
+    "Click it.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "点按它。"}}}},
+    "Text to copy": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "要拷贝的文本"}}}},
+    "Hello! You copied this with your own Menu.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "你好！这段文本是你用自己的菜单拷贝的。"}}}},
+    "Empty box": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "空白框"}}}},
+    "That’s it. The same works in every App.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "就是这样，在每个 App 里都一样。"}}}},
+    "%@, done": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "%@，已完成"}}}},
+    "The Menu starts with": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "菜单的起始内容"}}}},
+    "Choose how you open the Menu. A side button on your mouse is quickest. Without one, record a keyboard shortcut or use the trackpad.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "选择打开菜单的方式。用鼠标侧键最快；没有侧键时，可以录制键盘快捷键或使用触控板。"}}}},
+    "The Menu opened": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "菜单已打开"}}}},
+    "Try it now": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "现在试一下"}}}},
+    "Try It": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "试一试"}}}},
+    "Couldn’t install %@. Go back to try again.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "无法安装%@。返回上一步重试。"}}}},
+    "Hold %@": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "按住%@"}}}},
+    "Press %@": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "按下%@"}}}},
+    "Rest %lld fingers on the trackpad": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "将 %lld 指静置在触控板上"}}}},
+    "Allow Accessibility, or record a keyboard shortcut": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "允许辅助功能，或录制键盘快捷键"}}}},
+    "Choose %@": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "选择“%@”"}}}},
+    "Open the Menu again and choose %@": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "再次打开菜单，选择“%@”"}}}},
+    "Choose any Menu Item": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "选择任意菜单项"}}}},
+    "With a mouse button, a keyboard shortcut or the trackpad, in any App.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "在任何 App 里，用鼠标按键、键盘快捷键或触控板。"}}}},
+    "Point at a Menu Item": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "指向菜单项"}}}},
+    "The Slot under the pointer rises.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "指针下的槽位会抬起。"}}}},
+    "Click to run its Action": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "点按运行它的动作"}}}},
+    "The Menu closes, and the Action works on the App you are in.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "菜单关闭，动作作用于你正在使用的 App。"}}}},
+    "Spinnet opens a radial Menu wherever you are. This guide sets it up with you, and then you run it once yourself.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "无论你在哪里，Spinnet 都能打开环形菜单。本指南会带你完成设置，再由你亲自用一次。"}}}},
+    "Skip": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "跳过"}}}}
   },
   "version": "1.0"
 }

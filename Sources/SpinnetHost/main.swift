@@ -841,6 +841,7 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
                 HostLog.trigger.notice("Global Escape registration unavailable; using panel-local fallback")
             }
             menu.open(at: NSEvent.mouseLocation, currentApp: runningApps.currentApp())
+            if menu.isOpen { settings?.model.menuDidOpen() }
         }
     }
 
@@ -850,6 +851,7 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func invoke(_ configuredAction: ActionConfiguration) {
+        settings?.model.actionWillRun(of: configuredAction.pluginID)
         actionDispatcher?.invoke(configuredAction)
     }
 

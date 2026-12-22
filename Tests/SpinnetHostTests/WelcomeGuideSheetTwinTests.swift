@@ -79,42 +79,29 @@ final class WelcomeGuideSheetTwinTests: XCTestCase {
         }
     }
 
-    func testFinishStep() throws {
+    func testTryItStep() throws {
         for scale: CGFloat in [1, 1.5] {
-            let starter = try WelcomeGuideTwinFixture(
-                installedPluginIDs: [OfficialPlugin.all[0].id, OfficialPlugin.all[1].id],
-                offersStarterMenu: true
-            )
-            starter.advance(to: .finish)
-            starter.guide.menuStart = .starterMenu
-            try checkAppearance("WelcomeGuide-finish-starter-\(scale)", scale: scale) {
-                starter.appKitView()
-            }
-
-            let empty = try WelcomeGuideTwinFixture(
-                installedPluginIDs: [OfficialPlugin.all[0].id, OfficialPlugin.all[1].id],
-                offersStarterMenu: true
-            )
-            empty.advance(to: .finish)
-            empty.guide.menuStart = .empty
-            try checkAppearance("WelcomeGuide-finish-empty-\(scale)", scale: scale) {
-                empty.appKitView()
-            }
-
-            let noStarter = try WelcomeGuideTwinFixture(offersStarterMenu: false)
-            noStarter.advance(to: .finish)
-            try checkAppearance("WelcomeGuide-finish-no-starter-\(scale)", scale: scale) {
-                noStarter.appKitView()
-            }
-
-            let installing = try WelcomeGuideTwinFixture(
-                installedPluginIDs: [OfficialPlugin.all[0].id],
-                downloadingPluginIDs: [OfficialPlugin.all[1].id],
-                offersStarterMenu: true
-            )
-            installing.advance(to: .finish)
-            try checkAppearance("WelcomeGuide-finish-installing-\(scale)", scale: scale) {
-                installing.appKitView()
+            for variant in ["practice", "without-accessibility", "empty-menu", "installing", "failed"] {
+                let fixture = try WelcomeGuideTwinFixture(
+                    accessibilityGranted: variant != "without-accessibility",
+                    downloadingPluginIDs: variant == "installing" ? [OfficialPlugin.all[1].id] : [],
+                    failedPluginIDs: variant == "failed" ? [OfficialPlugin.all[1].id] : []
+                )
+                if variant == "empty-menu" { fixture.practiceMenu = WelcomeGuideMenu() }
+                fixture.advance(to: .tryIt)
+                let view = fixture.appKitView()
+                let window = HostWindow(contentRect: NSRect(origin: .zero, size: view.fittingSize),
+                                        styleMask: [.borderless], backing: .buffered, defer: false)
+                window.isReleasedWhenClosed = false
+                defer { window.close() }
+                window.contentView = view
+                view.updateHostEnvironment { $0.textScale = scale }
+                view.layoutSubtreeIfNeeded()
+                let spoken = accessibilityDump(of: view)
+                XCTAssertTrue(spoken.contains("Open the Menu"), variant)
+                XCTAssertEqual(spoken.contains("Choose Copy Selected Text"), !["without-accessibility", "empty-menu"].contains(variant), variant)
+                XCTAssertEqual(spoken.contains("Installing Plugins…"), variant == "installing", variant)
+                XCTAssertEqual(spoken.contains("Go back to try again."), variant == "failed", variant)
             }
         }
     }
@@ -137,6 +124,7 @@ private final class WelcomeGuideTwinFixture {
     let privacy: PrivacyPermissionsModel
     let trigger: MenuTriggerModel
     let offersStarterMenu: Bool
+    var practiceMenu = WelcomeGuideMenu(copySlot: 0, pasteSlot: 2, isEmpty: false)
 
     init(
         accessibilityGranted: Bool = false,
@@ -208,7 +196,11 @@ private final class WelcomeGuideTwinFixture {
         WelcomeGuideSheetViewController(
             guide: guide, officialPlugins: officialPlugins, privacy: privacy, trigger: trigger,
             openURL: { _ in false }, openAccessibilitySettings: {},
-            offersStarterMenu: { [offersStarterMenu] in offersStarterMenu },
+            menu: WelcomeGuideMenuSource(
+                offersStarterMenu: { [offersStarterMenu] in offersStarterMenu },
+                stageSlots: { (0..<8).map { _ in EditorMenuSlot(id: UUID(), presentation: .empty) } },
+                practiceMenu: { [practiceMenu] in practiceMenu }
+            ),
             continueGuide: {}
         ).view
     }

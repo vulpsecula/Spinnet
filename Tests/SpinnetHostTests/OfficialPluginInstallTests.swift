@@ -1,5 +1,5 @@
 import Foundation
-import SpinnetCore
+@testable import SpinnetCore
 import SpinnetTestSupport
 import XCTest
 @testable import SpinnetHost
@@ -114,23 +114,22 @@ final class OfficialPluginInstallTests: XCTestCase {
             XCTAssertEqual(official.state(for: plugin.id), .notInstalled)
         }
         XCTAssertEqual(Set(official.plugins.filter { official.isSelected($0.id) }.map(\.name)), Set(starterNames))
-        XCTAssertTrue(settings.accessibleNames.contains("Continue & Install Selected"),
+        XCTAssertTrue(settings.accessibleNames.contains("Install & Continue"),
                       "Continue installs what is checked; there is no separate Install button")
         XCTAssertTrue(settings.accessibleNames.contains("You can revoke access later in Plugin Settings."))
         XCTAssertTrue(settings.accessibleNames.contains("Keep Awake"))
         XCTAssertEqual(transport.requests, [], "Showing the step asks nothing of GitHub")
     }
 
-    func testContinueInstallsEachNewestVersionWithItsAccessAndPlacesNothing() throws {
+    func testContinueInstallsEachNewestVersionWithItsAccess() throws {
         for name in starterNames { try publish(name) }
         try launch()
         toOfficialStep()
-        let menu = editor.configuration
 
         settings.continueWelcomeGuide()
 
         // No review stops the guide: each installs with what it asks for.
-        XCTAssertEqual(settings.welcomeGuide.step, .finish)
+        XCTAssertEqual(settings.welcomeGuide.step, .tryIt)
         XCTAssertEqual(installedNames, Set(starterNames))
         XCTAssertEqual(store.installationSource(for: try id("Cut")), .github(try PluginUpdateSource(github: repository)))
         for name in starterNames { XCTAssertEqual(official.state(for: try id(name)), .installed, name) }
@@ -140,7 +139,6 @@ final class OfficialPluginInstallTests: XCTestCase {
         let currentApp = try OfficialPluginFixtures.named("Current App").manifest
         XCTAssertEqual(grants.decision(for: currentApp.id, pluginVersion: currentApp.version, capability: .readFrontmostApp),
                        .granted, "Checking it grants what it asks for, as allowing a Library review does")
-        XCTAssertEqual(editor.configuration, menu, "Installing places nothing into Slots")
         XCTAssertEqual(settings.menuEditor.installationResult, nil, "The guide shows progress in its own rows")
     }
 
@@ -178,7 +176,7 @@ final class OfficialPluginInstallTests: XCTestCase {
         XCTAssertEqual(official.continueTitle, "Continue")
         settings.continueWelcomeGuide()
 
-        XCTAssertEqual(settings.welcomeGuide.step, .finish)
+        XCTAssertEqual(settings.welcomeGuide.step, .tryIt)
         XCTAssertEqual(transport.requests, [])
         XCTAssertFalse(settings.offersStarterMenu, "Nothing of the Starter Menu was installed")
         XCTAssertFalse(settings.accessibleNames.contains("Starter Menu"))
@@ -209,7 +207,7 @@ final class OfficialPluginInstallTests: XCTestCase {
 
         // The step can be skipped with failures left.
         settings.welcomeGuide.next()
-        XCTAssertEqual(settings.welcomeGuide.step, .finish)
+        XCTAssertEqual(settings.welcomeGuide.step, .tryIt)
     }
 
     func testAPluginWithNoAcceptableReleaseSaysWhy() throws {
@@ -238,7 +236,7 @@ final class OfficialPluginInstallTests: XCTestCase {
             + "next was refused: The release tag does not name a SemVer version."))
 
         try HostLocalization.withLanguage(.simplifiedChinese) { official.retry(cut) }
-        XCTAssertEqual(official.state(for: cut), .failed("SpinnetPlugins 中没有 Spinnet 可以安装的 Cut 版本。"
+        XCTAssertEqual(official.state(for: cut), .failed("SpinnetPlugins 中没有 Spinnet 可以安装的 剪切 版本。"
             + "next 被拒：发布标签未指明 SemVer 版本。"))
     }
 
@@ -257,7 +255,7 @@ final class OfficialPluginInstallTests: XCTestCase {
 
         official.installSelected()
         guide.next()
-        XCTAssertEqual(guide.step, .finish)
+        XCTAssertEqual(guide.step, .tryIt)
         XCTAssertFalse(guide.canComplete, "Lookups are still under way")
         XCTAssertTrue(settings.accessibleNames.contains(waiting))
         guide.complete()
@@ -299,29 +297,38 @@ final class OfficialPluginInstallTests: XCTestCase {
         }
     }
 
-    private func finishWithStarterPluginsInstalled(slots: Int = 8) throws {
+    /// The guide on the Official Plugins step, with every recommended Plugin
+    /// ready to install.
+    private func offerStarterPlugins(slots: Int = 8) throws {
         for name in starterNames { try publish(name) }
         try launch(slots: slots)
         toOfficialStep()
-        settings.continueWelcomeGuide()
     }
 
-    func testTheStarterMenuFillsEmptySlotsWithReadyToUsePresetsInOrder() throws {
-        try finishWithStarterPluginsInstalled()
+    private let placedStarterMenu = [
+        "com.spinnet.builtin.copy-selected-text", "com.spinnet.builtin.cut", "com.spinnet.builtin.paste",
+        "com.spinnet.builtin.screenshot", "com.spinnet.probe.current-app", "com.spinnet.coffee", nil, nil,
+    ]
 
+    func testTheStarterMenuFillsEmptySlotsWithReadyToUsePresetsInOrder() throws {
+        try offerStarterPlugins()
         XCTAssertTrue(settings.offersStarterMenu)
         XCTAssertTrue(settings.accessibleNames.contains("Starter Menu"))
         XCTAssertTrue(settings.accessibleNames.contains("Empty Menu"))
         XCTAssertEqual(settings.welcomeGuide.menuStart, .starterMenu, "The Starter Menu is the suggested start")
-        XCTAssertEqual(official.starterMenuNames,
-                       ["Copy Selected Text", "Cut", "Paste", "Screenshot", "Current App", "Keep Awake"])
-        settings.welcomeGuide.complete()
+        XCTAssertEqual(settings.welcomeGuideStageSlots.map(\.presentation.title),
+                       ["Copy Selected Text", "Cut", "Paste", "Screenshot", "Current App", "Keep Awake", "Empty Slot", "Empty Slot"],
+                       "The stage shows the Menu before anything is installed")
 
-        // Open Application and Open URL need setup, so they stay in the Library.
-        XCTAssertEqual(pluginIDs(inSlotsOf: editor.configuration), [
-            "com.spinnet.builtin.copy-selected-text", "com.spinnet.builtin.cut", "com.spinnet.builtin.paste",
-            "com.spinnet.builtin.screenshot", "com.spinnet.probe.current-app", "com.spinnet.coffee", nil, nil,
-        ])
+        settings.continueWelcomeGuide()
+
+        // It is there for the practice, before the guide is completed. Open
+        // Application and Open URL need setup, so they stay in the Library.
+        XCTAssertEqual(settings.welcomeGuide.step, .tryIt)
+        XCTAssertEqual(pluginIDs(inSlotsOf: editor.configuration), placedStarterMenu)
+        XCTAssertEqual(settings.welcomeGuideMenu, WelcomeGuideMenu(slotCount: 8, copySlot: 0, pasteSlot: 2, isEmpty: false))
+        settings.welcomeGuide.complete()
+        XCTAssertEqual(pluginIDs(inSlotsOf: editor.configuration), placedStarterMenu)
         XCTAssertNil(settings.menuEditor.editingMenuIndex, "No Configuration Sheet opens")
         XCTAssertEqual(settings.page, .menu)
 
@@ -331,17 +338,19 @@ final class OfficialPluginInstallTests: XCTestCase {
     }
 
     func testTheStarterMenuStopsWhenTheSlotsAreFull() throws {
-        try finishWithStarterPluginsInstalled(slots: 2)
-        settings.welcomeGuide.complete()
+        try offerStarterPlugins(slots: 2)
+        settings.continueWelcomeGuide()
         XCTAssertEqual(pluginIDs(inSlotsOf: editor.configuration),
                        ["com.spinnet.builtin.copy-selected-text", "com.spinnet.builtin.cut"])
     }
 
     func testChoosingAnEmptyMenuPlacesNothing() throws {
-        try finishWithStarterPluginsInstalled()
+        try offerStarterPlugins()
         let menu = editor.configuration
 
         settings.welcomeGuide.menuStart = .empty
+        XCTAssertTrue(settings.welcomeGuideStageSlots.allSatisfy(\.presentation.isEmpty))
+        settings.continueWelcomeGuide()
         settings.welcomeGuide.complete()
 
         XCTAssertEqual(editor.configuration, menu)
@@ -349,23 +358,79 @@ final class OfficialPluginInstallTests: XCTestCase {
     }
 
     func testAMenuThatAlreadyHasAMenuItemIsNotOfferedTheStarterMenu() throws {
-        try finishWithStarterPluginsInstalled()
+        try store.install(from: try OfficialPluginFixtures.named("Paste").rootURL)
+        try offerStarterPlugins()
+        settings.openWelcomeGuide()
+        toOfficialStep()
         XCTAssertTrue(settings.menuEditor.placePreset(pluginID: "com.spinnet.builtin.paste", at: 3))
         let menu = editor.configuration
 
         XCTAssertFalse(settings.offersStarterMenu)
         XCTAssertFalse(settings.accessibleNames.contains("Starter Menu"))
+        settings.continueWelcomeGuide()
         settings.welcomeGuide.complete()
         XCTAssertEqual(editor.configuration, menu)
     }
 
     func testReopeningTheGuideSuggestsTheStarterMenuAgain() throws {
-        try finishWithStarterPluginsInstalled()
+        try offerStarterPlugins()
         settings.welcomeGuide.menuStart = .empty
+        settings.continueWelcomeGuide()
         settings.welcomeGuide.complete()
 
+        // The recommended Plugins are installed and the Menu is still empty.
         settings.openWelcomeGuide()
+        toOfficialStep()
         XCTAssertEqual(settings.welcomeGuide.menuStart, .starterMenu)
-        XCTAssertFalse(settings.offersStarterMenu, "Nothing was installed since the guide reopened")
+        XCTAssertTrue(settings.offersStarterMenu)
+        settings.continueWelcomeGuide()
+        XCTAssertEqual(pluginIDs(inSlotsOf: editor.configuration), placedStarterMenu)
+    }
+
+    func testTheStarterMenuIsPlacedOnceTheInstallsAreDoneAndARetriedPluginJoinsIt() throws {
+        for name in starterNames where name != "Paste" { try publish(name) }
+        try launch(slots: 8)
+        toOfficialStep()
+        var held: [() -> Void] = []
+        official.runInBackground = { held.append($0) }
+
+        settings.continueWelcomeGuide()
+        XCTAssertEqual(settings.welcomeGuide.step, .tryIt)
+        XCTAssertTrue(settings.welcomeGuideMenu.isEmpty, "Nothing is placed while installs are under way")
+
+        for work in held { work() }
+        XCTAssertEqual(official.failedNames, ["Paste"])
+        XCTAssertEqual(pluginIDs(inSlotsOf: editor.configuration), [
+            "com.spinnet.builtin.copy-selected-text", "com.spinnet.builtin.cut", "com.spinnet.builtin.screenshot",
+            "com.spinnet.probe.current-app", "com.spinnet.coffee", nil, nil, nil,
+        ])
+
+        settings.welcomeGuide.back()
+        official.runInBackground = { $0() }
+        try publish("Paste")
+        official.retry(try id("Paste"))
+        settings.continueWelcomeGuide()
+        XCTAssertEqual(pluginIDs(inSlotsOf: editor.configuration), [
+            "com.spinnet.builtin.copy-selected-text", "com.spinnet.builtin.cut", "com.spinnet.builtin.screenshot",
+            "com.spinnet.probe.current-app", "com.spinnet.coffee", "com.spinnet.builtin.paste", nil, nil,
+        ])
+    }
+
+    /// The guide shows a Plugin before its package is here, so what it shows
+    /// is checked against the packages: the frozen ones for the names, and a
+    /// SpinnetPlugins checkout beside this repository for what they declare now.
+    func testTheGuideShowsEachPluginAsItsPackageDoes() throws {
+        let frozen = Dictionary(uniqueKeysWithValues: try OfficialPluginFixtures.all().map { ($0.manifest.id, $0.manifest) })
+        XCTAssertEqual(Set(OfficialPlugin.all.map(\.id)), Set(frozen.keys))
+        for plugin in OfficialPlugin.all { XCTAssertEqual(plugin.name, frozen[plugin.id]?.name) }
+
+        let checkout = TestRepository.root.deletingLastPathComponent().appendingPathComponent("SpinnetPlugins/Plugins", isDirectory: true)
+        let packages = ((try? FileManager.default.contentsOfDirectory(at: checkout, includingPropertiesForKeys: nil)) ?? [])
+            .filter { $0.pathExtension == "spinnetplugin" }.compactMap { try? PluginManifestLoader.load(packageAt: $0) }
+        try XCTSkipIf(packages.isEmpty, "No SpinnetPlugins checkout beside this repository")
+        for package in packages {
+            guard let plugin = OfficialPlugin.all.first(where: { $0.id == package.manifest.id }) else { continue }
+            XCTAssertEqual(plugin.symbolName, package.manifest.identityIcon?.symbolName, plugin.name)
+        }
     }
 }

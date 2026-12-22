@@ -6,7 +6,7 @@ final class AppearanceSettingsPanelView: HostView {
     private let appearanceModel: MenuAppearanceModel
     private let trigger: MenuTriggerModel
 
-    private let scrollView = AppearanceScrollView()
+    private let scrollView = HostScrollView()
     private let document = PluginLibraryStack()
     private var shortcutMonitor: Any?
 
@@ -166,22 +166,6 @@ final class AppearanceSettingsPanelView: HostView {
     private static func fontSizeTitle(_ points: Int) -> String {
         points == MenuAppearanceConfiguration.defaultFontSize
             ? localized("\(points) pt (Default)") : localized("\(points) pt")
-    }
-}
-
-private final class AppearanceScrollView: NSScrollView {
-    func installHostScroller() {
-        restoreOverlayStyle()
-        NotificationCenter.default.addObserver(self, selector: #selector(restoreOverlayStyle),
-                                               name: NSScroller.preferredScrollerStyleDidChangeNotification, object: nil)
-    }
-
-    @objc private func restoreOverlayStyle() {
-        if !(verticalScroller is HostScroller) { verticalScroller = HostScroller() }
-        if !hasVerticalScroller { hasVerticalScroller = true }
-        if hasHorizontalScroller { hasHorizontalScroller = false }
-        if scrollerStyle != .overlay { scrollerStyle = .overlay }
-        if !autohidesScrollers { autohidesScrollers = true }
     }
 }
 

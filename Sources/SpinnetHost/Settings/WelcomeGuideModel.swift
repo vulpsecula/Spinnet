@@ -1,5 +1,5 @@
+import AppKit
 import Combine
-import Foundation
 
 /// The Welcome Guide's steps, in order.
 enum WelcomeGuideStep: String, CaseIterable, Equatable {
@@ -7,10 +7,11 @@ enum WelcomeGuideStep: String, CaseIterable, Equatable {
     case systemPermissions
     case menuTrigger
     case officialPlugins
-    case finish
+    /// The user opens the Menu and runs Actions on it.
+    case tryIt
 }
 
-/// How the Menu starts when the Welcome Guide finishes.
+/// How the default Menu starts when it is empty.
 enum WelcomeGuideMenuStart: Equatable {
     /// The Starter Menu's Menu Items fill the empty Slots.
     case starterMenu
@@ -25,20 +26,27 @@ enum WelcomeGuideMenuStart: Equatable {
 /// at any time.
 final class WelcomeGuideModel: ObservableObject {
     @Published private(set) var isPresented = false
-    @Published private(set) var step: WelcomeGuideStep = .welcome
-    /// The finish step's choice, when it offers the Starter Menu.
+    @Published private(set) var step: WelcomeGuideStep = .welcome {
+        didSet { if step != oldValue { practice.reset() } }
+    }
+    let practice: WelcomeGuidePracticeModel
+    /// The Official Plugins step's choice, when it offers the Starter Menu.
     @Published var menuStart: WelcomeGuideMenuStart = .starterMenu
 
     /// Finishing the guide continues in the Menu Editor.
     var onComplete: (() -> Void)?
+    /// The Try It step begins: what the user runs there has to be on the Menu.
+    var onTryIt: (() -> Void)?
     /// Each opening starts the Official Plugins step afresh.
     var onOpen: (() -> Void)?
 
     private let defaults: UserDefaults
     private let hasInstalledPlugins: () -> Bool
 
-    init(defaults: UserDefaults, hasInstalledPlugins: @escaping () -> Bool) {
+    init(defaults: UserDefaults, hasInstalledPlugins: @escaping () -> Bool,
+         clipboardChangeCount: @escaping () -> Int = { NSPasteboard.general.changeCount }) {
         self.defaults = defaults
+        practice = WelcomeGuidePracticeModel(clipboardChangeCount: clipboardChangeCount)
         self.hasInstalledPlugins = hasInstalledPlugins
     }
 
@@ -50,7 +58,7 @@ final class WelcomeGuideModel: ObservableObject {
         // from General and whatever they installed.
         if let resumed {
             open()
-            step = resumed
+            move(to: resumed)
             return
         }
         guard !defaults.bool(forKey: Self.finishedKey), !hasInstalledPlugins() else { return }
@@ -103,7 +111,12 @@ final class WelcomeGuideModel: ObservableObject {
     func next() {
         let steps = WelcomeGuideStep.allCases
         guard let index = steps.firstIndex(of: step), index + 1 < steps.count else { return }
-        step = steps[index + 1]
+        move(to: steps[index + 1])
+    }
+
+    private func move(to next: WelcomeGuideStep) {
+        step = next
+        if next == .tryIt { onTryIt?() }
     }
 
     func back() {

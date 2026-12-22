@@ -19,11 +19,13 @@ final class WelcomeGuideSheetBehaviorTests: XCTestCase {
         for step in WelcomeGuideStep.allCases {
             while model.welcomeGuide.step != step { model.welcomeGuide.next() }
             controller.view.layoutSubtreeIfNeeded()
-            let all = descendants(controller.view)
+            // A text view's own subviews are AppKit's to lay out.
+            let all = descendants(controller.view).filter { view in
+                sequence(first: view.superview, next: { $0?.superview }).allSatisfy { !($0 is NSTextView) }
+            }
             XCTAssertFalse(all.contains { String(describing: type(of: $0)).contains("NSHosting") },
                            "Unexpected hosting view on step \(step)")
-            XCTAssertTrue(all.allSatisfy { !$0.hasAmbiguousLayout },
-                          "Ambiguous layout on step \(step)")
+            XCTAssertEqual(all.filter(\.hasAmbiguousLayout).map { String(describing: type(of: $0)) }, [], "\(step)")
         }
     }
 
@@ -62,11 +64,11 @@ final class WelcomeGuideSheetBehaviorTests: XCTestCase {
         XCTAssertEqual(installContinue.keyEquivalent, "\r")
         installContinue.performClick(nil)
         XCTAssertEqual(continues, 2)
-        XCTAssertEqual(fixture.guide.step, .finish)
+        XCTAssertEqual(fixture.guide.step, .tryIt)
         settle(controller.view)
 
-        // Finish step — no Skip; Open Menu Editor disabled while installs are under way.
-        XCTAssertNil(optionalButton("Skip Welcome Guide", in: controller.view))
+        // Try It step — no Skip; Open Menu Editor disabled while installs are under way.
+        XCTAssertNil(optionalButton(spoken: "Skip Welcome Guide", in: controller.view))
         fixture.installsUnderWay = true
         fixture.guide.menuStart = .empty // trigger model update
         settle(controller.view)
@@ -88,7 +90,7 @@ final class WelcomeGuideSheetBehaviorTests: XCTestCase {
         // Skip closes the guide from an earlier step.
         fixture.guide.open()
         settle(controller.view)
-        try button("Skip Welcome Guide", in: controller.view).performClick(nil)
+        try button(spoken: "Skip Welcome Guide", in: controller.view).performClick(nil)
         XCTAssertFalse(fixture.guide.isPresented)
     }
 
@@ -150,17 +152,21 @@ final class WelcomeGuideSheetBehaviorTests: XCTestCase {
         retry.performClick(nil)
         XCTAssertEqual(retried, [second.id])
 
-        // Step 5: Starter Menu options.
-        fixture.advance(to: .finish)
-        settle(controller.view)
-        XCTAssertEqual(fixture.guide.menuStart, .starterMenu)
-        try button(spoken: "Empty Menu", in: controller.view).performClick(nil)
+        // The switch on the stage: the Menu's start.
+        let start = try XCTUnwrap(descendants(controller.view).compactMap { $0 as? GlassStateSwitch }.first)
+        XCTAssertFalse(start.isHiddenOrHasHiddenAncestor)
+        XCTAssertTrue(start.isOn)
+        start.onChange(false)
         XCTAssertEqual(fixture.guide.menuStart, .empty)
-        try button(spoken: "Starter Menu", in: controller.view).performClick(nil)
-        XCTAssertEqual(fixture.guide.menuStart, .starterMenu)
+        settle(controller.view)
+        XCTAssertFalse(start.isOn)
+        fixture.offersStarterMenu = false
+        fixture.guide.menuStart = .starterMenu
+        settle(controller.view)
+        XCTAssertTrue(start.isHiddenOrHasHiddenAncestor)
     }
 
-    func testPermissionsPollEverySecondOnlyOnPermissionAndTriggerStepsWhileMounted() throws {
+    func testPermissionsPollEverySecondOnlyOnTheStepsThatShowThemWhileMounted() throws {
         var checks = 0
         let fixture = try BehaviorFixture(accessibilityCheck: {
             checks += 1
@@ -315,14 +321,14 @@ final class WelcomeGuideSheetBehaviorTests: XCTestCase {
         defer { window.close() }
 
         let rootView = controller.view
-        let skipButton = try button("Skip Welcome Guide", in: rootView)
+        let skipButton = try button(spoken: "Skip Welcome Guide", in: rootView)
         let nextButton = try button("Continue", in: rootView)
 
         // Step change replaces only the step body, keeping root and footer controls identical.
         fixture.advance(to: .systemPermissions)
         settle(rootView)
         XCTAssertIdentical(controller.view, rootView)
-        XCTAssertIdentical(try button("Skip Welcome Guide", in: rootView), skipButton)
+        XCTAssertIdentical(try button(spoken: "Skip Welcome Guide", in: rootView), skipButton)
         XCTAssertIdentical(try button("Continue", in: rootView), nextButton)
         let permissionsView = try XCTUnwrap(descendants(rootView).compactMap { $0 as? WelcomeGuidePermissionsView }.first)
 
@@ -331,7 +337,7 @@ final class WelcomeGuideSheetBehaviorTests: XCTestCase {
         fixture.privacy.refreshSystemPermissionStatus(includingBackgroundOperations: false)
         settle(rootView)
         XCTAssertIdentical(descendants(rootView).compactMap { $0 as? WelcomeGuidePermissionsView }.first, permissionsView)
-        XCTAssertNil(optionalButton(spoken: "Open Accessibility Settings", in: rootView))
+        XCTAssertTrue(accessibilityDump(of: rootView).contains("Granted"))
 
         // Step change to Official Plugins replaces body; model change updates existing checkboxes in place.
         fixture.advance(to: .officialPlugins)
@@ -345,57 +351,106 @@ final class WelcomeGuideSheetBehaviorTests: XCTestCase {
         XCTAssertIdentical(try button(spoken: firstPlugin.name, in: rootView), checkBox)
         XCTAssertIdentical(try button(fixture.officialPlugins.continueTitle, in: rootView), nextButton)
 
-        // Step change to Finish replaces body; choosing menuStart updates options in place.
-        fixture.advance(to: .finish)
+        // Step change to Try It replaces body; progress updates it in place.
+        fixture.advance(to: .tryIt)
         settle(rootView)
-        let finishView = try XCTUnwrap(descendants(rootView).compactMap { $0 as? WelcomeGuideFinishView }.first)
-        let starterButton = try button(spoken: "Starter Menu", in: rootView)
-        fixture.guide.menuStart = .empty
+        let practiceView = try XCTUnwrap(descendants(rootView).compactMap { $0 as? WelcomeGuidePracticeView }.first)
+        fixture.guide.practice.menuDidOpen()
         settle(rootView)
-        XCTAssertIdentical(descendants(rootView).compactMap { $0 as? WelcomeGuideFinishView }.first, finishView)
-        XCTAssertIdentical(try button(spoken: "Starter Menu", in: rootView), starterButton)
+        XCTAssertIdentical(descendants(rootView).compactMap { $0 as? WelcomeGuidePracticeView }.first, practiceView)
         XCTAssertIdentical(try button("Open Menu Editor", in: rootView), nextButton)
     }
 
-    // Regression: the checkbox's 0.08 pt baseline fraction, which SwiftUI
-    // has only on a 1x screen, was added at every scale, so on a 2x screen the
-    // rows drifted half a point lower down the list than SwiftUI's.
-    func testOfficialPluginRowsFollowTheScreensCheckboxBaseline() throws {
-        let fixture = try BehaviorFixture()
-        fixture.advance(to: .officialPlugins)
-        let controller = fixture.makeController()
-        let window = mount(controller)
-        defer { window.close() }
-        settle(controller.view)
-
-        let rows = descendants(controller.view).compactMap { $0 as? WelcomeGuidePluginRowView }
-            .sorted { $0.frame.minY < $1.frame.minY }
-        XCTAssertGreaterThan(rows.count, 6)
-        let scale = window.backingScaleFactor
-        let natural = try XCTUnwrap(rows.first).size(forWidth: rows[0].frame.width).height
-        XCTAssertEqual(natural - natural.rounded(.down), scale >= 2 ? 0 : 0.08, accuracy: 0.001)
-        for (index, row) in rows.enumerated() {
-            let expected = rows[0].frame.minY + ((CGFloat(index) * (natural + 1)) * scale).rounded() / scale
-            XCTAssertEqual(row.frame.minY, expected, "row \(index) top at \(scale)x")
+    // Regression: in English the Plugins step's long button covered Skip.
+    func testTheFooterButtonsNeverOverlap() throws {
+        for scale: CGFloat in [1, 1.5] {
+            for language in [InterfaceLanguage.english, .simplifiedChinese] {
+                try HostLocalization.withLanguage(language) {
+                    let fixture = try BehaviorFixture()
+                    let controller = fixture.makeController()
+                    let window = mount(controller)
+                    defer { window.close() }
+                    controller.view.updateHostEnvironment { $0.textScale = scale }
+                    for step in WelcomeGuideStep.allCases {
+                        fixture.advance(to: step)
+                        settle(controller.view)
+                        let frames = controller.view.subviews.compactMap { $0 as? PanelPillButton }.filter { !$0.isHidden }
+                            .map(\.frame).sorted { $0.minX < $1.minX }
+                        XCTAssertGreaterThan(frames.count, 1)
+                        for (left, right) in zip(frames, frames.dropFirst()) {
+                            XCTAssertLessThanOrEqual(left.maxX, right.minX, "\(step) \(language) \(scale)")
+                        }
+                    }
+                }
+            }
         }
     }
 
-    // Regression: the You're Ready options' title symbols took NSImage's
-    // whole-point height, half a point taller than SwiftUI lays them out on
-    // a 2x screen.
-    func testMenuStartTitleSymbolsUseTheMeasuredPixelSize() throws {
-        let window = HostWindow(contentRect: NSRect(x: 0, y: 0, width: 200, height: 100), styleMask: [.borderless],
-                              backing: .buffered, defer: false)
-        window.isReleasedWhenClosed = false
+    func testTheMenuOpeningAndItsActionsTickOffThePractice() throws {
+        let fixture = try BehaviorFixture(accessibilityCheck: { true })
+        let controller = fixture.makeController()
+        let window = mount(controller)
         defer { window.close() }
-        for symbol in WelcomeGuideMenuStartOptionButton.titleSymbolHeights.keys.sorted() {
-            let icon = WelcomeGuideSymbolView()
-            window.contentView?.addSubview(icon)
-            icon.configure(symbol: symbol, color: .labelColor, font: PluginSheetTypography.headline.font, weight: .bold)
-            icon.layoutHeight = WelcomeGuideMenuStartOptionButton.titleSymbolHeights[symbol]
-            XCTAssertEqual(icon.intrinsicContentSize.height, icon.pixelRounded(try XCTUnwrap(icon.layoutHeight), .up), symbol)
-            XCTAssertEqual(icon.intrinsicContentSize.width, icon.pixelRounded(try XCTUnwrap(icon.image).alignmentRect.width), symbol)
-        }
+
+        fixture.advance(to: .menuTrigger)
+        settle(controller.view)
+        XCTAssertTrue(spokenRows(in: controller.view).contains { $0.hasPrefix("Try it now") })
+        fixture.guide.practice.menuDidOpen()
+        settle(controller.view)
+        XCTAssertTrue(spokenRows(in: controller.view).contains { $0.hasPrefix("The Menu opened") })
+
+        fixture.advance(to: .tryIt)
+        settle(controller.view)
+        let practice = fixture.guide.practice
+        XCTAssertEqual(practice.parts, [.openMenu, .copy, .paste])
+        XCTAssertEqual(practice.done, [], "The run starts from its first part")
+        let texts = descendants(controller.view).compactMap { $0 as? NSTextView }
+        let source = try XCTUnwrap(texts.first { !$0.isEditable })
+        let box = try XCTUnwrap(texts.first(where: \.isEditable))
+        XCTAssertTrue(drain { source.selectedRange().length == (source.string as NSString).length }, "There is something to copy")
+
+        practice.menuDidOpen()
+        practice.actionWillRun(of: OfficialPlugin.copySelectedText)
+        settle(controller.view)
+        XCTAssertEqual(practice.current, .copy, "Nothing has reached the clipboard yet")
+        fixture.clipboardChanges += 1
+        XCTAssertTrue(drain { practice.current == .paste })
+        settle(controller.view)
+        XCTAssertIdentical(window.firstResponder, box, "The paste goes into the empty box")
+
+        box.insertText("typed", replacementRange: NSRange(location: NSNotFound, length: 0))
+        XCTAssertEqual(practice.current, .paste, "Typing is not the Paste Action")
+        practice.actionWillRun(of: OfficialPlugin.paste)
+        box.insertText("pasted", replacementRange: NSRange(location: NSNotFound, length: 0))
+        XCTAssertNil(practice.current)
+        XCTAssertTrue(practice.ranAction)
+        settle(controller.view)
+        XCTAssertEqual(spokenRows(in: controller.view).filter { $0.contains(", done") }.count, 3)
+
+        // The practice is an offer: the button never waits for it.
+        practice.reset()
+        settle(controller.view)
+        XCTAssertTrue(try button("Open Menu Editor", in: controller.view).isEnabled)
+    }
+
+    // Regression: opening a Menu with nothing to run on it read as the end of
+    // the whole run, over an empty stage.
+    func testOnlyOpeningTheMenuIsNotTheWholeRun() throws {
+        let fixture = try BehaviorFixture(accessibilityCheck: { false })
+        let controller = fixture.makeController()
+        let window = mount(controller)
+        defer { window.close() }
+        fixture.advance(to: .tryIt)
+        settle(controller.view)
+        let stage = try XCTUnwrap(descendants(controller.view).compactMap { $0 as? WelcomeGuideStageView }.first)
+        let hint = try XCTUnwrap(descendants(XCTUnwrap(stage.overlay)).compactMap { $0 as? StageHintChipView }.first)
+        XCTAssertEqual(fixture.guide.practice.parts, [.openMenu])
+        XCTAssertEqual(stage.content, .menu)
+
+        fixture.guide.practice.menuDidOpen()
+        settle(controller.view)
+        XCTAssertFalse(fixture.guide.practice.ranAction)
+        XCTAssertEqual(hint.text, "The Menu opened")
     }
 
     // MARK: - Helpers
@@ -411,7 +466,7 @@ final class WelcomeGuideSheetBehaviorTests: XCTestCase {
     }
 
     private func mount(_ controller: NSViewController) -> NSWindow {
-        let window = HostWindow(contentRect: NSRect(x: 0, y: 0, width: 620, height: 600), styleMask: [.titled],
+        let window = HostWindow(contentRect: NSRect(x: 0, y: 0, width: 960, height: 640), styleMask: [.titled],
                               backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         window.contentViewController = controller
@@ -466,6 +521,10 @@ final class WelcomeGuideSheetBehaviorTests: XCTestCase {
         try XCTUnwrap(optionalButton(spoken: label, in: view), "Button labelled '\(label)'")
     }
 
+    private func spokenRows(in view: NSView) -> [String] {
+        descendants(view).compactMap { ($0 as? WelcomeGuideRowView)?.accessibilityValue() as? String }
+    }
+
     private func key(_ characters: String, code: UInt16, window: NSWindow) throws -> NSEvent {
         try XCTUnwrap(NSEvent.keyEvent(
             with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0,
@@ -486,6 +545,8 @@ private final class BehaviorFixture {
     let trigger: MenuTriggerModel
     var installsUnderWay = false
     var offersStarterMenu = true
+    var clipboardChanges = 0
+    private let slots = (0..<8).map { _ in EditorMenuSlot(id: UUID(), presentation: .empty) }
 
     init(
         accessibilityCheck: @escaping () -> Bool = { false },
@@ -496,7 +557,8 @@ private final class BehaviorFixture {
     ) throws {
         suiteName = "WelcomeGuideBehavior.\(UUID().uuidString)"
         defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
-        guide = WelcomeGuideModel(defaults: defaults, hasInstalledPlugins: { false })
+        var changes: () -> Int = { 0 }
+        guide = WelcomeGuideModel(defaults: defaults, hasInstalledPlugins: { false }, clipboardChangeCount: { changes() })
         officialPlugins = OfficialPluginInstallModel(isInstalled: { _ in false }, review: review, install: install)
         privacy = PrivacyPermissionsModel(
             grantStore: PluginCapabilityGrantStore(),
@@ -510,6 +572,7 @@ private final class BehaviorFixture {
         )
         trigger = MenuTriggerModel(defaults: defaults, conflictCheck: { _, _ in [] },
                                    trackpadConflictCheck: { _ in [] })
+        changes = { [weak self] in self?.clipboardChanges ?? 0 }
         guide.open()
         guide.hasInstallsUnderWay = { [weak self] in
             (self?.installsUnderWay ?? false) || (self?.officialPlugins.hasInstallsUnderWay ?? false)
@@ -532,7 +595,11 @@ private final class BehaviorFixture {
         WelcomeGuideSheetViewController(
             guide: guide, officialPlugins: officialPlugins, privacy: privacy, trigger: trigger,
             openURL: openURL, openAccessibilitySettings: openAccessibilitySettings,
-            offersStarterMenu: { [weak self] in self?.offersStarterMenu ?? true },
+            menu: WelcomeGuideMenuSource(
+                offersStarterMenu: { [weak self] in self?.offersStarterMenu ?? true },
+                stageSlots: { [slots] in slots },
+                practiceMenu: { WelcomeGuideMenu(copySlot: 0, pasteSlot: 2, isEmpty: false) }
+            ),
             continueGuide: continueGuide ?? { [weak guide] in guide?.next() }
         )
     }

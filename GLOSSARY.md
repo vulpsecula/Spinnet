@@ -123,11 +123,11 @@ The non-executing presentation of a Menu inside the Menu Editor.
 _Avoid_: Preview Menu, test Menu
 
 **Welcome Guide**:
-The Host's first-run walkthrough of System Permissions, how to open the Menu and which Official Plugins to install, ending in the Menu Editor. It opens at a launch with no Plugin installed until completed or skipped, and General reopens it.
+The Host's first-run walkthrough of System Permissions, how to open the Menu and which Official Plugins to install. It ends with the user running Actions on the real Menu, then opens the Menu Editor. It opens at a launch with no Plugin installed until completed or skipped, and General reopens it.
 _Avoid_: Onboarding, setup assistant, permission guide
 
 **Starter Menu**:
-The Menu Items the Welcome Guide places in the default Menu's empty Slots when it finishes, if the user installed any of its Official Plugins in the guide and chose it over an empty Menu. Each comes from a Ready-to-Use Preset, so none needs a Configuration Sheet.
+The Menu Items the Welcome Guide places in an empty default Menu before the user tries it out, if any of its Official Plugins is installed and the user did not choose an empty Menu. Each comes from a Ready-to-Use Preset, so none needs a Configuration Sheet.
 _Avoid_: Default Menu, preset Menu, template Menu
 
 **Runtime Mode**:

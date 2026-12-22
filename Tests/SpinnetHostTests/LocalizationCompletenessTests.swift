@@ -82,7 +82,7 @@ final class LocalizationCompletenessTests: XCTestCase {
             + MenuAppearanceConfiguration.menuSizeOptions + MenuAppearanceConfiguration.fontWeightOptions
             + [MenuAppearanceConfiguration.MenuFont.system.rawValue]
             + ClipboardRetention.allCases.map(\.rawValue)
-        english += OfficialPlugin.all.map(\.summaryKey)
+        english += OfficialPlugin.all.flatMap { [$0.name, $0.summaryKey] }
         english += PluginTag.allCases.map(\.title) + [LibraryFilter.all.englishTitle]
         for text in english {
             XCTAssertNotNil(catalog[text] ?? nil, "\"\(text)\" has no zh-Hans translation")
@@ -393,18 +393,19 @@ final class LocalizationCompletenessTests: XCTestCase {
                 metadata: .current, defaults: defaults, accessibilityPermissionCheck: { false },
                 mouseInputConflictCheck: { _ in [] })
             model.openAtLaunch()
-            let pluginNames = model.officialPlugins.plugins.map(\.name) + ["SpinnetPlugins"]
+            // Brands, and the URL of 打开 URL, are the same in both languages.
+            let pluginNames = ["Bob", "Shottr", "Spotify", "Homebrew", "SpinnetPlugins", "URL"]
             while true {
                 let english = model.welcomeGuideAccessibleNames
                     .map { LocalizedSurfaces.removing(pluginNames, from: $0) }
                     .filter(LocalizedSurfaces.containsUntranslatedEnglish)
                 XCTAssertEqual(english, [], "\(model.welcomeGuide.step)")
-                guard model.welcomeGuide.step != .finish else { break }
+                guard model.welcomeGuide.step != .tryIt else { break }
                 model.welcomeGuide.next()
             }
             for plugin in model.officialPlugins.plugins {
                 XCTAssertFalse(LocalizedSurfaces.containsUntranslatedEnglish(
-                    LocalizedSurfaces.removing(pluginNames + ["Bob", "Shottr", "Spotify", "Homebrew"], from: plugin.summary)),
+                    LocalizedSurfaces.removing(pluginNames, from: plugin.summary)),
                     plugin.summary)
             }
         }

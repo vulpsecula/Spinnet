@@ -10,6 +10,8 @@ import AppKit
 /// keeps its margins. It hugs its title.
 final class PanelPillButton: NSButton, HostEnvironmentReading {
     var prominent: Bool { didSet { if prominent != oldValue { applyStyle() } } }
+    /// Return presses it.
+    var isDefault = false { didSet { if isDefault != oldValue { applyStyle() } } }
     var actionHandler: () -> Void
 
     private let requestedHeight: CGFloat
@@ -82,9 +84,9 @@ final class PanelPillButton: NSButton, HostEnvironmentReading {
         } else {
             bezelStyle = .push
             bezelColor = prominent ? .controlAccentColor : nil
-            keyEquivalent = ""
             controlSize = compact ? .small : .large
         }
+        keyEquivalent = isDefault ? "\r" : ""
         let base: CGFloat = compact ? 11 : 13
         let size = base * scale
         if font?.pointSize != size { font = .systemFont(ofSize: size, weight: .medium) }
