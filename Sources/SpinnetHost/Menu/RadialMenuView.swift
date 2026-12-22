@@ -1249,7 +1249,7 @@ final class RadialMenuView: NSView {
     private func updateSlotDragGhost() {
         guard draggedSlotID != nil, let ghost = MenuDragGhost.current else { return }
         if dragRemovalArmed {
-            ghost.show(label: localized("Remove Slot"), tone: .removal, shrinks: true)
+            ghost.show(label: localized("Remove Slot"), tone: .removal, compact: true, shrinks: true)
         } else if let index = slotDragPlaceholderIndex {
             ghost.show(label: localized("Move to Slot \(index + 1)"))
         }
@@ -2871,11 +2871,12 @@ final class RadialMenuView: NSView {
             paragraphStyle.alignment = .center
             paragraphStyle.lineBreakMode = .byTruncatingTail
             let colour = slot.isEmpty ? palette.secondaryLabel : palette.label
-            let attributes: [NSAttributedString.Key: Any] = [
+            var attributes: [NSAttributedString.Key: Any] = [
                 .font: metrics.layout.font,
                 .paragraphStyle: paragraphStyle,
                 .foregroundColor: colour.withAlphaComponent(colour.alphaComponent * opacity)
             ]
+            attributes[.shadow] = HostStyle.glassTextShadow(dark: palette.isDark)
             (metrics.layout.text as NSString).draw(with: metrics.rect, options: [.usesLineFragmentOrigin,
                                                                                .truncatesLastVisibleLine],
                                                    attributes: attributes)
@@ -3189,18 +3190,14 @@ final class RadialMenuView: NSView {
                                    pictureURL: icon.pictureURL, isTemplate: icon.isTemplate, opacity: icon.opacity,
                                    saturation: icon.saturation)
         if let cached = menuIconImageCache[key] { return cached }
-        if let url = icon.pictureURL, let source = NSImage(contentsOf: url), source.size.width > 0, source.size.height > 0 {
-            // A full-colour tile's body takes 31 of the 38-point box, a
-            // template glyph 32, so they weigh the same as system symbols.
-            let live = icon.rect.width * (icon.isTemplate ? 32 : 31) / 38
+        if let url = icon.pictureURL, let source = PackagePictures.image(at: url), source.size.width > 0, source.size.height > 0 {
+            let live = icon.rect.width * (icon.isTemplate ? MenuIconProportion.templatePicture : MenuIconProportion.colourPicture)
             let image = Self.pictureImage(source, side: live, tint: icon.isTemplate ? icon.color : nil,
                                           opacity: icon.opacity, saturation: icon.saturation)
             menuIconImageCache[key] = image
             return image
         }
-        // A glyph's ink takes about 30 of a 38-point box, as the boards draw
-        // Slot icons (34-point glyphs on 38-point lines).
-        let configuration = NSImage.SymbolConfiguration(pointSize: icon.rect.width * 0.72, weight: .regular)
+        let configuration = NSImage.SymbolConfiguration(pointSize: icon.rect.width * MenuIconProportion.symbol, weight: .regular)
             .applying(NSImage.SymbolConfiguration(paletteColors: [icon.color]))
         // No accessibility description: VoiceOver reads the Menu Item's title.
         let image = NSImage(systemSymbolName: icon.symbolName, accessibilityDescription: nil)?

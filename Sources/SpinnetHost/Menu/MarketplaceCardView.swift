@@ -23,7 +23,7 @@ final class MarketplaceCardView: PluginLibraryLayout {
             let version = HostLabel(plugin.version, style: HostStyle.Settings.Font.bodySm, color: HostStyle.Chrome.secondary)
             let identifier = HostLabel(plugin.id.rawValue, style: HostStyle.Settings.Font.bodySm, color: HostStyle.Chrome.secondary)
             identifier.lineLimit = 1
-            metadata = PluginLibraryLine([version, identifier], spacing: 6, flexible: 1)
+            metadata = PluginLibraryLine([version, identifier], spacing: HostStyle.Settings.Space.s2, flexible: 1)
         }
         trailing = MarketplaceInstallControl.make(plugin: plugin, state: state, isBusy: isBusy,
                                                    prominent: false, install: install)

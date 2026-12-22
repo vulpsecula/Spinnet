@@ -12,7 +12,10 @@ final class PluginLibraryRowView: LibraryRowCardView, NSDraggingSource, NSGestur
     private let onSettings: () -> Void
     private let onRemove: () -> Void
     private let updates: PluginUpdatesModel?
-    private let canFillSelectedSlot: Bool
+    private var canFillSelectedSlot: Bool
+    private var helpTargets: [NSView] = []
+    private weak var trailingHelpTarget: NSView?
+    private var helpWarning: String?
     private let icon: MenuItemIconImageView
     private weak var dragGhost: MenuDragGhost?
     private let canDrag: Bool
@@ -81,7 +84,7 @@ final class PluginLibraryRowView: LibraryRowCardView, NSDraggingSource, NSGestur
         } else if preset.readiness != .readyToUse || preset.needsPluginSettings {
             trailing = SettingsStatusPill(text: localized("Needs setup"), tone: .attention)
         }
-        trailing?.setAccessibilityHelp(warning ?? helpText)
+        helpWarning = warning
         more = PluginLibraryMoreButton(icon: .dotsThree, label: localized("More Actions for \(preset.name)"),
                                        size: HostStyle.Settings.Control.sm, tracksHover: false)
         let well = PluginCardIconWell(icon)
@@ -91,10 +94,9 @@ final class PluginLibraryRowView: LibraryRowCardView, NSDraggingSource, NSGestur
         super.init(content: PluginLibraryLine([body], spacing: 0, flexible: 0), label: preset.localizedAccessibilityLabel)
         more.actionHandler = { [weak self] in self?.showMenu() }
         alphaValue = unavailableOpacity
-        toolTip = helpText
-        for child in [name, versionLabel, detail, more] as [NSView] {
-            child.setAccessibilityHelp(helpText)
-        }
+        helpTargets = [name, versionLabel, detail, more]
+        trailingHelpTarget = trailing
+        applyHelp(helpText)
         setAccessibilityHelp(nil)
         setAccessibilityCustomActions([
             NSAccessibilityCustomAction(name: localized("Add \(preset.name) to selected Slot")) {
@@ -189,8 +191,21 @@ final class PluginLibraryRowView: LibraryRowCardView, NSDraggingSource, NSGestur
         isMenuOpen = true
         defer { isMenuOpen = false }
         layoutSubtreeIfNeeded()
-        let anchor = more.convert(NSPoint(x: 0, y: more.isFlipped ? more.bounds.maxY + 3 : -3), to: self)
+        let anchor = more.convert(more.menuAnchorBelow, to: self)
         presentContextMenu(contextMenu(), anchor, self)
+    }
+
+    /// The selected Slot changed: its help and Add follow without a new card.
+    func update(help: String, canFillSelectedSlot: Bool) {
+        self.canFillSelectedSlot = canFillSelectedSlot
+        applyHelp(preset.localizedUnavailableReason ?? help)
+    }
+
+    private func applyHelp(_ helpText: String) {
+        guard toolTip != helpText else { return }
+        trailingHelpTarget?.setAccessibilityHelp(helpWarning ?? helpText)
+        toolTip = helpText
+        for child in helpTargets { child.setAccessibilityHelp(helpText) }
     }
 
     func contextMenu() -> NSMenu {

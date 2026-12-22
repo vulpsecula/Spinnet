@@ -130,7 +130,8 @@ final class PluginLibrarySectionView: PluginLibraryLayout {
     let content: NSView
     private let action: NSView?
     private var headerHeight: CGFloat { max(HostStyle.Settings.Control.sm, title.intrinsicContentSize.height, action?.librarySize().height ?? 0) }
-    private static let gap: CGFloat = 6
+    /// A section title sits 8 above its content.
+    private static let gap = HostStyle.Settings.Space.s2
 
     init(title: String, count: Int?, color: NSColor = HostStyle.Chrome.label, action: NSView? = nil, content: NSView) {
         self.title = HostLabel(title, style: HostStyle.Settings.Font.bodyStrong, color: color)
@@ -329,16 +330,17 @@ final class PluginCardBody: PluginLibraryLayout {
         place(icon, x: padding, y: padding, width: side, height: side)
         place(more, x: right - side, y: padding, width: side, height: side)
         if let trailing {
-            let end = right - (showsMore ? side + HostStyle.Settings.Space.s1 : 0)
+            // The header row (icon tile, badges, More) keeps 8 between its parts.
+            let end = right - (showsMore ? side + HostStyle.Settings.cardHeaderGap : 0)
             let size = trailing.librarySize()
-            let left = max(padding + side + HostStyle.Settings.Space.s1, end - size.width)
+            let left = max(padding + side + HostStyle.Settings.cardHeaderGap, end - size.width)
             place(trailing, x: left, y: padding + (side - size.height) / 2, width: end - left, height: size.height)
         }
         let titleTop = padding + side + HostStyle.Settings.Space.s2
         place(name, x: padding, y: titleTop, width: right - padding, height: titleHeight)
         let lineTop = titleTop + titleHeight + 2
         let locatorSize = locator.intrinsicContentSize.width
-        let placeX = locator.isHidden ? padding : padding + locatorSize + 6
+        let placeX = locator.isHidden ? padding : padding + locatorSize + HostStyle.Settings.glyphGap
         let gap = HostStyle.Settings.Space.s1
         let versionWidth = min(version.intrinsicContentSize.width, max(0, right - placeX - gap))
         place(locator, x: padding, y: lineTop + (metadataHeight - locatorSize) / 2, width: locatorSize, height: locatorSize)

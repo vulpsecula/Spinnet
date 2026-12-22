@@ -2,7 +2,9 @@ import AppKit
 import SpinnetCore
 
 final class PageTextComponentView: PageBoxStyleView {
-    private let heading = HostLabel(style: HostTextStyle(size: 10, weight: .semibold), color: .tertiaryLabelColor)
+    /// A text's title, after the Text and Component Style board: 12-point
+    /// semibold in the field-label grey, as written.
+    let heading = HostLabel(style: HostTextStyle(size: 12, weight: .semibold), color: PluginUIStyle.fieldLabel)
     private let source = HostLabel()
     private let sourceAccessibility = NSAccessibilityElement()
     private var isShowingSource = false
@@ -11,6 +13,14 @@ final class PageTextComponentView: PageBoxStyleView {
     private var markdownLeading: NSLayoutConstraint!
     private var markdownTop: NSLayoutConstraint!
     private var output: NSScrollView?
+    /// How far a top-level code block reaches past the text lane: to the
+    /// surface lane (DESIGN.md, Host panels).
+    var codeOutset: CGFloat = 0 {
+        didSet {
+            markdown.codeOutset = codeOutset
+            if codeOutset != oldValue { invalidatePageLayout() }
+        }
+    }
     private var outputText: String?
     private var outputStale = false
     private var fillsCard = false
@@ -18,7 +28,6 @@ final class PageTextComponentView: PageBoxStyleView {
 
     override init() {
         super.init()
-        heading.isUppercased = true
         source.accessibilityKind = .hidden
         sourceAccessibility.setAccessibilityRole(.staticText)
         sourceAccessibility.setAccessibilityParent(self)
@@ -124,6 +133,10 @@ final class PageTextComponentView: PageBoxStyleView {
             if view === markdown {
                 markdownLeading.constant = padding
                 markdownTop.constant = padding + title.height + gap
+            } else if view === output {
+                // A code block reaches 8 past the text lane on each side.
+                place(view, x: padding - codeOutset, y: padding + title.height + gap,
+                      size: .init(width: body.width + 2 * codeOutset, height: body.height))
             } else {
                 place(view, x: padding, y: padding + title.height + gap, size: body)
             }
@@ -139,7 +152,10 @@ final class PageTextComponentView: PageBoxStyleView {
     override func size(forWidth width: CGFloat) -> NSSize { sizes(width, placing: false) }
 
     override func layout() {
-        super.layout()
+        // The Markdown body is placed by constraints: set them before the
+        // layout pass resolves them, or the body keeps its old top and
+        // draws over the title until the next pass.
         _ = sizes(bounds.width, placing: true)
+        super.layout()
     }
 }

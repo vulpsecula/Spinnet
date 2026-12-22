@@ -84,8 +84,14 @@ final class ActivationSectionView: HostView {
     }
 }
 
+/// Buy Spinnet… and Activate, grouped at the trailing edge as the About
+/// board draws them. The code field stays out of the row until Activate is
+/// clicked (or Activate Spinnet… asks for it); a draft or an error keeps it
+/// in view.
 private final class ActivationCodeForm: HostView {
     private let activation: ActivationModel
+    /// The person asked to enter a code: Activate revealed the field.
+    private(set) var isEntering = false
     private let field: ActivationCodeField
     private let activateButton: PanelPillButton
     private let buyButton: PanelPillButton?
@@ -95,11 +101,12 @@ private final class ActivationCodeForm: HostView {
     init(activation: ActivationModel, openURL: @escaping (URL) -> Bool) {
         self.activation = activation
         field = ActivationCodeField(activation: activation)
-        activateButton = PanelPillButton(title: localized("Activate"), prominent: true) { activation.activate() }
+        activateButton = PanelPillButton(title: localized("Activate"), prominent: true) {}
         buyButton = activation.purchaseURL.map { url in
             PanelPillButton(title: localized("Buy Spinnet…"), prominent: false) { _ = openURL(url) }
         }
         super.init()
+        activateButton.actionHandler = { [weak self] in self?.activateOrReveal() }
         activateButton.keyEquivalentModifierMask = []
         addSubview(field)
         for button in buttons { addSubview(button) }
@@ -107,26 +114,62 @@ private final class ActivationCodeForm: HostView {
 
     required init?(coder: NSCoder) { fatalError("Not supported") }
 
+    /// The field is in the row: asked for, or holding a draft or an error.
+    var showsField: Bool {
+        activation.acceptsCode && (isEntering || !activation.codeDraft.isEmpty || activation.activationError != nil)
+    }
+
     func update() {
+        if !activation.acceptsCode { isEntering = false }
         field.updateDraft()
-        let shortcut = activation.acceptsCode ? "\r" : ""
+        field.isHidden = !showsField
+        let isDefault = activation.acceptsCode && showsField
+        let shortcut = isDefault ? "\r" : ""
         if activateButton.keyEquivalent != shortcut { activateButton.keyEquivalent = shortcut }
-        if activation.acceptsCode {
+        if isDefault {
             window?.defaultButtonCell = activateButton.cell as? NSButtonCell
         } else {
             clearDefaultButton()
         }
-        activateButton.isEnabled = !activation.codeDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        // Before the field shows, Activate opens it; after, it needs a code.
+        activateButton.isEnabled = !showsField
+            || !activation.codeDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         invalidateIntrinsicContentSize()
         needsLayout = true
     }
 
+    private func activateOrReveal() {
+        guard showsField else {
+            revealField()
+            return
+        }
+        activation.activate()
+    }
+
+    /// Brings the code field into the row and puts the cursor in it.
+    func revealField() {
+        guard activation.acceptsCode else { return }
+        isEntering = true
+        update()
+        superview?.needsLayout = true
+        window?.contentView?.layoutSubtreeIfNeeded()
+        field.focus()
+    }
+
     override func viewWillMove(toWindow newWindow: NSWindow?) {
-        if newWindow !== window { clearDefaultButton() }
+        if newWindow !== window {
+            clearDefaultButton()
+            isEntering = false
+        }
         super.viewWillMove(toWindow: newWindow)
     }
 
-    func focusCodeField() { field.focus() }
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        if window != nil { update() }
+    }
+
+    func focusCodeField() { revealField() }
 
     private func clearDefaultButton() {
         if window?.defaultButtonCell === activateButton.cell { window?.defaultButtonCell = nil }
@@ -141,7 +184,8 @@ private final class ActivationCodeForm: HostView {
 
     override var intrinsicContentSize: NSSize {
         NSSize(width: NSView.noIntrinsicMetric,
-               height: max(field.height(forWidth: fieldWidth), buttonTop + activateButton.intrinsicContentSize.height))
+               height: max(showsField ? field.height(forWidth: fieldWidth) : 0,
+                           buttonTop + activateButton.intrinsicContentSize.height))
     }
 
     override func applyModelState() {
@@ -152,7 +196,8 @@ private final class ActivationCodeForm: HostView {
     override func layout() {
         super.layout()
         field.frame = NSRect(x: 0, y: 0, width: fieldWidth, height: field.height(forWidth: fieldWidth))
-        var x = field.frame.maxX
+        // The buttons keep the trailing edge whether or not the field shows.
+        var x = fieldWidth
         for button in buttons {
             let size = button.intrinsicContentSize
             x += spacing
@@ -178,7 +223,7 @@ private final class ActivationCodeField: HostView, NSTextViewDelegate {
     init(activation: ActivationModel) {
         self.activation = activation
         super.init()
-        layer?.cornerRadius = 9
+        layer?.cornerRadius = HostStyle.Settings.Radius.xs
         layer?.cornerCurve = .continuous
         prompt.attributedText = NSAttributedString(string: prompt.text, attributes: [.font: font])
         prompt.accessibilityKind = .hidden

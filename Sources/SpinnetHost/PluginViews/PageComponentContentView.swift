@@ -31,23 +31,28 @@ final class PageComponentContentView: PageLayoutView {
             fieldView.usesPageAccessibility = true
             fieldView.setAccessibilityElement(true)
             let box = PageFieldBoxComponentView(field: fieldView, coordinator: coordinator, multiline: false)
-            content = box
+            let titled = PageTitledFieldView(field: box)
+            content = titled
             updateContent = { component, _, _ in
                 guard case .textField(let field) = component else { return }
+                titled.update(title: field.title)
                 let spec = PageTextField(model: model, field: field, revision: model.textRevisions[field.id] ?? 0)
                 spec.updateView(fieldView, coordinator: coordinator)
                 fieldView.pageTitleElement = fieldView.setPageAccessibilityTitle(field.title, using: fieldView.pageTitleElement)
                 fieldView.pageHelp = field.status
-                box.update(status: field.status, accent: field.accent, focused: model.focused == field.id)
+                box.update(status: field.status, accent: field.accent, focused: model.focused == field.id,
+                           searches: model.searchField == field.id)
             }
         case .multilineTextField(let field):
             let initial = PageMultilineTextField(model: model, field: field, revision: model.textRevisions[field.id] ?? 0)
             let coordinator = initial.makeCoordinator()
             let fieldView = initial.makeView(coordinator: coordinator)
             let box = PageFieldBoxComponentView(field: fieldView, coordinator: coordinator, multiline: true)
-            content = box
+            let titled = PageTitledFieldView(field: box)
+            content = titled
             updateContent = { component, _, _ in
                 guard case .multilineTextField(let field) = component else { return }
+                titled.update(title: field.title)
                 let spec = PageMultilineTextField(model: model, field: field, revision: model.textRevisions[field.id] ?? 0)
                 spec.updateView(fieldView, coordinator: coordinator)
                 box.update(status: field.status, accent: field.accent, focused: model.focused == field.id)
@@ -56,9 +61,12 @@ final class PageComponentContentView: PageLayoutView {
             let view = PageChoiceField(model: model, field: field, value: model.choice(of: field.id)).makeView()
             view.usesPageAccessibility = true
             view.setAccessibilityElement(true)
-            content = view
+            view.setContentHuggingPriority(.defaultLow, for: .horizontal)
+            let titled = PageTitledFieldView(field: view)
+            content = titled
             updateContent = { component, _, _ in
                 guard case .choiceField(let field) = component else { return }
+                titled.update(title: field.title)
                 PageChoiceField(model: model, field: field, value: model.choice(of: field.id)).updateView(view)
                 view.pageTitleElement = view.setPageAccessibilityTitle(field.title, using: view.pageTitleElement)
             }
@@ -128,14 +136,52 @@ final class PageComponentContentView: PageLayoutView {
         invalidatePageLayout()
     }
 
+    /// A top-level progress becomes a progress card: a surface on the
+    /// panel's 8 lane with radius 14, its content 8 in (DESIGN.md, Host
+    /// panels). A picture is a surface by itself and takes no card.
+    var showsSurface = false {
+        didSet {
+            guard showsSurface != oldValue else { return }
+            refreshLayerColors()
+            invalidatePageLayout()
+        }
+    }
+
+    /// A component placed straight on the page, not inside a row, column
+    /// or card: its code block reaches out to the surface lane.
+    var isTopLevel = false {
+        didSet { (content as? PageTextComponentView)?.codeOutset = isTopLevel ? PluginUIStyle.surfaceLane : 0 }
+    }
+
+    private var drawsCard: Bool { showsSurface && kind == .progress }
+    private var cardPadding: CGFloat { drawsCard ? PluginUIStyle.surfacePadding : 0 }
+
+    override func updateLayerColors() {
+        layer?.cornerRadius = drawsCard ? PluginUIStyle.surfaceRadius : 0
+        layer?.cornerCurve = .continuous
+        layer?.backgroundColor = drawsCard ? PluginUIStyle.List.card.cgColor : nil
+    }
+
     override func size(forWidth width: CGFloat) -> NSSize {
-        if let layout = content as? PageLayoutView { return layout.size(forWidth: width) }
-        return kind == .list || kind == .grid ? .zero : content.intrinsicContentSize
+        let padding = cardPadding
+        let inner = max(1, width - 2 * padding)
+        let size: NSSize
+        if let layout = content as? PageLayoutView { size = layout.size(forWidth: inner) }
+        else { size = kind == .list || kind == .grid ? .zero : content.intrinsicContentSize }
+        guard padding > 0 else { return size }
+        return NSSize(width: width, height: size.height + 2 * padding)
+    }
+
+    override func controlCentre(forWidth width: CGFloat) -> CGFloat {
+        guard cardPadding == 0, let layout = content as? PageLayoutView else { return size(forWidth: width).height / 2 }
+        return layout.controlCentre(forWidth: width)
     }
 
     override func layout() {
         super.layout()
+        let padding = cardPadding
         let natural = size(forWidth: bounds.width)
-        place(content, y: 0, size: .init(width: natural.width, height: bounds.height))
+        place(content, x: padding, y: padding,
+              size: .init(width: natural.width - 2 * padding, height: bounds.height - 2 * padding))
     }
 }

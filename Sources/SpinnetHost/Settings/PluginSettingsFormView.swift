@@ -8,7 +8,7 @@ final class PluginSettingsFormView: PluginSheetStack {
     private let introduction: HostLabel
     private let keychain = pluginSheetLabel(localized("Spinnet keeps each key in your Keychain and adds it to requests itself; the Plugin never reads it."),
                                             .caption2, color: .secondaryLabelColor)
-    private lazy var keychainNote = PluginSheetStack([keychain], spacing: 0, topInset: 2)
+    private lazy var keychainNote = PluginSheetStack([keychain], spacing: 0, topInset: HostStyle.Settings.subtitleGap)
     private let errorLabel = pluginSheetLabel("", .caption, color: .systemRed)
     private var groupHeadings: [String: NSView] = [:]
     private var fields: [String: FieldRow] = [:]
@@ -32,7 +32,7 @@ final class PluginSettingsFormView: PluginSheetStack {
         var content: [NSView] = [heading, introduction]
         for group in model.visibleGroups {
             if let name = group.name {
-                let title = groupHeadings[name] ?? PluginSheetStack([HostLabel.sectionLabel(name)], spacing: 0, topInset: 8)
+                let title = groupHeadings[name] ?? PluginSheetStack([Self.groupHeading(name)], spacing: 0, topInset: 8)
                 groupHeadings[name] = title
                 content.append(title)
             }
@@ -61,12 +61,12 @@ final class PluginSettingsFormView: PluginSheetStack {
         let titles = model.missingTitles
         if !titles.isEmpty {
             if missing?.titles != titles {
+                // The Plugin Settings board: one orange line under the
+                // fields, with no box of its own.
                 let label = PluginSheetSymbolLabel(localized("Still needed: \(titles.joined(separator: localized(", ")))"),
                                                    symbol: "exclamationmark.circle.fill", style: HostStyle.TextStyle.secondary,
-                                                   color: .systemOrange)
-                missing = (titles, PluginSheetStack([label], spacing: 0, padding: 10,
-                                                    fill: HostStyle.faded(.systemOrange, 0.12), radius: HostStyle.Radius.chip,
-                                                    fillsWidth: true))
+                                                   color: Self.missingColor)
+                missing = (titles, label)
             }
             if let missing { content.append(missing.view) }
         }
@@ -76,6 +76,14 @@ final class PluginSettingsFormView: PluginSheetStack {
         }
         replaceItems(content)
     }
+
+    /// The Plugin Settings board names a group as the Plugin wrote it, in
+    /// 12-point semibold Secondary, not as an uppercase section label.
+    static func groupHeading(_ name: String) -> HostLabel {
+        HostLabel(name, style: HostTextStyle(size: 12, weight: .semibold), color: .secondaryLabelColor)
+    }
+
+    static let missingColor = PluginUIStyle.namedColor(.orange) ?? .systemOrange
 
     override func advance(after item: NSView, height: CGFloat) -> CGFloat {
         guard let row = item as? FieldRow, let editor = row.editor as? ConfigurationTextEditorView else { return height }
@@ -90,7 +98,7 @@ final class PluginSettingsFormView: PluginSheetStack {
         if field.overridable {
             titles.append(pluginSheetLabel(localized("Per Menu Item"), .caption2, color: .secondaryLabelColor))
         }
-        let title = PluginSheetStack(titles, spacing: 1)
+        let title = PluginSheetStack(titles, spacing: HostStyle.Settings.subtitleGap)
         let (editor, update) = makeEditor(for: field, key: key, title: titleLabel)
         let row = FieldRow(title: title, editor: editor, update: update)
         row.setAccessibilityElement(true)
@@ -231,7 +239,7 @@ final class PluginSettingsFormView: PluginSheetStack {
                 check = PluginSheetCheckBox(choice)
                 up = PluginSheetButton("", symbol: "chevron.up", borderless: true) { model.moveChoice(choice, by: -1, for: key) }
                 down = PluginSheetButton("", symbol: "chevron.down", borderless: true) { model.moveChoice(choice, by: 1, for: key) }
-                super.init([(check, .fixed(92)), (up, .ideal), (down, .ideal), (PluginSheetRow.spacer(), .remaining)], spacing: 6)
+                super.init([(check, .fixed(92)), (up, .ideal), (down, .ideal), (PluginSheetRow.spacer(), .remaining)], spacing: HostStyle.Settings.Space.s2)
                 check.onChange = { model.setChoice(choice, enabled: $0, for: key) }
                 up.nameForAccessibility(localized("Move \(choice) up"))
                 down.nameForAccessibility(localized("Move \(choice) down"))
@@ -304,10 +312,17 @@ final class PluginSettingsFormView: PluginSheetStack {
             for (index, row) in rowViews.enumerated() {
                 let name = rowName(rows[index], field: field, index: index)
                 row.update(name: name, summary: rowSummary(rows[index], field: field, name: name),
-                           canMoveUp: index > 0, canMoveDown: index + 1 < rows.count)
+                           monospaced: summaryIsAddresses, canMoveUp: index > 0, canMoveDown: index + 1 < rows.count)
             }
             add.isEnabled = rows.count < (field.maxRows ?? CommandConfigurationField.listRowLimit)
             replaceItems(rows.isEmpty ? [empty, add] : rowViews.map { $0 as NSView } + [add])
+        }
+
+        /// The Plugin Settings board sets a row's addresses in the
+        /// monospaced face, as the row sheet edits them.
+        private var summaryIsAddresses: Bool {
+            let rest = field.columns.dropFirst()
+            return !rest.isEmpty && rest.allSatisfy { $0.kind == .urlTemplate }
         }
 
         private func addRow() {
@@ -323,7 +338,10 @@ final class PluginSettingsFormView: PluginSheetStack {
             edit(ListRowEdit(field: field, key: key, index: index, cells: rows[index], isNew: isNew))
         }
 
-        private final class ListRow: PluginSheetStack {
+        final class ListRow: PluginSheetStack {
+            static let height: CGFloat = 48
+            static var paddingTuple: (top: CGFloat, leading: CGFloat, trailing: CGFloat) { (8, 10, 4) }
+            static let buttonGap = HostStyle.Settings.Space.s1
             private let name = HostLabel()
             private let summary = pluginSheetLabel("", .caption2, color: .secondaryLabelColor)
             private let edit: PluginSheetButton
@@ -336,9 +354,14 @@ final class PluginSettingsFormView: PluginSheetStack {
                 up = PluginSheetButton("", symbol: "chevron.up", borderless: true) { model.moveRow(at: index, by: -1, in: key) }
                 down = PluginSheetButton("", symbol: "chevron.down", borderless: true) { model.moveRow(at: index, by: 1, in: key) }
                 remove = PluginSheetButton("", symbol: "minus.circle", borderless: true) { model.removeRow(at: index, from: key) }
-                let text = PluginSheetStack([name, summary], spacing: 1)
-                super.init([PluginSheetRow([(text, .remaining), (edit, .ideal), (up, .ideal), (down, .ideal), (remove, .ideal)], spacing: 6)],
-                           spacing: 0, padding: 8, fill: HostStyle.faded(.quaternaryLabelColor, 0.45), radius: 9)
+                let text = PluginSheetStack([name, summary], spacing: 0)
+                super.init([PluginSheetRow([(text, .remaining), (edit, .ideal), (up, .ideal), (down, .ideal), (remove, .ideal)],
+                                           spacing: Self.buttonGap)],
+                           spacing: 0, padding: Self.paddingTuple.top, fill: HostStyle.faded(.quaternaryLabelColor, 0.45),
+                           radius: HostStyle.Settings.Radius.sm)
+                // The Search Sites board: rows 48 high, padding 8 4 8 10.
+                sidePadding = (Self.paddingTuple.leading, Self.paddingTuple.trailing)
+                minimumHeight = Self.height
                 name.lineLimit = 1
                 summary.tracking = 0.16
                 summary.lineLimit = 1
@@ -348,9 +371,12 @@ final class PluginSettingsFormView: PluginSheetStack {
 
             required init?(coder: NSCoder) { fatalError("Not supported") }
 
-            func update(name: String, summary: String?, canMoveUp: Bool, canMoveDown: Bool) {
+            func update(name: String, summary: String?, monospaced: Bool = false, canMoveUp: Bool, canMoveDown: Bool) {
                 self.name.text = name
-                self.summary.attributedText = NSAttributedString(string: summary ?? "", attributes: [.font: PluginSheetTypography.caption2.font])
+                let font = PluginSheetTypography.caption2.font
+                self.summary.attributedText = NSAttributedString(string: summary ?? "", attributes: [
+                    .font: monospaced ? NSFont.monospacedSystemFont(ofSize: font.pointSize, weight: .regular) : font
+                ])
                 self.summary.isHidden = summary == nil
                 edit.nameForAccessibility(localized("Edit \(name)"))
                 up.nameForAccessibility(localized("Move \(name) up"))

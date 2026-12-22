@@ -151,7 +151,7 @@ private final class SegmentButton: NSButton, HostEnvironmentReading {
     private static let minimumScale = 0.6
     private let label: HostLabel
     private let icon: HostIconView?
-    private var iconAllowance: CGFloat { icon.map { $0.size + 6 } ?? 0 }
+    private var iconAllowance: CGFloat { icon.map { $0.size + HostStyle.Settings.glyphGap } ?? 0 }
     private(set) var labelSize = NSSize.zero
     /// Where the title is centred, in this button's coordinates; the
     /// bounds when nil.

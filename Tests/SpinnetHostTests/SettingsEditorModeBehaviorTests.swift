@@ -70,6 +70,54 @@ final class SettingsEditorModeBehaviorTests: XCTestCase {
         XCTAssertFalse(page.stage?.menuView === preview)
     }
 
+    /// Moving the selection over the Menu changes only each card's help and
+    /// Add: the Library keeps its cards rather than building them again.
+    func testSelectingAnotherSlotKeepsTheLibraryCardsAndUpdatesTheirHelp() throws {
+        let model = try makeEditorModeTestModel()
+        let (window, page) = mount(model)
+        defer { window.close() }
+        func cards() -> [PluginLibraryRowView] {
+            func all(_ view: NSView) -> [PluginLibraryRowView] {
+                ((view as? PluginLibraryRowView).map { [$0] } ?? []) + view.subviews.flatMap(all)
+            }
+            return all(page.column)
+        }
+        let editor = model.menuEditor
+        let empty = try XCTUnwrap(editor.menuSlots.firstIndex { $0.isEmpty })
+        editor.selectedMenuIndex = empty
+        RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+        page.column.layoutSubtreeIfNeeded()
+        let before = cards()
+        XCTAssertFalse(before.isEmpty)
+        XCTAssertEqual(before.first?.toolTip, "Add to selected empty Slot or drag it to a Slot")
+
+        XCTAssertTrue(menuPreset(in: editor, fill: empty))
+        let occupied = empty
+        editor.editingMenuIndex = nil
+        editor.selectedMenuIndex = occupied
+        RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+        page.column.layoutSubtreeIfNeeded()
+        // Filling a Slot changes where its Plugin sits, so that card is new.
+        let filled = cards()
+
+        let other = try XCTUnwrap(editor.menuSlots.firstIndex { $0.isEmpty })
+        editor.selectedMenuIndex = other
+        RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+        page.column.layoutSubtreeIfNeeded()
+        let after = cards()
+        XCTAssertEqual(after.map(ObjectIdentifier.init), filled.map(ObjectIdentifier.init))
+        editor.selectedMenuIndex = occupied
+        RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+        page.column.layoutSubtreeIfNeeded()
+        XCTAssertEqual(cards().map(ObjectIdentifier.init), filled.map(ObjectIdentifier.init))
+        XCTAssertEqual(cards().first { $0.preset.isAvailable && $0.preset.readiness == .readyToUse }?.toolTip,
+                       "Drag this Preset to an empty Slot to add it")
+    }
+
+    private func menuPreset(in editor: MenuEditorModel, fill index: Int) -> Bool {
+        editor.placePreset(pluginID: "com.spinnet.fixture", at: index)
+    }
+
     func testPresetDropFromTheMountedLibrary() throws {
         let model = try makeEditorModeTestModel()
         let (window, page) = mount(model)

@@ -309,6 +309,9 @@ delivers the same item action, independently of the row's current selection
 or default action. Its checked value changes only when the Plugin answers
 with updated marks. A row that does not offer the toggle has no checkbox.
 
+A Grid has no checkboxes: a cell whose item carries any mark shows a small
+filled star in its corner, and the context menu still shows each toggle.
+
 ## Outcomes of page and item actions
 
 A page action or item action the Host performs may set `notify: true`. Once
@@ -621,7 +624,7 @@ or `icon`. These sources are for View Pages. The manifest's
 ### Images
 
 An `image` shows a picture the Host loads from its **Image Source** into a
-frame of `width` × `height` points (16 to 412 each), which it keeps while
+frame of `width` × `height` points (16 to 424 each), which it keeps while
 the picture loads and if it fails, so the page does not move; `fit` is
 `fit` (the whole picture, the default) or `fill` (cropped to the frame), and
 `label` is what VoiceOver reads. A page has at most 8 images.
@@ -674,7 +677,9 @@ answers it; the Host runs nothing.
   task whose steps report no fraction, such as a package install, shows no
   percentage.
 - `stages` (2 to 8 of `{id, title}`) name the steps and `stage` the one under
-  way: those before it are done, those after it to come.
+  way: those before it are done, those after it to come. The Host draws them
+  across the width as a row of steps; without a `value` they take the place
+  of the indeterminate bar.
 - `state` is `running` (the default), `cancelling`, `succeeded`, `failed` or
   `cancelled`. A failed or cancelled task stops at its stage.
 - `status` is a line of up to 256 characters, such as what the step is doing.

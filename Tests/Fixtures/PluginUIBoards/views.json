@@ -1,0 +1,237 @@
+{
+ "fields-form-kinds": {
+  "title": "Fields",
+  "form": {
+   "fields": [
+    {
+     "key": "name",
+     "kind": "text",
+     "title": "Name",
+     "placeholder": "Ada Lovelace"
+    },
+    {
+     "key": "link",
+     "kind": "url",
+     "title": "Link",
+     "placeholder": "https://example.com"
+    },
+    {
+     "key": "message",
+     "kind": "multiline_text",
+     "title": "Message",
+     "value": "Thanks for the update.\nShift-Return starts a new line."
+    }
+   ]
+  }
+ },
+ "fields-setting-controls": {
+  "title": "Translator",
+  "settings": [
+   {
+    "key": "from",
+    "swap_with": "into"
+   },
+   {
+    "key": "into"
+   },
+   {
+    "key": "show_original"
+   }
+  ],
+  "form": {
+   "fields": [
+    {
+     "key": "text",
+     "kind": "multiline_text",
+     "title": "Text"
+    }
+   ]
+  }
+ },
+ "fields-form-submit": {
+  "title": "Greeter",
+  "form": {
+   "submit_title": "Greet",
+   "fields": [
+    {
+     "key": "name",
+     "kind": "text",
+     "title": "Name",
+     "placeholder": "Ada Lovelace"
+    },
+    {
+     "key": "message",
+     "kind": "multiline_text",
+     "title": "Message",
+     "placeholder": "What should it say?"
+    },
+    {
+     "key": "greeting",
+     "kind": "toggle",
+     "title": "Include a greeting"
+    }
+   ]
+  }
+ },
+ "fields-form-return": {
+  "title": "Translator",
+  "form": {
+   "submit_on_return": true,
+   "fields": [
+    {
+     "key": "text",
+     "kind": "multiline_text",
+     "title": "Text to translate",
+     "value": "Good morning, everyone."
+    }
+   ]
+  }
+ },
+ "detail-sections": {
+  "title": "Greeter",
+  "detail": {
+   "sections": [
+    {
+     "id": "greeting",
+     "title": "Greeting",
+     "text": "**Hello, Ada!** Welcome to *Spinnet*. Run `spinnet --help` or read the [handbook](https://example.com/handbook).\n```\nbrew upgrade node\nbrew cleanup\n```"
+    },
+    {
+     "id": "deepl-loading",
+     "title": "DeepL · loading",
+     "fetch": {
+      "mode": "show"
+     }
+    },
+    {
+     "id": "deepl-delivered",
+     "title": "DeepL · delivered",
+     "fetch": {
+      "mode": "deliver"
+     }
+    },
+    {
+     "id": "deepl-failed",
+     "title": "DeepL · failed",
+     "fetch": {
+      "mode": "show"
+     }
+    }
+   ]
+  }
+ },
+ "detail-markdown": {
+  "title": "Markdown",
+  "detail": {
+   "sections": [
+    {
+     "id": "drawn",
+     "title": "Drawn",
+     "text": "**bold** or __bold__\n\n*italic* or _italic_\n\n`inline code`\n\n```\nfenced code block\n```\n\n[links](https://example.com)"
+    },
+    {
+     "id": "literal",
+     "title": "Shown as the plain text it is",
+     "text": "# Heading\n- a list item\n![an image](cover.png)\n<b>HTML</b>"
+    }
+   ]
+  }
+ },
+ "detail-actions": {
+  "title": "Greeter",
+  "detail": {
+   "sections": [
+    {
+     "id": "greeting",
+     "text": "Hello, Ada!"
+    }
+   ]
+  },
+  "actions": [
+   {
+    "id": "greet",
+    "title": "Greet"
+   },
+   {
+    "perform": "clipboard.write",
+    "text": "Hello, Ada!",
+    "title": "Copy"
+   },
+   {
+    "perform": "open.url",
+    "url": "https://example.com",
+    "title": "Open in Browser"
+   },
+   {
+    "perform": "selection.replace",
+    "text": "Hello, Ada!",
+    "title": "Insert"
+   },
+   {
+    "perform": "host.showPluginSettings",
+    "title": "Plugin Settings…"
+   },
+   {
+    "id": "clear",
+    "title": "Clear",
+    "shortcut": "cmd+shift+k"
+   }
+  ]
+ },
+ "view-whole": {
+  "title": "Translator",
+  "subtitle": "Selection to German",
+  "settings": [
+   {
+    "key": "from",
+    "swap_with": "into"
+   },
+   {
+    "key": "into"
+   }
+  ],
+  "form": {
+   "submit_title": "Translate",
+   "fields": [
+    {
+     "key": "text",
+     "kind": "multiline_text",
+     "title": "Text",
+     "value": "Good morning, everyone. The review moved to Friday."
+    }
+   ]
+  },
+  "detail": {
+   "sections": [
+    {
+     "id": "deepl",
+     "title": "DeepL",
+     "fetch": {
+      "mode": "show"
+     }
+    },
+    {
+     "id": "apple",
+     "title": "Apple Translate",
+     "text": "Guten Morgen allerseits. Das Review ist auf Freitag verlegt."
+    }
+   ]
+  },
+  "actions": [
+   {
+    "perform": "clipboard.write",
+    "text": "Guten Morgen zusammen.",
+    "title": "Copy"
+   },
+   {
+    "perform": "selection.replace",
+    "text": "Guten Morgen zusammen.",
+    "title": "Insert"
+   },
+   {
+    "perform": "host.showPluginSettings",
+    "title": "Plugin Settings…"
+   }
+  ]
+ }
+}

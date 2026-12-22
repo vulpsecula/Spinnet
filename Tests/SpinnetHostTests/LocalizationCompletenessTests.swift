@@ -346,20 +346,21 @@ final class LocalizationCompletenessTests: XCTestCase {
         }
     }
 
-    func testHostFeedbackInSimplifiedChineseNamesThePluginAndActionAsProvided() throws {
+    func testHostFeedbackInSimplifiedChineseNamesTheActionAsProvided() throws {
         _ = NSApplication.shared
         try HostLocalization.withLanguage(.simplifiedChinese) {
             let action = try ActionConfiguration(id: ActionID("visible-action"), pluginID: PluginID("test.plugin"),
                 command: CommandDeclaration(id: CommandID("run"), title: "Run", execution: .javascript, script: "run.js"),
                 input: .null)
-            let presenter = HostFeedbackPresenter()
+            let presenter = HostFeedbackPresenter(schedule: { _, _ in })
             defer { presenter.dismiss() }
             presenter.showProgress(for: action) {}
-            XCTAssertEqual(presenter.presentationSnapshot.message, "test.plugin — Run 正在运行")
-            let failure = ActionFailure(pluginID: action.pluginID, actionID: action.id, category: .cancelled, message: "")
+            XCTAssertEqual(presenter.presentationSnapshot.message, "Run")
+            XCTAssertEqual(presenter.presentedChip.actionControl?.accessibilityLabel(), "取消动作")
+            let failure = ActionFailure(pluginID: action.pluginID, actionID: action.id, category: .timedOut, message: "")
             presenter.showOutcome(ActionOutcome(actionID: action.id, pluginID: action.pluginID, title: action.title,
                                                 terminal: .failed(failure)), retry: {})
-            XCTAssertEqual(presenter.presentationSnapshot.message, "test.plugin — Run 失败（cancelled）")
+            XCTAssertEqual(presenter.presentationSnapshot.message, "Run 失败\n耗时过长，已停止。")
         }
     }
 

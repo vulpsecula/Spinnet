@@ -29,16 +29,19 @@ final class PrivacySettingsPageView: HostView {
         column.append(systemHeading, bottom: HostStyle.Settings.sectionHeadingGap)
         let systemRows = PrivacyVerticalLayout(width: HostStyle.Settings.columnWidth)
         var permissions: [PluginSystemPermission: PermissionRowView] = [:]
+        let actionColumn = PermissionActionColumn()
         for permission in PluginSystemPermission.allCases {
             let row = PermissionRowView(tile: PermissionTile(permission: permission), title: permission.localizedTitle) {
                 privacy.performAction(for: permission, openURL: openURL)
             }
+            row.actionColumn = actionColumn
             permissions[permission] = row
             systemRows.append(row)
             systemRows.append(SettingsRowDividerView(inset: HostStyle.Settings.Space.s2_5))
         }
         self.permissions = permissions
         backgroundOperations = BackgroundOperationsPermissionRowView(manage: privacy.manageBackgroundOperations)
+        backgroundOperations.actionColumn = actionColumn
         systemRows.append(backgroundOperations)
         column.append(PrivacyCardLayout(content: systemRows), bottom: HostStyle.Settings.Space.s5)
 
@@ -95,6 +98,8 @@ final class PrivacySettingsPageView: HostView {
                        tone: granted ? .good : .attention,
                        note: !granted && status != localized("\(permission.localizedTitle) required") ? status : nil,
                        actionTitle: privacy.actionTitle(for: permission),
+                       buttonTitle: granted ? localized("Open Settings…") : localized("Enable…"),
+                       prominent: !granted,
                        restart: privacy.offersRestart(for: permission) ? privacy.restart : nil)
         }
         backgroundOperations.update(status: privacy.backgroundOperationsStatus,

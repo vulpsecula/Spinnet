@@ -1,6 +1,8 @@
 import AppKit
 
-/// The rounded system text field shared by Plugin Settings and Configuration Sheets.
+/// The text field shared by Plugin Settings and Configuration Sheets, drawn
+/// as the Fields boards draw it: a 28-high quiet fill of radius 10 with its
+/// text 10 in and no border (ConfigurationFieldBox).
 class ConfigurationTextFieldView: NSTextField, NSTextFieldDelegate, PluginSheetMeasuring, HostEnvironmentReading {
     var onChange: (String) -> Void
     private let hint: String
@@ -15,11 +17,16 @@ class ConfigurationTextFieldView: NSTextField, NSTextFieldDelegate, PluginSheetM
 
     required init?(coder: NSCoder) { fatalError("Not supported") }
 
+    func makeCell(text: String) -> ConfigurationFieldBoxCell { ConfigurationFieldBoxCell(textCell: text) }
+
     private func configure(text: String) {
+        cell = makeCell(text: text)
         isEditable = true
         isSelectable = true
-        isBezeled = true
-        bezelStyle = .roundedBezel
+        isBezeled = false
+        isBordered = false
+        drawsBackground = false
+        focusRingType = .exterior
         font = .systemFont(ofSize: 13)
         lineBreakMode = .byClipping
         cell?.usesSingleLineMode = true
@@ -40,8 +47,7 @@ class ConfigurationTextFieldView: NSTextField, NSTextFieldDelegate, PluginSheetM
     override var intrinsicContentSize: NSSize {
         var size = super.intrinsicContentSize
         if let font {
-            // The rounded bezel adds four points on each side of the native line box.
-            size.height = PluginSheetTypography.textLayout.defaultLineHeight(for: font) + 8
+            size.height = ConfigurationFieldBox.height(for: font)
         }
         return size
     }
@@ -86,5 +92,109 @@ func updateConfigurationFieldText(_ field: NSTextField, editor: NSTextView?, tex
         let length = (text as NSString).length
         let start = min(length, selection.location)
         editor.setSelectedRange(NSRange(location: start, length: min(selection.length, length - start)))
+    }
+}
+
+
+/// The Fields boards' text field: a quiet fill of radius 10 (the field
+/// radius), at least 28 high, its text 10 in and centred; under Increase
+/// Contrast a 1-point border of the label colour at 40%. The focus ring
+/// follows the box's rounded shape.
+enum ConfigurationFieldBox {
+    static let textInset: CGFloat = 10
+
+    static func height(for font: NSFont) -> CGFloat {
+        max(PluginUIStyle.fieldHeight, PluginSheetTypography.textLayout.defaultLineHeight(for: font) + 8)
+    }
+
+    static func path(in rect: NSRect) -> NSBezierPath {
+        let radius = min(PluginUIStyle.fieldRadius, rect.height / 2)
+        return NSBezierPath(roundedRect: rect, xRadius: radius, yRadius: radius)
+    }
+
+    static func drawBox(in rect: NSRect, of view: NSView) {
+        PluginUIStyle.quietFill(dark: view.effectiveAppearance.isDark).setFill()
+        path(in: rect).fill()
+        guard HostStyle.increaseContrast else { return }
+        HostStyle.quietFill(0.4).setStroke()
+        let border = path(in: rect.insetBy(dx: 0.5, dy: 0.5))
+        border.lineWidth = 1
+        border.stroke()
+    }
+
+    /// The text's rect inside `rect`: 10 in at each side (plus the trailing
+    /// room a control inside the box takes), centred on the box's line.
+    static func textRect(in rect: NSRect, font: NSFont?, trailing: CGFloat) -> NSRect {
+        let line = font.map { PluginSheetTypography.textLayout.defaultLineHeight(for: $0) } ?? rect.height
+        // The cell sets its glyphs 2 inside the rect it draws in.
+        let inset = textInset - 2
+        return NSRect(x: rect.minX + inset, y: rect.minY + ((rect.height - line) / 2).rounded(.down),
+                      width: max(0, rect.width - 2 * inset - trailing), height: min(line, rect.height))
+    }
+}
+
+class ConfigurationFieldBoxCell: NSTextFieldCell {
+    /// Room kept at the trailing edge for a control inside the box.
+    var trailingInset: CGFloat = 0
+
+    override func draw(withFrame cellFrame: NSRect, in controlView: NSView) {
+        ConfigurationFieldBox.drawBox(in: cellFrame, of: controlView)
+        drawInterior(withFrame: cellFrame, in: controlView)
+    }
+
+    override func drawingRect(forBounds rect: NSRect) -> NSRect {
+        super.drawingRect(forBounds: ConfigurationFieldBox.textRect(in: rect, font: font, trailing: trailingInset))
+    }
+
+    override func titleRect(forBounds rect: NSRect) -> NSRect { drawingRect(forBounds: rect) }
+
+    override func edit(withFrame rect: NSRect, in controlView: NSView, editor textObj: NSText,
+                       delegate: Any?, event: NSEvent?) {
+        super.edit(withFrame: drawingRect(forBounds: rect), in: controlView, editor: textObj, delegate: delegate, event: event)
+    }
+
+    override func select(withFrame rect: NSRect, in controlView: NSView, editor textObj: NSText,
+                         delegate: Any?, start selStart: Int, length selLength: Int) {
+        super.select(withFrame: drawingRect(forBounds: rect), in: controlView, editor: textObj,
+                     delegate: delegate, start: selStart, length: selLength)
+    }
+
+    override func focusRingMaskBounds(forFrame cellFrame: NSRect, in controlView: NSView) -> NSRect { cellFrame }
+
+    override func drawFocusRingMask(withFrame cellFrame: NSRect, in controlView: NSView) {
+        ConfigurationFieldBox.path(in: cellFrame).fill()
+    }
+}
+
+/// ConfigurationFieldBoxCell for a secure field.
+final class ConfigurationSecureFieldBoxCell: NSSecureTextFieldCell {
+    var trailingInset: CGFloat = 0
+
+    override func draw(withFrame cellFrame: NSRect, in controlView: NSView) {
+        ConfigurationFieldBox.drawBox(in: cellFrame, of: controlView)
+        drawInterior(withFrame: cellFrame, in: controlView)
+    }
+
+    override func drawingRect(forBounds rect: NSRect) -> NSRect {
+        super.drawingRect(forBounds: ConfigurationFieldBox.textRect(in: rect, font: font, trailing: trailingInset))
+    }
+
+    override func titleRect(forBounds rect: NSRect) -> NSRect { drawingRect(forBounds: rect) }
+
+    override func edit(withFrame rect: NSRect, in controlView: NSView, editor textObj: NSText,
+                       delegate: Any?, event: NSEvent?) {
+        super.edit(withFrame: drawingRect(forBounds: rect), in: controlView, editor: textObj, delegate: delegate, event: event)
+    }
+
+    override func select(withFrame rect: NSRect, in controlView: NSView, editor textObj: NSText,
+                         delegate: Any?, start selStart: Int, length selLength: Int) {
+        super.select(withFrame: drawingRect(forBounds: rect), in: controlView, editor: textObj,
+                     delegate: delegate, start: selStart, length: selLength)
+    }
+
+    override func focusRingMaskBounds(forFrame cellFrame: NSRect, in controlView: NSView) -> NSRect { cellFrame }
+
+    override func drawFocusRingMask(withFrame cellFrame: NSRect, in controlView: NSView) {
+        ConfigurationFieldBox.path(in: cellFrame).fill()
     }
 }

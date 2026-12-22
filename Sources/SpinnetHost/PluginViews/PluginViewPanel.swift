@@ -41,153 +41,14 @@ final class PluginPanelFill: ObservableObject {
 
 /// Non-activating floating panel for Plugin Views and Pages, so the App the
 /// user was in stays frontmost behind it and inserted text can go there.
-final class PluginViewNSPanel: HostPanel {
-    private struct Confirmation {
-        let id = UUID()
-        let content: HostConfirmation
-        let requester: HostConfirmationRequester?
-        let answer: (HostConfirmationAnswer) -> Void
-    }
-
+final class PluginViewNSPanel: HostConfirmingPanel {
     var onCancel: (() -> Void)?
-    private let pageContainer = PluginViewPageContainer()
-    private var confirmations: [Confirmation] = []
-    private weak var pageResponder: NSResponder?
 
     override var canBecomeKey: Bool { true }
 
-    func setPageView(_ view: NSView) {
-        pageContainer.frame = view.frame
-        view.autoresizingMask = [.width, .height]
-        pageContainer.addSubview(view)
-        contentView = pageContainer
-    }
+    func setPageView(_ view: NSView) { setConfirmableContent(view) }
 
-    func presentConfirmation(_ confirmation: HostConfirmation, requester: HostConfirmationRequester? = nil,
-                             answer: @escaping (HostConfirmationAnswer) -> Void) -> () -> Void {
-        let request = Confirmation(content: confirmation, requester: requester, answer: answer)
-        confirmations.append(request)
-        if confirmations.count == 1 {
-            // The window's field editor can be shared by different controls.
-            // Save its owner so AppKit can restore the right editing session.
-            if let editor = firstResponder as? NSTextView, editor.isFieldEditor {
-                pageResponder = editor.delegate as? NSResponder
-            } else {
-                pageResponder = firstResponder
-            }
-            showConfirmation(request)
-        }
-        let id = request.id
-        return { [weak self] in self?.finishConfirmation(id, answer: nil) }
-    }
-
-    private func showConfirmation(_ request: Confirmation) {
-        let id = request.id
-        let overlay = HostConfirmationOverlayView(confirmation: request.content, requester: request.requester) { [weak self] answer in
-            self?.finishConfirmation(id, answer: answer)
-        }
-        overlay.setAccessibilityElement(true)
-        overlay.setAccessibilityRole(.group)
-        overlay.setAccessibilityLabel(request.content.localizedTitle)
-        overlay.frame = pageContainer.bounds
-        overlay.autoresizingMask = [.width, .height]
-        pageContainer.setOverlay(overlay)
-        overlay.layoutSubtreeIfNeeded()
-        recalculateKeyViewLoop()
-        if !makeFirstResponder(overlay) { _ = makeFirstResponder(nil) }
-    }
-
-    private func finishConfirmation(_ id: UUID, answer: HostConfirmationAnswer?) {
-        guard let index = confirmations.firstIndex(where: { $0.id == id }) else { return }
-        let request = confirmations.remove(at: index)
-        if index == 0 {
-            if let next = confirmations.first {
-                showConfirmation(next)
-            } else {
-                pageContainer.setOverlay(nil)
-                recalculateKeyViewLoop()
-                if !makeFirstResponder(pageResponder) { _ = makeFirstResponder(nil) }
-                pageResponder = nil
-            }
-        }
-        if let answer { request.answer(answer) }
-    }
-
-    override func close() {
-        let pending = confirmations
-        confirmations.removeAll()
-        pageContainer.setOverlay(nil)
-        pageResponder = nil
-        super.close()
-        for request in pending { request.answer(.declined) }
-    }
-
-    override func makeFirstResponder(_ responder: NSResponder?) -> Bool {
-        if let overlay = pageContainer.overlay, let responder, responder !== self {
-            guard let view = responder as? NSView, view.isDescendant(of: overlay) else { return false }
-        }
-        return super.makeFirstResponder(responder)
-    }
-
-    override func cancelOperation(_ sender: Any?) {
-        if let request = confirmations.first {
-            finishConfirmation(request.id, answer: .declined)
-        } else {
-            onCancel?()
-        }
-    }
-
-    override func performKeyEquivalent(with event: NSEvent) -> Bool {
-        guard let overlay = pageContainer.overlay else { return super.performKeyEquivalent(with: event) }
-        if handlesConfirmationKey(event) { return true }
-        if event.modifierFlags.intersection(.deviceIndependentFlagsMask) == .command,
-           event.charactersIgnoringModifiers?.lowercased() == "w" {
-            performClose(nil)
-            return true
-        }
-        // The page's key equivalents are outside the active confirmation.
-        return overlay.performKeyEquivalent(with: event)
-    }
-
-    override func sendEvent(_ event: NSEvent) {
-        if pageContainer.overlay != nil, event.type == .keyDown, handlesConfirmationKey(event) { return }
-        super.sendEvent(event)
-    }
-
-    private func handlesConfirmationKey(_ event: NSEvent) -> Bool {
-        switch event.charactersIgnoringModifiers {
-        case "\u{1B}", "\r", "\u{03}": // Escape, Return, keypad Enter
-            if !event.isARepeat { cancelOperation(nil) }
-            return true
-        default:
-            return false
-        }
-    }
-}
-
-/// The Host overlay is a sibling above the View Page, with its own responder
-/// subtree. Covering the page also removes it from hit testing and accessibility.
-private final class PluginViewPageContainer: NSView {
-    private(set) var overlay: NSView?
-
-    func setOverlay(_ view: NSView?) {
-        overlay?.removeFromSuperview()
-        overlay = view
-        if let view { addSubview(view, positioned: .above, relativeTo: nil) }
-        NSAccessibility.post(element: self, notification: .layoutChanged)
-    }
-
-    override func hitTest(_ point: NSPoint) -> NSView? {
-        guard let overlay else { return super.hitTest(point) }
-        let localPoint = convert(point, from: superview)
-        guard bounds.contains(localPoint) else { return nil }
-        return overlay.hitTest(localPoint) ?? self
-    }
-
-    override func accessibilityChildren() -> [Any]? {
-        guard let overlay else { return super.accessibilityChildren() }
-        return [overlay]
-    }
+    override func cancelWithoutConfirmation() { onCancel?() }
 }
 
 /// The Host's window for one Plugin View: a non-activating panel near the
@@ -214,6 +75,7 @@ final class PluginViewPanelWindow: NSObject, PluginViewWindow, NSWindowDelegate 
     /// Where the screens are: AppKit's, unless a test gives its own.
     var screens: () -> [PluginPanelScreen] = PluginPanelScreen.current
     private let panel: PluginViewNSPanel
+    var confirmationHost: HostConfirmingPanel? { panel.isVisible ? panel : nil }
     private weak var pageModel: PluginPageModel?
     private let hosting: NSViewController & PluginPanelSizing
     private let fill: PluginPanelFill
@@ -311,6 +173,39 @@ final class PluginViewPanelWindow: NSObject, PluginViewWindow, NSWindowDelegate 
         if let screenWatch { NotificationCenter.default.removeObserver(screenWatch) }
         for (center, token) in sourceWatches { center.removeObserver(token) }
     }
+
+    var isFrontmost: Bool {
+        guard panel.isVisible, panel.isOnActiveSpace, let primary = NSScreen.screens.first?.frame else { return false }
+        // Front to back. A panel ordered front a moment ago may not be
+        // listed yet: it went in front of its level.
+        let onScreen = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID)
+            as? [[String: Any]] ?? []
+        guard let index = onScreen.firstIndex(where: { ($0[kCGWindowNumber as String] as? Int) == panel.windowNumber })
+        else { return CACurrentMediaTime() - broughtForward < Self.listingDelay }
+        // Window Server bounds run down from the primary display's top-left.
+        let frame = CGRect(x: panel.frame.minX, y: primary.maxY - panel.frame.maxY,
+                           width: panel.frame.width, height: panel.frame.height)
+        return Self.isUncovered(frame, byWindowsAbove: Array(onScreen[..<index]))
+    }
+
+    /// No App window above, at the normal or floating level, overlaps
+    /// `frame`. The menu bar, the Dock and the Host's own toast sit at
+    /// system levels and do not count.
+    static func isUncovered(_ frame: CGRect, byWindowsAbove above: [[String: Any]]) -> Bool {
+        let appLevels = Int(CGWindowLevelForKey(.normalWindow))..<Int(CGWindowLevelForKey(.dockWindow))
+        return !above.contains { window in
+            guard let layer = window[kCGWindowLayer as String] as? Int, appLevels.contains(layer),
+                  (window[kCGWindowAlpha as String] as? Double ?? 1) > 0,
+                  let bounds = window[kCGWindowBounds as String] as? NSDictionary,
+                  let rect = CGRect(dictionaryRepresentation: bounds) else { return false }
+            return rect.intersects(frame)
+        }
+    }
+
+    /// When the panel was last ordered front, in media time.
+    private var broughtForward: CFTimeInterval = -.infinity
+    /// How long the Window Server may take to list a panel just ordered front.
+    static let listingDelay: CFTimeInterval = 1
 
     /// Pinned: floats above other Apps' windows. Pinning and unpinning
     /// leave the size alone.
@@ -411,6 +306,7 @@ final class PluginViewPanelWindow: NSObject, PluginViewWindow, NSWindowDelegate 
     private func bringForward() {
         panel.makeKeyAndOrderFront(nil)
         panel.orderFrontRegardless()
+        broughtForward = CACurrentMediaTime()
         sourceVisibilityChanged()
     }
 

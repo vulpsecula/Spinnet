@@ -62,8 +62,9 @@ final class SettingsActivationTests: XCTestCase {
         XCTAssertEqual(published, [])
     }
 
-    /// The stage's video ships with the Host and plays as HEVC: missing, it
-    /// would leave the Menu and Appearance stage empty.
+    /// The stage's video, a rendering of the Design boards' wallpaper, ships
+    /// with the Host: missing, it would leave the Menu and Appearance stage
+    /// empty.
     func testTheStageVideoAndItsPosterShipWithTheHost() async throws {
         XCTAssertNotNil(StageVideo.poster)
         let url = try XCTUnwrap(Bundle.module.url(forResource: "StageVideo", withExtension: "mp4"))
@@ -71,12 +72,12 @@ final class SettingsActivationTests: XCTestCase {
         let tracks = try await asset.loadTracks(withMediaType: .video)
         let track = try XCTUnwrap(tracks.first)
         let duration = try await asset.load(.duration).seconds
-        XCTAssertEqual(duration, 31.43, accuracy: 0.05)
+        XCTAssertEqual(duration, 48, accuracy: 0.05)
         let size = try await track.load(.naturalSize)
         XCTAssertEqual(size, StageVideo.pictureSize)
         let formats = try await track.load(.formatDescriptions)
-        XCTAssertEqual(formats.first.map(CMFormatDescriptionGetMediaSubType), kCMVideoCodecType_HEVC)
+        XCTAssertEqual(formats.first.map(CMFormatDescriptionGetMediaSubType), kCMVideoCodecType_H264)
         let frameRate = try await track.load(.nominalFrameRate)
-        XCTAssertEqual(frameRate, 30, accuracy: 0.5)
+        XCTAssertEqual(frameRate, 24, accuracy: 0.5)
     }
 }

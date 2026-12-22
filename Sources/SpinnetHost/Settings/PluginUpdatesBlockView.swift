@@ -17,14 +17,14 @@ final class PluginUpdatesBlockView: PluginLibraryLayout {
         let data = HostLabel(detail, style: HostStyle.Settings.Font.bodySm, color: HostStyle.Chrome.secondary)
         data.lineLimit = 2
         data.toolTip = detail
-        labels.setViews([HostLabel(title, style: HostStyle.Settings.Font.body), data], spacing: 1)
+        labels.setViews([HostLabel(title, style: HostStyle.Settings.Font.body), data], spacing: HostStyle.Settings.subtitleGap)
 
         let glyph = PluginLibraryGlyphView(.arrowCircleUp.weight(.regular), size: 12, color: .controlAccentColor)
         let badge = PluginLibraryCapsule([glyph], padding: 0, height: HostStyle.Settings.badgeSize,
                                          width: HostStyle.Settings.badgeSize)
         badge.fill = { (NSColor.controlAccentColor.withAlphaComponent(HostStyle.Settings.badgeTint), nil) }
         badge.border = { .clear }
-        let actionTitle = count == 1 ? localized("Update") : localized("Update All")
+        let actionTitle = localized("Update All")
         let action = HostLabel(actionTitle, style: HostStyle.Settings.Font.bodyStrong, color: .white)
         let capsule = PluginLibraryCapsule([action], padding: HostStyle.Settings.Space.s3, height: HostStyle.Settings.Control.sm,
                                            width: max(HostStyle.Settings.libraryUpdateButtonWidth, action.intrinsicContentSize.width + 2 * HostStyle.Settings.Space.s3),

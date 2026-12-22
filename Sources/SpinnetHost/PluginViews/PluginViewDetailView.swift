@@ -1,8 +1,9 @@
 import AppKit
 import SpinnetCore
 
-/// The Plugin View's detail: a vertical scroll view of sections on one quiet
-/// surface, parted by 0.5-point hairlines.
+/// The Plugin View's detail: a vertical scroll view of sections on one
+/// detail card, parted by 0.5-point hairlines. The card is a surface
+/// (DESIGN.md, Host panels): 8 in from the panel with radius 14.
 final class PluginViewDetailView: PageLayoutView {
     static let minimumViewportHeight: CGFloat = 64
     static let maximumNaturalHeight: CGFloat = 380
@@ -25,6 +26,16 @@ final class PluginViewDetailView: PageLayoutView {
         scroll.focusRingType = .none
         scroll.documentView = surface
         addSubview(scroll)
+        layer?.cornerRadius = PluginUIStyle.surfaceRadius
+        layer?.cornerCurve = .continuous
+        layer?.masksToBounds = true
+        refreshLayerColors()
+    }
+
+    override func updateLayerColors() {
+        layer?.backgroundColor = PluginUIStyle.List.card.cgColor
+        layer?.borderWidth = HostStyle.increaseContrast ? 1 : 0
+        layer?.borderColor = HostStyle.contrastLine.cgColor
     }
 
     required init?(coder: NSCoder) { fatalError("Not supported") }

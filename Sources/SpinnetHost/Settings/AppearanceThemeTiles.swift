@@ -70,7 +70,7 @@ private final class AppearanceThemeTile: NSButton, HostEnvironmentReading {
 
     override var isFlipped: Bool { true }
     override var intrinsicContentSize: NSSize {
-        NSSize(width: 120, height: pictureHeight + 6 + titleLabel.intrinsicContentSize.height)
+        NSSize(width: 120, height: pictureHeight + HostStyle.Settings.themeTileLabelGap + titleLabel.intrinsicContentSize.height)
     }
 
     func hostEnvironmentDidChange() {
@@ -85,7 +85,7 @@ private final class AppearanceThemeTile: NSButton, HostEnvironmentReading {
         outline.resize(to: frame)
         let pad = HostStyle.Settings.themeTilePadding
         picture.frame = NSRect(x: pad, y: pad, width: max(0, frame.width - 2 * pad), height: max(0, frame.height - 2 * pad))
-        titleLabel.frame = NSRect(x: 0, y: pictureHeight + 6, width: bounds.width, height: titleLabel.intrinsicContentSize.height)
+        titleLabel.frame = NSRect(x: 0, y: pictureHeight + HostStyle.Settings.themeTileLabelGap, width: bounds.width, height: titleLabel.intrinsicContentSize.height)
     }
 
     override func viewDidChangeEffectiveAppearance() {
@@ -122,7 +122,7 @@ private final class AppearanceThemePicture: NSView {
 
     override func draw(_ dirtyRect: NSRect) {
         guard let context = NSGraphicsContext.current?.cgContext else { return }
-        let radius = HostStyle.Settings.Radius.iconWell
+        let radius = HostStyle.Settings.themeTilePictureRadius
         NSBezierPath(roundedRect: bounds, xRadius: radius, yRadius: radius).addClip()
         if theme == .system {
             drawTheme(dark: false, clip: NSRect(x: 0, y: 0, width: bounds.midX, height: bounds.height), in: context)

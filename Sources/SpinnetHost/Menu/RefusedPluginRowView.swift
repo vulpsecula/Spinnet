@@ -12,7 +12,7 @@ final class RefusedPluginRowView: LibraryRowCardView {
             rows.append(PluginUpdateControlsView(updates: updates, pluginID: plugin.id, pluginName: plugin.libraryName))
         }
         labels.insets.right = 12
-        labels.setViews(rows, spacing: 1)
+        labels.setViews(rows, spacing: HostStyle.Settings.subtitleGap)
         let title = HostLabel(localized("Remove…"), style: HostStyle.Settings.Font.bodyStrong, color: HostStyle.Chrome.refusedText)
         let capsule = PluginLibraryCapsule([title], padding: HostStyle.Settings.Space.s3, height: HostStyle.Settings.Control.sm,
                                            cornerRadius: HostStyle.Settings.Radius.sm)

@@ -2,7 +2,10 @@ import AppKit
 import SpinnetCore
 
 final class ClipboardHistoryRowIconView: HostView {
-    static let imageSize = NSSize(width: 64, height: 44)
+    /// An image row's picture box: the picture fits it whole, never cropped
+    /// (Clipboard-History board).
+    static let imageSize = NSSize(width: 216, height: 144)
+    static let imageRadius: CGFloat = 10
     private static let symbolSize = NSSize(width: 26, height: 26)
 
     private let previewFrame = HostView()
@@ -17,7 +20,7 @@ final class ClipboardHistoryRowIconView: HostView {
         layer?.cornerCurve = .continuous
         thumbnail.imageScaling = .scaleAxesIndependently
         previewFrame.layer?.masksToBounds = true
-        previewFrame.layer?.cornerRadius = HostStyle.Settings.Radius.xs
+        previewFrame.layer?.cornerRadius = Self.imageRadius
         previewFrame.layer?.cornerCurve = .continuous
         previewFrame.layer?.borderWidth = HostStyle.Settings.hairline
         previewFrame.addSubview(thumbnail)
@@ -93,7 +96,7 @@ final class ClipboardHistoryRowIconView: HostView {
 
     override func updateLayerColors() {
         withoutLayerActions {
-            layer?.cornerRadius = hasImage ? 8 : 6
+            layer?.cornerRadius = hasImage ? Self.imageRadius : 6
             layer?.backgroundColor = (hasImage ? HostStyle.Settings.cardFill : .clear).cgColor
             previewFrame.layer?.borderColor = HostStyle.Settings.cardLine.cgColor
         }

@@ -39,22 +39,32 @@ final class PageComponentStackView: PageBoxStyleView {
         return sizes
     }
 
+    /// Where each child of a row starts and how tall the row is. Children
+    /// share one control line: a button beside a titled field sits level
+    /// with the field's box, not with the title and box together.
+    private func rowMetrics(_ sizes: [NSSize]) -> (tops: [CGFloat], height: CGFloat) {
+        let centres = zip(children.views, sizes).map { $0.controlCentre(forWidth: $1.width) }
+        let line = centres.max() ?? 0
+        let tops = centres.map { line - $0 }
+        return (tops, zip(tops, sizes).map { $0 + $1.height }.max() ?? 0)
+    }
+
     override func size(forWidth width: CGFloat) -> NSSize {
         let sizes = measurements(width: max(1, width - 2 * padding))
         let gaps = CGFloat(max(0, sizes.count - 1)) * spacing
         let widthTaken = horizontal && !fillsCard ? sizes.map(\.width).reduce(0, +) + gaps + 2 * padding : width
-        let height = horizontal ? sizes.map(\.height).max() ?? 0 : sizes.map(\.height).reduce(0, +) + gaps
+        let height = horizontal ? rowMetrics(sizes).height : sizes.map(\.height).reduce(0, +) + gaps
         return .init(width: widthTaken, height: height + 2 * padding)
     }
 
     override func layout() {
         super.layout()
         let sizes = measurements(width: max(1, bounds.width - 2 * padding))
-        let rowHeight = sizes.map(\.height).max() ?? 0
+        let row = horizontal ? rowMetrics(sizes) : (tops: [], height: 0)
         var offset = padding
-        for (child, size) in zip(children.views, sizes) {
+        for (index, (child, size)) in zip(children.views, sizes).enumerated() {
             let x = horizontal ? offset : padding
-            let y = horizontal ? padding + (rowHeight - size.height) / 2 : offset
+            let y = horizontal ? padding + row.tops[index] : offset
             place(child, x: x, y: y, size: size)
             offset += (horizontal ? size.width : size.height) + spacing
         }

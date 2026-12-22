@@ -38,8 +38,9 @@ public enum PagePresentation {
     public static let cornerRadii: ClosedRange<Double> = 0...16
     public static let iconSizes: ClosedRange<Double> = 10...64
     public static let defaultIconSize: Double = 16
-    /// An image's frame, in points: up to the page's content width.
-    public static let imageSides: ClosedRange<Double> = 16...412
+    /// An image's frame, in points: up to the widest surface, the panel's
+    /// 440 less 8 on each side.
+    public static let imageSides: ClosedRange<Double> = 16...424
     public static let maximumSymbolNameLength = 64
     public static let maximumResourcePathLength = 256
     /// The longest https address an Image Source's `url` gives.

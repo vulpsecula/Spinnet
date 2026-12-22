@@ -29,8 +29,8 @@ final class ClipboardHistoryClearButtonView: PrivacyFooterLink {
             if answer == .confirmed { clear() }
         }
         let sheet = HostConfirmationSheetView(confirmation: confirmation, requester: nil,
-            width: HostStyle.confirmationWidth, maximumHeight: 240, embedded: false,
-            hostName: localized("Clipboard History"), cancelShortcut: .cancelAction, respond: respond)
+            width: HostStyle.confirmationWidth(for: confirmation), maximumHeight: 240, embedded: false,
+            hostName: localized("Clipboard History"), respond: respond)
         panel.contentView = HostConfirmationPanelContentView(sheet: sheet)
         panel.setContentSize(sheet.fittingSize)
         panel.backgroundColor = .clear

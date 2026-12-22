@@ -40,9 +40,7 @@ final class OpenMenuColumnView: HostView {
         cardShadows = castsPanelShadows ? OpenMenuShapeShadows() : nil
         drawing = OpenMenuGestureDrawingView(kind: kind, gesture: gesture, isOpen: false)
         let heights: [CGFloat] = kind == .keyboard ? [44, 44, 0] : [44, 44, 66]
-        self.rows = zip(rows, heights).enumerated().map { index, pair in
-            OpenMenuRowView(pair.0, minimumHeight: pair.1, hasRule: index > 0)
-        }
+        self.rows = zip(rows, heights).map { OpenMenuRowView($0.0, minimumHeight: $0.1) }
         super.init()
         background.shadowRadius = 12
         background.shadowOffset = CGSize(width: 0, height: -8)
@@ -89,6 +87,10 @@ final class OpenMenuColumnView: HostView {
     required init?(coder: NSCoder) { fatalError("Not supported") }
 
     private let rowTop: CGFloat = 142
+    /// The rows' and the heading's left edge in the card: the card's 6
+    /// padding and the rows' 10.
+    static let rowInset = HostStyle.Settings.Space.s4
+    static let headingGap: CGFloat = 2
 
     var contentHeight: CGFloat {
         let width = Self.innerWidth
@@ -110,7 +112,7 @@ final class OpenMenuColumnView: HostView {
             warnings.forEach { $0.removeFromSuperview() }
             warnings = texts.map {
                 OpenMenuMessageRowView($0, icon: .warning, size: 13, color: OpenMenuPanelView.orange,
-                                       spacing: 6, padding: 6, textColor: OpenMenuPanelView.orange)
+                                       spacing: HostStyle.Settings.Space.s2, padding: HostStyle.Settings.Space.s2, textColor: OpenMenuPanelView.orange)
             }
             warnings.forEach { content.addSubview($0) }
         }
@@ -139,19 +141,21 @@ final class OpenMenuColumnView: HostView {
         well.frame = content.bounds
         wellNear.frame = well.bounds
         drawing.frame = NSRect(x: 6, y: 6, width: OpenMenuPanel.openWidth - 12, height: 108)
+        // The heading shares the rows' inset and sits 2 above them (the
+        // Triggers board: padding 10 10 2 over rows padded 0 10).
         let size = title.size(forWidth: width)
-        let titleY = pixelRounded(114 + (HostStyle.Settings.Control.sm - size.height) / 2)
-        title.frame = NSRect(x: 6, y: titleY, width: size.width, height: size.height)
+        title.frame = NSRect(x: Self.rowInset, y: pixelRounded(rowTop - Self.headingGap - size.height),
+                             width: size.width, height: size.height)
         var y = rowTop
         for row in rows {
             let height = row.height(at: width)
-            row.frame = NSRect(x: HostStyle.Settings.Space.s4, y: y, width: width, height: height)
+            row.frame = NSRect(x: Self.rowInset, y: y, width: width, height: height)
             row.needsLayout = true
             y += height
         }
         for warning in warnings {
             let height = warning.height(at: width)
-            warning.frame = NSRect(x: HostStyle.Settings.Space.s4, y: y, width: width, height: height)
+            warning.frame = NSRect(x: Self.rowInset, y: y, width: width, height: height)
             warning.needsLayout = true
             y += height
         }
@@ -179,7 +183,7 @@ final class OpenMenuColumnView: HostView {
         (icon as? TrackpadFingersGlyphView)?.tint = tint
         (icon as? HostIconView)?.color = tint
         withoutLayerActions {
-            let closed = HostStyle.Chrome.well(0.035)
+            let closed = OpenMenuPanel.foldedFill
             let open = HostStyle.Chrome.glass(1)
             background.fillColor = (closed.blended(withFraction: fraction, of: open) ?? open).cgColor
             background.shadowColor = HostStyle.Chrome.shadow.cgColor

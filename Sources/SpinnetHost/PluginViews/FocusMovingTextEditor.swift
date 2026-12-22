@@ -21,6 +21,21 @@ enum FocusMovingTextEditor {
             }
         }
 
+        /// Told when the editor gains or loses the keyboard.
+        var onFocusChange: ((Bool) -> Void)?
+
+        override func becomeFirstResponder() -> Bool {
+            guard super.becomeFirstResponder() else { return false }
+            onFocusChange?(true)
+            return true
+        }
+
+        override func resignFirstResponder() -> Bool {
+            guard super.resignFirstResponder() else { return false }
+            onFocusChange?(false)
+            return true
+        }
+
         var placeholderOrigin: NSPoint {
             NSPoint(x: textContainerOrigin.x + (textContainer?.lineFragmentPadding ?? 0), y: textContainerOrigin.y)
         }

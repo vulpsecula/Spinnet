@@ -21,14 +21,14 @@ final class PluginAccessDisclosureView: PluginSheetStack {
         details = Dictionary(uniqueKeysWithValues: PluginConsentGroup.allCases.map {
             ($0, PluginSheetParagraph("", typography: .caption))
         })
-        super.init(spacing: 12, padding: 14, fill: Self.disclosureFill, radius: 12)
+        super.init(spacing: 12, padding: Self.disclosurePadding, fill: Self.disclosureFill, radius: 12)
 
         let disclosure = PluginPermissionDisclosure(manifest: manifest, commandIDs: commandIDs, inputs: inputs,
                                                     consentedHTTPSHosts: consentedHTTPSHosts)
         var content: [NSView] = [pluginSheetLabel("\(manifest.name) · \(manifest.version)", .headline)]
         for group in PluginConsentGroup.allCases {
             if let detail = details[group] {
-                content.append(PluginSheetStack([pluginSheetLabel(group.localizedTitle, .subheadlineEmphasis), detail], spacing: 3))
+                content.append(PluginSheetStack([pluginSheetLabel(group.localizedTitle, .subheadlineEmphasis), detail], spacing: HostStyle.Settings.subtitleGap))
             }
         }
         if showsDecisions {

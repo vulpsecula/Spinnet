@@ -239,6 +239,18 @@ final class UISnapshotTests: XCTestCase {
                     RunLoop.main.run(until: Date().addingTimeInterval(0.45))
                 }
             }
+            // A Slot held over the remove well, which grows by 8% under it.
+            @MainActor func editorPage(in content: NSView) -> SettingsEditorModeView? {
+                (content as? SettingsEditorModeView) ?? content.subviews.lazy.compactMap { editorPage(in: $0) }.first
+            }
+            if let menu = editorPage(in: view)?.stage?.menuView {
+                menu.onSlotDragPhase?(.moving)
+                RunLoop.main.run(until: Date().addingTimeInterval(0.4))
+                menu.onSlotDragPhase?(.removing)
+                try write(view, "board-settings-menu-remove-well-\(appearance)")
+                menu.onSlotDragPhase?(nil)
+                RunLoop.main.run(until: Date().addingTimeInterval(0.45))
+            }
             let sheet = SlotConfigurationSheetViewController(editor: controller.model.editor, slotIndex: 0,
                                                               onSaved: { _ in }, onOpenPluginSettings: { _ in })
             let sheetWindow = NSWindow(contentRect: sheet.view.bounds, styleMask: [.borderless], backing: .buffered, defer: false)
@@ -670,7 +682,7 @@ final class UISnapshotTests: XCTestCase {
         try eachAppearance { appearance in
             for (name, confirmation, requester, hostName) in cases {
                 let sheet = HostConfirmationSheetView(confirmation: confirmation, requester: requester,
-                    width: confirmation.details == nil ? 372 : 620, maximumHeight: 640,
+                    width: HostStyle.confirmationWidth(for: confirmation), maximumHeight: 640,
                     embedded: false, hostName: hostName, respond: { _ in })
                 let content = HostConfirmationPanelContentView(sheet: sheet)
                 try writeOffscreen(content, size: content.fittingSize, name: "host-confirmation-\(name)-\(appearance)")
@@ -682,7 +694,7 @@ final class UISnapshotTests: XCTestCase {
         try eachAppearance { appearance in
             let presenter = HostToastPresenter(schedule: { _, _ in })
             for (name, text) in [("copied", "Copied"), ("no-target", "No target was shown")] {
-                presenter.show(text, near: NSPoint(x: 600, y: 600))
+                presenter.show(text)
                 let panel = try XCTUnwrap(NSApp.windows.first { $0.isVisible && $0.accessibilityLabel() == "Spinnet toast" })
                 try write(try XCTUnwrap(panel.contentView), "host-toast-\(name)-\(appearance)")
             }
@@ -711,13 +723,15 @@ final class UISnapshotTests: XCTestCase {
                     let error = PluginFrameErrorBannerView()
                     error.update(message: "Spinnet needs your permission to write to the clipboard.",
                                  guidance: nil, repairTitle: "Open Plugin Settings", repair: {})
-                    error.frame = NSRect(origin: NSPoint(x: 16, y: top), size: error.size(forWidth: 408))
+                    error.frame = NSRect(origin: NSPoint(x: 8, y: top), size: error.size(forWidth: 424))
                     content.addSubview(error)
-                    top = error.frame.maxY + 10
+                    top = error.frame.maxY + 12
                 }
-                picture.frame = NSRect(x: 14, y: top, width: 412, height: height)
+                // A surface stand-in on the 8 lane (DESIGN.md, Host panels).
+                picture.frame = NSRect(x: 8, y: top, width: 424, height: height)
+                picture.layer?.cornerRadius = 14
                 content.addSubview(picture)
-                let total = picture.frame.maxY + (isError ? 36 : 14)
+                let total = picture.frame.maxY + (isError ? 36 : 8)
                 if isError {
                     let line = PluginFrameTargetLineView()
                     let app = InsertionTargetApp(processIdentifier: -1, bundleIdentifier: "com.apple.Notes", launchDate: nil, name: "Notes")
@@ -856,6 +870,14 @@ final class UISnapshotTests: XCTestCase {
             controller.model.isPinned = true
             restore(try XCTUnwrap(controller.window), contentSize: NSSize(width: 640, height: 640))
             try write(try XCTUnwrap(controller.window?.contentView), "clipboard-history-\(appearance)")
+            var filtered = ClipboardHistoryBrowsing()
+            filtered.kind = .text
+            func header(in view: NSView) -> ClipboardHistoryHeaderView? {
+                (view as? ClipboardHistoryHeaderView) ?? view.subviews.lazy.compactMap(header).first
+            }
+            try XCTUnwrap(controller.window?.contentView.flatMap(header)).onBrowsingChange(filtered)
+            RunLoop.main.run(until: Date().addingTimeInterval(0.4))
+            try write(try XCTUnwrap(controller.window?.contentView), "clipboard-history-filtered-\(appearance)")
             controller.close()
         }
     }
@@ -1238,5 +1260,200 @@ private final class FoundationsBoard: NSView {
                        : NSColor(srgbRed: 0.74, green: 0.8, blue: 0.95, alpha: 1)
         NSGradient(starting: start, ending: end)?
             .draw(from: .zero, to: NSPoint(x: 0, y: bounds.height), options: [])
+    }
+}
+
+// MARK: - Plugin UI boards
+
+/// The examples of the Plugin UI canvas, built from Plugin API data in
+/// `Tests/Fixtures/PluginUIBoards` and drawn in the real panel, so each
+/// board can be set beside what the Host draws for the same content.
+extension UISnapshotTests {
+    private static var boardFixtures: URL {
+        TestRepository.tests.appendingPathComponent("Fixtures/PluginUIBoards", isDirectory: true)
+    }
+
+    private static func boardExamples(_ file: String) throws -> [String: JSONValue] {
+        let value = try JSONDecoder().decode(JSONValue.self,
+                                             from: Data(contentsOf: boardFixtures.appendingPathComponent(file)))
+        guard case .object(let examples) = value else { return [:] }
+        return examples
+    }
+
+    func testPluginUIBoardPages() throws {
+        let pages = try Self.boardExamples("pages.json")
+        let only = ProcessInfo.processInfo.environment["SPINNET_UI_SNAPSHOT_ONLY"]
+        for name in pages.keys.sorted() where only.map({ name.hasPrefix($0) }) ?? true {
+            let page = try XCTUnwrap(pages[name])
+            let appearances = name.hasPrefix("dark-") ? [Self.appearances[1]] : Self.appearances
+            for (appearance, look) in appearances {
+                NSApp.appearance = NSAppearance(named: look)
+                let activities = HostActivities()
+                if name == "activity-list" {
+                    _ = try activities.register(owner: PageHarness.pluginID, pluginName: "Keep Awake", kind: "keep_awake",
+                                                status: "Until stopped", stop: {})
+                    _ = try activities.register(owner: PageHarness.pluginID, pluginName: "Keep Awake for 30 Minutes",
+                                                kind: "keep_awake", status: "Running",
+                                                expiresAt: Date().addingTimeInterval(1450), remainingSeconds: { 1450 },
+                                                stop: {})
+                }
+                let harness = try PageHarness(images: BoardImages(), activities: activities)
+                try harness.open(page)
+                let model = try XCTUnwrap(harness.windows.pageModel(for: PageHarness.pluginID))
+                let window = PluginViewPanelWindow(pageModel: model)
+                defer { window.close() }
+                // PluginViewWindows turns the activity list on when it shows
+                // the panel; this window is the test's own.
+                model.setActivityListVisible(true)
+                window.show(near: NSPoint(x: 600, y: 700))
+                try write(try XCTUnwrap(window.contentView), "plugin-ui-\(name)-\(appearance)")
+            }
+        }
+    }
+
+    /// The Plugin Settings fields board: the TranslatorSettings fixture's
+    /// form, as the Plugin Settings sheet draws it.
+    func testPluginUIBoardSettings() throws {
+        let package = Self.boardFixtures.appendingPathComponent("TranslatorSettings.spinnetplugin", isDirectory: true)
+        let manifest = try PluginManifestLoader.load(packageAt: package).manifest
+        try eachAppearance { appearance in
+            let grants = PluginCapabilityGrantStore()
+            let store = try PluginSettingsStore(fileURL: FileManager.default.temporaryDirectory
+                .appendingPathComponent("SpinnetBoard-\(UUID().uuidString).json"))
+            let model = PluginSettingsModel(
+                manifest: manifest, store: store, credentialStore: InMemoryPluginCredentialStore(),
+                approveConsent: { _, _ in },
+                consent: { HTTPSEndpointConsent(manifest: manifest, settings: $0, grantStore: grants) },
+                onSaved: {}
+            )
+            let view = PluginSettingsFormView(model: model)
+            let root = HostView()
+            root.frame.size = NSSize(width: 520, height: 820)
+            view.frame = root.bounds.insetBy(dx: 20, dy: 20)
+            view.autoresizingMask = [.width, .height]
+            root.addSubview(view)
+            let window = NSWindow(contentRect: root.frame, styleMask: [.titled], backing: .buffered, defer: false)
+            window.isReleasedWhenClosed = false
+            window.contentView = root
+            window.setFrameOrigin(NSPoint(x: 200, y: 100))
+            window.orderFrontRegardless()
+            defer { window.close() }
+            try write(root, "plugin-ui-settings-\(appearance)")
+        }
+    }
+
+    /// The Configuration-Fields board: Action Parameters of each kind, as
+    /// the Configuration Sheet draws them.
+    func testPluginUIBoardConfigurationFields() throws {
+        let official = TestRepository.root.appendingPathComponent("Tests/Fixtures/OfficialPlugins", isDirectory: true)
+        let packages = try ["OpenApplication", "OpenFile", "OpenFolder", "RunKeyboardShortcut", "RunShortcut", "OpenURL", "Shottr"]
+            .map { try PluginManifestLoader.load(packageAt: official.appendingPathComponent("\($0).spinnetplugin")) }
+            + [PluginManifestLoader.load(packageAt: Self.boardFixtures.appendingPathComponent("TranslatorSettings.spinnetplugin"))]
+        try eachAppearance { appearance in
+            var views: [NSView] = []
+            for package in packages {
+                let manifest = package.manifest
+                let command = try XCTUnwrap(manifest.commands.first { $0.isConfigurable } ?? manifest.commands.first)
+                let registry = PluginRegistry()
+                try registry.register(package)
+                let inputs: [String: JSONValue] = [
+                    "com.spinnet.builtin.open-application": .string("/System/Applications/Calculator.app"),
+                    "com.spinnet.builtin.open-file": .string(NSHomeDirectory() + "/Documents/Reports/2026/Q4 summary for the board.pdf"),
+                    "com.spinnet.builtin.open-folder": .string(NSHomeDirectory() + "/Exports"),
+                    "com.spinnet.builtin.run-shortcut": .string("Morning Routine"),
+                    "com.spinnet.builtin.open-url": .string("https://example.com/docs")
+                ]
+                var input = inputs[manifest.id.rawValue] ?? .null
+                if let field = command.configurationFields.first, let key = field.key, let choice = field.choices.first {
+                    input = .object([key: .string(choice)])
+                }
+                let action = try ActionConfiguration(id: ActionID("a"), pluginID: manifest.id, command: command, input: input)
+                let editor = HostConfigurationEditor(registry: registry, configuration: try HostConfiguration(
+                    actions: [action], menu: MenuConfiguration(slots: [.occupied(MenuItemConfiguration(primaryActionID: ActionID("a")))])))
+                let draft = MenuItemConfigurationDraft(editor: editor, slotIndex: 0)
+                let view = SlotActionParametersView(draft: draft, plugin: manifest, pluginSettings: [:],
+                                                    storedSecret: { _ in "" }, onSecretChange: { _, _ in })
+                views.append(view)
+            }
+            let stack = PluginSheetStack(views, spacing: 16, padding: 20, fillsWidth: true)
+            let root = HostView()
+            root.frame.size = NSSize(width: 560, height: 1400)
+            stack.frame = root.bounds
+            stack.autoresizingMask = [.width, .height]
+            root.addSubview(stack)
+            let window = NSWindow(contentRect: root.frame, styleMask: [.titled], backing: .buffered, defer: false)
+            window.isReleasedWhenClosed = false
+            window.contentView = root
+            window.setFrameOrigin(NSPoint(x: 200, y: 20))
+            window.orderFrontRegardless()
+            defer { window.close() }
+            root.layoutSubtreeIfNeeded()
+            try write(root, "plugin-ui-configuration-\(appearance)")
+        }
+    }
+
+    func testPluginUIBoardViews() throws {
+        let views = try Self.boardExamples("views.json")
+        let fixture = Self.boardFixtures.appendingPathComponent("Translator.spinnetplugin", isDirectory: true)
+        for name in views.keys.sorted() {
+            let view = try XCTUnwrap(views[name])
+            try eachAppearance { appearance in
+                let desktop = FakeDesktop()
+                desktop.frontmost = 99
+                let apps = FakeApps(desktop: desktop)
+                apps.focus[99] = "field 1"
+                let tracker = InsertionTargetTracker(environment: apps.environment)
+                let harness = try PluginViewHarness(insertionTargets: tracker, declaresHostOperations: true,
+                                                    fixture: fixture)
+                harness.stored = ["from": .string("auto"), "into": .string("de"), "show_original": .bool(true)]
+                harness.provider.states = [
+                    "deepl-delivered": .delivered("Guten Morgen, alle zusammen."),
+                    "deepl-failed": .failed("The DeepL quota is used up"),
+                    "deepl": .text("Guten Morgen zusammen. Die Besprechung wurde auf Freitag verschoben.")
+                ]
+                try harness.present(view)
+                let model = try XCTUnwrap(harness.windows.model(for: harness.pluginID))
+                let window = PluginViewPanelWindow(model: model)
+                defer { window.close() }
+                window.show(near: NSPoint(x: 600, y: 700))
+                try write(try XCTUnwrap(window.contentView), "plugin-ui-\(name)-\(appearance)")
+            }
+        }
+    }
+}
+
+/// Pictures for the board examples, by their package path: loaded,
+/// still loading, or failed.
+private final class BoardImages: PluginPageImageProvider {
+    var onChange: ((PluginID) -> Void)?
+
+    func imagesPresented(_ requests: [PageImageRequest], in session: PluginViewSession) {}
+
+    func state(of request: PageImageRequest, in session: PluginViewSession) -> PageImageState {
+        guard case .resource(let path) = request.source else { return .loading }
+        switch path {
+        case "artwork/loading.png": return .loading
+        case "artwork/large.png": return .failed("Too large")
+        default: return Self.gradient(square: path == "artwork/cover.png").map { .loaded($0) } ?? .loading
+        }
+    }
+
+    func retry(_ request: PageImageRequest, in session: PluginViewSession) {}
+    func sessionEnded(_ session: PluginViewSession) {}
+
+    /// The boards' artwork: blue to violet to peach, square or wide.
+    private static func gradient(square: Bool) -> CGImage? {
+        let size = square ? CGSize(width: 176, height: 176) : CGSize(width: 264, height: 176)
+        guard let context = CGContext(data: nil, width: Int(size.width), height: Int(size.height), bitsPerComponent: 8,
+                                      bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+        let colors = [CGColor(srgbRed: 0.49, green: 0.64, blue: 1, alpha: 1),
+                      CGColor(srgbRed: 0.69, green: 0.55, blue: 0.98, alpha: 1),
+                      CGColor(srgbRed: 1, green: 0.75, blue: 0.56, alpha: 1)] as CFArray
+        guard let gradient = CGGradient(colorsSpace: CGColorSpace(name: CGColorSpace.sRGB), colors: colors,
+                                        locations: [0, 0.6, 1]) else { return nil }
+        context.drawLinearGradient(gradient, start: CGPoint(x: 0, y: size.height), end: CGPoint(x: size.width, y: 0),
+                                   options: [])
+        return context.makeImage()
     }
 }

@@ -127,22 +127,29 @@ final class HostActivityMenuRow: HostView {
         dot.layer?.backgroundColor = HostStyle.Status.needsAttention.cgColor
     }
 
+    static let inset = HostStyle.Settings.Space.s2_5
+    static let textX = inset + 28 + HostStyle.Settings.Space.s2_5
+
     override func layout() {
         super.layout()
-        icon.frame = NSRect(x: 12, y: 12, width: 28, height: 28)
+        // The Status Item board: padding 0 10, the 28 icon 10 from the text,
+        // a status dot 4 from its own line (DESIGN.md, the grid).
+        let inset = Self.inset
+        icon.frame = NSRect(x: inset, y: 12, width: 28, height: 28)
         let size = stop.intrinsicContentSize
-        stop.frame = NSRect(x: bounds.width - 12 - size.width, y: (bounds.height - size.height) / 2,
+        stop.frame = NSRect(x: bounds.width - inset - size.width, y: (bounds.height - size.height) / 2,
                             width: size.width, height: size.height)
-        disclosure.frame = NSRect(x: bounds.width - 26, y: 19, width: 14, height: 14)
-        let end = stop.isHidden ? (disclosure.isHidden ? bounds.width - 12 : disclosure.frame.minX - 10)
-            : stop.frame.minX - 10
-        let width = max(0, end - 50)
+        disclosure.frame = NSRect(x: bounds.width - inset - 14, y: 19, width: 14, height: 14)
+        let end = stop.isHidden ? (disclosure.isHidden ? bounds.width - inset : disclosure.frame.minX - inset)
+            : stop.frame.minX - inset
+        let textX = Self.textX
+        let width = max(0, end - textX)
         let titleSize = title.size(forWidth: width)
         let height = 16 + titleSize.height
         let top = (bounds.height - height) / 2
-        title.frame = NSRect(x: 50, y: top, width: width, height: titleSize.height)
-        dot.frame = NSRect(x: 50, y: title.frame.maxY + 5, width: 6, height: 6)
-        let shift: CGFloat = dot.isHidden ? 0 : 12
-        status.frame = NSRect(x: 50 + shift, y: title.frame.maxY, width: max(0, width - shift), height: 16)
+        title.frame = NSRect(x: textX, y: top, width: width, height: titleSize.height)
+        dot.frame = NSRect(x: textX, y: title.frame.maxY + 5, width: 6, height: 6)
+        let shift: CGFloat = dot.isHidden ? 0 : 6 + HostStyle.Settings.glyphGap
+        status.frame = NSRect(x: textX + shift, y: title.frame.maxY, width: max(0, width - shift), height: 16)
     }
 }

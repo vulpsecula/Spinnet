@@ -36,11 +36,15 @@ final class StageHintChipView: HostView {
 
     required init?(coder: NSCoder) { fatalError("Not supported") }
 
+    static let verticalPadding = HostStyle.Settings.Space.s1
+
     func setStageSpace(_ space: NSView) { glass.setEditorStageSpace(space) }
 
     override var intrinsicContentSize: NSSize {
         let text = label.size(forWidth: .infinity)
-        return NSSize(width: text.width + 24, height: isAppearancePreview ? HostStyle.Settings.Control.sm : text.height + HostStyle.Settings.Space.s2_5)
+        // The hint capsule: padding 4 12 (the Menu board, option C).
+        return NSSize(width: text.width + 2 * HostStyle.Settings.Space.s3,
+                      height: isAppearancePreview ? HostStyle.Settings.Control.sm : text.height + 2 * Self.verticalPadding)
     }
 
     override func layout() {

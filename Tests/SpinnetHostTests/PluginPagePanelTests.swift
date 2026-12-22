@@ -487,6 +487,69 @@ final class PluginPagePanelTests: XCTestCase {
         XCTAssertTrue(checkboxes(in: reused.view).isEmpty, "Reused pinned rows must not retain an old checkbox")
     }
 
+    /// The List board: rows on a card 4 points in, 36 or 48 points high,
+    /// 16-point marks, uppercase section headers, placeholders, and
+    /// contiguous selected rows joined into one shape.
+    func testListFollowsTheListBoard() throws {
+        XCTAssertEqual(PageCollectionMetrics.listRowHeight, 36)
+        XCTAssertEqual(PageCollectionMetrics.listRowWithSubtitleHeight, 48)
+        XCTAssertEqual(PageCollectionMetrics.headerHeight, 28)
+        try show(toggleList(marked: [0], pinned: true))
+        let scroll = try XCTUnwrap(collectionView.enclosingScrollView)
+        let card = try XCTUnwrap(scroll.superview as? PageCollectionCardView)
+        XCTAssertTrue(card.showsCard)
+        XCTAssertEqual(card.layer?.cornerRadius, 14, "The List card is a surface: radius 14")
+        XCTAssertEqual(scroll.frame.minX, 2); XCTAssertEqual(scroll.frame.minY, 2)
+        XCTAssertEqual(scroll.frame.maxX, card.bounds.width - 2)
+        // DESIGN.md, Host panels: the card sits 8 in from the panel.
+        XCTAssertEqual(card.convert(card.bounds, to: nil).minX, 8)
+        let toggle = try XCTUnwrap(checkboxes(in: XCTUnwrap(cell(at: 0))).first)
+        XCTAssertEqual(toggle.frame.size, NSSize(width: 16, height: 16))
+
+        let header = PageSectionHeader(frame: NSRect(x: 0, y: 0, width: 300, height: 28))
+        header.show("Favourites")
+        XCTAssertEqual(header.label.stringValue, "FAVOURITES")
+        XCTAssertEqual(header.accessibilityLabel(), "Favourites", "VoiceOver reads the title as written")
+
+        let row = PageListCell()
+        row.view.frame = NSRect(x: 0, y: 0, width: 300, height: 36)
+        row.show(nil, isSelected: false, isFocused: false, label: PluginPageModel.placeholderLabel, actions: [])
+        XCTAssertFalse(row.placeholder.isHidden, "A position the Host does not hold shows a placeholder row")
+        row.show(PluginPageItem(id: "a", title: "notes.txt"), isSelected: true, isFocused: true, label: "notes.txt", actions: [])
+        XCTAssertTrue(row.placeholder.isHidden)
+        row.joinSelection(above: true, below: false)
+        XCTAssertEqual(row.background.layer?.maskedCorners, [.layerMinXMinYCorner, .layerMaxXMinYCorner],
+                       "A selected row below another rounds only its lower corners")
+        row.joinSelection(above: true, below: true)
+        XCTAssertEqual(row.background.layer?.cornerRadius, 0, "A row inside a selected run has no corners")
+        row.joinSelection(above: false, below: false)
+        XCTAssertEqual(row.background.layer?.cornerRadius, 12, "List card 14, 2 in → selection 12")
+    }
+
+    /// The Grid and Fields boards: a collection's search field leads with a
+    /// magnifying glass, grid tiles sit 6 points apart (4 when small), and a
+    /// marked item shows a small star.
+    func testSearchGlyphGridGapsAndMarkStar() throws {
+        try show(PageHarness.search())
+        let box = try XCTUnwrap(descendants(PageFieldBoxComponentView.self, in: panel.contentView!).first)
+        XCTAssertFalse(box.searchGlyph.isHidden, "A collection's search field shows a magnifying glass")
+        XCTAssertGreaterThanOrEqual(box.searchGlyph.frame.maxX + 8, 33)
+
+        XCTAssertEqual(PageGridCell.tileInset(side: 51), 4)
+        XCTAssertEqual(PageGridCell.tileInset(side: 34), 2)
+        let cell = PageGridCell()
+        cell.view.frame = NSRect(x: 0, y: 0, width: 51, height: 51)
+        cell.show(PluginPageItem(id: "a", title: "Coffee", symbol: "☕", marks: ["favourite"]),
+                  isSelected: false, isFocused: false, label: "Coffee", actions: [])
+        XCTAssertFalse(cell.markStar.isHidden, "A marked item shows a star")
+        cell.show(PluginPageItem(id: "b", title: "Tea", symbol: "🍵"), isSelected: false, isFocused: false, label: "Tea", actions: [])
+        XCTAssertTrue(cell.markStar.isHidden)
+    }
+
+    private func descendants<T: NSView>(_ type: T.Type, in view: NSView) -> [T] {
+        ((view as? T).map { [$0] } ?? []) + view.subviews.flatMap { descendants(type, in: $0) }
+    }
+
     private func alignedUpgradeList(marked: Set<Int> = [0, 1]) -> JSONValue {
         let names = ["short", "a-much-longer-package-name", "pinned-package"]
         let items: [JSONValue] = names.enumerated().map { position, name in

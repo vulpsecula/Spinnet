@@ -171,7 +171,7 @@ final class SettingsCapsulePopUpButton: NSButton, HostEnvironmentReading {
 
     private func presentMenu() -> Bool {
         guard window != nil, let menu = selectionMenu() else { return false }
-        return menu.popUp(positioning: nil, at: NSPoint(x: bounds.minX, y: bounds.maxY + 2), in: self)
+        return popUpMenuBelow(menu)
     }
 
     private func select(_ index: Int) {

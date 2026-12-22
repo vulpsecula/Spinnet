@@ -24,7 +24,7 @@ final class ClipboardHistoryTwinTests: XCTestCase {
         XCTAssertEqual(table.selectionHighlightStyle, .regular)
         XCTAssertTrue(NSEdgeInsetsEqual(scroll.contentInsets, NSEdgeInsets()))
         XCTAssertTrue(scroll.automaticallyAdjustsContentInsets)
-        XCTAssertEqual(scroll.scrollerStyle, .overlay)
+        XCTAssertEqual(scroll.scrollerStyle, NSScroller.preferredScrollerStyle)
         XCTAssertEqual(scroll.borderType, .noBorder)
         XCTAssertFalse(scroll.drawsBackground)
         XCTAssertEqual(table.rowHeight, 24)

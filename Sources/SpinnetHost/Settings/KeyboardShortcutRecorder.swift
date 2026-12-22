@@ -244,7 +244,8 @@ final class KeyboardShortcutCaptureView: NSView {
         super.draw(dirtyRect)
         // The boards' shortcut well: a quiet rounded fill, the accent while
         // recording.
-        let path = NSBezierPath(roundedRect: bounds.insetBy(dx: 0.75, dy: 0.75), xRadius: 9, yRadius: 9)
+        let path = NSBezierPath(roundedRect: bounds.insetBy(dx: 0.75, dy: 0.75),
+                                xRadius: HostStyle.Settings.Radius.xs, yRadius: HostStyle.Settings.Radius.xs)
         (isRecording ? NSColor.controlAccentColor.withAlphaComponent(0.12)
             : HostStyle.dynamicNSColor(light: 0x162450, dark: 0xFFFFFF, lightAlpha: 0.06, darkAlpha: 0.08)).setFill()
         path.fill()

@@ -1,7 +1,14 @@
 import AppKit
 
-/// The removal target shown while a Slot is dragged.
+/// The removal target shown while a Slot is dragged. The capsule sits
+/// `margin` inside the view, so grown to 1.08 with its shadow it still
+/// draws inside the view, whatever clips the view to its bounds.
 final class SlotRemoveWellView: HostView {
+    static let margin: CGFloat = 18
+    static let hotScale: CGFloat = 1.08
+    static let shadowRadius: CGFloat = 10
+    static let shadowDrop: CGFloat = 6
+
     var isHot = false {
         didSet {
             guard isHot != oldValue else { return }
@@ -48,25 +55,31 @@ final class SlotRemoveWellView: HostView {
     }
 
     override var intrinsicContentSize: NSSize {
-        NSSize(width: 2 * 20 + 18 + 8 + label.size(forWidth: .infinity).width, height: 44)
+        NSSize(width: 2 * 20 + 18 + 8 + label.size(forWidth: .infinity).width + 2 * Self.margin,
+               height: 44 + 2 * Self.margin)
     }
+
+    /// The capsule's frame in the view.
+    var capsuleFrame: NSRect { bounds.insetBy(dx: Self.margin, dy: Self.margin) }
 
     override func layout() {
         super.layout()
-        surface.frame = bounds
-        glass.frame = bounds
-        tintOverlay.frame = bounds
+        withoutLayerActions { surface.layer?.transform = CATransform3DIdentity }
+        surface.frame = capsuleFrame
+        let local = surface.bounds
+        glass.frame = local
+        tintOverlay.frame = local
         icon.frame = NSRect(x: 20, y: 13, width: 18, height: 18)
         let text = label.size(forWidth: .infinity)
-        label.frame = NSRect(x: 46, y: pixelRounded((bounds.height - text.height) / 2), width: text.width, height: text.height)
+        label.frame = NSRect(x: 46, y: pixelRounded((local.height - text.height) / 2), width: text.width, height: text.height)
         withoutLayerActions {
-            let path = settingsCapsulePath(bounds)
-            glassMask.frame = bounds
+            let path = settingsCapsulePath(local)
+            glassMask.frame = local
             glassMask.path = path
-            capsule.frame = bounds
+            capsule.frame = local
             capsule.path = path
-            outline.frame = bounds
-            outline.path = settingsCapsulePath(bounds.insetBy(dx: 0.5, dy: 0.5))
+            outline.frame = local
+            outline.path = settingsCapsulePath(local.insetBy(dx: 0.5, dy: 0.5))
             surface.layer?.shadowPath = path
         }
         updateScale(animated: false)
@@ -83,14 +96,15 @@ final class SlotRemoveWellView: HostView {
             outline.strokeColor = HostStyle.rgb(0xE5484D, alpha: isHot ? 0 : 0.35).cgColor
             surface.layer?.shadowColor = NSColor.black.cgColor
             surface.layer?.shadowOpacity = isHot ? 0.18 : 0.08
-            surface.layer?.shadowRadius = 10
-            surface.layer?.shadowOffset = NSSize(width: 0, height: -6)
+            surface.layer?.shadowRadius = Self.shadowRadius
+            surface.layer?.shadowOffset = NSSize(width: 0, height: -Self.shadowDrop)
         }
     }
 
     private func updateScale(animated: Bool) {
         guard let layer = surface.layer else { return }
-        let transform = CATransform3D.scale(isHot ? 1.08 : 1, about: CGPoint(x: bounds.midX, y: bounds.midY))
+        let local = surface.bounds
+        let transform = CATransform3D.scale(isHot ? Self.hotScale : 1, about: CGPoint(x: local.midX, y: local.midY))
         let previous = layer.presentation()?.transform ?? layer.transform
         withoutLayerActions { layer.transform = transform }
         if animated, !isHidden, window?.isVisible == true,
@@ -105,13 +119,13 @@ final class SlotRemoveWellView: HostView {
 
     override func accessibilityFrame() -> NSRect {
         guard !HostStyle.reduceTransparency, let window, let space = glass.hostEnvironment.settingsStageSpace else {
-            return settingsAccessibilityFrame
+            return window.map { $0.convertToScreen(convert(capsuleFrame, to: nil)) } ?? .zero
         }
         // The original combined element includes both the stage image's
         // layout footprint and its offset footprint before the capsule clip.
         let stageSize = hostEnvironment.settingsStage.size
-        let factor: CGFloat = isHot ? 1.08 : 1
-        let well = convert(bounds, to: space)
+        let factor: CGFloat = isHot ? Self.hotScale : 1
+        let well = convert(capsuleFrame, to: space)
         let scaled = well.insetBy(dx: well.width * (1 - factor) / 2, dy: well.height * (1 - factor) / 2)
         let image = NSRect(origin: scaled.origin, size: NSSize(width: stageSize.width * factor,
                                                               height: stageSize.height * factor))

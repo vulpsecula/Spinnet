@@ -390,21 +390,28 @@ final class HostConfirmationPanel: HostConfirming {
     /// Names the Plugin that asked, with its Plugin Icon; the Plugin
     /// supplies neither the wording nor the look of the sheet.
     private let requester: (PluginID) -> HostConfirmationRequester?
+    /// The requesting Plugin's open window (its Plugin View, or Homebrew
+    /// Services), where the confirmation appears over the content instead
+    /// of in a window of its own.
+    private let ownWindow: (PluginID) -> HostConfirmingPanel?
 
     init(keyWindow: @escaping () -> NSWindow? = { NSApp.keyWindow },
-         requester: @escaping (PluginID) -> HostConfirmationRequester? = { _ in nil }) {
+         requester: @escaping (PluginID) -> HostConfirmationRequester? = { _ in nil },
+         ownWindow: @escaping (PluginID) -> HostConfirmingPanel? = { _ in nil }) {
         self.keyWindow = keyWindow
         self.requester = requester
+        self.ownWindow = ownWindow
     }
 
     func confirm(_ confirmation: HostConfirmation, for action: ActionConfiguration,
                  answer: @escaping (HostConfirmationAnswer) -> Void) -> () -> Void {
         let origin = keyWindow().flatMap { $0.isVisible ? $0 : nil }
         let requester = requester(action.pluginID)
-        if let pluginView = origin as? PluginViewNSPanel {
-            return pluginView.presentConfirmation(confirmation, requester: requester, answer: answer)
+        if let host = ownWindow(action.pluginID) ?? origin as? HostConfirmingPanel {
+            return host.presentConfirmation(confirmation, requester: requester, answer: answer)
         }
-        let panel = ConfirmationNSPanel(contentRect: NSRect(x: 0, y: 0, width: HostStyle.confirmationWidth, height: 140),
+        let preferredWidth = HostStyle.confirmationWidth(for: confirmation)
+        let panel = ConfirmationNSPanel(contentRect: NSRect(x: 0, y: 0, width: preferredWidth, height: 140),
                                         styleMask: [.titled, .fullSizeContentView, .nonactivatingPanel],
                                         backing: .buffered, defer: false)
         let token = UUID()
@@ -414,7 +421,7 @@ final class HostConfirmationPanel: HostConfirming {
         }
         let screen = NSScreen.screens.first { $0.frame.contains(NSEvent.mouseLocation) } ?? NSScreen.main
         let visible = screen?.visibleFrame.size ?? NSSize(width: 800, height: 600)
-        let width = min(confirmation.details == nil ? HostStyle.confirmationWidth : HostStyle.confirmationDetailsWidth, max(240, visible.width - 32))
+        let width = min(preferredWidth, max(240, visible.width - 32))
         let height = min(640, max(240, visible.height - 32))
         let sheet = HostConfirmationSheetView(confirmation: confirmation, requester: requester,
                                              width: width, maximumHeight: height, embedded: false, respond: respond)
@@ -484,19 +491,22 @@ final class ConfirmationNSPanel: HostPanel {
     override func cancelOperation(_ sender: Any?) { onCancel?() }
 
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
-        handlesDeclineKey(event) || super.performKeyEquivalent(with: event)
+        handlesConfirmationKey(event) || super.performKeyEquivalent(with: event)
     }
 
     override func sendEvent(_ event: NSEvent) {
-        if event.type == .keyDown, handlesDeclineKey(event) { return }
+        if event.type == .keyDown, handlesConfirmationKey(event) { return }
         super.sendEvent(event)
     }
 
-    private func handlesDeclineKey(_ event: NSEvent) -> Bool {
+    private func handlesConfirmationKey(_ event: NSEvent) -> Bool {
         guard event.modifierFlags.intersection([.command, .option, .control, .shift]).isEmpty else { return false }
         switch event.charactersIgnoringModifiers {
-        case "\u{1B}", "\r", "\u{03}": // Escape, Return, keypad Enter
+        case "\u{1B}":
             if !event.isARepeat { cancelOperation(nil) }
+            return true
+        case "\r", "\u{03}": // Return, keypad Enter: the filled button, if Return may press it
+            if !event.isARepeat { contentView?.hostDefaultButton?.performClick(nil) }
             return true
         default:
             return false

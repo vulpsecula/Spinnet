@@ -18,7 +18,7 @@ final class PluginUpdateReviewRowView: PluginLibraryLayout {
             Self.symbolLabel($0.localizedInstallationNote, symbol: "exclamationmark.circle", size: 12, color: .secondaryLabelColor)
         }
         super.init()
-        stack.setViews(rows, spacing: 6)
+        stack.setViews(rows, spacing: HostStyle.Settings.Space.s2)
         addSubview(stack)
     }
 

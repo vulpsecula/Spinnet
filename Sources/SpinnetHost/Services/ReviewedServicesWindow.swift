@@ -2,7 +2,7 @@ import AppKit
 import SpinnetWindowing
 import SpinnetCore
 
-private final class ReviewedServicesPanel: HostPanel {
+private final class ReviewedServicesPanel: HostConfirmingPanel {
     override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { false }
 }
@@ -10,7 +10,7 @@ private final class ReviewedServicesPanel: HostPanel {
 /// Controlled Host Surface: names/status come from a reviewed profile and
 /// every native control enters the existing confirmed Task admission path.
 final class ReviewedServicesWindowController: NSObject, NSWindowDelegate, NSTableViewDataSource, NSTableViewDelegate {
-    private var panel: NSPanel?
+    private var panel: HostConfirmingPanel?
     private var model: ReviewedServicesSurface?
     private var owner: PluginID?
     private var sessionActive = true
@@ -32,6 +32,11 @@ final class ReviewedServicesWindowController: NSObject, NSWindowDelegate, NSTabl
         model.setVisible(true); update()
     }
     func invalidate(_ owner: PluginID) { if self.owner == owner { close() } }
+    /// The open Homebrew Services window of `pluginID`, which shows its
+    /// Host Confirmations over its own content.
+    func confirmationHost(for pluginID: PluginID) -> HostConfirmingPanel? {
+        owner == pluginID && model != nil && panel?.isVisible == true ? panel : nil
+    }
     func close() { model?.close(); model = nil; panel?.orderOut(nil) }
     func windowWillClose(_ notification: Notification) { model?.close(); model = nil }
     func numberOfRows(in tableView: NSTableView) -> Int { model?.rows.count ?? 0 }
@@ -81,7 +86,7 @@ final class ReviewedServicesWindowController: NSObject, NSWindowDelegate, NSTabl
         refreshButton = refresh; actions.addArrangedSubview(refresh)
         root.addArrangedSubview(actions)
         root.addArrangedSubview(status)
-        panel.contentView = root
+        panel.setConfirmableContent(root)
         scroll.translatesAutoresizingMaskIntoConstraints = false
         NSLayoutConstraint.activate([detail.widthAnchor.constraint(equalTo: root.widthAnchor, constant: -32), status.widthAnchor.constraint(equalTo: root.widthAnchor, constant: -32), scroll.widthAnchor.constraint(equalTo: root.widthAnchor, constant: -32), scroll.heightAnchor.constraint(greaterThanOrEqualToConstant: 120)])
         self.panel = panel

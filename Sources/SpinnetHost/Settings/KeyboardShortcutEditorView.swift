@@ -126,7 +126,7 @@ final class KeyboardShortcutEditorView: PluginSheetStack {
         columns = SlotShortcutColumns(modifiers: modifierColumn, keys: keyColumn)
         instructions = PluginSheetRow([setButton,
             pluginSheetLabel(localized("Choose one or more modifiers and a key."), .caption, color: .secondaryLabelColor)])
-        super.init([PluginSheetRow([recorder, manualButton]), columns, instructions, error], spacing: 6)
+        super.init([PluginSheetRow([recorder, manualButton]), columns, instructions, error], spacing: HostStyle.Settings.Space.s2)
         manualButton.run = { [weak self] in self?.toggleManualChooser() }
         setButton.run = { [weak self] in self?.applyManualSelection() }
         for (modifier, box) in modifiers {
@@ -229,7 +229,7 @@ final class KeyboardShortcutEditorView: PluginSheetStack {
         init(modifiers: PluginSheetStack, keys: PluginSheetStack) {
             modifierColumn = modifiers
             keyColumn = keys
-            super.init([(modifiers, .fixed(108)), (keys, .fixed(150))], spacing: 18)
+            super.init([(modifiers, .fixed(108)), (keys, .fixed(150))], spacing: HostStyle.Settings.Space.s4)
         }
 
         required init?(coder: NSCoder) { fatalError("Not supported") }

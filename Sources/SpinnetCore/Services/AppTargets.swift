@@ -379,8 +379,8 @@ public struct HostConfirmation: Equatable {
     public let confirmTitleText: HostText
     public var title: String { titleText.english }
     public var message: String { HostText.englishSentences(messageText) }
-    /// The button that performs the operation. Cancel is the default; Return
-    /// never confirms a destructive operation.
+    /// The button that performs the operation. Return presses it unless the
+    /// operation cannot be undone (`usesRefusedFill`); Esc always cancels.
     public var confirmTitle: String { confirmTitleText.english }
     public let isDestructive: Bool
     public let details: HostConfirmationDetails?

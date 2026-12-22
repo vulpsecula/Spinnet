@@ -47,8 +47,8 @@ final class HostComponentGeometryTests: XCTestCase {
         XCTAssertEqual(bar.frame.height, 66)
         let buttons = descendants(HostCircleButton.self, in: bar)
         XCTAssertEqual(buttons.map(\.frame), [
-            NSRect(x: 14, y: 8, width: 28, height: 28),
-            NSRect(x: 398, y: 8, width: 28, height: 28)
+            NSRect(x: 8, y: 8, width: 28, height: 28),
+            NSRect(x: 404, y: 8, width: 28, height: 28)
         ])
         XCTAssertEqual(bar.busyLine.frame, NSRect(x: 20, y: 42, width: 400, height: 2))
         XCTAssertNil(bar.busyLine.accessibilityValue())
@@ -65,8 +65,9 @@ final class HostComponentGeometryTests: XCTestCase {
         view.layoutSubtreeIfNeeded()
         let form = try XCTUnwrap(descendants(PluginViewFormView.self, in: view).first)
         let contentFrame = view.convert(form.bounds, from: form)
-        XCTAssertEqual(contentFrame.minX, 14)
-        XCTAssertEqual(contentFrame.maxX, 426)
+        // DESIGN.md, Host panels: no content box; a form sits in the 16 lane.
+        XCTAssertEqual(contentFrame.minX, 16)
+        XCTAssertEqual(contentFrame.maxX, 424)
     }
 
     func testClipboardHistoryControlGeometry() throws {

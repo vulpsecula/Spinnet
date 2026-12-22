@@ -270,7 +270,8 @@ private final class ClipboardHistoryListRowView: NSTableRowView {
         guard selectionHighlightStyle != .none else { return }
         // A run of adjacent selected rows shares one rounded highlight.
         let radius = HostStyle.Settings.Radius.lg
-        var rect = bounds.insetBy(dx: 10, dy: 0)
+        // The list runs 8 in from the window (Clipboard-History board).
+        var rect = bounds.insetBy(dx: HostStyle.panelSurfaceInset, dy: 0)
         let extendsAtMinY = isFlipped ? joinsTop : joinsBottom
         let extendsAtMaxY = isFlipped ? joinsBottom : joinsTop
         if extendsAtMinY { rect.origin.y -= radius; rect.size.height += radius }

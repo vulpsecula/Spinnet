@@ -31,7 +31,7 @@ final class MenuBarPreviewView: HostView {
         self.showsStatusItem = showsStatusItem
         super.init()
         layer?.cornerCurve = .continuous
-        layer?.cornerRadius = 9
+        layer?.cornerRadius = HostStyle.Settings.Radius.xs
         border.fillColor = nil
         border.lineWidth = 0.5
         layer?.addSublayer(border)

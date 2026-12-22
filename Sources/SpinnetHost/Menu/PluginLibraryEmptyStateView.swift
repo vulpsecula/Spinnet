@@ -6,8 +6,9 @@ final class PluginLibraryEmptyStateView: PluginLibraryLayout {
     init(title: String, detail: String, actions: [NSView] = []) {
         let stack = PluginLibraryStack()
         stack.alignment = .center
-        let inset = HostStyle.Settings.badgeSize
-        stack.insets = NSEdgeInsets(top: inset, left: inset, bottom: inset, right: inset)
+        // Library empty states: padding 24 20.
+        let vertical = HostStyle.Settings.Space.s6, side = HostStyle.Settings.Space.s5
+        stack.insets = NSEdgeInsets(top: vertical, left: side, bottom: vertical, right: side)
         let description = HostLabel(detail, style: HostStyle.Settings.Font.bodySm, color: HostStyle.Chrome.secondary)
         description.alignment = .center
         var items: [PluginLibraryStack.Item] = [

@@ -69,7 +69,7 @@ class PluginLibraryButton: NSButton, HostEnvironmentReading {
         guard isEnabled else { return }
         if menuItems != nil {
             guard window != nil else { return }
-            makeMenu().popUp(positioning: nil, at: NSPoint(x: 0, y: bounds.minY - 3), in: self)
+            popUpMenuBelow(makeMenu())
         } else {
             actionHandler()
         }

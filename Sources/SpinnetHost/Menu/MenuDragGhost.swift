@@ -38,6 +38,9 @@ final class MenuDragGhost {
     private var tilt: CGFloat = 0
     private var velocity: CGFloat = 0
     private var isCompact = false
+    /// The label goes over the chip where under it would leave the window,
+    /// as over the remove well at the stage's foot.
+    private var labelAbove = false
     private var phase = Phase.dragging
     /// Follows the pointer by itself: the drag's source cannot report.
     private let followsPointer: Bool
@@ -215,6 +218,21 @@ final class MenuDragGhost {
         container.opacity = Float(opacity)
         chip.transform = CATransform3DMakeRotation(tilt * .pi / 180, 0, 0, 1)
         CATransaction.commit()
+        let reach = (22 + 8 + Self.labelHeight) * max(scale, 1) + Self.labelMargin
+        let above = position.y + reach > overlay.bounds.maxY
+        if above != labelAbove {
+            labelAbove = above
+            CATransaction.begin()
+            CATransaction.setAnimationDuration(0.18)
+            label.position = labelPosition(lowered: label.opacity > 0)
+            CATransaction.commit()
+        }
+    }
+
+    /// Where the label is, in the window content's flipped coordinates.
+    var labelFrame: CGRect {
+        guard let root = overlay.layer else { return .zero }
+        return container.convert(label.frame, to: root)
     }
 
     // MARK: Drawing
@@ -279,11 +297,15 @@ final class MenuDragGhost {
     }
 
     static let labelHeight: CGFloat = 22
+    /// The room the label keeps from the window's foot, past the stage's.
+    static let labelMargin: CGFloat = 14
 
-    /// The label centred under the chip, 8 points below it; a little
-    /// higher while it fades in or out, so it drops into place.
+    /// The label centred under the chip, 8 points below it, or over it near
+    /// the window's foot; a little nearer while it fades in or out, so it
+    /// drops into place.
     private func labelPosition(lowered: Bool) -> CGPoint {
-        CGPoint(x: chip.position.x, y: 22 + (lowered ? 8 : 4) + Self.labelHeight / 2)
+        let offset = 22 + (lowered ? 8 : 4) + Self.labelHeight / 2
+        return CGPoint(x: chip.position.x, y: labelAbove ? -offset : offset)
     }
 
     private static func colour(for tone: Tone, appearance: NSAppearance) -> NSColor {

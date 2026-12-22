@@ -41,10 +41,13 @@ final class ClipboardHistoryTextDetailContentView: HostView, NSTextViewDelegate 
         editor.importsGraphics = false
         editor.allowsUndo = true
         editor.font = .systemFont(ofSize: HostStyle.Settings.Font.cta.size)
-        editor.textContainerInset = NSSize(width: 11, height: 12)
+        // The text sits 8 in from the surface (the line fragment adds 5).
+        editor.textContainerInset = NSSize(width: 8 - (editor.textContainer?.lineFragmentPadding ?? 5), height: 8)
         editor.string = original
         editor.delegate = self
         addSubview(editorBackground)
+        // A surface 8 in from the panel: radius 14 (DESIGN.md, Shapes).
+        editorBackground.layer?.cornerRadius = HostStyle.panelSurfaceRadius
         editorBackground.contentView.addSubview(scroll)
         for view in [notice, warning, count, spinner] + buttons { addSubview(view) }
         buttons.last?.isPrimary = true
@@ -61,18 +64,20 @@ final class ClipboardHistoryTextDetailContentView: HostView, NSTextViewDelegate 
         let footer = bounds.height - 30
         _ = Controls.placeTrailing(buttons, edge: bounds.width - inset, centerY: footer, spacing: 8)
         let editorHeight = max(0, bounds.height - 126)
-        editorBackground.frame = NSRect(x: inset, y: 0, width: max(0, bounds.width - 2 * inset), height: editorHeight)
+        editorBackground.frame = NSRect(x: HostStyle.panelSurfaceInset, y: 0,
+                                        width: max(0, bounds.width - 2 * HostStyle.panelSurfaceInset), height: editorHeight)
         scroll.frame = NSRect(origin: .zero, size: editorBackground.frame.size)
-        let lineY = editorHeight + 18
-        let available = max(0, bounds.width - 2 * inset - 12)
+        // The note line sits 12 under the surface.
+        let lineY = editorHeight + 12 + 8
+        let available = max(0, bounds.width - 2 * inset)
         let countSize = count.intrinsicContentSize
         let countWidth = min(countSize.width, available * 0.52)
-        let countX = bounds.width - inset - 6 - countWidth
+        let countX = bounds.width - inset - countWidth
         Controls.place(count, x: countX, centerY: lineY, size: NSSize(width: countWidth, height: countSize.height))
         Controls.place(spinner, x: countX - 24, centerY: lineY, size: NSSize(width: 16, height: 16))
         let note = warning.isHidden ? notice : warning
         let noteWidth = max(0, min(note.intrinsicContentSize.width, countX - inset - (saving ? 36 : 16)))
-        Controls.place(note, x: inset + 6, centerY: lineY, size: NSSize(width: noteWidth, height: note.intrinsicContentSize.height))
+        Controls.place(note, x: inset, centerY: lineY, size: NSSize(width: noteWidth, height: note.intrinsicContentSize.height))
     }
 
     func textDidChange(_ notification: Notification) { updateFooter() }

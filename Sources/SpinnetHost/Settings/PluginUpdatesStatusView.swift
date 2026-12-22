@@ -15,8 +15,10 @@ final class PluginUpdatesStatusView: PluginLibraryLayout {
         self.icon = icon
         status = spoken
         self.updateButton = updateButton
-        line = PluginLibraryLine([icon, text] + (updateButton.map { [$0] } ?? []), spacing: 10, flexible: 1)
-        line.insets = NSEdgeInsets(top: 9, left: 12, bottom: 9, right: 10)
+        // A banner's leading icon keeps the banner's 8 gap (DESIGN.md, the grid).
+        line = PluginLibraryLine([icon, text] + (updateButton.map { [$0] } ?? []), spacing: HostStyle.Settings.Space.s2, flexible: 1)
+        line.insets = NSEdgeInsets(top: HostStyle.Settings.Space.s2, left: HostStyle.Settings.Space.s3,
+                                   bottom: HostStyle.Settings.Space.s2, right: HostStyle.Settings.Space.s3)
         super.init()
         layer?.cornerRadius = 14
         layer?.cornerCurve = .continuous

@@ -18,14 +18,23 @@ struct FocusedWindowScreen: Equatable {
         let flip = { (rect: CGRect) in
             CGRect(x: rect.minX, y: primary.frame.maxY - rect.maxY, width: rect.width, height: rect.height)
         }
-        let windowRect = CGRect(x: window.x, y: window.y, width: window.width, height: window.height)
-        let overlap = { (screen: FocusedWindowScreen) -> CGFloat in
-            let shared = flip(screen.frame).intersection(windowRect)
-            return shared.isNull ? 0 : shared.width * shared.height
-        }
-        let screen = screens.max { overlap($0) < overlap($1) }.flatMap { overlap($0) > 0 ? $0 : nil } ?? primary
+        let screen = holding(window, among: screens) ?? primary
         let visible = flip(screen.visibleFrame)
         return WindowRect(x: visible.minX, y: visible.minY, width: visible.width, height: visible.height)
+    }
+
+    /// The screen holding most of `window` (in top-left coordinates), or
+    /// nil when it is on none.
+    static func holding(_ window: WindowRect, among screens: [FocusedWindowScreen]) -> FocusedWindowScreen? {
+        guard let primary = screens.first else { return nil }
+        let windowRect = CGRect(x: window.x, y: window.y, width: window.width, height: window.height)
+        let overlap = { (screen: FocusedWindowScreen) -> CGFloat in
+            let flipped = CGRect(x: screen.frame.minX, y: primary.frame.maxY - screen.frame.maxY,
+                                 width: screen.frame.width, height: screen.frame.height)
+            let shared = flipped.intersection(windowRect)
+            return shared.isNull ? 0 : shared.width * shared.height
+        }
+        return screens.max { overlap($0) < overlap($1) }.flatMap { overlap($0) > 0 ? $0 : nil }
     }
 
     /// `window` with its screen's visible frame and every display's, all in

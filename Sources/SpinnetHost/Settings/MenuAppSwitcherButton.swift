@@ -13,9 +13,9 @@ final class MenuAppSwitcherButton: NSButton {
         self.editor = editor
         let appIcon = PluginLibraryFixedFrame(icon, width: 18, height: 18)
         let caret = PluginLibraryGlyphView(.caretUpDown, size: 12, color: HostStyle.Chrome.secondary)
-        let line = PluginLibraryLine([appIcon, label, caret], spacing: HostStyle.Settings.Space.s2)
+        let line = PluginLibraryLine([appIcon, label, caret], spacing: HostStyle.Settings.popUpGap)
         line.compressedChild = 1
-        content = SettingsStageControlContent(line, padding: 7)
+        content = SettingsStageControlContent(line, padding: HostStyle.Settings.popUpPadding)
         super.init(frame: .zero)
         installSettingsCell(title: "", action: #selector(openMenu))
         toolTip = help
@@ -101,7 +101,7 @@ final class MenuAppSwitcherButton: NSButton {
 
     @objc private func openMenu() {
         guard isEnabled, window != nil else { return }
-        makeMenu().popUp(positioning: nil, at: NSPoint(x: bounds.minX, y: bounds.minY - 6), in: self)
+        popUpMenuBelow(makeMenu())
     }
 
     override func accessibilityRole() -> NSAccessibility.Role? { .menuButton }

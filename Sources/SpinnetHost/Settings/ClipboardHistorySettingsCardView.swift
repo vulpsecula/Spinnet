@@ -325,16 +325,19 @@ private final class ExcludeApplicationButton: PrivacyPlainButton {
 
     required init?(coder: NSCoder) { fatalError("Not supported") }
 
+    /// The 13 glyph 12 in and 4 from its title (DESIGN.md, the grid).
+    static let labelX = 12 + 13 + HostStyle.Settings.glyphGap
+
     override var intrinsicContentSize: NSSize {
-        NSSize(width: 12 + 13 + 6 + super.intrinsicContentSize.width + 12, height: HostStyle.Settings.Control.sm)
+        NSSize(width: Self.labelX + super.intrinsicContentSize.width + 12, height: HostStyle.Settings.Control.sm)
     }
 
     override func layout() {
         super.layout()
         plus.frame = NSRect(x: 12, y: pixelRounded((bounds.height - 13) / 2), width: 13, height: 13)
         let textHeight = label.intrinsicContentSize.height
-        label.frame = NSRect(x: 31, y: pixelRounded((bounds.height - textHeight) / 2),
-                             width: bounds.width - 43, height: textHeight)
+        label.frame = NSRect(x: Self.labelX, y: pixelRounded((bounds.height - textHeight) / 2),
+                             width: bounds.width - Self.labelX - 12, height: textHeight)
         layer?.cornerRadius = HostStyle.Settings.Radius.sm
     }
 
@@ -356,8 +359,7 @@ private final class ExcludeApplicationButton: PrivacyPlainButton {
 
     private func presentMenu() -> Bool {
         guard window != nil, let menu = makeMenu?() else { return false }
-        let anchor = NSPoint(x: bounds.minX, y: isFlipped ? bounds.maxY : bounds.minY)
-        return menu.popUp(positioning: nil, at: anchor, in: self)
+        return popUpMenuBelow(menu)
     }
 }
 

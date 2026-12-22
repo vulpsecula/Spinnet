@@ -3,7 +3,9 @@ import QuartzCore
 
 /// A Host button with a neutral fill, or a filled primary action.
 class HostCapsuleButton: NSButton, HostEnvironmentReading {
-    enum Role { case quiet, accent, destructive, destructiveText }
+    /// `destructiveLink` is red text alone, with no fill and no inset (a
+    /// window foot's Clear History…).
+    enum Role { case quiet, accent, destructive, destructiveText, destructiveLink }
     /// Return or Esc presses the button while its window is key.
     enum Shortcut { case defaultAction, cancelAction }
 
@@ -21,11 +23,17 @@ class HostCapsuleButton: NSButton, HostEnvironmentReading {
     }
     var actionHandler: () -> Void
     var textStyle = HostStyle.Settings.Font.bodyStrong { didSet { updateTitle() } }
+    /// 10, or concentric with the surface the button sits in.
+    var cornerRadius = HostStyle.Settings.Radius.sm {
+        didSet { surface.layer?.cornerRadius = cornerRadius; needsDisplay = true }
+    }
     var accessibleName: String?
     override func accessibilityLabel() -> String? { accessibleName ?? super.accessibilityLabel() }
 
     private let height: CGFloat
     private let surface = HostView()
+    private var hoverArea: NSTrackingArea?
+    private(set) var isHovered = false
     private let titleLabel = HostLabel()
 
     init(title: String, role: Role = .quiet, height: CGFloat = HostStyle.buttonHeight,
@@ -47,7 +55,7 @@ class HostCapsuleButton: NSButton, HostEnvironmentReading {
         self.action = #selector(performHostAction)
         keyEquivalentModifierMask = []
         wantsLayer = true
-        surface.layer?.cornerRadius = HostStyle.Settings.Radius.sm
+        surface.layer?.cornerRadius = cornerRadius
         // SwiftUI's opacity fades each layer on its own (no compositingGroup).
         surface.layer?.allowsGroupOpacity = false
         titleLabel.accessibilityKind = .hidden
@@ -64,7 +72,7 @@ class HostCapsuleButton: NSButton, HostEnvironmentReading {
     override var title: String { didSet { updateTitle() } }
 
     override var intrinsicContentSize: NSSize {
-        NSSize(width: titleLabel.intrinsicContentSize.width + 2 * HostStyle.Settings.Space.s3, height: height)
+        NSSize(width: titleLabel.intrinsicContentSize.width + 2 * inset, height: height)
     }
 
     override var isEnabled: Bool { didSet { refreshColors(); updatePress(animated: false) } }
@@ -73,7 +81,7 @@ class HostCapsuleButton: NSButton, HostEnvironmentReading {
         super.layout()
         surface.frame = bounds
         let size = titleLabel.intrinsicContentSize
-        let width = min(size.width, max(0, bounds.width - 2 * HostStyle.Settings.Space.s3))
+        let width = min(size.width, max(0, bounds.width - 2 * inset))
         titleLabel.frame = NSRect(x: pixelRounded((bounds.width - width) / 2), y: (bounds.height - size.height) / 2,
                                  width: width, height: size.height)
     }
@@ -129,8 +137,10 @@ class HostCapsuleButton: NSButton, HostEnvironmentReading {
         window.map { $0.convertToScreen(convert(bounds, to: nil)) } ?? .zero
     }
 
+    private var inset: CGFloat { role == .destructiveLink ? 0 : HostStyle.Settings.Space.s3 }
+
     private var capsulePath: NSBezierPath {
-        let radius = min(HostStyle.Settings.Radius.sm, min(bounds.width, bounds.height) / 2)
+        let radius = min(cornerRadius, min(bounds.width, bounds.height) / 2)
         return NSBezierPath(roundedRect: bounds, xRadius: radius, yRadius: radius)
     }
 
@@ -152,13 +162,14 @@ class HostCapsuleButton: NSButton, HostEnvironmentReading {
         let textColor: NSColor = switch role {
         case .quiet: .labelColor
         case .accent, .destructive: .white
-        case .destructiveText: HostStyle.Chrome.refusedText
+        case .destructiveText, .destructiveLink: HostStyle.Chrome.refusedText
         }
         titleLabel.textColor = HostStyle.faded(textColor, opacity)
         effectiveAppearance.performAsCurrentDrawingAppearance {
             let fill: NSColor
             switch role {
             case .quiet, .destructiveText: fill = HostStyle.Settings.fill
+            case .destructiveLink: fill = .clear
             case .accent: fill = .controlAccentColor
             case .destructive: fill = HostStyle.Chrome.refused
             }
@@ -166,29 +177,36 @@ class HostCapsuleButton: NSButton, HostEnvironmentReading {
         }
     }
 
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        if let hoverArea { removeTrackingArea(hoverArea) }
+        let area = NSTrackingArea(rect: .zero, options: [.inVisibleRect, .mouseEnteredAndExited, .activeAlways],
+                                  owner: self, userInfo: nil)
+        addTrackingArea(area)
+        hoverArea = area
+    }
+
+    override func mouseEntered(with event: NSEvent) {
+        isHovered = isEnabled
+        updatePress(animated: true)
+    }
+
+    override func mouseExited(with event: NSEvent) {
+        isHovered = false
+        updatePress(animated: true)
+    }
+
+    /// Hover and press scale the button (the Glass layers board); a press
+    /// also dims it to 80%.
     fileprivate func updatePress(animated: Bool) {
         guard let layer = surface.layer else { return }
         let pressed = isEnabled && isHighlighted
-        let scale: CGFloat = pressed && !HostStyle.reduceMotion ? 0.97 : 1
-        let opacity: Float = pressed ? 0.8 : 1
-        let previous = layer.presentation() ?? layer
-        let fromOpacity = previous.opacity
-        let fromTransform = previous.transform
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        layer.opacity = opacity
-        layer.transform = .scale(scale, about: CGPoint(x: layer.bounds.midX, y: layer.bounds.midY))
-        if animated, window != nil {
-            for (key, value) in [("opacity", fromOpacity as Any), ("transform", NSValue(caTransform3D: fromTransform))] {
-                guard let animation = HostMotion.settle.animation(keyPath: key) as? CABasicAnimation else { continue }
-                animation.fromValue = value
-                layer.add(animation, forKey: key)
-            }
-        } else {
-            layer.removeAnimation(forKey: "opacity")
-            layer.removeAnimation(forKey: "transform")
-        }
+        layer.opacity = pressed ? 0.8 : 1
         CATransaction.commit()
+        HostPointerMotion.apply(to: layer, hovered: isEnabled && isHovered, pressed: pressed, round: false,
+                                animated: animated && window != nil)
     }
 
     @objc private func performHostAction() {

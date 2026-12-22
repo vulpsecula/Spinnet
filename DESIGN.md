@@ -106,6 +106,15 @@ count, a time, a size); Settings controls get a title and the control only.
 
 ## Layout
 
+**The grid.** Margins, gaps and paddings are spacing tokens, and sizes are
+multiples of 4; 2 and 6 appear only where a selection, thumb or well sits
+inside its own container. Inside a control, chip or status line, a glyph,
+dot or spinner sits 4 from its own label; the leading icon of a row, banner
+or menu item keeps that row's gap. A title and its subtitle stack 2 apart.
+Icon and glyph sizes follow the type they sit beside. Native AppKit menus and
+buttons keep the system's metrics, and the Menu's keys are measured in ring
+radii and angles, so its gutters keep their own values.
+
 The Settings window is the native sidebar beside the page. The sidebar is
 `window.sidebar` wide so the longest page name, Privacy & Permissions, fits on
 one line at 13 pt (the spec's 180 is too narrow for it).
@@ -115,6 +124,10 @@ one line at 13 pt (the spec's 180 is too narrow for it).
   group is a **section label** (13 semibold, a count in Secondary beside it,
   the section's actions at the right of the same line) above a group card;
   groups sit 20 apart.
+- **Privacy & Permissions** rows put the status under the name as a status
+  dot and a `bodySm` Secondary line. Their buttons share one 128 wide column
+  and say only the action: Open Settings… when granted, an accent-filled
+  Enable… when not; VoiceOver hears the full title.
 - **General** keeps its master switch centred above the groups: Spinnet's icon
   at 68 and its name in `titleSm`, then a 44 pt Inactive | Active control 264
   wide, radius 14, with thumbs of radius 10 inset 4 and labels in `cta`.
@@ -146,18 +159,39 @@ one line at 13 pt (the spec's 180 is too narrow for it).
   or the reason something needs attention. A click opens the Open Menu panel,
   or turns Spinnet on when it is off.
 - **Host panels** (a Plugin View, Clipboard History, a Task window): a 44 pt
-  title bar with Close at the left and Pin at the right as 28 glass circles 14
-  in, the title in `cta` centred, an optional 12 pt subtitle under it. Content
-  sits 14 in, so a 440 Plugin View leaves 412 for its widest picture. A toast
-  is an inverse chip near the foot.
+  title bar with Close at the left and Pin at the right as 28 glass circles 8
+  in, concentric with the panel's corner, and the title in `cta` centred with
+  an optional 12 pt subtitle under it. Below it the content keeps two lanes
+  and no box of its own:
+  - **surfaces** (a List card, a picture, a progress card) sit 8 in from the
+    sides and the foot with radius 14, so a 440 panel leaves 424 for its
+    widest picture;
+  - **text and controls** (fields, buttons, section labels, a Grid's tiles)
+    sit 16 in. Inside a surface its content sits 8 in again, so a List row's
+    title lines up with the text outside; the row's selection sits 2 in with
+    radius 12.
+
+  A surface never holds another surface. A toast is an inverse chip near the
+  View's foot.
+- **Clipboard History** shows its App filter on view: a row of App chips under
+  the search, All Apps first, scrolling sideways with a fade at the right
+  edge. An image row is 160 high around a 216 × 144 picture, fitted whole and
+  never cropped. Collecting state sits in a status pill in the foot.
+- **Action feedback** never opens a window or takes focus. After half a
+  second a chip shows at the bottom centre of the screen the Command acted
+  on, 48 above the visible frame and over every app: spinner, Menu Item title,
+  Cancel. A Plugin toast outside a visible View uses the same chip. A quick
+  success shows nothing; after a spinner, a check for 1.5 s. A failure says
+  what failed and why in Host words for 3 s, or 6 s with Retry.
 - **Sheets** (Host Confirmation, the Configuration Sheet): 20 in, a
-  `pageTitle` title, then two buttons 8 apart with Cancel on the left. The
-  confirming button is filled: the accent, or `refused` when the action cannot
-  be undone.
+  `pageTitle` title, then two buttons 8 apart with Cancel on the left. The confirming button is filled: the accent, or
+  `refused` when the action cannot be undone. Return presses the filled
+  button unless the action cannot be undone; Esc always cancels.
 
 ## Elevation & Depth
 
-**Glass** is for the sidebar, buttons, the Menu, floating panels such as Open
+Four layers, top down: controls in glass, reading content on matte cards,
+the stage's light, the window base. **Glass** is for the sidebar, buttons, the Menu, floating panels such as Open
 Menu, and the stage's chips and controls. Stage controls are clear glass, so
 the wallpaper shows through them; the rest is regular glass. Glass never sits
 on glass, except a glass button such as the sidebar foot card; a card inside a
@@ -165,13 +199,17 @@ glass panel is solid white.
 
 **Cards** hold reading content in one layer, never a border inside a border.
 
-Reduce Transparency turns glass opaque; Increase Contrast adds a 0.5 pt stroke
-at 30% Label.
+Only rounded rectangles, capsules and circles carry glass. Reduce
+Transparency turns glass opaque; Increase Contrast adds a 0.5 pt stroke at 30%
+Label.
 
 ## Shapes
 
 Corners are concentric: an inner radius is the outer radius less the inset
-(panel 22, 8 in → card 14, 6 in → well 8; stage 22, 8 in → stage control 14).
+(panel 22, 8 in → card 14, 6 in → well 8; stage 22, 8 in → stage control 14;
+List card 14, 2 in → selection 12). The rule binds every shape 8 or less from
+its container's edge; further in, a shape keeps its own radius. A circle 8 in
+from a 22 corner is 28 across.
 
 ## Motion
 
@@ -180,7 +218,9 @@ redirected. HostMotion has four: `raise`, 0.30 s at damping 0.80, for a key
 rising under the pointer; `settle`, 0.22 s at 1.0, for a press or a running
 Action settling; `openClose`, 0.34 s at 1.0, for the Menu or a panel
 appearing and leaving by the same path; `layout`, 0.36 s at 1.0, for a layout
-change inside a window. A collapsible group opens on `disclosure`. The stage's
+change inside a window. A glass control grows to 1.01 on hover (0.14 s) and
+shrinks to 0.985 on press (0.09 s); under Reduce Motion it changes tint only.
+A collapsible group opens on `disclosure`. The stage's
 wallpaper drifts back and forth over 38–52 s. Under Reduce Motion every spring
 becomes the `reduceMotion` cross-fade and the wallpaper holds still.
 
@@ -199,17 +239,19 @@ unit keeps both ("128 entries", "23 days left").
 | Button | 28 high, 12 side padding | radius 10, glass; the primary one is an accent fill with white text; adjacent buttons share one glass container, 8 apart |
 | Icon button | 28 circle | glass, Label glyph |
 | Pop-up | 28 high | radius 10, glass, up-down chevron |
-| Pop-up menu | items 24 high | radius 12 panel, 5 padding; a check column, the title, a Secondary count at the right; separators inset 8; the chosen item names the pop-up |
-| Pane title | `pageTitle`, 18 apart | a tab list of plain titles: the chosen pane in Label, the others in Secondary |
+| Pop-up menu | items 24 high | radius 12 panel, 4 padding, items of radius 8; a check column, the title, a Secondary count at the right; separators inset 8; the chosen item names the pop-up |
+| Pane title | `pageTitle`, 20 apart | a tab list of plain titles: the chosen pane in Label, the others in Secondary |
 | Stage control | 28 high | clear glass, radius 14 (an icon button is a 28 circle); text takes the spec's light-glass shadow, white at 45%, 2 radius, 0.5 down |
-| Two-button capsule | 28 high | glass capsule of two 34-wide buttons with a 0.5 pt divider: Back and Forward in Plugin details, Undo and Redo on the stage; a button dims when it has nothing to do |
+| Two-button capsule | 28 high | glass capsule of two 36-wide buttons with a 0.5 pt divider: Back and Forward in Plugin details, Undo and Redo on the stage; a button dims when it has nothing to do |
 | Switch | 52 × 24 | accent when on, `fill` when off |
 | Segmented control | 28 high | `fill` track radius 12, white thumb radius 10, 2 inset |
-| Visual Choice Tile | 52 picture | picture radius 7 inside 3 padding; chosen: 1.5 pt Label-at-72% frame of radius 10; 11 pt title below |
+| Visual Choice Tile | 52 picture | picture radius 6 inside 4 padding; chosen: 1.5 pt Label-at-72% frame of radius 10; 11 pt title below |
 | Status pill | 28 high | radius 10, Label at 4.5%, 6 pt glowing status dot, 11 pt medium Label |
 | Soft badge | 22 circle | accent at 14%, 11–12 pt accent glyph |
 | Collapsible group | header 44 | badge or icon, 13 semibold title, Secondary count, chevron turning 180° |
-| Footer strip | 34 high | under a hairline; secondary entries as underlined 11.5 pt text, never buttons |
+| Footer strip | 36 high | under a hairline; secondary entries as underlined 11.5 pt text, never buttons |
+| App chip | 28 high, capsule | `fill`, 18 App icon of radius 5, 12 pt title; chosen: accent at 14% with accent semibold text |
+| Action feedback chip | 32 high, radius 12; 52 high, radius 14 with a reason line | the toast's inverse chip, text 12 in: status glyph or spinner, 13 pt title, optional 12 pt reason under it, one 24-high action of radius 8, 4 from the edge (6 on the two-line chip) |
 | Search field | 28 high, capsule | `fill`, 14 pt magnifying glass in Secondary |
 | Plugin card | 192 × 96 | radius 12 on `groupCard`, 28 pt icon, name, Slot locator with Slot and version; in the Marketplace, initials (the icon once installed), the name, the version and identifier, and one state at the top right. A click off its button opens its details; while they are open, the card has a 2 pt accent ring |
 | Sidebar foot card | 200 × 52 | glass, radius 14; 28 badge with Spinnet's mark and an 8 pt status dot; 13 semibold title over an 11 pt line |

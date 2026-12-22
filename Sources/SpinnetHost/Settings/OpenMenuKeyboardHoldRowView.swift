@@ -9,7 +9,7 @@ final class OpenMenuKeyboardHoldRowView: OpenMenuRowContent {
     init(onShowDelay: @escaping () -> Void, onChange: @escaping (TimeInterval) -> Void) {
         delay = OpenMenuDelayRowView(title: localized("Hold for"),
                                      note: localized("A shorter press stays with the App. Holding needs Accessibility."),
-                                     range: MenuTriggerConfiguration.openingDelayRange, padding: 6, onChange: onChange)
+                                     range: MenuTriggerConfiguration.openingDelayRange, padding: HostStyle.Settings.Space.s2, onChange: onChange)
         noneLabel = HostLabel(localized("None"), style: HostStyle.Settings.Font.bodyRegular,
                               color: HostStyle.Chrome.secondary)
         noneLabel.accessibilityKind = .hidden

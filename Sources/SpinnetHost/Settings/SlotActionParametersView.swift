@@ -110,7 +110,7 @@ final class SlotActionParametersView: PluginSheetStack {
             }
 
             updaters = updates
-            super.init(content, spacing: 6, fillsWidth: true)
+            super.init(content, spacing: HostStyle.Settings.Space.s2, fillsWidth: true)
         }
 
         required init?(coder: NSCoder) { fatalError("Not supported") }

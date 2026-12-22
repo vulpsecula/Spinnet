@@ -20,7 +20,7 @@ final class PluginUpdatesBannerView: PluginLibraryLayout {
         let capsule = PluginLibraryCapsule([
             PluginLibraryGlyphView(.arrowsClockwise, size: 13, color: HostStyle.Chrome.body),
             HostLabel.library(caption, size: 12, weight: .semibold, lines: 1)
-        ], spacing: 6, padding: 12, height: 26)
+        ], spacing: HostStyle.Settings.glyphGap, padding: HostStyle.Settings.Space.s3, height: HostStyle.Settings.Control.sm)
         capsule.fill = { (HostStyle.Chrome.well(0.08), nil) }
         capsule.border = { .clear }
         let check = PluginLibraryButton(title: caption, content: capsule, action: updates.checkNow)

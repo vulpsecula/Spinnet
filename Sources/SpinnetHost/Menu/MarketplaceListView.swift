@@ -25,13 +25,14 @@ final class MarketplaceListView: PluginLibraryLayout {
         switch repositories.listing {
         case .idle, .loading:
             let loading = PluginLibraryLine([HostLabel(localized("Loading Plugins…"), style: HostStyle.Settings.Font.body),
-                                             PluginLibraryProgressIndicator()], spacing: HostStyle.Settings.Space.s2, flexible: 0)
+                                             PluginLibraryProgressIndicator()], spacing: HostStyle.Settings.glyphGap, flexible: 0)
             contents = [Self.notice(loading)]
         case .failed(let message):
             let reason = HostLabel(message, style: HostStyle.Settings.Font.body)
             let retry = PanelPillButton(title: localized("Retry"), prominent: false, action: repositories.refresh)
+            // A notice's glyph sits 8 from its reason, as in a banner.
             let line = PluginLibraryLine([PluginLibraryGlyphView(.warning, size: 16, color: .systemOrange), reason, retry],
-                                         spacing: HostStyle.Settings.Space.s3, flexible: 1)
+                                         spacing: HostStyle.Settings.Space.s2, flexible: 1)
             contents = [Self.notice(line)]
         case .loaded(let listing):
             let matching = Self.matchingPlugins(in: repositories, search: search)

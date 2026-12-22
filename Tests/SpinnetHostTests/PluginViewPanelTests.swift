@@ -1,5 +1,6 @@
 import AppKit
 import SpinnetCore
+import SpinnetWindowing
 import XCTest
 @testable import SpinnetHost
 
@@ -303,6 +304,49 @@ final class HostConfirmationFocusTests: XCTestCase {
         XCTAssertFalse(panel.isVisible)
     }
 
+    func testAPluginsConfirmationOpensInsideItsOwnViewWhateverWindowIsKey() throws {
+        // Homebrew asks after preparing its plan, by which time another
+        // window may be key: the confirmation still goes into its view.
+        let (harness, window, view) = try showPluginView()
+        defer { window.close() }
+        let panel = try XCTUnwrap(view as? HostConfirmingPanel)
+        let other = HostPanel(contentRect: NSRect(x: 40, y: 40, width: 300, height: 200), styleMask: [.titled],
+                              backing: .buffered, defer: false)
+        other.isReleasedWhenClosed = false
+        other.orderFront(nil)
+        defer { other.close() }
+        let floating = NSApp.windows.filter { $0 is ConfirmationNSPanel && $0.isVisible }.count
+        var answers: [HostConfirmationAnswer] = []
+        let action = try harness.action()
+        let confirmations = HostConfirmationPanel(keyWindow: { other }, ownWindow: { $0 == action.pluginID ? panel : nil })
+        _ = confirmations.confirm(request, for: action) { answers.append($0) }
+        settle()
+        XCTAssertEqual(NSApp.windows.filter { $0 is ConfirmationNSPanel && $0.isVisible }.count, floating,
+                       "No separate confirmation window")
+        XCTAssertTrue(panel.showsConfirmation)
+        panel.cancelOperation(nil)
+        XCTAssertEqual(answers, [.declined])
+        XCTAssertFalse(panel.showsConfirmation)
+    }
+
+    func testAnyConfirmingPanelShowsQueuedConfirmationsOverItsContentAndDeclinesThemWhenHidden() {
+        let panel = HostConfirmingPanel(contentRect: NSRect(x: 60, y: 60, width: 480, height: 360), styleMask: [.titled],
+                                        backing: .buffered, defer: false)
+        panel.isReleasedWhenClosed = false
+        defer { panel.close() }
+        let content = NSView(frame: NSRect(x: 0, y: 0, width: 480, height: 360))
+        panel.setConfirmableContent(content)
+        panel.orderFront(nil)
+        var answers: [HostConfirmationAnswer] = []
+        _ = panel.presentConfirmation(request) { answers.append($0) }
+        _ = panel.presentConfirmation(request) { answers.append($0) }
+        XCTAssertTrue(panel.showsConfirmation)
+        XCTAssertNil(panel.contentView?.hitTest(NSPoint(x: 5, y: 5)).flatMap { $0.isDescendant(of: content) ? $0 : nil })
+        panel.orderOut(nil)
+        XCTAssertEqual(answers, [.declined, .declined])
+        XCTAssertFalse(panel.showsConfirmation)
+    }
+
     func testConfirmationIsInsidePluginViewAndRestoresFocusWithoutAnsweringOnDismissal() throws {
         let (harness, window, panel) = try showPluginView()
         defer { window.close() }
@@ -368,7 +412,7 @@ final class HostConfirmationFocusTests: XCTestCase {
 
         let cancel = try XCTUnwrap(button(named: "Cancel", in: content))
         XCTAssertTrue(cancel.canBecomeKeyView)
-        XCTAssertEqual(cancel.keyEquivalent, "\r")
+        XCTAssertEqual(cancel.keyEquivalent, "\u{1B}")
         cancel.performClick(nil)
         dismissSecond()
         XCTAssertEqual(second, [.declined])
@@ -396,24 +440,46 @@ final class HostConfirmationFocusTests: XCTestCase {
         }
     }
 
-    func testReturnAndEscapeDeclineOnlyTheVisibleConfirmation() throws {
+    /// An action that cannot be undone (red fill): Return does nothing and
+    /// Esc cancels, only the visible confirmation, leaving the view open.
+    func testReturnDoesNothingAndEscapeCancelsOnlyTheVisibleConfirmationThatCannotBeUndone() throws {
         let (harness, window, panel) = try showPluginView()
         defer { window.close() }
         let confirmations = HostConfirmationPanel(keyWindow: { panel })
         let action = try harness.action()
         var first: [HostConfirmationAnswer] = []
         var second: [HostConfirmationAnswer] = []
+        XCTAssertTrue(request.usesRefusedFill)
         _ = confirmations.confirm(request, for: action) { first.append($0) }
         _ = confirmations.confirm(request, for: action) { second.append($0) }
         settle()
 
         panel.sendEvent(try keyEvent("\r", code: 36, in: panel))
+        XCTAssertTrue(first.isEmpty, "Return never confirms what cannot be undone")
+
+        panel.sendEvent(try keyEvent("\u{1B}", code: 53, in: panel))
         XCTAssertEqual(first, [.declined])
         XCTAssertTrue(second.isEmpty)
 
         panel.sendEvent(try keyEvent("\u{1B}", code: 53, in: panel))
         XCTAssertEqual(second, [.declined])
         XCTAssertTrue(panel.isVisible)
+    }
+
+    /// An action that can be undone: Return presses the filled button
+    /// (HIG: a destructive action is never the default button).
+    func testReturnConfirmsAnActionThatCanBeUndone() throws {
+        let (harness, window, panel) = try showPluginView()
+        defer { window.close() }
+        let confirmations = HostConfirmationPanel(keyWindow: { panel })
+        let quit = HostConfirmation(title: HostText("Quit Notes?"), message: [], confirmTitle: HostText("Quit"),
+                                    isDestructive: true, usesRefusedFill: false)
+        var answers: [HostConfirmationAnswer] = []
+        _ = confirmations.confirm(quit, for: try harness.action()) { answers.append($0) }
+        settle()
+
+        panel.sendEvent(try keyEvent("\r", code: 36, in: panel))
+        XCTAssertEqual(answers, [.confirmed])
     }
 
     func testClosingPluginViewDeclinesActiveAndQueuedConfirmations() throws {

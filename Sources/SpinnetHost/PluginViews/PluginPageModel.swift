@@ -300,7 +300,10 @@ final class PluginPageModel: ObservableObject {
         guard focused != component else { return }
         focused = component
         memory.state.focus = component
-        let collectionFocused = component == collection?.id
+        // A search field drives its collection's selection (Up, Down and
+        // Return act on it), so the selection shows the accent while the
+        // field has the keyboard too, as Spotlight's does.
+        let collectionFocused = component == collection?.id || searchesCollection(component)
         if collectionIsFocused != collectionFocused {
             collectionIsFocused = collectionFocused
             collectionDisplay?.focusChanged()

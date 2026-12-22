@@ -161,7 +161,8 @@ private final class PluginSearchRow: PrivacyLayoutView {
         let inset = HostStyle.Settings.Space.s3
         let iconSize = icon.size
         place(icon, x: inset, y: (height - iconSize) / 2, width: iconSize, height: iconSize, placing: placing)
-        let textX = inset + iconSize + HostStyle.Settings.Space.s2
+        // The search glyph sits 4 from the placeholder (DESIGN.md, the grid).
+        let textX = inset + iconSize + HostStyle.Settings.glyphGap
         let fieldWidth = max(1, width - textX - inset)
         let textHeight = field.textHeight(width: fieldWidth)
         place(field, x: textX, y: pixelRounded((height - textHeight) / 2), width: fieldWidth,
@@ -319,8 +320,11 @@ private final class PluginDataRow: PrivacyLayoutView {
             storedData?.updateStatus(storedBytes.map {
                 ByteCountFormatter.string(fromByteCount: Int64($0), countStyle: .file)
             } ?? localized("Size unavailable"), color: HostStyle.Chrome.tertiary)
-        } else if let focused = window?.firstResponder as? NSView, focused.isDescendant(of: details) {
-            window?.makeFirstResponder(header)
+        } else if let window, let focused = window.firstResponder as? NSView, focused.isDescendant(of: details),
+                  !window.makeFirstResponder(header) {
+            // Collapsed by a click, which moves no focus to the header: the
+            // keys leave the hidden details all the same.
+            window.makeFirstResponder(nil)
         }
         details.isHidden = !isOpen
         header.setExpanded(isOpen, animated: animateToggle && window != nil)
@@ -428,14 +432,11 @@ private final class PluginDataRowButton: PrivacyPlainButton {
         self.expanded = expanded
         let previousRotation = caret.layer?.presentation()?.value(forKeyPath: "transform.rotation.z") as? CGFloat ?? 0
         caret.icon = expanded ? .caretUp : .caretDown
-        caret.layer?.removeAnimation(forKey: "disclosure")
+        caret.stopTurning(forKey: "disclosure")
         if animated && !HostStyle.reduceMotion {
-            let animation = CABasicAnimation(keyPath: "transform.rotation.z")
-            animation.fromValue = previousRotation + (expanded ? -.pi : .pi)
-            animation.toValue = 0
-            animation.duration = HostStyle.Settings.Disclosure.duration
-            animation.timingFunction = HostStyle.Settings.Disclosure.timing
-            caret.layer?.add(animation, forKey: "disclosure")
+            caret.turn(from: previousRotation + (expanded ? -.pi : .pi), to: 0,
+                       duration: HostStyle.Settings.Disclosure.duration,
+                       timing: HostStyle.Settings.Disclosure.timing, forKey: "disclosure")
         }
         NSAccessibility.post(element: self, notification: .valueChanged)
     }

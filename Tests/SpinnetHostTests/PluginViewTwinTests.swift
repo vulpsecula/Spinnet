@@ -297,10 +297,12 @@ final class PluginViewTwinTests: XCTestCase {
         return result
     }
 
-    private static func animatedIndicators(in root: NSView) -> [(frame: NSRect, view: NSProgressIndicator)] {
-        func walk(_ view: NSView) -> [NSProgressIndicator] {
+    /// What turns: a system indicator, or a loading section's dashed circle.
+    private static func animatedIndicators(in root: NSView) -> [(frame: NSRect, view: NSView)] {
+        func walk(_ view: NSView) -> [NSView] {
             guard !view.isHidden else { return [] }
             if let indicator = view as? NSProgressIndicator, indicator.isIndeterminate { return [indicator] }
+            if let loading = view as? PluginViewLoadingView { return [loading.glyph] }
             return view.subviews.flatMap(walk)
         }
         return walk(root).map { view in

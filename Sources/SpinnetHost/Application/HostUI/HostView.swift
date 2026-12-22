@@ -7,6 +7,7 @@ import Combine
 class HostView: NSView, HostEnvironmentReading {
     private let modelUpdates = HostModelUpdates()
     private var hasEnteredWindow = false
+    private weak var windowBeforeMove: NSWindow?
     fileprivate var onFirstWindow: (() -> Void)?
 
     override var isFlipped: Bool { true }
@@ -47,9 +48,17 @@ class HostView: NSView, HostEnvironmentReading {
     /// Default: setNeedsModelUpdate().
     func hostEnvironmentDidChange() { setNeedsModelUpdate() }
 
+    override func viewWillMove(toSuperview newSuperview: NSView?) {
+        super.viewWillMove(toSuperview: newSuperview)
+        windowBeforeMove = window
+    }
+
     override func viewDidMoveToSuperview() {
         super.viewDidMoveToSuperview()
-        // The readers inside moved with this view, and only it is told.
+        // The readers inside moved with this view, and only it is told. A
+        // subtree entering a window hears it view by view in
+        // viewDidMoveToWindow(), so it is not walked twice.
+        if let window, window !== windowBeforeMove { return }
         notifyHostEnvironmentReaders()
     }
 

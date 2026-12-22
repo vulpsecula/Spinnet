@@ -28,6 +28,8 @@ final class ClipboardHistoryImageDetailContentView: HostView {
         content = scroll ?? Controls.label(localized("This image could not be read."))
         super.init()
         addSubview(card)
+        // A surface 8 in from the panel: radius 14 (DESIGN.md, Shapes).
+        card.layer?.cornerRadius = HostStyle.panelSurfaceRadius
         card.contentView.addSubview(content)
         percent.alignment = .center
         paste.isPrimary = true
@@ -64,28 +66,30 @@ final class ClipboardHistoryImageDetailContentView: HostView {
 
     override func layout() {
         super.layout()
-        let inset = HostStyle.panelContentInset
+        let inset = HostStyle.panelSurfaceInset
         let bodyHeight = max(0, bounds.height - 120)
         card.frame = NSRect(x: inset, y: 0, width: max(0, bounds.width - 2 * inset), height: bodyHeight)
         if content is NSScrollView {
             content.frame = NSRect(origin: .zero, size: card.frame.size)
             content.wantsLayer = true
-            content.layer?.cornerRadius = HostStyle.Settings.Radius.md
+            content.layer?.cornerRadius = HostStyle.panelSurfaceRadius
             content.layer?.masksToBounds = true
         } else {
             Controls.place(content, x: (card.frame.width - content.intrinsicContentSize.width) / 2, centerY: bodyHeight / 2)
         }
-        _ = Controls.placeTrailing([copy, paste], edge: bounds.width - 16, centerY: bounds.height - 30, spacing: 8)
+        _ = Controls.placeTrailing([copy, paste], edge: bounds.width - HostStyle.panelContentInset, centerY: bounds.height - 30, spacing: 8)
         let center = bodyHeight + 22
-        var x = inset + 2
+        // The zoom row runs 16 in, 8 apart, and 16 before Fit.
+        let rowInset = HostStyle.panelContentInset
+        var x = rowInset
         for view in [zoomOut, percent, zoomIn, fit, actual] as [NSView] {
-            if view === fit { x += 6 }
+            if view === fit { x += HostStyle.Settings.Space.s2 }
             let size = view === percent ? NSSize(width: 36, height: 16) : view.intrinsicContentSize
             Controls.place(view, x: x, centerY: center, size: size)
             x = view.frame.maxX + 8
         }
-        let width = min(max(0, bounds.width - inset - x), source.intrinsicContentSize.width)
-        Controls.place(source, x: bounds.width - inset - width, centerY: center,
+        let width = min(max(0, bounds.width - rowInset - x), source.intrinsicContentSize.width)
+        Controls.place(source, x: bounds.width - rowInset - width, centerY: center,
                        size: NSSize(width: width, height: 16))
     }
 

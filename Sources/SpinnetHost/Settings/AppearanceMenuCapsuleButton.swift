@@ -34,17 +34,18 @@ final class AppearanceMenuCapsuleButton: NSButton, HostEnvironmentReading {
 
     override var isFlipped: Bool { true }
     override var intrinsicContentSize: NSSize {
-        NSSize(width: 2 * HostStyle.Settings.Space.s3 + titleLabel.size(forWidth: 0).width + HostStyle.Settings.Space.s2 + caret.size,
+        NSSize(width: 2 * HostStyle.Settings.popUpPadding + titleLabel.size(forWidth: 0).width + HostStyle.Settings.popUpGap + caret.size,
                height: max(HostStyle.Settings.Control.sm, titleLabel.intrinsicContentSize.height + HostStyle.Settings.Space.s2))
     }
 
     override func layout() {
         super.layout()
         layer?.cornerRadius = HostStyle.Settings.Radius.sm
-        let caretX = bounds.maxX - 8 - caret.size
-        let available = max(0, caretX - 4 - 12)
+        let padding = HostStyle.Settings.popUpPadding
+        let caretX = bounds.maxX - padding - caret.size
+        let available = max(0, caretX - HostStyle.Settings.popUpGap - padding)
         let size = titleLabel.size(forWidth: available)
-        titleLabel.frame = NSRect(x: 12, y: pixelRounded(bounds.midY - size.height / 2),
+        titleLabel.frame = NSRect(x: padding, y: pixelRounded(bounds.midY - size.height / 2),
                                   width: min(size.width, available), height: size.height)
         caret.frame = NSRect(x: caretX, y: pixelRounded(bounds.midY - caret.size / 2),
                              width: caret.size, height: caret.size)
@@ -146,7 +147,7 @@ final class AppearanceMenuCapsuleButton: NSButton, HostEnvironmentReading {
 
     private func presentMenu() -> Bool {
         guard window != nil, let menu = selectionMenu() else { return false }
-        return menu.popUp(positioning: nil, at: NSPoint(x: bounds.minX, y: bounds.maxY + 2), in: self)
+        return popUpMenuBelow(menu)
     }
 
     private func select(_ index: Int) {

@@ -79,7 +79,7 @@ final class HostComponentBehaviorTests: XCTestCase {
         defaults.set(false, forKey: HostStyle.reduceMotionDefaultsKey)
         button.highlight(true)
         XCTAssertEqual(surface.opacity, 0.8, accuracy: 0.001)
-        XCTAssertEqual(surface.transform.m11, HostStyle.reduceMotion ? 1 : 0.97, accuracy: 0.001)
+        XCTAssertEqual(surface.transform.m11, HostStyle.reduceMotion ? 1 : 0.985, accuracy: 0.001, "The Glass layers board's press")
         button.highlight(false)
         XCTAssertEqual(surface.opacity, 1, accuracy: 0.001)
         XCTAssertEqual(surface.transform.m11, 1, accuracy: 0.001)
@@ -88,6 +88,48 @@ final class HostComponentBehaviorTests: XCTestCase {
         button.highlight(true)
         XCTAssertEqual(surface.opacity, 0.8, accuracy: 0.001)
         XCTAssertEqual(surface.transform.m11, 1, accuracy: 0.001)
+    }
+
+    /// The Glass layers board: hover 1.01 in 0.14 s, press 0.985 in 0.09 s,
+    /// a round icon button 1.04 and 0.96, all held at 1 under Reduce Motion.
+    func testHoverAndPressScales() throws {
+        let defaults = UserDefaults.standard
+        let previous = defaults.object(forKey: HostStyle.reduceMotionDefaultsKey)
+        defer { defaults.set(previous, forKey: HostStyle.reduceMotionDefaultsKey) }
+        defaults.set(false, forKey: HostStyle.reduceMotionDefaultsKey)
+        try XCTSkipIf(NSWorkspace.shared.accessibilityDisplayShouldReduceMotion, "The system's Reduce Motion is on")
+        XCTAssertEqual(HostPointerMotion.scale(hovered: true, pressed: false, round: false), 1.01)
+        XCTAssertEqual(HostPointerMotion.scale(hovered: true, pressed: true, round: false), 0.985)
+        XCTAssertEqual(HostPointerMotion.scale(hovered: true, pressed: false, round: true), 1.04)
+        XCTAssertEqual(HostPointerMotion.scale(hovered: false, pressed: true, round: true), 0.96)
+        XCTAssertEqual(HostPointerMotion.hoverDuration, 0.14)
+        XCTAssertEqual(HostPointerMotion.pressDuration, 0.09)
+
+        let button = HostCapsuleButton(title: "Paste", action: {})
+        let window = mount(button)
+        defer { window.close() }
+        let surface = try XCTUnwrap(button.subviews.first?.layer)
+        button.mouseEntered(with: try XCTUnwrap(NSEvent.enterExitEvent(with: .mouseEntered, location: .zero, modifierFlags: [],
+                                                                      timestamp: 0, windowNumber: window.windowNumber,
+                                                                      context: nil, eventNumber: 0, trackingNumber: 0, userData: nil)))
+        XCTAssertEqual(surface.transform.m11, 1.01, accuracy: 0.001)
+        defaults.set(true, forKey: HostStyle.reduceMotionDefaultsKey)
+        XCTAssertEqual(HostPointerMotion.scale(hovered: true, pressed: true, round: true), 1)
+    }
+
+    /// The Glass layers board: text on glass gets a 2-point shadow 0.5
+    /// below, black 32% on dark and white 45% on light, gone under Reduce
+    /// Transparency.
+    func testTextOnGlassShadow() throws {
+        let dark = try XCTUnwrap(HostStyle.glassTextShadow(dark: true, reduceTransparency: false))
+        let light = try XCTUnwrap(HostStyle.glassTextShadow(dark: false, reduceTransparency: false))
+        XCTAssertEqual(dark.shadowBlurRadius, 2)
+        XCTAssertEqual(dark.shadowOffset, NSSize(width: 0, height: -0.5))
+        XCTAssertEqual(dark.shadowColor?.whiteComponent, 0)
+        XCTAssertEqual(dark.shadowColor?.alphaComponent ?? 0, 0.32, accuracy: 0.001)
+        XCTAssertEqual(light.shadowColor?.whiteComponent, 1)
+        XCTAssertEqual(light.shadowColor?.alphaComponent ?? 0, 0.45, accuracy: 0.001)
+        XCTAssertNil(HostStyle.glassTextShadow(dark: true, reduceTransparency: true))
     }
 
     func testCircleHoverFillAndDisabledAppearance() throws {

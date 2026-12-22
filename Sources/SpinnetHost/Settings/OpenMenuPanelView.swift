@@ -67,6 +67,11 @@ final class OpenMenuPanelView: HostView {
     private var leaveCheck: DispatchWorkItem?
     private var isPointerInside = false
     private var measuredHeight: CGFloat = 0
+    /// The height the panel had before a shorter column opened under the
+    /// pointer, until the pointer is back inside.
+    private var shrunkFrom: CGFloat?
+    /// The pointer in window coordinates; tests replace it.
+    var pointerInWindow: () -> NSPoint? = { nil }
     private var spokenChildren: [NSView] = []
 
     init(trigger: MenuTriggerModel, privacy: PrivacyPermissionsModel,
@@ -223,7 +228,9 @@ final class OpenMenuPanelView: HostView {
     override var intrinsicContentSize: NSSize { NSSize(width: OpenMenuPanel.width, height: fittingHeight) }
 
     private var headerHeight: CGFloat { max(HostStyle.Settings.Control.sm, heading.intrinsicContentSize.height) }
-    private var columnsHeight: CGFloat { columns.first { $0.kind == open }?.contentHeight ?? 0 }
+    /// The tallest column's, so pointing from one column to another keeps
+    /// the panel's height, as the board draws each state at one size.
+    private var columnsHeight: CGFloat { columns.map(\.contentHeight).max() ?? 0 }
     private var footWidth: CGFloat { OpenMenuPanel.width - 2 * HostStyle.Settings.Space.s4 }
     private var footHeight: CGFloat { foot.isHidden ? 0 : HostStyle.Settings.Space.s2 + foot.height(at: footWidth) }
     private var fittingHeight: CGFloat { HostStyle.Settings.Space.s2 + headerHeight + columnsHeight + HostStyle.Settings.Space.s2 + footHeight }
@@ -231,6 +238,7 @@ final class OpenMenuPanelView: HostView {
     private func updateFittingHeight() {
         let height = fittingHeight
         guard height != measuredHeight else { return }
+        if height < measuredHeight { shrunkFrom = max(shrunkFrom ?? 0, measuredHeight) }
         measuredHeight = height
         invalidateIntrinsicContentSize()
         // The shell positions its glass and panel using the content's intrinsic size.
@@ -267,7 +275,7 @@ final class OpenMenuPanelView: HostView {
             let x = pixelRounded(left)
             column.frame = NSRect(x: x, y: top, width: pixelRounded(left + width) - x, height: height)
             column.display(openFraction: fraction)
-            left += width + 6
+            left += width + OpenMenuPanel.cardGap
         }
         foot.frame = NSRect(x: inset, y: top + height + HostStyle.Settings.Space.s2, width: footWidth, height: foot.height(at: footWidth))
         foot.needsLayout = true
@@ -336,6 +344,7 @@ final class OpenMenuPanelView: HostView {
 
     func pointerMoved(inside: Bool) {
         isPointerInside = inside
+        if inside { shrunkFrom = nil }
         leaveCheck?.cancel()
         leaveCheck = nil
         if !inside, window != nil, onPointerLeft != nil { scheduleLeaveCheck(after: OpenMenuPanel.leaveDelay) }
@@ -347,12 +356,33 @@ final class OpenMenuPanelView: HostView {
             self.leaveCheck = nil
             if self.pressedMouseButtons() != 0 {
                 self.scheduleLeaveCheck(after: 0.3)
+            } else if self.pointerIsOverThePanel() {
+                // The exit came from the panel or its tracking changing
+                // under a pointer that never left: still inside.
+                self.isPointerInside = true
+            } else if self.pointerIsWhereThePanelWas() {
+                self.scheduleLeaveCheck(after: OpenMenuPanel.leaveDelay)
             } else {
                 self.onPointerLeft?()
             }
         }
         leaveCheck = work
         DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
+    }
+
+    /// Where the pointer is, not what the last exit said, decides a leave.
+    private func pointerIsOverThePanel() -> Bool {
+        guard let point = pointerInWindow() ?? window?.mouseLocationOutsideOfEventStream else { return false }
+        return bounds.insetBy(dx: -1, dy: -1).contains(convert(point, from: nil))
+    }
+
+    /// A shorter column opening under the pointer pulls the panel's foot up
+    /// past it; the pointer left in the area the panel covered keeps the
+    /// panel open until it moves away.
+    private func pointerIsWhereThePanelWas() -> Bool {
+        guard let height = shrunkFrom,
+              let point = pointerInWindow() ?? window?.mouseLocationOutsideOfEventStream else { return false }
+        return NSRect(x: 0, y: 0, width: bounds.width, height: height).contains(convert(point, from: nil))
     }
 
     override func viewWillMove(toWindow newWindow: NSWindow?) {

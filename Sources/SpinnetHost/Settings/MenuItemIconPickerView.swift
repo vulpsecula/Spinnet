@@ -68,7 +68,7 @@ final class MenuItemIconPickerView: PluginSheetStack {
     }
 
     private final class SymbolPicker: PluginSheetStack {
-        private let grid = PluginSheetStack(spacing: 6, fillsWidth: true)
+        private let grid = PluginSheetStack(spacing: HostStyle.Settings.Space.s2, fillsWidth: true)
         private let selected: String?
         private let onSearch: (String) -> Void
         private let onSelect: (String) -> Void
@@ -110,7 +110,7 @@ final class MenuItemIconPickerView: PluginSheetStack {
                         PluginSheetRow([(PluginSheetRow.spacer(), .fixed(1)), ($0, .fixed(34)),
                                         (PluginSheetRow.spacer(), .fixed(1))], spacing: 0)
                     }
-                    return PluginSheetRow(cells, spacing: 6)
+                    return PluginSheetRow(cells, spacing: HostStyle.Settings.Space.s2)
                 }
             }
             grid.replaceItems(rows)

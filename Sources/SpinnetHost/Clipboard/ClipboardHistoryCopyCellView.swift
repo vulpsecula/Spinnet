@@ -159,14 +159,14 @@ final class ClipboardHistoryCopyCellView: NSTableCellView, NSViewToolTipOwner {
         guard let copy, let entry = ClipboardHistoryCopyPresentation(copy: copy).primary else { return }
         let tileSize = tile.intrinsicContentSize
         let y: CGFloat = 10
-        let leading = HostStyle.Settings.Space.s2_5
+        let leading = Self.glyphLeading
         let showsPreview = !tile.isHidden && tileSize == ClipboardHistoryRowIconView.imageSize
         kindIcon.frame = NSRect(x: leading, y: (bounds.height - 20) / 2, width: 20, height: 20)
         tile.frame = NSRect(x: leading + 36, y: (bounds.height - tileSize.height) / 2, width: tileSize.width, height: tileSize.height)
         tile.alphaValue = showsPreview ? 1 : 0
         let buttonSize = openButton.intrinsicContentSize
         let textX = leading + 36 + (showsPreview ? tileSize.width + 12 : 0)
-        let textWidth = max(0, bounds.width - textX - (ClipboardHistoryDetail.opens(copy) ? buttonSize.width + 10 : 0))
+        let textWidth = max(0, bounds.width - textX - (ClipboardHistoryDetail.opens(copy) ? buttonSize.width + Self.buttonGap : 0))
         let text = Self.rowText(ClipboardHistoryCopyPresentation(copy: copy), entry: entry)
         let titleHeight = Self.height(text.title, style: text.style, width: textWidth, limit: text.lines)
         let top = max(y, (bounds.height - titleHeight - 4 - Self.captionHeight) / 2)
@@ -187,7 +187,7 @@ final class ClipboardHistoryCopyCellView: NSTableCellView, NSViewToolTipOwner {
             if let applicationTooltipTag { application.removeToolTip(applicationTooltipTag) }
             applicationTooltipTag = application.addToolTip(application.bounds, owner: self, userData: nil)
         }
-        openButton.frame = NSRect(x: bounds.width - buttonSize.width - 8, y: (bounds.height - buttonSize.height) / 2, width: buttonSize.width, height: buttonSize.height)
+        openButton.frame = NSRect(x: bounds.width - buttonSize.width, y: (bounds.height - buttonSize.height) / 2, width: buttonSize.width, height: buttonSize.height)
     }
 
     func view(_ view: NSView, stringForToolTip tag: NSView.ToolTipTag, point: NSPoint, userData data: UnsafeMutableRawPointer?) -> String {
@@ -217,14 +217,24 @@ final class ClipboardHistoryCopyCellView: NSTableCellView, NSViewToolTipOwner {
         let previewWidth = hasPreview ? ClipboardHistoryRowIconView.imageSize.width + 12 : 0
         let tileHeight: CGFloat = hasPreview ? ClipboardHistoryRowIconView.imageSize.height : 20
         let buttonWidth: CGFloat = ClipboardHistoryDetail.opens(copy)
-            ? openButtonWidth(entry.contentType == .image ? localized("View") : localized("Edit")) + 10
+            ? openButtonWidth(entry.contentType == .image ? localized("View") : localized("Edit")) + buttonGap
             : 0
-        let textWidth = max(1, width - HostStyle.Settings.Space.s2_5 - 36 - previewWidth - buttonWidth)
+        let textWidth = max(1, width - glyphLeading - 36 - previewWidth - buttonWidth)
         let text = rowText(presentation, entry: entry)
         let title = height(text.title, style: text.style, width: textWidth, limit: text.lines)
         let overview = text.overview.map { 4 + height($0, style: Controls.callout, width: textWidth, limit: 4) } ?? 0
-        return max(hasPreview ? 72 : 58, 20 + max(tileHeight, title + overview + 4 + captionHeight))
+        // An image row is 160 high around its 144 high picture.
+        if hasPreview { return max(Self.imageRowHeight, 20 + title + overview + 4 + captionHeight) }
+        return max(58, 20 + max(tileHeight, title + overview + 4 + captionHeight))
     }
+
+    static let imageRowHeight: CGFloat = 160
+    /// The cell starts at the row's 8 padding inside its highlight. The kind
+    /// glyph (20) is centred in a 28 well, so it sits 4 in; the text starts
+    /// 12 after the well, and Edit or View ends at the cell's edge, 12 after
+    /// the text (Clipboard-History board).
+    static let glyphLeading: CGFloat = (28 - 20) / 2
+    static let buttonGap = HostStyle.Settings.Space.s3
 
     /// The table asks every row's height on each reload and resize: measure
     /// View and Edit once rather than building a button per row.

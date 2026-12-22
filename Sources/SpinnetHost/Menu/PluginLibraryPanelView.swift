@@ -53,7 +53,7 @@ final class PluginLibraryPanelView: PluginLibraryLayout {
     private let marketplaceRefresh: MarketplaceRefreshToolButton?
     private lazy var repositoryPicker = SettingsColumnPopUpButton(label: "", width: HostStyle.Settings.sideColumnWidth
                                                                   - 2 * (HostStyle.Settings.Control.sm + HostStyle.Settings.Space.s2),
-                                                                  icon: .globe)
+                                                                  icon: .githubLogo)
     private lazy var sortPicker = SettingsColumnPopUpButton(label: localized("Sort by: Newest"),
                                                             width: HostStyle.Settings.marketplaceSortWidth)
     private let sheetAnchor = NSViewController()
@@ -64,6 +64,12 @@ final class PluginLibraryPanelView: PluginLibraryLayout {
         self?.inputs.repositories?.cancelReview()
     }, onDidDismiss: { [weak self] in self?.setNeedsModelUpdate() })
     private var didShowMarketplace = false
+    /// What the Library column last showed, and each card it built: a model
+    /// update that changes nothing shown (a hover over the Menu) rebuilds
+    /// nothing, and an update rebuilds only the cards it changes.
+    private var shownLibrary: LibraryContent?
+    private var cardViews: [String: (content: LibraryCardContent, view: PluginLibraryRowView)] = [:]
+    private var shownUpdates: [PluginUpdatesModel.Confirmation.Item]?
 
     init(inputs: Inputs) {
         self.inputs = inputs
@@ -224,20 +230,21 @@ final class PluginLibraryPanelView: PluginLibraryLayout {
         searchRow.setRefresh(library ? libraryRefresh : marketplaceRefresh)
         if let updates = inputs.pluginUpdates { libraryRefresh?.update(updates) }
         if let repositories = inputs.repositories { marketplaceRefresh?.update(repositories) }
-        updatesBlock?.removeFromSuperview()
-        updatesBlock = nil
+        let available = library ? inputs.pluginUpdates?.availableUpdates ?? [] : []
+        if available != shownUpdates ?? [] || (updatesBlock == nil) != available.isEmpty {
+            updatesBlock?.removeFromSuperview()
+            updatesBlock = nil
+            if let updates = inputs.pluginUpdates, !available.isEmpty {
+                let block = PluginUpdatesBlockView(updates: updates, available: available)
+                updatesBlock = block
+                addSubview(block)
+            }
+            shownUpdates = available
+        }
         if library {
             if !inputs.libraryFilters.contains(libraryFilter) { libraryFilter = .all }
             tagPicker.value = showsUpdates ? localized("Updates") : tagTitle(libraryFilter)
             searchRow.setControls(repository: nil, filter: tagPicker)
-            if let updates = inputs.pluginUpdates {
-                let available = updates.availableUpdates
-                if !available.isEmpty {
-                    let block = PluginUpdatesBlockView(updates: updates, available: available)
-                    updatesBlock = block
-                    addSubview(block)
-                }
-            }
             updateLibrary()
         } else if let repositories = inputs.repositories {
             updateMarketplace(repositories)
@@ -397,13 +404,41 @@ final class PluginLibraryPanelView: PluginLibraryLayout {
                 locations[plugin, default: []].append(index + 1)
             }
         }
-        func card(_ preset: MenuItemPreset, draggable: Bool) -> PluginLibraryRowView {
-            makeRow(preset, slotNumbers: locations[preset.pluginID] ?? [], slotCount: slots.count, draggable: draggable)
-        }
-        var views: [NSView] = []
         let refused = inputs.refusedPluginsForQuery(searchText).filter {
             !showsUpdates || inputs.pluginUpdates?.status(for: $0.id) == .available
         }
+        let cardContents = presets.map { cardContent($0, slotNumbers: locations[$0.pluginID] ?? [], slotCount: slots.count) }
+        let content = LibraryContent(searchText: searchText, filter: filter, showsUpdates: showsUpdates, cards: cardContents,
+                                     refused: refused.map { RefusedContent(plugin: $0, source: inputs.pluginSource($0.id).localizedTitle,
+                                                                           status: inputs.pluginUpdates?.status(for: $0.id),
+                                                                           message: inputs.pluginUpdates?.message(for: $0.id)) },
+                                     placement: inputs.placementMessage)
+        guard content != shownLibrary else {
+            // Only the selected Slot may have changed: the cards stay.
+            for shown in cardViews.values {
+                let help = cardHelp(shown.content.preset)
+                shown.view.update(help: help.text, canFillSelectedSlot: help.canFill)
+            }
+            return
+        }
+        shownLibrary = content
+        var reused: [String: (content: LibraryCardContent, view: PluginLibraryRowView)] = [:]
+        let contentByID = Dictionary(cardContents.map { ($0.preset.id, $0) }, uniquingKeysWith: { first, _ in first })
+        func card(_ preset: MenuItemPreset, draggable: Bool) -> PluginLibraryRowView {
+            let content = contentByID[preset.id]
+                ?? cardContent(preset, slotNumbers: locations[preset.pluginID] ?? [], slotCount: slots.count)
+            if let shown = cardViews[preset.id], shown.content == content {
+                reused[preset.id] = shown
+                let help = cardHelp(preset)
+                shown.view.update(help: help.text, canFillSelectedSlot: help.canFill)
+                return shown.view
+            }
+            let view = makeRow(preset, slotNumbers: content.slots, slotCount: slots.count, draggable: draggable)
+            reused[preset.id] = (content, view)
+            return view
+        }
+        defer { cardViews = reused }
+        var views: [NSView] = []
         if presets.isEmpty && refused.isEmpty {
             let isEmpty = searchText.isEmpty && filter == .all && !showsUpdates
             let actions: [NSView] = isEmpty ? [
@@ -445,14 +480,30 @@ final class PluginLibraryPanelView: PluginLibraryLayout {
         libraryScroll.list.items = items
     }
 
-    private func makeRow(_ preset: MenuItemPreset, slotNumbers: [Int], slotCount: Int, draggable: Bool) -> PluginLibraryRowView {
+    /// Everything a card shows; equal contents draw the same card.
+    private func cardContent(_ preset: MenuItemPreset, slotNumbers: [Int], slotCount: Int) -> LibraryCardContent {
+        let updates = inputs.pluginUpdates
+        return LibraryCardContent(preset: preset, version: inputs.editor.installedPlugins.manifest(preset.pluginID)?.version.description ?? "",
+                                  slots: slotNumbers, slotCount: slotCount,
+                                  source: inputs.pluginSource(preset.pluginID).localizedTitle,
+                                  status: updates?.status(for: preset.pluginID), message: updates?.message(for: preset.pluginID),
+                                  availableVersion: updates?.availableVersion(for: preset.pluginID))
+    }
+
+    /// A card's help and Add, which follow the selected Slot.
+    private func cardHelp(_ preset: MenuItemPreset) -> (text: String, canFill: Bool) {
         let slots = inputs.editor.configuration.menu.slots(for: inputs.app)
         let occupied = slots.indices.contains(inputs.selectedMenuIndex) && slots[inputs.selectedMenuIndex].item != nil
-        let help: String
-        if !preset.isAvailable { help = localized("This Preset is unavailable") }
-        else if preset.readiness != .readyToUse { help = localized("This Preset requires setup before it can be added") }
-        else if occupied { help = localized("Drag this Preset to an empty Slot to add it") }
-        else { help = localized("Add to selected empty Slot or drag it to a Slot") }
+        let text: String
+        if !preset.isAvailable { text = localized("This Preset is unavailable") }
+        else if preset.readiness != .readyToUse { text = localized("This Preset requires setup before it can be added") }
+        else if occupied { text = localized("Drag this Preset to an empty Slot to add it") }
+        else { text = localized("Add to selected empty Slot or drag it to a Slot") }
+        return (text, !occupied && preset.isAvailable)
+    }
+
+    private func makeRow(_ preset: MenuItemPreset, slotNumbers: [Int], slotCount: Int, draggable: Bool) -> PluginLibraryRowView {
+        let help = cardHelp(preset)
         let location: String
         switch slotNumbers.count {
         case 0: location = localized("Not on the Menu")
@@ -462,7 +513,7 @@ final class PluginLibraryPanelView: PluginLibraryLayout {
         return PluginLibraryRowView(preset: preset, version: inputs.editor.installedPlugins.manifest(preset.pluginID)?.version.description ?? "",
                                     place: location, slots: slotNumbers, slotCount: slotCount,
                                     source: inputs.pluginSource(preset.pluginID).localizedTitle, updates: inputs.pluginUpdates,
-                                    help: help, canFillSelectedSlot: !occupied && preset.isAvailable, draggable: draggable,
+                                    help: help.text, canFillSelectedSlot: help.canFill, draggable: draggable,
                                     onFill: { [weak self] in
             guard let self, preset.isAvailable else { return }
             _ = inputs.onPresetPlacement(preset.id, inputs.selectedMenuIndex)
@@ -533,4 +584,33 @@ private final class PluginLibraryPaneTitleButton: PluginLibraryButton {
 
 private final class PluginLibraryTabSelection {
     var onSelect: ((PluginLibraryPresentation.Tab) -> Void)?
+}
+
+/// What one Library card shows.
+private struct LibraryCardContent: Equatable {
+    let preset: MenuItemPreset
+    let version: String
+    let slots: [Int]
+    let slotCount: Int
+    let source: String
+    let status: PluginUpdatesModel.Status?
+    let message: String?
+    let availableVersion: String?
+}
+
+private struct RefusedContent: Equatable {
+    let plugin: RefusedPlugin
+    let source: String
+    let status: PluginUpdatesModel.Status?
+    let message: String?
+}
+
+/// What the Library column shows.
+private struct LibraryContent: Equatable {
+    let searchText: String
+    let filter: LibraryFilter
+    let showsUpdates: Bool
+    let cards: [LibraryCardContent]
+    let refused: [RefusedContent]
+    let placement: String?
 }

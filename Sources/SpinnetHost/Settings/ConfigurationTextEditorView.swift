@@ -8,6 +8,10 @@ final class ConfigurationTextEditorView: HostView, PluginSheetMeasuring, NSTextV
     private let focusMoving: Bool
     private let minimumHeight: CGFloat = 84
     var formLayout = false
+    /// The Plugin View form's look (the Fields board): the quiet field box
+    /// with its focus ring, as a page's multi-line field, in place of the
+    /// bordered text area.
+    private(set) var fieldBox: PluginFieldBoxView?
     private let onChange: (String) -> Void
     private var focusDelegate: FocusMovingTextEditor.TextDelegate?
 
@@ -64,8 +68,23 @@ final class ConfigurationTextEditorView: HostView, PluginSheetMeasuring, NSTextV
     override func updateLayerColors() {
         layer?.cornerRadius = 6
         layer?.cornerCurve = .continuous
-        layer?.backgroundColor = NSColor.textBackgroundColor.cgColor
-        border.strokeColor = NSColor.separatorColor.cgColor
+        layer?.backgroundColor = fieldBox == nil ? NSColor.textBackgroundColor.cgColor : nil
+        border.strokeColor = fieldBox == nil ? NSColor.separatorColor.cgColor : nil
+    }
+
+    /// Draws the editor as the page's multi-line field: in the field box,
+    /// text 10 in and 6 down, from 64 points tall to 160, then scrolling.
+    func showFieldBox() {
+        guard fieldBox == nil else { return }
+        let box = PluginFieldBoxView()
+        addSubview(box, positioned: .below, relativeTo: scroll)
+        fieldBox = box
+        scroll.drawsBackground = false
+        (textView as? FocusMovingTextEditor.PlaceholderTextView)?.onFocusChange = { [weak box] focused in
+            box?.focused = focused
+        }
+        refreshLayerColors()
+        updateLayout()
     }
 
     func updateText(_ text: String) {
@@ -83,6 +102,15 @@ final class ConfigurationTextEditorView: HostView, PluginSheetMeasuring, NSTextV
 
     func size(forWidth width: CGFloat) -> NSSize {
         let width = width.isFinite ? width : 200
+        if fieldBox != nil {
+            // As a page's multi-line field (PageFieldBoxComponentView).
+            let outset = PageFieldBoxComponentView.multilineOutset
+            let vertical = PluginUIStyle.fieldVerticalInset - outset.height
+            let text = max(PageMultilineTextField.minimumHeight - 2 * vertical,
+                           FocusMovingTextEditor.idealHeight(of: textView.string, width: max(1, width - 20 + 2 * outset.width),
+                                                             maximum: PageMultilineTextField.maximumHeight))
+            return NSSize(width: width, height: text + 2 * vertical)
+        }
         let height = focusMoving ? FocusMovingTextEditor.idealHeight(of: textView.string, width: max(1, width - 8))
             : minimumHeight + (formLayout ? formHeightAllowance : 0)
         return NSSize(width: width, height: height + 8)
@@ -109,6 +137,12 @@ final class ConfigurationTextEditorView: HostView, PluginSheetMeasuring, NSTextV
 
     override func layout() {
         super.layout()
+        if let fieldBox {
+            fieldBox.frame = bounds
+            let outset = PageFieldBoxComponentView.multilineOutset
+            scroll.frame = bounds.insetBy(dx: 10 - outset.width, dy: PluginUIStyle.fieldVerticalInset - outset.height)
+            return
+        }
         scroll.frame = bounds.insetBy(dx: 4, dy: 4)
         withoutLayerActions {
             border.frame = bounds.insetBy(dx: -1, dy: -1)

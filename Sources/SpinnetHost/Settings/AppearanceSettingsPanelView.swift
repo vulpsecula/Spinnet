@@ -83,7 +83,7 @@ final class AppearanceSettingsPanelView: HostView {
             PluginLibrarySectionView(title: localized("Menu"), count: nil, content: menu),
             PluginLibrarySectionView(title: localized("Menu Font"), count: nil, content: font),
             PluginLibrarySectionView(title: localized("Settings Window"), count: nil, content: settings)
-        ], spacing: 18)
+        ], spacing: HostStyle.Settings.appearanceSectionGap)
 
         observe(appearance)
         observe(trigger)

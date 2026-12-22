@@ -1,14 +1,29 @@
 import AppKit
 
+/// One optical size across the kinds of icon (the Icons-Harmony board): in
+/// an icon box, a system symbol's point size is 72% of the box (its ink
+/// about 30 of 38), a full-colour tile's body takes 31 of the 38 points and
+/// a template (drawn) picture 32, so they weigh the same.
+enum MenuIconProportion {
+    static let symbol: CGFloat = 0.72
+    static let colourPicture: CGFloat = 31 / 38
+    static let templatePicture: CGFloat = 32 / 38
+
+    /// The side a template picture takes beside symbols of `pointSize`.
+    static func templateSide(besideSymbolsOf pointSize: CGFloat) -> CGFloat {
+        pointSize * templatePicture / symbol
+    }
+}
+
 /// SwiftUI's MenuItemIconImage: the icon's package picture fitted into a
 /// `side`-point square (its dark picture in Dark; a template picture
 /// tinted with `tint`), or its system symbol at `symbolPointSize`. Hidden
 /// from VoiceOver.
 final class MenuItemIconImageView: HostView {
-    var icon: MenuItemIcon { didSet { updateImage() } }
-    var side: CGFloat { didSet { updateImage() } }
-    var symbolPointSize: CGFloat { didSet { updateImage() } }
-    var tint: NSColor { didSet { updateImage() } }
+    var icon: MenuItemIcon { didSet { if icon != oldValue { updateImage() } } }
+    var side: CGFloat { didSet { if side != oldValue { updateImage() } } }
+    var symbolPointSize: CGFloat { didSet { if symbolPointSize != oldValue { updateImage() } } }
+    var tint: NSColor { didSet { if !tint.isEqual(oldValue) { updateImage() } } }
 
     private let imageView = NSImageView()
     private var imageSize = NSSize.zero
@@ -39,9 +54,18 @@ final class MenuItemIconImageView: HostView {
                                  width: imageSize.width, height: imageSize.height)
     }
 
+    /// The side a package picture is drawn at: a full-colour picture is its
+    /// own tile and fills `side`; a template picture is a drawn glyph and
+    /// takes the size of the symbols beside it.
+    var pictureSide: CGFloat {
+        icon.picture?.isTemplate == true
+            ? min(side, MenuIconProportion.templateSide(besideSymbolsOf: symbolPointSize))
+            : side
+    }
+
     override func draw(_ dirtyRect: NSRect) {
         guard let image = packagePicture, let graphics = NSGraphicsContext.current else { return }
-        let scale = side / max(image.size.width, image.size.height)
+        let scale = pictureSide / max(image.size.width, image.size.height)
         let size = NSSize(width: image.size.width * scale, height: image.size.height * scale)
         let rect = NSRect(x: pixelRounded(bounds.midX - size.width / 2),
                           y: pixelRounded(bounds.midY - size.height / 2),
@@ -73,7 +97,7 @@ final class MenuItemIconImageView: HostView {
     private func updateImage() {
         effectiveAppearance.performAsCurrentDrawingAppearance {
             if let picture = icon.picture,
-               let source = NSImage(contentsOf: (effectiveAppearance.isDark ? picture.darkURL : nil) ?? picture.url),
+               let source = PackagePictures.image(at: (effectiveAppearance.isDark ? picture.darkURL : nil) ?? picture.url),
                source.size.width > 0, source.size.height > 0 {
                 packagePicture = source
                 imageView.image = nil

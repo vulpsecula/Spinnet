@@ -52,8 +52,7 @@ final class ClipboardHistoryViewController: HostViewController {
         header.onBrowsingChange = { [weak self] in self?.changeBrowsing($0) }
         header.onSubmit = { [weak self] in self?.pasteSelection() }
         header.onRefresh = { [weak self] in self?.model.refresh() }
-        header.onClearHistory = { [weak self] in self?.confirmClearHistory() }
-        content.footer.onClear = header.onClearHistory
+        content.footer.onClear = { [weak self] in self?.confirmClearHistory() }
         header.onIgnoredApplications = actions.openIgnoredApplications
         header.onPluginSettings = actions.openPluginSettings
         header.onPrivacy = actions.openPrivacy
@@ -106,7 +105,8 @@ final class ClipboardHistoryViewController: HostViewController {
                 reconcileSelection()
             }
         }
-        content.header.update(browsing: browsing, applications: ClipboardHistoryBrowsing.applications(in: copies), busy: busy)
+        content.header.update(browsing: browsing, applications: ClipboardHistoryBrowsing.applications(in: copies),
+                              bundleIDs: ClipboardHistoryBrowsing.applicationBundleIDs(in: copies), busy: busy)
         var banner: String?
         let body: ClipboardHistoryContentView.Body
         if model.isLoading {

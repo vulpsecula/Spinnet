@@ -12,6 +12,11 @@ class PageLayoutView: HostView {
 
     func size(forWidth width: CGFloat) -> NSSize { .zero }
 
+    /// The height of the line a row aligns this view on, from its top: the
+    /// middle, unless something such as a field's title sits above the
+    /// control.
+    func controlCentre(forWidth width: CGFloat) -> CGFloat { size(forWidth: width).height / 2 }
+
     override func setAccessibilityRole(_ role: NSAccessibility.Role?) {
         pageRole = role
         super.setAccessibilityRole(role)

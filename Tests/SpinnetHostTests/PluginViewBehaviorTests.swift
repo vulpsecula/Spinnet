@@ -102,7 +102,8 @@ final class PluginViewBehaviorTests: XCTestCase {
         XCTAssertTrue(window.panelSnapshot.fills)
         XCTAssertEqual(window.geometry.frame, resized)
         XCTAssertGreaterThan(detail.frame.height, 250)
-        XCTAssertEqual(detail.frame.width, resized.width - 28, accuracy: 0.5)
+        // The content region sits 6 in from the panel, 16 around its parts.
+        XCTAssertEqual(detail.frame.width, resized.width - 16, accuracy: 0.5, "The detail card sits in the 8 lane")
 
         try harness.present(short)
         settle()

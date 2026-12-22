@@ -10,7 +10,7 @@ final class ExternalAppConnectionsSectionView: PluginSheetStack {
 
     init(model: ExternalAppConnectionsModel) {
         self.model = model
-        super.init(spacing: 12, padding: 14, fill: Self.disclosureFill, radius: 12)
+        super.init(spacing: 12, padding: Self.disclosurePadding, fill: Self.disclosureFill, radius: 12)
         observe(model)
         applyModelState()
     }

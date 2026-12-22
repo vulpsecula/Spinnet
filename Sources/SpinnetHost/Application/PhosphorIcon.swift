@@ -76,6 +76,10 @@ struct PhosphorIcon: Hashable {
     static let code = PhosphorIcon(codepoint: 0xE1BC)
     static let cpu = PhosphorIcon(codepoint: 0xE610)
     static let x = PhosphorIcon(codepoint: 0xE4F6)
+    static let copy = PhosphorIcon(codepoint: 0xE1CA)
+    static let imageBroken = PhosphorIcon(codepoint: 0xE7A8)
+    static let arrowsLeftRight = PhosphorIcon(codepoint: 0xE0A0)
+    static let warningCircleFill = PhosphorIcon(codepoint: 0xE4E2, weight: .fill)
     static let xCircle = PhosphorIcon(codepoint: 0xE4F8)
 
     /// Registers the three weights for this process once.
@@ -93,12 +97,76 @@ struct PhosphorIcon: Hashable {
         return NSFont(name: weight.rawValue, size: size) ?? .systemFont(ofSize: size)
     }
 
+    /// Icons made of the same part repeated. As one glyph their parts fall on
+    /// different fractions of a pixel, so one dot or chevron looks bolder or
+    /// thinner than the next.
+    private static let repeated: Set<UInt32> = [caretUpDown, dotsThree, dotsThreeCircle, dotsSixVertical]
+        .reduce(into: []) { $0.insert($1.codepoint) }
+
+    /// Draws an icon of repeated parts around `centre`, each part a whole
+    /// number of pixels from the middle. False for every other icon, which
+    /// the caller draws as text.
+    func drawEvenly(at centre: CGPoint, size: CGFloat, color: NSColor, in context: CGContext) -> Bool {
+        guard Self.repeated.contains(codepoint), let scalar = UnicodeScalar(codepoint) else { return false }
+        let font = nsFont(size: size) as CTFont
+        var character = UniChar(truncatingIfNeeded: scalar.value)
+        var glyph = CGGlyph()
+        guard CTFontGetGlyphsForCharacters(font, &character, &glyph, 1),
+              let outline = CTFontCreatePathForGlyph(font, glyph, nil) else { return false }
+        let toDevice = context.userSpaceToDeviceSpaceTransform
+        let scale = max(hypot(toDevice.a, toDevice.b), 0.01)
+        // On a pixel edge or a pixel's middle, both sides soften alike.
+        var middle = centre.applying(toDevice)
+        middle.x = (middle.x * 2).rounded() / 2
+        middle.y = (middle.y * 2).rounded() / 2
+        middle = middle.applying(toDevice.inverted())
+        // The em square runs from the descent to the ascent.
+        let em = CGPoint(x: size / 2, y: (CTFontGetAscent(font) - CTFontGetDescent(font)) / 2)
+        let path = CGMutablePath()
+        for part in Self.parts(of: outline) {
+            let box = part.boundingBoxOfPath
+            let offset = CGPoint(x: box.midX - em.x, y: box.midY - em.y)
+            path.addPath(part, transform: CGAffineTransform(
+                translationX: middle.x + (offset.x * scale).rounded() / scale - box.midX,
+                y: middle.y + (offset.y * scale).rounded() / scale - box.midY))
+        }
+        context.saveGState()
+        defer { context.restoreGState() }
+        context.setFillColor(color.cgColor)
+        context.addPath(path)
+        context.fillPath()
+        return true
+    }
+
+    private static func parts(of outline: CGPath) -> [CGPath] {
+        var parts: [CGMutablePath] = []
+        outline.applyWithBlock { pointer in
+            let element = pointer.pointee
+            let points = element.points
+            switch element.type {
+            case .moveToPoint:
+                parts.append(CGMutablePath())
+                parts.last?.move(to: points[0])
+            case .addLineToPoint: parts.last?.addLine(to: points[0])
+            case .addQuadCurveToPoint: parts.last?.addQuadCurve(to: points[1], control: points[0])
+            case .addCurveToPoint: parts.last?.addCurve(to: points[2], control1: points[0], control2: points[1])
+            case .closeSubpath: parts.last?.closeSubpath()
+            @unknown default: break
+            }
+        }
+        return parts.filter { !$0.boundingBoxOfPath.isEmpty }
+    }
+
     /// The glyph as an image of `size` points, tinted with `color` (a
     /// template image when `color` is nil), for AppKit views.
     func image(size: CGFloat, color: NSColor? = nil) -> NSImage {
         let font = nsFont(size: size)
         let text = NSAttributedString(string: glyph, attributes: [.font: font, .foregroundColor: color ?? .black])
         let image = NSImage(size: NSSize(width: size, height: size), flipped: false) { rect in
+            if let context = NSGraphicsContext.current?.cgContext,
+               drawEvenly(at: CGPoint(x: rect.midX, y: rect.midY), size: size, color: color ?? .black, in: context) {
+                return true
+            }
             let bounds = text.boundingRect(with: rect.size, options: [.usesLineFragmentOrigin])
             text.draw(at: NSPoint(x: (rect.width - bounds.width) / 2, y: (rect.height - bounds.height) / 2))
             return true

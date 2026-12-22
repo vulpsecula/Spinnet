@@ -1,44 +1,108 @@
 import AppKit
+import SpinnetCore
 import XCTest
 @testable import SpinnetHost
 
-/// A toast without a view is the Host's own feedback near the pointer, like
-/// Raycast's `showHUD` (ADR 0010).
+/// A toast without a view, and every Action feedback chip, sits at the bottom
+/// centre of a screen, its foot 48 above the visible frame (DESIGN.md,
+/// Action feedback). The screen is the one the Command acted on (where a
+/// moved window ends up), else the one with the pointer.
 final class HostToastPresenterTests: XCTestCase {
-    private let screen = NSRect(x: 0, y: 0, width: 1440, height: 900)
-    private let size = NSSize(width: 200, height: 36)
+    /// The primary display, its Dock at the bottom, and a second display to
+    /// its right that sits 200 higher.
+    private let left = FocusedWindowScreen(frame: CGRect(x: 0, y: 0, width: 1440, height: 900),
+                                           visibleFrame: CGRect(x: 0, y: 70, width: 1440, height: 805))
+    private let right = FocusedWindowScreen(frame: CGRect(x: 1440, y: 200, width: 1920, height: 1080),
+                                            visibleFrame: CGRect(x: 1440, y: 200, width: 1920, height: 1055))
+    private let size = NSSize(width: 200, height: 32)
 
-    func testAToastSitsCentredJustBelowThePointer() {
-        let frame = HostToastPresenter.frame(of: size, near: NSPoint(x: 700, y: 500), within: screen)
-        XCTAssertEqual(frame.midX, 700)
-        XCTAssertEqual(frame.maxY, 500 - HostToastPresenter.pointerGap)
+    func testTheChipSitsCentredFortyEightAboveTheVisibleFrame() {
+        let frame = HostFeedbackPlacement.frame(of: size, in: left.visibleFrame)
+        XCTAssertEqual(frame.midX, left.visibleFrame.midX)
+        XCTAssertEqual(frame.minY, left.visibleFrame.minY + 48)
+        XCTAssertEqual(frame.size, size)
+        let other = HostFeedbackPlacement.frame(of: size, in: right.visibleFrame)
+        XCTAssertEqual(other.midX, right.visibleFrame.midX)
+        XCTAssertEqual(other.minY, 248)
     }
 
-    func testAToastStaysOnScreenAndGoesAboveAPointerAtTheBottom() {
-        let left = HostToastPresenter.frame(of: size, near: NSPoint(x: 10, y: 500), within: screen)
-        XCTAssertEqual(left.minX, screen.minX + HostToastPresenter.screenMargin)
-        let right = HostToastPresenter.frame(of: size, near: NSPoint(x: 1435, y: 500), within: screen)
-        XCTAssertEqual(right.maxX, screen.maxX - HostToastPresenter.screenMargin)
-        let bottom = HostToastPresenter.frame(of: size, near: NSPoint(x: 700, y: 20), within: screen)
-        XCTAssertEqual(bottom.minY, 20 + HostToastPresenter.pointerGap)
+    func testAWideChipKeepsTheSideMargins() {
+        let narrow = CGRect(x: 100, y: 0, width: 300, height: 600)
+        let frame = HostFeedbackPlacement.frame(of: NSSize(width: 290, height: 32), in: narrow)
+        XCTAssertEqual(frame.midX, narrow.midX, "Wider than the margins allow: still centred")
+        let fits = HostFeedbackPlacement.frame(of: NSSize(width: 284, height: 32), in: narrow)
+        XCTAssertEqual(fits.minX, narrow.minX + HostFeedbackPlacement.screenMargin)
     }
 
-    func testShowingAToastPresentsItNearThePointerAndItGoesAway() throws {
+    func testTheScreenIsThePointersWithoutACommandsScreen() {
+        var pointer = NSPoint(x: 2000, y: 600)
+        let placement = HostFeedbackPlacement(screens: { [left, right] in [left, right] }, pointer: { pointer })
+        XCTAssertEqual(placement.takeVisibleFrame(), right.visibleFrame)
+        pointer = NSPoint(x: 300, y: 300)
+        XCTAssertEqual(placement.takeVisibleFrame(), left.visibleFrame)
+        pointer = NSPoint(x: -500, y: -500)
+        XCTAssertEqual(placement.takeVisibleFrame(), left.visibleFrame, "Off every screen: the primary display")
+    }
+
+    /// A window management Command moved the window to the other display:
+    /// its feedback shows there, not where the pointer is, once.
+    func testAWindowMovedToAnotherScreenTakesItsFeedbackThere() {
+        var now: TimeInterval = 100
+        let placement = HostFeedbackPlacement(screens: { [left, right] in [left, right] },
+                                              pointer: { NSPoint(x: 300, y: 300) }, now: { now })
+        // Accessibility's top-left coordinates: the right display's top is
+        // 900 - 1280 = -380.
+        placement.commandPlacedWindow(at: WindowRect(x: 1500, y: -300, width: 1200, height: 800))
+        XCTAssertEqual(placement.takeVisibleFrame(), right.visibleFrame)
+        XCTAssertEqual(placement.takeVisibleFrame(), left.visibleFrame, "Used once; then the pointer's screen")
+
+        // Mostly on the left display, though it reaches into the right one.
+        placement.commandPlacedWindow(at: WindowRect(x: 400, y: 100, width: 1200, height: 600))
+        XCTAssertEqual(placement.takeVisibleFrame(), left.visibleFrame)
+
+        placement.commandPlacedWindow(at: WindowRect(x: 1500, y: -300, width: 1200, height: 800))
+        now += HostFeedbackPlacement.actedOnLifetime + 0.1
+        XCTAssertEqual(placement.takeVisibleFrame(), left.visibleFrame, "A stale Command screen is ignored")
+    }
+
+    func testShowingAToastPresentsItAtTheScreensFootAndItGoesAway() throws {
         _ = NSApplication.shared
         var dismissals: [() -> Void] = []
-        let presenter = HostToastPresenter(schedule: { _, dismiss in dismissals.append(dismiss) })
+        let placement = HostFeedbackPlacement(screens: { [left] in [left] }, pointer: { NSPoint(x: 400, y: 400) })
+        let presenter = HostToastPresenter(placement: placement, schedule: { _, dismiss in dismissals.append(dismiss) })
         defer { presenter.dismiss() }
-        let pointer = NSPoint(x: 400, y: 400)
 
-        presenter.show("Copied", near: pointer)
+        presenter.show("Copied")
 
         let snapshot = presenter.presentationSnapshot
         XCTAssertEqual(snapshot.message, "Copied")
         XCTAssertTrue(snapshot.isVisible)
-        XCTAssertEqual(snapshot.frame.midX, pointer.x, accuracy: 1)
-        XCTAssertLessThan(snapshot.frame.maxY, pointer.y)
+        XCTAssertEqual(snapshot.frame.midX, left.visibleFrame.midX, accuracy: 1)
+        XCTAssertEqual(snapshot.frame.minY, left.visibleFrame.minY + HostFeedbackPlacement.bottomInset)
+        XCTAssertFalse(presenter.canTakeFocus)
+        XCTAssertFalse(presenter.takesClicks, "Only a chip with an action takes clicks")
         XCTAssertEqual(dismissals.count, 1)
         dismissals[0]()
         XCTAssertFalse(presenter.presentationSnapshot.isVisible)
+    }
+
+    /// It floats over every app's windows, full-screen Spaces included, and
+    /// stays out of window cycling.
+    func testTheChipFloatsOverEveryAppAndDesktop() {
+        _ = NSApplication.shared
+        let presenter = HostToastPresenter(schedule: { _, _ in })
+        defer { presenter.dismiss() }
+        presenter.show("Copied")
+        let window = presenter.window
+        XCTAssertEqual(window.level, .statusBar)
+        XCTAssertGreaterThan(window.level.rawValue, NSWindow.Level.floating.rawValue)
+        for behavior: NSWindow.CollectionBehavior in [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle] {
+            XCTAssertTrue(window.collectionBehavior.contains(behavior), "\(behavior)")
+        }
+        XCTAssertFalse(window.collectionBehavior.contains(.moveToActiveSpace))
+        window.level = .normal
+        window.collectionBehavior = []
+        XCTAssertEqual(window.level, .statusBar, "The feedback panel's level is fixed")
+        XCTAssertTrue(window.collectionBehavior.contains(.canJoinAllSpaces), "Its Desktop scope is fixed")
     }
 }

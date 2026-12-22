@@ -307,8 +307,11 @@ final class SlotConfigurationSheetBehaviorTests: XCTestCase {
             }
             XCTFail("Tab did not reach \(target.placeholderString ?? "field")")
         }
-        stepToField(file, from: folder)
-        stepToField(secret, from: file)
+        // The fixture's file is gone, so its field gives way to the orange
+        // box with Choose Again… (the Configuration-Fields board) and Tab
+        // moves on to the next field.
+        XCTAssertTrue(file.isHidden)
+        stepToField(secret, from: folder)
     }
 
     private func attachedSheet(to parent: NSWindow) -> NSWindow? {

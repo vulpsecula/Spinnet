@@ -17,7 +17,7 @@ final class PluginStorageSectionView: PluginSheetStack {
         note = pluginSheetLabel(localized("What \(pluginName) keeps for itself between runs. Removing the Plugin deletes it; an update keeps it."),
                                 .caption, color: .secondaryLabelColor)
         usageRow = PluginSheetRow([usage, PluginSheetRow.spacer(), clear])
-        super.init(spacing: 8, padding: 14, fill: Self.disclosureFill, radius: 12)
+        super.init(spacing: 8, padding: Self.disclosurePadding, fill: Self.disclosureFill, radius: 12)
         clear.run = { [weak self] in self?.confirmClear() }
         clear.nameForAccessibility(localized("Clear Stored Data: \(pluginName)"))
         observe(model)

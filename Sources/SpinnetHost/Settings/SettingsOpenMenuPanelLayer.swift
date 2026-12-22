@@ -6,6 +6,9 @@ import QuartzCore
 final class SettingsOpenMenuPanelLayer: HostView {
     private let panel = NSView()
     private let glass = SettingsGlassView(cornerRadius: HostStyle.Settings.Radius.x2l)
+    /// The near-white frost over the glass, so the stage behind reads as a
+    /// blur rather than through the panel and its folded columns.
+    let tint = HostView()
     private let content: NSView
     private let onOutsideClick: () -> Void
     private var transition: UInt = 0
@@ -21,6 +24,10 @@ final class SettingsOpenMenuPanelLayer: HostView {
         panel.layer?.masksToBounds = false
         addSubview(panel)
         panel.addSubview(glass)
+        tint.layer?.cornerRadius = HostStyle.Settings.Radius.x2l
+        tint.layer?.cornerCurve = .continuous
+        tint.layer?.borderWidth = HostStyle.Settings.hairline
+        panel.addSubview(tint)
         content.translatesAutoresizingMaskIntoConstraints = false
         panel.addSubview(content)
         NSLayoutConstraint.activate([
@@ -42,6 +49,14 @@ final class SettingsOpenMenuPanelLayer: HostView {
         panel.frame = NSRect(x: HostStyle.Settings.sidebarWidth + inset, y: bounds.height - inset - size.height,
                              width: size.width, height: size.height)
         glass.frame = panel.bounds
+        tint.frame = panel.bounds
+    }
+
+    override func updateLayerColors() {
+        withoutLayerActions {
+            tint.layer?.backgroundColor = OpenMenuPanel.tint.cgColor
+            tint.layer?.borderColor = HostStyle.Chrome.line(0.12).cgColor
+        }
     }
 
     override func hitTest(_ point: NSPoint) -> NSView? {
@@ -65,8 +80,11 @@ final class SettingsOpenMenuPanelLayer: HostView {
         isOpen = false
         isClosing = true
         setAccessibilityChildren([])
-        if let window, let responder = window.firstResponder as? NSView, responder.isDescendant(of: panel) {
-            window.makeFirstResponder(window.initialFirstResponder)
+        if let window, let responder = window.firstResponder as? NSView, responder.isDescendant(of: panel),
+           !window.makeFirstResponder(window.initialFirstResponder) {
+            // Closed by a click, which moves no focus: the keys still leave
+            // the closing panel.
+            window.makeFirstResponder(nil)
         }
         animate(visible: false, scale: 0.97, motion: motion, fromPresentation: true, completion: completion)
     }

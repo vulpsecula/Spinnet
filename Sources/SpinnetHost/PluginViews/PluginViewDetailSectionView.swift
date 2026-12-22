@@ -3,8 +3,10 @@ import SpinnetCore
 
 final class PluginViewDetailSectionView: PageLayoutView {
     let sectionID: String
-    private let titleLabel = HostLabel(style: HostTextStyle(size: 12, weight: .semibold), color: .secondaryLabelColor)
-    private var copyButton: PluginViewSymbolButton?
+    /// The Detail board: a section title is 12-point semibold in the field
+    /// label's colour, as a form field's label.
+    let titleLabel = HostLabel(style: HostTextStyle(size: 12, weight: .semibold), color: PluginUIStyle.fieldLabel)
+    private(set) var copyButton: PluginViewSymbolButton?
     private var onCopy: () -> Void = {}
     private var lastContent: PluginViewSectionContent?
     private var lastLabel = ""
@@ -14,7 +16,7 @@ final class PluginViewDetailSectionView: PageLayoutView {
         case markdown(PluginMarkdownTextView, width: NSLayoutConstraint, leading: NSLayoutConstraint, top: NSLayoutConstraint)
         case loading(PluginViewLoadingView)
         case text(HostLabel)
-        case failure(PluginSheetSymbolLabel)
+        case failure(PluginViewFailureBox)
 
         var view: NSView? {
             switch self {
@@ -28,6 +30,7 @@ final class PluginViewDetailSectionView: PageLayoutView {
     }
 
     private var body: Body = .none
+    var bodyView: NSView? { body.view }
 
     init(sectionID: String) {
         self.sectionID = sectionID
@@ -53,10 +56,8 @@ final class PluginViewDetailSectionView: PageLayoutView {
             if let button = copyButton {
                 button.update(help: localized("Copy"), accessibilityLabel: copyLabel)
             } else {
-                let button = PluginViewSymbolButton(symbolName: "doc.on.doc", pointSize: 11,
-                                                    controlSize: .small, layoutSize: NSSize(width: 13, height: 16),
-                                                    accessibilitySize: NSSize(width: 11, height: 14),
-                                                    tint: .secondaryLabelColor,
+                // The Detail board: a 24-point round button, a 13-point glyph.
+                let button = PluginViewSymbolButton(icon: .copy, side: Self.copySide, glyphSize: 13,
                                                     help: localized("Copy"), accessibilityLabel: copyLabel) { [weak self] in
                     self?.onCopy()
                 }
@@ -101,6 +102,7 @@ final class PluginViewDetailSectionView: PageLayoutView {
         switch content {
         case .markdown(let blocks):
             let view = PluginMarkdownTextView(blocks: blocks)
+            view.codeOutset = Self.sideInset
             view.translatesAutoresizingMaskIntoConstraints = false
             addSubview(view)
             let width = view.widthAnchor.constraint(equalToConstant: 1)
@@ -118,8 +120,7 @@ final class PluginViewDetailSectionView: PageLayoutView {
             addSubview(view)
             body = .text(view)
         case .fetched(.failed(let message)):
-            let view = PluginSheetSymbolLabel(message, symbol: "exclamationmark.triangle",
-                                              typography: .caption, color: .systemOrange)
+            let view = PluginViewFailureBox(message)
             addSubview(view)
             body = .failure(view)
         }
@@ -134,8 +135,14 @@ final class PluginViewDetailSectionView: PageLayoutView {
         super.layout()
     }
 
+    /// A section's content sits 8 in from its detail card's sides, on the
+    /// panel's 16 lane (DESIGN.md, Host panels).
+    static let sideInset: CGFloat = 8
+    static let copySide: CGFloat = 24
+
     private func arrange(width: CGFloat, placing: Bool) -> CGFloat {
-        let inner = max(1, width - 24)
+        let side = Self.sideInset
+        let inner = max(1, width - 2 * side)
         let copySize = copyButton?.intrinsicContentSize ?? .zero
         let titleMaxWidth = copyButton == nil ? inner : max(1, inner - copySize.width - 8)
         let titleSize = titleLabel.isHidden ? .zero : titleLabel.size(forWidth: titleMaxWidth)
@@ -153,28 +160,85 @@ final class PluginViewDetailSectionView: PageLayoutView {
         case .text(let view):
             bodySize = view.size(forWidth: inner)
         case .failure(let view):
-            bodySize = view.size(forWidth: inner)
+            bodySize = view.size(forWidth: width)
         }
 
         if placing {
             if !titleLabel.isHidden {
-                place(titleLabel, x: 12, y: 10 + (headerHeight - titleSize.height) / 2, size: titleSize)
+                place(titleLabel, x: side, y: 10 + (headerHeight - titleSize.height) / 2, size: titleSize)
             }
             if let copyButton {
-                place(copyButton, x: width - 12 - copySize.width, y: 10 + (headerHeight - copySize.height) / 2, size: copySize)
+                place(copyButton, x: width - side - copySize.width, y: 10 + (headerHeight - copySize.height) / 2, size: copySize)
             }
             switch body {
             case .none:
                 break
             case .markdown(_, _, let leading, let top):
-                leading.constant = 12
+                leading.constant = side
                 top.constant = pixelRounded(10 + headerHeight + 4)
             default:
-                if let view = body.view {
-                    place(view, x: 12, y: 10 + headerHeight + 4, size: bodySize)
+                if case .failure(let view) = body {
+                    // The failure's box reaches the card's edge, its text on the lane.
+                    place(view, x: 0, y: 10 + headerHeight + 4, size: NSSize(width: width, height: bodySize.height))
+                } else if let view = body.view {
+                    place(view, x: side, y: 10 + headerHeight + 4, size: bodySize)
                 }
             }
         }
         return 10 + headerHeight + 4 + bodySize.height + 10
     }
+}
+
+/// A fetched section that failed, after the Detail board: the message in
+/// the failed colour beside a filled warning circle, on a faint red box
+/// that reaches the detail card's edges while the text keeps the lane.
+final class PluginViewFailureBox: HostView {
+    let glyph = HostIconView(.warningCircleFill, size: 16, color: PluginUIStyle.Progress.failedText)
+    let label: HostLabel
+    static let padding: CGFloat = 8
+    static let gap: CGFloat = 8
+
+    init(_ message: String) {
+        label = HostLabel(message, color: PluginUIStyle.Progress.failedText)
+        super.init()
+        label.accessibilityKind = .hidden
+        addSubview(glyph)
+        addSubview(label)
+        layer?.cornerRadius = PluginUIStyle.surfaceRadius
+        layer?.cornerCurve = .continuous
+        setAccessibilityElement(true)
+        setAccessibilityRole(.staticText)
+        setAccessibilityValue(message)
+        refreshLayerColors()
+    }
+
+    required init?(coder: NSCoder) { fatalError("Not supported") }
+
+    override func updateLayerColors() {
+        layer?.backgroundColor = HostStyle.faded(PluginUIStyle.Progress.failed, effectiveAppearance.isDark ? 0.16 : 0.09).cgColor
+    }
+
+    private var textX: CGFloat { Self.padding + glyph.size + Self.gap }
+
+    func size(forWidth width: CGFloat) -> NSSize {
+        let text = label.size(forWidth: max(1, width - textX - Self.padding))
+        return NSSize(width: width, height: max(glyph.size, text.height) + 2 * Self.padding)
+    }
+
+    override func layout() {
+        super.layout()
+        let text = label.size(forWidth: max(1, bounds.width - textX - Self.padding))
+        let row = max(glyph.size, text.height)
+        glyph.frame = NSRect(x: Self.padding, y: pixelRounded(Self.padding + (row - glyph.size) / 2),
+                             width: glyph.size, height: glyph.size)
+        label.frame = NSRect(x: textX, y: pixelRounded(Self.padding + (row - text.height) / 2),
+                             width: text.width, height: text.height)
+    }
+
+    @available(macOS, deprecated: 10.10)
+    override func accessibilityAttributeValue(_ attribute: NSAccessibility.Attribute) -> Any? {
+        attribute == .children ? [] : super.accessibilityAttributeValue(attribute)
+    }
+
+    override func accessibilityChildren() -> [Any]? { [] }
 }

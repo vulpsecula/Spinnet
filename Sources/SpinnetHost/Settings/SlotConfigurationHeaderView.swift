@@ -9,7 +9,7 @@ final class SlotConfigurationHeaderView: PluginSheetRow {
         let subtitle = HostLabel(localized("Slot \(draft.slotIndex + 1) · \(plugin)"),
                                  style: HostStyle.Settings.Font.bodySm, color: HostStyle.Chrome.secondary)
         super.init([(iconPicker, .fixed(HostStyle.Settings.Control.lg)),
-                    (PluginSheetStack([alias, subtitle], spacing: 2, fillsWidth: true), .remaining)],
+                    (PluginSheetStack([alias, subtitle], spacing: HostStyle.Settings.subtitleGap, fillsWidth: true), .remaining)],
                    spacing: HostStyle.Settings.Space.s3)
         setAccessibilityElement(true)
         setAccessibilityRole(.group)

@@ -2,6 +2,7 @@ import AppKit
 
 final class PluginLibrarySearchRowView: PluginLibraryLayout, NSTextFieldDelegate {
     let field = PluginLibrarySearchField()
+    /// It opens a menu of actions, so it shows dotsThree; faders would open settings.
     let options = PluginLibraryToolButton(icon: .dotsThree, label: "", size: HostStyle.Settings.Control.sm, tracksHover: false)
     private let search = HostView()
     private var repository: NSView?
@@ -110,6 +111,9 @@ final class PluginLibrarySearchRowView: PluginLibraryLayout, NSTextFieldDelegate
                       height: repository == nil ? control : 2 * control + HostStyle.Settings.Space.s3)
     }
 
+    /// Where the text starts: the 12 inset, the 14 glyph and 4 after it.
+    static let fieldX = HostStyle.Settings.Space.s3 + 14 + HostStyle.Settings.glyphGap
+
     override func placeContent() {
         let font = HostStyle.Settings.Font.bodyRegular.nsFont(scale: hostEnvironment.textScale)
         if field.font != font, (field.currentEditor() as? NSTextView)?.hasMarkedText() != true {
@@ -128,9 +132,12 @@ final class PluginLibrarySearchRowView: PluginLibraryLayout, NSTextFieldDelegate
             place(filter, x: searchWidth + gap, y: y, width: right - searchWidth - gap, height: control)
         }
         place(search, x: 0, y: y, width: searchWidth, height: control)
-        place(magnifier, x: HostStyle.Settings.Space.s3, y: y + (control - 14) / 2, width: 14, height: 14)
+        let inset = HostStyle.Settings.Space.s3
+        place(magnifier, x: inset, y: y + (control - 14) / 2, width: 14, height: 14)
         let height = textLayout.defaultLineHeight(for: field.font ?? font)
-        place(field, x: 33, y: y + (control - height) / 2, width: searchWidth - 45, height: height)
+        // DESIGN.md, the grid: the glyph sits 4 from the placeholder.
+        let fieldX = Self.fieldX
+        place(field, x: fieldX, y: y + (control - height) / 2, width: max(0, searchWidth - fieldX - inset), height: height)
         if let refresh { place(refresh, x: leadingWidth + gap, y: 0, width: control, height: control) }
         place(options, x: bounds.width - control, y: 0, width: control, height: control)
     }

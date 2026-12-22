@@ -1,6 +1,13 @@
 import AppKit
 import SpinnetCore
 
+extension HostStyle {
+    /// A Host Confirmation is 372 wide, 480 with details.
+    static func confirmationWidth(for confirmation: HostConfirmation) -> CGFloat {
+        confirmation.details == nil ? confirmationWidth : confirmationDetailsWidth
+    }
+}
+
 /// A Host Confirmation over a dimmed Plugin View page. The sheet follows
 /// the panel's size and keeps the buttons reachable in short panels.
 final class HostConfirmationOverlayView: HostView {
@@ -10,7 +17,7 @@ final class HostConfirmationOverlayView: HostView {
 
     init(confirmation: HostConfirmation, requester: HostConfirmationRequester?,
          respond: @escaping (HostConfirmationAnswer) -> Void) {
-        preferredWidth = confirmation.details == nil ? HostStyle.confirmationWidth : HostStyle.confirmationDetailsWidth
+        preferredWidth = HostStyle.confirmationWidth(for: confirmation)
         sheet = HostConfirmationSheetView(confirmation: confirmation, requester: requester,
                                           width: preferredWidth, maximumHeight: 240, embedded: true, respond: respond)
         super.init()
@@ -49,7 +56,7 @@ final class HostConfirmationSheetView: HostView {
 
     init(confirmation: HostConfirmation, requester: HostConfirmationRequester?,
          width: CGFloat, maximumHeight: CGFloat, embedded: Bool,
-         hostName: String? = nil, cancelShortcut: HostCapsuleButton.Shortcut = .defaultAction,
+         hostName: String? = nil,
          respond: @escaping (HostConfirmationAnswer) -> Void) {
         self.width = width
         self.maximumHeight = maximumHeight
@@ -57,10 +64,14 @@ final class HostConfirmationSheetView: HostView {
         provenance = ConfirmationProvenanceView(requester: requester, hostName: hostName)
         disclosure = ConfirmationDisclosureView(confirmation: confirmation)
         let cancelButton = ConfirmationKeyButton(title: localized("Cancel"), action: { respond(.declined) })
-        cancelButton.shortcut = cancelShortcut
+        // Esc always cancels. Return presses the filled button unless the
+        // action cannot be undone (the red fill): then Return does nothing.
+        cancelButton.shortcut = .cancelAction
         cancel = cancelButton
-        confirm = ConfirmationKeyButton(title: confirmation.localizedConfirmTitle,
+        let confirmButton = ConfirmationKeyButton(title: confirmation.localizedConfirmTitle,
             role: confirmation.usesRefusedFill ? .destructive : .accent, action: { respond(.confirmed) })
+        confirmButton.shortcut = confirmation.usesRefusedFill ? nil : .defaultAction
+        confirm = confirmButton
         super.init()
         confirm.hasDestructiveAction = confirmation.isDestructive
         updateHostEnvironment { $0.textScale = 1 }
@@ -147,7 +158,7 @@ private final class ConfirmationProvenanceView: HostView {
             let requestedBy = localized("Requested by")
             let icon = MenuItemIconImageView(icon: requester.icon, side: 16,
                                              symbolPointSize: HostStyle.TextStyle.secondary.size, tint: .controlAccentColor)
-            parts = [shield, name, Self.secondary("·"), Self.secondary(requestedBy), icon, HostLabel(requester.name, style: HostStyle.Settings.Font.bodyStrong)]
+            parts = [shield, name, Self.secondary("·"), Self.secondary(requestedBy), icon, HostLabel(requester.name, style: HostStyle.Settings.Font.bodySmStrong)]
             value = [asks, "·", requestedBy, requester.name].joined(separator: ", ")
         } else if let hostName {
             parts = [shield, name, Self.secondary("·"), Self.secondary(hostName)]

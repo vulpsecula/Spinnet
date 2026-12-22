@@ -19,9 +19,9 @@ final class MarketplaceDetailsView: PluginLibraryLayout {
         identifier.lineLimit = 1
         identifier.truncationMode = .middle
         let labels = PluginLibraryStack()
-        labels.setViews([name, identifier], spacing: 2)
+        labels.setViews([name, identifier], spacing: HostStyle.Settings.subtitleGap)
         let action = MarketplaceInstallControl.make(plugin: plugin, state: state, isBusy: isBusy, prominent: true, install: install)
-        let header = PluginLibraryLine([badge, labels, action], spacing: HostStyle.Settings.columnSectionGap, flexible: 1)
+        let header = PluginLibraryLine([badge, labels, action], spacing: HostStyle.Settings.marketplaceHeaderGap, flexible: 1)
         let status = PluginLibraryLine([SettingsStatusPill(text: localized("Version \(plugin.version)"), tone: .ongoing),
                                       MarketplaceInstallControl.status(state)], spacing: HostStyle.Settings.Space.s2)
         var contents: [PluginLibraryStack.Item] = [.init(header, after: HostStyle.Settings.Space.s3),

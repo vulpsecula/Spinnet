@@ -1,0 +1,135 @@
+{
+  "protocol_version": "1.0",
+  "id": "com.example.plugin-ui-boards.translator-settings",
+  "name": "Translator",
+  "version": "1.0.0",
+  "capabilities": [
+    "contact_https"
+  ],
+  "capability_scopes": [
+    {
+      "capability": "contact_https",
+      "command_ids": [
+        "translate"
+      ],
+      "data_types": [
+        "text"
+      ],
+      "includes_existing_host_data": false,
+      "https_hosts": [
+        "api-free.deepl.com"
+      ],
+      "external_apps": []
+    }
+  ],
+  "settings_fields": [
+    {
+      "key": "target_language",
+      "kind": "choice",
+      "title": "Target Language",
+      "overridable": true,
+      "choices": [
+        "EN",
+        "DE",
+        "FR",
+        "JA"
+      ],
+      "choice_titles": [
+        "English",
+        "German",
+        "French",
+        "Japanese"
+      ]
+    },
+    {
+      "key": "keep_line_breaks",
+      "kind": "toggle",
+      "title": "Keep line breaks",
+      "overridable": true
+    },
+    {
+      "key": "deepl_credential",
+      "kind": "credential",
+      "title": "API Key",
+      "group": "DeepL",
+      "placeholder": "DeepL authentication key"
+    },
+    {
+      "key": "deepl_endpoint",
+      "kind": "https_endpoint",
+      "title": "Endpoint",
+      "group": "DeepL",
+      "placeholder": "https://api-free.deepl.com"
+    },
+    {
+      "key": "services",
+      "kind": "ordered_choices",
+      "title": "Services",
+      "group": "Services",
+      "choices": [
+        "DeepL",
+        "Apple",
+        "Google"
+      ]
+    },
+    {
+      "key": "search_sites",
+      "kind": "list",
+      "title": "Search Sites",
+      "group": "Search",
+      "columns": [
+        {
+          "key": "name",
+          "kind": "text",
+          "title": "Name",
+          "unique": true
+        },
+        {
+          "key": "address",
+          "kind": "url_template",
+          "title": "Address",
+          "placeholder": "https://example.com/search?q={query}"
+        }
+      ]
+    }
+  ],
+  "default_settings": {
+    "target_language": "DE",
+    "keep_line_breaks": true,
+    "deepl_credential": "deepl",
+    "deepl_endpoint": "https://api-free.deepl.com",
+    "services": [
+      "DeepL",
+      "Apple"
+    ],
+    "search_sites": [
+      {
+        "name": "Wikipedia",
+        "address": "https://en.wikipedia.org/w/index.php?search={query}"
+      },
+      {
+        "name": "MDN",
+        "address": "https://developer.mozilla.org/search?q={query}"
+      }
+    ]
+  },
+  "preset": {
+    "readiness": "ready_to_use",
+    "is_configurable": false,
+    "default_primary_command_id": "translate",
+    "default_alternate_command_ids": []
+  },
+  "commands": [
+    {
+      "id": "translate",
+      "title": "Translate Selection",
+      "description": "Translates the selected text.",
+      "execution": "javascript",
+      "is_configurable": false,
+      "script": "translate.js"
+    }
+  ],
+  "engines": {
+    "spinnet": "^1.0.0"
+  }
+}

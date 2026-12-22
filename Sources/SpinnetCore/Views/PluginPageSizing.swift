@@ -38,7 +38,7 @@ public enum PageSizing {
     /// The width a Grid's items have in the panel's default width (its
     /// content width), which an adaptive Grid's first answer is laid out in
     /// until the Host has measured the real one.
-    public static let defaultItemsWidth: Double = 412
+    public static let defaultItemsWidth: Double = 416
 
     /// The columns an adaptive Grid takes in `width`: as many cells of at
     /// least `minimumCellSize` as fit, within `adaptiveColumns`.

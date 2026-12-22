@@ -201,7 +201,7 @@ final class SlotConfigurationSheetContentView: HostView {
     private var errorMessage: String?
 
     private let scroll = NSScrollView()
-    private let document = PluginSheetStack(spacing: 18, padding: HostStyle.Settings.Space.s5, topInset: HostStyle.Settings.Space.s1, fillsWidth: true)
+    private let document = PluginSheetStack(spacing: HostStyle.Settings.configurationStackGap, padding: HostStyle.Settings.Space.s5, topInset: HostStyle.Settings.Space.s1, fillsWidth: true)
     private let footerRow: PluginSheetRow
     private let pluginSettingsButton: PluginSheetButton?
     private let cancelButton: PluginSheetButton

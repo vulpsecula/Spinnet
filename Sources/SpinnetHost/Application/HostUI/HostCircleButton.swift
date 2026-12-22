@@ -29,6 +29,7 @@ final class HostCircleButton: NSButton {
         actionHandler = action
         glyph = HostIconView(icon, size: 15, color: .secondaryLabelColor)
         super.init(frame: .zero)
+        cell = CircleCell(textCell: "")
         title = ""
         isBordered = false
         focusRingType = .none
@@ -95,11 +96,21 @@ final class HostCircleButton: NSButton {
         guard isEnabled else { return }
         isHovered = true
         refreshColors()
+        updateScale(animated: true)
     }
 
     override func mouseExited(with event: NSEvent) {
         isHovered = false
         refreshColors()
+        updateScale(animated: true)
+    }
+
+    /// A round icon button grows to 1.04 under the pointer and shrinks to
+    /// 0.96 while pressed (the Glass layers board).
+    func updateScale(animated: Bool) {
+        guard let layer else { return }
+        HostPointerMotion.apply(to: layer, hovered: isHovered, pressed: isEnabled && isHighlighted, round: true,
+                                animated: animated && window != nil)
     }
 
     override func viewDidChangeEffectiveAppearance() {
@@ -144,5 +155,12 @@ final class HostCircleButton: NSButton {
 
     @objc private func performHostAction() {
         if isEnabled { actionHandler() }
+    }
+}
+
+private final class CircleCell: NSButtonCell {
+    // As the capsule's cell: mouse tracking sets isHighlighted.
+    override var isHighlighted: Bool {
+        didSet { if oldValue != isHighlighted { (controlView as? HostCircleButton)?.updateScale(animated: true) } }
     }
 }

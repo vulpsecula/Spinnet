@@ -34,15 +34,36 @@ final class PluginPageImageAndActivityTests: XCTestCase {
             native.update(image, state: .loading, retry: {})
             native.frame.size = size
             native.layoutSubtreeIfNeeded()
-            let spinner = self.descendants(native).compactMap { $0 as? NSProgressIndicator }.first
-            XCTAssertNotNil(spinner)
-            if let spinner {
-                XCTAssertGreaterThan(spinner.frame.width, 0)
-                XCTAssertEqual(spinner.frame.midX, size.width / 2)
-                XCTAssertEqual(spinner.frame.midY, size.height / 2)
-            }
+            // The Icons in Views board: the turning glyph over "Loading",
+            // the two centred in the kept frame.
+            let spinner = native.spinner, label = native.loadingLabel
+            XCTAssertFalse(spinner.isHidden)
+            XCTAssertFalse(label.isHidden)
+            XCTAssertEqual(spinner.frame.width, 20)
+            XCTAssertEqual(spinner.frame.midX, size.width / 2, accuracy: 0.5)
+            XCTAssertEqual(label.frame.minY - spinner.frame.maxY, 4, accuracy: 0.5)
+            XCTAssertEqual((spinner.frame.minY + label.frame.maxY) / 2, size.height / 2, accuracy: 0.5)
             return native
         }
+    }
+
+    func testFailedImageShowsItsReasonOnARedTint() throws {
+        let harness = try PageHarness()
+        try harness.open(JSONDecoder().decode(JSONValue.self, from: Data("""
+        {"id":"image","title":"Image","content":[{"kind":"image","id":"artwork","label":"Artwork",
+          "width":96,"height":96,"source":{"url":"https://example.com/large.png"}}]}
+        """.utf8)))
+        let model = try XCTUnwrap(harness.windows.pageModel(for: PageHarness.pluginID))
+        guard case .image(let image)? = model.page.component("artwork") else { return XCTFail("Missing image") }
+        let native = PageImageComponentView()
+        native.update(image, state: .failed("Too large"), retry: {})
+        native.frame.size = NSSize(width: CGFloat(image.width), height: CGFloat(image.height))
+        native.layoutSubtreeIfNeeded()
+        XCTAssertFalse(native.reason.isHidden)
+        XCTAssertEqual(native.reason.text, "Too large")
+        XCTAssertLessThan(native.reason.frame.maxY, native.retry.frame.minY)
+        let fill = try XCTUnwrap(native.layer?.backgroundColor.flatMap { NSColor(cgColor: $0)?.usingColorSpace(.sRGB) })
+        XCTAssertGreaterThan(fill.redComponent, fill.blueComponent, "The Icons in Views board tints a failed frame red")
     }
 
     func testRetryButtonRequestsTheImageAgain() throws {
@@ -79,6 +100,7 @@ final class PluginPageImageAndActivityTests: XCTestCase {
         try compareActivities(model.activityList, declaration: declaration, name: "two")
         let list = PluginPageActivityListComponentView(model: model.activityList)
         list.update(declaration)
+        XCTAssertEqual(list.size(forWidth: 320).height, 44 + 1 + 44, "The Progress board: 44-point rows with a hairline between")
         let buttons = descendants(list).compactMap { $0 as? NSButton }
         XCTAssertEqual(buttons.map(\.isEnabled), [true, false])
         buttons.first?.performClick(nil)

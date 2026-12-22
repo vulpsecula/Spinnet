@@ -23,7 +23,7 @@ final class ServiceNameFieldView: PluginSheetStack {
         let hint = PluginSheetParagraph(
             localized("Use the exact title shown in the target app's Services menu. Select text in that app first; submenu entries use slash separators."),
             typography: .caption)
-        super.init([field, hint], spacing: 5, fillsWidth: true)
+        super.init([field, hint], spacing: HostStyle.Settings.subtitleGap, fillsWidth: true)
     }
 
     required init?(coder: NSCoder) { fatalError("Not supported") }

@@ -7,17 +7,31 @@ enum PluginCommandOutputView {
 
     static func makeOutputView() -> NSScrollView {
         let scroll = NSScrollView()
+        scroll.contentView = OutputClipView()
         scroll.hasVerticalScroller = true; scroll.hasHorizontalScroller = true
         // Keep overflow discoverable even with a mouse and no scroll gesture.
         scroll.scrollerStyle = .legacy
-        scroll.autohidesScrollers = true; scroll.borderType = .lineBorder
+        scroll.autohidesScrollers = true; scroll.borderType = .noBorder
+        // A code block is a surface (DESIGN.md, Host panels): radius 14,
+        // its text 8 in, on a quiet fill.
+        // The clip view draws the fill: AppKit owns a scroll view's layer
+        // and drops a background colour set on it. The clip view is not
+        // opaque, so the translucent fill blends with the panel.
+        scroll.backgroundColor = PluginUIStyle.codeFill
+        scroll.drawsBackground = true
+        scroll.wantsLayer = true
+        scroll.layer?.cornerRadius = PluginUIStyle.surfaceRadius
+        scroll.layer?.cornerCurve = .continuous
+        scroll.layer?.masksToBounds = true
         let view = NSTextView(frame: scroll.contentView.bounds)
         view.isEditable = false; view.isSelectable = true; view.isRichText = false
         view.isAutomaticLinkDetectionEnabled = false
         view.font = outputFont
         view.usesFontPanel = false
-        view.textColor = .textColor; view.backgroundColor = .textBackgroundColor
-        view.textContainerInset = NSSize(width: 8, height: 8)
+        view.textColor = .textColor; view.drawsBackground = false
+        view.textContainerInset = NSSize(width: PluginUIStyle.surfacePadding, height: PluginUIStyle.surfacePadding)
+        // The text sits exactly 8 inside the fill, on the panel's text lane.
+        view.textContainer?.lineFragmentPadding = 0
         view.isVerticallyResizable = true; view.isHorizontallyResizable = true
         view.maxSize = NSSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude)
         view.textContainer?.containerSize = view.maxSize
@@ -49,4 +63,10 @@ enum PluginCommandOutputView {
         scroll.contentView.scroll(to: target)
         scroll.reflectScrolledClipView(scroll.contentView)
     }
+}
+
+/// A command output's clip view: it draws the code fill without claiming to
+/// be opaque, which would composite the translucent fill onto black.
+final class OutputClipView: NSClipView {
+    override var isOpaque: Bool { false }
 }

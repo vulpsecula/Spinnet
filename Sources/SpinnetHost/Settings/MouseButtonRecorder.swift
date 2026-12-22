@@ -16,16 +16,21 @@ final class MouseButtonCaptureView: NSView {
     var buttonNumber = MenuTriggerConfiguration.defaultMouseButton {
         didSet {
             setAccessibilityLabel(localized("Mouse trigger: \(MouseTriggerButton.displayName(for: buttonNumber))"))
-            invalidateIntrinsicContentSize()
-            needsDisplay = true
+            applyCompactState()
         }
     }
     var onChange: ((Int) -> Void)?
     var onRecordingChanged: ((Bool, MouseButtonCaptureSession) -> Void)?
     private(set) var isRecording = false
     var isCompact = false {
-        didSet { invalidateIntrinsicContentSize(); needsDisplay = true }
+        didSet { applyCompactState() }
     }
+    /// The compact recorder is a white raised button (the Triggers board:
+    /// the Settings button glass, a 0.5 hairline and a 1-point shadow, 28
+    /// high, radius 10, 12 side padding), drawn in layers below its title.
+    private let compactChrome = NSView()
+    private let compactLayer = SettingsCapsuleLayer()
+    let compactLabel = HostLabel(style: HostStyle.Settings.Font.bodyStrong)
 
     func configure(buttonNumber: Int, compact: Bool, onChange: @escaping (Int) -> Void,
                    onRecordingChanged: @escaping (Bool, MouseButtonCaptureSession) -> Void) {
@@ -43,19 +48,28 @@ final class MouseButtonCaptureView: NSView {
     override var acceptsFirstResponder: Bool { true }
     override var intrinsicContentSize: NSSize {
         guard isCompact else { return NSSize(width: 250, height: 68) }
-        return NSSize(width: ceil(compactTitle.size().width) + 24, height: 26)
+        // DESIGN.md: a control is 20, 28, 36 or 44 high.
+        return NSSize(width: ceil(compactLabel.size(forWidth: .infinity).width) + 2 * HostStyle.Settings.Space.s3,
+                      height: HostStyle.Settings.Control.sm)
     }
 
-    private var compactTitle: NSAttributedString {
-        let text = isRecording ? localized("Press a mouse button…") : MouseTriggerButton.displayName(for: buttonNumber)
-        return NSAttributedString(string: text, attributes: [
-            .font: NSFont.systemFont(ofSize: 12, weight: .semibold),
-            .foregroundColor: isRecording ? NSColor.controlAccentColor : NSColor.labelColor
-        ])
+    private var compactText: String {
+        isRecording ? localized("Press a mouse button…") : MouseTriggerButton.displayName(for: buttonNumber)
     }
 
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
+        wantsLayer = true
+        layer?.masksToBounds = false
+        compactChrome.wantsLayer = true
+        compactChrome.layer?.masksToBounds = false
+        compactLayer.shapeRadius = HostStyle.Settings.Radius.sm
+        compactChrome.layer?.addSublayer(compactLayer)
+        compactLabel.lineLimit = 1
+        compactLabel.accessibilityKind = .hidden
+        addSubview(compactChrome)
+        addSubview(compactLabel)
+        applyCompactState()
         setAccessibilityElement(true)
         setAccessibilityRole(.button)
         setAccessibilityHelp(localized("Click, then press a middle or additional mouse button to use as the Menu trigger."))
@@ -110,28 +124,61 @@ final class MouseButtonCaptureView: NSView {
             self?.capture(buttonNumber)
         }
         onRecordingChanged?(recording, session)
+        applyCompactState()
+    }
+
+    private func applyCompactState() {
+        compactChrome.isHidden = !isCompact
+        compactLabel.isHidden = !isCompact
+        compactLabel.text = compactText
+        compactLabel.textColor = isRecording ? .controlAccentColor : HostStyle.Chrome.label
+        updateCompactChrome()
         invalidateIntrinsicContentSize()
+        needsLayout = true
         needsDisplay = true
+    }
+
+    private func updateCompactChrome() {
+        effectiveAppearance.performAsCurrentDrawingAppearance {
+            withoutLayerActions {
+                if isRecording {
+                    compactLayer.setFill(NSColor.controlAccentColor.withAlphaComponent(0.12))
+                    compactLayer.setBorder(.controlAccentColor, width: 1.5)
+                    compactLayer.setShadow(.clear, radius: 0, down: 0, opacity: 0)
+                } else {
+                    let colors = HostStyle.Settings.buttonGlass
+                    compactLayer.setFill(colors.0, colors.1)
+                    compactLayer.setBorder(HostStyle.Settings.cardLine, width: HostStyle.Settings.hairline)
+                    compactLayer.setShadow(HostStyle.faded(HostStyle.Chrome.shadow, 0.08), radius: 2, down: 1)
+                }
+            }
+        }
+    }
+
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        updateCompactChrome()
+    }
+
+    override func layout() {
+        super.layout()
+        compactChrome.frame = bounds
+        withoutLayerActions { compactLayer.resize(to: compactChrome.bounds) }
+        let size = compactLabel.size(forWidth: max(0, bounds.width - 2 * HostStyle.Settings.Space.s3))
+        compactLabel.frame = NSRect(x: pixelRounded((bounds.width - size.width) / 2),
+                                    y: pixelRounded((bounds.height - size.height) / 2),
+                                    width: size.width, height: size.height)
+    }
+
+    /// The title and chrome are parts of the one button.
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        guard !isHidden, frame.contains(point) else { return nil }
+        return self
     }
 
     override func draw(_ dirtyRect: NSRect) {
         super.draw(dirtyRect)
-        if isCompact {
-            let capsule = NSBezierPath(roundedRect: bounds.insetBy(dx: 0.5, dy: 0.5),
-                                       xRadius: (bounds.height - 1) / 2, yRadius: (bounds.height - 1) / 2)
-            (isRecording ? NSColor.controlAccentColor.withAlphaComponent(0.12)
-                : HostStyle.dynamicNSColor(light: 0x162450, dark: 0xFFFFFF, lightAlpha: 0.08, darkAlpha: 0.1)).setFill()
-            capsule.fill()
-            if isRecording {
-                NSColor.controlAccentColor.setStroke()
-                capsule.lineWidth = 1.5
-                capsule.stroke()
-            }
-            let title = compactTitle
-            let size = title.size()
-            title.draw(at: NSPoint(x: (bounds.width - size.width) / 2, y: (bounds.height - size.height) / 2))
-            return
-        }
+        guard !isCompact else { return }
         let card = NSBezierPath(roundedRect: bounds.insetBy(dx: 0.5, dy: 0.5), xRadius: 10, yRadius: 10)
         NSColor.controlBackgroundColor.setFill()
         card.fill()

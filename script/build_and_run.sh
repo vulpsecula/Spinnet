@@ -149,6 +149,13 @@ if [[ "$MODE" != "--package" ]]; then
     pkill -f "$APP_BINARY" >/dev/null 2>&1 || true
 fi
 
+# SwiftPM records the deployment target as the SDK an executable was linked
+# with, so AppKit gives the Host the behaviour of an app linked on macOS 13:
+# every view clips to its bounds and controls keep their old look, unlike
+# the tests and the Design boards. Record the SDK the build actually uses.
+SDK_VERSION="$(xcrun --sdk macosx --show-sdk-version)"
+SWIFT_BUILD_ARGUMENTS+=(-Xlinker -platform_version -Xlinker macos -Xlinker "$MIN_SYSTEM_VERSION" -Xlinker "$SDK_VERSION")
+
 cd "$ROOT_DIR"
 swift build ${SWIFT_BUILD_ARGUMENTS[@]+"${SWIFT_BUILD_ARGUMENTS[@]}"} --product "$APP_NAME"
 for specification in "${HELPER_SPECS[@]}"; do
@@ -156,6 +163,11 @@ for specification in "${HELPER_SPECS[@]}"; do
 done
 BUILD_DIR="$(swift build ${SWIFT_BUILD_ARGUMENTS[@]+"${SWIFT_BUILD_ARGUMENTS[@]}"} --show-bin-path)"
 BUILD_BINARY="$BUILD_DIR/$APP_NAME"
+if ! xcrun vtool -show-build "$BUILD_BINARY" | grep -Eq "^ +sdk $SDK_VERSION\$"; then
+    echo "error: $APP_NAME was not linked against the macOS $SDK_VERSION SDK; AppKit would run it with macOS 13 behaviour" >&2
+    xcrun vtool -show-build "$BUILD_BINARY" >&2
+    exit 1
+fi
 
 rm -rf "$APP_BUNDLE"
 mkdir -p "$APP_MACOS" "$APP_RESOURCES"

@@ -9,7 +9,7 @@ final class PluginPermissionsLinkView: PluginSheetStack {
             pluginSheetLabel(localized("Manage access separately. Permission changes take effect immediately; Save and Cancel apply only to Plugin Settings."),
                              .caption, color: .secondaryLabelColor),
             button
-        ], spacing: 8, padding: 14, fill: Self.disclosureFill, radius: 12, fillsWidth: true)
+        ], spacing: 8, padding: Self.disclosurePadding, fill: Self.disclosureFill, radius: 12, fillsWidth: true)
     }
 
     required init?(coder: NSCoder) { fatalError("Not supported") }

@@ -39,19 +39,24 @@ class PluginAccessDetailRow: PrivacyLayoutView {
 
     override func updateLayerColors() { dot.layer?.backgroundColor = dotColor.cgColor }
 
+    /// The Privacy board, option C: the name 32 in, its status 2 under it.
+    static let textX = HostStyle.Settings.Space.s8
+    static let statusGap = HostStyle.Settings.subtitleGap
+
     override func arrange(width: CGFloat, placing: Bool) -> CGFloat {
         let actionSize = action?.intrinsicContentSize ?? .zero
         let inset = HostStyle.Settings.Space.s4
-        let textX = inset + HostStyle.Settings.badgeSize + HostStyle.Settings.Space.s3
+        let textX = Self.textX
         let textWidth = max(1, width - textX - inset - actionSize.width - (action == nil ? 0 : HostStyle.Settings.Space.s3))
         let nameHeight = name.size(forWidth: textWidth).height
         let statusHeight = status.size(forWidth: textWidth).height
         let pad = HostStyle.Settings.Space.s2
-        let height = max(HostStyle.Settings.Control.lg, nameHeight + statusHeight + 2 * pad)
-        let y = (height - nameHeight - statusHeight) / 2
-        place(dot, x: textX - 17, y: (height - 5) / 2, width: 5, height: 5, placing: placing)
+        let height = max(HostStyle.Settings.Control.lg, nameHeight + Self.statusGap + statusHeight + 2 * pad)
+        let y = (height - nameHeight - Self.statusGap - statusHeight) / 2
+        // The dot keeps the row's 12 gap to the name.
+        place(dot, x: textX - HostStyle.Settings.Space.s3 - 5, y: (height - 5) / 2, width: 5, height: 5, placing: placing)
         place(name, x: textX, y: y, width: textWidth, height: nameHeight, placing: placing)
-        place(status, x: textX, y: y + nameHeight, width: textWidth, height: statusHeight, placing: placing)
+        place(status, x: textX, y: y + nameHeight + Self.statusGap, width: textWidth, height: statusHeight, placing: placing)
         if let action {
             place(action, x: width - inset - actionSize.width, y: (height - actionSize.height) / 2,
                   width: actionSize.width, height: actionSize.height, placing: placing)

@@ -19,6 +19,9 @@ struct PluginViewEnvironment {
     let schedule: (TimeInterval, @escaping () -> Void) -> Void
     /// Tells the user of a failure that comes after the view has closed.
     let report: (String) -> Void
+    /// Shows a toast as the Host's own, at the bottom centre of a screen,
+    /// for a view another window covers.
+    let hostToast: (String) -> Void
     /// The insertion destination shown in Plugin Views; nil without a tracker.
     var insertionTargets: InsertionTargetTracker? = nil
     /// Loads the pictures of pages' `image` components (#81); without one
@@ -409,6 +412,10 @@ protocol PluginViewWindow: AnyObject {
     var floats: Bool { get set }
     /// Where the window is and whether the user chose its size.
     var geometry: PluginPanelGeometry { get }
+    /// On screen with no other window over it, so a toast at its foot is
+    /// seen. Another App's window covers an unpinned view at the normal
+    /// level while it stays open.
+    var isFrontmost: Bool { get }
     /// The user moved or resized the window, or a screen change moved it.
     var onGeometryChange: ((PluginPanelGeometry) -> Void)? { get set }
     /// Shows the window near the pointer, or where `pinned` puts it, in
@@ -418,6 +425,13 @@ protocol PluginViewWindow: AnyObject {
     /// is, without activating Spinnet.
     func focus()
     func close()
+    /// The open window, where the Plugin's Host Confirmations appear over
+    /// the view; nil while it is not on screen.
+    var confirmationHost: HostConfirmingPanel? { get }
+}
+
+extension PluginViewWindow {
+    var confirmationHost: HostConfirmingPanel? { nil }
 }
 
 /// The Host's Plugin View renderer, which also keeps the window rules
@@ -450,6 +464,11 @@ final class PluginViewWindows: PluginViewRenderer {
     private let report: (String) -> Void
     private let pins: PluginViewPins
     private var entries: [PluginID: Entry] = [:]
+
+    /// The Plugin's open view, which shows the Plugin's Host Confirmations.
+    func confirmationHost(for pluginID: PluginID) -> HostConfirmingPanel? {
+        entries[pluginID]?.window.confirmationHost
+    }
 
     /// `report` tells the user why a view closed when the Plugin broke the
     /// interface.
@@ -657,6 +676,9 @@ final class PluginViewWindows: PluginViewRenderer {
 
     func showToast(_ toast: String, in session: PluginViewSession) {
         guard let entry = entries[session.pluginID], entry.session === session else { return }
+        // A toast at the foot of a covered view goes unseen: it shows as
+        // the Host's own toast instead, over every window.
+        guard entry.window.isFrontmost else { return environment.hostToast(toast) }
         entry.model?.showToast(toast)
         entry.page?.showToast(toast)
     }

@@ -15,8 +15,8 @@ final class SettingsColumnPopUpButton: PluginLibraryButton {
         valueLabel.accessibilityKind = .hidden
         let caret = PluginLibraryGlyphView(.caretUpDown, size: 12, color: HostStyle.Chrome.secondary)
         let leading: [NSView] = icon.map { [PluginLibraryGlyphView($0, size: 15, color: HostStyle.Chrome.label)] } ?? []
-        let capsule = PluginLibraryCapsule(leading + [valueLabel, caret], spacing: HostStyle.Settings.Space.s2,
-                                           padding: HostStyle.Settings.Space.s3, height: HostStyle.Settings.Control.sm,
+        let capsule = PluginLibraryCapsule(leading + [valueLabel, caret], spacing: HostStyle.Settings.popUpGap,
+                                           padding: HostStyle.Settings.popUpPadding, height: HostStyle.Settings.Control.sm,
                                            width: width, cornerRadius: HostStyle.Settings.Radius.sm)
         capsule.parts.fillsChild = leading.count
         capsule.stretchesContent = true

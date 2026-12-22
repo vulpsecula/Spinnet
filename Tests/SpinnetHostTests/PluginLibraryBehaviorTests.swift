@@ -5,6 +5,11 @@ import XCTest
 
 @MainActor
 final class PluginLibraryBehaviorTests: XCTestCase {
+    /// The options button opens a menu of actions, so it shows dotsThree.
+    func testTheOptionsButtonShowsDotsThree() {
+        XCTAssertEqual(PluginLibrarySearchRowView().options.icon, .dotsThree)
+    }
+
     func testSearchAndTabFollowPanelAndModel() throws {
         let editor = try makeEditor()
         var tab = PluginLibraryPresentation.Tab.library
@@ -336,7 +341,8 @@ final class PluginLibraryBehaviorTests: XCTestCase {
         input.stringValue = "example/plugins"
         input.delegate?.controlTextDidChange?(Notification(name: NSControl.textDidChangeNotification, object: input))
         XCTAssertTrue(add.isEnabled)
-        XCTAssertEqual(add.keyEquivalent, "\r")
+        // AppKit moves a sheet's Return key from the button to the window.
+        XCTAssertTrue(sheet.defaultButtonCell === add.cell)
         add.performClick(nil)
         XCTAssertNil(window.attachedSheet)
         XCTAssertEqual(repositories.selectedSource.github, "example/plugins")

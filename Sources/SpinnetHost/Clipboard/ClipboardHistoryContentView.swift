@@ -87,21 +87,21 @@ final class ClipboardHistoryContentView: HostView {
         headerDivider.frame = NSRect(x: 0, y: header.frame.maxY, width: width, height: 0)
         var y = headerDivider.frame.maxY
         if !managementError.isHidden {
-            let width = max(0, min(managementError.intrinsicContentSize.width, width - 33))
+            let width = max(0, min(managementError.intrinsicContentSize.width, width - 32))
             let height = managementError.height(at: width)
-            Controls.place(managementError, x: 17, centerY: y + 8 + height / 2,
+            Controls.place(managementError, x: 16, centerY: y + 8 + height / 2,
                            size: NSSize(width: width, height: height))
             y += height + 16
         }
         if !banner.isHidden {
             let buttonSize = privacy.intrinsicContentSize
             let buttonX = width - 16 - buttonSize.width
-            let width = max(0, min(banner.intrinsicContentSize.width, buttonX - 25))
+            let width = max(0, min(banner.intrinsicContentSize.width, buttonX - 24))
             let labelHeight = banner.height(at: width)
             let height = max(buttonSize.height, labelHeight) + 16
             let center = y + height / 2
             Controls.place(privacy, x: buttonX, centerY: center, size: buttonSize)
-            Controls.place(banner, x: 17, centerY: center, size: NSSize(width: width, height: labelHeight))
+            Controls.place(banner, x: 16, centerY: center, size: NSSize(width: width, height: labelHeight))
             bannerDivider.frame = NSRect(x: 0, y: y + height, width: bounds.width, height: 1)
             y += height + 1
         }

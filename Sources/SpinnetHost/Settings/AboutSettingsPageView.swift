@@ -170,7 +170,7 @@ private final class AboutSourceButton: NSButton, HostEnvironmentReading {
     private let chrome = SettingsCapsuleLayer()
     private let onPress: () -> Void
     private let padding = HostStyle.Settings.Space.s3
-    private let gap: CGFloat = 6
+    private let gap = HostStyle.Settings.glyphGap
     private let height = HostStyle.Settings.Control.sm
 
     init(action: @escaping () -> Void) {

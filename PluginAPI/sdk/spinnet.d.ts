@@ -372,7 +372,7 @@ export interface Icon {
   style?: TintStyle;
 }
 
-/** A picture the Host loads into a frame of width × height points (16 to 412); at most 8 per page. */
+/** A picture the Host loads into a frame of width × height points (16 to 424); at most 8 per page. */
 export interface Image {
   kind: "image";
   id: ID;
