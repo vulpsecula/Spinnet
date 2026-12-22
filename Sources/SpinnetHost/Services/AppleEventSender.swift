@@ -12,12 +12,26 @@ struct AppleEventSender {
         }
 
         var errorInfo: NSDictionary?
-        guard script.executeAndReturnError(&errorInfo) as NSAppleEventDescriptor? == nil else { return }
+        if let reply = script.executeAndReturnError(&errorInfo) as NSAppleEventDescriptor? {
+            if let refusal = Self.refusal(in: reply.stringValue, for: request) { throw refusal }
+            return
+        }
         throw Self.error(
             number: (errorInfo?["NSAppleScriptErrorNumber"] as? NSNumber)?.intValue, // Not localized: an AppleScript error key
             message: errorInfo?["NSAppleScriptErrorMessage"] as? String, // Not localized: an AppleScript error key
             for: request
         )
+    }
+
+    /// The failure an application reports inside a successful reply, as Bob
+    /// does with `{"error": {"code", "message"}}`. The Host wrote the request,
+    /// so a parameter the application does not know is an operation its
+    /// version lacks.
+    static func refusal(in reply: String?, for request: AppleEventRequest) -> PluginHostServiceError? {
+        guard let reply, let fields = try? JSONSerialization.jsonObject(with: Data(reply.utf8)) as? [String: Any],
+              let failure = fields["error"] as? [String: Any] else { return nil }
+        let isUnknown = failure["code"] as? String == "invalidParameter" // Not localized: Bob's error code
+        return error(number: isUnknown ? -1708 : nil, message: failure["message"] as? String, for: request)
     }
 
     /// The failure for an AppleScript error, with guidance naming the

@@ -44,12 +44,20 @@ public struct ReviewedAppInterface: Equatable {
         public let family: String
         public let path: String
         public let parameters: [TextParameter]
+        /// The application's own name for it, where `name` cannot be that:
+        /// one application may use a name on two paths.
+        public let action: String
+        /// Arguments the Host always sends and a Plugin never sees.
+        public let fixedArguments: [String: JSONValue]
 
-        public init(name: String, family: String, path: String, parameters: [TextParameter] = []) {
+        public init(name: String, family: String, path: String, parameters: [TextParameter] = [],
+                    action: String? = nil, fixedArguments: [String: JSONValue] = [:]) {
             self.name = name
             self.family = family
             self.path = path
             self.parameters = parameters
+            self.action = action ?? name
+            self.fixedArguments = fixedArguments
         }
     }
 
@@ -71,19 +79,28 @@ public struct ReviewedAppInterface: Equatable {
         reviewed.first { $0.bundleID == bundleID }
     }
 
-    /// Bob's documented AppleScript `request` handler and its translation
-    /// operations. Bob reads the clipboard, the screen or its own input
-    /// window where an operation asks it to, and shows the result itself;
-    /// only `translateText` carries text, up to the External App budget.
+    /// Bob's documented AppleScript `request` handler with its translation and
+    /// text recognition operations. Bob reads the clipboard, the screen, files
+    /// the user picks or its own input window where an operation asks it to,
+    /// and shows, copies or replaces the text itself; only `translateText`
+    /// carries text, up to the External App budget. The operations that take
+    /// image data are left out: no Plugin has an image to give.
     static let bob = ReviewedAppInterface(
 
         bundleID: "com.hezongyidev.Bob",
         name: "Bob",
         handler: "request",
         format: .jsonPathAndBody,
-        operations: ["selectionTranslate", "snipTranslate", "inputTranslate", "pasteboardTranslate"].map {
+        operations: ["selectionTranslate", "snipTranslate", "inputTranslate", "pasteboardTranslate",
+                     "silentSelectionTranslate", "silentInputBoxTranslate"].map {
             Operation(name: $0, family: "translate", path: "translate")
+        } + ["snipOCR", "fileOCR", "pasteboardOCR"].map {
+            Operation(name: $0, family: "ocr", path: "ocr")
         } + [
+            Operation(name: "silentSnipOCR", family: "ocr", path: "ocr", action: "snipOCR",
+                      fixedArguments: ["isSilent": .bool(true)]),
+            Operation(name: "showOCRWindow", family: "ocr", path: "ocr", action: "showWindow"),
+            Operation(name: "showTranslateWindow", family: "translate", path: "translate", action: "showWindow"),
             Operation(name: "translateText", family: "translate", path: "translate", parameters: [
                 TextParameter(key: "text", maximumUTF8Bytes: ExternalAppBudgets.maximumRequestTextBytes)
             ])
@@ -108,7 +125,8 @@ public struct ReviewedAppInterface: Equatable {
             return try TerminalHomebrew.request(arguments: arguments, executable: homebrewExecutable)
         }
         if format == .spotify, SpotifyControls.operationNames.contains(name) {
-            return AppleEventRequest(bundleID: bundleID, applicationName: self.name, handler: name, argument: "",
+            return AppleEventRequest(bundleID: bundleID, applicationName: self.name, handler: name,
+                argument: try SpotifyControls.textArgument(operation: name, arguments: arguments),
                 integerArgument: try SpotifyControls.integerArgument(operation: name, arguments: arguments))
         }
         guard let operation = operations.first(where: { $0.name == name }) else {
@@ -136,8 +154,8 @@ public struct ReviewedAppInterface: Equatable {
         case .spotify:
             return AppleEventRequest(bundleID: bundleID, applicationName: self.name, handler: name, argument: "")
         case .jsonPathAndBody:
-            var body = arguments
-            body["action"] = .string(name)
+            var body = arguments.merging(operation.fixedArguments) { _, fixed in fixed }
+            body["action"] = .string(operation.action)
             argument = .object(["path": .string(operation.path), "body": .object(body)])
         }
         let data: Data

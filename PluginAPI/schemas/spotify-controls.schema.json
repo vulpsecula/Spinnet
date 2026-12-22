@@ -125,6 +125,107 @@
               }
             }
           }
+        },
+        {
+          "type": "object",
+          "required": [
+            "bundle_id",
+            "operation"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "bundle_id": {
+              "const": "com.spotify.client"
+            },
+            "operation": {
+              "const": "toggle_shuffle"
+            },
+            "arguments": {
+              "type": "object",
+              "maxProperties": 0
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "bundle_id",
+            "operation"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "bundle_id": {
+              "const": "com.spotify.client"
+            },
+            "operation": {
+              "const": "toggle_repeat"
+            },
+            "arguments": {
+              "type": "object",
+              "maxProperties": 0
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "bundle_id",
+            "operation",
+            "arguments"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "bundle_id": {
+              "const": "com.spotify.client"
+            },
+            "operation": {
+              "const": "adjust_position"
+            },
+            "arguments": {
+              "type": "object",
+              "required": [
+                "delta"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "delta": {
+                  "type": "integer",
+                  "minimum": -3600,
+                  "maximum": 3600
+                }
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "bundle_id",
+            "operation",
+            "arguments"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "bundle_id": {
+              "const": "com.spotify.client"
+            },
+            "operation": {
+              "const": "play_track"
+            },
+            "arguments": {
+              "type": "object",
+              "required": [
+                "uri"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "uri": {
+                  "type": "string",
+                  "pattern": "^spotify:(track|album|playlist|artist|episode|show):[A-Za-z0-9]{22}$"
+                }
+              }
+            }
+          }
         }
       ]
     },
@@ -161,6 +262,44 @@
     },
     "play_pause_result": {
       "type": "null"
+    },
+    "shuffle": {
+      "type": "object",
+      "required": [
+        "shuffling"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "shuffling": {
+          "type": "boolean"
+        }
+      }
+    },
+    "repeat": {
+      "type": "object",
+      "required": [
+        "repeating"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "repeating": {
+          "type": "boolean"
+        }
+      }
+    },
+    "position": {
+      "type": "object",
+      "required": [
+        "position"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "position": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 604800
+        }
+      }
     }
   }
 }

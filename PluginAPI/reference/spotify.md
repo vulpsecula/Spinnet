@@ -4,7 +4,7 @@
 `playback` belongs to `playback_read`; `play`, `pause`, `previous` and `next`
 belong to `playback_control`. Each takes no arguments. The user's
 `control_external_app` scope names the target and each required family.
-There is no OAuth, cloud search, playlist, remote-device or arbitrary scripting API.
+There is no OAuth, cloud search, playlist editing, remote-device or arbitrary scripting API.
 
 `playback` returns `{state, position, track}`. State is playing, paused or
 stopped; position is seconds. Track is null when none is available, otherwise
@@ -15,7 +15,8 @@ duration are bounded to 604800 seconds. Artwork is an HTTPS `i.scdn.co` address
 of at most 2048 bytes; displaying it requires a separate declared and granted
 `contact_https` capability. A URL carries no access of its own. Transport
 returns null; play resumes, pause pauses, previous/next use Spotify's own
-transport semantics. It never starts a chosen cloud track or remote device.
+transport semantics. Only `play_track`, below, starts something chosen; nothing
+selects a remote device.
 
 A visible page may declare the read only:
 
@@ -56,7 +57,16 @@ The result is the observed volume. `next_checked` makes at most one Next send
 and one delayed observation, returning `changed`, `unconfirmed`,
 `no_current_track` or `stopped`. It never infers an empty queue or retries a send.
 All native calls share the reviewed deadline; a timeout after an effect does
-not establish that nothing happened. No cloud account, queue mutation or
+not establish that nothing happened.
+
+`toggle_shuffle` and `toggle_repeat` reverse Spotify's switch and return what it
+then reports, `{shuffling}` or `{repeating}`; Spotify may refuse a change, so
+compare it with what you expect. `adjust_position` moves within the current
+track by an integer `delta` of −3600–3600 seconds, not before its start, and
+returns the observed `{position}` in seconds. `play_track` takes the `uri` of a
+track, album, playlist, artist, episode or show, such as
+`spotify:track:<22 characters>`, asks Spotify to play it and returns null; web
+links are refused. All four belong to `playback_control`. No cloud account, queue mutation or
 arbitrary Apple Events interface is exposed.
 
 current Spotify calls are prompt-free and target an already-running App.

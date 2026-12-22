@@ -66,3 +66,27 @@ extension SpotifyNativeTests {
         print("SPOTIFY_NATIVE_READ_ONLY_NEXT_SUPPRESSED: \(result)")
     }
 }
+
+extension SpotifyNativeTests {
+    /// Changes the running Spotify and changes it back; never starts playback.
+    func testOptInInstalledSpotifyTogglesAndPositionRoundTrip() throws {
+        guard ProcessInfo.processInfo.environment["SPOTIFY_NATIVE_CONTROLS"] == "1" else {
+            throw XCTSkip("Set SPOTIFY_NATIVE_CONTROLS=1 with Spotify open to switch shuffle and repeat and back")
+        }
+        let interface = try XCTUnwrap(ReviewedAppInterface.interface(for: SpotifyPlayback.bundleID))
+        func perform(_ operation: String, _ arguments: [String: JSONValue] = [:]) throws -> JSONValue {
+            try SpotifyAppleEvents().perform(interface.request(operation: operation, arguments: arguments), allowsPrompt: false)
+        }
+        for (operation, pointer) in [("toggle_shuffle", "/shuffling"), ("toggle_repeat", "/repeating")] {
+            let first = try perform(operation), second = try perform(operation)
+            print("SPOTIFY_NATIVE_TOGGLE: \(operation) \(first) \(second)")
+            guard case .bool(let on)? = first.value(atPointer: pointer) else { return XCTFail("\(operation) returned \(first)") }
+            XCTAssertEqual(second.value(atPointer: pointer), .bool(!on), operation)
+        }
+        let forward = try perform("adjust_position", ["delta": .number(15)])
+        let back = try perform("adjust_position", ["delta": .number(-15)])
+        guard case .number(let later)? = forward.value(atPointer: "/position"),
+              case .number(let earlier)? = back.value(atPointer: "/position") else { return XCTFail("No position") }
+        XCTAssertEqual(later - earlier, 15, accuracy: 2)
+    }
+}

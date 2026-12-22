@@ -6,7 +6,7 @@ import SpinnetCore
 /// prompting and never launch the application. The timeout bounds Apple Events.
 struct SpotifyAppleEvents {
     func perform(_ request: AppleEventRequest, allowsPrompt: Bool) throws -> JSONValue {
-        guard request.bundleID == SpotifyPlayback.bundleID, request.argument.isEmpty,
+        guard request.bundleID == SpotifyPlayback.bundleID, request.argument.isEmpty || request.handler == "play_track",
               (["playback", "play", "pause", "previous", "next"].contains(request.handler) || SpotifyControls.operationNames.contains(request.handler)) else {
             throw PluginHostServiceError.externalAppOperationUnsupported(localized("Unsupported Spotify operation"))
         }

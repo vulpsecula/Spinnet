@@ -29,6 +29,23 @@ final class AppleEventSenderTests: XCTestCase {
         )
     }
 
+    /// Bob answers a request it cannot run with a successful event whose reply
+    /// holds the error, so an older Bob must not look like it obeyed.
+    func testAnErrorInsideTheReplyFailsTheAction() {
+        let request = AppleEventRequest(bundleID: "com.example.Translator", applicationName: "Translator",
+                                        handler: "request", argument: "{}")
+        let cases: [(String?, PluginHostServiceError?)] = [
+            (nil, nil), ("tab 1 of window id 7", nil), (#"{"server":{"name":"Translator"}}"#, nil),
+            (#"{"error":{"code":"invalidParameter","message":"Unknown action."}}"#, .externalAppOperationUnsupported(
+                "This Translator version does not support the requested operation; update Translator and try again")),
+            (#"{"error":{"code":"busy","message":"Busy"}}"#, .failed("Translator rejected the request: Busy")),
+            (#"{"error":{}}"#, .failed("Translator did not accept the request"))
+        ]
+        for (reply, expected) in cases {
+            XCTAssertEqual(AppleEventSender.refusal(in: reply, for: request), expected, reply ?? "no reply")
+        }
+    }
+
     /// Repair guidance names the application the request goes to, not a
     /// hard-coded one.
     func testAppleScriptErrorsBecomeGuidanceNamingTheApplication() {

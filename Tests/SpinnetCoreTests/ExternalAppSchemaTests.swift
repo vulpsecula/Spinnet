@@ -117,13 +117,15 @@ final class ExternalAppSchemaTests: XCTestCase {
             .object(["state": .string("stopped"), "position": .number(0), "track": .null]),
             .object(["volume": .number(0)]), .object(["volume": .number(100)]),
             .object(["outcome": .string("changed")]), .object(["outcome": .string("unconfirmed")]),
-            .object(["outcome": .string("no_current_track")]), .object(["outcome": .string("stopped")])
+            .object(["outcome": .string("no_current_track")]), .object(["outcome": .string("stopped")]),
+            .object(["shuffling": .bool(true)]), .object(["repeating": .bool(false)]), .object(["position": .number(61.5)])
         ]
         for value in accepted { XCTAssertEqual(validator.errors(for: value), [], "\(value)") }
         let refused: [JSONValue] = [
             .object([:]), .object(["volume": .number(-1)]), .object(["volume": .number(101)]),
             .object(["volume": .number(0.5)]), .object(["volume": .string("50")]),
             .object(["volume": .number(50), "extra": .bool(true)]),
+            .object(["position": .number(-1)]), .object(["shuffling": .number(1)]),
             .object(["outcome": .string("empty_queue")]), .object(["state": .string("playing")])
         ]
         for value in refused { XCTAssertFalse(validator.errors(for: value).isEmpty, "\(value)") }

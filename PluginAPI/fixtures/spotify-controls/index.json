@@ -59,6 +59,51 @@
       "file": "volume-invalid-result.json",
       "definition": "volume",
       "valid": false
+    },
+    {
+      "file": "shuffle.json",
+      "definition": "input",
+      "valid": true
+    },
+    {
+      "file": "repeat-with-arguments.json",
+      "definition": "input",
+      "valid": false
+    },
+    {
+      "file": "position-back.json",
+      "definition": "input",
+      "valid": true
+    },
+    {
+      "file": "position-over.json",
+      "definition": "input",
+      "valid": false
+    },
+    {
+      "file": "play-track.json",
+      "definition": "input",
+      "valid": true
+    },
+    {
+      "file": "play-web-link.json",
+      "definition": "input",
+      "valid": false
+    },
+    {
+      "file": "shuffle-result.json",
+      "definition": "shuffle",
+      "valid": true
+    },
+    {
+      "file": "repeat-result.json",
+      "definition": "repeat",
+      "valid": true
+    },
+    {
+      "file": "position-result.json",
+      "definition": "position",
+      "valid": true
     }
   ]
 }

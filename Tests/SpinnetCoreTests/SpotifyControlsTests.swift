@@ -217,3 +217,26 @@ extension SpotifyControlsTests {
         XCTAssertEqual(prompts, [false, false])
     }
 }
+
+extension SpotifyControlsTests {
+    func testPositionShuffleRepeatAndTrackTakeExactlyTheirReviewedArguments() throws {
+        let interface = try XCTUnwrap(ReviewedAppInterface.interface(for: SpotifyPlayback.bundleID))
+        let track = "spotify:track:4uLU6hMCjMI75M1A2tKUQC"
+        XCTAssertEqual(try interface.request(operation: "adjust_position", arguments: ["delta": .number(-15)]).integerArgument, -15)
+        XCTAssertEqual(try interface.request(operation: "play_track", arguments: ["uri": .string(track)]).argument, track)
+        for operation in ["toggle_shuffle", "toggle_repeat"] {
+            XCTAssertEqual(try interface.request(operation: operation, arguments: [:]).argument, "")
+            XCTAssertThrowsError(try interface.request(operation: operation, arguments: ["on": .bool(true)]))
+        }
+        for bad in [JSONValue.number(3601), .number(1.5), .string("15")] {
+            XCTAssertThrowsError(try interface.request(operation: "adjust_position", arguments: ["delta": bad]))
+        }
+        for bad in ["", "spotify:user:4uLU6hMCjMI75M1A2tKUQC", track + "\n", track + "x", "https://open.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC"] {
+            XCTAssertThrowsError(try interface.request(operation: "play_track", arguments: ["uri": .string(bad)]), bad)
+        }
+        XCTAssertThrowsError(try interface.request(operation: "play_track", arguments: [:]))
+        for operation in ["toggle_shuffle", "toggle_repeat", "adjust_position", "play_track"] {
+            XCTAssertEqual(SpotifyControls.family(for: operation), "playback_control")
+        }
+    }
+}

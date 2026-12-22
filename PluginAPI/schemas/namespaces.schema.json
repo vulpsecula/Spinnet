@@ -870,6 +870,15 @@
         },
         {
           "$ref": "spotify-controls.schema.json#/$defs/next_outcome"
+        },
+        {
+          "$ref": "spotify-controls.schema.json#/$defs/shuffle"
+        },
+        {
+          "$ref": "spotify-controls.schema.json#/$defs/repeat"
+        },
+        {
+          "$ref": "spotify-controls.schema.json#/$defs/position"
         }
       ]
     },

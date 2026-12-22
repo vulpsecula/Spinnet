@@ -406,11 +406,18 @@ the Plugin cannot send AppleScript source, arbitrary Apple Events, or another
 handler. macOS asks the user separately for Automation consent, which they
 manage in System Settings > Privacy & Security > Automation.
 
-Bob (`com.hezongyidev.Bob`) uses its `request` handler for the `translate`
-family: `selectionTranslate`, `snipTranslate`, `inputTranslate`,
-`pasteboardTranslate`, and `translateText`. Only `translateText` takes `text`,
-non-blank and at most 128 KiB of UTF-8. Bob reads the selection, clipboard or
-screen where asked and shows the result itself.
+Bob (`com.hezongyidev.Bob`) uses its `request` handler for two families:
+
+- `translate`: `selectionTranslate`, `snipTranslate`, `inputTranslate`,
+  `pasteboardTranslate`, `translateText`, `showTranslateWindow`, and
+  `silentSelectionTranslate` and `silentInputBoxTranslate` (Bob 1.21.0), which
+  replace the selected text or the whole input box with its translation.
+- `ocr`: `snipOCR`, `fileOCR`, `pasteboardOCR`, `showOCRWindow`, and
+  `silentSnipOCR`, which copies the recognized text without a window.
+
+Only `translateText` takes `text`, non-blank and at most 128 KiB of UTF-8. Bob
+reads the selection, clipboard, files or screen where asked and handles the
+result itself.
 
 [Spotify](spotify.md) offers reviewed local playback and controls, with
 Host-owned connection setup. [Terminal Homebrew](terminal-homebrew.md) is a typed,

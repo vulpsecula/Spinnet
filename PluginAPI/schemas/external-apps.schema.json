@@ -50,6 +50,15 @@
         },
         {
           "$ref": "spotify-controls.schema.json#/$defs/next_outcome"
+        },
+        {
+          "$ref": "spotify-controls.schema.json#/$defs/shuffle"
+        },
+        {
+          "$ref": "spotify-controls.schema.json#/$defs/repeat"
+        },
+        {
+          "$ref": "spotify-controls.schema.json#/$defs/position"
         }
       ]
     },
@@ -57,7 +66,7 @@
       "description": "Every Reviewed App Interface this Host ships, keyed by bundle ID. Shape validation supplements Host scope, installation, connection and gesture checks.",
       "$defs": {
         "com.hezongyidev.Bob": {
-          "description": "Bob, through its documented request handler. Every operation is in the translate family. Bob reads the selection, the screen, its own input window or the clipboard where an operation asks it to, and shows the result itself. Only translateText carries text: non-blank, at most 128 KiB of UTF-8.",
+          "description": "Bob, through its documented request handler. Operations named OCR are in the ocr family, the others in the translate family. Bob reads the selection, the screen, files the user picks, its own input window or the clipboard where an operation asks it to, and shows, copies or replaces the text itself. Only translateText carries text: non-blank, at most 128 KiB of UTF-8.",
           "if": {
             "properties": {
               "bundle_id": {
@@ -73,7 +82,15 @@
                   "snipTranslate",
                   "inputTranslate",
                   "pasteboardTranslate",
-                  "translateText"
+                  "translateText",
+                  "silentSelectionTranslate",
+                  "silentInputBoxTranslate",
+                  "showTranslateWindow",
+                  "snipOCR",
+                  "silentSnipOCR",
+                  "fileOCR",
+                  "pasteboardOCR",
+                  "showOCRWindow"
                 ]
               }
             },
@@ -114,7 +131,15 @@
                         "selectionTranslate",
                         "snipTranslate",
                         "inputTranslate",
-                        "pasteboardTranslate"
+                        "pasteboardTranslate",
+                        "silentSelectionTranslate",
+                        "silentInputBoxTranslate",
+                        "showTranslateWindow",
+                        "snipOCR",
+                        "silentSnipOCR",
+                        "fileOCR",
+                        "pasteboardOCR",
+                        "showOCRWindow"
                       ]
                     }
                   }

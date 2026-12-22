@@ -53,15 +53,20 @@ final class ReviewedAppInterfaceTests: XCTestCase {
         return .object(fields)
     }
 
-    func testBobsInterfaceDescribesItsRequestHandlerAndTranslationOperations() throws {
+    func testBobsInterfaceDescribesItsRequestHandlerAndOperations() throws {
         let interface = try XCTUnwrap(ReviewedAppInterface.interface(for: bob))
 
         XCTAssertEqual(interface.name, "Bob")
         XCTAssertEqual(interface.handler, "request")
         XCTAssertEqual(interface.operations.map(\.name), [
-            "selectionTranslate", "snipTranslate", "inputTranslate", "pasteboardTranslate", "translateText"
+            "selectionTranslate", "snipTranslate", "inputTranslate", "pasteboardTranslate",
+            "silentSelectionTranslate", "silentInputBoxTranslate", "snipOCR", "fileOCR", "pasteboardOCR",
+            "silentSnipOCR", "showOCRWindow", "showTranslateWindow", "translateText"
         ])
-        XCTAssertEqual(Set(interface.operations.map(\.family)), ["translate"])
+        for operation in interface.operations {
+            XCTAssertEqual(operation.family, operation.name.contains("OCR") ? "ocr" : "translate", operation.name)
+            XCTAssertEqual(operation.path, operation.family, operation.name)
+        }
         XCTAssertEqual(interface.operations.last?.parameters,
                        [.init(key: "text", maximumUTF8Bytes: ExternalAppBudgets.maximumRequestTextBytes)])
         XCTAssertNil(ReviewedAppInterface.interface(for: "cc.ffitch.shottr"),
@@ -83,6 +88,26 @@ final class ReviewedAppInterfaceTests: XCTestCase {
             AppleEventRequest(bundleID: bob, applicationName: "Bob", handler: "request",
                               argument: #"{"body":{"action":"translateText","text":"Hi \"there\"\n"},"path":"translate"}"#)
         ])
+    }
+
+    /// Bob names the window action alike on both paths, and silence is an
+    /// argument: the Host fills in both.
+    func testOperationsBobNamesDifferentlyAreSentInBobsWords() throws {
+        let package = try package(externalApps: [.init(bundleID: bob, operationFamilies: ["translate", "ocr"])])
+        var sent: [String] = []
+        let broker = broker(for: package) { sent.append($0.argument) }
+        for name in ["showTranslateWindow", "showOCRWindow", "snipOCR", "silentSnipOCR"] {
+            XCTAssertEqual(try perform(operation(name), with: broker, in: package), .null)
+        }
+        XCTAssertEqual(sent, [
+            #"{"body":{"action":"showWindow"},"path":"translate"}"#,
+            #"{"body":{"action":"showWindow"},"path":"ocr"}"#,
+            #"{"body":{"action":"snipOCR"},"path":"ocr"}"#,
+            #"{"body":{"action":"snipOCR","isSilent":true},"path":"ocr"}"#
+        ])
+        XCTAssertThrowsError(try perform(operation("silentSnipOCR", arguments: ["isSilent": .bool(false)]),
+                                         with: broker, in: package))
+        XCTAssertEqual(sent.count, 4)
     }
 
     func testTheHostChecksScopeInterfaceOperationAndArgumentsBeforeSending() throws {
@@ -168,7 +193,7 @@ final class ReviewedAppInterfaceTests: XCTestCase {
             ([PluginCapabilityScope.ExternalAppScope(bundleID: bob, operationFamilies: ["translate"])], false,
              ActionAvailability.unavailable(.externalAppMissing("Bob"))),
             ([.init(bundleID: bob, operationFamilies: ["translate"])], true, .available),
-            ([.init(bundleID: bob, operationFamilies: ["ocr"])], true, .unavailable(.externalAppOperationUnsupported)),
+            ([.init(bundleID: bob, operationFamilies: ["history"])], true, .unavailable(.externalAppOperationUnsupported)),
             ([.init(bundleID: "com.example.unreviewed", operationFamilies: ["translate"])], true,
              .unavailable(.externalAppOperationUnsupported)),
             ([.init(bundleID: "com.example.links", name: "Links", deepLinkTemplates: [

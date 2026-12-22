@@ -3,12 +3,12 @@
 import type { HomebrewManagementReadInput, HomebrewManagementReadResult, ReviewedPackage } from "./homebrew-management";
 import type { Adaptive, FitOptions } from "./adaptive-layout";
 import type { AutoremovePreviewInput, AutoremoveTaskInput, AutoremovePreview, AutoremoveRead } from "./homebrew-autoremove";
-import type { SpotifyControlCallable, SpotifyVolume, SpotifyNextOutcome } from "./spotify-controls";
+import type { SpotifyControlCallable, SpotifyVolume, SpotifyNextOutcome, SpotifyShuffle, SpotifyRepeat, SpotifyPosition } from "./spotify-controls";
 export type { HomebrewManagementReadInput, HomebrewManagementReadResult, ReviewedPackage } from "./homebrew-management";
 export type { Adaptive, Fit, FitOptions, DensityProfile, DensityProfileOptions } from "./adaptive-layout";
 export type { ExternalAppConnectionDeclaration, ExternalAppConnectionsManifest } from "./external-app-connections";
 export type { AutoremovePreviewInput, AutoremoveTaskInput, AutoremovePreview } from "./homebrew-autoremove";
-export type { SpotifyControlInput, SpotifyVolume, SpotifyNextOutcome } from "./spotify-controls";
+export type { SpotifyControlInput, SpotifyVolume, SpotifyNextOutcome, SpotifyShuffle, SpotifyRepeat, SpotifyPosition } from "./spotify-controls";
 
 import type {
   Accent,
@@ -51,7 +51,7 @@ export interface Operations {
   "open.url": { input: string | { url: string }; result: null };
   "open.path": { input: string | { path: string }; result: null };
   "open.application": { input: string | { application: string }; result: null };
-  "apps.perform": { input: { bundle_id: string; operation: string; arguments?: Record<string, JSONValue> }; result: SpotifyPlayback | SpotifyVolume | SpotifyNextOutcome | null };
+  "apps.perform": { input: { bundle_id: string; operation: string; arguments?: Record<string, JSONValue> }; result: SpotifyPlayback | SpotifyVolume | SpotifyNextOutcome | SpotifyShuffle | SpotifyRepeat | SpotifyPosition | null };
   "apps.openDeepLink": { input: { template: string; parameters?: Record<string, string> }; result: null };
   "apps.frontmost": { input: null; result: FrontmostApp | null };
   "apps.quit": { input: null | { target?: AppTarget; force?: boolean }; result: null };

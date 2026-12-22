@@ -115,3 +115,63 @@ extension SpotifyControlAdapterTests {
         XCTAssertEqual(nextCount, 0)
     }
 }
+
+extension SpotifyControlAdapterTests {
+    private func property(of event: NSAppleEventDescriptor) -> OSType? {
+        event.paramDescriptor(forKeyword: AEKeyword(keyDirectObject))?.paramDescriptor(forKeyword: AEKeyword(keyAEKeyData))?.typeCodeValue
+    }
+
+    func testTogglesReverseTheReviewedPropertyAndReturnWhatSpotifyReports() throws {
+        for (operation, code, key) in [("toggle_shuffle", OSType(0x70536875), "shuffling"), ("toggle_repeat", OSType(0x70526570), "repeating")] {
+            // Spotify reports the old value for a moment, or refuses the change.
+            for (before, reads, reported) in [(false, [true], true), (true, [true, true, false], false),
+                                              (false, [false, false, false, false, false], false)] {
+                var events: [NSAppleEventDescriptor] = []
+                var answers = [NSAppleEventDescriptor(boolean: before), .null()] + reads.map { NSAppleEventDescriptor(boolean: $0) }
+                let adapter = SpotifyControlAppleEvents(target: NSAppleEventDescriptor(processIdentifier: 123), send: { event, _ in
+                    events.append(event); return answers.removeFirst()
+                })
+                XCTAssertEqual(try adapter.perform(request(operation)), .object([key: .bool(reported)]))
+                XCTAssertTrue(answers.isEmpty)
+                XCTAssertTrue(events.allSatisfy { property(of: $0) == code })
+                let changes = events.filter { $0.attributeDescriptor(forKeyword: AEKeyword(keyEventIDAttr))?.typeCodeValue == AEEventID(kAESetData) }
+                XCTAssertEqual(changes.map { $0.paramDescriptor(forKeyword: AEKeyword(keyAEData))?.booleanValue }, [!before], "The change is sent once")
+            }
+        }
+    }
+
+    func testVolumeWaitsForSpotifyToReportTheNewValue() throws {
+        var answers = [NSAppleEventDescriptor(int32: 28), .null(), .init(int32: 28), .init(int32: 32)]
+        let adapter = SpotifyControlAppleEvents(target: NSAppleEventDescriptor(processIdentifier: 123), send: { _, _ in answers.removeFirst() })
+        XCTAssertEqual(try adapter.perform(request("adjust_volume", ["delta": .number(5)])), .object(["volume": .number(32)]))
+    }
+
+    func testPositionMovesFromTheObservedPositionAndNotBeforeTheStart() throws {
+        for (before, delta, target) in [(40.5, 15.0, 55.5), (4.0, -15.0, 0.0)] {
+            var events: [NSAppleEventDescriptor] = []
+            var answers = [NSAppleEventDescriptor(double: before), .null(), NSAppleEventDescriptor(double: target)]
+            let adapter = SpotifyControlAppleEvents(target: NSAppleEventDescriptor(processIdentifier: 123), send: { event, _ in
+                events.append(event); return answers.removeFirst()
+            })
+            XCTAssertEqual(try adapter.perform(request("adjust_position", ["delta": .number(delta)])), .object(["position": .number(target)]))
+            XCTAssertEqual(property(of: events[1]), 0x70506f73)
+            XCTAssertEqual(events[1].paramDescriptor(forKeyword: AEKeyword(keyAEData))?.doubleValue, target)
+        }
+    }
+
+    func testPlayTrackSendsOnlyAReviewedURI() throws {
+        let track = "spotify:track:4uLU6hMCjMI75M1A2tKUQC"
+        var events: [NSAppleEventDescriptor] = []
+        let adapter = SpotifyControlAppleEvents(target: NSAppleEventDescriptor(processIdentifier: 123), send: { event, _ in
+            events.append(event); return .null()
+        })
+        XCTAssertEqual(try adapter.perform(request("play_track", ["uri": .string(track)])), .null)
+        XCTAssertEqual(events.first?.attributeDescriptor(forKeyword: AEKeyword(keyEventIDAttr))?.typeCodeValue, 0x50437478)
+        XCTAssertEqual(events.first?.paramDescriptor(forKeyword: AEKeyword(keyDirectObject))?.stringValue, track)
+        for (handler, argument) in [("play_track", "anything"), ("play_pause", track)] {
+            XCTAssertThrowsError(try adapter.perform(AppleEventRequest(bundleID: SpotifyPlayback.bundleID,
+                applicationName: "Spotify", handler: handler, argument: argument)))
+        }
+        XCTAssertEqual(events.count, 1)
+    }
+}
