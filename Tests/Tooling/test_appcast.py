@@ -20,8 +20,7 @@ class AppcastTests(unittest.TestCase):
     def release(self, label, build, *extra, bundle_id="com.example.app"):
         archive = self.root / f"Spinnet-{label}.dmg"
         archive.write_bytes(b"12345")
-        source = ["--feed", str(self.feed)] if self.feed.exists() else ["--new-feed"]
-        return subprocess.run([sys.executable, str(SCRIPT), *source, "--bundle-id", bundle_id, "--label", label,
+        return subprocess.run([sys.executable, str(SCRIPT), "--feed", str(self.feed), "--bundle-id", bundle_id, "--label", label,
                                "--build", str(build), "--minimum-system", "13.0", "--archive", str(archive),
                                "--signature", "c2ln", "--output", str(self.feed), *extra], text=True, capture_output=True)
 

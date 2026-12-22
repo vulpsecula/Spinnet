@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Adds one release to Spinnet's update feed (package_release.sh).
 
-Reads the published feed, or starts one with --new-feed, and writes it back
-unsigned with the release first. A build that is not newer than every build
+Reads the published feed, or starts one if there is no such file, and writes it
+back unsigned with the release first. A build that is not newer than every build
 already in the feed is refused: Sparkle would never offer it.
 """
 import argparse
@@ -59,9 +59,7 @@ def add_release(rss, *, bundle_id, label, build, minimum_system, archive, length
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n", 1)[0])
-    source = parser.add_mutually_exclusive_group(required=True)
-    source.add_argument("--feed", type=Path, help="the published feed")
-    source.add_argument("--new-feed", action="store_true")
+    parser.add_argument("--feed", type=Path, required=True, help="the published feed")
     for name in ["bundle-id", "label", "minimum-system", "signature"]:
         parser.add_argument("--" + name, required=True)
     parser.add_argument("--build", type=int, required=True)
@@ -70,7 +68,7 @@ def main():
     parser.add_argument("--output", type=Path, required=True)
     options = parser.parse_args()
     try:
-        rss = new_feed(options.bundle_id) if options.new_feed else ET.parse(options.feed).getroot()
+        rss = ET.parse(options.feed).getroot() if options.feed.exists() else new_feed(options.bundle_id)
         add_release(rss, bundle_id=options.bundle_id, label=options.label, build=options.build,
                     minimum_system=options.minimum_system, archive=options.archive.name,
                     length=options.archive.stat().st_size, signature=options.signature,

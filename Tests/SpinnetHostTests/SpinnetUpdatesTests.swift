@@ -74,12 +74,6 @@ final class SpinnetUpdatesTests: XCTestCase {
         XCTAssertEqual(model.summary, "Spinnet 1.0.0-beta.4 is available.")
     }
 
-    func testTurningTheRetiredDailyCheckOffIsHonouredOnce() {
-        defaults.set(false, forKey: SpinnetUpdatesModel.retiredChecksAutomaticallyKey)
-        XCTAssertFalse(launch().1.checksAutomatically)
-        XCTAssertTrue(launch().1.checksAutomatically, "Afterwards only the updater's own setting counts")
-    }
-
     func testASourceBuildOnlyLinksToTheReleasesPage() throws {
         XCTAssertNil(SparkleUpdater(bundle: Bundle(for: Self.self)), "No feed, no updater")
         let model = SpinnetUpdatesModel(defaults: defaults)

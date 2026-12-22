@@ -8,8 +8,7 @@
 # The label is the Host version from HostCompatibility.swift, optionally
 # followed by a pre-release suffix such as -beta.1; the tag is v<label>.
 # It builds from a clean checkout of HEAD and never touches the running Host.
-# --notes is the Markdown the update window shows. --new-feed starts the feed
-# instead of adding to the published one.
+# --notes is the Markdown the update window shows.
 #
 # Updates are signed with the Sparkle key in this Mac's login Keychain, under
 # the account "spinnet". SPINNET_UPDATE_KEY_FILE names a key file instead, and
@@ -17,18 +16,16 @@
 set -euo pipefail
 
 usage() {
-    printf 'usage: %s VERSION[-PRERELEASE] [--notes FILE] [--new-feed]\n' "$0"
+    printf 'usage: %s VERSION[-PRERELEASE] [--notes FILE]\n' "$0"
 }
 [[ $# -ge 1 ]] || { usage >&2; exit 2; }
 case "$1" in -h|--help) usage; exit 0 ;; esac
 LABEL="$1"
 shift
 NOTES=""
-NEW_FEED=0
 while [[ $# -gt 0 ]]; do
     case "$1" in
         --notes) [[ $# -ge 2 && -f "$2" ]] || { usage >&2; exit 2; }; NOTES="$2"; shift 2 ;;
-        --new-feed) NEW_FEED=1; shift ;;
         *) usage >&2; exit 2 ;;
     esac
 done
@@ -79,15 +76,15 @@ DMG="$OUTPUT_DIR/Spinnet-$LABEL.dmg"
 APPCAST="$OUTPUT_DIR/appcast.xml"
 
 # The new feed continues the published one, checked before the long build.
-FEED_ARGUMENTS=(--new-feed)
-if [[ "$NEW_FEED" == 0 ]]; then
-    PUBLISHED="$WORK_DIR/published.xml"
-    curl -fsSL "${SPINNET_PUBLISHED_FEED:-https://spinnet.vulpsecula.com/appcast.xml}" -o "$PUBLISHED"
-    if ! "$SPARKLE_BIN/sign_update" "${SIGN_ARGUMENTS[@]}" --verify "$PUBLISHED"; then
-        echo "error: the published feed is missing or not signed with this key; the first release needs --new-feed" >&2
-        exit 1
-    fi
-    FEED_ARGUMENTS=(--feed "$PUBLISHED")
+# Until one is published, the website answers its address with a page.
+PUBLISHED="$WORK_DIR/published.xml"
+curl -fsSL "${SPINNET_PUBLISHED_FEED:-https://spinnet.vulpsecula.com/appcast.xml}" -o "$PUBLISHED"
+if ! grep -q "<rss" "$PUBLISHED"; then
+    echo "No update feed is published yet; starting one"
+    rm "$PUBLISHED"
+elif ! "$SPARKLE_BIN/sign_update" "${SIGN_ARGUMENTS[@]}" --verify "$PUBLISHED"; then
+    echo "error: the published feed is not signed with this key" >&2
+    exit 1
 fi
 
 SPINNET_OFFICIAL_BUILD=1 SPINNET_RELEASE_LABEL="$LABEL" SPINNET_BUILD_CONFIGURATION=release SPINNET_DIST_DIR="$WORK_DIR/build" \
@@ -129,7 +126,7 @@ fi
 hdiutil detach "$MOUNT" -quiet
 (cd "$OUTPUT_DIR" && shasum -a 256 "$(basename "$DMG")" >"$(basename "$DMG").sha256")
 
-"$ROOT_DIR/script/update_appcast.py" "${FEED_ARGUMENTS[@]}" ${NOTES:+--notes "$NOTES"} \
+"$ROOT_DIR/script/update_appcast.py" --feed "$PUBLISHED" ${NOTES:+--notes "$NOTES"} \
     --bundle-id "$(app_info CFBundleIdentifier)" --label "$LABEL" --build "$(app_info CFBundleVersion)" \
     --minimum-system "$(app_info LSMinimumSystemVersion)" --archive "$DMG" \
     --signature "$("$SPARKLE_BIN/sign_update" "${SIGN_ARGUMENTS[@]}" -p "$DMG")" --output "$WORK_DIR/appcast.xml"

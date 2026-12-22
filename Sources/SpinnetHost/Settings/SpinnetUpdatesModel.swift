@@ -43,10 +43,6 @@ final class SpinnetUpdatesModel: ObservableObject {
     static let availableVersionKey = "spinnet-updates.available-version"
     static let availableBuildKey = "spinnet-updates.available-build"
     static let receivesBetasKey = "spinnet-updates.receives-betas"
-    /// Kept by the release checks 1.0.0-beta.2 made instead of updating.
-    static let retiredChecksAutomaticallyKey = "spinnet-releases.check-automatically"
-    static let retiredKeys = [retiredChecksAutomaticallyKey, "spinnet-releases.last-check",
-                              "spinnet-releases.available-version", "spinnet-releases.available-page"]
     static let releasesPage = URL(string: "https://github.com/vulpsecula/Spinnet/releases")!
 
     /// Shown until it is installed or skipped, also after a relaunch.
@@ -81,15 +77,6 @@ final class SpinnetUpdatesModel: ObservableObject {
         updater.receivesBetas = receivesBetas
         updater.onEvent = { [weak self] in self?.handle($0) }
         updater.start()
-        adoptRetiredChoice(updater)
-    }
-
-    /// Someone who had turned the daily check off keeps it off.
-    private func adoptRetiredChoice(_ updater: SpinnetUpdater) {
-        if defaults.object(forKey: Self.retiredChecksAutomaticallyKey) as? Bool == false {
-            updater.checksAutomatically = false
-        }
-        Self.retiredKeys.forEach(defaults.removeObject(forKey:))
     }
 
     private func handle(_ event: SpinnetUpdaterEvent) {

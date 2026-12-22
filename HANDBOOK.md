@@ -475,8 +475,7 @@ certificate, so Accessibility consent survives updates; signing with another
 certificate makes macOS treat Spinnet as a new app. The certificate has no Team
 ID, so the login Keychain still ties each saved Plugin credential to the build
 that wrote it: after any new version, macOS asks for the login password the
-first time one is used. The same happens once for an Activation Code saved by
-1.0.0-beta.2 or earlier. Keep the certificate and
+first time one is used. Keep the certificate and
 its private key backed up outside the repository. Buy in About opens the website's pricing. Distributed binaries, including sold builds, retain the recipient's
 rights under the GPL.
 
@@ -506,7 +505,7 @@ shows.
 
 It also writes `dist/release/appcast.xml`, the signed update feed: the one
 published at `https://spinnet.vulpsecula.com/appcast.xml` with this release
-added. The first release starts it with `--new-feed`. Publish in this order:
+added. While none is published it starts one. Publish in this order:
 the tag and the DMG on GitHub Releases, then the feed on the website, since
 installed copies download what the feed names. Do not edit the feed by hand;
 any change breaks its signature. Updates are compared by `CFBundleVersion`,
