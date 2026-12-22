@@ -7,7 +7,7 @@ dist/
 /.kilo/
 /.kilocode/
 /.agents/
-/.claude/skills/
+/.claude/
 .DS_Store
 *.swp
 tmp/

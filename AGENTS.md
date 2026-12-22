@@ -18,14 +18,16 @@ Read `GLOSSARY.md`, use its domain terms and avoid its listed synonyms.
 
 Host UI work (colour, type, layout, Settings copy) follows
 [DESIGN.md](DESIGN.md).
-When local `docs/adr/` files are available,
-read the relevant decisions for the area being changed. They are optional
-local context: a clean checkout uses the committed glossary, `PluginAPI/`,
-source and tests without requiring those files.
 
-`docs/` is deliberately git-ignored; current edits there are local context.
-Keep implementation claims tied to source and tests. Public budget quotations
-come from committed `PluginAPI/`, not local ADR text.
+When local `docs/adr/` files are available, read the relevant decisions for the
+area being changed. They are optional local context: a clean checkout uses the
+committed glossary, `PluginAPI/`, source and tests without requiring them.
+
+`docs/` is deliberately git-ignored; files there are local context only. Keep
+implementation claims tied to source and tests, and quote public budgets from
+committed `PluginAPI/` rather than local ADRs. When a decision changes, add the
+new ADR and mark the old one superseded in place; keep the old file, since Git
+does not track `docs/`.
 
 The Plugin interface itself is documented only in `PluginAPI/`, which is
 committed: its README indexes one current interface, and `engines.spinnet`
