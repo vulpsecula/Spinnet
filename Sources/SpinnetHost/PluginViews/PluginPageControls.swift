@@ -189,7 +189,8 @@ struct PageChoiceField {
         let view = PagePopUpButton(frame: .zero, pullsDown: false)
         view.component = field.id
         view.model = model
-        view.controlSize = .regular
+        view.controlSize = .large
+        view.font = .systemFont(ofSize: 13)
         view.target = view
         view.action = #selector(PagePopUpButton.chose(_:))
         view.setContentHuggingPriority(.required, for: .horizontal)

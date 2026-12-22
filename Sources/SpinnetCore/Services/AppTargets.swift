@@ -379,19 +379,26 @@ public struct HostConfirmation: Equatable {
     public let confirmTitleText: HostText
     public var title: String { titleText.english }
     public var message: String { HostText.englishSentences(messageText) }
-    /// The button that performs the operation. Cancel is the default; Return
-    /// never confirms a destructive operation.
+    /// The button that performs the operation. Return presses it unless the
+    /// operation cannot be undone (`usesRefusedFill`); Esc always cancels.
     public var confirmTitle: String { confirmTitleText.english }
     public let isDestructive: Bool
     public let details: HostConfirmationDetails?
+    public let appTarget: RunningAppIdentity?
+    public let appExit: AppExit?
+    public let usesRefusedFill: Bool
 
     public init(title: HostText, message: [HostText], confirmTitle: HostText, isDestructive: Bool,
-                details: HostConfirmationDetails? = nil) {
+                details: HostConfirmationDetails? = nil, appTarget: RunningAppIdentity? = nil,
+                usesRefusedFill: Bool? = nil, appExit: AppExit? = nil) {
         titleText = title
         messageText = message
         confirmTitleText = confirmTitle
         self.isDestructive = isDestructive
         self.details = details
+        self.appTarget = appTarget
+        self.appExit = appExit
+        self.usesRefusedFill = usesRefusedFill ?? isDestructive
     }
 
     /// A confirmation shown in the same words in every language.
@@ -403,7 +410,7 @@ public struct HostConfirmation: Equatable {
     /// The same confirmation with other details.
     public func with(details: HostConfirmationDetails?) -> HostConfirmation {
         HostConfirmation(title: titleText, message: messageText, confirmTitle: confirmTitleText,
-                         isDestructive: isDestructive, details: details)
+                         isDestructive: isDestructive, details: details, appTarget: appTarget, usesRefusedFill: usesRefusedFill, appExit: appExit)
     }
 
     /// How long a confirmation waits on screen for an answer before the
@@ -412,7 +419,8 @@ public struct HostConfirmation: Equatable {
 
     /// The confirmation of `exit` on the App named `app`, asked for by the
     /// Plugin named `plugin`.
-    public static func exit(_ exit: AppExit, of app: String, requestedBy plugin: String) -> HostConfirmation {
+    public static func exit(_ exit: AppExit, of app: String, requestedBy plugin: String,
+                            target: RunningAppIdentity? = nil) -> HostConfirmation {
         let app = HostText.verbatim(app), plugin = HostText.verbatim(plugin)
         switch exit {
         case .close:
@@ -420,19 +428,19 @@ public struct HostConfirmation: Equatable {
                 title: HostText("Close %@'s Front Window?", app),
                 message: [HostText("%@ asks Spinnet to close the front window of %@, as its Close menu item (⌘W) does.", plugin, app),
                           HostText("%@ may ask you to save your changes first.", app)],
-                confirmTitle: HostText("Close"), isDestructive: true)
+                confirmTitle: HostText("Close"), isDestructive: true, appTarget: target, usesRefusedFill: false)
         case .quit:
             return HostConfirmation(
                 title: HostText("Quit %@?", app),
                 message: [HostText("%@ asks Spinnet to quit %@, as its Quit menu item (⌘Q) does.", plugin, app),
                           HostText("%@ may ask you to save your changes first.", app)],
-                confirmTitle: HostText("Quit"), isDestructive: true)
+                confirmTitle: HostText("Quit"), isDestructive: true, appTarget: target, usesRefusedFill: false, appExit: .quit)
         case .forceQuit:
             return HostConfirmation(
                 title: HostText("Force Quit %@?", app),
                 message: [HostText("%@ asks Spinnet to force quit %@.", plugin, app),
                           HostText("Any unsaved changes in %@ will be lost.", app)],
-                confirmTitle: HostText("Force Quit"), isDestructive: true)
+                confirmTitle: HostText("Force Quit"), isDestructive: true, appTarget: target)
         }
     }
 }
@@ -501,7 +509,7 @@ public final class AppExitPerformer {
         let completion: (HostOperationResult) -> Void
         var dismiss: (() -> Void)?
 
-        var confirmation: HostConfirmation { .exit(exit, of: app.name, requestedBy: pluginName) }
+        var confirmation: HostConfirmation { .exit(exit, of: app.name, requestedBy: pluginName, target: app) }
     }
 
     private let apps: RunningApps

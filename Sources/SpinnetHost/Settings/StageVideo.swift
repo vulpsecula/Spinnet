@@ -6,11 +6,9 @@ import ImageIO
 /// stage and every glass over it show from the same player, so it is
 /// decoded once and all of them move together.
 ///
-/// `StageVideo.mp4` is HEVC Main 10 at 1484 × 1058, 30 frames a second:
-/// ten bits keep the soft gradients free of bands, and the source's 21
-/// frames a second are blended to 30, with its first frame after its last
-/// so the loop runs on without a step. `StagePoster.heic` is its first frame
-/// for stages that hold still.
+/// The boards' coloured ribbons drift through a 48-second loop. The video
+/// and its still poster both extend 120 points beyond the board's stage
+/// so that the glass can sample the image at the edges.
 @MainActor
 final class StageVideo {
     static let shared = StageVideo()
@@ -20,7 +18,7 @@ final class StageVideo {
     private let viewers = NSHashTable<NSView>.weakObjects()
 
     /// The video's frame size, which every stage fills the same way.
-    nonisolated static let pictureSize = CGSize(width: 1484, height: 1058)
+    nonisolated static let pictureSize = CGSize(width: 862, height: 1020)
 
     /// How far the picture reaches past the stage on every side, so glass
     /// blurring the stage's edge blurs light rather than nothing. The same
@@ -32,8 +30,8 @@ final class StageVideo {
     }
 
     /// The video's first frame.
-    nonisolated(unsafe) static let poster: CGImage? = {
-        guard let url = resource("StagePoster", "heic"), // Not localized: a resource name
+    nonisolated static let poster: CGImage? = {
+        guard let url = resource("StagePoster", "jpg"), // Not localized: a resource name
               let source = CGImageSourceCreateWithURL(url as CFURL, nil) else { return nil }
         return CGImageSourceCreateImageAtIndex(source, 0, nil)
     }()

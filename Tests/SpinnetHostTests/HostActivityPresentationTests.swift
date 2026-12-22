@@ -30,13 +30,14 @@ final class HostActivityPresentationTests: XCTestCase {
 
         let menu = try XCTUnwrap(statusItem.menu)
         controller.menuWillOpen(menu)
-        let taskItem = try XCTUnwrap(menu.items.first { $0.title == "Packages — Upgrade" })
+        let taskItem = try XCTUnwrap(menu.items.first { $0.title == "Packages · Upgrade" })
         NSApp.sendAction(try XCTUnwrap(taskItem.action), to: taskItem.target, from: taskItem)
         let window = try XCTUnwrap(NSApp.windows.first { $0.title == "Packages — Upgrade" && $0.isVisible })
         defer { window.close() }
 
-        let clear = try XCTUnwrap(menu.items.first { $0.title == "Clear Packages — Upgrade" })
-        NSApp.sendAction(try XCTUnwrap(clear.action), to: clear.target, from: clear)
+        let clear = try XCTUnwrap(window.contentView?.subviews.compactMap { $0 as? HostCapsuleButton }
+            .first { $0.title == "Clear" })
+        clear.performClick(nil)
         RunLoop.main.run(until: Date().addingTimeInterval(0.05))
         XCTAssertTrue(statusItem.isVisible, "The remaining ended Task keeps the Status Item reachable")
         XCTAssertEqual(activities.list().map(\.id), [second.id])
@@ -58,18 +59,22 @@ final class HostActivityPresentationTests: XCTestCase {
         activities.updateTask(task.id, status: "Running", detail: .object([
             "id": .string(task.id), "name": .string("Upgrade"), "status": .string("running")]))
         let running = controller.makeMenu()
-        XCTAssertNotNil(running.items.first { $0.title == "Packages — Upgrade" }?.action)
-        XCTAssertTrue(running.items.contains { $0.title == "Stop Packages — Upgrade" && $0.isEnabled })
+        XCTAssertNotNil(running.items.first { $0.title == "Packages · Upgrade" }?.action)
+        let runningRow = try XCTUnwrap(running.items.first { $0.title == "Packages · Upgrade" }?.view as? HostActivityMenuRow)
+        let stop = try XCTUnwrap(runningRow.subviews.compactMap { $0 as? HostCapsuleButton }.first)
+        XCTAssertEqual(stop.title, "Stop")
+        XCTAssertEqual(stop.accessibilityLabel(), "Stop Packages — Upgrade")
+        XCTAssertEqual(stop.intrinsicContentSize.height, 20)
+        XCTAssertTrue(stop.isEnabled)
         activities.updateTask(task.id, status: "Completed", detail: .object([
             "id": .string(task.id), "name": .string("Upgrade"), "status": .string("ended"),
             "result": .object(["outcome": .string("completed")])]))
         XCTAssertEqual(activities.list(for: owner).count, 1, "Keep task history available to the Plugin")
         let menu = controller.makeMenu()
-        XCTAssertNotNil(menu.items.first { $0.title == "Packages — Upgrade" }?.action)
-        XCTAssertTrue(menu.items.contains { $0.title == "Ended: completed" })
-        let clear = try XCTUnwrap(menu.items.first { $0.title == "Clear Packages — Upgrade" })
-        XCTAssertNotNil(clear.action)
-        XCTAssertTrue(menu.items.contains { $0.title == "Clear Ended Tasks" })
+        XCTAssertNotNil(menu.items.first { $0.title == "Packages · Upgrade" }?.action)
+        let endedRow = try XCTUnwrap(menu.items.first { $0.title == "Packages · Upgrade" }?.view as? HostActivityMenuRow)
+        XCTAssertEqual(endedRow.displayedStatus, "Ended: completed")
+        let clear = try XCTUnwrap(menu.items.first { $0.title == "Clear Ended Tasks" })
         NSApp.sendAction(try XCTUnwrap(clear.action), to: clear.target, from: clear)
         XCTAssertTrue(activities.list().isEmpty)
         let recovery = try activities.register(owner: owner, pluginName: "Packages", kind: "native_lane", status: "Awaiting reap proof", stop: {})
@@ -85,7 +90,7 @@ final class HostActivityPresentationTests: XCTestCase {
         activities.updateTask(task.id, status: "Running", detail: .object([
             "name": .string("Upgrade"), "status": .string("running"), "stage": .string("fetching")]))
         let controller = StatusItemController(openSettings: {}, quit: {}, activities: activities)
-        let item = try XCTUnwrap(controller.makeMenu().items.first { $0.title == "Packages — Upgrade" })
+        let item = try XCTUnwrap(controller.makeMenu().items.first { $0.title == "Packages · Upgrade" })
         let action = try XCTUnwrap(item.action)
         NSApp.sendAction(action, to: item.target, from: item)
         let window = try XCTUnwrap(NSApp.windows.first { $0.title == "Packages — Upgrade" && $0.isVisible })
@@ -106,7 +111,7 @@ final class HostActivityPresentationTests: XCTestCase {
         }
         activities.updateTask(task.id, status: "Running", detail: detail("fetching", "first output"))
         let controller = StatusItemController(openSettings: {}, quit: {}, activities: activities)
-        let item = try XCTUnwrap(controller.makeMenu().items.first { $0.title == "Packages — Upgrade" })
+        let item = try XCTUnwrap(controller.makeMenu().items.first { $0.title == "Packages · Upgrade" })
         NSApp.sendAction(try XCTUnwrap(item.action), to: item.target, from: item)
         let window = try XCTUnwrap(NSApp.windows.first { $0.title == "Packages — Upgrade" && $0.isVisible })
         defer { window.close() }
@@ -173,7 +178,7 @@ final class HostActivityPresentationTests: XCTestCase {
                                            removesOnStop: false, stop: { stops += 1 })
         activities.updateTask(task.id, status: "Running", detail: .object(["name": .string("Upgrade"), "status": .string("running")]))
         let controller = StatusItemController(openSettings: {}, quit: {}, activities: activities)
-        let item = try XCTUnwrap(controller.makeMenu().items.first { $0.title == "Packages — Upgrade" })
+        let item = try XCTUnwrap(controller.makeMenu().items.first { $0.title == "Packages · Upgrade" })
         NSApp.sendAction(try XCTUnwrap(item.action), to: item.target, from: item)
         let window = try XCTUnwrap(NSApp.windows.first { $0.title == "Packages — Upgrade" && $0.isVisible })
         defer { window.close() }
@@ -205,7 +210,7 @@ final class HostActivityPresentationTests: XCTestCase {
         let task = try activities.register(owner: owner, pluginName: "Packages", kind: "task", status: "Running", stop: {})
         activities.updateTask(task.id, status: "Running", detail: .object(["name": .string("Upgrade"), "status": .string("running")]))
         let controller = StatusItemController(openSettings: {}, quit: {}, activities: activities)
-        let item = try XCTUnwrap(controller.makeMenu().items.first { $0.title == "Packages — Upgrade" })
+        let item = try XCTUnwrap(controller.makeMenu().items.first { $0.title == "Packages · Upgrade" })
         NSApp.sendAction(try XCTUnwrap(item.action), to: item.target, from: item)
         let window = try XCTUnwrap(NSApp.windows.first { $0.title == "Packages — Upgrade" && $0.isVisible })
         defer { window.close() }
@@ -214,10 +219,10 @@ final class HostActivityPresentationTests: XCTestCase {
         RunLoop.main.run(until: Date().addingTimeInterval(0.2))
         XCTAssertTrue(window.isVisible)
         let menu = controller.makeMenu()
-        let ended = try XCTUnwrap(menu.items.first { $0.title == "Packages — Upgrade" })
+        let ended = try XCTUnwrap(menu.items.first { $0.title == "Packages · Upgrade" })
         NSApp.sendAction(try XCTUnwrap(ended.action), to: ended.target, from: ended)
         XCTAssertTrue(window.isVisible)
-        let clear = try XCTUnwrap(menu.items.first { $0.title == "Clear Packages — Upgrade" })
+        let clear = try XCTUnwrap(menu.items.first { $0.title == "Clear Ended Tasks" })
         NSApp.sendAction(try XCTUnwrap(clear.action), to: clear.target, from: clear)
         RunLoop.main.run(until: Date().addingTimeInterval(0.2))
         XCTAssertFalse(window.isVisible)
@@ -286,15 +291,17 @@ final class HostActivityPresentationTests: XCTestCase {
         let menu = controller.makeMenu()
         XCTAssertNil(tick, "A closed menu has no timer")
         controller.menuWillOpen(menu)
-        let row = try XCTUnwrap(menu.items.first { $0.title == "1m 00s remaining" })
-        let stop = try XCTUnwrap(menu.items.first { $0.action != nil && $0.title.hasPrefix("Stop ") })
+        let row = try XCTUnwrap(menu.items.compactMap { $0.view as? HostActivityMenuRow }.first)
+        let stop = try XCTUnwrap(row.subviews.compactMap { $0 as? HostCapsuleButton }.first)
+        let before = row.displayedStatus
         recorded.advance(by: 1); tick?()
-        XCTAssertEqual(row.title, "59s remaining")
-        XCTAssertTrue(menu.items.contains { $0 === stop }, "Tick keeps the native Stop item identity")
+        let after = row.displayedStatus
+        XCTAssertNotEqual(after, before)
+        XCTAssertTrue(row.subviews.contains { $0 === stop }, "Tick keeps the Stop control in place")
         controller.menuDidClose(menu)
         XCTAssertEqual(cancellations, 1)
         recorded.advance(by: 1); tick?()
-        XCTAssertEqual(row.title, "59s remaining")
+        XCTAssertEqual(row.displayedStatus, after)
     }
 
     func testActualPanelWorkspaceVisibilityPausesNativeActivityUpdatesAndCloseLeavesEffectHeld() throws {

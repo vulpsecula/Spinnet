@@ -1,8 +1,12 @@
 import AppKit
 
-/// Borderless SF Symbol button used for setting swaps and detail section copy.
+/// A small icon button in a Plugin View: a borderless SF Symbol, or (the
+/// Fields and Detail boards' setting swap and section Copy) a Phosphor
+/// glyph on a round quiet fill.
 final class PluginViewSymbolButton: NSButton {
     private let onPress: () -> Void
+    /// The round form's glyph, centred; nil for an SF Symbol.
+    private(set) var glyph: HostIconView?
     private let layoutSize: NSSize
     private let accessibilitySize: NSSize
     private var spokenLabel: String
@@ -36,7 +40,48 @@ final class PluginViewSymbolButton: NSButton {
         setAccessibilityHelp(help)
     }
 
+    /// A Phosphor glyph centred in a `side`-point circle on the quiet fill
+    /// of the Host panel's own round buttons.
+    convenience init(icon: PhosphorIcon, side: CGFloat, glyphSize: CGFloat, help: String?,
+                     accessibilityLabel: String, onPress: @escaping () -> Void) {
+        let size = NSSize(width: side, height: side)
+        self.init(symbolName: "", pointSize: glyphSize, controlSize: .regular, layoutSize: size,
+                  accessibilitySize: size, tint: nil, help: help, accessibilityLabel: accessibilityLabel,
+                  onPress: onPress)
+        image = nil
+        let glyph = HostIconView(icon, size: glyphSize, color: PluginUIStyle.List.icon)
+        addSubview(glyph)
+        self.glyph = glyph
+        wantsLayer = true
+        layer?.cornerRadius = side / 2
+        focusRingType = .default
+        updateRoundFill()
+    }
+
     required init?(coder: NSCoder) { fatalError("Not supported") }
+
+    override func layout() {
+        super.layout()
+        guard let glyph else { return }
+        let size = glyph.intrinsicContentSize
+        glyph.frame = NSRect(x: pixelRounded(bounds.midX - size.width / 2), y: pixelRounded(bounds.midY - size.height / 2),
+                             width: size.width, height: size.height)
+    }
+
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        updateRoundFill()
+    }
+
+    override var focusRingMaskBounds: NSRect { bounds }
+    override func drawFocusRingMask() { NSBezierPath(ovalIn: bounds).fill() }
+
+    private func updateRoundFill() {
+        guard glyph != nil else { return }
+        effectiveAppearance.performAsCurrentDrawingAppearance {
+            layer?.backgroundColor = PluginUIStyle.quietFill(dark: effectiveAppearance.isDark).cgColor
+        }
+    }
 
     func update(help: String?, accessibilityLabel: String) {
         spokenLabel = accessibilityLabel

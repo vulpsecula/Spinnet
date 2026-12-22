@@ -3,10 +3,18 @@ import Carbon
 
 enum OpenMenuPanel {
     enum Column: CaseIterable, Hashable { case mouse, keyboard, trackpad }
-    static let openWidth: CGFloat = 312
+    static let openWidth: CGFloat = 320
     static let closedWidth: CGFloat = 56
-    static let width: CGFloat = 12 * 2 + openWidth + closedWidth * 2 + 6 * 2
+    /// The trigger cards sit 8 apart (the Triggers board, option C).
+    static let cardGap = HostStyle.Settings.Space.s2
+    static let width: CGFloat = HostStyle.Settings.Space.s2 * 2 + openWidth + closedWidth * 2 + cardGap * 2
     static let leaveDelay: TimeInterval = 0.12
+    /// The panel's frosted tint over its glass (the Triggers board:
+    /// rgba(250,251,255,.86) on blur 30, saturation 1.8). Dark has no board;
+    /// it takes the open card's dark glass at the same strength.
+    static let tint = HostStyle.dynamic(light: 0xFAFBFF, dark: 0x2A2C34, lightAlpha: 0.86, darkAlpha: 0.86)
+    /// A folded trigger column on that tint: Label at 4%.
+    static let foldedFill = HostStyle.dynamic(light: 0x000000, dark: 0xFFFFFF, lightAlpha: 0.04, darkAlpha: 0.05)
 }
 
 /// A part of the Open Menu shortcut that also records from the keyboard.
@@ -249,6 +257,9 @@ final class ShortcutCaptureView: ShortcutPartCaptureView {
     static let keySize: CGFloat = 26
     static let gap: CGFloat = 3
     static let inset: CGFloat = 3
+    /// The well is 8; its keys, 3 in, are concentric with it.
+    static let wellRadius = HostStyle.Settings.Radius.xs
+    static let keyRadius = wellRadius - inset
     /// The room for the + between the modifiers and the key.
     static let joiner: CGFloat = 16
 
@@ -301,13 +312,13 @@ final class ShortcutCaptureView: ShortcutPartCaptureView {
     }
 
     override func draw(_ dirtyRect: NSRect) {
-        drawWell(cornerRadius: 9)
+        drawWell(cornerRadius: Self.wellRadius)
         let accent = NSColor.controlAccentColor.usingColorSpace(.sRGB) ?? .systemBlue
         let gradient = NSGradient(starting: accent.blended(withFraction: 0.16, of: .white) ?? accent, ending: accent)
         let keyFill = HostStyle.dynamicNSColor(light: 0xFFFFFF, dark: 0xFFFFFF, lightAlpha: 0.75, darkAlpha: 0.08)
         for (index, key) in Self.keys.enumerated() {
             let rect = keyRect(index)
-            let path = NSBezierPath(roundedRect: rect, xRadius: 7, yRadius: 7)
+            let path = NSBezierPath(roundedRect: rect, xRadius: Self.keyRadius, yRadius: Self.keyRadius)
             let isOn = modifiers & key.carbon != 0
             if isOn {
                 gradient?.draw(in: path, angle: -90)
@@ -332,10 +343,10 @@ final class ShortcutCaptureView: ShortcutPartCaptureView {
         if isRecording {
             // Listening: the key's place takes a pale accent, nothing more.
             NSColor.controlAccentColor.withAlphaComponent(effectiveAppearance.isDark ? 0.22 : 0.12).setFill()
-            NSBezierPath(roundedRect: slot, xRadius: 7, yRadius: 7).fill()
+            NSBezierPath(roundedRect: slot, xRadius: Self.keyRadius, yRadius: Self.keyRadius).fill()
         } else if keyLabel != nil {
             keyFill.setFill()
-            NSBezierPath(roundedRect: slot, xRadius: 7, yRadius: 7).fill()
+            NSBezierPath(roundedRect: slot, xRadius: Self.keyRadius, yRadius: Self.keyRadius).fill()
         }
         if let keyLabel {
             let string = NSAttributedString(string: keyLabel, attributes: [

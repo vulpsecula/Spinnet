@@ -10,7 +10,9 @@ final class PluginViewActionsRowView: PageLayoutView {
     }
 
     private let model: PluginViewModel
-    private let flow = HostFlowView(spacing: 6)
+    /// DESIGN.md, Button: adjacent buttons sit 8 apart.
+    static let buttonSpacing = HostStyle.Settings.Space.s2
+    private let flow = HostFlowView(spacing: PluginViewActionsRowView.buttonSpacing)
     private var items: [Item] = []
     private var shortcuts: [(PluginViewShortcut, PluginActionButton)] = []
 

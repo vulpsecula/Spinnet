@@ -36,7 +36,7 @@ final class PluginFrameTwinTests: XCTestCase {
     func testTargetLine() throws {
         try checkAppearance("page-target", width: 440) {
             let line = PluginFrameTargetLineView()
-            line.text = "Inserts into Notes"
+            line.update(text: "Inserts into Notes", app: nil)
             return line
         }
     }

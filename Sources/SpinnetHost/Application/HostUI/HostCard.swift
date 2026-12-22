@@ -1,12 +1,15 @@
 import AppKit
 
 /// Content inset by padding, leading-aligned in a full-width card with
-/// a continuous corner and a one-point inner hairline.
+/// a rounded corner and a half-point hairline.
 final class HostCard: HostView {
     /// Add and constrain the card's content here.
-    let contentView = NSView()
+    let contentView = HostView()
 
-    init(padding: CGFloat = HostStyle.Space.l) {
+    private let increaseContrast: () -> Bool
+
+    init(padding: CGFloat = HostStyle.Space.l, increaseContrast: @escaping () -> Bool = { HostStyle.increaseContrast }) {
+        self.increaseContrast = increaseContrast
         super.init()
         contentView.translatesAutoresizingMaskIntoConstraints = false
         addSubview(contentView)
@@ -19,15 +22,15 @@ final class HostCard: HostView {
         setAccessibilityElement(false)
         setContentHuggingPriority(.defaultLow, for: .horizontal)
         layer?.cornerRadius = HostStyle.Radius.card
-        layer?.cornerCurve = .continuous
-        layer?.borderWidth = 1
+        layer?.borderWidth = HostStyle.Settings.hairline
+        observeDisplayOptionsForColors()
         refreshLayerColors()
     }
 
     required init?(coder: NSCoder) { fatalError("Not supported") }
 
     override func updateLayerColors() {
-        layer?.backgroundColor = NSColor.controlBackgroundColor.withAlphaComponent(0.7).cgColor
-        layer?.borderColor = HostStyle.quietFill(HostStyle.increaseContrast ? 0.4 : 0.06).cgColor
+        layer?.backgroundColor = HostStyle.Settings.cardFill.cgColor
+        layer?.borderColor = (increaseContrast() ? HostStyle.contrastLine : HostStyle.Settings.cardLine).cgColor
     }
 }

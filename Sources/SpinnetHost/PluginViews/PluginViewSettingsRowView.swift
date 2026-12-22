@@ -1,8 +1,11 @@
 import AppKit
 import SpinnetCore
 
-/// The Plugin View's setting controls: a flow of small checkboxes, labeled
-/// choice pop-ups, and borderless swap buttons between paired choices.
+/// The Plugin View's setting controls, after the Fields board. Choices sit
+/// two to a line at equal widths, each under its title; two choices that
+/// swap share a line with a 28-point round swap button between them, on
+/// centred on the pop-ups' line. Toggles follow in a flow of checkboxes. Lines are 12
+/// apart, and things on a line 8 apart.
 final class PluginViewSettingsRowView: PageLayoutView {
     private struct Descriptor: Equatable {
         let control: PluginViewSettingControl
@@ -14,15 +17,25 @@ final class PluginViewSettingsRowView: PageLayoutView {
         case choice(PluginViewSettingControl, PluginViewSettingPickerView)
     }
 
+    /// One line: up to two choices, with the swap between them when they
+    /// swap, or a flow of toggles.
+    private enum Line {
+        case choices([PluginViewSettingPickerView], swap: PluginViewSymbolButton?)
+        case toggles(HostFlowView)
+    }
+
+    static let lineSpacing: CGFloat = PluginUIStyle.formRowSpacing
+    static let itemSpacing: CGFloat = PluginUIStyle.rowSpacing
+    static let swapSide: CGFloat = 28
+
     private let model: PluginViewModel
-    private let flow = HostFlowView(spacing: 10)
     private var descriptors: [Descriptor] = []
     private var entries: [Entry] = []
+    private var lines: [Line] = []
 
     init(model: PluginViewModel) {
         self.model = model
         super.init()
-        addSubview(flow)
     }
 
     required init?(coder: NSCoder) { fatalError("Not supported") }
@@ -44,33 +57,54 @@ final class PluginViewSettingsRowView: PageLayoutView {
 
     private func rebuild(_ items: [Descriptor]) {
         entries.removeAll()
-        for view in flow.arrangedSubviews { flow.removeArrangedSubview(view) }
+        lines.removeAll()
+        for view in subviews { view.removeFromSuperview() }
+        var pending: [PluginViewSettingPickerView] = []
+        var pendingSwap: PluginViewSymbolButton?
+        var toggles: HostFlowView?
+        func closeChoices() {
+            if !pending.isEmpty { lines.append(.choices(pending, swap: pendingSwap)) }
+            pending = []
+            pendingSwap = nil
+        }
         for item in items {
             let control = item.control
             switch control.kind {
             case .toggle:
+                closeChoices()
                 let box = PluginViewSettingCheckBox(title: control.title) { [weak model] isOn in
                     model?.changeSetting(control, to: .bool(isOn))
                 }
                 entries.append(.toggle(control, box))
-                flow.addArrangedSubview(box)
+                if toggles == nil {
+                    let flow = HostFlowView(spacing: 12)
+                    addSubview(flow)
+                    lines.append(.toggles(flow))
+                    toggles = flow
+                }
+                toggles?.addArrangedSubview(box)
             default:
+                toggles = nil
+                // A choice that swaps starts a line of its own with its partner.
+                // (Its partner always follows it, PluginViewDescription checks.)
+                if item.swapLabel != nil || pending.count == 2 { closeChoices() }
                 let picker = PluginViewSettingPickerView(title: control.title, choices: control.choices) { [weak model] value in
                     model?.changeSetting(control, to: .string(value))
                 }
                 entries.append(.choice(control, picker))
-                flow.addArrangedSubview(picker)
-            }
-            if let swapLabel = item.swapLabel {
-                let button = PluginViewSymbolButton(symbolName: "arrow.left.arrow.right", pointSize: 10,
-                                                    controlSize: .small, layoutSize: NSSize(width: 10, height: 12),
-                                                    accessibilitySize: NSSize(width: 10, height: 12),
-                                                    tint: nil, help: swapLabel, accessibilityLabel: swapLabel) { [weak model] in
-                    model?.swapSettings(control)
+                addSubview(picker)
+                pending.append(picker)
+                if let swapLabel = item.swapLabel {
+                    let button = PluginViewSymbolButton(icon: .arrowsLeftRight, side: Self.swapSide, glyphSize: 15,
+                                                        help: swapLabel, accessibilityLabel: swapLabel) { [weak model] in
+                        model?.swapSettings(control)
+                    }
+                    addSubview(button)
+                    pendingSwap = button
                 }
-                flow.addArrangedSubview(button)
             }
         }
+        closeChoices()
     }
 
     private func syncValues() {
@@ -89,12 +123,53 @@ final class PluginViewSettingsRowView: PageLayoutView {
 
     override func size(forWidth width: CGFloat) -> NSSize {
         guard !isHidden else { return .zero }
-        flow.setFrameSize(NSSize(width: width, height: flow.frame.height))
-        return NSSize(width: width, height: flow.intrinsicContentSize.height)
+        return NSSize(width: width, height: arrange(width: width, placing: false))
     }
 
     override func layout() {
         super.layout()
-        flow.frame = bounds
+        _ = arrange(width: bounds.width, placing: true)
+    }
+
+    private func arrange(width: CGFloat, placing: Bool) -> CGFloat {
+        var y: CGFloat = 0
+        for (index, line) in lines.enumerated() {
+            if index > 0 { y += Self.lineSpacing }
+            switch line {
+            case .choices(let pickers, let swap):
+                let gaps = CGFloat(pickers.count - 1) * Self.itemSpacing
+                    + (swap == nil ? 0 : Self.swapSide + Self.itemSpacing)
+                // Two choices always halve the line; a lone one keeps half
+                // of it, so lone choices line up with paired ones.
+                let columns = CGFloat(max(2, pickers.count))
+                let pickerWidth = max(1, pixelRounded((width - (columns == 2 && swap == nil ? Self.itemSpacing : gaps)) / columns))
+                let height = pickers.map { $0.size(forWidth: pickerWidth).height }.max() ?? 0
+                if placing {
+                    var x: CGFloat = 0
+                    for (position, picker) in pickers.enumerated() {
+                        place(picker, x: x, y: y, size: NSSize(width: pickerWidth, height: height))
+                        x += pickerWidth + Self.itemSpacing
+                        if position == 0, let swap {
+                            // Centred on the pop-ups' line.
+                            let popUpMid = y + height - picker.popUpHeight / 2
+                            place(swap, x: x, y: pixelRounded(popUpMid - Self.swapSide / 2),
+                                  size: NSSize(width: Self.swapSide, height: Self.swapSide))
+                            x += Self.swapSide + Self.itemSpacing
+                        }
+                    }
+                    if swap != nil, pickers.count == 2 {
+                        // The second picker ends at the line's end.
+                        place(pickers[1], x: width - pickerWidth, y: y, size: NSSize(width: pickerWidth, height: height))
+                    }
+                }
+                y += height
+            case .toggles(let flow):
+                flow.setFrameSize(NSSize(width: width, height: flow.frame.height))
+                let height = flow.intrinsicContentSize.height
+                if placing { place(flow, y: y, size: NSSize(width: width, height: height)) }
+                y += height
+            }
+        }
+        return y
     }
 }

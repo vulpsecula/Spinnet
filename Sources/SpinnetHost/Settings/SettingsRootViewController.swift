@@ -2,7 +2,7 @@ import AppKit
 
 /// The Settings window's content (#143): a native sidebar split view with
 /// Settings Navigation beside the page (its 52-point header with the page
-/// title, then the page; the Menu and Appearance pages on a live stage), and
+/// title on form pages, and a full-height stage on the Menu and Appearance pages), and
 /// the Open Menu panel above both. Presents the window's sheets and alerts
 /// from the models' state.
 final class SettingsRootViewController: HostViewController {
@@ -64,7 +64,7 @@ final class SettingsRootViewController: HostViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
         pageTitle.accessibilityKind = .heading
-        pageTitle.tracking = -0.2
+        pageTitle.tracking = HostStyle.Settings.pageTitleTracking
         stage.wantsLayer = true
         stage.layer?.cornerCurve = .continuous
         stage.layer?.masksToBounds = true
@@ -111,6 +111,7 @@ final class SettingsRootViewController: HostViewController {
             panelMotion = nil
             view.subviews.forEach { $0.removeFromSuperview() }
             panelLayer = nil
+            (pageView as? SettingsEditorModeView)?.column.removeFromSuperview()
             pageView?.removeFromSuperview()
             pageView = nil
             displayedPage = nil
@@ -127,10 +128,12 @@ final class SettingsRootViewController: HostViewController {
         let page = model.page
         if page != previousPage {
             if previousPage?.showsEditorMode != true || !page.showsEditorMode {
+                (pageView as? SettingsEditorModeView)?.column.removeFromSuperview()
                 pageView?.removeFromSuperview()
                 let content = makePage(for: page)
                 pageView = content
                 stage.addSubview(content)
+                if let editor = content as? SettingsEditorModeView { detail.addSubview(editor.column) }
                 navigation.buttons.last?.nextKeyView = content
                 content.nextKeyView = navigation.buttons.first
             }
@@ -203,14 +206,19 @@ final class SettingsRootViewController: HostViewController {
         let size = view.bounds.size
         split.view.frame = view.bounds
         split.view.layoutSubtreeIfNeeded()
-        // The page: a 52-point header, then the page edge to edge, or the
-        // Menu and Appearance stage inset like the floating sidebar.
+        // Form pages keep the header band. Stage pages start at the window inset.
         let header = HostStyle.Settings.headerHeight
         let bounds = detail.bounds
-        if displayedPage?.showsEditorMode == true {
-            let inset = HostStyle.Settings.Space.s2_5
-            stage.frame = NSRect(x: inset, y: header, width: max(0, bounds.width - 2 * inset),
-                                 height: max(0, bounds.height - header - inset))
+        if let editor = pageView as? SettingsEditorModeView {
+            let inset = HostStyle.Settings.stageInset
+            let columnWidth = HostStyle.Settings.sideColumnWidth
+            let columnX = bounds.width - HostStyle.Settings.Space.s5 - columnWidth
+            let columnTop = HostStyle.Settings.stageColumnTitleTop
+            editor.column.frame = NSRect(x: columnX, y: columnTop, width: columnWidth,
+                                         height: max(0, bounds.height - columnTop - inset))
+            stage.frame = NSRect(x: inset, y: inset,
+                                 width: max(0, columnX - HostStyle.Settings.Space.s4 - inset),
+                                 height: max(0, bounds.height - 2 * inset))
         } else {
             stage.frame = NSRect(x: 0, y: header, width: bounds.width, height: max(0, bounds.height - header))
         }
@@ -228,8 +236,17 @@ final class SettingsRootViewController: HostViewController {
             }
         }
         let titleSize = pageTitle.intrinsicContentSize
-        pageTitle.frame = NSRect(x: HostStyle.Settings.Space.s5, y: detail.pixelRounded((header - titleSize.height) / 2),
-                                 width: titleSize.width, height: titleSize.height)
+        switch displayedPage {
+        case .menu:
+            pageTitle.frame = .zero
+        case .appearance:
+            let x = bounds.width - HostStyle.Settings.Space.s5 - HostStyle.Settings.sideColumnWidth + HostStyle.Settings.Space.s1
+            pageTitle.frame = NSRect(x: x, y: HostStyle.Settings.stageColumnTitleTop,
+                                     width: titleSize.width, height: titleSize.height)
+        default:
+            pageTitle.frame = NSRect(x: HostStyle.Settings.Space.s5, y: detail.pixelRounded((header - titleSize.height) / 2),
+                                     width: titleSize.width, height: titleSize.height)
+        }
         panelLayer?.frame = view.bounds
         if permissionBanner.superview != nil {
             let fitting = permissionBanner.fittingSize

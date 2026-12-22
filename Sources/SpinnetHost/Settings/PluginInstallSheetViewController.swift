@@ -209,6 +209,10 @@ class PluginSheetStack: HostView, PluginSheetMeasuring {
     var topInset: CGFloat
     private let bottomInset: CGFloat
     private let fillsWidth: Bool
+    /// Side padding when it differs from `padding` (leading, trailing).
+    var sidePadding: (leading: CGFloat, trailing: CGFloat)? { didSet { invalidateSheetLayout() } }
+    /// The least height, padding included.
+    var minimumHeight: CGFloat = 0 { didSet { invalidateSheetLayout() } }
 
     init(_ items: [NSView] = [], spacing: CGFloat, padding: CGFloat = 0,
          fill: NSColor? = nil, radius: CGFloat = 0, topInset: CGFloat = 0, bottomInset: CGFloat = 0,
@@ -228,6 +232,8 @@ class PluginSheetStack: HostView, PluginSheetMeasuring {
     required init?(coder: NSCoder) { fatalError("Not supported") }
 
     static var disclosureFill: NSColor { HostStyle.faded(.quaternaryLabelColor, 0.3) }
+    /// A disclosure box holds its content 12 in (the grid).
+    static let disclosurePadding = HostStyle.Settings.Space.s3
 
     func replaceItems(_ newItems: [NSView]) {
         if !items.elementsEqual(newItems, by: { $0 === $1 }) {
@@ -297,7 +303,8 @@ class PluginSheetStack: HostView, PluginSheetMeasuring {
     func advance(after item: NSView, height: CGFloat) -> CGFloat { height }
 
     private func measure(width: CGFloat, place: Bool) -> NSSize {
-        let available = max(1, width - 2 * padding)
+        let sides = sidePadding ?? (padding, padding)
+        let available = max(1, width - sides.leading - sides.trailing)
         var widest: CGFloat = 0
         var y = padding + topInset
         for (index, item) in items.filter({ !$0.isHidden }).enumerated() {
@@ -305,14 +312,14 @@ class PluginSheetStack: HostView, PluginSheetMeasuring {
             let size = item.pluginSheetSize(available)
             if place {
                 let top = pixelRounded(y)
-                item.frame = NSRect(x: padding, y: top, width: size.width,
+                item.frame = NSRect(x: sides.leading, y: top, width: size.width,
                                     height: pixelRounded(y + size.height) - top)
             }
             widest = max(widest, size.width)
             y += advance(after: item, height: size.height)
         }
-        let usedWidth = fillsWidth && width.isFinite ? width : min(width, widest + 2 * padding)
-        return NSSize(width: usedWidth, height: y + padding + pixelRounded(bottomInset, .up))
+        let usedWidth = fillsWidth && width.isFinite ? width : min(width, widest + sides.leading + sides.trailing)
+        return NSSize(width: usedWidth, height: max(minimumHeight, y + padding + pixelRounded(bottomInset, .up)))
     }
 }
 
@@ -494,6 +501,7 @@ class PluginSheetButton: NSButton, PluginSheetMeasuring, HostEnvironmentReading 
         self.borderless = borderless
         super.init(frame: .zero)
         self.title = title
+        focusRingType = .none
         isBordered = !borderless
         bezelStyle = .rounded
         controlSize = size
@@ -662,6 +670,19 @@ final class PluginSheetSymbolLabel: HostView, PluginSheetMeasuring {
 
     required init?(coder: NSCoder) { fatalError("Not supported") }
 
+    var text: String {
+        get { label.text }
+        set {
+            if let typography {
+                label.attributedText = NSAttributedString(string: newValue, attributes: [.font: typography.font])
+            } else {
+                label.text = newValue
+            }
+            setAccessibilityValue(newValue)
+            needsLayout = true
+        }
+    }
+
     private var textX: CGFloat { icon.intrinsicContentSize.width + 8 }
     private var hasSingleLineWarning: Bool {
         symbol == "exclamationmark.triangle" && typography == nil && hostEnvironment.textScale <= 1
@@ -782,6 +803,7 @@ final class PluginSheetPopUp: NSPopUpButton, PluginSheetMeasuring {
     init(titles: [String], label: HostLabel) {
         spokenTitle = label.text
         super.init(frame: .zero, pullsDown: false)
+        focusRingType = .none
         let popUpCell = PluginSheetPopUpCell(textCell: "", pullsDown: false)
         popUpCell.spokenTitle = spokenTitle
         cell = popUpCell

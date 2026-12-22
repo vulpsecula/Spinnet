@@ -2,9 +2,9 @@ import AppKit
 
 /// The native controls and type styles shared by the history and detail windows.
 enum ClipboardHistoryControls {
-    static let body = HostTextStyle(size: 13)
-    static let callout = HostTextStyle(size: 12)
-    static let caption = HostTextStyle(size: 10)
+    static let body = HostStyle.Settings.Font.body
+    static let callout = HostStyle.Settings.Font.bodySm
+    static let caption = HostStyle.Settings.Font.bodySm
 
     static func label(_ text: String = "", style: HostTextStyle = body, color: NSColor = .secondaryLabelColor,
                       lines: Int? = 1) -> HostLabel {
@@ -132,6 +132,8 @@ final class ClipboardHistoryButton: NSButton {
     private let shortcut: String
     private let shortcutModifiers: NSEvent.ModifierFlags
     var accessibleHelp: String?
+    var isPrimary = false { didSet { needsDisplay = true } }
+    var isCircular = false { didSet { needsDisplay = true } }
     var preferredSize: NSSize? { didSet { invalidateIntrinsicContentSize() } }
 
     init(_ title: String = "", small: Bool = false, image: NSImage? = nil, help: String? = nil,
@@ -144,8 +146,9 @@ final class ClipboardHistoryButton: NSButton {
         super.init(frame: .zero)
         self.title = title
         bezelStyle = .rounded
+        focusRingType = .none
         controlSize = small ? .small : .regular
-        font = .systemFont(ofSize: NSFont.systemFontSize(for: controlSize))
+        font = HostStyle.Settings.Font.bodyStrong.nsFont(scale: 1)
         image?.accessibilityDescription = ""
         self.image = image
         imagePosition = image == nil ? .noImage : (title.isEmpty ? .imageOnly : .imageLeading)
@@ -158,7 +161,52 @@ final class ClipboardHistoryButton: NSButton {
 
     required init?(coder: NSCoder) { fatalError("Not supported") }
 
-    override var intrinsicContentSize: NSSize { preferredSize ?? super.intrinsicContentSize }
+    override var intrinsicContentSize: NSSize {
+        if let preferredSize { return preferredSize }
+        let titleWidth = ceil((title as NSString).size(withAttributes: [.font: font ?? HostStyle.Font.body]).width)
+        let imageWidth = image?.size.width ?? 0
+        if !isBordered {
+            let lineHeight = ceil((font ?? HostStyle.Font.body).pointSize + 4)
+            return NSSize(width: titleWidth + imageWidth, height: max(16, lineHeight))
+        }
+        let width = title.isEmpty ? HostStyle.buttonHeight : titleWidth + imageWidth + 2 * HostStyle.Settings.Space.s3
+        return NSSize(width: width, height: HostStyle.buttonHeight)
+    }
+
+    override func draw(_ dirtyRect: NSRect) {
+        let radius = isCircular ? min(bounds.width, bounds.height) / 2 : HostStyle.Settings.Radius.sm
+        if isBordered {
+            let fill: NSColor = isPrimary ? HostStyle.accent : (isCircular ? HostStyle.panelButtonFill : HostStyle.Settings.fill)
+            HostStyle.faded(fill, isHighlighted ? 0.8 : isEnabled ? 1 : 0.45).setFill()
+            NSBezierPath(roundedRect: bounds, xRadius: radius, yRadius: radius).fill()
+        }
+        let color: NSColor = hasDestructiveAction ? HostStyle.Chrome.refusedText : isPrimary ? .white : contentTintColor ?? .labelColor
+        let textColor = HostStyle.faded(color, isEnabled ? 1 : 0.45)
+        let text = NSAttributedString(string: title, attributes: [
+            .font: font ?? HostStyle.Font.body, .foregroundColor: textColor
+        ])
+        let size = text.size()
+        let imageWidth = image?.size.width ?? 0
+        var x = (bounds.width - size.width - imageWidth) / 2
+        if let image {
+            let rect = NSRect(x: x, y: (bounds.height - image.size.height) / 2,
+                              width: imageWidth, height: image.size.height)
+            if image.isTemplate {
+                let tinted = NSImage(size: image.size, flipped: false) { frame in
+                    image.draw(in: frame)
+                    textColor.set()
+                    frame.fill(using: .sourceAtop)
+                    return true
+                }
+                tinted.draw(in: rect)
+            } else {
+                image.draw(in: rect, from: .zero, operation: .sourceOver, fraction: isEnabled ? 1 : 0.45,
+                           respectFlipped: true, hints: nil)
+            }
+            x += imageWidth
+        }
+        text.draw(at: NSPoint(x: x, y: (bounds.height - size.height) / 2))
+    }
 
     /// Matches the shortcut itself rather than through `keyEquivalent`: a
     /// Return key equivalent would draw the button as the window's default

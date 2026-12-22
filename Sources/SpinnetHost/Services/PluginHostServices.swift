@@ -20,6 +20,10 @@ final class AppKitPluginHostServiceProvider {
     /// Where each window was before Spinnet last moved it, for Restore. Held
     /// in memory only and never persisted.
     private var rememberedFrames = RememberedWindowFrames<AXWindowKey>()
+    /// Told where a window ended up after a layout, Restore or full-screen
+    /// change, so the Command's feedback shows on that screen. Called on the
+    /// Command's queue, before its outcome is delivered.
+    var onWindowPlaced: ((WindowRect) -> Void)?
 
     func isGranted(_ permission: PluginSystemPermission) -> Bool {
         switch permission {
@@ -67,6 +71,7 @@ final class AppKitPluginHostServiceProvider {
         // whether the window is still where Spinnet put it.
         let applied = (try? self.frame(of: window)) ?? frame
         windowLock.withLock { rememberedFrames.recordMove(of: AXWindowKey(window), from: original, to: applied) }
+        onWindowPlaced?(applied)
         // Checking every remembered window can wait on unresponsive
         // applications, so it happens after the layout, not before it.
         closedWindowSweep.async { [weak self] in self?.forgetClosedWindows() }
@@ -85,6 +90,7 @@ final class AppKitPluginHostServiceProvider {
         let original = try self.frame(of: window)
         try replaceFrame(of: window, from: original, with: remembered)
         windowLock.withLock { rememberedFrames.forget(key) }
+        onWindowPlaced?((try? self.frame(of: window)) ?? remembered)
     }
 
     /// Checks both halves are settable before changing anything, and puts
@@ -135,6 +141,8 @@ final class AppKitPluginHostServiceProvider {
         guard accessibility.set(window, Self.fullScreenAttribute, target) == .success else {
             throw PluginHostServiceError.failed("The focused window did not change its full screen state")
         }
+        // Full screen keeps the window on its screen.
+        if let frame = try? self.frame(of: window) { onWindowPlaced?(frame) }
     }
 
     /// A frame layout would fight macOS full screen, which owns the window's

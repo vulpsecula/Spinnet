@@ -1,11 +1,7 @@
 import AppKit
 
-/// SwiftUI's HostCapsuleSlider: a 4-point track of Chrome.well(0.14),
-/// filled with the accent up to the middle of a 26 × 18 white capsule
-/// thumb (shadow black at 0.25, radius 2, 1 down; a 0.5-point black
-/// hairline at 0.06), 24 points high, as wide as it is given. Pressing or
-/// dragging anywhere sets the value under the pointer, rounded to `step`.
-/// Disabled: 0.45 opacity.
+/// A Settings slider with a 4-point track and a round thumb. Clicking or
+/// dragging sets the value under the pointer, rounded to `step`.
 final class HostCapsuleSlider: NSControl {
     /// Setting it from code moves the thumb without calling onChange.
     var value: TimeInterval {
@@ -21,7 +17,7 @@ final class HostCapsuleSlider: NSControl {
     var step: TimeInterval
     var onChange: (TimeInterval) -> Void
 
-    private static let thumbWidth: CGFloat = 26
+    private static let thumbWidth = HostStyle.Settings.Control.xs
     private let track = SettingsCapsuleLayer()
     private let fill = SettingsCapsuleLayer()
     private let thumb = SettingsCapsuleLayer()
@@ -35,7 +31,7 @@ final class HostCapsuleSlider: NSControl {
         self.onChange = onChange
         super.init(frame: .zero)
         wantsLayer = true
-        focusRingType = .exterior
+        focusRingType = .none
         for part in [track, fill, thumb] { layer?.addSublayer(part) }
         setAccessibilityElement(true)
         setAccessibilityRole(.slider)
@@ -45,7 +41,7 @@ final class HostCapsuleSlider: NSControl {
 
     required init?(coder: NSCoder) { fatalError("Not supported") }
 
-    override var intrinsicContentSize: NSSize { NSSize(width: NSView.noIntrinsicMetric, height: 24) }
+    override var intrinsicContentSize: NSSize { NSSize(width: NSView.noIntrinsicMetric, height: HostStyle.Settings.Control.xs) }
     override var isEnabled: Bool {
         didSet {
             if !isEnabled { isDragging = false }
@@ -66,8 +62,8 @@ final class HostCapsuleSlider: NSControl {
         withoutLayerActions {
             track.resize(to: trackFrame)
             fill.resize(to: CGRect(x: trackFrame.minX, y: trackFrame.minY, width: center - trackFrame.minX, height: 4))
-            thumb.resize(to: CGRect(x: center - Self.thumbWidth / 2, y: bounds.midY - 9,
-                                    width: Self.thumbWidth, height: 18))
+            thumb.resize(to: CGRect(x: center - Self.thumbWidth / 2, y: bounds.midY - Self.thumbWidth / 2,
+                                    width: Self.thumbWidth, height: Self.thumbWidth))
         }
     }
 
@@ -161,7 +157,7 @@ final class HostCapsuleSlider: NSControl {
         let faded = { HostStyle.faded($0, opacity) }
         effectiveAppearance.performAsCurrentDrawingAppearance {
             withoutLayerActions {
-                track.setFill(faded(HostStyle.Chrome.well(0.14)))
+                track.setFill(faded(HostStyle.Settings.fill))
                 fill.setFill(faded(HostStyle.accent))
                 thumb.setFill(faded(.white))
                 thumb.setBorder(faded(NSColor(white: 0, alpha: 0.06)), width: 0.5)

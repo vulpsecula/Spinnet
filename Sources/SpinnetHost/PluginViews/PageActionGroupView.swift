@@ -2,7 +2,7 @@ import AppKit
 import SpinnetCore
 
 final class PageActionGroupView: PageLayoutView {
-    private let flow = HostFlowView(spacing: 6)
+    private let flow = HostFlowView(spacing: PluginViewActionsRowView.buttonSpacing)
     private var actions: [PluginPageAction] = []
     private var targets: [String?] = []
 

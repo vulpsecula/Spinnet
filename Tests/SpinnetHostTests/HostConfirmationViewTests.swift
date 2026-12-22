@@ -42,7 +42,10 @@ final class HostConfirmationViewTests: XCTestCase {
         try compareOverlay("paged-narrow", confirmation, size: NSSize(width: 440, height: 520))
     }
 
-    func testPagingControlsFitAcrossAndStackAtNarrowerWidths() throws {
+    /// A card with details is 480 points at most (the Host Confirmation
+    /// board). The entry count sits beside the paging controls where it fits,
+    /// else under them, and stays inside the card at every window width.
+    func testPagingControlsKeepTheEntryCountInsideTheCard() throws {
         let confirmation = try paged(actions: 150)
         for width: CGFloat in [640, 440, 360] {
             let native = HostConfirmationOverlayView(confirmation: confirmation, requester: nil, respond: { _ in })
@@ -56,13 +59,14 @@ final class HostConfirmationViewTests: XCTestCase {
             let entries = try XCTUnwrap(views(HostLabel.self, in: cell).first { $0.text == "150 entries" })
             XCTAssertEqual(previous.frame.midY, next.frame.midY)
             XCTAssertLessThanOrEqual(popup.frame.width, 170)
-            if width == 360 {
-                XCTAssertGreaterThan(entries.frame.minY, next.frame.maxY)
+            XCTAssertLessThanOrEqual(cell.bounds.width, HostStyle.confirmationWidth(for: confirmation) - 40)
+            if entries.frame.minY > next.frame.maxY {
                 XCTAssertEqual(entries.frame.minX, previous.frame.minX)
             } else {
-                XCTAssertEqual(entries.frame.midY, next.frame.midY)
-                XCTAssertEqual(entries.frame.maxX, cell.bounds.maxX)
+                XCTAssertGreaterThanOrEqual(entries.frame.minX, next.frame.maxX)
             }
+            XCTAssertLessThanOrEqual(next.frame.maxX, cell.bounds.maxX)
+            XCTAssertLessThanOrEqual(entries.frame.maxX, cell.bounds.maxX)
         }
     }
 
@@ -89,7 +93,7 @@ final class HostConfirmationViewTests: XCTestCase {
                     let content = try XCTUnwrap(native.contentView)
                     content.layoutSubtreeIfNeeded()
                     let sheet = try XCTUnwrap(views(HostConfirmationSheetView.self, in: content).first)
-                    XCTAssertEqual(sheet.frame.minY, content.safeAreaInsets.top, accuracy: 0.5)
+                    XCTAssertEqual(sheet.frame.minY, 0, accuracy: 0.5)
                     XCTAssertGreaterThan(content.fittingSize.height, 0)
                     XCTAssertEqual(native.accessibilityLabel(), confirmation.localizedTitle)
                     try assertConfirmation(confirmation, in: content, id: "\(name)/\(mode)")
@@ -126,29 +130,35 @@ final class HostConfirmationViewTests: XCTestCase {
         XCTAssertEqual(BoardAccessibilityDifference.compare(accessibilityDump(of: fresh), accessibilityDump(of: overlay)), [])
     }
 
+    /// Esc always cancels. Return presses the filled button, and does
+    /// nothing when the action cannot be undone.
     func testFloatingButtonsAndKeysAnswerOnce() throws {
         let action = try PluginViewHarness().action()
         let presenter = HostConfirmationPanel(keyWindow: { nil })
-        let presses: [(HostConfirmationAnswer, (ConfirmationNSPanel) throws -> Void)] = [
-            (.declined, { try self.sendKey("\r", code: 36, to: $0) }),
-            (.declined, { try self.sendKey("\u{1B}", code: 53, to: $0) }),
-            (.declined, { try self.button("Cancel", in: XCTUnwrap($0.contentView)).performClick(nil) }),
-            (.confirmed, { try self.button("Continue", in: XCTUnwrap($0.contentView)).performClick(nil) }),
-            (.declined, { panel in
+        let undoable = HostConfirmation(title: .verbatim("Quit Notes?"), message: [], confirmTitle: .verbatim("Continue"),
+                                        isDestructive: true, usesRefusedFill: false)
+        let presses: [(HostConfirmation, HostConfirmationAnswer?, (ConfirmationNSPanel) throws -> Void)] = [
+            (simple, nil, { try self.sendKey("\r", code: 36, to: $0) }),
+            (undoable, .confirmed, { try self.sendKey("\r", code: 36, to: $0) }),
+            (simple, .declined, { try self.sendKey("\u{1B}", code: 53, to: $0) }),
+            (undoable, .declined, { try self.sendKey("\u{1B}", code: 53, to: $0) }),
+            (simple, .declined, { try self.button("Cancel", in: XCTUnwrap($0.contentView)).performClick(nil) }),
+            (simple, .confirmed, { try self.button("Continue", in: XCTUnwrap($0.contentView)).performClick(nil) }),
+            (simple, nil, { panel in
                 let confirm = try self.button("Continue", in: XCTUnwrap(panel.contentView))
                 XCTAssertTrue(panel.makeFirstResponder(confirm))
                 XCTAssertTrue(panel.firstResponder === confirm)
                 try self.sendKey("\r", code: 36, to: panel)
             })
         ]
-        for (answer, press) in presses {
+        for (confirmation, answer, press) in presses {
             var answers: [HostConfirmationAnswer] = []
-            let dismiss = presenter.confirm(simple, for: action) { answers.append($0) }
+            let dismiss = presenter.confirm(confirmation, for: action) { answers.append($0) }
             defer { dismiss() }
             let panel = try activePanel()
             try press(panel)
-            XCTAssertEqual(answers, [answer])
-            XCTAssertFalse(panel.isVisible)
+            XCTAssertEqual(answers, answer.map { [$0] } ?? [])
+            XCTAssertEqual(panel.isVisible, answer == nil)
         }
     }
 
@@ -226,6 +236,20 @@ final class HostConfirmationViewTests: XCTestCase {
         try XCTSkipUnless(pasteboardAvailable, "Text selected in all three fields. The sandbox cannot open a pasteboard to verify copying.")
     }
 
+    /// 372 wide, 480 with details (the Host Confirmation board).
+    func testTheSheetIs372WideAnd480WithDetails() throws {
+        let plain = HostConfirmation(title: "Quit Notes?", message: "", confirmTitle: "Quit", isDestructive: true)
+        XCTAssertEqual(HostStyle.confirmationWidth(for: plain), 372)
+        let detailed = try paged(actions: 3)
+        XCTAssertNotNil(detailed.details)
+        XCTAssertEqual(HostStyle.confirmationWidth(for: detailed), 480)
+        let native = HostConfirmationOverlayView(confirmation: detailed, requester: nil, respond: { _ in })
+        let window = mount(native, size: NSSize(width: 800, height: 600))
+        defer { window.close() }
+        native.layoutSubtreeIfNeeded()
+        XCTAssertEqual(try XCTUnwrap(views(HostConfirmationSheetView.self, in: native).first).frame.width, 480)
+    }
+
     func testResizeAddsDisclosureScrollAndKeepsButtonsVisible() throws {
         let native = HostConfirmationOverlayView(confirmation: try paged(actions: 150), requester: nil, respond: { _ in })
         let window = mount(native, size: NSSize(width: 640, height: 520))
@@ -234,7 +258,7 @@ final class HostConfirmationViewTests: XCTestCase {
         window.setContentSize(NSSize(width: 440, height: 300))
         native.layoutSubtreeIfNeeded()
         let sheet = try XCTUnwrap(views(HostConfirmationSheetView.self, in: native).first)
-        XCTAssertEqual(sheet.frame.width, 416)
+        XCTAssertEqual(sheet.frame.width, 440 - 24, "480 with details, inside the narrower panel")
         XCTAssertEqual(views(NSScrollView.self, in: native).count, 3)
         for name in ["Cancel", "Continue"] {
             let button = try button(name, in: native)
@@ -264,6 +288,11 @@ final class HostConfirmationViewTests: XCTestCase {
         native.layoutSubtreeIfNeeded()
         let controls = try XCTUnwrap(outline.view(atColumn: 0, row: last, makeIfNecessary: true))
         let next = try button("Next", in: controls)
+        // The stacked controls are taller than this short overlay's list, so
+        // the user scrolls a little further up to reach Next.
+        next.scrollToVisible(next.bounds)
+        list.scrollToVisible(list.convert(next.bounds, from: next))
+        native.layoutSubtreeIfNeeded()
         XCTAssertTrue(next.visibleRect.contains(next.bounds),
                       "Next: \(next.visibleRect), \(next.bounds), list: \(list.contentView.bounds), disclosure: \(disclosure.contentView.bounds)")
         next.performClick(nil)

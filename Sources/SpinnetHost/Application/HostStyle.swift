@@ -1,4 +1,5 @@
 import AppKit
+import QuartzCore
 
 /// The Host System's foundations (#115, Host canvas "Foundations"): glass
 /// materials, type, shape, space and motion shared by every Host-owned
@@ -11,11 +12,11 @@ enum HostStyle {
         static let key: CGFloat = 10
         static let keyInner: CGFloat = 6
         static let selectedKey: CGFloat = 16
-        static let chip: CGFloat = 12
-        static let panel: CGFloat = 22
-        static let sheet: CGFloat = 26
-        static let card: CGFloat = 14
-        static let field: CGFloat = 9
+        static let chip = Settings.Radius.md
+        static let panel = Settings.Radius.x2l
+        static let sheet = Settings.Radius.x2l
+        static let card = Settings.Radius.md
+        static let field = Settings.Radius.sm
     }
 
     enum Space {
@@ -28,10 +29,27 @@ enum HostStyle {
 
     /// The gutter between two Menu keys.
     static let gutter: CGFloat = 3
-    static let buttonHeight: CGFloat = 28
-    static let titleBarHeight: CGFloat = 44
-    static let titleBarButton: CGFloat = 28
-    static let titleBarInset: CGFloat = 14
+    static let buttonHeight = Settings.Control.sm
+    static let titleBarHeight = Settings.Control.lg
+    static let titleBarButton = Settings.Control.sm
+    /// Close and Pin sit 8 in, concentric with the panel's 22 corner
+    /// (DESIGN.md, Host panels).
+    static let titleBarInset = Settings.Space.s2
+    /// A Host panel's lane for text and controls; surfaces sit in
+    /// `panelSurfaceInset` (DESIGN.md, Host panels).
+    static let panelContentInset = Settings.Space.s4
+    static let panelSurfaceInset = Settings.Space.s2
+    static let panelSurfaceRadius = Settings.Radius.lg
+    static let panelSubtitleHeight: CGFloat = 22
+    static let hostWindowLightVeil: CGFloat = 0.74
+    static let confirmationWidth: CGFloat = 372
+    static let confirmationDetailsWidth: CGFloat = 480
+    static let contrastLine = dynamic(light: 0x1D1D1F, dark: 0xF5F5F7, lightAlpha: 0.30, darkAlpha: 0.30)
+
+    static let panelButtonFill = dynamic(light: 0x000000, dark: 0xFFFFFF, lightAlpha: 0.047, darkAlpha: 0.12)
+    static let warningFill = dynamic(light: 0xD96A00, dark: 0xFF9500, lightAlpha: 0.13, darkAlpha: 0.16)
+    static let taskOutputFont = NSFont.monospacedSystemFont(ofSize: 11.5, weight: .regular)
+    static let warningGlyph = dynamic(light: 0xB85800, dark: 0xFFB454)
 
     // MARK: Type
 
@@ -48,13 +66,13 @@ enum HostStyle {
     /// The same type, for Settings, where Text Size scales it
     /// (`nsFont(scale:)`, or `hostFont(_:)` in SwiftUI).
     enum TextStyle {
-        static let windowTitle = HostTextStyle(size: 14, weight: .semibold)
+        static let windowTitle = Settings.Font.cta
         static let body = HostTextStyle(size: 13)
         static let bodyEmphasis = HostTextStyle(size: 13, weight: .semibold)
         static let secondary = HostTextStyle(size: 12)
         static let sectionLabel = HostTextStyle(size: 11, weight: .semibold)
         static let mono = HostTextStyle(size: 12, design: .monospaced)
-        static let sheetTitle = HostTextStyle(size: 17, weight: .semibold)
+        static let sheetTitle = Settings.Font.pageTitle
     }
 
     // MARK: Colour
@@ -63,7 +81,7 @@ enum HostStyle {
     /// icons on the Menu and the controls of Host windows.
     static var accent: NSColor { .controlAccentColor }
 
-    /// Status colours, only on text and glyphs that report a state.
+    /// Status colours, only on dots and glyphs that report a state.
     enum Status {
         static let done = NSColor.systemGreen
         static let needsAttention = NSColor.systemOrange
@@ -100,6 +118,19 @@ enum HostStyle {
     static let reduceMotionDefaultsKey = "appearance.reduce-motion" // Not localized: a saved key
     /// Posted when Spinnet's own Reduce Motion is turned on or off.
     static let reduceMotionDidChange = Notification.Name("SpinnetReduceMotionDidChange") // Not localized: a notification name
+    /// Text drawn straight on glass (the Glass layers board): a 2-point
+    /// shadow 0.5 below, black at 32% on dark glass and white at 45% on
+    /// light; none under Reduce Transparency, where the glass is opaque.
+    static func glassTextShadow(dark: Bool, reduceTransparency: Bool = HostStyle.reduceTransparency) -> NSShadow? {
+        guard !reduceTransparency else { return nil }
+        let shadow = NSShadow()
+        shadow.shadowColor = dark ? NSColor(white: 0, alpha: 0.32) : NSColor(white: 1, alpha: 0.45)
+        shadow.shadowBlurRadius = 2
+        // Flipped and unflipped views alike: AppKit's shadow y points up.
+        shadow.shadowOffset = NSSize(width: 0, height: -0.5)
+        return shadow
+    }
+
     static var reduceTransparency: Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency }
     static var increaseContrast: Bool { NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast }
 
@@ -127,7 +158,8 @@ enum HostStyle {
     /// in Settings. Nested corners are concentric: inner = outer − inset.
     enum Settings {
         enum Radius {
-            /// Sidebar selection, thumbnails.
+            /// Sidebar selection, thumbnails: DESIGN.md's `rounded.xs`.
+            static let iconWell: CGFloat = 8
             static let xs: CGFloat = 8
             /// Compact buttons, status pills, segmented thumbs, fields.
             static let sm: CGFloat = 10
@@ -164,9 +196,14 @@ enum HostStyle {
 
         /// The eight-step type scale, scaled by Text Size.
         enum Font {
+            static let footer = HostTextStyle(size: 11.5, weight: .medium)
             static let micro = HostTextStyle(size: 10, weight: .semibold)
             static let caption = HostTextStyle(size: 11, weight: .medium, monospacedDigit: true)
             static let bodySm = HostTextStyle(size: 12)
+            static let bodySmMedium = HostTextStyle(size: 12, weight: .medium)
+            static let bodySmStrong = HostTextStyle(size: 12, weight: .semibold)
+            static let footerLink = HostTextStyle(size: 11.5, weight: .medium)
+            static let bodyRegular = HostTextStyle(size: 13)
             static let body = HostTextStyle(size: 13, weight: .medium)
             static let bodyStrong = HostTextStyle(size: 13, weight: .semibold)
             static let cta = HostTextStyle(size: 14, weight: .semibold)
@@ -175,6 +212,21 @@ enum HostStyle {
             static let titleSm = HostTextStyle(size: 20, weight: .semibold)
         }
 
+        enum Disclosure {
+            static let duration: TimeInterval = 0.24
+            static let controlPoints: [Float] = [0.22, 1, 0.36, 1]
+            static let timing = CAMediaTimingFunction(controlPoints: controlPoints[0], controlPoints[1],
+                                                     controlPoints[2], controlPoints[3])
+        }
+
+        static let badgeSize: CGFloat = 22
+        static let badgeTint: Double = 0.14
+        static let sectionHeadingGap = Space.s2
+        /// DESIGN.md, Footer strip: 36 high.
+        static let footerHeight = Control.md
+        static let sidebarFootHeight: CGFloat = 52
+        static let sidebarBadgeRing = dynamic(light: 0xF8F8FA, dark: 0x292B30)
+
         /// The window's shape: a native sidebar beside the page, under a
         /// 52-point header that holds the window buttons and page title.
         /// Wide enough for Privacy & Permissions on one line at 13 pt.
@@ -182,8 +234,68 @@ enum HostStyle {
         static let headerHeight: CGFloat = 52
         /// The widest a page's column of cards grows.
         static let columnWidth: CGFloat = 560
+        /// The column beside the stage on the Menu and Appearance pages,
+        /// 20 from the window's right edge and 16 from the stage.
+        static let sideColumnWidth: CGFloat = 392
+        /// How far the stage sits in from the detail edges.
+        static let stageInset: CGFloat = 10
+        static let stageColumnContentTop: CGFloat = 56
+        static let stageColumnTitleTop: CGFloat = 22
+        /// DESIGN.md, Pane title: 20 apart.
+        /// DESIGN.md, the grid: inside a control a glyph sits 4 from its own
+        /// label. A pop-up button's icon, value and chevron sit 4 apart, 8 in.
+        static let glyphGap = Space.s1
+        /// A title to its subtitle or detail line under it (the grid).
+        static let subtitleGap: CGFloat = 2
+        static let popUpGap = Space.s1
+        /// Library and Marketplace card header rows: icon tile, badges, More.
+        static let cardHeaderGap = Space.s2
+        /// The Configuration sheet's sections sit 16 apart; Appearance's 20.
+        static let configurationStackGap = Space.s4
+        static let appearanceSectionGap = Space.s5
+        /// A Visual Choice Tile and its label sit 8 apart.
+        static let themeTileLabelGap = Space.s2
+        /// The Marketplace details header: badge, names, action 12 apart.
+        static let marketplaceHeaderGap = Space.s3
+        static let popUpPadding = Space.s2
+        static let paneTitleGap = Space.s5
+        static let paneTitleHeight: CGFloat = 20
+        static let stageControlVeil: CGFloat = 0.62
+        static let stageControlBlur: CGFloat = 24
+        static let stageTextShadowOpacity: Float = 0.45
+        static let stageTextShadowRadius: CGFloat = 2
+        static let stageTextShadowDrop: CGFloat = 0.5
+        static let historyDividerHeight: CGFloat = 16
+        static let themeTilePictureHeight: CGFloat = 52
+        /// DESIGN.md, Visual Choice Tile: the picture, radius 6, inside 4
+        /// padding, so the 10 frame stays concentric.
+        static let themeTilePadding = Space.s1
+        static let themeTilePictureRadius: CGFloat = 6
+        static let themeTileSelectionWidth: CGFloat = 1.5
+        static let themeTileSelectionOpacity: CGFloat = 0.72
+        static let libraryUpdateButtonWidth: CGFloat = 90
+        static let libraryUpdateBlockHeight: CGFloat = 52
+        static let pageTitleTracking: CGFloat = -0.2
+        static let disabledStageControlOpacity: CGFloat = 0.35
+        static let draggedPluginCardOpacity: CGFloat = 0.4
+        static let librarySearchWidth: CGFloat = 200
+        static let marketplaceSearchWidth: CGFloat = 260
+        static let marketplaceSortWidth: CGFloat = 96
+        static let marketplaceDetailsBadge: CGFloat = 56
+        static let configurationSheetSize = NSSize(width: 520, height: 478)
+        static let selectedCardRing: CGFloat = 2
+        static let columnSectionGap = Space.s4
+        static let popUpMenuMinimumWidth: CGFloat = 184
+        static var buttonGlass: (NSColor, NSColor?) {
+            (Chrome.glass(0.96), dynamic(light: 0xF7F7F9, dark: 0x2A2C34, lightAlpha: 0.92, darkAlpha: 0.98))
+        }
+        /// A Plugin card in the Library grid.
+        static let pluginCard = NSSize(width: 192, height: 96)
         /// The 0.5-point hairline inside and around single-layer cards.
         static let hairline: CGFloat = 0.5
+        /// DESIGN.md, Two-button capsule: two 36-wide buttons.
+        static let navigationButtonWidth = Control.md
+        static let switchSize = NSSize(width: 52, height: 24)
 
         /// Segment tracks, search fields and chips at rest: Label at 5%.
         static let fill = dynamic(light: 0x000000, dark: 0xFFFFFF, lightAlpha: 0.05, darkAlpha: 0.05)
@@ -390,7 +502,16 @@ enum HostGlass: CaseIterable {
     }
 
     /// The opaque colour used under Reduce Transparency.
-    func opaque(dark: Bool) -> NSColor { dark ? HostStyle.opaqueDark : HostStyle.opaqueLight }
+    func opaque(dark: Bool) -> NSColor {
+        switch self {
+        case .panel, .sheet:
+            return dark ? HostStyle.rgb(0x1E1E20) : .white
+        default:
+            return dark ? HostStyle.opaqueDark : HostStyle.opaqueLight
+        }
+    }
+
+    var isHostPanel: Bool { self == .panel || self == .sheet }
 }
 
 extension NSAppearance {
@@ -407,8 +528,11 @@ final class HostGlassView: NSView {
     private let tint = CAGradientLayer()
     private let border = CAShapeLayer()
     private var observers: [NSObjectProtocol] = []
+    private let increaseContrast: () -> Bool
 
-    init(glass: HostGlass, cornerRadius: CGFloat, veil: CGFloat? = nil) {
+    init(glass: HostGlass, cornerRadius: CGFloat, veil: CGFloat? = nil,
+         increaseContrast: @escaping () -> Bool = { HostStyle.increaseContrast }) {
+        self.increaseContrast = increaseContrast
         self.glass = glass
         self.cornerRadius = cornerRadius
         self.veil = veil
@@ -444,8 +568,14 @@ final class HostGlassView: NSView {
         CATransaction.setDisableActions(true)
         tint.frame = bounds
         border.frame = bounds
-        border.path = CGPath(roundedRect: bounds.insetBy(dx: 0.5, dy: 0.5), cornerWidth: cornerRadius,
-                             cornerHeight: cornerRadius, transform: nil)
+        let inset = border.lineWidth / 2
+        let rect = bounds.insetBy(dx: inset, dy: inset)
+        if rect.width > 0, rect.height > 0 {
+            let radius = min(max(0, cornerRadius - inset), rect.width / 2, rect.height / 2)
+            border.path = CGPath(roundedRect: rect, cornerWidth: radius, cornerHeight: radius, transform: nil)
+        } else {
+            border.path = nil
+        }
         CATransaction.commit()
     }
 
@@ -487,8 +617,7 @@ final class HostGlassView: NSView {
             effect = view
             var fill = glass.fill(dark: dark)
             if let veil {
-                let colour = dark ? NSColor(srgbRed: 42 / 255, green: 44 / 255, blue: 52 / 255, alpha: min(1, veil + 0.06))
-                    : NSColor(white: 1, alpha: veil)
+                let colour = dark ? fill.top : NSColor(white: 1, alpha: veil)
                 fill = (colour, colour)
             }
             tint.colors = [fill.top.cgColor, fill.bottom.cgColor]
@@ -497,10 +626,12 @@ final class HostGlassView: NSView {
             if tint.superlayer == nil { layer?.addSublayer(tint) }
         }
 
-        if HostStyle.increaseContrast {
-            border.fillColor = nil
-            border.strokeColor = NSColor.labelColor.withAlphaComponent(0.4).cgColor
-            border.lineWidth = 1
+        if increaseContrast() {
+            effectiveAppearance.performAsCurrentDrawingAppearance {
+                border.fillColor = nil
+                border.strokeColor = (glass.isHostPanel ? HostStyle.contrastLine : NSColor.labelColor.withAlphaComponent(0.4)).cgColor
+                border.lineWidth = glass.isHostPanel ? HostStyle.Settings.hairline : 1
+            }
             if border.superlayer == nil { layer?.addSublayer(border) }
         } else {
             border.removeFromSuperlayer()

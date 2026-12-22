@@ -19,15 +19,15 @@ final class ClipboardHistoryTwinTests: XCTestCase {
         let scroll = try XCTUnwrap(table.enclosingScrollView)
         XCTAssertEqual(table.style, .inset)
         XCTAssertEqual(table.rowSizeStyle, .custom)
-        XCTAssertEqual(table.intercellSpacing, NSSize(width: 17, height: 0))
+        XCTAssertEqual(table.intercellSpacing, NSSize(width: 17, height: 2))
         XCTAssertEqual(table.gridStyleMask, [])
-        XCTAssertEqual(table.backgroundColor, .controlBackgroundColor)
+        XCTAssertEqual(table.backgroundColor, .clear)
         XCTAssertEqual(table.selectionHighlightStyle, .regular)
         XCTAssertTrue(NSEdgeInsetsEqual(scroll.contentInsets, NSEdgeInsets()))
         XCTAssertTrue(scroll.automaticallyAdjustsContentInsets)
-        XCTAssertEqual(scroll.scrollerStyle, .overlay)
+        XCTAssertEqual(scroll.scrollerStyle, NSScroller.preferredScrollerStyle)
         XCTAssertEqual(scroll.borderType, .noBorder)
-        XCTAssertTrue(scroll.drawsBackground)
+        XCTAssertFalse(scroll.drawsBackground)
         XCTAssertEqual(table.rowHeight, 24)
         XCTAssertFalse(table.usesAlternatingRowBackgroundColors)
         XCTAssertGreaterThan(table.rect(ofRow: 0).height, 0)
@@ -74,7 +74,9 @@ final class ClipboardHistoryTwinTests: XCTestCase {
         let failure = "Could not delete the selected entry."
         let delete: (Set<UUID>, @escaping (String?) -> Void) -> Void = { $1(failure) }
         try compareHistory("management-error", model: model, delete: delete, prepare: { fixture in
-            try fixture.press("Delete")
+            let list = try XCTUnwrap(ClipboardHistoryTestFixture.descendants(of: fixture.content)
+                .compactMap { $0 as? ClipboardHistoryListView }.first)
+            XCTAssertTrue(list.onDelete())
             ClipboardHistoryTestFixture.wait { model.snapshot != nil }
         })
     }
@@ -219,8 +221,7 @@ final class ClipboardHistoryTestWindow {
     }
 
     func search(for text: String, leaveFocused: Bool = true) throws {
-        let field = try XCTUnwrap(ClipboardHistoryTestFixture.descendants(of: content).compactMap { $0 as? NSTextField }
-            .first { $0.isEditable && $0.placeholderString == "Search" })
+        let field = try XCTUnwrap(ClipboardHistoryTestFixture.descendants(of: content).compactMap { $0 as? ClipboardHistorySearchField }.first)
         XCTAssertTrue(window.makeFirstResponder(field))
         let editor = try XCTUnwrap(field.currentEditor() as? NSTextView)
         editor.insertText(text, replacementRange: NSRange(location: 0, length: editor.string.utf16.count))

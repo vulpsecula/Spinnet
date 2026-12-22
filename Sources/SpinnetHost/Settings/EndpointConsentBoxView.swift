@@ -9,7 +9,7 @@ final class EndpointConsentBoxView: PluginSheetStack {
         super.init([
             PluginSheetSymbolLabel(localized("New network host"), symbol: "network", typography: .subheadlineEmphasis),
             disclosure, check
-        ], spacing: 6, padding: 10, fill: HostStyle.faded(.systemOrange, 0.12), radius: 8)
+        ], spacing: HostStyle.Settings.Space.s2, padding: HostStyle.Settings.Space.s3, fill: HostStyle.faded(.systemOrange, 0.12), radius: 8)
         setAccessibilityElement(true)
         setAccessibilityRole(.group)
         setAccessibilityLabel(localized("New network host consent"))

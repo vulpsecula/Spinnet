@@ -83,7 +83,8 @@ extension NSView {
 /// A view that draws from the environment.
 ///
 /// A HostView hears of every move: from viewDidMoveToSuperview() it tells
-/// itself and every reader inside it, and from viewDidMoveToWindow() it tells
+/// itself and every reader inside it (unless it is entering a window, where
+/// each view hears it in turn), and from viewDidMoveToWindow() it tells
 /// itself. A reader that is not a HostView calls hostEnvironmentDidChange()
 /// from those two itself. Moving a plain container inside the same window
 /// tells nobody: call notifyHostEnvironmentReaders() on it afterwards.

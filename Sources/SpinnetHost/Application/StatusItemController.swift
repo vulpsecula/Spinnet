@@ -7,7 +7,9 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     private let actionTarget: StatusItemActionTarget
     private let activities: HostActivities?
     /// The owner's Plugin Icon for a Host Activity row (#142).
-    var pluginIcon: (PluginID) -> NSImage? = { _ in nil }
+    var pluginIcon: (PluginID) -> NSImage? = { _ in nil } {
+        didSet { taskWindows?.pluginIcon = pluginIcon }
+    }
     private let taskWindows: TaskDetailWindows?
     /// A newer Spinnet release is listed first and opens its release page.
     private let releases: SpinnetReleaseChecksModel?
@@ -37,7 +39,6 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         actionTarget = StatusItemActionTarget(openSettings: openSettings, quit: quit,
                                               stop: { activities?.stop($0) },
                                               openTask: { taskWindows?.show($0) },
-                                              clearTask: { activities?.clearEndedTask($0) },
                                               clearEndedTasks: { activities?.clearEndedTasks() },
                                               openRelease: { releases?.openAvailableRelease() })
         super.init()
@@ -114,8 +115,12 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         menu.setAccessibilityLabel(localized("Spinnet Status Item Menu"))
 
         if let release = releases?.availableRelease {
-            let releaseItem = NSMenuItem(title: localized("Spinnet \(release.version) Is Available…"),
+            let releaseItem = NSMenuItem(title: localized("Spinnet \(release.version) Is Available"),
                                          action: #selector(StatusItemActionTarget.openRelease(_:)), keyEquivalent: "")
+            releaseItem.image = PhosphorIcon.arrowCircleUp.image(size: 17, color: HostStyle.accent)
+            releaseItem.attributedTitle = NSAttributedString(string: releaseItem.title, attributes: [
+                .font: HostStyle.Settings.Font.bodyStrong.nsFont(scale: 1), .foregroundColor: HostStyle.accent
+            ])
             releaseItem.target = actionTarget
             releaseItem.setAccessibilityHelp(localized("Open the release page on GitHub. Nothing is downloaded."))
             menu.addItem(releaseItem)
@@ -144,59 +149,33 @@ final class StatusItemController: NSObject, NSMenuDelegate {
             }
         }
         for activity in listedActivities {
-            let ended = activity.kind == "task" && activity.detail?.value(atPointer: "/status") == .string("ended")
-            let heading = NSMenuItem(title: activity.localizedName,
-                action: activity.kind == "task" ? #selector(StatusItemActionTarget.openTask(_:)) : nil, keyEquivalent: "")
-            heading.isEnabled = activity.kind == "task"
-            heading.image = pluginIcon(activity.owner).map { icon in
-                let copy = icon.copy() as? NSImage ?? icon
-                copy.size = NSSize(width: 16, height: 16)
-                return copy
+            let isTask = activity.kind == "task"
+            let item = NSMenuItem(title: activity.activityRowTitle,
+                action: isTask ? #selector(StatusItemActionTarget.openTask(_:))
+                    : activity.canStop ? #selector(StatusItemActionTarget.stop(_:)) : nil, keyEquivalent: "")
+            item.target = actionTarget
+            item.representedObject = activity.id
+            item.identifier = NSUserInterfaceItemIdentifier("activity-status:" + activity.id)
+            item.isEnabled = isTask || activity.canStop
+            if isTask { item.setAccessibilityLabel(localized("Open Task details for \(activity.localizedName)")) }
+            let open: (() -> Void)? = isTask ? { [weak menu, weak taskWindows] in
+                menu?.cancelTracking()
+                taskWindows?.show(activity.id)
+            } : nil
+            item.view = HostActivityMenuRow(activity: activity, pluginIcon: pluginIcon(activity.owner), open: open) {
+                [weak menu, weak activities] in
+                menu?.cancelTracking()
+                activities?.stop(activity.id)
             }
-            if activity.kind == "task" {
-                heading.target = actionTarget; heading.representedObject = activity.id
-                heading.setAccessibilityLabel(localized("Open Task details for \(activity.localizedName)"))
-            }
-            menu.addItem(heading)
-            let status = NSMenuItem(title: activity.localizedStatus, action: nil, keyEquivalent: "")
-            status.isEnabled = false; status.indentationLevel = 1
-            status.identifier = NSUserInterfaceItemIdentifier("activity-status:" + activity.id)
-            menu.addItem(status)
-            if activity.kind == "keep_awake" {
-                let scope = NSMenuItem(title: localized("Mac and display stay awake while idle"), action: nil, keyEquivalent: "")
-                scope.isEnabled = false; scope.indentationLevel = 1
-                menu.addItem(scope)
-                let limit = NSMenuItem(title: localized("Sleep, lid closure and low battery still apply"), action: nil, keyEquivalent: "")
-                limit.isEnabled = false; limit.indentationLevel = 1
-                menu.addItem(limit)
-            }
-            if ended {
-                let clear = NSMenuItem(title: localized("Clear \(activity.localizedName)"), action: #selector(StatusItemActionTarget.clearTask(_:)), keyEquivalent: "")
-                clear.target = actionTarget; clear.representedObject = activity.id
-                clear.setAccessibilityHelp(localized("Clear this ended Task."))
-                menu.addItem(clear)
-            } else {
-                let stop = NSMenuItem(title: localized("Stop \(activity.localizedName)"), action: #selector(StatusItemActionTarget.stop(_:)), keyEquivalent: "")
-                stop.target = actionTarget; stop.representedObject = activity.id
-                stop.setAccessibilityHelp(localized("Stop this Host-owned activity."))
-                stop.isEnabled = activity.canStop
-                // Stop is red text, never a filled button.
-                if activity.canStop {
-                    stop.attributedTitle = NSAttributedString(string: stop.title, attributes: [
-                        .foregroundColor: NSColor.systemRed, .font: NSFont.menuFont(ofSize: 0)
-                    ])
-                }
-                menu.addItem(stop)
-            }
-            menu.addItem(.separator())
+            menu.addItem(item)
         }
-
-        if listedActivities.contains(where: { $0.kind == "task" && $0.detail?.value(atPointer: "/status") == .string("ended") }) {
+        if listedActivities.contains(where: \.taskIsEnded) {
             let clear = NSMenuItem(title: localized("Clear Ended Tasks"), action: #selector(StatusItemActionTarget.clearEndedTasks(_:)), keyEquivalent: "")
             clear.target = actionTarget
             clear.setAccessibilityHelp(localized("Clear all ended Tasks."))
-            menu.addItem(clear); menu.addItem(.separator())
+            menu.addItem(clear)
         }
+        if !listedActivities.isEmpty { menu.addItem(.separator()) }
 
         services.append(to: menu)
         let quitItem = NSMenuItem(
@@ -231,7 +210,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     }
 
     private func reconcileTick() {
-        guard openMenu != nil, activities?.list().contains(where: { $0.remainingSeconds != nil }) == true else {
+        guard openMenu != nil, activities?.list().contains(where: { $0.remainingSeconds != nil || $0.taskStartedAt != nil }) == true else {
             cancelTick?(); cancelTick = nil; return
         }
         if cancelTick == nil { cancelTick = scheduleTick { [weak self] in self?.refreshCountdowns() } }
@@ -239,11 +218,13 @@ final class StatusItemController: NSObject, NSMenuDelegate {
 
     private func refreshCountdowns() {
         guard let menu = openMenu else { return }
-        let statuses = Dictionary(uniqueKeysWithValues: (activities?.list() ?? []).map { ("activity-status:" + $0.id, $0.localizedStatus) })
+        let statuses = Dictionary(uniqueKeysWithValues: (activities?.list() ?? []).map { ("activity-status:" + $0.id, $0) })
         // Update titles in place: a second tick must not replace the menu
         // or disturb the user pointing at its Stop control.
         for item in menu.items {
-            if let id = item.identifier?.rawValue, let status = statuses[id] { item.title = status }
+            if let id = item.identifier?.rawValue, let activity = statuses[id] {
+                (item.view as? HostActivityMenuRow)?.updateStatus(activity)
+            }
         }
         reconcileTick()
     }
@@ -255,18 +236,16 @@ private final class StatusItemActionTarget: NSObject {
     private let quitAction: () -> Void
     private let stopAction: (String) -> Void
     private let openTaskAction: (String) -> Void
-    private let clearTaskAction: (String) -> Void
     private let clearEndedTasksAction: () -> Void
     private let openReleaseAction: () -> Void
 
     init(openSettings: @escaping () -> Void, quit: @escaping () -> Void, stop: @escaping (String) -> Void,
-         openTask: @escaping (String) -> Void, clearTask: @escaping (String) -> Void, clearEndedTasks: @escaping () -> Void,
+         openTask: @escaping (String) -> Void, clearEndedTasks: @escaping () -> Void,
          openRelease: @escaping () -> Void) {
         openSettingsAction = openSettings
         quitAction = quit
         stopAction = stop
         openTaskAction = openTask
-        clearTaskAction = clearTask
         clearEndedTasksAction = clearEndedTasks
         openReleaseAction = openRelease
     }
@@ -290,10 +269,6 @@ private final class StatusItemActionTarget: NSObject {
     @objc func openTask(_ sender: NSMenuItem) {
         guard let id = sender.representedObject as? String else { return }
         openTaskAction(id)
-    }
-    @objc func clearTask(_ sender: NSMenuItem) {
-        guard let id = sender.representedObject as? String else { return }
-        clearTaskAction(id)
     }
     @objc func clearEndedTasks(_ sender: Any?) { clearEndedTasksAction() }
 }

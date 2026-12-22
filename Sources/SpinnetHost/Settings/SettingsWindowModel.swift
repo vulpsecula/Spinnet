@@ -31,6 +31,7 @@ final class SettingsWindowModel: ObservableObject {
     let activation: ActivationModel
 
     @Published var page: SettingsPage = .menu
+    @Published var confirmsAppearanceReset = false
     /// Whether the Open Menu panel is open over the stage.
     @Published var isOpenMenuPanelOpen = false
     /// The Plugins panel's tab on the Menu page.
@@ -113,7 +114,9 @@ final class SettingsWindowModel: ObservableObject {
     private var completedConnectionPlacement: (() -> Void)?
     var connectionSetupRequired: Bool { pendingConnectionPlacement != nil }
     /// Where Plugins keep their Plugin Storage, shown and cleared per Plugin.
-    var pluginStorage: PluginStorage?
+    var pluginStorage: PluginStorage? {
+        didSet { pluginData.storedBytes = pluginStorage?.usage(of:) }
+    }
     private var openPluginStorage: PluginStorageModel?
     var onMouseCaptureChanged: ((Bool, MouseButtonCaptureSession) -> Void)?
     /// Where Configuration Sheets keep secrets typed into credential fields.

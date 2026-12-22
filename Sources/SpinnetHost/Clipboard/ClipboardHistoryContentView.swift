@@ -9,6 +9,7 @@ final class ClipboardHistoryContentView: HostView {
         case list
     }
 
+    private let glass = HostGlassView(glass: .panel, cornerRadius: HostStyle.Radius.panel, veil: HostStyle.hostWindowLightVeil)
     let titleBar = ClipboardHistoryControls.titleBar(localized("Clipboard History"), close: {})
     let header = ClipboardHistoryHeaderView()
     let list = ClipboardHistoryListView()
@@ -31,6 +32,7 @@ final class ClipboardHistoryContentView: HostView {
 
     override init() {
         super.init()
+        addSubview(glass)
         message.alignment = .center
         for view in [titleBar, header, headerDivider, managementError, banner, privacy,
                      bannerDivider, footerDivider, footer, loading, message, manageAccess] {
@@ -77,28 +79,29 @@ final class ClipboardHistoryContentView: HostView {
 
     override func layout() {
         super.layout()
+        glass.frame = bounds
         let width = bounds.width
         let titleHeight = titleBar.intrinsicContentSize.height
         titleBar.frame = NSRect(x: 0, y: 0, width: width, height: titleHeight)
         header.frame = NSRect(x: 0, y: titleHeight, width: width, height: header.intrinsicContentSize.height)
-        headerDivider.frame = NSRect(x: 0, y: header.frame.maxY, width: width, height: 1)
+        headerDivider.frame = NSRect(x: 0, y: header.frame.maxY, width: width, height: 0)
         var y = headerDivider.frame.maxY
         if !managementError.isHidden {
-            let width = max(0, min(managementError.intrinsicContentSize.width, width - 33))
+            let width = max(0, min(managementError.intrinsicContentSize.width, width - 32))
             let height = managementError.height(at: width)
-            Controls.place(managementError, x: 17, centerY: y + 8 + height / 2,
+            Controls.place(managementError, x: 16, centerY: y + 8 + height / 2,
                            size: NSSize(width: width, height: height))
             y += height + 16
         }
         if !banner.isHidden {
             let buttonSize = privacy.intrinsicContentSize
             let buttonX = width - 16 - buttonSize.width
-            let width = max(0, min(banner.intrinsicContentSize.width, buttonX - 25))
+            let width = max(0, min(banner.intrinsicContentSize.width, buttonX - 24))
             let labelHeight = banner.height(at: width)
             let height = max(buttonSize.height, labelHeight) + 16
             let center = y + height / 2
             Controls.place(privacy, x: buttonX, centerY: center, size: buttonSize)
-            Controls.place(banner, x: 17, centerY: center, size: NSSize(width: width, height: labelHeight))
+            Controls.place(banner, x: 16, centerY: center, size: NSSize(width: width, height: labelHeight))
             bannerDivider.frame = NSRect(x: 0, y: y + height, width: bounds.width, height: 1)
             y += height + 1
         }
@@ -120,7 +123,7 @@ final class ClipboardHistoryContentView: HostView {
         if list.superview != nil {
             let height = footer.intrinsicContentSize.height
             footer.frame = NSRect(x: 0, y: bounds.height - height, width: width, height: height)
-            footerDivider.frame = NSRect(x: 0, y: footer.frame.minY - 1, width: width, height: 1)
+            footerDivider.frame = NSRect(x: 0, y: footer.frame.minY, width: width, height: 0)
             list.frame = NSRect(x: 0, y: y, width: width, height: max(0, footerDivider.frame.minY - y))
         }
     }
@@ -146,7 +149,7 @@ final class ClipboardHistoryStatusLabel: HostView {
     }
 
     init(symbol: String, color: NSColor = .secondaryLabelColor) {
-        label = ClipboardHistoryControls.label(style: ClipboardHistoryControls.callout, color: color, lines: nil)
+        label = ClipboardHistoryControls.label(style: ClipboardHistoryControls.callout, color: .secondaryLabelColor, lines: nil)
         textOffset = switch symbol {
         case "pause.circle": 21
         case "exclamationmark.triangle": 21.5

@@ -33,7 +33,7 @@ final class SettingsRowTextView: HostView {
             titleLabel.leadingAnchor.constraint(equalTo: leadingAnchor),
             titleLabel.trailingAnchor.constraint(equalTo: trailingAnchor)
         ])
-        let gap = detailLabel.topAnchor.constraint(equalTo: titleLabel.bottomAnchor, constant: 2)
+        let gap = detailLabel.topAnchor.constraint(equalTo: titleLabel.bottomAnchor, constant: HostStyle.Settings.subtitleGap)
         // The row starts at zero height before its first fitting-size query.
         gap.priority = NSLayoutConstraint.Priority(999)
         detailConstraints = [

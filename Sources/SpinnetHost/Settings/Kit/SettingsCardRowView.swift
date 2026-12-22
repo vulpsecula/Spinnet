@@ -5,6 +5,7 @@ import AppKit
 /// than size.control.lg (44).
 final class SettingsCardRowView: HostView {
     let textView: SettingsRowTextView
+    private let verticalPadding: CGFloat
     var control: NSView {
         didSet {
             guard oldValue !== control else { return }
@@ -13,7 +14,8 @@ final class SettingsCardRowView: HostView {
         }
     }
 
-    init(title: String, detail: String? = nil, control: NSView) {
+    init(title: String, detail: String? = nil, control: NSView, verticalPadding: CGFloat = HostStyle.Settings.Space.s3) {
+        self.verticalPadding = verticalPadding
         textView = SettingsRowTextView(title: title, detail: detail)
         self.control = control
         super.init()
@@ -69,8 +71,8 @@ final class SettingsCardRowView: HostView {
 
     private func verticalInsets(for view: NSView) -> [NSLayoutConstraint] {
         let insets = [
-            view.topAnchor.constraint(greaterThanOrEqualTo: topAnchor, constant: HostStyle.Settings.Space.s3),
-            view.bottomAnchor.constraint(lessThanOrEqualTo: bottomAnchor, constant: -HostStyle.Settings.Space.s3)
+            view.topAnchor.constraint(greaterThanOrEqualTo: topAnchor, constant: verticalPadding),
+            view.bottomAnchor.constraint(lessThanOrEqualTo: bottomAnchor, constant: -verticalPadding)
         ]
         // Allow the padding to collapse while a newly mounted row is zero-sized.
         for inset in insets { inset.priority = NSLayoutConstraint.Priority(999) }

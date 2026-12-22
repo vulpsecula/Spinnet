@@ -2,6 +2,7 @@ import AppKit
 
 class LibraryRowCardView: PluginLibraryLayout {
     let content: PluginLibraryLine
+    var ringed = false { didSet { refreshLayerColors() } }
     private var hoverArea: NSTrackingArea?
     private var hovering = false { didSet { refreshLayerColors() } }
     private let tracksHover: Bool
@@ -38,7 +39,8 @@ class LibraryRowCardView: PluginLibraryLayout {
             // A single-layer card (Liquid Glass Design Spec): a quiet fill and
             // a half-point hairline, no shadow; hover deepens the fill.
             artwork.setFill(hovering ? HostStyle.Chrome.well(0.07) : HostStyle.Settings.cardFill)
-            artwork.setBorder(HostStyle.Settings.cardLine)
+            artwork.setBorder(ringed ? .controlAccentColor : HostStyle.Settings.cardLine,
+                              width: ringed ? 1.5 : HostStyle.Settings.hairline)
         }
     }
 

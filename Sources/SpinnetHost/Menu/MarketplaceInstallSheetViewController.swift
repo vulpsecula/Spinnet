@@ -36,7 +36,7 @@ final class MarketplaceInstallSheetViewController: HostViewController {
         let groups = PluginConsentGroup.allCases.map { group in
             let row = PluginLibraryStack()
             row.setViews([HostLabel.librarySystem(group.localizedTitle, size: 11, weight: .semibold),
-                          HostLabel.librarySystem(disclosure.details(for: group), size: 10, color: .secondaryLabelColor)], spacing: 3)
+                          HostLabel.librarySystem(disclosure.details(for: group), size: 10, color: .secondaryLabelColor)], spacing: HostStyle.Settings.subtitleGap)
             return row
         }
         let access = PluginLibraryStack()

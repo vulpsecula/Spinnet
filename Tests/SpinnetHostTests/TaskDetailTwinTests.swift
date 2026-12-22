@@ -97,14 +97,14 @@ final class TaskDetailTwinTests: XCTestCase {
         defer { window.close() }
         let view = controller.view
         view.frame.size = NSSize(width: width, height: 580)
-        XCTAssertFalse(view.subviews.contains { $0 is NSProgressIndicator })
+        XCTAssertFalse(view.subviews.contains { $0 is PluginFrameBusyLineView && !$0.isHidden })
         for (state, status, stage) in [("running", "Downloading", "fetching"), ("ended", "Ended: succeeded", "finished")] {
             update(activities, id, state: state, status: status, stage: stage, outcome: state == "ended" ? "succeeded" : nil)
             let expectedStatus = try XCTUnwrap(activities.list().first).localizedStatus
             let checked = expectation(description: "Updated to \(state)")
             DispatchQueue.main.async {
                 view.layoutSubtreeIfNeeded()
-                XCTAssertEqual(view.subviews.contains { $0 is NSProgressIndicator }, state == "running")
+                XCTAssertEqual(view.subviews.contains { $0 is PluginFrameBusyLineView && !$0.isHidden }, state == "running")
                 XCTAssertTrue(accessibilityDump(of: view).contains("value=\"\(expectedStatus)\""))
                 XCTAssertTrue(accessibilityDump(of: view).contains("label=\"Stage \(stage)\""))
                 checked.fulfill()
@@ -163,8 +163,7 @@ final class TaskDetailTwinTests: XCTestCase {
             return view.subviews.flatMap(labels(in:))
         }
         let selectable = labels(in: controller.view).filter(\.isSelectable)
-        XCTAssertEqual(selectable.count, 7)
-        let title = try XCTUnwrap(selectable.first { $0.text == "Homebrew — Upgrade wget" })
+        let title = try XCTUnwrap(selectable.first { $0.text == "Upgrade wget" })
         let field = try XCTUnwrap(title.subviews.first as? NSTextField)
         XCTAssertTrue(field.isSelectable)
         XCTAssertFalse(field.isEditable)

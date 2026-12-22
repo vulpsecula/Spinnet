@@ -1,10 +1,14 @@
 import AppKit
 @testable import SpinnetCore
+import SpinnetWindowing
 import XCTest
 @testable import SpinnetHost
 
 /// Every Host window belongs to the Desktop it was shown on. None joins all
-/// Spaces, so none is drawn on, or reachable from, another Desktop.
+/// Spaces, so none is drawn on, or reachable from, another Desktop. The one
+/// exception is the toast and Action feedback chip, which floats over every
+/// Desktop (DESIGN.md, Action feedback) and takes neither focus nor, without
+/// an action, clicks.
 final class HostWindowSpaceTests: XCTestCase {
     func testProductionWindowsCannotBypassTheSharedWindowBoundary() throws {
         let sources = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
@@ -50,23 +54,23 @@ final class HostWindowSpaceTests: XCTestCase {
         XCTAssertNil(NSApp.windows.first { $0.level == .popUpMenu && $0.isVisible })
     }
 
-    func testFeedbackShowsOnlyOnTheActiveDesktop() throws {
+    func testFeedbackFloatsOverEveryDesktop() throws {
         let presenter = HostFeedbackPresenter()
         defer { presenter.dismiss() }
 
         presenter.showMessage("Hello")
 
-        assertStaysOnOneDesktop(try visibleWindow(labelled: "Spinnet feedback"))
+        assertFloatsOverEveryDesktop(try visibleWindow(labelled: "Spinnet feedback"))
     }
 
-    func testAToastShowsOnlyOnTheActiveDesktop() throws {
+    func testAToastFloatsOverEveryDesktop() throws {
         _ = NSApplication.shared
         let presenter = HostToastPresenter(schedule: { _, _ in })
         defer { presenter.dismiss() }
 
-        presenter.show("Copied", near: try centreOfMainScreen())
+        presenter.show("Copied")
 
-        assertStaysOnOneDesktop(try visibleWindow(labelled: "Spinnet toast"))
+        assertFloatsOverEveryDesktop(try visibleWindow(labelled: "Spinnet toast"))
     }
 
     func testAPluginViewShowsOnlyOnTheActiveDesktop() throws {
@@ -123,6 +127,13 @@ final class HostWindowSpaceTests: XCTestCase {
             $0[kCGWindowOwnerPID as String] as? Int32 == front.processIdentifier && $0[kCGWindowLayer as String] as? Int == 0
         }) else { throw XCTSkip("The active App shows no normal window") }
         XCTAssertLessThan(panelIndex, frontIndex, "The view is behind the active App's window")
+    }
+
+    private func assertFloatsOverEveryDesktop(_ window: NSWindow, file: StaticString = #filePath, line: UInt = #line) {
+        XCTAssertTrue(window is HostFeedbackPanel, file: file, line: line)
+        XCTAssertTrue(window.collectionBehavior.contains(.canJoinAllSpaces), file: file, line: line)
+        XCTAssertTrue(window.collectionBehavior.contains(.fullScreenAuxiliary), file: file, line: line)
+        XCTAssertFalse(window.canBecomeKey || window.canBecomeMain, file: file, line: line)
     }
 
     private func assertStaysOnOneDesktop(_ window: NSWindow, file: StaticString = #filePath, line: UInt = #line) {

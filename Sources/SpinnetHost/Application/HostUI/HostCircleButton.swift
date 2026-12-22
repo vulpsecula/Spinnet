@@ -1,9 +1,7 @@
 import AppKit
 import QuartzCore
 
-/// A 28-point circle on a quiet fill (the label colour at 0.07, 0.12
-/// under the pointer) with a 15-point secondary glyph, or on the accent
-/// with a white glyph when on. A change of isOn animates with HostMotion.settle.
+/// A 28-point circle with a 15-point glyph and an accent fill when selected.
 final class HostCircleButton: NSButton {
     var icon: PhosphorIcon { didSet { glyph.icon = icon } }
     /// What VoiceOver calls it.
@@ -31,9 +29,10 @@ final class HostCircleButton: NSButton {
         actionHandler = action
         glyph = HostIconView(icon, size: 15, color: .secondaryLabelColor)
         super.init(frame: .zero)
+        cell = CircleCell(textCell: "")
         title = ""
         isBordered = false
-        focusRingType = .exterior
+        focusRingType = .none
         setAccessibilityElement(true)
         setAccessibilityRole(.button)
         setAccessibilityChildren([])
@@ -97,11 +96,21 @@ final class HostCircleButton: NSButton {
         guard isEnabled else { return }
         isHovered = true
         refreshColors()
+        updateScale(animated: true)
     }
 
     override func mouseExited(with event: NSEvent) {
         isHovered = false
         refreshColors()
+        updateScale(animated: true)
+    }
+
+    /// A round icon button grows to 1.04 under the pointer and shrinks to
+    /// 0.96 while pressed (the Glass layers board).
+    func updateScale(animated: Bool) {
+        guard let layer else { return }
+        HostPointerMotion.apply(to: layer, hovered: isHovered, pressed: isEnabled && isHighlighted, round: true,
+                                animated: animated && window != nil)
     }
 
     override func viewDidChangeEffectiveAppearance() {
@@ -128,14 +137,11 @@ final class HostCircleButton: NSButton {
     }
 
     private func refreshColors(animated: Bool = false) {
-        glyph.color = isOn ? .white : .secondaryLabelColor
-        // The borderless SwiftUI button applies its secondary tint at
-        // half strength over the secondary label colour.
-        glyph.alphaValue = isOn ? 1 : 0.5
+        glyph.color = isOn ? .white : .labelColor
         effectiveAppearance.performAsCurrentDrawingAppearance {
             guard let layer else { return }
             let previous = layer.presentation()?.backgroundColor ?? layer.backgroundColor
-            let fill = isOn ? NSColor.controlAccentColor : HostStyle.quietFill(isHovered ? 0.12 : 0.07)
+            let fill = isOn ? NSColor.controlAccentColor : (isHovered ? HostStyle.quietFill(0.12) : HostStyle.panelButtonFill)
             CATransaction.begin()
             CATransaction.setDisableActions(true)
             layer.backgroundColor = fill.cgColor
@@ -149,5 +155,12 @@ final class HostCircleButton: NSButton {
 
     @objc private func performHostAction() {
         if isEnabled { actionHandler() }
+    }
+}
+
+private final class CircleCell: NSButtonCell {
+    // As the capsule's cell: mouse tracking sets isHighlighted.
+    override var isHighlighted: Bool {
+        didSet { if oldValue != isHighlighted { (controlView as? HostCircleButton)?.updateScale(animated: true) } }
     }
 }

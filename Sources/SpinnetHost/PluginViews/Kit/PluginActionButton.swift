@@ -4,7 +4,7 @@ import AppKit
 /// native bordered button, large, capsule-shaped where the system offers
 /// it (macOS 14 and later), the prominent one in the accent. Its label is
 /// the title, then the insertion target in the secondary colour, then the
-/// shortcut chip, 6 points apart.
+/// shortcut chip, 4 points apart (the Detail and Actions board).
 final class PluginActionButton: NSButton, HostEnvironmentReading {
     var prominent: Bool { didSet { updateStyle() } }
     /// SwiftUI's keyboardShortcut: a key with modifiers, or Return for the
@@ -20,7 +20,8 @@ final class PluginActionButton: NSButton, HostEnvironmentReading {
     private let titleLabel: HostLabel
     private let targetLabel: HostLabel?
     private let chip: PluginShortcutChipView?
-    private let spacing: CGFloat = 6
+    static let labelSpacing: CGFloat = 4
+    private var spacing: CGFloat { Self.labelSpacing }
     private var helpText: String?
 
     init(title: String, target: String? = nil, shortcutChip: String? = nil, prominent: Bool = false,

@@ -2,9 +2,7 @@ import AppKit
 
 final class MenuItemIconPickerView: PluginSheetStack {
     private let well: SlotIconWell
-    private let chooseButton: PluginSheetButton
-    private let resetButton: PluginSheetButton
-    private let hint = PluginSheetParagraph("", typography: .caption)
+    private let chooseButton: PluginLibraryButton
     private let onChange: (String?) -> Void
     private var icon: String?
     private var defaultIcon: MenuItemIcon
@@ -15,17 +13,15 @@ final class MenuItemIconPickerView: PluginSheetStack {
         self.icon = icon
         self.defaultIcon = defaultIcon
         self.onChange = onChange
-        well = SlotIconWell(icon: defaultIcon, wellSize: 32, radius: 6, side: 20, symbolSize: 18,
-                            fill: HostStyle.faded(.secondaryLabelColor, 0.12), tint: .labelColor)
-        chooseButton = PluginSheetButton(localized("Choose Icon…"), action: {})
-        resetButton = PluginSheetButton(localized("Use Default"), action: {})
-        super.init([pluginSheetLabel(localized("Menu Item Icon"), .headline),
-                    PluginSheetRow([well, chooseButton, resetButton], spacing: 10), hint], spacing: 7)
+        let side = HostStyle.Settings.Control.lg
+        well = SlotIconWell(icon: defaultIcon, wellSize: side, radius: HostStyle.Settings.Radius.md,
+                            side: 28, symbolSize: 22, fill: HostStyle.faded(.controlAccentColor, 0.12))
+        chooseButton = PluginLibraryButton(title: localized("Choose Icon…"), content: well)
+        super.init([chooseButton], spacing: 0)
         setAccessibilityElement(true)
         setAccessibilityRole(.group)
         setAccessibilityLabel(localized("Menu Item Icon"))
-        chooseButton.run = { [weak self] in self?.openPicker() }
-        resetButton.run = { [weak self] in self?.select(nil) }
+        chooseButton.actionHandler = { [weak self] in self?.openPicker() }
         update(icon: icon, defaultIcon: defaultIcon)
     }
 
@@ -35,10 +31,6 @@ final class MenuItemIconPickerView: PluginSheetStack {
         self.icon = icon
         self.defaultIcon = defaultIcon
         well.icon = icon.map(MenuItemIcon.init(symbolName:)) ?? defaultIcon
-        resetButton.isEnabled = icon != nil
-        hint.text = icon == nil
-            ? localized("Shows the Primary Action's Command Icon, else the Plugin Icon.")
-            : localized("Your icon replaces the Command Icon and Plugin Icon wherever this Menu Item appears.")
         invalidateSheetLayout()
     }
 
@@ -61,9 +53,12 @@ final class MenuItemIconPickerView: PluginSheetStack {
     func makeSymbolPicker() -> NSView {
         let view = SymbolPicker(query: search, selected: icon, onSearch: { [weak self] in self?.search = $0 },
                                 onSelect: { [weak self] in self?.select($0) })
+        let reset = PluginSheetButton(localized("Use Default")) { [weak self] in self?.select(nil) }
+        reset.isEnabled = icon != nil
+        let contents = PluginSheetStack([view, reset], spacing: HostStyle.Settings.Space.s2, padding: HostStyle.Settings.Space.s2)
         let scale = hostEnvironment.textScale
-        view.updateHostEnvironment { $0.textScale = scale }
-        return view
+        contents.updateHostEnvironment { $0.textScale = scale }
+        return contents
     }
 
     private func closePicker() {
@@ -73,7 +68,7 @@ final class MenuItemIconPickerView: PluginSheetStack {
     }
 
     private final class SymbolPicker: PluginSheetStack {
-        private let grid = PluginSheetStack(spacing: 6, fillsWidth: true)
+        private let grid = PluginSheetStack(spacing: HostStyle.Settings.Space.s2, fillsWidth: true)
         private let selected: String?
         private let onSearch: (String) -> Void
         private let onSelect: (String) -> Void
@@ -115,7 +110,7 @@ final class MenuItemIconPickerView: PluginSheetStack {
                         PluginSheetRow([(PluginSheetRow.spacer(), .fixed(1)), ($0, .fixed(34)),
                                         (PluginSheetRow.spacer(), .fixed(1))], spacing: 0)
                     }
-                    return PluginSheetRow(cells, spacing: 6)
+                    return PluginSheetRow(cells, spacing: HostStyle.Settings.Space.s2)
                 }
             }
             grid.replaceItems(rows)

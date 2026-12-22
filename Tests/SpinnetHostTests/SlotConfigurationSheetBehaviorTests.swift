@@ -202,7 +202,7 @@ final class SlotConfigurationSheetBehaviorTests: XCTestCase {
         try find(NSButton.self, in: grid) { $0.accessibilityLabel() == "star" }.performClick(nil)
         XCTAssertEqual(content.draft.ownIcon, "star")
         content.layoutSubtreeIfNeeded()
-        try findButton("Use Default", in: content).performClick(nil)
+        try findButton("Use Default", in: picker.makeSymbolPicker()).performClick(nil)
         XCTAssertNil(content.draft.ownIcon)
         XCTAssertEqual(fixture.editor.configuration, before)
         assertUnambiguous(in: content)
@@ -308,8 +308,11 @@ final class SlotConfigurationSheetBehaviorTests: XCTestCase {
             }
             XCTFail("Tab did not reach \(target.placeholderString ?? "field")")
         }
-        stepToField(file, from: folder)
-        stepToField(secret, from: file)
+        // The fixture's file is gone, so its field gives way to the orange
+        // box with Choose Again… (the Configuration-Fields board) and Tab
+        // moves on to the next field.
+        XCTAssertTrue(file.isHidden)
+        stepToField(secret, from: folder)
     }
 
     private func attachedSheet(to parent: NSWindow) -> NSWindow? {

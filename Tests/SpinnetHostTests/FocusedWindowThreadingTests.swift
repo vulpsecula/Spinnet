@@ -15,6 +15,12 @@ final class FocusedWindowThreadingTests: XCTestCase {
         let sweep = expectation(description: "closed-window sweep uses same local routing")
         fixture.sweep = sweep
         let provider = AppKitPluginHostServiceProvider(accessibility: fixture.environment)
+        // Each Command reports where the window ended up, so its feedback
+        // shows on that screen.
+        let placedLock = NSLock()
+        var placed: [WindowRect] = []
+        provider.onWindowPlaced = { frame in placedLock.withLock { placed.append(frame) } }
+        var expected: [WindowRect] = []
         let completed = expectation(description: "worker window services complete")
         let heartbeat = expectation(description: "main stays available during worker operation")
         DispatchQueue.global().async {
@@ -27,6 +33,7 @@ final class FocusedWindowThreadingTests: XCTestCase {
                 try provider.restoreFocusedWindowFrame()
                 XCTAssertEqual(try provider.readFocusedWindow().frame, original)
                 try provider.toggleFocusedWindowFullScreen()
+                expected = [moved, original, original]
             } catch { XCTFail("Window service failed: \(error)") }
         }
         DispatchQueue.main.async { heartbeat.fulfill() }
@@ -35,6 +42,7 @@ final class FocusedWindowThreadingTests: XCTestCase {
         XCTAssertEqual(fixture.offMainLocalCallbacks, 0,
             "Local AX window callbacks can enter AppKit and must never run on a Plugin worker")
         XCTAssertEqual(window.frame.size, NSSize(width: 400, height: 300))
+        XCTAssertEqual(placedLock.withLock { placed }, expected, "Move, Restore and full screen each report the window's frame")
     }
 }
 

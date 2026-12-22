@@ -10,7 +10,7 @@ final class PanelOutlineButton: NSButton, HostEnvironmentReading {
 
     init(title: String, action: @escaping () -> Void) {
         actionHandler = action
-        content = SettingsPillContent(title: title, fontSize: 12, padding: 11, height: 28)
+        content = SettingsPillContent(title: title, fontSize: 12, padding: HostStyle.Settings.Space.s3, height: HostStyle.Settings.Control.sm)
         super.init(frame: .zero)
         installSettingsCell(title: title, action: #selector(activate)) { [weak self] in self?.refreshColors() }
         addSubview(content)

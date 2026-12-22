@@ -13,6 +13,9 @@ public struct HostActivity: Equatable {
     /// Whole seconds left from the resource's monotonic clock, not wall time.
     public let remainingSeconds: Int?
     public var detail: JSONValue? = nil
+    public var taskStartedAt: Date? = nil
+    public var taskEndedAt: Date? = nil
+    public var taskPackageCount: Int? = nil
     public var canStop: Bool { kind != "native_lane" && (kind != "task" || detail?.value(atPointer: "/status") == .string("running")) }
 
     public var name: String {
@@ -183,6 +186,9 @@ public final class HostActivities {
                                 status: remaining.map(Self.remainingStatus) ?? held.status,
                                 expiresAt: held.expiresAt, remainingSeconds: remaining)
             snapshot.detail = held.detail
+            snapshot.taskStartedAt = held.taskStartedAt
+            snapshot.taskEndedAt = held.taskEndedAt
+            snapshot.taskPackageCount = held.taskPackageCount
             return snapshot
         }
     }
@@ -229,7 +235,8 @@ public final class HostActivities {
         list(for: owner).forEach { stop($0.id, for: owner) }
     }
 
-    public func updateTask(_ id: String, status: String, detail: JSONValue, detached: Bool = false, endedAt: Date? = nil) {
+    public func updateTask(_ id: String, status: String, detail: JSONValue, detached: Bool = false,
+                           endedAt: Date? = nil, startedAt: Date? = nil, packageCount: Int? = nil) {
         lock.lock()
         guard var entry = entries[id], entry.activity.kind == "task" else { lock.unlock(); return }
         let held = entry.activity
@@ -240,6 +247,9 @@ public final class HostActivities {
             if entry.endedOrder == nil { nextEndedOrder &+= 1; entry.endedOrder = nextEndedOrder }
             entry.endedAt = endedAt ?? entry.endedAt ?? now()
         } else { entry.endedOrder = nil; entry.endedAt = nil }
+        entry.activity.taskStartedAt = startedAt ?? held.taskStartedAt
+        entry.activity.taskEndedAt = entry.endedAt
+        entry.activity.taskPackageCount = packageCount ?? held.taskPackageCount
         for key in observations.keys where observations[key]?.owner == held.owner {
             if detached {
                 observations[key]?.completions[id] = nil
@@ -267,7 +277,8 @@ public final class HostActivities {
         let held = entry.activity
         entry.activity = HostActivity(id: held.id, owner: held.owner, pluginName: held.pluginName, kind: held.kind,
             status: String(status.prefix(512)), expiresAt: held.expiresAt, remainingSeconds: held.remainingSeconds,
-            detail: held.detail)
+            detail: held.detail, taskStartedAt: held.taskStartedAt, taskEndedAt: held.taskEndedAt,
+            taskPackageCount: held.taskPackageCount)
         entries[id] = entry
         let changed = Array(observers.values); lock.unlock(); changed.forEach { $0() }
     }

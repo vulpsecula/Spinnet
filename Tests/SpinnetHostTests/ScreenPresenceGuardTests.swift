@@ -139,7 +139,8 @@ final class ScreenPresenceGuardTests: XCTestCase {
         for window in [HostWindow(contentRect: NSRect(x: 200, y: 200, width: 300, height: 200), styleMask: [.titled],
                                   backing: .buffered, defer: false),
                        HostPanel(contentRect: NSRect(x: 200, y: 200, width: 300, height: 200), styleMask: [.titled],
-                                 backing: .buffered, defer: false)] {
+                                 backing: .buffered, defer: false),
+                       HostFeedbackPanel(contentRect: NSRect(x: 200, y: 200, width: 300, height: 40))] as [NSWindow] {
             window.isReleasedWhenClosed = false
             (window as? NSPanel)?.hidesOnDeactivate = false
             window.makeKeyAndOrderFront(nil)

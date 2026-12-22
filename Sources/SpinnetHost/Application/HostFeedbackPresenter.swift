@@ -2,130 +2,189 @@ import AppKit
 import SpinnetWindowing
 import SpinnetCore
 
-final class HostFeedbackPresenter: NSObject, NSWindowDelegate {
+/// An Action's feedback, in the toast's inverse chip at the bottom centre of
+/// the screen the Command acted on, else the pointer's. It
+/// never opens a window and never takes focus. A running Action shows a
+/// spinner, its Menu Item title and Cancel once it has run half a second; a
+/// quick success shows nothing, and one that showed the spinner ends with a
+/// check for 1.5 s. A failure says what failed and why in Host words and
+/// stays 3 s, or 6 s when it offers Retry.
+final class HostFeedbackPresenter: HostActionFeedback {
+    /// How long a finished Action that showed a spinner keeps its check.
+    static let successDuration: TimeInterval = 1.5
+
     var onDismiss: (() -> Void)?
-    private let panel: NSPanel
-    private let label: NSTextField
-    private let progress = NSProgressIndicator()
-    private let actionButton = NSButton(title: localized("Cancel"), target: nil, action: nil)
-    private var onAction: (() -> Void)?
+    private let chip: HostToastPresenter
     private let displayDuration: TimeInterval
-    private var dismissalWorkItem: DispatchWorkItem?
+    private var showedProgress = false
 
-    init(displayDuration: TimeInterval = 1.5) {
+    /// `displayDuration` is how long a failure or a message stays; a failure
+    /// that offers Retry stays twice as long.
+    init(displayDuration: TimeInterval = 3,
+         schedule: @escaping HostToastPresenter.Schedule = { delay, operation in
+             DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: operation)
+         },
+         placement: HostFeedbackPlacement = HostFeedbackPlacement()) {
         self.displayDuration = displayDuration
-        label = NSTextField(labelWithString: "")
-        panel = HostPanel(
-            contentRect: NSRect(x: 0, y: 0, width: 520, height: 110),
-            styleMask: [.titled, .closable, .nonactivatingPanel],
-            backing: .buffered,
-            defer: false
-        )
-        super.init()
-        panel.delegate = self
-        panel.title = "Spinnet"
-        panel.level = .floating
-        panel.isFloatingPanel = true
-        panel.hidesOnDeactivate = false
-        panel.setAccessibilityLabel(localized("Spinnet feedback"))
-
-        label.font = NSFont.systemFont(ofSize: 14, weight: .medium)
-        label.setAccessibilityRole(.staticText)
-        label.alignment = .center
-        label.maximumNumberOfLines = 3
-        label.lineBreakMode = .byWordWrapping
-        progress.style = .spinning
-        progress.controlSize = .small
-        progress.setAccessibilityLabel(localized("Action running"))
-        progress.isHidden = true
-        actionButton.target = self
-        actionButton.action = #selector(performAction)
-        actionButton.bezelStyle = .rounded
-        actionButton.isHidden = true
-        let stack = NSStackView(views: [progress, label, actionButton])
-        stack.orientation = .horizontal
-        stack.spacing = 12
-        stack.translatesAutoresizingMaskIntoConstraints = false
-        panel.contentView?.addSubview(stack)
-        NSLayoutConstraint.activate([
-            stack.leadingAnchor.constraint(equalTo: panel.contentView!.leadingAnchor, constant: 16),
-            stack.trailingAnchor.constraint(equalTo: panel.contentView!.trailingAnchor, constant: -16),
-            stack.centerYAnchor.constraint(equalTo: panel.contentView!.centerYAnchor)
-        ])
+        chip = HostToastPresenter(displayDuration: displayDuration, accessibilityLabel: localized("Spinnet feedback"),
+                                  placement: placement, schedule: schedule)
+        chip.onTimeout = { [weak self] in self?.finish() }
     }
 
     func showProgress(for action: ActionConfiguration, cancel: @escaping () -> Void) {
-        showMessage(localized("\(action.pluginID.rawValue) — \(action.title) running"))
-        dismissalWorkItem?.cancel()
-        dismissalWorkItem = nil
-        panel.standardWindowButton(.closeButton)?.isEnabled = false
-        progress.isHidden = false
-        progress.startAnimation(nil)
-        configureButton(localized("Cancel"), accessibilityLabel: localized("Cancel Action"), cancels: true, action: cancel)
-        panel.makeKeyAndOrderFront(nil)
-    }
-
-    @objc private func performAction() { onAction?() }
-
-    private func configureButton(_ title: String, accessibilityLabel: String, cancels: Bool,
-                                 action: @escaping () -> Void) {
-        actionButton.title = title
-        actionButton.keyEquivalent = cancels ? "\u{1b}" : "\r"
-        actionButton.setAccessibilityLabel(accessibilityLabel)
-        actionButton.isHidden = false
-        onAction = action
+        showedProgress = true
+        chip.present(for: nil) { chip in
+            chip.isActionFeedback = true
+            chip.text = action.title
+            chip.symbolName = nil
+            chip.showsSpinner = true
+            chip.setAction(localized("Cancel"), accessibilityLabel: localized("Cancel Action"), perform: cancel)
+        }
     }
 
     func showOutcome(_ outcome: ActionOutcome, retry: (() -> Void)? = nil) {
         switch outcome.terminal {
         case .succeeded:
-            showMessage(localized("\(outcome.title) completed"))
-        case .failed(let failure):
-            if [.automationPermissionDenied, .externalAppMissing, .externalAppOperationUnsupported]
-                .contains(failure.category) {
-                showMessage(localized("\(outcome.pluginID.rawValue) — \(outcome.title) failed (\(failure.category.rawValue)): \(failure.message)"))
-            } else {
-                showMessage(localized("\(outcome.pluginID.rawValue) — \(outcome.title) failed (\(failure.category.rawValue))"))
+            guard showedProgress else { return dismiss() }
+            chip.present(for: Self.successDuration) { chip in
+                chip.isActionFeedback = true
+                chip.text = localized("\(outcome.title) finished")
+                chip.symbolName = "checkmark.circle.fill"
             }
-            if let retry {
-                configureButton(localized("Retry"), accessibilityLabel: localized("Retry Action"), cancels: false, action: retry)
-                dismissalWorkItem?.cancel()
-                dismissalWorkItem = nil
+        case .failed(let failure):
+            // The user asked for it: nothing failed.
+            guard failure.category != .cancelled else { return dismiss() }
+            chip.present(for: retry == nil ? displayDuration : 2 * displayDuration) { chip in
+                chip.isActionFeedback = true
+                chip.text = localized("\(outcome.title) failed")
+                chip.reason = HostFailureWording.reason(for: failure)
+                chip.symbolName = "exclamationmark.triangle"
+                if let retry {
+                    chip.setAction(localized("Retry"), accessibilityLabel: localized("Retry Action"), perform: retry)
+                }
             }
         }
     }
 
+    /// One line of Host feedback, such as "Slot 3 is empty".
     func showMessage(_ message: String) {
-        dismissalWorkItem?.cancel()
-        panel.standardWindowButton(.closeButton)?.isEnabled = true
-        progress.stopAnimation(nil)
-        progress.isHidden = true
-        actionButton.isHidden = true
-        onAction = nil
-        label.stringValue = message
-        panel.center()
-        panel.orderFrontRegardless()
-        NSAccessibility.post(element: panel, notification: .valueChanged)
-        panel.setAccessibilityValue(label.stringValue)
-
-        let workItem = DispatchWorkItem { [weak self] in
-            self?.dismiss()
+        chip.present(for: displayDuration) { chip in
+            chip.text = message
+            chip.symbolName = HostToastChip.symbol(for: message)
         }
-        dismissalWorkItem = workItem
-        DispatchQueue.main.asyncAfter(deadline: .now() + displayDuration, execute: workItem)
+    }
+
+    /// A title with a reason line under it, such as an Operation's outcome
+    /// that no view shows.
+    func showMessage(_ title: String, reason: String?) {
+        chip.present(for: displayDuration) { chip in
+            chip.isActionFeedback = reason != nil
+            chip.text = title
+            chip.reason = reason
+            chip.symbolName = reason == nil ? HostToastChip.symbol(for: title) : nil
+        }
     }
 
     func dismiss() {
-        dismissalWorkItem?.cancel()
-        dismissalWorkItem = nil
-        panel.orderOut(nil)
-        onAction = nil
-        onDismiss?()
+        chip.dismiss()
+        finish()
     }
 
-    func windowWillClose(_ notification: Notification) { dismiss() }
+    private func finish() {
+        showedProgress = false
+        let done = onDismiss
+        onDismiss = nil
+        done?()
+    }
 
     var presentationSnapshot: (message: String, isVisible: Bool) {
-        (label.stringValue, panel.isVisible)
+        let shown = chip.shownChip
+        return ([shown.text, shown.reason].compactMap { $0 }.joined(separator: "\n"), chip.presentationSnapshot.isVisible)
+    }
+
+    /// The chip as shown, for tests.
+    var presentedChip: HostToastChip { chip.shownChip }
+    var presentation: HostToastPresenter { chip }
+}
+
+/// Says why an Action failed in Host words, never with an identifier or an
+/// error code. Host-authored repairs and Host Command reasons are kept;
+/// anything a Plugin wrote stays in the Action failure record.
+enum HostFailureWording {
+    static func reason(for failure: ActionFailure) -> String {
+        switch failure.category {
+        case .automationPermissionDenied, .externalAppMissing, .externalAppOperationUnsupported:
+            return sentence(failure.message)
+        case .cancelled:
+            return localized("It was cancelled.")
+        case .timedOut:
+            return localized("It took too long and was stopped.")
+        case .capabilityDenied:
+            return localized("Its Plugin is not allowed to do this.")
+        case .systemPermissionDenied:
+            return localized("Spinnet needs a permission in System Settings.")
+        case .insertionTargetChanged:
+            return localized("Another App came to the front.")
+        case .helperCrashed, .helperTerminated, .helperUnavailable, .runtimeProtocolFailed:
+            return localized("Its Plugin stopped responding.")
+        case .invalidConfiguration:
+            return localized("Its Menu Item is set up wrongly.")
+        case .commandUnavailable, .hostCommandFailed, .hostServiceFailed:
+            return hostReason(failure.message) ?? localized("Spinnet could not do it.")
+        case .scriptedActionFailed, .unknown:
+            return localized("Its Plugin reported a problem.")
+        }
+    }
+
+    /// An Operation's failure that reached no view carries only its record's
+    /// message.
+    static func reason(forOperationMessage message: String) -> String {
+        if message == PluginRuntimeError.timedOut.description { return localized("It took too long and was stopped.") }
+        return hostReason(message) ?? localized("Its Plugin reported a problem.")
+    }
+
+    /// The prefixes Host Command and Host Service errors put before their
+    /// reason in the failure record.
+    private static let prefixes = [
+        "Host Command is unavailable: ", "Host Command failed: ", // Not localized: failure-record prefixes, matched and removed
+        "Host Service is unavailable: ", "Host Service failed: " // Not localized: failure-record prefixes, matched and removed
+    ]
+
+    /// A Host-authored reason, as the user reads it.
+    static func hostReason(_ message: String) -> String? {
+        var reason = message
+        for prefix in prefixes where reason.hasPrefix(prefix) {
+            reason.removeFirst(prefix.count)
+        }
+        switch reason {
+        case "No focused window", "Focused window": // Not localized: failure-record reasons, matched
+            return localized("No window is in front.")
+        case "The focused window cannot be moved or resized", "The focused window does not report its frame": // Not localized: failure-record reasons, matched
+            return localized("The window in front cannot be moved or resized.")
+        case "The focused window did not accept the new frame": // Not localized: a failure-record reason, matched
+            return localized("The window in front did not move.")
+        case "The focused window changed after it was read": // Not localized: a failure-record reason, matched
+            return localized("Another window came to the front.")
+        case "The focused window cannot enter or leave full screen", // Not localized: a failure-record reason, matched
+             "The focused window did not change its full screen state": // Not localized: failure-record reasons, matched
+            return localized("The window in front cannot change full screen.")
+        case "The focused window is in full screen; leave full screen before choosing a layout": // Not localized: a failure-record reason, matched
+            return localized("The window in front is in full screen.")
+        case "The URL could not be opened": return localized("The link could not be opened.") // Not localized: the matched failure-record reason
+        case "The application is not available": return localized("The App is not available.") // Not localized: the matched failure-record reason
+        case "The file is not available": return localized("The file is not available.") // Not localized: the matched failure-record reason
+        case "The folder is not available": return localized("The folder is not available.") // Not localized: the matched failure-record reason
+        case "The keyboard shortcut could not be sent": return localized("The keyboard shortcut could not be sent.") // Not localized: the matched failure-record reason
+        case "The macOS Service could not be invoked": return localized("The macOS Service could not be run.") // Not localized: the matched failure-record reason
+        case "The Shortcut could not be invoked": return localized("The Shortcut could not be run.") // Not localized: the matched failure-record reason
+        case "The clipboard could not be updated": return localized("The clipboard could not be updated.") // Not localized: the matched failure-record reason
+        case "The clipboard could not be pasted": return localized("The clipboard could not be pasted.") // Not localized: the matched failure-record reason
+        case "The selection could not be cut": return localized("The selection could not be cut.") // Not localized: the matched failure-record reason
+        default: return nil
+        }
+    }
+
+    private static func sentence(_ text: String) -> String {
+        text.hasSuffix(".") ? text : text + "." // Not localized: punctuation
     }
 }

@@ -215,7 +215,7 @@ final class SpinnetReleaseChecksTests: XCTestCase {
         try publishLatest(tag: "v1.2.0")
         try launch()
         let controller = StatusItemController(openSettings: {}, quit: {}, releases: releases)
-        let title = "Spinnet 1.2.0 Is Available…"
+        let title = "Spinnet 1.2.0 Is Available"
         XCTAssertFalse(controller.makeMenu().items.map(\.title).contains(title))
 
         releases.checkNow()

@@ -1,7 +1,7 @@
 import AppKit
 import SpinnetCore
 
-/// The Plugin View's form: its fields 8 points apart, each caption 3 points
+/// The Plugin View's form: its fields 12 points apart, each label 5 points
 /// above its editor (except toggles), and the trailing Submit button when
 /// the form does not submit on Return. ⌘↩ submits either way.
 final class PluginViewFormView: PageLayoutView {
@@ -171,18 +171,18 @@ final class PluginViewFormView: PageLayoutView {
     private func arrange(width: CGFloat, placing: Bool) -> CGFloat {
         var y: CGFloat = 0
         for (index, row) in rows.enumerated() {
-            if index > 0 { y += 8 }
+            if index > 0 { y += PluginUIStyle.formRowSpacing }
             if let caption = row.caption {
                 let captionSize = caption.size(forWidth: width)
                 if placing { place(caption, y: y, size: captionSize) }
-                y += captionSize.height + 3
+                y += captionSize.height + PluginUIStyle.fieldLabelGap
             }
             let editorSize = size(of: row.editor, width: width)
             if placing { placeEditor(row.editor, y: y, size: editorSize) }
             y += editorSize.height
         }
         if let submitButton {
-            if !rows.isEmpty { y += 8 }
+            if !rows.isEmpty { y += PluginUIStyle.formRowSpacing }
             let size = submitButton.intrinsicContentSize
             if placing { place(submitButton, x: width - size.width, y: y, size: size) }
             y += size.height
@@ -224,7 +224,7 @@ final class PluginViewFormView: PageLayoutView {
     private func makeRow(id: FieldID, field: PluginViewField) -> Row {
         let key = field.key
         let caption: HostLabel? = field.kind == .toggle ? nil : {
-            let label = HostLabel(field.title, style: HostTextStyle(size: 10), color: .secondaryLabelColor)
+            let label = HostLabel(field.title, style: HostTextStyle(size: 12, weight: .semibold), color: PluginUIStyle.fieldLabel)
             label.accessibilityKind = .hidden
             return label
         }()
@@ -248,6 +248,7 @@ final class PluginViewFormView: PageLayoutView {
                 text: model.text(of: key), placeholder: field.placeholder ?? "", tabMovesFocus: true,
                 onChange: { [weak model] in model?.edit(key, to: .string($0)) }
             )
+            view.showFieldBox()
             editor = .multiline(view)
         default:
             let view = PluginViewTextFieldBoxView(

@@ -1,22 +1,28 @@
 import AppKit
 
 final class PluginLibraryEmptyStateView: PluginLibraryLayout {
-    private let stack = PluginLibraryStack()
+    private let card: SettingsGroupedRowsView
 
-    init(title: String, detail: String) {
-        super.init()
+    init(title: String, detail: String, actions: [NSView] = []) {
+        let stack = PluginLibraryStack()
         stack.alignment = .center
-        stack.insets = NSEdgeInsets(top: 26, left: 0, bottom: 26, right: 0)
-        let detail = HostLabel.library(detail, size: 11.5, color: HostStyle.Chrome.secondary)
-        detail.alignment = .center
-        stack.setViews([
-            PluginLibraryGlyphView(.magnifyingGlass, size: 22, color: HostStyle.Chrome.tertiary),
-            HostLabel(title, style: HostStyle.TextStyle.bodyEmphasis), detail
-        ], spacing: 6)
-        addSubview(stack)
+        // Library empty states: padding 24 20.
+        let vertical = HostStyle.Settings.Space.s6, side = HostStyle.Settings.Space.s5
+        stack.insets = NSEdgeInsets(top: vertical, left: side, bottom: vertical, right: side)
+        let description = HostLabel(detail, style: HostStyle.Settings.Font.bodySm, color: HostStyle.Chrome.secondary)
+        description.alignment = .center
+        var items: [PluginLibraryStack.Item] = [
+            .init(HostLabel(title, style: HostStyle.Settings.Font.bodyStrong), after: detail.isEmpty ? 0 : HostStyle.Settings.Space.s1)
+        ]
+        if !detail.isEmpty { items.append(.init(description, after: actions.isEmpty ? 0 : HostStyle.Settings.columnSectionGap)) }
+        if !actions.isEmpty { items.append(.init(PluginLibraryLine(actions, spacing: HostStyle.Settings.Space.s2))) }
+        stack.items = items
+        card = SettingsGroupedRowsView([stack])
+        super.init()
+        addSubview(card)
     }
 
     required init?(coder: NSCoder) { fatalError("Not supported") }
-    override func measure(width: CGFloat) -> NSSize { stack.measure(width: width) }
-    override func placeContent() { stack.frame = bounds }
+    override func measure(width: CGFloat) -> NSSize { card.measure(width: width) }
+    override func placeContent() { card.frame = bounds }
 }

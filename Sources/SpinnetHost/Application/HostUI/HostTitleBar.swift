@@ -55,7 +55,7 @@ final class HostTitleBar: HostView {
         let titleWidth = heading.intrinsicContentSize.width + 2 * headingInset
         let subtitleWidth = hasSubtitle ? detail.intrinsicContentSize.width + 2 * HostStyle.Space.l : 0
         return NSSize(width: max(controls, titleWidth, subtitleWidth),
-                      height: HostStyle.titleBarHeight + (hasSubtitle ? 22 : 0))
+                      height: HostStyle.titleBarHeight + (hasSubtitle ? HostStyle.panelSubtitleHeight : 0))
     }
 
     override func hostEnvironmentDidChange() {
@@ -73,7 +73,10 @@ final class HostTitleBar: HostView {
                                   y: buttonY, width: buttonSize, height: buttonSize)
         let titleHeight = heading.intrinsicContentSize.height
         place(heading, inset: headingInset, y: (HostStyle.titleBarHeight - titleHeight) / 2)
-        if hasSubtitle { place(detail, inset: HostStyle.Space.l, y: HostStyle.titleBarHeight) }
+                if hasSubtitle {
+            let offset = (HostStyle.panelSubtitleHeight - detail.intrinsicContentSize.height) / 2
+            place(detail, inset: HostStyle.Space.l, y: HostStyle.titleBarHeight + offset)
+        }
     }
 
     override func accessibilityChildren() -> [Any]? {
@@ -98,7 +101,7 @@ final class HostTitleBar: HostView {
             invalidateSize()
             return
         }
-        let icon = pin.isPinned ? PhosphorIcon.pushPin : PhosphorIcon.pushPin.weight(.regular)
+        let icon = pin.isPinned ? PhosphorIcon.pushPin.weight(.fill) : PhosphorIcon.pushPin
         if let pinButton {
             pinButton.icon = icon
             pinButton.label = pin.label

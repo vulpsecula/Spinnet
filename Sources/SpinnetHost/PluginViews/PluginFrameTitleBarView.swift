@@ -26,13 +26,16 @@ final class PluginFrameTitleBarView: PageLayoutView {
     }
 
     override func size(forWidth width: CGFloat) -> NSSize {
-        NSSize(width: width, height: titleBar.intrinsicContentSize.height + PluginFrameBusyLineView.height)
+        NSSize(width: width, height: titleBar.intrinsicContentSize.height)
     }
 
     override func layout() {
         super.layout()
         let height = titleBar.intrinsicContentSize.height
         place(titleBar, y: 0, size: .init(width: bounds.width, height: height))
-        place(busyLine, y: height, size: .init(width: bounds.width, height: PluginFrameBusyLineView.height))
+        let inset = HostStyle.Settings.Space.s5
+        let line = PluginFrameBusyLineView.height
+        place(busyLine, x: inset, y: HostStyle.titleBarHeight - line,
+              size: .init(width: max(0, bounds.width - 2 * inset), height: line))
     }
 }

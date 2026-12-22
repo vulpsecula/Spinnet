@@ -180,6 +180,55 @@ final class PluginPagePresentationTests: XCTestCase {
         }
     }
 
+    /// The Progress board: stages run across the width as dots joined by a
+    /// line in place of a bar, a finished task shows a mark before its
+    /// title, and a finished bar keeps its state's colour.
+    func testStagesRunAcrossAndAFinishedTaskKeepsAColouredBar() throws {
+        let harness = try PageHarness()
+        try harness.open(try page("brew-task-running.json"))
+        let model = try XCTUnwrap(harness.windows.pageModel(for: PageHarness.pluginID))
+        guard case .progress(let running)? = model.page.component("task") else { return XCTFail("No progress") }
+        let progress = PageProgressComponentView()
+        progress.update(running, model: model)
+        progress.frame.size = progress.size(forWidth: 400)
+        progress.layoutSubtreeIfNeeded()
+        progress.stepper.layoutSubtreeIfNeeded()
+        XCTAssertEqual(progress.stepper.states, [.done, .current, .pending, .pending])
+        let dots = progress.stepper.dots
+        XCTAssertEqual(dots.map(\.frame.minY), [0, 0, 0, 0], "The stages sit in one row")
+        XCTAssertEqual(dots[1].frame.midX - dots[0].frame.midX, 100, accuracy: 0.5, "The stages share the width")
+        XCTAssertEqual(dots[0].frame.size, NSSize(width: 18, height: 18))
+        XCTAssertTrue(progress.stateSymbol.isHidden)
+        XCTAssertTrue(progress.indicator.isHidden, "Stages without a value need no bar")
+
+        guard case .object(var answer) = try page("brew-task-running.json"),
+              case .array(var content)? = answer["content"], case .object(var task) = content[0] else { return XCTFail() }
+        task["state"] = .string("failed")
+        content[0] = .object(task)
+        answer["content"] = .array(content)
+        let finished = try PageHarness()
+        try finished.open(.object(answer))
+        let finishedModel = try XCTUnwrap(finished.windows.pageModel(for: PageHarness.pluginID))
+        guard case .progress(let failed)? = finishedModel.page.component("task") else { return XCTFail("No progress") }
+        progress.update(failed, model: finishedModel)
+        XCTAssertTrue(progress.indicator.isHidden)
+        XCTAssertTrue(progress.colouredBar.isHidden, "The stepper, not a bar, shows where it stopped")
+        XCTAssertFalse(progress.stateSymbol.isHidden)
+        XCTAssertEqual(progress.stateSymbol.accessibilityLabel(), "Failed")
+        XCTAssertEqual(progress.stepper.states, [.done, .failed, .pending, .pending])
+
+        task["stages"] = nil; task["stage"] = nil; task["value"] = .number(0.58)
+        content[0] = .object(task)
+        answer["content"] = .array(content)
+        let barred = try PageHarness()
+        try barred.open(.object(answer))
+        let barredModel = try XCTUnwrap(barred.windows.pageModel(for: PageHarness.pluginID))
+        guard case .progress(let failedBar)? = barredModel.page.component("task") else { return XCTFail("No progress") }
+        progress.update(failedBar, model: barredModel)
+        XCTAssertFalse(progress.colouredBar.isHidden, "A failed task with a value keeps its bar")
+        XCTAssertEqual(progress.colouredBar.value, 0.58, accuracy: 0.001)
+    }
+
     func testAnIndeterminateBarKeepsRunningAcrossAnswers() throws {
         let harness = try PageHarness()
         let running = try page("brew-task-running.json")

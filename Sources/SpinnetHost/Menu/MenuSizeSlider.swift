@@ -48,6 +48,25 @@ final class MenuSizeSliderView: NSView {
         }
     }
 
+    private final class MenuSizeSliderCell: NSSliderCell {
+        override func drawBar(inside rect: NSRect, flipped: Bool) {
+            let track = NSRect(x: rect.minX, y: rect.midY - 2, width: rect.width, height: 4)
+            let path = NSBezierPath(roundedRect: track, xRadius: 2, yRadius: 2)
+            HostStyle.Settings.fill.setFill()
+            path.fill()
+
+            // Draw the selected portion in the accent even in an inactive
+            // Settings window. The native cell still positions the knob.
+            let knob = knobRect(flipped: flipped)
+            let width = min(max(0, knob.midX - track.minX), track.width)
+            NSGraphicsContext.saveGraphicsState()
+            path.addClip()
+            ((controlView as? NSSlider)?.trackFillColor ?? NSColor.controlAccentColor).setFill()
+            NSRect(x: track.minX, y: track.minY, width: width, height: track.height).fill()
+            NSGraphicsContext.restoreGraphicsState()
+        }
+    }
+
     // The native slider with its ticks on top, the names under the ticks:
     // Small at the left end, Medium in the middle, Large at the right end.
     static let labelHeight: CGFloat = 16
@@ -61,7 +80,7 @@ final class MenuSizeSliderView: NSView {
     private var lastLaidOutBounds: NSRect?
 
     var accentColor: NSColor {
-        didSet { needsDisplay = true }
+        didSet { slider.trackFillColor = accentColor; needsDisplay = true }
     }
     /// The Settings window's Text Size, for the names under the track.
     var textScale: CGFloat = 1 {
@@ -82,16 +101,15 @@ final class MenuSizeSliderView: NSView {
     ) {
         self.range = range
         self.accentColor = accentColor
-        self.slider = TrackingSlider(
-            value: value,
-            minValue: range.lowerBound,
-            maxValue: range.upperBound,
-            target: nil,
-            action: nil
-        )
+        self.slider = TrackingSlider(frame: .zero)
         super.init(frame: .zero)
 
+        slider.cell = MenuSizeSliderCell()
+        slider.minValue = range.lowerBound
+        slider.maxValue = range.upperBound
+        slider.doubleValue = value
         slider.isContinuous = true
+        slider.trackFillColor = accentColor
         // The native ticks under the track, one per named size: the ends
         // and the middle.
         slider.numberOfTickMarks = MenuAppearanceConfiguration.Size.allCases.count

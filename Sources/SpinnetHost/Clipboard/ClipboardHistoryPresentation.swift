@@ -169,6 +169,16 @@ struct ClipboardHistoryBrowsing: Equatable {
     static func applications(in copies: [ClipboardHistoryCopy]) -> [String] {
         Set(copies.map(application(of:))).filter { !$0.isEmpty }.sorted { $0.localizedStandardCompare($1) == .orderedAscending }
     }
+    /// Each App's bundle identifier, so its chip can show its icon.
+    static func applicationBundleIDs(in copies: [ClipboardHistoryCopy]) -> [String: String] {
+        var ids: [String: String] = [:]
+        for copy in copies {
+            guard let entry = ClipboardHistoryCopyPresentation(copy: copy).primary,
+                  !entry.sourceApplicationName.isEmpty, !entry.sourceBundleIdentifier.isEmpty else { continue }
+            ids[entry.sourceApplicationName] = ids[entry.sourceApplicationName] ?? entry.sourceBundleIdentifier
+        }
+        return ids
+    }
 
     func matches(_ copy: ClipboardHistoryCopy) -> Bool {
         if kind != .all, Self.kind(of: copy) != kind { return false }

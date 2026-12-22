@@ -124,7 +124,7 @@ final class DeveloperSettingsSectionView: HostView {
     }
 
     private func makeHeader(title: String) {
-        let header = GeneralSettingsStack(spacing: 6)
+        let header = GeneralSettingsStack(spacing: HostStyle.Settings.Space.s2)
         let heading = systemLabel(title, size: 17, weight: .semibold)
         heading.accessibilityKind = .heading
         // The title style reserves the leading above its description.
@@ -189,7 +189,7 @@ final class DeveloperSettingsSectionView: HostView {
         header.accessibilityKind = .heading
         section.addRow(header)
         let card = SettingsCardView()
-        let rows = GeneralSettingsStack(horizontalInset: 18)
+        let rows = GeneralSettingsStack(horizontalInset: HostStyle.Settings.Space.s4)
         card.contentView.pinGeneralContent(rows)
         section.addRow(card)
         content.addRow(section)
@@ -208,7 +208,7 @@ final class DeveloperSettingsSectionView: HostView {
     }
 
     private func actionContent(_ title: String, detail: HostLabel, control: NSControl) -> NSView {
-        let text = GeneralSettingsStack(spacing: 3)
+        let text = GeneralSettingsStack(spacing: HostStyle.Settings.subtitleGap)
         text.addRow(systemLabel(title, size: 13, weight: .medium))
         text.addRow(detail)
         let row = HostView()

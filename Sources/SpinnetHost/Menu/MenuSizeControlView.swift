@@ -4,6 +4,7 @@ import AppKit
 final class MenuSizeControlView: HostView, NSTextFieldDelegate {
     private let appearanceModel: MenuAppearanceModel
     private let slider: MenuSizeSliderView
+    private let titleLabel = HostLabel(localized("Menu Size"), style: HostStyle.Settings.Font.body)
     private let fieldWell = CALayer()
     private let field = MenuSizePercentageField()
     private let percent = HostLabel("%", style: HostTextStyle(size: 13), color: HostStyle.Chrome.secondary)
@@ -17,7 +18,7 @@ final class MenuSizeControlView: HostView, NSTextFieldDelegate {
             range: MenuAppearanceConfiguration.menuSizeMinimumPercentage...MenuAppearanceConfiguration.menuSizeMaximumPercentage
         )
         super.init()
-        fieldWell.cornerRadius = 8
+        fieldWell.cornerRadius = HostStyle.Settings.Radius.xs
         fieldWell.cornerCurve = .continuous
         layer?.addSublayer(fieldWell)
         field.isBordered = false
@@ -40,7 +41,7 @@ final class MenuSizeControlView: HostView, NSTextFieldDelegate {
             self?.appearanceModel.menuSize = MenuAppearanceConfiguration.interactiveMenuSizeValue(forPercentage: percentage)
         }
         slider.onEditingChanged = { [weak self] in self?.sliderEditingChanged($0) }
-        [slider, field, percent].forEach(addSubview)
+        [titleLabel, slider, field, percent].forEach(addSubview)
         refreshLayerColors()
         observe(appearance)
         applyModelState()
@@ -49,8 +50,12 @@ final class MenuSizeControlView: HostView, NSTextFieldDelegate {
     required init?(coder: NSCoder) { fatalError("Not supported") }
 
     override var intrinsicContentSize: NSSize {
-        NSSize(width: 520, height: MenuSizeSliderView.labelHeight * hostEnvironment.textScale + MenuSizeSliderView.sliderHeight)
+        NSSize(width: HostStyle.Settings.sideColumnWidth,
+               height: headingHeight + HostStyle.Settings.Space.s1 + sliderHeight)
     }
+
+    private var headingHeight: CGFloat { max(HostStyle.Settings.Control.sm, field.intrinsicContentSize.height) }
+    private var sliderHeight: CGFloat { MenuSizeSliderView.labelHeight * hostEnvironment.textScale + MenuSizeSliderView.sliderHeight }
 
     override func hostEnvironmentDidChange() {
         super.hostEnvironmentDidChange()
@@ -67,25 +72,29 @@ final class MenuSizeControlView: HostView, NSTextFieldDelegate {
     }
 
     override func updateLayerColors() {
-        withoutLayerActions { fieldWell.backgroundColor = HostStyle.Chrome.well(0.06).cgColor }
+        withoutLayerActions { fieldWell.backgroundColor = (isEditingInput ? HostStyle.Settings.fill : NSColor.clear).cgColor }
     }
 
     override func layout() {
         super.layout()
         let percentSize = percent.size(forWidth: 0)
-        let right = min(bounds.width, 520)
-        let fieldX = right - percentSize.width - 4 - 50
-        let fieldRect = NSRect(x: fieldX, y: 0, width: 50, height: 26)
-        percent.frame = NSRect(x: right - percentSize.width, y: pixelRounded((26 - percentSize.height) / 2),
+        let right = bounds.width
+        let fieldWidth = 52 * hostEnvironment.textScale
+        let fieldX = right - percentSize.width - fieldWidth
+        let fieldRect = NSRect(x: fieldX, y: 0, width: fieldWidth, height: headingHeight)
+        let titleSize = titleLabel.size(forWidth: fieldX)
+        titleLabel.frame = NSRect(x: 0, y: pixelRounded((headingHeight - titleSize.height) / 2),
+                                 width: titleSize.width, height: titleSize.height)
+        percent.frame = NSRect(x: right - percentSize.width, y: pixelRounded((headingHeight - percentSize.height) / 2),
                                width: percentSize.width, height: percentSize.height)
         let textHeight = field.intrinsicContentSize.height
         // The SwiftUI plain field centres fractional-size text on its baseline.
         let baselineOffset: CGFloat = hostEnvironment.textScale == 1 ? 0 : 0.5
         let textTop = pixelRounded((fieldRect.height - textHeight) / 2 + baselineOffset)
-        field.frame = NSRect(x: fieldRect.minX + 6, y: textTop, width: fieldRect.width - 12, height: textHeight)
+        field.frame = NSRect(x: fieldRect.minX, y: textTop, width: fieldRect.width, height: textHeight)
         field.wellFrame = fieldRect
         withoutLayerActions { fieldWell.frame = fieldRect }
-        slider.frame = NSRect(x: 0, y: 0, width: max(0, fieldX - 12), height: intrinsicContentSize.height)
+        slider.frame = NSRect(x: 0, y: headingHeight + HostStyle.Settings.Space.s1, width: right, height: sliderHeight)
     }
 
     override func viewWillMove(toWindow newWindow: NSWindow?) {
@@ -99,10 +108,12 @@ final class MenuSizeControlView: HostView, NSTextFieldDelegate {
 
     func controlTextDidBeginEditing(_ notification: Notification) {
         isEditingInput = true
+        refreshLayerColors()
     }
 
     func controlTextDidEndEditing(_ notification: Notification) {
         isEditingInput = false
+        refreshLayerColors()
         commitInput()
     }
 

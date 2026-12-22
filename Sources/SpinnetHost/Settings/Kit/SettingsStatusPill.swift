@@ -2,12 +2,12 @@ import AppKit
 
 /// A short state (Liquid Glass Design Spec, "Status Pill"): a 6-point
 /// semantic dot and the state in font.caption (11 pt medium, monospaced
-/// digits), 6 apart, on a size.control.sm (28) rounded rectangle of
+/// digits), 4 apart, on a size.control.sm (28) rounded rectangle of
 /// radius.sm with a quiet fill, 10 in from each end. Good is green,
-/// attention orange, neutral the tertiary label colour. VoiceOver reads
+/// attention orange, failed red, neutral the tertiary label colour. VoiceOver reads
 /// its text.
 final class SettingsStatusPill: HostView {
-    enum Tone { case neutral, good, attention }
+    enum Tone { case neutral, good, attention, failed, ongoing }
 
     var text: String { didSet { label.text = text; updateSize() } }
     var tone: Tone { didSet { refreshLayerColors() } }
@@ -15,7 +15,7 @@ final class SettingsStatusPill: HostView {
     private let label: HostLabel
     private let dot = CALayer()
     private static let dotSize: CGFloat = 6
-    private static let gap: CGFloat = 6
+    private static let gap = HostStyle.Settings.glyphGap
 
     init(text: String, tone: Tone = .neutral) {
         self.text = text
@@ -63,9 +63,15 @@ final class SettingsStatusPill: HostView {
         case .neutral: HostStyle.Chrome.tertiary
         case .good: .systemGreen
         case .attention: .systemOrange
+        case .failed: .systemRed
+        case .ongoing: .controlAccentColor
         }
         withoutLayerActions {
             dot.backgroundColor = tint.cgColor
+            dot.shadowColor = tint.cgColor
+            dot.shadowOffset = .zero
+            dot.shadowRadius = 3
+            dot.shadowOpacity = 0.65
             layer?.backgroundColor = HostStyle.Chrome.well(0.06).cgColor
         }
     }

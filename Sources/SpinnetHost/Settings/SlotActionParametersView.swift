@@ -7,9 +7,9 @@ final class SlotActionParametersView: PluginSheetStack {
     private var pluginSettings: [String: JSONValue]
     private let storedSecret: (String) -> String
     private let onSecretChange: (String, String) -> Void
-    private let header: PluginSheetStack
-    private let emptyNote = pluginSheetLabel(localized("The selected Actions do not require configuration."),
-                                             .caption, color: .secondaryLabelColor)
+    private let group = SlotConfigurationSectionView(title: localized("Action Parameters"))
+    private let emptyNote = HostLabel(localized("No parameters"), style: HostStyle.Settings.Font.bodyRegular,
+                                      color: HostStyle.Chrome.secondary)
     private var sections: [CommandID: CommandSection] = [:]
 
     init(draft: MenuItemConfigurationDraft, plugin: PluginManifest, pluginSettings: [String: JSONValue],
@@ -19,14 +19,7 @@ final class SlotActionParametersView: PluginSheetStack {
         self.pluginSettings = pluginSettings
         self.storedSecret = storedSecret
         self.onSecretChange = onSecretChange
-        header = PluginSheetStack([
-            pluginSheetLabel(localized("Action Parameters"), .headline),
-            PluginSheetParagraph(
-                localized("Parameters are shown only for the selected Actions that declare configuration support."),
-                typography: .subheadline
-            )
-        ], spacing: 4, fillsWidth: true)
-        super.init([header], spacing: 12, fillsWidth: true)
+        super.init([group], spacing: 0, fillsWidth: true)
         update()
     }
 
@@ -39,10 +32,11 @@ final class SlotActionParametersView: PluginSheetStack {
 
         let configurable = draft.configurableCommands
         if configurable.isEmpty {
-            replaceItems([header, emptyNote])
+            group.setRows([emptyNote])
+            invalidateSheetLayout()
             return
         }
-        var items: [NSView] = [header]
+        var items: [NSView] = []
         for command in configurable {
             let section = sections[command.id] ?? CommandSection(
                 command: command, draft: draft, plugin: plugin, pluginSettings: self.pluginSettings,
@@ -52,7 +46,8 @@ final class SlotActionParametersView: PluginSheetStack {
             section.update()
             items.append(section)
         }
-        replaceItems(items)
+        group.setRows(items)
+        invalidateSheetLayout()
     }
 
     private static func displayText(_ value: JSONValue?) -> String {
@@ -77,9 +72,7 @@ final class SlotActionParametersView: PluginSheetStack {
              pluginSettings: [String: JSONValue], storedSecret: @escaping (String) -> String,
              onSecretChange: @escaping (String, String) -> Void) {
             var content: [NSView] = [pluginSheetLabel(command.title, .subheadlineEmphasis)]
-            if let explanation = command.explanation {
-                content.append(PluginSheetParagraph(explanation, typography: .caption))
-            }
+            content.first?.toolTip = command.explanation
             var updates: [() -> Void] = []
 
             if plugin.hasSettings {
@@ -117,7 +110,7 @@ final class SlotActionParametersView: PluginSheetStack {
             }
 
             updaters = updates
-            super.init(content, spacing: 6, fillsWidth: true)
+            super.init(content, spacing: HostStyle.Settings.Space.s2, fillsWidth: true)
         }
 
         required init?(coder: NSCoder) { fatalError("Not supported") }

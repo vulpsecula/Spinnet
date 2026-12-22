@@ -102,7 +102,7 @@ final class PluginFieldBoxView: HostView {
 
     override func updateLayerColors() {
         let dark = effectiveAppearance.isDark
-        let fill = accent.map { HostStyle.faded($0.nsColor, dark ? 0.18 : 0.12) } ?? PluginUIStyle.quietFill(dark: dark)
+        let fill = accent.map { HostStyle.faded($0.nsColor, dark ? 0.18 : 0.13) } ?? PluginUIStyle.quietFill(dark: dark)
         withoutLayerActions {
             layer?.backgroundColor = fill.cgColor
             layer?.borderWidth = HostStyle.increaseContrast ? 1 : 0

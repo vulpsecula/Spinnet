@@ -1,12 +1,19 @@
 import AppKit
 import SpinnetCore
 
+/// A page's picture, after the Icons in Views board. Its frame is kept
+/// while it loads, with a turning dashed circle over "Loading", and after a
+/// failure, tinted red with a broken-picture glyph over the reason and Try
+/// Again.
 final class PageImageComponentView: PageLayoutView {
     private let picture = NSImageView()
-    private let spinner = NSProgressIndicator()
+    let spinner = HostIconView(.circleDashed, size: 20, color: PluginUIStyle.List.secondary)
+    let loadingLabel = HostLabel(localized("Loading"), style: HostTextStyle(size: 12), color: PluginUIStyle.List.secondary)
     private let placeholder = PhotoMark()
-    private let photo = NSImageView()
-    private let retry = PagePresentationButton(size: .small)
+    private let photo = HostIconView(.imageBroken, size: 18, color: PluginUIStyle.Progress.failedText)
+    let reason = HostLabel(style: HostTextStyle(size: 12), color: PluginUIStyle.Progress.failedText)
+    let retry = PagePresentationButton(size: .small)
+    private var failed = false
     private var declaration: PluginPageImage?
     private var background: NSColor = .clear
     private var pictureSize = NSSize.zero
@@ -16,19 +23,22 @@ final class PageImageComponentView: PageLayoutView {
         layer?.cornerCurve = .continuous
         layer?.masksToBounds = true
         picture.imageScaling = .scaleAxesIndependently
-        photo.image = NSImage(systemSymbolName: "photo", accessibilityDescription: nil)?.withSymbolConfiguration(.init(pointSize: 13, weight: .regular))
-        photo.contentTintColor = .secondaryLabelColor
         placeholder.addSubview(photo)
         placeholder.setAccessibilityRole(.image)
-        placeholder.setAccessibilityLabel(photo.image?.accessibilityDescription?.localizedCapitalized)
+        placeholder.setAccessibilityLabel(NSImage(systemSymbolName: "photo", accessibilityDescription: nil)?
+            .accessibilityDescription?.localizedCapitalized)
         placeholder.setAccessibilityChildren([])
-        spinner.style = .spinning
-        spinner.controlSize = .small
-        spinner.isIndeterminate = true
-        spinner.isDisplayedWhenStopped = false
         spinner.isHidden = true
+        spinner.setAccessibilityRole(.busyIndicator)
+        spinner.setAccessibilityLabel(localized("Loading"))
+        loadingLabel.isHidden = true
+        loadingLabel.accessibilityKind = .hidden
+        reason.accessibilityKind = .hidden
+        reason.lineLimit = 2
+        reason.alignment = .center
         retry.title = localized("Try Again")
-        for view in [picture, spinner] {
+        for view in [loadingLabel, reason] as [NSView] { addSubview(view) }
+        for view in [picture, spinner] as [NSView] {
             view.setAccessibilityElement(false)
             addSubview(view)
         }
@@ -42,16 +52,18 @@ final class PageImageComponentView: PageLayoutView {
 
     func update(_ image: PluginPageImage, state: PageImageState, retry: @escaping () -> Void) {
         declaration = image
-        background = image.style?.background?.nsColor ?? HostStyle.faded(.secondaryLabelColor, 0.08)
+        let declared = image.style?.background?.nsColor
         layer?.cornerRadius = CGFloat(image.style?.cornerRadius ?? 0)
         var failure: String?
         switch state {
         case .loading:
-            if spinner.isHidden { spinner.startAnimation(nil) }
+            if spinner.isHidden, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+                spinner.spin(period: 2, forKey: "loading")
+            }
             spinner.isHidden = false
             picture.isHidden = true
         case .loaded(let loaded):
-            spinner.stopAnimation(nil)
+            spinner.stopTurning(forKey: "loading")
             spinner.isHidden = true
             picture.isHidden = false
             pictureSize = NSSize(width: loaded.width, height: loaded.height)
@@ -59,11 +71,17 @@ final class PageImageComponentView: PageLayoutView {
                 picture.image = NSImage(cgImage: loaded, size: pictureSize)
             }
         case .failed(let message):
-            spinner.stopAnimation(nil)
+            spinner.stopTurning(forKey: "loading")
             spinner.isHidden = true
             picture.isHidden = true
             failure = message
         }
+        failed = failure != nil
+        loadingLabel.isHidden = spinner.isHidden
+        reason.text = failure ?? ""
+        reason.isHidden = failure == nil
+        background = declared ?? (failed ? HostStyle.faded(PluginUIStyle.Progress.failed, 0.08)
+            : PluginUIStyle.Grid.tile)
         placeholder.isHidden = failure == nil
         self.retry.isHidden = failure == nil
         self.retry.onPress = retry
@@ -99,14 +117,22 @@ final class PageImageComponentView: PageLayoutView {
             let scale = declaration?.fit == .fill ? max(sx, sy) : min(sx, sy)
             centre(picture, size: .init(width: pictureSize.width * scale, height: pictureSize.height * scale), y: bounds.midY)
         }
-        if !spinner.isHidden { centre(spinner, size: .init(width: 16, height: 16), y: bounds.midY) }
+        let inner = max(1, bounds.width - 12)
+        if !spinner.isHidden {
+            let side = spinner.size, text = loadingLabel.size(forWidth: inner)
+            let top = (bounds.height - side - 4 - text.height) / 2
+            centre(spinner, size: .init(width: side, height: side), y: top + side / 2)
+            centre(loadingLabel, size: text, y: top + side + 4 + text.height / 2)
+        }
         if !retry.isHidden {
             let size = retry.intrinsicContentSize
-            let iconSize = NSSize(width: 19, height: 14)
-            let top = (bounds.height - iconSize.height - 4 - size.height) / 2
+            let iconSize = NSSize(width: photo.size, height: photo.size)
+            let text = reason.size(forWidth: inner)
+            let top = (bounds.height - iconSize.height - 4 - text.height - 4 - size.height) / 2
             centre(placeholder, size: iconSize, y: top + iconSize.height / 2)
             photo.frame = placeholder.bounds
-            centre(retry, size: size, y: top + iconSize.height + 4 + size.height / 2)
+            centre(reason, size: text, y: top + iconSize.height + 4 + text.height / 2)
+            centre(retry, size: size, y: top + iconSize.height + 4 + text.height + 4 + size.height / 2)
         }
     }
 

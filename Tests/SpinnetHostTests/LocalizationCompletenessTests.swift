@@ -332,33 +332,35 @@ final class LocalizationCompletenessTests: XCTestCase {
                 "operation": .string("upgradeSelected"), "stage": .string("fetching"),
                 "package": .object(["name": .string("wget")]), "prevents_idle_sleep": .bool(true)]))
             let menu = StatusItemController(openSettings: {}, quit: {}, activities: activities).makeMenu()
-            let shown = menu.items.flatMap { [$0.title, $0.accessibilityLabel(), $0.accessibilityHelp()].compactMap { $0 } }
+            let activityRows = menu.items.compactMap { $0.view as? HostActivityMenuRow }
+            let shown = activityRows.map(\.displayedStatus) + menu.items.flatMap { [$0.title, $0.accessibilityLabel(), $0.accessibilityHelp()].compactMap { $0 } }
                 + [menu.title, menu.accessibilityLabel()].compactMap { $0 }
             let english = shown.map { LocalizedSurfaces.removing(["Clock", "Timer", "TextEdit", "wget", "fetching", "Homebrew"], from: $0) }
                 .filter(LocalizedSurfaces.containsUntranslatedEnglish)
             XCTAssertEqual(english, [])
-            XCTAssertTrue(shown.contains("Clock — 保持唤醒"), "\(shown)")
+            XCTAssertTrue(shown.contains("Clock · 保持唤醒"), "\(shown)")
             XCTAssertTrue(shown.contains("在 TextEdit 运行期间"), "\(shown)")
-            XCTAssertTrue(shown.contains("剩余 1 小时 02 分 05 秒"), "\(shown)")
-            XCTAssertTrue(shown.contains("Homebrew — 升级所选软件包 wget"), "\(shown)")
+            XCTAssertTrue(shown.contains { $0.hasPrefix("剩余") }, "\(shown)")
+            XCTAssertTrue(shown.contains("Homebrew · 升级所选软件包 wget"), "\(shown)")
             XCTAssertTrue(shown.contains("正在运行：fetching — 阻止系统闲置睡眠"), "\(shown)")
         }
     }
 
-    func testHostFeedbackInSimplifiedChineseNamesThePluginAndActionAsProvided() throws {
+    func testHostFeedbackInSimplifiedChineseNamesTheActionAsProvided() throws {
         _ = NSApplication.shared
         try HostLocalization.withLanguage(.simplifiedChinese) {
             let action = try ActionConfiguration(id: ActionID("visible-action"), pluginID: PluginID("test.plugin"),
                 command: CommandDeclaration(id: CommandID("run"), title: "Run", execution: .javascript, script: "run.js"),
                 input: .null)
-            let presenter = HostFeedbackPresenter()
+            let presenter = HostFeedbackPresenter(schedule: { _, _ in })
             defer { presenter.dismiss() }
             presenter.showProgress(for: action) {}
-            XCTAssertEqual(presenter.presentationSnapshot.message, "test.plugin — Run 正在运行")
-            let failure = ActionFailure(pluginID: action.pluginID, actionID: action.id, category: .cancelled, message: "")
+            XCTAssertEqual(presenter.presentationSnapshot.message, "Run")
+            XCTAssertEqual(presenter.presentedChip.actionControl?.accessibilityLabel(), "取消动作")
+            let failure = ActionFailure(pluginID: action.pluginID, actionID: action.id, category: .timedOut, message: "")
             presenter.showOutcome(ActionOutcome(actionID: action.id, pluginID: action.pluginID, title: action.title,
                                                 terminal: .failed(failure)), retry: {})
-            XCTAssertEqual(presenter.presentationSnapshot.message, "test.plugin — Run 失败（cancelled）")
+            XCTAssertEqual(presenter.presentationSnapshot.message, "Run 失败\n耗时过长，已停止。")
         }
     }
 

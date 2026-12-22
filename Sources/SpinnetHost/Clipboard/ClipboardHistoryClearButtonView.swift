@@ -1,27 +1,43 @@
 import AppKit
+import SpinnetCore
 
-final class ClipboardHistoryClearButtonView: PrivacyPlainButton {
-    private let presenter = HostAlertPresenter()
-
+final class ClipboardHistoryClearButtonView: PrivacyFooterLink {
     init(action: @escaping () -> Void) {
-        super.init(title: localized("Clear History…"), style: HostTextStyle(size: 13, weight: .semibold),
-                   color: HostStyle.Chrome.refused)
+        super.init(localized("Clear History…"), destructive: true, action: {})
         onPress = { [weak self] in
-            guard let self, let window = self.window, window.attachedSheet == nil else { return }
-            let content = HostAlertContent(
-                title: localized("Delete all retained clipboard entries?"),
-                message: localized("This cannot be undone. Collection and Plugin grants do not change."),
-                buttons: [
-                    .init(title: localized("Clear History"), role: .destructive, id: "clear"),
-                    .init(title: localized("Cancel"), role: .cancel, id: "cancel")
-                ])
-            self.presenter.update(nil, over: window) { _ in }
-            self.presenter.update(content, over: window) { [weak self] id in
-                self?.presenter.update(nil, over: self?.window) { _ in }
-                if id == "clear" { action() }
-            }
+            guard let window = self?.window else { return }
+            ClipboardHistoryClearConfirmation.present(over: window, clear: action)
         }
     }
 
     required init?(coder: NSCoder) { fatalError("Not supported") }
+}
+
+@MainActor enum ClipboardHistoryClearConfirmation {
+    static func present(over window: NSWindow, clear: @escaping () -> Void) {
+        guard window.attachedSheet == nil else { return }
+        let confirmation = HostConfirmation(title: localized("Delete all retained clipboard entries?"),
+            message: localized("This cannot be undone. Collection and Plugin grants do not change."),
+            confirmTitle: localized("Clear History"), isDestructive: true)
+        let panel = ConfirmationNSPanel(contentRect: .zero, styleMask: [.borderless], backing: .buffered, defer: false)
+        var answered = false
+        let respond: (HostConfirmationAnswer) -> Void = { [weak window, weak panel] answer in
+            guard !answered, let window, let panel else { return }
+            answered = true
+            if window.attachedSheet === panel { window.endSheet(panel) }
+            panel.orderOut(nil)
+            if answer == .confirmed { clear() }
+        }
+        let sheet = HostConfirmationSheetView(confirmation: confirmation, requester: nil,
+            width: HostStyle.confirmationWidth(for: confirmation), maximumHeight: 240, embedded: false,
+            hostName: localized("Clipboard History"), respond: respond)
+        panel.contentView = HostConfirmationPanelContentView(sheet: sheet)
+        panel.setContentSize(sheet.fittingSize)
+        panel.backgroundColor = .clear
+        panel.isOpaque = false
+        panel.isReleasedWhenClosed = false
+        panel.setAccessibilityLabel(confirmation.localizedTitle)
+        panel.onCancel = { respond(.declined) }
+        window.beginSheet(panel)
+    }
 }

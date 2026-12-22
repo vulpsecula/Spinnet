@@ -2,9 +2,8 @@ import AppKit
 
 final class BackgroundOperationsPermissionRowView: PermissionRowView {
     init(manage: @escaping () -> Void) {
-        super.init(tile: .init(icon: .gearFine, top: 0xA3ABBC, bottom: 0x5D6577),
+        super.init(tile: .init(icon: .gearFine),
                    title: localized("Background Operations"),
-                   detail: localized("Allows Spinnet to perform system changes for Tasks you confirm. macOS may also ask for administrator approval for a specific operation."),
                    accessibilityName: localized("Spinnet Background Operations"), action: manage)
     }
 
@@ -14,7 +13,9 @@ final class BackgroundOperationsPermissionRowView: PermissionRowView {
         update(status: status.permissionStatusTitle,
                tone: status == .enabled ? .good : status == .approvalRequired ? .attention : .neutral,
                note: status == .approvalRequired ? localized("Allow Spinnet in macOS Login Items & Extensions, then return here.") : nil,
-               error: error, actionTitle: status.permissionActionTitle, actionDisabled: working)
+               error: error, actionTitle: status.permissionActionTitle,
+               buttonTitle: status.permissionButtonTitle, prominent: status.asksToEnable,
+               actionDisabled: working)
     }
 }
 
@@ -27,6 +28,18 @@ extension HostBackgroundOperationsStatus {
         case .unavailable: return localized("macOS background activity status is unavailable")
         }
     }
+    /// The button says only the action; `permissionActionTitle` stays its
+    /// VoiceOver title.
+    var permissionButtonTitle: String {
+        switch self {
+        case .notEnabled, .approvalRequired: return localized("Enable…")
+        case .enabled: return localized("Open Settings…")
+        case .unavailable: return localized("Check Again")
+        }
+    }
+
+    var asksToEnable: Bool { self == .notEnabled || self == .approvalRequired }
+
     var permissionActionTitle: String {
         switch self {
         case .notEnabled: return localized("Enable for Spinnet…")

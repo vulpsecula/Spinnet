@@ -52,7 +52,7 @@ final class HostStyleTests: XCTestCase {
         XCTAssertEqual(HostGlass.key.cornerRadius, 10)
         XCTAssertEqual(HostGlass.selectedKey.cornerRadius, 16)
         XCTAssertEqual(HostGlass.panel.cornerRadius, 22)
-        XCTAssertEqual(HostGlass.sheet.cornerRadius, 26)
+        XCTAssertEqual(HostGlass.sheet.cornerRadius, 22)
         XCTAssertEqual(HostGlass.chip.cornerRadius, 12)
         XCTAssertTrue(HostGlass.key.shadows(dark: false).isEmpty, "Resting keys cast no shadow")
         XCTAssertEqual(HostGlass.selectedKey.shadows(dark: true).count, 2)
@@ -67,6 +67,62 @@ final class HostStyleTests: XCTestCase {
             var glyph = CGGlyph(0)
             var character = UniChar(0xE272)
             XCTAssertTrue(CTFontGetGlyphsForCharacters(font, &character, &glyph, 1), "\(weight) has the gear glyph")
+        }
+    }
+
+    /// Each dot of a three-dot icon weighs the same, and the chevrons of a
+    /// pop-up mirror each other, at every size and scale the Host uses.
+    func testRepeatedPartsOfAnIconLookAlike() throws {
+        for scale in [1, 2] {
+            for size in stride(from: CGFloat(11), through: 20, by: 1) {
+                for asImage in [false, true] {
+                    let id = "\(size) at \(scale)x, image: \(asImage)"
+                    let dots = try ink(.dotsThree, size: size, scale: scale, asImage: asImage)
+                    let columns = (0..<dots[0].count).map { x in dots.reduce(0) { $0 + $1[x] } }
+                    // Small dots' soft edges touch, so split by the dots' distance.
+                    let pitch = Int((size * CGFloat(scale) * 272 / 1024).rounded())
+                    let first = try XCTUnwrap(columns.firstIndex { $0 > 0 }, id)
+                    let runs = (0..<3).map { columns[(first + $0 * pitch)..<(first + ($0 + 1) * pitch)].reduce(0, +) }
+                    XCTAssertEqual(runs.reduce(0, +), columns.reduce(0, +), id)
+                    XCTAssertLessThanOrEqual((runs.max() ?? 0) - (runs.min() ?? 0), 12, "\(id): \(runs)")
+
+                    let rows = try ink(.caretUpDown, size: size, scale: scale, asImage: asImage).map { $0.reduce(0, +) }
+                    let chevrons = rows.split(separator: 0).map(Array.init)
+                    XCTAssertEqual(chevrons.count, 2, id)
+                    for (up, down) in zip(chevrons.first ?? [], (chevrons.last ?? []).reversed()) {
+                        XCTAssertLessThanOrEqual(abs(up - down), 24, "\(id): \(chevrons)")
+                    }
+                }
+            }
+        }
+    }
+
+    /// The icon's alpha, row by row, drawn in a 24-point square as a view
+    /// or as an image.
+    private func ink(_ icon: PhosphorIcon, size: CGFloat, scale: Int, asImage: Bool) throws -> [[Int]] {
+        let side = 24
+        let bitmap = try XCTUnwrap(NSBitmapImageRep(
+            bitmapDataPlanes: nil, pixelsWide: side * scale, pixelsHigh: side * scale, bitsPerSample: 8,
+            samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0))
+        bitmap.size = NSSize(width: side, height: side)
+        NSGraphicsContext.saveGraphicsState()
+        defer { NSGraphicsContext.restoreGraphicsState() }
+        NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: bitmap)
+        if asImage {
+            let origin = ((CGFloat(side) - size) / 2).rounded()
+            icon.image(size: size, color: .black).draw(in: NSRect(x: origin, y: origin, width: size, height: size))
+        } else {
+            let view = HostIconView(icon, size: size, color: .black)
+            view.frame = NSRect(x: 0, y: 0, width: side, height: side)
+            view.draw(view.bounds)
+        }
+        NSGraphicsContext.current?.flushGraphics()
+        let data = try XCTUnwrap(bitmap.bitmapData)
+        return (0..<side * scale).map { y in
+            (0..<side * scale).map { x in
+                let alpha = Int(data[y * bitmap.bytesPerRow + x * 4 + 3])
+                return alpha < 3 ? 0 : alpha
+            }
         }
     }
 }

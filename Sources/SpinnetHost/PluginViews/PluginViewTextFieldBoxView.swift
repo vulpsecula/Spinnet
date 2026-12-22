@@ -7,7 +7,7 @@ import SpinnetCore
 final class PluginViewTextFieldBoxView: PageLayoutView, NSTextFieldDelegate {
     let textField: PluginViewPlainTextField
     let box = PluginFieldBoxView()
-    private let status = HostLabel(style: HostTextStyle(size: 10, weight: .medium), color: .secondaryLabelColor)
+    private let status = HostLabel(style: HostTextStyle(size: 12, weight: .medium), color: .secondaryLabelColor)
     private let onChange: (String) -> Void
     private let onSubmit: () -> Void
     private var currentAccent: PluginViewAccent?
@@ -46,7 +46,7 @@ final class PluginViewTextFieldBoxView: PageLayoutView, NSTextFieldDelegate {
         }
         self.status.text = status ?? ""
         self.status.isHidden = status == nil
-        let color = accent?.nsColor ?? .secondaryLabelColor
+        let color = accent?.statusColor ?? .secondaryLabelColor
         if currentAccent != accent {
             if window != nil, !self.status.isHidden {
                 let transition = CATransition()
@@ -66,8 +66,8 @@ final class PluginViewTextFieldBoxView: PageLayoutView, NSTextFieldDelegate {
     override func size(forWidth width: CGFloat) -> NSSize {
         let inner = max(1, width - 20)
         let fieldHeight = textField.intrinsicContentSize.height
-        let statusHeight = status.isHidden ? 0 : 3 + status.size(forWidth: inner).height
-        return NSSize(width: width, height: 14 + fieldHeight + statusHeight)
+        let statusHeight = status.isHidden ? 0 : 1 + status.size(forWidth: inner).height
+        return NSSize(width: width, height: 2 * PluginUIStyle.fieldVerticalInset + fieldHeight + statusHeight)
     }
 
     override func layout() {
@@ -77,9 +77,9 @@ final class PluginViewTextFieldBoxView: PageLayoutView, NSTextFieldDelegate {
         let fieldHeight = textField.intrinsicContentSize.height
         box.frame = bounds
         // Plain NSTextField draws its cell 2 points inside its frame.
-        place(textField, x: 10 - 2, y: 7, size: NSSize(width: inner + 4, height: fieldHeight))
+        place(textField, x: 10 - 2, y: PluginUIStyle.fieldVerticalInset, size: NSSize(width: inner + 4, height: fieldHeight))
         if !status.isHidden {
-            place(status, x: 10, y: 10 + fieldHeight, size: NSSize(width: inner, height: status.size(forWidth: inner).height))
+            place(status, x: 10, y: PluginUIStyle.fieldVerticalInset + 1 + fieldHeight, size: NSSize(width: inner, height: status.size(forWidth: inner).height))
         }
     }
 

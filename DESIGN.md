@@ -1,165 +1,261 @@
 ---
-# Spinnet Host design tokens. HostStyle.swift implements them and the Host
-# design canvas draws them; a difference between the three is a bug in one.
-# Values follow the Liquid Glass Design Spec
-# (https://github.com/Duoasa/Liquid-Glass-Design-Spec) where it has one.
-# Hex values are how drawings render the named macOS colours in Light / Dark.
-color:
-  accent: controlAccentColor        # drawn as Blue: #0A6CF0 / #3C8CFF
-  label: labelColor                 # #1D1D1F / #F5F5F7
-  secondaryLabel: secondaryLabelColor  # #6E6E73 / #A1A1A6
-  tertiaryLabel: tertiaryLabelColor # glyphs, placeholders and disabled text only
-  separator: label at 8%            # hairlines, card edges
-  fill: label at 5%                 # segment tracks, search fields, chips at rest
-  groupCard: label at 3.5% / white at 5%   # HostStyle.Settings.cardFill
-  windowBackground: windowBackgroundColor  # #FFFFFF / #1E1E20
-  status:                           # dots; text stays Label
-    done: systemGreen
-    needsAttention: systemOrange
-    failed: systemRed               # destructive titles use refusedText #9B1C28 / #FF8A93
-    ongoing: accent
-type:                               # SF Pro; numbers use monospaced digits
-  micro: 10 semibold
-  caption: 11 medium
-  bodySm: 12 regular
-  body: 13 medium / semibold
-  cta: 14 semibold
-  pageTitle: 16 semibold, tracking -0.2
-  titleSm: 20 semibold              # the About page's app name only
-radius: { xs: 8, sm: 10, md: 12, lg: 14, xl: 16, x2l: 22, x3l: 24 }  # x2l: stage, panels, sheets; x3l: Settings window
-controlHeight: [20, 28, 36, 44]
-space: [4, 8, 10, 12, 16, 20, 24, 32]
-settingsWindow: { sidebar: 220, header: 52, column: 560, sideColumn: 392, stageInset: 10 }
+version: alpha
+name: Spinnet Host
+description: >-
+  Host windows (Settings, the Library, Host panels and sheets) and the Menu,
+  in macOS Liquid Glass.
+# Format: Google Labs' DESIGN.md (https://github.com/google-labs-code/design.md).
+# HostStyle.swift implements these tokens and the Host design canvas draws
+# them; a difference between the three is a bug in one. A colour is the
+# canvas's Light drawing, its Dark one in the comment; code uses the macOS
+# colour named there or HostStyle's Light/Dark pair. Dimensions are points.
+colors:
+  primary: "#0A6CF0"                 # the accent: controlAccentColor, drawn as Blue; #3C8CFF
+  label: "#1D1D1F"                   # labelColor; #F5F5F7
+  secondaryLabel: "#6E6E73"          # secondaryLabelColor; #A1A1A6
+  tertiaryLabel: "#76767B"           # tertiaryLabelColor: glyphs, placeholders and disabled text only
+  separator: "rgba(0, 0, 0, 0.08)"   # white at 8%
+  fill: "rgba(0, 0, 0, 0.05)"        # white at 5%
+  groupCard: "rgba(0, 0, 0, 0.035)"  # HostStyle.Settings.cardFill; white at 5%
+  windowBackground: "#FFFFFF"        # windowBackgroundColor; #1E1E20
+  refused: "#C01F2F"                 # #FF6B76
+  refusedText: "#9B1C28"             # #FF8A93
+  status:                            # dots and stage glyphs; their words stay Label
+    done: "#34C759"                  # systemGreen
+    needsAttention: "#FF9500"        # systemOrange
+    failed: "#FF3B30"                # systemRed
+    ongoing: "{colors.primary}"
+typography:                          # SF Pro, the system font, scaled by Text Size
+  micro: { fontSize: 10px, fontWeight: 600 }
+  caption: { fontSize: 11px, fontWeight: 500 }
+  bodySm: { fontSize: 12px, fontWeight: 400 }
+  body: { fontSize: 13px, fontWeight: 500 }
+  bodyStrong: { fontSize: 13px, fontWeight: 600 }
+  cta: { fontSize: 14px, fontWeight: 600 }
+  pageTitle: { fontSize: 16px, fontWeight: 600, letterSpacing: -0.2px }
+  titleSm: { fontSize: 20px, fontWeight: 600 }
+# rounded: xs for sidebar selection and thumbnails; x2l for the stage, Host
+# panels and sheets; x3l for the Settings window; the rest as Components says.
+rounded: { xs: 8px, sm: 10px, md: 12px, lg: 14px, xl: 16px, x2l: 22px, x3l: 24px }
+spacing:
+  s1: 4px
+  s2: 8px
+  s2_5: 10px
+  s3: 12px
+  s4: 16px
+  s5: 20px
+  s6: 24px
+  s8: 32px
+  control: { xs: 20px, sm: 28px, md: 36px, lg: 44px }   # the only control heights
+  window:                            # the Settings window
+    sidebar: 220px
+    header: 52px                     # form pages only
+    column: 560px                    # form pages
+    sideColumn: 392px                # stage pages
+    stageInset: 10px
 motion:
-  disclosure: cubic-bezier(0.22, 1, 0.36, 1) 0.24s
-  stage: 38–52 s drift, alternate; still under Reduce Motion
+  disclosure: { duration: 240ms, timingFunction: "cubic-bezier(0.22, 1, 0.36, 1)" }
+  reduceMotion: { duration: 120ms }  # the cross-fade that replaces every spring
 ---
 
 # Spinnet Host design
 
-How Host windows look: Settings, the Library, Host panels and sheets. The Menu
-has its own materials, geometry and motion (last section). Draw new boards and
-write new AppKit views from this file; when a design needs something it does
-not cover, add the rule here first. Where this file is silent, the Liquid
-Glass Design Spec decides.
+## Overview
 
-## Colour
+How Host windows look (Settings, the Library, Host panels and sheets) and how
+the Menu looks. The tokens above are the values; the sections below say where
+they go. Draw boards and write AppKit views from this file; when a design
+needs a rule it lacks, add the rule here first. Where this file is silent, the
+[Liquid Glass Design Spec](https://github.com/Duoasa/Liquid-Glass-Design-Spec)
+decides.
 
-Spinnet has **one accent**, the macOS accent colour, and Spinnet has no accent
-setting of its own. The accent marks exactly these things:
+## Colors
 
-- the current selection: the sidebar row, a selected chip, a switch that is on,
-  a chosen card's ring;
-- the one primary action of a view, as a filled button;
+Spinnet has **one accent**, `primary`: the macOS accent colour, with no accent
+setting of Spinnet's own. It marks exactly these things:
+
+- the current selection: the sidebar row, a switch that is on, a chosen card's
+  ring;
+- a view's one primary action, as a filled button;
 - links, the sidebar's page icons, soft badges, and Plugin Icons drawn as
   single-colour symbols;
 - progress that is running.
 
 **Status colours report state** as a dot (in a status pill or beside a word)
 or as a stage glyph (a check, a warning sign); the words stay Label or
-Secondary. Destructive titles (Clear History…, Remove…) use the refused text
-colour.
+Secondary. Destructive titles (Clear History…, Remove…) use `refusedText`.
 
 **Icons bring their own colour.** An App icon or a full-colour Plugin Icon is
 shown as it is.
 
-**The stage carries the colour.** Behind the Menu on the Menu and Appearance
-pages, and in the Appearance tiles, sits the flowing wallpaper: many-coloured
-ribbons and silky wisps in the manner of an Apple desktop picture, undimmed, so
-the Menu's glass has light to bend. It drifts slowly and holds still under
-Reduce Motion. Everything else is neutral: form pages sit on the window
-background, cards on the group-card fill.
+**The stage carries the colour.** Behind the Menu on the stage pages, and in
+the Appearance tiles, sits the flowing wallpaper: many-coloured ribbons and
+silky wisps in the manner of an Apple desktop picture, undimmed, so the Menu's
+glass has light to bend. Everything else is neutral: form pages sit on
+`windowBackground`, cards on `groupCard`.
 
-## Type and hierarchy
+## Typography
 
-Hierarchy comes from weight, size and order together, on the type scale above.
-The 16 pt page title is the largest text in a page's content area; the one
-exception is the About page's 20 pt app name. Values and states are 13 pt or
-smaller: a state goes in a status pill, a number beside its label.
+Hierarchy comes from weight, size and order together. `pageTitle` is the
+largest text in a page's content area; only the app name on About and General
+is larger, in `titleSm`. Values and states are 13 pt or smaller: a state goes
+in a status pill, a number beside its label, in tabular digits.
 
 Text is Label or Secondary. A secondary line under a row title carries data (a
-count, a time, a size), never an explanation of what the control does; Settings
-controls get a title and the control only.
+count, a time, a size); Settings controls get a title and the control only.
 
 ## Layout
 
-- **Settings window**: native sidebar 220 wide, so the longest page name
-  (Privacy & Permissions) fits on one line at 13 pt (the spec's 180 is too
-  narrow for it). A 52 pt header holds the page title, the only text at 16 pt;
-  a page's view switch sits in the header as a segmented control, never as a
-  second title.
-- **Form pages** centre a 560 column, 20 below the header. Each group is a
-  **section label** (13 semibold, a count in Secondary beside it, the section's
-  actions at the right of the same line) above a **group card**; groups sit 20
-  apart.
-- **Stage pages** (Menu, Appearance): the stage sits 10 in from the detail
-  edges with radius 22 and holds the preview only. Its controls live in a 392
-  column on the window, 20 from the right edge and 16 from the stage: the
-  Library or Marketplace on the Menu page, the appearance controls on
-  Appearance. On the Menu page, a Library | Marketplace segmented control
-  (book and storefront glyphs) spans the column's width in the header,
-  centred in its 52 pt. The Library's "Discover More Plugins" is an
-  underlined text link, not a row. A Marketplace row opens its Plugin's
-  details in the same column, with a back and forward capsule at its top.
-- **General**: the master switch keeps its centred place above the groups:
-  Spinnet's icon at 68, its name at 20 semibold (the About header's sizes),
-  then a 44 pt Inactive | Active control 264 wide, radius 14 with thumbs of
-  radius 10 inset 4, labels at 14 semibold. Active tints its thumb in the
-  accent at 14% with accent text; Inactive is the white thumb.
-- **Sidebar foot**: one glass card 10 in from the sidebar's edges, two single
-  lines that never truncate: the title, then the set triggers as glyphs or the
-  reason something needs attention. A click opens the Open Menu panel, or turns
-  Spinnet on when it is off.
-- **Host panels** (a Plugin View, Clipboard History, a Task window): radius
-  22 and a 44 title bar: Close at the left and Pin at the right as 28 glass
-  circles 14 in, the title 14 semibold centred, an optional 12 pt subtitle
-  under it. Content sits 14 in from the edges, so a 440 Plugin View leaves
-  412 for its widest picture. A toast is an inverse chip near the foot.
-- **Sheets** (Host Confirmation, the Configuration Sheet): radius 22, 20 in,
-  a 16 semibold title, then two buttons side by side 8 apart with Cancel on
-  the left. The confirming button is filled: the accent, or refused red when
-  the action cannot be undone.
-- **Corners are concentric**: an inner radius is the outer radius less the
-  inset (panel 22, 8 in → card 14, 6 in → well 8).
+**The grid.** Margins, gaps and paddings are spacing tokens, and sizes are
+multiples of 4; 2 and 6 appear only where a selection, thumb or well sits
+inside its own container. Inside a control, chip or status line, a glyph,
+dot or spinner sits 4 from its own label; the leading icon of a row, banner
+or menu item keeps that row's gap. A title and its subtitle stack 2 apart.
+Icon and glyph sizes follow the type they sit beside. Native AppKit menus and
+buttons keep the system's metrics, and the Menu's keys are measured in ring
+radii and angles, so its gutters keep their own values.
 
-## Surfaces
+The Settings window is the native sidebar beside the page. The sidebar is
+`window.sidebar` wide so the longest page name, Privacy & Permissions, fits on
+one line at 13 pt (the spec's 180 is too narrow for it).
 
-Glass is for the sidebar, buttons, the Menu, the stage's chips and palettes,
-and floating panels such as Open Menu. Reading content sits in single-layer
-cards: one 0.5 pt hairline edge, rows separated by hairlines inset 10, never a
-border inside a border. Glass never sits on glass, except a glass button such
-as the sidebar foot card; a card inside a glass panel is solid white. Reduce Transparency turns glass opaque; Increase Contrast adds
-a 0.5 pt stroke at 30% Label.
+- **Form pages** (General, Privacy & Permissions, About) put the page title in
+  a `window.header` band and centre a `window.column` column 20 below it. Each
+  group is a **section label** (13 semibold, a count in Secondary beside it,
+  the section's actions at the right of the same line) above a group card;
+  groups sit 20 apart.
+- **Privacy & Permissions** rows put the status under the name as a status
+  dot and a `bodySm` Secondary line. Their buttons share one 128 wide column
+  and say only the action: Open Settings… when granted, an accent-filled
+  Enable… when not; VoiceOver hears the full title.
+- **General** keeps its master switch centred above the groups: Spinnet's icon
+  at 68 and its name in `titleSm`, then a 44 pt Inactive | Active control 264
+  wide, radius 14, with thumbs of radius 10 inset 4 and labels in `cta`.
+  Active tints its thumb with the accent at 14% and accent text; Inactive is
+  the white thumb.
+- **Stage pages** (Menu, Appearance) have no header band. The stage fills the
+  page's left side, `window.stageInset` in from every edge. The
+  `window.sideColumn` column sits 20 from the right edge and 16 from the
+  stage; its title sits at its top on the centre line of the stage controls,
+  and its content starts 56 from the top. Stage controls float 8 in at the
+  stage's top corners, with Undo | Redo at the top right on both pages.
+  - **Menu**: Library and Marketplace are the column's pane titles; the page
+    title stays for VoiceOver only. The Menu to edit sits at the stage's top
+    left, a pop-up naming the default Menu or the App being edited that opens
+    the App Override menu under it. Add empty Slot sits beside Undo | Redo.
+  - **The Library**, top down: an updates row while any Plugin has one (soft
+    badge, count, Plugins, Update All) → search, the Plugin Tags pop-up (All
+    Plugins, Updates, each tag in use), Check All for Updates, Library options
+    → Plugin cards two to a row, On the Menu then Not on the Menu.
+  - **The Marketplace**, top down: the repository pop-up, Refresh,
+    Repositories → search, the filter pop-up (Not Installed, Installed, All)
+    → Published Plugins as Plugin cards under a sort pop-up. A Plugin's
+    details replace them under a Back | Forward capsule.
+  - **Appearance**: the page title is the column's title, and Reset… sits
+    beside Undo | Redo. The column holds Menu Theme as Visual Choice Tiles,
+    then Menu, Menu Font and Settings Window as group cards.
+- **Sidebar foot**: one glass card 10 in from the sidebar's edges, with two
+  single lines that never truncate: the title, then the set triggers as glyphs
+  or the reason something needs attention. A click opens the Open Menu panel,
+  or turns Spinnet on when it is off.
+- **Host panels** (a Plugin View, Clipboard History, a Task window): a 44 pt
+  title bar with Close at the left and Pin at the right as 28 glass circles 8
+  in, concentric with the panel's corner, and the title in `cta` centred with
+  an optional 12 pt subtitle under it. Below it the content keeps two lanes
+  and no box of its own:
+  - **surfaces** (a List card, a picture, a progress card) sit 8 in from the
+    sides and the foot with radius 14, so a 440 panel leaves 424 for its
+    widest picture;
+  - **text and controls** (fields, buttons, section labels, a Grid's tiles)
+    sit 16 in. Inside a surface its content sits 8 in again, so a List row's
+    title lines up with the text outside; the row's selection sits 2 in with
+    radius 12.
+
+  A surface never holds another surface. A toast is an inverse chip near the
+  View's foot.
+- **Clipboard History** shows its App filter on view: a row of App chips under
+  the search, All Apps first, scrolling sideways with a fade at the right
+  edge. An image row is 160 high around a 216 × 144 picture, fitted whole and
+  never cropped. Collecting state sits in a status pill in the foot.
+- **Action feedback** never opens a window or takes focus. After half a
+  second a chip shows at the bottom centre of the screen the Command acted
+  on, 48 above the visible frame and over every app: spinner, Menu Item title,
+  Cancel. A Plugin toast outside a visible View uses the same chip. A quick
+  success shows nothing; after a spinner, a check for 1.5 s. A failure says
+  what failed and why in Host words for 3 s, or 6 s with Retry.
+- **Sheets** (Host Confirmation, the Configuration Sheet): 20 in, a
+  `pageTitle` title, then two buttons 8 apart with Cancel on the left. The confirming button is filled: the accent, or
+  `refused` when the action cannot be undone. Return presses the filled
+  button unless the action cannot be undone; Esc always cancels.
+
+## Elevation & Depth
+
+Four layers, top down: controls in glass, reading content on matte cards,
+the stage's light, the window base. **Glass** is for the sidebar, buttons, the Menu, floating panels such as Open
+Menu, and the stage's chips and controls. Stage controls are clear glass, so
+the wallpaper shows through them; the rest is regular glass. Glass never sits
+on glass, except a glass button such as the sidebar foot card; a card inside a
+glass panel is solid white.
+
+**Cards** hold reading content in one layer, never a border inside a border.
+
+Only rounded rectangles, capsules and circles carry glass. Reduce
+Transparency turns glass opaque; Increase Contrast adds a 0.5 pt stroke at 30%
+Label.
+
+## Shapes
+
+Corners are concentric: an inner radius is the outer radius less the inset
+(panel 22, 8 in → card 14, 6 in → well 8; stage 22, 8 in → stage control 14;
+List card 14, 2 in → selection 12). The rule binds every shape 8 or less from
+its container's edge; further in, a shape keeps its own radius. A circle 8 in
+from a 22 corner is 28 across.
+
+## Motion
+
+Springs start from the value on screen, so a motion can be interrupted and
+redirected. HostMotion has four: `raise`, 0.30 s at damping 0.80, for a key
+rising under the pointer; `settle`, 0.22 s at 1.0, for a press or a running
+Action settling; `openClose`, 0.34 s at 1.0, for the Menu or a panel
+appearing and leaving by the same path; `layout`, 0.36 s at 1.0, for a layout
+change inside a window. A glass control grows to 1.01 on hover (0.14 s) and
+shrinks to 0.985 on press (0.09 s); under Reduce Motion it changes tint only.
+A collapsible group opens on `disclosure`. The stage's
+wallpaper drifts back and forth over 38–52 s. Under Reduce Motion every spring
+becomes the `reduceMotion` cross-fade and the wallpaper holds still.
+
+## Voice & Content Strategy
+
+Use `GLOSSARY.md` terms. Button titles use title case ("Check Now"); row
+titles keep the strings `Localizable.xcstrings` already has. A value with a
+unit keeps both ("128 entries", "23 days left").
 
 ## Components
 
 | Component | Size | Shape and colour |
 | --- | --- | --- |
-| Group card | rows of 44 | radius 12, group-card fill, 0.5 pt separator edge, hairlines inset 10 |
+| Group card | rows of 44 | radius 12, `groupCard`, a 0.5 pt `separator` edge, hairlines inset 10 |
 | Row | min 44, padding 8 × 16 | optional 22 soft badge or 22–32 icon, 13 pt title, optional 12 pt data line, trailing control (a status pill may precede it) |
 | Button | 28 high, 12 side padding | radius 10, glass; the primary one is an accent fill with white text; adjacent buttons share one glass container, 8 apart |
 | Icon button | 28 circle | glass, Label glyph |
 | Pop-up | 28 high | radius 10, glass, up-down chevron |
-| Switch | 52 × 24 | accent when on, fill when off |
-| Segmented control | 28 high | fill track radius 12, white thumb radius 10, 2 inset |
-| Visual Choice Tile | 52 picture | picture radius 7 inside 3 padding; chosen: 1.5 pt Label-at-72% frame of radius 10; 11 pt title below |
-| Status pill | 28 high | radius 10, label at 4.5%, 6 pt glowing status dot, 11 pt medium Label |
+| Pop-up menu | items 24 high | radius 12 panel, 4 padding, items of radius 8; a check column, the title, a Secondary count at the right; separators inset 8; the chosen item names the pop-up |
+| Pane title | `pageTitle`, 20 apart | a tab list of plain titles: the chosen pane in Label, the others in Secondary |
+| Stage control | 28 high | clear glass, radius 14 (an icon button is a 28 circle); text takes the spec's light-glass shadow, white at 45%, 2 radius, 0.5 down |
+| Two-button capsule | 28 high | glass capsule of two 36-wide buttons with a 0.5 pt divider: Back and Forward in Plugin details, Undo and Redo on the stage; a button dims when it has nothing to do |
+| Switch | 52 × 24 | accent when on, `fill` when off |
+| Segmented control | 28 high | `fill` track radius 12, white thumb radius 10, 2 inset |
+| Visual Choice Tile | 52 picture | picture radius 6 inside 4 padding; chosen: 1.5 pt Label-at-72% frame of radius 10; 11 pt title below |
+| Status pill | 28 high | radius 10, Label at 4.5%, 6 pt glowing status dot, 11 pt medium Label |
 | Soft badge | 22 circle | accent at 14%, 11–12 pt accent glyph |
-| Collapsible group | header 44 | badge or icon, 13 semibold title, Secondary count, chevron turning 180° (disclosure motion) |
-| Footer strip | 34 high | under a hairline; secondary entries as underlined 11.5 pt text, never buttons |
-| Chip (filter) | 28 high, capsule | fill at rest; selected is accent at 12% with accent text |
-| Search field | 28 high, capsule | fill, 14 pt magnifying glass in Secondary |
-| Plugin card | 192 × 96 | group card, radius 12, 28 pt icon, name, Slot locator with Slot and version |
+| Collapsible group | header 44 | badge or icon, 13 semibold title, Secondary count, chevron turning 180° |
+| Footer strip | 36 high | under a hairline; secondary entries as underlined 11.5 pt text, never buttons |
+| App chip | 28 high, capsule | `fill`, 18 App icon of radius 5, 12 pt title; chosen: accent at 14% with accent semibold text |
+| Action feedback chip | 32 high, radius 12; 52 high, radius 14 with a reason line | the toast's inverse chip, text 12 in: status glyph or spinner, 13 pt title, optional 12 pt reason under it, one 24-high action of radius 8, 4 from the edge (6 on the two-line chip) |
+| Search field | 28 high, capsule | `fill`, 14 pt magnifying glass in Secondary |
+| Plugin card | 192 × 96 | radius 12 on `groupCard`, 28 pt icon, name, Slot locator with Slot and version; in the Marketplace, initials (the icon once installed), the name, the version and identifier, and one state at the top right. A click off its button opens its details; while they are open, the card has a 2 pt accent ring |
 | Sidebar foot card | 200 × 52 | glass, radius 14; 28 badge with Spinnet's mark and an 8 pt status dot; 13 semibold title over an 11 pt line |
-| Spinnet's mark | 16–18 | the Status Item's own drawing, `Resources/IconDesign/StatusItem.svg`, in one colour; used for the Menu page in the sidebar and the sidebar foot card. A drawing of the Menu itself (theme tiles, Slot locators) follows the Menu's proportions instead |
-| Row that opens details | a row | trailing 12 pt chevron in Tertiary after the row's control; a click off the control opens the details |
-| Back and forward capsule | 28 high | glass capsule of two 34-wide chevron buttons with a 0.5 pt divider; forward dims when there is nowhere to go |
-
-## Copy
-
-Use `GLOSSARY.md` terms. Button titles use title case ("Check Now"); row
-titles keep the strings `Localizable.xcstrings` already has. A value with a
-unit keeps both ("128 entries", "23 days left").
+| Spinnet's mark | 16–18 | the Status Item's drawing, `Resources/IconDesign/StatusItem.svg`, in one colour: the Menu page's sidebar icon and the sidebar foot card's badge. A drawing of the Menu itself (theme tiles, Slot locators) keeps the Menu's proportions |
 
 ## The Menu
 
@@ -167,7 +263,5 @@ The Menu is a translucent glass plate: the Hub on top as a cap with no colour
 of its own, then a selected key raised, then the other keys. The accent tints
 single-colour glyphs only; full-colour logos rest at 75%. Key corners are 10
 outside and 6 inside, 16 on the selected key, with a 3 pt gutter between keys
-and around the Hub. Motion uses springs that start from the value on screen:
-raise 0.30 s with damping 0.80, settle 0.22 s with damping 1.0, open and close
-0.34 s with damping 1.0. Reduce Motion replaces them with a 120 ms cross-fade.
-Increase Contrast strokes keys and the Hub with 1 pt at 40% Label.
+and around the Hub. Increase Contrast strokes keys and the Hub with 1 pt at
+40% Label.

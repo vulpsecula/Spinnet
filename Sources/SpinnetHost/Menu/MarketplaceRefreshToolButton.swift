@@ -2,7 +2,7 @@ import AppKit
 
 final class MarketplaceRefreshToolButton: PluginLibraryToolButton {
     init(repositories: PluginRepositoryModel) {
-        super.init(icon: .arrowClockwise, label: localized("Refresh Marketplace"), action: repositories.refresh)
+        super.init(icon: .arrowClockwise, label: localized("Refresh Marketplace"), size: HostStyle.Settings.Control.sm, action: repositories.refresh)
         toolTip = title
         setAccessibilityHelp(toolTip)
         update(repositories)

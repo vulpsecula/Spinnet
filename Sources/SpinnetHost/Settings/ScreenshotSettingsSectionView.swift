@@ -8,7 +8,7 @@ final class ScreenshotSettingsSectionView: PluginSheetStack {
     private let savedFile = PluginSheetStack(spacing: 10)
     private let savedFileTitle = pluginSheetLabel(localized("Saved File"), .headline)
     private let formats: PluginSheetStack
-    private let formatChoices = PluginSheetStack(spacing: 6)
+    private let formatChoices = PluginSheetStack(spacing: HostStyle.Settings.Space.s2)
     private var radios: [ScreenshotSettings.FileFormat: FormatRadio] = [:]
     private let folderPath = HostLabel(color: .secondaryLabelColor)
     private let folderRow: PluginSheetRow
@@ -28,7 +28,7 @@ final class ScreenshotSettingsSectionView: PluginSheetStack {
         let formatLabel = HostLabel(localized("Format"))
         let formatRow = FormatRow(label: formatLabel, choices: formatChoices)
         formats = PluginSheetStack([formatRow], spacing: 0)
-        super.init(spacing: 12, padding: 14, fill: Self.disclosureFill, radius: 12)
+        super.init(spacing: 12, padding: Self.disclosurePadding, fill: Self.disclosureFill, radius: 12)
         setAccessibilityElement(true)
         setAccessibilityRole(.group)
         setAccessibilityLabel(localized("Screenshot Settings"))
@@ -112,7 +112,7 @@ final class ScreenshotSettingsSectionView: PluginSheetStack {
             let summary = pluginSheetLabel(format.localizedSummary, .caption, color: .secondaryLabelColor)
             title.accessibilityKind = .hidden
             summary.accessibilityKind = .hidden
-            labels = PluginSheetStack([title, summary], spacing: 2)
+            labels = PluginSheetStack([title, summary], spacing: HostStyle.Settings.subtitleGap)
             run = choose
             super.init(frame: .zero)
             setButtonType(.radio)

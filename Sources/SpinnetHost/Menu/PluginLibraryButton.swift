@@ -7,6 +7,7 @@ class PluginLibraryButton: NSButton, HostEnvironmentReading {
     var highlightChanged: ((Bool) -> Void)?
     var menuItems: (() -> [NSMenuItem])?
     private var spokenHelp: String?
+    var minimumMenuWidth: CGFloat = 0
     var selected = false { didSet { setAccessibilitySelected(selected) } }
 
     init(title: String, content: NSView, action: @escaping () -> Void = {}) {
@@ -41,7 +42,7 @@ class PluginLibraryButton: NSButton, HostEnvironmentReading {
         switch attribute {
         case .role: return accessibilityRole()?.rawValue
         case .children: return []
-        case .value: return nil
+        case .value: return accessibilityValue()
         case .title: return accessibilityTitle()
         case .description: return accessibilityLabel()
         case .enabled: return NSNumber(value: isEnabled)
@@ -53,6 +54,7 @@ class PluginLibraryButton: NSButton, HostEnvironmentReading {
     func makeMenu() -> NSMenu {
         let menu = NSMenu()
         menu.autoenablesItems = false
+        menu.minimumWidth = minimumMenuWidth
         for item in menuItems?() ?? [] { menu.addItem(item) }
         return menu
     }
@@ -66,7 +68,8 @@ class PluginLibraryButton: NSButton, HostEnvironmentReading {
     @objc private func activate() {
         guard isEnabled else { return }
         if menuItems != nil {
-            makeMenu().popUp(positioning: nil, at: NSPoint(x: 0, y: bounds.minY - 3), in: self)
+            guard window != nil else { return }
+            popUpMenuBelow(makeMenu())
         } else {
             actionHandler()
         }
@@ -81,6 +84,7 @@ final class PluginLibraryCapsule: PluginLibraryLayout {
     var shadowTint: () -> NSColor = { .clear }
     var radius: CGFloat = 2
     var gloss = false
+    var stretchesContent = false
     /// These HStacks resolve a half-pixel toward their top edge when
     /// the Host text grows and they keep their fixed capsule height.
     var roundsScaledContentDown = false
@@ -89,11 +93,13 @@ final class PluginLibraryCapsule: PluginLibraryLayout {
     private let height: CGFloat
     private let fixedWidth: CGFloat?
 
-    init(_ views: [NSView], spacing: CGFloat = 5, padding: CGFloat, height: CGFloat, width: CGFloat? = nil) {
+    init(_ views: [NSView], spacing: CGFloat = 5, padding: CGFloat, height: CGFloat, width: CGFloat? = nil,
+         cornerRadius: CGFloat? = nil) {
         parts = PluginLibraryLine(views, spacing: spacing)
         self.height = height
         fixedWidth = width
         super.init()
+        artwork.shapeRadius = cornerRadius
         parts.insets = NSEdgeInsets(top: 0, left: padding, bottom: 0, right: padding)
         backing.wantsLayer = true
         backing.layer?.addSublayer(artwork)
@@ -111,6 +117,10 @@ final class PluginLibraryCapsule: PluginLibraryLayout {
         backing.frame = bounds
         withoutLayerActions { artwork.resize(to: bounds) }
         parts.centerRounding = roundsScaledContentDown && hostEnvironment.textScale > 1 ? .down : .toNearestOrAwayFromZero
+        if stretchesContent {
+            parts.frame = bounds
+            return
+        }
         let size = parts.measure(width: bounds.width)
         place(parts, x: (bounds.width - size.width) / 2, y: 0, width: size.width, height: bounds.height)
     }

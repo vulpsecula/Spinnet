@@ -1,6 +1,90 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "“%@” is no longer there. Choose a replacement.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@”已不存在。请选择替代项。"
+          }
+        }
+      }
+    },
+    "%@ finished": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "%@ 已完成"}}}},
+    "%@ failed": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "%@ 失败"}}}},
+    "It was cancelled.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "已取消。"}}}},
+    "It took too long and was stopped.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "耗时过长，已停止。"}}}},
+    "Its Plugin is not allowed to do this.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "它的插件未获准这样做。"}}}},
+    "Spinnet needs a permission in System Settings.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "Spinnet 需要在系统设置中获得权限。"}}}},
+    "Another App came to the front.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "另一个 App 来到了前台。"}}}},
+    "Its Plugin stopped responding.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "它的插件停止了响应。"}}}},
+    "Its Menu Item is set up wrongly.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "它的菜单项设置有误。"}}}},
+    "Spinnet could not do it.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "Spinnet 无法完成。"}}}},
+    "Its Plugin reported a problem.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "它的插件报告了问题。"}}}},
+    "No window is in front.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "前台没有窗口。"}}}},
+    "The window in front cannot be moved or resized.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "前台窗口无法移动或调整大小。"}}}},
+    "The window in front did not move.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "前台窗口没有移动。"}}}},
+    "Another window came to the front.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "另一个窗口来到了前台。"}}}},
+    "The window in front cannot change full screen.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "前台窗口无法切换全屏。"}}}},
+    "The window in front is in full screen.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "前台窗口处于全屏状态。"}}}},
+    "The link could not be opened.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "无法打开链接。"}}}},
+    "The App is not available.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "该 App 不可用。"}}}},
+    "The file is not available.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "该文件不可用。"}}}},
+    "The folder is not available.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "该文件夹不可用。"}}}},
+    "The keyboard shortcut could not be sent.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "无法发送键盘快捷键。"}}}},
+    "The macOS Service could not be run.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "无法运行 macOS 服务。"}}}},
+    "The Shortcut could not be run.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "无法运行快捷指令。"}}}},
+    "The clipboard could not be updated.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "无法更新剪贴板。"}}}},
+    "The clipboard could not be pasted.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "无法粘贴剪贴板。"}}}},
+    "The selection could not be cut.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "无法剪切所选内容。"}}}},
+    "Open Settings…": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "打开设置…"}}}},
+    "All Apps": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "所有 App"}}}},
+    "Trial": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "试用期"}}}},
+    "1 day left": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "剩余 1 天"}}}},
+    "%lld days left": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "剩余 %lld 天"}}}},
+    "Spinnet %@ is the latest release": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "Spinnet %@ 是最新版本"}}}},
+    "Passwords": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "密码"}}}},
+    "Keychain Access": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "钥匙串访问"}}}},
+    "Optional · %@": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "可选 · %@"}}}},
+    "Size unavailable": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "无法获取大小"}}}},
+    "Remove Plugin…": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "移除插件…"}}}},
+    "Removed · Data kept": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "已移除 · 数据已保留"}}}},
+    "%lld of %lld granted": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "已授予 %lld 项，共 %lld 项"}}}},
+    "Mouse button conflict": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "鼠标按钮冲突"}}}},
+    "Accessibility required": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "需要辅助功能权限"}}}},
+    "Appearance tools": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "外观工具"}}}},
+    "Library options": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "资源库选项"}}}},
+    "Published Plugins": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "已发布的插件"}}}},
+    "Reset Appearance?": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "重置外观？"}}}},
+    "1 update": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "1 个更新"}}}},
+    "Plugin Updates": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "插件更新"}}}},
+    "Preview in Editor Mode": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "在编辑模式中预览"}}}},
+    "Update failed": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "更新失败"}}}},
+    "Needs setup": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "需设置"}}}},
+    "More Actions for %@": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "%@ 的更多动作"}}}},
+    "On the Menu": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "在菜单上"}}}},
+    "Not on the Menu": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "未添加到菜单"}}}},
+    "Slots %@": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "槽位 %@"}}}},
+    "Updates": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "更新"}}}},
+    "Refused": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "被拒"}}}},
+    "Discover More Plugins in the Marketplace": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "在插件市场发现更多插件"}}}},
+    "All Plugins": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "全部插件"}}}},
+    "%@ details": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "%@ 详情"}}}},
+    "Installing…": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "正在安装…"}}}},
+    "Review": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "待审核"}}}},
+    "Not installed": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "未安装"}}}},
+    "Installation failed": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "安装失败"}}}},
+    "%@ in the Marketplace": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "插件市场中的 %@"}}}},
+    "Version %@": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "版本 %@"}}}},
+    "Release notes": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "发布说明"}}}},
+    "View Release on GitHub": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "在 GitHub 上查看发布"}}}},
+    "Released": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "发布时间"}}}},
+    "Release": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "发布"}}}},
+    "Repository: %@": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "仓库：%@"}}}},
+    "Back to All Plugins": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "返回全部插件"}}}},
+    "Forward": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "前进"}}}},
+    "Back and Forward": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "后退和前进"}}}},
     "Inactive": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "停用"}}}},
     "Active": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "启用"}}}},
     "Settings Window": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "设置窗口"}}}},
@@ -2364,6 +2448,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "选择动作"
+          }
+        }
+      }
+    },
+    "Choose Again": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重新选取"
           }
         }
       }
@@ -11638,7 +11732,35 @@
           }
         }
       }
-    }
+    },
+    "%@ left": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "剩余 %@"}}}},
+    "%@ · %@": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "%@ · %@"}}}},
+    "%@ → %@": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "%@ → %@"}}}},
+    "Awaiting restart": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "等待重启"}}}},
+    "Awaiting restart · %@": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "等待重启 · %@"}}}},
+    "Clear": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "清除"}}}},
+    "Copied": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "已复制"}}}},
+    "Ended %@": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "结束于 %@"}}}},
+    "Finished, but a restart is required. This needs you; Spinnet will not restart for you.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "已完成，需要你手动重启。Spinnet 不会替你重启。"}}}},
+    "Insert into": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "插入到"}}}},
+    "kept %lld days": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "保留 %lld 天"}}}},
+    "kept 1 day": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "保留 1 天"}}}},
+    "Minimize": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "最小化"}}}},
+    "No target was shown": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "未显示插入目标"}}}},
+    "Running · %@": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "运行中 · %@"}}}},
+    "Running · in front": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "运行中 · 在前台"}}}},
+    "Search clipboard history": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "搜索剪贴板历史"}}}},
+    "Spinnet %@ Is Available": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "Spinnet %@ 现已推出"}}}},
+    "Spinnet quits it as its own Quit menu item would. Unsaved changes may be lost.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "Spinnet 会按照该 App 自身的“退出”菜单项关闭它。未保存的更改可能会丢失。"}}}},
+    "Started %@": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "开始于 %@"}}}},
+    "Started %@ ago": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "开始于 %@ 前"}}}},
+    "Stopping": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "正在停止"}}}},
+    "Text · %@": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "文本 · %@"}}}},
+    "Until stopped · Mac and display": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "直到停止 · Mac 和显示器"}}}},
+    "Upgrade %@ packages?": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "升级 %@ 个软件包？"}}}},
+    "Upgrade %@?": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "升级 %@？"}}}},
+    "Upgrading %lld packages": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "正在升级 %lld 个软件包"}}}},
+    "Zoom": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "缩放"}}}}
   },
   "version": "1.0"
 }

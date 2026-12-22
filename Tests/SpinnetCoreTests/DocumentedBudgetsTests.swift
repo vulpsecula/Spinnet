@@ -437,8 +437,8 @@ final class PagePresentationBudgetsTests: XCTestCase {
         XCTAssertEqual(PageImageBudgets.maximumDecodedBytes, 16 * 1_048_576)
         XCTAssertPublished("A page has at most 8 images.", in: "reference/pages.md")
         XCTAssertEqual(PageImageBudgets.maximumImagesPerPage, 8)
-        XCTAssertPublished("frame of `width` × `height` points (16 to 412 each)", in: "reference/pages.md")
-        XCTAssertEqual(PagePresentation.imageSides, 16...412)
+        XCTAssertPublished("frame of `width` × `height` points (16 to 424 each)", in: "reference/pages.md")
+        XCTAssertEqual(PagePresentation.imageSides, 16...424)
     }
 
     /// PluginAPI/reference/pages.md, "Layout", "Component Styles", "Icons"

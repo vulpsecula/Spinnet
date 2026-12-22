@@ -24,6 +24,8 @@ struct PluginDataEntry: Identifiable, Equatable {
 final class PluginDataManagementModel: ObservableObject {
     static let pageSize = 20
     @Published var search = "" { didSet { visibleCount = Self.pageSize } }
+    private(set) var storageUsage: [PluginID: Int] = [:]
+    var storedBytes: ((PluginID) -> Int)?
     @Published private(set) var entries: [PluginDataEntry] = []
     @Published private(set) var visibleCount = pageSize
     @Published private(set) var expanded: Set<PluginID> = []
@@ -51,22 +53,30 @@ final class PluginDataManagementModel: ObservableObject {
         let active = installed + rejected
         let activeIDs = Set(active.map(\.id))
         let fetch = retainedPluginData
+        let storedBytes = self.storedBytes
         let deliver = self.deliver
         generation += 1
         let currentGeneration = generation
         isLoading = true
-        setEntries(active)
+        if entries.isEmpty { setEntries(active) }
         runInBackground { [weak self] in
             let result = Result { try fetch() }
+            let retained = (try? result.get()).map {
+                $0.filter { !activeIDs.contains($0.id) }
+                    .map { PluginDataEntry(id: $0.id, name: $0.name, status: .removed, manifest: nil) }
+            }
+            let usage = storedBytes.map { measure in
+                Dictionary(uniqueKeysWithValues: Set((active + (retained ?? [])).map(\.id)).map { ($0, measure($0)) })
+            } ?? [:]
             deliver { [weak self] in
                 guard let self, self.generation == currentGeneration else { return }
+                self.storageUsage = usage
                 self.isLoading = false
                 switch result {
-                case .success(let data):
-                    let retained = data.filter { !activeIDs.contains($0.id) }
-                        .map { PluginDataEntry(id: $0.id, name: $0.name, status: .removed, manifest: nil) }
-                    self.setEntries(active + retained)
+                case .success:
+                    self.setEntries(active + (retained ?? []))
                 case .failure(let error):
+                    self.setEntries(active + self.entries.filter { $0.status == .removed && !activeIDs.contains($0.id) })
                     self.failure = localizedFailure(error)
                 }
             }

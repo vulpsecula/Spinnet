@@ -1,0 +1,2760 @@
+{
+ "list-single": {
+  "id": "plugins",
+  "title": "Plugins",
+  "content": [
+   {
+    "kind": "text_field",
+    "id": "query",
+    "title": "Search",
+    "placeholder": "Search Plugins",
+    "collection": "plugins"
+   },
+   {
+    "kind": "list",
+    "id": "plugins",
+    "rows": 7,
+    "selected": "window-position",
+    "sections": [
+     {
+      "id": "favourites",
+      "title": "Favourites",
+      "items": [
+       {
+        "id": "window-position",
+        "title": "Window Position",
+        "subtitle": "Move and resize windows",
+        "icon": {
+         "symbol": "rectangle.lefthalf.filled"
+        },
+        "marks": [
+         "favourite"
+        ]
+       },
+       {
+        "id": "keep-awake",
+        "title": "Keep Awake",
+        "subtitle": "Hold the Mac and display awake",
+        "icon": {
+         "symbol": "cup.and.saucer.fill"
+        },
+        "marks": [
+         "favourite"
+        ]
+       }
+      ]
+     },
+     {
+      "id": "all",
+      "title": "All Plugins",
+      "items": [
+       {
+        "id": "homebrew",
+        "title": "Homebrew",
+        "subtitle": "Packages, casks and services",
+        "icon": {
+         "symbol": "shippingbox"
+        }
+       },
+       {
+        "id": "translator",
+        "title": "Translator",
+        "icon": {
+         "symbol": "character.bubble"
+        }
+       },
+       {
+        "id": "system-monitor",
+        "title": "System Monitor",
+        "icon": {
+         "symbol": "cpu"
+        }
+       },
+       {
+        "id": "spotify",
+        "title": "Spotify",
+        "icon": {
+         "symbol": "music.note"
+        }
+       }
+      ]
+     }
+    ],
+    "actions": [
+     {
+      "id": "open",
+      "title": "Open",
+      "default": true
+     },
+     {
+      "id": "favourite",
+      "title": "Favourite",
+      "toggle": "favourite"
+     }
+    ]
+   }
+  ]
+ },
+ "list-multiple": {
+  "id": "files",
+  "title": "Files",
+  "content": [
+   {
+    "kind": "list",
+    "id": "files",
+    "rows": 5,
+    "selection": "multiple",
+    "selected": [
+     "notes",
+     "report",
+     "cover"
+    ],
+    "items": [
+     {
+      "id": "notes",
+      "title": "notes.txt",
+      "icon": {
+       "symbol": "doc.text"
+      }
+     },
+     {
+      "id": "report",
+      "title": "report-final.pdf",
+      "icon": {
+       "symbol": "doc.richtext"
+      }
+     },
+     {
+      "id": "cover",
+      "title": "cover.png",
+      "icon": {
+       "symbol": "photo"
+      }
+     },
+     {
+      "id": "archive",
+      "title": "Archive",
+      "icon": {
+       "symbol": "folder"
+      }
+     },
+     {
+      "id": "budget",
+      "title": "budget.csv",
+      "icon": {
+       "symbol": "tablecells"
+      }
+     }
+    ],
+    "actions": [
+     {
+      "id": "open",
+      "title": "Open",
+      "default": true
+     }
+    ]
+   }
+  ]
+ },
+ "list-window": {
+  "id": "files",
+  "title": "Files",
+  "content": [
+   {
+    "kind": "list",
+    "id": "files",
+    "rows": 3,
+    "total": 400,
+    "start": 0,
+    "items": [
+     {
+      "id": "report",
+      "title": "report-final.pdf",
+      "accessory": "2 MB",
+      "icon": {
+       "symbol": "doc.richtext"
+      }
+     }
+    ],
+    "actions": [
+     {
+      "id": "open",
+      "title": "Open",
+      "default": true
+     }
+    ]
+   }
+  ]
+ },
+ "list-empty": {
+  "id": "files",
+  "title": "Files",
+  "content": [
+   {
+    "kind": "list",
+    "id": "files",
+    "rows": 2,
+    "items": []
+   }
+  ]
+ },
+ "grid-8": {
+  "id": "symbols",
+  "title": "Symbols",
+  "content": [
+   {
+    "kind": "text_field",
+    "id": "query",
+    "title": "Search",
+    "placeholder": "Search symbols",
+    "collection": "symbols"
+   },
+   {
+    "kind": "grid",
+    "id": "symbols",
+    "columns": 8,
+    "rows": 3,
+    "selected": "s10",
+    "items": [
+     {
+      "id": "s1",
+      "title": "Grinning",
+      "symbol": "😀"
+     },
+     {
+      "id": "s2",
+      "title": "Heart",
+      "symbol": "❤️"
+     },
+     {
+      "id": "s3",
+      "title": "Star",
+      "symbol": "⭐️"
+     },
+     {
+      "id": "s4",
+      "title": "Cat",
+      "symbol": "🐈",
+      "marks": [
+       "favourite"
+      ]
+     },
+     {
+      "id": "s5",
+      "title": "Sun",
+      "symbol": "☀️"
+     },
+     {
+      "id": "s6",
+      "title": "Moon",
+      "symbol": "🌙"
+     },
+     {
+      "id": "s7",
+      "title": "Fire",
+      "symbol": "🔥"
+     },
+     {
+      "id": "s8",
+      "title": "Leaf",
+      "symbol": "🍃"
+     },
+     {
+      "id": "s9",
+      "title": "Coffee",
+      "symbol": "☕️"
+     },
+     {
+      "id": "s10",
+      "title": "Rocket",
+      "symbol": "🚀"
+     },
+     {
+      "id": "s11",
+      "title": "Book",
+      "symbol": "📘"
+     },
+     {
+      "id": "s12",
+      "title": "Bell",
+      "symbol": "🔔"
+     },
+     {
+      "id": "s13",
+      "title": "Gift",
+      "symbol": "🎁"
+     },
+     {
+      "id": "s14",
+      "title": "Key",
+      "symbol": "🔑"
+     },
+     {
+      "id": "s15",
+      "title": "Pin",
+      "symbol": "📌",
+      "marks": [
+       "favourite"
+      ]
+     },
+     {
+      "id": "s16",
+      "title": "Clock",
+      "symbol": "⏰"
+     },
+     {
+      "id": "s17",
+      "title": "Apple",
+      "symbol": "🍎"
+     },
+     {
+      "id": "s18",
+      "title": "Music",
+      "symbol": "🎵"
+     },
+     {
+      "id": "s19",
+      "title": "Camera",
+      "symbol": "📷"
+     },
+     {
+      "id": "s20",
+      "title": "Globe",
+      "symbol": "🌍"
+     },
+     {
+      "id": "s21",
+      "title": "Bulb",
+      "symbol": "💡"
+     },
+     {
+      "id": "s22",
+      "title": "Lock",
+      "symbol": "🔒"
+     },
+     {
+      "id": "s23",
+      "title": "Flag",
+      "symbol": "🏁"
+     },
+     {
+      "id": "s24",
+      "title": "Sparkles",
+      "symbol": "✨"
+     }
+    ],
+    "actions": [
+     {
+      "id": "insert",
+      "title": "Insert",
+      "perform": "selection.replace"
+     },
+     {
+      "id": "copy",
+      "title": "Copy",
+      "perform": "clipboard.write"
+     },
+     {
+      "id": "favourite",
+      "title": "Favourite",
+      "toggle": "favourite"
+     },
+     {
+      "id": "rename",
+      "title": "Rename…"
+     }
+    ]
+   }
+  ]
+ },
+ "grid-6": {
+  "id": "symbols",
+  "title": "Symbols",
+  "content": [
+   {
+    "kind": "grid",
+    "id": "symbols",
+    "columns": 6,
+    "rows": 1,
+    "selected": "none",
+    "items": [
+     {
+      "id": "none",
+      "title": "Grinning",
+      "symbol": "😀"
+     },
+     {
+      "id": "s2",
+      "title": "Heart",
+      "symbol": "❤️"
+     },
+     {
+      "id": "s3",
+      "title": "Star",
+      "symbol": "⭐️"
+     },
+     {
+      "id": "s4",
+      "title": "Cat",
+      "symbol": "🐈"
+     },
+     {
+      "id": "s5",
+      "title": "Sun",
+      "symbol": "☀️"
+     },
+     {
+      "id": "s6",
+      "title": "Moon",
+      "symbol": "🌙"
+     }
+    ]
+   }
+  ]
+ },
+ "grid-auto": {
+  "id": "symbols",
+  "title": "Symbols",
+  "resizable": true,
+  "content": [
+   {
+    "kind": "grid",
+    "id": "symbols",
+    "columns": "auto",
+    "min_cell_size": 32,
+    "rows": 1,
+    "items": [
+     {
+      "id": "s1",
+      "title": "Grinning",
+      "symbol": "😀"
+     },
+     {
+      "id": "s2",
+      "title": "Heart",
+      "symbol": "❤️"
+     },
+     {
+      "id": "s3",
+      "title": "Star",
+      "symbol": "⭐️"
+     },
+     {
+      "id": "s4",
+      "title": "Cat",
+      "symbol": "🐈"
+     },
+     {
+      "id": "s5",
+      "title": "Sun",
+      "symbol": "☀️"
+     },
+     {
+      "id": "s6",
+      "title": "Moon",
+      "symbol": "🌙"
+     },
+     {
+      "id": "s7",
+      "title": "Fire",
+      "symbol": "🔥"
+     },
+     {
+      "id": "s8",
+      "title": "Leaf",
+      "symbol": "🍃"
+     },
+     {
+      "id": "s9",
+      "title": "Coffee",
+      "symbol": "☕️"
+     },
+     {
+      "id": "s10",
+      "title": "Rocket",
+      "symbol": "🚀"
+     },
+     {
+      "id": "s11",
+      "title": "Book",
+      "symbol": "📘"
+     },
+     {
+      "id": "s12",
+      "title": "Bell",
+      "symbol": "🔔"
+     }
+    ]
+   }
+  ]
+ },
+ "fields-text": {
+  "id": "fields",
+  "title": "Fields",
+  "content": [
+   {
+    "kind": "text_field",
+    "id": "name",
+    "title": "Name",
+    "placeholder": "Ada Lovelace"
+   },
+   {
+    "kind": "text_field",
+    "id": "search",
+    "title": "Search",
+    "value": "emoji",
+    "collection": "results"
+   },
+   {
+    "kind": "list",
+    "id": "results",
+    "rows": 1,
+    "items": [
+     {
+      "id": "e",
+      "title": "emoji",
+      "icon": {
+       "symbol": "face.smiling"
+      }
+     }
+    ]
+   },
+   {
+    "kind": "multiline_text_field",
+    "id": "message",
+    "title": "Message",
+    "value": "Thanks for the update.\nShift-Return starts a new line."
+   }
+  ]
+ },
+ "fields-status": {
+  "id": "status",
+  "title": "Status and accent",
+  "content": [
+   {
+    "kind": "text_field",
+    "id": "a",
+    "title": "Characters",
+    "value": "Meet at noon on Friday",
+    "status": "22 characters",
+    "accent": "blue"
+   },
+   {
+    "kind": "text_field",
+    "id": "b",
+    "title": "Detected",
+    "value": "Guten Morgen",
+    "status": "Detected: German",
+    "accent": "indigo"
+   },
+   {
+    "kind": "text_field",
+    "id": "c",
+    "title": "Pattern",
+    "value": "^[a-z]+$",
+    "status": "Regular expression",
+    "accent": "purple"
+   },
+   {
+    "kind": "text_field",
+    "id": "d",
+    "title": "Colour",
+    "value": "#d6336c",
+    "status": "Preview ready",
+    "accent": "pink"
+   },
+   {
+    "kind": "text_field",
+    "id": "e",
+    "title": "Link",
+    "value": "example",
+    "status": "Not a valid address",
+    "accent": "red"
+   },
+   {
+    "kind": "text_field",
+    "id": "f",
+    "title": "Folder",
+    "value": "/Users/ada/Documents/Reports/2026/December/final-report.pdf",
+    "status": "The file is larger than 20 MB, shown in the middle",
+    "accent": "orange"
+   },
+   {
+    "kind": "text_field",
+    "id": "g",
+    "title": "Link",
+    "value": "https://example.com",
+    "status": "Valid · example.com",
+    "accent": "green"
+   },
+   {
+    "kind": "text_field",
+    "id": "h",
+    "title": "Language",
+    "value": "Bonjour tout le monde",
+    "status": "Detected: French",
+    "accent": "teal"
+   },
+   {
+    "kind": "text_field",
+    "id": "i",
+    "title": "Notes",
+    "placeholder": "Nothing typed yet",
+    "accent": "gray"
+   }
+  ]
+ },
+ "fields-choice-toggle": {
+  "id": "choice",
+  "title": "Choice and toggle",
+  "content": [
+   {
+    "kind": "choice_field",
+    "id": "language",
+    "title": "Language",
+    "choices": [
+     "en",
+     "de",
+     "fr"
+    ],
+    "choice_titles": [
+     "English",
+     "German",
+     "French"
+    ],
+    "value": "de"
+   },
+   {
+    "kind": "row",
+    "id": "toggles",
+    "content": [
+     {
+      "kind": "toggle_field",
+      "id": "off",
+      "title": "Off"
+     },
+     {
+      "kind": "toggle_field",
+      "id": "on",
+      "title": "On",
+      "value": true
+     }
+    ]
+   }
+  ]
+ },
+ "progress-bars": {
+  "id": "progress",
+  "title": "Progress",
+  "content": [
+   {
+    "kind": "progress",
+    "id": "catalog",
+    "title": "Updating catalog",
+    "status": "Fetching formulae…",
+    "cancel": {
+     "id": "cancel-catalog"
+    }
+   },
+   {
+    "kind": "progress",
+    "id": "position",
+    "title": "Position",
+    "value": 0.42,
+    "status": "1:24 of 3:21",
+    "style": {
+     "color": "#1DB954"
+    }
+   },
+   {
+    "kind": "progress",
+    "id": "disk",
+    "title": "Disk",
+    "value": 0.72,
+    "status": "362 GB of 500 GB used"
+   },
+   {
+    "kind": "progress",
+    "id": "stopping",
+    "title": "Installing node",
+    "status": "Stopping…",
+    "state": "cancelling",
+    "cancel": {
+     "id": "cancel-node"
+    }
+   },
+   {
+    "kind": "progress",
+    "id": "installed",
+    "title": "Installed node",
+    "status": "Done in 41 s",
+    "state": "succeeded"
+   },
+   {
+    "kind": "progress",
+    "id": "failed",
+    "title": "Install failed",
+    "status": "The download failed",
+    "state": "failed"
+   },
+   {
+    "kind": "progress",
+    "id": "cancelled",
+    "title": "Install cancelled",
+    "status": "Stopped. Nothing was rolled back.",
+    "state": "cancelled"
+   }
+  ]
+ },
+ "progress-stages": {
+  "id": "stages",
+  "title": "Stages",
+  "content": [
+   {
+    "kind": "progress",
+    "id": "running",
+    "title": "Installing node",
+    "status": "Pouring the package",
+    "stages": [
+     {
+      "id": "prepare",
+      "title": "Prepare"
+     },
+     {
+      "id": "pour",
+      "title": "Pour"
+     },
+     {
+      "id": "link",
+      "title": "Link"
+     },
+     {
+      "id": "finish",
+      "title": "Finish"
+     }
+    ],
+    "stage": "pour",
+    "cancel": {
+     "id": "cancel"
+    }
+   },
+   {
+    "kind": "progress",
+    "id": "failed",
+    "title": "Installing node",
+    "status": "Linking failed: a file already exists",
+    "state": "failed",
+    "stages": [
+     {
+      "id": "prepare",
+      "title": "Prepare"
+     },
+     {
+      "id": "pour",
+      "title": "Pour"
+     },
+     {
+      "id": "link",
+      "title": "Link"
+     },
+     {
+      "id": "finish",
+      "title": "Finish"
+     }
+    ],
+    "stage": "link"
+   },
+   {
+    "kind": "progress",
+    "id": "done",
+    "title": "Installing node",
+    "status": "All stages done",
+    "state": "succeeded",
+    "stages": [
+     {
+      "id": "prepare",
+      "title": "Prepare"
+     },
+     {
+      "id": "pour",
+      "title": "Pour"
+     },
+     {
+      "id": "link",
+      "title": "Link"
+     },
+     {
+      "id": "finish",
+      "title": "Finish"
+     }
+    ],
+    "stage": "finish"
+   }
+  ]
+ },
+ "activity-list": {
+  "id": "activities",
+  "title": "Active Effects",
+  "content": [
+   {
+    "kind": "activity_list",
+    "id": "held",
+    "empty_text": "No active effects"
+   }
+  ]
+ },
+ "text-markdown": {
+  "id": "text",
+  "title": "Text",
+  "content": [
+   {
+    "kind": "text",
+    "id": "today",
+    "title": "Today",
+    "text": "Next **review** is on *Friday*. Notes are in `notes.md`; see the [handbook](https://example.com/handbook)."
+   },
+   {
+    "kind": "text",
+    "id": "output",
+    "format": "output",
+    "text": "==> Upgrading node\n22.1.0 -> 22.3.0\n==> Pouring node--22.3.0\nSummary: 1 package upgraded"
+   }
+  ]
+ },
+ "text-type": {
+  "id": "type",
+  "title": "Type",
+  "content": [
+   {
+    "kind": "column",
+    "id": "sizes",
+    "content": [
+     {
+      "kind": "row",
+      "id": "small",
+      "content": [
+       {
+        "kind": "text",
+        "id": "s9",
+        "text": "9",
+        "style": {
+         "font_size": 9
+        }
+       },
+       {
+        "kind": "text",
+        "id": "s11",
+        "text": "11",
+        "style": {
+         "font_size": 11
+        }
+       },
+       {
+        "kind": "text",
+        "id": "s13",
+        "text": "13",
+        "style": {
+         "font_size": 13
+        }
+       },
+       {
+        "kind": "text",
+        "id": "s17",
+        "text": "17",
+        "style": {
+         "font_size": 17
+        }
+       }
+      ]
+     },
+     {
+      "kind": "row",
+      "id": "large",
+      "content": [
+       {
+        "kind": "text",
+        "id": "s22",
+        "text": "22",
+        "style": {
+         "font_size": 22
+        }
+       },
+       {
+        "kind": "text",
+        "id": "s28",
+        "text": "28",
+        "style": {
+         "font_size": 28
+        }
+       },
+       {
+        "kind": "text",
+        "id": "s40",
+        "text": "40",
+        "style": {
+         "font_size": 40
+        }
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "row",
+    "id": "weights",
+    "content": [
+     {
+      "kind": "text",
+      "id": "regular",
+      "text": "Regular",
+      "style": {
+       "font_size": 17
+      }
+     },
+     {
+      "kind": "text",
+      "id": "medium",
+      "text": "Medium",
+      "style": {
+       "font_size": 17,
+       "font_weight": "medium"
+      }
+     },
+     {
+      "kind": "text",
+      "id": "semibold",
+      "text": "Semibold",
+      "style": {
+       "font_size": 17,
+       "font_weight": "semibold"
+      }
+     },
+     {
+      "kind": "text",
+      "id": "bold",
+      "text": "Bold",
+      "style": {
+       "font_size": 17,
+       "font_weight": "bold"
+      }
+     }
+    ]
+   },
+   {
+    "kind": "row",
+    "id": "digits",
+    "content": [
+     {
+      "kind": "text",
+      "id": "proportional",
+      "text": "11:11:11\n00:59:01",
+      "style": {
+       "font_size": 22,
+       "font_weight": "semibold"
+      }
+     },
+     {
+      "kind": "text",
+      "id": "tabular",
+      "text": "11:11:11\n00:59:01",
+      "style": {
+       "font_size": 22,
+       "font_weight": "semibold",
+       "monospaced_digits": true
+      }
+     }
+    ]
+   }
+  ]
+ },
+ "text-colour": {
+  "id": "colour",
+  "title": "Colour",
+  "content": [
+   {
+    "kind": "row",
+    "id": "c1",
+    "content": [
+     {
+      "kind": "text",
+      "id": "primary",
+      "text": "primary",
+      "style": {
+       "color": "primary",
+       "font_size": 15,
+       "font_weight": "semibold"
+      }
+     },
+     {
+      "kind": "text",
+      "id": "secondary",
+      "text": "secondary",
+      "style": {
+       "color": "secondary",
+       "font_size": 15,
+       "font_weight": "semibold"
+      }
+     },
+     {
+      "kind": "text",
+      "id": "accent",
+      "text": "accent",
+      "style": {
+       "color": "accent",
+       "font_size": 15,
+       "font_weight": "semibold"
+      }
+     },
+     {
+      "kind": "text",
+      "id": "blue",
+      "text": "blue",
+      "style": {
+       "color": "blue",
+       "font_size": 15,
+       "font_weight": "semibold"
+      }
+     }
+    ]
+   },
+   {
+    "kind": "row",
+    "id": "c2",
+    "content": [
+     {
+      "kind": "text",
+      "id": "indigo",
+      "text": "indigo",
+      "style": {
+       "color": "indigo",
+       "font_size": 15,
+       "font_weight": "semibold"
+      }
+     },
+     {
+      "kind": "text",
+      "id": "purple",
+      "text": "purple",
+      "style": {
+       "color": "purple",
+       "font_size": 15,
+       "font_weight": "semibold"
+      }
+     },
+     {
+      "kind": "text",
+      "id": "pink",
+      "text": "pink",
+      "style": {
+       "color": "pink",
+       "font_size": 15,
+       "font_weight": "semibold"
+      }
+     },
+     {
+      "kind": "text",
+      "id": "red",
+      "text": "red",
+      "style": {
+       "color": "red",
+       "font_size": 15,
+       "font_weight": "semibold"
+      }
+     }
+    ]
+   },
+   {
+    "kind": "row",
+    "id": "c3",
+    "content": [
+     {
+      "kind": "text",
+      "id": "orange",
+      "text": "orange",
+      "style": {
+       "color": "orange",
+       "font_size": 15,
+       "font_weight": "semibold"
+      }
+     },
+     {
+      "kind": "text",
+      "id": "yellow",
+      "text": "yellow",
+      "style": {
+       "color": "yellow",
+       "font_size": 15,
+       "font_weight": "semibold"
+      }
+     },
+     {
+      "kind": "text",
+      "id": "green",
+      "text": "green",
+      "style": {
+       "color": "green",
+       "font_size": 15,
+       "font_weight": "semibold"
+      }
+     },
+     {
+      "kind": "text",
+      "id": "teal",
+      "text": "teal",
+      "style": {
+       "color": "teal",
+       "font_size": 15,
+       "font_weight": "semibold"
+      }
+     }
+    ]
+   },
+   {
+    "kind": "row",
+    "id": "c4",
+    "content": [
+     {
+      "kind": "text",
+      "id": "gray",
+      "text": "gray",
+      "style": {
+       "color": "gray",
+       "font_size": 15,
+       "font_weight": "semibold"
+      }
+     },
+     {
+      "kind": "text",
+      "id": "hex",
+      "text": "#FF6B3D",
+      "style": {
+       "color": "#FFFFFF",
+       "background": "#FF6B3D",
+       "padding": 8,
+       "corner_radius": 8,
+       "font_size": 15,
+       "font_weight": "semibold"
+      }
+     },
+     {
+      "kind": "text",
+      "id": "pair",
+      "text": "light | dark",
+      "style": {
+       "color": {
+        "light": "#0A6CF0",
+        "dark": "#7CB4FF"
+       },
+       "font_size": 15,
+       "font_weight": "semibold"
+      }
+     }
+    ]
+   }
+  ]
+ },
+ "text-boxes": {
+  "id": "boxes",
+  "title": "Boxes",
+  "content": [
+   {
+    "kind": "row",
+    "id": "pills",
+    "content": [
+     {
+      "kind": "text",
+      "id": "beta",
+      "text": "Beta",
+      "style": {
+       "color": "blue",
+       "background": {
+        "light": "#E4EDFC",
+        "dark": "#1F3354"
+       },
+       "padding": 8,
+       "corner_radius": 12,
+       "font_weight": "semibold"
+      }
+     },
+     {
+      "kind": "text",
+      "id": "current",
+      "text": "Up to date",
+      "style": {
+       "color": "green",
+       "background": {
+        "light": "#E2F4E7",
+        "dark": "#1E3A27"
+       },
+       "padding": 8,
+       "corner_radius": 12,
+       "font_weight": "semibold"
+      }
+     },
+     {
+      "kind": "text",
+      "id": "attention",
+      "text": "Needs attention",
+      "style": {
+       "color": "orange",
+       "background": {
+        "light": "#FCEBD9",
+        "dark": "#43301C"
+       },
+       "padding": 8,
+       "corner_radius": 12,
+       "font_weight": "semibold"
+      }
+     }
+    ]
+   },
+   {
+    "kind": "row",
+    "id": "metric",
+    "style": {
+     "background": {
+      "light": "#E8EEFC",
+      "dark": "#26304A"
+     },
+     "padding": 16,
+     "corner_radius": 14
+    },
+    "content": [
+     {
+      "kind": "icon",
+      "id": "cpu-icon",
+      "source": {
+       "symbol": "cpu"
+      },
+      "size": 24,
+      "style": {
+       "color": "indigo"
+      }
+     },
+     {
+      "kind": "column",
+      "id": "cpu",
+      "content": [
+       {
+        "kind": "text",
+        "id": "cpu-value",
+        "text": "12%",
+        "style": {
+         "font_size": 22,
+         "font_weight": "bold",
+         "monospaced_digits": true
+        }
+       },
+       {
+        "kind": "text",
+        "id": "cpu-label",
+        "text": "CPU",
+        "style": {
+         "color": "secondary"
+        }
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "column",
+    "id": "dark",
+    "style": {
+     "background": "#2A2E3A",
+     "padding": 16,
+     "corner_radius": 14
+    },
+    "content": [
+     {
+      "kind": "text",
+      "id": "styled",
+      "text": "Styled: white on dark",
+      "style": {
+       "color": "#FFFFFF",
+       "font_weight": "semibold"
+      }
+     },
+     {
+      "kind": "text",
+      "id": "child",
+      "text": "A child keeps its own, default colour",
+      "style": {
+       "background": {
+        "light": "#FFFFFF",
+        "dark": "#3A3F4C"
+       },
+       "padding": 4,
+       "corner_radius": 6
+      }
+     }
+    ]
+   }
+  ]
+ },
+ "layout-track": {
+  "id": "track",
+  "title": "Now Playing",
+  "content": [
+   {
+    "kind": "row",
+    "id": "now",
+    "content": [
+     {
+      "kind": "image",
+      "id": "artwork",
+      "label": "Artwork of Morning Tide",
+      "width": 88,
+      "height": 88,
+      "fit": "fill",
+      "source": {
+       "resource": "artwork/cover.png"
+      },
+      "style": {
+       "corner_radius": 8
+      }
+     },
+     {
+      "kind": "column",
+      "id": "info",
+      "content": [
+       {
+        "kind": "text",
+        "id": "title",
+        "text": "Morning Tide",
+        "style": {
+         "font_size": 17,
+         "font_weight": "semibold"
+        }
+       },
+       {
+        "kind": "text",
+        "id": "artist",
+        "text": "The Harbour Band",
+        "style": {
+         "color": "secondary"
+        }
+       },
+       {
+        "kind": "progress",
+        "id": "position",
+        "title": "Position",
+        "value": 0.42,
+        "status": "1:24 of 3:21",
+        "style": {
+         "color": "#1DB954"
+        }
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "actions",
+    "id": "transport",
+    "actions": [
+     {
+      "id": "previous",
+      "title": "Previous"
+     },
+     {
+      "id": "toggle",
+      "title": "Play / Pause"
+     },
+     {
+      "id": "next",
+      "title": "Next"
+     }
+    ]
+   }
+  ]
+ },
+ "layout-task": {
+  "id": "task",
+  "title": "Homebrew",
+  "content": [
+   {
+    "kind": "progress",
+    "id": "task",
+    "title": "Installing node",
+    "stages": [
+     {
+      "id": "prepare",
+      "title": "Prepare"
+     },
+     {
+      "id": "pour",
+      "title": "Pour"
+     },
+     {
+      "id": "link",
+      "title": "Link"
+     },
+     {
+      "id": "finish",
+      "title": "Finish"
+     }
+    ],
+    "stage": "pour",
+    "cancel": {
+     "id": "cancel"
+    }
+   },
+   {
+    "kind": "text",
+    "id": "output",
+    "format": "output",
+    "text": "==> Pouring node--22.3.0"
+   }
+  ]
+ },
+ "layout-cards-440": {
+  "id": "metrics",
+  "title": "System Monitor",
+  "content": [
+   {
+    "kind": "adaptive",
+    "id": "cards",
+    "min_card_width": 200,
+    "max_columns": 4,
+    "spacing": 12,
+    "content": [
+     {
+      "kind": "column",
+      "id": "cpu",
+      "content": [
+       {
+        "kind": "icon",
+        "id": "cpu-icon",
+        "source": {
+         "symbol": "cpu"
+        },
+        "style": {
+         "color": "blue"
+        }
+       },
+       {
+        "kind": "text",
+        "id": "cpu-value",
+        "text": "12%",
+        "style": {
+         "font_size": 22,
+         "font_weight": "bold",
+         "monospaced_digits": true
+        }
+       },
+       {
+        "kind": "text",
+        "id": "cpu-label",
+        "text": "CPU",
+        "style": {
+         "color": "secondary"
+        }
+       },
+       {
+        "kind": "progress",
+        "id": "cpu-bar",
+        "title": "CPU",
+        "value": 0.12,
+        "style": {
+         "color": "blue"
+        }
+       }
+      ]
+     },
+     {
+      "kind": "column",
+      "id": "memory",
+      "content": [
+       {
+        "kind": "icon",
+        "id": "memory-icon",
+        "source": {
+         "symbol": "memorychip"
+        },
+        "style": {
+         "color": "purple"
+        }
+       },
+       {
+        "kind": "text",
+        "id": "memory-value",
+        "text": "7.4 GB",
+        "style": {
+         "font_size": 22,
+         "font_weight": "bold",
+         "monospaced_digits": true
+        }
+       },
+       {
+        "kind": "text",
+        "id": "memory-label",
+        "text": "Memory",
+        "style": {
+         "color": "secondary"
+        }
+       },
+       {
+        "kind": "progress",
+        "id": "memory-bar",
+        "title": "Memory",
+        "value": 0.46,
+        "style": {
+         "color": "purple"
+        }
+       }
+      ]
+     },
+     {
+      "kind": "column",
+      "id": "disk",
+      "content": [
+       {
+        "kind": "icon",
+        "id": "disk-icon",
+        "source": {
+         "symbol": "internaldrive"
+        },
+        "style": {
+         "color": "orange"
+        }
+       },
+       {
+        "kind": "text",
+        "id": "disk-value",
+        "text": "72%",
+        "style": {
+         "font_size": 22,
+         "font_weight": "bold",
+         "monospaced_digits": true
+        }
+       },
+       {
+        "kind": "text",
+        "id": "disk-label",
+        "text": "Disk",
+        "style": {
+         "color": "secondary"
+        }
+       },
+       {
+        "kind": "progress",
+        "id": "disk-bar",
+        "title": "Disk",
+        "value": 0.72,
+        "style": {
+         "color": "orange"
+        }
+       }
+      ]
+     },
+     {
+      "kind": "column",
+      "id": "battery",
+      "content": [
+       {
+        "kind": "icon",
+        "id": "battery-icon",
+        "source": {
+         "symbol": "battery.100"
+        },
+        "style": {
+         "color": "green"
+        }
+       },
+       {
+        "kind": "text",
+        "id": "battery-value",
+        "text": "88%",
+        "style": {
+         "font_size": 22,
+         "font_weight": "bold",
+         "monospaced_digits": true
+        }
+       },
+       {
+        "kind": "text",
+        "id": "battery-label",
+        "text": "Battery",
+        "style": {
+         "color": "secondary"
+        }
+       },
+       {
+        "kind": "progress",
+        "id": "battery-bar",
+        "title": "Battery",
+        "value": 0.88,
+        "style": {
+         "color": "green"
+        }
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ "icons-component": {
+  "id": "icons",
+  "title": "Icons",
+  "content": [
+   {
+    "kind": "row",
+    "id": "sizes-a",
+    "content": [
+     {
+      "kind": "icon",
+      "id": "i10",
+      "source": {
+       "symbol": "cpu"
+      },
+      "size": 10
+     },
+     {
+      "kind": "icon",
+      "id": "i16",
+      "source": {
+       "symbol": "cpu"
+      }
+     },
+     {
+      "kind": "icon",
+      "id": "i24",
+      "source": {
+       "symbol": "cpu"
+      },
+      "size": 24
+     },
+     {
+      "kind": "icon",
+      "id": "i32",
+      "source": {
+       "symbol": "cpu"
+      },
+      "size": 32
+     }
+    ]
+   },
+   {
+    "kind": "row",
+    "id": "sizes-b",
+    "content": [
+     {
+      "kind": "icon",
+      "id": "i48",
+      "source": {
+       "symbol": "cpu"
+      },
+      "size": 48
+     },
+     {
+      "kind": "icon",
+      "id": "i64",
+      "source": {
+       "symbol": "cpu"
+      },
+      "size": 64
+     }
+    ]
+   },
+   {
+    "kind": "row",
+    "id": "tints-a",
+    "content": [
+     {
+      "kind": "icon",
+      "id": "t-secondary",
+      "source": {
+       "symbol": "cpu"
+      },
+      "size": 24
+     },
+     {
+      "kind": "icon",
+      "id": "t-accent",
+      "source": {
+       "symbol": "cpu"
+      },
+      "size": 24,
+      "style": {
+       "color": "accent"
+      }
+     },
+     {
+      "kind": "icon",
+      "id": "t-green",
+      "source": {
+       "symbol": "cpu"
+      },
+      "size": 24,
+      "style": {
+       "color": "green"
+      }
+     },
+     {
+      "kind": "icon",
+      "id": "t-orange",
+      "source": {
+       "symbol": "cpu"
+      },
+      "size": 24,
+      "style": {
+       "color": "orange"
+      }
+     }
+    ]
+   },
+   {
+    "kind": "row",
+    "id": "tints-b",
+    "content": [
+     {
+      "kind": "icon",
+      "id": "t-red",
+      "source": {
+       "symbol": "cpu"
+      },
+      "size": 24,
+      "style": {
+       "color": "red"
+      }
+     },
+     {
+      "kind": "icon",
+      "id": "t-purple",
+      "source": {
+       "symbol": "cpu"
+      },
+      "size": 24,
+      "style": {
+       "color": "purple"
+      }
+     }
+    ]
+   },
+   {
+    "kind": "row",
+    "id": "apps",
+    "content": [
+     {
+      "kind": "icon",
+      "id": "safari",
+      "label": "Safari",
+      "source": {
+       "app": "com.apple.Safari"
+      },
+      "size": 32
+     },
+     {
+      "kind": "icon",
+      "id": "fallback",
+      "source": {
+       "app": "com.example.not-installed",
+       "symbol": "macwindow"
+      },
+      "size": 32
+     },
+     {
+      "kind": "icon",
+      "id": "blank",
+      "source": {
+       "app": "com.example.not-installed"
+      },
+      "size": 32
+     }
+    ]
+   }
+  ]
+ },
+ "icons-collection": {
+  "id": "apps",
+  "title": "Apps",
+  "content": [
+   {
+    "kind": "list",
+    "id": "apps",
+    "rows": 2,
+    "selected": "monitor",
+    "items": [
+     {
+      "id": "monitor",
+      "title": "System Monitor",
+      "accessory": "CPU 12%",
+      "icon": {
+       "symbol": "cpu"
+      }
+     },
+     {
+      "id": "safari",
+      "title": "Safari",
+      "accessory": "running",
+      "icon": {
+       "app": "com.apple.Safari",
+       "symbol": "safari"
+      }
+     }
+    ]
+   }
+  ]
+ },
+ "icons-grid": {
+  "id": "cells",
+  "title": "Cells",
+  "content": [
+   {
+    "kind": "grid",
+    "id": "cells",
+    "columns": 8,
+    "rows": 1,
+    "selected": "aa",
+    "items": [
+     {
+      "id": "aa",
+      "title": "Text",
+      "symbol": "Aa"
+     },
+     {
+      "id": "cpu",
+      "title": "CPU",
+      "icon": {
+       "symbol": "cpu"
+      }
+     },
+     {
+      "id": "note",
+      "title": "Note"
+     }
+    ]
+   }
+  ]
+ },
+ "icons-images": {
+  "id": "images",
+  "title": "Images",
+  "content": [
+   {
+    "kind": "row",
+    "id": "fits",
+    "content": [
+     {
+      "kind": "image",
+      "id": "fit",
+      "label": "Fit",
+      "width": 96,
+      "height": 68,
+      "fit": "fit",
+      "source": {
+       "resource": "artwork/cover.png"
+      }
+     },
+     {
+      "kind": "image",
+      "id": "fill",
+      "label": "Fill",
+      "width": 96,
+      "height": 68,
+      "fit": "fill",
+      "source": {
+       "resource": "artwork/wide.png"
+      }
+     },
+     {
+      "kind": "image",
+      "id": "radius",
+      "label": "Radius",
+      "width": 96,
+      "height": 68,
+      "fit": "fill",
+      "source": {
+       "resource": "artwork/wide.png"
+      },
+      "style": {
+       "corner_radius": 16
+      }
+     },
+     {
+      "kind": "image",
+      "id": "loading",
+      "label": "Loading",
+      "width": 96,
+      "height": 68,
+      "source": {
+       "resource": "artwork/loading.png"
+      }
+     }
+    ]
+   },
+   {
+    "kind": "image",
+    "id": "failed",
+    "label": "Too large",
+    "width": 96,
+    "height": 68,
+    "source": {
+     "resource": "artwork/large.png"
+    }
+   }
+  ]
+ },
+ "dark-fields": {
+  "id": "dark",
+  "title": "Translator",
+  "content": [
+   {
+    "kind": "text_field",
+    "id": "language",
+    "title": "Language",
+    "value": "Guten Morgen",
+    "status": "Detected: German",
+    "accent": "indigo"
+   },
+   {
+    "kind": "multiline_text_field",
+    "id": "message",
+    "title": "Message",
+    "value": "Meet at noon on Friday. Bring the draft.",
+    "status": "40 characters",
+    "accent": "teal"
+   },
+   {
+    "kind": "text_field",
+    "id": "pattern",
+    "title": "Pattern",
+    "value": "^[a-z]+$",
+    "status": "Matches 12 names",
+    "accent": "green"
+   },
+   {
+    "kind": "choice_field",
+    "id": "to",
+    "title": "To",
+    "choices": [
+     "en",
+     "de",
+     "fr"
+    ],
+    "choice_titles": [
+     "English",
+     "German",
+     "French"
+    ],
+    "value": "de"
+   },
+   {
+    "kind": "row",
+    "id": "toggles",
+    "content": [
+     {
+      "kind": "toggle_field",
+      "id": "breaks",
+      "title": "Keep line breaks",
+      "value": true
+     },
+     {
+      "kind": "toggle_field",
+      "id": "original",
+      "title": "Show the original"
+     }
+    ]
+   },
+   {
+    "kind": "progress",
+    "id": "task",
+    "title": "Installing node",
+    "stages": [
+     {
+      "id": "prepare",
+      "title": "Prepare"
+     },
+     {
+      "id": "pour",
+      "title": "Pour"
+     },
+     {
+      "id": "link",
+      "title": "Link"
+     },
+     {
+      "id": "finish",
+      "title": "Finish"
+     }
+    ],
+    "stage": "pour",
+    "cancel": {
+     "id": "cancel"
+    }
+   },
+   {
+    "kind": "text",
+    "id": "output",
+    "format": "output",
+    "text": "==> Pouring node--22.3.0"
+   }
+  ]
+ },
+ "dark-list": {
+  "id": "plugins",
+  "title": "Plugins",
+  "content": [
+   {
+    "kind": "text_field",
+    "id": "query",
+    "title": "Search",
+    "placeholder": "Search Plugins",
+    "collection": "plugins"
+   },
+   {
+    "kind": "list",
+    "id": "plugins",
+    "rows": 5,
+    "selected": "window-position",
+    "sections": [
+     {
+      "id": "favourites",
+      "title": "Favourites",
+      "items": [
+       {
+        "id": "window-position",
+        "title": "Window Position",
+        "subtitle": "Move and resize windows",
+        "icon": {
+         "symbol": "rectangle.lefthalf.filled"
+        },
+        "marks": [
+         "favourite"
+        ]
+       },
+       {
+        "id": "keep-awake",
+        "title": "Keep Awake",
+        "subtitle": "Hold the Mac and display awake",
+        "icon": {
+         "symbol": "cup.and.saucer.fill"
+        },
+        "marks": [
+         "favourite"
+        ]
+       }
+      ]
+     },
+     {
+      "id": "all",
+      "title": "All Plugins",
+      "items": [
+       {
+        "id": "translator",
+        "title": "Translator",
+        "accessory": "Needs setup",
+        "icon": {
+         "symbol": "character.bubble"
+        }
+       },
+       {
+        "id": "system-monitor",
+        "title": "System Monitor",
+        "icon": {
+         "symbol": "cpu"
+        }
+       }
+      ]
+     }
+    ],
+    "actions": [
+     {
+      "id": "open",
+      "title": "Open",
+      "default": true
+     },
+     {
+      "id": "favourite",
+      "title": "Favourite",
+      "toggle": "favourite"
+     }
+    ]
+   }
+  ]
+ },
+ "layout-cards-640": {
+  "id": "metrics",
+  "title": "System Monitor",
+  "content": [
+   {
+    "kind": "adaptive",
+    "id": "cards",
+    "min_card_width": 200,
+    "max_columns": 4,
+    "spacing": 12,
+    "content": [
+     {
+      "kind": "column",
+      "id": "cpu",
+      "content": [
+       {
+        "kind": "icon",
+        "id": "cpu-icon",
+        "source": {
+         "symbol": "cpu"
+        },
+        "style": {
+         "color": "blue"
+        }
+       },
+       {
+        "kind": "text",
+        "id": "cpu-value",
+        "text": "12%",
+        "style": {
+         "font_size": 22,
+         "font_weight": "bold",
+         "monospaced_digits": true
+        }
+       },
+       {
+        "kind": "text",
+        "id": "cpu-label",
+        "text": "CPU",
+        "style": {
+         "color": "secondary"
+        }
+       },
+       {
+        "kind": "progress",
+        "id": "cpu-bar",
+        "title": "CPU",
+        "value": 0.12,
+        "style": {
+         "color": "blue"
+        }
+       }
+      ]
+     },
+     {
+      "kind": "column",
+      "id": "memory",
+      "content": [
+       {
+        "kind": "icon",
+        "id": "memory-icon",
+        "source": {
+         "symbol": "memorychip"
+        },
+        "style": {
+         "color": "purple"
+        }
+       },
+       {
+        "kind": "text",
+        "id": "memory-value",
+        "text": "7.4 GB",
+        "style": {
+         "font_size": 22,
+         "font_weight": "bold",
+         "monospaced_digits": true
+        }
+       },
+       {
+        "kind": "text",
+        "id": "memory-label",
+        "text": "Memory",
+        "style": {
+         "color": "secondary"
+        }
+       },
+       {
+        "kind": "progress",
+        "id": "memory-bar",
+        "title": "Memory",
+        "value": 0.46,
+        "style": {
+         "color": "purple"
+        }
+       }
+      ]
+     },
+     {
+      "kind": "column",
+      "id": "disk",
+      "content": [
+       {
+        "kind": "icon",
+        "id": "disk-icon",
+        "source": {
+         "symbol": "internaldrive"
+        },
+        "style": {
+         "color": "orange"
+        }
+       },
+       {
+        "kind": "text",
+        "id": "disk-value",
+        "text": "72%",
+        "style": {
+         "font_size": 22,
+         "font_weight": "bold",
+         "monospaced_digits": true
+        }
+       },
+       {
+        "kind": "text",
+        "id": "disk-label",
+        "text": "Disk",
+        "style": {
+         "color": "secondary"
+        }
+       },
+       {
+        "kind": "progress",
+        "id": "disk-bar",
+        "title": "Disk",
+        "value": 0.72,
+        "style": {
+         "color": "orange"
+        }
+       }
+      ]
+     },
+     {
+      "kind": "column",
+      "id": "battery",
+      "content": [
+       {
+        "kind": "icon",
+        "id": "battery-icon",
+        "source": {
+         "symbol": "battery.100"
+        },
+        "style": {
+         "color": "green"
+        }
+       },
+       {
+        "kind": "text",
+        "id": "battery-value",
+        "text": "88%",
+        "style": {
+         "font_size": 22,
+         "font_weight": "bold",
+         "monospaced_digits": true
+        }
+       },
+       {
+        "kind": "text",
+        "id": "battery-label",
+        "text": "Battery",
+        "style": {
+         "color": "secondary"
+        }
+       },
+       {
+        "kind": "progress",
+        "id": "battery-bar",
+        "title": "Battery",
+        "value": 0.88,
+        "style": {
+         "color": "green"
+        }
+       }
+      ]
+     },
+     {
+      "kind": "column",
+      "id": "wifi",
+      "content": [
+       {
+        "kind": "icon",
+        "id": "wifi-icon",
+        "source": {
+         "symbol": "wifi"
+        },
+        "style": {
+         "color": "blue"
+        }
+       },
+       {
+        "kind": "text",
+        "id": "wifi-value",
+        "text": "−54 dBm",
+        "style": {
+         "font_size": 22,
+         "font_weight": "bold",
+         "monospaced_digits": true
+        }
+       },
+       {
+        "kind": "text",
+        "id": "wifi-label",
+        "text": "Wi-Fi",
+        "style": {
+         "color": "secondary"
+        }
+       },
+       {
+        "kind": "progress",
+        "id": "wifi-bar",
+        "title": "Wi-Fi",
+        "value": 0.6,
+        "style": {
+         "color": "blue"
+        }
+       }
+      ]
+     },
+     {
+      "kind": "column",
+      "id": "uptime",
+      "content": [
+       {
+        "kind": "icon",
+        "id": "uptime-icon",
+        "source": {
+         "symbol": "clock"
+        },
+        "style": {
+         "color": "purple"
+        }
+       },
+       {
+        "kind": "text",
+        "id": "uptime-value",
+        "text": "3h 12m",
+        "style": {
+         "font_size": 22,
+         "font_weight": "bold",
+         "monospaced_digits": true
+        }
+       },
+       {
+        "kind": "text",
+        "id": "uptime-label",
+        "text": "Uptime",
+        "style": {
+         "color": "secondary"
+        }
+       },
+       {
+        "kind": "progress",
+        "id": "uptime-bar",
+        "title": "Uptime",
+        "value": 0.3,
+        "style": {
+         "color": "purple"
+        }
+       }
+      ]
+     }
+    ]
+   }
+  ],
+  "resizable": {
+   "min_width": 640
+  }
+ },
+ "homebrew-installed": {
+  "id": "hb-list",
+  "title": "Homebrew",
+  "resizable": {
+   "min_width": 720,
+   "min_height": 440
+  },
+  "content": [
+   {
+    "kind": "row",
+    "id": "navigation",
+    "content": [
+     {
+      "kind": "choice_field",
+      "id": "section",
+      "title": "Homebrew",
+      "choices": [
+       "list",
+       "outdated",
+       "tap"
+      ],
+      "choice_titles": [
+       "Installed Packages",
+       "Available Upgrades",
+       "Taps"
+      ],
+      "value": "list"
+     },
+     {
+      "kind": "actions",
+      "id": "refresh-controls",
+      "actions": [
+       {
+        "id": "refresh",
+        "title": "Refresh"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "row",
+    "id": "search-bar",
+    "content": [
+     {
+      "kind": "text_field",
+      "id": "query",
+      "title": "Filter",
+      "placeholder": "Filter this list…",
+      "collection": "rows"
+     },
+     {
+      "kind": "choice_field",
+      "id": "kind",
+      "title": "Packages",
+      "choices": [
+       "both",
+       "formula",
+       "cask"
+      ],
+      "choice_titles": [
+       "All",
+       "Formulae",
+       "Cask Apps"
+      ],
+      "value": "both"
+     }
+    ]
+   },
+   {
+    "kind": "text",
+    "id": "result-count",
+    "text": "3 results",
+    "style": {
+     "color": "secondary",
+     "font_size": 11
+    }
+   },
+   {
+    "kind": "list",
+    "id": "rows",
+    "rows": 10,
+    "sections": [
+     {
+      "id": "formulae",
+      "title": "Formulae",
+      "items": [
+       {
+        "id": "node",
+        "title": "node",
+        "subtitle": "22.1.0 · Platform built on V8 to build network applications",
+        "icon": {
+         "symbol": "terminal"
+        }
+       },
+       {
+        "id": "ripgrep",
+        "title": "ripgrep",
+        "subtitle": "14.1.0 · Pinned · Search tool like grep",
+        "icon": {
+         "symbol": "terminal"
+        }
+       },
+       {
+        "id": "wget",
+        "title": "wget",
+        "subtitle": "1.24.5 · Internet file retriever",
+        "icon": {
+         "symbol": "terminal"
+        }
+       }
+      ]
+     }
+    ],
+    "actions": [
+     {
+      "id": "activate",
+      "title": "Open",
+      "default": true
+     }
+    ]
+   }
+  ]
+ },
+ "homebrew-outdated": {
+  "id": "hb-out",
+  "title": "Homebrew",
+  "resizable": {
+   "min_width": 720,
+   "min_height": 440
+  },
+  "content": [
+   {
+    "kind": "row",
+    "id": "navigation",
+    "content": [
+     {
+      "kind": "choice_field",
+      "id": "section",
+      "title": "Homebrew",
+      "choices": [
+       "list",
+       "outdated",
+       "tap"
+      ],
+      "choice_titles": [
+       "Installed Packages",
+       "Available Upgrades",
+       "Taps"
+      ],
+      "value": "outdated"
+     },
+     {
+      "kind": "actions",
+      "id": "refresh-controls",
+      "actions": [
+       {
+        "id": "refresh",
+        "title": "Refresh"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "row",
+    "id": "search-bar",
+    "content": [
+     {
+      "kind": "text_field",
+      "id": "query",
+      "title": "Filter",
+      "placeholder": "Filter this list…",
+      "collection": "rows"
+     },
+     {
+      "kind": "choice_field",
+      "id": "kind",
+      "title": "Packages",
+      "choices": [
+       "both",
+       "formula",
+       "cask"
+      ],
+      "choice_titles": [
+       "All",
+       "Formulae",
+       "Cask Apps"
+      ],
+      "value": "both"
+     }
+    ]
+   },
+   {
+    "kind": "actions",
+    "id": "selection-controls",
+    "actions": [
+     {
+      "id": "upgrade-all-formulae",
+      "title": "Upgrade All Formulae"
+     },
+     {
+      "id": "upgrade-1-selected-formulae",
+      "title": "Upgrade 1 Selected Formulae"
+     },
+     {
+      "id": "preview-selected-formulae",
+      "title": "Preview Selected Formulae"
+     },
+     {
+      "id": "select-all",
+      "title": "Select All"
+     },
+     {
+      "id": "deselect-all",
+      "title": "Deselect All"
+     }
+    ]
+   },
+   {
+    "kind": "text",
+    "id": "selection-help",
+    "text": "Upgrade All includes unpinned packages from the loaded results across list filters. Each confirmed Task supports up to 32 packages.",
+    "style": {
+     "color": "secondary",
+     "font_size": 11
+    }
+   },
+   {
+    "kind": "text",
+    "id": "result-count",
+    "text": "3 results",
+    "style": {
+     "color": "secondary",
+     "font_size": 11
+    }
+   },
+   {
+    "kind": "list",
+    "id": "rows",
+    "rows": 10,
+    "sections": [
+     {
+      "id": "formulae",
+      "title": "Formulae",
+      "items": [
+       {
+        "id": "node",
+        "title": "node",
+        "subtitle": "22.1.0 → 22.3.0",
+        "icon": {
+         "symbol": "terminal"
+        },
+        "marks": [
+         "included"
+        ]
+       },
+       {
+        "id": "ripgrep",
+        "title": "ripgrep",
+        "subtitle": "14.0 → 14.1",
+        "icon": {
+         "symbol": "terminal"
+        }
+       },
+       {
+        "id": "wget",
+        "title": "wget",
+        "subtitle": "1.24.4 → 1.24.5",
+        "icon": {
+         "symbol": "terminal"
+        }
+       }
+      ]
+     }
+    ],
+    "actions": [
+     {
+      "id": "activate",
+      "title": "Open",
+      "default": true
+     },
+     {
+      "id": "include",
+      "title": "Include in Upgrade",
+      "toggle": "included"
+     }
+    ]
+   }
+  ]
+ },
+ "homebrew-taps": {
+  "id": "hb-tap",
+  "title": "Homebrew",
+  "resizable": {
+   "min_width": 720,
+   "min_height": 440
+  },
+  "content": [
+   {
+    "kind": "row",
+    "id": "navigation",
+    "content": [
+     {
+      "kind": "choice_field",
+      "id": "section",
+      "title": "Homebrew",
+      "choices": [
+       "list",
+       "outdated",
+       "tap"
+      ],
+      "choice_titles": [
+       "Installed Packages",
+       "Available Upgrades",
+       "Taps"
+      ],
+      "value": "tap"
+     },
+     {
+      "kind": "actions",
+      "id": "refresh-controls",
+      "actions": [
+       {
+        "id": "refresh",
+        "title": "Refresh"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "row",
+    "id": "search-bar",
+    "content": [
+     {
+      "kind": "text_field",
+      "id": "query",
+      "title": "Filter",
+      "placeholder": "Filter this list…",
+      "collection": "rows"
+     }
+    ]
+   },
+   {
+    "kind": "row",
+    "id": "tap-controls",
+    "content": [
+     {
+      "kind": "text_field",
+      "id": "tap-name",
+      "title": "Add Tap",
+      "placeholder": "owner/repository",
+      "value": "user/tap"
+     },
+     {
+      "kind": "actions",
+      "id": "add-tap-controls",
+      "actions": [
+       {
+        "id": "add-tap",
+        "title": "Add Tap…"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "kind": "text",
+    "id": "result-count",
+    "text": "1 results",
+    "style": {
+     "color": "secondary",
+     "font_size": 11
+    }
+   },
+   {
+    "kind": "list",
+    "id": "rows",
+    "rows": 10,
+    "sections": [
+     {
+      "id": "formulae",
+      "title": "Formulae",
+      "items": [
+       {
+        "id": "homebrew/core",
+        "title": "homebrew/core",
+        "subtitle": "Official · 7000 formulae · 0 casks",
+        "icon": {
+         "symbol": "terminal"
+        }
+       }
+      ]
+     }
+    ],
+    "actions": [
+     {
+      "id": "activate",
+      "title": "Open",
+      "default": true
+     }
+    ]
+   }
+  ]
+ }
+}

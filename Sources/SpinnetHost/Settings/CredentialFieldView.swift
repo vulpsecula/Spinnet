@@ -13,14 +13,24 @@ final class CredentialFieldView: HostView, PluginSheetMeasuring, NSTextFieldDele
         let hint = placeholder ?? localized("Not set")
         revealed = ConfigurationTextFieldView(text: isRevealed ? secret : "", placeholder: hint, onChange: onChange)
         super.init()
-        secure.isBezeled = true
-        secure.bezelStyle = .roundedBezel
+        secure.cell = ConfigurationSecureFieldBoxCell(textCell: secret)
+        secure.isEditable = true
+        secure.isSelectable = true
+        secure.isBezeled = false
+        secure.isBordered = false
+        secure.drawsBackground = false
+        secure.focusRingType = .exterior
+        secure.cell?.usesSingleLineMode = true
+        secure.cell?.isScrollable = true
         secure.font = .systemFont(ofSize: 13)
         secure.placeholderString = hint
         secure.stringValue = secret
         secure.delegate = self
         revealed.isHidden = true
         for child in [secure, revealed, reveal] { addSubview(child) }
+        // The Plugin Settings board keeps Show inside the field, at its end.
+        (secure.cell as? ConfigurationSecureFieldBoxCell)?.trailingInset = Self.revealRoom
+        (revealed.cell as? ConfigurationFieldBoxCell)?.trailingInset = Self.revealRoom
         reveal.run = { [weak self] in self?.toggleVisibility() }
         let help = localized("Spinnet keeps this key in your Keychain and adds it to requests itself; the Plugin never reads it.")
         toolTip = help
@@ -46,6 +56,9 @@ final class CredentialFieldView: HostView, PluginSheetMeasuring, NSTextFieldDele
 
     func controlTextDidChange(_ notification: Notification) { onChange(secure.stringValue) }
 
+    /// Show's room inside the box: its width and a 4-point gap from the text.
+    static let revealRoom: CGFloat = 20
+
     func size(forWidth width: CGFloat) -> NSSize {
         let height = max(activeField.intrinsicContentSize.height, reveal.intrinsicContentSize.height)
         return NSSize(width: !width.isFinite ? 150 : width, height: height)
@@ -54,8 +67,10 @@ final class CredentialFieldView: HostView, PluginSheetMeasuring, NSTextFieldDele
     override var intrinsicContentSize: NSSize { size(forWidth: .greatestFiniteMagnitude) }
 
     func firstBaseline(forWidth width: CGFloat) -> CGFloat {
-        let child = activeField
-        return child.firstBaselineOffsetFromTop + (size(forWidth: width).height - child.intrinsicContentSize.height - 1) / 2
+        // Both fields draw the same box and font; the plain one measures
+        // its baseline inside the box.
+        revealed.font = secure.font
+        return revealed.firstBaseline(forWidth: width) + (size(forWidth: width).height - revealed.size(forWidth: width).height) / 2
     }
 
     override func hostEnvironmentDidChange() {
@@ -69,8 +84,9 @@ final class CredentialFieldView: HostView, PluginSheetMeasuring, NSTextFieldDele
         let size = reveal.intrinsicContentSize
         let height = activeField.intrinsicContentSize.height
         activeField.frame = NSRect(x: 0, y: pixelRounded((bounds.height - height) / 2, .toNearestOrEven),
-                                   width: max(0, bounds.width - size.width - 6), height: height)
-        reveal.frame = NSRect(x: bounds.width - size.width,
+                                   width: bounds.width, height: height)
+        // Show sits inside the box, as far from its end as the text is from its start's edge.
+        reveal.frame = NSRect(x: bounds.width - size.width - (ConfigurationFieldBox.textInset - 4),
                               y: pixelRounded((bounds.height - size.height) / 2, .toNearestOrEven),
                               width: size.width, height: size.height)
     }
@@ -101,4 +117,10 @@ final class CredentialFieldView: HostView, PluginSheetMeasuring, NSTextFieldDele
 
 private final class CredentialSecureTextField: NSSecureTextField {
     override func accessibilityFrame() -> NSRect { settingsAccessibilityFrame }
+
+    override var intrinsicContentSize: NSSize {
+        var size = super.intrinsicContentSize
+        if let font { size.height = ConfigurationFieldBox.height(for: font) }
+        return size
+    }
 }

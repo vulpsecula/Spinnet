@@ -1,0 +1,1 @@
+spinnet.ui.showToast("Translated");

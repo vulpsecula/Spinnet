@@ -59,7 +59,44 @@ final class ClipboardHistoryAppKitBehaviorTests: XCTestCase {
         Fixture.wait { calls.queries == [0, 0] && harness.model.snapshot != nil }
     }
 
-    func testMoreActionsAndBusyMenuValidation() throws {
+    /// The App filter is on view under the search: All Apps first and
+    /// chosen, a chip per App, one chosen at a time; image rows are 160 high
+    /// around a whole 216 × 144 picture; the foot shows collecting state in a
+    /// status pill (Clipboard-History board).
+    func testAppChipsImageRowsAndCollectingPill() throws {
+        let snapshot = try Fixture.snapshot(kinds: [.text, .image])
+        let harness = makeHistory(query: { _ in snapshot })
+        defer { harness.window.close() }
+        let content = try XCTUnwrap(harness.controller.view as? ClipboardHistoryContentView)
+        let chips = content.header.appChips
+        XCTAssertFalse(chips.isHiddenOrHasHiddenAncestor)
+        XCTAssertEqual(chips.frame.height, 28)
+        XCTAssertGreaterThan(chips.frame.minY, content.header.search.frame.maxY)
+        XCTAssertEqual(chips.chipViews.map(\.name), [nil, "Notes"])
+        XCTAssertTrue(chips.chipViews[0].isChosen)
+        XCTAssertEqual(chips.chipViews[0].accessibilityLabel(), "All Apps")
+        chips.chipViews[1].performClick(nil)
+        Fixture.wait { chips.chosen == "Notes" }
+        XCTAssertEqual(chips.chipViews.filter(\.isChosen).count, 1)
+
+        XCTAssertEqual(ClipboardHistoryRowIconView.imageSize, NSSize(width: 216, height: 144))
+        XCTAssertEqual(ClipboardHistoryCopyCellView.height(for: snapshot.copies[1], width: 600, hasPreview: true), 160)
+        let tile = try XCTUnwrap(Fixture.descendants(of: content).compactMap { $0 as? ClipboardHistoryRowIconView }
+            .first { $0.intrinsicContentSize == ClipboardHistoryRowIconView.imageSize })
+        tile.frame = NSRect(origin: .zero, size: ClipboardHistoryRowIconView.imageSize)
+        tile.layoutSubtreeIfNeeded()
+        let picture = try XCTUnwrap(Fixture.descendants(of: tile).compactMap { $0 as? NSImageView }.first { $0.image != nil })
+        XCTAssertTrue(tile.bounds.insetBy(dx: -0.5, dy: -0.5).contains(picture.frame), "Fitted whole, never cropped")
+        XCTAssertEqual(picture.frame.width / picture.frame.height, 1280.0 / 720.0, accuracy: 0.02)
+
+        let pill = content.footer.summary
+        XCTAssertEqual(pill.intrinsicContentSize.height, 28)
+        XCTAssertEqual(pill.tone, .good)
+    }
+
+    /// Clear History… sits at the foot as a borderless red text button, not
+    /// in the … menu, and still asks first.
+    func testMoreActionsAndClearHistoryAtTheFoot() throws {
         let snapshot = try Fixture.snapshot()
         let harness = makeHistory(query: { _ in snapshot }, delayClear: true)
         defer { harness.window.close() }
@@ -67,12 +104,23 @@ final class ClipboardHistoryAppKitBehaviorTests: XCTestCase {
             .first { $0.pullsDown })
         let menu = try XCTUnwrap(popup.menu)
         XCTAssertEqual(menu.items.dropFirst().map(menuTitle), [
-            "Clear History…", "Ignored Applications…", "—", "Plugin Settings…", "Privacy Settings…"
+            "Ignored Applications…", "—", "Plugin Settings…", "Privacy Settings…", "—", "Refresh"
         ])
-        let clear = menu.items[1]
-        send(clear)
+        let clear = try XCTUnwrap(Fixture.descendants(of: harness.window.content)
+            .compactMap { $0 as? HostCapsuleButton }.first { $0.title == "Clear History…" })
+        XCTAssertEqual(clear.role, .destructiveLink)
+        XCTAssertEqual(clear.textStyle, HostStyle.Settings.Font.bodyStrong)
+        clear.performClick(nil)
+        let sheet = try XCTUnwrap(harness.window.window.attachedSheet ?? NSApp.windows.first {
+            $0.isVisible && $0.accessibilityLabel() == "Delete all retained clipboard entries?"
+        })
+        defer { sheet.orderOut(nil) }
+        XCTAssertTrue(harness.calls.more.isEmpty, "Clear History waits for Host Confirmation")
+        let confirm = try XCTUnwrap(Fixture.descendants(of: XCTUnwrap(sheet.contentView)).compactMap { $0 as? NSButton }
+            .first { $0.title == "Clear History" })
+        confirm.performClick(nil)
         XCTAssertFalse(clear.isEnabled)
-        for index in [2, 4, 5] { send(menu.items[index]) }
+        for index in [1, 3, 4] { send(menu.items[index]) }
         XCTAssertEqual(harness.calls.more, ["clear", "ignored", "plugin", "privacy"])
         harness.calls.clearCompletion?(nil)
         Fixture.wait { harness.model.snapshot != nil && clear.isEnabled }
@@ -88,6 +136,14 @@ final class ClipboardHistoryAppKitBehaviorTests: XCTestCase {
         harness.window.settle()
         XCTAssertEqual(table.numberOfRows, 0)
         let reset = try XCTUnwrap(button("Reset", in: harness.window.content))
+        // It is a button like the pop-ups beside it, 8 from the first.
+        let popup = try XCTUnwrap(reset.superview?.subviews.compactMap { $0 as? HostPopupButton }
+            .min { $0.frame.minX < $1.frame.minX })
+        XCTAssertTrue(reset.isBordered)
+        XCTAssertNil(reset.contentTintColor)
+        XCTAssertEqual(reset.frame.minY, popup.frame.minY)
+        XCTAssertEqual(reset.frame.height, popup.frame.height)
+        XCTAssertEqual(popup.frame.minX - reset.frame.maxX, 8)
         reset.performClick(nil)
         harness.window.settle()
         XCTAssertEqual(table.numberOfRows, 2)

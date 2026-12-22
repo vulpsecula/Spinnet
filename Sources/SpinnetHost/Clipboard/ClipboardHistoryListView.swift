@@ -41,9 +41,9 @@ final class ClipboardHistoryListView: HostView, NSOutlineViewDataSource, NSOutli
         table.style = .inset
         table.rowSizeStyle = .custom
         table.rowHeight = 24
-        table.intercellSpacing = NSSize(width: 17, height: 0)
+        table.intercellSpacing = NSSize(width: 17, height: 2)
         table.gridStyleMask = []
-        table.backgroundColor = .controlBackgroundColor
+        table.backgroundColor = .clear
         table.selectionHighlightStyle = .regular
         table.usesAlternatingRowBackgroundColors = false
         table.allowsMultipleSelection = true
@@ -67,7 +67,7 @@ final class ClipboardHistoryListView: HostView, NSOutlineViewDataSource, NSOutli
         scroll.automaticallyAdjustsContentInsets = true
         scroll.hasVerticalScroller = true
         scroll.autohidesScrollers = true
-        scroll.backgroundColor = .controlBackgroundColor
+        scroll.drawsBackground = false
         scroll.documentView = table
         scroll.contentView.postsBoundsChangedNotifications = true
         NotificationCenter.default.addObserver(self, selector: #selector(visibleRowsChanged),
@@ -161,11 +161,9 @@ final class ClipboardHistoryListView: HostView, NSOutlineViewDataSource, NSOutli
     private func updateDecorations(for view: NSTableRowView, at index: Int) {
         guard let rowView = view as? ClipboardHistoryListRowView else { return }
         let currentSelected = isSelected(at: index)
-        let nextSelected = isSelected(at: index + 1)
         (view.view(atColumn: 0) as? ClipboardHistoryCopyCellView)?.updateSelection(currentSelected)
-        rowView.showsSeparator = rows.indices.contains(index + 1) && !currentSelected && !nextSelected
         rowView.updateSelection(joinsPrevious: currentSelected && isSelected(at: index - 1),
-                                joinsNext: currentSelected && nextSelected)
+                                joinsNext: currentSelected && isSelected(at: index + 1))
     }
 
     private func isSelected(at row: Int) -> Bool {
@@ -257,18 +255,9 @@ final class ClipboardHistoryTable: NSOutlineView {
 }
 
 private final class ClipboardHistoryListRowView: NSTableRowView {
-    private let separator = ClipboardHistoryControls.divider()
-    var showsSeparator = false { didSet { separator.isHidden = !showsSeparator } }
     private var joinsTop = false
     private var joinsBottom = false
 
-    override init(frame frameRect: NSRect) {
-        super.init(frame: frameRect)
-        separator.isHidden = true
-        addSubview(separator)
-    }
-
-    required init?(coder: NSCoder) { fatalError("Not supported") }
 
     func updateSelection(joinsPrevious: Bool, joinsNext: Bool) {
         guard joinsTop != joinsPrevious || joinsBottom != joinsNext else { return }
@@ -278,13 +267,11 @@ private final class ClipboardHistoryListRowView: NSTableRowView {
     }
 
     override func drawSelection(in dirtyRect: NSRect) {
-        guard joinsTop || joinsBottom, selectionHighlightStyle != .none else {
-            super.drawSelection(in: dirtyRect)
-            return
-        }
+        guard selectionHighlightStyle != .none else { return }
         // A run of adjacent selected rows shares one rounded highlight.
-        let radius: CGFloat = 8
-        var rect = bounds.insetBy(dx: 10, dy: 0)
+        let radius = HostStyle.Settings.Radius.lg
+        // The list runs 8 in from the window (Clipboard-History board).
+        var rect = bounds.insetBy(dx: HostStyle.panelSurfaceInset, dy: 0)
         let extendsAtMinY = isFlipped ? joinsTop : joinsBottom
         let extendsAtMaxY = isFlipped ? joinsBottom : joinsTop
         if extendsAtMinY { rect.origin.y -= radius; rect.size.height += radius }
@@ -292,16 +279,12 @@ private final class ClipboardHistoryListRowView: NSTableRowView {
 
         NSGraphicsContext.saveGraphicsState()
         NSBezierPath(rect: bounds).addClip()
-        let color: NSColor = isEmphasized ? .selectedContentBackgroundColor : .unemphasizedSelectedContentBackgroundColor
+        let color = HostStyle.faded(HostStyle.accent, 0.15)
         color.setFill()
         NSBezierPath(roundedRect: rect, xRadius: radius, yRadius: radius).fill()
         NSGraphicsContext.restoreGraphicsState()
     }
 
-    override func layout() {
-        super.layout()
-        separator.frame = NSRect(x: 16, y: isFlipped ? bounds.height - 1 : 0, width: max(0, bounds.width - 32), height: 1)
-    }
 }
 
 private final class ClipboardHistoryPagingCell: NSTableCellView {

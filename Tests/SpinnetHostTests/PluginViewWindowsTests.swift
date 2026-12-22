@@ -311,6 +311,46 @@ final class PluginViewWindowsTests: XCTestCase {
         XCTAssertEqual(harness.windows.model(for: harness.pluginID)?.toast, "Ready")
         XCTAssertEqual(harness.feedback, [])
     }
+
+    /// The user's path: the view stays open while another App's window
+    /// covers it, and the Plugin answers with a toast. Shown at the view's
+    /// foot it would sit under that window; it shows as the Host's own
+    /// toast at the bottom centre of the screen instead.
+    func testAToastForACoveredViewShowsAsTheHostsOwnToast() throws {
+        try harness.present(PluginViewHarness.form(title: "First"))
+        let window = try XCTUnwrap(harness.window())
+        window.isFrontmost = false
+        try harness.present(PluginViewHarness.form(title: "First"), toast: "Moved")
+        XCTAssertNil(harness.windows.model(for: harness.pluginID)?.toast, "Not at the covered view's foot")
+        XCTAssertEqual(harness.hostToasts, ["Moved"])
+
+        window.isFrontmost = true
+        try harness.present(PluginViewHarness.form(title: "First"), toast: "Ready")
+        XCTAssertEqual(harness.windows.model(for: harness.pluginID)?.toast, "Ready")
+        XCTAssertEqual(harness.hostToasts, ["Moved"])
+    }
+
+    /// Only an App window above the view, at the normal or floating level,
+    /// that overlaps it covers it.
+    func testAViewIsCoveredOnlyByAnAppWindowOverIt() {
+        let view = CGRect(x: 800, y: 400, width: 440, height: 200)
+        func window(layer: Int, _ rect: CGRect, alpha: Double = 1) -> [String: Any] {
+            [kCGWindowLayer as String: layer, kCGWindowAlpha as String: alpha,
+             kCGWindowBounds as String: rect.dictionaryRepresentation as NSDictionary]
+        }
+        let over = CGRect(x: 234, y: 30, width: 1840, height: 1082)
+        XCTAssertTrue(PluginViewPanelWindow.isUncovered(view, byWindowsAbove: []))
+        XCTAssertFalse(PluginViewPanelWindow.isUncovered(view, byWindowsAbove: [window(layer: 0, over)]),
+                       "Another App's ordinary window")
+        XCTAssertFalse(PluginViewPanelWindow.isUncovered(view, byWindowsAbove: [window(layer: 3, over)]),
+                       "A floating window")
+        XCTAssertTrue(PluginViewPanelWindow.isUncovered(view, byWindowsAbove: [window(layer: 0, CGRect(x: 0, y: 0, width: 300, height: 300))]),
+                      "A window beside it")
+        XCTAssertTrue(PluginViewPanelWindow.isUncovered(view, byWindowsAbove: [window(layer: 0, over, alpha: 0)]),
+                      "An invisible window")
+        XCTAssertTrue(PluginViewPanelWindow.isUncovered(view, byWindowsAbove: [window(layer: 24, over), window(layer: 25, over)]),
+                      "The menu bar and the Host's own toast")
+    }
 }
 
 /// View Sessions whose renderer is the Host's, with stand-in windows, a
@@ -325,6 +365,7 @@ final class PluginViewHarness {
     var frontmost: PluginViewOrigin? = PluginViewOrigin(processIdentifier: 42, name: "TextEdit")
     private(set) var windowsByPlugin: [PluginID: FakePluginViewWindow] = [:]
     private(set) var reports: [String] = []
+    private(set) var hostToasts: [String] = []
     private(set) var feedback: [String] = []
     private(set) var events: [HeldEvent] = []
     var stored: [String: JSONValue] = [:]
@@ -345,11 +386,12 @@ final class PluginViewHarness {
 
     /// `insertionTargets`, when given, is the App the Host shows as where
     /// text goes. `declaresHostOperations` enables current interface members
-    /// for the fixture's View Sessions.
+    /// for the fixture's View Sessions. `fixture` is the Plugin package whose
+    /// manifest the views belong to, the View Gallery by default.
     init(insertionTargets: InsertionTargetTracker? = nil, declaresHostOperations: Bool = false,
-         pins: PluginViewPins = PluginViewPins(defaults: nil)) throws {
+         pins: PluginViewPins = PluginViewPins(defaults: nil), fixture: URL = PluginViewHarness.fixture) throws {
         self.pins = pins
-        package = try PluginManifestLoader.load(packageAt: Self.fixture)
+        package = try PluginManifestLoader.load(packageAt: fixture)
         let manifest = package.manifest
         let hostActions = PluginViewHostActions(
             authorize: { [unowned self] service, action in
@@ -378,6 +420,7 @@ final class PluginViewHarness {
             copy: { [unowned self] in copied.append($0) },
             schedule: { [unowned self] delay, operation in scheduled.append((delay, operation)) },
             report: { [unowned self] in reports.append($0) },
+            hostToast: { [unowned self] in hostToasts.append($0) },
             insertionTargets: insertionTargets
         )
         windows = PluginViewWindows(
@@ -484,6 +527,7 @@ final class FakePluginViewWindow: PluginViewWindow {
     private(set) var restored: [PluginPanelGeometry?] = []
     var title = ""
     var floats = false
+    var isFrontmost = true
     var resizing: PluginPageResizing?
     var geometry = PluginPanelGeometry(frame: NSRect(x: 0, y: 0, width: 440, height: 160), isUserSized: false)
 

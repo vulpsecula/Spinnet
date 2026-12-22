@@ -35,7 +35,20 @@ final class ActivationSectionBehaviorTests: XCTestCase {
         let activate = try XCTUnwrap(card.aboutDescendants(of: PanelPillButton.self).first { $0.title == "Activate" })
         let buy = try XCTUnwrap(card.aboutDescendants(of: PanelPillButton.self).first { $0.title == "Buy Spinnet…" })
         let editor = try XCTUnwrap(card.aboutDescendants(of: NSTextView.self).first)
-        let status = try XCTUnwrap(card.aboutDescendants(of: HostLabel.self).first { $0.accessibilityValue() as? String == model.statusText })
+        let status = try XCTUnwrap(card.aboutDescendants(of: HostLabel.self).first { $0.accessibilityHelp() == model.statusText })
+        XCTAssertEqual(status.text, "Trial")
+        // The About board: Buy and Activate alone; Activate brings the field.
+        let field = try XCTUnwrap(editor.enclosingScrollView?.superview)
+        XCTAssertTrue(field.isHidden)
+        XCTAssertTrue(activate.isEnabled)
+        XCTAssertEqual(activate.keyEquivalent, "")
+        XCTAssertEqual(activate.frame.maxX, card.convert(card.bounds, to: activate.superview).maxX - HostStyle.Settings.Space.s4,
+                       accuracy: 1)
+        activate.performClick(nil)
+        card.layoutSubtreeIfNeeded()
+        XCTAssertFalse(field.isHidden)
+        XCTAssertTrue(window.firstResponder === editor)
+        XCTAssertNil(fixture.store.savedCode)
         XCTAssertFalse(activate.isEnabled)
         model.codeDraft = " \t "
         card.layoutSubtreeIfNeeded()

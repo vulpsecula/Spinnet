@@ -8,9 +8,6 @@ import XCTest
 final class PluginLibraryTwinTests: XCTestCase {
     func testTabsAndSearch() throws {
         for tab: PluginLibraryPresentation.Tab in [.library, .marketplace] {
-            try checkAppearance("library-tabs/\(tab)", width: 420) {
-                PluginLibraryTabsView(tab: tab, select: { _ in })
-            }
             for query in ["", "Clipboard"] {
                 // SwiftUI's borderless options Menu drops its label and help
                 // from the dump; the port exposes them, checked below.
@@ -51,38 +48,45 @@ final class PluginLibraryTwinTests: XCTestCase {
         }
     }
 
-    func testFilterSetsAndListTabs() throws {
-        let filters: [LibraryFilter] = [.all, .tag(.text), .tag(.apps), .tag(.files)]
-        for tab: PluginLibraryPresentation.Tab in [.library, .marketplace] {
-            let library = tab == .library
-            let cases = library ? filters.map { ($0.title, PluginLibraryPresentation.icon(for: $0)) }
-                : PluginLibraryPresentation.MarketplaceFilter.allCases.map { ($0.title, $0.icon) }
-            let label = library ? localized("Filter Library by Plugin Tag") : localized("Filter Marketplace")
-            try checkAppearance("filter-set/\(tab)", width: 420) {
-                PluginLibraryFiltersView(label: label, chips: cases.enumerated().map { index, item in
-                    PluginLibraryFilterChipView(title: item.0, icon: item.1, isSelected: index == 0, action: {})
-                })
+    func testFilterSetsAndDiscoverLink() throws {
+        for scale: CGFloat in [1, 1.5] {
+            try checkAppearance("library-filters/scale=\(scale)", width: 392, scale: scale) {
+                SettingsColumnPopUpButton(label: "Filter Library by Plugin Tag", width: 112, value: "All Plugins")
             }
-        }
-        for selected: PluginLibraryPresentation.LibraryList in [.installed, .updates] {
-            for count in [0, 1] {
-                try checkAppearance("library-list-tabs/\(selected)/\(count)", width: 420) {
-                    PluginLibraryListTabsView(installed: 9, updates: count, selected: selected, select: { _ in })
-                }
+            try checkAppearance("library-discover/scale=\(scale)", scale: scale) {
+                SettingsTextLinkButton(title: "Discover More Plugins", action: {})
             }
         }
     }
 
-    func testFilterChipsAndDiscoverCard() throws {
+    func testCardSectionsAndStates() throws {
+        let installed = try updateManifest(version: "1.0.0")
+        let next = try updateManifest(version: "2.0.0")
+        let defaults = UserDefaults(suiteName: UUID().uuidString)!
+        let updates = PluginUpdatesModel(manifests: { [installed] }, defaults: defaults)
+        updates.runInBackground = { _, work in work() }
+        updates.deliver = { $0() }
+        updates.checkPluginUpdate = { id in
+            PluginUpdateCheck(pluginID: id, installedVersion: installed.version, update: self.makeOffer(next), refusals: [])
+        }
+        updates.checkForUpdate(installed.id)
+        XCTAssertEqual(updates.status(for: installed.id), .available)
+
+        let ready = MenuItemPreset(pluginID: PluginID("com.example.ready"), name: "Ready", commands: [],
+                                   declaration: .init(readiness: .readyToUse))
+        let update = MenuItemPreset(pluginID: installed.id, name: "Update Available", commands: [], declaration: .init())
+        let setup = MenuItemPreset(pluginID: PluginID("com.example.setup"), name: "Needs Setup", commands: [],
+                                   declaration: .init())
+        let unavailable = MenuItemPreset(pluginID: PluginID("com.example.unavailable"), name: "Unavailable", commands: [],
+                                         declaration: .init(), unavailableReason: .externalAppMissing("Fixture"))
         for scale: CGFloat in [1, 1.5] {
-            for selected in [false, true] {
-                let title = localized("Not Installed")
-                try checkAppearance("library-chip/\(selected)/scale=\(scale)", scale: scale) {
-                    PluginLibraryFilterChipView(title: title, icon: .downloadSimple, isSelected: selected, action: {})
+            try checkAppearance("library-card-grid/scale=\(scale)", width: 392, scale: scale) {
+                let row = [ready, update, setup, unavailable].enumerated().map { index, preset in
+                    PluginLibraryRowView(preset: preset, version: "1.0.0", place: index == 0 ? "Slots 2, 5" : "Not on the Menu",
+                                         slots: index == 0 ? [2, 5] : [], source: "Local file", updates: updates, help: "Help",
+                                         canFillSelectedSlot: preset.isAvailable, onFill: {}, onSettings: {}, onRemove: {})
                 }
-            }
-            try checkAppearance("library-discover/scale=\(scale)", width: 420, scale: scale) {
-                PluginLibraryDiscoverCardView(browse: {})
+                return PluginLibrarySectionView(title: "On the Menu", count: row.count, content: PluginLibraryCardGrid(row))
             }
         }
     }
@@ -92,7 +96,7 @@ final class PluginLibraryTwinTests: XCTestCase {
             let preset = MenuItemPreset(pluginID: PluginID("com.example.spotify"), name: "Spotify",
                                         commands: [], declaration: .init(), unavailableReason: reason)
             let help = localized("Add to selected empty Slot or drag it to a Slot")
-            try checkAppearance("library-row/\(preset.isAvailable)", width: 420) {
+            try checkAppearance("library-row/\(preset.isAvailable)", width: 192) {
                 PluginLibraryRowView(preset: preset, version: "1.3.0", place: "In Slot 1, 7", source: "Local file",
                                      updates: nil, help: help, canFillSelectedSlot: preset.isAvailable,
                                      onFill: {}, onSettings: {}, onRemove: {})
@@ -114,14 +118,28 @@ final class PluginLibraryTwinTests: XCTestCase {
         let plugin = PublishedPlugin(id: PluginID("com.spinnet.dictionary"), releaseTitle: "Dictionary", version: "0.4.1")
         for state: PluginRepositoryModel.InstallState in [.available, .installed, .awaitingReview, .failed("Could not connect.")] {
             try checkAppearance("marketplace-row/\(state)", width: 420) {
-                MarketplaceRowView(plugin: plugin, state: state, isBusy: false, install: {})
+                MarketplaceCardView(plugin: plugin, state: state, isBusy: false, install: {})
             }
         }
-        let spinner = NSRect(x: 394, y: 20, width: 16, height: 16)
-        let glass = HostStyle.Chrome.glass(1)
-        try checkAppearance("marketplace-row/downloading", width: 420) {
-            PluginLibrarySpinnerMask(MarketplaceRowView(plugin: plugin, state: .downloading, isBusy: true, install: {}),
-                                     frame: spinner, tint: glass)
+    }
+
+    func testMarketplaceDetails() throws {
+        let plugin = PublishedPlugin(id: PluginID("com.example.dictionary"), releaseTitle: "Dictionary", version: "1.0.0",
+                                     publishedAt: Date(timeIntervalSince1970: 1_800_000_000),
+                                     releaseNotes: "Look up the selected word in Dictionary.",
+                                     releaseURL: URL(string: "https://github.com/example/plugins/releases/tag/com.example.dictionary/v1.0.0"))
+        for state: PluginRepositoryModel.InstallState in [.available, .installed, .failed("Could not connect.")] {
+            try checkAppearance("marketplace-details/\(state)", width: 392) {
+                let details = MarketplaceDetailsView(plugin: plugin, repository: PluginRepositoryModel.official,
+                                                     state: state, isBusy: false, icon: nil, install: {})
+                details.heightAnchor.constraint(equalToConstant: 420).isActive = true
+                return details
+            }
+        }
+        try checkAppearance("marketplace-navigation") {
+            let navigation = MarketplaceNavigationView(back: {}, forward: {})
+            navigation.update(showingDetails: true, canGoForward: false)
+            return navigation
         }
     }
 
@@ -131,7 +149,7 @@ final class PluginLibraryTwinTests: XCTestCase {
         for filter in PluginLibraryPresentation.MarketplaceFilter.allCases {
             for sort: PluginLibraryPresentation.MarketplaceSort in [.newest, .name] {
                 try checkAppearance("marketplace/\(filter)/\(sort)", width: 420) {
-                    let view = MarketplaceListView(repositories: repositories, search: "", filter: filter, sort: sort, onSort: { _ in })
+                    let view = MarketplaceListView(repositories: repositories, search: "", filter: filter, sort: sort, openDetails: { _ in })
                     view.heightAnchor.constraint(equalToConstant: 360).isActive = true
                     return view
                 }
@@ -148,7 +166,6 @@ final class PluginLibraryTwinTests: XCTestCase {
         let checkDate = Date().addingTimeInterval(-2 * 24 * 60 * 60)
         updates.now = { checkDate }
         let offer = makeOffer(next)
-        let preset = MenuItemPreset(pluginID: installed.id, name: installed.name, commands: [], declaration: .init())
         for status: PluginUpdatesModel.Status in [.notChecked, .upToDate, .refused, .failed, .available, .checking] {
             if status != .notChecked {
                 updates.checkPluginUpdate = { id in
@@ -184,9 +201,10 @@ final class PluginLibraryTwinTests: XCTestCase {
                     PluginUpdateControlsView(updates: updates, pluginID: installed.id, pluginName: installed.name)
                 }
             }
-            let presets = status == .available ? [preset] : []
-            try checkAppearance("plugin-updates-list/\(status)", width: 420) {
-                PluginUpdatesListView(updates: updates, presets: presets) { HostLabel.library($0.name) }
+            if status == .available {
+                try checkAppearance("plugin-updates-block", width: 392) {
+                    PluginUpdatesBlockView(updates: updates, available: updates.availableUpdates)
+                }
             }
             if status == .checking {
                 let spinner = NSRect(x: 27, y: 12, width: 16, height: 16)
@@ -246,7 +264,7 @@ final class PluginLibraryTwinTests: XCTestCase {
             for scale: CGFloat in [1, 1.5] {
                 // SwiftUI's borderless options Menu drops its label and help
                 // from the dump; the port exposes them, checked below.
-                try checkAppearance("plugin-library/\(tab)/scale=\(scale)", width: 452, scale: scale, compareAccessibility: false) {
+                try checkAppearance("plugin-library/\(tab)/scale=\(scale)", width: 392, scale: scale, compareAccessibility: false) {
                     let panel = PluginLibraryPanelView(inputs: fixturePanelInputs(editor: editor, tab: tab, repositories: repositories,
                                                                                 updates: model.pluginUpdates, presets: { _, _ in presets }))
                     panel.heightAnchor.constraint(equalToConstant: 712).isActive = true
@@ -257,7 +275,7 @@ final class PluginLibraryTwinTests: XCTestCase {
             try assertAccessibility(
                 of: PluginLibraryPanelView(inputs: fixturePanelInputs(editor: editor, tab: tab, repositories: repositories,
                                                                     updates: model.pluginUpdates, presets: { _, _ in presets })),
-                size: NSSize(width: 452, height: 712),
+                size: NSSize(width: 392, height: 712),
                 expected: ["AXMenuButton title=\"\(options)\" help=\"\(options)\""]
             )
         }
@@ -334,10 +352,11 @@ final class PluginLibraryTwinTests: XCTestCase {
 
 @MainActor
 func fixturePanelInputs(editor: HostConfigurationEditor, tab: PluginLibraryPresentation.Tab, repositories: PluginRepositoryModel? = nil,
-                        updates: PluginUpdatesModel? = nil, presets: @escaping (String, LibraryFilter) -> [MenuItemPreset] = { _, _ in [] },
+                        updates: PluginUpdatesModel? = nil, filters: [LibraryFilter] = [.all],
+                        presets: @escaping (String, LibraryFilter) -> [MenuItemPreset] = { _, _ in [] },
                         install: @escaping () -> Void = {}, selectTab: @escaping (PluginLibraryPresentation.Tab) -> Void = { _ in }) -> PluginLibraryPanelView.Inputs {
     PluginLibraryPanelView.Inputs(editor: editor, app: nil, selectedMenuIndex: 0, placementMessage: nil, libraryPresetsForQuery: presets,
-                                  libraryFilters: [.all], onPresetPlacement: { _, _ in true }, onInstallPlugin: install,
+                                  libraryFilters: filters, onPresetPlacement: { _, _ in true }, onInstallPlugin: install,
                                   pluginSource: { _ in .unknown }, onPluginSettings: { _ in }, onRemovePlugin: { _ in },
                                   refusedPluginsForQuery: { _ in [] }, onRemoveRefusedPlugin: { _ in }, pluginUpdates: updates,
                                   repositories: repositories, tab: tab, selectTab: selectTab)

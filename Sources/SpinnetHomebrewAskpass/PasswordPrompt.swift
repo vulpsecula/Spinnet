@@ -1,4 +1,5 @@
 import AppKit
+import SpinnetWindowing
 
 /// The password window, drawn after the system's own authorization prompt: a
 /// lock with Spinnet's icon, the request, the account, the password, and full
@@ -28,7 +29,8 @@ final class PasswordPrompt: NSObject, NSWindowDelegate {
         panel.becomesKeyOnlyIfNeeded = false
         panel.hidesOnDeactivate = false
         panel.level = .modalPanel
-        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+        // HostPanel keeps it on the Desktop the user is on, over full-screen Apps.
+        panel.collectionBehavior = [.fullScreenAuxiliary]
         for button in [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton] {
             panel.standardWindowButton(button)?.isHidden = true
         }
@@ -148,7 +150,7 @@ final class PasswordPrompt: NSObject, NSWindowDelegate {
 }
 
 /// A panel that takes key status while its process stays inactive.
-private final class PasswordPanel: NSPanel {
+private final class PasswordPanel: HostPanel {
     override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { true }
 }

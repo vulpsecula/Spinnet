@@ -3,6 +3,7 @@ import SpinnetCore
 
 final class ClipboardHistoryCopyCellView: NSTableCellView, NSViewToolTipOwner {
     private typealias Controls = ClipboardHistoryControls
+    private let kindIcon = HostIconView(.textAa, size: 20, color: .secondaryLabelColor)
     private let tile = ClipboardHistoryRowIconView()
     private let title = ClipboardHistoryControls.label(color: .labelColor, lines: 5)
     private let overview = ClipboardHistoryControls.label(style: ClipboardHistoryControls.callout, lines: 4)
@@ -28,7 +29,7 @@ final class ClipboardHistoryCopyCellView: NSTableCellView, NSViewToolTipOwner {
 
     init() {
         super.init(frame: .zero)
-        for view in [tile, title, overview, openButton] { addSubview(view) }
+        for view in [kindIcon, tile, title, overview, openButton] { addSubview(view) }
     }
 
     required init?(coder: NSCoder) { fatalError("Not supported") }
@@ -56,6 +57,8 @@ final class ClipboardHistoryCopyCellView: NSTableCellView, NSViewToolTipOwner {
         toolTip = date
         tile.setAccessibilityHelp(date)
         tile.show(entry, multipleFiles: presentation.fileCount > 1)
+        kindIcon.icon = tile.kindIcon
+        tile.isHidden = !image
         let text = Self.rowText(presentation, entry: entry)
         title.text = text.title
         title.style = text.style
@@ -75,7 +78,7 @@ final class ClipboardHistoryCopyCellView: NSTableCellView, NSViewToolTipOwner {
         if let preview = entry.imagePreview {
             let number = IntegerFormatStyle<Int>.number.locale(HostLocalization.locale)
             captions += [caption("·"), Controls.label("\(preview.pixelWidth.formatted(number)) × \(preview.pixelHeight.formatted(number))",
-                                                     style: HostTextStyle(size: 10, monospacedDigit: true))]
+                                                     style: HostTextStyle(size: 12, monospacedDigit: true))]
         }
         let app = caption(entry.sourceApplicationName)
         application = app
@@ -156,14 +159,19 @@ final class ClipboardHistoryCopyCellView: NSTableCellView, NSViewToolTipOwner {
         guard let copy, let entry = ClipboardHistoryCopyPresentation(copy: copy).primary else { return }
         let tileSize = tile.intrinsicContentSize
         let y: CGFloat = 10
-        tile.frame = NSRect(x: 0, y: y, width: tileSize.width, height: tileSize.height)
+        let leading = Self.glyphLeading
+        let showsPreview = !tile.isHidden && tileSize == ClipboardHistoryRowIconView.imageSize
+        kindIcon.frame = NSRect(x: leading, y: (bounds.height - 20) / 2, width: 20, height: 20)
+        tile.frame = NSRect(x: leading + 36, y: (bounds.height - tileSize.height) / 2, width: tileSize.width, height: tileSize.height)
+        tile.alphaValue = showsPreview ? 1 : 0
         let buttonSize = openButton.intrinsicContentSize
-        let textX = tileSize.width + 10
-        let textWidth = max(0, bounds.width - textX - (ClipboardHistoryDetail.opens(copy) ? buttonSize.width + 10 : 0))
+        let textX = leading + 36 + (showsPreview ? tileSize.width + 12 : 0)
+        let textWidth = max(0, bounds.width - textX - (ClipboardHistoryDetail.opens(copy) ? buttonSize.width + Self.buttonGap : 0))
         let text = Self.rowText(ClipboardHistoryCopyPresentation(copy: copy), entry: entry)
         let titleHeight = Self.height(text.title, style: text.style, width: textWidth, limit: text.lines)
-        title.frame = NSRect(x: textX, y: y, width: textWidth, height: titleHeight)
-        var captionY = y + titleHeight + 4
+        let top = max(y, (bounds.height - titleHeight - 4 - Self.captionHeight) / 2)
+        title.frame = NSRect(x: textX, y: text.overview == nil ? top : y, width: textWidth, height: titleHeight)
+        var captionY = title.frame.maxY + 4
         if let files = text.overview {
             let height = Self.height(files, style: Controls.callout, width: textWidth, limit: 4)
             overview.frame = NSRect(x: textX, y: captionY, width: textWidth, height: height)
@@ -179,7 +187,7 @@ final class ClipboardHistoryCopyCellView: NSTableCellView, NSViewToolTipOwner {
             if let applicationTooltipTag { application.removeToolTip(applicationTooltipTag) }
             applicationTooltipTag = application.addToolTip(application.bounds, owner: self, userData: nil)
         }
-        openButton.frame = NSRect(x: bounds.width - buttonSize.width, y: y, width: buttonSize.width, height: buttonSize.height)
+        openButton.frame = NSRect(x: bounds.width - buttonSize.width, y: (bounds.height - buttonSize.height) / 2, width: buttonSize.width, height: buttonSize.height)
     }
 
     func view(_ view: NSView, stringForToolTip tag: NSView.ToolTipTag, point: NSPoint, userData data: UnsafeMutableRawPointer?) -> String {
@@ -195,28 +203,38 @@ final class ClipboardHistoryCopyCellView: NSTableCellView, NSViewToolTipOwner {
     private static func rowText(_ presentation: ClipboardHistoryCopyPresentation, entry: ClipboardHistoryEntry)
         -> (title: String, style: HostTextStyle, lines: Int, overview: String?) {
         if presentation.fileCount > 1 {
-            return (presentation.fileTitle, HostTextStyle(size: 13, weight: .medium), .max, presentation.fileOverview)
+            return (presentation.fileTitle, HostStyle.Settings.Font.cta, .max, presentation.fileOverview)
         }
         if entry.contentType == .image {
-            return (presentation.title(for: entry), HostTextStyle(size: 13, weight: .medium), 2, nil)
+            return (presentation.title(for: entry), HostStyle.Settings.Font.cta, 2, nil)
         }
-        return (presentation.title(for: entry), Controls.body, 5, nil)
+        return (presentation.title(for: entry), HostTextStyle(size: 14, weight: .medium), 2, nil)
     }
 
     static func height(for copy: ClipboardHistoryCopy, width: CGFloat, hasPreview: Bool) -> CGFloat {
         let presentation = ClipboardHistoryCopyPresentation(copy: copy)
         guard let entry = presentation.primary else { return 20 }
-        let tileWidth: CGFloat = hasPreview ? ClipboardHistoryRowIconView.imageSize.width : 26
-        let tileHeight: CGFloat = hasPreview ? ClipboardHistoryRowIconView.imageSize.height : 26
+        let previewWidth = hasPreview ? ClipboardHistoryRowIconView.imageSize.width + 12 : 0
+        let tileHeight: CGFloat = hasPreview ? ClipboardHistoryRowIconView.imageSize.height : 20
         let buttonWidth: CGFloat = ClipboardHistoryDetail.opens(copy)
-            ? openButtonWidth(entry.contentType == .image ? localized("View") : localized("Edit")) + 10
+            ? openButtonWidth(entry.contentType == .image ? localized("View") : localized("Edit")) + buttonGap
             : 0
-        let textWidth = max(1, width - tileWidth - 10 - buttonWidth)
+        let textWidth = max(1, width - glyphLeading - 36 - previewWidth - buttonWidth)
         let text = rowText(presentation, entry: entry)
         let title = height(text.title, style: text.style, width: textWidth, limit: text.lines)
         let overview = text.overview.map { 4 + height($0, style: Controls.callout, width: textWidth, limit: 4) } ?? 0
-        return 20 + max(tileHeight, title + overview + 4 + captionHeight)
+        // An image row is 160 high around its 144 high picture.
+        if hasPreview { return max(Self.imageRowHeight, 20 + title + overview + 4 + captionHeight) }
+        return max(58, 20 + max(tileHeight, title + overview + 4 + captionHeight))
     }
+
+    static let imageRowHeight: CGFloat = 160
+    /// The cell starts at the row's 8 padding inside its highlight. The kind
+    /// glyph (20) is centred in a 28 well, so it sits 4 in; the text starts
+    /// 12 after the well, and Edit or View ends at the cell's edge, 12 after
+    /// the text (Clipboard-History board).
+    static let glyphLeading: CGFloat = (28 - 20) / 2
+    static let buttonGap = HostStyle.Settings.Space.s3
 
     /// The table asks every row's height on each reload and resize: measure
     /// View and Edit once rather than building a button per row.

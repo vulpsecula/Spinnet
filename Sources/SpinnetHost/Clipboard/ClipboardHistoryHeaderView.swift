@@ -3,22 +3,20 @@ import SpinnetCore
 
 final class ClipboardHistoryHeaderView: HostView, NSTextFieldDelegate {
     private typealias Controls = ClipboardHistoryControls
-    private let box = PluginFieldBoxView()
+    private let box = HostView()
     private let magnifier = HostIconView(.magnifyingGlass, size: 14, color: .secondaryLabelColor)
     let search = ClipboardHistorySearchField(string: "")
     private let spinner = ClipboardHistoryControls.smallProgress()
     private let typeLabel = Controls.label(localized("Type"), color: .labelColor)
-    private let appLabel = Controls.label(localized("App"), color: .labelColor)
     private let sortLabel = Controls.label(localized("Sort"), color: .labelColor)
-    private let kinds = ClipboardHistoryPopup()
-    private let applications = ClipboardHistoryPopup()
-    private let sort = ClipboardHistoryPopup()
-    private var applicationNames: [String] = []
+    private let kinds = HostPopupButton(popupCell: ClipboardHistoryPopupCell(textCell: "", pullsDown: false))
+    /// The App filter, on view under the search.
+    let appChips = ClipboardHistoryAppChips()
+    private let sort = HostPopupButton(popupCell: ClipboardHistoryPopupCell(textCell: "", pullsDown: false))
     private var browsing = ClipboardHistoryBrowsing()
     var onBrowsingChange: (ClipboardHistoryBrowsing) -> Void = { _ in }
     var onSubmit: () -> Void = {}
     var onRefresh: () -> Void = {}
-    var onClearHistory: () -> Void = {}
     var onIgnoredApplications: () -> Void = {}
     var onPluginSettings: () -> Void = {}
     var onPrivacy: () -> Void = {}
@@ -27,19 +25,18 @@ final class ClipboardHistoryHeaderView: HostView, NSTextFieldDelegate {
                                                     help: localized("Clear Search")) { [weak self] in
         self?.changeBrowsing { $0.text = "" }
     }
-    private lazy var refresh = ClipboardHistoryButton(image: PhosphorIcon.arrowsClockwise.image(size: 15),
-                                                      help: localized("Refresh"), key: "r") { [weak self] in self?.onRefresh() }
     private lazy var reset = ClipboardHistoryButton(localized("Reset")) { [weak self] in self?.changeBrowsing { $0 = .init() } }
     private let more = ClipboardHistoryMoreMenu(frame: .zero, pullsDown: true)
-    private lazy var clearItem = menuItem(localized("Clear History…"), action: #selector(clearHistory))
 
     override init() {
         super.init()
         search.isBordered = false
         search.drawsBackground = false
         search.focusRingType = .none
-        search.placeholderString = localized("Search")
         search.font = .systemFont(ofSize: 13)
+        search.setAccessibilityLabel(localized("Search"))
+        box.layer?.cornerRadius = Self.searchHeight / 2
+        updateSearchPlaceholder()
         search.delegate = self
         search.target = self
         search.action = #selector(submit)
@@ -48,19 +45,13 @@ final class ClipboardHistoryHeaderView: HostView, NSTextFieldDelegate {
         clear.isBordered = false
         clear.contentTintColor = .secondaryLabelColor
         clear.preferredSize = NSSize(width: 15, height: 15)
-        refresh.preferredSize = NSSize(width: 39, height: 23)
-        refresh.clipsToBounds = true
-        reset.isBordered = false
-        let linkFont = NSFont.systemFont(ofSize: NSFont.systemFontSize(for: .small))
-        reset.font = linkFont
-        reset.contentTintColor = .linkColor
-        reset.accessibleRole = .link
-        let linkWidth = ceil((reset.title as NSString).size(withAttributes: [.font: linkFont]).width)
-        reset.preferredSize = NSSize(width: linkWidth, height: 14)
 
         more.cell = ClipboardHistoryPopupCell(textCell: "", pullsDown: true)
         more.isBordered = false
+        more.focusRingType = .none
         more.bezelStyle = .rounded
+        (more.cell as? NSPopUpButtonCell)?.arrowPosition = .noArrow
+        more.setAccessibilityLabel(localized("More"))
         more.toolTip = localized("More")
         let menu = NSMenu()
         menu.autoenablesItems = false
@@ -68,13 +59,13 @@ final class ClipboardHistoryHeaderView: HostView, NSTextFieldDelegate {
         // SwiftUI draws the Menu's glyph as text in the opaque text colour,
         // rather than tinting a template image with the label colour.
         label.image = PhosphorIcon.dotsThreeCircle.image(size: 17, color: .textColor)
-        menu.items = [label, clearItem, menuItem(localized("Ignored Applications…"), action: #selector(ignoredApplications)),
+        menu.items = [label, menuItem(localized("Ignored Applications…"), action: #selector(ignoredApplications)),
                       .separator(), menuItem(localized("Plugin Settings…"), action: #selector(pluginSettings)),
-                      menuItem(localized("Privacy Settings…"), action: #selector(privacy))]
+                      menuItem(localized("Privacy Settings…"), action: #selector(privacy)),
+                      .separator(), menuItem(localized("Refresh"), action: #selector(refreshHistory))]
         more.menu = menu
         more.synchronizeTitleAndSelectedItem()
         for (popup, label, action) in [(kinds, typeLabel, #selector(changeKind)),
-                                       (applications, appLabel, #selector(changeApplication)),
                                        (sort, sortLabel, #selector(changeSort))] {
             popup.target = self
             popup.action = action
@@ -85,18 +76,26 @@ final class ClipboardHistoryHeaderView: HostView, NSTextFieldDelegate {
         }
         kinds.addItems(withTitles: ClipboardHistoryBrowsing.Kind.allCases.map(\.title))
         sort.addItems(withTitles: ClipboardHistoryBrowsing.Sort.allCases.map(\.title))
-        applications.addItem(withTitle: localized("All Applications"))
+        appChips.onChoose = { [weak self] name in self?.changeBrowsing { $0.application = name } }
 
-        for view in [box, magnifier, search, clear, spinner, refresh, more, typeLabel, kinds,
-                     appLabel, applications, sortLabel, sort, reset] { addSubview(view) }
+        for view in [box, magnifier, search, clear, spinner, more, typeLabel, kinds,
+                     sortLabel, sort, reset, appChips] { addSubview(view) }
         update(browsing: browsing, applications: [], busy: false)
     }
 
     required init?(coder: NSCoder) { fatalError("Not supported") }
 
-    override var intrinsicContentSize: NSSize { NSSize(width: NSView.noIntrinsicMetric, height: 70) }
+    /// The search field is 28 high, as the pop-ups beside it (Clipboard-History board).
+    private static let searchHeight: CGFloat = 28
+    /// The search row: 2 above the search, 12 under it.
+    private static let searchRowHeight: CGFloat = 2 + searchHeight + 12
+    /// The App chips row, 8 above the list.
+    static let height: CGFloat = searchRowHeight + ClipboardHistoryAppChips.height + 8
 
-    func update(browsing: ClipboardHistoryBrowsing, applications names: [String], busy: Bool) {
+    override var intrinsicContentSize: NSSize { NSSize(width: NSView.noIntrinsicMetric, height: Self.height) }
+
+    func update(browsing: ClipboardHistoryBrowsing, applications names: [String],
+                bundleIDs: [String: String] = [:], busy: Bool) {
         self.browsing = browsing
         if search.stringValue != browsing.text {
             search.stringValue = browsing.text
@@ -105,58 +104,61 @@ final class ClipboardHistoryHeaderView: HostView, NSTextFieldDelegate {
         clear.isHidden = browsing.text.isEmpty
         reset.isHidden = browsing == ClipboardHistoryBrowsing()
         spinner.isHidden = !busy
-        clearItem.isEnabled = !busy
-        if applicationNames != names {
-            applicationNames = names
-            applications.removeAllItems()
-            applications.addItem(withTitle: localized("All Applications"))
-            if !names.isEmpty {
-                applications.menu?.addItem(.separator())
-                for name in names {
-                    applications.menu?.addItem(NSMenuItem(title: name, action: nil, keyEquivalent: ""))
-                }
-            }
-        }
+        appChips.update(names: names, bundleIDs: bundleIDs, chosen: browsing.application)
         kinds.selectItem(at: ClipboardHistoryBrowsing.Kind.allCases.firstIndex(of: browsing.kind) ?? 0)
         sort.selectItem(at: ClipboardHistoryBrowsing.Sort.allCases.firstIndex(of: browsing.sort) ?? 0)
-        if let name = browsing.application, let index = names.firstIndex(of: name) {
-            applications.selectItem(at: index + 2)
-        } else {
-            applications.selectItem(at: 0)
-        }
         needsLayout = true
+    }
+
+    override func updateLayerColors() {
+        box.layer?.backgroundColor = HostStyle.Settings.fill.cgColor
+        updateSearchPlaceholder()
+    }
+
+    private func updateSearchPlaceholder() {
+        search.placeholderAttributedString = NSAttributedString(
+            string: localized("Search clipboard history"),
+            attributes: [.font: NSFont.systemFont(ofSize: 13), .foregroundColor: NSColor.secondaryLabelColor]
+        )
     }
 
     override func layout() {
         super.layout()
-        // The search row: the 30-point box under a 2-point inset.
-        let center: CGFloat = 17
-        let right = bounds.width - 16
-        Controls.place(more, x: right - 36, centerY: center, size: NSSize(width: 36, height: 17))
-        Controls.place(refresh, x: more.frame.minX - 47, centerY: center)
-        Controls.place(spinner, x: refresh.frame.minX - 24, centerY: center, size: NSSize(width: 16, height: 16))
-        let boxRight = (spinner.isHidden ? refresh.frame.minX : spinner.frame.minX) - 8
-        box.frame = NSRect(x: 16, y: 2, width: max(0, boxRight - 16), height: 30)
-        Controls.place(magnifier, x: 26, centerY: box.frame.midY)
-        Controls.place(clear, x: boxRight - 25, centerY: box.frame.midY)
-        let fieldRight = (clear.isHidden ? boxRight - 8 : clear.frame.minX - 2)
-        Controls.place(search, x: 42, centerY: box.frame.midY,
-                       size: NSSize(width: max(0, fieldRight - 42), height: 16))
+        let inset = HostStyle.panelContentInset
+        let center: CGFloat = 2 + Self.searchHeight / 2
+        let right = bounds.width - inset
+        Controls.place(more, x: right - 25, centerY: center, size: NSSize(width: 25, height: HostStyle.buttonHeight))
+        let popupEnd = Controls.placeTrailing([kinds, sort], edge: more.frame.minX - 4, centerY: center, spacing: 8)
+        let boxEnd = popupEnd - (reset.isHidden ? 0 : reset.intrinsicContentSize.width + 8)
+        box.frame = NSRect(x: inset, y: center - Self.searchHeight / 2, width: max(0, boxEnd - inset), height: Self.searchHeight)
+        Controls.place(reset, x: boxEnd + 8, centerY: center)
+        Controls.place(magnifier, x: inset + 12, centerY: center)
+        Controls.place(clear, x: boxEnd - 24, centerY: center)
+        Controls.place(spinner, x: boxEnd - (clear.isHidden ? 24 : 42), centerY: center, size: NSSize(width: 16, height: 16))
+        let controlsStart = !spinner.isHidden ? spinner.frame.minX : !clear.isHidden ? clear.frame.minX : boxEnd - 8
+        // The magnifier is 12 in; the text starts 4 after it (the field
+        // draws its text 2 in from its own edge).
+        let fieldX = inset + 12 + 14 + HostStyle.Settings.glyphGap - 2
+        Controls.place(search, x: fieldX, centerY: center,
+                       size: NSSize(width: max(0, controlsStart - fieldX - 2), height: 16))
 
-        var x: CGFloat = 16
-        for (label, popup) in [(typeLabel, kinds), (appLabel, applications), (sortLabel, sort)] {
-            Controls.place(label, x: x, centerY: 50)
-            let natural = popup.intrinsicContentSize
-            // Measured: SwiftUI's App picker is a point narrower than the pop-up
-            // at 1x, and as wide at 2x.
-            let appAdjustment: CGFloat = popup === applications && pixelScale == 1 ? 1 : 0
-            let size = NSSize(width: natural.width - appAdjustment, height: natural.height)
-            Controls.place(popup, x: label.frame.maxX + 8, centerY: 50, size: size)
-            x = popup.frame.maxX + 12
-        }
-        let resetX = min(x + 12, bounds.width - 16 - reset.intrinsicContentSize.width)
-        Controls.place(reset, x: resetX, centerY: 50)
+        typeLabel.frame = .zero
+        sortLabel.frame = .zero
+        // The strip runs to the window's edge, so chips scroll out under the fade.
+        appChips.frame = NSRect(x: inset, y: Self.searchRowHeight, width: max(0, bounds.width - inset),
+                                height: ClipboardHistoryAppChips.height)
     }
+
+    override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        let modifiers = event.modifierFlags.intersection([.command, .option, .control, .shift])
+        if modifiers == .command, event.charactersIgnoringModifiers?.lowercased() == "r" {
+            onRefresh()
+            return true
+        }
+        return super.performKeyEquivalent(with: event)
+    }
+
+    @objc private func refreshHistory() { onRefresh() }
 
     func controlTextDidChange(_ obj: Notification) { changeBrowsing { $0.text = search.stringValue } }
 
@@ -179,7 +181,6 @@ final class ClipboardHistoryHeaderView: HostView, NSTextFieldDelegate {
     }
 
     @objc private func submit() { onSubmit() }
-    @objc private func clearHistory() { if clearItem.isEnabled { onClearHistory() } }
     @objc private func ignoredApplications() { onIgnoredApplications() }
     @objc private func pluginSettings() { onPluginSettings() }
     @objc private func privacy() { onPrivacy() }
@@ -191,31 +192,17 @@ final class ClipboardHistoryHeaderView: HostView, NSTextFieldDelegate {
         guard ClipboardHistoryBrowsing.Sort.allCases.indices.contains(sort.indexOfSelectedItem) else { return }
         changeBrowsing { $0.sort = ClipboardHistoryBrowsing.Sort.allCases[sort.indexOfSelectedItem] }
     }
-    @objc private func changeApplication() {
-        let index = applications.indexOfSelectedItem - 2
-        changeBrowsing { $0.application = applicationNames.indices.contains(index) ? applicationNames[index] : nil }
-    }
 }
 
 final class ClipboardHistorySearchField: NSTextField {
     override func accessibilityFrame() -> NSRect { super.accessibilityFrame().insetBy(dx: 1, dy: 1) }
 }
 
-private final class ClipboardHistoryPopup: NSPopUpButton {
-    init() {
-        super.init(frame: .zero, pullsDown: false)
-        cell = ClipboardHistoryPopupCell(textCell: "", pullsDown: false)
-        controlSize = .small
-        font = .systemFont(ofSize: NSFont.systemFontSize(for: controlSize))
-        bezelStyle = .rounded
-    }
-
-    required init?(coder: NSCoder) { fatalError("Not supported") }
-
-    override func accessibilityFrame() -> NSRect { ClipboardHistoryControls.accessibilityFrame(of: self) }
-}
-
 private final class ClipboardHistoryMoreMenu: NSPopUpButton {
+    override func draw(_ dirtyRect: NSRect) {
+        let icon = PhosphorIcon.dotsThreeCircle.image(size: 17, color: .secondaryLabelColor)
+        icon.draw(in: NSRect(x: (bounds.width - 17) / 2, y: (bounds.height - 17) / 2, width: 17, height: 17))
+    }
     override func accessibilityFrame() -> NSRect { ClipboardHistoryControls.accessibilityFrame(of: self) }
 }
 

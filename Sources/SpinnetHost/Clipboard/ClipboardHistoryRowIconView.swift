@@ -2,12 +2,16 @@ import AppKit
 import SpinnetCore
 
 final class ClipboardHistoryRowIconView: HostView {
-    static let imageSize = NSSize(width: 200, height: 130)
+    /// An image row's picture box: the picture fits it whole, never cropped
+    /// (Clipboard-History board).
+    static let imageSize = NSSize(width: 216, height: 144)
+    static let imageRadius: CGFloat = 10
     private static let symbolSize = NSSize(width: 26, height: 26)
 
     private let previewFrame = HostView()
     private let thumbnail = ClipboardHistoryDecorativeImage()
     private let icon = ClipboardHistoryDecorativeImage()
+    private(set) var kindIcon = PhosphorIcon.textAa
     private var hasImage: Bool { thumbnail.image != nil }
     var open: (() -> Void)?
 
@@ -16,9 +20,9 @@ final class ClipboardHistoryRowIconView: HostView {
         layer?.cornerCurve = .continuous
         thumbnail.imageScaling = .scaleAxesIndependently
         previewFrame.layer?.masksToBounds = true
-        previewFrame.layer?.cornerRadius = 6
+        previewFrame.layer?.cornerRadius = Self.imageRadius
         previewFrame.layer?.cornerCurve = .continuous
-        previewFrame.layer?.borderWidth = 1
+        previewFrame.layer?.borderWidth = HostStyle.Settings.hairline
         previewFrame.addSubview(thumbnail)
         icon.contentTintColor = .secondaryLabelColor
         addSubview(previewFrame)
@@ -32,6 +36,14 @@ final class ClipboardHistoryRowIconView: HostView {
     override var intrinsicContentSize: NSSize { hasImage ? Self.imageSize : Self.symbolSize }
 
     func show(_ entry: ClipboardHistoryEntry, multipleFiles: Bool) {
+        kindIcon = switch entry.contentType {
+        case .text: .textAa
+        case .richText: PhosphorIcon(codepoint: 0xE0A8)
+        case .url: PhosphorIcon(codepoint: 0xE2E6)
+        case .image: PhosphorIcon(codepoint: 0xE2CA)
+        case .fileReference: PhosphorIcon(codepoint: 0xE710)
+        case .binary: .briefcase
+        }
         let symbol: String
         switch entry.contentType {
         case .text: symbol = "text.alignleft"
@@ -84,9 +96,9 @@ final class ClipboardHistoryRowIconView: HostView {
 
     override func updateLayerColors() {
         withoutLayerActions {
-            layer?.cornerRadius = hasImage ? 8 : 6
-            layer?.backgroundColor = HostStyle.faded(.quaternaryLabelColor, hasImage ? 0.35 : 0.5).cgColor
-            previewFrame.layer?.borderColor = NSColor.quaternaryLabelColor.cgColor
+            layer?.cornerRadius = hasImage ? Self.imageRadius : 6
+            layer?.backgroundColor = (hasImage ? HostStyle.Settings.cardFill : .clear).cgColor
+            previewFrame.layer?.borderColor = HostStyle.Settings.cardLine.cgColor
         }
     }
 

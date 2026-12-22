@@ -71,11 +71,59 @@ final class SettingsEditorModeBehaviorTests: XCTestCase {
         XCTAssertFalse(page.stage?.menuView === preview)
     }
 
+    /// Moving the selection over the Menu changes only each card's help and
+    /// Add: the Library keeps its cards rather than building them again.
+    func testSelectingAnotherSlotKeepsTheLibraryCardsAndUpdatesTheirHelp() throws {
+        let model = try makeEditorModeTestModel()
+        let (window, page) = mount(model)
+        defer { window.close() }
+        func cards() -> [PluginLibraryRowView] {
+            func all(_ view: NSView) -> [PluginLibraryRowView] {
+                ((view as? PluginLibraryRowView).map { [$0] } ?? []) + view.subviews.flatMap(all)
+            }
+            return all(page.column)
+        }
+        let editor = model.menuEditor
+        let empty = try XCTUnwrap(editor.menuSlots.firstIndex { $0.isEmpty })
+        editor.selectedMenuIndex = empty
+        RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+        page.column.layoutSubtreeIfNeeded()
+        let before = cards()
+        XCTAssertFalse(before.isEmpty)
+        XCTAssertEqual(before.first?.toolTip, "Add to selected empty Slot or drag it to a Slot")
+
+        XCTAssertTrue(menuPreset(in: editor, fill: empty))
+        let occupied = empty
+        editor.editingMenuIndex = nil
+        editor.selectedMenuIndex = occupied
+        RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+        page.column.layoutSubtreeIfNeeded()
+        // Filling a Slot changes where its Plugin sits, so that card is new.
+        let filled = cards()
+
+        let other = try XCTUnwrap(editor.menuSlots.firstIndex { $0.isEmpty })
+        editor.selectedMenuIndex = other
+        RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+        page.column.layoutSubtreeIfNeeded()
+        let after = cards()
+        XCTAssertEqual(after.map(ObjectIdentifier.init), filled.map(ObjectIdentifier.init))
+        editor.selectedMenuIndex = occupied
+        RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+        page.column.layoutSubtreeIfNeeded()
+        XCTAssertEqual(cards().map(ObjectIdentifier.init), filled.map(ObjectIdentifier.init))
+        XCTAssertEqual(cards().first { $0.preset.isAvailable && $0.preset.readiness == .readyToUse }?.toolTip,
+                       "Drag this Preset to an empty Slot to add it")
+    }
+
+    private func menuPreset(in editor: MenuEditorModel, fill index: Int) -> Bool {
+        editor.placePreset(pluginID: "com.spinnet.fixture", at: index)
+    }
+
     func testPresetDropFromTheMountedLibrary() throws {
         let model = try makeEditorModeTestModel()
         let (window, page) = mount(model)
         defer { window.close() }
-        let row = try XCTUnwrap(find(PluginLibraryRowView.self, in: page))
+        let row = try XCTUnwrap(find(PluginLibraryRowView.self, in: page.column))
         let menu = try XCTUnwrap(page.stage?.menuView)
         let board = NSPasteboard(name: .init(UUID().uuidString))
         defer { board.releaseGlobally() }
@@ -127,18 +175,18 @@ final class SettingsEditorModeBehaviorTests: XCTestCase {
         XCTAssertTrue(toast.isHidden)
     }
 
-    func testPaletteActionsAndShortcuts() throws {
+    func testStageActionsAndShortcuts() throws {
         let model = try makeEditorModeTestModel()
         let (window, page) = mount(model)
         defer { window.close() }
         let editor = model.menuEditor
-        let palette = try XCTUnwrap(find(MenuToolsPaletteView.self, in: page))
-        XCTAssertTrue(palette.add.isEnabled)
-        XCTAssertFalse(palette.undo.isEnabled)
-        XCTAssertFalse(palette.redo.isEnabled)
-        palette.add.performClick(nil)
+        let actions = try XCTUnwrap(find(SettingsStageActionsView.self, in: page))
+        XCTAssertTrue(actions.primary.isEnabled)
+        XCTAssertFalse(actions.undo.isEnabled)
+        XCTAssertFalse(actions.redo.isEnabled)
+        actions.primary.performClick(nil)
         page.layoutSubtreeIfNeeded()
-        XCTAssertTrue(palette.undo.isEnabled)
+        XCTAssertTrue(actions.undo.isEnabled)
         let count = editor.menuSlots.count
 
         let undo = try key(.command, in: window)
@@ -146,8 +194,8 @@ final class SettingsEditorModeBehaviorTests: XCTestCase {
         XCTAssertTrue(page.performKeyEquivalent(with: undo))
         page.layoutSubtreeIfNeeded()
         XCTAssertEqual(editor.menuSlots.count, count - 1)
-        XCTAssertFalse(palette.undo.isEnabled)
-        XCTAssertTrue(palette.redo.isEnabled)
+        XCTAssertFalse(actions.undo.isEnabled)
+        XCTAssertTrue(actions.redo.isEnabled)
         XCTAssertTrue(page.performKeyEquivalent(with: redo))
         XCTAssertEqual(editor.menuSlots.count, count)
 
@@ -161,7 +209,7 @@ final class SettingsEditorModeBehaviorTests: XCTestCase {
 
         for _ in editor.menuSlots.count..<12 { editor.addEmptySlot() }
         page.layoutSubtreeIfNeeded()
-        XCTAssertFalse(palette.add.isEnabled)
+        XCTAssertFalse(actions.primary.isEnabled)
     }
 
     func testAppSwitcherMenuAndEditingState() throws {
@@ -174,6 +222,7 @@ final class SettingsEditorModeBehaviorTests: XCTestCase {
         page.layoutSubtreeIfNeeded()
 
         let menu = switcher.makeMenu()
+        XCTAssertEqual(menu.items.first { $0.title == "Safari" }?.state, .on)
         XCTAssertEqual(menu.items.filter { !$0.isSeparatorItem }.map(\.title),
                        ["Default Menu", "Safari", "Add App", "Remove Safari…"])
         XCTAssertEqual(menu.items.first(where: { $0.title == "Add App" })?.submenu?.items.last?.title,
@@ -200,13 +249,15 @@ final class SettingsEditorModeBehaviorTests: XCTestCase {
     }
 
     private func mount(_ model: SettingsWindowModel) -> (NSWindow, SettingsEditorModeView) {
-        let frame = NSRect(x: 0, y: 0, width: 1036, height: 736)
+        let frame = NSRect(x: 0, y: 0, width: 1060, height: 800)
         let window = HostWindow(contentRect: frame, styleMask: [.borderless], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         let page = SettingsEditorModeView(model: model)
         window.contentView?.addSubview(page)
-        page.frame = frame
-        page.layoutSubtreeIfNeeded()
+        window.contentView?.addSubview(page.column)
+        page.column.frame = NSRect(x: 648, y: 10, width: 392, height: 778)
+        page.frame = NSRect(x: 10, y: 10, width: 622, height: 738)
+        window.contentView?.layoutSubtreeIfNeeded()
         return (window, page)
     }
 

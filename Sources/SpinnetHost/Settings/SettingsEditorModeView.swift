@@ -9,16 +9,13 @@ final class SettingsEditorModeView: HostView {
     private var page: SettingsPage?
     private var libraryRefreshToken: Int?
     private var panel: NSView?
-    private var tools: MenuToolsPaletteView?
+    private var tools: SettingsStageActionsView?
+    private var appSwitcher: MenuAppSwitcherButton?
     private var stageIsDirty = true
     private(set) var stage: MenuEditorStageView?
 
     private let stageGroup = PluginLibraryLayout()
-    private let panelGroup = PluginLibraryLayout()
-    private let panelSurface = HostView()
-    private let panelGlass = StageGlassView(cornerRadius: 20, veil: 0.72)
-    private let panelMask = CAShapeLayer()
-    private let panelBorder = CAShapeLayer()
+    let column = PluginLibraryLayout()
     private let hint = StageHintChipView()
     private let removeWell = SlotRemoveWellView()
     private let toast: SlotRemovalToastView
@@ -37,13 +34,7 @@ final class SettingsEditorModeView: HostView {
         super.init()
         setAccessibilityElement(false)
         stageGroup.group(localized("Editor Mode"))
-        for view in [stageGroup, hint, removeWell, toast, panelGroup] { addSubview(view) }
-        panelGroup.addSubview(panelSurface)
-        panelSurface.addSubview(panelGlass)
-        panelSurface.layer?.mask = panelMask
-        panelGroup.layer?.addSublayer(panelBorder)
-        panelBorder.fillColor = nil
-        panelBorder.lineWidth = 0.5
+        for view in [stageGroup, hint, removeWell, toast] { addSubview(view) }
         removeWell.isHidden = true
         toast.isHidden = true
 
@@ -53,7 +44,6 @@ final class SettingsEditorModeView: HostView {
         observe(model.privacy)
         observe(model.menuEditor)
         observe(model.pluginRepositories)
-        refreshLayerColors()
         applyModelState()
     }
 
@@ -68,35 +58,67 @@ final class SettingsEditorModeView: HostView {
             panel = nil
             tools?.removeFromSuperview()
             tools = nil
+            appSwitcher?.removeFromSuperview()
+            appSwitcher = nil
             libraryRefreshToken = nil
             page = model.page
-            panelGroup.group(localized("\(model.page.title) Page Content"))
+            column.group(localized("\(model.page.title) Page Content"))
         }
         let isMenuPage = page == .menu
         if isMenuPage {
-            if tools == nil {
-                let palette = MenuToolsPaletteView(editor: editor)
-                addSubview(palette, positioned: .below, relativeTo: panelGroup)
-                tools = palette
+            if appSwitcher == nil {
+                let switcher = MenuAppSwitcherButton(editor: editor)
+                addSubview(switcher)
+                appSwitcher = switcher
             }
-            tools?.update()
+            appSwitcher?.update()
+            if tools == nil {
+                let add = PluginLibraryGlyphView(.plus, size: 15, color: HostStyle.Chrome.label)
+                let actions = SettingsStageActionsView(label: localized("Menu tools"), title: localized("Add empty Slot"),
+                                                       content: add, iconOnly: true, action: editor.addEmptySlot,
+                                                       undoLabel: localized("Undo Slot edit"), redoLabel: localized("Redo Slot edit"),
+                                                       undo: editor.undoSlotEdit, redo: editor.redoSlotEdit)
+                addSubview(actions)
+                tools = actions
+            }
+            tools?.update(primaryEnabled: editor.menuSlots.count < 12 && editor.canArrangeSlots,
+                          canUndo: editor.canUndoSlotEdit, canRedo: editor.canRedoSlotEdit)
             let inputs = libraryInputs()
-            if libraryRefreshToken != editor.refreshToken {
-                panel?.removeFromSuperview()
+            if let library = panel as? PluginLibraryPanelView {
+                library.update(inputs)
+            } else {
                 let library = PluginLibraryPanelView(inputs: inputs)
-                panelSurface.addSubview(library)
+                column.addSubview(library)
+                library.autoresizingMask = [.width, .height]
+                library.frame = column.bounds
                 panel = library
+            }
+            if libraryRefreshToken != editor.refreshToken {
                 libraryRefreshToken = editor.refreshToken
                 if window != nil { refreshLibraryPermissions() }
-            } else {
-                (panel as? PluginLibraryPanelView)?.update(inputs)
             }
         } else if page == .appearance, panel == nil {
             let appearance = AppearanceSettingsPanelView(appearance: model.appearance, trigger: model.trigger)
-            panelSurface.addSubview(appearance)
+            column.addSubview(appearance)
+            appearance.autoresizingMask = [.width, .height]
+            appearance.frame = column.bounds
             panel = appearance
         }
+        if page == .appearance {
+            if tools == nil {
+                let reset = SettingsStageControlContent.label(localized("Reset…"), style: HostStyle.Settings.Font.bodyStrong)
+                let actions = SettingsStageActionsView(label: localized("Appearance tools"), title: localized("Reset Appearance"),
+                                                       content: reset, action: { [weak model] in model?.confirmsAppearanceReset = true },
+                                                       undoLabel: localized("Undo Appearance change"),
+                                                       redoLabel: localized("Redo Appearance change"),
+                                                       undo: model.appearance.undo, redo: model.appearance.redo)
+                addSubview(actions)
+                tools = actions
+            }
+            tools?.update(canUndo: model.appearance.canUndo, canRedo: model.appearance.canRedo)
+        }
 
+        hint.isAppearancePreview = page == .appearance
         hint.text = stageHint
         updateDragViews(animated: !changedPage)
         stageIsDirty = true
@@ -151,17 +173,13 @@ final class SettingsEditorModeView: HostView {
             updateHostEnvironment { $0.settingsStage = SettingsStageInfo(size: size, soft: false) }
         }
         let stageSpace = hostEnvironment.settingsStageSpace ?? self
-        panelGlass.setEditorStageSpace(stageSpace)
         hint.setStageSpace(stageSpace)
         removeWell.setStageSpace(stageSpace)
-        tools?.setStageSpace(stageSpace)
 
         let isMenuPage = page == .menu
-        let panelWidth = isMenuPage ? PluginLibraryPresentation.width : 340
-        let panelLeft = size.width - 12 - panelWidth
-        let centre = CGPoint(x: pixelRounded((56 + panelLeft) / 2),
+        let centre = CGPoint(x: pixelRounded(size.width / 2),
                              y: pixelRounded(size.height / 2 + (isMenuPage ? -12 : 18)))
-        let canvas = isMenuPage ? max(1, min(600, pixelRounded((panelLeft - centre.x) * 2 - 8))) : 760
+        let canvas = max(1, min(600, size.width - 128, size.height - 60))
         let backdrop = MenuEditorStageView.Backdrop(size: size,
             origin: CGPoint(x: canvas / 2 - centre.x, y: canvas / 2 - centre.y),
             dark: effectiveAppearance.isDark)
@@ -169,25 +187,18 @@ final class SettingsEditorModeView: HostView {
         stageGroup.frame = centred(NSSize(width: canvas, height: canvas), at: centre)
         stage?.frame = stageGroup.bounds
 
-        hint.frame = centred(hint.intrinsicContentSize, at: CGPoint(x: centre.x, y: size.height - 46 + 12.5))
+        hint.frame = centred(hint.intrinsicContentSize, at: CGPoint(x: centre.x, y: size.height - (isMenuPage ? 33.5 : 30)))
         removeWell.frame = centred(removeWell.intrinsicContentSize, at: CGPoint(x: centre.x, y: size.height - 14 - 22))
         toast.frame = centred(toast.intrinsicContentSize, at: CGPoint(x: centre.x, y: size.height - 22 - 18))
+        let inset = HostStyle.Settings.Space.s2
         if let tools {
-            tools.frame = centred(tools.intrinsicContentSize, at: CGPoint(x: 14 + 24, y: size.height / 2))
+            let fitting = tools.intrinsicContentSize
+            tools.frame = NSRect(x: size.width - inset - fitting.width, y: inset, width: fitting.width, height: fitting.height)
         }
-
-        panelGroup.frame = NSRect(x: pixelRounded(panelLeft), y: 12, width: panelWidth, height: max(size.height - 24, 0))
-        panelSurface.frame = panelGroup.bounds
-        panelGlass.frame = panelSurface.bounds
-        panel?.frame = panelSurface.bounds
-        withoutLayerActions {
-            let panelBounds = panelGroup.bounds
-            let outline = StageGlassView.outline(in: panelBounds, radius: 20)
-            panelMask.frame = panelBounds
-            panelMask.path = outline
-            panelGroup.layer?.shadowPath = outline
-            panelBorder.frame = panelBounds
-            panelBorder.path = StageGlassView.outline(in: panelBounds.insetBy(dx: 0.25, dy: 0.25), radius: 19.75)
+        if let appSwitcher {
+            let fitting = appSwitcher.intrinsicContentSize
+            let maximum = max(0, (tools?.frame.minX ?? size.width) - 2 * inset)
+            appSwitcher.frame = NSRect(x: inset, y: inset, width: min(maximum, fitting.width), height: fitting.height)
         }
     }
 
@@ -234,7 +245,7 @@ final class SettingsEditorModeView: HostView {
 
     private var stageHint: String {
         guard page == .menu else {
-            return localized("Preview in Editor Mode · Appearance changes show here at once · Nothing runs")
+            return localized("Preview in Editor Mode")
         }
         if let app = editor.editedApp {
             return localized("Editing \(app.name) · Default Slots follow the default Menu · Right-click a Slot to reset it")
@@ -312,17 +323,6 @@ final class SettingsEditorModeView: HostView {
         }
         layer.add(group, forKey: "visibility")
         CATransaction.commit()
-    }
-
-    override func updateLayerColors() {
-        withoutLayerActions {
-            panelBorder.strokeColor = HostStyle.Chrome.line(0.08).cgColor
-            panelGroup.layer?.shadowColor = HostStyle.Chrome.shadow.cgColor
-            panelGroup.layer?.shadowOpacity = 0.20
-            panelGroup.layer?.shadowRadius = 22
-            panelGroup.layer?.shadowOffset = NSSize(width: 0, height: -18)
-        }
-        needsLayout = true
     }
 
     override func performKeyEquivalent(with event: NSEvent) -> Bool {

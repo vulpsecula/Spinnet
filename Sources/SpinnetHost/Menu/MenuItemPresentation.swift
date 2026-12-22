@@ -128,7 +128,7 @@ struct MenuItemIcon: Equatable, Hashable {
         self.init(declaration: preset.icon, packageRoot: preset.packageRoot)
     }
 
-    private init(declaration: IconDeclaration?, packageRoot: URL?) {
+    init(declaration: IconDeclaration?, packageRoot: URL?) {
         switch declaration {
         case .symbol(let name)?:
             self.init(symbolName: name)
@@ -154,7 +154,7 @@ struct MenuItemIcon: Equatable, Hashable {
 
     /// This icon, or the neutral symbol when the running macOS lacks it.
     var drawable: MenuItemIcon {
-        NSImage(systemSymbolName: symbolName, accessibilityDescription: nil) == nil ? .neutral : self
+        PackagePictures.hasSymbol(symbolName) ? self : .neutral
     }
 
     /// The icon as an AppKit menu item shows it, `side` points square: a
@@ -163,7 +163,7 @@ struct MenuItemIcon: Equatable, Hashable {
     /// `appearance`. No accessibility description: VoiceOver reads the title.
     func menuImage(side: CGFloat, appearance: NSAppearance) -> NSImage? {
         let isDark = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
-        if let picture, let source = NSImage(contentsOf: (isDark ? picture.darkURL : nil) ?? picture.url),
+        if let picture, let source = PackagePictures.image(at: (isDark ? picture.darkURL : nil) ?? picture.url),
            source.size.width > 0, source.size.height > 0 {
             let image = RadialMenuView.pictureImage(source, side: side, tint: nil, opacity: 1)
             image.isTemplate = picture.isTemplate

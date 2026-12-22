@@ -122,6 +122,40 @@ final class HostViewTests: XCTestCase {
         XCTAssertEqual(Array(reader.scales.suffix(2)), [1.2, 1.2])
     }
 
+    /// A tree outside a window still hears a move that takes an override
+    /// away: skipping detached moves left it at the old scale.
+    @MainActor
+    func testLeavingAnOverrideOutsideAWindowRestoresTheDefault() {
+        let scaled = NSView()
+        scaled.updateHostEnvironment { $0.textScale = 1.5 }
+        let container = HostView()
+        let reader = EnvironmentReader()
+        container.addSubview(reader)
+        scaled.addSubview(container)
+        XCTAssertEqual(reader.scales.last, 1.5)
+
+        container.removeFromSuperview()
+        NSView().addSubview(container)
+
+        XCTAssertEqual(reader.scales.last, 1)
+    }
+
+    /// Entering a window, each view hears the window's environment once.
+    @MainActor
+    func testEnteringAWindowTellsEachReaderTheWindowsOverride() throws {
+        let window = makeWindow()
+        defer { window.close() }
+        let content = try XCTUnwrap(window.contentView)
+        content.updateHostEnvironment { $0.textScale = 1.25 }
+        let container = HostView()
+        let reader = EnvironmentReader()
+        container.addSubview(reader)
+
+        content.addSubview(container)
+
+        XCTAssertEqual(reader.scales.last, 1.25)
+    }
+
     @MainActor
     func testMovingAContainerTellsTheReadersInsideIt() {
         let container = HostView()

@@ -4,7 +4,7 @@ import QuartzCore
 /// The open card and the folded icon share a clip and keep their own layouts
 /// as the column changes width.
 final class OpenMenuColumnView: HostView {
-    static var innerWidth: CGFloat { OpenMenuPanel.openWidth - 24 }
+    static var innerWidth: CGFloat { OpenMenuPanel.openWidth - 2 * HostStyle.Settings.Space.s4 }
 
     let kind: OpenMenuPanel.Column
     let drawing: OpenMenuGestureDrawingView
@@ -34,15 +34,13 @@ final class OpenMenuColumnView: HostView {
     init(kind: OpenMenuPanel.Column, title: String, icon: PhosphorIcon?, gesture: OpenMenuGesture,
          rows: [OpenMenuRowContent], castsPanelShadows: Bool, onOpen: @escaping (OpenMenuPanel.Column) -> Void) {
         self.kind = kind
-        self.title = HostLabel(title, style: HostTextStyle(size: 14, weight: .bold), color: HostStyle.Chrome.label)
-        self.title.tracking = -0.14
+        self.title = HostLabel(title, style: HostStyle.Settings.Font.bodyStrong, color: HostStyle.Chrome.label)
         self.icon = icon.map { HostIconView($0, size: 22) } ?? TrackpadFingersGlyphView()
         self.onOpen = onOpen
         cardShadows = castsPanelShadows ? OpenMenuShapeShadows() : nil
         drawing = OpenMenuGestureDrawingView(kind: kind, gesture: gesture, isOpen: false)
-        self.rows = zip(rows, [CGFloat(40), 52, 68]).enumerated().map { index, pair in
-            OpenMenuRowView(pair.0, minimumHeight: pair.1, hasRule: index > 0)
-        }
+        let heights: [CGFloat] = kind == .keyboard ? [44, 44, 0] : [44, 44, 66]
+        self.rows = zip(rows, heights).map { OpenMenuRowView($0.0, minimumHeight: $0.1) }
         super.init()
         background.shadowRadius = 12
         background.shadowOffset = CGSize(width: 0, height: -8)
@@ -88,11 +86,17 @@ final class OpenMenuColumnView: HostView {
 
     required init?(coder: NSCoder) { fatalError("Not supported") }
 
+    private let rowTop: CGFloat = 142
+    /// The rows' and the heading's left edge in the card: the card's 6
+    /// padding and the rows' 10.
+    static let rowInset = HostStyle.Settings.Space.s4
+    static let headingGap: CGFloat = 2
+
     var contentHeight: CGFloat {
         let width = Self.innerWidth
         let rowHeight = rows.reduce(CGFloat.zero) { $0 + $1.height(at: width) }
         let warningHeight = warnings.reduce(CGFloat.zero) { $0 + $1.height(at: width) }
-        return 12 + 108 + 10 + 18 + 4 + rowHeight + warningHeight + 12
+        return rowTop + rowHeight + warningHeight + 6
     }
 
     func update(isOpen: Bool, isSet: Bool, value: String, gesture: OpenMenuGesture, warnings texts: [String]) {
@@ -108,7 +112,7 @@ final class OpenMenuColumnView: HostView {
             warnings.forEach { $0.removeFromSuperview() }
             warnings = texts.map {
                 OpenMenuMessageRowView($0, icon: .warning, size: 13, color: OpenMenuPanelView.orange,
-                                       spacing: 6, padding: 6, textColor: OpenMenuPanelView.orange)
+                                       spacing: HostStyle.Settings.Space.s2, padding: HostStyle.Settings.Space.s2, textColor: OpenMenuPanelView.orange)
             }
             warnings.forEach { content.addSubview($0) }
         }
@@ -136,20 +140,22 @@ final class OpenMenuColumnView: HostView {
         let width = Self.innerWidth
         well.frame = content.bounds
         wellNear.frame = well.bounds
-        drawing.frame = NSRect(x: 12, y: 12, width: width, height: 108)
+        drawing.frame = NSRect(x: 6, y: 6, width: OpenMenuPanel.openWidth - 12, height: 108)
+        // The heading shares the rows' inset and sits 2 above them (the
+        // Triggers board: padding 10 10 2 over rows padded 0 10).
         let size = title.size(forWidth: width)
-        let titleY = pixelRounded(130 + (18 - size.height) / 2)
-        title.frame = NSRect(x: 12, y: titleY, width: size.width, height: size.height)
-        var y: CGFloat = 152
+        title.frame = NSRect(x: Self.rowInset, y: pixelRounded(rowTop - Self.headingGap - size.height),
+                             width: size.width, height: size.height)
+        var y = rowTop
         for row in rows {
             let height = row.height(at: width)
-            row.frame = NSRect(x: 12, y: y, width: width, height: height)
+            row.frame = NSRect(x: Self.rowInset, y: y, width: width, height: height)
             row.needsLayout = true
             y += height
         }
         for warning in warnings {
             let height = warning.height(at: width)
-            warning.frame = NSRect(x: 12, y: y, width: width, height: height)
+            warning.frame = NSRect(x: Self.rowInset, y: y, width: width, height: height)
             warning.needsLayout = true
             y += height
         }
@@ -159,14 +165,14 @@ final class OpenMenuColumnView: HostView {
         icon.frame = NSRect(x: pixelRounded(left + 7), y: pixelRounded(top + 7), width: 22, height: 22)
         withoutLayerActions {
             background.frame = bounds
-            background.path = StageGlassView.outline(in: bounds, radius: 14)
+            background.path = StageGlassView.outline(in: bounds, radius: HostStyle.Settings.Radius.lg)
             background.shadowPath = background.path
-            cardShadows?.layout(in: bounds, shape: bounds, radius: 14)
-            wellShadows?.setPath(for: drawing.frame, radius: 12)
+            cardShadows?.layout(in: bounds, shape: bounds, radius: HostStyle.Settings.Radius.lg)
+            wellShadows?.setPath(for: drawing.frame, radius: HostStyle.Settings.Radius.xs)
             border.frame = bounds
-            border.path = StageGlassView.outline(in: bounds.insetBy(dx: 0.25, dy: 0.25), radius: 13.75)
+            border.path = StageGlassView.outline(in: bounds.insetBy(dx: 0.25, dy: 0.25), radius: HostStyle.Settings.Radius.lg - 0.25)
             badge.frame = bounds
-            badge.path = StageGlassView.outline(in: NSRect(x: left, y: top, width: 36, height: 36), radius: 10)
+            badge.path = StageGlassView.outline(in: NSRect(x: left, y: top, width: 36, height: 36), radius: HostStyle.Settings.Radius.sm)
             dot.frame = bounds
             dot.path = CGPath(ellipseIn: NSRect(x: bounds.midX - 2.5, y: top + 42, width: 5, height: 5), transform: nil)
         }
@@ -177,11 +183,11 @@ final class OpenMenuColumnView: HostView {
         (icon as? TrackpadFingersGlyphView)?.tint = tint
         (icon as? HostIconView)?.color = tint
         withoutLayerActions {
-            let closed = HostStyle.Chrome.well(0.035)
+            let closed = OpenMenuPanel.foldedFill
             let open = HostStyle.Chrome.glass(1)
             background.fillColor = (closed.blended(withFraction: fraction, of: open) ?? open).cgColor
             background.shadowColor = HostStyle.Chrome.shadow.cgColor
-            background.shadowOpacity = Float(0.14 * fraction)
+            background.shadowOpacity = Float(0.06 * fraction)
             cardShadows?.update(color: HostStyle.Chrome.shadow, alpha: closed.cgColor.alpha * (1 - fraction) + fraction)
             wellShadows?.update(color: HostStyle.Chrome.shadow, alpha: fraction)
             border.strokeColor = HostStyle.Chrome.line(0.08 * fraction).cgColor
@@ -206,7 +212,7 @@ final class OpenMenuColumnView: HostView {
     override func hitTest(_ point: NSPoint) -> NSView? {
         guard super.hitTest(point) != nil else { return nil }
         let local = convert(point, from: superview)
-        guard StageGlassView.outline(in: bounds, radius: 14).contains(local) else { return nil }
+        guard StageGlassView.outline(in: bounds, radius: HostStyle.Settings.Radius.lg).contains(local) else { return nil }
         guard isOpen else { return self }
         let target = content.hitTest(clip.convert(local, from: self))
         return target is NSControl || target is ShortcutCaptureView || target is MouseButtonCaptureView ? target : self
@@ -271,7 +277,7 @@ private struct OpenMenuShapeShadows {
     func update(color: NSColor, alpha: CGFloat) {
         far.shadowColor = color.cgColor
         near.shadowColor = color.cgColor
-        far.shadowOpacity = Float(0.24 * alpha)
-        near.shadowOpacity = Float(0.08 * alpha)
+        far.shadowOpacity = 0
+        near.shadowOpacity = Float(0.06 * alpha)
     }
 }

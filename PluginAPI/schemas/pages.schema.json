@@ -815,12 +815,12 @@
         "width": {
           "type": "number",
           "minimum": 16,
-          "maximum": 412
+          "maximum": 424
         },
         "height": {
           "type": "number",
           "minimum": 16,
-          "maximum": 412
+          "maximum": 424
         },
         "fit": {
           "enum": [

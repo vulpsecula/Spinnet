@@ -32,7 +32,7 @@ final class SpinnetMasterSwitchView: HostView {
 
     override var intrinsicContentSize: NSSize {
         NSSize(width: stateSwitch.intrinsicContentSize.width,
-               height: 8 + iconSide + 12 + title.size(forWidth: 0).height + 16 + stateSwitch.intrinsicContentSize.height)
+               height: HostStyle.Settings.Space.s3 + iconSide + 12 + title.size(forWidth: 0).height + 16 + stateSwitch.intrinsicContentSize.height)
     }
 
     /// The About header's sizes: a 68 icon over the 20 pt name (DESIGN.md, General).
@@ -42,9 +42,9 @@ final class SpinnetMasterSwitchView: HostView {
         super.layout()
         let titleSize = title.size(forWidth: 0)
         let switchSize = stateSwitch.intrinsicContentSize
-        icon.frame = centeredFrame(size: NSSize(width: iconSide, height: iconSide), y: 8)
-        title.frame = centeredFrame(size: titleSize, y: 8 + iconSide + 12)
-        stateSwitch.frame = centeredFrame(size: switchSize, y: 8 + iconSide + 12 + titleSize.height + 16)
+        icon.frame = centeredFrame(size: NSSize(width: iconSide, height: iconSide), y: HostStyle.Settings.Space.s3)
+        title.frame = centeredFrame(size: titleSize, y: HostStyle.Settings.Space.s3 + iconSide + 12)
+        stateSwitch.frame = centeredFrame(size: switchSize, y: HostStyle.Settings.Space.s3 + iconSide + 12 + titleSize.height + 16)
     }
 
     private func centeredFrame(size: NSSize, y: CGFloat) -> NSRect {

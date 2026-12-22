@@ -46,6 +46,7 @@ final class OpenMenuPanelBehaviorTests: XCTestCase {
         let panel = fixture.panel(onPointerLeft: { closes += 1 }, pressedMouseButtons: { pressed })
         let window = mount(panel)
         defer { window.close() }
+        panel.pointerInWindow = { NSPoint(x: -500, y: -500) }
 
         panel.pointerMoved(inside: true)
         panel.pointerMoved(inside: false)
@@ -70,6 +71,56 @@ final class OpenMenuPanelBehaviorTests: XCTestCase {
         panel.removeFromSuperview()
         wait(OpenMenuPanel.leaveDelay + 0.05)
         XCTAssertEqual(closes, 2)
+    }
+
+    /// Pointing from column to column keeps the panel's height: the
+    /// shorter Keyboard column used to pull its foot up, under the pointer.
+    func testPointingFromColumnToColumnKeepsThePanelsHeight() throws {
+        var closes = 0
+        let fixture = OpenMenuFixture()
+        let panel = fixture.panel(onPointerLeft: { closes += 1 })
+        let window = mount(panel)
+        defer { window.close() }
+        var pointer = NSPoint.zero
+        panel.pointerInWindow = { pointer }
+        let height = panel.intrinsicContentSize.height
+        let entered = try XCTUnwrap(NSEvent.enterExitEvent(with: .mouseEntered, location: .zero, modifierFlags: [],
+                                                           timestamp: 0, windowNumber: window.windowNumber, context: nil,
+                                                           eventNumber: 0, trackingNumber: 0, userData: nil))
+        panel.pointerMoved(inside: true)
+        for column in [panel.columns[1], panel.columns[2], panel.columns[0], panel.columns[1]] {
+            column.mouseEntered(with: entered)
+            panel.layoutSubtreeIfNeeded()
+            XCTAssertEqual(panel.intrinsicContentSize.height, height, "\(column.kind) changed the panel's height")
+            XCTAssertEqual(column.frame.maxY, panel.columns[0].frame.maxY)
+        }
+
+        pointer = panel.convert(NSPoint(x: panel.columns[1].frame.midX, y: height + 40), to: nil)
+        panel.pointerMoved(inside: false)
+        wait(OpenMenuPanel.leaveDelay + 0.1)
+        XCTAssertEqual(closes, 1, "Nothing shrank, so leaving closes the panel")
+    }
+
+    /// An exit AppKit reports while the pointer is still over the panel,
+    /// as when the Keyboard column opens under it, leaves it open.
+    func testAnExitWithThePointerStillOverThePanelKeepsItOpen() throws {
+        var closes = 0
+        let fixture = OpenMenuFixture()
+        let panel = fixture.panel(onPointerLeft: { closes += 1 })
+        let window = mount(panel)
+        defer { window.close() }
+        let keyboard = panel.columns[1]
+        var pointer = panel.convert(NSPoint(x: keyboard.frame.midX, y: keyboard.frame.midY), to: nil)
+        panel.pointerInWindow = { pointer }
+        panel.pointerMoved(inside: true)
+        panel.pointerMoved(inside: false)
+        wait(2 * OpenMenuPanel.leaveDelay + 0.1)
+        XCTAssertEqual(closes, 0, "The pointer never left the panel")
+
+        pointer = panel.convert(NSPoint(x: -40, y: keyboard.frame.midY), to: nil)
+        panel.pointerMoved(inside: false)
+        wait(OpenMenuPanel.leaveDelay + 0.1)
+        XCTAssertEqual(closes, 1)
     }
 
     func testEscapeAndEnableActions() throws {
@@ -224,21 +275,27 @@ final class OpenMenuPanelBehaviorTests: XCTestCase {
         wait(0.02)
         shell.layoutSubtreeIfNeeded()
         let delayHeight = panel.intrinsicContentSize.height
-        XCTAssertGreaterThan(delayHeight, originalHeight)
+        XCTAssertGreaterThanOrEqual(delayHeight, originalHeight, "A taller Keyboard column grows the panel; within the tallest it keeps it")
         XCTAssertEqual(panel.frame.height, delayHeight)
         XCTAssertTrue(hold.delay.slider.accessibilityPerformIncrement())
         XCTAssertEqual(fixture.trigger.keyboardOpeningDelay, MenuOpeningDelayRow.step, accuracy: 0.0001)
 
+        panel.columns[0].mouseDown(with: try click(window))
+        wait(0.02)
+        shell.layoutSubtreeIfNeeded()
+        let mouseHeight = panel.intrinsicContentSize.height
+        XCTAssertEqual(panel.frame.height, mouseHeight)
+
         fixture.trigger.mouseOpeningDelay = 0.2
         wait(0.02)
         shell.layoutSubtreeIfNeeded()
-        XCTAssertGreaterThan(panel.intrinsicContentSize.height, delayHeight)
+        XCTAssertGreaterThan(panel.intrinsicContentSize.height, mouseHeight)
         XCTAssertEqual(panel.frame.height, panel.intrinsicContentSize.height)
         fixture.trigger.mouseOpeningDelay = 0
         wait(0.02)
         shell.layoutSubtreeIfNeeded()
-        XCTAssertEqual(panel.intrinsicContentSize.height, delayHeight)
-        XCTAssertEqual(panel.frame.height, delayHeight)
+        XCTAssertEqual(panel.intrinsicContentSize.height, mouseHeight)
+        XCTAssertEqual(panel.frame.height, mouseHeight)
     }
 
     func testDrawingUpdatesOnlyInAnOpenColumnInAVisibleWindowWithoutReduceMotion() throws {
@@ -279,6 +336,59 @@ final class OpenMenuPanelBehaviorTests: XCTestCase {
         XCTAssertFalse(keyboard.isAnimating)
         panel.removeFromSuperview()
         XCTAssertFalse(keyboard.isAnimating)
+    }
+
+    /// The Settings-Triggers board: a near-white frosted panel, folded
+    /// columns at Label 4%, the heading on the rows' 10 inset with no rules
+    /// between rows, and a white raised mouse recorder.
+    func testPanelMatchesTheTriggersBoard() throws {
+        let fixture = OpenMenuFixture()
+        let panel = fixture.panel(initiallyOpen: .mouse)
+        let shell = SettingsOpenMenuPanelLayer(content: panel, onOutsideClick: {})
+        let window = mount(shell, size: NSSize(width: 900, height: 700))
+        defer { window.close() }
+        window.appearance = NSAppearance(named: .aqua)
+        shell.open(motion: nil)
+        shell.refreshLayerColors()
+        shell.layoutSubtreeIfNeeded()
+
+        let tint = try XCTUnwrap(shell.tint.layer?.backgroundColor.flatMap { NSColor(cgColor: $0)?.usingColorSpace(.sRGB) })
+        XCTAssertEqual(tint.redComponent * 255, 250, accuracy: 0.5)
+        XCTAssertEqual(tint.greenComponent * 255, 251, accuracy: 0.5)
+        XCTAssertEqual(tint.blueComponent * 255, 255, accuracy: 0.5)
+        XCTAssertEqual(tint.alphaComponent, 0.86, accuracy: 0.001)
+        XCTAssertEqual(shell.tint.layer?.cornerRadius, HostStyle.Settings.Radius.x2l)
+        let tintIndex = try XCTUnwrap(shell.tint.superview?.subviews.firstIndex { $0 === shell.tint })
+        let contentIndex = try XCTUnwrap(shell.tint.superview?.subviews.firstIndex { $0 === panel })
+        XCTAssertLessThan(tintIndex, contentIndex, "The tint sits over the glass and under the panel's content")
+        NSAppearance(named: .aqua)?.performAsCurrentDrawingAppearance {
+            XCTAssertEqual(OpenMenuPanel.foldedFill.usingColorSpace(.sRGB)?.alphaComponent ?? 0, 0.04, accuracy: 0.001)
+        }
+
+        let mouse = panel.columns[0]
+        let views = allViews(in: mouse)
+        let heading = try XCTUnwrap(views.compactMap { $0 as? HostLabel }.first { $0.text == "Mouse" })
+        let rows = views.compactMap { $0 as? OpenMenuRowView }.filter { $0.frame.height > 0 }
+        XCTAssertEqual(rows.count, 3)
+        XCTAssertEqual(heading.frame.minX, OpenMenuColumnView.rowInset)
+        for row in rows {
+            XCTAssertEqual(row.frame.minX, OpenMenuColumnView.rowInset)
+            let own = Set(row.subviews.compactMap { $0.layer.map(ObjectIdentifier.init) })
+            XCTAssertTrue((row.layer?.sublayers ?? []).allSatisfy { own.contains(ObjectIdentifier($0)) },
+                          "No separator layers between the rows")
+        }
+        XCTAssertEqual(heading.frame.maxY + OpenMenuColumnView.headingGap, rows[0].frame.minY, accuracy: 0.5)
+
+        let recorder = try XCTUnwrap(views.compactMap { $0 as? MouseButtonCaptureView }.first)
+        recorder.layoutSubtreeIfNeeded()
+        XCTAssertEqual(recorder.intrinsicContentSize.height, HostStyle.Settings.Control.sm)
+        XCTAssertEqual(recorder.intrinsicContentSize.width,
+                       ceil(recorder.compactLabel.size(forWidth: .infinity).width) + 2 * HostStyle.Settings.Space.s3)
+        XCTAssertEqual(recorder.compactLabel.style, HostStyle.Settings.Font.bodyStrong)
+        let chrome = try XCTUnwrap(recorder.subviews.lazy.compactMap { $0.layer?.sublayers?.first as? SettingsCapsuleLayer }.first)
+        XCTAssertEqual(chrome.shapeRadius, HostStyle.Settings.Radius.sm)
+        XCTAssertGreaterThan(chrome.shadowOpacity, 0)
+        XCTAssertTrue(recorder.hitTest(NSPoint(x: recorder.frame.midX, y: recorder.frame.midY)) === recorder)
     }
 
     private func mount(_ panel: OpenMenuPanelView) -> NSWindow {

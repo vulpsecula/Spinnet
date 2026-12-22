@@ -3,11 +3,16 @@ import SpinnetCore
 
 /// Measurements for a page’s List or Grid.
 enum PageCollectionMetrics {
-    /// The panel's content width.
-    static let contentWidth = PluginViewPanelWindow.width - 28
-    static let headerHeight: CGFloat = 22
-    static let listRowHeight: CGFloat = 26
-    static let listRowWithSubtitleHeight: CGFloat = 38
+    /// The width a Grid's cells share at the panel's default width: its
+    /// tiles' edges on the 16 lane (DESIGN.md, Host panels), each tile 4
+    /// inside its cell.
+    static let contentWidth = PluginViewPanelWindow.width - 2 * gridInset
+    /// How far a Grid's cells sit from the panel's sides.
+    static let gridInset = PluginUIStyle.textLane - PluginUIStyle.Grid.tileInset
+    /// A section header: 10 above its 14-point line and 4 below.
+    static let headerHeight: CGFloat = 28
+    static let listRowHeight: CGFloat = 36
+    static let listRowWithSubtitleHeight: CGFloat = 48
 
     /// The width items are laid out in: the content width less a scroll bar
     /// that takes room ("Show scroll bars: Always"), so the grid never runs
@@ -24,13 +29,62 @@ enum PageCollectionMetrics {
         return collection.items.contains { !($0.subtitle ?? "").isEmpty } ? listRowWithSubtitleHeight : listRowHeight
     }
 
-    /// The height the collection asks for: `rows` rows, and a section header.
+    /// Whether a List's rows take their own heights: every item is given,
+    /// so a one-line row is 36 and a row with a subtitle 48 (the List
+    /// board). A window of a longer list keeps one height for every
+    /// position, since positions it does not hold have no item to measure.
+    static func hasRowsOfTheirOwnHeight(_ collection: PluginPageCollection) -> Bool {
+        collection.style == .list && !collection.isWindowed
+    }
+
+    /// The height of a List row showing `item`.
+    static func listRowHeight(of item: PluginPageItem?) -> CGFloat {
+        (item?.subtitle ?? "").isEmpty ? listRowHeight : listRowWithSubtitleHeight
+    }
+
+    /// The padding between a List's card and its rows: 2 all round
+    /// (DESIGN.md, Shapes). A Grid has no card.
+    static func cardInsets(of collection: PluginPageCollection) -> NSEdgeInsets {
+        guard collection.style == .list else { return NSEdgeInsetsZero }
+        let padding = PluginUIStyle.List.cardPadding
+        return NSEdgeInsets(top: padding, left: padding, bottom: padding, right: padding)
+    }
+
+    /// The height the collection asks for: `rows` rows, a section header,
+    /// and its card's padding.
     static func height(of collection: PluginPageCollection) -> CGFloat {
         let headers = collection.sections.contains { $0.title != nil } ? headerHeight : 0
-        return CGFloat(collection.rows) * rowHeight(of: collection) + headers
+        let card = cardInsets(of: collection)
+        guard hasRowsOfTheirOwnHeight(collection) else {
+            return CGFloat(collection.rows) * rowHeight(of: collection) + headers + card.top + card.bottom
+        }
+        let rows = (0..<collection.rows).reduce(CGFloat(0)) { height, position in
+            height + listRowHeight(of: collection.items.indices.contains(position) ? collection.items[position] : nil)
+        }
+        return rows + headers + card.top + card.bottom
     }
 }
 
+/// The card a List's rows sit on, after the List board: white in Light and
+/// the content region's colour in Dark, 12-point corners. A Grid has none.
+final class PageCollectionCardView: PageLayoutView {
+    var showsCard = false {
+        didSet { if showsCard != oldValue { refreshLayerColors() } }
+    }
+
+    override init() {
+        super.init()
+        wantsLayer = true
+        layer?.cornerRadius = PluginUIStyle.List.cardRadius
+        layer?.cornerCurve = .continuous
+    }
+
+    required init?(coder: NSCoder) { fatalError("Not supported") }
+
+    override func updateLayerColors() {
+        layer?.backgroundColor = showsCard ? PluginUIStyle.List.card.cgColor : nil
+    }
+}
 
 /// Returning pages can first mount at the default width. A bounds-width
 /// change must discard cached item metrics as well as their positions.
@@ -92,7 +146,8 @@ final class PageCollectionScrollView: NSScrollView, PageCollectionDisplay {
         contentView.postsBoundsChangedNotifications = true
         NotificationCenter.default.addObserver(self, selector: #selector(boundsChanged(_:)),
                                                name: NSView.boundsDidChangeNotification, object: contentView)
-        emptyLabel.textColor = .secondaryLabelColor
+        emptyLabel.textColor = PluginUIStyle.List.secondary
+        emptyLabel.font = .systemFont(ofSize: 13)
         emptyLabel.alignment = .center
         emptyLabel.lineBreakMode = .byWordWrapping
         emptyLabel.maximumNumberOfLines = 0
@@ -121,6 +176,9 @@ final class PageCollectionScrollView: NSScrollView, PageCollectionDisplay {
         }
         collectionView.setAccessibilityLabel(model?.collectionLabel)
         self.collection = collection
+        // A List that fits gives its scroll bar's room back to the rows. A
+        // Grid keeps it, since its cells would change size with it.
+        autohidesScrollers = collection.style == .list
         relayOut()
         emptyLabel.stringValue = collection.emptyText
         updateEmpty()
@@ -143,8 +201,12 @@ final class PageCollectionScrollView: NSScrollView, PageCollectionDisplay {
         var columns = model?.window?.columns(fitting: Double(width)) ?? collection.columns
         var rowHeight = Self.rowHeight(of: collection, columns: columns, width: width)
         if let model, contentView.bounds.height > 0 {
+            // Rows of their own height count as one-line rows, the most
+            // that can be on screen.
+            let shortest = PageCollectionMetrics.hasRowsOfTheirOwnHeight(collection)
+                ? PageCollectionMetrics.listRowHeight : rowHeight
             model.collectionMeasured(itemsWidth: width,
-                                     visibleRows: Int((contentView.bounds.height / rowHeight).rounded(.up)))
+                                     visibleRows: Int((contentView.bounds.height / shortest).rounded(.up)))
             columns = model.window?.columns ?? columns
             rowHeight = Self.rowHeight(of: collection, columns: columns, width: width)
         }
@@ -197,7 +259,8 @@ final class PageCollectionScrollView: NSScrollView, PageCollectionDisplay {
     }
 
     func selectionMoved(from: Int?, to: Int?) {
-        collectionView.redraw(positions: [from, to].compactMap { $0 })
+        // A row's neighbours redraw too: contiguous selected rows join.
+        collectionView.redraw(positions: [from, to].compactMap { $0 }.flatMap { [$0 - 1, $0, $0 + 1] })
         collectionView.selectionChangedForAccessibility()
     }
 
@@ -256,8 +319,22 @@ final class PageCollectionScrollView: NSScrollView, PageCollectionDisplay {
         reportViewport()
     }
 
+    /// A header is pinned over rows once it is below its place above its
+    /// section's first row.
+    private func updatePinnedHeaders() {
+        let kind = NSCollectionView.elementKindSectionHeader
+        for path in collectionView.indexPathsForVisibleSupplementaryElements(ofKind: kind) {
+            guard let header = collectionView.supplementaryView(forElementKind: kind, at: path) as? PageSectionHeader,
+                  collectionView.numberOfItems(inSection: path.section) > 0,
+                  let first = flowLayout.layoutAttributesForItem(at: IndexPath(item: 0, section: path.section)),
+                  let place = flowLayout.layoutAttributesForSupplementaryView(ofKind: kind, at: path) else { continue }
+            header.isPinnedOverRows = place.frame.maxY > first.frame.minY + 0.5
+        }
+    }
+
     /// Tells the model which positions are on screen.
     private func reportViewport() {
+        updatePinnedHeaders()
         guard !reportsViewport, let model, let window = model.window else { return }
         let visible = contentView.bounds
         let positions = flowLayout.layoutAttributesForElements(in: visible)
@@ -316,6 +393,15 @@ final class PageNSCollectionView: NSCollectionView, PluginPageFocusTarget, NSMen
         return IndexPath(item: position - sections[section].start, section: section)
     }
 
+    /// The height of a List row of its own height at `indexPath`, or nil
+    /// when every row takes the collection's one height.
+    func rowHeight(at indexPath: IndexPath) -> CGFloat? {
+        guard let model, let collection = model.collection,
+              PageCollectionMetrics.hasRowsOfTheirOwnHeight(collection),
+              let position = position(of: indexPath) else { return nil }
+        return PageCollectionMetrics.listRowHeight(of: model.item(at: position))
+    }
+
     /// The height of the header pinned above the item at `indexPath`.
     func pinnedHeaderHeight(at indexPath: IndexPath) -> CGFloat {
         let sections = sections
@@ -372,6 +458,11 @@ final class PageNSCollectionView: NSCollectionView, PluginPageFocusTarget, NSMen
                       }
                   })
         if let listCell = cell as? PageListCell {
+            let section = sections.first { $0.range.contains(position) }
+            func joined(_ neighbour: Int) -> Bool {
+                selected && section?.range.contains(neighbour) == true && model.isSelected(neighbour)
+            }
+            listCell.joinSelection(above: joined(position - 1), below: joined(position + 1))
             let toggles = item == nil ? [] : model.menu(at: position).filter { $0.action.toggle != nil }
             let columns = model.collection?.actions.filter { $0.toggle != nil } ?? []
             listCell.showToggles(toggles, columns: columns) { [weak model] action in
@@ -550,7 +641,7 @@ final class PageCollectionSource: NSObject, NSCollectionViewDataSource, NSCollec
         // a List always fills its actual clip viewport, including on return.
         if let view = collectionView as? PageNSCollectionView, view.style == .list,
            let width = view.enclosingScrollView?.contentView.bounds.width, width > 0 {
-            return NSSize(width: width, height: flow.itemSize.height)
+            return NSSize(width: width, height: view.rowHeight(at: indexPath) ?? flow.itemSize.height)
         }
         return flow.itemSize
     }
@@ -616,6 +707,14 @@ final class PageCellBackground: NSView {
 /// A cell's view, which shows its tooltip and leaves every click and its
 /// context menu to the collection view.
 final class PageCellView: NSView {
+    /// Redraws the cell's layer colours for a new appearance.
+    var onAppearanceChange: (() -> Void)?
+
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        onAppearanceChange?()
+    }
+
     private var collectionView: PageNSCollectionView? {
         var view = superview
         while let current = view, !(current is PageNSCollectionView) { view = current.superview }
@@ -627,11 +726,24 @@ final class PageCellView: NSView {
     override func menu(for event: NSEvent) -> NSMenu? { collectionView?.menu(for: event) }
 }
 
-/// A grid cell displaying the item's symbol, icon or title.
+/// A grid cell displaying the item's symbol, icon or title, after the Grid
+/// board: a 10-point rounded tile with a 6-point gap (4 when the cells are
+/// small), a 2-point accent ring and 16% tint when selected, and a small
+/// filled star when the item carries a mark.
 final class PageGridCell: PageCell {
     static let identifier = NSUserInterfaceItemIdentifier("PageGridCell") // Not localized: a cell identifier
+    /// Cells narrower than this sit 4 points apart instead of 6.
+    static let smallCellSide: CGFloat = 40
     private let label = PageCellLabel(labelWithString: "")
     private let icon = PageIconImageView()
+    let markStar = NSImageView()
+    private var insets: [NSLayoutConstraint] = []
+    private var shown: (item: PluginPageItem?, selected: Bool, focused: Bool) = (nil, false, false)
+
+    /// Half the gap between two cells: each cell's tile is inset by it.
+    static func tileInset(side: CGFloat) -> CGFloat {
+        side < smallCellSide ? PluginUIStyle.Grid.smallTileInset : PluginUIStyle.Grid.tileInset
+    }
 
     override func loadView() {
         super.loadView()
@@ -641,71 +753,102 @@ final class PageGridCell: PageCell {
         view.addSubview(label)
         icon.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(icon)
-        background.layer?.cornerRadius = 10
-        NSLayoutConstraint.activate([
-            background.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 1),
-            background.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -1),
-            background.topAnchor.constraint(equalTo: view.topAnchor, constant: 1),
-            background.bottomAnchor.constraint(equalTo: view.bottomAnchor, constant: -1),
+        markStar.image = NSImage(systemSymbolName: "star.fill", accessibilityDescription: nil)?
+            .withSymbolConfiguration(.init(pointSize: 8, weight: .bold))
+        markStar.contentTintColor = PluginUIStyle.Grid.mark
+        markStar.translatesAutoresizingMaskIntoConstraints = false
+        markStar.isHidden = true
+        markStar.setAccessibilityElement(false)
+        view.addSubview(markStar)
+        background.layer?.cornerRadius = PluginUIStyle.Grid.cellRadius
+        background.layer?.cornerCurve = .continuous
+        insets = [
+            background.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: PluginUIStyle.Grid.tileInset),
+            background.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -PluginUIStyle.Grid.tileInset),
+            background.topAnchor.constraint(equalTo: view.topAnchor, constant: PluginUIStyle.Grid.tileInset),
+            background.bottomAnchor.constraint(equalTo: view.bottomAnchor, constant: -PluginUIStyle.Grid.tileInset)
+        ]
+        NSLayoutConstraint.activate(insets + [
             label.centerXAnchor.constraint(equalTo: view.centerXAnchor),
             label.centerYAnchor.constraint(equalTo: view.centerYAnchor),
-            label.widthAnchor.constraint(lessThanOrEqualTo: view.widthAnchor, constant: -4),
+            label.widthAnchor.constraint(lessThanOrEqualTo: background.widthAnchor, constant: -4),
             icon.centerXAnchor.constraint(equalTo: view.centerXAnchor),
             icon.centerYAnchor.constraint(equalTo: view.centerYAnchor),
             icon.widthAnchor.constraint(equalTo: view.widthAnchor, multiplier: 0.42),
-            icon.heightAnchor.constraint(equalTo: icon.widthAnchor)
+            icon.heightAnchor.constraint(equalTo: icon.widthAnchor),
+            markStar.topAnchor.constraint(equalTo: background.topAnchor, constant: HostStyle.Settings.Space.s1),
+            markStar.trailingAnchor.constraint(equalTo: background.trailingAnchor, constant: -HostStyle.Settings.Space.s1),
+            markStar.widthAnchor.constraint(equalToConstant: 10),
+            markStar.heightAnchor.constraint(equalToConstant: 10)
         ])
+        (view as? PageCellView)?.onAppearanceChange = { [weak self] in self?.applyColours() }
     }
 
     override func show(_ item: PluginPageItem?, isSelected: Bool, isFocused: Bool, label text: String,
                        actions: [NSAccessibilityCustomAction]) {
         super.show(item, isSelected: isSelected, isFocused: isFocused, label: text, actions: actions)
+        shown = (item, isSelected, isFocused)
         let side = view.bounds.width > 0 ? view.bounds.width : 48
-        let iconSide = (side * 0.42).rounded()
-        let appIcon: PluginPageIconSource?
-        if case .app? = item?.icon { appIcon = item?.icon }
-        else { appIcon = nil }
-        icon.show(appIcon, side: iconSide, tint: .labelColor,
-                  symbolConfiguration: .init(pointSize: iconSide, weight: .regular))
-        label.isHidden = appIcon != nil
+        let inset = Self.tileInset(side: side)
+        for (index, constraint) in insets.enumerated() { constraint.constant = index % 2 == 0 ? inset : -inset }
+        markStar.isHidden = item?.marks.isEmpty ?? true
         if let item {
             let isSymbol = item.symbol != nil
             label.stringValue = item.symbol ?? item.title
             label.font = isSymbol ? .systemFont(ofSize: (side * 0.56).rounded()) : .systemFont(ofSize: NSFont.smallSystemFontSize)
             label.maximumNumberOfLines = isSymbol ? 1 : 2
-            if !isSymbol, case .symbol(let name)? = item.icon,
-               let image = NSImage(systemSymbolName: name, accessibilityDescription: nil)?
-                .withSymbolConfiguration(.init(pointSize: iconSide, weight: .regular)) {
-                let attachment = NSTextAttachment()
-                attachment.image = image
-                label.attributedStringValue = NSAttributedString(attachment: attachment)
-                label.maximumNumberOfLines = 1
-            }
             view.toolTip = item.title
         } else {
             label.stringValue = ""
             view.toolTip = nil
         }
-        // A selected cell: a 2-point accent ring inside it and a 16% tint
-        // (#140); grey while the grid is not focused.
-        background.layer?.borderWidth = isSelected ? 2 : 0
-        background.layer?.borderColor = (isFocused ? NSColor.controlAccentColor
-                                         : NSColor.secondaryLabelColor.withAlphaComponent(0.4)).cgColor
-        if isSelected {
-            background.layer?.backgroundColor = (isFocused ? NSColor.controlAccentColor.withAlphaComponent(0.16)
-                                                  : NSColor.secondaryLabelColor.withAlphaComponent(0.12)).cgColor
-        } else if item == nil {
-            background.layer?.backgroundColor = NSColor.secondaryLabelColor.withAlphaComponent(0.06).cgColor
-        } else {
-            background.layer?.backgroundColor = NSColor.secondaryLabelColor.withAlphaComponent(0.05).cgColor
+        applyColours()
+    }
+
+    /// The tile, ring and icon colours, resolved for the cell's appearance.
+    private func applyColours() {
+        let (item, isSelected, isFocused) = shown
+        let side = view.bounds.width > 0 ? view.bounds.width : 48
+        let iconSide = (side * 0.42).rounded()
+        let tint = isSelected && isFocused ? HostStyle.accent : PluginUIStyle.List.icon
+        let appIcon: PluginPageIconSource?
+        if case .app? = item?.icon { appIcon = item?.icon } else { appIcon = nil }
+        icon.show(appIcon, side: iconSide, tint: tint, symbolConfiguration: .init(pointSize: iconSide, weight: .regular))
+        label.isHidden = appIcon != nil
+        label.textColor = PluginUIStyle.List.title
+        if let item, item.symbol == nil, case .symbol(let name)? = item.icon,
+           let image = NSImage(systemSymbolName: name, accessibilityDescription: nil)?
+            .withSymbolConfiguration(.init(pointSize: iconSide, weight: .regular)) {
+            let attachment = NSTextAttachment()
+            attachment.image = image
+            let glyph = NSMutableAttributedString(attachment: attachment)
+            glyph.addAttribute(.foregroundColor, value: tint, range: NSRange(location: 0, length: glyph.length))
+            label.attributedStringValue = glyph
+            label.maximumNumberOfLines = 1
+        }
+        view.effectiveAppearance.performAsCurrentDrawingAppearance {
+            let dark = view.effectiveAppearance.isDark
+            let layer = background.layer
+            // A selected cell: a 2-point accent ring inside it and a 16%
+            // tint (#140); grey while the grid is not focused.
+            layer?.borderWidth = isSelected ? 2 : 0
+            layer?.borderColor = (isFocused ? HostStyle.accent : NSColor.secondaryLabelColor.withAlphaComponent(0.4)).cgColor
+            if isSelected {
+                layer?.backgroundColor = PluginUIStyle.List.selection(focused: isFocused, dark: dark).cgColor
+            } else {
+                layer?.backgroundColor = (item == nil ? PluginUIStyle.List.placeholder : PluginUIStyle.Grid.tile).cgColor
+            }
+            markStar.contentTintColor = PluginUIStyle.Grid.mark
         }
     }
 }
 
-/// A toggle's native control. AppKit briefly flips a switch before invoking
-/// its action; restore the displayed value until the Plugin answers, including
-/// when it refuses the change. The control never performs the row's default.
-private final class PageItemToggleButton: NSButton {
+/// An Item Mark's checkbox, drawn as the List board draws it: a 16-point
+/// square with 5-point corners, filled with the accent and a bold check when
+/// the item carries the mark. It keeps a checkbox's state and role, but
+/// restores the displayed value until the Plugin answers, including when it
+/// refuses the change. The control never performs the row's default.
+final class PageItemToggleButton: NSButton {
     private let displayedState: NSControl.StateValue
     private let choose: () -> Void
 
@@ -715,7 +858,7 @@ private final class PageItemToggleButton: NSButton {
         super.init(frame: .zero)
         setButtonType(.switch)
         title = ""
-        controlSize = .small
+        isBordered = false
         translatesAutoresizingMaskIntoConstraints = false
         NSLayoutConstraint.activate([
             widthAnchor.constraint(equalToConstant: PageListCell.toggleSide),
@@ -731,30 +874,113 @@ private final class PageItemToggleButton: NSButton {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
+    override var intrinsicContentSize: NSSize { NSSize(width: PageListCell.toggleSide, height: PageListCell.toggleSide) }
+
     @objc private func chosen(_ sender: NSButton) {
         state = displayedState
         choose()
     }
+
+    override func draw(_ dirtyRect: NSRect) {
+        let side = PluginUIStyle.List.markSide
+        let box = NSRect(x: (bounds.width - side) / 2, y: (bounds.height - side) / 2, width: side, height: side)
+        let checked = state == .on
+        (checked ? HostStyle.accent : PluginUIStyle.List.markFill).setFill()
+        NSBezierPath(roundedRect: box, xRadius: PluginUIStyle.List.markRadius, yRadius: PluginUIStyle.List.markRadius).fill()
+        guard checked else { return }
+        // Phosphor's bold check at 11 points: a 1.8-point stroke, round ends.
+        let check = NSBezierPath()
+        let flip: (CGFloat) -> CGFloat = { [isFlipped] y in isFlipped ? box.minY + y : box.maxY - y }
+        check.move(to: NSPoint(x: box.minX + 4.2, y: flip(8.3)))
+        check.line(to: NSPoint(x: box.minX + 6.9, y: flip(11)))
+        check.line(to: NSPoint(x: box.minX + 11.8, y: flip(5.4)))
+        check.lineWidth = 1.8
+        check.lineCapStyle = .round
+        check.lineJoinStyle = .round
+        PluginUIStyle.List.markCheck.setStroke()
+        check.stroke()
+    }
 }
 
-/// A list row: leading toggle controls, symbol, title and subtitle, accessory.
+/// A placeholder row for a position the Host does not hold yet: an 18-point
+/// square and two bars, as on the List board.
+final class PageListPlaceholderView: NSView {
+    private let square = CALayer()
+    private let bar = CALayer()
+    private let trailing = CALayer()
+
+    override init(frame: NSRect) {
+        super.init(frame: frame)
+        wantsLayer = true
+        for part in [square, bar, trailing] {
+            part.cornerRadius = 5
+            layer?.addSublayer(part)
+        }
+        setAccessibilityElement(false)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+    override var isFlipped: Bool { true }
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+    override func layout() {
+        super.layout()
+        let padding = PluginUIStyle.List.rowPadding, side = PluginUIStyle.List.iconSide
+        let midY = bounds.midY
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        square.frame = NSRect(x: padding, y: midY - side / 2, width: side, height: side)
+        let textX = padding + side + PluginUIStyle.List.rowGap
+        let trailingWidth: CGFloat = 36
+        let textWidth = max(0, bounds.width - textX - padding - trailingWidth - PluginUIStyle.List.rowGap)
+        bar.frame = NSRect(x: textX, y: midY - 4.5, width: (textWidth * 0.6).rounded(), height: 9)
+        trailing.frame = NSRect(x: bounds.width - padding - trailingWidth, y: midY - 4.5, width: trailingWidth, height: 9)
+        CATransaction.commit()
+        updateLayer()
+    }
+
+    override var wantsUpdateLayer: Bool { true }
+
+    override func updateLayer() {
+        effectiveAppearance.performAsCurrentDrawingAppearance {
+            square.backgroundColor = PluginUIStyle.List.placeholder.cgColor
+            bar.backgroundColor = PluginUIStyle.List.skeleton.cgColor
+            trailing.backgroundColor = PluginUIStyle.List.skeleton.cgColor
+        }
+    }
+}
+
+/// A list row after the List board: leading marks, an 18-point icon or
+/// symbol, title and subtitle, and a trailing accessory, 10 points in from
+/// either side with 10 between them.
 final class PageListCell: PageCell {
     static let identifier = NSUserInterfaceItemIdentifier("PageListCell") // Not localized: a cell identifier
-    static let toggleSide: CGFloat = 18
-    private static let iconSide: CGFloat = 22
+    static let toggleSide: CGFloat = PluginUIStyle.List.markSide
+    private static let iconSide = PluginUIStyle.List.iconSide
     private let symbol = PageCellLabel(labelWithString: "")
     private let icon = PageIconImageView()
     private let titleField = PageCellLabel(labelWithString: "")
     private let subtitle = PageCellLabel(labelWithString: "")
     private let accessory = PageCellLabel(labelWithString: "")
     private let toggles = NSStackView()
+    private let row = NSStackView()
+    let placeholder = PageListPlaceholderView()
     private var toggleWidth: NSLayoutConstraint!
+    private var shown: (item: PluginPageItem?, selected: Bool, focused: Bool) = (nil, false, false)
+    /// Whether the rows above and below are selected too: contiguous
+    /// selected rows join into one shape, rounded only at its ends.
+    private(set) var joins: (above: Bool, below: Bool) = (false, false)
 
     override func loadView() {
         super.loadView()
-        background.layer?.cornerRadius = 8
-        subtitle.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
-        accessory.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
+        background.layer?.cornerRadius = PluginUIStyle.List.rowRadius
+        background.layer?.cornerCurve = .continuous
+        titleField.font = .systemFont(ofSize: 13)
+        subtitle.font = .systemFont(ofSize: 12)
+        accessory.font = .monospacedDigitSystemFont(ofSize: 12, weight: .regular)
+        symbol.font = .systemFont(ofSize: 15)
         symbol.alignment = .center
         for field in [titleField, subtitle] {
             field.lineBreakMode = .byTruncatingTail
@@ -764,33 +990,42 @@ final class PageListCell: PageCell {
         let text = NSStackView(views: [titleField, subtitle])
         text.orientation = .vertical
         text.alignment = .leading
-        text.spacing = 1
+        text.spacing = 0
         text.setContentHuggingPriority(.defaultLow, for: .horizontal)
         text.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         toggles.orientation = .horizontal
-        toggles.spacing = 4
+        toggles.spacing = PluginUIStyle.List.markGap
         toggles.setContentHuggingPriority(.required, for: .horizontal)
         toggleWidth = toggles.widthAnchor.constraint(equalToConstant: 0)
         toggleWidth.isActive = true
-        let row = NSStackView(views: [toggles, symbol, icon, text, accessory])
+        for view in [toggles, symbol, icon, text, accessory] as [NSView] { row.addArrangedSubview(view) }
         row.orientation = .horizontal
         row.distribution = .fill
-        row.spacing = 8
+        row.spacing = PluginUIStyle.List.rowGap
         row.alignment = .centerY
         row.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(row)
+        placeholder.translatesAutoresizingMaskIntoConstraints = false
+        placeholder.isHidden = true
+        view.addSubview(placeholder)
+        let padding = PluginUIStyle.List.rowPadding
         NSLayoutConstraint.activate([
-            background.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 2),
-            background.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -2),
+            background.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            background.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             background.topAnchor.constraint(equalTo: view.topAnchor),
             background.bottomAnchor.constraint(equalTo: view.bottomAnchor),
-            row.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 8),
-            row.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -8),
+            placeholder.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            placeholder.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            placeholder.topAnchor.constraint(equalTo: view.topAnchor),
+            placeholder.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+            row.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: padding),
+            row.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -padding),
             row.centerYAnchor.constraint(equalTo: view.centerYAnchor),
-            symbol.widthAnchor.constraint(equalToConstant: 22),
+            symbol.widthAnchor.constraint(equalToConstant: Self.iconSide),
             icon.widthAnchor.constraint(equalToConstant: Self.iconSide),
             icon.heightAnchor.constraint(equalToConstant: Self.iconSide)
         ])
+        (view as? PageCellView)?.onAppearanceChange = { [weak self] in self?.applyColours() }
     }
 
     func showToggles(_ entries: [PluginPageModel.MenuEntry], columns: [PluginPageItemAction],
@@ -819,51 +1054,75 @@ final class PageListCell: PageCell {
         view.setAccessibilityChildren(entries.isEmpty ? nil : toggles.arrangedSubviews.filter { $0 is NSButton })
     }
 
+    /// Joins a selected row to selected neighbours, rounding only the
+    /// shape's outer corners.
+    func joinSelection(above: Bool, below: Bool) {
+        joins = (above, below)
+        var corners: CACornerMask = []
+        // The cell's layer is not flipped: min Y is the bottom edge.
+        if !above { corners.formUnion([.layerMinXMaxYCorner, .layerMaxXMaxYCorner]) }
+        if !below { corners.formUnion([.layerMinXMinYCorner, .layerMaxXMinYCorner]) }
+        background.layer?.maskedCorners = corners
+        background.layer?.cornerRadius = corners.isEmpty ? 0 : PluginUIStyle.List.rowRadius
+    }
+
     override func show(_ item: PluginPageItem?, isSelected: Bool, isFocused: Bool, label text: String,
                        actions: [NSAccessibilityCustomAction]) {
         super.show(item, isSelected: isSelected, isFocused: isFocused, label: text, actions: actions)
-        // The selection is the accent at 16% behind ordinary text (#140).
+        shown = (item, isSelected, isFocused)
+        placeholder.isHidden = item != nil
+        row.isHidden = item == nil
         symbol.stringValue = item?.symbol ?? ""
         symbol.isHidden = item?.symbol == nil
-        icon.show(item?.icon, side: Self.iconSide, tint: .secondaryLabelColor,
-                  symbolConfiguration: .init(textStyle: .body))
-        icon.isHidden = item?.icon == nil
         titleField.stringValue = item?.title ?? ""
         subtitle.stringValue = item?.subtitle ?? ""
         subtitle.isHidden = (item?.subtitle ?? "").isEmpty
         accessory.stringValue = item?.accessory ?? ""
         accessory.isHidden = (item?.accessory ?? "").isEmpty
-        titleField.textColor = .labelColor
-        symbol.textColor = .labelColor
-        subtitle.textColor = .secondaryLabelColor
-        accessory.textColor = .secondaryLabelColor
-        if isSelected {
-            background.layer?.backgroundColor = (isFocused ? NSColor.controlAccentColor.withAlphaComponent(0.16)
-                                                  : NSColor.secondaryLabelColor.withAlphaComponent(0.12)).cgColor
-        } else if item == nil {
-            background.layer?.backgroundColor = NSColor.secondaryLabelColor.withAlphaComponent(0.06).cgColor
-        } else {
-            background.layer?.backgroundColor = nil
+        applyColours()
+    }
+
+    /// The text, icon and selection colours, resolved for the cell's
+    /// appearance.
+    private func applyColours() {
+        let (item, isSelected, isFocused) = shown
+        let style = PluginUIStyle.List.self
+        let iconTint = isSelected && isFocused ? HostStyle.accent : style.icon
+        icon.show(item?.icon, side: Self.iconSide, tint: iconTint,
+                  symbolConfiguration: .init(pointSize: 15, weight: .regular))
+        icon.isHidden = item?.icon == nil
+        titleField.textColor = style.title
+        symbol.textColor = style.title
+        subtitle.textColor = style.secondary
+        accessory.textColor = style.accessory
+        view.effectiveAppearance.performAsCurrentDrawingAppearance {
+            background.layer?.backgroundColor = isSelected
+                ? style.selection(focused: isFocused, dark: view.effectiveAppearance.isDark).cgColor : nil
         }
     }
 }
 
-/// A section's title, pinned while its items scroll.
+/// A section's title, pinned while its items scroll: 11-point semibold
+/// capitals tracked 0.06 em. It lets the list's card show until rows scroll
+/// under it, and is opaque only then.
 final class PageSectionHeader: NSView, NSCollectionViewElement {
     static let identifier = NSUserInterfaceItemIdentifier("PageSectionHeader") // Not localized: a cell identifier
-    private let label = NSTextField(labelWithString: "")
+    let label = NSTextField(labelWithString: "")
+    private var title: String?
+    var isPinnedOverRows = false {
+        didSet { if isPinnedOverRows != oldValue { needsDisplay = true } }
+    }
 
     override init(frame: NSRect) {
         super.init(frame: frame)
         wantsLayer = true
-        layer?.backgroundColor = NSColor.windowBackgroundColor.withAlphaComponent(0.97).cgColor
-        label.font = .systemFont(ofSize: NSFont.smallSystemFontSize, weight: .semibold)
-        label.textColor = .secondaryLabelColor
         label.translatesAutoresizingMaskIntoConstraints = false
+        label.lineBreakMode = .byTruncatingTail
         addSubview(label)
         NSLayoutConstraint.activate([
-            label.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 6),
-            label.centerYAnchor.constraint(equalTo: centerYAnchor)
+            label.leadingAnchor.constraint(equalTo: leadingAnchor, constant: PluginUIStyle.List.rowPadding),
+            label.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor, constant: -PluginUIStyle.List.rowPadding),
+            label.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -4)
         ])
         setAccessibilityElement(true)
         setAccessibilityRole(.staticText)
@@ -873,13 +1132,29 @@ final class PageSectionHeader: NSView, NSCollectionViewElement {
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
     func show(_ title: String?) {
-        label.stringValue = title ?? ""
+        self.title = title
+        applyText()
         setAccessibilityLabel(title)
         // VoiceOver reads a section title as a heading.
         setAccessibilityRoleDescription(title == nil ? nil : "heading")
     }
 
+    private func applyText() {
+        label.attributedStringValue = NSAttributedString(string: (title ?? "").localizedUppercase, attributes: [
+            .font: NSFont.systemFont(ofSize: 11, weight: .semibold),
+            .kern: PluginUIStyle.List.headerTracking,
+            .foregroundColor: PluginUIStyle.List.header
+        ])
+    }
+
+    override var wantsUpdateLayer: Bool { true }
+
     override func updateLayer() {
-        layer?.backgroundColor = NSColor.windowBackgroundColor.withAlphaComponent(0.97).cgColor
+        layer?.backgroundColor = isPinnedOverRows ? PluginUIStyle.List.pinnedHeader.cgColor : nil
+    }
+
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        needsDisplay = true
     }
 }

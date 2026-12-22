@@ -19,7 +19,6 @@ protocol HostActionFeedback: AnyObject {
     func dismiss()
 }
 
-extension HostFeedbackPresenter: HostActionFeedback {}
 
 /// Owns the Host's invocation queues, running Action lifecycles and their
 /// feedback. Its methods and session/feedback callbacks use the UI executor;

@@ -1,27 +1,16 @@
 import AppKit
 import SpinnetCore
 
-/// The Appearance page's scrolling controls and fixed foot in Editor Mode.
+/// The Appearance page's scrolling controls in Editor Mode.
 final class AppearanceSettingsPanelView: HostView {
     private let appearanceModel: MenuAppearanceModel
     private let trigger: MenuTriggerModel
 
     private let scrollView = AppearanceScrollView()
-    private let document = HostView()
-    private let fontSection = HostView()
-    private let fontWell = SettingsCapsuleLayer()
-    private let foot = HostView()
-    private let settingsRule = CALayer()
-    private let footRule = CALayer()
+    private let document = PluginLibraryStack()
     private var shortcutMonitor: Any?
 
-    private let heading = HostLabel(localized("Menu Appearance"), style: HostTextStyle(size: 15, weight: .bold),
-                                    color: HostStyle.Chrome.label)
-    private let subtitle = HostLabel(localized("Shared by Editor and Runtime modes."), style: HostTextStyle(size: 12),
-                                     color: HostStyle.Chrome.secondary)
-    private let settingsHeading = HostLabel(localized("Settings Window"), style: HostTextStyle(size: 13, weight: .semibold),
-                                            color: HostStyle.Chrome.label)
-    private let theme: AppearanceSegmentGroup
+    private let theme: AppearanceThemeTiles
     private let size: MenuSizeControlView
     private let names: AppearanceSegmentGroup
     private let typeface: MenuFontPopUpButton
@@ -30,36 +19,14 @@ final class AppearanceSettingsPanelView: HostView {
     private let alternateActions: AppearanceSegmentGroup
     private let textSize: AppearanceSegmentGroup
     private let motion = AppearanceMotionSwitch()
-    private let motionLabel = HostLabel(localized("Reduce Motion"), style: HostTextStyle(size: 13))
-    private let typefaceLabel = HostLabel(localized("Typeface"), style: HostTextStyle(size: 13))
-    private let weightLabel = HostLabel(localized("Weight"), style: HostTextStyle(size: 13))
-    private let sizeLabel = HostLabel(localized("Size"), style: HostTextStyle(size: 13))
-
-    private let check = HostIconView(.checkCircle, size: 14, color: HostStyle.rgb(0x1E9E4A))
-    private let saved = HostLabel(localized("Changes save automatically"), style: HostTextStyle(size: 11.5),
-                                  color: HostStyle.Chrome.secondary)
-    private let undo: SettingsPaletteButton
-    private let redo: SettingsPaletteButton
-    private let reset: PanelPillButton
-
-    private let themeLabel = HostLabel.panelSectionLabel(localized("Menu Theme"))
-    private let menuSizeLabel = HostLabel.panelSectionLabel(localized("Menu Size"))
-    private let namesLabel = HostLabel.panelSectionLabel(localized("Menu Item Names"))
-    private let fontLabel = HostLabel.panelSectionLabel(localized("Menu Font"))
-    private let alternateActionsLabel = HostLabel.panelSectionLabel(localized("Alternate Actions"))
-    private let textSizeLabel = HostLabel.panelSectionLabel(localized("Text Size"))
-    private let motionSectionLabel = HostLabel.panelSectionLabel(localized("Motion"))
-
     private static let alternateModes: [AlternateActionMode] = [.rightClick, .alternateRing]
-    private static let footHeight: CGFloat = 52
 
     init(appearance: MenuAppearanceModel, trigger: MenuTriggerModel) {
         appearanceModel = appearance
         self.trigger = trigger
 
         let themes = MenuAppearanceConfiguration.themeOptions
-        theme = Self.segments(localized("Menu Theme"), options: themes, value: appearance.theme,
-                              title: { localized(key: $0) }) { appearance.theme = $0 }
+        theme = AppearanceThemeTiles(titles: themes.map { localized(key: $0) }) { appearance.theme = themes[$0] }
         size = MenuSizeControlView(appearance: appearance)
         let nameOptions = MenuAppearanceConfiguration.menuItemNamesOptions
         names = Self.segments(localized("Menu Item Names"), options: nameOptions, value: appearance.menuItemNames,
@@ -85,38 +52,39 @@ final class AppearanceSettingsPanelView: HostView {
         textSize = Self.segments(localized("Text Size"), options: HostTextScale.options, value: appearance.textScale,
                                  title: { "\(Int(($0 * 100).rounded()))%" }) { appearance.textScale = $0 }
 
-        undo = SettingsPaletteButton(icon: .arrowUUpLeft, iconSize: 16, diameter: 28,
-                                     label: localized("Undo Appearance change"), action: appearance.undo)
-        redo = SettingsPaletteButton(icon: .arrowUUpRight, iconSize: 16, diameter: 28,
-                                     label: localized("Redo Appearance change"), action: appearance.redo)
-        reset = PanelPillButton(title: localized("Reset…"), prominent: false, action: appearance.reset)
         super.init()
 
-        heading.tracking = -0.15
-        heading.accessibilityKind = .heading
-        settingsHeading.accessibilityKind = .heading
+        motion.focusRingType = .none
         motion.setAccessibilityLabel(localized("Reduce Motion"))
         motion.target = self
         motion.action = #selector(changeMotion)
-        reset.setAccessibilityLabel(localized("Reset Appearance"))
-        reset.setAccessibilityTitle("")
-        reset.cell?.setAccessibilityTitle("")
-
         scrollView.drawsBackground = false
         scrollView.installHostScroller()
         scrollView.documentView = document
         addSubview(scrollView)
-        addSubview(foot)
-        [heading, subtitle, themeLabel, theme, menuSizeLabel, size, namesLabel, names, fontSection,
-         alternateActionsLabel, alternateActions, settingsHeading, textSizeLabel, textSize, motionSectionLabel,
-         motionLabel, motion].forEach(document.addSubview)
-        [fontLabel, typefaceLabel, typeface, weightLabel, weight, sizeLabel, fontSize].forEach(fontSection.addSubview)
-        [check, saved, undo, redo, reset].forEach(foot.addSubview)
-        fontSection.layer?.insertSublayer(fontWell, at: 0)
-        document.layer?.addSublayer(settingsRule)
-        foot.layer?.addSublayer(footRule)
+        document.alignment = .fill
+        document.insets.bottom = HostStyle.Settings.Space.s2
+        let menu = SettingsGroupedRowsView([
+            Self.inset(size, horizontal: HostStyle.Settings.Space.s4, vertical: HostStyle.Settings.Space.s2),
+            AppearanceControlRow(localized("Menu Item Names"), control: names, preferredWidth: 210),
+            AppearanceControlRow(localized("Alternate Actions"), control: alternateActions, preferredWidth: 210)
+        ])
+        let font = SettingsGroupedRowsView([
+            AppearanceControlRow(localized("Typeface"), control: typeface, preferredWidth: 85),
+            AppearanceControlRow(localized("Weight"), control: weight),
+            AppearanceControlRow(localized("Size"), control: fontSize)
+        ])
+        let settings = SettingsGroupedRowsView([
+            AppearanceControlRow(localized("Text Size"), control: textSize, preferredWidth: 268),
+            AppearanceControlRow(localized("Reduce Motion"), control: motion, preferredWidth: HostStyle.Settings.switchSize.width)
+        ])
+        document.setViews([
+            PluginLibrarySectionView(title: localized("Menu Theme"), count: nil, content: theme),
+            PluginLibrarySectionView(title: localized("Menu"), count: nil, content: menu),
+            PluginLibrarySectionView(title: localized("Menu Font"), count: nil, content: font),
+            PluginLibrarySectionView(title: localized("Settings Window"), count: nil, content: settings)
+        ], spacing: HostStyle.Settings.appearanceSectionGap)
 
-        refreshLayerColors()
         observe(appearance)
         observe(trigger)
         applyModelState()
@@ -125,7 +93,7 @@ final class AppearanceSettingsPanelView: HostView {
     required init?(coder: NSCoder) { fatalError("Not supported") }
 
     override func applyModelState() {
-        theme.control.selectedIndex = MenuAppearanceConfiguration.themeOptions.firstIndex(of: appearanceModel.theme) ?? -1
+        theme.selectedIndex = MenuAppearanceConfiguration.themeOptions.firstIndex(of: appearanceModel.theme) ?? -1
         names.control.selectedIndex = MenuAppearanceConfiguration.menuItemNamesOptions.firstIndex(of: appearanceModel.menuItemNames) ?? -1
         alternateActions.control.selectedIndex = Self.alternateModes.firstIndex(of: trigger.alternateActionMode) ?? -1
         textSize.control.selectedIndex = HostTextScale.options.firstIndex(of: appearanceModel.textScale) ?? -1
@@ -136,133 +104,23 @@ final class AppearanceSettingsPanelView: HostView {
             of: MenuAppearanceConfiguration.normalizedFontSize(appearanceModel.fontSize)
         ) ?? -1
         let namesHidden = appearanceModel.menuItemNames == MenuAppearanceConfiguration.MenuItemNames.iconOnly.rawValue
-        fontSection.alphaValue = namesHidden ? 0.45 : 1
         for chooser in [typeface, weight, fontSize] { chooser.isEnabled = !namesHidden }
         motion.state = appearanceModel.reducesMotion ? .on : .off
-        undo.isEnabled = appearanceModel.canUndo
-        redo.isEnabled = appearanceModel.canRedo
+        needsLayout = true
     }
 
     override func layout() {
         super.layout()
-        let footTop = max(0, bounds.height - Self.footHeight)
-        scrollView.frame = NSRect(x: 0, y: 0, width: bounds.width, height: footTop)
-        foot.frame = NSRect(x: 0, y: footTop, width: bounds.width, height: Self.footHeight)
-        layoutDocument(width: scrollView.contentSize.width)
-        layoutFoot()
+        let top = HostStyle.Settings.stageColumnContentTop - HostStyle.Settings.stageColumnTitleTop
+        let width = bounds.width
+        scrollView.frame = NSRect(x: 0, y: top, width: width, height: max(0, bounds.height - top))
+        document.frame.size = NSSize(width: width, height: document.measure(width: width).height)
     }
 
-    override func updateLayerColors() {
-        withoutLayerActions {
-            fontWell.setFill(HostStyle.Chrome.well(0.07))
-            let line = HostStyle.Chrome.line(0.10).cgColor
-            settingsRule.backgroundColor = line
-            footRule.backgroundColor = line
-        }
-    }
-
-    private func layoutDocument(width: CGFloat) {
-        let x: CGFloat = 16
-        let available = max(0, width - 2 * x)
-        var y: CGFloat = 20
-
-        func place(_ view: NSView, height: CGFloat) {
-            let top = pixelRounded(y)
-            view.frame = NSRect(x: x, y: top, width: available, height: pixelRounded(y + height) - top)
-            y += height
-        }
-
-        func label(_ view: HostLabel) {
-            let size = view.size(forWidth: available)
-            view.frame = NSRect(x: x, y: pixelRounded(y), width: min(size.width, available), height: size.height)
-            y += size.height
-        }
-
-        func section(_ title: HostLabel, _ control: NSView) {
-            label(title)
-            y += 8
-            place(control, height: control.intrinsicContentSize.height)
-            y += 18
-        }
-
-        label(heading)
-        y += 2
-        label(subtitle)
-        y += 18
-        section(themeLabel, theme)
-        section(menuSizeLabel, size)
-        section(namesLabel, names)
-
-        let fontTitleHeight = fontLabel.size(forWidth: available).height
-        let rowHeight = 26 * hostEnvironment.textScale
-        place(fontSection, height: fontTitleHeight + 8 + rowHeight * 3 + 8 * 2)
-        layoutFontSection(titleHeight: fontTitleHeight, rowHeight: rowHeight)
-        y += 18
-
-        section(alternateActionsLabel, alternateActions)
-        withoutLayerActions {
-            settingsRule.frame = NSRect(x: x, y: pixelRounded(y), width: available, height: 0.5)
-        }
-        y += 0.5 + 14
-        label(settingsHeading)
-        y += 12
-        section(textSizeLabel, textSize)
-
-        label(motionSectionLabel)
-        y += 8
-        let switchSize = NSSize(width: 54, height: 24)
-        let motionText = motionLabel.size(forWidth: max(0, available - switchSize.width - 8))
-        let motionHeight = max(switchSize.height, motionText.height)
-        motionLabel.frame = NSRect(x: x, y: pixelRounded(y + (motionHeight - motionText.height) / 2),
-                                    width: motionText.width, height: motionText.height)
-        motion.frame = NSRect(x: x + available - switchSize.width,
-                              y: pixelRounded(y + (motionHeight - switchSize.height) / 2),
-                              width: switchSize.width, height: switchSize.height)
-        y += motionHeight + 18 + 12
-        document.frame.size = NSSize(width: width, height: pixelRounded(y))
-    }
-
-    private func layoutFontSection(titleHeight: CGFloat, rowHeight: CGFloat) {
-        let width = fontSection.bounds.width
-        fontLabel.frame = NSRect(x: 0, y: 0, width: width, height: titleHeight)
-        let labelWidth = 72 * hostEnvironment.textScale
-        let chooserX = pixelRounded(labelWidth + 10)
-        let chooserWidth = max(0, width - chooserX)
-        let rows: [(HostLabel, NSView)] = [(typefaceLabel, typeface), (weightLabel, weight), (sizeLabel, fontSize)]
-        for (index, (label, chooser)) in rows.enumerated() {
-            let y = titleHeight + 8 + CGFloat(index) * (rowHeight + 8)
-            let labelSize = label.size(forWidth: labelWidth)
-            label.frame = NSRect(x: 0, y: pixelRounded(y + (rowHeight - labelSize.height) / 2),
-                                 width: min(labelSize.width, labelWidth), height: labelSize.height)
-            let top = pixelRounded(y)
-            let row = NSRect(x: chooserX, y: top, width: chooserWidth, height: pixelRounded(y + rowHeight) - top)
-            if chooser === typeface {
-                withoutLayerActions { fontWell.resize(to: row) }
-                let rect = NSRect(x: row.minX + 6, y: row.minY, width: max(0, row.width - 8), height: row.height)
-                chooser.frame = chooser.frame(forAlignmentRect: rect)
-            } else {
-                chooser.frame = row
-            }
-        }
-    }
-
-    private func layoutFoot() {
-        let height = Self.footHeight
-        let spacing: CGFloat = 6
-        var right = foot.bounds.width - 12
-        for button in [reset, redo, undo] as [NSButton] {
-            let size = button.intrinsicContentSize
-            button.frame = NSRect(x: right - size.width, y: pixelRounded((height - size.height) / 2),
-                                  width: size.width, height: size.height)
-            right -= size.width + spacing
-        }
-        check.frame = NSRect(x: 16, y: pixelRounded((height - check.size) / 2), width: check.size, height: check.size)
-        let left = check.frame.maxX + spacing
-        let labelWidth = max(0, right - left)
-        let labelSize = saved.size(forWidth: labelWidth)
-        saved.frame = NSRect(x: left, y: pixelRounded((height - labelSize.height) / 2),
-                             width: labelWidth, height: labelSize.height)
-        withoutLayerActions { footRule.frame = NSRect(x: 0, y: 0, width: foot.bounds.width, height: 0.5) }
+    private static func inset(_ view: NSView, horizontal: CGFloat, vertical: CGFloat) -> PluginLibraryLine {
+        let row = PluginLibraryLine([view], spacing: 0, flexible: 0)
+        row.insets = NSEdgeInsets(top: vertical, left: horizontal, bottom: vertical, right: horizontal)
+        return row
     }
 
     override func viewDidMoveToWindow() {
@@ -373,5 +231,56 @@ private final class AppearanceMotionSwitch: NSSwitch {
     override func accessibilityAttributeValue(_ attribute: NSAccessibility.Attribute) -> Any? {
         if attribute == .role { return NSAccessibility.Role.checkBox.rawValue }
         return super.accessibilityAttributeValue(attribute)
+    }
+}
+
+private final class AppearanceControlRow: PluginLibraryLayout {
+    private let label: HostLabel
+    private let control: NSView
+    private let preferredWidth: CGFloat?
+
+    init(_ title: String, control: NSView, preferredWidth: CGFloat? = nil) {
+        label = HostLabel(title, style: HostStyle.Settings.Font.body)
+        self.control = control
+        self.preferredWidth = preferredWidth
+        super.init()
+        addSubview(label)
+        addSubview(control)
+        if control is MenuFontPopUpButton {
+            control.wantsLayer = true
+            control.layer?.cornerRadius = HostStyle.Settings.Radius.sm
+            refreshLayerColors()
+        }
+    }
+
+    required init?(coder: NSCoder) { fatalError("Not supported") }
+
+    private func dimensions(width: CGFloat) -> (label: NSSize, control: NSSize, height: CGFloat) {
+        let inset = HostStyle.Settings.Space.s4
+        let contentWidth = max(1, width - 2 * inset)
+        let minimumLabel = min(label.intrinsicContentSize.width, contentWidth * 0.4)
+        let size = control.intrinsicContentSize
+        let width = min(preferredWidth ?? size.width, max(1, contentWidth - minimumLabel - HostStyle.Settings.Space.s2))
+        let height = control is AppearanceMotionSwitch ? HostStyle.Settings.switchSize.height : max(HostStyle.Settings.Control.sm, size.height)
+        let labelSize = label.size(forWidth: max(1, contentWidth - width - HostStyle.Settings.Space.s2))
+        return (labelSize, NSSize(width: width, height: height),
+                max(HostStyle.Settings.Control.lg, max(labelSize.height, height) + 2 * HostStyle.Settings.Space.s2))
+    }
+
+    override func measure(width: CGFloat) -> NSSize {
+        let width = width.isFinite ? width : HostStyle.Settings.sideColumnWidth
+        return NSSize(width: width, height: dimensions(width: width).height)
+    }
+
+    override func placeContent() {
+        let sizes = dimensions(width: bounds.width)
+        let inset = HostStyle.Settings.Space.s4
+        place(label, x: inset, y: (bounds.height - sizes.label.height) / 2, width: sizes.label.width, height: sizes.label.height)
+        place(control, x: bounds.width - inset - sizes.control.width, y: (bounds.height - sizes.control.height) / 2,
+              width: sizes.control.width, height: sizes.control.height)
+    }
+
+    override func updateLayerColors() {
+        if control is MenuFontPopUpButton { control.layer?.backgroundColor = HostStyle.Chrome.glass(1).cgColor }
     }
 }

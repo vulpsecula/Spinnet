@@ -30,6 +30,7 @@ final class MenuFontPopUpButton: NSPopUpButton, NSMenuDelegate {
         self.selection = selection
         self.options = options
         super.init(frame: .zero, pullsDown: false)
+        focusRingType = .none
         isBordered = false
         font = NSFont.systemFont(ofSize: 13)
         menu?.delegate = self

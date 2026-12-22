@@ -3,25 +3,32 @@ import SpinnetCore
 
 final class RefusedPluginRowView: LibraryRowCardView {
     init(plugin: RefusedPlugin, source: String, updates: PluginUpdatesModel?, remove: @escaping () -> Void) {
-        let warning = PluginLibraryGlyphView(.warning, size: 24, color: HostStyle.Chrome.refused)
-        let name = HostLabel.library(plugin.libraryName, size: 13.5, weight: .semibold)
-        let reason = HostLabel.library(plugin.reason, size: 12, color: HostStyle.Chrome.refusedText)
+        let warning = PluginLibraryGlyphView(.warning, size: 16, color: HostStyle.Chrome.refusedText)
+        let name = HostLabel(plugin.libraryName, style: HostStyle.Settings.Font.body)
+        let reason = HostLabel(plugin.reason, style: HostStyle.Settings.Font.bodySm, color: HostStyle.Chrome.refusedText)
         let labels = PluginLibraryStack()
         var rows: [NSView] = [name, reason]
         if let updates, updates.offersUpdates(for: plugin.id) {
             rows.append(PluginUpdateControlsView(updates: updates, pluginID: plugin.id, pluginName: plugin.libraryName))
         }
         labels.insets.right = 12
-        labels.setViews(rows, spacing: 1)
-        let button = PluginLibraryToolButton(icon: .trash, label: localized("Remove Plugin: \(plugin.libraryName)"), size: 30, action: remove)
+        labels.setViews(rows, spacing: HostStyle.Settings.subtitleGap)
+        let title = HostLabel(localized("Remove…"), style: HostStyle.Settings.Font.bodyStrong, color: HostStyle.Chrome.refusedText)
+        let capsule = PluginLibraryCapsule([title], padding: HostStyle.Settings.Space.s3, height: HostStyle.Settings.Control.sm,
+                                           cornerRadius: HostStyle.Settings.Radius.sm)
+        capsule.fill = { HostStyle.Settings.buttonGlass }
+        capsule.border = { HostStyle.Settings.cardLine }
+        capsule.shadowTint = { HostStyle.faded(HostStyle.Chrome.shadow, 0.08) }
+        let button = PluginLibraryButton(title: localized("Remove Plugin: \(plugin.libraryName)"), content: capsule, action: remove)
         button.toolTip = localized("Remove this Plugin from the Library")
-        let warningFrame = PluginLibraryFixedFrame(warning, width: 30, height: 30)
-        // The warning's optical centre sits half a point below the
-        // centre of its 30-point frame.
-        warningFrame.contentOffsetY = 0.5
-        let line = PluginLibraryLine([warningFrame, labels, button],
-                                     spacing: 12, flexible: 1, topAligned: true)
-        line.insets = NSEdgeInsets(top: 10, left: 12, bottom: 10, right: 10)
+        let side = HostStyle.Settings.Control.sm
+        let warningWell = PluginLibraryCapsule([warning], padding: 0, height: side, width: side,
+                                               cornerRadius: HostStyle.Settings.Radius.iconWell)
+        warningWell.fill = { (HostStyle.Settings.fill, nil) }
+        warningWell.border = { .clear }
+        let line = PluginLibraryLine([warningWell, labels, button], spacing: HostStyle.Settings.Space.s3, flexible: 1)
+        line.insets = NSEdgeInsets(top: HostStyle.Settings.Space.s2_5, left: HostStyle.Settings.Space.s4,
+                                  bottom: HostStyle.Settings.Space.s2_5, right: HostStyle.Settings.Space.s4)
         super.init(content: line, label: plugin.libraryAccessibilityLabel, tracksHover: false)
         toolTip = source
         for child in rows + [button] { child.setAccessibilityHelp(source) }

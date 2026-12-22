@@ -6,7 +6,7 @@ import SpinnetWindowing
 
 @MainActor
 final class SettingsEditorModeTwinTests: XCTestCase {
-    private let pageSize = CGSize(width: 1036, height: 736)
+    private let pageSize = CGSize(width: 622, height: 738)
 
     func testMenuStates() throws {
         try compare("default") { _ in }
@@ -69,45 +69,16 @@ final class SettingsEditorModeTwinTests: XCTestCase {
         }
     }
 
-    func testPaletteAndSwitcherStates() throws {
+    func testStageActionsAndSwitcherStates() throws {
         let model = try makeEditorModeTestModel()
-        let enter = try Self.enterEvent()
-        for enabled in [false, true] {
-            model.menuEditor.editingMenuIndex = enabled ? nil : 0
-            for hovered in [false, true] {
-                let state = "\(enabled ? "enabled" : "disabled")-\(hovered ? "hovered" : "resting")"
-                try checkAppearance("editor-switcher-\(state)") {
-                    let button = MenuAppSwitcherButton(editor: model.menuEditor)
-                    if hovered { button.mouseEntered(with: enter) }
-                    return button
-                }
-                try checkAppearance("editor-palette-button-\(state)") {
-                    let button = SettingsPaletteButton(icon: .plus, iconSize: 19, diameter: 36,
-                                                       label: "Add empty Slot", action: {})
-                    button.isEnabled = enabled
-                    if hovered { button.mouseEntered(with: enter) }
-                    return button
-                }
-            }
+        try checkAppearance("editor-stage-actions-default") {
+            EditorTwinCanvas(page: SettingsEditorModeView(model: model), size: pageSize)
         }
-    }
-
-    func testPaletteInIsolation() throws {
-        let model = try makeEditorModeTestModel()
-        let editor = model.menuEditor
-        for canArrange in [true, false] {
-            if !canArrange {
-                XCTAssertTrue(editor.addApp(bundleIdentifier: "com.apple.Safari", name: "Safari"))
-            }
-            try checkAppearance("editor-tools-\(canArrange ? "default" : "app")") {
-                MenuToolsPaletteView(editor: editor)
-            }
+        XCTAssertTrue(model.menuEditor.addApp(bundleIdentifier: "com.apple.Safari", name: "Safari"))
+        model.menuEditor.editingMenuIndex = 0
+        try checkAppearance("editor-stage-actions-editing-app") {
+            EditorTwinCanvas(page: SettingsEditorModeView(model: model), size: pageSize)
         }
-    }
-
-    private static func enterEvent() throws -> NSEvent {
-        try XCTUnwrap(NSEvent.enterExitEvent(with: .mouseEntered, location: .zero, modifierFlags: [], timestamp: 0,
-                                           windowNumber: 0, context: nil, eventNumber: 0, trackingNumber: 0, userData: nil))
     }
 
     private func compare(_ name: String, configure: (SettingsWindowModel) -> Void) throws {

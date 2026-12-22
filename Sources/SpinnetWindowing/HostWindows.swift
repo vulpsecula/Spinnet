@@ -36,6 +36,34 @@ private struct HostWindowOpacity {
     func animation(_ value: NSWindow.AnimationBehavior) -> NSWindow.AnimationBehavior { isHeadless ? .none : value }
 }
 
+/// A view that takes keyboard focus when it is clicked, as text input and
+/// lists do: recorders, the Menu. Every other view keeps keyboard focus
+/// where it was on a click, so a clicked button, switch or disclosure shows
+/// no focus ring; Tab and VoiceOver still reach it.
+public protocol HostClickFocusable: NSView {}
+
+/// The click rule for keyboard focus, applied by every Host window.
+public enum HostClickFocus {
+    private static let pointerEvents: Set<NSEvent.EventType> = [
+        .leftMouseDown, .leftMouseUp, .leftMouseDragged, .rightMouseDown, .rightMouseUp, .otherMouseDown, .otherMouseUp
+    ]
+    /// A focus change this soon after a press in the window is the press's.
+    static let pressWindow: TimeInterval = 1
+
+    /// Whether `window` may give `responder` keyboard focus now.
+    public static func allows(_ responder: NSResponder?, in window: NSWindow,
+                              event: NSEvent? = NSApp.currentEvent,
+                              now: TimeInterval = ProcessInfo.processInfo.systemUptime) -> Bool {
+        guard let view = responder as? NSView, let event, event.window === window,
+              pointerEvents.contains(event.type), now - event.timestamp < pressWindow else { return true }
+        switch view {
+        case is HostClickFocusable, is NSText, is NSTableView, is NSCollectionView: return true
+        case let field as NSTextField: return field.isEditable || field.isSelectable
+        default: return false
+        }
+    }
+}
+
 /// Base for every Host-owned window. Subclasses customize their content and
 /// interaction without being able to override the Desktop constraint or a
 /// headless test run's transparency.
@@ -67,6 +95,10 @@ open class HostWindow: NSWindow {
 
     public override func performKeyEquivalent(with event: NSEvent) -> Bool {
         performHostCloseKeyEquivalent(with: event) || super.performKeyEquivalent(with: event)
+    }
+
+    open override func makeFirstResponder(_ responder: NSResponder?) -> Bool {
+        HostClickFocus.allows(responder, in: self) && super.makeFirstResponder(responder)
     }
 }
 
@@ -101,6 +133,59 @@ open class HostPanel: NSPanel {
     open override func performKeyEquivalent(with event: NSEvent) -> Bool {
         performHostCloseKeyEquivalent(with: event) || super.performKeyEquivalent(with: event)
     }
+
+    open override func makeFirstResponder(_ responder: NSResponder?) -> Bool {
+        HostClickFocus.allows(responder, in: self) && super.makeFirstResponder(responder)
+    }
+}
+
+/// The one Host surface that belongs to no single Desktop: the toast and
+/// Action feedback chip (DESIGN.md, Action feedback). It floats over every
+/// app's windows, full-screen Spaces included, on whichever Desktop is in
+/// front, stays put while Desktops change, and never joins window cycling
+/// or takes focus. Its level and Desktop scope are fixed here.
+public final class HostFeedbackPanel: NSPanel {
+    fileprivate var opacity = HostWindowOpacity()
+
+    public static let feedbackLevel = NSWindow.Level.statusBar
+    public static let feedbackBehavior: NSWindow.CollectionBehavior = [
+        .canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle
+    ]
+
+    public init(contentRect: NSRect) {
+        super.init(contentRect: contentRect, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered,
+                   defer: false)
+        super.collectionBehavior = Self.feedbackBehavior
+        super.level = Self.feedbackLevel
+        isFloatingPanel = true
+        hidesOnDeactivate = false
+        becomesKeyOnlyIfNeeded = true
+        // Through the overrides: drawn transparent, never animated.
+        if opacity.isHeadless { alphaValue = 1; animationBehavior = .none }
+    }
+
+    public override var alphaValue: CGFloat {
+        get { super.alphaValue }
+        set { opacity.requested = newValue; super.alphaValue = opacity.drawn(newValue) }
+    }
+
+    public override var animationBehavior: NSWindow.AnimationBehavior {
+        get { super.animationBehavior }
+        set { super.animationBehavior = opacity.animation(newValue) }
+    }
+
+    public override var collectionBehavior: NSWindow.CollectionBehavior {
+        get { super.collectionBehavior }
+        set { super.collectionBehavior = Self.feedbackBehavior }
+    }
+
+    public override var level: NSWindow.Level {
+        get { super.level }
+        set { super.level = Self.feedbackLevel }
+    }
+
+    public override var canBecomeKey: Bool { false }
+    public override var canBecomeMain: Bool { false }
 }
 
 public extension NSWindow {
@@ -109,6 +194,7 @@ public extension NSWindow {
     var requestedAlphaValue: CGFloat {
         if let window = self as? HostWindow, window.opacity.isHeadless { return window.opacity.requested }
         if let panel = self as? HostPanel, panel.opacity.isHeadless { return panel.opacity.requested }
+        if let panel = self as? HostFeedbackPanel, panel.opacity.isHeadless { return panel.opacity.requested }
         return alphaValue
     }
 }

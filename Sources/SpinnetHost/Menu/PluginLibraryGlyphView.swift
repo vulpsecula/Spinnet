@@ -3,7 +3,7 @@ import AppKit
 /// The Library can share a drawing context with native text fields inside
 /// the editor's hosting view. Set the text matrix for each Phosphor draw,
 /// since saving the graphics state does not save the text matrix.
-final class PluginLibraryGlyphView: NSView {
+final class PluginLibraryGlyphView: HostTurningView {
     private let glyph: HostIconView
 
     var color: NSColor {

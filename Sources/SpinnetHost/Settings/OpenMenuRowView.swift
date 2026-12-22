@@ -1,35 +1,29 @@
 import AppKit
 
 /// A three-row column centres each row's content within its minimum height.
+/// The rows share the card's 10 inset with no rules between them (the
+/// Triggers board).
 final class OpenMenuRowView: HostView {
     private let minimumHeight: CGFloat
     private let content: OpenMenuRowContent
-    private let rule: CALayer?
 
-    init(_ content: OpenMenuRowContent, minimumHeight: CGFloat, hasRule: Bool) {
+    init(_ content: OpenMenuRowContent, minimumHeight: CGFloat) {
         self.content = content
         self.minimumHeight = minimumHeight
-        rule = hasRule ? CALayer() : nil
         super.init()
         addSubview(content)
-        if let rule { layer?.addSublayer(rule) }
         setAccessibilityElement(false)
     }
 
     required init?(coder: NSCoder) { fatalError("Not supported") }
 
-    func height(at width: CGFloat) -> CGFloat { max(minimumHeight, content.height(at: width)) }
+    func height(at width: CGFloat) -> CGFloat { content.isHidden ? 0 : max(minimumHeight, content.height(at: width)) }
 
     override func layout() {
         super.layout()
         let height = content.height(at: bounds.width)
         content.frame = NSRect(x: 0, y: (bounds.height - height) / 2, width: bounds.width, height: height)
         content.needsLayout = true
-        withoutLayerActions { rule?.frame = NSRect(x: 0, y: 0, width: bounds.width, height: 0.5) }
-    }
-
-    override func updateLayerColors() {
-        withoutLayerActions { rule?.backgroundColor = HostStyle.Chrome.line(0.10).cgColor }
     }
 }
 
@@ -50,7 +44,7 @@ class OpenMenuRowContent: HostView {
     }
 
     static func title(_ text: String) -> HostLabel {
-        HostLabel(text, style: HostTextStyle(size: 12.5, weight: .semibold), color: HostStyle.Chrome.label)
+        HostLabel(text, style: HostStyle.Settings.Font.body, color: HostStyle.Chrome.label)
     }
 
     static func note(_ text: String, color: NSColor = HostStyle.Chrome.secondary,

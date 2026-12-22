@@ -8,17 +8,15 @@ import SpinnetWindowing
 final class PluginViewBehaviorTests: XCTestCase {
     // MARK: - Sizing, filling, minimum height, and no SwiftUI hosting
 
-    // Regression: the insertion target line's divider was one pixel thick,
-    // half a point thinner than SwiftUI's Divider on a 2x screen.
-    func testTargetLineIncludesOnePointDividerAtTheScreensScale() throws {
+    func testTargetLineIncludesDividerWithinTheBoardHeight() throws {
         let window = HostWindow(contentRect: NSRect(x: 0, y: 0, width: 440, height: 100), styleMask: [.borderless],
                               backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         defer { window.close() }
         let line = PluginFrameTargetLineView()
-        line.text = "Inserts into Notes"
+        line.update(text: "Inserts into Notes", app: nil)
         window.contentView?.addSubview(line)
-        XCTAssertEqual(line.size(forWidth: 440).height, 37,
+        XCTAssertEqual(line.size(forWidth: 440).height, 36,
                        "at \(window.backingScaleFactor)x")
     }
 
@@ -105,7 +103,8 @@ final class PluginViewBehaviorTests: XCTestCase {
         XCTAssertTrue(window.panelSnapshot.fills)
         XCTAssertEqual(window.geometry.frame, resized)
         XCTAssertGreaterThan(detail.frame.height, 250)
-        XCTAssertEqual(detail.frame.width, resized.width - 28, accuracy: 0.5)
+        // The content region sits 6 in from the panel, 16 around its parts.
+        XCTAssertEqual(detail.frame.width, resized.width - 16, accuracy: 0.5, "The detail card sits in the 8 lane")
 
         try harness.present(short)
         settle()

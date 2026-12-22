@@ -96,7 +96,7 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
         targetResolver: HomebrewManagementTargets.shared.resolveTask, recoveryPower: DesktopPowerAssertions())
     private let reviewedServicesWindow = ReviewedServicesWindowController()
     private var reviewedServicesAction: ActionConfiguration?
-    private lazy var reviewedTaskOperations = ReviewedTaskOperationPerformer(tasks: reviewedTasks, confirmations: HostConfirmationPanel(requester: { [weak self] in self?.confirmationRequester($0) }), registry: registry)
+    private lazy var reviewedTaskOperations = ReviewedTaskOperationPerformer(tasks: reviewedTasks, confirmations: HostConfirmationPanel(requester: { [weak self] in self?.confirmationRequester($0) }, ownWindow: { [weak self] in self?.confirmationHost(for: $0) }), registry: registry)
     private var taskQuitTimer: Timer?
     private var taskQuitAlert: NSAlert?
     private lazy var keepAwake = HostKeepAwake(activities: activities, power: DesktopPowerAssertions(),
@@ -107,7 +107,7 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
         })
     private let appMessaging = DispatchQueue(label: "com.vulpsecula.Spinnet.app-exits", qos: .userInitiated)
     private lazy var appExits = AppExitPerformer(
-        apps: runningApps, targets: appTargets, confirmations: HostConfirmationPanel(requester: { [weak self] in self?.confirmationRequester($0) }),
+        apps: runningApps, targets: appTargets, confirmations: HostConfirmationPanel(requester: { [weak self] in self?.confirmationRequester($0) }, ownWindow: { [weak self] in self?.confirmationHost(for: $0) }),
         schedule: { delay, work in DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work) },
         detach: { [appMessaging] work, then in
             appMessaging.async {
@@ -119,6 +119,12 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
     private var appTargetObservers: (registry: UUID, grants: UUID)?
 
     /// The Plugin a Host Confirmation names as its requester.
+    /// The requesting Plugin's open window, which shows its Host
+    /// Confirmations over its own content.
+    private func confirmationHost(for pluginID: PluginID) -> HostConfirmingPanel? {
+        pluginViewWindows?.confirmationHost(for: pluginID) ?? reviewedServicesWindow.confirmationHost(for: pluginID)
+    }
+    private weak var pluginViewWindows: PluginViewWindows?
     private func confirmationRequester(_ pluginID: PluginID) -> HostConfirmationRequester? {
         guard let package = registry.package(for: pluginID) else { return nil }
         let manifest = package.manifest
@@ -142,7 +148,10 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
     }
     private let pluginCredentials = KeychainPluginCredentialStore()
     /// A toast without a view, shown near the pointer.
-    private let toasts = HostToastPresenter()
+    /// Where the toast and every Action feedback chip go: the screen a
+    /// Command acted on, else the pointer's.
+    private let feedbackPlacement = HostFeedbackPlacement()
+    private lazy var toasts = HostToastPresenter(placement: feedbackPlacement)
     /// Each Plugin's View Session, if it has one (ADR 0010).
     private var viewSessions: PluginViewSessions!
     /// The Host-Fetched Sections of those sessions' views. The renderer
@@ -166,6 +175,11 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
         // Never shown, but it is how editing shortcuts reach text fields.
         NSApp.mainMenu = HostEditMenu.make()
         StoredDataMigration.removeRetiredDefaults(from: .standard)
+        // A window a Command moved decides where that Command's feedback shows.
+        // Queued on the main queue before the Command's outcome is.
+        pluginHostServiceProvider.onWindowPlaced = { [feedbackPlacement] frame in
+            DispatchQueue.main.async { feedbackPlacement.commandPlacedWindow(at: frame) }
+        }
 
         do {
             pluginSettings = try PluginSettingsStore(
@@ -321,7 +335,7 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
                     },
                     screenCapture: captureScreen,
                     toastPresenter: { [weak self] message in
-                        DispatchQueue.main.async { [weak self] in self?.toasts.show(message, near: NSEvent.mouseLocation) }
+                        DispatchQueue.main.async { [weak self] in self?.toasts.show(message) }
                     },
                     pluginSettingsPresenter: { [weak self] pluginID in
                         DispatchQueue.main.async { [weak self] in self?.settings?.showPluginSettings(pluginID) }
@@ -359,14 +373,16 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
                 self?.feedback.showMessage(localized("Slot \(index + 1) is empty"))
             }
             menu.onDismiss = { [weak self] in self?.triggers?.unregisterEscape() }
-            feedback = HostFeedbackPresenter()
+            let placement = feedbackPlacement
+            feedback = HostFeedbackPresenter(placement: placement)
             actionDispatcher = HostActionDispatcher(
                 runner: actionRunner, registry: registry, sessions: viewSessions, feedback: feedback,
                 makeFeedback: {
                     #if DEBUG
-                    HostFeedbackPresenter(displayDuration: CommandLine.arguments.contains("--lifecycle-check") ? 10 : 1.5)
+                    HostFeedbackPresenter(displayDuration: CommandLine.arguments.contains("--lifecycle-check") ? 10 : 3,
+                                          placement: placement)
                     #else
-                    HostFeedbackPresenter()
+                    HostFeedbackPresenter(placement: placement)
                     #endif
                 },
                 willStart: { [weak self] in
@@ -696,7 +712,7 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
             guard let self, let package = self.registry.package(for: pluginID) else { return nil }
             let icon = MenuItemIcon.resolve(pluginIcon: package.manifest.icon, packageRoot: package.rootURL,
                                             primaryAvailability: .available)
-            if let picture = icon.picture, let image = NSImage(contentsOf: picture.url) {
+            if let picture = icon.picture, let image = PackagePictures.image(at: picture.url) {
                 image.isTemplate = picture.isTemplate
                 return image
             }
@@ -853,7 +869,7 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
             schedule: { delay, operation in
                 DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: operation)
             },
-            showFeedback: { [weak self] toast in self?.toasts.show(toast, near: NSEvent.mouseLocation) },
+            showFeedback: { [weak self] toast in self?.toasts.show(toast) },
             // A view the renderer could not draw is the script's protocol
             // violation, read against the Plugin's own settings and what its
             // declarations offer.
@@ -878,8 +894,8 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
             // An outcome no view shows is told near the pointer, as the
             // Plugin's own.
             reportOperation: { [weak self] action, message in
-                let plugin = registry.package(for: action.pluginID)?.manifest.name ?? action.pluginID.rawValue
-                self?.feedback?.showMessage("\(plugin) — \(action.title): \(message)")
+                self?.feedback?.showMessage(localized("\(action.title) failed"),
+                                            reason: HostFailureWording.reason(forOperationMessage: message))
             }
         )
         sessions.observe(registry: registry, grantStore: capabilityGrants, on: { DispatchQueue.main.async(execute: $0) })
@@ -945,6 +961,7 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
                 DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: operation)
             },
             report: { [weak self] message in self?.feedback?.showMessage(message) },
+            hostToast: { [weak self] toast in self?.toasts.show(toast) },
             insertionTargets: insertionTargets,
             // A page's pictures are read through the broker, which checks
             // the handler's authority afresh for every one.
@@ -960,7 +977,7 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
             sources: sources,
             activities: activities
         )
-        return PluginViewWindows(
+        let windows = PluginViewWindows(
             environment: environment,
             makeWindow: { PluginViewPanelWindow(model: $0) },
             pins: pluginViewPins,
@@ -972,6 +989,8 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
             },
             report: { [weak self] message in self?.feedback?.showMessage(message) }
         )
+        pluginViewWindows = windows
+        return windows
     }
 
     private func presentReviewedServices(package: PluginPackage, action: ActionConfiguration, admission: PluginOwnerAdmission, presentation: ReviewedServicesAddition.Presentation) {
@@ -1066,7 +1085,8 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
         }, saveText: { [weak self] copyID, text, asNew, completion in
             guard let self else { completion(localized("Host closed")); return }
             self.settings.saveClipboardHistoryText(text, editing: copyID, asNew: asNew, completion: completion)
-        }, notify: { [weak self] message in self?.feedback.showMessage(message) })
+        }, notify: { [weak self] message in self?.feedback.showMessage(message) },
+            retentionDays: { [weak self] in self?.clipboardStore.settings.retentionDays })
         clipboardWindow?.present()
     }
 

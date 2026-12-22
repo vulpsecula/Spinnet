@@ -1,79 +1,63 @@
 import AppKit
 
 final class PluginFrameErrorBannerView: PageLayoutView {
-    private let icon = NSImageView()
+    private let icon = HostIconView(.warning.weight(.fill), size: 18, color: HostStyle.warningGlyph)
     private let message = HostLabel()
-    private let guidance = HostLabel(style: HostStyle.TextStyle.secondary, color: .secondaryLabelColor)
     private let repair = HostCapsuleButton(title: "", action: {})
-    private var iconSize: NSSize { icon.image?.size ?? .zero }
-    private var iconWidth: CGFloat { icon.image?.symbolLayoutWidth ?? 0 }
+    /// A surface's content sits 8 in; the banner's leading icon keeps the
+    /// banner's 8 gap (DESIGN.md, the grid).
+    static let inset = PluginUIStyle.surfacePadding
+    static let gap = HostStyle.Settings.Space.s2
+    private var inset: CGFloat { Self.inset }
+    private var gap: CGFloat { Self.gap }
 
     override init() {
         super.init()
-        layer?.cornerRadius = HostStyle.Radius.chip
-        layer?.cornerCurve = .continuous
-        icon.image = NSImage(systemSymbolName: "exclamationmark.triangle.fill", accessibilityDescription: nil)?.withSymbolConfiguration(.init(pointSize: 13, weight: .regular))
-        // SwiftUI draws the symbol at its natural size in the body font.
-        icon.imageScaling = .scaleNone
-        icon.contentTintColor = .systemOrange
-        icon.setAccessibilityElement(false)
-        repair.refusesFirstResponder = true
-        for view in [icon, message, guidance, repair] as [NSView] { addSubview(view) }
+        // A surface 8 in from the panel (DESIGN.md, Host panels): radius 14.
+        layer?.cornerRadius = PluginUIStyle.surfaceRadius
+        repair.textStyle = HostStyle.Settings.Font.bodySmStrong
+        // Concentric with the banner: 14 less its 8 inset.
+        repair.cornerRadius = PluginUIStyle.surfaceRadius - Self.inset
+        for view in [icon, message, repair] as [NSView] { addSubview(view) }
     }
 
     required init?(coder: NSCoder) { fatalError("Not supported") }
 
     func update(message: String, guidance: String?, repairTitle: String?, repair: @escaping () -> Void) {
         self.message.text = message
-        self.guidance.text = guidance ?? ""
-        self.guidance.isHidden = guidance == nil || repairTitle == nil
         self.repair.title = repairTitle ?? ""
         self.repair.isHidden = repairTitle == nil
         self.repair.actionHandler = repair
-        let accessibleViews: [NSView] = [self.message, self.guidance, self.repair]
+        self.repair.toolTip = guidance
+        self.repair.setAccessibilityHelp(guidance)
+        let accessibleViews: [NSView] = [self.message, self.repair]
         setAccessibilityChildren(accessibleViews.filter { !$0.isHidden })
         invalidatePageLayout()
     }
 
     override func updateLayerColors() {
-        layer?.backgroundColor = HostStyle.faded(.systemOrange, 0.12).cgColor
+        layer?.backgroundColor = HostStyle.warningFill.cgColor
     }
 
-    private func measurements(_ width: CGFloat) -> (message: NSSize, guidance: NSSize, repair: NSSize) {
-        let repairSize = repair.isHidden ? .zero : repair.intrinsicContentSize
-        let messageSize = message.size(forWidth: max(1, width - 24 - iconWidth - 8))
-        let guidanceSize = guidance.isHidden ? .zero : guidance.size(forWidth: max(1, width - 24 - repairSize.width - 8))
-        return (messageSize, guidanceSize, repairSize)
+    private func measurements(_ width: CGFloat) -> (message: NSSize, repair: NSSize) {
+        let available = max(1, width - 2 * inset - icon.intrinsicContentSize.width - gap)
+        var button = repair.isHidden ? .zero : repair.intrinsicContentSize
+        button.width = min(button.width, available * 0.46)
+        return (message.size(forWidth: max(1, available - button.width - (repair.isHidden ? 0 : gap))), button)
     }
 
     override func size(forWidth width: CGFloat) -> NSSize {
         let sizes = measurements(width)
-        return NSSize(width: width, height: 24 + firstRow(sizes).height
-            + (repair.isHidden ? 0 : 8 + max(sizes.guidance.height, sizes.repair.height)))
-    }
-
-    /// The icon and the message share their first baseline, as in SwiftUI's
-    /// `.firstTextBaseline` stack.
-    private func firstRow(_ sizes: (message: NSSize, guidance: NSSize, repair: NSSize)) -> (height: CGFloat, icon: CGFloat, message: CGFloat) {
-        let messageBaseline = message.firstBaseline(forWidth: sizes.message.width)
-        let iconBaseline = icon.image?.symbolBaseline ?? 0
-        let baseline = max(messageBaseline, iconBaseline)
-        let iconY = baseline - iconBaseline, messageY = baseline - messageBaseline
-        let raise = icon.image?.symbolRaise ?? 0
-        return (max(iconY + iconSize.height - raise, messageY + sizes.message.height), iconY - raise, messageY)
+        return NSSize(width: width, height: max(HostStyle.Settings.Control.lg, 2 * inset + max(sizes.message.height, sizes.repair.height)))
     }
 
     override func layout() {
         super.layout()
         let sizes = measurements(bounds.width)
-        let row = firstRow(sizes)
-        let firstHeight = row.height
-        place(icon, x: 12, y: 12 + row.icon, size: iconSize)
-        place(message, x: 12 + iconWidth + 8, y: 12 + row.message, size: sizes.message)
-        guard !repair.isHidden else { return }
-        let y = 12 + firstHeight + 8
-        let rowHeight = max(sizes.guidance.height, sizes.repair.height)
-        place(guidance, x: 12, y: y + (rowHeight - sizes.guidance.height) / 2, size: sizes.guidance)
-        place(repair, x: bounds.width - 12 - sizes.repair.width, y: y + (rowHeight - sizes.repair.height) / 2, size: sizes.repair)
+        let iconSize = icon.intrinsicContentSize
+        place(icon, x: inset, y: (bounds.height - iconSize.height) / 2, size: iconSize)
+        place(message, x: inset + iconSize.width + gap, y: (bounds.height - sizes.message.height) / 2, size: sizes.message)
+        place(repair, x: bounds.width - inset - sizes.repair.width, y: (bounds.height - sizes.repair.height) / 2,
+              size: sizes.repair)
     }
 }

@@ -39,15 +39,10 @@ final class AppearanceSettingsPanelBehaviorTests: XCTestCase {
             XCTAssertTrue(appearance.reducesMotion)
 
             panel.layoutSubtreeIfNeeded()
-            let undo = try control(SettingsPaletteButton.self, label: "Undo Appearance change", in: panel)
-            let redo = try control(SettingsPaletteButton.self, label: "Redo Appearance change", in: panel)
-            undo.performClick(nil)
+            appearance.undo()
             XCTAssertEqual(appearance.fontSize, "13")
-            panel.layoutSubtreeIfNeeded()
-            redo.performClick(nil)
+            appearance.redo()
             XCTAssertEqual(appearance.fontSize, "16")
-            try control(PanelPillButton.self, label: "Reset Appearance", in: panel).performClick(nil)
-            XCTAssertEqual(appearance.configuration, .defaultConfiguration)
             XCTAssertEqual(appearance.textScale, 1.5)
             XCTAssertTrue(appearance.reducesMotion)
             XCTAssertEqual(trigger.alternateActionMode, .alternateRing)
@@ -210,7 +205,7 @@ final class AppearanceSettingsPanelBehaviorTests: XCTestCase {
             let window = mount(panel)
             defer { window.close() }
             let views = descendants(panel)
-            let label = try XCTUnwrap(views.compactMap { $0 as? HostLabel }.first { $0.text == "Menu Appearance" })
+            let label = try XCTUnwrap(views.compactMap { $0 as? HostLabel }.first { $0.text == "Menu Theme" })
             let height = label.frame.height
             appearance.theme = "Light"
             trigger.alternateActionMode = .alternateRing
@@ -253,7 +248,7 @@ final class AppearanceSettingsPanelBehaviorTests: XCTestCase {
 
     private func makePanel(_ appearance: MenuAppearanceModel, _ trigger: MenuTriggerModel) -> AppearanceSettingsPanelView {
         let panel = AppearanceSettingsPanelView(appearance: appearance, trigger: trigger)
-        panel.frame = NSRect(x: 0, y: 0, width: 340, height: 720)
+        panel.frame = NSRect(x: 0, y: 0, width: 392, height: 738)
         panel.layoutSubtreeIfNeeded()
         return panel
     }
@@ -269,8 +264,7 @@ final class AppearanceSettingsPanelBehaviorTests: XCTestCase {
 
     private func segment(_ title: String, in group: String, panel: NSView) throws -> NSButton {
         let wrapper = try XCTUnwrap(descendants(panel).first { $0.accessibilityLabel() == group })
-        let control = try self.control(CapsuleSegmentedControl.self, in: wrapper)
-        return try XCTUnwrap(control.subviews.compactMap { $0 as? NSButton }.first { $0.title == title })
+        return try XCTUnwrap(descendants(wrapper).compactMap { $0 as? NSButton }.first { $0.title == title })
     }
 
     private func control<T: NSView>(_ type: T.Type, label: String? = nil, in root: NSView) throws -> T {

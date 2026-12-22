@@ -1,6 +1,15 @@
 import AppKit
 import SpinnetCore
 
+extension NSAttributedString.Key {
+    /// Marks a run of inline code, drawn on the code fill.
+    static let pluginInlineCode = NSAttributedString.Key("SpinnetPluginInlineCode") // Not localized: an attribute key
+}
+
+private func lastCharacter(of text: NSAttributedString) -> NSRange {
+    (text.string as NSString).rangeOfComposedCharacterSequence(at: text.length - 1)
+}
+
 extension PluginViewMarkdown {
     /// A paragraph's runs as attributed text: bold, italic, code in the
     /// monospaced system font, and links (the link attribute), on `font`
@@ -34,7 +43,14 @@ extension PluginViewMarkdown {
                 attributes[.link] = link
                 attributes[.foregroundColor] = NSColor.linkColor
             }
+            // Room for the inline code fill's 4-point padding on each side.
+            let isCode = style.contains(.code) && !text.isEmpty
+            if isCode {
+                attributes[.pluginInlineCode] = true
+                if result.length > 0 { result.addAttribute(.kern, value: PluginUIStyle.inlineCodePadding, range: lastCharacter(of: result)) }
+            }
             result.append(NSAttributedString(string: text, attributes: attributes))
+            if isCode { result.addAttribute(.kern, value: PluginUIStyle.inlineCodePadding, range: lastCharacter(of: result)) }
         }
         return result
     }
@@ -58,9 +74,10 @@ private enum PluginOpenURLKey: HostEnvironmentKey {
 /// - Blocks are stacked 6 points apart, filling the width at the leading
 ///   edge.
 /// - Paragraphs wrap and are selectable; links open on click.
-/// - Code blocks are in the monospaced callout font, selectable, 8 points
-///   in, on a 6-point-radius fill of the quaternary label colour at 0.4.
-///   They scroll sideways when wider than the view, and are read to
+/// - Code blocks are 12-point monospaced, selectable, on the code fill with
+///   radius 14 (a surface, DESIGN.md Host panels). The fill reaches
+///   `codeOutset` past the view's sides, and the code sits 8 inside the
+///   fill. They scroll sideways when wider than the view, and are read to
 ///   VoiceOver by their code.
 final class PluginMarkdownTextView: HostView {
     struct TextStyle: Equatable {
@@ -83,6 +100,13 @@ final class PluginMarkdownTextView: HostView {
     }
 
     var blocks: [PluginViewMarkdown.Block] { didSet { if oldValue != blocks { rebuild() } } }
+    /// How far a code block's fill reaches past the text on each side: to
+    /// the surface lane when the text is on the panel's text lane.
+    var codeOutset: CGFloat = 0 {
+        didSet {
+            for case let code as MarkdownCodeBlock in column.arrangedSubviews { code.outset = codeOutset }
+        }
+    }
     private let column = NSStackView()
 
     init(blocks: [PluginViewMarkdown.Block]) {
@@ -91,7 +115,7 @@ final class PluginMarkdownTextView: HostView {
         setAccessibilityElement(false)
         column.orientation = .vertical
         column.alignment = .leading
-        column.spacing = 6
+        column.spacing = HostStyle.Settings.Space.s2
         column.translatesAutoresizingMaskIntoConstraints = false
         addSubview(column)
         NSLayoutConstraint.activate([
@@ -113,7 +137,9 @@ final class PluginMarkdownTextView: HostView {
             case .paragraph(let runs):
                 view = MarkdownParagraph(runs, textStyle: textStyle)
             case .code(let code):
-                view = MarkdownCodeBlock(code, textColor: textStyle?.color ?? .labelColor)
+                let block = MarkdownCodeBlock(code, textColor: textStyle?.color ?? .labelColor)
+                block.outset = codeOutset
+                view = block
             }
             column.addArrangedSubview(view)
             view.trailingAnchor.constraint(equalTo: column.trailingAnchor).isActive = true
@@ -121,13 +147,15 @@ final class PluginMarkdownTextView: HostView {
     }
 }
 
-private final class MarkdownParagraph: HostView, NSGestureRecognizerDelegate {
+final class MarkdownParagraph: HostView, NSGestureRecognizerDelegate {
     private let label = HostLabel()
     private let runs: [PluginViewMarkdown.Inline]
     private let storage = NSTextStorage()
     private let textLayout = NSLayoutManager()
     private let textContainer = NSTextContainer()
     private var links: [MarkdownLink] = []
+    private var codeRanges: [NSRange] = []
+    private(set) var codeFills: [CALayer] = []
     private let paragraphAccessibility = NSAccessibilityElement()
     private var usesParagraphAccessibility = false
     private var textScale: CGFloat?
@@ -189,6 +217,11 @@ private final class MarkdownParagraph: HostView, NSGestureRecognizerDelegate {
         paragraphAccessibility.setAccessibilityValue(text.string)
         paragraphAccessibility.setAccessibilityParent(self)
         links.removeAll()
+        codeRanges.removeAll()
+        text.enumerateAttribute(.pluginInlineCode, in: NSRange(location: 0, length: text.length)) { value, range, _ in
+            if value != nil { codeRanges.append(range) }
+        }
+        needsLayout = true
         text.enumerateAttribute(.link, in: NSRange(location: 0, length: text.length)) { value, range, _ in
             guard let url = value as? URL else { return }
             let link = MarkdownLink(url: url, range: range, paragraph: self)
@@ -201,6 +234,33 @@ private final class MarkdownParagraph: HostView, NSGestureRecognizerDelegate {
         } else {
             label.setAccessibilityChildren(links)
         }
+    }
+
+    /// Inline code sits on the code fill with radius 4, 4 past its text on
+    /// each side (the Text and Component Style board).
+    override func layout() {
+        super.layout()
+        let frames = codeRanges.flatMap { rects(for: $0) }.map { rect in
+            // The rect already takes in the kern after the last character.
+            NSRect(x: rect.minX - PluginUIStyle.inlineCodePadding, y: rect.minY,
+                   width: rect.width + PluginUIStyle.inlineCodePadding, height: rect.height)
+        }
+        withoutLayerActions {
+            while codeFills.count > frames.count { codeFills.removeLast().removeFromSuperlayer() }
+            while codeFills.count < frames.count {
+                let fill = CALayer()
+                fill.cornerRadius = PluginUIStyle.inlineCodeRadius
+                fill.cornerCurve = .continuous
+                layer?.insertSublayer(fill, at: 0)
+                codeFills.append(fill)
+            }
+            for (fill, frame) in zip(codeFills, frames) { fill.frame = frame }
+        }
+        refreshLayerColors()
+    }
+
+    override func updateLayerColors() {
+        for fill in codeFills { fill.backgroundColor = PluginUIStyle.codeFill.cgColor }
     }
 
     override func accessibilityChildren() -> [Any]? {
@@ -250,7 +310,7 @@ private final class MarkdownParagraph: HostView, NSGestureRecognizerDelegate {
     }
 }
 
-private final class MarkdownLink: NSAccessibilityElement {
+fileprivate final class MarkdownLink: NSAccessibilityElement {
     let url: URL
     let range: NSRange
     private weak var paragraph: MarkdownParagraph?
@@ -282,8 +342,10 @@ private final class MarkdownLink: NSAccessibilityElement {
     }
 }
 
-private final class MarkdownCodeBlock: HostView {
+final class MarkdownCodeBlock: HostView {
     private let scroll = NSScrollView()
+    let fill = CALayer()
+    var outset: CGFloat = 0 { didSet { invalidateIntrinsicContentSize(); needsLayout = true } }
     private let document = HostView()
     private let label: HostLabel
     private let inset: CGFloat = 8
@@ -307,17 +369,21 @@ private final class MarkdownCodeBlock: HostView {
         scroll.documentView = document
         document.addSubview(label)
         addSubview(scroll)
-        layer?.cornerRadius = 6
-        layer?.cornerCurve = .continuous
-        layer?.masksToBounds = true
+        fill.cornerRadius = PluginUIStyle.surfaceRadius
+        fill.cornerCurve = .continuous
+        layer?.insertSublayer(fill, at: 0)
+        layer?.masksToBounds = false
         refreshLayerColors()
     }
 
     required init?(coder: NSCoder) { fatalError("Not supported") }
 
+    /// The code's inset from the block's own sides: 8 inside the fill.
+    private var sideInset: CGFloat { max(0, inset - outset) }
+
     override var intrinsicContentSize: NSSize {
         let size = label.intrinsicContentSize
-        return NSSize(width: size.width + 2 * inset, height: size.height + 2 * inset)
+        return NSSize(width: size.width + 2 * sideInset, height: size.height + 2 * inset)
     }
 
     override func hostEnvironmentDidChange() {
@@ -329,13 +395,14 @@ private final class MarkdownCodeBlock: HostView {
     override func layout() {
         super.layout()
         let size = intrinsicContentSize
+        withoutLayerActions { fill.frame = bounds.insetBy(dx: -outset, dy: 0) }
         scroll.frame = bounds
         document.frame.size = NSSize(width: max(bounds.width, size.width), height: size.height)
-        label.frame = NSRect(origin: NSPoint(x: inset, y: inset),
-                             size: NSSize(width: size.width - 2 * inset, height: size.height - 2 * inset))
+        label.frame = NSRect(origin: NSPoint(x: sideInset, y: inset),
+                             size: NSSize(width: size.width - 2 * sideInset, height: size.height - 2 * inset))
     }
 
     override func updateLayerColors() {
-        layer?.backgroundColor = HostStyle.faded(.quaternaryLabelColor, 0.4).cgColor
+        fill.backgroundColor = PluginUIStyle.codeFill.cgColor
     }
 }

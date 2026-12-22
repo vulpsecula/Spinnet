@@ -149,6 +149,13 @@ if [[ "$MODE" != "--package" ]]; then
     pkill -f "$APP_BINARY" >/dev/null 2>&1 || true
 fi
 
+# SwiftPM records the deployment target as the SDK an executable was linked
+# with, so AppKit gives the Host the behaviour of an app linked on macOS 13:
+# every view clips to its bounds and controls keep their old look, unlike
+# the tests and the Design boards. Record the SDK the build actually uses.
+SDK_VERSION="$(xcrun --sdk macosx --show-sdk-version)"
+SWIFT_BUILD_ARGUMENTS+=(-Xlinker -platform_version -Xlinker macos -Xlinker "$MIN_SYSTEM_VERSION" -Xlinker "$SDK_VERSION")
+
 cd "$ROOT_DIR"
 swift build ${SWIFT_BUILD_ARGUMENTS[@]+"${SWIFT_BUILD_ARGUMENTS[@]}"} --product "$APP_NAME"
 for specification in "${HELPER_SPECS[@]}"; do
@@ -156,6 +163,11 @@ for specification in "${HELPER_SPECS[@]}"; do
 done
 BUILD_DIR="$(swift build ${SWIFT_BUILD_ARGUMENTS[@]+"${SWIFT_BUILD_ARGUMENTS[@]}"} --show-bin-path)"
 BUILD_BINARY="$BUILD_DIR/$APP_NAME"
+if ! xcrun vtool -show-build "$BUILD_BINARY" | grep -Eq "^ +sdk $SDK_VERSION\$"; then
+    echo "error: $APP_NAME was not linked against the macOS $SDK_VERSION SDK; AppKit would run it with macOS 13 behaviour" >&2
+    xcrun vtool -show-build "$BUILD_BINARY" >&2
+    exit 1
+fi
 
 rm -rf "$APP_BUNDLE"
 mkdir -p "$APP_MACOS" "$APP_RESOURCES"
@@ -203,7 +215,7 @@ cp "$HOST_RESOURCES/StatusItemTemplate.pdf" "$APP_RESOURCES/StatusItemTemplate.p
 cp "$HOST_RESOURCES/HubSpinnetSubject.png" "$APP_RESOURCES/HubSpinnetSubject.png"
 # The Menu and Appearance stage's looping video and its first frame.
 cp "$HOST_RESOURCES/StageVideo.mp4" "$APP_RESOURCES/StageVideo.mp4"
-cp "$HOST_RESOURCES/StagePoster.heic" "$APP_RESOURCES/StagePoster.heic"
+cp "$HOST_RESOURCES/StagePoster.jpg" "$APP_RESOURCES/StagePoster.jpg"
 # Phosphor (MIT, @phosphor-icons/web 2.1.2): the Host's functional icons.
 for font in Phosphor Phosphor-Bold Phosphor-Fill; do
     cp "$HOST_RESOURCES/$font.ttf" "$APP_RESOURCES/$font.ttf"
