@@ -22,7 +22,7 @@
   <a href="PluginAPI/LICENSE"><picture><source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/badge/PLUGIN_API-MIT.svg?variant=ghost&amp;font=geist-mono&amp;mode=dark&amp;logo=lu:FileCode2&amp;valueColor=4ADE80" /><img alt="插件接口许可证：MIT" src="https://shieldcn.dev/badge/PLUGIN_API-MIT.svg?variant=ghost&amp;font=geist-mono&amp;mode=light&amp;logo=lu:FileCode2&amp;valueColor=16A34A" /></picture></a>
 </p>
 
-**[官网](https://spinnet.vulpsecula.com)** &nbsp;·&nbsp; **[开发理念](#spinnet-开发理念)** &nbsp;·&nbsp; **[快速开始](#快速开始)** &nbsp;·&nbsp; **[官方插件](#官方插件)** &nbsp;·&nbsp; **[整体架构](#整体架构)** &nbsp;·&nbsp; **[插件接口](PluginAPI/README.md)** &nbsp;·&nbsp; **[常见问题](#常见问题)** &nbsp;·&nbsp; **[开源致谢](#开源致谢)** &nbsp;·&nbsp; [English](README.md) · **简体中文**
+**[官网](https://spinnet.vulpsecula.com)** &nbsp;·&nbsp; **[赞助支持](#赞助支持)** &nbsp;·&nbsp; **[开发理念](#spinnet-开发理念)** &nbsp;·&nbsp; **[快速开始](#快速开始)** &nbsp;·&nbsp; **[官方插件](#官方插件)** &nbsp;·&nbsp; **[整体架构](#整体架构)** &nbsp;·&nbsp; **[插件接口](PluginAPI/README.md)** &nbsp;·&nbsp; **[常见问题](#常见问题)** &nbsp;·&nbsp; **[开源致谢](#开源致谢)** &nbsp;·&nbsp; [English](README.md) · **简体中文**
 
 <br>
 
@@ -34,6 +34,18 @@
 </div>
 
 <br>
+
+## 赞助支持
+
+<p>
+  <a href="https://github.com/sponsors/vulpsecula"><picture><source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/badge/GitHub_Sponsors.svg?variant=secondary&amp;font=geist-mono&amp;size=xs&amp;mode=dark&amp;logo=githubsponsors&amp;logoColor=F472B6" /><img alt="GitHub Sponsors" src="https://shieldcn.dev/badge/GitHub_Sponsors.svg?variant=secondary&amp;font=geist-mono&amp;size=xs&amp;mode=light&amp;logo=githubsponsors&amp;logoColor=EA4AAA" /></picture></a>
+  <a href="https://ko-fi.com/vulpsecula"><picture><source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/badge/Ko--fi.svg?variant=secondary&amp;font=geist-mono&amp;size=xs&amp;mode=dark&amp;logo=kofi&amp;logoColor=FF5E5B" /><img alt="Ko-fi" src="https://shieldcn.dev/badge/Ko--fi.svg?variant=secondary&amp;font=geist-mono&amp;size=xs&amp;mode=light&amp;logo=kofi&amp;logoColor=FF5E5B" /></picture></a>
+  <br>
+  <a href="https://etherscan.io/address/0xa32c9aEBb393FE8f67De03284B76Ed1FFD716504"><picture><source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/badge/EVM-0xa32c9aEBb393FE8f67De03284B76Ed1FFD716504.svg?variant=secondary&amp;font=geist-mono&amp;size=xs&amp;mode=dark&amp;logo=ethereum&amp;logoColor=818CF8" /><img alt="EVM: 0xa32c9aEBb393FE8f67De03284B76Ed1FFD716504" src="https://shieldcn.dev/badge/EVM-0xa32c9aEBb393FE8f67De03284B76Ed1FFD716504.svg?variant=secondary&amp;font=geist-mono&amp;size=xs&amp;mode=light&amp;logo=ethereum&amp;logoColor=627EEA" /></picture></a>
+  <a href="https://mempool.space/address/bc1qm3947wss3w93jltfxxpkekaq9dm484mrksymay"><picture><source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/badge/Bitcoin-bc1qm3947wss3w93jltfxxpkekaq9dm484mrksymay.svg?variant=secondary&amp;font=geist-mono&amp;size=xs&amp;mode=dark&amp;logo=bitcoin&amp;logoColor=F7931A" /><img alt="Bitcoin: bc1qm3947wss3w93jltfxxpkekaq9dm484mrksymay" src="https://shieldcn.dev/badge/Bitcoin-bc1qm3947wss3w93jltfxxpkekaq9dm484mrksymay.svg?variant=secondary&amp;font=geist-mono&amp;size=xs&amp;mode=light&amp;logo=bitcoin&amp;logoColor=F7931A" /></picture></a>
+  <a href="https://solscan.io/account/E3EjNVh5Y64uoTHbxYwhb4rikM7yo1Ehu8wXuzCJoip6"><picture><source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/badge/Solana-E3EjNVh5Y64uoTHbxYwhb4rikM7yo1Ehu8wXuzCJoip6.svg?variant=secondary&amp;font=geist-mono&amp;size=xs&amp;mode=dark&amp;logo=solana&amp;logoColor=A855F7" /><img alt="Solana: E3EjNVh5Y64uoTHbxYwhb4rikM7yo1Ehu8wXuzCJoip6" src="https://shieldcn.dev/badge/Solana-E3EjNVh5Y64uoTHbxYwhb4rikM7yo1Ehu8wXuzCJoip6.svg?variant=secondary&amp;font=geist-mono&amp;size=xs&amp;mode=light&amp;logo=solana&amp;logoColor=9945FF" /></picture></a>
+  <a href="https://tronscan.org/#/address/TPqniE4EvT4pBfBYSh8jd92GLr5rupBaL6"><picture><source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/badge/Tron-TPqniE4EvT4pBfBYSh8jd92GLr5rupBaL6.svg?variant=secondary&amp;font=geist-mono&amp;size=xs&amp;mode=dark&amp;logo=lu:Send&amp;logoColor=F87171" /><img alt="Tron: TPqniE4EvT4pBfBYSh8jd92GLr5rupBaL6" src="https://shieldcn.dev/badge/Tron-TPqniE4EvT4pBfBYSh8jd92GLr5rupBaL6.svg?variant=secondary&amp;font=geist-mono&amp;size=xs&amp;mode=light&amp;logo=lu:Send&amp;logoColor=FF0013" /></picture></a>
+</p>
 
 ## Spinnet 开发理念
 
