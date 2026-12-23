@@ -72,8 +72,25 @@ struct MenuEditorApp: Identifiable, Equatable {
 /// history over composition changes, the confirmation state for a deletion or
 /// a replacement, and the Library's setup sheet.
 final class MenuEditorModel: ObservableObject {
-    @Published var selectedMenuIndex = 0
-    @Published var placementMessage: String?
+    /// The Slot the next edit acts on. Setting it announces itself; the Menu
+    /// moves it through `menuDidSelect(_:)`.
+    var selectedMenuIndex: Int {
+        get { selection }
+        set {
+            objectWillChange.send()
+            selection = newValue
+        }
+    }
+    private var selection = 0
+    /// What the last edit did, in the row under the Library. It announces
+    /// itself through `libraryFollowsSelection`: nothing else shows it.
+    var placementMessage: String? {
+        didSet { if placementMessage != oldValue { libraryFollowsSelection.send() } }
+    }
+    /// The message changed, or the pointer went from an empty Slot to a filled
+    /// one or back: all of the page that follows a hover is the Library's
+    /// message row, the cards' help and Add.
+    let libraryFollowsSelection = PassthroughSubject<Void, Never>()
     @Published var editingMenuIndex: Int?
     @Published private(set) var presetPendingReplacement: PendingPresetReplacement?
     @Published private(set) var pendingPresetSetup: PendingPresetSetup?
@@ -526,6 +543,22 @@ final class MenuEditorModel: ObservableObject {
         guard editor.configuration.menu.slots.indices.contains(index) else { return }
         selectedMenuIndex = index
         placementMessage = nil
+    }
+
+    /// The Menu selected the Slot under the pointer and shows it already, so
+    /// this announces only what the Library shows of it. A hover that updated
+    /// the page cost the Menu its next frames (user report, 2026-12-23).
+    func menuDidSelect(_ index: Int) {
+        guard editor.configuration.menu.slots.indices.contains(index) else { return }
+        placementMessage = nil
+        guard index != selection else { return }
+        let wasEmpty = selectedSlotIsEmpty
+        selection = index
+        if selectedSlotIsEmpty != wasEmpty { libraryFollowsSelection.send() }
+    }
+
+    private var selectedSlotIsEmpty: Bool {
+        editedSlots.indices.contains(selection) && editedSlots[selection].item == nil
     }
 
     func requestEdit(at index: Int) {

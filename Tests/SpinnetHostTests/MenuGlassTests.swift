@@ -59,10 +59,8 @@ final class MenuGlassTests: XCTestCase {
     func testTheLiquidGlassIsOnePaneCutToTheGlassShape() throws {
         guard #available(macOS 26.0, *) else { throw XCTSkip("Liquid Glass needs macOS 26") }
         let view = menu(glass: true)
-        let glass = MenuLiquidGlassView(frame: view.bounds)
-        glass.show(view.glassShape, appearance: nil)
-        let cut = try XCTUnwrap(glass.layer?.mask as? CAShapeLayer)
-        XCTAssertEqual(cut.path, view.glassShape)
+        let glass = MenuLiquidGlassView(frame: view.bounds, cut: view.glassCut)
+        XCTAssertTrue(glass.layer?.mask === view.glassCut)
         let panes = glass.subviews.compactMap { $0 as? NSGlassEffectView }
         XCTAssertEqual(panes.count, 1)
         XCTAssertTrue(try XCTUnwrap(panes.first).frame.contains(glass.bounds.insetBy(dx: -40, dy: -40)))

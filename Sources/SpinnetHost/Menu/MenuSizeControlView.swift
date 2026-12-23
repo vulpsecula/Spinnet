@@ -38,7 +38,9 @@ final class MenuSizeControlView: HostView, NSTextFieldDelegate {
         field.action = #selector(commitInput)
 
         slider.onValueChanged = { [weak self] percentage in
-            self?.appearanceModel.menuSize = MenuAppearanceConfiguration.interactiveMenuSizeValue(forPercentage: percentage)
+            guard let self else { return }
+            appearanceModel.dragMenuSize(to: MenuAppearanceConfiguration.interactiveMenuSizeValue(forPercentage: percentage))
+            showSize()
         }
         slider.onEditingChanged = { [weak self] in self?.sliderEditingChanged($0) }
         [titleLabel, slider, field, percent].forEach(addSubview)
@@ -67,6 +69,10 @@ final class MenuSizeControlView: HostView, NSTextFieldDelegate {
         if slider.textScale != scale { slider.textScale = scale }
         let font = HostTextStyle(size: 13, monospacedDigit: true).nsFont(scale: scale)
         if field.font != font { field.font = font }
+        showSize()
+    }
+
+    private func showSize() {
         slider.setValue(currentPercentage)
         if !isEditingInput, field.currentEditor() == nil { syncInput() }
     }
@@ -118,7 +124,7 @@ final class MenuSizeControlView: HostView, NSTextFieldDelegate {
     }
 
     private var currentPercentage: Double {
-        MenuAppearanceConfiguration.menuSizePercentage(from: appearanceModel.menuSize)
+        MenuAppearanceConfiguration.menuSizePercentage(from: appearanceModel.draggedMenuSize ?? appearanceModel.menuSize)
     }
 
     private func sliderEditingChanged(_ editing: Bool) {
@@ -128,8 +134,9 @@ final class MenuSizeControlView: HostView, NSTextFieldDelegate {
             appearanceModel.beginMenuSizeAdjustment()
         } else {
             let snapped = MenuAppearanceConfiguration.snappedMenuSizePercentage(currentPercentage)
-            appearanceModel.menuSize = MenuAppearanceConfiguration.menuSizeValue(forPercentage: snapped)
+            appearanceModel.dragMenuSize(to: MenuAppearanceConfiguration.menuSizeValue(forPercentage: snapped))
             appearanceModel.endMenuSizeAdjustment()
+            showSize()
         }
     }
 

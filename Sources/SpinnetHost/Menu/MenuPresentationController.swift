@@ -35,7 +35,7 @@ private final class MenuBackdropView: NSView {
         self.menuView = menuView
         super.init(frame: menuView.frame)
         if #available(macOS 26.0, *) {
-            let pane = MenuLiquidGlassView(frame: bounds)
+            let pane = MenuLiquidGlassView(frame: bounds, cut: menuView.glassCut)
             liquid = pane
             addSubview(pane)
         } else {
@@ -70,11 +70,13 @@ private final class MenuBackdropView: NSView {
     func updateMask() {
         if #available(macOS 26.0, *), let pane = liquid as? MenuLiquidGlassView {
             pane.isHidden = HostStyle.reduceTransparency
-            if !pane.isHidden { pane.show(menuView.glassShape, appearance: menuView.appearance) }
+            pane.show(appearance: menuView.appearance)
             return
         }
         glass.isHidden = HostStyle.reduceTransparency
-        let shape = menuView.glassShape
+        // This blur takes a picture for a mask, which cannot be animated: it
+        // is cut to the shape the keys are rising to.
+        let shape = menuView.at(.infinity) { menuView.glassShape }
         glass.maskImage = NSImage(size: bounds.size, flipped: false) { _ in
             guard let context = NSGraphicsContext.current?.cgContext else { return false }
             context.addPath(shape)

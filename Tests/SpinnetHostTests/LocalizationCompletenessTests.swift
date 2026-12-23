@@ -24,6 +24,48 @@ final class LocalizationCompletenessTests: XCTestCase {
         }
     }
 
+    /// Every text reads as Foundation resolves it for the locale, whatever its
+    /// arguments, and a lookup costs microseconds: reading the whole Chinese
+    /// table for every text made the Menu lag (user report, 2026-12-23).
+    func testTextsAreTheOnesFoundationResolvesWithoutReadingTheTableAgain() throws {
+        var texts: [String.LocalizationValue] = []
+        for key in try LocalizedSurfaces.catalog().keys.sorted() {
+            guard !LocalizedSurfaces.arguments(in: key).isEmpty else { texts.append(String.LocalizationValue(key)); continue }
+            for number in [0, 1, 7] { texts.append(value(of: key, number: number)) }
+        }
+        for language in InterfaceLanguage.localizations {
+            let locale = Locale(identifier: language)
+            // The slow lookup is compared on every seventh text.
+            for text in stride(from: 0, to: texts.count, by: SlowTests.skipped ? 37 : 7).map({ texts[$0] }) {
+                let expected = String(localized: LocalizedStringResource(text, locale: locale, bundle: .atURL(HostLocalization.bundleURL)))
+                XCTAssertEqual(HostLocalization.withLanguage(try XCTUnwrap(InterfaceLanguage(rawValue: language))) { HostLocalization.string(text) },
+                               expected, language)
+            }
+        }
+        HostLocalization.withLanguage(.simplifiedChinese) {
+            XCTAssertEqual(localized("Edit"), "编辑")
+            let start = ProcessInfo.processInfo.systemUptime
+            for _ in 0..<1000 { _ = localized("Edit") }
+            XCTAssertLessThan(ProcessInfo.processInfo.systemUptime - start, 0.25, "1000 lookups took over a second when each read the table")
+        }
+    }
+
+    /// `key` with sample arguments in place, as a call site writes it.
+    private func value(of key: String, number: Int) -> String.LocalizationValue {
+        var parts = String.LocalizationValue.StringInterpolation(literalCapacity: 0, interpolationCount: 0), rest = Substring(key)
+        while let found = rest.range(of: #"%(\d+\$)?(@|lld|ld|d|lf|f)"#, options: .regularExpression) {
+            parts.appendLiteral(String(rest[..<found.lowerBound]))
+            switch rest[found].last {
+            case "@": parts.appendInterpolation("Safari")
+            case "f": parts.appendInterpolation(Double(number))
+            default: parts.appendInterpolation(number)
+            }
+            rest = rest[found.upperBound...]
+        }
+        parts.appendLiteral(String(rest).replacingOccurrences(of: "%%", with: "%"))
+        return String.LocalizationValue(stringInterpolation: parts)
+    }
+
     /// On a button, menu item, prompt or placeholder "…" reads as text cut
     /// short, so it only marks work in progress, in the words of DESIGN.md.
     func testOnlyWorkInProgressEndsInAnEllipsis() throws {

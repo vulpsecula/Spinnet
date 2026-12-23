@@ -1,21 +1,25 @@
 import AppKit
 
 extension NSBezierPath {
-    /// The path as Core Graphics draws it, element by element.
-    var menuGlassPath: CGPath {
-        let path = CGMutablePath()
-        var points = [NSPoint](repeating: .zero, count: 3)
-        for index in 0..<elementCount {
-            switch element(at: index, associatedPoints: &points) {
-            case .moveTo: path.move(to: points[0])
-            case .lineTo: path.addLine(to: points[0])
-            case .curveTo, .cubicCurveTo: path.addCurve(to: points[2], control1: points[0], control2: points[1])
-            case .quadraticCurveTo: path.addQuadCurve(to: points[1], control: points[0])
-            case .closePath: path.closeSubpath()
+    /// A key's path, for AppKit's own drawing. The full ring, two circles,
+    /// is filled between them.
+    convenience init(menuPath: CGPath) {
+        self.init()
+        windingRule = .evenOdd
+        menuPath.applyWithBlock { pointer in
+            let element = pointer.pointee, points = element.points
+            switch element.type {
+            case .moveToPoint: move(to: points[0])
+            case .addLineToPoint: line(to: points[0])
+            case .addCurveToPoint: curve(to: points[2], controlPoint1: points[0], controlPoint2: points[1])
+            case .addQuadCurveToPoint:
+                let start = currentPoint, control = points[0], end = points[1]
+                curve(to: end, controlPoint1: CGPoint(x: start.x + (control.x - start.x) * 2 / 3, y: start.y + (control.y - start.y) * 2 / 3),
+                      controlPoint2: CGPoint(x: end.x + (control.x - end.x) * 2 / 3, y: end.y + (control.y - end.y) * 2 / 3))
+            case .closeSubpath: close()
             @unknown default: break
             }
         }
-        return path
     }
 }
 
@@ -29,14 +33,15 @@ extension NSBezierPath {
 @available(macOS 26.0, *)
 final class MenuLiquidGlassView: NSView {
     private let pane = NSGlassEffectView()
-    private let cut = CAShapeLayer()
-    private var shape: CGPath?
 
     /// How far the pane reaches past this view on every side, so the edge
     /// the system lights lies outside any shape the Menu can take.
     private static let overreach: CGFloat = 48
 
-    override init(frame frameRect: NSRect) {
+    /// `cut` is the Menu's glass shape (`RadialMenuView.glassCut`), in the
+    /// coordinates of a view with this view's frame. The Menu keeps it as it
+    /// draws, so the glass rises with the keys in the same frames.
+    init(frame frameRect: NSRect, cut: CALayer) {
         super.init(frame: frameRect)
         wantsLayer = true
         layer?.mask = cut
@@ -52,25 +57,15 @@ final class MenuLiquidGlassView: NSView {
         fit()
     }
 
-    /// Shows the glass cut to `shape`, given in the coordinates of a view
-    /// with this view's frame, in the Menu's own theme (`appearance`, which
-    /// may differ from the window's). The new shape lands in the same frame
-    /// as the Menu drawn over it, never animated on its own.
-    func show(_ shape: CGPath, appearance menuAppearance: NSAppearance?) {
+    /// Takes the Menu's own theme, which may differ from the window's.
+    func show(appearance menuAppearance: NSAppearance?) {
         if appearance?.name != menuAppearance?.name { appearance = menuAppearance }
-        guard shape != self.shape else { return }
-        self.shape = shape
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
-        cut.path = shape
-        CATransaction.commit()
     }
 
     private func fit() {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         pane.frame = bounds.insetBy(dx: -Self.overreach, dy: -Self.overreach)
-        cut.frame = bounds
         CATransaction.commit()
     }
 

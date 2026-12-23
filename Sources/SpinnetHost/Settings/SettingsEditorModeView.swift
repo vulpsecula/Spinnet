@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import SpinnetCore
 
 /// The Menu and Appearance pages share their stage and replace its contents
@@ -24,6 +25,8 @@ final class SettingsEditorModeView: HostView {
     private var removalNoticeID: UUID?
     private var removalTask: Task<Void, Never>?
     private var shortcutMonitor: Any?
+    private var librarySelection: AnyCancellable?
+    private var menuSizeDrags: AnyCancellable?
     private var hintVisible = true
     private var wellVisible = false
     private var toastVisible = false
@@ -44,6 +47,14 @@ final class SettingsEditorModeView: HostView {
         observe(model.privacy)
         observe(model.menuEditor)
         observe(model.pluginRepositories)
+        librarySelection = model.menuEditor.libraryFollowsSelection.sink { [weak self] in
+            (self?.panel as? PluginLibraryPanelView)?.followSelection()
+        }
+        // The one thing on the page a drag on Menu Size changes on its way.
+        menuSizeDrags = model.appearance.menuSizeDrags.sink { [weak self] appearance in
+            guard let self, page == .appearance else { return }
+            stage?.menuView.showMenuSize(of: appearance)
+        }
         applyModelState()
     }
 
@@ -222,7 +233,7 @@ final class SettingsEditorModeView: HostView {
             previewCanvasDiameter: canvas,
             drawsAtMenuSize: true,
             backdrop: backdrop,
-            onSelection: editor.selectMenuItem,
+            onSelection: editor.menuDidSelect,
             onEdit: editor.requestEdit,
             onSlotDelete: { [editor] in _ = editor.requestSlotDeletion(at: $0) },
             onSlotEmpty: editor.emptySlot,
@@ -346,8 +357,8 @@ final class SettingsEditorModeView: HostView {
         PluginLibraryPanelView.Inputs(
             editor: model.editor,
             app: editor.editedAppID,
-            selectedMenuIndex: editor.selectedMenuIndex,
-            placementMessage: editor.placementMessage,
+            selectedMenuIndex: { [editor] in editor.selectedMenuIndex },
+            placementMessage: { [editor] in editor.placementMessage },
             libraryPresetsForQuery: editor.libraryPresets(matching:filter:),
             libraryFilters: editor.libraryFilters,
             onPresetPlacement: editor.placePreset,

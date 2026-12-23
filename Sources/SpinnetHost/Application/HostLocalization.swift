@@ -45,6 +45,16 @@ enum HostLocalization {
         return Bundle.module.bundleURL
     }()
 
+    /// Each language's own folder as a bundle. Foundation keeps the table of
+    /// a bundle it is asked for by itself; asked for a locale of the whole
+    /// bundle, it reads and parses the entire table again for every text.
+    private static let languageBundles: [String: Bundle] = {
+        guard let whole = Bundle(url: bundleURL) else { return [:] }
+        return InterfaceLanguage.localizations.reduce(into: [:]) { bundles, language in
+            bundles[language] = whole.url(forResource: language, withExtension: "lproj").flatMap(Bundle.init(url:)) ?? whole
+        }
+    }()
+
     /// Runs this launch in the localization macOS resolves from the app's
     /// preferred languages, which General's language choice saves; without a
     /// choice they are the macOS language order.
@@ -71,7 +81,10 @@ enum HostLocalization {
     }
 
     static func string(_ key: String.LocalizationValue) -> String {
-        String(localized: LocalizedStringResource(key, locale: locale, bundle: .atURL(bundleURL)))
+        guard let bundle = languageBundles[locale.identifier] else {
+            return String(localized: LocalizedStringResource(key, locale: locale, bundle: .atURL(bundleURL)))
+        }
+        return String(localized: key, bundle: bundle, locale: locale)
     }
 }
 

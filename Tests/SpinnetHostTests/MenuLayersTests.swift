@@ -1,0 +1,430 @@
+import AppKit
+import Metal
+import QuartzCore
+import SpinnetCore
+import SpinnetWindowing
+import XCTest
+@testable import SpinnetHost
+
+/// The Menu on screen is made of parts drawn once and moved by Core
+/// Animation (`MenuLayers`). It must look exactly as the Menu's drawing code
+/// draws it, at rest, on the way and once settled, and a motion must draw
+/// nothing.
+final class MenuLayersTests: XCTestCase {
+    private static let device = MTLCreateSystemDefaultDevice()
+    private var window: NSWindow?
+
+    override func setUpWithError() throws {
+        _ = NSApplication.shared
+        try XCTSkipIf(Self.device == nil, "Compositing off screen needs Metal")
+        reduceMotion(false)
+    }
+
+    /// Spinnet's own Reduce Motion, for this process alone: what is saved is
+    /// shared by every test run, and may be left over from one cut short.
+    private func reduceMotion(_ reduced: Bool) {
+        UserDefaults.standard.setVolatileDomain([HostStyle.reduceMotionDefaultsKey: reduced], forName: UserDefaults.argumentDomain)
+    }
+
+    override func tearDown() {
+        UserDefaults.standard.removeVolatileDomain(forName: UserDefaults.argumentDomain)
+        window?.close()
+        window = nil
+        HostStyle.displayOptions = nil
+    }
+
+    private func background(_ look: MenuPictures.Look) -> NSColor {
+        look.theme == "Dark" ? .init(srgbRed: 0.2, green: 0.25, blue: 0.4, alpha: 1) : .init(srgbRed: 0.7, green: 0.8, blue: 0.95, alpha: 1)
+    }
+
+    /// `layer`, the size of `size`, as the window server composites it at
+    /// `time`.
+    private func composited(_ layer: CALayer, size: CGSize, on background: NSColor, at time: TimeInterval) throws -> CGContext {
+        let device = try XCTUnwrap(Self.device), result = MenuPictures.context(size)
+        let descriptor = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .bgra8Unorm, width: result.width, height: result.height, mipmapped: false)
+        descriptor.usage = [.renderTarget, .shaderRead]
+        descriptor.storageMode = .shared
+        let texture = try XCTUnwrap(device.makeTexture(descriptor: descriptor))
+        let queue = try XCTUnwrap(device.makeCommandQueue())
+        let renderer = CARenderer(mtlTexture: texture, options: [
+            kCARendererColorSpace: CGColorSpace(name: CGColorSpace.sRGB)!, kCARendererMetalCommandQueue: queue
+        ])
+        let stage = CALayer(), animations = Self.animations(in: layer)
+        withoutLayerActions {
+            stage.frame = CGRect(x: 0, y: 0, width: result.width, height: result.height)
+            stage.backgroundColor = background.usingColorSpace(.sRGB)?.cgColor
+            stage.anchorPoint = .zero
+            stage.position = .zero
+            stage.sublayerTransform = CATransform3DMakeScale(MenuPictures.scale, MenuPictures.scale, 1)
+            stage.addSublayer(layer)
+            renderer.layer = stage
+            renderer.bounds = stage.bounds
+        }
+        CATransaction.flush()
+        // A layer loses its animations with its place in a tree.
+        withoutLayerActions { animations.forEach { $0.layer.add($0.animation, forKey: $0.key) } }
+        CATransaction.flush()
+        renderer.beginFrame(atTime: time, timeStamp: nil)
+        renderer.addUpdate(renderer.bounds)
+        renderer.render()
+        renderer.endFrame()
+        // Everything queued before this has been drawn once it completes.
+        let fence = try XCTUnwrap(queue.makeCommandBuffer())
+        fence.commit()
+        fence.waitUntilCompleted()
+        // A texture's rows run up from the bottom here, a bitmap's down.
+        for row in 0..<result.height {
+            texture.getBytes(result.data! + (result.height - 1 - row) * result.bytesPerRow, bytesPerRow: result.bytesPerRow,
+                             from: MTLRegionMake2D(0, row, result.width, 1), mipmapLevel: 0)
+        }
+        withoutLayerActions {
+            layer.removeFromSuperlayer()
+            renderer.layer = nil
+        }
+        return result
+    }
+
+    private static func animations(in layer: CALayer) -> [(layer: CALayer, key: String, animation: CAAnimation)] {
+        let own = (layer.animationKeys() ?? []).compactMap { key -> (CALayer, String, CAAnimation)? in
+            // It would go once its time is up, however long the test takes.
+            guard let animation = layer.animation(forKey: key)?.copy() as? CAAnimation else { return nil }
+            animation.isRemovedOnCompletion = false
+            return (layer, key, animation)
+        }
+        let below = (layer.sublayers ?? []) + [layer.mask].compactMap { $0 }
+        return own + below.flatMap { animations(in: $0) }
+    }
+
+    /// The Menu `view` shows, composited at `time`.
+    private func shown(_ view: RadialMenuView, look: MenuPictures.Look, at time: TimeInterval = CACurrentMediaTime()) throws -> CGContext {
+        CATransaction.flush()
+        let root = view.layers.root, parent = root.superlayer
+        let animations = Self.animations(in: root)
+        defer {
+            withoutLayerActions {
+                parent?.addSublayer(root)
+                animations.forEach { $0.layer.add($0.animation, forKey: $0.key) }
+            }
+        }
+        return try composited(root, size: view.bounds.size, on: background(look), at: time)
+    }
+
+    private func check(_ view: RadialMenuView, _ look: MenuPictures.Look, _ state: String, largest: Int, pixels: Int, mean: Double = 0.25,
+                       at time: TimeInterval? = nil, file: StaticString = #filePath, line: UInt = #line) throws {
+        let shown = try shown(view, look: look, at: time ?? CACurrentMediaTime())
+        let drawn = view.at(time ?? .infinity) { MenuPictures.drawn(view, on: background(look)) }
+        let difference = MenuPictures.difference(shown, drawn)
+        if let folder = ProcessInfo.processInfo.environment["MENU_PICTURES"] {
+            print("SHOWN \(look) \(state): \(difference)")
+            let file = URL(fileURLWithPath: folder).appendingPathComponent("\(look) \(state)")
+            try FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
+            if difference.largest > largest || difference.pixels > pixels || ProcessInfo.processInfo.environment["MENU_PICTURES_ALL"] != nil {
+                try MenuPictures.write(shown, to: file.appendingPathExtension("shown.png"))
+                try MenuPictures.write(drawn, to: file.appendingPathExtension("drawn.png"))
+            }
+        }
+        XCTAssertLessThanOrEqual(difference.largest, largest, "\(look) \(state): \(difference)", file: file, line: line)
+        XCTAssertLessThanOrEqual(difference.pixels, pixels, "\(look) \(state): \(difference)", file: file, line: line)
+        XCTAssertLessThanOrEqual(difference.mean, mean, "\(look) \(state): \(difference)", file: file, line: line)
+    }
+
+    /// A label on its way lies between pixels, which the drawing code cannot
+    /// do with text; everything else is where the drawing code has it.
+    private func checkMotion(_ view: RadialMenuView, _ look: MenuPictures.Look, _ state: String,
+                             file: StaticString = #filePath, line: UInt = #line) throws {
+        view.updateLayer()
+        let start = CACurrentMediaTime()
+        for elapsed in [0.0, 0.04, 0.09, 0.15] {
+            try check(view, look, "\(state) \(elapsed)", largest: 255, pixels: 24_000, mean: 0.6, at: start + elapsed, file: file, line: line)
+        }
+    }
+
+    private func select(_ index: Int?, in view: RadialMenuView) {
+        guard let index else { return }
+        if view.presentationMode == .editor { return view.selectEditorItem(at: index) }
+        view.updateRuntimeSelection(at: view.geometryLayout.itemCenter(
+            index: index, center: CGPoint(x: view.bounds.midX, y: view.bounds.midY)))
+    }
+
+    /// What two ways of smoothing the same edge may differ by: single
+    /// pixels along an outline, which no one sees.
+    private let edges = (largest: 90, pixels: 1200)
+
+    /// Every look, at rest and with a Slot raised. At rest every part is a
+    /// picture the drawing code made, so nothing may differ; a raised key's
+    /// own outline is Core Animation's.
+    private func compare(_ looks: [MenuPictures.Look]) throws {
+        for look in looks {
+            for selected in [nil, 0, 1, 5] as [Int?] where selected ?? 0 < look.count {
+                let view = try MenuPictures.view(look)
+                view.wantsLayer = true
+                select(selected, in: view)
+                view.updateLayer()
+                if let selected {
+                    try check(view, look, "raised \(selected)", largest: edges.largest,
+                              pixels: edges.pixels * (look.count == 1 ? 2 : 1))
+                } else {
+                    try check(view, look, "at rest", largest: 8, pixels: 0)
+                }
+            }
+        }
+    }
+
+    func testTheLayersShowWhatTheEditorModeMenuDraws() throws {
+        try compare(MenuPictures.looks.filter { $0.mode == .editor && $0.count == 8 && !$0.app && $0.names == "Icon and Name" })
+    }
+
+    func testTheLayersShowWhatTheMenuDrawsForAnAppAndWithoutNames() throws {
+        try compare(MenuPictures.looks.filter { $0.app || $0.names != "Icon and Name" })
+    }
+
+    func testTheLayersShowWhatTheMenuDrawsForAnyNumberOfSlots() throws {
+        try compare(MenuPictures.looks.filter { $0.count != 8 })
+    }
+
+    func testTheLayersShowWhatTheRuntimeModeMenuDraws() throws {
+        try compare(MenuPictures.looks.filter { $0.mode == .runtime })
+    }
+
+    // MARK: Motion
+
+    /// `view` in a window that is on screen but shows nothing and never
+    /// takes the pointer, so that its keys rise instead of jumping.
+    private func display(_ view: RadialMenuView) {
+        let window = HostWindow(contentRect: view.bounds, styleMask: .borderless, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.alphaValue = 0
+        window.ignoresMouseEvents = true
+        window.contentView?.wantsLayer = true
+        window.contentView?.addSubview(view)
+        window.orderBack(nil)
+        self.window = window
+        view.updateLayer()
+    }
+
+    /// Lets the pictures a hover needs be drawn between events.
+    private func settle(_ view: RadialMenuView) {
+        let deadline = Date().addingTimeInterval(3)
+        repeat { RunLoop.main.run(until: Date().addingTimeInterval(0.02)) } while !view.layers.isReady && Date() < deadline
+        view.updateLayer()
+    }
+
+    /// A key on its way up, and another on its way down from where it had
+    /// got to, look as the drawing code draws them at each moment.
+    func testARiseLooksLikeTheMenuDrawnAtEachMoment() throws {
+        for look in [MenuPictures.Look(), .init(theme: "Dark"), .init(theme: "Dark", liquid: false), .init(count: 3)] {
+            let view = try MenuPictures.view(look)
+            display(view)
+            settle(view)
+            let drawn = view.layers.drawnPictures
+            view.selectEditorItem(at: 1)
+            try checkMotion(view, look, "rising")
+            RunLoop.main.run(until: Date().addingTimeInterval(0.1))
+            view.selectEditorItem(at: 0)
+            try checkMotion(view, look, "changing over")
+            XCTAssertLessThanOrEqual(view.layers.drawnPictures - drawn, 2, "Only the two hints are drawn")
+        }
+    }
+
+    /// The Menu's glass keeps its whole shape in every frame of a motion, not
+    /// just at the moments the motion is worked out at. Core Animation makes
+    /// up the frames between them, and dropped a key's corner in some while
+    /// the outline had segments of no length: a selected Slot flickered.
+    func testKeysKeepTheirCornersInEveryFrame() throws {
+        for (look, reduced) in [(MenuPictures.Look(mode: .runtime), false), (.init(count: 5), false), (.init(count: 12), true)] {
+            reduceMotion(reduced)
+            let view = try MenuPictures.view(look)
+            display(view)
+            settle(view)
+            for (from, to) in [(0, 1), (3, 2)] {
+                select(from, in: view)
+                view.updateLayer()
+                RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+                select(to, in: view)
+                view.updateLayer()
+                let start = CACurrentMediaTime(), cut = view.glassCut
+                let animations = Self.animations(in: cut), size = view.bounds.size
+                for frame in 0..<36 {
+                    let time = start + Double(frame) / 72
+                    let shown = try composited(cut, size: size, on: .white, at: time)
+                    withoutLayerActions { animations.forEach { $0.layer.add($0.animation, forKey: $0.key) } }
+                    let whole = MenuPictures.context(size)
+                    whole.setFillColor(.white)
+                    whole.fill(CGRect(x: 0, y: 0, width: whole.width, height: whole.height))
+                    whole.scaleBy(x: MenuPictures.scale, y: MenuPictures.scale)
+                    whole.setFillColor(.black)
+                    view.at(time) {
+                        whole.addPath(view.discPath)
+                        whole.fillPath()
+                        for index in view.slots.indices where view.raiseValue(at: index) > 0 {
+                            whole.addPath(view.keyPath(at: index))
+                            whole.fillPath()
+                        }
+                    }
+                    let difference = MenuPictures.difference(shown, whole)
+                    XCTAssertLessThanOrEqual(difference.largest, edges.largest, "\(look) \(from) to \(to), frame \(frame): \(difference)")
+                }
+            }
+        }
+    }
+
+    /// A key brightens steadily as it rises: no tint comes on under the
+    /// pointer only to go again halfway up.
+    func testAKeyRisingUnderThePointerIsNotTinted() throws {
+        let view = try MenuPictures.view(.init())
+        display(view)
+        settle(view)
+        let point = view.geometryLayout.itemCenter(index: 2, center: CGPoint(x: view.bounds.midX, y: view.bounds.midY))
+        view.mouseMoved(with: try XCTUnwrap(NSEvent.mouseEvent(
+            with: .mouseMoved, location: view.convert(point, to: nil), modifierFlags: [], timestamp: 0,
+            windowNumber: window?.windowNumber ?? 0, context: nil, eventNumber: 0, clickCount: 0, pressure: 0)))
+        XCTAssertEqual(view.hoveredIndex, 2)
+        XCTAssertEqual(view.raiseTarget(at: 2), 1)
+        let start = CACurrentMediaTime()
+        for elapsed in stride(from: 0, through: 0.4, by: 0.01) {
+            view.at(start + elapsed) { XCTAssertFalse(view.showsHoverTint(at: 2), "\(elapsed) s after the pointer came") }
+        }
+    }
+
+    /// The first Slot selected in a Menu that has just opened rises like any
+    /// other.
+    func testTheFirstSelectedKeyRises() throws {
+        let view = try MenuPictures.view(.init(mode: .runtime))
+        display(view)
+        select(1, in: view)
+        XCTAssertLessThan(view.raiseValue(at: 1), 0.5)
+        XCTAssertTrue(view.isSlotMoving(at: 1, after: CACurrentMediaTime()))
+    }
+
+    /// The Menu in Settings casts the shadows of the Menu in use: beside the
+    /// disc, both are as dark at the same distance.
+    func testTheMenuInSettingsCastsTheShadowsOfTheMenuInUse() throws {
+        func shadow(_ mode: RadialMenuPresentationMode) throws -> [Int] {
+            let view = try MenuPictures.view(.init(count: 8, mode: mode))
+            let picture = MenuPictures.drawn(view, on: .white), s = MenuPictures.scale
+            let pixels = picture.data!.bindMemory(to: UInt8.self, capacity: picture.bytesPerRow * picture.height)
+            let unit = RadialMenuView.unit(view.geometryLayout)
+            return [2, 6, 10, 14, 18, 22, 26].map { distance in
+                let y = view.discRect.minY - CGFloat(distance) * unit, x = view.bounds.midX
+                return Int(pixels[(picture.height - 1 - Int(y * s)) * picture.bytesPerRow + Int(x * s) * 4])
+            }
+        }
+        let settings = try shadow(.editor), inUse = try shadow(.runtime)
+        XCTAssertLessThan(inUse[3], 250, "There is a shadow to compare")
+        for (a, b) in zip(settings, inUse) { XCTAssertLessThanOrEqual(abs(a - b), 3, "\(settings) in Settings, \(inUse) in use") }
+    }
+
+    private func editorSlots(_ count: Int) throws -> [EditorMenuSlot] {
+        try (0..<count).map { EditorMenuSlot(id: UUID(), presentation: try MenuPictures.slot($0, app: false)) }
+    }
+
+    /// The Slots a dragged one passes move over, around its gap.
+    func testSlotsMakingRoomLookLikeTheMenuDrawnAtEachMoment() throws {
+        for look in [MenuPictures.Look(), .init(theme: "Dark")] {
+            let view = try MenuPictures.view(look), slots = try editorSlots(8)
+            view.updateEditorSlots(slots, appearance: MenuAppearanceConfiguration(theme: look.theme))
+            display(view)
+            settle(view)
+            view.previewSlotMove(id: slots[6].id, to: 1)
+            try checkMotion(view, look, "making room")
+            RunLoop.main.run(until: Date().addingTimeInterval(0.3))
+            view.updateLayer()
+            try check(view, look, "gap", largest: edges.largest, pixels: edges.pixels)
+        }
+    }
+
+    /// A Slot opens for a dragged Preset, the others giving up some of
+    /// theirs, and closes when the Preset leaves.
+    func testASlotOpeningForAPresetLooksLikeTheMenuDrawnAtEachMoment() throws {
+        for look in [MenuPictures.Look(), .init(theme: "Dark", liquid: false)] {
+            let view = try MenuPictures.view(look)
+            view.updateEditorSlots(try editorSlots(6), appearance: MenuAppearanceConfiguration(theme: look.theme))
+            view.presetPreview = { _ in (title: "Preset", icon: MenuItemIcon(symbolName: "star")) }
+            display(view)
+            settle(view)
+            let pasteboard = NSPasteboard(name: .init(UUID().uuidString))
+            defer { pasteboard.releaseGlobally() }
+            pasteboard.setString("com.example.preset", forType: RadialMenuView.libraryPresetPasteboardType)
+            let radius = view.geometryLayout.itemCenterRadius, angle = CGFloat.pi / 6 - 0.05
+            let point = NSPoint(x: view.bounds.midX + sin(angle) * radius, y: view.bounds.midY + cos(angle) * radius)
+            let sender = SlotDraggingInfo(source: view, pasteboard: pasteboard, location: view.convert(point, to: nil))
+            XCTAssertEqual(view.draggingEntered(sender), .copy)
+            XCTAssertEqual(view.presetIncomingIndex, 1)
+            try checkMotion(view, look, "opening")
+            RunLoop.main.run(until: Date().addingTimeInterval(0.4))
+            view.updateLayer()
+            try check(view, look, "opened", largest: edges.largest, pixels: edges.pixels)
+            sender.draggingLocation = NSPoint(x: -500, y: -500)
+            view.draggingExited(sender)
+            try checkMotion(view, look, "closing")
+        }
+    }
+
+    /// The Alternate Ring, its Actions raised or not.
+    /// A drag on Menu Size stretches what is drawn and sharpens it on the
+    /// way; let go, the Menu is the one drawn at that size.
+    func testADragOnMenuSizeEndsWithTheMenuDrawnAtThatSize() throws {
+        for look in [MenuPictures.Look(), .init(theme: "Dark")] {
+            let view = try MenuPictures.view(look), slots = try editorSlots(8)
+            view.updateEditorSlots(slots, appearance: MenuAppearanceConfiguration(theme: look.theme))
+            display(view)
+            settle(view)
+            for size in stride(from: 100, through: 136, by: 6) {
+                let drawn = view.layers.drawnPictures
+                view.showMenuSize(of: MenuAppearanceConfiguration(theme: look.theme, menuSize: "\(size)"))
+                view.updateLayer()
+                XCTAssertEqual(view.layers.drawnPictures, drawn, "A step itself draws nothing")
+                // Only edges give away that a picture is stretched.
+                try check(view, look, "on the way to \(size)", largest: 255, pixels: 60_000, mean: 1.5)
+                RunLoop.main.run(until: Date().addingTimeInterval(0.01))
+            }
+            settle(view)
+            // In a window the pictures are in the display's colours, which
+            // rounds the Hub's gradient differently.
+            try check(view, look, "let go", largest: 32, pixels: 600, mean: 0.4)
+        }
+    }
+
+    func testTheAlternateRingLooksLikeTheMenuDrawn() throws {
+        for look in MenuPictures.looks where look.mode == .runtime {
+            let view = try MenuPictures.view(look)
+            view.wantsLayer = true
+            view.alternateActionMode = .alternateRing
+            select(1, in: view)
+            let ring = try XCTUnwrap(view.geometryLayout.alternateRing(itemIndex: 1, actionCount: 1))
+            view.updateRuntimeSelection(at: ring.actionCenter(index: 0, center: CGPoint(x: view.bounds.midX, y: view.bounds.midY)))
+            XCTAssertEqual(view.alternateRingItemIndex, 1)
+            view.updateLayer()
+            try check(view, look, "Alternate Ring", largest: edges.largest, pixels: edges.pixels)
+        }
+    }
+
+    // MARK: Cost
+
+    /// How long the main thread takes to show each change; a frame at
+    /// 144 Hz is 6.9 ms.
+    func testWhatEachChangeCosts() throws {
+        guard ProcessInfo.processInfo.environment["SPINNET_PERF_PROBE"] == "1" else { throw XCTSkip("Set SPINNET_PERF_PROBE=1") }
+        for look in [MenuPictures.Look(), .init(theme: "Dark", mode: .runtime)] {
+            let view = try MenuPictures.view(look), slots = try editorSlots(8)
+            if look.mode == .editor { view.updateEditorSlots(slots, appearance: MenuAppearanceConfiguration()) }
+            func report(_ name: String, _ body: () -> Void) {
+                let drawn = view.layers.drawnPictures, start = CACurrentMediaTime()
+                body()
+                CATransaction.flush()
+                let cost = (CACurrentMediaTime() - start) * 1000
+                print("COST \(look) \(name): " + String(format: "%.2f ms", cost) + ", \(view.layers.drawnPictures - drawn) pictures")
+                // Awake, as a test left idle is run on the slow cores.
+                let until = CACurrentMediaTime() + 0.1
+                while CACurrentMediaTime() < until { RunLoop.main.run(mode: .default, before: .distantPast) }
+            }
+            report("first display") { display(view) }
+            settle(view)
+            report("nothing changed") { view.needsDisplay = true }
+            for index in [0, 1, 2, 4, 6] { report("raise \(index)") { select(index, in: view) } }
+            guard look.mode == .editor else { continue }
+            for target in [1, 2, 4] { report("move to \(target)") { view.previewSlotMove(id: slots[0].id, to: target) } }
+            report("names off") { view.applyAppearance(MenuAppearanceConfiguration(menuItemNames: "Icon Only")) }
+        }
+    }
+}

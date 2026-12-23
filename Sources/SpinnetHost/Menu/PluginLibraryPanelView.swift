@@ -5,8 +5,9 @@ final class PluginLibraryPanelView: PluginLibraryLayout {
     struct Inputs {
         let editor: HostConfigurationEditor
         let app: AppBundleIdentifier?
-        let selectedMenuIndex: Int
-        let placementMessage: String?
+        /// Read when needed: a hover moves the selection without new inputs.
+        let selectedMenuIndex: () -> Int
+        let placementMessage: () -> String?
         let libraryPresetsForQuery: (String, LibraryFilter) -> [MenuItemPreset]
         let libraryFilters: [LibraryFilter]
         let onPresetPlacement: (String, Int) -> Bool
@@ -254,12 +255,33 @@ final class PluginLibraryPanelView: PluginLibraryLayout {
         }
         searchRow.isHidden = showsDetails
         libraryScroll.isHidden = !library
-        placement.isHidden = inputs.placementMessage == nil
-        placement.text = inputs.placementMessage ?? ""
+        updatePlacement()
         navigation.isHidden = library || detailPlugin == nil
         navigation.update(showingDetails: showsDetails, canGoForward: !showsDetails && detailPlugin != nil)
         synchronizeSheets()
         needsLayout = true
+    }
+
+    /// The selected Slot or the last edit's message changed and nothing else.
+    func followSelection() {
+        if updatePlacement() { needsLayout = true }
+        updateCardHelp()
+    }
+
+    @discardableResult
+    private func updatePlacement() -> Bool {
+        let message = inputs.placementMessage()
+        guard placement.isHidden != (message == nil) || placement.text != message ?? "" else { return false }
+        placement.isHidden = message == nil
+        placement.text = message ?? ""
+        return true
+    }
+
+    private func updateCardHelp() {
+        for shown in cardViews.values {
+            let help = cardHelp(shown.content.preset)
+            shown.view.update(help: help.text, canFillSelectedSlot: help.canFill)
+        }
     }
 
     private func updateMarketplace(_ repositories: PluginRepositoryModel) {
@@ -417,14 +439,10 @@ final class PluginLibraryPanelView: PluginLibraryLayout {
         let content = LibraryContent(searchText: searchText, filter: filter, showsUpdates: showsUpdates, cards: cardContents,
                                      refused: refused.map { RefusedContent(plugin: $0, source: inputs.pluginSource($0.id).localizedTitle,
                                                                            status: inputs.pluginUpdates?.status(for: $0.id),
-                                                                           message: inputs.pluginUpdates?.message(for: $0.id)) },
-                                     placement: inputs.placementMessage)
+                                                                           message: inputs.pluginUpdates?.message(for: $0.id)) })
         guard content != shownLibrary else {
             // Only the selected Slot may have changed: the cards stay.
-            for shown in cardViews.values {
-                let help = cardHelp(shown.content.preset)
-                shown.view.update(help: help.text, canFillSelectedSlot: help.canFill)
-            }
+            updateCardHelp()
             return
         }
         shownLibrary = content
@@ -499,7 +517,8 @@ final class PluginLibraryPanelView: PluginLibraryLayout {
     /// A card's help and Add, which follow the selected Slot.
     private func cardHelp(_ preset: MenuItemPreset) -> (text: String, canFill: Bool) {
         let slots = inputs.editor.configuration.menu.slots(for: inputs.app)
-        let occupied = slots.indices.contains(inputs.selectedMenuIndex) && slots[inputs.selectedMenuIndex].item != nil
+        let selected = inputs.selectedMenuIndex()
+        let occupied = slots.indices.contains(selected) && slots[selected].item != nil
         let text: String
         if !preset.isAvailable { text = localized("This Preset is unavailable") }
         else if preset.readiness != .readyToUse { text = localized("This Preset requires setup before it can be added") }
@@ -522,7 +541,7 @@ final class PluginLibraryPanelView: PluginLibraryLayout {
                                     help: help.text, canFillSelectedSlot: help.canFill, draggable: draggable,
                                     onFill: { [weak self] in
             guard let self, preset.isAvailable else { return }
-            _ = inputs.onPresetPlacement(preset.id, inputs.selectedMenuIndex)
+            _ = inputs.onPresetPlacement(preset.id, inputs.selectedMenuIndex())
         }, onSettings: { [weak self] in
             self?.inputs.onPluginSettings(preset.pluginID)
         }, onRemove: { [weak self] in
@@ -618,5 +637,4 @@ private struct LibraryContent: Equatable {
     let showsUpdates: Bool
     let cards: [LibraryCardContent]
     let refused: [RefusedContent]
-    let placement: String?
 }

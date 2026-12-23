@@ -26,6 +26,7 @@ final class PluginLibraryRowView: LibraryRowCardView, NSDraggingSource, NSGestur
     private let installedVersion: String
     private let sourceHelp: String
     private var detailToolTip: NSView.ToolTipTag?
+    private var detailToolTipArea: NSRect?
     private let body: PluginCardBody
     private let more: PluginLibraryMoreButton
     var presentContextMenu: (NSMenu, NSPoint, NSView) -> Void = { menu, anchor, view in
@@ -142,6 +143,8 @@ final class PluginLibraryRowView: LibraryRowCardView, NSDraggingSource, NSGestur
     override func placeContent() {
         super.placeContent()
         content.layoutSubtreeIfNeeded()
+        guard detailToolTipArea != detail.bounds else { return }
+        detailToolTipArea = detail.bounds
         if let detailToolTip { detail.removeToolTip(detailToolTip) }
         detailToolTip = detail.addToolTip(detail.bounds, owner: self, userData: nil)
     }
@@ -256,7 +259,7 @@ final class PluginLibraryRowView: LibraryRowCardView, NSDraggingSource, NSGestur
         guard canDrag, dragGhost == nil else { return }
         dragGhost = MenuDragGhost.begin(in: window,
             icon: MenuDragGhost.iconImage(icon.icon, appearance: window.effectiveAppearance),
-            title: preset.name, at: point, followsPointer: followsPointer, onEnd: { [weak self] in
+            title: preset.name, at: point, followsPointer: followsPointer, endsOnRelease: true, onEnd: { [weak self] in
                 guard let self else { return }
                 dragGhost = nil
                 alphaValue = unavailableOpacity

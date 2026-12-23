@@ -2,6 +2,7 @@ import AppKit
 import QuartzCore
 import SpinnetCore
 import SpinnetTestSupport
+import SpinnetWindowing
 import XCTest
 @testable import SpinnetHost
 
@@ -20,11 +21,7 @@ final class SettingsPerformanceProbeTests: XCTestCase {
     func testMenuPageInteractions() throws {
         let controller = try makeController()
         defer { controller.close() }
-        let window = try XCTUnwrap(controller.window)
-        window.setFrame(NSRect(x: 80, y: 80, width: 1280, height: 800), display: true)
-        window.orderFront(nil)
-        let content = try XCTUnwrap(window.contentView)
-        settle(content)
+        let content = try show(controller), window = try XCTUnwrap(content.window)
 
         report("page switch", (0..<6).map { index in
             measure(content) { controller.select(page: index % 2 == 0 ? .general : .menu) }
@@ -68,6 +65,159 @@ final class SettingsPerformanceProbeTests: XCTestCase {
                 window.setFrame(NSRect(x: 80, y: 80, width: 1280 - CGFloat(step % 10) * 12, height: 800), display: true)
             }
         })
+    }
+
+    /// The Menu under a moving pointer, on both pages and in both languages:
+    /// what one event costs up to its commit, and how much of the time the
+    /// main thread is busy.
+    func testMenuFollowsThePointer() throws {
+        // As the app in front is run, which a test in the background is not.
+        let activity = ProcessInfo.processInfo.beginActivity(options: [.userInitiated, .latencyCritical], reason: "Measuring")
+        defer { ProcessInfo.processInfo.endActivity(activity) }
+        for language in [InterfaceLanguage.english, .simplifiedChinese] {
+            try HostLocalization.withLanguage(language) {
+                let controller = try makeController()
+                defer { controller.close() }
+                let content = try show(controller)
+                for page in [SettingsPage.menu, .appearance] {
+                    controller.select(page: page)
+                    settle(content)
+                    let menu = try XCTUnwrap(views(RadialMenuView.self, in: content).first { !$0.isHiddenOrHasHiddenAncestor })
+                    let window = try XCTUnwrap(content.window), radius = menu.geometryLayout.itemCenterRadius
+                    var hovered = -1
+                    let name = "\(language.rawValue) \(page)"
+                    try atDisplayRate("\(name) sweep", seconds: 2.5) { time in
+                        // Round the ring in 1.6 s, five Slots and more a second.
+                        let angle = CGFloat(time) / 1.6 * 2 * .pi
+                        let point = menu.convert(NSPoint(x: menu.bounds.midX + sin(angle) * radius,
+                                                         y: menu.bounds.midY + cos(angle) * radius), to: nil)
+                        menu.mouseMoved(with: try XCTUnwrap(NSEvent.mouseEvent(
+                            with: .mouseMoved, location: point, modifierFlags: [], timestamp: 0, windowNumber: window.windowNumber,
+                            context: nil, eventNumber: 0, clickCount: 0, pressure: 0)))
+                        defer { hovered = menu.hoveredIndex ?? -1 }
+                        return menu.hoveredIndex != hovered
+                    }
+                    if page == .menu {
+                        let ids = controller.model.menuEditor.editorSlots.map(\.id)
+                        var target = 0
+                        try atDisplayRate("\(name) Slot drag", seconds: 2) { time in
+                            let next = Int(time / 0.12) % ids.count
+                            guard next != target else { return false }
+                            target = next
+                            menu.previewSlotMove(id: ids[0], to: next)
+                            return true
+                        }
+                        menu.cancelSlotMovePreview()
+                    } else {
+                        let slider = try XCTUnwrap(views(MenuSizeSliderView.self, in: content).first)
+                        slider.onEditingChanged?(true)
+                        try atDisplayRate("\(name) Menu Size", seconds: 2) { time in
+                            slider.nativeSlider.doubleValue = 100 + 50 * sin(time * 2)
+                            slider.nativeSlider.sendAction(slider.nativeSlider.action, to: slider.nativeSlider.target)
+                            return true
+                        }
+                        slider.onEditingChanged?(false)
+                    }
+                }
+            }
+        }
+    }
+
+    /// The Menu in Runtime Mode: what opening it costs, and a sweep.
+    func testRuntimeModeMenu() throws {
+        let activity = ProcessInfo.processInfo.beginActivity(options: [.userInitiated, .latencyCritical], reason: "Measuring")
+        defer { ProcessInfo.processInfo.endActivity(activity) }
+        let controller = try makeController()
+        defer { controller.close() }
+        let slots = controller.model.menuEditor.editorSlots.map(\.presentation)
+        var openings: [Double] = []
+        for opening in 0..<12 {
+            let until = CACurrentMediaTime() + 0.2
+            while CACurrentMediaTime() < until { RunLoop.main.run(mode: .default, before: .distantPast) }
+            let start = CACurrentMediaTime()
+            let menu = RadialMenuView(slots: slots, mode: .runtime)
+            menu.applyAppearance(MenuAppearanceConfiguration())
+            let window = HostWindow(contentRect: menu.frame, styleMask: .borderless, backing: .buffered, defer: false)
+            window.isReleasedWhenClosed = false
+            window.ignoresMouseEvents = true
+            window.contentView?.wantsLayer = true
+            window.contentView?.addSubview(menu)
+            window.orderFront(nil)
+            window.displayIfNeeded()
+            CATransaction.flush()
+            openings.append((CACurrentMediaTime() - start) * 1000)
+            defer { window.close() }
+            guard opening == 11 else { continue }
+            settle(menu)
+            var raised = -1
+            try atDisplayRate("Runtime Mode sweep", seconds: 2.5) { time in
+                let angle = CGFloat(time) / 1.6 * 2 * .pi, radius = menu.geometryLayout.itemCenterRadius
+                menu.updateRuntimeSelection(at: CGPoint(x: menu.bounds.midX + sin(angle) * radius, y: menu.bounds.midY + cos(angle) * radius))
+                defer { raised = menu.selectedIndex ?? -1 }
+                return menu.selectedIndex != raised
+            }
+        }
+        report("Runtime Mode opening, first", [openings[0]])
+        report("Runtime Mode opening", Array(openings.dropFirst()))
+    }
+
+    /// Runs `body` 120 times a second; it says whether it changed anything.
+    /// Twice: once idling in between, for the share of its time the main
+    /// thread is busy, and once awake, for what an event costs. An idle test
+    /// is run on the efficiency cores, two to three times as slow as the
+    /// ones the app in front gets.
+    private func atDisplayRate(_ name: String, seconds: TimeInterval, _ body: @escaping (TimeInterval) throws -> Bool) throws {
+        // Only one of these, and longer, to look at it with a profiler.
+        let environment = ProcessInfo.processInfo.environment
+        if let only = environment["SPINNET_PERF_ONLY"], !name.contains(only) { return }
+        let seconds = environment["SPINNET_PERF_ONLY"] == nil ? seconds : 10
+        var changes: [Double] = [], others: [Double] = []
+        func event(_ start: TimeInterval) throws {
+            let began = CACurrentMediaTime()
+            let changed = try body(began - start)
+            CATransaction.flush()
+            let cost = (CACurrentMediaTime() - began) * 1000
+            if changed { changes.append(cost) } else { others.append(cost) }
+        }
+        func pass(awake: Bool) throws {
+            let start = CACurrentMediaTime()
+            var next = start
+            while next < start + seconds {
+                while CACurrentMediaTime() < next {
+                    RunLoop.main.run(mode: .default, before: awake ? .distantPast : Date(timeIntervalSinceNow: next - CACurrentMediaTime()))
+                }
+                try event(start)
+                next = max(next + 1 / 120, CACurrentMediaTime())
+            }
+        }
+        let start = CACurrentMediaTime(), busy = threadSeconds()
+        try pass(awake: false)
+        let share = (threadSeconds() - busy) / (CACurrentMediaTime() - start) * 100
+        changes = []
+        others = []
+        try pass(awake: true)
+        report(name, changes)
+        if !others.isEmpty { report("\(name), nothing changed", others) }
+        print(String(format: "PERF %@: main thread %.0f%%", name, share))
+        RunLoop.main.run(until: Date().addingTimeInterval(0.3))
+    }
+
+    private func threadSeconds() -> Double {
+        var time = timespec()
+        clock_gettime(CLOCK_THREAD_CPUTIME_ID, &time)
+        return Double(time.tv_sec) + Double(time.tv_nsec) / 1e9
+    }
+
+    /// Puts the window on the display, where Core Animation treats it as it
+    /// does the user's, yet barely visible and out of the pointer's way.
+    private func show(_ controller: SettingsWindowController) throws -> NSView {
+        let window = try XCTUnwrap(controller.window)
+        window.setFrame(NSRect(x: 80, y: 80, width: 1280, height: 800), display: true)
+        window.ignoresMouseEvents = true
+        window.orderFront(nil)
+        let content = try XCTUnwrap(window.contentView)
+        settle(content)
+        return content
     }
 
     // MARK: - Support
@@ -127,8 +277,8 @@ final class SettingsPerformanceProbeTests: XCTestCase {
         guard !samples.isEmpty else { return print("PERF \(name): no samples") }
         let sorted = samples.sorted()
         let median = sorted[sorted.count / 2], worst = sorted.last ?? 0
-        print(String(format: "PERF %@: n=%d median=%.1fms p90=%.1fms max=%.1fms", name, samples.count, median,
-                     sorted[min(sorted.count - 1, sorted.count * 9 / 10)], worst))
+        print(String(format: "PERF %@: n=%d median=%.1fms p90=%.1fms p95=%.1fms max=%.1fms", name, samples.count, median,
+                     sorted[min(sorted.count - 1, sorted.count * 9 / 10)], sorted[min(sorted.count - 1, sorted.count * 95 / 100)], worst))
     }
 
     private func views<V: NSView>(_ type: V.Type, in view: NSView) -> [V] {

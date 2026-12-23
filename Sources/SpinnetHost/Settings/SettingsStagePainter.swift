@@ -225,8 +225,7 @@ final class FlowingStageLayerView: NSView {
 /// system's Liquid Glass, cut to the Menu's glass shape, sees the stage
 /// behind it as the Runtime Mode glass sees the desktop; before that the
 /// stage, blurred as the keys' glass sees it (`blur(24px) saturate(1.7)`),
-/// lies in a view cut to that shape each time the Menu draws, under the
-/// Menu.
+/// lies in a view cut to that shape, under the Menu.
 final class MenuEditorStageView: NSView {
     struct Backdrop: Equatable {
         /// The whole stage, and where its top-left corner is in the Menu's
@@ -242,7 +241,6 @@ final class MenuEditorStageView: NSView {
     }
     private let clip = PassThroughView()
     private let host = FlowingStageLayerView()
-    private let mask = CAShapeLayer()
     /// The Liquid Glass, on macOS 26 and later.
     private var liquid: NSView?
 
@@ -252,19 +250,18 @@ final class MenuEditorStageView: NSView {
         // A frozen stage is a snapshot rendered off screen, where the
         // system's glass draws nothing: it keeps the painted glass.
         if #available(macOS 26.0, *), !FlowingStageLayerView.isFrozen {
-            let pane = MenuLiquidGlassView(frame: bounds)
+            let pane = MenuLiquidGlassView(frame: bounds, cut: menu.glassCut)
             liquid = pane
             addSubview(pane)
         } else {
             clip.wantsLayer = true
-            clip.layer?.mask = mask
+            clip.layer?.mask = menu.glassCut
             clip.addSubview(host)
             addSubview(clip)
         }
         addSubview(menu)
         menuView.usesLiquidGlass = liquid != nil
-        menuView.onDisplay = { [weak self] in self?.updateMask() }
-        menuView.onGlassShapeChange = { [weak self] in self?.updateMask() }
+        menuView.onGlassShapeChange = { [weak self] in self?.updateGlassTheme() }
         updateBackdrop()
     }
 
@@ -274,14 +271,14 @@ final class MenuEditorStageView: NSView {
         super.layout()
         for view in [clip, menuView, liquid].compactMap({ $0 }) where view.frame != bounds { view.frame = bounds }
         placeHost()
-        updateMask()
+        updateGlassTheme()
     }
 
     private func updateBackdrop() {
         clip.isHidden = backdrop == nil || HostStyle.reduceTransparency
         liquid?.isHidden = backdrop == nil || HostStyle.reduceTransparency
         menuView.drawsOverGlass = backdrop != nil
-        updateMask()
+        updateGlassTheme()
         guard liquid == nil else { return }
         guard let backdrop else { host.stage = nil; return }
         host.stage = .init(size: backdrop.size, dark: backdrop.dark, blur: 24, saturation: 1.7)
@@ -297,16 +294,9 @@ final class MenuEditorStageView: NSView {
         if host.frame != frame { host.frame = frame }
     }
 
-    private func updateMask() {
-        if #available(macOS 26.0, *), let pane = liquid as? MenuLiquidGlassView {
-            if !pane.isHidden { pane.show(menuView.glassShape, appearance: menuView.appearance) }
-            return
-        }
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
-        mask.frame = clip.bounds
-        mask.path = menuView.glassShape
-        CATransaction.commit()
+    private func updateGlassTheme() {
+        guard #available(macOS 26.0, *), let pane = liquid as? MenuLiquidGlassView else { return }
+        pane.show(appearance: menuView.appearance)
     }
 }
 

@@ -101,6 +101,47 @@ final class MenuAppearanceModelTests: XCTestCase {
         XCTAssertFalse(model.canUndo, "A drag returning to its origin is not an edit")
     }
 
+    /// Every step of a drag was saved, reported and heard by the whole
+    /// Settings window, some 40 ms of work for each.
+    func testADragOnMenuSizeIsSavedAndReportedOnceAtItsEnd() {
+        let model = MenuAppearanceModel(defaults: defaults)
+        var changes = 0, reported: [String] = [], followed: [String] = []
+        let subscriptions = [model.objectWillChange.sink { changes += 1 },
+                             model.menuSizeDrags.sink { followed.append($0.menuSize) }]
+        model.onChange = { reported.append($0.menuSize) }
+
+        model.beginMenuSizeAdjustment()
+        for size in ["110", "110", "120", "130"] { model.dragMenuSize(to: size) }
+        XCTAssertEqual(followed, ["110", "120", "130"], "The same size again says nothing")
+        XCTAssertEqual(model.draggedMenuSize, "130")
+        XCTAssertEqual(changes, 0)
+        XCTAssertEqual(reported, [])
+        XCTAssertEqual(defaults.string(forKey: MenuAppearanceConfiguration.menuSizeDefaultsKey), "Medium")
+
+        model.endMenuSizeAdjustment()
+        XCTAssertNil(model.draggedMenuSize)
+        XCTAssertEqual(model.menuSize, "130")
+        XCTAssertEqual(reported, ["130"])
+        XCTAssertEqual(defaults.string(forKey: MenuAppearanceConfiguration.menuSizeDefaultsKey), "130")
+        model.undo()
+        XCTAssertEqual(model.menuSize, "Medium")
+        XCTAssertFalse(model.canUndo)
+        withExtendedLifetime(subscriptions) {}
+    }
+
+    func testADragBackToWhereItStartedLeavesTheMenuThere() {
+        let model = MenuAppearanceModel(defaults: defaults)
+        var followed: [String] = []
+        let subscription = model.menuSizeDrags.sink { followed.append($0.menuSize) }
+        model.beginMenuSizeAdjustment()
+        model.dragMenuSize(to: "120")
+        model.dragMenuSize(to: "Medium")
+        model.endMenuSizeAdjustment()
+        XCTAssertEqual(followed.last, "Medium")
+        XCTAssertFalse(model.canUndo)
+        withExtendedLifetime(subscription) {}
+    }
+
     func testWritingTheSameValueRecordsNothing() {
         let model = MenuAppearanceModel(defaults: defaults)
         model.theme = model.theme

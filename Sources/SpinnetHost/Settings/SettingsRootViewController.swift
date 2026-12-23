@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 
 /// The Settings window's content (#143): a native sidebar split view with
 /// Settings Navigation beside the page (its 52-point header with the page
@@ -32,20 +33,21 @@ final class SettingsRootViewController: HostViewController {
     private var panelMotion: HostMotion?
     private var hasAppeared = false
     private var presentationUpdateScheduled = false
+    private var textScale: AnyCancellable?
 
     init(model: SettingsWindowModel, openURL: @escaping (URL) -> Bool) {
         self.model = model
         self.openURL = openURL
         super.init(nibName: nil, bundle: nil)
+        // Only what the shell itself shows: the page and its parts observe
+        // their own models, and an update here lays the whole window out.
         observe(model)
-        observe(model.appearance)
-        observe(model.trigger)
-        observe(model.clipboardHistory)
         observe(model.privacy)
-        observe(model.menuEditor)
-        observe(model.screenshots)
         observe(model.welcomeGuide)
-        observe(model.pluginRepositories)
+        observe(model.menuEditor) { [weak self] in self?.schedulePresentationUpdate() }
+        textScale = model.appearance.$textScale.removeDuplicates().dropFirst().sink { [weak self] _ in
+            self?.setNeedsModelUpdate()
+        }
     }
 
     required init?(coder: NSCoder) { fatalError("Not supported") }

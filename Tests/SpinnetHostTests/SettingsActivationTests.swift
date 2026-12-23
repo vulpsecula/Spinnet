@@ -12,18 +12,19 @@ import SpinnetCore
 /// it back).
 @MainActor
 final class SettingsActivationTests: XCTestCase {
-    /// The Editor Mode Menu shows a bitmap it draws itself instead of
-    /// drawing into its layer, which on an extended-range display Core
-    /// Animation rasterized in half floats for about 300 ms a frame.
-    func testTheEditorModeMenuShowsItsOwnBitmap() {
-        let editor = RadialMenuView(slots: [.empty, .empty, .empty], mode: .editor)
-        editor.frame = NSRect(x: 0, y: 0, width: 320, height: 320)
-        editor.wantsLayer = true
-        XCTAssertTrue(editor.wantsUpdateLayer)
-        editor.updateLayer()
-        XCTAssertNotNil(editor.layer?.contents, "The layer shows the Menu's bitmap")
-
-        XCTAssertFalse(RadialMenuView(slots: [.empty], mode: .runtime).wantsUpdateLayer)
+    /// The Menu shows pictures it draws itself instead of drawing into its
+    /// layer, which on an extended-range display Core Animation rasterized
+    /// in half floats for about 300 ms a frame.
+    func testTheMenuShowsItsOwnPictures() {
+        for mode in [RadialMenuPresentationMode.editor, .runtime] {
+            let menu = RadialMenuView(slots: [.empty, .empty, .empty], mode: mode)
+            menu.frame = NSRect(x: 0, y: 0, width: 320, height: 320)
+            menu.wantsLayer = true
+            XCTAssertTrue(menu.wantsUpdateLayer)
+            menu.updateLayer()
+            XCTAssertNil(menu.layer?.contents)
+            XCTAssertGreaterThan(menu.layers.drawnPictures, 0)
+        }
     }
 
     /// Listing the running Apps asks each for its name; without Mac Mouse

@@ -131,8 +131,14 @@ enum HostStyle {
         return shadow
     }
 
-    static var reduceTransparency: Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency }
-    static var increaseContrast: Bool { NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast }
+    static var reduceTransparency: Bool {
+        displayOptions?.reduceTransparency ?? NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency
+    }
+    static var increaseContrast: Bool {
+        displayOptions?.increaseContrast ?? NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast
+    }
+    /// The two above as a test asks for them, whatever this Mac is set to.
+    static var displayOptions: (reduceTransparency: Bool, increaseContrast: Bool)?
 
     /// A colour with a Light and a Dark value, resolved by the drawing
     /// view's appearance.
@@ -397,9 +403,11 @@ enum HostMotion {
     }
 }
 
-/// A critically damped or under-damped spring stepped by hand, for views
-/// that draw themselves (the Menu). It keeps its velocity across retargets,
-/// so a motion reversed mid-flight continues without a jolt.
+/// A critically damped or under-damped spring, for views that work out
+/// their own motion (the Menu, the Open Menu panel). Where it is at any
+/// later moment comes from its closed form, so a motion can be stepped frame
+/// by frame or handed whole to Core Animation. It keeps its velocity across
+/// retargets, so a motion reversed mid-flight continues without a jolt.
 struct HostSpring {
     private(set) var value: CGFloat
     private(set) var velocity: CGFloat = 0
@@ -412,7 +420,10 @@ struct HostSpring {
         self.motion = motion
     }
 
-    var isSettled: Bool { abs(target - value) < 0.0005 && abs(velocity) < 0.001 }
+    /// The distance from the target nobody sees any more.
+    private static let tolerance: CGFloat = 0.0005
+
+    var isSettled: Bool { abs(target - value) < Self.tolerance && abs(velocity) < 0.001 }
 
     /// Jumps to `value` with no motion.
     mutating func reset(to value: CGFloat) {
@@ -421,27 +432,55 @@ struct HostSpring {
         velocity = 0
     }
 
-    /// Advances by `dt` seconds. Under Reduce Motion the value moves
-    /// linearly over 120 ms instead.
+    /// Advances by `dt` seconds.
     mutating func step(_ dt: CGFloat) {
-        guard !isSettled else { value = target; velocity = 0; return }
-        if HostStyle.reduceMotion {
-            let stepSize = dt / 0.12
-            value += max(-stepSize, min(stepSize, target - value))
-            velocity = 0
-            return
-        }
-        let spring = motion.caSpring
-        // Semi-implicit Euler in small substeps stays stable for these
-        // stiffnesses at display rates.
-        let steps = max(1, Int((dt / (1.0 / 240)).rounded(.up)))
-        let h = dt / CGFloat(steps)
-        for _ in 0..<steps {
-            let acceleration = -spring.stiffness * (value - target) - spring.damping * velocity
-            velocity += acceleration * h
-            value += velocity * h
-        }
+        (value, velocity) = state(after: dt)
         if isSettled { value = target; velocity = 0 }
+    }
+
+    /// The value and velocity `seconds` from now. Under Reduce Motion the
+    /// value moves linearly over 120 ms instead; who asks for many moments
+    /// at once looks that setting up once.
+    func state(after seconds: CGFloat, reducesMotion: Bool = HostStyle.reduceMotion) -> (value: CGFloat, velocity: CGFloat) {
+        guard !isSettled, seconds.isFinite else { return (target, 0) }
+        guard seconds > 0 else { return (value, velocity) }
+        if reducesMotion {
+            let reach = seconds / 0.12
+            return (value + max(-reach, min(reach, target - value)), 0)
+        }
+        let (decayRate, frequency, start, push) = terms
+        let decay = exp(-decayRate * seconds)
+        guard frequency > 0 else {
+            let distance = start + push * seconds
+            return (target + decay * distance, decay * (push - decayRate * distance))
+        }
+        let c = cos(frequency * seconds), s = sin(frequency * seconds)
+        return (target + decay * (start * c + push * s),
+                decay * ((push * frequency - decayRate * start) * c - (start * frequency + decayRate * push) * s))
+    }
+
+    /// How long the spring moves before it stays at its target for good.
+    var timeToSettle: TimeInterval {
+        guard !isSettled else { return 0 }
+        if HostStyle.reduceMotion { return Double(abs(target - value)) * 0.12 }
+        let (decayRate, frequency, start, push) = terms
+        var seconds: CGFloat = 0
+        while seconds < 2 {
+            seconds += 1 / 120
+            let swing = frequency > 0 ? hypot(start, push) : abs(start) + abs(push) * seconds
+            if swing * exp(-decayRate * seconds) < Self.tolerance { break }
+        }
+        return Double(seconds)
+    }
+
+    /// The closed form's terms: how fast the swing dies away, its frequency
+    /// (0 when critically damped), and its two amplitudes.
+    private var terms: (decayRate: CGFloat, frequency: CGFloat, start: CGFloat, push: CGFloat) {
+        let omega = 2 * CGFloat.pi / CGFloat(motion.response), damping = CGFloat(motion.dampingFraction)
+        let start = value - target, decayRate = damping * omega
+        guard damping < 1 else { return (omega, 0, start, velocity + omega * start) }
+        let frequency = omega * (1 - damping * damping).squareRoot()
+        return (decayRate, frequency, start, (velocity + decayRate * start) / frequency)
     }
 }
 

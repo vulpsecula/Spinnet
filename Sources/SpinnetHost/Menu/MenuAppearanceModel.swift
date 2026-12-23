@@ -8,7 +8,10 @@ import Foundation
 /// Editing any value records one undo entry, except while a menu-size
 /// adjustment session is open: a slider drag emits a continuous stream of
 /// values that should collapse into a single entry, so the session brackets
-/// them with `beginMenuSizeAdjustment()` and `endMenuSizeAdjustment()`.
+/// them with `beginMenuSizeAdjustment()` and `endMenuSizeAdjustment()`. The
+/// sizes on the way, `dragMenuSize(to:)`, reach only who follows
+/// `menuSizeDrags`; the value itself, its saving and `onChange` wait for the
+/// end.
 ///
 /// `onChange` fires for every committed edit, including undo, redo and reset,
 /// so a Menu presenting this Appearance can follow it without polling.
@@ -65,7 +68,9 @@ final class MenuAppearanceModel: ObservableObject {
 
     var onChange: ((MenuAppearanceConfiguration) -> Void)?
 
-    var configuration: MenuAppearanceConfiguration {
+    var configuration: MenuAppearanceConfiguration { configuration(menuSize: menuSize) }
+
+    private func configuration(menuSize: String) -> MenuAppearanceConfiguration {
         MenuAppearanceConfiguration(
             theme: theme,
             menuSize: menuSize,
@@ -105,6 +110,19 @@ final class MenuAppearanceModel: ObservableObject {
 
     // MARK: Menu size adjustment session
 
+    /// The Appearance with each size a drag passes through, and with the one
+    /// it ends at.
+    let menuSizeDrags = PassthroughSubject<MenuAppearanceConfiguration, Never>()
+    /// The size under the pointer during a drag.
+    private(set) var draggedMenuSize: String?
+
+    func dragMenuSize(to value: String) {
+        guard menuSizeAdjustmentBefore != nil else { return menuSize = value }
+        guard value != draggedMenuSize ?? menuSize else { return }
+        draggedMenuSize = value
+        menuSizeDrags.send(configuration(menuSize: value))
+    }
+
     func beginMenuSizeAdjustment() {
         guard !applyingHistory, menuSizeAdjustmentBefore == nil else { return }
         menuSizeAdjustmentBefore = configuration
@@ -113,6 +131,11 @@ final class MenuAppearanceModel: ObservableObject {
 
     func endMenuSizeAdjustment() {
         guard let before = menuSizeAdjustmentBefore else { return }
+        if let dragged = draggedMenuSize {
+            draggedMenuSize = nil
+            if menuSize != dragged { menuSize = dragged }
+            menuSizeDrags.send(configuration)
+        }
         menuSizeAdjustmentBefore = nil
         appendHistory(before: before, after: configuration)
     }

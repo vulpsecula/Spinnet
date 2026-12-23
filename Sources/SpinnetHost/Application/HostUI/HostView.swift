@@ -128,6 +128,13 @@ class HostViewController: NSViewController {
         modelUpdates.observe(model) { [weak self] in self?.setNeedsModelUpdate() }
     }
 
+    /// Calls `invalidate` instead for each change of `model`, before the
+    /// change is made: mark something out of date there, and read later.
+    final func observe<Model: ObservableObject>(_ model: Model, invalidate: @escaping @MainActor () -> Void)
+        where Model.ObjectWillChangePublisher == ObservableObjectPublisher {
+        modelUpdates.observe(model, invalidate: invalidate)
+    }
+
     func setNeedsModelUpdate() {
         guard isViewLoaded else { return }
         modelUpdates.mark(view: view) { [weak self] in self?.applyModelState() }
@@ -152,7 +159,7 @@ private final class HostModelUpdates {
     private var isDirty = false
     private var isScheduled = false
 
-    func observe<Model: ObservableObject>(_ model: Model, invalidate: @escaping @MainActor () -> Void)
+    final func observe<Model: ObservableObject>(_ model: Model, invalidate: @escaping @MainActor () -> Void)
         where Model.ObjectWillChangePublisher == ObservableObjectPublisher {
         model.objectWillChange.sink {
             if Thread.isMainThread {

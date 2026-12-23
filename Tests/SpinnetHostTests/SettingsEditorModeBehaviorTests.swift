@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import SpinnetCore
 import XCTest
 import SpinnetWindowing
@@ -71,6 +72,37 @@ final class SettingsEditorModeBehaviorTests: XCTestCase {
         XCTAssertFalse(page.stage?.menuView === preview)
     }
 
+    /// While Menu Size is dragged only the Menu and the slider's own control
+    /// follow; the page is laid out once, at the end.
+    func testADragOnMenuSizeLaysOutNothingButTheMenu() throws {
+        let model = try makeEditorModeTestModel()
+        model.selectPage(.appearance)
+        let (window, page) = mount(model)
+        defer { window.close() }
+        page.layoutSubtreeIfNeeded()
+        let menu = try XCTUnwrap(page.stage?.menuView), slider = try XCTUnwrap(find(MenuSizeSliderView.self, in: page.column))
+        let field = try XCTUnwrap(find(MenuSizeControlView.self, in: page.column)?.subviews.compactMap { $0 as? NSTextField }.first { $0.isEditable })
+        let radius = menu.geometryLayout.outerRadius
+
+        slider.onEditingChanged?(true)
+        for (size, factor) in [(120.0, 1.2), (140, 1.4)] {
+            slider.nativeSlider.doubleValue = size
+            slider.nativeSlider.sendAction(slider.nativeSlider.action, to: slider.nativeSlider.target)
+            XCTAssertEqual(menu.geometryLayout.outerRadius, radius * factor, accuracy: 0.01)
+            XCTAssertEqual(field.stringValue, "\(Int(size))")
+            XCTAssertFalse(page.needsLayout || page.column.needsLayout, "The page waits for the end of the drag")
+            XCTAssertEqual(model.appearance.menuSize, "Medium")
+        }
+        slider.onEditingChanged?(false)
+        page.layoutSubtreeIfNeeded()
+        XCTAssertEqual(model.appearance.menuSize, "140")
+        XCTAssertEqual(menu.geometryLayout.outerRadius, radius * 1.4, accuracy: 0.01)
+        XCTAssertTrue(page.stage?.menuView === menu)
+        model.appearance.undo()
+        page.layoutSubtreeIfNeeded()
+        XCTAssertEqual(menu.geometryLayout.outerRadius, radius, accuracy: 0.01)
+    }
+
     /// Moving the selection over the Menu changes only each card's help and
     /// Add: the Library keeps its cards rather than building them again.
     func testSelectingAnotherSlotKeepsTheLibraryCardsAndUpdatesTheirHelp() throws {
@@ -113,6 +145,89 @@ final class SettingsEditorModeBehaviorTests: XCTestCase {
         XCTAssertEqual(cards().map(ObjectIdentifier.init), filled.map(ObjectIdentifier.init))
         XCTAssertEqual(cards().first { $0.preset.isAvailable && $0.preset.readiness == .readyToUse }?.toolTip,
                        "Drag this Preset to an empty Slot to add it")
+    }
+
+    /// The pointer crossing the Menu updates no page: only an empty Slot
+    /// after a filled one, or the last edit's message, reaches the Library,
+    /// and there only the cards' help and the message row.
+    func testAHoverOverTheMenuStaysInTheMenu() throws {
+        let model = try makeEditorModeTestModel()
+        let (window, page) = mount(model)
+        defer { window.close() }
+        let editor = model.menuEditor
+        let menu = try XCTUnwrap(page.stage?.menuView)
+        func all<V: NSView>(_ type: V.Type, _ view: NSView) -> [V] {
+            ((view as? V).map { [$0] } ?? []) + view.subviews.flatMap { all(type, $0) }
+        }
+        func settle() {
+            RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+            window.contentView?.layoutSubtreeIfNeeded()
+        }
+        let slots = [0, 1].map { index -> Int in
+            if editor.menuSlots[index].isEmpty { XCTAssertTrue(menuPreset(in: editor, fill: index)) }
+            editor.editingMenuIndex = nil
+            return index
+        }
+        let empty = try XCTUnwrap(editor.menuSlots.firstIndex { $0.isEmpty })
+        settle()
+        let cards = all(PluginLibraryRowView.self, page.column)
+        XCTAssertFalse(cards.isEmpty)
+        let message = try XCTUnwrap(editor.placementMessage, "an edit leaves its message")
+        func messageRow() -> HostLabel? { all(HostLabel.self, page.column).first { $0.text == message && !$0.isHidden } }
+        XCTAssertNotNil(messageRow())
+
+        var announced = 0
+        let observation = editor.objectWillChange.sink { announced += 1 }
+        defer { observation.cancel() }
+        func outOfDate() -> [NSView] { window.contentView.map { all(NSView.self, $0) }?.filter(\.needsLayout) ?? [] }
+
+        // The first hover after an edit clears its message and keeps the cards.
+        menu.onEditorSelection?(slots[0])
+        XCTAssertNil(editor.placementMessage)
+        XCTAssertNil(messageRow())
+        settle()
+        XCTAssertEqual(all(PluginLibraryRowView.self, page.column).map(ObjectIdentifier.init), cards.map(ObjectIdentifier.init))
+
+        menu.onEditorSelection?(slots[1])
+        XCTAssertEqual(editor.selectedMenuIndex, slots[1])
+        XCTAssertEqual(outOfDate(), [], "between two filled Slots nothing is laid out")
+        XCTAssertTrue(cards.contains { $0.toolTip == "Drag this Preset to an empty Slot to add it" })
+
+        menu.onEditorSelection?(empty)
+        XCTAssertEqual(outOfDate(), [], "onto an empty Slot only help and Add change")
+        XCTAssertTrue(cards.contains { $0.toolTip == "Add to selected empty Slot or drag it to a Slot" })
+        XCTAssertEqual(announced, 0, "a hover is no change of the editor's model")
+
+        // Add fills the Slot the pointer chose last.
+        let card = try XCTUnwrap(cards.first { $0.toolTip == "Add to selected empty Slot or drag it to a Slot" })
+        let add = try XCTUnwrap(card.contextMenu().items.first { $0.isEnabled && $0.title.hasPrefix("Add") })
+        XCTAssertTrue(NSApp.sendAction(try XCTUnwrap(add.action), to: add.target, from: add))
+        XCTAssertFalse(editor.menuSlots[empty].isEmpty)
+        XCTAssertGreaterThan(announced, 0)
+    }
+
+    /// Only what the shell shows lays the whole window out again.
+    func testTheSettingsWindowDoesNotFollowEveryModel() throws {
+        let model = try makeEditorModeTestModel()
+        model.selectPage(.general)
+        let root = SettingsRootViewController(model: model, openURL: { _ in true })
+        let window = HostWindow(contentRect: NSRect(x: 0, y: 0, width: 1040, height: 700), styleMask: [.titled], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentViewController = root
+        defer { window.close() }
+        RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+        root.view.layoutSubtreeIfNeeded()
+        XCTAssertFalse(root.view.needsLayout)
+
+        model.appearance.menuSize = "Large"
+        model.menuEditor.selectedMenuIndex = 1
+        model.trigger.objectWillChange.send()
+        XCTAssertFalse(root.view.needsLayout)
+        model.appearance.textScale = try XCTUnwrap(HostTextScale.options.last)
+        XCTAssertTrue(root.view.needsLayout)
+        root.view.layoutSubtreeIfNeeded()
+        XCTAssertEqual(root.view.hostEnvironment.textScale, CGFloat(try XCTUnwrap(HostTextScale.options.last)))
+        model.appearance.textScale = 1
     }
 
     private func menuPreset(in editor: MenuEditorModel, fill index: Int) -> Bool {

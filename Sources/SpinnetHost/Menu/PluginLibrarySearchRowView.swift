@@ -11,6 +11,7 @@ final class PluginLibrarySearchRowView: PluginLibraryLayout, NSTextFieldDelegate
     private(set) var refresh: PluginLibraryToolButton?
     var onSearch: (String) -> Void = { _ in }
     private var pendingReset = false
+    private var shownTab: PluginLibraryPresentation.Tab?
     private var placeholder = ""
     private let textLayout = NSLayoutManager()
 
@@ -38,6 +39,8 @@ final class PluginLibrarySearchRowView: PluginLibraryLayout, NSTextFieldDelegate
     required init?(coder: NSCoder) { fatalError("Not supported") }
 
     func update(tab: PluginLibraryPresentation.Tab) {
+        guard tab != shownTab else { return }
+        shownTab = tab
         let library = tab == .library
         placeholder = library ? localized("Search Library") : localized("Search Marketplace")
         updatePlaceholder()

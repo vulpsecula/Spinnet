@@ -4,8 +4,8 @@ import QuartzCore
 /// What a drag in the Menu Editor carries under the pointer, as the
 /// Settings drag design draws it: a glass chip with the dragged Menu Item's
 /// icon and name, and under it a label naming what letting go does. The
-/// chip follows the pointer with a little lag and leans with its speed; over
-/// a target it shrinks to its icon. Let go, it flies into its Slot, shrinks
+/// chip stays at the pointer and leans with its speed; over a target it
+/// shrinks to its icon. Let go, it flies into its Slot, shrinks
 /// away when the Slot is removed, or flies back where it came from.
 ///
 /// The system drag image is left empty while the ghost shows, so only one
@@ -28,7 +28,8 @@ final class MenuDragGhost {
     private let labelText = CATextLayer()
     private let titleWidth: CGFloat
 
-    private var position: CGPoint
+    /// The chip's icon, in the window content's flipped coordinates.
+    private(set) var position: CGPoint
     private var target: CGPoint
     private var home: CGPoint
     private var scale: CGFloat = 1
@@ -36,25 +37,40 @@ final class MenuDragGhost {
     private var opacity: CGFloat = 1
     private var opacityTarget: CGFloat = 1
     private var tilt: CGFloat = 0
+    /// Sideways, in points a second.
     private var velocity: CGFloat = 0
     private var isCompact = false
     /// The label goes over the chip where under it would leave the window,
     /// as over the remove well at the stage's foot.
     private var labelAbove = false
     private var phase = Phase.dragging
-    /// Follows the pointer by itself: the drag's source cannot report.
+    /// Reads the pointer itself, once a frame: drag events reach a view
+    /// later than the pointer moves, and not once for every frame.
     private let followsPointer: Bool
+    /// Goes home when the button is up and nothing took the drop, for a
+    /// drag whose source is not told.
+    private let endsOnRelease: Bool
     private var releasedAt: TimeInterval?
-    private var timer: Timer?
+    private var frames: DisplayFrames?
     private var lastTick = ProcessInfo.processInfo.systemUptime
     private let onEnd: (() -> Void)?
 
     private enum Phase { case dragging, finishing }
 
+    /// What `show` last showed; the drag asks again with every event.
+    private struct Showing: Equatable {
+        var text: String?
+        var tone: Tone
+        var compact: Bool
+        var shrinks: Bool
+    }
+    private var showing: Showing?
+
     private init(window: NSWindow, icon: NSImage?, title: String, at point: CGPoint, followsPointer: Bool,
-                 onEnd: (() -> Void)?) {
+                 endsOnRelease: Bool, onEnd: (() -> Void)?) {
         self.window = window
         self.followsPointer = followsPointer
+        self.endsOnRelease = endsOnRelease
         self.onEnd = onEnd
         position = point
         target = point
@@ -69,12 +85,12 @@ final class MenuDragGhost {
     /// already on show ends first.
     @discardableResult
     static func begin(in window: NSWindow, icon: NSImage?, title: String, at screenPoint: NSPoint,
-                      followsPointer: Bool = false, onEnd: (() -> Void)? = nil) -> MenuDragGhost? {
+                      followsPointer: Bool = false, endsOnRelease: Bool = false, onEnd: (() -> Void)? = nil) -> MenuDragGhost? {
         current?.finish()
         guard let content = window.contentView else { return nil }
         let windowPoint = window.convertPoint(fromScreen: screenPoint)
         let ghost = MenuDragGhost(window: window, icon: icon, title: title, at: .zero,
-                                  followsPointer: followsPointer, onEnd: onEnd)
+                                  followsPointer: followsPointer, endsOnRelease: endsOnRelease, onEnd: onEnd)
         ghost.overlay.frame = content.bounds
         ghost.overlay.autoresizingMask = [.width, .height]
         content.addSubview(ghost.overlay, positioned: .above, relativeTo: nil)
@@ -92,16 +108,16 @@ final class MenuDragGhost {
 
     func move(toScreen screenPoint: NSPoint) {
         guard phase == .dragging, let window else { return }
-        let point = overlay.convert(window.convertPoint(fromScreen: screenPoint), from: nil)
-        velocity = velocity * 0.5 + (point.x - target.x) * 0.5
-        target = point
+        target = overlay.convert(window.convertPoint(fromScreen: screenPoint), from: nil)
     }
 
     /// What letting go here does: `label` under the chip in the tone's
     /// colour, nil for nothing. `compact` shows the chip as its icon, over a
     /// target; `shrinks` makes it smaller, over removal.
     func show(label text: String?, tone: Tone = .action, compact: Bool = false, shrinks: Bool = false) {
-        guard phase == .dragging else { return }
+        let showing = Showing(text: text, tone: tone, compact: compact, shrinks: shrinks)
+        guard phase == .dragging, showing != self.showing else { return }
+        self.showing = showing
         scaleTarget = shrinks ? 0.85 : 1.04
         CATransaction.begin()
         CATransaction.setAnimationDuration(0.18)
@@ -165,8 +181,7 @@ final class MenuDragGhost {
     }
 
     private func finish() {
-        timer?.invalidate()
-        timer = nil
+        frames = nil
         overlay.removeFromSuperview()
         if Self.current === self { Self.current = nil }
         onEnd?()
@@ -176,22 +191,18 @@ final class MenuDragGhost {
 
     private func start() {
         lastTick = ProcessInfo.processInfo.systemUptime
-        let timer = Timer(timeInterval: 1 / 60, repeats: true) { [weak self] _ in
-            MainActor.assumeIsolated { self?.tick() }
-        }
-        self.timer = timer
-        RunLoop.main.add(timer, forMode: .common)
-        RunLoop.main.add(timer, forMode: .eventTracking)
+        frames = DisplayFrames(of: overlay) { [weak self] in self?.tick() }
     }
 
-    private func tick() {
+    /// One frame of the display.
+    func tick() {
         let now = ProcessInfo.processInfo.systemUptime
         let dt = min(max(now - lastTick, 1 / 240), 1 / 20)
         lastTick = now
         if followsPointer, phase == .dragging {
             move(toScreen: NSEvent.mouseLocation)
             // Let go and nothing took the drop in a moment: back home.
-            if NSEvent.pressedMouseButtons & 1 == 0 {
+            if endsOnRelease, NSEvent.pressedMouseButtons & 1 == 0 {
                 if let releasedAt { if now - releasedAt > 0.25 { cancel() } } else { releasedAt = now }
             } else {
                 releasedAt = nil
@@ -200,12 +211,15 @@ final class MenuDragGhost {
         func approach(_ value: CGFloat, _ goal: CGFloat, _ time: CGFloat) -> CGFloat {
             value + (goal - value) * (1 - exp(-CGFloat(dt) / time))
         }
-        let lag: CGFloat = phase == .dragging ? 0.03 : 0.07
-        position = CGPoint(x: approach(position.x, target.x, lag), y: approach(position.y, target.y, lag))
+        if phase == .dragging {
+            velocity = approach(velocity, (target.x - position.x) / CGFloat(dt), 0.024)
+            position = target
+        } else {
+            position = CGPoint(x: approach(position.x, target.x, 0.07), y: approach(position.y, target.y, 0.07))
+        }
         scale = approach(scale, scaleTarget, 0.08)
         opacity = approach(opacity, opacityTarget, 0.06)
-        tilt = approach(tilt, phase == .dragging ? max(-8, min(8, velocity * 0.6)) : 0, 0.1)
-        velocity *= 0.85
+        tilt = approach(tilt, phase == .dragging ? max(-8, min(8, velocity / 115)) : 0, 0.1)
         apply()
         if phase == .finishing, opacity < 0.04 { finish() }
     }
@@ -369,4 +383,47 @@ final class MenuDragGhost {
         override var isFlipped: Bool { true }
         override func hitTest(_ point: NSPoint) -> NSView? { nil }
     }
+}
+
+/// Calls back before every frame of the display `view` is on, also while a
+/// drag is tracked, until it is let go of. A window that is not shown gets no
+/// frames; there it calls back 10 times a second, so that what waits for a
+/// motion to end still hears of it.
+@MainActor
+final class DisplayFrames {
+    private final class Target {
+        private let onFrame: () -> Void
+        private var last = ProcessInfo.processInfo.systemUptime
+        init(onFrame: @escaping () -> Void) { self.onFrame = onFrame }
+        @objc func frame() {
+            last = ProcessInfo.processInfo.systemUptime
+            onFrame()
+        }
+        @objc func frameIfNoneCame() {
+            if ProcessInfo.processInfo.systemUptime - last > 0.09 { frame() }
+        }
+    }
+
+    private let stop: () -> Void
+
+    init(of view: NSView, onFrame: @escaping @MainActor () -> Void) {
+        let target = Target { MainActor.assumeIsolated { onFrame() } }
+        func timer(every interval: TimeInterval, _ action: Selector) -> Timer {
+            let timer = Timer(timeInterval: interval, target: target, selector: action, userInfo: nil, repeats: true)
+            for mode in [RunLoop.Mode.common, .eventTracking] { RunLoop.main.add(timer, forMode: mode) }
+            return timer
+        }
+        if #available(macOS 14.0, *) {
+            let link = view.displayLink(target: target, selector: #selector(Target.frame))
+            for mode in [RunLoop.Mode.common, .eventTracking] { link.add(to: .main, forMode: mode) }
+            let fallback = timer(every: 0.1, #selector(Target.frameIfNoneCame))
+            stop = { link.invalidate(); fallback.invalidate() }
+        } else {
+            let rate = view.window?.screen?.maximumFramesPerSecond ?? 60
+            let frames = timer(every: 1 / Double(max(rate, 60)), #selector(Target.frame))
+            stop = { frames.invalidate() }
+        }
+    }
+
+    deinit { stop() }
 }

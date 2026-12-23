@@ -356,7 +356,7 @@ func fixturePanelInputs(editor: HostConfigurationEditor, tab: PluginLibraryPrese
                         presets: @escaping (String, LibraryFilter) -> [MenuItemPreset] = { _, _ in [] },
                         install: @escaping () -> Void = {}, remove: @escaping (PluginID) -> Void = { _ in },
                         placement: String? = nil, selectTab: @escaping (PluginLibraryPresentation.Tab) -> Void = { _ in }) -> PluginLibraryPanelView.Inputs {
-    PluginLibraryPanelView.Inputs(editor: editor, app: nil, selectedMenuIndex: 0, placementMessage: placement, libraryPresetsForQuery: presets,
+    PluginLibraryPanelView.Inputs(editor: editor, app: nil, selectedMenuIndex: { 0 }, placementMessage: { placement }, libraryPresetsForQuery: presets,
                                   libraryFilters: filters, onPresetPlacement: { _, _ in true }, onInstallPlugin: install,
                                   pluginSource: { _ in .unknown }, onPluginSettings: { _ in }, onRemovePlugin: { _ in },
                                   refusedPluginsForQuery: { _ in [] }, onRemoveRefusedPlugin: { _ in }, onRemovePublishedPlugin: remove,

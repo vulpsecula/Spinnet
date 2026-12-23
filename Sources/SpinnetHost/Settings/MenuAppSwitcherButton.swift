@@ -29,10 +29,14 @@ final class MenuAppSwitcherButton: NSButton {
     override var intrinsicContentSize: NSSize { content.intrinsicContentSize }
 
     func update() {
+        let name = editor.editedApp?.name ?? localized("Default Menu")
+        let image = editor.editedApp == nil ? NSApp.applicationIconImage : editor.editedAppIcon
+        let enabled = editor.editingMenuIndex == nil
+        guard label.text != name || icon.image !== image || isEnabled != enabled else { return }
         appName = editor.editedApp?.name ?? localized("Default")
-        label.text = editor.editedApp?.name ?? localized("Default Menu")
-        icon.image = editor.editedApp == nil ? NSApp.applicationIconImage : editor.editedAppIcon
-        isEnabled = editor.editingMenuIndex == nil
+        label.text = name
+        icon.image = image
+        isEnabled = enabled
         content.alphaValue = isEnabled ? 1 : HostStyle.Settings.disabledStageControlOpacity
         invalidateIntrinsicContentSize()
     }
