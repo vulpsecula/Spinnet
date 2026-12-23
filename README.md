@@ -15,6 +15,7 @@ Keep your hand on the mouse and focus in place while running quick Actions on th
   <a href="https://github.com/vulpsecula/Spinnet/releases"><picture><source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/github/tag/vulpsecula/Spinnet.svg?variant=ghost&amp;font=geist-mono&amp;mode=dark&amp;label=RELEASE&amp;logo=lu:Tag&amp;valueColor=60A5FA" /><img alt="Latest release" src="https://shieldcn.dev/github/tag/vulpsecula/Spinnet.svg?variant=ghost&amp;font=geist-mono&amp;mode=light&amp;label=RELEASE&amp;logo=lu:Tag&amp;valueColor=2563EB" /></picture></a>
   <a href="https://github.com/vulpsecula/Spinnet/stargazers"><picture><source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/github/stars/vulpsecula/Spinnet.svg?variant=ghost&amp;font=geist-mono&amp;mode=dark&amp;label=STARS&amp;logo=lu:Star&amp;valueColor=FBBF24" /><img alt="GitHub stars" src="https://shieldcn.dev/github/stars/vulpsecula/Spinnet.svg?variant=ghost&amp;font=geist-mono&amp;mode=light&amp;label=STARS&amp;logo=lu:Star&amp;valueColor=D97706" /></picture></a>
   <a href="https://github.com/vulpsecula/SpinnetPlugins"><picture><source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/badge/PLUGINS-SpinnetPlugins.svg?variant=ghost&amp;font=geist-mono&amp;mode=dark&amp;logo=lu:Blocks&amp;valueColor=A78BFA" /><img alt="Official Plugins" src="https://shieldcn.dev/badge/PLUGINS-SpinnetPlugins.svg?variant=ghost&amp;font=geist-mono&amp;mode=light&amp;logo=lu:Blocks&amp;valueColor=7C3AED" /></picture></a>
+  <a href="https://discord.gg/sYxgXGHm"><picture><source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/badge/DISCORD-FEEDBACK.svg?variant=ghost&amp;font=geist-mono&amp;mode=dark&amp;logo=discord&amp;valueColor=818CF8" /><img alt="Discord feedback channel" src="https://shieldcn.dev/badge/DISCORD-FEEDBACK.svg?variant=ghost&amp;font=geist-mono&amp;mode=light&amp;logo=discord&amp;valueColor=5865F2" /></picture></a>
   <br>
   <picture><source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/badge/MACOS-13%2B.svg?variant=ghost&amp;font=geist-mono&amp;mode=dark&amp;logo=apple" /><img alt="macOS 13 or later" src="https://shieldcn.dev/badge/MACOS-13%2B.svg?variant=ghost&amp;font=geist-mono&amp;mode=light&amp;logo=apple" /></picture>
   <picture><source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/badge/SWIFT-APPKIT.svg?variant=ghost&amp;font=geist-mono&amp;mode=dark&amp;logo=swift&amp;valueColor=FB923C" /><img alt="Built with Swift and AppKit" src="https://shieldcn.dev/badge/SWIFT-APPKIT.svg?variant=ghost&amp;font=geist-mono&amp;mode=light&amp;logo=swift&amp;valueColor=EA580C" /></picture>
@@ -22,7 +23,7 @@ Keep your hand on the mouse and focus in place while running quick Actions on th
   <a href="PluginAPI/LICENSE"><picture><source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/badge/PLUGIN_API-MIT.svg?variant=ghost&amp;font=geist-mono&amp;mode=dark&amp;logo=lu:FileCode2&amp;valueColor=4ADE80" /><img alt="Plugin API licence: MIT" src="https://shieldcn.dev/badge/PLUGIN_API-MIT.svg?variant=ghost&amp;font=geist-mono&amp;mode=light&amp;logo=lu:FileCode2&amp;valueColor=16A34A" /></picture></a>
 </p>
 
-**[Website](https://spinnet.vulpsecula.com)** &nbsp;·&nbsp; **[Support](#support)** &nbsp;·&nbsp; **[Philosophy](#spinnet-philosophy)** &nbsp;·&nbsp; **[Quick Start](#quick-start)** &nbsp;·&nbsp; **[Plugins](#official-plugins)** &nbsp;·&nbsp; **[Architecture](#how-it-fits-together)** &nbsp;·&nbsp; **[Plugin API](PluginAPI/README.md)** &nbsp;·&nbsp; **[FAQ](#faq)** &nbsp;·&nbsp; **[Acknowledgements](#acknowledgements)** &nbsp;·&nbsp; **English** · [简体中文](README.zh-CN.md)
+**[Website](https://spinnet.vulpsecula.com)** &nbsp;·&nbsp; **[Support](#supporting-the-project)** &nbsp;·&nbsp; **[Philosophy](#spinnet-philosophy)** &nbsp;·&nbsp; **[Quick Start](#quick-start)** &nbsp;·&nbsp; **[Plugins](#official-plugins)** &nbsp;·&nbsp; **[Architecture](#how-it-fits-together)** &nbsp;·&nbsp; **[Plugin API](PluginAPI/README.md)** &nbsp;·&nbsp; **[FAQ](#faq)** &nbsp;·&nbsp; **[Acknowledgements](#acknowledgements)** &nbsp;·&nbsp; **English** · [简体中文](README.zh-CN.md)
 
 <br>
 
@@ -35,28 +36,32 @@ Keep your hand on the mouse and focus in place while running quick Actions on th
 
 <br>
 
-## Support
+## Supporting the Project
+
+This project is built and maintained independently. If you'd like to support it:
+
+- Give it a ⭐ on GitHub or share it with others.
+- <a href="https://github.com/sponsors/vulpsecula"><picture><source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/badge/GitHub_Sponsors.svg?variant=secondary&amp;font=geist-mono&amp;size=xs&amp;mode=dark&amp;logo=githubsponsors&amp;logoColor=F472B6" /><img alt="GitHub Sponsors" src="https://shieldcn.dev/badge/GitHub_Sponsors.svg?variant=secondary&amp;font=geist-mono&amp;size=xs&amp;mode=light&amp;logo=githubsponsors&amp;logoColor=EA4AAA" /></picture></a> <a href="https://ko-fi.com/vulpsecula"><picture><source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/badge/Ko--fi.svg?variant=secondary&amp;font=geist-mono&amp;size=xs&amp;mode=dark&amp;logo=kofi&amp;logoColor=FF5E5B" /><img alt="Ko-fi" src="https://shieldcn.dev/badge/Ko--fi.svg?variant=secondary&amp;font=geist-mono&amp;size=xs&amp;mode=light&amp;logo=kofi&amp;logoColor=FF5E5B" /></picture></a>
+
+<details>
+<summary><strong>Donate via Crypto (EVM / Solana / BTC)</strong></summary>
 
 <p>
-  <a href="https://github.com/sponsors/vulpsecula"><picture><source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/badge/GitHub_Sponsors.svg?variant=secondary&amp;font=geist-mono&amp;size=xs&amp;mode=dark&amp;logo=githubsponsors&amp;logoColor=F472B6" /><img alt="GitHub Sponsors" src="https://shieldcn.dev/badge/GitHub_Sponsors.svg?variant=secondary&amp;font=geist-mono&amp;size=xs&amp;mode=light&amp;logo=githubsponsors&amp;logoColor=EA4AAA" /></picture></a>
-  <a href="https://ko-fi.com/vulpsecula"><picture><source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/badge/Ko--fi.svg?variant=secondary&amp;font=geist-mono&amp;size=xs&amp;mode=dark&amp;logo=kofi&amp;logoColor=FF5E5B" /><img alt="Ko-fi" src="https://shieldcn.dev/badge/Ko--fi.svg?variant=secondary&amp;font=geist-mono&amp;size=xs&amp;mode=light&amp;logo=kofi&amp;logoColor=FF5E5B" /></picture></a>
-  <br>
   <a href="https://etherscan.io/address/0xa32c9aEBb393FE8f67De03284B76Ed1FFD716504"><picture><source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/badge/EVM-0xa32c9aEBb393FE8f67De03284B76Ed1FFD716504.svg?variant=secondary&amp;font=geist-mono&amp;size=xs&amp;mode=dark&amp;logo=ethereum&amp;logoColor=818CF8" /><img alt="EVM: 0xa32c9aEBb393FE8f67De03284B76Ed1FFD716504" src="https://shieldcn.dev/badge/EVM-0xa32c9aEBb393FE8f67De03284B76Ed1FFD716504.svg?variant=secondary&amp;font=geist-mono&amp;size=xs&amp;mode=light&amp;logo=ethereum&amp;logoColor=627EEA" /></picture></a>
-  <a href="https://mempool.space/address/bc1qm3947wss3w93jltfxxpkekaq9dm484mrksymay"><picture><source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/badge/Bitcoin-bc1qm3947wss3w93jltfxxpkekaq9dm484mrksymay.svg?variant=secondary&amp;font=geist-mono&amp;size=xs&amp;mode=dark&amp;logo=bitcoin&amp;logoColor=F7931A" /><img alt="Bitcoin: bc1qm3947wss3w93jltfxxpkekaq9dm484mrksymay" src="https://shieldcn.dev/badge/Bitcoin-bc1qm3947wss3w93jltfxxpkekaq9dm484mrksymay.svg?variant=secondary&amp;font=geist-mono&amp;size=xs&amp;mode=light&amp;logo=bitcoin&amp;logoColor=F7931A" /></picture></a>
   <a href="https://solscan.io/account/E3EjNVh5Y64uoTHbxYwhb4rikM7yo1Ehu8wXuzCJoip6"><picture><source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/badge/Solana-E3EjNVh5Y64uoTHbxYwhb4rikM7yo1Ehu8wXuzCJoip6.svg?variant=secondary&amp;font=geist-mono&amp;size=xs&amp;mode=dark&amp;logo=solana&amp;logoColor=A855F7" /><img alt="Solana: E3EjNVh5Y64uoTHbxYwhb4rikM7yo1Ehu8wXuzCJoip6" src="https://shieldcn.dev/badge/Solana-E3EjNVh5Y64uoTHbxYwhb4rikM7yo1Ehu8wXuzCJoip6.svg?variant=secondary&amp;font=geist-mono&amp;size=xs&amp;mode=light&amp;logo=solana&amp;logoColor=9945FF" /></picture></a>
-  <a href="https://tronscan.org/#/address/TPqniE4EvT4pBfBYSh8jd92GLr5rupBaL6"><picture><source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/badge/Tron-TPqniE4EvT4pBfBYSh8jd92GLr5rupBaL6.svg?variant=secondary&amp;font=geist-mono&amp;size=xs&amp;mode=dark&amp;logo=lu:Send&amp;logoColor=F87171" /><img alt="Tron: TPqniE4EvT4pBfBYSh8jd92GLr5rupBaL6" src="https://shieldcn.dev/badge/Tron-TPqniE4EvT4pBfBYSh8jd92GLr5rupBaL6.svg?variant=secondary&amp;font=geist-mono&amp;size=xs&amp;mode=light&amp;logo=lu:Send&amp;logoColor=FF0013" /></picture></a>
+  <a href="https://mempool.space/address/bc1qm3947wss3w93jltfxxpkekaq9dm484mrksymay"><picture><source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/badge/Bitcoin-bc1qm3947wss3w93jltfxxpkekaq9dm484mrksymay.svg?variant=secondary&amp;font=geist-mono&amp;size=xs&amp;mode=dark&amp;logo=bitcoin&amp;logoColor=F7931A" /><img alt="Bitcoin: bc1qm3947wss3w93jltfxxpkekaq9dm484mrksymay" src="https://shieldcn.dev/badge/Bitcoin-bc1qm3947wss3w93jltfxxpkekaq9dm484mrksymay.svg?variant=secondary&amp;font=geist-mono&amp;size=xs&amp;mode=light&amp;logo=bitcoin&amp;logoColor=F7931A" /></picture></a>
 </p>
+
+</details>
 
 ## Spinnet philosophy
 
-Keyboard launchers pull your hand off the mouse and steal focus, while traditional mouse utilities bind a button to one fixed shortcut. Spinnet opens a native radial Menu right at your pointer and keeps every Menu Slot and permission under your control:
+Mainstream command launchers often ask you to take your hand off the mouse, remember keywords or shortcuts, and rely on sprawling plugin ecosystems that try to replace every tool in your workflow. For tasks like screenshots, cleanup, and translation, great standalone apps already exist—there is no need to abandon established habits or reinvent the wheel. What you really need is a more natural way to reach them. That is the starting point of Spinnet:
 
-- **Your layout stays yours**: Installing or updating a Plugin only adds a Preset to the Library and never touches your Menu Items or App Overrides.
-- **Act in place**: The Menu floats over the Current App without stealing focus—click or drag to run a Primary Action, or sweep outward into the Alternate Ring for Alternate Actions.
-- **Pure AppKit, zero idle helpers**: The Host renders every surface and Plugin View in AppKit with no WebView or resident helper; script helpers launch on demand and exit when done.
-- **Layered authority**: macOS System Permissions, Sensitive Data Collection, and per-Plugin Capabilities are granted and revoked separately in **Settings → Privacy & Permissions**.
-
-Built for mouse and trackpad workflows that want contextual actions one gesture away; if you work entirely from the keyboard, [Raycast](https://www.raycast.com) or [Tinycast](https://github.com/abue-ammar/tinycast) remains a great choice.
+- **Sweep to trigger**: The recommended way to use Spinnet—open the Menu at your pointer, glide toward an item, and release. Effortless and zero learning curve.
+- **Stay in place**: The Menu floats over the Current App without stealing focus, with a translucent design that keeps visual distraction to a minimum.
+- **Purely native**: The Host renders every interface and Plugin View in pure AppKit with no WebView or resident helper; script helpers launch on demand and exit when done.
+- **Clear permission boundaries**: macOS System Permissions, Sensitive Data Collection, and per-Plugin Capabilities are granted and revoked separately under **Settings → Privacy & Permissions**.
 
 ## Quick start
 
@@ -68,7 +73,7 @@ Built for mouse and trackpad workflows that want contextual actions one gesture 
 
 <sub>Source builds require macOS 13 or later, Xcode's Swift toolchain, and a stable code-signing identity in your Keychain ("Vulpsecula Software" or an Apple Development certificate) so macOS keeps Accessibility consent across rebuilds. On first open of a downloaded Official Build, allow Spinnet in **System Settings → Privacy & Security**; see the [FAQ](#faq) for signing details.</sub>
 
-**2 · Follow the Welcome Guide.** The app itself contains no Plugins. On first launch without installed Plugins, the Welcome Guide walks through System Permissions, lets you pick a trigger, downloads the Official Plugins you check from **[SpinnetPlugins](https://github.com/vulpsecula/SpinnetPlugins)**, places the Starter Menu if your default Menu is empty, and lets you try Copy Selected Text and Paste on a live Menu before opening the Menu Editor.
+**2 · Follow the Welcome Guide.**
 
 To install local packages from a `SpinnetPlugins` checkout during development:
 
@@ -144,8 +149,6 @@ No. An Independent Plugin that communicates with Spinnet solely through the MIT-
 </details>
 
 ## Development
-
-Requires **macOS 13+** and **Xcode's Swift toolchain** (Swift 5.9+):
 
 ```sh
 # Build, sign, and launch the development app (com.vulpsecula.SpinnetHost.dev)

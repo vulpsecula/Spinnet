@@ -15,6 +15,7 @@
   <a href="https://github.com/vulpsecula/Spinnet/releases"><picture><source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/github/tag/vulpsecula/Spinnet.svg?variant=ghost&amp;font=geist-mono&amp;mode=dark&amp;label=RELEASE&amp;logo=lu:Tag&amp;valueColor=60A5FA" /><img alt="最新版本" src="https://shieldcn.dev/github/tag/vulpsecula/Spinnet.svg?variant=ghost&amp;font=geist-mono&amp;mode=light&amp;label=RELEASE&amp;logo=lu:Tag&amp;valueColor=2563EB" /></picture></a>
   <a href="https://github.com/vulpsecula/Spinnet/stargazers"><picture><source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/github/stars/vulpsecula/Spinnet.svg?variant=ghost&amp;font=geist-mono&amp;mode=dark&amp;label=STARS&amp;logo=lu:Star&amp;valueColor=FBBF24" /><img alt="GitHub Stars" src="https://shieldcn.dev/github/stars/vulpsecula/Spinnet.svg?variant=ghost&amp;font=geist-mono&amp;mode=light&amp;label=STARS&amp;logo=lu:Star&amp;valueColor=D97706" /></picture></a>
   <a href="https://github.com/vulpsecula/SpinnetPlugins"><picture><source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/badge/PLUGINS-SpinnetPlugins.svg?variant=ghost&amp;font=geist-mono&amp;mode=dark&amp;logo=lu:Blocks&amp;valueColor=A78BFA" /><img alt="官方插件" src="https://shieldcn.dev/badge/PLUGINS-SpinnetPlugins.svg?variant=ghost&amp;font=geist-mono&amp;mode=light&amp;logo=lu:Blocks&amp;valueColor=7C3AED" /></picture></a>
+  <a href="https://discord.gg/sYxgXGHm"><picture><source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/badge/DISCORD-FEEDBACK.svg?variant=ghost&amp;font=geist-mono&amp;mode=dark&amp;logo=discord&amp;valueColor=818CF8" /><img alt="Discord 反馈频道" src="https://shieldcn.dev/badge/DISCORD-FEEDBACK.svg?variant=ghost&amp;font=geist-mono&amp;mode=light&amp;logo=discord&amp;valueColor=5865F2" /></picture></a>
   <br>
   <picture><source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/badge/MACOS-13%2B.svg?variant=ghost&amp;font=geist-mono&amp;mode=dark&amp;logo=apple" /><img alt="支持 macOS 13 及以上" src="https://shieldcn.dev/badge/MACOS-13%2B.svg?variant=ghost&amp;font=geist-mono&amp;mode=light&amp;logo=apple" /></picture>
   <picture><source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/badge/SWIFT-APPKIT.svg?variant=ghost&amp;font=geist-mono&amp;mode=dark&amp;logo=swift&amp;valueColor=FB923C" /><img alt="基于 Swift 与 AppKit 构建" src="https://shieldcn.dev/badge/SWIFT-APPKIT.svg?variant=ghost&amp;font=geist-mono&amp;mode=light&amp;logo=swift&amp;valueColor=EA580C" /></picture>
@@ -22,7 +23,7 @@
   <a href="PluginAPI/LICENSE"><picture><source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/badge/PLUGIN_API-MIT.svg?variant=ghost&amp;font=geist-mono&amp;mode=dark&amp;logo=lu:FileCode2&amp;valueColor=4ADE80" /><img alt="插件接口许可证：MIT" src="https://shieldcn.dev/badge/PLUGIN_API-MIT.svg?variant=ghost&amp;font=geist-mono&amp;mode=light&amp;logo=lu:FileCode2&amp;valueColor=16A34A" /></picture></a>
 </p>
 
-**[官网](https://spinnet.vulpsecula.com)** &nbsp;·&nbsp; **[赞助支持](#赞助支持)** &nbsp;·&nbsp; **[开发理念](#spinnet-开发理念)** &nbsp;·&nbsp; **[快速开始](#快速开始)** &nbsp;·&nbsp; **[官方插件](#官方插件)** &nbsp;·&nbsp; **[整体架构](#整体架构)** &nbsp;·&nbsp; **[插件接口](PluginAPI/README.md)** &nbsp;·&nbsp; **[常见问题](#常见问题)** &nbsp;·&nbsp; **[开源致谢](#开源致谢)** &nbsp;·&nbsp; [English](README.md) · **简体中文**
+**[官网](https://spinnet.vulpsecula.com)** &nbsp;·&nbsp; **[支持项目](#支持项目)** &nbsp;·&nbsp; **[开发理念](#spinnet-开发理念)** &nbsp;·&nbsp; **[快速开始](#快速开始)** &nbsp;·&nbsp; **[官方插件](#官方插件)** &nbsp;·&nbsp; **[整体架构](#整体架构)** &nbsp;·&nbsp; **[插件接口](PluginAPI/README.md)** &nbsp;·&nbsp; **[常见问题](#常见问题)** &nbsp;·&nbsp; **[开源致谢](#开源致谢)** &nbsp;·&nbsp; [English](README.md) · **简体中文**
 
 <br>
 
@@ -35,28 +36,32 @@
 
 <br>
 
-## 赞助支持
+## 支持项目
+
+本项目由独立开发者构建与维护，如果你想支持项目的发展：
+
+- 在 GitHub 上点一个 ⭐，或分享给身边的朋友。
+- <a href="https://github.com/sponsors/vulpsecula"><picture><source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/badge/GitHub_Sponsors.svg?variant=secondary&amp;font=geist-mono&amp;size=xs&amp;mode=dark&amp;logo=githubsponsors&amp;logoColor=F472B6" /><img alt="GitHub Sponsors" src="https://shieldcn.dev/badge/GitHub_Sponsors.svg?variant=secondary&amp;font=geist-mono&amp;size=xs&amp;mode=light&amp;logo=githubsponsors&amp;logoColor=EA4AAA" /></picture></a> <a href="https://ko-fi.com/vulpsecula"><picture><source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/badge/Ko--fi.svg?variant=secondary&amp;font=geist-mono&amp;size=xs&amp;mode=dark&amp;logo=kofi&amp;logoColor=FF5E5B" /><img alt="Ko-fi" src="https://shieldcn.dev/badge/Ko--fi.svg?variant=secondary&amp;font=geist-mono&amp;size=xs&amp;mode=light&amp;logo=kofi&amp;logoColor=FF5E5B" /></picture></a>
+
+<details>
+<summary><strong>通过加密货币捐赠（EVM / Solana / BTC）</strong></summary>
 
 <p>
-  <a href="https://github.com/sponsors/vulpsecula"><picture><source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/badge/GitHub_Sponsors.svg?variant=secondary&amp;font=geist-mono&amp;size=xs&amp;mode=dark&amp;logo=githubsponsors&amp;logoColor=F472B6" /><img alt="GitHub Sponsors" src="https://shieldcn.dev/badge/GitHub_Sponsors.svg?variant=secondary&amp;font=geist-mono&amp;size=xs&amp;mode=light&amp;logo=githubsponsors&amp;logoColor=EA4AAA" /></picture></a>
-  <a href="https://ko-fi.com/vulpsecula"><picture><source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/badge/Ko--fi.svg?variant=secondary&amp;font=geist-mono&amp;size=xs&amp;mode=dark&amp;logo=kofi&amp;logoColor=FF5E5B" /><img alt="Ko-fi" src="https://shieldcn.dev/badge/Ko--fi.svg?variant=secondary&amp;font=geist-mono&amp;size=xs&amp;mode=light&amp;logo=kofi&amp;logoColor=FF5E5B" /></picture></a>
-  <br>
   <a href="https://etherscan.io/address/0xa32c9aEBb393FE8f67De03284B76Ed1FFD716504"><picture><source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/badge/EVM-0xa32c9aEBb393FE8f67De03284B76Ed1FFD716504.svg?variant=secondary&amp;font=geist-mono&amp;size=xs&amp;mode=dark&amp;logo=ethereum&amp;logoColor=818CF8" /><img alt="EVM: 0xa32c9aEBb393FE8f67De03284B76Ed1FFD716504" src="https://shieldcn.dev/badge/EVM-0xa32c9aEBb393FE8f67De03284B76Ed1FFD716504.svg?variant=secondary&amp;font=geist-mono&amp;size=xs&amp;mode=light&amp;logo=ethereum&amp;logoColor=627EEA" /></picture></a>
-  <a href="https://mempool.space/address/bc1qm3947wss3w93jltfxxpkekaq9dm484mrksymay"><picture><source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/badge/Bitcoin-bc1qm3947wss3w93jltfxxpkekaq9dm484mrksymay.svg?variant=secondary&amp;font=geist-mono&amp;size=xs&amp;mode=dark&amp;logo=bitcoin&amp;logoColor=F7931A" /><img alt="Bitcoin: bc1qm3947wss3w93jltfxxpkekaq9dm484mrksymay" src="https://shieldcn.dev/badge/Bitcoin-bc1qm3947wss3w93jltfxxpkekaq9dm484mrksymay.svg?variant=secondary&amp;font=geist-mono&amp;size=xs&amp;mode=light&amp;logo=bitcoin&amp;logoColor=F7931A" /></picture></a>
   <a href="https://solscan.io/account/E3EjNVh5Y64uoTHbxYwhb4rikM7yo1Ehu8wXuzCJoip6"><picture><source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/badge/Solana-E3EjNVh5Y64uoTHbxYwhb4rikM7yo1Ehu8wXuzCJoip6.svg?variant=secondary&amp;font=geist-mono&amp;size=xs&amp;mode=dark&amp;logo=solana&amp;logoColor=A855F7" /><img alt="Solana: E3EjNVh5Y64uoTHbxYwhb4rikM7yo1Ehu8wXuzCJoip6" src="https://shieldcn.dev/badge/Solana-E3EjNVh5Y64uoTHbxYwhb4rikM7yo1Ehu8wXuzCJoip6.svg?variant=secondary&amp;font=geist-mono&amp;size=xs&amp;mode=light&amp;logo=solana&amp;logoColor=9945FF" /></picture></a>
-  <a href="https://tronscan.org/#/address/TPqniE4EvT4pBfBYSh8jd92GLr5rupBaL6"><picture><source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/badge/Tron-TPqniE4EvT4pBfBYSh8jd92GLr5rupBaL6.svg?variant=secondary&amp;font=geist-mono&amp;size=xs&amp;mode=dark&amp;logo=lu:Send&amp;logoColor=F87171" /><img alt="Tron: TPqniE4EvT4pBfBYSh8jd92GLr5rupBaL6" src="https://shieldcn.dev/badge/Tron-TPqniE4EvT4pBfBYSh8jd92GLr5rupBaL6.svg?variant=secondary&amp;font=geist-mono&amp;size=xs&amp;mode=light&amp;logo=lu:Send&amp;logoColor=FF0013" /></picture></a>
+  <a href="https://mempool.space/address/bc1qm3947wss3w93jltfxxpkekaq9dm484mrksymay"><picture><source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/badge/Bitcoin-bc1qm3947wss3w93jltfxxpkekaq9dm484mrksymay.svg?variant=secondary&amp;font=geist-mono&amp;size=xs&amp;mode=dark&amp;logo=bitcoin&amp;logoColor=F7931A" /><img alt="Bitcoin: bc1qm3947wss3w93jltfxxpkekaq9dm484mrksymay" src="https://shieldcn.dev/badge/Bitcoin-bc1qm3947wss3w93jltfxxpkekaq9dm484mrksymay.svg?variant=secondary&amp;font=geist-mono&amp;size=xs&amp;mode=light&amp;logo=bitcoin&amp;logoColor=F7931A" /></picture></a>
 </p>
+
+</details>
 
 ## Spinnet 开发理念
 
-键盘启动器需要离开鼠标并切走焦点，传统鼠标工具往往只能将侧键绑死单一快捷键。Spinnet 在指针处直接展开原生环形菜单，将菜单槽位与权限边界完全交还给你：
+主流的命令启动中心经常需要你脱离鼠标输入，记忆各种不同的关键词/快捷键，并且很多这类实用工具都尝试做一套大而全的插件拓展，试图成为覆盖你全部使用场景的百宝箱。而我觉得对于截图、垃圾清理、翻译等等，已经存在各种足够好用的独立应用，没有必要抛弃成熟的使用习惯，重复造轮子，用户需要的仅仅是一种更加方便的触发他们的方式，这就是 Spinnet 的核心出发点：
 
-- **布局完全自主**：安装或插件更新仅向资源库添加预设，从不自动改写你的菜单项或 App 覆盖，保留肌肉记忆。
-- **原地不切焦点**：菜单悬浮于当前 App 之上；点按或拖拽执行主要动作，向外滑过边缘即可从备选环选取备选动作。
-- **纯原生零驻留**：宿主以纯 AppKit 渲染所有界面与插件视图，无 WebView 与常驻进程，脚本辅助进程按需拉起、用完即退。
-- **三层权限隔离**：macOS 系统权限、敏感数据收集与单插件的能力授权在 **设置 → 隐私与权限** 中分层独立管控。
-
-适合手在鼠标或触控板上、希望以手势就地触发高频操作的用户；若偏好纯键盘文本命令栏，[Raycast](https://www.raycast.com) 或 [Tinycast](https://github.com/abue-ammar/tinycast) 仍是理想选择。
+- **鼠标滑动即可触发**： 最推荐的触发方式，随手即可唤出菜单并松开触发，自然优雅、0 学习成本。
+- **原地不切焦点**：菜单悬浮于当前 App 之上；半透明菜单设计最小化视觉干扰。
+- **纯原生开发**：宿主以纯 AppKit 渲染所有界面与插件视图，无 WebView 与常驻进程，脚本辅助进程按需拉起、用完即退。
+- **清晰的权限隔离**：macOS 系统权限、敏感数据收集与单插件的能力授权在 **设置 → 隐私与权限** 中分层独立管控。
 
 ## 快速开始
 
@@ -68,7 +73,7 @@
 
 <sub>源码构建需要 macOS 13 及以上系统、Xcode 的 Swift 工具链，以及钥匙串中稳定的代码签名身份（`Vulpsecula Software` 或 `Apple Development` 证书），以便重新构建后保留 macOS 辅助功能授权。首次打开下载的官方构建 DMG 时，请在 **系统设置 → 隐私与安全性** 中点击“仍要打开”；签名原因见下方[常见问题](#常见问题)。</sub>
 
-**2 · 完成欢迎指南**。Spinnet 应用本体不包含任何插件。首次启动且未安装插件时，**欢迎指南**会带你配置系统权限、选择触发方式、从 **[SpinnetPlugins](https://github.com/vulpsecula/SpinnetPlugins)** 一键下载勾选的官方插件、在空白默认菜单中摆好入门菜单，并让你在真实菜单上亲自试一次“拷贝所选文本”与“粘贴”，随后进入菜单编辑器。
+**2 · 完成欢迎指南**。
 
 如果在本地开发时已有 `SpinnetPlugins` 仓库检出，也可以直接通过安装路径导入全部本地插件包：
 
@@ -144,8 +149,6 @@ Spinnet 本体刻意不内置任何插件。采用 MIT 许可的官方插件独�
 </details>
 
 ## 开发与验证
-
-需要 **macOS 13+** 与 **Xcode 的 Swift 工具链**（Swift 5.9+）：
 
 ```sh
 # 构建、签名并启动开发版应用（com.vulpsecula.SpinnetHost.dev）
