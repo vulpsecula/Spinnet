@@ -1,48 +1,180 @@
+<!-- markdownlint-disable MD013 MD033 MD041 -->
+<div align="center">
+
+<a href="https://spinnet.vulpsecula.com"><img src="Resources/IconDesign/References/AppIcon.png" alt="Spinnet app icon" width="120" height="120"></a>
+
 # Spinnet
 
-Your everyday Mac actions, gathered in a radial Menu at your pointer.
+<!-- markdownlint-disable-next-line MD001 -->
+### Everyday actions, gathered at your pointer
 
-Spinnet is a native macOS app built around mouse-first control. Arrange the
-Commands you use, open the Menu with a mouse button or keyboard shortcut, and
-choose an Action without leaving your work.
+Open the Menu with a mouse button, trackpad, or keyboard shortcut.<br>
+Keep your hand on the mouse and focus in place while running quick Actions on the Current App.
 
-- **Build your Menu.** Choose Plugins from the Library, arrange Menu Items,
-  and give each one a Primary Action and optional Alternate Actions.
-- **Bring more tasks within reach.** Official Plugins cover links,
-  screenshots, Clipboard History, system monitoring, keep-awake Effects
-  and Homebrew package management.
-- **Work in native views.** Spinnet renders Plugin search, forms and
-  collections using the same native interface.
-- **Choose what Plugins can access.** Manage System Permissions, sensitive
-  data collection and each Plugin's Capability grants in Settings.
+<p align="center">
+  <a href="https://github.com/vulpsecula/Spinnet/releases"><picture><source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/github/tag/vulpsecula/Spinnet.svg?variant=ghost&amp;font=geist-mono&amp;mode=dark&amp;label=RELEASE&amp;logo=lu:Tag&amp;valueColor=60A5FA" /><img alt="Latest release" src="https://shieldcn.dev/github/tag/vulpsecula/Spinnet.svg?variant=ghost&amp;font=geist-mono&amp;mode=light&amp;label=RELEASE&amp;logo=lu:Tag&amp;valueColor=2563EB" /></picture></a>
+  <a href="https://github.com/vulpsecula/Spinnet/stargazers"><picture><source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/github/stars/vulpsecula/Spinnet.svg?variant=ghost&amp;font=geist-mono&amp;mode=dark&amp;label=STARS&amp;logo=lu:Star&amp;valueColor=FBBF24" /><img alt="GitHub stars" src="https://shieldcn.dev/github/stars/vulpsecula/Spinnet.svg?variant=ghost&amp;font=geist-mono&amp;mode=light&amp;label=STARS&amp;logo=lu:Star&amp;valueColor=D97706" /></picture></a>
+  <a href="https://github.com/vulpsecula/SpinnetPlugins"><picture><source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/badge/PLUGINS-SpinnetPlugins.svg?variant=ghost&amp;font=geist-mono&amp;mode=dark&amp;logo=lu:Blocks&amp;valueColor=A78BFA" /><img alt="Official Plugins" src="https://shieldcn.dev/badge/PLUGINS-SpinnetPlugins.svg?variant=ghost&amp;font=geist-mono&amp;mode=light&amp;logo=lu:Blocks&amp;valueColor=7C3AED" /></picture></a>
+  <br>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/badge/MACOS-13%2B.svg?variant=ghost&amp;font=geist-mono&amp;mode=dark&amp;logo=apple" /><img alt="macOS 13 or later" src="https://shieldcn.dev/badge/MACOS-13%2B.svg?variant=ghost&amp;font=geist-mono&amp;mode=light&amp;logo=apple" /></picture>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/badge/SWIFT-APPKIT.svg?variant=ghost&amp;font=geist-mono&amp;mode=dark&amp;logo=swift&amp;valueColor=FB923C" /><img alt="Built with Swift and AppKit" src="https://shieldcn.dev/badge/SWIFT-APPKIT.svg?variant=ghost&amp;font=geist-mono&amp;mode=light&amp;logo=swift&amp;valueColor=EA580C" /></picture>
+  <a href="LICENSE"><picture><source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/badge/HOST-GPL--3.0--only.svg?variant=ghost&amp;font=geist-mono&amp;mode=dark&amp;logo=lu:Scale" /><img alt="Host licence: GPL-3.0-only" src="https://shieldcn.dev/badge/HOST-GPL--3.0--only.svg?variant=ghost&amp;font=geist-mono&amp;mode=light&amp;logo=lu:Scale" /></picture></a>
+  <a href="PluginAPI/LICENSE"><picture><source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/badge/PLUGIN_API-MIT.svg?variant=ghost&amp;font=geist-mono&amp;mode=dark&amp;logo=lu:FileCode2&amp;valueColor=4ADE80" /><img alt="Plugin API licence: MIT" src="https://shieldcn.dev/badge/PLUGIN_API-MIT.svg?variant=ghost&amp;font=geist-mono&amp;mode=light&amp;logo=lu:FileCode2&amp;valueColor=16A34A" /></picture></a>
+</p>
 
-## Try it from source
+**[Website](https://spinnet.vulpsecula.com)** &nbsp;·&nbsp; **[Philosophy](#spinnet-philosophy)** &nbsp;·&nbsp; **[Quick Start](#quick-start)** &nbsp;·&nbsp; **[Plugins](#official-plugins)** &nbsp;·&nbsp; **[Architecture](#how-it-fits-together)** &nbsp;·&nbsp; **[Plugin API](PluginAPI/README.md)** &nbsp;·&nbsp; **[FAQ](#faq)** &nbsp;·&nbsp; **[Acknowledgements](#acknowledgements)** &nbsp;·&nbsp; **English** · [简体中文](README.zh-CN.md)
 
-Requires macOS 13 or later, Xcode's Swift toolchain and a stable code-signing
-identity. From the repository root:
+<br>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="Resources/README/menu-editor-en-dark.png">
+  <img src="Resources/README/menu-editor-en-light.png" width="900" alt="Spinnet Menu Editor: an eight-Slot radial Menu over the Pearl stage on the left, and the Plugin Library on the right">
+</picture>
+
+</div>
+
+<br>
+
+## Spinnet philosophy
+
+Keyboard launchers pull your hand off the mouse and steal focus, while traditional mouse utilities bind a button to one fixed shortcut. Spinnet opens a native radial Menu right at your pointer and keeps every Menu Slot and permission under your control:
+
+- **Your layout stays yours**: Installing or updating a Plugin only adds a Preset to the Library and never touches your Menu Items or App Overrides.
+- **Act in place**: The Menu floats over the Current App without stealing focus—click or drag to run a Primary Action, or sweep outward into the Alternate Ring for Alternate Actions.
+- **Pure AppKit, zero idle helpers**: The Host renders every surface and Plugin View in AppKit with no WebView or resident helper; script helpers launch on demand and exit when done.
+- **Layered authority**: macOS System Permissions, Sensitive Data Collection, and per-Plugin Capabilities are granted and revoked separately in **Settings → Privacy & Permissions**.
+
+Built for mouse and trackpad workflows that want contextual actions one gesture away; if you work entirely from the keyboard, [Raycast](https://www.raycast.com) or [Tinycast](https://github.com/abue-ammar/tinycast) remains a great choice.
+
+## Quick start
+
+**1 · Get Spinnet.** Download the latest DMG from **[GitHub Releases](https://github.com/vulpsecula/Spinnet/releases)** (or **[spinnet.vulpsecula.com](https://spinnet.vulpsecula.com)**), or build and launch the packaged Host from source:
 
 ```sh
 ./script/build_and_run.sh
 ```
 
-The app contains no Plugins. Install packages from
-[SpinnetPlugins](https://github.com/vulpsecula/SpinnetPlugins) in Settings →
-Menu, or with `./script/build_and_run.sh --install-plugins ../SpinnetPlugins`,
-then add a Plugin's Preset to an empty Slot. Mouse Side
-Button 1 opens the Menu by default; you can change the trigger in Settings.
-See the [handbook](HANDBOOK.md#build-and-run) for signing and development options.
+<sub>Source builds require macOS 13 or later, Xcode's Swift toolchain, and a stable code-signing identity in your Keychain ("Vulpsecula Software" or an Apple Development certificate) so macOS keeps Accessibility consent across rebuilds. On first open of a downloaded Official Build, allow Spinnet in **System Settings → Privacy & Security**; see the [FAQ](#faq) for signing details.</sub>
 
-## Explore
+**2 · Follow the Welcome Guide.** The app itself contains no Plugins. On first launch without installed Plugins, the Welcome Guide walks through System Permissions, lets you pick a trigger, downloads the Official Plugins you check from **[SpinnetPlugins](https://github.com/vulpsecula/SpinnetPlugins)**, places the Starter Menu if your default Menu is empty, and lets you try Copy Selected Text and Paste on a live Menu before opening the Menu Editor.
 
-- [Handbook](HANDBOOK.md): usage, privacy, development and repository layout.
-- [Official Plugins](https://github.com/vulpsecula/SpinnetPlugins): installable
-  packages and Plugin development.
-- [Plugin interface](PluginAPI/README.md): Host compatibility, references, SDKs
-  and schemas for Plugin authors.
+To install local packages from a `SpinnetPlugins` checkout during development:
+
+```sh
+./script/build_and_run.sh --install-plugins ../SpinnetPlugins --verify
+```
+
+**3 · Open the Menu.** Press **Mouse Side Button 1** (the default trigger) anywhere on screen, point at a Menu Item, and click, or enable **Click & Drag** to press, sweep, and release in one motion. You can also record another mouse button, set a keyboard shortcut, or turn on a three- or four-finger trackpad rest under **Settings → Menu**.
+
+## Official Plugins
+
+Spinnet ships empty by design. MIT-licensed Official Plugins live in **[SpinnetPlugins](https://github.com/vulpsecula/SpinnetPlugins)** and are installed, updated, and removed through the same public contract as any third-party package:
+
+| Area | Official Plugins |
+| :--- | :--- |
+| **Selection & Text** | **Copy Selected Text** · **Cut** · **Paste** · **Smart Jump** (open a link, path, or search from selection) · **Translator** · **Bob** |
+| **Screen & Windows** | **Screenshot** (area, window, full screen) · **Shottr** · **Window Position** (centre, maximise, half-screen tiles) · **Current App** (close window, quit App) |
+| **Open & Shortcuts** | **Open Application** · **Open URL** (fetches site icons over cookie-free HTTPS) · **Open File** · **Open Folder** · **Run Keyboard Shortcut** · **Run macOS Service** · **Run Shortcut** |
+| **Tools & System** | **Clipboard History** · **Keep Awake** · **Homebrew** (search, inspect, update, services, taps, doctor, cleanup) · **System Monitor** · **Spotify** |
+
+## How it fits together
+
+Plugins never link against Host internals, open arbitrary sockets, spawn shell commands, or draw their own windows. Every boundary is explicit and checked by the Host:
+
+| Component | Role |
+| :--- | :--- |
+| **`SpinnetHost`** | AppKit radial Menu, HID and trackpad triggers, Settings, Host Surfaces (Clipboard History, Task output, Host Confirmation), and Host Command execution. |
+| **`SpinnetCore`** | Manifest and JSON Schema validation, Host Compatibility checks (`engines.spinnet`), Menu geometry, persistence, and the owner-only Clipboard History Store. |
+| **`SpinnetPluginHelper`** | Per-Plugin JavaScriptCore runner launched on demand for scripted Commands. Idle state, Menu opening, and Host Commands launch no helper. |
+| **`SpinnetReviewedTools`** | Typed, Host-confirmed operations for external tools such as Homebrew. System `sudo`/PAM owns authentication via a signed askpass helper; passwords are never saved or exposed to Plugins. |
+| **[`PluginAPI/`](PluginAPI/README.md)** | MIT-licensed Documented Plugin Interface: reference docs, Draft 2020-12 schemas, embedded JS/TS SDK definitions, conformance fixtures, and `SpinnetPluginTestKit`. |
+
+Secrets follow the same brokered rule: stored API keys stay in the macOS Keychain behind a declared **Credential Use**, where the Host injects or signs the outbound HTTPS request without ever revealing the credential to the Plugin's script.
+
+## FAQ
+
+<details>
+<summary><strong>Why does the app contain no Plugins out of the box?</strong></summary>
+
+<br>
+
+Keeping every Command in an installable Plugin ensures Official Plugins have zero privileged backdoors over third-party ones. Every package in [SpinnetPlugins](https://github.com/vulpsecula/SpinnetPlugins) uses the exact [Documented Plugin Interface](PluginAPI/README.md) published in `PluginAPI/`, goes through the same Capability review, and can be removed cleanly if you don't want it on your Mac. The Welcome Guide installs a recommended starter set in one step on first launch.
+
+</details>
+
+<details>
+<summary><strong>macOS says it cannot verify the developer when opening a downloaded DMG</strong></summary>
+
+<br>
+
+Official Builds are signed with Spinnet's self-signed **"Vulpsecula Software"** certificate rather than an Apple Developer ID, and are not notarized. On first launch, open **System Settings → Privacy & Security** and click **Open Anyway**. Because every release uses that same signing certificate, your macOS Accessibility and Screen Recording permissions survive future Spinnet Updates via Sparkle.
+
+</details>
+
+<details>
+<summary><strong>How do the 30-day Trial, Activation Codes, and source builds work?</strong></summary>
+
+<br>
+
+- **Official Builds** (released DMGs, or builds compiled with `--official`) include a 30-day Trial with every feature enabled. After 30 days, **every feature keeps working**; Spinnet only shows the Trial state in About and a small reminder window at most once a day at launch, never while opening the Menu.
+- **Activation Codes** (`SPN1-…`) are bought once and verified offline using Ed25519 public keys compiled into the Host. There is no activation server, no account, no telemetry, and no device limit.
+- **Source builds** (`./script/build_and_run.sh` without `--official`) have no Trial, store no activation state, and never auto-replace themselves with an Official Build. Either way, you keep every right under `GPL-3.0-only`.
+
+</details>
+
+<details>
+<summary><strong>Does writing a Plugin require my Plugin to be GPL-licensed?</strong></summary>
+
+<br>
+
+No. An Independent Plugin that communicates with Spinnet solely through the MIT-licensed [Documented Plugin Interface](PluginAPI/README.md) and copies only from `PluginAPI/` keeps its own licence. Community Plugins may use any OSI-approved open-source licence.
+
+</details>
+
+## Development
+
+Requires **macOS 13+** and **Xcode's Swift toolchain** (Swift 5.9+):
+
+```sh
+# Build, sign, and launch the development app (com.vulpsecula.SpinnetHost.dev)
+./script/build_and_run.sh
+
+# Run the full Swift package test suite (test windows draw transparent and never steal focus)
+swift test
+
+# Validate Draft 2020-12 Plugin schemas, conformance fixtures, and packaging scripts
+uv run --locked --script script/check_plugin_schemas.py
+uv run --no-project python -B -m unittest discover -s Tests/Tooling -v
+```
+
+Development builds (`com.vulpsecula.SpinnetHost.dev`) keep their settings, permissions, and data under `~/Library/Application Support/Spinnet Dev`, isolated from a release installation (`Spinnet`).
+
+### Explore the repository
+
+- **[Handbook](HANDBOOK.md)**: complete usage guide, trigger timing, privacy model, release signing, and architecture notes.
+- **[Glossary](GLOSSARY.md)**: canonical English and Simplified Chinese domain terms enforced across code and `Localizable.xcstrings`.
+- **[Host Design](DESIGN.md)**: Liquid Glass visual tokens, typography, concentric corner rules, motion springs, and AppKit component specs.
+- **[Documented Plugin Interface](PluginAPI/README.md)**: [Getting started](PluginAPI/getting-started.md), [reference by topic](PluginAPI/reference/README.md), [catalogue](PluginAPI/catalogue.json), [TypeScript definitions](PluginAPI/sdk/spinnet.d.ts), and conformance fixtures.
+- **[Official Plugins](https://github.com/vulpsecula/SpinnetPlugins)**: installable `.spinnetplugin` packages and real-world examples.
+
+## Acknowledgements
+
+<p>
+  <a href="https://github.com/sparkle-project/Sparkle"><picture><source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/badge/Sparkle.svg?variant=secondary&amp;font=geist-mono&amp;size=xs&amp;mode=dark&amp;logo=lu:Sparkles" /><img alt="Sparkle" src="https://shieldcn.dev/badge/Sparkle.svg?variant=secondary&amp;font=geist-mono&amp;size=xs&amp;mode=light&amp;logo=lu:Sparkles" /></picture></a>
+  <a href="https://github.com/phosphor-icons/core"><picture><source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/badge/Phosphor_Icons.svg?variant=secondary&amp;font=geist-mono&amp;size=xs&amp;mode=dark&amp;logo=phosphoricons" /><img alt="Phosphor Icons" src="https://shieldcn.dev/badge/Phosphor_Icons.svg?variant=secondary&amp;font=geist-mono&amp;size=xs&amp;mode=light&amp;logo=phosphoricons" /></picture></a>
+  <a href="https://github.com/dmgbuild/dmgbuild"><picture><source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/badge/dmgbuild.svg?variant=secondary&amp;font=geist-mono&amp;size=xs&amp;mode=dark&amp;logo=lu:Disc" /><img alt="dmgbuild" src="https://shieldcn.dev/badge/dmgbuild.svg?variant=secondary&amp;font=geist-mono&amp;size=xs&amp;mode=light&amp;logo=lu:Disc" /></picture></a>
+  <a href="https://github.com/python-jsonschema/jsonschema"><picture><source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/badge/jsonschema.svg?variant=secondary&amp;font=geist-mono&amp;size=xs&amp;mode=dark&amp;logo=json" /><img alt="jsonschema" src="https://shieldcn.dev/badge/jsonschema.svg?variant=secondary&amp;font=geist-mono&amp;size=xs&amp;mode=light&amp;logo=json" /></picture></a>
+  <a href="https://github.com/python-jsonschema/referencing"><picture><source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/badge/referencing.svg?variant=secondary&amp;font=geist-mono&amp;size=xs&amp;mode=dark&amp;logo=lu:Link" /><img alt="referencing" src="https://shieldcn.dev/badge/referencing.svg?variant=secondary&amp;font=geist-mono&amp;size=xs&amp;mode=light&amp;logo=lu:Link" /></picture></a>
+  <a href="https://github.com/python-pillow/Pillow"><picture><source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/badge/Pillow.svg?variant=secondary&amp;font=geist-mono&amp;size=xs&amp;mode=dark&amp;logo=python" /><img alt="Pillow" src="https://shieldcn.dev/badge/Pillow.svg?variant=secondary&amp;font=geist-mono&amp;size=xs&amp;mode=light&amp;logo=python" /></picture></a>
+  <a href="https://github.com/linebender/resvg"><picture><source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/badge/resvg.svg?variant=secondary&amp;font=geist-mono&amp;size=xs&amp;mode=dark&amp;logo=lu:PenTool" /><img alt="resvg" src="https://shieldcn.dev/badge/resvg.svg?variant=secondary&amp;font=geist-mono&amp;size=xs&amp;mode=light&amp;logo=lu:PenTool" /></picture></a>
+  <a href="https://github.com/baseplate-admin/resvg-py"><picture><source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/badge/resvg--py.svg?variant=secondary&amp;font=geist-mono&amp;size=xs&amp;mode=dark&amp;logo=python" /><img alt="resvg-py" src="https://shieldcn.dev/badge/resvg--py.svg?variant=secondary&amp;font=geist-mono&amp;size=xs&amp;mode=light&amp;logo=python" /></picture></a>
+  <a href="https://github.com/Duoasa/Liquid-Glass-Design-Spec"><picture><source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/badge/Liquid_Glass_Design_Spec.svg?variant=secondary&amp;font=geist-mono&amp;size=xs&amp;mode=dark&amp;logo=lu:Layers" /><img alt="Liquid Glass Design Spec" src="https://shieldcn.dev/badge/Liquid_Glass_Design_Spec.svg?variant=secondary&amp;font=geist-mono&amp;size=xs&amp;mode=light&amp;logo=lu:Layers" /></picture></a>
+  <a href="https://github.com/google-labs-code/design.md"><picture><source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/badge/Google_Labs_DESIGN.md.svg?variant=secondary&amp;font=geist-mono&amp;size=xs&amp;mode=dark&amp;logo=google" /><img alt="Google Labs DESIGN.md" src="https://shieldcn.dev/badge/Google_Labs_DESIGN.md.svg?variant=secondary&amp;font=geist-mono&amp;size=xs&amp;mode=light&amp;logo=google" /></picture></a>
+  <a href="https://github.com/jal-co/shieldcn"><picture><source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/badge/shieldcn.svg?variant=secondary&amp;font=geist-mono&amp;size=xs&amp;mode=dark&amp;logo=shieldcn" /><img alt="shieldcn" src="https://shieldcn.dev/badge/shieldcn.svg?variant=secondary&amp;font=geist-mono&amp;size=xs&amp;mode=light&amp;logo=shieldcn" /></picture></a>
+</p>
 
 ## Licence
 
-Spinnet is [GPL-3.0-only](LICENSE). The public [Plugin interface](PluginAPI/LICENSE)
-and [official Plugins](https://github.com/vulpsecula/SpinnetPlugins) are MIT-licensed.
-See the [licence policy](HANDBOOK.md#licence) for distribution, contributions
-and branding.
+Copyright © 2026 Vulpsecula Software and the Spinnet contributors.
+
+Spinnet's Host and application source are licensed under **[GPL-3.0-only](LICENSE)**. The public **[Documented Plugin Interface](PluginAPI/LICENSE)** (`PluginAPI/`) and **[Official Plugins](https://github.com/vulpsecula/SpinnetPlugins)** are licensed under **MIT**. See the [licence policy](HANDBOOK.md#licence) for binary distribution, contributions, and branding rules.
