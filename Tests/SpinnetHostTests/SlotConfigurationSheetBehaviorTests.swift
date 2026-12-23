@@ -143,7 +143,7 @@ final class SlotConfigurationSheetBehaviorTests: XCTestCase {
         let controller = try XCTUnwrap(sheet.contentViewController)
         let content = try find(SlotConfigurationSheetContentView.self, in: controller.view)
         try edit(try alias(in: content), value: "Still editing")
-        try findButton("Plugin Settings…", in: content).performClick(nil)
+        try findButton("Plugin Settings", in: content).performClick(nil)
         waitForWindowState { attachedSheet(to: sheet) != nil }
         let settingsSheet = try XCTUnwrap(attachedSheet(to: sheet))
         let settingsController = try XCTUnwrap(settingsSheet.contentViewController as? PluginSettingsSheetViewController)
@@ -243,7 +243,7 @@ final class SlotConfigurationSheetBehaviorTests: XCTestCase {
         let command = CommandID("single.hotkey")
         editor.recorder.keyDown(with: try key("\u{7f}", code: kVK_Delete))
         XCTAssertNil(content.draft.keyboardShortcut(for: command))
-        try findButton("Choose Manually…", in: editor).performClick(nil)
+        try findButton("Choose Manually", in: editor).performClick(nil)
         let set = try findButton("Set Shortcut", in: editor)
         XCTAssertFalse(set.isEnabled)
         try findButton("Option", in: editor).performClick(nil)

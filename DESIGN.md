@@ -83,7 +83,7 @@ setting of Spinnet's own. It marks exactly these things:
 
 **Status colours report state** as a dot (in a status pill or beside a word)
 or as a stage glyph (a check, a warning sign); the words stay Label or
-Secondary. Destructive titles (Clear History, Remove…) use `refusedText`.
+Secondary. Destructive titles (Clear History, Remove) use `refusedText`.
 
 **Icons bring their own colour.** An App icon, a Finder icon, a website's icon
 or a full-colour Plugin Icon is shown as it is. A website's icon is a tile of
@@ -111,6 +111,9 @@ in a status pill, a number beside its label, in tabular digits.
 Text is Label or Secondary. A secondary line under a row title carries data (a
 count, a time, a size); Settings controls get a title and the control only.
 
+`…` marks work in progress (Loading…) and nothing else: buttons, menu items,
+prompts and placeholders end without it, where it reads as text cut short.
+
 ## Layout
 
 **The grid.** Margins, gaps and paddings are spacing tokens, and sizes are
@@ -133,8 +136,8 @@ one line at 13 pt (the spec's 180 is too narrow for it).
   groups sit 20 apart.
 - **Privacy & Permissions** rows put the status under the name as a status
   dot and a `bodySm` Secondary line. Their buttons share one 128 wide column
-  and say only the action: Open Settings… when granted, an accent-filled
-  Enable… when not; VoiceOver hears the full title.
+  and say only the action: Open Settings when granted, an accent-filled
+  Enable when not; VoiceOver hears the full title.
 - **General** keeps its master switch centred above the groups: Spinnet's icon
   at 68 and its name in `titleSm`, then a 44 pt Inactive | Active control 264
   wide, radius 14, with thumbs of radius 10 inset 4 and labels in `cta`.
@@ -158,7 +161,7 @@ one line at 13 pt (the spec's 180 is too narrow for it).
     Repositories → search, the filter pop-up (Not Installed, Installed, All)
     → Published Plugins as Plugin cards under a sort pop-up. A Plugin's
     details replace them under a Back | Forward capsule.
-  - **Appearance**: the page title is the column's title, and Reset… sits
+  - **Appearance**: the page title is the column's title, and Reset sits
     beside Undo | Redo. The column holds Menu Theme as Visual Choice Tiles,
     then Menu, Menu Font and Settings Window as group cards.
 - **The Welcome Guide** is a sheet laid out as a stage page: stage left,
@@ -260,7 +263,7 @@ unit keeps both ("128 entries", "23 days left").
 | Stage control | 28 high | white veil at 28% (Dark 10%) with a 0.5 pt white edge at 55% (Dark 18%), radius 14 (an icon button is a 28 circle), no blur or shadow; text takes the spec's light-glass shadow, white at 45%, 2 radius, 0.5 down |
 | Two-button capsule | 28 high | capsule of two 36-wide buttons with a 0.5 pt divider: Back and Forward in Plugin details in glass, Undo and Redo on the stage as a stage control; a button dims when it has nothing to do |
 | Switch | 52 × 24 | accent when on, `fill` when off |
-| Segmented control | 28 high | `fill` track radius 12, white thumb radius 10, 2 inset |
+| Segmented control | 28 high | `fill` track radius 12, white thumb radius 10, 2 inset, segments 2 apart; 12 pt titles, at least 6 clear on each side, semibold Label when chosen, medium Secondary otherwise |
 | Visual Choice Tile | 52 picture | picture radius 6 inside 4 padding; chosen: 1.5 pt Label-at-72% frame of radius 10; 11 pt title below |
 | Status pill | 28 high | radius 10, Label at 4.5%, 6 pt glowing status dot, 11 pt medium Label |
 | Soft badge | 22 circle | accent at 14%, 11–12 pt accent glyph |

@@ -5,7 +5,7 @@ final class PluginStorageSectionView: PluginSheetStack {
     private let pluginName: String
     private let alert = HostAlertPresenter()
     private let usage = HostLabel()
-    private let clear = PluginSheetButton(localized("Clear Stored Data…"), action: {})
+    private let clear = PluginSheetButton(localized("Clear Stored Data"), action: {})
     private let heading = pluginSheetLabel(localized("Stored Data"), .headline)
     private let usageRow: PluginSheetRow
     private let note: HostLabel

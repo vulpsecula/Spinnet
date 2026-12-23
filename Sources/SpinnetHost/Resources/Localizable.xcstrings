@@ -61,22 +61,12 @@
         }
       }
     },
-    "Update…": {
+    "Update Spinnet": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "更新…"
-          }
-        }
-      }
-    },
-    "Update Spinnet…": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "更新 Spinnet…"
+            "value": "更新 Spinnet"
           }
         }
       }
@@ -158,7 +148,7 @@
     "The clipboard could not be updated.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "无法更新剪贴板。"}}}},
     "The clipboard could not be pasted.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "无法粘贴剪贴板。"}}}},
     "The selection could not be cut.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "无法剪切所选内容。"}}}},
-    "Open Settings…": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "打开设置…"}}}},
+    "Open Settings": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "打开设置"}}}},
     "All Apps": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "所有 App"}}}},
     "Trial": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "试用期"}}}},
     "1 day left": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "剩余 1 天"}}}},
@@ -167,7 +157,6 @@
     "Keychain Access": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "钥匙串访问"}}}},
     "Optional · %@": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "可选 · %@"}}}},
     "Size unavailable": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "无法获取大小"}}}},
-    "Remove Plugin…": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "移除插件…"}}}},
     "Removed · Data kept": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "已移除 · 数据已保留"}}}},
     "%lld of %lld granted": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "已授予 %lld 项，共 %lld 项"}}}},
     "Mouse button conflict": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "鼠标按钮冲突"}}}},
@@ -227,11 +216,11 @@
     "Plugin Library": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "插件资源库"}}}},
     "Marketplace": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "插件市场"}}}},
     "Library or Marketplace": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "资源库或插件市场"}}}},
-    "Search Plugins, Presets and Commands…": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "搜索插件、预设和命令…"}}}},
-    "Search published Plugins…": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "搜索已发布的插件…"}}}},
+    "Search Plugins, Presets and Commands": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "搜索插件、预设和命令"}}}},
+    "Search published Plugins": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "搜索已发布的插件"}}}},
     "Search Marketplace": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "搜索插件市场"}}}},
     "Refresh Marketplace": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "刷新插件市场"}}}},
-    "Install Plugin from File…": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "从文件安装插件…"}}}},
+    "Install Plugin from File": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "从文件安装插件"}}}},
     "Install Plugins and update settings": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "安装插件与更新设置"}}}},
     "Repositories": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "仓库"}}}},
     "More Plugin Tags": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "更多插件标签"}}}},
@@ -247,7 +236,6 @@
     "Discover More Plugins": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "发现更多插件"}}}},
     "Extend Spinnet with community Plugins.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "用社区插件扩展 Spinnet。"}}}},
     "Browse Marketplace": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "浏览插件市场"}}}},
-    "Add Repository…": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "添加仓库…"}}}},
     "Not Installed": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "未安装"}}}},
     "All Plugins (%lld)": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "全部插件（%lld）"}}}},
     "Sort by": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "排序方式"}}}},
@@ -260,7 +248,7 @@
     "Release to remove": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "松开即移除"}}}},
     "Turn %@ on or off": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "打开或关闭 %@"}}}},
     "Choose at least one of ⌃ ⌥ ⇧ ⌘ to finish the shortcut.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "至少选择 ⌃ ⌥ ⇧ ⌘ 中的一个以完成快捷键。"}}}},
-    "Press a key…": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "请按一个键…"}}}},
+    "Press a key": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "请按一个键"}}}},
     "Changes take effect immediately and apply to all Actions from this Plugin.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "更改会立即生效，并应用于此插件的所有动作。"}}}},
     "%@ isn’t installed on this Mac. Install it to use %lld Commands.": {
       "localizations": {
@@ -331,8 +319,8 @@
     "Activate": {
       "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "激活" } } }
     },
-    "Buy Spinnet…": {
-      "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "购买 Spinnet…" } } }
+    "Buy Spinnet": {
+      "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "购买 Spinnet" } } }
     },
     "Built from source. No activation is needed.": {
       "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "从源码构建，无需激活。" } } }
@@ -498,8 +486,8 @@
     "Later": {
       "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "稍后" } } }
     },
-    "Enter Activation Code…": {
-      "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "输入激活码…" } } }
+    "Enter Activation Code": {
+      "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "输入激活码" } } }
     },
     "End Trial": {
       "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "结束试用期" } } }
@@ -626,9 +614,6 @@
     },
     "Browse Plugins": {
       "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "浏览插件" } } }
-    },
-    "Browse Plugins…": {
-      "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "浏览插件…" } } }
     },
     "Browse published Plugins from a public GitHub repository. Installing checks compatibility and any requested access.": {
       "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "从公开的 GitHub 仓库浏览已发布的插件。安装时会检查兼容性和插件请求的权限。" } } }
@@ -2092,12 +2077,12 @@
         }
       }
     },
-    "Approve Spinnet…": {
+    "Approve Spinnet": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "批准 Spinnet…"
+            "value": "批准 Spinnet"
           }
         }
       }
@@ -2532,32 +2517,22 @@
         }
       }
     },
-    "Choose Again…": {
+    "Choose Application": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "重新选取…"
+            "value": "选取应用程序"
           }
         }
       }
     },
-    "Choose Application…": {
+    "Choose Manually": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "选取应用程序…"
-          }
-        }
-      }
-    },
-    "Choose Manually…": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "手动选择…"
+            "value": "手动选择"
           }
         }
       }
@@ -2622,12 +2597,12 @@
         }
       }
     },
-    "Choose from Applications…": {
+    "Choose from Applications": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "从应用程序中选取…"
+            "value": "从应用程序中选取"
           }
         }
       }
@@ -2668,16 +2643,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "选择槽位的动作，或为槽位自定名称"
-          }
-        }
-      }
-    },
-    "Choose…": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "选取…"
           }
         }
       }
@@ -2798,16 +2763,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "清除存储的数据：%@"
-          }
-        }
-      }
-    },
-    "Clear Stored Data…": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "清除存储的数据…"
           }
         }
       }
@@ -3572,12 +3527,12 @@
         }
       }
     },
-    "Delete selected Slot…": {
+    "Delete selected Slot": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "删除所选槽位…"
+            "value": "删除所选槽位"
           }
         }
       }
@@ -3762,12 +3717,12 @@
         }
       }
     },
-    "Edit Slot…": {
+    "Edit Slot": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "编辑槽位…"
+            "value": "编辑槽位"
           }
         }
       }
@@ -3922,16 +3877,6 @@
         }
       }
     },
-    "Enable Screen Recording…": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "启用屏幕录制…"
-          }
-        }
-      }
-    },
     "Enable Spinnet": {
       "localizations": {
         "zh-Hans": {
@@ -3942,12 +3887,12 @@
         }
       }
     },
-    "Enable for Spinnet…": {
+    "Enable for Spinnet": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "为 Spinnet 启用…"
+            "value": "为 Spinnet 启用"
           }
         }
       }
@@ -3972,12 +3917,12 @@
         }
       }
     },
-    "Enable…": {
+    "Enable": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "启用…"
+            "value": "启用"
           }
         }
       }
@@ -4562,12 +4507,12 @@
         }
       }
     },
-    "Ignored Applications…": {
+    "Ignored Applications": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "忽略的应用程序…"
+            "value": "忽略的应用程序"
           }
         }
       }
@@ -4708,16 +4653,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "安装或更新插件"
-          }
-        }
-      }
-    },
-    "Install or Update Plugin…": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "安装或更新插件…"
           }
         }
       }
@@ -5162,12 +5097,12 @@
         }
       }
     },
-    "Manage Access in Library…": {
+    "Manage Access in Library": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "在资源库中管理访问权限…"
+            "value": "在资源库中管理访问权限"
           }
         }
       }
@@ -5982,16 +5917,6 @@
         }
       }
     },
-    "Open %@ Settings…": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "打开%@设置…"
-          }
-        }
-      }
-    },
     "Open Accessibility Settings": {
       "localizations": {
         "zh-Hans": {
@@ -6002,12 +5927,12 @@
         }
       }
     },
-    "Open Automation Settings…": {
+    "Open Automation Settings": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "打开自动化设置…"
+            "value": "打开自动化设置"
           }
         }
       }
@@ -6042,22 +5967,12 @@
         }
       }
     },
-    "Open Login Items Settings…": {
+    "Open Login Items": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "打开登录项设置…"
-          }
-        }
-      }
-    },
-    "Open Login Items…": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "打开登录项…"
+            "value": "打开登录项"
           }
         }
       }
@@ -6092,12 +6007,12 @@
         }
       }
     },
-    "Open Privacy Settings…": {
+    "Open Privacy Settings": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "打开隐私设置…"
+            "value": "打开隐私设置"
           }
         }
       }
@@ -6158,16 +6073,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "打开欢迎指南"
-          }
-        }
-      }
-    },
-    "Open Welcome Guide…": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "打开欢迎指南…"
           }
         }
       }
@@ -6692,16 +6597,6 @@
         }
       }
     },
-    "Plugin Settings…": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "插件设置…"
-          }
-        }
-      }
-    },
     "Plugin is disabled": {
       "localizations": {
         "zh-Hans": {
@@ -6762,22 +6657,22 @@
         }
       }
     },
-    "Press a mouse button…": {
+    "Press a mouse button": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "按下鼠标按键…"
+            "value": "按下鼠标按键"
           }
         }
       }
     },
-    "Press shortcut…": {
+    "Press shortcut": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "按下快捷键…"
+            "value": "按下快捷键"
           }
         }
       }
@@ -6842,12 +6737,12 @@
         }
       }
     },
-    "Privacy Settings…": {
+    "Privacy Settings": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "隐私设置…"
+            "value": "隐私设置"
           }
         }
       }
@@ -7477,7 +7372,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "还原"
+            "value": "重置"
           }
         }
       }
@@ -7487,7 +7382,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "还原外观"
+            "value": "重置外观"
           }
         }
       }
@@ -8022,16 +7917,6 @@
         }
       }
     },
-    "Settings…": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "设置…"
-          }
-        }
-      }
-    },
     "Setup Required": {
       "localizations": {
         "zh-Hans": {
@@ -8428,16 +8313,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "空格键"
-          }
-        }
-      }
-    },
-    "Spinnet %@ Is Available…": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Spinnet %@ 现已推出…"
           }
         }
       }
@@ -10485,8 +10360,8 @@
     "Menu Item Icon": {
       "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "菜单项图标" } } }
     },
-    "Choose Icon…": {
-      "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "选择图标…" } } }
+    "Choose Icon": {
+      "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "选择图标" } } }
     },
     "Use Default": {
       "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "使用默认" } } }
@@ -10633,16 +10508,6 @@
         }
       }
     },
-    "Add App…": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "添加 App…"
-          }
-        }
-      }
-    },
     "Add to Selected Slot": {
       "localizations": {
         "zh-Hans": {
@@ -10709,16 +10574,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "可直接修改名称；留空则跟随主要动作。"
-          }
-        }
-      }
-    },
-    "Clear Plugin Data…": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "清理插件数据…"
           }
         }
       }
@@ -10803,12 +10658,12 @@
         }
       }
     },
-    "Enter Bundle Identifier…": {
+    "Enter Bundle Identifier": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "输入 Bundle 标识符…"
+            "value": "输入 Bundle 标识符"
           }
         }
       }
@@ -11143,16 +10998,6 @@
         }
       }
     },
-    "Open…": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "打开…"
-          }
-        }
-      }
-    },
     "Optional": {
       "localizations": {
         "zh-Hans": {
@@ -11233,26 +11078,6 @@
         }
       }
     },
-    "Remove %@…": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "移除 %@…"
-          }
-        }
-      }
-    },
-    "Remove…": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "移除…"
-          }
-        }
-      }
-    },
     "Replace Slot %lld": {
       "localizations": {
         "zh-Hans": {
@@ -11269,16 +11094,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "请求方"
-          }
-        }
-      }
-    },
-    "Reset…": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "重置…"
           }
         }
       }

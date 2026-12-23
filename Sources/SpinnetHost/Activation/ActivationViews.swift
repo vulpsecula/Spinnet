@@ -77,9 +77,9 @@ final class ActivationReminderContent: HostView {
     init(purchaseURL: URL?, buy: @escaping (URL) -> Void, enterCode: @escaping () -> Void,
          later: @escaping () -> Void) {
         laterButton = ActivationReminderButton(title: localized("Later"), action: later)
-        codeButton = ActivationReminderButton(title: localized("Enter Activation Code…"), action: enterCode)
+        codeButton = ActivationReminderButton(title: localized("Enter Activation Code"), action: enterCode)
         buyButton = purchaseURL.map { url in
-            ActivationReminderButton(title: localized("Buy Spinnet…")) { buy(url) }
+            ActivationReminderButton(title: localized("Buy Spinnet")) { buy(url) }
         }
         super.init()
         // As .keyboardShortcut(.cancelAction) and (.defaultAction) set them:

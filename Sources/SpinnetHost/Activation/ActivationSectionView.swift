@@ -84,9 +84,9 @@ final class ActivationSectionView: HostView {
     }
 }
 
-/// Buy Spinnet… and Activate, grouped at the trailing edge as the About
+/// Buy Spinnet and Activate, grouped at the trailing edge as the About
 /// board draws them. The code field stays out of the row until Activate is
-/// clicked (or Activate Spinnet… asks for it); a draft or an error keeps it
+/// clicked (or Activate Spinnet asks for it); a draft or an error keeps it
 /// in view.
 private final class ActivationCodeForm: HostView {
     private let activation: ActivationModel
@@ -103,7 +103,7 @@ private final class ActivationCodeForm: HostView {
         field = ActivationCodeField(activation: activation)
         activateButton = PanelPillButton(title: localized("Activate"), prominent: true) {}
         buyButton = activation.purchaseURL.map { url in
-            PanelPillButton(title: localized("Buy Spinnet…"), prominent: false) { _ = openURL(url) }
+            PanelPillButton(title: localized("Buy Spinnet"), prominent: false) { _ = openURL(url) }
         }
         super.init()
         activateButton.actionHandler = { [weak self] in self?.activateOrReveal() }

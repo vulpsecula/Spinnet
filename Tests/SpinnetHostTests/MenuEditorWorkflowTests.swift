@@ -642,7 +642,7 @@ final class MenuEditorWorkflowTests: XCTestCase {
 
         for label in [
             "Edit Menu Item in Slot 1",
-            "Delete selected Slot…",
+            "Delete selected Slot",
             "Undo Slot edit",
             "Redo Slot edit"
         ] {

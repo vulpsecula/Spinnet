@@ -244,7 +244,9 @@ private final class AppearanceControlRow: PluginLibraryLayout {
         let contentWidth = max(1, width - 2 * inset)
         let minimumLabel = min(label.intrinsicContentSize.width, contentWidth * 0.4)
         let size = control.intrinsicContentSize
-        let width = min(preferredWidth ?? size.width, max(1, contentWidth - minimumLabel - HostStyle.Settings.Space.s2))
+        // A switcher grows past its usual width rather than crowd its titles.
+        let wanted = control is AppearanceSegmentGroup ? max(preferredWidth ?? 0, size.width) : preferredWidth ?? size.width
+        let width = min(wanted, max(1, contentWidth - minimumLabel - HostStyle.Settings.Space.s2))
         let height = control is AppearanceMotionSwitch ? HostStyle.Settings.switchSize.height : max(HostStyle.Settings.Control.sm, size.height)
         let labelSize = label.size(forWidth: max(1, contentWidth - width - HostStyle.Settings.Space.s2))
         return (labelSize, NSSize(width: width, height: height),

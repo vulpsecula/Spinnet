@@ -105,7 +105,7 @@ final class PrivacySettingsPageBehaviorTests: XCTestCase {
         defer { window.close() }
 
         let menu = card.exclusionMenu()
-        XCTAssertEqual(menu.items.map(\.title), ["Choose Application…", "Enter Bundle Identifier…"])
+        XCTAssertEqual(menu.items.map(\.title), ["Choose Application", "Enter Bundle Identifier"])
         let enter = try XCTUnwrap(menu.items.last)
         invoke(enter)
         let popover = try XCTUnwrap(card.bundleIDEntry)
@@ -202,8 +202,8 @@ final class PrivacySettingsPageBehaviorTests: XCTestCase {
         let clear = try button("Clear Plugin Data: Privacy Plugin 0", in: card)
         XCTAssertFalse(clear.isHiddenOrHasHiddenAncestor)
         XCTAssertEqual(clear.accessibilityRole(), .link)
-        XCTAssertFalse(try button("Plugin Settings…", in: card).isHiddenOrHasHiddenAncestor)
-        try button("Remove Plugin…", in: card).performClick(nil)
+        XCTAssertFalse(try button("Plugin Settings", in: card).isHiddenOrHasHiddenAncestor)
+        try button("Remove Plugin", in: card).performClick(nil)
         XCTAssertEqual(removal, manifest.id)
         let usage = ByteCountFormatter.string(fromByteCount: 48_000, countStyle: .file)
         XCTAssertTrue(descendants(card, of: HostLabel.self).contains { $0.text == usage })

@@ -252,9 +252,9 @@ final class SettingsEditorModeBehaviorTests: XCTestCase {
         let menu = switcher.makeMenu()
         XCTAssertEqual(menu.items.first { $0.title == "Safari" }?.state, .on)
         XCTAssertEqual(menu.items.filter { !$0.isSeparatorItem }.map(\.title),
-                       ["Default Menu", "Safari", "Add App", "Remove Safari…"])
+                       ["Default Menu", "Safari", "Add App", "Remove Safari"])
         XCTAssertEqual(menu.items.first(where: { $0.title == "Add App" })?.submenu?.items.last?.title,
-                       "Choose from Applications…")
+                       "Choose from Applications")
         menu.performActionForItem(at: 0)
         page.layoutSubtreeIfNeeded()
         XCTAssertNil(editor.editedApp)
@@ -270,7 +270,7 @@ final class SettingsEditorModeBehaviorTests: XCTestCase {
         XCTAssertTrue(switcher.isEnabled)
 
         let current = switcher.makeMenu()
-        let remove = try XCTUnwrap(current.items.firstIndex { $0.title == "Remove Safari…" })
+        let remove = try XCTUnwrap(current.items.firstIndex { $0.title == "Remove Safari" })
         current.performActionForItem(at: remove)
         XCTAssertNil(editor.editedApp)
         XCTAssertTrue(editor.switcherApps.isEmpty)

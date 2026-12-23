@@ -106,7 +106,7 @@ final class SettingsEditorModeView: HostView {
         }
         if page == .appearance {
             if tools == nil {
-                let reset = SettingsStageControlContent.label(localized("Reset…"), style: HostStyle.Settings.Font.bodyStrong)
+                let reset = SettingsStageControlContent.label(localized("Reset"), style: HostStyle.Settings.Font.bodyStrong)
                 let actions = SettingsStageActionsView(label: localized("Appearance tools"), title: localized("Reset Appearance"),
                                                        content: reset, action: { [weak model] in model?.confirmsAppearanceReset = true },
                                                        undoLabel: localized("Undo Appearance change"),

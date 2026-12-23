@@ -54,7 +54,7 @@ final class ExternalAppConnectionsSectionView: PluginSheetStack {
         private let connect: PluginSheetButton
         private let progress = ConnectionProgressIndicator()
         private let message = pluginSheetLabel("", .caption, color: .secondaryLabelColor)
-        private let automation = PluginSheetButton(localized("Open Automation Settings…")) {
+        private let automation = PluginSheetButton(localized("Open Automation Settings")) {
             if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Automation") {
                 NSWorkspace.shared.open(url)
             }

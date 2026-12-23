@@ -98,7 +98,7 @@ final class PrivacySettingsPageView: HostView {
                        tone: granted ? .good : .attention,
                        note: !granted && status != localized("\(permission.localizedTitle) required") ? status : nil,
                        actionTitle: privacy.actionTitle(for: permission),
-                       buttonTitle: granted ? localized("Open Settings…") : localized("Enable…"),
+                       buttonTitle: granted ? localized("Open Settings") : localized("Enable"),
                        prominent: !granted,
                        restart: privacy.offersRestart(for: permission) ? privacy.restart : nil)
         }

@@ -386,12 +386,12 @@ final class PrivacyPermissionsModelTests: XCTestCase {
         )
         model.canRelaunch = true
         model.relaunch = { relaunches += 1 }
-        XCTAssertEqual(model.actionTitle(for: .screenRecording), "Enable Screen Recording…")
+        XCTAssertEqual(model.actionTitle(for: .screenRecording), "Enable Screen Recording")
         XCTAssertFalse(model.offersRestart(for: .screenRecording))
 
         model.performAction(for: .screenRecording) { opened.append($0); return true }
         XCTAssertEqual(opened, [], "the first press asks macOS")
-        XCTAssertEqual(model.actionTitle(for: .screenRecording), "Open Screen Recording Settings…")
+        XCTAssertEqual(model.actionTitle(for: .screenRecording), "Open Screen Recording Settings")
         XCTAssertEqual(model.statusTitle(for: .screenRecording),
                        "Turn on Spinnet in System Settings, then choose Quit & Reopen")
         XCTAssertTrue(model.offersRestart(for: .screenRecording))

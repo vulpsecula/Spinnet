@@ -29,7 +29,7 @@ final class GeneralSettingsPageView: HostView {
         launchSwitch = GeneralSettingsToggle(label: loginTitle) { launch.setEnabled($0) }
         launchSwitchPlacement = LaunchAtLoginSwitchPlacement(launchSwitch)
         loginRow = SettingsCardRowView(title: loginTitle, control: launchSwitchPlacement, verticalPadding: HostStyle.Settings.Space.s2)
-        loginSettings = PanelPillButton(title: localized("Open Login Items Settings…"), prominent: false,
+        loginSettings = PanelPillButton(title: localized("Open Login Items Settings"), prominent: false,
                                        action: launch.openLoginItemsSettings)
         statusSwitch = GeneralSettingsToggle(label: statusTitle) { [weak model] in model?.showsStatusItem = $0 }
         retention = SettingsCapsulePopUpButton(label: retentionLabel, titles: Self.retentions.map(retentionTitle),
@@ -76,7 +76,7 @@ final class GeneralSettingsPageView: HostView {
         let languageHelp = Self.addSection(to: column, title: localized("Language and help"))
         languageHelp.addRow(InterfaceLanguageRowView(language: model.interfaceLanguage))
         languageHelp.addRow(GeneralSettingsHairline(precedingHairlines: 1))
-        let welcome = PanelPillButton(title: localized("Open…"), prominent: false, action: model.openWelcomeGuide)
+        let welcome = PanelPillButton(title: localized("Open"), prominent: false, action: model.openWelcomeGuide)
         welcome.setAccessibilityLabel(localized("Open Welcome Guide"))
         welcome.setAccessibilityTitle("")
         welcome.cell?.setAccessibilityTitle("")

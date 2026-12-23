@@ -24,6 +24,18 @@ final class LocalizationCompletenessTests: XCTestCase {
         }
     }
 
+    /// On a button, menu item, prompt or placeholder "…" reads as text cut
+    /// short, so it only marks work in progress, in the words of DESIGN.md.
+    func testOnlyWorkInProgressEndsInAnEllipsis() throws {
+        let progress = try NSRegularExpression(pattern: #"^\w+ing\b[^.!?]*…$"#)
+        for (key, translation) in try LocalizedSurfaces.catalog() {
+            let isProgress = progress.firstMatch(in: key, range: NSRange(key.startIndex..., in: key)) != nil
+            for text in [key, translation ?? ""] where text.contains("…") || text.contains("...") {
+                XCTAssertTrue(isProgress, "\"\(text)\" ends in \"…\" but names no work in progress; end it without")
+            }
+        }
+    }
+
     // MARK: Sources
 
     func testHostStringsGoThroughTheCatalog() throws {

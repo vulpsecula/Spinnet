@@ -17,7 +17,7 @@ final class ActivationReminderTwinTests: XCTestCase {
     }
 
     func testButtonsInvokeTheirActionsAndClose() throws {
-        for title in ["Later", "Enter Activation Code…", "Buy Spinnet…"] {
+        for title in ["Later", "Enter Activation Code", "Buy Spinnet"] {
             var actions: [String] = []
             let controller = makeController(enterCode: { actions.append("code") }, buy: {
                 XCTAssertEqual($0, self.purchaseURL)
@@ -31,7 +31,7 @@ final class ActivationReminderTwinTests: XCTestCase {
             button.performClick(nil)
             wait(for: [closed], timeout: 1)
             XCTAssertFalse(window.isVisible)
-            let expected = title == "Later" ? [] : title == "Enter Activation Code…" ? ["code"] : ["buy"]
+            let expected = title == "Later" ? [] : title == "Enter Activation Code" ? ["code"] : ["buy"]
             XCTAssertEqual(actions, expected)
         }
     }
@@ -45,10 +45,10 @@ final class ActivationReminderTwinTests: XCTestCase {
             view.subviews.flatMap { ($0 as? NSButton).map { [$0] } ?? buttons(in: $0) }
         }
         let buttons = buttons(in: try XCTUnwrap(window.contentView))
-        XCTAssertEqual(buttons.map(\.title), [localized("Later"), localized("Enter Activation Code…"), localized("Buy Spinnet…")])
+        XCTAssertEqual(buttons.map(\.title), [localized("Later"), localized("Enter Activation Code"), localized("Buy Spinnet")])
         // AppKit draws the default button in the accent colour, as SwiftUI
         // draws a .defaultAction button.
-        XCTAssertEqual(window.defaultButtonCell?.title, localized("Buy Spinnet…"))
+        XCTAssertEqual(window.defaultButtonCell?.title, localized("Buy Spinnet"))
         XCTAssertEqual(buttons.first { $0.title == localized("Later") }?.keyEquivalent, "\u{1b}")
     }
 

@@ -275,7 +275,7 @@ final class SlotConfigurationSheetContentView: HostView {
         }
 
         if let manifest = draft.manifest, let onOpenPluginSettings {
-            let button = SlotSheetButton(localized("Plugin Settings…")) {
+            let button = SlotSheetButton(localized("Plugin Settings")) {
                 onOpenPluginSettings(manifest)
             }
             button.spokenHelp = localized("Plugin Settings: \(manifest.name)")

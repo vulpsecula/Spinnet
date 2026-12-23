@@ -202,7 +202,7 @@ final class KeyboardShortcutEditorView: PluginSheetStack {
         if let accessibilityLabelOverride {
             recorder.setAccessibilityLabel(accessibilityLabelOverride)
         }
-        manualButton.title = manualEntryVisible ? localized("Hide Manual Chooser") : localized("Choose Manually…")
+        manualButton.title = manualEntryVisible ? localized("Hide Manual Chooser") : localized("Choose Manually")
         manualButton.nameForAccessibility(accessibilityLabelOverride
                                           ?? (manualEntryVisible ? localized("Hide manual keyboard shortcut chooser")
                                               : localized("Choose keyboard shortcut manually")))

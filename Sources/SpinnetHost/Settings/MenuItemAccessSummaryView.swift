@@ -74,16 +74,16 @@ final class MenuItemAccessSummaryView: PluginSheetStack {
             if privacy.screenRecordingAwaitsRestart {
                 items.append(AccessSymbolLabel(privacy.statusTitle(for: .screenRecording),
                                                symbol: "arrow.clockwise"))
-                let openTitle = localized("Open \(PluginSystemPermission.screenRecording.localizedTitle) Settings…")
+                let openTitle = localized("Open \(PluginSystemPermission.screenRecording.localizedTitle) Settings")
                 let openButton = PluginSheetButton(openTitle) { [weak self] in self?.openScreenRecordingSettings() }
-                openButton.nameForAccessibility(openTitle.replacingOccurrences(of: "…", with: ""))
+                openButton.nameForAccessibility(openTitle)
                 items.append(openButton)
                 if privacy.offersRestart(for: .screenRecording) {
                     items.append(RestartSpinnetLinkButton(action: privacy.restart))
                 }
             } else {
                 items.append(AccessSymbolLabel(localized("Screen Recording: Not granted"), symbol: "lock"))
-                let enableButton = PluginSheetButton(localized("Enable Screen Recording…")) { [weak self] in
+                let enableButton = PluginSheetButton(localized("Enable Screen Recording")) { [weak self] in
                     guard let self else { return }
                     if !self.privacy.requestScreenRecordingPermission() { self.openScreenRecordingSettings() }
                 }

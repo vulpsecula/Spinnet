@@ -215,12 +215,12 @@ final class PluginLibraryRowView: LibraryRowCardView, NSDraggingSource, NSGestur
             menu.addItem(HostMenuItem(localized("Add to Selected Slot"), action: onFill))
             menu.addItem(.separator())
         }
-        menu.addItem(HostMenuItem(localized("Plugin Settings…"), action: onSettings))
+        menu.addItem(HostMenuItem(localized("Plugin Settings"), action: onSettings))
         if let updates, updates.offersUpdates(for: preset.pluginID) {
             menu.addItem(HostMenuItem(localized("Check for Update")) { [preset] in updates.checkForUpdate(preset.pluginID) })
         }
         menu.addItem(.separator())
-        menu.addItem(HostMenuItem(localized("Remove…"), action: onRemove))
+        menu.addItem(HostMenuItem(localized("Remove"), action: onRemove))
         return menu
     }
 

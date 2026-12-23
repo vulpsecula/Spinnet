@@ -5,12 +5,12 @@ import QuartzCore
 /// The segmented control (DESIGN.md): the titles side by side on a
 /// Settings.fill track of radius 12 with 2 points of padding, `height` high (size.control.sm, 28, by default). The row
 /// grows if the scaled titles need more space. Given a width, the segments
-/// share it equally; its fitting width is the sum of the titles' own widths
-/// plus the padding. The chosen one is on a raised thumb of radius 10: Chrome.glass(1), a
+/// share it equally, 2 apart; at its fitting width the widest title keeps 6
+/// points clear on each side. The chosen one is on a raised thumb of radius 10: Chrome.glass(1), a
 /// shadow (Chrome.shadow at 0.16, radius 1, 1 down) and a 0.5-point
-/// Chrome.line(0.05) hairline. The titles are 13 pt semibold:
-/// Chrome.label when chosen, Chrome.secondary otherwise. Each shrinks to
-/// 0.6 before it is cut. A new choice moves with HostMotion.settle.
+/// Chrome.line(0.05) hairline. The titles are 12 pt: semibold Chrome.label
+/// when chosen, medium Chrome.secondary otherwise. Without that room a title
+/// shrinks to 0.6 before it is cut. A new choice moves with HostMotion.settle.
 /// VoiceOver reads each title as a button, the chosen one selected.
 final class CapsuleSegmentedControl: HostView {
     var titles: [String] { didSet { updateButtons() } }
@@ -25,6 +25,7 @@ final class CapsuleSegmentedControl: HostView {
     var onSelect: (Int) -> Void
 
     private static let inset: CGFloat = 2
+    private static let gap: CGFloat = 2
     private let height: CGFloat
     private let icons: [PhosphorIcon?]
     private let well = SettingsCapsuleLayer()
@@ -52,7 +53,8 @@ final class CapsuleSegmentedControl: HostView {
 
     override var intrinsicContentSize: NSSize {
         let sizes = buttons.map(\.labelSize)
-        return NSSize(width: sizes.reduce(2 * Self.inset) { $0 + $1.width },
+        let widest = sizes.map(\.width).max() ?? 0, count = CGFloat(sizes.count)
+        return NSSize(width: (2 * Self.inset + count * (widest + 2 * SegmentButton.titlePadding) + max(0, count - 1) * Self.gap).rounded(.up),
                       height: max(height, (sizes.map(\.height).max() ?? 0) + 2 * Self.inset))
     }
 
@@ -67,11 +69,11 @@ final class CapsuleSegmentedControl: HostView {
         withoutLayerActions { well.resize(to: bounds) }
         let inner = bounds.insetBy(dx: Self.inset, dy: Self.inset)
         guard !buttons.isEmpty, !inner.isEmpty else { return }
-        let share = inner.width / CGFloat(buttons.count)
+        let share = (inner.width - CGFloat(buttons.count - 1) * Self.gap) / CGFloat(buttons.count)
         for (index, button) in buttons.enumerated() {
-            let start = inner.minX + CGFloat(index) * share
+            let start = inner.minX + CGFloat(index) * (share + Self.gap)
             let left = pixelRounded(start)
-            let right = pixelRounded(inner.minX + CGFloat(index + 1) * share)
+            let right = pixelRounded(start + share)
             let width = right - left
             let height = max(height - 2 * Self.inset, button.fitLabel(to: width, proposedWidth: share))
             button.frame = NSRect(x: left, y: pixelRounded(inner.midY - height / 2),
@@ -145,14 +147,17 @@ final class CapsuleSegmentedControl: HostView {
 }
 
 private final class SegmentButton: NSButton, HostEnvironmentReading {
-    private var textStyle: HostTextStyle {
-        icon != nil && !isChosen ? HostStyle.Settings.Font.body : HostStyle.Settings.Font.bodyStrong
-    }
+    /// What a title keeps clear on each side of its segment.
+    static let titlePadding: CGFloat = 6
+    private static let chosenStyle = HostStyle.Settings.Font.bodySmStrong
+    private var textStyle: HostTextStyle { isChosen ? Self.chosenStyle : HostStyle.Settings.Font.bodySmMedium }
     private static let minimumScale = 0.6
     private let label: HostLabel
     private let icon: HostIconView?
     private var iconAllowance: CGFloat { icon.map { $0.size + HostStyle.Settings.glyphGap } ?? 0 }
+    /// The title's size when chosen, its widest.
     private(set) var labelSize = NSSize.zero
+    private var fittedWidth: (width: CGFloat, proposed: CGFloat)?
     /// Where the title is centred, in this button's coordinates; the
     /// bounds when nil.
     var titleRect: NSRect? { didSet { if titleRect != oldValue { needsLayout = true } } }
@@ -160,7 +165,8 @@ private final class SegmentButton: NSButton, HostEnvironmentReading {
         didSet {
             if oldValue != isChosen {
                 NSAccessibility.post(element: self, notification: .selectedChildrenChanged)
-                if icon != nil { hostEnvironmentDidChange() }
+                if let fittedWidth { _ = fitLabel(to: fittedWidth.width, proposedWidth: fittedWidth.proposed) } else { label.style = textStyle }
+                needsLayout = true
             }
             refreshColors()
         }
@@ -168,7 +174,7 @@ private final class SegmentButton: NSButton, HostEnvironmentReading {
 
     init(title: String, icon: PhosphorIcon?, index: Int, target: AnyObject, action: Selector) {
         self.icon = icon.map { HostIconView($0, size: 14, color: HostStyle.Chrome.secondary) }
-        label = HostLabel(title, style: HostStyle.Settings.Font.bodyStrong)
+        label = HostLabel(title, style: Self.chosenStyle)
         super.init(frame: .zero)
         installSettingsCell(title: title, target: target, action: action) { [weak self] in self?.refreshColors() }
         tag = index
@@ -182,21 +188,23 @@ private final class SegmentButton: NSButton, HostEnvironmentReading {
     required init?(coder: NSCoder) { fatalError("Not supported") }
 
     func hostEnvironmentDidChange() {
-        label.style = textStyle
+        label.style = Self.chosenStyle
         labelSize = label.intrinsicContentSize
+        label.style = textStyle
         labelSize.width += iconAllowance
         needsLayout = true
     }
 
     func fitLabel(to width: CGFloat, proposedWidth: CGFloat) -> CGFloat {
+        fittedWidth = (width, proposedWidth)
         var style = textStyle
-        if width < labelSize.width {
+        if width < labelSize.width + 2 * Self.titlePadding {
             let scale = hostEnvironment.textScale
             let pointSize = style.size * scale
             let minimum = pointSize * Self.minimumScale
             // The HStack proposes the equal share before snapping the
             // segment's edges. Fit the font to that proposal in quarter points.
-            let available = min(width, proposedWidth) - iconAllowance
+            let available = min(width, proposedWidth) - iconAllowance - 2 * Self.titlePadding
             func lineWidth(_ pointSize: CGFloat) -> CGFloat {
                 let font = style.nsFont(scale: pointSize / style.size)
                 let line = CTLineCreateWithAttributedString(NSAttributedString(string: title, attributes: [.font: font]))

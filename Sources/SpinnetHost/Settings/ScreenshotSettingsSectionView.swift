@@ -19,7 +19,7 @@ final class ScreenshotSettingsSectionView: PluginSheetStack {
         self.model = model
         afterCapture = PluginSheetPopUp(titles: ScreenshotSettings.AfterCapture.allCases.map(\.localizedTitle),
                                         label: afterCaptureLabel)
-        let choose = PluginSheetButton(localized("Choose…"), action: model.chooseFolder)
+        let choose = PluginSheetButton(localized("Choose"), action: model.chooseFolder)
         choose.nameForAccessibility(localized("Choose Save Folder"))
         folderRow = PluginSheetRow([
             (HostLabel(localized("Save Folder")), .ideal), (folderPath, .remaining),

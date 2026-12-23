@@ -81,7 +81,7 @@ final class PluginRepositoryInstallTests: XCTestCase {
 
     func testFindsAndInstallsFromAddedRepositoryAfterAccessReview() throws {
         settings.selectPage(.menu)
-        XCTAssertTrue(settings.accessibleNames.contains("Browse Plugins…"))
+        XCTAssertTrue(settings.accessibleNames.contains("Browse Plugins"))
         let originalMenu = editor.configuration
         let plugin = try openPublishedPlugin()
         XCTAssertEqual(plugin.id, pluginID)

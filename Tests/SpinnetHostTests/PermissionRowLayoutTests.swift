@@ -8,8 +8,8 @@ final class PermissionRowLayoutTests: XCTestCase {
     /// name and their buttons at one width, so the right edge lines up.
     func testStatusSitsUnderTheNameAndButtonsShareOneWidth() throws {
         let column = PermissionActionColumn()
-        let rows = [("Accessibility", "Granted", "Open Accessibility Settings…"),
-                    ("Background Operations", "Not enabled", "Enable for Spinnet…")].map { title, status, action in
+        let rows = [("Accessibility", "Granted", "Open Accessibility Settings"),
+                    ("Background Operations", "Not enabled", "Enable for Spinnet")].map { title, status, action in
             let row = PermissionRowView(tile: .init(icon: .handPalm), title: title) {}
             row.actionColumn = column
             row.update(status: status, tone: .good, actionTitle: action)
@@ -35,27 +35,27 @@ final class PermissionRowLayoutTests: XCTestCase {
     /// still hears the full title (Settings-Privacy board).
     func testButtonsSayOnlyTheActionInOne128WideColumn() throws {
         let column = PermissionActionColumn()
-        let rows = [(true, "Open Accessibility Settings…"), (false, "Enable Screen Recording…")].map { granted, full in
+        let rows = [(true, "Open Accessibility Settings"), (false, "Enable Screen Recording")].map { granted, full in
             let row = PermissionRowView(tile: .init(icon: .handPalm), title: "Permission") {}
             row.actionColumn = column
             row.update(status: granted ? "Granted" : "Not granted", tone: granted ? .good : .attention,
-                       actionTitle: full, buttonTitle: granted ? "Open Settings…" : "Enable…", prominent: !granted)
+                       actionTitle: full, buttonTitle: granted ? "Open Settings" : "Enable", prominent: !granted)
             row.frame = NSRect(x: 0, y: 0, width: 560, height: row.contentHeight(forWidth: 560))
             row.layoutSubtreeIfNeeded()
             return row
         }
         let buttons = try rows.map { try XCTUnwrap($0.subviews.compactMap { $0 as? PanelPillButton }.first) }
-        XCTAssertEqual(buttons.map(\.title), ["Open Settings…", "Enable…"])
+        XCTAssertEqual(buttons.map(\.title), ["Open Settings", "Enable"])
         XCTAssertEqual(buttons.map(\.prominent), [false, true])
         XCTAssertEqual(buttons.map(\.frame.width), [128, 128])
         XCTAssertEqual(buttons.map { $0.accessibilityLabel() }, ["Open Accessibility Settings", "Enable Screen Recording"])
     }
 
     func testBackgroundOperationsButtonSaysOnlyTheAction() {
-        XCTAssertEqual(HostBackgroundOperationsStatus.notEnabled.permissionButtonTitle, "Enable…")
+        XCTAssertEqual(HostBackgroundOperationsStatus.notEnabled.permissionButtonTitle, "Enable")
         XCTAssertTrue(HostBackgroundOperationsStatus.notEnabled.asksToEnable)
-        XCTAssertEqual(HostBackgroundOperationsStatus.enabled.permissionButtonTitle, "Open Settings…")
+        XCTAssertEqual(HostBackgroundOperationsStatus.enabled.permissionButtonTitle, "Open Settings")
         XCTAssertFalse(HostBackgroundOperationsStatus.enabled.asksToEnable)
-        XCTAssertEqual(HostBackgroundOperationsStatus.notEnabled.permissionActionTitle, "Enable for Spinnet…")
+        XCTAssertEqual(HostBackgroundOperationsStatus.notEnabled.permissionActionTitle, "Enable for Spinnet")
     }
 }

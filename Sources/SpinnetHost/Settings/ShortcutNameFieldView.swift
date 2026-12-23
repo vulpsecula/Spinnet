@@ -20,7 +20,7 @@ final class ShortcutNameFieldView: PluginSheetRow, NSMenuDelegate {
             field = ConfigurationTextFieldView(text: value, placeholder: localized("Shortcut name"), onChange: onChange)
         }
         chooser = ShortcutChooserButton(
-            title: localized("Choose…"),
+            title: localized("Choose"),
             spokenTitle: accessibilityLabelOverride ?? localized("Choose Shortcut")
         )
         super.init([(field, .remaining), (chooser, .ideal)])

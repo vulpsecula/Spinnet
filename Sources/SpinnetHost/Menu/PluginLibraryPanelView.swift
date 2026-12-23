@@ -173,7 +173,7 @@ final class PluginLibraryPanelView: PluginLibraryLayout {
     private func optionsItems() -> [NSMenuItem] {
         switch tab {
         case .library:
-            var items: [NSMenuItem] = [HostMenuItem(localized("Install or Update Plugin…"), action: inputs.onInstallPlugin)]
+            var items: [NSMenuItem] = [HostMenuItem(localized("Install or Update Plugin"), action: inputs.onInstallPlugin)]
             if let updates = inputs.pluginUpdates {
                 let automatic = HostMenuItem(localized("Update Plugins automatically")) { updates.checksAutomatically.toggle() }
                 automatic.state = updates.checksAutomatically ? .on : .off
@@ -185,7 +185,7 @@ final class PluginLibraryPanelView: PluginLibraryLayout {
             let repositories = inputs.repositories.map {
                 MarketplaceRepositoryItemsView.items(repositories: $0) { [weak self] in self?.openAddRepository() }
             } ?? []
-            return repositories + [.separator(), HostMenuItem(localized("Install Plugin from File…"), action: inputs.onInstallPlugin)]
+            return repositories + [.separator(), HostMenuItem(localized("Install Plugin from File"), action: inputs.onInstallPlugin)]
         }
     }
 
@@ -448,7 +448,7 @@ final class PluginLibraryPanelView: PluginLibraryLayout {
         if presets.isEmpty && refused.isEmpty {
             let isEmpty = searchText.isEmpty && filter == .all && !showsUpdates
             let actions: [NSView] = isEmpty ? [
-                PanelPillButton(title: localized("Install Plugin from File…"), prominent: false, action: inputs.onInstallPlugin),
+                PanelPillButton(title: localized("Install Plugin from File"), prominent: false, action: inputs.onInstallPlugin),
                 PanelPillButton(title: localized("Browse Marketplace"), prominent: true) { [weak self] in self?.select(.marketplace) }
             ] : []
             views.append(PluginLibraryEmptyStateView(

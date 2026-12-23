@@ -104,7 +104,7 @@ final class ClipboardHistoryAppKitBehaviorTests: XCTestCase {
             .first { $0.pullsDown })
         let menu = try XCTUnwrap(popup.menu)
         XCTAssertEqual(menu.items.dropFirst().map(menuTitle), [
-            "Ignored Applications…", "—", "Plugin Settings…", "Privacy Settings…", "—", "Refresh"
+            "Ignored Applications", "—", "Plugin Settings", "Privacy Settings", "—", "Refresh"
         ])
         let clear = try XCTUnwrap(Fixture.descendants(of: harness.window.content)
             .compactMap { $0 as? HostCapsuleButton }.first { $0.title == "Clear History" })

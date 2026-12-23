@@ -121,7 +121,7 @@ final class ActivationModel: ObservableObject {
         }
         if acceptsCode {
             names.append(contentsOf: [localized("Activation Code"), localized("Activate")])
-            if purchaseURL != nil { names.append(localized("Buy Spinnet…")) }
+            if purchaseURL != nil { names.append(localized("Buy Spinnet")) }
         }
         return names
     }

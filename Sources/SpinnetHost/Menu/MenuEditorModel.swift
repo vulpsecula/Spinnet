@@ -592,7 +592,7 @@ final class MenuEditorModel: ObservableObject {
         }
     }
 
-    var deleteSlotLabel: String { localized("Delete selected Slot…") }
+    var deleteSlotLabel: String { localized("Delete selected Slot") }
 
     /// Every UI deletion first captures an identity, never a mutable index.
     @discardableResult

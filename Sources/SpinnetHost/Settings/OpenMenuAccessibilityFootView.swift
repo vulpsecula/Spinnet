@@ -12,7 +12,7 @@ final class OpenMenuAccessibilityFootView: OpenMenuRowContent {
     private var permissionGranted = false
 
     init(onEnable: @escaping () -> Void) {
-        enable = PanelPillButton(title: localized("Enable…"), prominent: true, height: 22, action: onEnable)
+        enable = PanelPillButton(title: localized("Enable"), prominent: true, height: 22, action: onEnable)
         super.init()
         enable.setAccessibilityLabel(localized("Open Accessibility Settings"))
         enable.setAccessibilityTitle("")

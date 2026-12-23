@@ -137,8 +137,8 @@ final class ClipboardHistorySettingsCardView: PrivacyVerticalLayout {
 
     func exclusionMenu() -> NSMenu {
         let menu = NSMenu()
-        menu.addItem(HostMenuItem(localized("Choose Application…")) { [weak self] in self?.chooseExcludedApplication() })
-        menu.addItem(HostMenuItem(localized("Enter Bundle Identifier…")) { [weak self] in self?.showBundleIDPopover() })
+        menu.addItem(HostMenuItem(localized("Choose Application")) { [weak self] in self?.chooseExcludedApplication() })
+        menu.addItem(HostMenuItem(localized("Enter Bundle Identifier")) { [weak self] in self?.showBundleIDPopover() })
         return menu
     }
 
@@ -316,7 +316,7 @@ private final class ExcludeApplicationButton: PrivacyPlainButton {
     private let plus = HostIconView(.plus, size: 13, color: HostStyle.Chrome.label)
 
     init() {
-        super.init(title: localized("Add App…"), style: HostStyle.Settings.Font.bodyStrong,
+        super.init(title: localized("Add App"), style: HostStyle.Settings.Font.bodyStrong,
                    color: HostStyle.Chrome.label, accessibilityLabel: localized("Exclude an App"))
         addSubview(plus)
         onPress = { [weak self] in _ = self?.presentMenu() }

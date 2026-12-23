@@ -340,7 +340,7 @@ final class SettingsWindowModel: ObservableObject {
         if welcomeGuide.isPresented { welcomeGuide.practice.actionWillRun(of: pluginID) }
     }
 
-    /// General's Open Welcome Guide…, available whatever is installed.
+    /// General's Open Welcome Guide, available whatever is installed.
     func openWelcomeGuide() {
         welcomeGuide.open()
     }

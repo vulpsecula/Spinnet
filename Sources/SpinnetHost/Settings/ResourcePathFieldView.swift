@@ -3,10 +3,10 @@ import SpinnetCore
 import SpinnetWindowing
 import UniformTypeIdentifiers
 
-/// A path field with Choose…. While the chosen item is gone, the
+/// A path field with Choose. While the chosen item is gone, the
 /// Configuration-Fields board replaces the field with one orange box: the
 /// warning, "“Exports” is no longer there. Choose a replacement." and
-/// Choose Again… inside it.
+/// Choose Again inside it.
 final class ResourcePathFieldView: PluginSheetRow {
     private let kind: CommandConfigurationFieldKind
     let field: ConfigurationResourceFieldView
@@ -21,7 +21,7 @@ final class ResourcePathFieldView: PluginSheetRow {
         self.onChange = onChange
         field = ConfigurationResourceFieldView(kind: kind, text: value, placeholder: kind.localizedTitle)
         button = PluginSheetButton("", size: .small, action: {})
-        againButton = PluginSheetButton(localized("Choose Again…"), size: .small, action: {})
+        againButton = PluginSheetButton(localized("Choose Again"), size: .small, action: {})
         missingLabel = PluginSheetSymbolLabel("", symbol: "exclamationmark.triangle.fill",
                                               style: HostStyle.TextStyle.secondary, color: Self.missingColor)
         missingBox = PluginSheetStack([PluginSheetRow([(missingLabel, .remaining), (againButton, .ideal)])],
@@ -57,7 +57,7 @@ final class ResourcePathFieldView: PluginSheetRow {
             let name = URL(fileURLWithPath: trimmed).deletingPathExtension().lastPathComponent
             missingLabel.text = localized("“\(name)” is no longer there. Choose a replacement.")
         }
-        button.title = localized("Choose…")
+        button.title = localized("Choose")
         button.nameForAccessibility("\(localized("Choose")) \(kind.localizedTitle)")
         button.toolTip = localized("Choose a \(kind.localizedTitle.lowercased(with: HostLocalization.locale))")
         againButton.nameForAccessibility("\(localized("Choose Again")) \(kind.localizedTitle)")

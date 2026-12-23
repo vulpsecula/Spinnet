@@ -19,7 +19,9 @@ final class OpenMenuTriggerRowView: OpenMenuRowContent {
 
     private var controlSize: NSSize {
         let size = control.intrinsicContentSize
-        return NSSize(width: controlWidth ?? size.width, height: size.height)
+        // A switcher grows past its usual width rather than crowd its titles.
+        let width = control is CapsuleSegmentedControl ? max(controlWidth ?? 0, size.width) : controlWidth ?? size.width
+        return NSSize(width: width, height: size.height)
     }
 
     override func height(at width: CGFloat) -> CGFloat {

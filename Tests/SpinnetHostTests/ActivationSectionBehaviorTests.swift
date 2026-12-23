@@ -33,7 +33,7 @@ final class ActivationSectionBehaviorTests: XCTestCase {
         let window = mountAboutView(card, width: 640, height: 250)
         defer { window.close() }
         let activate = try XCTUnwrap(card.aboutDescendants(of: PanelPillButton.self).first { $0.title == "Activate" })
-        let buy = try XCTUnwrap(card.aboutDescendants(of: PanelPillButton.self).first { $0.title == "Buy Spinnet…" })
+        let buy = try XCTUnwrap(card.aboutDescendants(of: PanelPillButton.self).first { $0.title == "Buy Spinnet" })
         let editor = try XCTUnwrap(card.aboutDescendants(of: NSTextView.self).first)
         let status = try XCTUnwrap(card.aboutDescendants(of: HostLabel.self).first { $0.accessibilityHelp() == model.statusText })
         XCTAssertEqual(status.text, "Trial")
@@ -114,7 +114,7 @@ final class AboutSettingsPageBehaviorTests: XCTestCase {
         page.applyModelState()
         page.layoutSubtreeIfNeeded()
         XCTAssertEqual(summary.text, updates.summary)
-        XCTAssertEqual(check.title, "Update…")
+        XCTAssertEqual(check.title, "Update")
         XCTAssertTrue(check.prominent)
         check.performClick(nil)
         XCTAssertEqual(updater.checks, 2)

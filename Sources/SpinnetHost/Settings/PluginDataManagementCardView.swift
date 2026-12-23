@@ -341,20 +341,20 @@ private final class PluginDataRow: PrivacyLayoutView {
         let storedData = PluginAccessDetailRow(title: localized("Stored Data"))
         self.storedData = storedData
         rows.append(.init(view: storedData))
-        let clear = PrivacyFooterLink(localized("Clear Plugin Data…"),
+        let clear = PrivacyFooterLink(localized("Clear Plugin Data"),
                                       accessibilityLabel: localized("Clear Plugin Data: \(entry.name)"), destructive: true) { [weak self] in
             guard let self else { return }
             self.model.requestClear(self.entry)
         }
         var links = [clear]
         if entry.status == .installed {
-            links.append(PrivacyFooterLink(localized("Plugin Settings…")) { [weak self] in
+            links.append(PrivacyFooterLink(localized("Plugin Settings")) { [weak self] in
                 guard let self else { return }
                 self.privacy.showPluginSettings(self.entry.id)
             })
         }
         if entry.status != .removed, let removePlugin {
-            links.append(PrivacyFooterLink(localized("Remove Plugin…"), destructive: true) { [weak self] in
+            links.append(PrivacyFooterLink(localized("Remove Plugin"), destructive: true) { [weak self] in
                 guard let self else { return }
                 removePlugin(self.entry)
             })

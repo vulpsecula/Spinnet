@@ -21,10 +21,10 @@ final class ClipboardHistoryContentView: HostView {
     private let message = Controls.label(lines: nil)
     private let banner = ClipboardHistoryStatusLabel(symbol: "pause.circle")
     private let managementError = ClipboardHistoryStatusLabel(symbol: "exclamationmark.triangle", color: .systemRed)
-    private lazy var manageAccess = ClipboardHistoryButton(localized("Manage Access in Library…")) { [weak self] in
+    private lazy var manageAccess = ClipboardHistoryButton(localized("Manage Access in Library")) { [weak self] in
         self?.onManageAccess()
     }
-    private lazy var privacy = ClipboardHistoryButton(localized("Open Privacy Settings…")) { [weak self] in
+    private lazy var privacy = ClipboardHistoryButton(localized("Open Privacy Settings")) { [weak self] in
         self?.onPrivacy()
     }
     var onManageAccess: () -> Void = {}

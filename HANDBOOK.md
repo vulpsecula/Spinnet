@@ -21,7 +21,7 @@ ticked off as it really happens, and none has to be done to finish. Open Menu
 Editor waits, and says so, until every install the guide started has
 installed or failed, so no lookup or review is left behind the closed guide. Once
 completed or skipped it does not open by itself again; General's Open Welcome
-Guide… reopens it. Open Settings → Menu and add a Plugin's Preset to a Slot. Each Menu Item has one
+Guide reopens it. Open Settings → Menu and add a Plugin's Preset to a Slot. Each Menu Item has one
 Primary Action and optional Alternate Actions. Settings → Appearance chooses how
 to reach them: Right Click (the default) opens the Action list. Alternate Ring
 opens an arc of Alternate Actions when the pointer moves past the Menu Item's

@@ -173,7 +173,7 @@ final class ClipboardHistoryTwinTests: XCTestCase {
                     .contains { $0 is NSProgressIndicator && !$0.isHiddenOrHasHiddenAncestor }, id)
             }
             let expected = [
-                "search": "First", "no-matches": "Nothing", "access-denied": "Manage Access in Library…",
+                "search": "First", "no-matches": "Nothing", "access-denied": "Manage Access in Library",
                 "management-error": "Could not delete the selected entry.",
                 "text-detail-saving": "Save", "text-detail-error": "Save failed."
             ]

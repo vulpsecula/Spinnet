@@ -73,10 +73,9 @@ class PermissionRowView: PrivacyLayoutView {
         let shown = buttonTitle ?? actionTitle
         if actionButton.title != shown { actionButton.title = shown }
         actionButton.prominent = prominent
-        let actionLabel = actionTitle.replacingOccurrences(of: "…", with: "")
-        actionButton.setAccessibilityLabel(actionLabel)
+        actionButton.setAccessibilityLabel(actionTitle)
         actionButton.setAccessibilityTitle("")
-        actionButton.cell?.setAccessibilityLabel(actionLabel)
+        actionButton.cell?.setAccessibilityLabel(actionTitle)
         actionButton.cell?.setAccessibilityTitle("")
         actionButton.isEnabled = !actionDisabled
         actionColumn?.invalidate(except: self)

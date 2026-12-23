@@ -13,7 +13,7 @@ final class RefusedPluginRowView: LibraryRowCardView {
         }
         labels.insets.right = 12
         labels.setViews(rows, spacing: HostStyle.Settings.subtitleGap)
-        let title = HostLabel(localized("Remove…"), style: HostStyle.Settings.Font.bodyStrong, color: HostStyle.Chrome.refusedText)
+        let title = HostLabel(localized("Remove"), style: HostStyle.Settings.Font.bodyStrong, color: HostStyle.Chrome.refusedText)
         let capsule = PluginLibraryCapsule([title], padding: HostStyle.Settings.Space.s3, height: HostStyle.Settings.Control.sm,
                                            cornerRadius: HostStyle.Settings.Radius.sm)
         capsule.fill = { HostStyle.Settings.buttonGlass }

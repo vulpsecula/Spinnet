@@ -877,7 +877,7 @@ final class EditorModeMenuTests: XCTestCase {
         XCTAssertEqual(selectedIndex, 0)
         XCTAssertTrue(menu.items.contains { $0.title == "Slot 1 — Fixture" })
         XCTAssertTrue(menu.items.contains { $0.title == "Primary Action: Open URL" })
-        XCTAssertTrue(menu.items.contains { $0.title == "Edit Slot…" })
+        XCTAssertTrue(menu.items.contains { $0.title == "Edit Slot" })
         XCTAssertFalse(menu.items.contains { $0.title == "Move to Slot" })
         let deleteItem = try XCTUnwrap(menu.items.first { $0.title == "Delete Slot" })
         XCTAssertTrue(deleteItem.isEnabled)

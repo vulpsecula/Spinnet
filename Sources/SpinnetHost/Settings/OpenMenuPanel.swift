@@ -355,7 +355,7 @@ final class ShortcutCaptureView: ShortcutPartCaptureView {
             let size = string.size()
             string.draw(at: NSPoint(x: slot.midX - size.width / 2, y: slot.midY - size.height / 2))
         } else {
-            let string = NSAttributedString(string: isRecording ? localized("Press a key…") : localized("Key"), attributes: [
+            let string = NSAttributedString(string: isRecording ? localized("Press a key") : localized("Key"), attributes: [
                 .font: NSFont.systemFont(ofSize: 11),
                 .foregroundColor: isRecording ? NSColor.controlAccentColor : NSColor.tertiaryLabelColor
             ])

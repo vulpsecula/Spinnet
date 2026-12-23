@@ -69,12 +69,12 @@ final class MenuAppSwitcherButton: NSButton {
             })
         }
         if !running.isEmpty { runningMenu.addItem(.separator()) }
-        runningMenu.addItem(HostMenuItem(localized("Choose from Applications…"), action: editor.chooseAppToAdd))
+        runningMenu.addItem(HostMenuItem(localized("Choose from Applications"), action: editor.chooseAppToAdd))
         add.submenu = runningMenu
         menu.addItem(add)
         if let app = editor.editedApp {
             menu.addItem(.separator())
-            let removeTitle = localized("Remove \(app.name)…")
+            let removeTitle = localized("Remove \(app.name)")
             let remove = HostMenuItem(removeTitle, action: editor.removeEditedApp)
             remove.attributedTitle = NSAttributedString(string: removeTitle, attributes: [
                 .foregroundColor: HostStyle.Chrome.refusedText

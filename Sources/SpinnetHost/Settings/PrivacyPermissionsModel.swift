@@ -387,8 +387,8 @@ extension PrivacyPermissionsModel {
     /// and for every other permission, the button opens System Settings.
     func actionTitle(for permission: PluginSystemPermission) -> String {
         return permission == .screenRecording && !isGranted(permission) && !screenRecordingAwaitsRestart
-            ? localized("Enable Screen Recording…")
-            : localized("Open \(permission.localizedTitle) Settings…")
+            ? localized("Enable Screen Recording")
+            : localized("Open \(permission.localizedTitle) Settings")
     }
 
     /// What the permission's button does: ask macOS once (Screen Recording,

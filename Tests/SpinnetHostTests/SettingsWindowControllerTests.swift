@@ -177,12 +177,12 @@ final class SettingsWindowControllerTests: XCTestCase {
 
         XCTAssertEqual(
             menu.items.filter { !$0.isSeparatorItem }.map(\.title),
-            ["Settings…", "Quit Spinnet"]
+            ["Settings", "Quit Spinnet"]
         )
-        XCTAssertEqual(menu.items.first(where: { $0.title == "Settings…" })?.keyEquivalent, ",")
+        XCTAssertEqual(menu.items.first(where: { $0.title == "Settings" })?.keyEquivalent, ",")
         XCTAssertEqual(menu.items.first(where: { $0.title == "Quit Spinnet" })?.keyEquivalent, "q")
         XCTAssertEqual(
-            menu.items.first(where: { $0.title == "Settings…" })?.accessibilityLabel(),
+            menu.items.first(where: { $0.title == "Settings" })?.accessibilityLabel(),
             "Settings"
         )
         XCTAssertEqual(

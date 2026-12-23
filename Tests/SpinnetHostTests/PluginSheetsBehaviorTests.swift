@@ -304,7 +304,7 @@ final class PluginSheetsBehaviorTests: XCTestCase {
         defer { window.close() }
         window.orderFrontRegardless()
         XCTAssertTrue(model.canClear)
-        let clear = try button("Clear Stored Data…", in: view)
+        let clear = try button("Clear Stored Data", in: view)
         clear.performClick(nil)
         XCTAssertTrue(model.canClear)
         let cancelAlert = try XCTUnwrap(attachedSheet(to: window)?.contentView)

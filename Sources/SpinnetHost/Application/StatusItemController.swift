@@ -128,7 +128,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         }
 
         let settingsItem = NSMenuItem(
-            title: localized("Settings…"),
+            title: localized("Settings"),
             action: #selector(StatusItemActionTarget.openSettings(_:)),
             keyEquivalent: ","
         )

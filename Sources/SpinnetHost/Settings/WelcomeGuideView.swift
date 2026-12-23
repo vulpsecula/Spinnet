@@ -81,7 +81,7 @@ extension SettingsWindowModel {
         case .systemPermissions:
             for permission in PluginSystemPermission.allCases {
                 names.append("\(permission.localizedTitle): \(privacy.statusTitle(for: permission))")
-                names.append(privacy.actionTitle(for: permission).replacingOccurrences(of: "…", with: ""))
+                names.append(privacy.actionTitle(for: permission))
             }
         case .menuTrigger:
             names.append(contentsOf: [localized("Menu Trigger"), localized("Mouse trigger"), localized("Click & Drag"), localized("Keyboard shortcut optional")])

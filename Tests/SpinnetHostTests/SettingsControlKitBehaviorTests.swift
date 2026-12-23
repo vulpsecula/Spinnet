@@ -268,6 +268,28 @@ final class SettingsControlKitBehaviorTests: XCTestCase {
         XCTAssertEqual(changes, [1])
     }
 
+    /// A title never crowds its thumb: at the control's own width, and at the
+    /// 210 points the Appearance page gives it (user report, 2026-12-23).
+    func testSegmentTitlesKeepClearOfTheThumbsEdges() throws {
+        for titles in [["Icon and Name", "Icon Only"], ["Right Click", "Alternate Ring"], ["图标和名称", "仅图标"], ["Off", "3", "4", "5"]] {
+            for index in titles.indices {
+                let control = CapsuleSegmentedControl(titles: titles, selectedIndex: index) { _ in }
+                for width in [control.intrinsicContentSize.width, 210] {
+                    let window = mount(control, size: NSSize(width: width, height: 28))
+                    defer { window.close() }
+                    control.layoutSubtreeIfNeeded()
+                    for button in try XCTUnwrap(control.accessibilityChildren() as? [NSButton]) {
+                        button.layoutSubtreeIfNeeded()
+                        let label = try XCTUnwrap(button.subviews.compactMap { $0 as? HostLabel }.first)
+                        XCTAssertGreaterThanOrEqual(label.frame.minX, 5.5, "\(button.title) at \(width)")
+                        XCTAssertLessThanOrEqual(label.frame.maxX, button.bounds.width - 5.5, "\(button.title) at \(width)")
+                        XCTAssertEqual(label.style.size, 12, "\(button.title) shrank at \(width)")
+                    }
+                }
+            }
+        }
+    }
+
     func testSegmentMouseReleaseChoosesOnlyThePressedTitle() throws {
         var changes: [Int] = []
         let control = CapsuleSegmentedControl(titles: ["Left", "Centre", "Right"], selectedIndex: 0) {

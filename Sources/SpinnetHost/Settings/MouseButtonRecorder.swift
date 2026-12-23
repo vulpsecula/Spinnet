@@ -54,7 +54,7 @@ final class MouseButtonCaptureView: NSView {
     }
 
     private var compactText: String {
-        isRecording ? localized("Press a mouse button…") : MouseTriggerButton.displayName(for: buttonNumber)
+        isRecording ? localized("Press a mouse button") : MouseTriggerButton.displayName(for: buttonNumber)
     }
 
     override init(frame frameRect: NSRect) {
@@ -196,7 +196,7 @@ final class MouseButtonCaptureView: NSView {
                 .foregroundColor: NSColor.labelColor
             ]
         )
-        let instruction = (isRecording ? localized("Press a mouse button…") : localized("Click to change")) as NSString
+        let instruction = (isRecording ? localized("Press a mouse button") : localized("Click to change")) as NSString
         instruction.draw(
             at: NSPoint(x: 70, y: 14),
             withAttributes: [

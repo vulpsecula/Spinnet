@@ -106,7 +106,7 @@ final class PluginLibraryBehaviorTests: XCTestCase {
                                        onRemove: { called.append("remove") })
         let menu = row.contextMenu()
         XCTAssertEqual(menu.items.map { $0.isSeparatorItem ? "-" : $0.title },
-                       ["Add to Selected Slot", "-", "Plugin Settings…", "-", "Remove…"])
+                       ["Add to Selected Slot", "-", "Plugin Settings", "-", "Remove"])
         for index in [0, 2, 4] {
             XCTAssertTrue(menu.items[index].isEnabled)
             menu.performActionForItem(at: index)
@@ -116,7 +116,7 @@ final class PluginLibraryBehaviorTests: XCTestCase {
                                                place: "Not in Menu", source: "Local file", updates: nil, help: "Help",
                                                canFillSelectedSlot: false, onFill: {}, onSettings: {}, onRemove: {})
         XCTAssertEqual(unavailable.contextMenu().items.map { $0.isSeparatorItem ? "-" : $0.title },
-                       ["Plugin Settings…", "-", "Remove…"])
+                       ["Plugin Settings", "-", "Remove"])
         XCTAssertNil(unavailable.dragPasteboardWriter())
         XCTAssertTrue(unavailable.gestureRecognizers.isEmpty)
         XCTAssertTrue(row.gestureRecognizers.first is NSPanGestureRecognizer)
@@ -265,7 +265,7 @@ final class PluginLibraryBehaviorTests: XCTestCase {
             let installed = try XCTUnwrap(button("Installed", in: panel) as? PluginLibraryButton, step)
             XCTAssertEqual(installed.accessibilityHelp(), "More Actions for Smart Jump")
             let menu = installed.makeMenu()
-            XCTAssertEqual(menu.items.map(\.title), ["Remove…"])
+            XCTAssertEqual(menu.items.map(\.title), ["Remove"])
             menu.performActionForItem(at: 0)
             if step == "card" { try XCTUnwrap(button("Smart Jump details", in: panel)).performClick(nil) }
         }
@@ -334,7 +334,7 @@ final class PluginLibraryBehaviorTests: XCTestCase {
         window.makeKeyAndOrderFront(nil)
         func openSheet(_ phase: String) throws -> NSWindow {
             let menu = panel.searchRow.options.makeMenu()
-            let add = try XCTUnwrap(menu.items.firstIndex(where: { $0.title == "Add Repository…" }))
+            let add = try XCTUnwrap(menu.items.firstIndex(where: { $0.title == "Add Repository" }))
             menu.performActionForItem(at: add)
             let deadline = Date().addingTimeInterval(1)
             while window.attachedSheet == nil && deadline > Date() {
@@ -380,14 +380,14 @@ final class PluginLibraryBehaviorTests: XCTestCase {
         let window = mount(panel)
         defer { window.close() }
         let library = panel.searchRow.options.makeMenu()
-        XCTAssertEqual(library.items.map(\.title), ["Install or Update Plugin…"])
+        XCTAssertEqual(library.items.map(\.title), ["Install or Update Plugin"])
         library.performActionForItem(at: 0)
         XCTAssertEqual(installs, 1)
         panel.update(fixturePanelInputs(editor: editor, tab: .marketplace, repositories: repositories))
         panel.layoutSubtreeIfNeeded()
         let market = panel.searchRow.options.makeMenu()
         XCTAssertEqual(market.items.map { $0.isSeparatorItem ? "-" : $0.title },
-                       [PluginRepositoryModel.official.github, "-", "Add Repository…", "Remove Repository", "-", "Install Plugin from File…"])
+                       [PluginRepositoryModel.official.github, "-", "Add Repository", "Remove Repository", "-", "Install Plugin from File"])
         XCTAssertFalse(market.items[3].isEnabled)
         var requests = 0
         repositories.listReleases = { _, _ in

@@ -79,8 +79,8 @@ private final class SpinnetUpdateStatusView: HostView {
             button.setAccessibilityLabel(button.title)
             button.setAccessibilityHelp(localized("Open Spinnet's releases on GitHub."))
         } else if updates.available != nil {
-            button.title = localized("Update…")
-            button.setAccessibilityLabel(localized("Update Spinnet…"))
+            button.title = localized("Update")
+            button.setAccessibilityLabel(localized("Update Spinnet"))
         } else {
             button.title = localized("Check Now")
             button.setAccessibilityLabel(localized("Check Now for Spinnet updates"))

@@ -128,7 +128,7 @@ enum MarketplaceInstallControl {
             let pill = SettingsStatusPill(text: localized("Installed"), tone: .good, opensMenu: remove != nil)
             guard let remove else { return pill }
             let button = PluginLibraryButton(title: localized("Installed"), content: pill)
-            button.menuItems = { [HostMenuItem(localized("Remove…"), action: remove)] }
+            button.menuItems = { [HostMenuItem(localized("Remove"), action: remove)] }
             button.setAccessibilityHelp(localized("More Actions for \(plugin.releaseTitle)"))
             return button
         case .downloading:

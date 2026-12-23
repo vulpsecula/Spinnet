@@ -132,9 +132,9 @@ final class ActivationModelTests: XCTestCase {
     }
 
     func testBuyAppearsOnlyWithAStoreAddress() throws {
-        XCTAssertFalse(model().accessibleNames.contains("Buy Spinnet…"))
+        XCTAssertFalse(model().accessibleNames.contains("Buy Spinnet"))
         let url = try XCTUnwrap(URL(string: "https://example.com/buy"))
-        XCTAssertTrue(model(purchaseURL: url).accessibleNames.contains("Buy Spinnet…"))
+        XCTAssertTrue(model(purchaseURL: url).accessibleNames.contains("Buy Spinnet"))
     }
 
     func testAboutListsTheActivationCard() throws {

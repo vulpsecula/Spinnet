@@ -132,7 +132,7 @@ final class SpinnetUpdatesModel: ObservableObject {
 
     var allowsAutomaticInstallation: Bool { updater?.allowsAutomaticInstallation ?? false }
 
-    /// Check Now, and Update… for the update already found.
+    /// Check Now, and Update for the update already found.
     func checkForUpdates() { updater?.checkForUpdates() }
 
     func openReleases() { openURL(Self.releasesPage) }
@@ -155,6 +155,6 @@ final class SpinnetUpdatesModel: ObservableObject {
         return [localized("Check for Spinnet updates automatically"),
                 localized("Download and install Spinnet updates automatically"),
                 localized("Receive beta updates"), summary,
-                available == nil ? localized("Check Now for Spinnet updates") : localized("Update Spinnet…")]
+                available == nil ? localized("Check Now for Spinnet updates") : localized("Update Spinnet")]
     }
 }

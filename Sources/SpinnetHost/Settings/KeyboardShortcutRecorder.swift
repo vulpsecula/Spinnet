@@ -198,7 +198,7 @@ final class KeyboardShortcutCaptureView: NSView {
     var recordingDisplayValue: String {
         guard isRecording else { return shortcut?.displayValue ?? localized("Not Set") }
         let symbols = Self.modifierSymbols(for: recordingModifiers)
-        return symbols.isEmpty ? localized("Press shortcut…") : "\(symbols)…"
+        return symbols.isEmpty ? localized("Press shortcut") : "\(symbols)…"
     }
 
     private func updateRecordingModifiers(_ flags: NSEvent.ModifierFlags) {

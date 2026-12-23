@@ -91,7 +91,7 @@ extension SettingsPage {
                         localized("Keyboard shortcut optional"),
                         localized("Accessibility status"),
                         localized("Library"),
-                        localized("Browse Plugins…"),
+                        localized("Browse Plugins"),
                         localized("Menu Item Alias"),
                         localized("Add empty Slot"),
                         localized("Edit on the Menu")

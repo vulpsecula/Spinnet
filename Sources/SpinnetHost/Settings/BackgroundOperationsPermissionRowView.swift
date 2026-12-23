@@ -32,8 +32,8 @@ extension HostBackgroundOperationsStatus {
     /// VoiceOver title.
     var permissionButtonTitle: String {
         switch self {
-        case .notEnabled, .approvalRequired: return localized("Enable…")
-        case .enabled: return localized("Open Settings…")
+        case .notEnabled, .approvalRequired: return localized("Enable")
+        case .enabled: return localized("Open Settings")
         case .unavailable: return localized("Check Again")
         }
     }
@@ -42,9 +42,9 @@ extension HostBackgroundOperationsStatus {
 
     var permissionActionTitle: String {
         switch self {
-        case .notEnabled: return localized("Enable for Spinnet…")
-        case .approvalRequired: return localized("Approve Spinnet…")
-        case .enabled: return localized("Open Login Items…")
+        case .notEnabled: return localized("Enable for Spinnet")
+        case .approvalRequired: return localized("Approve Spinnet")
+        case .enabled: return localized("Open Login Items")
         case .unavailable: return localized("Check Again")
         }
     }

@@ -1367,7 +1367,7 @@ final class RadialMenuView: NSView {
 
             menu.addItem(.separator())
             let editItem = NSMenuItem(
-                title: localized("Edit Slot…"),
+                title: localized("Edit Slot"),
                 action: #selector(editContextMenuSlot(_:)),
                 keyEquivalent: ""
             )
