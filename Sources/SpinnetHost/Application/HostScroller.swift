@@ -21,7 +21,7 @@ final class HostScroller: NSScroller {
         let wide = isHighlighted || isHovered
         let width: CGFloat = wide ? 6 : 4
         let capsule = NSRect(x: bounds.maxX - width - 2, y: knob.minY + 2, width: width, height: max(knob.height - 4, width))
-        HostStyle.dynamicNSColor(light: 0x142450, dark: 0xFFFFFF, lightAlpha: wide ? 0.42 : 0.30, darkAlpha: wide ? 0.5 : 0.36)
+        HostStyle.dynamicNSColor(light: 0x000000, dark: 0xFFFFFF, lightAlpha: wide ? 0.42 : 0.30, darkAlpha: wide ? 0.5 : 0.36)
             .setFill()
         NSBezierPath(roundedRect: capsule, xRadius: width / 2, yRadius: width / 2).fill()
     }

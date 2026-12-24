@@ -231,7 +231,7 @@ class ShortcutPartCaptureView: NSView {
     /// says so itself.
     func drawWell(cornerRadius: CGFloat) {
         let path = NSBezierPath(roundedRect: bounds.insetBy(dx: 0.75, dy: 0.75), xRadius: cornerRadius, yRadius: cornerRadius)
-        HostStyle.dynamicNSColor(light: 0x162450, dark: 0xFFFFFF, lightAlpha: 0.07, darkAlpha: 0.09).setFill()
+        HostStyle.Settings.fill.setFill()
         path.fill()
     }
 }

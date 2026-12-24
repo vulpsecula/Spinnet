@@ -247,7 +247,7 @@ final class KeyboardShortcutCaptureView: NSView {
         let path = NSBezierPath(roundedRect: bounds.insetBy(dx: 0.75, dy: 0.75),
                                 xRadius: HostStyle.Settings.Radius.xs, yRadius: HostStyle.Settings.Radius.xs)
         (isRecording ? NSColor.controlAccentColor.withAlphaComponent(0.12)
-            : HostStyle.dynamicNSColor(light: 0x162450, dark: 0xFFFFFF, lightAlpha: 0.06, darkAlpha: 0.08)).setFill()
+            : HostStyle.Settings.fill).setFill()
         path.fill()
         if isRecording {
             NSColor.controlAccentColor.setStroke()
