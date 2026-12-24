@@ -31,6 +31,7 @@ final class ClipboardHistoryListView: HostView, NSOutlineViewDataSource, NSOutli
     var onPaste: () -> Void = {}
     var onToggle: () -> Bool = { false }
     var onDelete: () -> Bool = { false }
+    var onStep: (Int) -> Bool = { _ in false }
     var onOpen: (ClipboardHistoryCopy) -> Void = { _ in }
     var onMenu: (Set<UUID>) -> NSMenu? = { _ in nil }
     var onLoadMore: () -> Void = {}
@@ -125,6 +126,10 @@ final class ClipboardHistoryListView: HostView, NSOutlineViewDataSource, NSOutli
         checkPagination()
     }
 
+    func scrollToCopy(_ id: UUID) {
+        if let index = copies.firstIndex(where: { $0.id == id }) { table.scrollRowToVisible(index) }
+    }
+
     @objc private func doubleClick(_ sender: NSTableView) {
         guard copies.indices.contains(sender.clickedRow) else { return }
         onPaste()
@@ -135,6 +140,8 @@ final class ClipboardHistoryListView: HostView, NSOutlineViewDataSource, NSOutli
         switch (Int(event.keyCode), modifiers) {
         case (kVK_Return, []), (kVK_ANSI_KeypadEnter, []): onPaste(); return true
         case (kVK_Space, []): return onToggle()
+        case (kVK_LeftArrow, []): return onStep(-1)
+        case (kVK_RightArrow, []): return onStep(1)
         case (kVK_Delete, .command): return onDelete()
         case (kVK_Delete, []), (kVK_ForwardDelete, []): return true
         default: return false

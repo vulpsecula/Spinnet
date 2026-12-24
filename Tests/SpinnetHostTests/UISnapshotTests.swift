@@ -1149,16 +1149,18 @@ final class UISnapshotTests: XCTestCase {
         let details: [(name: String, title: String, detail: ClipboardHistoryDetail)] = [
             ("text", "Ship the launch checklist", .text(text, dropsOtherFormats: true)),
             ("image", "Image", .image(try Self.clipboardImageData())),
+            ("image-large", "Image", .image(try Self.clipboardImageData(width: 1000, height: 640))),
         ]
         for detail in details {
             try eachAppearance { appearance in
-                let window = ClipboardHistoryDetailWindow(
+                let window = ClipboardHistoryDetailWindow(.init(
                     title: detail.title, application: detail.name == "text" ? "Notes" : "Screenshot",
                     source: detail.name == "text" ? "Notes" : "Screenshot", detail: detail.detail,
-                    actions: .init(restoreOriginal: { _ in }, restoreText: { _, _ in }, save: { $2(nil) }))
+                    actions: .init(restoreOriginal: { _ in }, restoreText: { _, _ in }, save: { $2(nil) })),
+                    stepper: .init(canStep: { $0 > 0 }, step: { _ in }))
                 window.present()
                 defer { window.close() }
-                restore(try XCTUnwrap(window.window), contentSize: NSSize(width: 492, height: 340))
+                if detail.name == "text" { restore(try XCTUnwrap(window.window), contentSize: NSSize(width: 492, height: 340)) }
                 try write(try XCTUnwrap(window.window?.contentView), "clipboard-history-detail-\(detail.name)-\(appearance)")
             }
         }
@@ -1216,15 +1218,15 @@ final class UISnapshotTests: XCTestCase {
     }
 
     /// A 96 × 64 gradient, as a PNG for a detail or a JPEG for a thumbnail.
-    private static func clipboardImageData(type: NSBitmapImageRep.FileType = .png) throws -> Data {
-        let bitmap = try XCTUnwrap(NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 96, pixelsHigh: 64, bitsPerSample: 8,
+    private static func clipboardImageData(type: NSBitmapImageRep.FileType = .png, width: Int = 96, height: Int = 64) throws -> Data {
+        let bitmap = try XCTUnwrap(NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: width, pixelsHigh: height, bitsPerSample: 8,
                                                     samplesPerPixel: 3, hasAlpha: false, isPlanar: false,
                                                     colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0))
         let pixels = try XCTUnwrap(bitmap.bitmapData)
-        for y in 0..<64 {
-            for x in 0..<96 {
+        for y in 0..<height {
+            for x in 0..<width {
                 let pixel = pixels + y * bitmap.bytesPerRow + x * 3
-                (pixel[0], pixel[1], pixel[2]) = (UInt8(x * 255 / 95), 140, UInt8(y * 255 / 63))
+                (pixel[0], pixel[1], pixel[2]) = (UInt8(x * 255 / (width - 1)), 140, UInt8(y * 255 / (height - 1)))
             }
         }
         return try XCTUnwrap(bitmap.representation(using: type, properties: type == .jpeg ? [.compressionFactor: 0.65] : [:]))

@@ -4932,6 +4932,16 @@
         }
       }
     },
+    "Next Image": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "下一张图像"
+          }
+        }
+      }
+    },
     "No App to insert into": {
       "localizations": {
         "zh-Hans": {
@@ -5918,6 +5928,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "上一页"
+          }
+        }
+      }
+    },
+    "Previous Image": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "上一张图像"
           }
         }
       }

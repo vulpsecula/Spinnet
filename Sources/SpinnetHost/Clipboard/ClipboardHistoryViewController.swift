@@ -10,6 +10,11 @@ final class ClipboardHistoryViewController: HostViewController {
         var restore: (UUID, Bool) -> Void = { _, _ in }
         var open: (ClipboardHistoryCopy) -> Void = { _ in }
         var toggle: (ClipboardHistoryCopy) -> Void = { _ in }
+        /// The user moved the selection to this copy.
+        var follow: (ClipboardHistoryCopy) -> Void = { _ in }
+        /// ← or → in the list; false when no image window takes it.
+        var step: (Int) -> Bool = { _ in false }
+        var shownChanged: () -> Void = {}
         var loadPreview: ((UUID) async -> NSImage?)?
         var deleteCopies: (Set<UUID>, @escaping (String?) -> Void) -> Void = { $1(nil) }
         var close: () -> Void = {}
@@ -56,9 +61,12 @@ final class ClipboardHistoryViewController: HostViewController {
         header.onPluginSettings = actions.openPluginSettings
         let list = content.list
         list.onSelectionChange = { [weak self] ids in
-            self?.selection = ids
-            self?.updateFooter()
+            guard let self else { return }
+            self.selection = ids
+            self.updateFooter()
+            if ids.count == 1, let copy = self.shown.first(where: { ids.contains($0.id) }) { self.actions.follow(copy) }
         }
+        list.onStep = actions.step
         list.onPaste = { [weak self] in self?.pasteSelection() }
         list.onToggle = { [weak self] in self?.toggleSelection() ?? false }
         list.onDelete = { [weak self] in
@@ -99,6 +107,7 @@ final class ClipboardHistoryViewController: HostViewController {
             if snapshot != nil {
                 if browsing.needsEveryPage { model.loadEveryPage() }
                 reconcileSelection()
+                actions.shownChanged()
             }
         }
         content.header.update(browsing: browsing, applications: snapshot.map { _ in ClipboardHistoryBrowsing.applications(in: copies) },
@@ -138,6 +147,21 @@ final class ClipboardHistoryViewController: HostViewController {
         if case .list = body, needsListFocus, content.window?.makeFirstResponder(list.table) == true {
             needsListFocus = false
         }
+    }
+
+    /// The image `offset` images after the copy, or before it, as listed.
+    func image(_ offset: Int, from id: UUID) -> ClipboardHistoryCopy? {
+        guard let index = shown.firstIndex(where: { $0.id == id }) else { return nil }
+        let rest = offset < 0 ? Array(shown[..<index].reversed()) : Array(shown[(index + 1)...])
+        return rest.first(where: ClipboardHistoryDetail.opensImage)
+    }
+
+    /// Selects a copy the way following an image window does.
+    func select(_ id: UUID) {
+        guard shown.contains(where: { $0.id == id }) else { return }
+        selection = [id]
+        applyModelState()
+        content.list.scrollToCopy(id)
     }
 
     private func changeBrowsing(_ value: ClipboardHistoryBrowsing) {
@@ -207,7 +231,7 @@ final class ClipboardHistoryViewController: HostViewController {
         if ids.count == 1, let id = ids.first {
             if let copy = shown.first(where: { $0.id == id }), ClipboardHistoryDetail.opens(copy) {
                 // The row's own button, by the same name.
-                let isImage = ClipboardHistoryCopyPresentation(copy: copy).primary?.contentType == .image
+                let isImage = ClipboardHistoryDetail.opensImage(copy)
                 menu.addItem(HostMenuItem(isImage ? localized("View") : localized("Edit"), icon: isImage ? .eye : .pencilSimple) {
                     [weak self] in self?.actions.open(copy)
                 })

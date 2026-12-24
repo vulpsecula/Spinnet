@@ -277,9 +277,12 @@ final class ClipboardHistoryAppKitBehaviorTests: XCTestCase {
         defer { fixture.close() }
         fixture.settle()
         let scroll = try XCTUnwrap(Fixture.descendants(of: detail).compactMap { $0 as? NSScrollView }.first)
+        // Fit fills the window, also with an image smaller than it.
+        let whole = min(scroll.frame.width / 96, scroll.frame.height / 54)
+        XCTAssertGreaterThan(whole, 1)
         for (keyCode, characters, magnification) in [(kVK_ANSI_Minus, "-", 0.8), (kVK_ANSI_Equal, "=", 1.0),
-                                                     (kVK_ANSI_Minus, "-", 0.8), (kVK_ANSI_9, "9", 1.0),
-                                                     (kVK_ANSI_Equal, "=", 1.25), (kVK_ANSI_0, "0", 1.0)] {
+                                                     (kVK_ANSI_9, "9", whole), (kVK_ANSI_Equal, "=", whole * 1.25),
+                                                     (kVK_ANSI_0, "0", 1.0)] {
             XCTAssertTrue(detail.performKeyEquivalent(with: try key(keyCode, characters, [.command], in: fixture.window)))
             XCTAssertEqual(scroll.magnification, magnification, accuracy: 0.01)
         }

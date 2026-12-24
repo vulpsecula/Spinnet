@@ -225,9 +225,16 @@ final class ClipboardHistoryWindow: NSWindowController, NSWindowDelegate {
             restore: { [weak self] id, paste in self?.restore(id, paste: paste) },
             open: { [weak self] copy in self?.open(copy) },
             toggle: { [weak self] copy in self?.toggle(copy) },
+            follow: { [weak self] copy in
+                guard let self, let viewer = self.imageViewer, ClipboardHistoryDetail.opensImage(copy) else { return }
+                self.show(copy, in: viewer)
+            },
+            step: { [weak self] in self?.imageViewer?.step($0) ?? false },
+            shownChanged: { [weak self] in self?.details.values.forEach { $0.updateSteps() } },
             loadPreview: { [weak self] copyID in await self?.preview(of: copyID) }, deleteCopies: deleteCopies,
             close: { [weak window] in window?.performClose(nil) }))
         window.contentViewController = controller
+        window.onKeyEquivalent = { [weak self] in self?.imageViewer?.window?.contentView?.performKeyEquivalent(with: $0) ?? false }
         window.contentMinSize = NSSize(width: 560, height: 420)
         window.setContentSize(NSSize(width: 640, height: 640))
         window.center()
@@ -355,36 +362,72 @@ final class ClipboardHistoryWindow: NSWindowController, NSWindowDelegate {
     /// are read the way a restore reads them, so the same grant bounds both.
     private func open(_ copy: ClipboardHistoryCopy) {
         if let open = details[copy.id] { open.present(); return }
+        guard opening.insert(copy.id).inserted else { return }
+        read(copy) { [weak self] content in
+            guard let self else { return }
+            self.opening.remove(copy.id)
+            if let content { self.present(content, of: copy.id) }
+        }
+    }
+
+    /// The one open image window: it follows the list as Quick Look does.
+    /// Several stay on their own images, to compare them.
+    private var imageViewer: ClipboardHistoryDetailWindow? {
+        let viewers = details.values.filter(\.showsImage)
+        return viewers.count == 1 ? viewers.first : nil
+    }
+
+    /// Goes on to another image in the same window. While one is being read
+    /// the user may ask for the next; only the last one asked for is shown.
+    private func show(_ copy: ClipboardHistoryCopy, in viewer: ClipboardHistoryDetailWindow) {
+        guard viewer.requestedID != copy.id, details[copy.id] == nil || details[copy.id] === viewer else { return }
+        viewer.requestedID = copy.id
+        read(copy) { [weak self, weak viewer] content in
+            guard let self, let viewer, viewer.requestedID == copy.id, let shown = viewer.copyID,
+                  self.details[shown] === viewer else { return }
+            guard let content, self.details[copy.id] == nil || shown == copy.id else {
+                viewer.requestedID = shown
+                return
+            }
+            self.details[shown] = nil
+            self.details[copy.id] = viewer
+            viewer.copyID = copy.id
+            viewer.show(content)
+        }
+    }
+
+    /// Reads what a detail window shows of a copy, and says why it cannot.
+    private func read(_ copy: ClipboardHistoryCopy, then: @escaping (ClipboardHistoryDetailWindow.Content?) -> Void) {
         let presentation = ClipboardHistoryCopyPresentation(copy: copy)
-        guard let entry = presentation.primary, opening.insert(copy.id).inserted else { return }
+        guard let entry = presentation.primary else { return then(nil) }
         restoreQueue.async { [weak self] in
             guard let self else { return }
             let result = Result { try self.restoration(copy.id) }
             DispatchQueue.main.async { [weak self] in
                 guard let self else { return }
-                self.opening.remove(copy.id)
                 switch result {
                 case .failure(let error):
                     self.notify(error.localizedDescription)
+                    then(nil)
                 case .success(let items):
                     guard let detail = ClipboardHistoryDetail(restoring: items) else {
                         self.notify(localized("This entry has nothing to open"))
-                        return
+                        return then(nil)
                     }
-                    self.present(detail, of: copy.id, title: presentation.title(for: entry),
-                                 application: entry.sourceApplicationName,
-                                 copied: entry.copiedAt.formatted(date: .abbreviated, time: .shortened))
+                    let application = entry.sourceApplicationName
+                    let copied = entry.copiedAt.formatted(date: .abbreviated, time: .shortened)
+                    then(.init(title: presentation.title(for: entry), application: application,
+                               source: localized("\(application), \(copied)"), detail: detail, actions: self.actions(for: copy.id)))
                 }
             }
         }
     }
 
-    private func present(_ detail: ClipboardHistoryDetail, of copyID: UUID, title: String, application: String, copied: String) {
+    private func actions(for copyID: UUID) -> ClipboardHistoryDetailActions {
         let text: (String) -> [ClipboardHistoryRestoredItem] = {
             [ClipboardHistoryRestoredItem(representations: [.init(format: "public.utf8-plain-text", data: Data($0.utf8))])]
         }
-        let window = ClipboardHistoryDetailWindow(title: title, application: application, source: localized("\(application), \(copied)"),
-                                                  detail: detail, actions: .init(
+        return .init(
             restoreOriginal: { [weak self] paste in self?.restore(copyID, paste: paste) },
             restoreText: { [weak self] value, paste in self?.put(text(value), paste: paste) },
             save: { [weak self] value, asNew, completion in
@@ -393,10 +436,29 @@ final class ClipboardHistoryWindow: NSWindowController, NSWindowDelegate {
                     if error == nil { self?.model.refresh() }
                     completion(error)
                 }
-            }, willPaste: { [weak self] in self?.isPasting = true }))
-        window.onClose = { [weak self] in
+            }, willPaste: { [weak self] in self?.isPasting = true })
+    }
+
+    private func present(_ content: ClipboardHistoryDetailWindow.Content, of copyID: UUID) {
+        weak var opened: ClipboardHistoryDetailWindow?
+        let neighbour: (Int) -> ClipboardHistoryCopy? = { [weak self] offset in
+            (self?.window?.contentViewController as? ClipboardHistoryViewController)?
+                .image(offset, from: opened?.requestedID ?? copyID)
+        }
+        let window = ClipboardHistoryDetailWindow(content, screen: self.window?.screen, stepper: .init(
+            canStep: { neighbour($0) != nil },
+            step: { [weak self] offset in
+                guard let self, let viewer = opened, let copy = neighbour(offset) else { return }
+                self.show(copy, in: viewer)
+                (self.window?.contentViewController as? ClipboardHistoryViewController)?.select(copy.id)
+            }))
+        opened = window
+        window.copyID = copyID
+        window.requestedID = copyID
+        window.updateSteps()
+        window.onClose = { [weak self, weak window] in
             guard let self else { return }
-            self.details[copyID] = nil
+            if let shown = window?.copyID { self.details[shown] = nil }
             guard !self.isPasting else { return }
             // Hand the keyboard back to the list, so Space opens it again,
             // once the close is done and unless the history closed with it.
@@ -435,6 +497,13 @@ final class ClipboardHistoryWindow: NSWindowController, NSWindowDelegate {
 
 /// Accepts history search and list input without activating the Host.
 private final class ClipboardHistoryPanel: HostPanel {
+    /// The keyboard stays here while an image is open, so its zoom keys do too.
+    var onKeyEquivalent: (NSEvent) -> Bool = { _ in false }
+
+    override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        super.performKeyEquivalent(with: event) || onKeyEquivalent(event)
+    }
+
     override var canBecomeKey: Bool { true }
     override func cancelOperation(_ sender: Any?) { close() }
 }

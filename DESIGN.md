@@ -207,6 +207,18 @@ one line at 13 pt (the spec's 180 is too narrow for it).
   216 × 144 picture, fitted whole and never cropped. The foot counts the
   entries, or the selected ones. Collecting is the normal state and goes
   unsaid; a banner says when it is off.
+- **A copied image** opens at its actual size, or as large as three quarters
+  of the screen's width and height hold, in a window that is all image but for
+  the title bar and one 44 pt control row: previous and next, zoom, the two
+  sizes, then where it came from, Copy and Paste. Actual size is one image
+  pixel per point, or per screen pixel for a Retina image. A smaller image is
+  never enlarged on opening; one over three times longer than wide fills its
+  short side and scrolls. The image follows the window's size until the user
+  zooms, and a window the user has sized keeps that size for the next images.
+  It behaves as in Preview and Quick Look: pinch or ⌘-scroll zooms at the
+  pointer, a double-click zooms in and back, a drag moves the image when it is
+  larger than the window and the window otherwise, arrows go through the
+  images, and it follows the list's selection.
 - **Action feedback** never opens a window or takes focus. After half a
   second a chip shows at the bottom centre of the screen the Command acted
   on, 48 above the visible frame and over every app: spinner, Menu Item title,
