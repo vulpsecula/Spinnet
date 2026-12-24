@@ -41,7 +41,7 @@ final class PageComponentContentView: PageLayoutView {
                 fieldView.pageTitleElement = fieldView.setPageAccessibilityTitle(field.title, using: fieldView.pageTitleElement)
                 fieldView.pageHelp = field.status
                 box.update(status: field.status, accent: field.accent, focused: model.focused == field.id,
-                           searches: model.searchField == field.id)
+                           amongSeveral: model.hasSeveralTextFields, searches: model.searchField == field.id)
             }
         case .multilineTextField(let field):
             let initial = PageMultilineTextField(model: model, field: field, revision: model.textRevisions[field.id] ?? 0)
@@ -55,7 +55,8 @@ final class PageComponentContentView: PageLayoutView {
                 titled.update(title: field.title)
                 let spec = PageMultilineTextField(model: model, field: field, revision: model.textRevisions[field.id] ?? 0)
                 spec.updateView(fieldView, coordinator: coordinator)
-                box.update(status: field.status, accent: field.accent, focused: model.focused == field.id)
+                box.update(status: field.status, accent: field.accent, focused: model.focused == field.id,
+                           amongSeveral: model.hasSeveralTextFields)
             }
         case .choiceField(let field):
             let view = PageChoiceField(model: model, field: field, value: model.choice(of: field.id)).makeView()

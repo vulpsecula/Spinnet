@@ -847,7 +847,7 @@ final class PageGridCell: PageCell {
 }
 
 /// An Item Mark's checkbox, drawn as the List board draws it: a 16-point
-/// square with 5-point corners, filled with the accent and a bold check when
+/// square with 4-point corners, filled with the accent and a bold check when
 /// the item carries the mark. It keeps a checkbox's state and role, but
 /// restores the displayed value until the Plugin answers, including when it
 /// refuses the change. The control never performs the row's default.
@@ -1105,9 +1105,9 @@ final class PageListCell: PageCell {
     }
 }
 
-/// A section's title, pinned while its items scroll: 11-point semibold
-/// capitals tracked 0.06 em. It lets the list's card show until rows scroll
-/// under it, and is opaque only then.
+/// A section's title, pinned while its items scroll: 11-point semibold, as
+/// the Plugin wrote it. It lets the list's card show until rows scroll under
+/// it, and is opaque only then.
 final class PageSectionHeader: NSView, NSCollectionViewElement {
     static let identifier = NSUserInterfaceItemIdentifier("PageSectionHeader") // Not localized: a cell identifier
     let label = NSTextField(labelWithString: "")
@@ -1143,9 +1143,8 @@ final class PageSectionHeader: NSView, NSCollectionViewElement {
     }
 
     private func applyText() {
-        label.attributedStringValue = NSAttributedString(string: (title ?? "").localizedUppercase, attributes: [
+        label.attributedStringValue = NSAttributedString(string: title ?? "", attributes: [
             .font: NSFont.systemFont(ofSize: 11, weight: .semibold),
-            .kern: PluginUIStyle.List.headerTracking,
             .foregroundColor: PluginUIStyle.List.header
         ])
     }

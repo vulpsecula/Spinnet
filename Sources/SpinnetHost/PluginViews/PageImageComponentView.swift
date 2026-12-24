@@ -12,7 +12,7 @@ final class PageImageComponentView: PageLayoutView {
     private let placeholder = PhotoMark()
     private let photo = HostIconView(.imageBroken, size: 18, color: PluginUIStyle.Progress.failedText)
     let reason = HostLabel(style: HostTextStyle(size: 12), color: PluginUIStyle.Progress.failedText)
-    let retry = PagePresentationButton(size: .small)
+    let retry = PluginActionButton(title: localized("Try Again"), compact: true)
     private var failed = false
     private var declaration: PluginPageImage?
     private var background: NSColor = .clear
@@ -36,7 +36,7 @@ final class PageImageComponentView: PageLayoutView {
         reason.accessibilityKind = .hidden
         reason.lineLimit = 2
         reason.alignment = .center
-        retry.title = localized("Try Again")
+        retry.refusesFirstResponder = true
         for view in [loadingLabel, reason] as [NSView] { addSubview(view) }
         for view in [picture, spinner] as [NSView] {
             view.setAccessibilityElement(false)
@@ -84,7 +84,7 @@ final class PageImageComponentView: PageLayoutView {
             : PluginUIStyle.Grid.tile)
         placeholder.isHidden = failure == nil
         self.retry.isHidden = failure == nil
-        self.retry.onPress = retry
+        self.retry.actionHandler = retry
         self.retry.setAccessibilityHelp(failure)
         self.retry.setAccessibilityLabel(localized("Try loading \(image.label) again"))
         setAccessibilityLabel(failure.map { "\(image.label), \($0)" } ?? image.label)

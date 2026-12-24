@@ -4,8 +4,7 @@ import SpinnetCore
 
 final class PageProgressComponentView: PageLayoutView, AXCustomContentProvider {
     private let title = HostLabel(style: HostTextStyle(size: 13, weight: .semibold))
-    /// The Progress board's Cancel is a 28-high button, as a page action.
-    let cancel = PagePresentationButton(size: .large)
+    let cancel = PluginActionButton()
     private let percentage = HostLabel(style: HostTextStyle(size: 12, monospacedDigit: true), color: PluginUIStyle.List.secondary)
     /// A finished task's mark before its title: a filled check, warning or
     /// cross in the state's colour, as on the Progress board.
@@ -31,6 +30,8 @@ final class PageProgressComponentView: PageLayoutView, AXCustomContentProvider {
         status.lineLimit = 2
         status.accessibilityKind = .hidden
         percentage.accessibilityKind = .hidden
+        // Presentation controls stay out of Tab.
+        cancel.refusesFirstResponder = true
         for child in [title, cancel, percentage, stateSymbol, indicator, colouredBar, stepper, status] as [NSView] {
             addSubview(child)
         }
@@ -48,7 +49,7 @@ final class PageProgressComponentView: PageLayoutView, AXCustomContentProvider {
         cancel.title = progress.state == .cancelling ? localized("Cancelling…") : progress.cancel?.title ?? ""
         cancel.isEnabled = progress.state != .cancelling
         cancel.setAccessibilityLabel([progress.cancel?.title, progress.title].compactMap { $0 }.joined(separator: " "))
-        cancel.onPress = { [weak model] in
+        cancel.actionHandler = { [weak model] in
             guard let model, let action = progress.cancel?.id else { return }
             let pending = model.session.isPending {
                 if case .pageActionChosen(let page, let selected, _, _) = $0 {
@@ -222,9 +223,7 @@ final class PageProgressComponentView: PageLayoutView, AXCustomContentProvider {
                 labels[index].text = stage.title
                 labels[index].style = HostTextStyle(size: 11, weight: stage.state == .current || stage.state == .failed ? .semibold : .medium)
                 labels[index].textColor = switch stage.state {
-                case .current: PluginUIStyle.List.title
-                case .failed: PluginUIStyle.Progress.failedText
-                case .done: PluginUIStyle.fieldLabel
+                case .current, .failed, .done: HostStyle.Chrome.label
                 case .pending: PluginUIStyle.Progress.pendingText
                 }
             }

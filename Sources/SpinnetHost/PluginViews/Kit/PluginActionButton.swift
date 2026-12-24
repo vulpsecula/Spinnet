@@ -1,10 +1,10 @@
 import AppKit
 
-/// SwiftUI's pluginActionButton(prominent:) around an action's label: a
-/// native bordered button, large, capsule-shaped where the system offers
-/// it (macOS 14 and later), the prominent one in the accent. Its label is
-/// the title, then the insertion target in the secondary colour, then the
-/// shortcut chip, 4 points apart (the Detail and Actions board).
+/// A button in a Plugin View, as Settings draws one (DESIGN.md, Components):
+/// 28 high on glass of radius 10, 12 in at each side, the primary one in the
+/// accent. Its label is the title, then the insertion target in the
+/// secondary colour, then the shortcut chip, 4 points apart (the Detail and
+/// Actions board). `compact` is the 20-high one inside a small surface.
 final class PluginActionButton: NSButton, HostEnvironmentReading {
     var prominent: Bool { didSet { updateStyle() } }
     /// SwiftUI's keyboardShortcut: a key with modifiers, or Return for the
@@ -16,7 +16,12 @@ final class PluginActionButton: NSButton, HostEnvironmentReading {
         }
     }
     var actionHandler: () -> Void
+    /// Red for one that stops something.
+    var titleColor = HostStyle.Chrome.label { didSet { updateStyle() } }
 
+    private let glass: HostControlGlass
+    private let height: CGFloat
+    private let sideInset: CGFloat
     private let titleLabel: HostLabel
     private let targetLabel: HostLabel?
     private let chip: PluginShortcutChipView?
@@ -24,9 +29,12 @@ final class PluginActionButton: NSButton, HostEnvironmentReading {
     private var spacing: CGFloat { Self.labelSpacing }
     private var helpText: String?
 
-    init(title: String, target: String? = nil, shortcutChip: String? = nil, prominent: Bool = false,
-         action: @escaping () -> Void) {
-        titleLabel = HostLabel(title)
+    init(title: String = "", target: String? = nil, shortcutChip: String? = nil, prominent: Bool = false,
+         compact: Bool = false, action: @escaping () -> Void = {}) {
+        height = compact ? HostStyle.Settings.Control.xs : HostStyle.Settings.Control.sm
+        sideInset = compact ? HostStyle.Settings.Space.s2 : HostStyle.Settings.Space.s3
+        glass = HostControlGlass(cornerRadius: min(HostStyle.Settings.Radius.sm, height / 2))
+        titleLabel = HostLabel(title, style: compact ? HostStyle.TextStyle.sectionLabel : HostStyle.Settings.Font.bodyStrong)
         targetLabel = target.map { HostLabel($0, color: .secondaryLabelColor) }
         chip = shortcutChip.map { PluginShortcutChipView(text: $0) }
         self.prominent = prominent
@@ -34,10 +42,10 @@ final class PluginActionButton: NSButton, HostEnvironmentReading {
         super.init(frame: .zero)
         cell = PluginActionCell(textCell: title)
         self.title = title
-        bezelStyle = .push
-        controlSize = .large
-        isBordered = true
-        setButtonType(.momentaryPushIn)
+        isBordered = false
+        wantsLayer = true
+        setButtonType(.momentaryChange)
+        addSubview(glass)
         self.target = self
         self.action = #selector(performHostAction)
         keyEquivalentModifierMask = []
@@ -49,12 +57,9 @@ final class PluginActionButton: NSButton, HostEnvironmentReading {
             if let label = view as? HostLabel {
                 label.lineLimit = 1
                 label.accessibilityKind = .hidden
-                // A native bordered button draws its label unsnapped.
-                label.quantizesGlyphs = false
             }
             addSubview(view)
         }
-        chip?.quantizesGlyphs = false
         updateStyle()
     }
 
@@ -81,11 +86,12 @@ final class PluginActionButton: NSButton, HostEnvironmentReading {
     override var alignmentRectInsets: NSEdgeInsets { NSEdgeInsets() }
 
     override var intrinsicContentSize: NSSize {
-        NSSize(width: labelSize.width + 28, height: max(28, labelSize.height + 8))
+        NSSize(width: labelSize.width + 2 * sideInset, height: max(height, labelSize.height + 4))
     }
 
     override func layout() {
         super.layout()
+        glass.frame = bounds
         var x = pixelRounded((bounds.width - labelSize.width) / 2)
         for view in labelViews {
             let size = view.intrinsicContentSize
@@ -99,6 +105,12 @@ final class PluginActionButton: NSButton, HostEnvironmentReading {
     override func viewDidChangeBackingProperties() {
         super.viewDidChangeBackingProperties()
         needsLayout = true
+    }
+
+    override func draw(_ dirtyRect: NSRect) {}
+    override var focusRingMaskBounds: NSRect { bounds }
+    override func drawFocusRingMask() {
+        NSBezierPath(roundedRect: bounds, xRadius: glass.cornerRadius, yRadius: glass.cornerRadius).fill()
     }
 
     override func hitTest(_ point: NSPoint) -> NSView? { super.hitTest(point) == nil ? nil : self }
@@ -161,14 +173,19 @@ final class PluginActionButton: NSButton, HostEnvironmentReading {
     }
 
     private func updateStyle() {
-        bezelColor = prominent ? .controlAccentColor : nil
-        // Disabled, SwiftUI dims only the button's own foreground: the title
-        // takes the disabled text colour, while the target and the chip,
-        // styled .secondary, keep their colours.
-        let accentTitle = prominent && (window?.isKeyWindow ?? false)
-        titleLabel.textColor = !isEnabled ? .disabledControlTextColor
-            : accentTitle ? .alternateSelectedControlTextColor : .labelColor
-        needsDisplay = true
+        glass.tint = prominent && isEnabled ? .controlAccentColor : nil
+        // The system greys tinted glass in a window without the keyboard.
+        let onAccent = prominent && isEnabled && (window?.isKeyWindow ?? false)
+        titleLabel.textColor = !isEnabled ? HostStyle.faded(titleColor, 0.5)
+            : onAccent ? .alternateSelectedControlTextColor : titleColor
+        targetLabel?.textColor = onAccent ? .alternateSelectedControlTextColor : .secondaryLabelColor
+        chip?.isOnAccent = onAccent
+    }
+
+    /// A press dims the button, as a Host button's does.
+    fileprivate func updatePress() {
+        let opacity: CGFloat = isEnabled && isHighlighted ? 0.8 : 1
+        for view in [glass] + labelViews { view.alphaValue = opacity }
     }
 
     @objc private func windowKeyStateChanged() { updateStyle() }
@@ -179,7 +196,14 @@ final class PluginActionButton: NSButton, HostEnvironmentReading {
 }
 
 private final class PluginActionCell: NSButtonCell {
-    override func drawTitle(_ title: NSAttributedString, withFrame frame: NSRect, in controlView: NSView) -> NSRect {
-        frame
+    // Mouse tracking sets isHighlighted; performClick(_:) and highlight(_:)
+    // change it only inside highlight(_:withFrame:in:).
+    override var isHighlighted: Bool { didSet { pressChanged() } }
+
+    override func highlight(_ flag: Bool, withFrame cellFrame: NSRect, in controlView: NSView) {
+        super.highlight(flag, withFrame: cellFrame, in: controlView)
+        pressChanged()
     }
+
+    private func pressChanged() { (controlView as? PluginActionButton)?.updatePress() }
 }

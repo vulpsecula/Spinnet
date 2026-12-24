@@ -1,12 +1,14 @@
 import AppKit
 
-/// A small icon button in a Plugin View: a borderless SF Symbol, or (the
-/// Fields and Detail boards' setting swap and section Copy) a Phosphor
-/// glyph on a round quiet fill.
+/// A small icon button in a Plugin View: a borderless SF Symbol, or a
+/// Phosphor glyph in a circle, on glass beside other glass controls (the
+/// Fields board's setting swap) and on a quiet fill inside a card (the
+/// Detail board's section Copy).
 final class PluginViewSymbolButton: NSButton {
     private let onPress: () -> Void
     /// The round form's glyph, centred; nil for an SF Symbol.
     private(set) var glyph: HostIconView?
+    private var glass: HostControlGlass?
     private let layoutSize: NSSize
     private let accessibilitySize: NSSize
     private var spokenLabel: String
@@ -40,16 +42,20 @@ final class PluginViewSymbolButton: NSButton {
         setAccessibilityHelp(help)
     }
 
-    /// A Phosphor glyph centred in a `side`-point circle on the quiet fill
-    /// of the Host panel's own round buttons.
-    convenience init(icon: PhosphorIcon, side: CGFloat, glyphSize: CGFloat, help: String?,
+    /// A Phosphor glyph centred in a `side`-point circle.
+    convenience init(icon: PhosphorIcon, side: CGFloat, glyphSize: CGFloat, onGlass: Bool = false, help: String?,
                      accessibilityLabel: String, onPress: @escaping () -> Void) {
         let size = NSSize(width: side, height: side)
         self.init(symbolName: "", pointSize: glyphSize, controlSize: .regular, layoutSize: size,
                   accessibilitySize: size, tint: nil, help: help, accessibilityLabel: accessibilityLabel,
                   onPress: onPress)
         image = nil
-        let glyph = HostIconView(icon, size: glyphSize, color: PluginUIStyle.List.icon)
+        if onGlass {
+            let glass = HostControlGlass(cornerRadius: side / 2)
+            addSubview(glass)
+            self.glass = glass
+        }
+        let glyph = HostIconView(icon, size: glyphSize, color: HostStyle.Chrome.label)
         addSubview(glyph)
         self.glyph = glyph
         wantsLayer = true
@@ -63,6 +69,7 @@ final class PluginViewSymbolButton: NSButton {
     override func layout() {
         super.layout()
         guard let glyph else { return }
+        glass?.frame = bounds
         let size = glyph.intrinsicContentSize
         glyph.frame = NSRect(x: pixelRounded(bounds.midX - size.width / 2), y: pixelRounded(bounds.midY - size.height / 2),
                              width: size.width, height: size.height)
@@ -77,7 +84,7 @@ final class PluginViewSymbolButton: NSButton {
     override func drawFocusRingMask() { NSBezierPath(ovalIn: bounds).fill() }
 
     private func updateRoundFill() {
-        guard glyph != nil else { return }
+        guard glyph != nil, glass == nil else { return }
         effectiveAppearance.performAsCurrentDrawingAppearance {
             layer?.backgroundColor = PluginUIStyle.quietFill(dark: effectiveAppearance.isDark).cgColor
         }

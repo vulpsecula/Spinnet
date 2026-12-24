@@ -16,6 +16,15 @@ final class PluginShortcutChipView: HostView {
         set { label.quantizesGlyphs = newValue }
     }
 
+    /// On a primary button's accent: white on a white quarter fill.
+    var isOnAccent = false {
+        didSet {
+            guard isOnAccent != oldValue else { return }
+            label.textColor = isOnAccent ? .alternateSelectedControlTextColor : .secondaryLabelColor
+            refreshLayerColors()
+        }
+    }
+
     private let label: HostLabel
     private let horizontalInset: CGFloat = 5
     private let verticalInset: CGFloat = 1
@@ -55,7 +64,7 @@ final class PluginShortcutChipView: HostView {
     }
 
     override func updateLayerColors() {
-        layer?.backgroundColor = HostStyle.quietFill(0.08).cgColor
+        layer?.backgroundColor = (isOnAccent ? NSColor(white: 1, alpha: 0.25) : HostStyle.quietFill(0.08)).cgColor
     }
 
     override func hitTest(_ point: NSPoint) -> NSView? { nil }

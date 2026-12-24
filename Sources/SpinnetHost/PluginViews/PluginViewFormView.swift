@@ -25,6 +25,15 @@ final class PluginViewFormView: PageLayoutView {
             }
         }
 
+        /// The box of a field to type in.
+        var fieldBox: PluginFieldBoxView? {
+            switch self {
+            case .toggle, .choice: return nil
+            case .multiline(let view): return view.fieldBox
+            case .text(let view): return view.box
+            }
+        }
+
         var keyStop: NSView {
             switch self {
             case .toggle(let view): return view
@@ -104,6 +113,9 @@ final class PluginViewFormView: PageLayoutView {
             if let caption = row.caption, caption.superview !== self { addSubview(caption) }
             if row.editor.view.superview !== self { addSubview(row.editor.view) }
         }
+
+        let boxes = rows.compactMap(\.editor.fieldBox)
+        for box in boxes { box.ringsWhenFocused = boxes.count > 1 }
 
         if form.submitsOnReturn {
             removeSubmitButton()
@@ -236,8 +248,7 @@ final class PluginViewFormView: PageLayoutView {
             }
             editor = .toggle(box)
         case .choice:
-            let popUp = PluginViewPopUpButton(spokenTitle: field.title, controlSize: .regular,
-                                              titles: field.choices.map(\.title)) { [weak self] index in
+            let popUp = PluginViewPopUpButton(spokenTitle: field.title, titles: field.choices.map(\.title)) { [weak self] index in
                 guard let self, let row = self.rows.first(where: { $0.id.key == key }),
                       case .choice(_, let choices) = row.editor, choices.indices.contains(index) else { return }
                 self.model.edit(key, to: .string(choices[index].value))

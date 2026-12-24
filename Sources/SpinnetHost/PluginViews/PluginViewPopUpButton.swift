@@ -1,19 +1,16 @@
 import AppKit
 
 /// Shared menu pop-up for Plugin View settings and form choice fields.
-final class PluginViewPopUpButton: NSPopUpButton {
+final class PluginViewPopUpButton: PluginPopUpButton {
     private let onChange: (Int) -> Void
     private var spokenTitle: String
 
-    init(spokenTitle: String, controlSize: NSControl.ControlSize, titles: [String], onChange: @escaping (Int) -> Void) {
+    init(spokenTitle: String, titles: [String], onChange: @escaping (Int) -> Void) {
         self.spokenTitle = spokenTitle
         self.onChange = onChange
-        super.init(frame: .zero, pullsDown: false)
         let popUpCell = PluginViewPopUpCell(textCell: "", pullsDown: false)
         popUpCell.spokenTitle = spokenTitle
-        cell = popUpCell
-        self.controlSize = controlSize
-        font = .systemFont(ofSize: NSFont.systemFontSize(for: controlSize))
+        super.init(popUpCell: popUpCell)
         replaceItems(with: titles)
         target = self
         action = #selector(selectionChanged)
@@ -39,6 +36,8 @@ final class PluginViewPopUpButton: NSPopUpButton {
         addItems(withTitles: titles.indices.map { String($0) })
         for (item, title) in zip(itemArray, titles) { item.title = title }
         synchronizeTitleAndSelectedItem()
+        invalidateIntrinsicContentSize()
+        needsLayout = true
     }
 
     override func accessibilityLabel() -> String? { spokenTitle }

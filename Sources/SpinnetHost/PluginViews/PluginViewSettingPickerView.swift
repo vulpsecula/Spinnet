@@ -11,8 +11,7 @@ final class PluginViewSettingPickerView: HostView {
     init(title: String, choices: [PluginViewChoice], onChange: @escaping (String) -> Void) {
         self.choices = choices
         label = HostLabel(title, style: HostTextStyle(size: 12, weight: .semibold), color: PluginUIStyle.fieldLabel)
-        popUp = PluginViewPopUpButton(spokenTitle: title, controlSize: .large,
-                                      titles: choices.map(\.title)) { index in
+        popUp = PluginViewPopUpButton(spokenTitle: title, titles: choices.map(\.title)) { index in
             guard choices.indices.contains(index) else { return }
             onChange(choices[index].value)
         }

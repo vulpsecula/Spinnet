@@ -95,7 +95,7 @@ final class PluginViewSettingsRowView: PageLayoutView {
                 addSubview(picker)
                 pending.append(picker)
                 if let swapLabel = item.swapLabel {
-                    let button = PluginViewSymbolButton(icon: .arrowsLeftRight, side: Self.swapSide, glyphSize: 15,
+                    let button = PluginViewSymbolButton(icon: .arrowsLeftRight, side: Self.swapSide, glyphSize: 15, onGlass: true,
                                                         help: swapLabel, accessibilityLabel: swapLabel) { [weak model] in
                         model?.swapSettings(control)
                     }

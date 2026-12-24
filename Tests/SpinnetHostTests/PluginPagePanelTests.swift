@@ -512,7 +512,7 @@ final class PluginPagePanelTests: XCTestCase {
     }
 
     /// The List board: rows on a card 4 points in, 36 or 48 points high,
-    /// 16-point marks, uppercase section headers, placeholders, and
+    /// 16-point marks, section headers as written, placeholders, and
     /// contiguous selected rows joined into one shape.
     func testListFollowsTheListBoard() throws {
         XCTAssertEqual(PageCollectionMetrics.listRowHeight, 36)
@@ -532,8 +532,10 @@ final class PluginPagePanelTests: XCTestCase {
 
         let header = PageSectionHeader(frame: NSRect(x: 0, y: 0, width: 300, height: 28))
         header.show("Favourites")
-        XCTAssertEqual(header.label.stringValue, "FAVOURITES")
-        XCTAssertEqual(header.accessibilityLabel(), "Favourites", "VoiceOver reads the title as written")
+        XCTAssertEqual(header.label.stringValue, "Favourites", "A header keeps the case the Plugin wrote")
+        XCTAssertNil(header.label.attributedStringValue.attribute(.kern, at: 0, effectiveRange: nil))
+        XCTAssertEqual(header.accessibilityLabel(), "Favourites")
+        XCTAssertEqual(PluginUIStyle.List.markRadius, 4, "DESIGN.md, Checkbox")
 
         let row = PageListCell()
         row.view.frame = NSRect(x: 0, y: 0, width: 300, height: 36)

@@ -185,11 +185,9 @@ struct PageChoiceField {
     let value: String
 
     func makeView() -> PagePopUpButton {
-        let view = PagePopUpButton(frame: .zero, pullsDown: false)
+        let view = PagePopUpButton()
         view.component = field.id
         view.model = model
-        view.controlSize = .large
-        view.font = .systemFont(ofSize: 13)
         view.target = view
         view.action = #selector(PagePopUpButton.chose(_:))
         view.setContentHuggingPriority(.required, for: .horizontal)
@@ -202,6 +200,8 @@ struct PageChoiceField {
         if view.itemTitles != titles {
             view.removeAllItems()
             view.addItems(withTitles: titles)
+            view.invalidateIntrinsicContentSize()
+            view.needsLayout = true
         }
         view.values = field.choices.map(\.value)
         if let index = field.choices.firstIndex(where: { $0.value == value }), view.indexOfSelectedItem != index {
@@ -211,7 +211,7 @@ struct PageChoiceField {
     }
 }
 
-final class PagePopUpButton: NSPopUpButton, PluginPageFocusTarget {
+final class PagePopUpButton: PluginPopUpButton, PluginPageFocusTarget {
     var component = ""
     var values: [String] = []
     weak var model: PluginPageModel?

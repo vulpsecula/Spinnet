@@ -163,6 +163,55 @@ final class PluginUIBoardTests: XCTestCase {
         XCTAssertNil(editor.layer?.backgroundColor, "no bordered text area under the box")
         _ = view.view.window?.makeFirstResponder(editor.textView)
         XCTAssertTrue(box.focused)
+        XCTAssertFalse(box.showsRing, "the view's only field")
+    }
+
+    /// DESIGN.md, Fields: the ring tells several fields apart, so a search
+    /// field and a view's only field show just the caret.
+    func testOnlyOneOfSeveralFieldsIsRinged() throws {
+        func box(_ page: (view: NSView, model: PluginPageModel), focusing id: String, at index: Int = 0) throws -> PluginFieldBoxView {
+            page.model.didFocus(id)
+            page.view.layoutSubtreeIfNeeded()
+            let boxes = descendants(page.view).compactMap { $0 as? PageFieldBoxComponentView }
+            let box = try XCTUnwrap(boxes.first { $0.box.focused }).box
+            XCTAssertEqual(boxes.filter(\.box.focused).count, 1, id)
+            return box
+        }
+        XCTAssertFalse(try box(pageView("list-single"), focusing: "query").showsRing, "a search field")
+        let several = try pageView("fields-text")
+        let name = try XCTUnwrap(several.model.page.components.compactMap { component -> String? in
+            if case .textField(let field) = component { return field.id }
+            return nil
+        }.first)
+        XCTAssertTrue(try box(several, focusing: name).showsRing)
+
+        let harness = try PluginViewHarness()
+        harnesses.append(harness)
+        try harness.present(.object(["title": .string("Lookup"), "form": .object([
+            "fields": .array(["query", "notes"].map {
+                .object(["key": .string($0), "kind": .string($0 == "notes" ? "multiline_text" : "text"), "title": .string($0)])
+            })
+        ])]))
+        let model = try XCTUnwrap(harness.windows.model(for: harness.pluginID))
+        let form = PluginViewViewController(model: model, fill: PluginPanelFill())
+        host(form.view)
+        let line = try XCTUnwrap(descendants(form.view).compactMap { $0 as? PluginViewTextFieldBoxView }.first)
+        let area = try XCTUnwrap(descendants(form.view).compactMap { $0 as? ConfigurationTextEditorView }.first)
+        XCTAssertTrue(form.view.window?.makeFirstResponder(line.textField) == true)
+        XCTAssertTrue(line.box.showsRing)
+        XCTAssertTrue(form.view.window?.makeFirstResponder(area.textView) == true)
+        XCTAssertEqual(area.fieldBox?.showsRing, true)
+        XCTAssertFalse(line.box.showsRing)
+    }
+
+    func testAFieldTakesTheHostsFill() throws {
+        for (name, dark) in [(NSAppearance.Name.aqua, false), (.darkAqua, true)] {
+            var alpha: CGFloat = 0
+            NSAppearance(named: name)?.performAsCurrentDrawingAppearance {
+                alpha = PluginUIStyle.quietFill(dark: dark).cgColor.alpha
+            }
+            XCTAssertEqual(alpha, HostStyle.increaseContrast ? (dark ? 0.16 : 0.12) : 0.05, accuracy: 0.001)
+        }
     }
 
     func testSettingControlsPutTitlesAboveAndTheSwapBetweenEqualPopUps() throws {
@@ -254,10 +303,65 @@ final class PluginUIBoardTests: XCTestCase {
         XCTAssertEqual(PluginActionButton.labelSpacing, 4)
     }
 
-    func testProgressCancelIsAsTallAsAPageAction() throws {
-        let page = try pageView("progress-bars")
-        let progress = try XCTUnwrap(descendants(page.view).compactMap { $0 as? PageProgressComponentView }.first)
-        XCTAssertEqual(progress.cancel.controlSize, .large)
+    // MARK: - Controls
+
+    /// Buttons and pop-ups are Settings' own: 28 high on glass of radius 10,
+    /// not the system's grey capsule.
+    func testButtonsAndPopUpsLieOnTheHostsGlass() throws {
+        let progress = try XCTUnwrap(descendants(pageView("progress-bars").view).compactMap { $0 as? PageProgressComponentView }.first)
+        let form = try viewController("view-whole").view
+        var controls: [NSButton] = [progress.cancel]
+        controls += descendants(form).compactMap { $0 as? PluginActionButton }
+        controls += descendants(form).compactMap { $0 as? PluginPopUpButton }
+        controls += descendants(try pageView("fields-choice-toggle").view).compactMap { $0 as? PagePopUpButton }
+        XCTAssertTrue(controls.contains { $0 is PagePopUpButton } && controls.contains { $0 is PluginViewPopUpButton })
+        for control in controls {
+            let glass = try XCTUnwrap(control.subviews.compactMap { $0 as? HostControlGlass }.first)
+            XCTAssertFalse(control.isBordered)
+            XCTAssertEqual(glass.cornerRadius, HostStyle.Settings.Radius.sm)
+            XCTAssertEqual(control.intrinsicContentSize.height, 28)
+            XCTAssertEqual(control.alignmentRect(forFrame: control.frame), control.frame)
+        }
+    }
+
+    /// White glass on a white panel left buttons as bare words in Light.
+    func testAGlassControlHasAnEdgeInLight() throws {
+        let glass = HostControlGlass()
+        glass.frame.size = NSSize(width: 80, height: 28)
+        host(glass)
+        XCTAssertFalse(glass.clipsToBounds, "its shadow falls outside it")
+        for (name, shows) in [(NSAppearance.Name.aqua, true), (.darkAqua, false)] {
+            glass.appearance = NSAppearance(named: name)
+            glass.refreshLayerColors()
+            XCTAssertGreaterThan(glass.edge.borderWidth, 0)
+            XCTAssertEqual(try XCTUnwrap(glass.cast.shadowColor).alpha > 0.05, shows, name.rawValue)
+            guard !HostStyle.increaseContrast else { continue }
+            XCTAssertEqual(try XCTUnwrap(glass.edge.borderColor).alpha > 0.1, shows, name.rawValue)
+        }
+    }
+
+    func testAPopUpShowsItsChoiceAndKeepsItsWidth() throws {
+        var chosen: [Int] = []
+        let popUp = PluginViewPopUpButton(spokenTitle: "Into", titles: ["English", "Chinese, Simplified"]) { chosen.append($0) }
+        popUp.selectItem(at: 0)
+        popUp.frame.size = popUp.intrinsicContentSize
+        host(popUp)
+        XCTAssertEqual(popUp.shownTitle.text, "English")
+        let width = popUp.intrinsicContentSize.width
+        popUp.selectItem(at: 1)
+        popUp.viewWillDraw()
+        XCTAssertEqual(popUp.shownTitle.text, "Chinese, Simplified")
+        XCTAssertEqual(popUp.intrinsicContentSize.width, width)
+        popUp.menu?.performActionForItem(at: 0)
+        popUp.viewWillDraw()
+        XCTAssertEqual(popUp.shownTitle.text, "English")
+        XCTAssertEqual(chosen, [0])
+    }
+
+    func testProgressTakesTheHostsStatusColours() {
+        XCTAssertEqual(PluginUIStyle.Progress.done, .systemGreen)
+        XCTAssertEqual(PluginUIStyle.Progress.failed, .systemRed)
+        XCTAssertEqual(PluginUIStyle.Progress.cancelled, .tertiaryLabelColor)
     }
 
     // MARK: - Plugin Settings and Configuration Sheets

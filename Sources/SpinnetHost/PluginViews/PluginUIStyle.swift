@@ -1,11 +1,10 @@
 import AppKit
 import SpinnetCore
 
-/// The Plugin UI System's foundations (#135): controls are native and quiet.
-/// Shape comes from a fill of 6–8% of the label colour (10% in Dark), never
-/// a stroke; the focus ring is three points of the accent at 45%; colour
-/// belongs to content and to a field's status. Increase Contrast adds a
-/// border and strengthens fills.
+/// What a Plugin View's content adds to HostStyle (DESIGN.md, Plugin UI):
+/// its controls take the Host's colours, type and glass, and colour belongs
+/// to content and to a field's status. Increase Contrast adds a border and
+/// strengthens fills.
 enum PluginUIStyle {
     /// DESIGN.md: a field is a 28-high control with radius 10, its text 6
     /// from the top and bottom.
@@ -19,7 +18,7 @@ enum PluginUIStyle {
     /// label 4 points above it.
     static let formRowSpacing: CGFloat = 12
     static let fieldLabelGap: CGFloat = 4
-    static let fieldLabel = HostStyle.dynamic(light: 0x3B4050, dark: 0xFFFFFF, darkAlpha: 0.70)
+    static let fieldLabel = HostStyle.Chrome.label
 
     /// DESIGN.md, Host panels: content keeps two lanes and no box of its
     /// own. Surfaces (a List card, a picture, a progress card, a detail card)
@@ -33,10 +32,11 @@ enum PluginUIStyle {
     /// A code block's fill, after the Text and Component Style board.
     static let inlineCodeRadius: CGFloat = 4
     static let inlineCodePadding: CGFloat = 4
-    static let codeFill = HostStyle.dynamic(light: 0x162450, dark: 0xFFFFFF, lightAlpha: 0.07, darkAlpha: 0.08)
+    static let codeFill = HostStyle.Settings.fill
 
+    /// A field's fill, the Host's own.
     static func quietFill(dark: Bool) -> NSColor {
-        HostStyle.quietFill(HostStyle.increaseContrast ? (dark ? 0.16 : 0.12) : (dark ? 0.10 : 0.07))
+        HostStyle.increaseContrast ? HostStyle.quietFill(dark ? 0.16 : 0.12) : HostStyle.Settings.fill
     }
 }
 
@@ -44,7 +44,7 @@ extension PluginUIStyle {
     /// A page's List, after the Plugin UI canvas's List board: rows on a card
     /// (white in Light, the region's #2A2E3A in Dark), a 16% accent selection
     /// (28% in Dark) whose contiguous rows join into one shape, 16-point
-    /// marks and uppercase section headers.
+    /// checkboxes and section headers written as the Plugin wrote them.
     enum List {
         /// The card is a surface; its rows sit 2 in (DESIGN.md, Shapes:
         /// List card 14, 2 in → selection 12) and a row's content 6 in from
@@ -56,9 +56,8 @@ extension PluginUIStyle {
         static let rowGap: CGFloat = 10
         static let iconSide: CGFloat = 18
         static let markSide: CGFloat = 16
-        static let markRadius: CGFloat = 5
+        static let markRadius: CGFloat = 4
         static let markGap: CGFloat = 8
-        static let headerTracking: CGFloat = 0.66
 
         /// White in Light; white at 6% in Dark (the List board in Dark).
         static let card = HostStyle.dynamic(light: 0xFFFFFF, dark: 0xFFFFFF, darkAlpha: 0.06)
@@ -66,17 +65,17 @@ extension PluginUIStyle {
         /// they do not show through.
         static let pinnedHeader = HostStyle.dynamic(light: 0xFFFFFF, dark: 0x34363E)
         static let title = HostStyle.dynamic(light: 0x1D1D1F, dark: 0xFFFFFF, darkAlpha: 0.94)
-        static let secondary = HostStyle.dynamic(light: 0x5A6070, dark: 0xFFFFFF, darkAlpha: 0.70)
-        static let accessory = HostStyle.dynamic(light: 0x5A6070, dark: 0xFFFFFF, darkAlpha: 0.46)
-        static let header = HostStyle.dynamic(light: 0x5A6070, dark: 0xFFFFFF, darkAlpha: 0.46)
-        static let icon = HostStyle.dynamic(light: 0x2B3040, dark: 0xFFFFFF, darkAlpha: 0.70)
-        static let placeholder = HostStyle.dynamic(light: 0x162450, dark: 0xFFFFFF, lightAlpha: 0.08, darkAlpha: 0.10)
-        static let skeleton = HostStyle.dynamic(light: 0x162450, dark: 0xFFFFFF, lightAlpha: 0.10, darkAlpha: 0.12)
+        static let secondary = HostStyle.Chrome.secondary
+        static let accessory = HostStyle.Chrome.secondary
+        static let header = HostStyle.Chrome.secondary
+        static let icon = HostStyle.dynamic(light: 0x1D1D1F, dark: 0xA1A1A6)
+        static let placeholder = HostStyle.Settings.fill
+        static let skeleton = HostStyle.dynamic(light: 0x000000, dark: 0xFFFFFF, lightAlpha: 0.10, darkAlpha: 0.12)
         static var markFill: NSColor {
-            HostStyle.dynamic(light: 0x162450, dark: 0xFFFFFF, lightAlpha: HostStyle.increaseContrast ? 0.22 : 0.10,
+            HostStyle.dynamic(light: 0x000000, dark: 0xFFFFFF, lightAlpha: HostStyle.increaseContrast ? 0.22 : 0.10,
                               darkAlpha: HostStyle.increaseContrast ? 0.28 : 0.16)
         }
-        static let markCheck = HostStyle.dynamic(light: 0xFFFFFF, dark: 0x0B1020)
+        static let markCheck = NSColor.white
 
         /// The selection behind a row: the accent while the list has the
         /// keyboard, grey while it does not.
@@ -95,21 +94,22 @@ extension PluginUIStyle {
         /// edges meet the panel's 16 lane; a cell under 40 points keeps 2.
         static let tileInset: CGFloat = 4
         static let smallTileInset: CGFloat = 2
-        static let tile = HostStyle.dynamic(light: 0x162450, dark: 0xFFFFFF, lightAlpha: 0.06, darkAlpha: 0.10)
+        static let tile = HostStyle.Settings.fill
         /// The small star on a cell whose item carries a mark.
         static let mark = HostStyle.dynamic(light: 0xC25E00, dark: 0xFFA23A)
     }
 }
 
 extension PluginUIStyle {
-    /// A page's progress, after the Progress board.
+    /// A page's progress, after the Progress board: the Host's status
+    /// colours, never a named colour, which is for a Plugin's own content.
     enum Progress {
-        static let done = HostStyle.dynamic(light: 0x1E8E4A, dark: 0x34C46A)
-        static let failed = HostStyle.dynamic(light: 0xD0293A, dark: 0xFF5A66)
-        static let cancelled = HostStyle.dynamic(light: 0x8A90A2, dark: 0xFFFFFF, darkAlpha: 0.46)
-        static let failedText = HostStyle.dynamic(light: 0xA8202F, dark: 0xFF7A84)
-        static let pendingText = HostStyle.dynamic(light: 0x8A90A2, dark: 0xFFFFFF, darkAlpha: 0.46)
-        static let track = HostStyle.dynamic(light: 0x162450, dark: 0xFFFFFF, lightAlpha: 0.12, darkAlpha: 0.14)
+        static let done = HostStyle.Status.done
+        static let failed = HostStyle.Status.failed
+        static let cancelled = HostStyle.Chrome.tertiary
+        static let failedText = HostStyle.Chrome.refusedText
+        static let pendingText = HostStyle.Chrome.secondary
+        static let track = HostStyle.dynamic(light: 0x000000, dark: 0xFFFFFF, lightAlpha: 0.10, darkAlpha: 0.14)
     }
 }
 

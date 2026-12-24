@@ -7,8 +7,8 @@ import SpinnetCore
 /// - Fill: the quiet fill, or the accent at 0.12 (0.18 in Dark) while the
 ///   Plugin reports a status.
 /// - A 1-point border of the label colour at 0.4 under Increase Contrast.
-/// - While focused, a 3-point focus ring of the accent (or the status
-///   accent) at 0.45, 3 points outside the box.
+/// - While focused among several fields, a 3-point focus ring of the accent
+///   (or the status accent) at 0.45, 3 points outside the box.
 /// A change of accent fades over 0.18 s (ease-in-out); focus moves with
 /// HostMotion.settle. Not an accessibility element.
 final class PluginFieldBoxView: HostView {
@@ -25,15 +25,20 @@ final class PluginFieldBoxView: HostView {
         }
     }
 
-    var focused: Bool {
-        didSet {
-            guard oldValue != focused else { return }
-            let previous = (ring.presentation() ?? ring).opacity
-            withoutLayerActions { ring.opacity = focused ? 1 : 0 }
-            if window != nil, let animation = HostMotion.settle.animation(keyPath: "opacity") as? CABasicAnimation {
-                animation.fromValue = previous
-                ring.add(animation, forKey: "opacity")
-            }
+    var focused: Bool { didSet { updateRing() } }
+    /// Off for a search field and for a view's only field, where the caret
+    /// says enough (DESIGN.md, "Fields").
+    var ringsWhenFocused = true { didSet { updateRing() } }
+    var showsRing: Bool { focused && ringsWhenFocused }
+
+    private func updateRing() {
+        let opacity: Float = showsRing ? 1 : 0
+        guard ring.opacity != opacity else { return }
+        let previous = (ring.presentation() ?? ring).opacity
+        withoutLayerActions { ring.opacity = opacity }
+        if window != nil, let animation = HostMotion.settle.animation(keyPath: "opacity") as? CABasicAnimation {
+            animation.fromValue = previous
+            ring.add(animation, forKey: "opacity")
         }
     }
 

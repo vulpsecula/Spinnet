@@ -2,7 +2,7 @@ import AppKit
 import SpinnetCore
 
 final class PageFieldBoxComponentView: PageLayoutView {
-    private let box = PluginFieldBoxView()
+    let box = PluginFieldBoxView()
     private let status = HostLabel(style: HostTextStyle(size: 12, weight: .medium), color: .secondaryLabelColor)
     private let field: NSView
     private let coordinator: NSObject
@@ -30,7 +30,8 @@ final class PageFieldBoxComponentView: PageLayoutView {
 
     required init?(coder: NSCoder) { fatalError("Not supported") }
 
-    func update(status: String?, accent: PluginViewAccent?, focused: Bool, searches: Bool = false) {
+    /// `amongSeveral`: the page has other fields to type in.
+    func update(status: String?, accent: PluginViewAccent?, focused: Bool, amongSeveral: Bool, searches: Bool = false) {
         if self.searches != searches {
             self.searches = searches
             searchGlyph.isHidden = !searches
@@ -40,6 +41,7 @@ final class PageFieldBoxComponentView: PageLayoutView {
         self.status.textColor = accent?.statusColor ?? .secondaryLabelColor
         self.status.isHidden = status == nil
         box.accent = accent
+        box.ringsWhenFocused = amongSeveral && !searches
         box.focused = focused
         invalidatePageLayout()
     }

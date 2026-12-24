@@ -94,15 +94,12 @@ final class PluginPageActivityListComponentView: PageLayoutView {
     private final class ActivityRow: PageLayoutView {
         private let name = HostLabel(style: HostTextStyle(size: 13, weight: .semibold))
         private let status = HostLabel(style: HostTextStyle(size: 12, monospacedDigit: true), color: PluginUIStyle.List.secondary)
-        let stop = PagePresentationButton(size: .small)
+        let stop = PluginActionButton(title: localized("Stop"))
 
         override init() {
             super.init()
-            stop.title = localized("Stop")
-            stop.attributedTitle = NSAttributedString(string: stop.title, attributes: [
-                .foregroundColor: PluginUIStyle.Progress.failedText,
-                .font: NSFont.systemFont(ofSize: 12, weight: .semibold)
-            ])
+            stop.titleColor = PluginUIStyle.Progress.failedText
+            stop.refusesFirstResponder = true
             stop.setAccessibilityHelp(localized("Stop this Host-owned activity"))
             for view in [name, status, stop] as [NSView] { addSubview(view) }
             setAccessibilityElement(true)
@@ -117,7 +114,7 @@ final class PluginPageActivityListComponentView: PageLayoutView {
             status.text = activity.localizedStatus
             self.stop.isEnabled = activity.canStop
             self.stop.setAccessibilityLabel(localized("Stop \(activity.localizedName), \(activity.localizedStatus)"))
-            self.stop.onPress = stop
+            self.stop.actionHandler = stop
             invalidatePageLayout()
         }
 

@@ -1,11 +1,11 @@
 ---
 version: alpha
-name: Spinnet Host
+name: Spinnet
 description: >-
-  Host windows (Settings, the Library, Host panels and sheets) and the Menu,
-  in macOS Liquid Glass.
+  Host windows (Settings, the Library, Host panels and sheets), the Menu and
+  what stands inside a Plugin View, in macOS Liquid Glass.
 # Format: Google Labs' DESIGN.md (https://github.com/google-labs-code/design.md).
-# HostStyle.swift implements these tokens and the Host design canvas draws
+# HostStyle.swift implements these tokens and the design canvas draws
 # them; a difference between the three is a bug in one. A colour is the
 # canvas's Light drawing, its Dark one in the comment; code uses the macOS
 # colour named there or HostStyle's Light/Dark pair. Dimensions are points.
@@ -58,14 +58,15 @@ motion:
   reduceMotion: { duration: 120ms }  # the cross-fade that replaces every spring
 ---
 
-# Spinnet Host design
+# Spinnet design
 
 ## Overview
 
-How Host windows look (Settings, the Library, Host panels and sheets) and how
-the Menu looks. The tokens above are the values; the sections below say where
-they go. Draw boards and write AppKit views from this file; when a design
-needs a rule it lacks, add the rule here first. Where this file is silent, the
+How Host windows look (Settings, the Library, Host panels and sheets), how the
+Menu looks and how a Plugin View's content looks. The tokens above are the
+values, the same in all three; the sections below say where they go. Draw
+boards and write AppKit views from this file; when a design needs a rule it
+lacks, add the rule here first. Where this file is silent, the
 [Liquid Glass Design Spec](https://github.com/Duoasa/Liquid-Glass-Design-Spec)
 decides.
 
@@ -252,9 +253,10 @@ one line at 13 pt (the spec's 180 is too narrow for it).
 - **Choosing an App** uses the App list, a panel under its pop-up with the
   search focused: running Apps first, then every App by name; ↑ ↓ and Return
   choose. Choose in Finder is its last row, for an App the list does not have.
-- **Fields** say where typing goes with the caret. Only in a sheet with several
-  fields does the one in use also have a ring, drawn in the field's own shape;
-  a search field, and a sheet's only field, have none.
+- **Fields** say where typing goes with the caret. Only in a sheet or a Plugin
+  View with several fields does the one in use also have a ring, 3 pt of the
+  accent at 45% drawn in the field's own shape; a search field, and an only
+  field, have none.
 - **Sheets** (Host Confirmation, the Configuration Sheet): 20 in, a
   `pageTitle` title, then two buttons 8 apart with Cancel on the left. The confirming button is filled: the accent, or
   `refused` when the action cannot be undone. Return presses the filled
@@ -269,6 +271,8 @@ thin white veil with a hairline edge, so the wallpaper keeps its own colour
 behind them. Glass never sits
 on glass, except a glass button such as the sidebar foot card; a card inside a
 glass panel is solid white.
+On a white panel glass has nothing to bend, so in Light a glass button or
+pop-up has a 0.5 pt hairline, black at 12%, and a short shadow outside it.
 
 **Cards** hold reading content in one layer, never a border inside a border.
 
@@ -312,6 +316,7 @@ unit keeps both ("128 entries", "23 days left").
 | Button | 28 high, 12 side padding | radius 10, glass; the primary one is an accent fill with white text; adjacent buttons share one glass container, 8 apart |
 | Icon button | 28 circle | glass, Label glyph |
 | Pop-up | 28 high | radius 10, glass, up-down chevron |
+| Checkbox | 16 | radius 4; accent with a white check when on, Label at 10% (16% in Dark) when off |
 | Pop-up menu | items 24 high | radius 12 panel, 4 padding, items of radius 8; a check column, a 16 icon where the item does something, the title, a Secondary count at the right; separators inset 8; the chosen item names the pop-up |
 | Two-line menu row | 40 high | radius 8, 24 icon, 13 pt title over an 11 pt Secondary line that may start with a status dot; at the right a time, or a 24 high button |
 | App list row | 32 high | radius 8, 20 App icon (a 16 glyph in its place for Choose in Finder and for removing), 13 pt name, a Secondary note at the right; the highlighted row is accent with white text |
@@ -343,3 +348,23 @@ accent tints single-colour glyphs only; full-colour icons show in full. Key
 corners are 10 outside and 6 inside, 16 on the selected key, with a 3 pt gutter
 between keys and around the Hub. Increase Contrast strokes keys and the Hub
 with 1 pt at 40% Label.
+
+## Plugin UI
+
+A Plugin View's content uses the tokens, components and lanes above. This
+section holds only what a Plugin adds; `PluginAPI/` says what it can ask for.
+
+- **Controls are the Host's.** Fields, pop-ups, buttons, checkboxes, Lists,
+  Grids and Host Activities look the same in every Plugin. A Plugin styles only
+  its own text, symbols, pictures, bars, rows and columns.
+- **The ten named colours** are for a Plugin's content: its text, symbols, bars
+  and field accents. They never mark a Host control or report a state: a task
+  that is done or failed uses the status colours, a cancelled one Tertiary.
+- **A field's title** stands 4 above it, in 12 semibold Label. Its status is one
+  line inside the field, which takes the accent's tint; the words say what the
+  colour says.
+- **A List's section header** is 11 semibold Secondary, written as the Plugin
+  wrote it, like the header in a pop-up menu.
+- **Focus in a List or Grid** shows as the selection, never as a ring around the
+  whole. A chosen Grid cell has a 2 pt accent edge inside it.
+- **A toggle** is a checkbox in a View and a switch in a sheet.

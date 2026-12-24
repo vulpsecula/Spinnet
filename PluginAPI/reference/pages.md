@@ -576,8 +576,8 @@ page's 40.
 ### Component Styles
 
 A `style` belongs to the component that carries it: nothing inherits it, and
-the Host's fields, choice fields, buttons, Collections, header, target line
-and focus rings keep their native look. Each kind takes these members:
+the fields, choice fields, buttons, Collections, header, target line and
+focus rings keep the Host's look. Each kind takes these members:
 
 | Member | Kinds | Values |
 | --- | --- | --- |

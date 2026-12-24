@@ -98,7 +98,7 @@ an `id` and up to 40 components, each with an `id` unique in the page:
 `text`, `row`, `column`, `icon`, `image` and `progress` take a `style` of
 their own (colours, including custom ones, a font size and weight,
 background, padding, corner radius); nothing inherits it, and the Host's
-fields, buttons, Collections and chrome keep their native look. Items may
+fields, buttons, Collections and chrome keep the Host's look. Items may
 show a system symbol as their `icon`. See [Styles, images and progress](pages.md#styles-images-and-progress).
 
 A page may declare `resizable`, letting the user resize its panel whether

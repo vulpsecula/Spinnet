@@ -457,6 +457,17 @@ final class PluginPageModel: ObservableObject {
         return nil
     }
 
+    /// Whether the page has more than one field to type in, so the one in
+    /// use needs a ring.
+    var hasSeveralTextFields: Bool {
+        page.components.filter {
+            switch $0 {
+            case .textField, .multilineTextField: true
+            default: false
+            }
+        }.count > 1
+    }
+
     // MARK: - Pointer
 
     /// A click on the item with `item`, which the Host holds.
