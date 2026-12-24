@@ -111,13 +111,14 @@ public struct RefusedPlugin: Equatable {
     /// Why the Host refused it, as the user reads it.
     public let reason: String
 
-    public init(id: PluginID, manifest: PluginManifest?, reason: String, installedVersion: String? = nil) {
+    /// Its name, when its declaration could be read.
+    public let name: String?
+
+    public init(id: PluginID, manifest: PluginManifest?, reason: String, installedVersion: String? = nil, name: String? = nil) {
         self.id = id
         self.manifest = manifest
         self.installedVersion = installedVersion ?? manifest?.version
         self.reason = reason
+        self.name = name ?? manifest?.name
     }
-
-    /// Its name, when its manifest could be read.
-    public var name: String? { manifest?.name }
 }

@@ -13,7 +13,7 @@
     "%@: anything %@ lets scripts do, such as reading and changing its content": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "%1$@：%2$@ 允许脚本执行的一切操作，例如读取和更改其内容"}}}},
     "The Current App changed. Run the Action again.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "当前 App 已更改。请重新运行动作。"}}}},
     "The App cannot open this URL": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "此 App 无法打开该网址"}}}},
-    "This version no longer works with Spinnet. Install the current version of this Plugin.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "此版本无法在当前的 Spinnet 中使用。请安装此插件的当前版本。"}}}},
+    "This version no longer works with Spinnet. Install its current version from the Marketplace.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "此版本无法在当前的 Spinnet 中使用。请从插件市场安装它的当前版本。"}}}},
     "The External App is not running": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "外部 App 未运行"}}}},
     "Run the Action to allow Automation access": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "运行动作以允许自动化访问"}}}},
     "Download and install Spinnet updates automatically": {

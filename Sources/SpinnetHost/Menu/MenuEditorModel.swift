@@ -358,14 +358,10 @@ final class MenuEditorModel: ObservableObject {
     }
 
     /// Removal of an installed Plugin known only by its identity, as in the
-    /// Marketplace, whether it is in use or refused.
+    /// Marketplace.
     func requestPluginRemoval(_ pluginID: PluginID) {
-        let installed = editor.installedPlugins
-        if let manifest = installed.manifest(pluginID) {
-            requestPluginRemoval(pluginID, name: manifest.name)
-        } else if let refused = installed.refusedPlugin(pluginID) {
-            requestPluginRemoval(refused)
-        }
+        guard let manifest = editor.installedPlugins.manifest(pluginID) else { return }
+        requestPluginRemoval(pluginID, name: manifest.name)
     }
 
     /// A Refused Plugin is removed as any Plugin is: Plugin Removal.

@@ -1781,8 +1781,7 @@ public struct HostActionRunner {
             // implementation; no helper starts.
             if action.hostServiceID != nil {
                 guard let package = registry.package(for: action.pluginID) else {
-                    return failure(for: action, category: .commandUnavailable,
-                                   message: ActionUnavailableReason.pluginMissing.description)
+                    return unavailable(action, .pluginMissing)
                 }
                 return invokeCatalogueCommand(action, in: package, executor: executor, broker: hostServiceBroker,
                                               admittedKeepAwake: admittedKeepAwake)
@@ -1792,8 +1791,7 @@ public struct HostActionRunner {
             // starts.
             if action.hostCommand == .openDeepLink {
                 guard let hostServiceBroker, let package = registry.package(for: action.pluginID) else {
-                    return failure(for: action, category: .commandUnavailable,
-                                   message: ActionUnavailableReason.hostServiceUnavailable.description)
+                    return unavailable(action, .hostServiceUnavailable)
                 }
                 return invokeHost(action) {
                     try hostServiceBroker.execute(request: package.manifest.deepLinkRequest(for: action),
@@ -1854,11 +1852,7 @@ public struct HostActionRunner {
                 )
             }
         case .unavailable(let reason):
-            return failure(
-                for: action,
-                category: .commandUnavailable,
-                message: reason.description
-            )
+            return unavailable(action, reason)
         }
     }
 
@@ -1894,11 +1888,16 @@ public struct HostActionRunner {
         }
     }
 
+    private func unavailable(_ action: ActionConfiguration, _ reason: ActionUnavailableReason) -> ActionOutcome {
+        failure(for: action, category: .commandUnavailable, message: reason.description, unavailable: reason)
+    }
+
     private func failure(
         for action: ActionConfiguration,
         category: ActionFailureCategory,
         message: String,
-        title: String? = nil
+        title: String? = nil,
+        unavailable: ActionUnavailableReason? = nil
     ) -> ActionOutcome {
         ActionOutcome(
             actionID: action.id,
@@ -1908,7 +1907,8 @@ public struct HostActionRunner {
                 pluginID: action.pluginID,
                 actionID: action.id,
                 category: category,
-                message: message
+                message: message,
+                unavailable: unavailable
             ))
         )
     }

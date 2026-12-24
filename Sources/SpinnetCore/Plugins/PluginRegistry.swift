@@ -1,6 +1,6 @@
 import Foundation
 
-public enum ActionUnavailableReason: Equatable, Hashable, CustomStringConvertible {
+public enum ActionUnavailableReason: Codable, Equatable, Hashable, CustomStringConvertible {
     case pluginMissing
     case pluginDisabled
     /// The Plugin is a Refused Plugin: installed, but not loaded at launch,

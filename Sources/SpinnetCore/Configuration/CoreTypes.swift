@@ -156,17 +156,21 @@ public struct ActionFailure: Codable, Equatable, Hashable {
     public let actionID: ActionID
     public let category: ActionFailureCategory
     public let message: String
+    /// Why the Action could not start, when its Command was unavailable.
+    public let unavailable: ActionUnavailableReason?
 
     public init(
         pluginID: PluginID,
         actionID: ActionID,
         category: ActionFailureCategory,
-        message: String
+        message: String,
+        unavailable: ActionUnavailableReason? = nil
     ) {
         self.pluginID = pluginID
         self.actionID = actionID
         self.category = category
         self.message = message
+        self.unavailable = unavailable
     }
 
     /// Stable feedback identifies the configured source without exposing raw

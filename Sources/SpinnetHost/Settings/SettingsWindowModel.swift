@@ -182,7 +182,9 @@ final class SettingsWindowModel: ObservableObject {
         welcomeGuide = WelcomeGuideModel(defaults: defaults, hasInstalledPlugins: { [editor] in
             !editor.installedPlugins.isEmpty
         })
-        let isInstalled: (PluginID) -> Bool = { [editor] in editor.installedPlugins.isInstalled($0) }
+        // A Refused Plugin is offered again: installing replaces it and keeps
+        // its data and Slots.
+        let isInstalled: (PluginID) -> Bool = { [editor] in editor.installedPlugins.manifest($0) != nil }
         // Official Plugins install through the Library's review and install.
         officialPlugins = OfficialPluginInstallModel(
             isInstalled: isInstalled,

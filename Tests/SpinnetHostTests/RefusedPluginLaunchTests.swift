@@ -198,11 +198,22 @@ extension RefusedPluginLaunchTests {
         XCTAssertNil(refused.manifest)
         XCTAssertEqual(refused.installedVersion, package.manifest.version)
         XCTAssertEqual(refused.reason, AppScriptDeclaration.retiredScopeReason)
-        XCTAssertEqual(refused.localizedReason, localized("This version no longer works with Spinnet. Install the current version of this Plugin."))
+        XCTAssertEqual(refused.localizedReason, localized("This version no longer works with Spinnet. Install its current version from the Marketplace."))
+        XCTAssertEqual(refused.libraryName, "Bob", "The old declaration still names it")
+
+        // Without an update of its own, the Marketplace is where the user
+        // gets the current version, so it offers Install there.
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: "SpinnetHostTests.Refused.\(UUID().uuidString)"))
+        let settings = try SettingsWindowModel(editor: HostConfigurationEditor(registry: registry, configuration: try HostConfiguration(actions: [], menu: MenuConfiguration(slots: [.empty]))),
+                                           metadata: .current, defaults: defaults)
+        let published = PublishedPlugin(id: package.manifest.id, releaseTitle: "Bob", version: package.manifest.version)
+        XCTAssertEqual(settings.pluginRepositories.state(for: published), .available)
+
         let review = try store.review(package.rootURL)
         XCTAssertEqual(review.requestedAccess, [.controlExternalApp])
         try store.install(from: package.rootURL)
         XCTAssertNil(registry.refusedPlugin(package.manifest.id))
+        XCTAssertEqual(settings.pluginRepositories.state(for: published), .installed)
         XCTAssertEqual(grants.decision(for: package.manifest.id, pluginVersion: package.manifest.version,
                                        capability: .controlExternalApp, scope: package.manifest.scope(for: .controlExternalApp)), .notDetermined)
         XCTAssertEqual(grants.decision(for: package.manifest.id, pluginVersion: package.manifest.version,

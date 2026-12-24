@@ -115,6 +115,8 @@ final class HostFeedbackPresenter: HostActionFeedback {
 /// anything a Plugin wrote stays in the Action failure record.
 enum HostFailureWording {
     static func reason(for failure: ActionFailure) -> String {
+        // As the Menu says it, with the repair.
+        if let unavailable = failure.unavailable { return sentence(unavailable.localizedDescription) }
         switch failure.category {
         case .automationPermissionDenied, .externalAppMissing, .externalAppOperationUnsupported:
             return sentence(failure.message)

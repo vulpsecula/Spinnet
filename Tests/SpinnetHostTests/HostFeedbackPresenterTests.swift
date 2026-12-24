@@ -141,6 +141,19 @@ final class HostFeedbackPresenterTests: XCTestCase {
         }
     }
 
+    /// The Toast of an Action that cannot run says why, as the Menu does.
+    func testAnUnavailableActionSaysWhatItNeeds() throws {
+        let run = try action()
+        guard case .failed(let failure) = HostActionRunner(executor: AppKitHostCommandExecutor()).invoke(run, using: PluginRegistry()).terminal else {
+            return XCTFail("An Action without its Plugin ran")
+        }
+        XCTAssertEqual(failure.unavailable, .pluginMissing)
+        XCTAssertEqual(HostFailureWording.reason(for: failure), "Plugin is not registered.")
+        XCTAssertEqual(HostFailureWording.reason(for: ActionFailure(
+            pluginID: run.pluginID, actionID: run.id, category: .commandUnavailable,
+            message: "", unavailable: .systemPermissionDenied)), "Enable Accessibility in Privacy & Permissions.")
+    }
+
     func testEveryFailureCategoryReadsInHostWords() {
         for category in ActionFailureCategory.allCases {
             let reason = HostFailureWording.reason(for: ActionFailure(

@@ -166,7 +166,7 @@ Settings, Menu Items, and decisions for unchanged Capability
 scopes are kept. New or changed scopes remain undecided in Plugin Settings.
 A refused version, being offline or GitHub's rate limit is shown on the
 Library entry, and the installed version keeps working. A Plugin without an
-Update Source shows no update controls. A Plugin refused for a retired App interface must be replaced with its current version from the Library.
+Update Source shows no update controls. A Plugin refused for a retired App interface is replaced with its current version from the Marketplace.
 
 Update Plugins Automatically, in the Library's options (on by default), checks
 each Plugin with an Update Source at most once a day across launches and

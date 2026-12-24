@@ -158,7 +158,7 @@ public final class PluginInstallationStore {
         guard package != nil || refused != nil else { return }
         let previousRecords = try readRecords()
         var records = previousRecords
-        let name = package?.manifest.name ?? refused?.manifest?.name ?? pluginID.rawValue
+        let name = package?.manifest.name ?? refused?.name ?? pluginID.rawValue
         records[pluginID.rawValue] = Record(name: name, source: installationSource(for: pluginID),
                                             packageName: nil, retainedData: true)
         // Keep an entry until all requested cleanup has completed, so a
@@ -339,17 +339,17 @@ public final class PluginInstallationStore {
                previous.id == pluginID {
                 manifest = previous
             }
-            var installedVersion: String?
+            var retired: RefusedIdentity?
             let isRetired = (error as? ConfigurationError) == AppScriptDeclaration.retiredScopeRefusal
             if isRetired,
                name == URL(fileURLWithPath: name).lastPathComponent,
                let data = try? Data(contentsOf: directory.appendingPathComponent(name).appendingPathComponent("manifest.json")),
                let identity = try? JSONDecoder().decode(RefusedIdentity.self, from: data), identity.id == pluginID {
-                installedVersion = identity.version
+                retired = identity
             }
             registry.recordRefused(RefusedPlugin(id: pluginID, manifest: manifest,
                                                  reason: isRetired ? AppScriptDeclaration.retiredScopeReason : error.localizedDescription,
-                                                 installedVersion: installedVersion))
+                                                 installedVersion: retired?.version, name: retired?.name))
         }
     }
 
@@ -373,6 +373,7 @@ public final class PluginInstallationStore {
     private struct RefusedIdentity: Decodable {
         let id: PluginID
         let version: String
+        let name: String?
     }
 
     /// The manifest an install of `pluginID` replaces: the registered one, or

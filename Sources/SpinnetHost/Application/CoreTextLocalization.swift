@@ -61,7 +61,7 @@ extension MenuItemPreset {
 /// repairs by installing the current version.
 func localizedRefusal(_ reason: String) -> String {
     reason == AppScriptDeclaration.retiredScopeReason
-        ? localized("This version no longer works with Spinnet. Install the current version of this Plugin.") : reason
+        ? localized("This version no longer works with Spinnet. Install its current version from the Marketplace.") : reason
 }
 
 extension ActionUnavailableReason {
