@@ -13,6 +13,10 @@ final class FilePanelNavigatorTests: XCTestCase {
         let panel = AXUIElementCreateApplication(43)
         let goTo = AXUIElementCreateApplication(44)
         let field = AXUIElementCreateApplication(45)
+        /// The file list, which the panel's own process draws.
+        let files = AXUIElementCreateApplication(46)
+        var showsFiles = true, processAnswers = true
+        var routes: [pid_t?] = []
         var identifier: String? = "open-panel"
         var isSheet = false
         /// Some Apps report the sheet as focused, others the window under it.
@@ -46,15 +50,17 @@ final class FilePanelNavigatorTests: XCTestCase {
             case kAXIdentifierAttribute:
                 if CFEqual(element, goTo) { return "GoToWindow" as CFString }
                 return CFEqual(element, panel) ? identifier as CFString? : nil
-            case kAXChildrenAttribute: return sheets(on: element) as CFArray
+            case kAXChildrenAttribute:
+                return (sheets(on: element) + (CFEqual(element, panel) && showsFiles ? [files] : [])) as CFArray
             case kAXValueAttribute: return value as CFString
             default: return nil
             }
         }
 
-        private func press(_ key: FilePanelNavigator.Key) -> Bool {
+        private func press(_ key: FilePanelNavigator.Key, _ process: pid_t?) -> Bool {
             keys.append(key)
-            guard answersKeys else { return true }
+            routes.append(process)
+            guard answersKeys, process == nil || processAnswers else { return true }
             switch key {
             case .goToFolder: asking = true
             case .selectAll: value = ""
@@ -68,7 +74,7 @@ final class FilePanelNavigatorTests: XCTestCase {
         func go(to path: String) throws -> Bool {
             var native = HostAccessibility.Native()
             native.trusted = { self.trusted }
-            native.processIdentifier = { _ in 41 }
+            native.processIdentifier = { CFEqual($0, self.files) ? 46 : 41 }
             native.timeout = { _, _ in .success }
             native.copy = { element, name in
                 self.attribute(name as String, of: element).map { (.success, $0) } ?? (.noValue, nil)
@@ -101,6 +107,32 @@ final class FilePanelNavigatorTests: XCTestCase {
         let root = App()
         XCTAssertTrue(try root.go(to: "/"))
         XCTAssertEqual(root.shownFolder, "/")
+    }
+
+    /// Keys posted as the keyboard's own reach global shortcuts, and whatever
+    /// App comes forward meanwhile.
+    func testTheKeysGoOnlyToThePanelsProcess() throws {
+        for isSheet in [false, true] {
+            let app = App()
+            app.isSheet = isSheet
+            app.fieldIsWritable = false
+            XCTAssertTrue(try app.go(to: "/Library"))
+            XCTAssertEqual(Set(app.routes), [46])
+        }
+    }
+
+    func testAPanelWhoseProcessCannotBeReachedGetsTheKeyboard() throws {
+        let hidden = App()
+        hidden.showsFiles = false
+        XCTAssertTrue(try hidden.go(to: "/Library"))
+        XCTAssertEqual(hidden.routes, [nil, nil])
+
+        let silent = App()
+        silent.processAnswers = false
+        XCTAssertTrue(try silent.go(to: "/Library"))
+        XCTAssertEqual(silent.keys, [.goToFolder, .goToFolder, .confirm])
+        XCTAssertEqual(silent.routes, [46, nil, nil])
+        XCTAssertEqual(silent.shownFolder, "/Library/")
     }
 
     func testAnyOtherWindowIsLeftAlone() throws {
@@ -155,7 +187,7 @@ final class FilePanelNavigatorTests: XCTestCase {
         let app = App()
         app.answersKeys = false
         XCTAssertThrowsError(try app.go(to: "/Library"))
-        XCTAssertEqual(app.keys, [.goToFolder])
+        XCTAssertEqual(app.keys, [.goToFolder, .goToFolder])
         XCTAssertLessThan(app.clock, 3.5)
     }
 }

@@ -271,11 +271,13 @@ if (!spinnet.window.goToFolder({ path }).shown) spinnet.open.path({ path });
 ```
 
 It requires the `navigate_file_panels` Capability and the Accessibility System
-Permission. The Host uses the panel's own Go to Folder field (⇧⌘G); it never
-opens, saves or chooses a file, and tells the Plugin nothing about the panel
-or its App. A folder that does not exist fails with `host_service_failed`
-before anything is pressed, as does a panel that does not follow within three
-seconds.
+Permission. The Host uses the panel's own Go to Folder field, which shows for a
+moment, and sends its keys to the panel alone, so global shortcuts and other
+Apps do not see them; only a panel that does not answer gets ⇧⌘G and Return as
+the keyboard would send them. It never opens, saves or chooses a file, and
+tells the Plugin nothing about the panel or its App. A folder that does not
+exist fails with `host_service_failed` before anything is pressed, as does a
+panel that does not follow within three seconds.
 
 ## Opening
 
