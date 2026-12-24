@@ -326,8 +326,13 @@ usual but drawn fully transparent and let clicks through, and Spinnet never
 activates itself or another App, so the front App keeps focus. `HostScreenPresence` in
 `Sources/SpinnetWindowing` is the only place that activates, changes the
 activation policy or shows a window that is not a `HostWindow` or `HostPanel`;
-`ScreenPresenceGuardTests` fails on any other path. To watch a run's windows,
-set `SPINNET_TEST_WINDOWS_ON_SCREEN=1`.
+`ScreenPresenceGuardTests` fails on any other path. A panel can take the
+keyboard without activating its App, so `Tests/KeyboardGuard` keeps the user's
+keys where they are while a test's window is key; every test target gets it
+through `SpinnetTestSupport`. Host windows also report the pointer as away from
+them, so where the user's pointer is cannot change a result. To watch a run's
+windows, set `SPINNET_TEST_WINDOWS_ON_SCREEN=1`; the keyboard still stays with
+the user.
 Passing package tests does not establish native permissions or actual App
 behaviour. Report native acceptance with the change being verified.
 

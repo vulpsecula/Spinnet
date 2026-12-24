@@ -40,6 +40,10 @@ private struct HostWindowConcealment {
 
     func drawn(_ value: CGFloat) -> CGFloat { isHeadless ? 0 : value }
     func animation(_ value: NSWindow.AnimationBehavior) -> NSWindow.AnimationBehavior { isHeadless ? .none : value }
+    /// Where the user's pointer is says nothing about a test, so in a headless
+    /// run it is far from every Host window: a view that reads it would show
+    /// hover whenever the user's pointer was over the transparent window.
+    func pointer(_ value: NSPoint) -> NSPoint { isHeadless ? NSPoint(x: -100_000, y: -100_000) : value }
 }
 
 /// A view that takes keyboard focus when it is clicked, as text input and
@@ -107,6 +111,10 @@ open class HostWindow: NSWindow {
         set { super.animationBehavior = concealment.animation(newValue) }
     }
 
+    public final override var mouseLocationOutsideOfEventStream: NSPoint {
+        concealment.pointer(super.mouseLocationOutsideOfEventStream)
+    }
+
     public override func performKeyEquivalent(with event: NSEvent) -> Bool {
         performHostCloseKeyEquivalent(with: event) || super.performKeyEquivalent(with: event)
     }
@@ -150,6 +158,10 @@ open class HostPanel: NSPanel {
     public final override var animationBehavior: NSWindow.AnimationBehavior {
         get { super.animationBehavior }
         set { super.animationBehavior = concealment.animation(newValue) }
+    }
+
+    public final override var mouseLocationOutsideOfEventStream: NSPoint {
+        concealment.pointer(super.mouseLocationOutsideOfEventStream)
     }
 
     open override func performKeyEquivalent(with event: NSEvent) -> Bool {

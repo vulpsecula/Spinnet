@@ -1,6 +1,7 @@
 import AppKit
-import XCTest
+import SpinnetKeyboardGuard
 import SpinnetWindowing
+import XCTest
 
 /// A test run must leave the user's front App in front and put nothing on
 /// screen. `HostScreenPresence` is the one place Spinnet activates an App,
@@ -158,6 +159,42 @@ final class ScreenPresenceGuardTests: XCTestCase {
             XCTAssertNotEqual(NSWindow.windowNumber(at: NSPoint(x: window.frame.midX, y: window.frame.midY),
                                                     belowWindowWithWindowNumber: 0), window.windowNumber,
                               "The user's click must pass through \(type(of: window)) during a test run")
+        }
+    }
+
+    /// A panel takes the keyboard without activating Spinnet, so the user's
+    /// typing went to the test process while their App still looked active.
+    @MainActor
+    func testAKeyWindowLeavesTheUsersKeyboardAlone() throws {
+        try XCTSkipIf(NSScreen.screens.isEmpty, "The window server reports no screen")
+        _ = NSApplication.shared
+        // Off the screen: with the guard broken, this test takes the keyboard.
+        let panel = HostPanel(contentRect: NSRect(x: -4000, y: -4000, width: 300, height: 200),
+                              styleMask: [.titled, .nonactivatingPanel], backing: .buffered, defer: false)
+        panel.isReleasedWhenClosed = false
+        let user = SpinnetKeyboardProcess()
+        XCTAssertNotEqual(user, 0, "The window server no longer says which process has the keyboard")
+        panel.makeKeyAndOrderFront(nil)
+        defer { panel.orderOut(nil) }
+        for _ in 0..<5 {
+            pump(0.03)
+            XCTAssertTrue(panel.isKeyWindow, "Tests type into a key window")
+            XCTAssertNotEqual(SpinnetKeyboardProcess(), getpid(),
+                              "The user's keys go to the test run; see Tests/KeyboardGuard")
+        }
+    }
+
+    /// A Menu reads the pointer when it is shown. Its tests failed while the
+    /// user's pointer happened to be over the transparent window.
+    @MainActor
+    func testTheUsersPointerIsNeverOverAWindowInATestRun() {
+        _ = NSApplication.shared
+        let frame = NSRect(x: NSEvent.mouseLocation.x - 200, y: NSEvent.mouseLocation.y - 200, width: 400, height: 400)
+        for window in [HostWindow(contentRect: frame, styleMask: .borderless, backing: .buffered, defer: false),
+                       HostPanel(contentRect: frame, styleMask: .borderless, backing: .buffered, defer: false)] as [NSWindow] {
+            window.isReleasedWhenClosed = false
+            XCTAssertFalse(NSRect(origin: .zero, size: frame.size).contains(window.mouseLocationOutsideOfEventStream),
+                           "\(type(of: window)) saw the user's pointer over it")
         }
     }
 

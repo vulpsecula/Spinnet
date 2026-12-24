@@ -109,7 +109,10 @@ let package = Package(
             exclude: ["README.md"]
         ),
         // Build-time fixtures shared by Host tests, never a published product.
-        .target(name: "SpinnetTestSupport", dependencies: ["SpinnetCore"], path: "Tests/Support"),
+        .target(name: "SpinnetTestSupport", dependencies: ["SpinnetCore", "SpinnetKeyboardGuard"], path: "Tests/Support"),
+        // Keeps a test run from taking the user's keyboard. Every test target
+        // gets it through SpinnetTestSupport.
+        .target(name: "SpinnetKeyboardGuard", path: "Tests/KeyboardGuard"),
         .testTarget(
             name: "SpinnetPluginTestKitTests",
             dependencies: ["SpinnetPluginTestKit", "SpinnetCore", "SpinnetPluginHelper", "SpinnetTestSupport"]
@@ -121,7 +124,7 @@ let package = Package(
         ),
         .testTarget(
             name: "SpinnetHostTests",
-            dependencies: ["SpinnetReviewedTools", "SpinnetHost", "SpinnetPluginTestKit", "SpinnetTestSupport", "SpinnetWindowing"]
+            dependencies: ["SpinnetReviewedTools", "SpinnetHost", "SpinnetPluginTestKit", "SpinnetTestSupport", "SpinnetKeyboardGuard", "SpinnetWindowing"]
         )
     ]
 )
