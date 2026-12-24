@@ -748,9 +748,18 @@ final class UISnapshotTests: XCTestCase {
             let model = try XCTUnwrap(harness.windows.model(for: harness.pluginID))
             let window = PluginViewPanelWindow(model: model)
             defer { window.close() }
-            window.show(near: NSPoint(x: 600, y: 600))
+            show(window)
             try write(try XCTUnwrap(window.contentView), "plugin-view-form-\(appearance)")
         }
+    }
+
+    /// Opens a Plugin View's panel; one the window server draws opens beyond
+    /// the user's screens, where it covers nothing.
+    private func show(_ window: PluginViewPanelWindow) {
+        guard Self.capturesOnScreen else { return window.show(near: NSPoint(x: 600, y: 700)) }
+        let beyond = NSRect(x: -6000, y: 0, width: 1440, height: 1100)
+        window.screens = { [PluginPanelScreen(frame: beyond, visible: beyond)] }
+        window.show(near: NSPoint(x: beyond.midX, y: beyond.midY))
     }
 
     // MARK: - Plugin Pages
@@ -788,7 +797,7 @@ final class UISnapshotTests: XCTestCase {
                 let model = try XCTUnwrap(harness.windows.pageModel(for: PageHarness.pluginID))
                 let window = PluginViewPanelWindow(pageModel: model)
                 defer { window.close() }
-                window.show(near: NSPoint(x: 600, y: 700))
+                show(window)
                 try write(try XCTUnwrap(window.contentView), "\(board)-\(appearance)")
             }
         }
@@ -1535,7 +1544,7 @@ extension UISnapshotTests {
                 // PluginViewWindows turns the activity list on when it shows
                 // the panel; this window is the test's own.
                 model.setActivityListVisible(true)
-                window.show(near: NSPoint(x: 600, y: 700))
+                show(window)
                 try write(try XCTUnwrap(window.contentView), "plugin-ui-\(name)-\(appearance)")
             }
         }
@@ -1753,7 +1762,7 @@ extension UISnapshotTests {
                 let model = try XCTUnwrap(harness.windows.model(for: harness.pluginID))
                 let window = PluginViewPanelWindow(model: model)
                 defer { window.close() }
-                window.show(near: NSPoint(x: 600, y: 700))
+                show(window)
                 try write(try XCTUnwrap(window.contentView), "plugin-ui-\(name)-\(appearance)")
             }
         }
