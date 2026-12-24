@@ -82,10 +82,17 @@ SpinnetPlugins. Add Repository accepts another public GitHub repository as
 `owner/name` or an HTTPS GitHub repository URL; added repositories are saved
 and can be removed from the browser without removing their installed Plugins.
 Search the selected repository and choose Install. Spinnet downloads the newest
-compatible release and asks about any access it requests before installing it.
-An already installed Plugin is marked Installed and is updated from its own
-Update Source instead; click Installed to remove it. Installing does not place a Menu Item in a Slot. The
-existing Install or Update Plugin button still chooses a local package.
+compatible release; when it asks for access, a sheet lists each access with a
+switch and installs with the ones left on. An already installed Plugin is
+marked Installed and is updated from its own Update Source instead; click
+Installed to remove it. Installing does not place a Menu Item in a Slot.
+Install Plugin from File, in the Library's options, chooses a local package.
+
+Click a published Plugin, or double-click a Plugin in the Library, for its
+details: the Actions it contains, the access it uses, its release notes, and
+its version, size, source and identifier. Before a Plugin is installed, its
+Actions and access are read from its downloaded package, which is neither
+installed nor run.
 The browser reads published releases on request, shows failures and lets the
 user retry. Its list is limited to the first 1,000 releases, with a notice when
 more may exist.
@@ -93,15 +100,17 @@ more may exist.
 Each Library entry shows where its installed package was obtained: a local
 package, a GitHub repository, or an unknown source for older installs that did
 not record one. The installation source is separate from the Update Source
-declared in the package. Removing a Plugin offers to keep or delete its Plugin
-Settings, Plugin Storage and credentials; its access decisions are forgotten
-in either case, and its Menu Items stay unavailable in their Slots. A later
-install can use data the user kept, but asks for access again. Privacy &
-Permissions → Plugin Access & Data lists installed Plugins and removed Plugins
-whose data was kept, with search, incremental rows, and access details opened
-on demand. Clear Plugin Data removes settings, storage, credentials, access
-decisions and Host view preferences, while leaving the installed package and
-Menu Items in place.
+declared in the package. Removing a Plugin that has Plugin Settings, Plugin
+Storage or credentials offers to keep them; one that has none is removed at
+once. Its access decisions are forgotten in either case, and its Menu Items
+stay unavailable in their Slots. For 8 seconds, Undo brings the Plugin back
+with its data and access. A later install can use data the user kept, but asks
+for access again. Privacy & Permissions → What Plugins Can Reach groups the
+access that is on by what it reaches, such as the screen or the network, and
+opens each Plugin's sheet; Plugin Data lists what installed and removed Plugins
+keep. Clear Data removes settings, storage, credentials, access decisions and
+Host view preferences, while leaving the installed package and Menu Items in
+place, and can be undone the same way.
 
 ### Menu Opening Delay
 
@@ -151,7 +160,7 @@ Source, a strictly greater SemVer version, a compatible Host range, and a
 package downloaded over HTTPS from the repository's release asset. After
 applying updates, Settings shows a summary of the versions applied, failures
 and new access to review. If Settings is closed, the summary waits until
-the user opens it. "Show a summary after updating Plugins" on General, or
+the user opens it. Show Summary After Updates in the Library's options, or
 the alert's own checkbox, turns the summary off. Plugin Storage, Plugin
 Settings, Menu Items, and decisions for unchanged Capability
 scopes are kept. New or changed scopes remain undecided in Plugin Settings.
@@ -159,19 +168,18 @@ A refused version, being offline or GitHub's rate limit is shown on the
 Library entry, and the installed version keeps working. A Plugin without an
 Update Source shows no update controls. A Plugin refused for a retired App interface must be replaced with its current version from the Library.
 
-General's "Update Plugins automatically" (on by default) checks each Plugin
-with an Update Source at most once a day across launches and applies
-accepted updates. Turning it off cancels an automatic check in progress.
-General's Check Now, the Library's Check All for Updates, and a Library entry's
-Check for Update present the updates they find for confirmation. The sheet
-lists each Plugin's installed and offered versions, access you can review
-after updating, and unmet prerequisites. If Settings is closed, the sheet
-waits until you open it. Choose Update to apply the listed updates together,
-or Not Now to leave them available. The update buttons in General and the
-Library reopen the same review for all available updates or for one Plugin.
-Tags are listed once per repository. General's
-Recent Plugin Updates shows the last 20 applied updates and failures and
-notes when a version introduced undecided access. Authors publish releases
+Update Plugins Automatically, in the Library's options (on by default), checks
+each Plugin with an Update Source at most once a day across launches and
+applies accepted updates. Turning it off cancels an automatic check in progress.
+The Library's Check All for Updates and a Library entry's Check for Update only
+find updates: each one shows on its Plugin until it is applied with Update, or
+with Update All. An update applies at once unless its version asks for more
+access. Then a sheet lists the new access, off, with a switch for each: Update
+applies the update with the ones turned on and leaves the others undecided, and
+Not Now leaves the update available. If Settings is closed, the sheet waits
+until you open it. Tags are listed once per repository. Recent Updates, in the
+Library's options, shows the last 20 applied updates and failures and
+notes when a version asks for more access. Authors publish releases
 as described in [Update Source](PluginAPI/reference/update-source.md).
 
 ### Spinnet updates

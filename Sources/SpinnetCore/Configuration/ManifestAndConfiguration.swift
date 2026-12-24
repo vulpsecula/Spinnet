@@ -452,6 +452,9 @@ public struct PluginManifest: Codable, Equatable, Sendable {
     public let externalAppConnections: [ExternalAppConnectionDeclaration]
     public let id: PluginID
     public let name: String
+    /// One sentence on what the Plugin does, written `description`, for its
+    /// details in the Library and the Marketplace.
+    public let explanation: String?
     public let version: String
     /// The Plugin Icon, written `icon`: what the Library and the Menu show
     /// for this Plugin's Menu Items. Absent, the Host shows a neutral symbol.
@@ -497,6 +500,7 @@ public struct PluginManifest: Codable, Equatable, Sendable {
         externalAppConnections: [ExternalAppConnectionDeclaration] = [],
         id: PluginID,
         name: String,
+        explanation: String? = nil,
         version: String,
         icon: IconDeclaration? = nil,
         tags: [String] = [],
@@ -516,6 +520,7 @@ public struct PluginManifest: Codable, Equatable, Sendable {
         self.externalAppConnections = externalAppConnections
         self.id = id
         self.name = name
+        self.explanation = explanation
         self.version = version
         self.icon = icon
         self.tags = tags
@@ -540,6 +545,7 @@ public struct PluginManifest: Codable, Equatable, Sendable {
         case externalAppConnections = "external_app_connections"
         case id
         case name
+        case explanation = "description"
         case version
         case icon
         case tags
@@ -562,6 +568,7 @@ public struct PluginManifest: Codable, Equatable, Sendable {
         if !externalAppConnections.isEmpty { try container.encode(externalAppConnections, forKey: .externalAppConnections) }
         try container.encode(id, forKey: .id)
         try container.encode(name, forKey: .name)
+        try container.encodeIfPresent(explanation, forKey: .explanation)
         try container.encode(version, forKey: .version)
         try container.encodeIfPresent(icon, forKey: .icon)
         if !tags.isEmpty { try container.encode(tags, forKey: .tags) }
@@ -595,6 +602,7 @@ public struct PluginManifest: Codable, Equatable, Sendable {
         }
         self.id = try container.decode(PluginID.self, forKey: .id)
         self.name = try container.decode(String.self, forKey: .name)
+        self.explanation = try container.decodeIfPresent(String.self, forKey: .explanation)
         self.version = try container.decode(String.self, forKey: .version)
         // Present means declared: an explicit null is refused, not ignored.
         self.icon = try container.contains(.icon)
@@ -635,6 +643,7 @@ public struct PluginManifest: Codable, Equatable, Sendable {
         }
         try validateText(id.rawValue, name: "Plugin ID")
         try validateText(name, name: "Plugin name")
+        if let explanation { try validateText(explanation, name: "Plugin description") }
         try validateText(version, name: "Plugin version")
         _ = try PluginTag.parsing(.array(tags.map(JSONValue.string)))
         if updateSource != nil {

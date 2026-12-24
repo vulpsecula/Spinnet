@@ -56,7 +56,7 @@ public struct DeepLinkTemplate: Codable, Equatable, Hashable, Sendable {
         }
 
         /// How consent describes the values it takes.
-        var disclosure: String {
+        public var disclosure: String {
             switch kind {
             case .choice: return "\(key): " + choices.joined(separator: ", ")
             case .text: return "\(key): text, at most \(maxLength ?? 0) characters"

@@ -1067,6 +1067,8 @@ public struct PluginPageItem: Equatable, Identifiable {
 public struct PluginPageItemAction: Equatable {
     public let id: String
     public let title: String
+    /// Drawn before the title in the item's context menu.
+    public let icon: PluginPageIconSource?
     public let isDefault: Bool
     /// `selection.replace` or `clipboard.write`, performed by the Host.
     public let perform: String?
@@ -1085,10 +1087,12 @@ public struct PluginPageItemAction: Equatable {
         var allowed: Set<String> = ["id", "title", "default", "perform", "closes_view", "single"]
         if permits(CollectionsContract.toggleItemActions) { allowed.insert("toggle") }
         if permits(CollectionsContract.performedActionOutcomes) { allowed.insert("notify") }
+        if permits(PagePresentation.itemIcons) { allowed.insert("icon") }
         let members = try PluginPage.object(value, "An item action", allowed: allowed)
         let id = try PluginPage.identifier(members["id"], "An item action's id")
         self.id = id
         title = try PluginPage.text(members["title"], "The item action \(id)'s title")
+        icon = try members["icon"].map { try PluginPageIconSource(parsing: $0, "The item action \(id)'s icon") }
         declaresSingle = members["single"] != nil
         isSingleItem = try PluginPage.flag(members["single"], "The item action \(id)'s single")
         switch members["default"] {

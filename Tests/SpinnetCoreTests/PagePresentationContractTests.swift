@@ -98,7 +98,10 @@ final class PagePresentationContractTests: XCTestCase {
                 let page = try XCTUnwrap(PluginScriptAnswer(parsing: .object(["page": value]), permits: CollectionsFixtures.permits).page)
                 switch page.component(kind) {
                 case .icon(let icon): XCTAssertEqual(icon.source, expected)
-                case .collection(let collection): XCTAssertEqual(collection.items.first?.icon, expected)
+                case .collection(let collection):
+                    XCTAssertEqual(collection.items.first?.icon, expected)
+                    XCTAssertEqual(collection.actions.first?.icon, expected, "Before the title in the item's menu")
+                    XCTAssertNil(collection.actions.last?.icon)
                 default: XCTFail("Missing \(kind)")
                 }
             }
@@ -127,12 +130,35 @@ final class PagePresentationContractTests: XCTestCase {
         }
     }
 
+    func testAnItemActionsIconFollowsTheIconRules() throws {
+        let schema = try JSONSchemaSubsetValidator(definition: "page", inSchemaAt: Self.pluginAPI.appendingPathComponent("schemas/pages.schema.json"))
+        func page(_ icon: JSONValue) -> JSONValue {
+            .object(["id": .string("icons"), "title": .string("Icons"), "content": .array([.object([
+                "kind": .string("list"), "id": .string("list"), "items": .array([]),
+                "actions": .array([.object(["id": .string("remove"), "title": .string("Remove"), "icon": icon])])
+            ])])])
+        }
+        for icon: JSONValue in [.string("trash"), .object([:]), .object(["symbol": .string("Trash Can")]),
+                                .object(["image": .string("icons/trash.pdf")])] {
+            XCTAssertFalse(schema.errors(for: page(icon)).isEmpty, "\(icon)")
+            XCTAssertThrowsError(try PluginScriptAnswer(parsing: .object(["page": page(icon)]), permits: CollectionsFixtures.permits)) {
+                XCTAssertTrue("\($0)".contains("The item action remove's icon"), "\($0)")
+            }
+        }
+        XCTAssertEqual(schema.errors(for: page(.object(["symbol": .string("trash")]))), [])
+    }
+
     private func pageWithIcon(_ source: JSONValue, kind: String = "icon") -> JSONValue {
         let item: JSONValue = .object(["id": .string("app"), "title": .string("Firefox"), "icon": source])
-        let component: JSONValue = .object([
-            "kind": .string(kind), "id": .string(kind),
-            (kind == "icon" ? "source" : "items"): (kind == "icon" ? source : .array([item]))
-        ])
+        var members: [String: JSONValue] = ["kind": .string(kind), "id": .string(kind)]
+        if kind == "icon" {
+            members["source"] = source
+        } else {
+            members["items"] = .array([item])
+            members["actions"] = .array([.object(["id": .string("open"), "title": .string("Open"), "icon": source]),
+                                         .object(["id": .string("pin"), "title": .string("Pin"), "toggle": .string("pinned")])])
+        }
+        let component = JSONValue.object(members)
         return .object(["id": .string("icons"), "title": .string("Icons"), "content": .array([component])])
     }
 

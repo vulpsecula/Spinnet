@@ -124,9 +124,6 @@ final class NamespacesCommandInstallationTests: XCTestCase {
             XCTAssertEqual(manifest.requiredCapabilities(for: command), [], command.id.rawValue)
         }
         XCTAssertEqual(manifest.requiredSystemPermissions(for: manifest.commands[1]), [.accessibility])
-        let disclosure = PluginPermissionDisclosure(manifest: manifest)
-        XCTAssertTrue(disclosure.details(for: .controls).contains("Copy Greeting: selection.paste (target configured per Menu Item)"))
-        XCTAssertTrue(disclosure.details(for: .systemAccess).contains("Accessibility — Shout, Copy Greeting, probe.press"))
     }
 
     /// A Level 1 Plugin keeps Level 1's Host Commands, and a catalogue ID is

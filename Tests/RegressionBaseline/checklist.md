@@ -31,31 +31,32 @@ Command ID or a Plugin Settings key in the six manifests is missing from it.
   in the editor, unticked, with its values, and absent from the context menu.
 - **Descriptions.** Every Command's description shows as the Menu Item's
   explanation, taken from the registered Command rather than the stored Action.
-- **Access.** Library → Plugin → Plugin Settings lists every declared
-  Capability with Grant Access / Revoke Access. A required Capability that is
+- **Access.** Library → Plugin → Plugin Settings → Access lists every declared
+  Capability with a switch, the needed before the optional. A required Capability that is
   not granted makes the Menu Item unavailable: "Grant Access in Plugin
   Settings". An optional one that is not granted is skipped and the Command
   still runs.
-- **Plugin Settings.** The sheet says "Shared by every Menu Item made from
-  *Plugin*." Fields in a group are shown under the group's name; a field whose
-  `used_when` is not met is hidden. A missing value the current sources need
+- **Plugin Settings.** Every change applies at once and ⌘Z takes it back; the
+  sheet has only Done. Fields in a group are shown under the group's name; a
+  field whose `used_when` is not met is hidden. A missing value the current sources need
   makes every Menu Item of the Plugin unavailable: "Complete this Plugin's
   Plugin Settings in the Library".
-- **Installation.** Library → Install or Update Plugin… asks "Install
-  *name*?" with the access it requests, before anything is copied. Install
-  grants that access; Cancel installs nothing. A Plugin that asks for no new
-  access installs at once. A refusal, such as a Plugin that needs a newer
-  Plugin API Level, is an alert.
-- **Removal.** Library → Plugin → Remove Plugin (confirmed) removes it. The
-  confirmation names the Slots whose Menu Items use it; those stay in their
-  Slots and become unavailable ("Plugin is not registered"). The removal
-  survives a relaunch.
+- **Installation.** Library options → Install Plugin from File asks "Install
+  *name*?" with a switch for each access it requests, before anything is
+  copied. Install grants the access left on; Cancel installs nothing. A Plugin
+  that asks for no new access installs at once. A refusal, such as a Plugin
+  that needs a newer Plugin API Level, is an alert.
+- **Removal.** Library → Plugin → Remove removes it at once, or first asks
+  whether to keep its data when it has any. A toast names the Slots whose Menu
+  Items use it and offers Undo for 8 seconds; those stay in their Slots and
+  become unavailable ("Plugin is not registered"). The removal survives a
+  relaunch.
 - **Coming back.** A removed Bundled Plugin has no separate way back.
   Installing a copy of its package installs that copy, like any other Plugin,
   with its Menu Items working again: access is **not** inherited, and the
-  install asks for every Capability again. Every install ends in an alert:
-  Plugin Installed, Plugin Updated (from which version), Plugin Reinstalled,
-  or Plugin Not Installed.
+  install asks for every Capability again. An install ends in a toast
+  ("*name* installed" or "*name* installed again"); one that fails, in the
+  alert Plugin Not Installed.
 - **Updates.** A new Plugin version with an unchanged Capability scope keeps
   the user's decision; a changed scope asks again.
 
@@ -292,8 +293,8 @@ Settings.
 
 ### Window
 
-- Search field with a clear button; More menu: Ignored Applications, Plugin
-  Settings, Refresh. Clear History sits at the foot.
+- Search field with a clear button; More menu: Refresh, Never Collect
+  From, Plugin Settings. Clear History sits at the foot.
 - Filters: Type (All Types, Text, Rich Text, Links, Images, Files, Other), App
   (All Applications, then each source App), Sort (Newest First, Oldest First,
   Source Application, Type); "Reset" appears when any is changed.
@@ -304,11 +305,10 @@ Settings.
   The footer shows "*n* entries", "*n* of *m* entries" when filtering, or
   "*n* selected" when several are.
 - Scrolling to the end loads more.
-- Collection off or paused → a banner ("Collection is off. Retained entries
-  remain readable until they expire." / "Collection is paused. No new
-  entries are collected.") with "Open Privacy Settings…".
-- Clear History asks "Delete all retained clipboard entries?" and cannot be
-  undone.
+- Collection off → a banner ("Collection is off. Retained entries remain
+  readable until they expire.") with "Open Privacy Settings".
+- Clear History clears at once; a toast says how many entries went and offers
+  Undo for 8 seconds.
 
 ### Errors and repair routes
 

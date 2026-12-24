@@ -159,7 +159,14 @@ public struct ClipboardHistorySettings {
 
 public enum ClipboardHistoryControl {
     case configure(enabled: Bool, paused: Bool, retentionDays: Int)
+    /// Empties the history at once and sets the entries aside, readable by
+    /// nobody, until `restoreCleared` or `discardCleared`. A launch discards
+    /// what an earlier one set aside.
     case clear
+    /// Puts back what the last `clear` set aside, behind anything copied since.
+    case restoreCleared
+    /// Deletes what the last `clear` set aside.
+    case discardCleared
     /// Removes whole copies, every representation included, by copy ID.
     case delete(copyIDs: Set<UUID>)
     case turnOff(deleteEntries: Bool)
@@ -191,7 +198,7 @@ public final class ClipboardHistoryStore {
                 : "Clipboard History is preparing retained entries. Try again shortly.")
         }
     }
-    private var committedSettings = ClipboardHistorySettings(enabled: false, paused: false, retentionDays: 1,
+    private var committedSettings = ClipboardHistorySettings(enabled: false, paused: false, retentionDays: ClipboardHistoryBudgets.defaultRetentionDays,
                                                              excludedApplications: defaultExcludedApplications)
 
     public var observationSession: ObservationSession {
@@ -206,7 +213,11 @@ public final class ClipboardHistoryStore {
     public func submitControl(_ control: ClipboardHistoryControl,
                               completion: @escaping (ClipboardHistorySettings, Error?) -> Void) {
         lifecycleLock.lock()
-        collectionGeneration = UUID()
+        switch control {
+        // Neither changes what may be collected: a copy being read is kept.
+        case .restoreCleared, .discardCleared: break
+        default: collectionGeneration = UUID()
+        }
         transactions.async { [self] in
             var failure: Error?
             do {
@@ -214,6 +225,8 @@ public final class ClipboardHistoryStore {
                 case .configure(let enabled, let paused, let retentionDays):
                     try performConfigure(enabled: enabled, paused: paused, retentionDays: retentionDays)
                 case .clear: try performClear()
+                case .restoreCleared: try performRestoreCleared()
+                case .discardCleared: try performDiscardCleared()
                 case .delete(let copyIDs): try performDelete(copyIDs)
                 case .turnOff(let deleteEntries): try performTurnOff(deleteEntries: deleteEntries)
                 case .excludeApplications(let bundleIDs): try performExclusions(bundleIDs)
@@ -309,8 +322,10 @@ public final class ClipboardHistoryStore {
     private struct Archive: Codable {
         var enabled = false
         var paused = false
-        var retentionDays = 1
+        var retentionDays = ClipboardHistoryBudgets.defaultRetentionDays
         var entries: [ClipboardHistoryEntry] = []
+        /// What Clear History set aside while Undo is on offer.
+        var clearedEntries: [ClipboardHistoryEntry]? = nil
         var references: [String: FileReference]? = nil
         var copyFingerprints: [String: String]? = nil
         var excludedApplications: [String]? = nil
@@ -361,6 +376,7 @@ public final class ClipboardHistoryStore {
             ? try JSONDecoder().decode(Archive.self, from: Data(contentsOf: fileURL))
             : Archive(markdownClassificationVersion: 1, plainPreviewVersion: 1, imageNumberingVersion: 1)
         committedSettings = settingsSnapshot(archive)
+        try performDiscardCleared()
         try expire()
         try removeUnreferencedPayloads()
         if archive.imageNumberingVersion != 1 { try numberKeptImages() }
@@ -474,6 +490,13 @@ public final class ClipboardHistoryStore {
     public var settings: (enabled: Bool, paused: Bool, retentionDays: Int) {
         lifecycleLock.lock(); defer { lifecycleLock.unlock() }
         return (committedSettings.enabled, committedSettings.paused, committedSettings.retentionDays)
+    }
+
+    /// How many copies the history holds, each counted once however many
+    /// representations it has.
+    public var copyCount: Int {
+        lifecycleLock.lock(); defer { lifecycleLock.unlock() }
+        return Set(archive.entries.map { $0.copyID ?? $0.id }).count
     }
 
     private func settingsSnapshot(_ archive: Archive) -> ClipboardHistorySettings {
@@ -837,14 +860,39 @@ public final class ClipboardHistoryStore {
         var next = archive
         next.enabled = false
         next.paused = false
-        if deleteEntries { next.entries = [] }
+        if deleteEntries { next.entries = []; next.clearedEntries = nil }
         try persist(next)
     }
 
     private func performClear() throws {
         lock.lock(); defer { lock.unlock() }
         var next = archive
+        // An older history set aside is past its Undo.
+        next.clearedEntries = archive.entries.isEmpty ? nil : archive.entries
         next.entries = []
+        try persist(next)
+    }
+
+    private func performRestoreCleared() throws {
+        lock.lock(); defer { lock.unlock() }
+        guard let cleared = archive.clearedEntries else { return }
+        var next = archive
+        // Something copied again since is already in front.
+        let fingerprints = next.copyFingerprints ?? [:]
+        let current = Set(next.entries.compactMap { $0.copyID.flatMap { fingerprints[$0.uuidString] } })
+        next.entries += cleared.filter { entry in
+            guard let fingerprint = entry.copyID.flatMap({ fingerprints[$0.uuidString] }) else { return true }
+            return !current.contains(fingerprint)
+        }
+        next.clearedEntries = nil
+        try persist(next)
+    }
+
+    private func performDiscardCleared() throws {
+        lock.lock(); defer { lock.unlock() }
+        guard archive.clearedEntries != nil else { return }
+        var next = archive
+        next.clearedEntries = nil
         try persist(next)
     }
 
@@ -894,9 +942,10 @@ public final class ClipboardHistoryStore {
         try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: fileURL.deletingLastPathComponent().path)
         var next = next
         if next.entries.isEmpty { next.markdownClassificationVersion = 1; next.plainPreviewVersion = 1; next.imageNumberingVersion = 1 }
-        let retainedIDs = Set(next.entries.map { $0.id.uuidString })
+        let kept = next.entries + (next.clearedEntries ?? [])
+        let retainedIDs = Set(kept.map { $0.id.uuidString })
         next.references = next.references?.filter { retainedIDs.contains($0.key) }
-        let retainedCopies = Set(next.entries.compactMap { $0.copyID?.uuidString })
+        let retainedCopies = Set(kept.compactMap { $0.copyID?.uuidString })
         next.copyFingerprints = next.copyFingerprints?.filter { retainedCopies.contains($0.key) }
         let stagedURL = fileURL.appendingPathExtension("pending-" + UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: stagedURL) }
@@ -935,7 +984,7 @@ public final class ClipboardHistoryStore {
             }
         }
         guard FileManager.default.fileExists(atPath: payloadDirectory.path) else { return }
-        let retained = Set(archive.entries.filter { $0.byteCount != nil }.map { $0.id.uuidString })
+        let retained = Set((archive.entries + (archive.clearedEntries ?? [])).filter { $0.byteCount != nil }.map { $0.id.uuidString })
         for url in try FileManager.default.contentsOfDirectory(at: payloadDirectory, includingPropertiesForKeys: nil) {
             if !retained.contains(url.lastPathComponent) { try FileManager.default.removeItem(at: url) }
         }

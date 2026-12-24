@@ -229,8 +229,8 @@ final class OfficialPluginInstallModel: ObservableObject {
         }
     }
 
-    func confirmReview() {
-        guard let pending = pendingReview else { return }
+    func confirmReview(declining declined: Set<PluginCapability> = []) {
+        guard let pending = pendingReview?.declining(declined) else { return }
         defer { installEnded() }
         let id = pending.review.manifest.id
         do {

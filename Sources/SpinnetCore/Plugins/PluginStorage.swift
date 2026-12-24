@@ -191,6 +191,17 @@ public final class PluginStorage {
         }
     }
 
+    /// Puts back a copy of the Plugin's directory made before `clear`,
+    /// replacing anything kept since.
+    func restore(_ pluginID: PluginID, from copy: URL) throws {
+        try locked {
+            generations[pluginID, default: 0] &+= 1
+            try clearContents(pluginID)
+            try FileManager.default.createDirectory(at: rootDirectory, withIntermediateDirectories: true)
+            try FileManager.default.moveItem(at: copy, to: directory(of: pluginID))
+        }
+    }
+
     /// Removal can retain data while still rejecting work from the old helper.
     func invalidatePendingRequests(for pluginID: PluginID) {
         locked { generations[pluginID, default: 0] &+= 1 }

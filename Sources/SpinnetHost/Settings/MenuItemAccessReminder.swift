@@ -5,7 +5,7 @@ import SpinnetCore
 /// as an alert. Unknown access, such as that of an App that is not running, is
 /// not listed. Optional access is asked for by the Action itself.
 struct MenuItemAccessReminder: Equatable {
-    enum Destination { case pluginPermissions, pluginSettings, privacyPage, automationSettings }
+    enum Destination { case pluginAccess, privacyPage, automationSettings }
 
     static let automationSettingsURL = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Automation")
 
@@ -39,8 +39,7 @@ struct MenuItemAccessReminder: Equatable {
     var isEmpty: Bool { capabilities.isEmpty && connections.isEmpty && systemPermissions.isEmpty && automation.isEmpty }
 
     var destination: Destination {
-        if !capabilities.isEmpty { return .pluginPermissions }
-        if !connections.isEmpty { return .pluginSettings }
+        if !capabilities.isEmpty || !connections.isEmpty { return .pluginAccess }
         return systemPermissions.isEmpty ? .automationSettings : .privacyPage
     }
 
@@ -49,15 +48,14 @@ struct MenuItemAccessReminder: Equatable {
             + systemPermissions.map(\.localizedTitle) + automation.map { localized("Control \($0) (macOS Automation)") }
         let action: String
         switch destination {
-        case .pluginPermissions: action = localized("Manage Permissions")
-        case .pluginSettings: action = localized("Open Plugin Settings")
+        case .pluginAccess: action = localized("Change Access")
         case .privacyPage: action = localized("Open Privacy & Permissions")
         case .automationSettings: action = localized("Open Automation Settings")
         }
         return HostAlertContent(
             title: localized("\(pluginName) Needs Permission"),
             message: localized("It is in the Menu, but some of its Actions cannot run until you allow:")
-                + "\n\n" + missing.map { "• " + $0 }.joined(separator: "\n"),
+                + "\n\n" + missing.joined(separator: "\n"),
             buttons: [.init(title: localized("Not Now"), role: .cancel, id: "dismiss-access"),
                       .init(title: action, isDefault: true, id: "resolve-access")]
         )

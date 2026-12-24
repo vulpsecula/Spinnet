@@ -11,11 +11,12 @@ public enum PluginUpdateBudgets {
     public static let maximumAnswerBytes = 4 * 1024 * 1024
     /// Largest zipped package the Host downloads.
     public static let maximumPackageBytes = 16 * 1024 * 1024
-    /// Largest zipped package the Host downloads to show the Plugin Icon of
-    /// a Plugin that is not installed.
-    public static let maximumIconPackageBytes = 2 * 1024 * 1024
-    /// Most Plugins of one repository listing whose icons are fetched.
-    public static let maximumListedIcons = 100
+    /// Largest zipped package the Host downloads to show the Plugin Icon and
+    /// the contents of a Plugin that is not installed.
+    public static let maximumListedPackageBytes = 2 * 1024 * 1024
+    /// Most Plugins of one repository listing whose packages are fetched
+    /// before the user opens their details.
+    public static let maximumListedPackages = 100
     /// Largest total a package archive may unpack to.
     public static let maximumUnpackedBytes = PluginPackageArchive.maximumUnpackedBytes
     /// Most entries a package archive may hold.

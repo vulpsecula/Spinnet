@@ -16,6 +16,22 @@ public struct PluginInstallationReview: Equatable, Sendable {
     }
 }
 
+/// What a Plugin was before it was removed or its data was cleared, kept
+/// aside while Undo is on offer. The copies live in the Plugins folder until
+/// `discard` or the next launch.
+public struct PluginUndo {
+    public let pluginID: PluginID
+    fileprivate let folder: URL
+    /// The installed copy's name, for a removal.
+    fileprivate let packageName: String?
+    fileprivate let record: Data?
+    fileprivate let grants: [PluginCapabilityGrant]
+    fileprivate let hadStorage: Bool
+    fileprivate let settings: [String: JSONValue]?
+    fileprivate let secrets: [String: String]
+    fileprivate let restoreHostPreferences: () -> Void
+}
+
 /// Owns installed package copies and an atomic index. Every Plugin, whoever
 /// publishes it, is installed, updated and removed here the same way.
 /// Importing never starts a helper or grants access. Old copies remain
@@ -32,13 +48,16 @@ public final class PluginInstallationStore {
     private let settings: PluginSettingsStore?
     private let credentials: PluginCredentialStore?
     private let forgetHostPreferences: (PluginID) -> Void
+    private let rememberHostPreferences: (PluginID) -> () -> Void
 
     /// `forgetHostPreferences` forgets what the Host remembers of a Plugin
     /// outside its Plugin Storage and access decisions, such as its Pin.
+    /// `rememberHostPreferences` returns what puts them back.
     public init(directory: URL, registry: PluginRegistry, grants: PluginCapabilityGrantStore,
                 persistGrants: @escaping () throws -> Void, storage: PluginStorage? = nil,
                 settings: PluginSettingsStore? = nil, credentials: PluginCredentialStore? = nil,
-                forgetHostPreferences: @escaping (PluginID) -> Void = { _ in }) {
+                forgetHostPreferences: @escaping (PluginID) -> Void = { _ in },
+                rememberHostPreferences: @escaping (PluginID) -> () -> Void = { _ in {} }) {
         self.directory = directory
         self.registry = registry
         self.grants = grants
@@ -47,6 +66,7 @@ public final class PluginInstallationStore {
         self.settings = settings
         self.credentials = credentials
         self.forgetHostPreferences = forgetHostPreferences
+        self.rememberHostPreferences = rememberHostPreferences
     }
 
     private var indexURL: URL { directory.appendingPathComponent("installed.json") }
@@ -179,6 +199,93 @@ public final class PluginInstallationStore {
         }
     }
 
+    // MARK: Undo
+
+    private var undoDirectory: URL { directory.appendingPathComponent("Undo", isDirectory: true) }
+
+    /// `uninstall` with everything it takes away kept aside for `undo`.
+    public func uninstallKeepingUndo(_ pluginID: PluginID, keepingData: Bool) throws -> PluginUndo {
+        try keepingUndo(pluginID, withPackage: true) { try uninstall(pluginID, keepingData: keepingData) }
+    }
+
+    /// `clearPluginData` with everything it clears kept aside for `undo`.
+    public func clearPluginDataKeepingUndo(_ pluginID: PluginID) throws -> PluginUndo {
+        try keepingUndo(pluginID, withPackage: false) { try clearPluginData(pluginID) }
+    }
+
+    private func keepingUndo(_ pluginID: PluginID, withPackage: Bool, _ change: () throws -> Void) throws -> PluginUndo {
+        let folder = undoDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        do {
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true,
+                                                    attributes: [.posixPermissions: 0o700])
+            let packageName = withPackage ? try readIndex()[pluginID.rawValue] : nil
+            if let packageName, packageName == URL(fileURLWithPath: packageName).lastPathComponent {
+                // Copies on APFS share their blocks, so this costs no space.
+                try FileManager.default.copyItem(at: directory.appendingPathComponent(packageName),
+                                                 to: folder.appendingPathComponent("package"))
+            }
+            let kept = storage?.directory(of: pluginID)
+            let hadStorage = kept.map { FileManager.default.fileExists(atPath: $0.path) } ?? false
+            if let kept, hadStorage {
+                try FileManager.default.copyItem(at: kept, to: folder.appendingPathComponent("storage"))
+            }
+            let undo = PluginUndo(
+                pluginID: pluginID, folder: folder, packageName: packageName,
+                record: try readRecords()[pluginID.rawValue].map { try JSONEncoder().encode($0) },
+                grants: grants.allGrants.filter { $0.pluginID == pluginID }, hadStorage: hadStorage,
+                settings: settings.flatMap { $0.hasValues(for: pluginID) ? $0.values(for: pluginID) : nil },
+                secrets: try credentials?.secrets(for: pluginID) ?? [:],
+                restoreHostPreferences: rememberHostPreferences(pluginID)
+            )
+            try change()
+            return undo
+        } catch {
+            try? FileManager.default.removeItem(at: folder)
+            throw error
+        }
+    }
+
+    /// Puts back the package, data, credentials, access decisions and Host
+    /// preferences as they were. Refuses once the Plugin was installed again.
+    public func undo(_ undo: PluginUndo) throws {
+        let id = undo.pluginID
+        defer { discard(undo) }
+        var index = try readIndex()
+        if undo.packageName != nil, index[id.rawValue] != nil {
+            throw ConfigurationError.invalidAction("The Plugin was installed again")
+        }
+        // Running work must not see half of the old data.
+        let enabled = registry.package(for: id) != nil && registry.isEnabled(for: id)
+        if enabled { try registry.setEnabled(false, for: id) }
+        defer { if enabled { try? registry.setEnabled(true, for: id) } }
+        if undo.hadStorage { try storage?.restore(id, from: undo.folder.appendingPathComponent("storage")) }
+        try settings?.restoreValues(undo.settings, for: id)
+        for (reference, secret) in undo.secrets { try credentials?.setSecret(secret, for: id, reference: reference) }
+        for grant in undo.grants {
+            grants.setDecision(grant.decision, for: id, pluginVersion: grant.pluginVersion,
+                               capability: grant.capability, scope: grant.scope)
+        }
+        try persistGrants()
+        undo.restoreHostPreferences()
+        var records = try readRecords()
+        records[id.rawValue] = try undo.record.map { try JSONDecoder().decode(Record.self, from: $0) }
+        if let name = undo.packageName {
+            try FileManager.default.moveItem(at: undo.folder.appendingPathComponent("package"),
+                                             to: directory.appendingPathComponent(name))
+            index[id.rawValue] = name
+            try writeRecords(records)
+            try writeIndex(index)
+            registerInstalledCopy(name, of: id)
+        } else {
+            try writeRecords(records)
+        }
+    }
+
+    /// Deletes what was kept aside; the change can no longer be undone.
+    public func discard(_ undo: PluginUndo) {
+        try? FileManager.default.removeItem(at: undo.folder)
+    }
+
     /// Drops the user's own copy of a Plugin: its index entry first, so a
     /// crash leaves an unreferenced file rather than an index naming one that
     /// is gone.
@@ -199,45 +306,50 @@ public final class PluginInstallationStore {
     public func restore() throws {
         cachedIndex = nil
         cachedRecords = nil
+        // Undo is never offered across launches.
+        try? FileManager.default.removeItem(at: undoDirectory)
         _ = try readRecords()
         let installed = try readIndex()
         for (rawID, name) in installed.sorted(by: { $0.key < $1.key }) {
-            let pluginID = PluginID(rawID)
-            var manifest: PluginManifest?
-            do {
-                guard name == URL(fileURLWithPath: name).lastPathComponent else {
-                    throw ConfigurationError.invalidManifest("Invalid installed package location")
-                }
-                let package = try PluginManifestLoader.load(packageAt: directory.appendingPathComponent(name))
-                guard package.manifest.id == pluginID else {
-                    throw ConfigurationError.invalidManifest("Installed Plugin identity changed")
-                }
-                manifest = package.manifest
-                try registry.register(package)
-            } catch {
-                // The executable loader remains strict. Read a refused legacy
-                // declaration only as predecessor metadata for equal-scope
-                // decisions when the user later replaces it; never register it.
-                if manifest == nil, (error as? ConfigurationError) != AppScriptDeclaration.retiredScopeRefusal,
-                   name == URL(fileURLWithPath: name).lastPathComponent,
-                   let data = try? Data(contentsOf: directory.appendingPathComponent(name).appendingPathComponent("manifest.json")),
-                   let value = try? JSONDecoder().decode(JSONValue.self, from: data),
-                   let previous = try? historicalManifestForAccessComparison(value),
-                   previous.id == pluginID {
-                    manifest = previous
-                }
-                var installedVersion: String?
-                let isRetired = (error as? ConfigurationError) == AppScriptDeclaration.retiredScopeRefusal
-                if isRetired,
-                   name == URL(fileURLWithPath: name).lastPathComponent,
-                   let data = try? Data(contentsOf: directory.appendingPathComponent(name).appendingPathComponent("manifest.json")),
-                   let identity = try? JSONDecoder().decode(RefusedIdentity.self, from: data), identity.id == pluginID {
-                    installedVersion = identity.version
-                }
-                registry.recordRefused(RefusedPlugin(id: pluginID, manifest: manifest,
-                                                     reason: isRetired ? AppScriptDeclaration.retiredScopeReason : error.localizedDescription,
-                                                     installedVersion: installedVersion))
+            registerInstalledCopy(name, of: PluginID(rawID))
+        }
+    }
+
+    private func registerInstalledCopy(_ name: String, of pluginID: PluginID) {
+        var manifest: PluginManifest?
+        do {
+            guard name == URL(fileURLWithPath: name).lastPathComponent else {
+                throw ConfigurationError.invalidManifest("Invalid installed package location")
             }
+            let package = try PluginManifestLoader.load(packageAt: directory.appendingPathComponent(name))
+            guard package.manifest.id == pluginID else {
+                throw ConfigurationError.invalidManifest("Installed Plugin identity changed")
+            }
+            manifest = package.manifest
+            try registry.register(package)
+        } catch {
+            // The executable loader remains strict. Read a refused legacy
+            // declaration only as predecessor metadata for equal-scope
+            // decisions when the user later replaces it; never register it.
+            if manifest == nil, (error as? ConfigurationError) != AppScriptDeclaration.retiredScopeRefusal,
+               name == URL(fileURLWithPath: name).lastPathComponent,
+               let data = try? Data(contentsOf: directory.appendingPathComponent(name).appendingPathComponent("manifest.json")),
+               let value = try? JSONDecoder().decode(JSONValue.self, from: data),
+               let previous = try? historicalManifestForAccessComparison(value),
+               previous.id == pluginID {
+                manifest = previous
+            }
+            var installedVersion: String?
+            let isRetired = (error as? ConfigurationError) == AppScriptDeclaration.retiredScopeRefusal
+            if isRetired,
+               name == URL(fileURLWithPath: name).lastPathComponent,
+               let data = try? Data(contentsOf: directory.appendingPathComponent(name).appendingPathComponent("manifest.json")),
+               let identity = try? JSONDecoder().decode(RefusedIdentity.self, from: data), identity.id == pluginID {
+                installedVersion = identity.version
+            }
+            registry.recordRefused(RefusedPlugin(id: pluginID, manifest: manifest,
+                                                 reason: isRetired ? AppScriptDeclaration.retiredScopeReason : error.localizedDescription,
+                                                 installedVersion: installedVersion))
         }
     }
 

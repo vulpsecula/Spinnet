@@ -31,7 +31,6 @@ final class ClipboardHistoryHeaderView: HostView, NSTextFieldDelegate {
         super.init()
         search.isBordered = false
         search.drawsBackground = false
-        search.focusRingType = .none
         search.font = .systemFont(ofSize: 13)
         search.setAccessibilityLabel(localized("Search"))
         box.layer?.cornerRadius = Self.searchHeight / 2
@@ -54,13 +53,14 @@ final class ClipboardHistoryHeaderView: HostView, NSTextFieldDelegate {
         more.toolTip = localized("More")
         let menu = NSMenu()
         menu.autoenablesItems = false
-        let label = NSMenuItem(title: PhosphorIcon.dotsThreeCircle.glyph, action: nil, keyEquivalent: "")
+        let label = NSMenuItem(title: "", action: nil, keyEquivalent: "")
         // SwiftUI draws the Menu's glyph as text in the opaque text colour,
         // rather than tinting a template image with the label colour.
         label.image = PhosphorIcon.dotsThreeCircle.image(size: 17, color: .textColor)
-        menu.items = [label, menuItem(localized("Ignored Applications"), action: #selector(ignoredApplications)),
-                      .separator(), menuItem(localized("Plugin Settings"), action: #selector(pluginSettings)),
-                      .separator(), menuItem(localized("Refresh"), action: #selector(refreshHistory))]
+        menu.items = [label, HostMenuItem(localized("Refresh"), icon: .arrowClockwise) { [weak self] in self?.onRefresh() },
+                      .separator(),
+                      HostMenuItem(localized("Never Collect From"), icon: .prohibit) { [weak self] in self?.onIgnoredApplications() },
+                      HostMenuItem(localized("Plugin Settings"), icon: .gearSix) { [weak self] in self?.onPluginSettings() }]
         more.menu = menu
         more.synchronizeTitleAndSelectedItem()
         for (popup, label, action) in [(kinds, typeLabel, #selector(changeKind)),
@@ -78,7 +78,7 @@ final class ClipboardHistoryHeaderView: HostView, NSTextFieldDelegate {
 
         for view in [box, magnifier, search, clear, spinner, more, typeLabel, kinds,
                      sortLabel, sort, reset, appChips] { addSubview(view) }
-        update(browsing: browsing, applications: [], busy: false)
+        update(browsing: browsing, applications: nil, busy: false)
     }
 
     required init?(coder: NSCoder) { fatalError("Not supported") }
@@ -87,12 +87,15 @@ final class ClipboardHistoryHeaderView: HostView, NSTextFieldDelegate {
     private static let searchHeight: CGFloat = 28
     /// The search row: 2 above the search, 12 under it.
     private static let searchRowHeight: CGFloat = 2 + searchHeight + 12
-    /// The App chips row, 8 above the list.
-    static let height: CGFloat = searchRowHeight + ClipboardHistoryAppChips.height + 8
+    /// The App chips row, 8 above the list. An empty history has no App to
+    /// choose and no such row.
+    override var intrinsicContentSize: NSSize {
+        let appRow = appChips.isHidden ? 0 : ClipboardHistoryAppChips.height + 8
+        return NSSize(width: NSView.noIntrinsicMetric, height: Self.searchRowHeight + appRow)
+    }
 
-    override var intrinsicContentSize: NSSize { NSSize(width: NSView.noIntrinsicMetric, height: Self.height) }
-
-    func update(browsing: ClipboardHistoryBrowsing, applications names: [String],
+    /// `applications` is nil until the history is read; the row keeps its room.
+    func update(browsing: ClipboardHistoryBrowsing, applications names: [String]?,
                 bundleIDs: [String: String] = [:], busy: Bool) {
         self.browsing = browsing
         if search.stringValue != browsing.text {
@@ -102,7 +105,11 @@ final class ClipboardHistoryHeaderView: HostView, NSTextFieldDelegate {
         clear.isHidden = browsing.text.isEmpty
         reset.isHidden = browsing == ClipboardHistoryBrowsing()
         spinner.isHidden = !busy
-        appChips.update(names: names, bundleIDs: bundleIDs, chosen: browsing.application)
+        appChips.update(names: names ?? [], bundleIDs: bundleIDs, chosen: browsing.application)
+        if appChips.isHidden != (names?.isEmpty == true) {
+            appChips.isHidden.toggle()
+            superview?.needsLayout = true
+        }
         kinds.selectItem(at: ClipboardHistoryBrowsing.Kind.allCases.firstIndex(of: browsing.kind) ?? 0)
         sort.selectItem(at: ClipboardHistoryBrowsing.Sort.allCases.firstIndex(of: browsing.sort) ?? 0)
         needsLayout = true
@@ -156,8 +163,6 @@ final class ClipboardHistoryHeaderView: HostView, NSTextFieldDelegate {
         return super.performKeyEquivalent(with: event)
     }
 
-    @objc private func refreshHistory() { onRefresh() }
-
     func controlTextDidChange(_ obj: Notification) { changeBrowsing { $0.text = search.stringValue } }
 
     func control(_ control: NSControl, textView: NSTextView, doCommandBy commandSelector: Selector) -> Bool {
@@ -172,15 +177,7 @@ final class ClipboardHistoryHeaderView: HostView, NSTextFieldDelegate {
         if value != browsing { onBrowsingChange(value) }
     }
 
-    private func menuItem(_ title: String, action: Selector) -> NSMenuItem {
-        let item = NSMenuItem(title: title, action: action, keyEquivalent: "")
-        item.target = self
-        return item
-    }
-
     @objc private func submit() { onSubmit() }
-    @objc private func ignoredApplications() { onIgnoredApplications() }
-    @objc private func pluginSettings() { onPluginSettings() }
     @objc private func changeKind() {
         guard ClipboardHistoryBrowsing.Kind.allCases.indices.contains(kinds.indexOfSelectedItem) else { return }
         changeBrowsing { $0.kind = ClipboardHistoryBrowsing.Kind.allCases[kinds.indexOfSelectedItem] }
@@ -191,7 +188,7 @@ final class ClipboardHistoryHeaderView: HostView, NSTextFieldDelegate {
     }
 }
 
-final class ClipboardHistorySearchField: NSTextField {
+final class ClipboardHistorySearchField: HostPlainTextField {
     override func accessibilityFrame() -> NSRect { super.accessibilityFrame().insetBy(dx: 1, dy: 1) }
 }
 

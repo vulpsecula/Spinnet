@@ -70,32 +70,15 @@ final class HostClickFocusTests: XCTestCase {
         window.makeFirstResponder(nil)
         content.layoutSubtreeIfNeeded()
 
-        click(NSPoint(x: toggle.frame.maxX - 20, y: toggle.frame.midY), in: window)
+        try press([NSPoint(x: toggle.frame.maxX - 20, y: toggle.frame.midY)], in: window)
         XCTAssertEqual(switched, true, "The click must still reach the switch")
         XCTAssertFalse(window.firstResponder === toggle, "A clicked switch must not keep a focus ring")
 
-        click(NSPoint(x: button.frame.midX, y: button.frame.midY), in: window)
+        try press([NSPoint(x: button.frame.midX, y: button.frame.midY)], in: window)
         XCTAssertEqual(pressed, 1, "The click must still press the button")
         XCTAssertFalse(window.firstResponder === button, "A clicked button must not keep a focus ring")
 
-        click(NSPoint(x: field.frame.midX, y: field.frame.midY), in: window)
+        try press([NSPoint(x: field.frame.midX, y: field.frame.midY)], in: window)
         XCTAssertTrue((window.firstResponder as? NSText)?.delegate === field, "A clicked field takes the keyboard")
-    }
-
-    private func click(_ point: NSPoint, in window: NSWindow) {
-        let now = ProcessInfo.processInfo.systemUptime
-        func event(_ type: NSEvent.EventType) -> NSEvent {
-            NSEvent.mouseEvent(with: type, location: point, modifierFlags: [], timestamp: now,
-                               windowNumber: window.windowNumber, context: nil, eventNumber: 0,
-                               clickCount: 1, pressure: type == .leftMouseDown ? 1 : 0)!
-        }
-        // Dispatched as the run loop does, so NSApp.currentEvent is the
-        // press; a tracking control reads the release from the queue.
-        NSApp.postEvent(event(.leftMouseDown), atStart: false)
-        NSApp.postEvent(event(.leftMouseUp), atStart: false)
-        while let next = NSApp.nextEvent(matching: [.leftMouseDown, .leftMouseUp], until: Date(),
-                                         inMode: .default, dequeue: true) {
-            NSApp.sendEvent(next)
-        }
     }
 }

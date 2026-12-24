@@ -33,7 +33,7 @@ final class PluginUpdateControlsView: PluginLibraryLayout {
             let version = updates.availableVersion(for: pluginID) ?? ""
             controls = [PluginSheetButton(title: localized("Update to \(version)"),
                                               label: localized("Update \(pluginName) to \(version)"), size: .small) { [updates, pluginID] in
-                updates.reviewUpdate(for: pluginID)
+                updates.update(pluginID)
             }]
         default:
             controls = [PluginSheetButton(title: localized("Check for Update"),
@@ -55,17 +55,4 @@ final class PluginUpdateControlsView: PluginLibraryLayout {
 
     override func measure(width: CGFloat) -> NSSize { line?.measure(width: width) ?? .zero }
     override func placeContent() { line?.frame = bounds }
-
-    static func menuItems(_ updates: PluginUpdatesModel) -> [NSMenuItem] {
-        let summary = HostMenuItem(localized("Show a summary after updating Plugins")) { updates.showsUpdateSummary.toggle() }
-        summary.state = updates.showsUpdateSummary ? .on : .off
-        guard !updates.history.isEmpty else { return [summary] }
-        let recent = NSMenuItem(title: localized("Recent Plugin Updates"), action: nil, keyEquivalent: "")
-        let history = NSMenu()
-        for record in updates.history {
-            history.addItem(NSMenuItem(title: PluginUpdateHistoryRow.title(of: record), action: nil, keyEquivalent: ""))
-        }
-        recent.submenu = history
-        return [summary, recent]
-    }
 }

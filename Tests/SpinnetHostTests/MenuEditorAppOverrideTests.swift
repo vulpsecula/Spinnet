@@ -158,6 +158,7 @@ final class MenuEditorAppOverrideTests: XCTestCase {
 
     func testPluginRemovalNamesTheAppOverridesThatUseThePlugin() throws {
         let model = try makeModel()
+        model.keptData = { _ in PluginKeptData(hasSettings: true) }
         model.addApp(bundleIdentifier: "com.apple.Safari", name: "Safari")
         XCTAssertTrue(model.placePreset(pluginID: other, at: 2))
         model.addApp(bundleIdentifier: "com.apple.finder", name: "Finder")
@@ -168,14 +169,13 @@ final class MenuEditorAppOverrideTests: XCTestCase {
         model.requestPluginRemoval(preset)
 
         XCTAssertEqual(
-            model.removalMessage,
-            "Its access is forgotten. Choose whether to keep its settings, storage and credentials. App Overrides use it in Slots 2 and 3 for Finder"
-                + " and Slot 3 for Safari; they stay and are marked unavailable."
+            model.removalConsequence, "Slots 2 and 3 for Finder and Slot 3 for Safari become unavailable"
         )
     }
 
     func testPluginRemovalNamesDefaultSlotsAndAppOverridesTogether() throws {
         let model = try makeModel()
+        model.keptData = { _ in PluginKeptData(hasSettings: true) }
         model.addApp(bundleIdentifier: "com.apple.Safari", name: "Safari")
         XCTAssertTrue(model.placePreset(pluginID: fixture, at: 1))
         let preset = try XCTUnwrap(model.editor.installedPlugins.menuItemPresets.first { $0.id == fixture })
@@ -183,9 +183,7 @@ final class MenuEditorAppOverrideTests: XCTestCase {
         model.requestPluginRemoval(preset)
 
         XCTAssertEqual(
-            model.removalMessage,
-            "Its access is forgotten. Choose whether to keep its settings, storage and credentials. The Menu Item in Slot 1 uses it; it stays in the Menu"
-                + " and is marked unavailable. App Overrides use it in Slot 2 for Safari; they stay and are marked unavailable."
+            model.removalConsequence, "Slot 1 and Slot 2 for Safari become unavailable"
         )
     }
 

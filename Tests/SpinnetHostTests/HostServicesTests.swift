@@ -61,18 +61,6 @@ final class HostServicesTests: XCTestCase {
         }
     }
 
-
-
-    func testLiteralCopyDisclosesOnlyItsActualInputRequirements() throws {
-        let command = CommandDeclaration(id: CommandID("copy"), title: "Copy", hostServiceID: "clipboard.write")
-        let manifest = try PluginManifest(id: PluginID("example.literal"), name: "Literal", version: "1",
-            capabilities: [.readSelectedText, .writeClipboard], commands: [command])
-        let disclosure = PluginPermissionDisclosure(manifest: manifest, commandIDs: [command.id], inputs: [command.id: .string("literal")])
-        XCTAssertEqual(disclosure.details(for: .reads), "None")
-        XCTAssertEqual(disclosure.details(for: .systemAccess), "None")
-        XCTAssertTrue(disclosure.details(for: .changes).contains("Copy"))
-    }
-
     func testScopedClipboardGrantCannotAuthorizeAnExcludedCommand() throws {
         let first = CommandDeclaration(id: CommandID("first"), title: "First", hostServiceID: "clipboard.write")
         let second = CommandDeclaration(id: CommandID("second"), title: "Second", hostServiceID: "clipboard.write")
@@ -96,11 +84,12 @@ final class HostServicesTests: XCTestCase {
                                          dataTypes: ["text"], includesExistingHostData: true)
         let manifest = try PluginManifest(id: PluginID("example.mixed"), name: "Mixed", version: "1",
             capabilities: [.readSelectedText, .readClipboardHistory], capabilityScopes: [scope], commands: [command])
-        let details = PluginPermissionDisclosure(manifest: manifest).details(for: .reads)
-        XCTAssertTrue(details.contains("Selected text"))
-        XCTAssertTrue(details.contains("Read Clipboard History"))
-        XCTAssertTrue(details.contains("retained before this grant"))
-        XCTAssertTrue(details.contains("Read Text"))
+        let access = PluginAccess.all(of: manifest)
+        XCTAssertEqual(access.map(\.title), ["Read Selected Text", "Read Clipboard History"])
+        let history = try XCTUnwrap(access.last?.details)
+        XCTAssertEqual(history.first { $0.label == "Used by" }?.lines, ["Read Text"])
+        XCTAssertEqual(history.first { $0.label == "Allows" }?.lines.first?.contains("collected before this grant"), true)
+        XCTAssertEqual(history.first { $0.label == "Types" }?.lines, ["Text"])
     }
 
     func testScopedHostExpansionRequiresFreshConsent() throws {
@@ -126,10 +115,9 @@ final class HostServicesTests: XCTestCase {
         restored.setDecision(.granted, for: original.id, pluginVersion: "1", capability: .contactHTTPS, scope: expandedScope)
         // Contact is a Host Service now (#29), so a decision on the new scope restores the Command.
         XCTAssertEqual(registry.availability(for: action), .available)
-        let disclosure = PluginPermissionDisclosure(manifest: expanded).details(for: .contacts)
-        XCTAssertTrue(disclosure.contains("images.example.com"))
-        XCTAssertTrue(disclosure.contains("image"))
-        XCTAssertTrue(disclosure.contains("Translate"))
+        let contact = try XCTUnwrap(PluginAccess.all(of: expanded).first)
+        XCTAssertEqual(contact.details.first { $0.label == "Used by" }?.lines, ["Translate"])
+        XCTAssertEqual(contact.details.first { $0.label == "Hosts" }?.lines, ["api.example.com, images.example.com"])
     }
 
     func testInstalledPluginDenialSurvivesRestartAndRepairPreservesMenuItem() throws {

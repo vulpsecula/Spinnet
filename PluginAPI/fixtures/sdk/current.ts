@@ -29,7 +29,7 @@ spinnet.ui.showPage(removePage);
 const typedRemove: import("../../sdk/spinnet").PerformAction<"tools.startTask"> = removeUnused;
 void typedRemove;
 const collection = c.list({id:"packages",items:[c.item({id:"package",title:"Unused package"})],
-  actions:[c.itemAction({id:"copy",title:"Copy",perform:"clipboard.write"})]});
+  actions:[c.itemAction({id:"copy",title:"Copy",icon:{symbol:"doc.on.doc"},perform:"clipboard.write"})]});
 spinnet.ui.showPage(spinnet.ui.page({id:"collection-actions",title:"Unused packages",content:[collection,removeActions]}));
 // The generic catalogue paths carry the same current inputs as the namespaces.
 declare const globals: Globals;

@@ -168,11 +168,6 @@
     "Trial": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "试用期"}}}},
     "1 day left": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "剩余 1 天"}}}},
     "%lld days left": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "剩余 %lld 天"}}}},
-    "Passwords": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "密码"}}}},
-    "Keychain Access": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "钥匙串访问"}}}},
-    "Optional · %@": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "可选 · %@"}}}},
-    "Size unavailable": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "无法获取大小"}}}},
-    "Removed · Data kept": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "已移除 · 数据已保留"}}}},
     "%lld of %lld granted": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "已授予 %lld 项，共 %lld 项"}}}},
     "Mouse button conflict": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "鼠标按钮冲突"}}}},
     "Accessibility required": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "需要辅助功能权限"}}}},
@@ -196,14 +191,9 @@
     "%@ details": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "%@ 详情"}}}},
     "Installing…": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "正在安装…"}}}},
     "Review": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "待审核"}}}},
-    "Not installed": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "未安装"}}}},
-    "Installation failed": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "安装失败"}}}},
-    "%@ in the Marketplace": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "插件市场中的 %@"}}}},
     "Version %@": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "版本 %@"}}}},
-    "Release notes": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "发布说明"}}}},
     "View Release on GitHub": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "在 GitHub 上查看发布"}}}},
     "Released": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "发布时间"}}}},
-    "Release": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "发布"}}}},
     "Repository: %@": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "仓库：%@"}}}},
     "Back to All Plugins": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "返回全部插件"}}}},
     "Forward": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "前进"}}}},
@@ -264,63 +254,12 @@
     "Turn %@ on or off": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "打开或关闭 %@"}}}},
     "Choose at least one of ⌃ ⌥ ⇧ ⌘ to finish the shortcut.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "至少选择 ⌃ ⌥ ⇧ ⌘ 中的一个以完成快捷键。"}}}},
     "Press a key": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "请按一个键"}}}},
-    "Changes take effect immediately and apply to all Actions from this Plugin.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "更改会立即生效，并应用于此插件的所有动作。"}}}},
-    "%@ isn’t installed on this Mac. Install it to use %lld Commands.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "这台 Mac 上尚未安装 %1$@。安装后即可使用 %2$lld 条命令。"
-          }
-        }
-      }
-    },
-    "%@ isn’t installed on this Mac. Install it to use 1 Command.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "这台 Mac 上尚未安装 %@。安装后即可使用 1 条命令。"
-          }
-        }
-      }
-    },
     "%@ · %@ → %@": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
             "value": "%@ · %@ → %@"
-          }
-        }
-      }
-    },
-    "%@ · Update check failed": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ · 检查更新失败"
-          }
-        }
-      }
-    },
-    "%@. Affects %lld Commands.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$@。影响 %2$lld 条命令。"
-          }
-        }
-      }
-    },
-    "%@. Affects 1 Command.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@。影响 1 条命令。"
           }
         }
       }
@@ -374,16 +313,6 @@
     "Install this build's privileged background component again, then check that it answers. macOS asks for an administrator. Stops any running Homebrew Task.": {
       "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "重新安装本构建的特权后台组件，然后检查它能否响应。macOS 会要求管理员授权。会停止正在运行的 Homebrew 任务。" } } }
     },
-    "Recent Plugin Updates": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "最近的插件更新"
-          }
-        }
-      }
-    },
     "Reinstall": {
       "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "重新安装" } } }
     },
@@ -399,16 +328,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "在插件设置中查看新的访问请求"
-          }
-        }
-      }
-    },
-    "Some Tasks need Spinnet Background Operations. Enable it in Privacy & Permissions.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "某些任务需要 Spinnet 后台操作。请在隐私与权限中启用此功能。"
           }
         }
       }
@@ -469,28 +388,8 @@
         }
       }
     },
-    "Update Plugins automatically": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "自动更新插件"
-          }
-        }
-      }
-    },
     "Waiting for macOS…": {
       "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "正在等待 macOS…" } } }
-    },
-    "You can still install this Plugin.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "你仍然可以安装此插件。"
-          }
-        }
-      }
     },
     "Your Spinnet Trial has ended": {
       "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "Spinnet 试用期已结束" } } }
@@ -582,59 +481,20 @@
     "GitHub: %@": {
       "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "GitHub：%@" } } }
     },
-    "Remove and Keep Data": {
-      "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "移除并保留数据" } } }
-    },
     "Remove and Delete Data": {
       "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "移除并删除数据" } } }
-    },
-    "Its access is forgotten. Choose whether to keep its settings, storage and credentials.": {
-      "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "其访问权限会被清除。请选择是否保留其设置、插件存储和凭据。" } } }
     },
     "Plugin Access & Data": {
       "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "插件访问权限与数据" } } }
     },
-    "Show More Plugins": {
-      "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "显示更多插件" } } }
-    },
-    "Clear Plugin Data?": {
-      "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "清理插件数据？" } } }
-    },
-    "Clear Plugin Data": {
-      "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "清理插件数据" } } }
-    },
-    "Clear settings, Plugin Storage, credentials, access decisions and view preferences for %@? Its Menu Items and installed package remain.": {
-      "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "清理 %@ 的设置、插件存储、凭据、访问权限决定和视图偏好设置？其菜单项和已安装的插件包会保留。" } } }
-    },
     "Could Not Clear Plugin Data": {
       "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "无法清理插件数据" } } }
-    },
-    "Could Not Manage Plugin Data": {
-      "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "无法管理插件数据" } } }
-    },
-    "Hide Access": {
-      "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "隐藏访问权限" } } }
-    },
-    "Manage Access": {
-      "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "管理访问权限" } } }
-    },
-    "Clear Plugin Data: %@": {
-      "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "清理插件数据：%@" } } }
-    },
-    "Removed · Data Kept": {
-      "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "已移除 · 数据已保留" } } }
     },
     "Refused Plugin": {
       "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "被拒插件" } } }
     },
     "Browse Plugins": {
       "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "浏览插件" } } }
-    },
-    "Browse published Plugins from a public GitHub repository. Installing checks compatibility and any requested access.": {
-      "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "从公开的 GitHub 仓库浏览已发布的插件。安装时会检查兼容性和插件请求的权限。" } } }
-    },
-    "Repository": {
-      "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "仓库" } } }
     },
     "Remove Repository": {
       "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "移除仓库" } } }
@@ -645,8 +505,8 @@
     "Add Repository": {
       "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "添加仓库" } } }
     },
-    "Enter a public GitHub repository as owner/name or a github.com URL.": {
-      "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "输入公开 GitHub 仓库，格式为“所有者/名称”或 github.com URL。" } } }
+    "Enter owner/name or a github.com URL.": {
+      "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "输入 owner/name 或 github.com 网址。" } } }
     },
     "Search Plugins": {
       "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "搜索插件" } } }
@@ -741,16 +601,6 @@
         }
       }
     },
-    "%@ (other account)": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@（其他账户）"
-          }
-        }
-      }
-    },
     " — idle sleep prevention unavailable": {
       "localizations": {
         "zh-Hans": {
@@ -781,32 +631,12 @@
         }
       }
     },
-    "%@ %@ is installed again.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$@ %2$@ 已重新安装。"
-          }
-        }
-      }
-    },
     "%@ %@ is installed now.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
             "value": "现在安装的是 %1$@ %2$@。"
-          }
-        }
-      }
-    },
-    "%@ %@ is installed.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$@ %2$@ 已安装。"
           }
         }
       }
@@ -991,16 +821,6 @@
         }
       }
     },
-    "%@ forgets everything it kept for itself. Its settings, access, and Menu Items stay as they are.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ 会忘记为自己保存的一切。它的设置、访问权限和菜单项保持不变。"
-          }
-        }
-      }
-    },
     "%@ granted": {
       "localizations": {
         "zh-Hans": {
@@ -1112,16 +932,6 @@
         }
       }
     },
-    "%@ must be an https address, such as https://api.example.com.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ 必须是 https 地址，例如 https://api.example.com。"
-          }
-        }
-      }
-    },
     "%@ percent": {
       "localizations": {
         "zh-Hans": {
@@ -1138,16 +948,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "已移除 %@。它的槽位使用默认菜单。"
-          }
-        }
-      }
-    },
-    "%@ removed. Menu Items that used it are kept and marked unavailable.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "已移除 %@。使用它的菜单项会保留并标记为不可用。"
           }
         }
       }
@@ -1178,16 +978,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "%1$@ 被拒：%2$@"
-          }
-        }
-      }
-    },
-    "%@ · Optional": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ · 可选"
           }
         }
       }
@@ -1472,16 +1262,6 @@
         }
       }
     },
-    "%lld services (changes require Host Confirmation)": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld 项服务（更改需要宿主确认）"
-          }
-        }
-      }
-    },
     "%lldh %@m %@s remaining": {
       "localizations": {
         "zh-Hans": {
@@ -1622,16 +1402,6 @@
         }
       }
     },
-    "Access applies Plugin-wide. Commands requiring denied access remain unavailable; optional access is skipped when not granted. Menu Items are preserved.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "访问权限作用于整个插件。需要被拒访问权限的命令保持不可用；未授予的可选访问权限会被跳过。菜单项会保留。"
-          }
-        }
-      }
-    },
     "Access revoked; %@ window closed.": {
       "localizations": {
         "zh-Hans": {
@@ -1668,16 +1438,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "已授予辅助功能"
-          }
-        }
-      }
-    },
-    "Accessibility is recommended for mouse triggers, selected text, Paste, and Cut. You can skip and use permission-free Commands. Input Monitoring is not requested. Screen Recording and app-specific Automation are deferred until an explicit feature action.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "建议为鼠标触发键、所选文本、粘贴和剪切授予辅助功能权限。你也可以跳过并使用无需权限的命令。Spinnet 不请求输入监控。屏幕录制和针对特定 App 的自动化要等到你明确使用相关功能时才请求。"
           }
         }
       }
@@ -1788,26 +1548,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "将 %@ 添加到所选槽位"
-          }
-        }
-      }
-    },
-    "Add App": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "添加 App"
-          }
-        }
-      }
-    },
-    "Add Row": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "添加行"
           }
         }
       }
@@ -1972,16 +1712,6 @@
         }
       }
     },
-    "Alternate Action: %@": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "备选动作：%@"
-          }
-        }
-      }
-    },
     "Alternate Actions": {
       "localizations": {
         "zh-Hans": {
@@ -2022,26 +1752,6 @@
         }
       }
     },
-    "App Connections": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "App 连接"
-          }
-        }
-      }
-    },
-    "App Overrides use it in %@; they stay and are marked unavailable.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "App 覆盖在 %@ 中使用了它；它们会保留并标记为不可用。"
-          }
-        }
-      }
-    },
     "App-wide preferences for Spinnet.": {
       "localizations": {
         "zh-Hans": {
@@ -2068,16 +1778,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "应用程序"
-          }
-        }
-      }
-    },
-    "Application bundle identifier": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "应用程序 Bundle 标识符"
           }
         }
       }
@@ -2352,16 +2052,6 @@
         }
       }
     },
-    "Changes": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "更改"
-          }
-        }
-      }
-    },
     "Changes save automatically": {
       "localizations": {
         "zh-Hans": {
@@ -2452,16 +2142,6 @@
         }
       }
     },
-    "Checked ones are used, in this order.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "按此顺序使用已勾选的项。"
-          }
-        }
-      }
-    },
     "Checking connection…": {
       "localizations": {
         "zh-Hans": {
@@ -2532,16 +2212,6 @@
         }
       }
     },
-    "Choose Application": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "选取应用程序"
-          }
-        }
-      }
-    },
     "Choose Manually": {
       "localizations": {
         "zh-Hans": {
@@ -2608,16 +2278,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "请至少选择一个修饰键。"
-          }
-        }
-      }
-    },
-    "Choose from Applications": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "从应用程序中选取"
           }
         }
       }
@@ -2752,36 +2412,6 @@
         }
       }
     },
-    "Clear Stored Data": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "清除存储的数据"
-          }
-        }
-      }
-    },
-    "Clear Stored Data for %@?": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "清除 %@ 存储的数据？"
-          }
-        }
-      }
-    },
-    "Clear Stored Data: %@": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "清除存储的数据：%@"
-          }
-        }
-      }
-    },
     "Clear keyboard shortcut": {
       "localizations": {
         "zh-Hans": {
@@ -2892,16 +2522,6 @@
         }
       }
     },
-    "Clipboard History error: %@": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "剪贴板历史出错：%@"
-          }
-        }
-      }
-    },
     "Clipboard retention": {
       "localizations": {
         "zh-Hans": {
@@ -2982,42 +2602,12 @@
         }
       }
     },
-    "Collect Clipboard History?": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "收集剪贴板历史？"
-          }
-        }
-      }
-    },
     "Collection is off. Retained entries remain readable until they expire.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
             "value": "收集已关闭。保留的条目在过期前仍可读取。"
-          }
-        }
-      }
-    },
-    "Collection is paused. No new entries are collected.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "收集已暂停。不会收集新条目。"
-          }
-        }
-      }
-    },
-    "Collection stops. Retained entries still expire on schedule and remain available to authorized Plugins. Plugin grants do not change.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "收集会停止。保留的条目仍按计划过期，并继续供已授权的插件使用。插件授权不会改变。"
           }
         }
       }
@@ -3132,26 +2722,6 @@
         }
       }
     },
-    "Connect checks the App's read-only interface. It does not start the App or perform an Action.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "“连接”会检查 App 的只读接口，不会启动 App 或执行动作。"
-          }
-        }
-      }
-    },
-    "Connect to allow Spinnet to communicate with %@.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "连接以允许 Spinnet 与 %@ 通信。"
-          }
-        }
-      }
-    },
     "Connected": {
       "localizations": {
         "zh-Hans": {
@@ -3242,16 +2812,6 @@
         }
       }
     },
-    "Controls": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "控制"
-          }
-        }
-      }
-    },
     "Copied image": {
       "localizations": {
         "zh-Hans": {
@@ -3268,16 +2828,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "拷贝的图像预览"
-          }
-        }
-      }
-    },
-    "Copied screenshots are always lossless.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "拷贝的截屏总是无损的。"
           }
         }
       }
@@ -3528,16 +3078,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "删除槽位？"
-          }
-        }
-      }
-    },
-    "Delete all retained clipboard entries?": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "删除所有保留的剪贴板条目？"
           }
         }
       }
@@ -3862,16 +3402,6 @@
         }
       }
     },
-    "Enable Collection": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "启用收集"
-          }
-        }
-      }
-    },
     "Enable Screen Recording": {
       "localizations": {
         "zh-Hans": {
@@ -4008,36 +3538,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "下方的完整审查列出了每个所选软件包。"
-          }
-        }
-      }
-    },
-    "Exclude Application": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "排除应用程序"
-          }
-        }
-      }
-    },
-    "Excluded Applications": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "排除的应用程序"
-          }
-        }
-      }
-    },
-    "Excluded application bundle identifier": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "排除的应用程序 Bundle 标识符"
           }
         }
       }
@@ -4292,32 +3792,12 @@
         }
       }
     },
-    "Grant Access": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "授予访问权限"
-          }
-        }
-      }
-    },
     "Grant Access in Plugin Settings": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
             "value": "在插件设置中授予访问权限"
-          }
-        }
-      }
-    },
-    "Grant External App access below before connecting.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "连接前请先在下方授予外部 App 访问权限。"
           }
         }
       }
@@ -4522,16 +4002,6 @@
         }
       }
     },
-    "Ignored Applications": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "忽略的应用程序"
-          }
-        }
-      }
-    },
     "Image": {
       "localizations": {
         "zh-Hans": {
@@ -4652,16 +4122,6 @@
         }
       }
     },
-    "Install or Update Plugin": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "安装或更新插件"
-          }
-        }
-      }
-    },
     "Installed": {
       "localizations": {
         "zh-Hans": {
@@ -4702,42 +4162,12 @@
         }
       }
     },
-    "Installing allows %@ to use:": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "安装后，%@ 可以使用："
-          }
-        }
-      }
-    },
-    "Invalid Action: Preset requires setup": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "无效的动作：预设需要设置"
-          }
-        }
-      }
-    },
     "Its App Overrides for %@ are removed with it.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
             "value": "它在 %@ 中的 App 覆盖也会一并移除。"
-          }
-        }
-      }
-    },
-    "Its access decisions are kept.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "它的访问权限决定会保留。"
           }
         }
       }
@@ -5112,46 +4542,6 @@
         }
       }
     },
-    "Manage Permissions": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "管理权限"
-          }
-        }
-      }
-    },
-    "Manage Permissions for %@": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "管理 %@ 的权限"
-          }
-        }
-      }
-    },
-    "Manage Reviewed Homebrew Tasks": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "管理已审核的 Homebrew 任务"
-          }
-        }
-      }
-    },
-    "Manage access separately. Permission changes take effect immediately; Save and Cancel apply only to Plugin Settings.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "访问权限单独管理。权限更改立即生效；“存储”和“取消”只作用于插件设置。"
-          }
-        }
-      }
-    },
     "Manage packages, taps and services for your account through Tasks. Package changes require Host Confirmation. A separate permission allows automatic updates to Homebrew, taps, formulae and casks when opening Plugin pages. Tasks continue after the view closes, prevent idle sleep, and can be stopped without undoing changes already made.": {
       "localizations": {
         "zh-Hans": {
@@ -5368,16 +4758,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "监视剪贴板"
-          }
-        }
-      }
-    },
-    "Monitors": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "监视"
           }
         }
       }
@@ -5682,26 +5062,6 @@
         }
       }
     },
-    "No retained entries. Enable or resume collection in Privacy Settings to collect new copies.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "没有保留的条目。请在隐私设置中启用或恢复收集，以收集新拷贝的内容。"
-          }
-        }
-      }
-    },
-    "No rows yet.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "还没有行。"
-          }
-        }
-      }
-    },
     "No Homebrew services for this account": {
       "localizations": {
         "zh-Hans": {
@@ -5782,16 +5142,6 @@
         }
       }
     },
-    "Not reviewed": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "未审核"
-          }
-        }
-      }
-    },
     "Not selected": {
       "localizations": {
         "zh-Hans": {
@@ -5808,16 +5158,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "未设置"
-          }
-        }
-      }
-    },
-    "Nothing stored": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "未存储任何内容"
           }
         }
       }
@@ -5842,16 +5182,6 @@
         }
       }
     },
-    "Off — no new entries are collected": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "关闭 — 不收集新条目"
-          }
-        }
-      }
-    },
     "Oldest First": {
       "localizations": {
         "zh-Hans": {
@@ -5868,16 +5198,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "开"
-          }
-        }
-      }
-    },
-    "On — collecting clipboard content on this Mac": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "开启 — 正在收集此 Mac 上的剪贴板内容"
           }
         }
       }
@@ -6122,16 +5442,6 @@
         }
       }
     },
-    "Open to read service status": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "打开以读取服务状态"
-          }
-        }
-      }
-    },
     "Opens a file you choose.": {
       "localizations": {
         "zh-Hans": {
@@ -6322,72 +5632,12 @@
         }
       }
     },
-    "Pause collection": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "暂停收集"
-          }
-        }
-      }
-    },
-    "Paused": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "已暂停"
-          }
-        }
-      }
-    },
-    "Paused — existing entries are retained": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "已暂停 — 保留现有条目"
-          }
-        }
-      }
-    },
-    "Per Menu Item": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "按菜单项"
-          }
-        }
-      }
-    },
     "Performing the request": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
             "value": "正在执行请求"
-          }
-        }
-      }
-    },
-    "Permission changes apply immediately to all Actions from this Plugin. Your Menu Item edits are kept while you manage permissions.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "权限更改会立即应用于此插件的所有动作。管理权限时，你对菜单项的编辑会保留。"
-          }
-        }
-      }
-    },
-    "Permissions": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "权限"
           }
         }
       }
@@ -6462,32 +5712,12 @@
         }
       }
     },
-    "Plugin Installed": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "插件已安装"
-          }
-        }
-      }
-    },
     "Plugin Not Installed": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
             "value": "插件未安装"
-          }
-        }
-      }
-    },
-    "Plugin Permissions": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "插件权限"
           }
         }
       }
@@ -6538,26 +5768,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "不再显示更新摘要"
-          }
-        }
-      }
-    },
-    "Show a summary after updating Plugins": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "更新插件后显示摘要"
-          }
-        }
-      }
-    },
-    "Plugin Reinstalled": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "插件已重新安装"
           }
         }
       }
@@ -6722,16 +5932,6 @@
         }
       }
     },
-    "Primary Action: %@": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "主要动作：%@"
-          }
-        }
-      }
-    },
     "Privacy & Permissions": {
       "localizations": {
         "zh-Hans": {
@@ -6852,16 +6052,6 @@
         }
       }
     },
-    "Read Reviewed Tools": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "读取已审核的工具"
-          }
-        }
-      }
-    },
     "Read Selected Text": {
       "localizations": {
         "zh-Hans": {
@@ -6878,16 +6068,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "读取 CPU 总使用率、内存使用量、启动磁盘容量和内置电池状态。不读取进程名称、路径或历史记录。"
-          }
-        }
-      }
-    },
-    "Read Homebrew packages, taps, services, brew doctor results, and installed Apps that Homebrew can adopt. Vulnerability checks send the source repositories and versions of installed packages to api.osv.dev. Viewing analytics for a selected package contacts formulae.brew.sh. Previewing a package action may send the chosen package and dependency names and versions to ghcr.io to check bottle sizes. Reading data never installs or upgrades packages or changes trusted sources.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "读取 Homebrew 软件包、tap、服务、brew doctor 结果，以及可由 Homebrew 接管的已安装 App。漏洞检查会将已安装软件包的源码仓库和版本发送至 api.osv.dev。查看所选软件包的统计数据会连接 formulae.brew.sh。预览软件包操作时，可能会将所选软件包及依赖项的名称和版本发送至 ghcr.io，以查询 bottle 大小。读取数据绝不会安装或升级软件包，也不会更改信任的来源。"
           }
         }
       }
@@ -6948,16 +6128,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "正在读取 Homebrew 服务…"
-          }
-        }
-      }
-    },
-    "Reads": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "读取"
           }
         }
       }
@@ -7112,16 +6282,6 @@
         }
       }
     },
-    "Removal failed: %@": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "移除失败：%@"
-          }
-        }
-      }
-    },
     "Remove": {
       "localizations": {
         "zh-Hans": {
@@ -7158,26 +6318,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "移除 %@？"
-          }
-        }
-      }
-    },
-    "Remove App": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "移除 App"
-          }
-        }
-      }
-    },
-    "Remove App %@": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "移除 App %@"
           }
         }
       }
@@ -7258,16 +6398,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "保留 Mac Mouse Fix 中的“点按”操作，并设置菜单打开延迟以使用长按。如果菜单无法打开，请在 Mac Mouse Fix 启动后重新启动 Spinnet，或移除重叠的按键设置。"
-          }
-        }
-      }
-    },
-    "Remove exclusion for %@": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "移除对 %@ 的排除"
           }
         }
       }
@@ -7522,16 +6652,6 @@
         }
       }
     },
-    "Revoke Access": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "撤销访问权限"
-          }
-        }
-      }
-    },
     "Rich Text": {
       "localizations": {
         "zh-Hans": {
@@ -7682,36 +6802,6 @@
         }
       }
     },
-    "Saved File": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "存储的文件"
-          }
-        }
-      }
-    },
-    "Saving Clipboard History settings…": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "正在存储剪贴板历史设置…"
-          }
-        }
-      }
-    },
-    "Saving is off: screenshots are only copied, losslessly. Choose Save to Folder or Copy and Save to use these.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "存储已关闭：截屏只会被无损拷贝。选择“存储到文件夹”或“拷贝并存储”以使用这些选项。"
-          }
-        }
-      }
-    },
     "Saving keeps only the plain text.": {
       "localizations": {
         "zh-Hans": {
@@ -7852,16 +6942,6 @@
         }
       }
     },
-    "Service": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "服务"
-          }
-        }
-      }
-    },
     "Service name from the active app's Services menu": {
       "localizations": {
         "zh-Hans": {
@@ -7908,16 +6988,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "需要设置"
-          }
-        }
-      }
-    },
-    "Shared by every Menu Item made from %@.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "由 %@ 创建的所有菜单项共享。"
           }
         }
       }
@@ -8082,16 +7152,6 @@
         }
       }
     },
-    "Skip for now": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "暂时跳过"
-          }
-        }
-      }
-    },
     "Sleep, lid closure and low battery still apply": {
       "localizations": {
         "zh-Hans": {
@@ -8168,16 +7228,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "已恢复槽位 %lld。"
-          }
-        }
-      }
-    },
-    "Slot %lld — %@": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "槽位 %1$lld — %2$@"
           }
         }
       }
@@ -8352,16 +7402,6 @@
         }
       }
     },
-    "Spinnet Permissions": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Spinnet 权限"
-          }
-        }
-      }
-    },
     "Spinnet Settings": {
       "localizations": {
         "zh-Hans": {
@@ -8452,16 +7492,6 @@
         }
       }
     },
-    "Spinnet keeps each key in your Keychain and adds it to requests itself; the Plugin never reads it.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Spinnet 把每个密钥保存在你的钥匙串中，并自行将其加入请求；插件永远无法读取它。"
-          }
-        }
-      }
-    },
     "Spinnet keeps this key in your Keychain and adds it to requests itself; the Plugin never reads it.": {
       "localizations": {
         "zh-Hans": {
@@ -8508,16 +7538,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Spinnet 提示"
-          }
-        }
-      }
-    },
-    "Spinnet will retain text, URLs, images, rich text, file references, and embedded binary content on this Mac. Source application and copy time are recorded, but not window or document titles. Finder files are not cloned. Default retention is 24 hours. Passwords, Keychain Access, excluded applications, and concealed or transient items are skipped. Plugins need separate type-scoped access, including to entries retained before their grant.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Spinnet 会在此 Mac 上保留文本、URL、图像、富文本、文件引用和嵌入的二进制内容。会记录来源应用程序和拷贝时间，但不记录窗口或文稿标题。不会克隆访达中的文件。默认保留 24 小时。会跳过密码、钥匙串访问、排除的应用程序以及隐藏或临时的项目。插件需要单独的按类型访问权限，包括访问授权之前保留的条目。"
           }
         }
       }
@@ -8602,16 +7622,6 @@
         }
       }
     },
-    "Start, stop or restart a selected service after Spinnet confirms its target. Status refreshes while this surface is visible.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Spinnet 确认目标后，可启动、停止或重新启动所选服务。此界面可见时，状态会刷新。"
-          }
-        }
-      }
-    },
     "Starting — prevents idle system sleep": {
       "localizations": {
         "zh-Hans": {
@@ -8648,16 +7658,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "第 %1$lld 步，共 %2$lld 步"
-          }
-        }
-      }
-    },
-    "Still needed: %@": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "仍需填写：%@"
           }
         }
       }
@@ -8762,26 +7762,6 @@
         }
       }
     },
-    "Stored Data": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "存储的数据"
-          }
-        }
-      }
-    },
-    "Stored Data: %@": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "存储的数据：%@"
-          }
-        }
-      }
-    },
     "Streams the Host's and its helpers' logs in Terminal.": {
       "localizations": {
         "zh-Hans": {
@@ -8828,16 +7808,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "系统"
-          }
-        }
-      }
-    },
-    "System Access": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "系统访问"
           }
         }
       }
@@ -8898,26 +7868,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "文本"
-          }
-        }
-      }
-    },
-    "The Menu Item in Slot %lld uses it; it stays in the Menu and is marked unavailable.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "槽位 %lld 中的菜单项使用了它；该菜单项留在菜单中并标记为不可用。"
-          }
-        }
-      }
-    },
-    "The Menu Items in Slots %@ use it; they stay in the Menu and are marked unavailable.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "槽位 %@ 中的菜单项使用了它；这些菜单项留在菜单中并标记为不可用。"
           }
         }
       }
@@ -9222,16 +8172,6 @@
         }
       }
     },
-    "This cannot be undone. Collection and Plugin grants do not change.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "此操作无法撤销。收集设置和插件授权不会改变。"
-          }
-        }
-      }
-    },
     "This enables third-party code to run with your account's rights. Trust is your explicit choice.": {
       "localizations": {
         "zh-Hans": {
@@ -9348,36 +8288,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "再次尝试载入 %@"
-          }
-        }
-      }
-    },
-    "Turn Off and Delete": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "关闭并删除"
-          }
-        }
-      }
-    },
-    "Turn Off and Retain": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "关闭并保留"
-          }
-        }
-      }
-    },
-    "Turn off Clipboard History?": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "关闭剪贴板历史？"
           }
         }
       }
@@ -9558,9 +8468,6 @@
     "Review Plugin Updates": {
       "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "查看插件更新" } } }
     },
-    "Review this access in Plugin Settings after updating.": {
-      "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "更新后可在插件设置中审核这些访问权限。" } } }
-    },
     "Update": {
       "comment": "Button that confirms a single Plugin Update.",
       "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "更新" } } }
@@ -9632,16 +8539,6 @@
         }
       }
     },
-    "Use https and put {query} once, in the path or query, where the search text goes.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "使用 https，并在路径或查询中放置一次 {query}，作为搜索文本的位置。"
-          }
-        }
-      }
-    },
     "Use the Settings navigation to switch between General, Menu, Appearance, Privacy & Permissions, and About.": {
       "localizations": {
         "zh-Hans": {
@@ -9678,16 +8575,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "使用目标 App“服务”菜单中显示的确切标题。请先在该 App 中选择文本；子菜单条目用斜杠分隔。"
-          }
-        }
-      }
-    },
-    "Homebrew Services for This Account": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "当前账户的 Homebrew 服务"
           }
         }
       }
@@ -9838,16 +8725,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "欢迎使用 Spinnet"
-          }
-        }
-      }
-    },
-    "What %@ keeps for itself between runs. Removing the Plugin deletes it; an update keeps it.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ 在多次运行之间为自己保存的内容。移除插件会删除它；更新会保留它。"
           }
         }
       }
@@ -10363,16 +9240,6 @@
         }
       }
     },
-    "%lld Capabilities": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld 项能力"
-          }
-        }
-      }
-    },
     "%lld Plugin updates available": {
       "localizations": {
         "zh-Hans": {
@@ -10409,16 +9276,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "1 个备选动作"
-          }
-        }
-      }
-    },
-    "1 Capability": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "1 项能力"
           }
         }
       }
@@ -10543,16 +9400,6 @@
         }
       }
     },
-    "Collecting": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "正在收集"
-          }
-        }
-      }
-    },
     "Commands that need a denied Capability stay unavailable; their Menu Items are kept.": {
       "localizations": {
         "zh-Hans": {
@@ -10613,26 +9460,6 @@
         }
       }
     },
-    "Enter Bundle Identifier": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "输入 Bundle 标识符"
-          }
-        }
-      }
-    },
-    "Exclude an App": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "排除一个 App"
-          }
-        }
-      }
-    },
     "Fill Slot %lld": {
       "localizations": {
         "zh-Hans": {
@@ -10669,16 +9496,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "已完成"
-          }
-        }
-      }
-    },
-    "Grant": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "授予"
           }
         }
       }
@@ -10789,16 +9606,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "已安装或资源库"
-          }
-        }
-      }
-    },
-    "Installed · %lld": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "已安装 · %lld"
           }
         }
       }
@@ -11013,16 +9820,6 @@
         }
       }
     },
-    "Refused Plugin · no access": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "被拒插件 · 无访问权限"
-          }
-        }
-      }
-    },
     "Refused · %lld": {
       "localizations": {
         "zh-Hans": {
@@ -11059,16 +9856,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "停留"
-          }
-        }
-      }
-    },
-    "Revoke": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "撤销"
           }
         }
       }
@@ -11469,15 +10256,190 @@
     "The Menu closes, and the Action works on the App you are in.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "菜单关闭，动作作用于你正在使用的 App。"}}}},
     "Spinnet opens a radial Menu wherever you are. This guide sets it up with you, and then you run it once yourself.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "无论你在哪里，Spinnet 都能打开环形菜单。本指南会带你完成设置，再由你亲自用一次。"}}}},
     "Skip": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "跳过"}}}},
+    "Run by the system": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "由系统运行"}}}},
+    "Stopped": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "已停止"}}}},
+    "Scheduled": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "定时运行"}}}},
+    "Stopped with an error": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "因错误停止"}}}},
+    "Undo failed": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "撤销失败"}}}},
+    "Cleared 1 entry": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "已清除 1 个条目"}}}},
+    "Cleared %lld entries": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "已清除 %lld 个条目"}}}},
+    "No retained entries. Turn on collection in Privacy Settings to collect new copies.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "没有保留的条目。在“隐私设置”中开启收集，以记录新拷贝的内容。"}}}},
+    "%@ becomes unavailable": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "%@ 将变为不可用"}}}},
+    "%@ become unavailable": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "%@ 将变为不可用"}}}},
+    "%@ is unavailable": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "%@ 不可用"}}}},
+    "%@ are unavailable": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "%@ 不可用"}}}},
+    "%@ removed": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "已移除 %@"}}}},
+    "%@ was not removed": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "未能移除 %@"}}}},
+    "%@ installed again": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "已重新安装 %@"}}}},
+    "%@ installed": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "已安装 %@"}}}},
+    "Reading what it contains…": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "正在读取包含的内容…"}}}},
+    "Listed once it is installed": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "安装后显示"}}}},
+    "What it contains could not be read": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "无法读取包含的内容"}}}},
+    "Show Fewer": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "收起"}}}},
+    "Show All %lld": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "显示全部 %lld 项"}}}},
+    "Asks for no access": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "无需任何权限"}}}},
+    "Change Access": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "更改权限"}}}},
+    "Access": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "权限"}}}},
+    "Release Notes": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "发布说明"}}}},
+    "Information": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "信息"}}}},
+    "Update Plugins Automatically": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "自动更新插件"}}}},
+    "Show Summary After Updates": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "更新后显示摘要"}}}},
+    "%@ to %@": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "%@ 至 %@"}}}},
+    "%@, used in %@": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "%@，用于%@"}}}},
+    "Newest Version": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "最新版本"}}}},
+    "Source": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "来源"}}}},
+    "Identifier": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "标识符"}}}},
+    "Plugin Details: %@": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "插件详情：%@"}}}},
+    "Plugin Details": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "插件详情"}}}},
+    "Best match": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "最佳匹配"}}}},
+    "Not on this Mac": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "此 Mac 上未安装"}}}},
+    "Chosen in Finder": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "已在访达中选取"}}}},
+    "Applications": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "应用程序"}}}},
+    "Search Apps": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "搜索 App"}}}},
+    "Choose in Finder": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "在访达中选取"}}}},
+    "Reading Apps…": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "正在读取 App…"}}}},
+    "No App named “%@”": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "没有名为“%@”的 App"}}}},
+    "%@ was deleted": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "%@ 已被删除"}}}},
+    "Choose App": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "选取 App"}}}},
+    "Not connected": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "未连接"}}}},
+    "Turn on %@ to connect": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "开启“%@”以连接"}}}},
+    "Drag to reorder": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "拖移以重新排序"}}}},
+    "Have their own Menu": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "拥有独立菜单"}}}},
+    "1 Slot": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "1 个槽位"}}}},
+    "%lld Slots": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "%lld 个槽位"}}}},
+    "Remove %@’s Menu": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "移除 %@ 的菜单"}}}},
+    "Change Access for %@": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "更改 %@ 的权限"}}}},
+    "1 API key": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "1 个 API 密钥"}}}},
+    "%lld API keys": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "%lld 个 API 密钥"}}}},
+    "Its settings are back": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "设置已恢复"}}}},
+    "Its settings and API key are back": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "设置和 API 密钥已恢复"}}}},
+    "Its settings and API keys are back": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "设置和 API 密钥已恢复"}}}},
+    "Its API key is back": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "API 密钥已恢复"}}}},
+    "Its API keys are back": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "API 密钥已恢复"}}}},
+    "Its data is back": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "数据已恢复"}}}},
+    "Plugin data could not be read": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "无法读取插件数据"}}}},
+    "%@ data deleted, %@": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "%@ 数据已删除，%@"}}}},
+    "%@ data cleared, %@": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "%@ 数据已清理，%@"}}}},
+    "Its settings and access start over": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "设置和权限已重置"}}}},
+    "%@ data was not cleared": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "未能清理 %@ 数据"}}}},
+    "Use https, with {query} once where the search text goes.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "请使用 https，并在搜索文本位置填入一个 {query}。"}}}},
+    "Keep its data": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "保留数据"}}}},
+    "Start with https. %@ stays in use.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "请以 https 开头。仍使用 %@。"}}}},
+    "Start with https.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "请以 https 开头。"}}}},
+    "This is not a complete address. %@ stays in use.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "这不是完整的地址。仍使用 %@。"}}}},
+    "This is not a complete address.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "这不是完整的地址。"}}}},
+    "Clear Data": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "清理数据"}}}},
+    "Clear %@ data": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "清理 %@ 数据"}}}},
+    "Plugin Settings for %@": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "%@ 的插件设置"}}}},
+    "%@, updated today": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "%@，今天更新"}}}},
+    "%@, updated %@": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "%@，更新于 %@"}}}},
+    "%@, when no text is selected": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "%@，未选中文本时"}}}},
+    "Used by": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "使用它的命令"}}}},
+    "Hosts": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "主机"}}}},
+    "No host yet": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "暂无主机"}}}},
+    "Links to %@": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "指向 %@ 的链接"}}}},
+    "Anything %@ lets scripts do": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "%@ 允许脚本执行的任何操作"}}}},
+    "Allows": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "允许的操作"}}}},
+    "Types": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "类型"}}}},
+    "Needs": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "所需权限"}}}},
+    "%@ in System Settings": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "“系统设置”中的“%@”"}}}},
+    "Every Command of %@ will be unavailable": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "%@ 的所有命令都将不可用"}}}},
+    "Every Command of %@ is unavailable": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "%@ 的所有命令均不可用"}}}},
+    "%@ will be unavailable": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "%@ 将不可用"}}}},
+    "api.osv.dev: source repositories and versions of installed packages": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "api.osv.dev：已安装软件包的源码仓库和版本"}}}},
+    "api.osv.dev: the advisory you open": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "api.osv.dev：你打开的安全公告"}}}},
+    "formulae.brew.sh: the package you look at": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "formulae.brew.sh：你查看的软件包"}}}},
+    "ghcr.io: names and versions of the packages in a preview": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "ghcr.io：预览中软件包的名称和版本"}}}},
+    "Other data": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "其他数据"}}}},
+    "%lld of %lld on": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "%2$lld 项中已开启 %1$lld 项"}}}},
+    "New in %@": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "%@ 新增"}}}},
+    "Connect": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "连接"}}}},
+    "%@ from %@": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "%@，来自 %@"}}}},
+    "Update %@?": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "更新 %@？"}}}},
+    "%lld updates ask for more access": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "%lld 个更新需要更多权限"}}}},
+    "1 of %lld updates asks for more access": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "%lld 个更新中有 1 个需要更多权限"}}}},
+    "%lld of %lld updates ask for more access": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "%2$lld 个更新中有 %1$lld 个需要更多权限"}}}},
+    "Not on this Mac, needed by %@": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "此 Mac 上未安装，需要它的有：%@"}}}},
+    "Off in System Settings, needed by %@": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "已在“系统设置”中关闭，需要它的有：%@"}}}},
+    "Off in Privacy & Permissions, needed by %@": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "已在“隐私与权限”中关闭，需要它的有：%@"}}}},
+    "both Commands": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "两个命令"}}}},
+    "every Command": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "所有命令"}}}},
+    "Allow": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "允许"}}}},
+    "Let %@ contact %@?": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "允许 %@ 联络 %@？"}}}},
+    "Needed to use %@": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "使用 %@ 所需"}}}},
+    "Turn on at least one": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "至少开启一项"}}}},
+    "Used in this order": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "按此顺序使用"}}}},
+    "No rows yet": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "暂无条目"}}}},
+    "Recent Updates": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "最近更新"}}}},
+    "None yet": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "暂无"}}}},
+    "An update failed": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "更新失败"}}}},
+    "%@ was not installed": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "未能安装 %@"}}}},
+    "Update check failed": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "检查更新失败"}}}},
+    "%@, asks for more access": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "%@，需要更多权限"}}}},
+    "Today": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "今天"}}}},
+    "Yesterday": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "昨天"}}}},
+    "Collect what you copy": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "收集你拷贝的内容"}}}},
+    "Never Collect From": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "从不收集的 App"}}}},
+    "Never collect from": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "从不收集的 App"}}}},
+    "1 entry": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "1 个条目"}}}},
+    "Collect": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "收集"}}}},
+    "Collect what you copy?": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "收集你拷贝的内容？"}}}},
+    "Text, images and files you copy stay on this Mac for %@. Plugins see them only when you let them.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "你拷贝的文本、图像和文件会在此 Mac 上保留 %@。插件仅在你允许时才能查看。"}}}},
+    "1 App": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "1 个 App"}}}},
+    "%lld Apps": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "%lld 个 App"}}}},
+    "Never collected from": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "从不收集"}}}},
+    "Always": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "始终"}}}},
+    "Plugin Data": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "插件数据"}}}},
+    "Plugin removed, %@ kept": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "插件已移除，已保留 %@"}}}},
+    "What you select and copy": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "你选中和拷贝的内容"}}}},
+    "The screen": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "屏幕"}}}},
+    "Other Apps and windows": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "其他 App 和窗口"}}}},
+    "The network": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "网络"}}}},
+    "Links and files": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "链接和文件"}}}},
+    "This Mac": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "此 Mac"}}}},
+    "Selected text and clipboard": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "所选文本和剪贴板"}}}},
+    "Selected text": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "所选文本"}}}},
+    "The clipboard": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "剪贴板"}}}},
+    "Entries in Clipboard History": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "剪贴板历史中的条目"}}}},
+    "Follows what you copy": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "跟踪你拷贝的内容"}}}},
+    "Writes to the clipboard": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "写入剪贴板"}}}},
+    "Captures the screen": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "截取屏幕"}}}},
+    "Controls other Apps": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "控制其他 App"}}}},
+    "Controls %@": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "控制 %@"}}}},
+    "Sees and quits the App in front": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "识别并退出前台 App"}}}},
+    "Sees the App in front": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "识别前台 App"}}}},
+    "Quits the App in front": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "退出前台 App"}}}},
+    "Moves and resizes windows": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "移动窗口和调整窗口大小"}}}},
+    "Types into the App in front": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "在前台 App 中键入内容"}}}},
+    "Opens links, files and folders": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "打开链接、文件和文件夹"}}}},
+    "Opens links": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "打开链接"}}}},
+    "Opens files and folders": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "打开文件和文件夹"}}}},
+    "Reads installed packages": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "读取已安装的软件包"}}}},
+    "Asks to run Homebrew Tasks": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "请求运行 Homebrew 任务"}}}},
+    "Reads system status": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "读取系统状态"}}}},
+    "Keeps the Mac awake": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "保持 Mac 唤醒"}}}},
+    "%@ and %lld more hosts": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "%@ 及另外 %lld 个主机"}}}},
+    "%@ asks for more access": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "%@ 需要更多权限"}}}},
+    "%lld Plugins ask for more access": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "%lld 个插件需要更多权限"}}}},
+    "No Plugin": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "无插件"}}}},
+    "%@, %@ and %lld more": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "%@、%@ 及另外 %lld 个"}}}},
+    "What Plugins Can Reach": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "插件可访问的内容"}}}},
+    "1 Plugin": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "1 个插件"}}}},
+    "%lld Plugins": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "%lld 个插件"}}}},
+    "No matching Plugins": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "没有匹配的插件"}}}},
+    "Opens": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "打开的 App"}}}},
+    "Read Homebrew Packages and Services": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "读取 Homebrew 软件包和服务"}}}},
+    "Manage Homebrew Tasks": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "管理 Homebrew 任务"}}}},
+    "Read Homebrew packages, taps, services, brew doctor results, and installed Apps that Homebrew can adopt. Reading data never installs or upgrades packages or changes trusted sources.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "读取 Homebrew 软件包、tap、服务、brew doctor 结果，以及 Homebrew 可接管的已安装 App。读取数据不会安装或升级软件包，也不会更改受信任的来源。"}}}},
     "%@ Needs Permission": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "%@ 需要权限"}}}},
     "It is in the Menu, but some of its Actions cannot run until you allow:": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "它已在菜单中，但要先允许以下权限，部分动作才能运行："}}}},
     "Control %@ (macOS Automation)": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "控制 %@（macOS 自动化）"}}}},
-    "Open Plugin Settings": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "打开插件设置"}}}},
     "Open Privacy & Permissions": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "打开隐私与权限"}}}},
     "Choose the Folder in Open and Save Panels": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "在“打开”和“存储”窗口中选择文件夹"}}}},
     "Take the Open or Save panel in front, in any App, to a folder. Spinnet never opens, saves or chooses a file there, and the Plugin learns only whether such a panel was in front.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "让任意 App 中最前面的“打开”或“存储”窗口跳转到某个文件夹。Spinnet 不会在其中打开、存储或选择文件，插件只知道当时是否有这类窗口。"}}}},
     "Go to Directory": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "前往目录"}}}},
-    "Goes to a folder in Finder, or in an Open or Save panel.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "在访达或“打开”“存储”窗口中前往某个文件夹。"}}}}
+    "Goes to a folder in Finder, or in an Open or Save panel.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "在访达或“打开”“存储”窗口中前往某个文件夹。"}}}},
+    "Chooses the folder in Open and Save panels": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "在“打开”和“存储”窗口中选择文件夹"}}}}
   },
   "version": "1.0"
 }

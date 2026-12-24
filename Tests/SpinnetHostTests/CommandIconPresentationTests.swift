@@ -155,6 +155,7 @@ final class CommandIconPresentationTests: XCTestCase {
         let slots = try makeFixture(manifest()).model.menuSlots
         let controller = MenuPresentationController(items: slots)
         let menu = try XCTUnwrap(controller.makeActionMenu(for: 0))
+        assertFollowsTheIconRule(menu)
         let items = menu.items.filter { !$0.isSeparatorItem }
         XCTAssertEqual(items.map(\.title), ["Left", "Right", "Plain"])
         let images = try items.map { try XCTUnwrap($0.image, $0.title) }

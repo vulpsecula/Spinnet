@@ -1,0 +1,114 @@
+import AppKit
+import SpinnetCore
+import SpinnetWindowing
+import XCTest
+@testable import SpinnetHost
+
+@MainActor
+final class AppListTests: XCTestCase {
+    private let safari = ListedApp(name: "Safari", bundleID: "com.apple.Safari", url: nil)
+    private let notes = ListedApp(name: "Notes", bundleID: "com.apple.Notes", url: nil)
+    private let figma = ListedApp(name: "Figma", bundleID: "com.figma.Desktop", url: nil)
+    private let designer = ListedApp(name: "Affinity Designer", bundleID: "com.seriflabs.designer", url: nil)
+
+    private func catalog(running: [ListedApp] = [], installed: [ListedApp] = []) -> AppCatalog {
+        let catalog = AppCatalog(defaults: UserDefaults(suiteName: UUID().uuidString)!, running: { running },
+                                 installed: { installed }, runInBackground: { $0() }, deliver: { $0() })
+        catalog.refresh {}
+        return catalog
+    }
+
+    private func names(_ model: AppListModel) -> [String] {
+        model.rows.map {
+            switch $0.kind {
+            case .header(let title): return "# \(title)"
+            case .app(let app): return app.name
+            }
+        }
+    }
+
+    func testAnAppIsListedOnceUnderTheFirstSectionThatHasIt() {
+        let model = AppListModel(catalog: catalog(running: [notes, safari], installed: [designer, figma, notes, safari])) { [safari] in
+            AppListContent(leading: [.init(title: "Have their own Menu", items: [.init(app: safari, detail: "3 Slots", mark: .chosen)])])
+        }
+        XCTAssertEqual(names(model), ["# Have their own Menu", "Safari", "# Running", "Notes", "# Applications", "Affinity Designer", "Figma"])
+        XCTAssertEqual(model.highlightedApp, safari, "opens on what is chosen")
+    }
+
+    func testSearchPutsTheBestMatchFirstAndFallsBackToFinder() {
+        let model = AppListModel(catalog: catalog(installed: [designer, figma, notes, safari])) { AppListContent() }
+        model.search("de")
+        XCTAssertEqual(names(model), ["# Best match", "Affinity Designer", "Figma"], "a word before a bundle identifier")
+        XCTAssertEqual(model.highlightedApp, designer)
+        model.search("FIG")
+        XCTAssertEqual(model.highlightedApp, figma)
+        model.search("figmo")
+        XCTAssertEqual(names(model), [])
+        XCTAssertEqual(model.highlight, .finder)
+    }
+
+    func testATypedBundleIdentifierIsOfferedOnlyWhereItCanBeUsed() {
+        let identifier = "com.example.not-installed-\(UUID().uuidString.lowercased())"
+        let accepting = AppListModel(catalog: catalog(installed: [safari])) { AppListContent() }
+        accepting.search(identifier)
+        XCTAssertEqual(names(accepting), ["# Not on this Mac", identifier])
+        let refusing = AppListModel(catalog: catalog(installed: [safari])) { AppListContent(acceptsBundleIdentifiers: false) }
+        refusing.search(identifier)
+        XCTAssertEqual(names(refusing), [])
+    }
+
+    func testArrowsVisitTheAppsThenFinderThenTheRemoval() {
+        let model = AppListModel(catalog: catalog(running: [safari], installed: [notes])) {
+            AppListContent(removal: .init(title: "Remove", perform: {}))
+        }
+        XCTAssertEqual(model.highlightedApp, safari)
+        model.moveHighlight(by: -1)
+        XCTAssertEqual(model.highlightedApp, safari, "stops at the top")
+        model.moveHighlight(by: 1)
+        XCTAssertEqual(model.highlightedApp, notes)
+        model.moveHighlight(by: 1)
+        XCTAssertEqual(model.highlight, .finder)
+        model.moveHighlight(by: 5)
+        XCTAssertEqual(model.highlight, .removal)
+    }
+
+    func testAListForSeveralAppsStaysOpenAndAListForOneCloses() throws {
+        let window = HostWindow(contentRect: NSRect(x: 0, y: 0, width: 400, height: 400), styleMask: [.borderless],
+                                backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        defer { window.close() }
+        let anchor = NSView(frame: NSRect(x: 100, y: 300, width: 120, height: 28))
+        window.contentView?.addSubview(anchor)
+        window.orderFrontRegardless()
+        var chosen: [ListedApp] = []
+        for staysOpen in [false, true] {
+            chosen = []
+            let list = AppListPresenter(alignment: .leading, staysOpen: staysOpen, catalog: catalog(running: [safari, notes]),
+                                        content: { AppListContent(isChosen: { chosen.contains($0) }) }, onChoose: { chosen.append($0) })
+            list.present(under: anchor)
+            let view = try XCTUnwrap(list.listView)
+            XCTAssertTrue(view.control(view.search.field, textView: NSTextView(), doCommandBy: #selector(NSResponder.insertNewline(_:))))
+            XCTAssertEqual(chosen, [safari])
+            XCTAssertEqual(list.isPresented, staysOpen)
+            if staysOpen { XCTAssertEqual(view.model.rows.first { $0.app == safari }?.mark, .chosen) }
+            list.close()
+            XCTAssertFalse(list.isPresented)
+        }
+    }
+
+    func testAnAppParameterShowsTheAppAndSaysWhenItIsGone() {
+        var written: [String] = []
+        let view = AppParameterView(value: "/System/Applications/Calculator.app", label: "App") { written.append($0) }
+        XCTAssertEqual(view.popUp.titles, ["Calculator"])
+        XCTAssertNotNil(view.popUp.icon)
+        XCTAssertFalse(view.isShowingMissing)
+        view.updateValue("/Applications/Spinnet Missing \(UUID().uuidString)/Books.app")
+        XCTAssertEqual(view.missing.text, "Books was deleted")
+        XCTAssertEqual(view.popUp.titles, ["Choose App"])
+        XCTAssertNil(view.popUp.icon)
+        view.updateValue("")
+        XCTAssertFalse(view.isShowingMissing)
+        XCTAssertEqual(view.popUp.titles, ["Choose App"])
+        XCTAssertEqual(written, [])
+    }
+}

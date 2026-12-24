@@ -64,18 +64,18 @@ final class MenuItemAccessReminderTests: XCTestCase {
         XCTAssertEqual(alert.message, """
         It is in the Menu, but some of its Actions cannot run until you allow:
 
-        • \(PluginCapability.controlExternalApp.localizedTitle)
-        • \(PluginCapability.readSelectedText.localizedTitle)
-        • Accessibility
-        • Control Notes App (macOS Automation)
+        \(PluginCapability.controlExternalApp.localizedTitle)
+        \(PluginCapability.readSelectedText.localizedTitle)
+        Accessibility
+        Control Notes App (macOS Automation)
         """)
-        XCTAssertEqual(alert.buttons.map(\.title), ["Not Now", "Manage Permissions"])
+        XCTAssertEqual(alert.buttons.map(\.title), ["Not Now", "Change Access"])
         model.menuEditor.editingMenuIndex = 0
         XCTAssertNil(presentations.nextAlert, "The Configuration Sheet comes first")
         model.menuEditor.editingMenuIndex = nil
         presentations.performAlertAction("resolve-access")
         XCTAssertEqual(model.privacy.pluginSettingsManifest?.id, manifest.id)
-        XCTAssertTrue(model.privacy.pluginSettingsShowPermissions)
+        XCTAssertTrue(model.privacy.opensPluginAccess)
         XCTAssertNil(presentations.nextAlert)
     }
 

@@ -35,16 +35,10 @@ final class PrivacyPermissionsModel: ObservableObject {
 
     /// The Plugin whose access sheet is open, for review or for consent.
     @Published var pluginSettingsManifest: PluginManifest?
-    /// The sheet opens on its Plugin Permissions.
-    private(set) var pluginSettingsShowPermissions = false
+    /// The sheet opens on its Access part.
+    private(set) var opensPluginAccess = false
     /// True when that sheet is an install-time consent prompt rather than a
     /// review of decisions already made.
-
-    @Published var permissionGuidePresented: Bool {
-        didSet {
-            if !permissionGuidePresented { defaults.set(true, forKey: Keys.permissionGuideShown) }
-        }
-    }
 
     /// Fires whenever authority changes in a way that can alter Menu Item
     /// availability.
@@ -59,7 +53,6 @@ final class PrivacyPermissionsModel: ObservableObject {
     var onEndpointConsentSaved: (() -> Void)?
 
     private enum Keys {
-        static let permissionGuideShown = "privacy.permission-guide-shown"
         static let screenRecordingRequested = "privacy.screen-recording-requested"
         static let accessibilityRequested = "privacy.accessibility-requested"
     }
@@ -124,12 +117,7 @@ final class PrivacyPermissionsModel: ObservableObject {
         self.accessibilityPermissionCheck = accessibilityPermissionCheck
         self.accessibilityPermissionRequest = accessibilityPermissionRequest
         self.defaults = defaults
-        let accessibilityGranted = accessibilityPermissionCheck()
-        accessibilityPermissionGranted = accessibilityGranted
-        // The guide asks for Accessibility, so a Host that already has it has
-        // nothing to be guided through, and never needs the guide again.
-        if accessibilityGranted { defaults.set(true, forKey: Keys.permissionGuideShown) }
-        permissionGuidePresented = !defaults.bool(forKey: Keys.permissionGuideShown)
+        accessibilityPermissionGranted = accessibilityPermissionCheck()
         refreshCapabilityGrants()
 
         // Another window can change a decision. Republishing off the main
@@ -167,7 +155,6 @@ final class PrivacyPermissionsModel: ObservableObject {
         // set again, so the open window is not redrawn for nothing.
         let accessibility = accessibilityPermissionCheck()
         if accessibility != accessibilityPermissionGranted { accessibilityPermissionGranted = accessibility }
-        if accessibilityPermissionGranted && permissionGuidePresented { permissionGuidePresented = false }
         let screenRecording = screenRecordingPermissionCheck()
         if screenRecording != screenRecordingPermissionGranted { screenRecordingPermissionGranted = screenRecording }
         if screenRecordingPermissionGranted && screenRecordingAwaitsRestart { screenRecordingAwaitsRestart = false }
@@ -279,10 +266,6 @@ final class PrivacyPermissionsModel: ObservableObject {
         return true
     }
 
-    func dismissPermissionGuide() {
-        permissionGuidePresented = false
-    }
-
     // MARK: Capabilities
 
     func refreshCapabilityGrants() {
@@ -353,22 +336,31 @@ final class PrivacyPermissionsModel: ObservableObject {
         if !consent.newHosts.isEmpty { onEndpointConsentSaved?() }
     }
 
+    /// Takes back consent the user just gave, as Undo does.
+    func forgetEndpointConsent(_ hosts: [String], for manifest: PluginManifest) {
+        guard let declared = manifest.scope(for: .contactHTTPS) else { return }
+        grantStore.setConsentedHTTPSHosts(consentedHTTPSHosts(for: manifest).filter { !hosts.contains($0) },
+                                          for: manifest.id, pluginVersion: manifest.version, declaredScope: declared)
+        onGrantsChanged?(grantStore.allGrants)
+    }
+
     // MARK: Consent and review sheets
 
-    /// Grants what the user allowed by installing the Plugin: the access it
-    /// asked for that is still undecided now that it is installed. A decision
-    /// made in between is left as it is.
-    func grantRequestedAccess(_ manifest: PluginManifest, _ requested: [PluginCapability]) {
+    /// Records what the user turned on and off before installing the Plugin,
+    /// for the access that is still undecided now that it is installed. A
+    /// decision made in between is left as it is.
+    func decideRequestedAccess(_ manifest: PluginManifest, allowed: Set<PluginCapability>, declined: Set<PluginCapability>) {
         refreshCapabilityGrants()
-        for capability in pendingCapabilityRequests(for: manifest) where requested.contains(capability) {
-            setCapabilityDecision(.granted, for: manifest.id, pluginVersion: manifest.version, capability: capability)
+        for capability in pendingCapabilityRequests(for: manifest) where allowed.contains(capability) || declined.contains(capability) {
+            setCapabilityDecision(allowed.contains(capability) ? .granted : .denied, for: manifest.id,
+                                  pluginVersion: manifest.version, capability: capability)
         }
     }
 
     /// Opens the Plugin Settings sheet, from the Library or a Menu Slot.
-    func showPluginSettings(_ pluginID: PluginID, permissions: Bool = false) {
+    func showPluginSettings(_ pluginID: PluginID, opensAccess: Bool = false) {
         refreshCapabilityGrants()
-        pluginSettingsShowPermissions = permissions
+        opensPluginAccess = opensAccess
         pluginSettingsManifest = manifests().first { $0.id == pluginID }
     }
 }

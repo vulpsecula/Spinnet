@@ -1,10 +1,11 @@
 import AppKit
+import SpinnetCore
 
 /// Reconciles the Settings models with the window's modal sheets and alerts.
 @MainActor
 final class SettingsPresentations {
     private enum Sheet: Equatable {
-        case pluginSettings, installation(PendingPluginInstallation), welcomeGuide, slot
+        case pluginSettings(PluginManifest), installation(PendingPluginInstallation), removal(PendingPluginRemoval), collection, welcomeGuide, slot
     }
 
     private let model: SettingsWindowModel
@@ -61,8 +62,10 @@ final class SettingsPresentations {
     }
 
     private var nextSheet: Sheet? {
-        if model.privacy.pluginSettingsManifest != nil { return .pluginSettings }
+        if let manifest = model.privacy.pluginSettingsManifest { return .pluginSettings(manifest) }
         if let installation = model.menuEditor.pendingInstallation { return .installation(installation) }
+        if let removal = model.menuEditor.pluginPendingRemoval { return .removal(removal) }
+        if model.clipboardHistory.asksBeforeCollecting { return .collection }
         if model.welcomeGuide.isPresented { return .welcomeGuide }
         if model.menuEditor.editingMenuIndex != nil { return .slot }
         return nil
@@ -70,8 +73,10 @@ final class SettingsPresentations {
 
     private func wants(_ sheet: Sheet) -> Bool {
         switch sheet {
-        case .pluginSettings: model.privacy.pluginSettingsManifest != nil
+        case .pluginSettings(let manifest): model.privacy.pluginSettingsManifest == manifest
         case .installation(let installation): model.menuEditor.pendingInstallation == installation
+        case .removal(let removal): model.menuEditor.pluginPendingRemoval == removal
+        case .collection: model.clipboardHistory.asksBeforeCollecting
         case .welcomeGuide: model.welcomeGuide.isPresented
         case .slot: model.menuEditor.editingMenuIndex != nil
         }
@@ -89,9 +94,15 @@ final class SettingsPresentations {
         activeSheet = sheet
         presenter.update(isPresented: true, over: parent) {
             switch sheet {
-            case .pluginSettings: PluginSettingsSheetViewController(model: model)
+            case .pluginSettings(let manifest):
+                PluginSettingsSheetViewController(model: model, manifest: manifest,
+                                                  opensAccess: model.privacy.opensPluginAccess) { [model] in model.closePluginSettings() }
             case .installation(let installation):
-                PluginInstallSheetViewController(model: model, installation: installation)
+                PluginReviewSheetViewController(installation: installation, appearance: model.appearance,
+                                                onCancel: model.menuEditor.cancelPendingInstallation,
+                                                onInstall: { [model] in model.menuEditor.confirmPendingInstallation(declining: $0) })
+            case .removal(let removal): PluginRemovalSheetViewController(model: model, removal: removal)
+            case .collection: ClipboardCollectionSheetViewController(model: model.clipboardHistory)
             case .welcomeGuide: WelcomeGuideSheetViewController(model: model, openURL: openURL,
                                                               openAccessibilitySettings: openAccessibilitySettings)
             case .slot: SlotConfigurationSheetViewController(model: model)
@@ -105,6 +116,8 @@ final class SettingsPresentations {
         switch sheet {
         case .pluginSettings: model.closePluginSettings()
         case .installation: editor.cancelPendingInstallation()
+        case .removal: editor.cancelPluginRemoval()
+        case .collection: model.clipboardHistory.cancelCollecting()
         case .welcomeGuide: model.welcomeGuide.skip()
         case .slot:
             if editor.pendingPresetSetup != nil { editor.cancelPresetSetup() }
@@ -123,13 +136,6 @@ final class SettingsPresentations {
             return HostAlertContent(title: editor.deletionTitle, message: editor.deletionMessage, buttons: [
                 .init(title: localized("Cancel"), role: .cancel, id: "cancel-deletion"),
                 .init(title: localized("Delete Slot"), role: .destructive, id: "delete")
-            ])
-        }
-        if editor.pluginPendingRemoval != nil {
-            return HostAlertContent(title: editor.removalTitle, message: editor.removalMessage, buttons: [
-                .init(title: localized("Cancel"), role: .cancel, id: "cancel-removal"),
-                .init(title: localized("Remove and Keep Data"), id: "keep-data"),
-                .init(title: localized("Remove and Delete Data"), role: .destructive, id: "delete-data")
             ])
         }
         if let replacement = editor.presetPendingReplacement {
@@ -156,9 +162,6 @@ final class SettingsPresentations {
         case "installation": editor.installationResult = nil
         case "cancel-deletion": editor.cancelSlotDeletion()
         case "delete": editor.confirmSlotDeletion()
-        case "cancel-removal": editor.cancelPluginRemoval()
-        case "keep-data": editor.confirmPluginRemoval(keepingData: true)
-        case "delete-data": editor.confirmPluginRemoval(keepingData: false)
         case "cancel-replacement": editor.cancelPresetReplacement()
         case "replace": editor.confirmPresetReplacement()
         case "cancel-appearance-reset": model.confirmsAppearanceReset = false

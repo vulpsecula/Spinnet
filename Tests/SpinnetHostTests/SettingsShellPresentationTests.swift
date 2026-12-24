@@ -6,7 +6,7 @@ import XCTest
 @MainActor
 final class SettingsShellPresentationTests: XCTestCase {
     private enum Sheet: CaseIterable {
-        case pluginSettings, installation, welcomeGuide, slot
+        case pluginSettings, installation, removal, collection, welcomeGuide, slot
 
         func open(in model: SettingsWindowModel, source: String = "candidate") throws {
             switch self {
@@ -20,6 +20,11 @@ final class SettingsShellPresentationTests: XCTestCase {
                     PluginInstallationReview(manifest: manifest, requestedAccess: [.readSelectedText])
                 }
                 model.menuEditor.installPluginPackage(at: URL(fileURLWithPath: "/tmp/\(source).spinnetplugin"))
+            case .removal:
+                model.menuEditor.keptData = { _ in PluginKeptData(hasSettings: true, credentialCount: 1, bytes: 48_000) }
+                model.menuEditor.requestPluginRemoval(PluginID("com.spinnet.fixture"))
+            case .collection:
+                model.clipboardHistory.setCollecting(true)
             case .welcomeGuide:
                 model.openWelcomeGuide()
             case .slot:
@@ -31,6 +36,8 @@ final class SettingsShellPresentationTests: XCTestCase {
             switch self {
             case .pluginSettings: model.privacy.pluginSettingsManifest = nil
             case .installation: model.menuEditor.cancelPendingInstallation()
+            case .removal: model.menuEditor.cancelPluginRemoval()
+            case .collection: model.clipboardHistory.cancelCollecting()
             case .welcomeGuide: model.welcomeGuide.skip()
             case .slot: model.menuEditor.editingMenuIndex = nil
             }
@@ -40,6 +47,8 @@ final class SettingsShellPresentationTests: XCTestCase {
             switch self {
             case .pluginSettings: model.privacy.pluginSettingsManifest != nil
             case .installation: model.menuEditor.pendingInstallation != nil
+            case .removal: model.menuEditor.pluginPendingRemoval != nil
+            case .collection: model.clipboardHistory.asksBeforeCollecting
             case .welcomeGuide: model.welcomeGuide.isPresented
             case .slot: model.menuEditor.editingMenuIndex != nil
             }
@@ -98,13 +107,9 @@ final class SettingsShellPresentationTests: XCTestCase {
         let model = SettingsWindowModel(editor: editor, metadata: .current, defaults: try makeDefaults())
         let presentations = SettingsPresentations(model: model, openURL: { _ in false }, openAccessibilitySettings: {})
         let menu = model.menuEditor
-        let preset = try XCTUnwrap(editor.installedPlugins.menuItemPreset(PluginID("com.spinnet.fixture")))
-        var removals: [Bool] = []
-        menu.removePluginKeepingData = { _, keep in removals.append(keep) }
 
         menu.installationResult = PluginInstallationResult(title: "Installed", message: "Ready")
         XCTAssertTrue(menu.requestSlotDeletion(at: 1))
-        menu.requestPluginRemoval(preset)
         XCTAssertFalse(menu.placePreset(pluginID: "com.spinnet.fixture", at: 0))
 
         func check(_ title: String, _ message: String, _ titles: [String]) throws -> [HostAlertContent.Button] {
@@ -125,16 +130,6 @@ final class SettingsShellPresentationTests: XCTestCase {
         presentations.performAlertAction(deletion[1].id)
         XCTAssertEqual(menu.editedSlots.count, 1)
 
-        let removal = try check(menu.removalTitle, menu.removalMessage,
-                                ["Cancel", "Remove and Keep Data", "Remove and Delete Data"])
-        XCTAssertEqual(removal.map(\.role), [.cancel, .plain, .destructive])
-        presentations.performAlertAction(removal[0].id)
-        for button in removal.dropFirst() {
-            menu.requestPluginRemoval(preset)
-            presentations.performAlertAction(button.id)
-        }
-        XCTAssertEqual(removals, [true, false])
-
         let replacement = try check("Replace Menu Item in Slot 1?", menu.replacementMessage, ["Cancel", "Replace"])
         XCTAssertEqual(replacement.map(\.role), [.cancel, .destructive])
         XCTAssertEqual(replacement.map(\.isDefault), [false, true])
@@ -151,13 +146,11 @@ final class SettingsShellPresentationTests: XCTestCase {
         let model = controller.model.menuEditor
         model.installationResult = PluginInstallationResult(title: "Plugin Installed", message: "The Plugin is ready.")
         XCTAssertTrue(model.requestSlotDeletion(at: 1))
-        model.requestPluginRemoval(try preset(in: controller))
         XCTAssertFalse(model.placePreset(pluginID: "com.spinnet.fixture", at: 0))
 
         for (title, message, cancel, otherButtons) in [
             ("Plugin Installed", "The Plugin is ready.", "OK", []),
             (model.deletionTitle, model.deletionMessage, "Cancel", ["Delete Slot"]),
-            (model.removalTitle, model.removalMessage, "Cancel", ["Remove and Keep Data", "Remove and Delete Data"]),
             ("Replace Menu Item in Slot 1?", model.replacementMessage, "Cancel", ["Replace"])
         ] {
             let alert = try XCTUnwrap(attachedSheet(in: window))
@@ -168,7 +161,6 @@ final class SettingsShellPresentationTests: XCTestCase {
         }
         XCTAssertNil(model.installationResult)
         XCTAssertNil(model.slotPendingDeletion)
-        XCTAssertNil(model.pluginPendingRemoval)
         XCTAssertNil(model.presetPendingReplacement)
         XCTAssertNil(attachedSheet(in: window, waiting: false))
     }
@@ -179,8 +171,6 @@ final class SettingsShellPresentationTests: XCTestCase {
         defer { controller.prepareToQuit(relaunching: false); controller.close() }
         let window = try XCTUnwrap(controller.window)
         let model = controller.model.menuEditor
-        var removals: [Bool] = []
-        model.removePluginKeepingData = { _, keep in removals.append(keep) }
 
         model.installationResult = PluginInstallationResult(title: "Installed", message: "Ready")
         try click("OK", in: window)
@@ -192,12 +182,6 @@ final class SettingsShellPresentationTests: XCTestCase {
         try click("Delete Slot", in: window, destructive: true)
         XCTAssertEqual(model.editedSlots.count, 1)
 
-        for (title, destructive) in [("Cancel", false), ("Remove and Keep Data", false), ("Remove and Delete Data", true)] {
-            model.requestPluginRemoval(try preset(in: controller))
-            try click(title, in: window, destructive: destructive)
-            XCTAssertNil(model.pluginPendingRemoval)
-        }
-        XCTAssertEqual(removals, [true, false])
         XCTAssertFalse(model.placePreset(pluginID: "com.spinnet.fixture", at: 0))
         try click("Cancel", in: window)
         XCTAssertNil(model.presetPendingReplacement)
@@ -214,12 +198,10 @@ final class SettingsShellPresentationTests: XCTestCase {
         model.editingMenuIndex = nil
         XCTAssertNil(attachedSheet(in: window, waiting: false))
 
-        let removalPreset = try preset(in: controller)
         for (open, clear) in [
             ({ model.installationResult = PluginInstallationResult(title: "Installed", message: "Ready") },
              { model.installationResult = nil }),
             ({ model.addEmptySlot(); _ = model.requestSlotDeletion(at: 1) }, model.cancelSlotDeletion),
-            ({ model.requestPluginRemoval(removalPreset) }, model.cancelPluginRemoval),
             ({ _ = model.placePreset(pluginID: "com.spinnet.fixture", at: 0) }, model.cancelPresetReplacement)
         ] {
             open()
@@ -244,6 +226,34 @@ final class SettingsShellPresentationTests: XCTestCase {
         XCTAssertNotNil(attachedSheet(in: window))
     }
 
+    /// The switch is on, so Return removes and keeps the data. Switched off,
+    /// the button names the loss, turns red and no longer answers to Return.
+    func testTheRemovalSheetNamesTheLossOnceDataIsNotKept() throws {
+        let controller = try makeSettings()
+        defer { controller.prepareToQuit(relaunching: false); controller.close() }
+        let window = try XCTUnwrap(controller.window)
+        let model = controller.model.menuEditor
+        var removals: [Bool] = []
+        model.removePlugin = { _, keep in removals.append(keep); return nil }
+        for keeps in [true, false] {
+            try Sheet.removal.open(in: controller.model)
+            let sheet = try XCTUnwrap(attachedSheet(in: window))
+            let removal = try XCTUnwrap(sheet.contentViewController as? PluginRemovalSheetViewController)
+            XCTAssertTrue(removal.keepsData.isOn)
+            if !keeps {
+                removal.keepsData.isOn = false
+                _ = removal.keepsData.sendAction(removal.keepsData.action, to: removal.keepsData.target)
+            }
+            XCTAssertEqual(removal.remove.title, keeps ? "Remove" : "Remove and Delete Data")
+            XCTAssertEqual(removal.remove.role, keeps ? .accent : .destructive)
+            XCTAssertEqual(removal.remove.keyEquivalent, keeps ? "\r" : "")
+            removal.remove.performClick(nil)
+            settle(window)
+            XCTAssertNil(model.pluginPendingRemoval)
+        }
+        XCTAssertEqual(removals, [true, false])
+    }
+
     private func requireAlertWindowServer() throws {
         _ = NSApplication.shared
         // Ordering an NSAlert sheet without a screen traps inside AppKit.
@@ -256,7 +266,6 @@ final class SettingsShellPresentationTests: XCTestCase {
         let editor = try makeEditor()
         try editor.addEmptySlot()
         let controller = SettingsWindowController(editor: editor, defaults: defaults)
-        controller.model.privacy.dismissPermissionGuide()
         controller.window?.orderFrontRegardless()
         return controller
     }
@@ -266,10 +275,6 @@ final class SettingsShellPresentationTests: XCTestCase {
         let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
         addTeardownBlock { defaults.removePersistentDomain(forName: name) }
         return defaults
-    }
-
-    private func preset(in controller: SettingsWindowController) throws -> MenuItemPreset {
-        try XCTUnwrap(controller.model.editor.installedPlugins.menuItemPreset(PluginID("com.spinnet.fixture")))
     }
 
     private func attachedSheet(in window: NSWindow, waiting: Bool = true, replacing previous: NSWindow? = nil) -> NSWindow? {

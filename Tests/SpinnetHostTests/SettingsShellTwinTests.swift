@@ -57,14 +57,6 @@ final class SettingsShellTwinTests: XCTestCase {
             }
         }
     }
-
-    func testPermissionGuideBanner() throws {
-        for scale in scales {
-            try checkAppearance("permission-banner/\(scale)", scale: scale) {
-                PermissionGuideBannerView(openSettings: {}, dismiss: {})
-            }
-        }
-    }
 }
 
 private final class TrackpadGlyphTwinView: NSView {

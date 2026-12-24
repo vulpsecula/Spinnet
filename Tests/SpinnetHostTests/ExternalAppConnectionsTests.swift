@@ -129,7 +129,7 @@ final class ExternalAppConnectionsTests: XCTestCase {
             ExternalAppConnectionsModel(pluginID: id, registry: f.registry, grants: f.grants, service: f.service)
         }
         settings.privacy.showPluginSettings(f.manifest.id)
-        let model = try XCTUnwrap(settings.connectionSettingsModel(for: f.manifest))
+        let model = try XCTUnwrap(settings.renewConnectionSettings(for: f.manifest))
         f.grants.setDecision(.denied, for: f.manifest.id, pluginVersion: f.manifest.version,
             capability: .controlExternalApp, scope: f.manifest.scope(for: .controlExternalApp))
         f.grants.setDecision(.granted, for: f.manifest.id, pluginVersion: f.manifest.version,
@@ -150,7 +150,7 @@ final class ExternalAppConnectionsTests: XCTestCase {
         XCTAssertEqual(reads, 0, "A retired setup cannot start a new connection read")
         XCTAssertEqual(model.rows.map(\.status), [.ownerInvalid])
         settings.closePluginSettings()
-        let reopened = try XCTUnwrap(settings.connectionSettingsModel(for: f.manifest))
+        let reopened = try XCTUnwrap(settings.renewConnectionSettings(for: f.manifest))
         let reopenedReady = expectation(description: "Reopened settings use fresh lifetime")
         reopened.refresh { rows in XCTAssertEqual(rows.map(\.status), [.ready]); reopenedReady.fulfill() }
         wait(for: [reopenedReady], timeout: 2)
@@ -182,7 +182,7 @@ final class ExternalAppConnectionsTests: XCTestCase {
                 XCTAssertEqual(settings.accessReminder?.capabilities, [])
                 settings.resolveAccessReminder { _ in XCTFail("Connect is in Plugin Settings"); return false }
                 XCTAssertEqual(settings.privacy.pluginSettingsManifest?.id, f.manifest.id)
-                XCTAssertFalse(settings.privacy.pluginSettingsShowPermissions)
+                XCTAssertTrue(settings.privacy.opensPluginAccess)
                 XCTAssertNil(settings.accessReminder)
             }
             withExtendedLifetime(subscription) {}

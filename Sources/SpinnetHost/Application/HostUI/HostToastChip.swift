@@ -26,6 +26,9 @@ final class HostToastChip: HostView {
     }
     /// Action feedback spaces its glyph 10 from the title; a toast, 8.
     var isActionFeedback = false { didSet { invalidateSize() } }
+    /// Off where the chip fills a window of its own: a layer's shadow ends at
+    /// the window's edges, so there `HostToastShadow` casts it.
+    var castsShadow = true { didSet { refreshLayerColors() } }
     /// The one action at the right edge (Cancel, Retry), or none.
     private(set) var actionTitle: String?
 
@@ -154,14 +157,19 @@ final class HostToastChip: HostView {
         }
     }
 
+    /// The soft shadow under every chip: 8 lower, blurred over 20.
+    static func shadow(dark: Bool) -> NSShadow {
+        let shadow = NSShadow()
+        shadow.shadowColor = HostStyle.rgb(dark ? 0x00000A : 0x142450, alpha: dark ? 0.4 : 0.28)
+        shadow.shadowOffset = NSSize(width: 0, height: -8)
+        shadow.shadowBlurRadius = 10
+        return shadow
+    }
+
     override func updateLayerColors() {
         let dark = effectiveAppearance.isDark
         layer?.backgroundColor = HostStyle.rgb(dark ? 0xF5F7FC : 0x1E2232, alpha: dark ? 0.90 : 0.84).cgColor
-        let dropShadow = NSShadow()
-        dropShadow.shadowColor = HostStyle.rgb(dark ? 0x00000A : 0x142450, alpha: dark ? 0.4 : 0.28)
-        dropShadow.shadowOffset = NSSize(width: 0, height: -8)
-        dropShadow.shadowBlurRadius = 10
-        shadow = dropShadow
+        shadow = castsShadow ? Self.shadow(dark: dark) : nil
         label.textColor = dark ? HostStyle.rgb(0x10131F) : .white
         reasonLabel.textColor = dark ? HostStyle.rgb(0x10131F, alpha: 0.62) : NSColor.white.withAlphaComponent(0.7)
         symbol.contentTintColor = isWarning

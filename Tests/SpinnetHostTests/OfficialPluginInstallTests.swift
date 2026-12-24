@@ -155,8 +155,6 @@ final class OfficialPluginInstallTests: XCTestCase {
         let note = try XCTUnwrap(pending.review.unmetPrerequisites.first)
         XCTAssertEqual(note.kind, .externalApp(bundleID: "com.spotify.client", displayName: "Spotify"))
         XCTAssertEqual(note.commandIDs.count, 9)
-        XCTAssertEqual(note.localizedInstallationNote,
-                       "Spotify isn’t installed on this Mac. Install it to use 9 Commands.")
         XCTAssertTrue(official.hasInstallsUnderWay)
         XCTAssertTrue(installedNames.isEmpty)
 

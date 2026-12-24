@@ -1,6 +1,6 @@
 import AppKit
 
-final class PluginViewPlainTextField: NSTextField {
+final class PluginViewPlainTextField: HostPlainTextField {
     var onFocusChange: ((Bool) -> Void)?
     var spokenTitle: String = "" { didSet { setAccessibilityLabel(spokenTitle) } }
     var spokenHelp: String? { didSet { setAccessibilityHelp(spokenHelp) } }
@@ -12,7 +12,6 @@ final class PluginViewPlainTextField: NSTextField {
         isBezeled = false
         isBordered = false
         drawsBackground = false
-        focusRingType = .none
         usesSingleLineMode = true
         cell?.isScrollable = true
         cell?.wraps = false

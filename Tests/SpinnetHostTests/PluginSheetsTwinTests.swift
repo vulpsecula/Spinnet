@@ -14,67 +14,39 @@ final class PluginSheetsTwinTests: XCTestCase {
                         prerequisites: requested ? [.init(kind: .externalApp(bundleID: "com.example.target", displayName: "Target App"),
                                                           commandIDs: manifest.commands.map(\.id), isSatisfied: false)] : []))
                 try checkAppearance("Installation-\(requested)-\(scale)", scale: scale) {
-                    PluginInstallSheetViewController(installation: installation, onCancel: {}, onInstall: {}).view
+                    PluginReviewSheetViewController(installation: installation, onCancel: {}, onInstall: { _ in }).view
                 }
             }
         }
     }
 
-    func testSettings() throws {
-        let draft = try PluginSheetFixtures.settings()
+    func testPluginSheet() throws {
+        let draft = try PluginSheetFixtures.settings(includeURL: true)
+        draft.set(.array([.object(["name": .string("Search"), "url": .string("https://example.com/search?q={query}")]),
+                          .object(["name": .string("Second"), "url": .string("https://example.com/{query}")])]), for: "rows")
+        draft.type("https://self.example.org", for: "endpoint")
+        draft.settle("endpoint")
         let plain = try PluginSheetFixtures.manifest()
+        let access = try PluginSheetFixtures.manifest(access: true)
         let connections = try PluginSheetFixtures.connections()
-        let screenshots = ScreenshotSettingsModel(defaults: try PluginSheetFixtures.defaults())
-        let privacy = try PluginSheetFixtures.privacy([plain, draft.manifest, connections.manifest])
-        for scale: CGFloat in [1, 1.5] {
-            for variant in ["done", "form", "connection", "screenshot"] {
-                let form = variant == "form" ? draft : nil
-                let screenshot = variant == "screenshot" ? screenshots : nil
-                let connection = variant == "connection" ? connections.model : nil
-                let manifest = form?.manifest ?? (connection == nil ? plain : connections.manifest)
-                try checkAppearance("PluginSettings-\(variant)-\(scale)", scale: scale) {
-                    PluginSettingsSheetViewController(privacy: privacy, manifest: manifest, onDone: {}, onCancel: {},
-                        connections: connection, screenshotSettings: screenshot, settings: form).view
-                }
-            }
-        }
-    }
-
-    func testPermissionsAndAccess() throws {
-        let manifest = try PluginSheetFixtures.manifest(access: true)
         let grants = PluginCapabilityGrantStore()
-        grants.setDecision(.granted, for: manifest.id, pluginVersion: manifest.version, capability: .readSelectedText)
-        grants.setDecision(.denied, for: manifest.id, pluginVersion: manifest.version, capability: .writeClipboard)
-        let privacy = try PluginSheetFixtures.privacy([manifest], grants: grants)
+        grants.setDecision(.granted, for: access.id, pluginVersion: access.version, capability: .readSelectedText)
+        grants.setDecision(.denied, for: access.id, pluginVersion: access.version, capability: .writeClipboard)
+        let screenshots = ScreenshotSettingsModel(defaults: try PluginSheetFixtures.defaults())
         for scale: CGFloat in [1, 1.5] {
-            try checkAppearance("PluginPermissions-\(scale)", scale: scale) {
-                PluginPermissionsPageView(privacy: privacy, manifest: manifest, onDone: {})
-            }
-            try checkAppearance("PluginAccess-\(scale)", width: 552, scale: scale) {
-                PluginAccessDisclosureView(manifest: manifest, grants: privacy.capabilityGrants(for: manifest))
-            }
-        }
-    }
-
-    func testSettingsForm() throws {
-        let model = try PluginSheetFixtures.settings(includeURL: true)
-        model.values["endpoint"] = .string("https://self.example.org")
-        XCTAssertFalse(model.save())
-        XCTAssertNotNil(model.error)
-        XCTAssertNotNil(model.endpointConsent)
-        let manifest = model.manifest
-        let privacy = try PluginSheetFixtures.privacy([manifest])
-        for scale: CGFloat in [1, 1.5] {
-            for populated in [false, true] {
-                model.values["rows"] = populated ? .array([
-                    .object(["name": .string("Search"), "url": .string("https://example.com/search?q={query}")]),
-                    .object(["name": .string("Second")]),
-                    .object(["name": .string("Third")])
-                ]) : .array([])
-                let rows = populated ? "populated" : "empty"
-                try checkAppearance("PluginSettings-form-\(rows)-\(scale)", scale: scale) {
-                    PluginSettingsSheetViewController(privacy: privacy, manifest: manifest, onDone: {}, onCancel: {},
-                                                      settings: model).view
+            let sheets: [(String, PluginManifest, PluginSettingsSheetViewController.Contents, Bool)] = [
+                ("plain", plain, .init(), false),
+                ("access", access, .init(usedSlots: "Slot 3"), true),
+                ("settings", draft.manifest, .init(settings: draft), false),
+                ("settings-access", draft.manifest, .init(settings: draft), true),
+                ("connection", connections.manifest, .init(connections: { connections.model }), true),
+                ("screenshot", plain, .init(screenshots: screenshots), false)
+            ]
+            for (name, manifest, contents, opensAccess) in sheets {
+                let privacy = try PluginSheetFixtures.privacy([manifest], grants: grants)
+                try checkAppearance("PluginSheet-\(name)-\(scale)", scale: scale) {
+                    PluginSettingsSheetViewController(manifest: manifest, privacy: privacy, contents: contents,
+                                                      opensAccess: opensAccess, onDone: {}).view
                 }
             }
         }
@@ -98,40 +70,24 @@ final class PluginSheetsTwinTests: XCTestCase {
         }
     }
 
-    func testScreenshotAndConnectionSections() throws {
+    func testScreenshotAndConnectionRows() throws {
         let model = ScreenshotSettingsModel(defaults: try PluginSheetFixtures.defaults())
         model.saveFolder = "/tmp/absent-screenshot-folder"
         for scale: CGFloat in [1, 1.5] {
             for saving in [true, false] {
                 model.afterCapture = saving ? .copyAndSave : .copyToClipboard
-                try checkAppearance("ScreenshotSection-\(saving)-\(scale)", width: 552, scale: scale) {
-                    ScreenshotSettingsSectionView(model: model)
+                try checkAppearance("ScreenshotRows-\(saving)-\(scale)", width: 552, scale: scale) {
+                    ScreenshotSettingsRowsView(model: model)
                 }
             }
             let statuses: [ExternalAppConnectionStatus] = [.ready, .notRunning, .notRunningUnchecked, .notInstalled,
                 .permissionNeeded, .permissionDenied, .capabilityDenied, .ownerInvalid, .busy, .failed("Test error")]
             for (index, status) in statuses.enumerated() {
                 try checkAppearance("AppConnection-\(index)-\(scale)", width: 524, scale: scale) {
-                    ExternalAppConnectionsSectionView.ConnectionRow(name: "Spotify", status: status, connect: {})
+                    let row = PluginConnectionRowView(name: "Spotify", connect: {})
+                    row.update(status)
+                    return row
                 }
-            }
-        }
-    }
-
-    func testStoredDataWithFailure() throws {
-        let directory = try PluginSheetFixtures.directory()
-        defer { try? FileManager.default.removeItem(at: directory) }
-        let pluginID = PluginID("com.example.sheets")
-        let storage = PluginStorage(directory: directory)
-        try storage.setValue(.string("Data"), forKey: "stored", of: pluginID)
-        try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: directory.path)
-        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: directory.path) }
-        let model = PluginStorageModel(pluginID: pluginID, storage: storage)
-        model.clear()
-        XCTAssertNotNil(model.failure)
-        for scale: CGFloat in [1, 1.5] {
-            try checkAppearance("StoredData-\(scale)", width: 552, scale: scale) {
-                PluginStorageSectionView(model: model, pluginName: "Fixture")
             }
         }
     }
@@ -209,7 +165,7 @@ enum PluginSheetFixtures {
         let store = try PluginSettingsStore(fileURL: FileManager.default.temporaryDirectory
             .appendingPathComponent("PluginSheets-\(UUID()).json"))
         let grants = PluginCapabilityGrantStore()
-        return PluginSettingsModel(manifest: manifest, store: store, credentialStore: nil,
+        return PluginSettingsModel(manifest: manifest, store: store, credentialStore: InMemoryPluginCredentialStore(),
             approveConsent: { try $0.approve(allowedHosts: $1, grantStore: grants) },
             consent: { HTTPSEndpointConsent(manifest: manifest, settings: $0, grantStore: grants) }, onSaved: {})
     }

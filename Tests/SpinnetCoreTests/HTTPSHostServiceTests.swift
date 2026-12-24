@@ -359,8 +359,5 @@ final class HTTPSHostServiceTests: XCTestCase {
         XCTAssertTrue(PluginCapability.contactHTTPS.isSupportedByHostServices)
         XCTAssertEqual(PluginHostService.httpsRequest.requiredCapability, .contactHTTPS)
         XCTAssertNil(PluginHostService.httpsRequest.requiredSystemPermission)
-        let disclosure = PluginPermissionDisclosure(manifest: manifest).details(for: .contacts)
-        XCTAssertTrue(disclosure.contains("api.example.com"))
-        XCTAssertFalse(disclosure.contains("not available"))
     }
 }

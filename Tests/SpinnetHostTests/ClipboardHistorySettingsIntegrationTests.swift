@@ -13,16 +13,9 @@ final class ClipboardHistorySettingsIntegrationTests: XCTestCase {
         _ = NSApplication.shared
     }
 
-    func testSettingsPauseResumeDuringIndexWriteInvalidatesTheOldCopy() throws {
-        try assertLifecycleTransitionDuringIndexWrite { model in
-            model.clipboardHistory.collectionPaused = true
-            model.clipboardHistory.collectionPaused = false
-        }
-    }
-
     func testSettingsTurnOffReenableDuringIndexWriteInvalidatesTheOldCopy() throws {
         try assertLifecycleTransitionDuringIndexWrite { model in
-            model.clipboardHistory.turnOff(deleteEntries: false)
+            model.clipboardHistory.collectionEnabled = false
             model.clipboardHistory.collectionEnabled = true
         }
     }
@@ -206,8 +199,11 @@ final class ClipboardHistorySettingsIntegrationTests: XCTestCase {
         XCTAssertEqual(settings.menuEditor.pendingInstallation?.review.requestedAccess, [.readClipboardHistory])
         settings.menuEditor.confirmPendingInstallation()
         XCTAssertEqual(try h.query(XCTUnwrap(registry.package(for: PluginID("reader")))) .entries.map(\.text), ["pre-grant text"])
-        // A Plugin Update applies without review; its widened scope stays undecided.
+        // An update that asks for more waits for the user; left off, its widened scope stays undecided.
         settings.menuEditor.installPluginPackage(at: try source(types: ["text", "image"], version: "2"))
+        XCTAssertEqual(settings.menuEditor.pendingInstallation?.review.requestedAccess, [.readClipboardHistory])
+        XCTAssertEqual(registry.package(for: PluginID("reader"))?.manifest.version, "1")
+        settings.menuEditor.confirmPendingInstallation(declining: [.readClipboardHistory])
         XCTAssertNil(settings.menuEditor.pendingInstallation)
         let updated = try XCTUnwrap(registry.package(for: PluginID("reader")))
         XCTAssertEqual(updated.manifest.version, "2")
@@ -350,15 +346,13 @@ final class ClipboardHistorySettingsIntegrationTests: XCTestCase {
         XCTAssertFalse(model.clipboardHistory.collectionEnabled)
         model.clipboardHistory.collectionEnabled = true
         try store.observe(changeCount: 1, content: .init(text: "retained", type: .text), sourceName: "Notes", sourceBundleID: "notes")
-        model.clipboardHistory.collectionPaused = true
-        XCTAssertEqual(try store.query(dataTypes: ["text"]).state, .paused)
         let retentionSaved = expectation(description: "retention is durable")
         model.clipboardHistory.onChange = { retentionSaved.fulfill() }
         model.clipboardHistory.retention = .oneWeek
         wait(for: [retentionSaved], timeout: 2)
         model.clipboardHistory.onChange = nil
         XCTAssertEqual(store.settings.retentionDays, 7)
-        model.clipboardHistory.turnOff(deleteEntries: false)
+        model.clipboardHistory.collectionEnabled = false
         XCTAssertEqual(try store.query(dataTypes: ["text"]).entries.count, 1)
         model.clipboardHistory.clear()
         XCTAssertEqual(try store.query(dataTypes: ["text"]).entries, [])

@@ -43,7 +43,6 @@ final class SlotConfigurationHeaderView: PluginSheetRow {
             cell = plainCell
             isBezeled = false
             drawsBackground = false
-            focusRingType = .none
             setAccessibilityLabel(spokenLabel)
             spokenHelp = localized("Leave blank to follow the Primary Action automatically.")
             toolTip = spokenHelp
@@ -51,6 +50,8 @@ final class SlotConfigurationHeaderView: PluginSheetRow {
         }
 
         required init?(coder: NSCoder) { fatalError("Not supported") }
+
+        override var hasBox: Bool { false }
 
         override var intrinsicContentSize: NSSize {
             let font = font ?? HostStyle.Settings.Font.pageTitle.nsFont(scale: hostEnvironment.textScale)

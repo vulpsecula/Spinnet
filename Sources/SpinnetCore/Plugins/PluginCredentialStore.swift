@@ -15,6 +15,11 @@ public protocol PluginCredentialStore: AnyObject {
     /// Removes every credential belonging to the Plugin, including references
     /// no longer declared by its current package.
     func removeAllSecrets(for pluginID: PluginID) throws
+    /// Every credential belonging to the Plugin, by reference, for Undo to put
+    /// back.
+    func secrets(for pluginID: PluginID) throws -> [String: String]
+    /// How many credentials the Plugin has, without reading them.
+    func secretCount(for pluginID: PluginID) -> Int
     /// Plugin identities with stored credentials, without reading the secrets.
     func pluginIDsWithSecrets() throws -> [PluginID]
     /// Whether a secret is stored, for Settings to show without reading it.
@@ -25,6 +30,12 @@ public extension PluginCredentialStore {
     func removeAllSecrets(for pluginID: PluginID) throws {
         throw ConfigurationError.persistence("This credential store cannot remove every Plugin credential")
     }
+
+    func secrets(for pluginID: PluginID) throws -> [String: String] {
+        throw ConfigurationError.persistence("This credential store cannot list every Plugin credential")
+    }
+
+    func secretCount(for pluginID: PluginID) -> Int { (try? secrets(for: pluginID))?.count ?? 0 }
 
     func pluginIDsWithSecrets() throws -> [PluginID] { [] }
 
@@ -73,6 +84,10 @@ public final class InMemoryPluginCredentialStore: PluginCredentialStore {
 
     public func removeAllSecrets(for pluginID: PluginID) throws {
         _ = lock.withLock { secrets.removeValue(forKey: pluginID) }
+    }
+
+    public func secrets(for pluginID: PluginID) throws -> [String: String] {
+        lock.withLock { secrets[pluginID] ?? [:] }
     }
 
     public func pluginIDsWithSecrets() throws -> [PluginID] {

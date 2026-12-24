@@ -58,11 +58,6 @@ final class ScreenshotTests: XCTestCase {
             XCTAssertEqual(manifest.requiredCapabilities(for: command), [.captureScreen])
             XCTAssertEqual(manifest.requiredSystemPermissions(for: command), [.screenRecording])
         }
-        // The capture line under Controls covers them; a raw operation name
-        // with a per-item target would describe something they do not have.
-        let controls = PluginPermissionDisclosure(manifest: manifest).details(for: .controls)
-        XCTAssertFalse(controls.contains("screen.capture"), controls)
-        XCTAssertTrue(controls.contains("never receives the image"), controls)
     }
 
     /// Missing Screen Recording keeps the Actions but names the Screen

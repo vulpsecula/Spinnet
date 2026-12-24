@@ -25,16 +25,17 @@ owner, with the invoking Plugin registration and Action retained for current
 read and control authorization. Revocation, disable, removal or replacement
 removes the menu section or closes the panel.
 
-The panel reads once on show or manual Refresh, then with a five-second fixed
-delay after each answer while visible. The menu reads only while its Services
+The panel reads once on show, then with a five-second fixed delay after each
+answer while visible; after a failed read it offers Retry. The menu reads only while its Services
 submenu is expanded, with the same five-second delay; registering a closed
 menu does not collect status. At most one read is in
 flight; it cancels on hide, close, display sleep, inactive user session,
 owner replacement or revocation. A hidden interval creates no backlog and
 late results never redraw a closed or replaced Surface.
 
-Native Start, Stop and Restart controls target only a selected currently
-shown user-owned service. Each control independently checks the calling
+Native Start, Stop and Restart controls stand in the row of the service they
+change, only for a currently shown user-owned service; the Status Item's rows
+offer Start or Stop. Each control independently checks the calling
 Command's current `run_reviewed_tool_tasks` scope for `serviceStart`,
 `serviceStop` or `serviceRestart`, kind `formula`, then uses the standard
 `tools.startTask` admission path. The Host re-resolves service ownership
@@ -43,7 +44,7 @@ and refuses a changed/foreign/root target. There are no Plugin-supplied
 commands, flags, paths, usernames, environment or `launchctl` calls.
 
 A Plugin can make the Task grant optional on a JavaScript Command requesting
-the Surface, so users may inspect status with mutation controls disabled.
+the Surface, so users may inspect status without the controls that change a service.
 The Host Command entry follows ordinary declarative Command capability rules.
 Closing/replacing the panel or removing/replacing the menu registration
 cancels pending confirmation. Collapsing the menu pauses reads and leaves an

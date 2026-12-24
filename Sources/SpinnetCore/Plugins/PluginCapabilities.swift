@@ -59,8 +59,8 @@ public enum PluginCapability: String, Codable, CaseIterable, Equatable, Hashable
         case .readFrontmostApp: return "Identify the App in Front"
         case .quitFrontmostApp: return "Close or Quit the App in Front"
         case .readSystemStatus: return "Read Basic System Status"
-        case .readReviewedTools: return "Read Reviewed Tools"
-        case .runReviewedToolTasks: return "Manage Reviewed Homebrew Tasks"
+        case .readReviewedTools: return "Read Homebrew Packages and Services"
+        case .runReviewedToolTasks: return "Manage Homebrew Tasks"
         case .keepAwake: return "Keep the Mac and Display Awake"
         case .navigateFilePanels: return "Choose the Folder in Open and Save Panels"
         }
@@ -87,7 +87,7 @@ public enum PluginCapability: String, Codable, CaseIterable, Equatable, Hashable
         case .readFrontmostApp: return "Read the name and bundle identifier of the App in front of Spinnet, and which ways Spinnet would close or quit it. Never a list of your Apps."
         case .runReviewedToolTasks: return "Manage packages, taps and services for your account through Tasks. Package changes require Host Confirmation. A separate permission allows automatic updates to Homebrew, taps, formulae and casks when opening Plugin pages. Tasks continue after the view closes, prevent idle sleep, and can be stopped without undoing changes already made."
         case .readSystemStatus: return "Read aggregate CPU use, memory use, startup disk capacity and internal battery status. No process names, paths or history."
-        case .readReviewedTools: return "Read Homebrew packages, taps, services, brew doctor results, and installed Apps that Homebrew can adopt. Vulnerability checks send the source repositories and versions of installed packages to api.osv.dev. Viewing analytics for a selected package contacts formulae.brew.sh. Previewing a package action may send the chosen package and dependency names and versions to ghcr.io to check bottle sizes. Reading data never installs or upgrades packages or changes trusted sources."
+        case .readReviewedTools: return "Read Homebrew packages, taps, services, brew doctor results, and installed Apps that Homebrew can adopt. Reading data never installs or upgrades packages or changes trusted sources."
         case .keepAwake: return "Prevent idle system and display sleep while the Host owns an effect. Explicit Sleep, closing the lid and low-battery sleep still apply. Stop any effect from the Spinnet Status Item."
         case .quitFrontmostApp: return "Ask Spinnet to close the front window of, quit or force quit the App in front, or one the Plugin identified. Close and Quit are the App's own ⌘W and ⌘Q, so it may ask you to save first, and only Apps whose menus offer them can be closed or quit that way. Spinnet names the App and asks you before a force quit, or before closing or quitting an App that is not in front; it never closes or quits Spinnet or parts of macOS."
         }

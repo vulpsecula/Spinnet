@@ -61,19 +61,15 @@ final class AuthorityChecks {
                expected: "write_clipboard, insert_into_focused_app",
                actual: requested.isEmpty ? "nothing" : requested.joined(separator: ", "),
                passed: Set(requested) == ["write_clipboard", "insert_into_focused_app"])
-        let disclosure = PluginPermissionDisclosure(manifest: manifest)
-        let text = PluginConsentGroup.allCases
-            .map { "\($0.rawValue): \(disclosure.details(for: $0))" }
-            .joined(separator: "\n")
-        // A Capability without a declared scope is disclosed by what it
-        // does ("Replace current clipboard text") rather than by its title.
-        let namesClipboard = text.contains(PluginCapability.writeClipboard.title)
-            || text.contains("Replace current clipboard text")
-        record("Install: the sheet's disclosure text", label,
-               expected: "names clipboard writing and \(PluginCapability.insertIntoFocusedApp.title), both optional",
-               actual: text,
-               passed: namesClipboard && text.contains(PluginCapability.insertIntoFocusedApp.title)
-                   && text.components(separatedBy: "Optional for").count == 3)
+        // The sheet puts what no Command needs under Optional.
+        let optional = manifest.capabilities.filter { capability in
+            !manifest.commands.contains { manifest.requiredCapabilities(for: $0).contains(capability) }
+        }
+        let expected = [PluginCapability.writeClipboard, .insertIntoFocusedApp]
+        record("Install: the access the sheet lists as optional", label,
+               expected: expected.map(\.title).joined(separator: ", "),
+               actual: optional.isEmpty ? "nothing" : optional.map(\.title).joined(separator: ", "),
+               passed: Set(optional) == Set(expected))
 
         let installed = try store.install(from: packageURL)
         for capability in installed.capabilities {

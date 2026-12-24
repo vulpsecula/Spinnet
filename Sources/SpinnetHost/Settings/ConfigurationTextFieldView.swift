@@ -7,6 +7,15 @@ class ConfigurationTextFieldView: NSTextField, NSTextFieldDelegate, PluginSheetM
     var onChange: (String) -> Void
     private let hint: String
     var spokenHelp: String?
+    /// The typing ended: Return, Tab or a click elsewhere.
+    var onCommit: () -> Void = {}
+    /// A 1-point edge that says something about what the field holds.
+    var edgeColor: NSColor? {
+        didSet {
+            (cell as? ConfigurationFieldBoxCell)?.edgeColor = edgeColor
+            needsDisplay = true
+        }
+    }
 
     init(text: String, placeholder: String, onChange: @escaping (String) -> Void) {
         self.onChange = onChange
@@ -26,7 +35,7 @@ class ConfigurationTextFieldView: NSTextField, NSTextFieldDelegate, PluginSheetM
         isBezeled = false
         isBordered = false
         drawsBackground = false
-        focusRingType = .exterior
+        focusRingType = .none
         font = .systemFont(ofSize: 13)
         lineBreakMode = .byClipping
         cell?.usesSingleLineMode = true
@@ -36,6 +45,15 @@ class ConfigurationTextFieldView: NSTextField, NSTextFieldDelegate, PluginSheetM
         delegate = self
     }
 
+    /// Whether the field may have a ring. One set as plain text has no box to ring.
+    var hasBox: Bool { true }
+
+    override func becomeFirstResponder() -> Bool {
+        // Set each time: the ring belongs to the cell, which a subclass replaces.
+        if hasBox { ringAmongSeveralFields() } else { focusRingType = .none }
+        return super.becomeFirstResponder()
+    }
+
     func updateText(_ text: String) {
         let editor = currentEditor() as? NSTextView
         guard editor?.hasMarkedText() != true, (editor?.string ?? stringValue) != text else { return }
@@ -43,6 +61,7 @@ class ConfigurationTextFieldView: NSTextField, NSTextFieldDelegate, PluginSheetM
     }
 
     func controlTextDidChange(_ notification: Notification) { onChange(stringValue) }
+    func controlTextDidEndEditing(_ notification: Notification) { onCommit() }
 
     override var intrinsicContentSize: NSSize {
         var size = super.intrinsicContentSize
@@ -82,6 +101,18 @@ class ConfigurationTextFieldView: NSTextField, NSTextFieldDelegate, PluginSheetM
 }
 
 
+extension NSTextField {
+    /// A ring says which of a sheet's fields is in use. In the only one the
+    /// caret is enough (DESIGN.md, "Fields").
+    func ringAmongSeveralFields() {
+        func fields(in view: NSView) -> Int {
+            guard !view.isHidden else { return 0 }
+            return view.subviews.reduce((view as? NSTextField)?.isEditable == true ? 1 : 0) { $0 + fields(in: $1) }
+        }
+        focusRingType = fields(in: window?.contentView ?? self) > 1 ? .exterior : .none
+    }
+}
+
 /// Keep a model update visible while AppKit has a field editor installed.
 func updateConfigurationFieldText(_ field: NSTextField, editor: NSTextView?, text: String) {
     let selection = editor?.selectedRange()
@@ -112,11 +143,11 @@ enum ConfigurationFieldBox {
         return NSBezierPath(roundedRect: rect, xRadius: radius, yRadius: radius)
     }
 
-    static func drawBox(in rect: NSRect, of view: NSView) {
+    static func drawBox(in rect: NSRect, of view: NSView, edge: NSColor? = nil) {
         PluginUIStyle.quietFill(dark: view.effectiveAppearance.isDark).setFill()
         path(in: rect).fill()
-        guard HostStyle.increaseContrast else { return }
-        HostStyle.quietFill(0.4).setStroke()
+        guard let color = edge ?? (HostStyle.increaseContrast ? HostStyle.quietFill(0.4) : nil) else { return }
+        color.setStroke()
         let border = path(in: rect.insetBy(dx: 0.5, dy: 0.5))
         border.lineWidth = 1
         border.stroke()
@@ -136,9 +167,10 @@ enum ConfigurationFieldBox {
 class ConfigurationFieldBoxCell: NSTextFieldCell {
     /// Room kept at the trailing edge for a control inside the box.
     var trailingInset: CGFloat = 0
+    var edgeColor: NSColor?
 
     override func draw(withFrame cellFrame: NSRect, in controlView: NSView) {
-        ConfigurationFieldBox.drawBox(in: cellFrame, of: controlView)
+        ConfigurationFieldBox.drawBox(in: cellFrame, of: controlView, edge: edgeColor)
         drawInterior(withFrame: cellFrame, in: controlView)
     }
 
@@ -169,9 +201,10 @@ class ConfigurationFieldBoxCell: NSTextFieldCell {
 /// ConfigurationFieldBoxCell for a secure field.
 final class ConfigurationSecureFieldBoxCell: NSSecureTextFieldCell {
     var trailingInset: CGFloat = 0
+    var edgeColor: NSColor?
 
     override func draw(withFrame cellFrame: NSRect, in controlView: NSView) {
-        ConfigurationFieldBox.drawBox(in: cellFrame, of: controlView)
+        ConfigurationFieldBox.drawBox(in: cellFrame, of: controlView, edge: edgeColor)
         drawInterior(withFrame: cellFrame, in: controlView)
     }
 

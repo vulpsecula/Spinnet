@@ -15,7 +15,8 @@ final class ClipboardHistoryAppKitBehaviorTests: XCTestCase {
         defer { harness.window.close() }
         let table = try harness.window.table()
         let single = try menu(at: 0, table: table, window: harness.window.window)
-        XCTAssertEqual(single.items.map(menuTitle), ["Open", "—", "Paste", "Copy to Clipboard", "—", "Delete"])
+        XCTAssertEqual(single.items.map(menuTitle), ["Edit", "—", "Paste", "Copy to Clipboard", "—", "Delete"])
+        assertFollowsTheIconRule(single)
         send(try XCTUnwrap(single.items.first))
         XCTAssertEqual(harness.calls.opened, [ids[0]])
 
@@ -59,6 +60,22 @@ final class ClipboardHistoryAppKitBehaviorTests: XCTestCase {
         Fixture.wait { calls.queries == [0, 0] && harness.model.snapshot != nil }
     }
 
+    /// An empty history left the App chips' room blank (seen on screen, 2026-12-24).
+    func testAnEmptyHistoryHasNoAppRow() throws {
+        let empty = try Fixture.snapshot(kinds: []), full = try Fixture.snapshot(kinds: [.text])
+        var snapshot = empty
+        let harness = makeHistory(query: { _ in snapshot })
+        defer { harness.window.close() }
+        let header = try XCTUnwrap(harness.controller.view as? ClipboardHistoryContentView).header
+        XCTAssertTrue(header.appChips.isHidden)
+        XCTAssertLessThan(header.frame.height, header.search.frame.maxY + 24)
+        snapshot = full
+        harness.model.refresh()
+        Fixture.wait { !header.appChips.isHidden }
+        harness.window.settle()
+        XCTAssertGreaterThanOrEqual(header.frame.height, header.appChips.frame.maxY)
+    }
+
     /// The App filter is on view under the search: All Apps first and
     /// chosen, a chip per App, one chosen at a time; image rows are 160 high
     /// around a whole 216 × 144 picture; the foot counts the entries and
@@ -98,7 +115,7 @@ final class ClipboardHistoryAppKitBehaviorTests: XCTestCase {
     }
 
     /// Clear History sits at the foot as a borderless red text button, not
-    /// in the … menu, and still asks first.
+    /// in the … menu, and clears at once: Undo follows instead of a question.
     func testMoreActionsAndClearHistoryAtTheFoot() throws {
         let snapshot = try Fixture.snapshot()
         let harness = makeHistory(query: { _ in snapshot }, delayClear: true)
@@ -107,23 +124,17 @@ final class ClipboardHistoryAppKitBehaviorTests: XCTestCase {
             .first { $0.pullsDown })
         let menu = try XCTUnwrap(popup.menu)
         XCTAssertEqual(menu.items.dropFirst().map(menuTitle), [
-            "Ignored Applications", "—", "Plugin Settings", "—", "Refresh"
+            "Refresh", "—", "Never Collect From", "Plugin Settings"
         ])
+        XCTAssertTrue(menu.items.dropFirst().allSatisfy { $0.isSeparatorItem || $0.image != nil })
         let clear = try XCTUnwrap(Fixture.descendants(of: harness.window.content)
             .compactMap { $0 as? HostCapsuleButton }.first { $0.title == "Clear History" })
         XCTAssertEqual(clear.role, .destructiveLink)
         XCTAssertEqual(clear.textStyle, HostStyle.Settings.Font.bodyStrong)
         clear.performClick(nil)
-        let sheet = try XCTUnwrap(harness.window.window.attachedSheet ?? NSApp.windows.first {
-            $0.isVisible && $0.accessibilityLabel() == "Delete all retained clipboard entries?"
-        })
-        defer { sheet.orderOut(nil) }
-        XCTAssertTrue(harness.calls.more.isEmpty, "Clear History waits for Host Confirmation")
-        let confirm = try XCTUnwrap(Fixture.descendants(of: XCTUnwrap(sheet.contentView)).compactMap { $0 as? NSButton }
-            .first { $0.title == "Clear History" })
-        confirm.performClick(nil)
+        XCTAssertNil(harness.window.window.attachedSheet)
         XCTAssertFalse(clear.isEnabled)
-        for index in [1, 3] { send(menu.items[index]) }
+        for index in [3, 4] { send(menu.items[index]) }
         XCTAssertEqual(harness.calls.more, ["clear", "ignored", "plugin"])
         harness.calls.clearCompletion?(nil)
         Fixture.wait { harness.model.snapshot != nil && clear.isEnabled }

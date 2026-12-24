@@ -6,265 +6,182 @@ import SpinnetWindowing
 
 @MainActor
 final class PrivacySettingsPageBehaviorTests: XCTestCase {
-    func testCollectionAlertsAndClearHistory() throws {
-        try requireScreenForPresentation()
+    func testTheClipboardCardCollectsAndClears() throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: directory) }
         let store = try ClipboardHistoryStore(fileURL: directory.appendingPathComponent("history.json"))
-        let fixture = try makePrivacyPageFixture(store: store)
-        let models = fixture.clipboard
-        models.collectionPaused = true
-        waitForClipboard(models)
-        let card = ClipboardHistorySettingsCardView(model: models)
-        let window = mount(card, show: true)
-        defer { window.close() }
-        let toggle = try XCTUnwrap(descendants(card, of: GeneralSettingsToggle.self).first)
-
-        change(toggle, to: true)
-        XCTAssertFalse(toggle.isOn)
-        XCTAssertFalse(models.collectionEnabled)
-        try clickAlert("Cancel", on: window)
-        XCTAssertFalse(toggle.isOn)
-        XCTAssertTrue(models.collectionPaused)
-
-        change(toggle, to: true)
-        try clickAlert("Enable Collection", on: window)
-        waitForClipboard(models)
-        XCTAssertTrue(models.collectionEnabled)
-        XCTAssertFalse(models.collectionPaused)
-        XCTAssertTrue(toggle.isOn)
-        try store.observe(changeCount: 1, content: ClipboardContent(text: "Retained", type: .text),
-                          sourceName: "Fixture", sourceBundleID: "org.example.fixture")
-
-        change(toggle, to: false)
-        XCTAssertTrue(toggle.isOn)
-        try clickAlert("Cancel", on: window)
-        XCTAssertTrue(models.collectionEnabled)
-        XCTAssertTrue(toggle.isOn)
-
-        change(toggle, to: false)
-        try clickAlert("Turn Off and Retain", on: window)
-        waitForClipboard(models)
-        XCTAssertFalse(models.collectionEnabled)
-        XCTAssertFalse(toggle.isOn)
-        XCTAssertEqual(try store.query(dataTypes: ["text"]).entries.count, 1)
-
-        change(toggle, to: true)
-        try clickAlert("Enable Collection", on: window)
-        waitForClipboard(models)
-        change(toggle, to: false)
-        try clickAlert("Turn Off and Delete", on: window, destructive: true)
-        waitForClipboard(models)
-        XCTAssertFalse(models.collectionEnabled)
-        XCTAssertTrue(try store.query(dataTypes: ["text"]).entries.isEmpty)
-
-        change(toggle, to: true)
-        try clickAlert("Enable Collection", on: window)
-        waitForClipboard(models)
-        try store.observe(changeCount: 2, content: ClipboardContent(text: "Clear me", type: .text),
-                          sourceName: "Fixture", sourceBundleID: "org.example.fixture")
-        let clear = try XCTUnwrap(descendants(card, of: ClipboardHistoryClearButtonView.self).first)
-        clear.performClick(nil)
-        XCTAssertEqual(try store.query(dataTypes: ["text"]).entries.count, 1)
-        try clickAlert("Cancel", on: window)
-        XCTAssertEqual(try store.query(dataTypes: ["text"]).entries.count, 1)
-        clear.performClick(nil)
-        try clickAlert("Clear History", on: window, destructive: true)
-        waitForClipboard(models)
-        XCTAssertTrue(try store.query(dataTypes: ["text"]).entries.isEmpty)
-    }
-
-    func testPauseAndRetentionKeepTheirViewsAcrossModelUpdates() throws {
-        let fixture = try makePrivacyPageFixture()
-        let card = ClipboardHistorySettingsCardView(model: fixture.clipboard)
+        let model = try makePrivacyPageFixture(store: store).clipboard
+        let undo = HostUndoPresenter()
+        model.undo = undo
+        let card = ClipboardHistoryCardView(model: model)
         let window = mount(card)
         defer { window.close() }
-        let pause = try XCTUnwrap(descendants(card, of: GeneralSettingsToggle.self).last)
-        let retention = try XCTUnwrap(descendants(card, of: SettingsCapsulePopUpButton.self).first)
-        XCTAssertFalse(pause.isEnabled)
-        XCTAssertFalse(retention.isEnabled)
-        fixture.clipboard.collectionEnabled = true
+
+        change(card.collect, to: true)
+        XCTAssertFalse(card.collect.isOn, "The first time, the switch waits for the answer")
+        XCTAssertTrue(model.asksBeforeCollecting)
+        model.confirmCollecting()
+        waitForClipboard(model)
         flush(window)
-        change(pause, to: true)
-        XCTAssertTrue(fixture.clipboard.collectionPaused)
-        let menu = try XCTUnwrap(retention.selectionMenu())
+        XCTAssertTrue(card.collect.isOn)
+        XCTAssertTrue(card.clear.isHiddenOrHasHiddenAncestor, "Nothing to clear yet")
+
+        try store.observe(changeCount: 1, content: ClipboardContent(text: "Retained", type: .text),
+                          sourceName: "Fixture", sourceBundleID: "org.example.fixture")
+        change(card.collect, to: false)
+        waitForClipboard(model)
+        flush(window)
+        XCTAssertFalse(card.collect.isOn)
+        XCTAssertEqual(store.copyCount, 1, "Turning it off keeps the entries")
+        XCTAssertFalse(card.clear.isHiddenOrHasHiddenAncestor)
+        XCTAssertTrue(descendants(card, of: HostLabel.self).contains { $0.text == "1 entry" })
+
+        card.clear.performClick(nil)
+        waitForClipboard(model)
+        flush(window)
+        XCTAssertEqual(store.copyCount, 0)
+        XCTAssertTrue(card.clear.isHiddenOrHasHiddenAncestor)
+        XCTAssertEqual(undo.shown?.title, "Cleared 1 entry")
+    }
+
+    func testRetentionKeepsItsViewAcrossModelUpdates() throws {
+        let fixture = try makePrivacyPageFixture()
+        let card = ClipboardHistoryCardView(model: fixture.clipboard)
+        let window = mount(card)
+        defer { window.close() }
+        XCTAssertTrue(card.retention.isEnabled, "How long entries stay is set before collecting too")
+        let menu = try XCTUnwrap(card.retention.selectionMenu())
         invoke(try XCTUnwrap(menu.item(withTitle: "1 week")))
         XCTAssertEqual(fixture.clipboard.retention, .oneWeek)
         fixture.clipboard.retention = .oneMonth
         flush(window)
-        XCTAssertTrue(descendants(card, of: SettingsCapsulePopUpButton.self).first === retention)
-        XCTAssertEqual(retention.selectedIndex, 2)
+        XCTAssertEqual(card.retention.selectedIndex, 2)
+        XCTAssertEqual(card.retention.frame.width, SettingsControlRow.controlColumn)
+        XCTAssertEqual(card.picker.popUp.frame.width, SettingsControlRow.controlColumn)
     }
 
-    func testExclusionMenuSubmitAndRemove() throws {
-        try requireScreenForPresentation()
-        let fixture = try makePrivacyPageFixture()
-        let card = ClipboardHistorySettingsCardView(model: fixture.clipboard)
-        let window = mount(card, show: true)
-        defer { window.close() }
+    /// The Apps nothing is ever collected from come first and stay ticked.
+    func testNeverCollectFromTogglesAppsAndKeepsTheLockedOnes() throws {
+        let model = try makePrivacyPageFixture().clipboard
+        let picker = NeverCollectPicker(model: model)
+        picker.update()
+        XCTAssertEqual(picker.popUp.titles, ["2 Apps"])
+        picker.toggle(ListedApp(bundleID: "org.example.vault"))
+        picker.update()
+        XCTAssertTrue(model.excludedApplications.contains("org.example.vault"))
+        XCTAssertEqual(picker.popUp.titles, ["3 Apps"])
+        let section = try XCTUnwrap(picker.content().leading.first)
+        XCTAssertEqual(section.items.map(\.mark), [.locked, .locked, .chosen])
+        XCTAssertEqual(section.items.map(\.detail), ["Always", "Always", nil])
 
-        let menu = card.exclusionMenu()
-        XCTAssertEqual(menu.items.map(\.title), ["Choose Application", "Enter Bundle Identifier"])
-        let enter = try XCTUnwrap(menu.items.last)
-        invoke(enter)
-        let popover = try XCTUnwrap(card.bundleIDEntry)
-        let field = try XCTUnwrap(descendants(popover.view, of: NSTextField.self).first)
-        let add = try XCTUnwrap(descendants(popover.view, of: NSButton.self).first)
-        func type(_ text: String, into field: NSTextField) {
-            field.stringValue = text
-            field.delegate?.controlTextDidChange?(Notification(name: NSControl.textDidChangeNotification, object: field))
-        }
-
-        XCTAssertFalse(add.isEnabled)
-        type("  \n", into: field)
-        try pressReturn(in: field)
-        XCTAssertTrue(card.bundleIDEntry === popover)
-        XCTAssertFalse(add.isEnabled)
-        type("  org.example.return \n", into: field)
-        try pressReturn(in: field)
-        XCTAssertNil(card.bundleIDEntry)
-        XCTAssertEqual(field.stringValue, "")
-        XCTAssertTrue(fixture.clipboard.excludedApplications.contains("org.example.return"))
-
-        invoke(enter)
-        let another = try XCTUnwrap(card.bundleIDEntry)
-        let anotherField = try XCTUnwrap(descendants(another.view, of: NSTextField.self).first)
-        let anotherAdd = try XCTUnwrap(descendants(another.view, of: NSButton.self).first)
-        type(" org.example.add ", into: anotherField)
-        XCTAssertTrue(anotherAdd.isEnabled)
-        anotherAdd.performClick(nil)
-        XCTAssertNil(card.bundleIDEntry)
-        XCTAssertEqual(anotherField.stringValue, "")
-        XCTAssertTrue(fixture.clipboard.excludedApplications.contains("org.example.add"))
-        flush(window)
-        try button("Remove exclusion for org.example.add", in: card).performClick(nil)
-        XCTAssertFalse(fixture.clipboard.excludedApplications.contains("org.example.add"))
+        picker.toggle(ListedApp(bundleID: "com.apple.Passwords"))
+        XCTAssertTrue(model.excludedApplications.contains("com.apple.Passwords"))
+        picker.toggle(ListedApp(bundleID: "org.example.VAULT"))
+        XCTAssertFalse(model.excludedApplications.contains("org.example.vault"))
     }
 
-    func testPluginSearchPagingAndAccess() throws {
-        let fixture = try makePrivacyPageFixture()
-        let manifests = try (0..<23).map(makePrivacyPlugin)
-        let model = PluginDataManagementModel(manifests: { manifests }, refused: { [] })
-        model.runInBackground = { $0() }
-        model.deliver = { $0() }
-        model.refresh()
-        let card = PluginDataManagementCardView(model: model, privacy: fixture.privacy)
-        let window = mount(card)
-        defer { window.close() }
-
-        try button("Show More Plugins", in: card).performClick(nil)
-        XCTAssertEqual(model.visible.count, 23)
-        let search = try XCTUnwrap(descendants(card, of: NSTextField.self).first { $0.placeholderString == "Search Plugins" })
-        search.stringValue = "Privacy Plugin 0"
-        search.delegate?.controlTextDidChange?(Notification(name: NSControl.textDidChangeNotification, object: search))
-        XCTAssertEqual(model.search, "Privacy Plugin 0")
-        XCTAssertEqual(model.visible.map(\.id), [manifests[0].id])
-        flush(window)
-    }
-
-    func testPluginGroupHeaderTogglesAndExposesActions() throws {
+    func testAReachGroupOpensToItsPluginsAndTheirSwitches() throws {
         let fixture = try makePrivacyPageFixture()
         let manifest = try makePrivacyPlugin(0)
-        let model = PluginDataManagementModel(manifests: { [manifest] }, refused: { [] })
-        model.runInBackground = { $0() }
-        model.deliver = { $0() }
-        model.storedBytes = { _ in 48_000 }
-        model.refresh()
-        var removal: PluginID?
-        let card = PluginDataManagementCardView(model: model, privacy: fixture.privacy) { removal = $0.id }
+        let model = pluginData([manifest])
+        let card = PluginReachCardView(model: model, privacy: fixture.privacy) { _ in }
         let window = mount(card)
         defer { window.close() }
-        let header = try button(manifest.name, in: card)
+        let decision = { (capability: PluginCapability) in
+            fixture.privacy.capabilityGrants(for: manifest).first { $0.capability == capability }?.decision
+        }
+        let header = try XCTUnwrap(card.row(of: .selection))
         XCTAssertEqual(header.accessibilityRole(), .disclosureTriangle)
         XCTAssertFalse(header.isAccessibilityExpanded())
-        XCTAssertEqual(header.frame.height, 44)
-        let caret = try XCTUnwrap(descendants(header, of: HostIconView.self).first { $0.icon == .caretDown })
-        let edge = header.convert(NSPoint(x: header.bounds.maxX - 1, y: header.bounds.midY), to: header.superview)
-        XCTAssertTrue(header.hitTest(edge) === header)
-        XCTAssertFalse(accessibilityDump(of: card).contains("Clear Plugin Data"))
+        XCTAssertEqual(header.detail, "Privacy Plugin 0 asks for more access")
+        XCTAssertNil(card.row(of: manifest.id, in: .selection))
 
         header.performClick(nil)
         flush(window)
         XCTAssertTrue(header.isAccessibilityExpanded())
-        XCTAssertEqual(caret.icon, .caretUp)
-        XCTAssertTrue(model.expanded.contains(manifest.id))
-        let capabilityName = PluginCapability.readSelectedText.localizedTitle
-        let grant = try button("Grant Access: Privacy Plugin 0, \(capabilityName)", in: card)
-        XCTAssertFalse(grant.isHiddenOrHasHiddenAncestor)
-        grant.performClick(nil)
+        let row = try XCTUnwrap(card.row(of: manifest.id, in: .selection))
+        XCTAssertEqual(row.detail, "Selected text, writes to the clipboard")
+        XCTAssertFalse(row.toggle.isOn)
+        change(row.toggle, to: true)
         flush(window)
-        let decision = { fixture.privacy.capabilityGrants(for: manifest).first { $0.capability == .readSelectedText }?.decision }
-        XCTAssertEqual(decision(), .granted)
-        try button("Revoke Access: Privacy Plugin 0, \(capabilityName)", in: card).performClick(nil)
-        XCTAssertEqual(decision(), .denied)
-
-        let clear = try button("Clear Plugin Data: Privacy Plugin 0", in: card)
-        XCTAssertFalse(clear.isHiddenOrHasHiddenAncestor)
-        XCTAssertEqual(clear.accessibilityRole(), .link)
-        XCTAssertFalse(try button("Plugin Settings", in: card).isHiddenOrHasHiddenAncestor)
-        try button("Remove Plugin", in: card).performClick(nil)
-        XCTAssertEqual(removal, manifest.id)
-        let usage = ByteCountFormatter.string(fromByteCount: 48_000, countStyle: .file)
-        XCTAssertTrue(descendants(card, of: HostLabel.self).contains { $0.text == usage })
+        XCTAssertEqual(decision(.readSelectedText), .granted)
+        XCTAssertEqual(decision(.writeClipboard), .granted)
+        XCTAssertEqual(header.detail, "Privacy Plugin 0")
+        XCTAssertTrue(card.row(of: manifest.id, in: .selection) === row, "The switch keeps its place, and the keyboard focus")
+        change(row.toggle, to: false)
+        flush(window)
+        XCTAssertEqual(decision(.readSelectedText), .denied)
+        XCTAssertEqual(header.detail, "No Plugin")
 
         header.performClick(nil)
         flush(window)
         XCTAssertFalse(header.isAccessibilityExpanded())
-        XCTAssertEqual(caret.icon, .caretDown)
-        XCTAssertFalse(model.expanded.contains(manifest.id))
-        XCTAssertTrue(grant.isHiddenOrHasHiddenAncestor)
-        XCTAssertTrue(clear.isHiddenOrHasHiddenAncestor)
-        XCTAssertTrue(try button(manifest.name, in: card) === header)
+        XCTAssertNil(card.row(of: manifest.id, in: .selection))
     }
 
-    func testPluginClearAndFailureAlerts() throws {
-        try requireScreenForPresentation()
+    func testSearchingAPluginLeavesOnlyWhatItReaches() throws {
         let fixture = try makePrivacyPageFixture()
+        let manifests = try (0..<3).map(makePrivacyPlugin)
+        let model = pluginData(manifests)
+        var removal: PluginID?
+        let card = PluginReachCardView(model: model, privacy: fixture.privacy) { removal = $0 }
+        let window = mount(card)
+        defer { window.close() }
+        let search = try XCTUnwrap(descendants(card, of: NSTextField.self).first { $0.placeholderString == "Search Plugins" })
+        func type(_ text: String) {
+            search.stringValue = text
+            search.delegate?.controlTextDidChange?(Notification(name: NSControl.textDidChangeNotification, object: search))
+            flush(window)
+        }
+        type("Privacy Plugin 1")
+        XCTAssertNotNil(card.row(of: manifests[1].id, in: .selection), "Its groups are open")
+        XCTAssertNil(card.row(of: manifests[0].id, in: .selection))
+        XCTAssertEqual(card.row(of: .selection)?.detail, "")
+        XCTAssertTrue(descendants(card, of: HostLabel.self).contains { $0.text == "1 Plugin" })
+        try button("Remove Plugin", in: card).performClick(nil)
+        XCTAssertEqual(removal, manifests[1].id)
+        type("nothing like it")
+        XCTAssertTrue(descendants(card, of: HostLabel.self).contains { $0.text == "No matching Plugins" })
+        type("")
+        XCTAssertNil(card.row(of: manifests[1].id, in: .selection), "Groups are closed again")
+        XCTAssertFalse(descendants(card, of: NSButton.self).contains { $0.accessibilityLabel() == "Remove Plugin" })
+    }
+
+    func testPluginDataRowsClearAndDelete() throws {
         let manifest = try makePrivacyPlugin(0)
-        let model = PluginDataManagementModel(manifests: { [manifest] }, refused: { [] })
+        let gone = PluginID("example.gone")
+        let model = pluginData([manifest])
+        model.retainedPluginData = { [RetainedPluginData(id: gone, name: "Gone", source: .unknown)] }
+        model.keptData = { $0 == gone ? .init(bytes: 12_000) : .init(credentialCount: 1, bytes: 48_000) }
+        var cleared: [PluginID] = []
+        model.clearPluginData = { cleared.append($0); return nil }
+        model.refresh()
+        let card = PluginDataCardView(model: model)
+        let window = mount(card)
+        defer { window.close() }
+        XCTAssertEqual(card.row(of: gone)?.detail, "Plugin removed, \(PluginKeptData.size(12_000)) kept")
+        XCTAssertEqual(card.row(of: gone)?.button.title, "Delete")
+        XCTAssertEqual(card.row(of: manifest.id)?.detail, "1 API key, \(PluginKeptData.size(48_000))")
+        try button("Clear: Privacy Plugin 0", in: card).performClick(nil)
+        try button("Delete: Gone", in: card).performClick(nil)
+        XCTAssertEqual(cleared, [manifest.id, gone], "Neither asks first")
+        model.keptData = { _ in .init() }
+        model.refresh()
+        flush(window)
+        XCTAssertTrue(card.isHidden, "Nothing kept, nothing shown")
+    }
+
+    private func pluginData(_ manifests: [PluginManifest]) -> PluginDataManagementModel {
+        let model = PluginDataManagementModel(manifests: { manifests }, refused: { [] })
         model.runInBackground = { $0() }
         model.deliver = { $0() }
-        var cleared: [PluginID] = []
-        model.clearPluginData = { cleared.append($0) }
         model.refresh()
-        model.toggleDetails(manifest.id)
-        let card = PluginDataManagementCardView(model: model, privacy: fixture.privacy)
-        let window = mount(card, show: true)
-        defer { window.close() }
-
-        let clear = try button("Clear Plugin Data: Privacy Plugin 0", in: card)
-        clear.performClick(nil)
-        flush(window)
-        XCTAssertEqual(model.pendingClear?.id, manifest.id)
-        XCTAssertTrue(cleared.isEmpty)
-        try clickAlert("Cancel", on: window)
-        XCTAssertNil(model.pendingClear)
-        clear.performClick(nil)
-        flush(window)
-        window.endSheet(try XCTUnwrap(window.attachedSheet), returnCode: .abort)
-        waitForSheetToClose(window)
-        XCTAssertNil(model.pendingClear)
-        clear.performClick(nil)
-        flush(window)
-        try clickAlert("Clear Plugin Data", on: window, destructive: true)
-        XCTAssertEqual(cleared, [manifest.id])
-        XCTAssertNil(model.pendingClear)
-
-        model.failure = "Could not load retained data."
-        flush(window)
-        window.endSheet(try XCTUnwrap(window.attachedSheet), returnCode: .abort)
-        waitForSheetToClose(window)
-        XCTAssertNil(model.failure)
-        model.failure = "Could not load retained data."
-        flush(window)
-        try clickAlert("OK", on: window)
-        XCTAssertNil(model.failure)
+        return model
     }
 
     func testAppearanceRefreshesAndExclusionsScrollOnAppearanceAndChange() throws {
         let fixture = try makePrivacyPageFixture()
-        for index in 0..<25 { fixture.clipboard.addExcludedApplication(bundleID: "org.example.app\(index)") }
         fixture.clipboard.exclusionsFocus = UUID()
         let page = PrivacySettingsPageView(model: fixture.model, privacy: fixture.privacy,
                                            clipboardHistory: fixture.clipboard, openURL: { _ in false })
@@ -275,10 +192,10 @@ final class PrivacySettingsPageBehaviorTests: XCTestCase {
         XCTAssertEqual(fixture.counters.backgroundChecks, 1)
         XCTAssertEqual(fixture.counters.pluginRefreshes, 1)
         let scroll = try XCTUnwrap(descendants(page, of: NSScrollView.self).first)
-        let card = try XCTUnwrap(descendants(page, of: ClipboardHistorySettingsCardView.self).first)
+        let card = try XCTUnwrap(descendants(page, of: ClipboardHistoryCardView.self).first)
         let document = try XCTUnwrap(scroll.documentView)
         // The page scrolls on the main queue after the column settles.
-        let headingTop = { card.exclusionsHeading.convert(card.exclusionsHeading.bounds, to: document).minY }
+        let headingTop = { min(card.convert(card.bounds, to: document).minY, max(0, document.bounds.height - scroll.contentView.bounds.height)) }
         ClipboardHistoryTestFixture.wait { abs(scroll.contentView.bounds.minY - headingTop()) <= 0.5 }
         XCTAssertEqual(scroll.contentView.bounds.minY, headingTop(), accuracy: 0.5)
         scroll.contentView.scroll(to: .zero)
@@ -286,7 +203,7 @@ final class PrivacySettingsPageBehaviorTests: XCTestCase {
         flush(window)
         ClipboardHistoryTestFixture.wait { abs(scroll.contentView.bounds.minY - headingTop()) <= 0.5 }
         XCTAssertEqual(scroll.contentView.bounds.minY, headingTop(), accuracy: 0.5)
-        XCTAssertTrue(descendants(page, of: ClipboardHistorySettingsCardView.self).first === card)
+        XCTAssertTrue(descendants(page, of: ClipboardHistoryCardView.self).first === card)
         XCTAssertFalse(descendants(page, of: NSView.self).contains { $0.hasAmbiguousLayout })
     }
 
@@ -298,11 +215,6 @@ final class PrivacySettingsPageBehaviorTests: XCTestCase {
             model.onChange = nil
         }
         XCTAssertNil(model.error)
-    }
-
-    private func requireScreenForPresentation() throws {
-        _ = NSApplication.shared
-        try XCTSkipIf(NSScreen.screens.isEmpty, "AppKit cannot order a sheet or popover without a screen.")
     }
 
     private func mount(_ content: NSView, size: NSSize = NSSize(width: 680, height: 1150), show: Bool = false) -> NSWindow {
@@ -330,34 +242,6 @@ final class PrivacySettingsPageBehaviorTests: XCTestCase {
 
     private func invoke(_ item: NSMenuItem) {
         if let action = item.action { NSApp.sendAction(action, to: item.target, from: item) }
-    }
-
-    private func pressReturn(in field: NSTextField) throws {
-        let value = field.stringValue
-        let window = try XCTUnwrap(field.window)
-        XCTAssertTrue(window.makeFirstResponder(field))
-        let editor = try XCTUnwrap(field.currentEditor())
-        editor.string = value
-        editor.doCommand(by: #selector(NSResponder.insertNewline(_:)))
-    }
-
-    private func clickAlert(_ name: String, on parent: NSWindow, destructive: Bool = false) throws {
-        let sheet = try XCTUnwrap(parent.attachedSheet)
-        let root = try XCTUnwrap(sheet.contentView)
-        let button = try XCTUnwrap(descendants(root, of: NSButton.self).first { $0.title == name })
-        XCTAssertEqual(button.hasDestructiveAction, destructive)
-        if name == "Cancel" || name == "OK" { XCTAssertEqual(button.keyEquivalent, "\u{1B}") }
-        button.performClick(nil)
-        waitForSheetToClose(parent)
-    }
-
-    private func waitForSheetToClose(_ window: NSWindow) {
-        let deadline = Date().addingTimeInterval(2)
-        while window.attachedSheet != nil && Date() < deadline {
-            RunLoop.main.run(until: Date().addingTimeInterval(0.01))
-        }
-        XCTAssertNil(window.attachedSheet)
-        flush(window)
     }
 
     private func button(_ title: String, in root: NSView) throws -> NSButton {

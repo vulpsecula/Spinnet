@@ -92,9 +92,9 @@ final class PluginLibraryBehaviorTests: XCTestCase {
         controller.model.menuEditor.configurationDidChange(editor.configuration, alreadyPersisted: true)
         root.layoutSubtreeIfNeeded()
         XCTAssertTrue(descendant(PluginLibraryPanelView.self, in: root) === panel)
-        XCTAssertNotNil(descendant(MarketplaceDetailsView.self, in: panel))
+        XCTAssertNotNil(descendant(PluginDetailsView.self, in: panel))
         try XCTUnwrap(button("Library", in: panel)).performClick(nil)
-        XCTAssertNil(descendant(MarketplaceDetailsView.self, in: panel))
+        XCTAssertNil(descendant(PluginDetailsView.self, in: panel))
     }
 
     func testContextMenuCallbacksAndAvailability() throws {
@@ -107,6 +107,7 @@ final class PluginLibraryBehaviorTests: XCTestCase {
         let menu = row.contextMenu()
         XCTAssertEqual(menu.items.map { $0.isSeparatorItem ? "-" : $0.title },
                        ["Add to Selected Slot", "-", "Plugin Settings", "-", "Remove"])
+        assertFollowsTheIconRule(menu)
         for index in [0, 2, 4] {
             XCTAssertTrue(menu.items[index].isEnabled)
             menu.performActionForItem(at: index)
@@ -189,9 +190,9 @@ final class PluginLibraryBehaviorTests: XCTestCase {
             }
             return PluginUpdateRun(results: results, stoppedBy: nil, cancelled: false)
         }
+        var applied: [PluginID] = []
+        updates.startUpdate = { offer, _ in applied.append(offer.manifest.id) }
         updates.checkNow()
-        let initialReview = try XCTUnwrap(updates.pendingConfirmation)
-        updates.declineConfirmation(initialReview.id)
         let panel = PluginLibraryPanelView(inputs: fixturePanelInputs(editor: try makeEditor(), tab: .library,
                                                                       repositories: fixtureRepositories(), updates: updates))
         let window = mount(panel)
@@ -202,8 +203,8 @@ final class PluginLibraryBehaviorTests: XCTestCase {
         XCTAssertTrue(labels.contains { $0.text.contains("Fixture") && $0.text.contains("Other") && !$0.text.contains("→") })
         XCTAssertNil(updates.pendingConfirmation)
         try XCTUnwrap(button("Update All", in: block)).performClick(nil)
-        XCTAssertEqual(updates.pendingConfirmation?.items.map(\.id), [installed.id, other.id])
-        XCTAssertNotEqual(updates.pendingConfirmation?.id, initialReview.id)
+        XCTAssertEqual(applied, [installed.id, other.id])
+        XCTAssertNil(updates.pendingConfirmation, "Neither asks for more access")
     }
 
     func testMarketplaceCardClickAndBackPreserveListingState() throws {
@@ -237,7 +238,7 @@ final class PluginLibraryBehaviorTests: XCTestCase {
         let openDetails = try XCTUnwrap(hit as? NSButton)
         XCTAssertEqual(openDetails.title, "Fixture 0 details")
         openDetails.performClick(nil)
-        XCTAssertNotNil(descendant(MarketplaceDetailsView.self, in: panel))
+        XCTAssertNotNil(descendant(PluginDetailsView.self, in: panel))
         XCTAssertTrue(list.isHidden)
         XCTAssertFalse(try XCTUnwrap(button("Forward", in: panel)).isEnabled)
         try XCTUnwrap(button("Back to All Plugins", in: panel)).performClick(nil)
@@ -248,7 +249,70 @@ final class PluginLibraryBehaviorTests: XCTestCase {
         XCTAssertEqual(filter.value, "All Plugins")
         XCTAssertEqual(scroll.contentView.bounds.origin, before)
         try XCTUnwrap(button("Forward", in: panel)).performClick(nil)
-        XCTAssertNotNil(descendant(MarketplaceDetailsView.self, in: panel))
+        XCTAssertNotNil(descendant(PluginDetailsView.self, in: panel))
+    }
+
+    /// User request: the details list what a Plugin does, from the Library by
+    /// a double-click and from the Marketplace.
+    func testDetailsListTheActionsAndAccessOfAPlugin() throws {
+        let commands = (1...9).map { CommandDeclaration(id: CommandID("c\($0)"), title: "Command \($0)", execution: .javascript,
+                                                        script: "c.js", explanation: "Does \($0).") }
+        let manifest = try PluginManifest(id: PluginID("com.example.many"), name: "Many", explanation: "Does many things.", version: "1.2.0",
+                                          capabilities: [.readSelectedText, .openURL], commands: commands,
+                                          preset: .init(defaultPrimaryCommandID: CommandID("c3"),
+                                                        defaultAlternateCommandIDs: [CommandID("c8")]))
+        XCTAssertEqual(PluginDetails.ordered(manifest).prefix(3).map(\.title), ["Command 3", "Command 8", "Command 1"])
+        let view = PluginDetailsView()
+        let window = mount(view)
+        defer { window.close() }
+        view.show(PluginDetails(name: "Many", subtitle: "1.2.0", explanation: PluginDetails.explanation(of: manifest.id, manifest: manifest), icon: nil, contents: .known(manifest, packageRoot: nil),
+                                facts: [.init(title: "Source", value: "example/plugins")]), control: NSView())
+        func rows() -> [String] { descendants(SettingsControlRow.self, in: view).compactMap { $0.accessibilityLabel() } }
+        XCTAssertEqual(PluginDetails.explanation(of: PluginID("com.spinnet.bob"), manifest: nil),
+                       OfficialPlugin.all.first { $0.name == "Bob" }?.summary, "An Official Plugin that declares none")
+        let about = try XCTUnwrap(descendants(HostLabel.self, in: view).first { $0.text == "Does many things." })
+        let firstRow = try XCTUnwrap(descendant(SettingsControlRow.self, in: view))
+        XCTAssertGreaterThan(about.convert(about.bounds, to: nil).minY, firstRow.convert(firstRow.bounds, to: nil).maxY,
+                             "What the Plugin is for comes before its Actions")
+        XCTAssertEqual(rows().filter { $0.hasPrefix("Command") }.count, PluginDetailsView.listedActions)
+        XCTAssertTrue(rows().contains(PluginCapability.readSelectedText.localizedTitle))
+        try XCTUnwrap(button("Show All 9", in: view)).performClick(nil)
+        XCTAssertEqual(rows().filter { $0.hasPrefix("Command") }.count, 9)
+        XCTAssertNotNil(button("Show Fewer", in: view))
+        XCTAssertNil(button("Change Access", in: view), "Nothing is on before it is installed")
+    }
+
+    func testDoubleClickingALibraryCardOpensItsDetails() throws {
+        let editor = try makeEditor()
+        var presets = Array(MenuEditorModel(editor: editor).libraryPresets(matching: "").prefix(1))
+        let manifest = try XCTUnwrap(presets.first.flatMap { editor.installedPlugins.manifest($0.pluginID) })
+        let panel = PluginLibraryPanelView(inputs: fixturePanelInputs(editor: editor, tab: .library, presets: { _, _ in presets }))
+        let window = mount(panel)
+        defer { window.close() }
+        let card = try XCTUnwrap(descendant(PluginLibraryRowView.self, in: panel))
+        let click = try XCTUnwrap(card.gestureRecognizers.compactMap { $0 as? NSClickGestureRecognizer }.first)
+        XCTAssertEqual(click.numberOfClicksRequired, 2)
+        _ = click.target?.perform(try XCTUnwrap(click.action))
+        let details = try XCTUnwrap(descendant(PluginDetailsView.self, in: panel))
+        XCTAssertEqual(details.details?.name, manifest.name)
+        XCTAssertNotNil(manifest.explanation)
+        XCTAssertEqual(details.details?.explanation, manifest.explanation)
+        XCTAssertEqual(descendants(SettingsControlRow.self, in: details).prefix(manifest.commands.count).compactMap { $0.accessibilityLabel() },
+                       PluginDetails.ordered(manifest).map(\.title))
+        XCTAssertTrue(card.isHiddenOrHasHiddenAncestor)
+        let more = try XCTUnwrap(button("More Actions for \(manifest.name)", in: details) as? PluginLibraryButton)
+        XCTAssertFalse(more.makeMenu().items.map(\.title).contains("Plugin Details"), "They are open")
+
+        try XCTUnwrap(button("Back to All Plugins", in: panel)).performClick(nil)
+        XCTAssertNil(descendant(PluginDetailsView.self, in: panel))
+        XCTAssertFalse(card.isHiddenOrHasHiddenAncestor)
+        let menu = card.contextMenu()
+        menu.performActionForItem(at: try XCTUnwrap(menu.items.firstIndex { $0.title == "Plugin Details" }))
+        XCTAssertNotNil(descendant(PluginDetailsView.self, in: panel))
+
+        presets = []
+        panel.applyModelState()
+        XCTAssertNil(descendant(PluginDetailsView.self, in: panel), "A removed Plugin leaves its details")
     }
 
     func testInstalledOffersRemovalOnTheCardAndInDetails() throws {
@@ -266,6 +330,7 @@ final class PluginLibraryBehaviorTests: XCTestCase {
             XCTAssertEqual(installed.accessibilityHelp(), "More Actions for Smart Jump")
             let menu = installed.makeMenu()
             XCTAssertEqual(menu.items.map(\.title), ["Remove"])
+            assertFollowsTheIconRule(menu)
             menu.performActionForItem(at: 0)
             if step == "card" { try XCTUnwrap(button("Smart Jump details", in: panel)).performClick(nil) }
         }
@@ -333,7 +398,8 @@ final class PluginLibraryBehaviorTests: XCTestCase {
         defer { window.close() }
         window.makeKeyAndOrderFront(nil)
         func openSheet(_ phase: String) throws -> NSWindow {
-            let menu = panel.searchRow.options.makeMenu()
+            let picker = try XCTUnwrap(button("Repository: \(repositories.selectedSource.github)", in: panel) as? SettingsColumnPopUpButton)
+            let menu = picker.makeMenu()
             let add = try XCTUnwrap(menu.items.firstIndex(where: { $0.title == "Add Repository" }))
             menu.performActionForItem(at: add)
             let deadline = Date().addingTimeInterval(1)
@@ -358,15 +424,16 @@ final class PluginLibraryBehaviorTests: XCTestCase {
         RunLoop.main.run(until: Date().addingTimeInterval(0.3))
         sheet = try openSheet("After Escape")
         let content = try XCTUnwrap(sheet.contentView)
-        let input = try XCTUnwrap(descendant(NSTextField.self, in: content))
+        let input = try XCTUnwrap(descendant(ConfigurationTextFieldView.self, in: content))
         let add = try XCTUnwrap(button("Add Repository", in: content))
         XCTAssertFalse(add.isEnabled)
         input.stringValue = "example/plugins"
         input.delegate?.controlTextDidChange?(Notification(name: NSControl.textDidChangeNotification, object: input))
         XCTAssertTrue(add.isEnabled)
-        // AppKit moves a sheet's Return key from the button to the window.
-        XCTAssertTrue(sheet.defaultButtonCell === add.cell)
-        add.performClick(nil)
+        let enter = try XCTUnwrap(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [],
+            timestamp: 0, windowNumber: sheet.windowNumber, context: nil,
+            characters: "\r", charactersIgnoringModifiers: "\r", isARepeat: false, keyCode: 36))
+        XCTAssertTrue(sheet.performKeyEquivalent(with: enter), "Return adds the repository")
         XCTAssertNil(window.attachedSheet)
         XCTAssertEqual(repositories.selectedSource.github, "example/plugins")
     }
@@ -380,15 +447,19 @@ final class PluginLibraryBehaviorTests: XCTestCase {
         let window = mount(panel)
         defer { window.close() }
         let library = panel.searchRow.options.makeMenu()
-        XCTAssertEqual(library.items.map(\.title), ["Install or Update Plugin"])
+        XCTAssertEqual(library.items.map(\.title), ["Install Plugin from File"])
         library.performActionForItem(at: 0)
         XCTAssertEqual(installs, 1)
         panel.update(fixturePanelInputs(editor: editor, tab: .marketplace, repositories: repositories))
         panel.layoutSubtreeIfNeeded()
         let market = panel.searchRow.options.makeMenu()
-        XCTAssertEqual(market.items.map { $0.isSeparatorItem ? "-" : $0.title },
-                       [PluginRepositoryModel.official.github, "-", "Add Repository", "Remove Repository", "-", "Install Plugin from File"])
-        XCTAssertFalse(market.items[3].isEnabled)
+        XCTAssertEqual(market.items.map(\.title), ["Install Plugin from File"], "The repositories have a pop-up of their own")
+        let picker = try XCTUnwrap(button("Repository: \(PluginRepositoryModel.official.github)", in: panel) as? SettingsColumnPopUpButton)
+        let repository = picker.makeMenu()
+        XCTAssertEqual(repository.items.map { $0.isSeparatorItem ? "-" : $0.title },
+                       [PluginRepositoryModel.official.github, "-", "Add Repository", "Remove Repository"])
+        XCTAssertFalse(repository.items[3].isEnabled)
+        [library, market, repository].forEach { assertFollowsTheIconRule($0) }
         var requests = 0
         repositories.listReleases = { _, _ in
             requests += 1
@@ -425,19 +496,19 @@ final class PluginLibraryBehaviorTests: XCTestCase {
         let check = try XCTUnwrap(button("Check for Update", in: controls))
         check.performClick(nil)
         XCTAssertEqual(checksOne, 1)
-        let confirmation = try XCTUnwrap(updates.pendingConfirmation)
-        updates.declineConfirmation(confirmation.id)
         controls.layoutSubtreeIfNeeded()
+        var applied: [PluginID] = []
+        updates.startUpdate = { offer, _ in applied.append(offer.manifest.id) }
         let update = try XCTUnwrap(button("Update to 2.0.0", in: controls))
         update.performClick(nil)
-        XCTAssertEqual(updates.pendingConfirmation?.items.first?.id, installed.id)
+        XCTAssertEqual(applied, [installed.id])
     }
 
     func testUpdateReviewSheetClosesFromEscapeAndTheModel() throws {
         let name = "test-update-review.\(UUID())"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
         defer { defaults.removePersistentDomain(forName: name) }
-        let (_, installed, offer) = try updateFixture()
+        let (_, installed, offer) = try updateFixture(asksForMore: true)
         let registry = PluginRegistry()
         try registry.register(PluginPackage(rootURL: offer.packageURL, manifest: installed))
         let config = try HostConfiguration(actions: [], menu: MenuConfiguration(slots: [.empty]))
@@ -460,8 +531,9 @@ final class PluginLibraryBehaviorTests: XCTestCase {
             return try XCTUnwrap(window.attachedSheet)
         }
         updates.checkForUpdate(installed.id)
+        updates.update(installed.id)
         let sheet = try waitForSheet()
-        XCTAssertTrue(sheet.contentViewController is PluginUpdateReviewSheetViewController)
+        XCTAssertTrue(sheet.contentViewController is PluginReviewSheetViewController)
         let escape = try XCTUnwrap(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [],
             timestamp: 0, windowNumber: sheet.windowNumber, context: nil,
             characters: "\u{1B}", charactersIgnoringModifiers: "\u{1B}", isARepeat: false, keyCode: 53))
@@ -469,21 +541,22 @@ final class PluginLibraryBehaviorTests: XCTestCase {
         RunLoop.main.run(until: Date().addingTimeInterval(0.3))
         XCTAssertNil(window.attachedSheet)
         XCTAssertNil(updates.pendingConfirmation)
-        updates.reviewUpdate(for: installed.id)
+        updates.update(installed.id)
         _ = try waitForSheet()
         updates.declineConfirmation(try XCTUnwrap(updates.pendingConfirmation?.id))
         RunLoop.main.run(until: Date().addingTimeInterval(0.3))
         XCTAssertNil(window.attachedSheet)
     }
 
-    private func updateFixture() throws -> (PluginUpdatesModel, PluginManifest, PluginUpdateOffer) {
+    private func updateFixture(asksForMore: Bool = false) throws -> (PluginUpdatesModel, PluginManifest, PluginUpdateOffer) {
         let id = PluginID("com.example.update-fixture")
         let command = CommandDeclaration(id: CommandID("fixture.open"), title: "Open", hostServiceID: "open.url")
         let updateSource = try PluginUpdateSource(github: "example/plugins")
         let installed = try PluginManifest(id: id, name: "Fixture", version: "1.0.0", commands: [command], updateSource: updateSource)
-        let next = try PluginManifest(id: id, name: "Fixture", version: "2.0.0", commands: [command], updateSource: updateSource)
+        let access: [PluginCapability] = asksForMore ? [.writeClipboard] : []
+        let next = try PluginManifest(id: id, name: "Fixture", version: "2.0.0", capabilities: access, commands: [command], updateSource: updateSource)
         let offer = PluginUpdateOffer(tag: "v2.0.0", manifest: next,
-                                     review: PluginInstallationReview(manifest: next, requestedAccess: []),
+                                     review: PluginInstallationReview(manifest: next, requestedAccess: access),
                                      packageURL: URL(fileURLWithPath: "/tmp/test-update-fixture.spinnetplugin"))
         let name = "test-library-check-updates.\(UUID())"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
@@ -511,6 +584,10 @@ final class PluginLibraryBehaviorTests: XCTestCase {
     private func descendant<View: NSView>(_ type: View.Type, in view: NSView) -> View? {
         if let result = view as? View { return result }
         return view.subviews.lazy.compactMap { self.descendant(type, in: $0) }.first
+    }
+
+    private func descendants<View: NSView>(_ type: View.Type, in view: NSView) -> [View] {
+        ((view as? View).map { [$0] } ?? []) + view.subviews.flatMap { self.descendants(type, in: $0) }
     }
 
     private func button(_ title: String, in view: NSView) -> NSButton? {

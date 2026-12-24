@@ -162,8 +162,6 @@ final class AppTargetsContractTests: XCTestCase {
     // MARK: Capabilities
 
     func testTheAppCapabilitiesAreDisclosedSeparately() {
-        XCTAssertEqual(PluginCapability.readFrontmostApp.consentGroup, .reads)
-        XCTAssertEqual(PluginCapability.quitFrontmostApp.consentGroup, .controls)
         XCTAssertEqual(HostServiceCatalogue.operation("apps.frontmost")?.capabilities, [.readFrontmostApp])
         XCTAssertEqual(HostServiceCatalogue.operation("apps.quit")?.capabilities, [.quitFrontmostApp])
         XCTAssertEqual(HostServiceCatalogue.operation("apps.close")?.capabilities, [.quitFrontmostApp])

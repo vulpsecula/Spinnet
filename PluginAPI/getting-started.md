@@ -34,11 +34,11 @@ The Host injects the SDK, so the installed package needs no SDK copy.
 ## Install and run
 
 1. Run Spinnet and open Settings → Menu.
-2. Choose **Install or Update Plugin…** and select the `Hello.spinnetplugin` directory.
+2. Choose **Install Plugin from File** in the Library's options and select the `Hello.spinnetplugin` directory.
 3. Add its **Hello** Preset to an empty Menu Slot.
 4. Invoke the Menu with your configured trigger and choose **Hello**. A toast displays “Hello from Spinnet”.
 
-After changing the package, choose **Install or Update Plugin…** again to install
+After changing the package, choose **Install Plugin from File** again to install
 the replacement. A renamed or changed Command can make an existing Action
 unavailable; keep Command IDs stable and follow the [update rules](reference/manifest.md#commands).
 

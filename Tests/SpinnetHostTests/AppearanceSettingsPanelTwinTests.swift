@@ -37,17 +37,10 @@ final class AppearanceSettingsPanelTwinTests: XCTestCase {
         for scale: CGFloat in [1, 1.5] {
             let width = 308 - 72 * scale - 10
             for chooser in [("Menu Font Weight", ["Regular", "Medium", "Semibold", "Bold"], 2),
-                            ("Menu Font Size", ["12 pt", "13 pt (Default)", "14 pt"], 1)] {
-                try checkAppearance("chooser/\(chooser.0)/scale=\(scale)", width: width, scale: scale) {
+                            ("Menu Font Size", ["12 pt", "13 pt (Default)", "14 pt"], 1),
+                            ("Menu Font", ["System", testMenuFontFamily], 0), ("Menu Font", ["System", testMenuFontFamily], 1)] {
+                try checkAppearance("chooser/\(chooser.0)/\(chooser.2)/scale=\(scale)", width: width, scale: scale) {
                     AppearanceMenuCapsuleButton(label: chooser.0, titles: chooser.1, selectedIndex: chooser.2, onSelect: { _ in })
-                }
-            }
-            for value in ["System", testMenuFontFamily] {
-                try checkAppearance("typeface/\(value)/scale=\(scale)", width: width - 8, scale: scale) {
-                    let button = MenuFontPopUpButton(selection: value, options: MenuAppearanceConfiguration.fontOptions)
-                    button.textScale = scale
-                    button.heightAnchor.constraint(equalToConstant: 26 * scale).isActive = true
-                    return button
                 }
             }
         }

@@ -127,7 +127,6 @@ final class LocalizationCompletenessTests: XCTestCase {
         var english = PluginCapability.allCases.flatMap { [$0.title, $0.explanation] }
             + PluginCapabilityGrantDecision.allCases.map(\.title)
             + PluginSystemPermission.allCases.flatMap { [$0.title, $0.explanation] }
-            + PluginConsentGroup.allCases.map(\.rawValue)
             + [MenuItemPresetReadiness.readyToUse.label, MenuItemPresetReadiness.setupRequired.label]
             + CommandConfigurationFieldKind.allCases.map(\.title)
             + ScreenshotSettings.AfterCapture.allCases.map(\.title)
@@ -509,12 +508,8 @@ enum LocalizedSurfaces {
     static let otherSenses: [String: Set<String>] = [
         "Command": ["Command"],
         "Contact HTTPS Hosts": ["Host"],
-        "Enable Collection": ["Collection"],
+        "Hosts": ["Host"],
         "Collection is off. Retained entries remain readable until they expire.": ["Collection"],
-        "Collection is paused. No new entries are collected.": ["Collection"],
-        "This cannot be undone. Collection and Plugin grants do not change.": ["Collection"],
-        "Collection stops. Retained entries still expire on schedule and remain available to authorized Plugins. Plugin grants do not change.": ["Collection"],
-        "Left-click a Slot to focus it. Use its Edit button, double-click, or Command-E to configure a Menu Item; press Return or Space after focusing it. Right-click for details and Slot actions. Slot configuration stays attached to the Menu instead of the Library.": ["Command"],
         "Left-click a Menu Slot to focus it. Use the in-slot Edit button to configure an occupied Slot, double-click an occupied Slot, or right-click for details and actions. Press Return, Space, or Command-E to edit the focused Slot. Actions do not execute in Editor Mode.": ["Command"]
     ]
 
@@ -522,7 +517,6 @@ enum LocalizedSurfaces {
     /// Reviewed Tools set as they are; the Host shows each from the catalog.
     static let fixedCoreTexts = [
         "Reading Homebrew Services…", "No Homebrew services for this account",
-        "%lld services (changes require Host Confirmation)",
         "Until stopped", "Starting — prevents idle system sleep", "Recovering inspection status; never replaying work",
         "Inspection status unavailable; shared lane retained; no replay",
         "Stopping inspection; waiting for owned worker to reap"

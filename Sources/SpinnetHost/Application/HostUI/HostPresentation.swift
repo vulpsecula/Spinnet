@@ -221,19 +221,43 @@ struct HostAlertContent: Equatable {
     }
 }
 
-/// An NSMenuItem that runs a closure.
+/// An NSMenuItem that runs a closure. An item that does something has an
+/// `icon` (DESIGN.md, Menus); one that chooses or switches has none.
 final class HostMenuItem: NSMenuItem {
     private let run: () -> Void
 
-    init(_ title: String, keyEquivalent: String = "", action: @escaping () -> Void) {
+    init(_ title: String, icon: PhosphorIcon? = nil, keyEquivalent: String = "", action: @escaping () -> Void) {
         run = action
         super.init(title: title, action: #selector(performHostAction), keyEquivalent: keyEquivalent)
         target = self
+        if let icon { showIcon(icon) }
     }
 
     required init(coder: NSCoder) { fatalError("Not supported") }
 
     @objc private func performHostAction() {
         run()
+    }
+}
+
+extension NSMenuItem {
+    /// The side of an icon before a menu item's title.
+    static let iconSide: CGFloat = 16
+
+    /// Shows `icon` before the title, tinted by the menu.
+    func showIcon(_ icon: PhosphorIcon) { showIcon(icon.image(size: Self.iconSide)) }
+
+    /// Shows a system symbol before the title, or nothing where macOS has no
+    /// symbol of that name.
+    func showIcon(symbol name: String) {
+        showIcon(NSImage(systemSymbolName: name, accessibilityDescription: nil)?
+            .withSymbolConfiguration(.init(pointSize: Self.iconSide * 0.8, weight: .regular)))
+    }
+
+    /// Shows `image` before the title. macOS 27 hides a menu item's image
+    /// unless the item asks for it.
+    func showIcon(_ image: NSImage?) {
+        self.image = image
+        if #available(macOS 27.0, *) { preferredImageVisibility = .visible }
     }
 }

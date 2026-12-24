@@ -364,16 +364,24 @@ final class SettingsEditorModeBehaviorTests: XCTestCase {
         XCTAssertTrue(editor.addApp(bundleIdentifier: "com.apple.Safari", name: "Safari"))
         page.layoutSubtreeIfNeeded()
 
-        let menu = switcher.makeMenu()
-        XCTAssertEqual(menu.items.first { $0.title == "Safari" }?.state, .on)
-        XCTAssertEqual(menu.items.filter { !$0.isSeparatorItem }.map(\.title),
-                       ["Default Menu", "Safari", "Add App", "Remove Safari"])
-        XCTAssertEqual(menu.items.first(where: { $0.title == "Add App" })?.submenu?.items.last?.title,
-                       "Choose from Applications")
-        menu.performActionForItem(at: 0)
+        func list() throws -> AppListView {
+            switcher.list.present(under: switcher)
+            return try XCTUnwrap(switcher.list.listView)
+        }
+        func choose(_ name: String, in view: AppListView) throws {
+            let row = try XCTUnwrap(view.model.rows.first { $0.app?.name == name })
+            view.onChoose(try XCTUnwrap(row.app))
+        }
+        var open = try list()
+        XCTAssertEqual(open.model.highlightedApp?.name, "Safari", "opens on the App whose Menu is shown")
+        XCTAssertEqual(open.model.content.leading.map(\.title), [nil, "Have their own Menu"])
+        XCTAssertEqual(open.model.content.removal?.title, "Remove Safari’s Menu")
+        try choose("Default Menu", in: open)
         page.layoutSubtreeIfNeeded()
         XCTAssertNil(editor.editedApp)
-        switcher.makeMenu().performActionForItem(at: 2)
+        open = try list()
+        XCTAssertNil(open.model.content.removal, "the default Menu cannot be removed")
+        try choose("Safari", in: open)
         page.layoutSubtreeIfNeeded()
         XCTAssertEqual(editor.editedApp?.name, "Safari")
 
@@ -384,15 +392,14 @@ final class SettingsEditorModeBehaviorTests: XCTestCase {
         page.layoutSubtreeIfNeeded()
         XCTAssertTrue(switcher.isEnabled)
 
-        let current = switcher.makeMenu()
-        let remove = try XCTUnwrap(current.items.firstIndex { $0.title == "Remove Safari" })
-        current.performActionForItem(at: remove)
+        try list().onRemoval()
         XCTAssertNil(editor.editedApp)
         XCTAssertTrue(editor.switcherApps.isEmpty)
     }
 
     private func mount(_ model: SettingsWindowModel) -> (NSWindow, SettingsEditorModeView) {
-        let frame = NSRect(x: 0, y: 0, width: 1060, height: 800)
+        // Off the screen, where the user's own pointer never crosses the Menu.
+        let frame = NSRect(x: -4000, y: 0, width: 1060, height: 800)
         let window = HostWindow(contentRect: frame, styleMask: [.borderless], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         let page = SettingsEditorModeView(model: model)

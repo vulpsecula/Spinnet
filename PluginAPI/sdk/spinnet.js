@@ -248,7 +248,7 @@
     },
     itemAction: function (o) {
       return compact({
-        id: o.id, title: o.title, default: o.default === true ? true : undefined, perform: o.perform,
+        id: o.id, title: o.title, icon: o.icon, default: o.default === true ? true : undefined, perform: o.perform,
         closes_view: o.closesView, toggle: o.toggle, notify: o.notify,
         single: o.single === true ? true : undefined
       });

@@ -2035,7 +2035,7 @@
     {
       "id": "ui.components.itemAction",
       "status": "offered",
-      "summary": "A page component"
+      "summary": "An action in the context menu of a Collection's items, with an optional system symbol or App icon source"
     },
     {
       "id": "ui.components.column",

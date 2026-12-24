@@ -4,23 +4,22 @@ import SpinnetCore
 final class MenuItemAccessSummaryView: PluginSheetStack {
     private let privacy: PrivacyPermissionsModel
     private let manifest: PluginManifest
-    private weak var parentController: NSViewController?
+    private let onManage: () -> Void
     private var commandIDs: Set<CommandID>
     private var inputs: [CommandID: JSONValue]
     private var isExpanded = false
     private let disclosure: DisclosureHeader
     private let bodyStack = PluginSheetStack(spacing: 10, topInset: 8, fillsWidth: true)
     private let bodyContainer: IndentedBody
-    private var permissionsPresenter: HostSheetPresenter?
 
     init(privacy: PrivacyPermissionsModel, manifest: PluginManifest, commandIDs: Set<CommandID>,
-         inputs: [CommandID: JSONValue], isExpanded: Bool = false, parent: NSViewController? = nil) {
+         inputs: [CommandID: JSONValue], isExpanded: Bool = false, onManage: @escaping () -> Void = {}) {
         self.privacy = privacy
         self.manifest = manifest
         self.commandIDs = commandIDs
         self.inputs = inputs
         self.isExpanded = isExpanded
-        parentController = parent
+        self.onManage = onManage
         disclosure = DisclosureHeader(title: localized("Selected Commands — Access"), isExpanded: isExpanded) { _ in }
         bodyContainer = IndentedBody(body: bodyStack)
         super.init([disclosure, bodyContainer], spacing: 0, fillsWidth: true)
@@ -91,14 +90,8 @@ final class MenuItemAccessSummaryView: PluginSheetStack {
                 items.append(enableButton)
             }
         }
-        items.append(PluginSheetParagraph(
-            localized("Permission changes apply immediately to all Actions from this Plugin. Your Menu Item edits are kept while you manage permissions."),
-            typography: .caption
-        ))
-        let manageButton = PluginSheetButton(localized("Manage Permissions")) { [weak self] in
-            self?.openPermissions()
-        }
-        manageButton.nameForAccessibility(localized("Manage Permissions for \(manifest.name)"))
+        let manageButton = PluginSheetButton(localized("Change Access"), action: onManage)
+        manageButton.nameForAccessibility(localized("Change Access for \(manifest.name)"))
         items.append(manageButton)
 
         bodyStack.replaceItems(items)
@@ -140,26 +133,6 @@ final class MenuItemAccessSummaryView: PluginSheetStack {
     private func openScreenRecordingSettings() {
         guard let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture") else { return }
         NSWorkspace.shared.open(url)
-    }
-
-    private func openPermissions() {
-        let host = parentController ?? window?.contentViewController
-        guard let host, host.view.window != nil, permissionsPresenter == nil else { return }
-        let presenter = HostSheetPresenter(onDidDismiss: { [weak self] in
-            self?.permissionsPresenter = nil
-        })
-        permissionsPresenter = presenter
-        presenter.update(isPresented: true, over: host) { [privacy, manifest, weak self] in
-            let page = PluginPermissionsPageView(privacy: privacy, manifest: manifest) {
-                self?.permissionsPresenter?.dismissFromSheet()
-            }
-            let scale = self?.hostEnvironment.textScale ?? 1
-            page.updateHostEnvironment { $0.textScale = scale }
-            let controller = NSViewController()
-            controller.view = page
-            controller.preferredContentSize = page.intrinsicContentSize
-            return controller
-        }
     }
 
     override func size(forWidth width: CGFloat) -> NSSize {

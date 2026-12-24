@@ -1529,6 +1529,10 @@
         "title": {
           "$ref": "#/$defs/text"
         },
+        "icon": {
+          "$ref": "#/$defs/icon_source",
+          "description": "Drawn before the title in the item's context menu."
+        },
         "default": {
           "description": "Return and double-click perform this action. At most one per collection.",
           "const": true

@@ -45,6 +45,7 @@ extension XCTestCase {
         let manifest = try PluginManifest(
             id: PluginID("com.spinnet.fixture"),
             name: "Fixture",
+            explanation: "Opens a page and transforms text.",
             version: "1.0.0",
             capabilities: capabilities,
             commands: [CommandDeclaration(

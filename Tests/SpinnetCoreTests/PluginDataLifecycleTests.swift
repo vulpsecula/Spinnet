@@ -194,4 +194,56 @@ final class PluginDataLifecycleTests: XCTestCase {
         _ = try storage.answer(.setStorageValue, input: input, for: id, generation: generation)
         XCTAssertEqual(try storage.value(forKey: "new", of: id), .string("value"))
     }
+
+    func testUndoingARemovalPutsBackThePackageDataAndAccess() throws {
+        for keepingData in [true, false] {
+            try store.install(from: package(), source: .github(PluginUpdateSource(github: PluginReleaseFixture.repository)))
+            try populate()
+            let source = store.installationSource(for: id)
+            let undo = try store.uninstallKeepingUndo(id, keepingData: keepingData)
+            XCTAssertNil(registry.package(for: id))
+            try store.undo(undo)
+            XCTAssertNotNil(registry.package(for: id))
+            XCTAssertEqual(store.installationSource(for: id), source)
+            try assertPopulated()
+            try launch()
+            XCTAssertNotNil(registry.package(for: id), "The Plugin is still installed after a launch")
+            try store.uninstall(id)
+        }
+    }
+
+    func testUndoingAClearPutsBackTheDataOfInstalledAndRemovedPlugins() throws {
+        try store.install(from: package())
+        try populate()
+        try store.undo(store.clearPluginDataKeepingUndo(id))
+        try assertPopulated()
+        try store.uninstall(id, keepingData: true)
+        let undo = try store.clearPluginDataKeepingUndo(id)
+        XCTAssertEqual(try store.retainedPluginData(), [])
+        try store.undo(undo)
+        XCTAssertEqual(try store.retainedPluginData().map(\.name), [try PluginManifestLoader.load(packageAt: package()).manifest.name])
+        XCTAssertEqual(try storage.value(forKey: "item", of: id), .string("saved"))
+        XCTAssertEqual(try credentials.secret(for: id, reference: "key"), "secret")
+    }
+
+    func testUndoIsRefusedOnceThePluginIsInstalledAgainAndLeavesNothingAside() throws {
+        try store.install(from: package())
+        let undo = try store.uninstallKeepingUndo(id, keepingData: false)
+        try store.install(from: package("1.1.0"))
+        XCTAssertThrowsError(try store.undo(undo))
+        XCTAssertEqual(registry.package(for: id)?.manifest.version, "1.1.0")
+        let aside = directory.appendingPathComponent("Plugins/Undo")
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: aside.path), [])
+        _ = try store.uninstallKeepingUndo(id, keepingData: false)
+        try launch()
+        XCTAssertFalse(FileManager.default.fileExists(atPath: aside.path), "A launch ends every Undo")
+        XCTAssertNil(registry.package(for: id))
+    }
+
+    private func assertPopulated(file: StaticString = #filePath, line: UInt = #line) throws {
+        XCTAssertEqual(settings.values(for: id)["language"], .string("zh"), file: file, line: line)
+        XCTAssertEqual(try storage.value(forKey: "item", of: id), .string("saved"), file: file, line: line)
+        XCTAssertEqual(try credentials.secret(for: id, reference: "key"), "secret", file: file, line: line)
+        XCTAssertEqual(grants.decision(for: id, pluginVersion: "1.0.0", capability: .writeClipboard), .granted, file: file, line: line)
+    }
 }

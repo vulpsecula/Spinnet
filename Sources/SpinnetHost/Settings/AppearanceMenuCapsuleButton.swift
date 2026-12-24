@@ -1,6 +1,6 @@
 import AppKit
 
-/// The full-width Menu Font Weight and Size choosers.
+/// The Menu Font choosers.
 final class AppearanceMenuCapsuleButton: NSButton, HostEnvironmentReading {
     var selectedIndex: Int {
         didSet {
@@ -9,6 +9,10 @@ final class AppearanceMenuCapsuleButton: NSButton, HostEnvironmentReading {
             NSAccessibility.post(element: self, notification: .valueChanged)
         }
     }
+
+    /// How an item of the open menu looks, such as a typeface in itself; its
+    /// title otherwise. Asked for only as the menu opens.
+    var preview: ((Int) -> NSAttributedString)?
 
     private let titles: [String]
     private let onSelect: (Int) -> Void
@@ -24,6 +28,7 @@ final class AppearanceMenuCapsuleButton: NSButton, HostEnvironmentReading {
         setAccessibilityRole(.popUpButton)
         setAccessibilityLabel(label)
         titleLabel.accessibilityKind = .hidden
+        titleLabel.lineLimit = 1
         addSubview(titleLabel)
         addSubview(caret)
         updateTitle()
@@ -138,6 +143,7 @@ final class AppearanceMenuCapsuleButton: NSButton, HostEnvironmentReading {
         for (index, title) in titles.enumerated() {
             let item = HostMenuItem(title) { [weak self] in self?.select(index) }
             item.state = index == selectedIndex ? .on : .off
+            if let preview { item.attributedTitle = preview(index) }
             menu.addItem(item)
         }
         return menu

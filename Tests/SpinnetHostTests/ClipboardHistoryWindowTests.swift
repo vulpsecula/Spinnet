@@ -43,7 +43,7 @@ final class ClipboardHistoryWindowTests: XCTestCase {
         XCTAssertTrue((window.firstResponder as? NSTextView)?.delegate === field, "the search field lost focus")
     }
 
-    /// Cancelling Clear History or closing a detail hands the keyboard back to
+    /// Closing a detail hands the keyboard back to
     /// the window. The list stays as it is unless the history has changed.
     func testRegainingTheKeyboardKeepsAnUnchangedList() throws {
         let (controller, store) = try makeWindow(texts: ["alpha", "beta"])

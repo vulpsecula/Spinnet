@@ -27,9 +27,6 @@ final class SettingsRootViewController: HostViewController {
     private var pageView: NSView?
     private var displayedPage: SettingsPage?
     private var panelLayer: SettingsOpenMenuPanelLayer?
-    private lazy var permissionBanner = PermissionGuideBannerView(openSettings: { [weak self] in
-        self?.openAccessibilitySettings()
-    }, dismiss: { [weak self] in self?.model.privacy.dismissPermissionGuide() })
     private var panelMotion: HostMotion?
     private var hasAppeared = false
     private var presentationUpdateScheduled = false
@@ -45,6 +42,7 @@ final class SettingsRootViewController: HostViewController {
         observe(model.privacy)
         observe(model.welcomeGuide)
         observe(model.menuEditor) { [weak self] in self?.schedulePresentationUpdate() }
+        observe(model.clipboardHistory) { [weak self] in self?.schedulePresentationUpdate() }
         textScale = model.appearance.$textScale.removeDuplicates().dropFirst().sink { [weak self] _ in
             self?.setNeedsModelUpdate()
         }
@@ -152,17 +150,6 @@ final class SettingsRootViewController: HostViewController {
         navigation.statusBar.isPanelOpen = model.isOpenMenuPanelOpen
         updateOpenMenuPanel(motion: panelMotion)
         panelMotion = nil
-        if model.privacy.permissionGuidePresented && !model.welcomeGuide.isPresented {
-            if permissionBanner.superview == nil {
-                if let panelLayer {
-                    view.addSubview(permissionBanner, positioned: .below, relativeTo: panelLayer)
-                } else {
-                    view.addSubview(permissionBanner)
-                }
-            }
-        } else {
-            permissionBanner.removeFromSuperview()
-        }
         layoutShell()
         if page != previousPage { focusNavigation() }
         schedulePresentationUpdate()
@@ -250,11 +237,6 @@ final class SettingsRootViewController: HostViewController {
                                      width: titleSize.width, height: titleSize.height)
         }
         panelLayer?.frame = view.bounds
-        if permissionBanner.superview != nil {
-            let fitting = permissionBanner.fittingSize
-            permissionBanner.frame = NSRect(x: size.width - 16 - fitting.width, y: size.height - 16 - fitting.height,
-                                            width: fitting.width, height: fitting.height)
-        }
     }
 
     private func setPanelOpen(_ open: Bool, motion: HostMotion) {

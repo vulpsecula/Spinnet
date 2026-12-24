@@ -31,25 +31,41 @@ final class PluginRepositoryModel: ObservableObject {
     @Published private(set) var pendingReview: PendingPluginInstallation?
     @Published private var activePlugin: PluginID?
     @Published private var failures: [PluginID: String] = [:]
-    /// By release asset, so an icon belongs to one version in one repository.
-    @Published private var icons: [URL: MenuItemIcon] = [:]
-    private var requestedIcons: Set<URL> = []
+    /// What a listed Plugin that is not installed contains.
+    enum Contents: Equatable {
+        case reading
+        case read(PluginPackage)
+        /// Its package is too large to fetch for this, or is not the release's.
+        case unavailable
+        case failed
+
+        static func == (left: Contents, right: Contents) -> Bool {
+            switch (left, right) {
+            case (.reading, .reading), (.unavailable, .unavailable), (.failed, .failed): true
+            case (.read(let left), .read(let right)): left.manifest == right.manifest && left.rootURL == right.rootURL
+            default: false
+            }
+        }
+    }
+
+    /// By release asset, so a package belongs to one version in one repository.
+    @Published private var packages: [URL: Contents] = [:]
 
     var listReleases: ((PluginUpdateSource, HostFetchedSections.Cancellation) throws -> PluginRepositoryListing)?
     var lookUpRelease: ((PublishedPlugin, PluginUpdateSource, HostFetchedSections.Cancellation) throws -> PluginReleaseLookup)?
-    /// Reads a Plugin Icon from the release's package, downloading it at first.
-    var readIcon: ((PublishedPlugin, PluginUpdateSource, HostFetchedSections.Cancellation) throws -> PublishedPluginIcon?)?
+    /// Reads the release's package, downloading it at first.
+    var readPackage: ((PublishedPlugin, PluginUpdateSource, HostFetchedSections.Cancellation) throws -> PluginPackage?)?
 
     private let queue = DispatchQueue(label: "Spinnet.PluginRepository") // Not localized: a dispatch queue label
     lazy var runInBackground: (@escaping () -> Void) -> Void = { [queue] in queue.async(execute: $0) }
     var runListingInBackground: (@escaping () -> Void) -> Void = { DispatchQueue.global(qos: .userInitiated).async(execute: $0) }
-    private let iconQueue: OperationQueue = {
+    private let packageQueue: OperationQueue = {
         let queue = OperationQueue()
         queue.maxConcurrentOperationCount = 4
         queue.qualityOfService = .userInitiated
         return queue
     }()
-    lazy var runIconInBackground: (@escaping () -> Void) -> Void = { [iconQueue] in iconQueue.addOperation($0) }
+    lazy var runPackageInBackground: (@escaping () -> Void) -> Void = { [packageQueue] in packageQueue.addOperation($0) }
     var deliver: (@escaping () -> Void) -> Void = { DispatchQueue.main.async(execute: $0) }
 
     private let defaults: UserDefaults
@@ -59,7 +75,7 @@ final class PluginRepositoryModel: ObservableObject {
     private var generation = 0
     private var listingCancellation: HostFetchedSections.Cancellation?
     private var lookupCancellation: HostFetchedSections.Cancellation?
-    private var iconCancellation = HostFetchedSections.Cancellation()
+    private var packageCancellation = HostFetchedSections.Cancellation()
     private var observations: [AnyCancellable] = []
 
     init(defaults: UserDefaults, isInstalled: @escaping (PluginID) -> Bool,
@@ -83,7 +99,7 @@ final class PluginRepositoryModel: ObservableObject {
         changes.sink { [weak self] _ in
             self?.objectWillChange.send()
             // A removed Plugin's icon went with its package.
-            self?.loadIcons()
+            self?.readListedPackages()
         }.store(in: &observations)
     }
 
@@ -101,7 +117,7 @@ final class PluginRepositoryModel: ObservableObject {
         listingCancellation = nil
         lookupCancellation?.cancel()
         lookupCancellation = nil
-        cancelIcons()
+        cancelPackages()
         pendingReview = nil
         activePlugin = nil
         isPresented = false
@@ -125,7 +141,7 @@ final class PluginRepositoryModel: ObservableObject {
             guard let url = URLComponents(string: value), url.scheme?.lowercased() == "https",
                   url.host?.lowercased() == "github.com", url.user == nil, url.password == nil,
                   url.port == nil, url.query == nil, url.fragment == nil else {
-                repositoryError = localized("Enter a public GitHub repository as owner/name or a github.com URL.")
+                repositoryError = localized("Enter owner/name or a github.com URL.")
                 return false
             }
             repository = url.path.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
@@ -133,7 +149,7 @@ final class PluginRepositoryModel: ObservableObject {
             repository = value
         }
         guard let source = try? PluginUpdateSource(github: repository) else {
-            repositoryError = localized("Enter a public GitHub repository as owner/name or a github.com URL.")
+            repositoryError = localized("Enter owner/name or a github.com URL.")
             return false
         }
         repositoryError = nil
@@ -167,7 +183,7 @@ final class PluginRepositoryModel: ObservableObject {
         listingCancellation?.cancel()
         let cancellation = HostFetchedSections.Cancellation()
         listingCancellation = cancellation
-        cancelIcons()
+        cancelPackages()
         listing = .loading
         runListingInBackground { [weak self] in
             let result = Result { try listReleases(source, cancellation) }
@@ -177,7 +193,7 @@ final class PluginRepositoryModel: ObservableObject {
                 switch result {
                 case .success(let listing):
                     self.listing = .loaded(listing)
-                    self.loadIcons()
+                    self.readListedPackages()
                 case .failure(let error): self.listing = .failed(localizedFailure(error))
                 }
             }
@@ -185,31 +201,54 @@ final class PluginRepositoryModel: ObservableObject {
     }
 
     /// The Plugin Icon the listed release declares, once it has been read.
-    func icon(for plugin: PublishedPlugin) -> MenuItemIcon? { plugin.packageURL.flatMap { icons[$0] } }
+    func icon(for plugin: PublishedPlugin) -> MenuItemIcon? {
+        guard case .read(let package) = contents(of: plugin) else { return nil }
+        return MenuItemIcon(manifest: package.manifest, packageRoot: package.rootURL)
+    }
 
-    /// Reads the icons of listed Plugins that are not installed. One that
-    /// cannot be read leaves the card its initials until the next listing.
-    private func loadIcons() {
-        guard isPresented, let readIcon, case .loaded(let listing) = listing else { return }
-        let source = selectedSource, cancellation = iconCancellation
-        for plugin in listing.plugins where !isInstalled(plugin.id) {
-            guard requestedIcons.count < PluginUpdateBudgets.maximumListedIcons else { return }
-            guard let package = plugin.packageURL, icons[package] == nil, requestedIcons.insert(package).inserted else { continue }
-            runIconInBackground { [weak self] in
-                guard !cancellation.isCancelled, let icon = try? readIcon(plugin, source, cancellation) else { return }
-                self?.deliver {
-                    guard let self, !cancellation.isCancelled else { return }
-                    self.icons[package] = MenuItemIcon(declaration: icon.declaration, representedApp: icon.representedApp,
-                                                       packageRoot: icon.root)
+    /// What the listed release contains. Nil until it is asked for.
+    func contents(of plugin: PublishedPlugin) -> Contents? {
+        guard let package = plugin.packageURL else { return .unavailable }
+        return packages[package]
+    }
+
+    /// Reads what `plugin` contains unless it is read or being read. The
+    /// details ask for a Plugin the listing did not reach, or again after a
+    /// failure.
+    func readContents(of plugin: PublishedPlugin) {
+        guard isPresented, let readPackage, let package = plugin.packageURL else { return }
+        switch packages[package] {
+        case .reading?, .read?, .unavailable?: return
+        case .failed?, nil: packages[package] = .reading
+        }
+        let source = selectedSource, cancellation = packageCancellation
+        runPackageInBackground { [weak self] in
+            guard !cancellation.isCancelled else { return }
+            let result = Result { try readPackage(plugin, source, cancellation) }
+            self?.deliver {
+                guard let self, !cancellation.isCancelled else { return }
+                self.packages[package] = switch result {
+                case .success(let contents?): .read(contents)
+                case .success(nil): .unavailable
+                case .failure: .failed
                 }
             }
         }
     }
 
-    private func cancelIcons() {
-        iconCancellation.cancel()
-        iconCancellation = HostFetchedSections.Cancellation()
-        requestedIcons = []
+    /// Reads the listed Plugins that are not installed. One that cannot be
+    /// read leaves the card its initials.
+    private func readListedPackages() {
+        guard isPresented, case .loaded(let listing) = listing else { return }
+        for plugin in listing.plugins.filter({ !isInstalled($0.id) }).prefix(PluginUpdateBudgets.maximumListedPackages)
+        where contents(of: plugin) == nil { readContents(of: plugin) }
+    }
+
+    /// What was being read is asked for again by the next listing.
+    private func cancelPackages() {
+        packageCancellation.cancel()
+        packageCancellation = HostFetchedSections.Cancellation()
+        packages = packages.filter { if case .read = $0.value { true } else { false } }
     }
 
     func state(for plugin: PublishedPlugin) -> InstallState {
@@ -283,8 +322,8 @@ final class PluginRepositoryModel: ObservableObject {
         failures[id] = nil
     }
 
-    func confirmReview() {
-        guard let pending = pendingReview else { return }
+    func confirmReview(declining declined: Set<PluginCapability> = []) {
+        guard let pending = pendingReview?.declining(declined) else { return }
         pendingReview = nil
         do {
             try finishInstall(pending)

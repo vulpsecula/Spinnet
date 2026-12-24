@@ -115,6 +115,19 @@ final class KeychainPluginCredentialStore: PluginCredentialStore, CredentialSave
         }
     }
 
+    func secrets(for pluginID: PluginID) throws -> [String: String] {
+        var result: [String: String] = [:]
+        for reference in Self.references(for: pluginID, accounts: try storedAccounts()) {
+            result[reference] = try secret(for: pluginID, reference: reference)
+        }
+        return result
+    }
+
+    /// How many credentials the Plugin has, without reading them.
+    func secretCount(for pluginID: PluginID) -> Int {
+        Self.references(for: pluginID, accounts: (try? storedAccounts()) ?? []).count
+    }
+
     func pluginIDsWithSecrets() throws -> [PluginID] {
         let ids = try storedAccounts().compactMap { account -> PluginID? in
             guard let slash = account.lastIndex(of: "/"), slash != account.startIndex,

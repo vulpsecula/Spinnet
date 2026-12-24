@@ -128,7 +128,7 @@ enum MarketplaceInstallControl {
             let pill = SettingsStatusPill(text: localized("Installed"), tone: .good, opensMenu: remove != nil)
             guard let remove else { return pill }
             let button = PluginLibraryButton(title: localized("Installed"), content: pill)
-            button.menuItems = { [HostMenuItem(localized("Remove"), action: remove)] }
+            button.menuItems = { [HostMenuItem(localized("Remove"), icon: .trash, action: remove)] }
             button.setAccessibilityHelp(localized("More Actions for \(plugin.releaseTitle)"))
             return button
         case .downloading:
@@ -156,16 +156,6 @@ enum MarketplaceInstallControl {
             button.isEnabled = !isBusy
             content.alphaValue = isBusy ? 0.45 : 1
             return button
-        }
-    }
-
-    static func status(_ state: PluginRepositoryModel.InstallState) -> SettingsStatusPill {
-        switch state {
-        case .installed: return SettingsStatusPill(text: localized("Installed"), tone: .good)
-        case .downloading: return SettingsStatusPill(text: localized("Installing…"))
-        case .awaitingReview: return SettingsStatusPill(text: localized("Review"), tone: .ongoing)
-        case .available: return SettingsStatusPill(text: localized("Not installed"))
-        case .failed: return SettingsStatusPill(text: localized("Installation failed"), tone: .failed)
         }
     }
 }

@@ -1092,9 +1092,9 @@ final class RichClipboardHistoryTests: XCTestCase {
         let updated = try h.package(types: types, version: "2")
         h.grants.prepareInstallation(of: updated.manifest, replacing: old.manifest)
         XCTAssertThrowsError(try h.query(updated))
-        let disclosure = PluginPermissionDisclosure(manifest: updated.manifest).details(for: .reads)
-        for type in types { XCTAssertTrue(disclosure.contains(type)) }
-        XCTAssertTrue(disclosure.contains("retained before this grant"))
+        let disclosed = try XCTUnwrap(PluginAccess.all(of: updated.manifest).first { $0.capability == .readClipboardHistory }).details
+        XCTAssertEqual(disclosed.first { $0.label == "Types" }?.lines, ["Text, Links, Images, Rich text, Files, Other data"])
+        XCTAssertEqual(disclosed.first { $0.label == "Allows" }?.lines.first?.contains("collected before this grant"), true)
         h.grant(updated)
         let entry = try XCTUnwrap(h.query(updated).entries.first)
         XCTAssertEqual(try h.chunk(updated, id: entry.id).data, Data([9, 8, 7]))

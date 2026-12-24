@@ -6,6 +6,25 @@ final class CredentialFieldView: HostView, PluginSheetMeasuring, NSTextFieldDele
     private let reveal = PluginSheetButton("", symbol: "eye", borderless: true, action: {})
     private let onChange: (String) -> Void
     private var isRevealed = false
+    private var isSwitching = false
+    /// The typing ended, not only moved between the hidden and shown key.
+    var onCommit: () -> Void = {}
+    var edgeColor: NSColor? {
+        didSet {
+            (secure.cell as? ConfigurationSecureFieldBoxCell)?.edgeColor = edgeColor
+            revealed.edgeColor = edgeColor
+            secure.needsDisplay = true
+        }
+    }
+    var hint: String {
+        get { secure.placeholderString ?? "" }
+        set {
+            guard newValue != hint else { return }
+            secure.placeholderString = newValue
+            revealed.placeholderString = newValue
+        }
+    }
+    var fieldInUse: NSTextField { activeField }
 
     init(secret: String, placeholder: String?, isRevealed: Bool = false, onChange: @escaping (String) -> Void) {
         self.onChange = onChange
@@ -19,7 +38,7 @@ final class CredentialFieldView: HostView, PluginSheetMeasuring, NSTextFieldDele
         secure.isBezeled = false
         secure.isBordered = false
         secure.drawsBackground = false
-        secure.focusRingType = .exterior
+        secure.focusRingType = .none
         secure.cell?.usesSingleLineMode = true
         secure.cell?.isScrollable = true
         secure.font = .systemFont(ofSize: 13)
@@ -32,6 +51,7 @@ final class CredentialFieldView: HostView, PluginSheetMeasuring, NSTextFieldDele
         (secure.cell as? ConfigurationSecureFieldBoxCell)?.trailingInset = Self.revealRoom
         (revealed.cell as? ConfigurationFieldBoxCell)?.trailingInset = Self.revealRoom
         reveal.run = { [weak self] in self?.toggleVisibility() }
+        revealed.onCommit = { [weak self] in self?.commit() }
         let help = localized("Spinnet keeps this key in your Keychain and adds it to requests itself; the Plugin never reads it.")
         toolTip = help
         secure.toolTip = help
@@ -55,6 +75,8 @@ final class CredentialFieldView: HostView, PluginSheetMeasuring, NSTextFieldDele
     }
 
     func controlTextDidChange(_ notification: Notification) { onChange(secure.stringValue) }
+    func controlTextDidEndEditing(_ notification: Notification) { commit() }
+    private func commit() { if !isSwitching { onCommit() } }
 
     /// Show's room inside the box: its width and a 4-point gap from the text.
     static let revealRoom: CGFloat = 20
@@ -64,7 +86,7 @@ final class CredentialFieldView: HostView, PluginSheetMeasuring, NSTextFieldDele
         return NSSize(width: !width.isFinite ? 150 : width, height: height)
     }
 
-    override var intrinsicContentSize: NSSize { size(forWidth: .greatestFiniteMagnitude) }
+    override var intrinsicContentSize: NSSize { size(forWidth: .infinity) }
 
     func firstBaseline(forWidth width: CGFloat) -> CGFloat {
         // Both fields draw the same box and font; the plain one measures
@@ -96,6 +118,8 @@ final class CredentialFieldView: HostView, PluginSheetMeasuring, NSTextFieldDele
         let editor = previous.currentEditor() as? NSTextView
         let value = editor?.string ?? previous.stringValue
         let wasEditing = editor != nil
+        isSwitching = true
+        defer { isSwitching = false }
         isRevealed.toggle()
         activeField.stringValue = value
         updateReveal()
@@ -116,6 +140,11 @@ final class CredentialFieldView: HostView, PluginSheetMeasuring, NSTextFieldDele
 
 
 private final class CredentialSecureTextField: NSSecureTextField {
+    override func becomeFirstResponder() -> Bool {
+        ringAmongSeveralFields()
+        return super.becomeFirstResponder()
+    }
+
     override func accessibilityFrame() -> NSRect { settingsAccessibilityFrame }
 
     override var intrinsicContentSize: NSSize {

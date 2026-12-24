@@ -114,21 +114,12 @@ final class PluginKitBehaviorTests: XCTestCase {
         let linkFrame = window.convertFromScreen(link.accessibilityFrame())
         XCTAssertGreaterThan(linkFrame.width, 0)
 
-        func click(at point: NSPoint) throws {
-            for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
-                window.sendEvent(try XCTUnwrap(NSEvent.mouseEvent(
-                    with: type, location: point, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
-                    windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1,
-                    pressure: type == .leftMouseDown ? 1 : 0)))
-            }
-        }
         // "Read" is plain text: a click there selects, it opens nothing.
-        try click(at: NSPoint(x: markdown.frame.minX + 6, y: linkFrame.midY))
+        try press([NSPoint(x: markdown.frame.minX + 6, y: linkFrame.midY)], in: window)
         XCTAssertEqual(opened, [])
-        try click(at: NSPoint(x: linkFrame.midX, y: linkFrame.midY))
+        try press([NSPoint(x: linkFrame.midX, y: linkFrame.midY)], in: window)
         XCTAssertEqual(opened, [url])
     }
-
     func testFlowReflowsAfterOneLayoutWhenItsWidthChanges() throws {
         let (flow, views) = makeFlow()
         let window = mountFlow(flow, width: 180)
@@ -191,10 +182,7 @@ final class PluginKitBehaviorTests: XCTestCase {
     }
 
     private func makeWindow() -> NSWindow {
-        let window = HostWindow(contentRect: NSRect(x: 0, y: 0, width: 420, height: 260),
-                              styleMask: [.titled], backing: .buffered, defer: false)
-        window.isReleasedWhenClosed = false
-        return window
+        makeKeyboardWindow()
     }
 
     private func key(_ characters: String, code: UInt16, modifiers: NSEvent.ModifierFlags = [],

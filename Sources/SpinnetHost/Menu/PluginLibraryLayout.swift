@@ -15,7 +15,7 @@ class PluginLibraryLayout: HostView {
 
     override var intrinsicContentSize: NSSize {
         let width = !translatesAutoresizingMaskIntoConstraints && bounds.width > 0 ? bounds.width : .infinity
-        return measure(width: width)
+        return measure(width: width).asOwnSize
     }
 
     override func setFrameSize(_ newSize: NSSize) {
@@ -58,6 +58,7 @@ extension NSView {
     func librarySize(width: CGFloat = .infinity) -> NSSize {
         if let view = self as? PluginLibraryLayout { return view.measure(width: width) }
         if let label = self as? HostLabel { return label.size(forWidth: width) }
+        if let row = self as? PrivacyLayoutView { return NSSize(width: width, height: row.contentHeight(forWidth: width)) }
         let size = intrinsicContentSize
         return NSSize(width: min(width, size.width >= 0 ? size.width : fittingSize.width),
                       height: size.height >= 0 ? size.height : fittingSize.height)

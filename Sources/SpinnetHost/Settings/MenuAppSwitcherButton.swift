@@ -48,64 +48,47 @@ final class MenuAppSwitcherButton: NSButton {
 
     override func hitTest(_ point: NSPoint) -> NSView? { super.hitTest(point) == nil ? nil : self }
 
-    func makeMenu() -> NSMenu {
-        let menu = NSMenu()
-        menu.minimumWidth = 236
-        let defaultMenu = HostMenuItem(localized("Default Menu")) { [editor] in editor.editApp(nil) }
-        defaultMenu.state = editor.editedApp == nil ? .on : .off
-        defaultMenu.image = menuImage(NSApp.applicationIconImage)
-        menu.addItem(defaultMenu)
+    private(set) lazy var list = AppListPresenter(alignment: .leading, content: { [weak self] in
+        self?.listContent() ?? AppListContent()
+    }, onChoose: { [weak self] in self?.edit($0) })
+
+    /// The default Menu, the Apps with their own Menu and how many Slots each
+    /// changes, then every other App, which gets its own Menu once chosen.
+    private func listContent() -> AppListContent {
+        var content = AppListContent()
+        let defaultMenu = ListedApp(name: localized("Default Menu"), bundleID: Self.defaultMenuID, url: nil)
+        content.leading = [.init(title: nil, items: [
+            .init(app: defaultMenu, icon: NSApp.applicationIconImage, mark: editor.editedApp == nil ? .chosen : .none)
+        ])]
         let apps = editor.switcherApps
-        if !apps.isEmpty { menu.addItem(.separator()) }
-        for app in apps {
-            let item = HostMenuItem(app.name) { [editor] in editor.editApp(app.bundleIdentifier) }
-            item.state = editor.editedAppID == app.bundleIdentifier ? .on : .off
-            item.image = menuImage(appImage(for: app))
-            menu.addItem(item)
+        if !apps.isEmpty {
+            content.leading.append(.init(title: localized("Have their own Menu"), items: apps.map { app in
+                let slots = editor.overriddenSlotCount(of: app.bundleIdentifier)
+                let listed = ListedApp(bundleID: app.bundleIdentifier.rawValue)
+                return .init(app: ListedApp(name: app.name, bundleID: listed.bundleID, url: listed.url),
+                             detail: slots == 0 ? nil : slots == 1 ? localized("1 Slot") : localized("\(slots) Slots"),
+                             mark: editor.editedAppID == app.bundleIdentifier ? .chosen : .none)
+            }))
         }
-        menu.addItem(.separator())
-        let add = NSMenuItem(title: localized("Add App"), action: nil, keyEquivalent: "")
-        let runningMenu = NSMenu()
-        let running = editor.runningAppsToAdd
-        for app in running {
-            runningMenu.addItem(HostMenuItem(app.name) { [editor] in
-                _ = editor.addApp(bundleIdentifier: app.bundleIdentifier.rawValue, name: app.name)
-            })
-        }
-        if !running.isEmpty { runningMenu.addItem(.separator()) }
-        runningMenu.addItem(HostMenuItem(localized("Choose from Applications"), action: editor.chooseAppToAdd))
-        add.submenu = runningMenu
-        menu.addItem(add)
         if let app = editor.editedApp {
-            menu.addItem(.separator())
-            let removeTitle = localized("Remove \(app.name)")
-            let remove = HostMenuItem(removeTitle, action: editor.removeEditedApp)
-            remove.attributedTitle = NSAttributedString(string: removeTitle, attributes: [
-                .foregroundColor: HostStyle.Chrome.refusedText
-            ])
-            remove.setAccessibilityLabel(localized("Remove App \(app.name)"))
-            menu.addItem(remove)
+            content.removal = .init(title: localized("Remove \(app.name)’s Menu"), perform: editor.removeEditedApp)
         }
-        return menu
+        return content
     }
 
-    private func appImage(for app: MenuEditorApp) -> NSImage? {
-        if editor.editedAppID == app.bundleIdentifier, let icon = editor.editedAppIcon { return icon }
-        if let running = NSRunningApplication.runningApplications(withBundleIdentifier: app.bundleIdentifier.rawValue).first,
-           let icon = running.icon { return icon }
-        guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: app.bundleIdentifier.rawValue) else { return nil }
-        return NSWorkspace.shared.icon(forFile: url.path)
-    }
+    private static let defaultMenuID = "spinnet.default-menu"
 
-    private func menuImage(_ image: NSImage?) -> NSImage? {
-        guard let icon = image?.copy() as? NSImage else { return nil }
-        icon.size = NSSize(width: HostStyle.Settings.Space.s4, height: HostStyle.Settings.Space.s4)
-        return icon
+    private func edit(_ app: ListedApp) {
+        if app.bundleID == Self.defaultMenuID {
+            editor.editApp(nil)
+        } else {
+            editor.addApp(bundleIdentifier: app.bundleID, name: app.name)
+        }
     }
 
     @objc private func openMenu() {
         guard isEnabled, window != nil else { return }
-        popUpMenuBelow(makeMenu())
+        list.toggle(under: self)
     }
 
     override func accessibilityRole() -> NSAccessibility.Role? { .menuButton }

@@ -75,10 +75,12 @@ reads up to 10 pages of 100 releases and reports when more may exist. Opening
 the list installs nothing.
 
 To show the [Plugin Icon](manifest.md) of a listed Plugin that is not
-installed, the Host downloads the package of its newest listed release and
-keeps only the icon, so each version is downloaded once. It does this for up
-to 100 Plugins of a repository and for packages up to 2 MiB; any other Plugin
-shows its initials until it is installed.
+installed, and in its details the Commands and Capabilities it declares, the
+Host downloads the package of its newest listed release and keeps it in its
+cache, so each version is downloaded once. Nothing in it is installed or run.
+The Host does this for the first 100 Plugins of a repository, for any other
+when the user opens its details, and only for packages up to 2 MiB; a larger
+Plugin shows its initials and no contents until it is installed.
 
 Installing looks up the newest acceptable release for the chosen identity,
 using the same package checks and per-Plugin lookup and download bounds as a
@@ -133,7 +135,9 @@ each Plugin as above within the bounds below, which apply to each Plugin.
 When that shared list is larger than the answer bound, each Plugin's own
 prefix is listed instead. Being offline, a timeout or GitHub's rate limit
 stops the check of the remaining Plugins until the next one; nothing is
-retried sooner. Each accepted update found by that check is applied.
+retried sooner. An accepted update found by the daily check is applied; one
+found when the user asked for the check is offered on the Plugin until the
+user applies it.
 
 | Bound | Value |
 | --- | --- |
@@ -141,8 +145,8 @@ retried sooner. Each accepted update found by that check is applied.
 | Packages downloaded per check | 5 |
 | Tag list or release answer size | 4 MiB |
 | Package asset size | 16 MiB |
-| Package asset size for a Plugin Icon in the Library's list | 2 MiB |
-| Plugins of one listing whose icons are fetched | 100 |
+| Package asset size read for a Plugin's icon and details in the Marketplace | 2 MiB |
+| Plugins of one listing whose packages are read before their details open | 100 |
 | Unpacked package size | 64 MiB |
 | Archive entries | 2048 |
 | Download redirects | 3 |
@@ -156,12 +160,15 @@ scopes. The Host runs the version's migrations and leaves new or changed
 Capability scopes undecided. Commands that require undecided access report
 “Grant Access in Plugin Settings.”
 
-Plugin Updates apply without a confirmation sheet. Settings then shows one
-summary alert listing each Plugin's versions, any failure and any new access
-to review. Updates applied while Settings is closed are summarized the next
-time the user opens Settings; nothing is shown on its own. The user can turn
-the summary off in the alert or on General. General also shows recent applied updates and failures with their reasons, and
-indicates when a version introduced access the user can review in Plugin Settings.
+Automatic Plugin Updates apply without a confirmation sheet, and so does an
+update the user applies when its version asks for no more access. When it does,
+a sheet lists only the new access, off, with a switch for each; what the user
+leaves off stays undecided. Settings then shows one summary alert listing each
+Plugin's versions, any failure and any new access to review. Updates applied while Settings is closed are summarized the next time
+the user opens Settings; nothing is shown on its own. The user can turn the
+summary off in the alert or in the Library's options, whose Recent Updates
+shows applied updates and failures with their reasons, and which versions ask
+for more access.
 
 A Plugin without an Update Source offers no update controls. A Refused Plugin
 with an Update Source can still be updated to a version this Host accepts.

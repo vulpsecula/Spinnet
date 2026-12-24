@@ -278,6 +278,11 @@ final class MarkdownParagraph: HostView, NSGestureRecognizerDelegate {
         link(at: convert(event.locationInWindow, from: nil)) != nil
     }
 
+    /// Selectable text follows the pointer with recognizers of its own, which
+    /// would otherwise win the click.
+    func gestureRecognizer(_ gestureRecognizer: NSGestureRecognizer,
+                           shouldRecognizeSimultaneouslyWith other: NSGestureRecognizer) -> Bool { true }
+
     @objc private func openLink(_ click: NSClickGestureRecognizer) {
         if let link = link(at: click.location(in: self)) { open(link.url) }
     }

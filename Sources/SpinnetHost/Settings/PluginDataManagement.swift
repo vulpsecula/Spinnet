@@ -12,7 +12,54 @@ extension PluginInstallationSource {
     }
 }
 
-/// A lightweight row; detailed Capability controls are made only on demand.
+/// What Spinnet keeps for one Plugin besides its package and its access.
+struct PluginKeptData: Equatable {
+    var hasSettings = false
+    var credentialCount = 0
+    /// Plugin Storage.
+    var bytes = 0
+
+    var isEmpty: Bool { !hasSettings && credentialCount == 0 && bytes == 0 }
+
+    private var keys: String? {
+        switch credentialCount {
+        case 0: return nil
+        case 1: return localized("1 API key")
+        default: return localized("\(credentialCount) API keys")
+        }
+    }
+    private var size: String? { bytes == 0 ? nil : Self.size(bytes) }
+
+    static func size(_ bytes: Int) -> String {
+        ByteCountFormatter.string(fromByteCount: Int64(bytes), countStyle: .file)
+    }
+
+    /// "Settings, 1 API key, 48 KB".
+    var summary: String {
+        [hasSettings ? localized("Settings") : nil, keys, size].compactMap { $0 }.joined(separator: localized(", "))
+    }
+
+    /// The part of a Plugin Data row: "1 API key, 48 KB". Settings are named
+    /// only when nothing else is kept.
+    var amount: String {
+        let parts = [keys, size].compactMap { $0 }
+        return parts.isEmpty ? (hasSettings ? localized("Settings") : "") : parts.joined(separator: localized(", "))
+    }
+
+    /// Said once the Plugin is installed again.
+    var returned: String? {
+        switch (hasSettings, credentialCount) {
+        case (true, 0): return localized("Its settings are back")
+        case (true, 1): return localized("Its settings and API key are back")
+        case (true, _): return localized("Its settings and API keys are back")
+        case (false, 1): return localized("Its API key is back")
+        case (false, 2...): return localized("Its API keys are back")
+        default: return bytes == 0 ? nil : localized("Its data is back")
+        }
+    }
+}
+
+/// One Plugin, installed, refused, or removed with its data kept.
 struct PluginDataEntry: Identifiable, Equatable {
     enum Status: Equatable { case installed, refused, removed }
     let id: PluginID
@@ -21,22 +68,20 @@ struct PluginDataEntry: Identifiable, Equatable {
     let manifest: PluginManifest?
     /// The installed package, which icon pictures are read from.
     var packageRoot: URL? = nil
+    var kept = PluginKeptData()
 }
 
+/// The Plugins Privacy & Permissions lists, what each keeps, and clearing it.
 final class PluginDataManagementModel: ObservableObject {
-    static let pageSize = 20
-    @Published var search = "" { didSet { visibleCount = Self.pageSize } }
-    private(set) var storageUsage: [PluginID: Int] = [:]
-    var storedBytes: ((PluginID) -> Int)?
+    @Published var search = ""
     @Published private(set) var entries: [PluginDataEntry] = []
-    @Published private(set) var visibleCount = pageSize
-    @Published private(set) var expanded: Set<PluginID> = []
-    @Published private(set) var pendingClear: PluginDataEntry?
-    @Published private(set) var isLoading = false
-    @Published var failure: String?
 
+    /// Read in the background: credentials and stored files are measured.
+    var keptData: (PluginID) -> PluginKeptData = { _ in PluginKeptData() }
     var retainedPluginData: () throws -> [RetainedPluginData] = { [] }
-    var clearPluginData: ((PluginID) throws -> Void)?
+    /// Clears what is kept for a Plugin and returns how to take that back.
+    var clearPluginData: ((PluginID) throws -> HostUndoSteps?)?
+    var undo: HostUndoPresenter?
     var afterClear: () -> Void = {}
     var packageRoot: (PluginID) -> URL? = { _ in nil }
     var runInBackground: (@escaping () -> Void) -> Void = { DispatchQueue.global(qos: .userInitiated).async(execute: $0) }
@@ -51,74 +96,96 @@ final class PluginDataManagementModel: ObservableObject {
     }
 
     func refresh() {
+        // What was measured before stands until the new measure is in.
+        let known = Dictionary(entries.map { ($0.id, $0.kept) }, uniquingKeysWith: { first, _ in first })
         let installed = manifests().map { PluginDataEntry(id: $0.id, name: $0.name, status: .installed, manifest: $0,
-                                                       packageRoot: packageRoot($0.id)) }
-        let rejected = refused().map { PluginDataEntry(id: $0.id, name: $0.libraryName, status: .refused, manifest: $0.manifest) }
+                                                          packageRoot: packageRoot($0.id), kept: known[$0.id] ?? .init()) }
+        let rejected = refused().map { PluginDataEntry(id: $0.id, name: $0.libraryName, status: .refused, manifest: $0.manifest,
+                                                       kept: known[$0.id] ?? .init()) }
         let active = installed + rejected
         let activeIDs = Set(active.map(\.id))
-        let fetch = retainedPluginData
-        let storedBytes = self.storedBytes
-        let deliver = self.deliver
+        let (fetch, measure, deliver) = (retainedPluginData, keptData, self.deliver)
         generation += 1
         let currentGeneration = generation
-        isLoading = true
-        if entries.isEmpty { setEntries(active) }
+        setEntries(active + entries.filter { $0.status == .removed && !activeIDs.contains($0.id) })
         runInBackground { [weak self] in
             let result = Result { try fetch() }
-            let retained = (try? result.get()).map {
-                $0.filter { !activeIDs.contains($0.id) }
-                    .map { PluginDataEntry(id: $0.id, name: $0.name, status: .removed, manifest: nil) }
+            let retained = (try? result.get())?.filter { !activeIDs.contains($0.id) }
+                .map { PluginDataEntry(id: $0.id, name: $0.name, status: .removed, manifest: nil) }
+            let measured = (active + (retained ?? [])).map { entry in
+                var entry = entry
+                entry.kept = measure(entry.id)
+                return entry
             }
-            let usage = storedBytes.map { measure in
-                Dictionary(uniqueKeysWithValues: Set((active + (retained ?? [])).map(\.id)).map { ($0, measure($0)) })
-            } ?? [:]
             deliver { [weak self] in
                 guard let self, self.generation == currentGeneration else { return }
-                self.storageUsage = usage
-                self.isLoading = false
-                switch result {
-                case .success:
-                    self.setEntries(active + (retained ?? []))
-                case .failure(let error):
-                    self.setEntries(active + self.entries.filter { $0.status == .removed && !activeIDs.contains($0.id) })
-                    self.failure = localizedFailure(error)
+                if case .failure(let error) = result {
+                    self.setEntries(measured + self.entries.filter { $0.status == .removed })
+                    self.undo?.tell(localized("Plugin data could not be read"), detail: localizedFailure(error))
+                } else {
+                    self.setEntries(measured)
                 }
             }
         }
     }
 
+    /// Measures one Plugin again, for its own sheet.
+    func measure(_ manifest: PluginManifest) {
+        let (id, measure, deliver) = (manifest.id, keptData, self.deliver)
+        let root = packageRoot(id)
+        runInBackground { [weak self] in
+            let kept = measure(id)
+            deliver { [weak self] in
+                guard let self else { return }
+                var entry = self.entries.first { $0.id == id }
+                    ?? PluginDataEntry(id: id, name: manifest.name, status: .installed, manifest: manifest, packageRoot: root)
+                entry.kept = kept
+                self.setEntries(self.entries.filter { $0.id != id } + [entry])
+            }
+        }
+    }
+
     private func setEntries(_ values: [PluginDataEntry]) {
-        entries = values.sorted {
+        let sorted = values.sorted {
             let comparison = $0.name.localizedStandardCompare($1.name)
             return comparison == .orderedSame ? $0.id.rawValue < $1.id.rawValue : comparison == .orderedAscending
         }
-        expanded.formIntersection(Set(entries.map(\.id)))
+        if sorted != entries { entries = sorted }
     }
 
+    var isSearching: Bool { !search.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
     var matching: [PluginDataEntry] {
         let term = search.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !term.isEmpty else { return entries }
         return entries.filter { $0.name.localizedCaseInsensitiveContains(term) || $0.id.rawValue.localizedCaseInsensitiveContains(term) }
     }
-    var visible: [PluginDataEntry] { Array(matching.prefix(visibleCount)) }
-    var canShowMore: Bool { matching.count > visibleCount }
-    func showMore() { visibleCount += Self.pageSize }
-    func toggleDetails(_ id: PluginID) {
-        if expanded.contains(id) { expanded.remove(id) } else { expanded.insert(id) }
-    }
-    func requestClear(_ entry: PluginDataEntry) { pendingClear = entry }
-    func cancelClear() { pendingClear = nil }
-    func confirmClear() {
-        guard let entry = pendingClear, let clearPluginData else { return }
-        pendingClear = nil
+
+    /// The Plugins that keep something.
+    var kept: [PluginDataEntry] { entries.filter { !$0.kept.isEmpty } }
+    var keptBytes: Int { kept.reduce(0) { $0 + $1.kept.bytes } }
+
+    /// Clears at once and offers Undo. For an installed Plugin its settings
+    /// and access decisions go too, so the toast says so.
+    func clear(_ id: PluginID) {
+        guard let clearPluginData, let entry = entries.first(where: { $0.id == id }) else { return }
+        defer { afterClearing() }
         do {
-            try clearPluginData(entry.id)
-            afterClear()
-            refresh()
+            guard let steps = try clearPluginData(id) else { return }
+            let amount = entry.kept.amount
+            let title = entry.status == .removed ? localized("\(entry.name) data deleted, \(amount)")
+                : localized("\(entry.name) data cleared, \(amount)")
+            undo?.offer(title, detail: entry.status == .installed ? localized("Its settings and access start over") : nil,
+                        HostUndoSteps(undo: { [weak self] in
+                            defer { self?.afterClearing() }
+                            try steps.undo()
+                        }, discard: steps.discard))
         } catch {
-            afterClear()
-            refresh()
-            failure = localizedFailure(error)
+            undo?.tell(localized("\(entry.name) data was not cleared"), detail: localizedFailure(error))
         }
+    }
+
+    private func afterClearing() {
+        afterClear()
+        refresh()
     }
 }

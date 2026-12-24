@@ -86,6 +86,55 @@ final class HostToastPresenterTests: XCTestCase {
         XCTAssertFalse(presenter.presentationSnapshot.isVisible)
     }
 
+    /// The chip fills its window, so a shadow of its own would be cut off
+    /// there and show as square corners, and the system's window shadow puts
+    /// a dark line around the chip. A window behind it draws the chip's own.
+    func testTheShadowHasRoomAroundTheChipAndNoDarkLine() throws {
+        _ = NSApplication.shared
+        let presenter = HostToastPresenter(schedule: { _, _ in })
+        defer { presenter.dismiss() }
+        let shadow = presenter.shadow
+        for (name, dark) in [(NSAppearance.Name.aqua, false), (.darkAqua, true)] {
+            presenter.window.appearance = NSAppearance(named: name)
+            presenter.show("Copied")
+            XCTAssertFalse(presenter.window.hasShadow, "The system's shadow draws a dark line")
+            XCTAssertFalse(shadow.window.hasShadow)
+            XCTAssertNil(presenter.shownChip.shadow, "\(name.rawValue)")
+            XCTAssertTrue(shadow.window.isVisible)
+            XCTAssertTrue(shadow.window.requestedIgnoresMouseEvents, "Clicks beside the chip reach what is there")
+
+            let given = HostToastChip.shadow(dark: dark)
+            let reach = given.shadowBlurRadius * 2 + abs(given.shadowOffset.height)
+            XCTAssertGreaterThanOrEqual(presenter.window.frame.minY - shadow.window.frame.minY, reach)
+            XCTAssertEqual(shadow.window.frame.midX, presenter.window.frame.midX)
+            XCTAssertEqual(shadow.window.frame.midY, presenter.window.frame.midY)
+
+            shadow.view.layoutSubtreeIfNeeded()
+            let cast = try XCTUnwrap(shadow.view.layer?.sublayers?.first)
+            XCTAssertEqual(cast.shadowColor, given.shadowColor?.cgColor, "\(name.rawValue)")
+            XCTAssertEqual(cast.shadowRadius, given.shadowBlurRadius)
+            XCTAssertEqual(cast.shadowPath?.boundingBox.size, presenter.window.frame.size)
+        }
+        presenter.dismiss()
+        XCTAssertFalse(shadow.window.isVisible, "It goes away with the chip")
+    }
+
+    /// The shadow falls below the chip, and none is drawn under the
+    /// translucent chip itself, which it would darken.
+    func testTheShadowFallsBelowTheChipAndNotUnderIt() throws {
+        let view = HostToastShadowView()
+        view.frame = NSRect(x: 0, y: 0, width: 200, height: 112)
+        view.layoutSubtreeIfNeeded()
+        let mask = try XCTUnwrap(view.layer?.mask as? CAShapeLayer)
+        let drawn = try XCTUnwrap(mask.path)
+        XCTAssertEqual(mask.fillRule, .evenOdd)
+        XCTAssertFalse(drawn.contains(CGPoint(x: 100, y: 56), using: .evenOdd), "None under the chip")
+        XCTAssertTrue(drawn.contains(CGPoint(x: 100, y: 78), using: .evenOdd))
+        XCTAssertTrue(drawn.contains(CGPoint(x: 41, y: 41), using: .evenOdd), "Outside the round corner")
+        let cast = try XCTUnwrap(view.layer?.sublayers?.first)
+        XCTAssertEqual(cast.shadowOffset.height, view.isFlipped ? 8 : -8, "Downwards on the screen")
+    }
+
     /// It floats over every app's windows, full-screen Spaces included, and
     /// stays out of window cycling.
     func testTheChipFloatsOverEveryAppAndDesktop() {

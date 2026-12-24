@@ -247,35 +247,11 @@ final class HostComponentBehaviorTests: XCTestCase {
     }
 
     private func mount(_ view: NSView, size: NSSize? = nil) -> NSWindow {
-        let window = HostWindow(contentRect: NSRect(x: 0, y: 0, width: 420, height: 260),
-                              styleMask: [.titled], backing: .buffered, defer: false)
-        window.isReleasedWhenClosed = false
+        let window = makeKeyboardWindow()
         window.contentView?.addSubview(view)
         view.frame = NSRect(origin: NSPoint(x: 30, y: 30), size: size ?? view.intrinsicContentSize)
         window.contentView?.layoutSubtreeIfNeeded()
         return window
-    }
-
-    private func click(_ button: NSButton, releaseInside: Bool) throws {
-        let window = try XCTUnwrap(button.window)
-        let inside = button.convert(NSPoint(x: button.bounds.midX, y: button.bounds.midY), to: nil)
-        let outside = button.convert(NSPoint(x: button.bounds.maxX + 20, y: button.bounds.midY), to: nil)
-        func mouse(_ type: NSEvent.EventType, at point: NSPoint) throws -> NSEvent {
-            try XCTUnwrap(NSEvent.mouseEvent(with: type, location: point, modifierFlags: [],
-                                            timestamp: ProcessInfo.processInfo.systemUptime,
-                                            windowNumber: window.windowNumber, context: nil,
-                                            eventNumber: 0, clickCount: 1, pressure: 1))
-        }
-        // The native cell tracks events after mouseDown in its own loop.
-        window.orderFrontRegardless()
-        NSApp.postEvent(try mouse(.leftMouseUp, at: releaseInside ? inside : outside), atStart: true)
-        if !releaseInside {
-            NSApp.postEvent(try mouse(.leftMouseDragged, at: outside), atStart: true)
-        }
-        NSApp.postEvent(try mouse(.leftMouseDown, at: inside), atStart: true)
-        let down = try XCTUnwrap(NSApp.nextEvent(matching: .leftMouseDown, until: Date(),
-                                                 inMode: .default, dequeue: true))
-        NSApp.sendEvent(down)
     }
 
     private func key(_ characters: String, code: UInt16, window: NSWindow) throws -> NSEvent {

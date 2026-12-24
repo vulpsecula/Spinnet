@@ -11,8 +11,13 @@ public final class ReviewedServicesSurface {
     }
     public static let maximumRows = 2000
     public private(set) var rows: [Row] = []
-    public private(set) var message = ""
+    /// Why the services could not be read, or the last change not made.
+    public var problem: String? { readProblem ?? controlProblem }
+    public private(set) var readProblem: String?
+    private var controlProblem: String?
     public private(set) var isLoading = false
+    /// Whether the last read answered that there are no services.
+    public private(set) var hasNoServices = false
     public private(set) var isControlling = false
     public var onChange: (() -> Void)?
     private let authorizeRead: () throws -> Void
@@ -48,13 +53,13 @@ public final class ReviewedServicesSurface {
     public func close() {
         guard !closed else { return }
         closed = true; closeControl(); visible = false; generation = UUID(); cancellation?.cancel(); cancellation = nil
-        rows = []; message = ""; isLoading = false; onChange?()
+        rows = []; readProblem = nil; controlProblem = nil; isLoading = false; onChange?()
     }
     public func refresh() {
         guard visible, !closed, cancellation == nil else { return }
         let token = UUID(); generation = token
         let cancellation = HostFetchedSections.Cancellation(); self.cancellation = cancellation
-        isLoading = true; message = "Reading Homebrew Services…"; onChange?()
+        isLoading = true; onChange?()
         background { [weak self] in
             guard let self, !cancellation.isCancelled else { return }
             let answer = Result { try self.authorizeRead(); return try self.read(cancellation) }
@@ -64,9 +69,10 @@ public final class ReviewedServicesSurface {
                 do {
                     try self.authorizeRead()
                     self.rows = try Self.parse(answer.get())
-                    self.message = self.rows.isEmpty ? "No Homebrew services for this account" : "\(self.rows.count) services (changes require Host Confirmation)"
+                    self.hasNoServices = self.rows.isEmpty
+                    self.readProblem = nil
                 } catch {
-                    self.rows = []; self.message = FetchedAnswer.message(for: error)
+                    self.rows = []; self.hasNoServices = false; self.readProblem = FetchedAnswer.message(for: error)
                 }
                 self.onChange?()
                 // A scheduled block retains no surface and becomes inert on
@@ -84,12 +90,12 @@ public final class ReviewedServicesSurface {
     public func choose(_ operation: Operation, name: String) throws {
         guard visible, !closed, !isControlling, rows.contains(where: { $0.name == name && $0.userOwned }) else { throw PluginHostServiceError.unavailable("Only services currently shown for this account can be changed") }
         try authorizeRead(); try authorizeControl(operation, name)
-        isControlling = true; message = "Review the Host's service confirmation"; onChange?()
+        isControlling = true; controlProblem = nil; onChange?()
         control(operation.rawValue, name) { [weak self] error in
             guard let self else { return }
             self.isControlling = false
             guard !self.closed else { return }
-            self.message = error ?? "Confirmed service Task started; follow it in the Spinnet Status Item"
+            self.controlProblem = error
             self.onChange?()
             if error == nil { self.refresh() }
         }

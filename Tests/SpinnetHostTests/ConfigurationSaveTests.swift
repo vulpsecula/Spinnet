@@ -223,7 +223,7 @@ final class ConfigurationSaveTests: XCTestCase {
         XCTAssertTrue(published)
     }
 
-    func testPluginSettingsCredentialFailureKeepsTheStoredValuesAndOpenDraft() throws {
+    func testASecretThatCannotBeStoredStaysInItsFieldWithTheReason() throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }
         let manifest = try PluginManifestLoader.decode(Data(#"""
@@ -242,15 +242,13 @@ final class ConfigurationSaveTests: XCTestCase {
             approveConsent: { _, _ in XCTFail("No endpoint consent was requested") },
             consent: { HTTPSEndpointConsent(manifest: manifest, settings: $0, grantStore: grants) },
             onSaved: { published = true })
-        model.values["enabled"] = .bool(true)
-        model.secrets["a"] = "new-a"
-        XCTAssertFalse(model.save())
-        XCTAssertEqual(store.values(for: owner)["enabled"], .bool(false))
-        XCTAssertEqual(try PluginSettingsStore(fileURL: store.fileURL).values(for: owner)["enabled"], .bool(false))
-        XCTAssertEqual(model.values["enabled"], .bool(true), "Keep the user's unsaved draft")
-        XCTAssertEqual(model.secrets["a"], "new-a")
-        XCTAssertNotNil(model.error)
+        model.typeSecret("new-a", for: "a")
+        XCTAssertEqual(model.finish(), "credential", "Done stays on the field")
+        XCTAssertEqual(model.secret(for: "a"), "new-a", "Keep what the user typed")
+        XCTAssertNotNil(model.problem(for: try XCTUnwrap(model.field("credential"))))
+        XCTAssertEqual(try PluginSettingsStore(fileURL: store.fileURL).values(for: owner), ["enabled": .bool(false), "credential": .string("a")])
         XCTAssertFalse(published)
+        XCTAssertFalse(model.history.canUndo)
         XCTAssertEqual(credentials.publications, 0)
     }
 

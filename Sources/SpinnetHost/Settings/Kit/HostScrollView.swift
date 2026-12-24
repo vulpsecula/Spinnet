@@ -2,7 +2,7 @@ import AppKit
 
 /// Scrolls up and down with the Host's overlay scroller, whatever style the
 /// user's mouse makes macOS prefer.
-final class HostScrollView: NSScrollView {
+class HostScrollView: NSScrollView {
     func installHostScroller() {
         restoreOverlayStyle()
         NotificationCenter.default.addObserver(self, selector: #selector(restoreOverlayStyle),

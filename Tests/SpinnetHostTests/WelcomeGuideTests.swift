@@ -211,20 +211,6 @@ final class WelcomeGuideTests: XCTestCase {
         XCTAssertFalse(model.accessibleNames.contains("Accessibility: Accessibility required"))
     }
 
-    /// The guide's permission step covers what the first-run Accessibility
-    /// banner asked for, so the banner neither stacks on the guide nor
-    /// follows a completed one.
-    func testTheGuideStandsInForTheFirstRunPermissionBanner() throws {
-        let model = try launch()
-        XCTAssertTrue(model.privacy.permissionGuidePresented)
-        XCTAssertFalse(model.accessibleNames.contains("Spinnet Permissions"))
-
-        while model.welcomeGuide.step != .tryIt { model.welcomeGuide.next() }
-        model.welcomeGuide.complete()
-
-        XCTAssertFalse(model.privacy.permissionGuidePresented)
-    }
-
     /// The path the Host takes at launch: the controller decides, then
     /// presents Settings with the guide on top.
     func testTheSettingsWindowOpensWithTheGuideAtAFirstLaunch() throws {

@@ -7,6 +7,28 @@ import SpinnetWindowing
 
 @MainActor
 final class SlotConfigurationSheetBehaviorTests: XCTestCase {
+    /// Choosing an icon opens the picker in a popover, which AppKit lays out
+    /// with constraints: a view in it that reported an infinite width of its
+    /// own closed Spinnet.
+    func testChooseIconOpensThePicker() throws {
+        let picker = MenuItemIconPickerView(icon: nil, defaultIcon: MenuItemIcon(symbolName: "star"), onChange: { _ in })
+        let window = HostWindow(contentRect: NSRect(x: 0, y: 0, width: 300, height: 200), styleMask: [.titled],
+                                backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        defer { window.close() }
+        window.contentView?.addSubview(picker)
+        picker.frame = NSRect(origin: NSPoint(x: 40, y: 80), size: picker.intrinsicContentSize)
+        window.orderFront(nil)
+        let before = Set(NSApp.windows.map(ObjectIdentifier.init))
+        try find(PluginLibraryButton.self, in: picker).actionHandler()
+        RunLoop.main.run(until: Date().addingTimeInterval(0.1))
+        let popover = try XCTUnwrap(NSApp.windows.first { !before.contains(ObjectIdentifier($0)) && $0.isVisible })
+        let content = try XCTUnwrap(popover.contentView)
+        let star = try find(NSButton.self, in: content) { $0.accessibilityLabel() == "star" }
+        XCTAssertGreaterThan(star.convert(star.bounds, to: nil).width, 30)
+        XCTAssertTrue(NSRect(origin: .zero, size: popover.frame.size).contains(star.convert(star.bounds, to: nil)))
+    }
+
     /// A sheet checkbox is as tall as SwiftUI lays out its checkbox Toggle
     /// on the screen's pixel grid (16.5 pt for 13 pt text on a 2x screen),
     /// and beside a field title it shares the title's top, as in the Slot
@@ -42,7 +64,6 @@ final class SlotConfigurationSheetBehaviorTests: XCTestCase {
         let fixture = try SlotSheetFixtures.simpleSheet()
         let before = fixture.editor.configuration
         let settings = SettingsWindowController(editor: fixture.editor, defaults: try SlotSheetFixtures.defaults())
-        settings.model.privacy.dismissPermissionGuide()
         settings.present()
         defer { settings.close() }
         let window = try XCTUnwrap(settings.window)
@@ -131,7 +152,6 @@ final class SlotConfigurationSheetBehaviorTests: XCTestCase {
     func testPluginSettingsReturnsToTheSameDraft() throws {
         let fixture = try SlotSheetFixtures.simpleSheet()
         let settings = SettingsWindowController(editor: fixture.editor, defaults: try SlotSheetFixtures.defaults())
-        settings.model.privacy.dismissPermissionGuide()
         settings.present()
         defer { settings.close() }
         let window = try XCTUnwrap(settings.window)
@@ -322,7 +342,9 @@ final class SlotConfigurationSheetBehaviorTests: XCTestCase {
     }
 
     private func waitForWindowState(_ arrived: () -> Bool) {
-        let deadline = Date().addingTimeInterval(1)
+        // The first sheet waits for the window's first drawing, which takes
+        // longer while other test processes run.
+        let deadline = Date().addingTimeInterval(5)
         while !arrived() && Date() < deadline {
             RunLoop.current.run(until: Date().addingTimeInterval(0.01))
         }

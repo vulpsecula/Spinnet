@@ -69,9 +69,9 @@ final class SettingsWindowController: NSWindowController {
         get { model.pluginRepositories.lookUpRelease }
         set { model.pluginRepositories.lookUpRelease = newValue }
     }
-    var readPublishedPluginIcon: ((PublishedPlugin, PluginUpdateSource, HostFetchedSections.Cancellation) throws -> PublishedPluginIcon?)? {
-        get { model.pluginRepositories.readIcon }
-        set { model.pluginRepositories.readIcon = newValue }
+    var readPublishedPluginPackage: ((PublishedPlugin, PluginUpdateSource, HostFetchedSections.Cancellation) throws -> PluginPackage?)? {
+        get { model.pluginRepositories.readPackage }
+        set { model.pluginRepositories.readPackage = newValue }
     }
     /// Schedules General's daily check of every Plugin; asks nothing until due.
     /// From then on Settings summarizes applied updates whenever it is open.
@@ -97,9 +97,7 @@ final class SettingsWindowController: NSWindowController {
     })
 
     private func observeUpdateReviews(in window: NSWindow) {
-        let notifications = NotificationCenter.default
-        notifications.publisher(for: NSWindow.didBecomeKeyNotification, object: window)
-            .merge(with: notifications.publisher(for: NSWindow.didEndSheetNotification, object: window))
+        NotificationCenter.default.publisher(for: NSWindow.didEndSheetNotification, object: window)
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in self?.presentUpdateReview() }
             .store(in: &updateReviewObservations)
@@ -114,16 +112,16 @@ final class SettingsWindowController: NSWindowController {
         if let shownUpdateReview, pending?.id != shownUpdateReview || model.isQuitting {
             endUpdateReview()
         }
-        guard !model.isQuitting, let window, window.isVisible, window.isKeyWindow,
+        guard !model.isQuitting, let window, window.isVisible,
               window.attachedSheet == nil, !updateReviewPresenter.isPresented,
               let confirmation = pending, let parent = window.contentViewController else { return }
         shownUpdateReview = confirmation.id
         updateReviewPresenter.update(isPresented: true, over: parent) {
-            PluginUpdateReviewSheetViewController(confirmation: confirmation, onDecline: { [weak self] in
+            PluginReviewSheetViewController(confirmation: confirmation, appearance: model.appearance, onDecline: { [weak self] in
                 self?.model.pluginUpdates.declineConfirmation(confirmation.id)
                 self?.endUpdateReview()
-            }, onUpdate: { [weak self] in
-                self?.model.pluginUpdates.confirmUpdate(confirmation.id)
+            }, onUpdate: { [weak self] allowed in
+                self?.model.pluginUpdates.confirmUpdate(confirmation.id, allowing: allowed)
                 self?.endUpdateReview()
             })
         }
@@ -159,13 +157,11 @@ final class SettingsWindowController: NSWindowController {
     }
     /// About's Spinnet updates, also shown in the Status Item.
     var spinnetUpdates: SpinnetUpdatesModel { model.spinnetUpdates }
-    var removePlugin: ((PluginID) throws -> Void)? {
+    var undo: HostUndoPresenter { model.undo }
+    /// Removes a Plugin, keeping its data or not, and returns how to take it back.
+    var removePlugin: ((PluginID, Bool) throws -> HostUndoSteps?)? {
         get { model.menuEditor.removePlugin }
         set { model.menuEditor.removePlugin = newValue }
-    }
-    var removePluginKeepingData: ((PluginID, Bool) throws -> Void)? {
-        get { model.menuEditor.removePluginKeepingData }
-        set { model.menuEditor.removePluginKeepingData = newValue }
     }
     var pluginInstallationSource: (PluginID) -> PluginInstallationSource {
         get { model.pluginInstallationSource }
@@ -175,7 +171,7 @@ final class SettingsWindowController: NSWindowController {
         get { model.pluginData.retainedPluginData }
         set { model.pluginData.retainedPluginData = newValue }
     }
-    var clearPluginData: ((PluginID) throws -> Void)? {
+    var clearPluginData: ((PluginID) throws -> HostUndoSteps?)? {
         get { model.pluginData.clearPluginData }
         set { model.pluginData.clearPluginData = newValue }
     }
@@ -261,7 +257,6 @@ final class SettingsWindowController: NSWindowController {
         set { model.onEndedTaskRetentionChanged = newValue }
     }
 
-    var permissionGuidePresented: Bool { model.privacy.permissionGuidePresented }
     var welcomeGuidePresented: Bool { model.welcomeGuide.isPresented }
     /// Restores what a relaunch left open, or opens the Welcome Guide when
     /// it is owed. True when Settings should show.
@@ -269,10 +264,6 @@ final class SettingsWindowController: NSWindowController {
     var clipboardCollectionEnabled: Bool {
         get { model.clipboardHistory.collectionEnabled }
         set { model.clipboardHistory.collectionEnabled = newValue }
-    }
-    var clipboardCollectionPaused: Bool {
-        get { model.clipboardHistory.collectionPaused }
-        set { model.clipboardHistory.collectionPaused = newValue }
     }
     var clipboardRetention: ClipboardRetention {
         get { model.clipboardHistory.retention }

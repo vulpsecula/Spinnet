@@ -63,10 +63,15 @@ final class HomebrewNativeVendorOriginTests: XCTestCase {
         }
     }
     func testActualSignedAppMappingAndWrongOriginalArchiveChecksumRefuseLocalHashAuthority() throws {
-        let snapshot = try HomebrewSignedCatalogFixture.snapshot("shadowsocksx-ng")
-        let selection = try HomebrewNativeVendorOrigin.select(snapshot: snapshot, recipeExecutable: "/Applications/ShadowsocksX-NG.app/Contents/Resources/proxy_conf_helper")
-        XCTAssertEqual(selection.kind, .publisherChecksum)
-        XCTAssertEqual(selection.member, "ShadowsocksX-NG.app/Contents/Resources/proxy_conf_helper")
+        let tools = try HomebrewSignedCatalogFixture.removalTools.get()
+        for tool in tools {
+            let selection = try HomebrewNativeVendorOrigin.select(snapshot: HomebrewSignedCatalogFixture.snapshot(tool.token), recipeExecutable: tool.executable)
+            XCTAssertEqual(selection.kind, .publisherChecksum, tool.token)
+            XCTAssertEqual(selection.member, tool.member, tool.token)
+        }
+        let tool = try XCTUnwrap(tools.first)
+        let snapshot = try HomebrewSignedCatalogFixture.snapshot(tool.token)
+        let selection = try HomebrewNativeVendorOrigin.select(snapshot: snapshot, recipeExecutable: tool.executable)
         XCTAssertEqual(snapshot.metadata["sha256"], .string(selection.downloadSHA256))
         XCTAssertThrowsError(try HomebrewNativeVendorOrigin.select(snapshot: snapshot, recipeExecutable: "/Applications/Unselected.app/Contents/Resources/proxy_conf_helper"))
         let fixtureBytes = try Data(contentsOf: XCTUnwrap(Bundle.module.url(forResource: "vendor", withExtension: "zip", subdirectory: "ArchiveFixtures")))
@@ -104,6 +109,7 @@ final class HomebrewNativeVendorOriginTests: XCTestCase {
             })
             let selected = try HomebrewNativeVendorOrigin.select(snapshot: snapshot, recipeExecutable: executable, confirmedSnapshot: frozen)
             XCTAssertEqual(selected.kind, .confirmedHostSnapshotMatch)
+            XCTAssertEqual(selected.member, "Sound Siphon.app/Contents/Resources/uninstall_soundsiphon")
             XCTAssertEqual(selected.downloadSHA256, frozen.sha256)
             XCTAssertEqual(fetches, 1)
             var object = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(frozen)) as? [String: Any])

@@ -63,6 +63,12 @@ final class PluginUpgradeAccessTests: XCTestCase {
         let expanded = ["keep_awake", "read_frontmost_app", "quit_frontmost_app"]
         let next = try package(in: directory, version: "3", capabilities: expanded)
         settings.menuEditor.installPluginPackage(at: next)
+        // The new version asks for more, so it asks before it replaces the old.
+        let pending = try XCTUnwrap(settings.menuEditor.pendingInstallation)
+        XCTAssertEqual(pending.installed?.version, "2")
+        XCTAssertEqual(pending.installed.map(pending.review.newAccess), [.quitFrontmostApp])
+        XCTAssertEqual(registry.package(for: original.id)?.manifest.version, "2")
+        settings.menuEditor.confirmPendingInstallation(declining: [.quitFrontmostApp])
         XCTAssertNil(settings.menuEditor.pendingInstallation)
         XCTAssertNil(settings.menuEditor.installationResult)
         XCTAssertEqual(registry.package(for: original.id)?.manifest.version, "3")

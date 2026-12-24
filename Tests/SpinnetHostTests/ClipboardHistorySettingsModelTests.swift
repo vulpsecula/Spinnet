@@ -71,17 +71,91 @@ final class ClipboardHistorySettingsModelTests: XCTestCase {
         XCTAssertEqual(store.settings.retentionDays, 30)
     }
 
-    func testStatusDescribesEachCollectionState() throws {
-        let model = ClipboardHistorySettingsModel(store: try makeStore(), defaults: defaults)
-        XCTAssertTrue(model.status.hasPrefix("Off"))
+    /// One question the first time, and none after it.
+    func testCollectionAsksOnlyTheFirstTime() throws {
+        let store = try makeStore()
+        let model = ClipboardHistorySettingsModel(store: store, defaults: defaults)
 
+        model.setCollecting(true)
+        XCTAssertTrue(model.asksBeforeCollecting)
+        XCTAssertFalse(model.collectionEnabled)
+        model.cancelCollecting()
+        XCTAssertFalse(model.asksBeforeCollecting)
+        XCTAssertFalse(store.settings.enabled)
+
+        model.setCollecting(true)
+        model.confirmCollecting()
+        settle(model)
+        XCTAssertTrue(store.settings.enabled)
+        XCTAssertEqual(store.settings.retentionDays, 7, "What the question said")
+
+        model.setCollecting(false)
+        settle(model)
+        XCTAssertFalse(store.settings.enabled)
+        model.setCollecting(true)
+        XCTAssertFalse(model.asksBeforeCollecting)
+        XCTAssertTrue(model.collectionEnabled)
+    }
+
+    /// The row and the question name one period, and turning collection on
+    /// keeps the one the user chose before.
+    func testTheFirstQuestionNamesTheChosenRetentionAndKeepsIt() throws {
+        let store = try makeStore()
+        let model = ClipboardHistorySettingsModel(store: store, defaults: defaults)
+        XCTAssertEqual(model.retention, .oneWeek)
+        XCTAssertEqual(ClipboardHistorySettingsModel(store: nil, defaults: defaults).retention, .oneWeek)
+        func question() -> [String] {
+            let view = ClipboardCollectionSheetViewController(model: model).view
+            func labels(_ view: NSView) -> [String] { (view as? HostLabel).map { [$0.text] } ?? view.subviews.flatMap(labels) }
+            return labels(view)
+        }
+        XCTAssertTrue(question().contains { $0.contains("for 1 week.") })
+
+        model.retention = .oneMonth
+        settle(model)
+        XCTAssertTrue(question().contains { $0.contains("for 1 month.") })
+        model.setCollecting(true)
+        model.confirmCollecting()
+        settle(model)
+        XCTAssertTrue(store.settings.enabled)
+        XCTAssertEqual(store.settings.retentionDays, 30)
+    }
+
+    /// Pause merged into the one switch: a paused history reads as off.
+    func testAPausedStoreReadsAsOff() throws {
+        let store = try makeStore()
+        try store.applyControl(.configure(enabled: true, paused: true, retentionDays: 7))
+        let model = ClipboardHistorySettingsModel(store: store, defaults: defaults)
+        XCTAssertFalse(model.collectionEnabled)
+        model.setCollecting(true)
+        XCTAssertFalse(model.asksBeforeCollecting, "Whoever collected before has answered")
+        settle(model)
+        XCTAssertFalse(store.settings.paused)
+    }
+
+    func testClearingOffersUndoThatBringsTheEntriesBack() throws {
+        let store = try makeStore()
+        let undo = HostUndoPresenter()
+        let model = ClipboardHistorySettingsModel(store: store, defaults: defaults)
+        model.undo = undo
         model.collectionEnabled = true
         settle(model)
-        XCTAssertTrue(model.status.hasPrefix("On"))
+        for (index, text) in ["one", "two"].enumerated() {
+            try store.observe(changeCount: index + 1, content: .init(text: text, type: .text), sourceName: "Notes", sourceBundleID: "notes")
+        }
+        let cleared = expectation(description: "cleared")
+        model.clear { XCTAssertNil($0); cleared.fulfill() }
+        wait(for: [cleared], timeout: 3)
+        XCTAssertEqual(store.copyCount, 0)
+        XCTAssertEqual(model.entryCount, 0)
+        XCTAssertEqual(undo.shown?.title, "Cleared 2 entries")
 
-        model.collectionPaused = true
-        settle(model)
-        XCTAssertTrue(model.status.hasPrefix("Paused"))
+        let restored = expectation(description: "restored")
+        model.onChange = { restored.fulfill() }
+        undo.undo()
+        wait(for: [restored], timeout: 3)
+        XCTAssertEqual(store.copyCount, 2)
+        XCTAssertEqual(model.entryCount, 2)
     }
 
     /// The Host resets the collector's pasteboard baseline before a settings
@@ -99,7 +173,6 @@ final class ClipboardHistorySettingsModelTests: XCTestCase {
 
         XCTAssertEqual(model.error, "Baseline could not be reset")
         XCTAssertFalse(store.settings.enabled, "A vetoed change never reaches the Store")
-        XCTAssertTrue(model.status.hasPrefix("Clipboard History error:"))
     }
 
     func testExclusionsKeepTheBuiltInEntriesAndReachTheStore() throws {
@@ -122,18 +195,19 @@ final class ClipboardHistorySettingsModelTests: XCTestCase {
         XCTAssertFalse(store.isApplicationExcluded("com.example.Vault"))
     }
 
-    func testTurningOffShowsTheSwitchImmediatelyAndClearsOnRequest() throws {
+    func testTurningOffShowsTheSwitchImmediatelyAndKeepsTheEntries() throws {
         let store = try makeStore()
         let model = ClipboardHistorySettingsModel(store: store, defaults: defaults)
         model.collectionEnabled = true
         settle(model)
+        try store.observe(changeCount: 1, content: .init(text: "kept", type: .text), sourceName: "Notes", sourceBundleID: "notes")
 
-        model.turnOff(deleteEntries: true)
+        model.setCollecting(false)
         XCTAssertFalse(model.collectionEnabled, "The switch moves before persistence finishes")
         settle(model)
 
         XCTAssertFalse(store.settings.enabled)
-        XCTAssertEqual(try store.query(dataTypes: ["text"]).entries, [])
+        XCTAssertEqual(store.copyCount, 1)
     }
 
     func testTheModelReportsWhatTheStoreCommittedRatherThanWhatWasRequested() throws {
@@ -146,7 +220,7 @@ final class ClipboardHistorySettingsModelTests: XCTestCase {
         settle(model)
 
         XCTAssertEqual(model.collectionEnabled, store.settings.enabled)
-        XCTAssertEqual(model.retention.hours / 24, store.settings.retentionDays)
+        XCTAssertEqual(model.retention.days, store.settings.retentionDays)
         XCTAssertGreaterThan(changes, 0)
     }
 

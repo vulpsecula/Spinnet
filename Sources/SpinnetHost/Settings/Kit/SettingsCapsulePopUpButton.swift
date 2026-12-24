@@ -1,7 +1,7 @@
 import AppKit
 
 /// A Settings pop-up: the chosen title (13 pt, the label colour) and an
-/// 11-point up-down caret (secondary), 8 apart, on a size.control.sm (28)
+/// 12-point up-down caret (secondary), 8 apart, on a size.control.sm (28)
 /// rounded rectangle of radius.sm in system Liquid Glass (macOS 26 and
 /// later; a quiet fill before), 12 in at the leading end and 8 at the
 /// trailing end. A click opens a menu of the titles with a tick on the
@@ -14,10 +14,35 @@ final class SettingsCapsulePopUpButton: NSButton, HostEnvironmentReading {
     /// the menu item (SwiftUI's selectedTitle); the menu title otherwise.
     var shownTitle: ((Int) -> String)? { didSet { updateTitle() } }
     var onSelect: (Int) -> Void
+    /// Opens something other than a menu under the button, such as the App
+    /// list.
+    var presents: ((NSView) -> Void)?
+    /// The chosen App's icon, before its name.
+    var icon: NSImage? {
+        didSet {
+            iconView.image = icon
+            iconView.isHidden = icon == nil
+            invalidateIntrinsicContentSize()
+            needsLayout = true
+        }
+    }
+    /// A status glyph before the title, such as a warning.
+    var glyph: PhosphorIcon? {
+        didSet {
+            warning?.removeFromSuperview()
+            warning = glyph.map { HostIconView($0, size: 14, color: HostStyle.Status.needsAttention) }
+            warning.map(addSubview)
+            invalidateIntrinsicContentSize()
+            needsLayout = true
+        }
+    }
 
+    private let iconView = NSImageView()
+    private var warning: HostIconView?
+    private static let iconSide: CGFloat = 18
     private let titleLabel = HostLabel(color: HostStyle.Chrome.label)
     private var glass: NSView?
-    private let caret = HostIconView(.caretUpDown, size: 11, color: HostStyle.Chrome.secondary)
+    private let caret = HostIconView(.caretUpDown, size: 12, color: HostStyle.Chrome.secondary)
 
     init(label: String, titles: [String], selectedIndex: Int, onSelect: @escaping (Int) -> Void) {
         self.titles = titles
@@ -47,6 +72,10 @@ final class SettingsCapsulePopUpButton: NSButton, HostEnvironmentReading {
         setAccessibilityChildren([])
         titleLabel.accessibilityKind = .hidden
         titleLabel.lineLimit = 1
+        iconView.imageScaling = .scaleProportionallyUpOrDown
+        iconView.setAccessibilityElement(false)
+        iconView.isHidden = true
+        addSubview(iconView)
         addSubview(titleLabel)
         addSubview(caret)
         updateTitle()
@@ -58,7 +87,12 @@ final class SettingsCapsulePopUpButton: NSButton, HostEnvironmentReading {
     override var isFlipped: Bool { true }
     override var isEnabled: Bool { didSet { refreshColors() } }
     override var intrinsicContentSize: NSSize {
-        NSSize(width: 12 + titleLabel.intrinsicContentSize.width + 8 + caret.size + 8, height: HostStyle.Settings.Control.sm)
+        NSSize(width: textX + titleLabel.intrinsicContentSize.width + 8 + caret.size + 8, height: HostStyle.Settings.Control.sm)
+    }
+
+    private var textX: CGFloat {
+        if icon != nil { return 8 + Self.iconSide + 8 }
+        return warning.map { 8 + $0.size + HostStyle.Settings.glyphGap } ?? 12
     }
 
     override func draw(_ dirtyRect: NSRect) {}
@@ -74,9 +108,14 @@ final class SettingsCapsulePopUpButton: NSButton, HostEnvironmentReading {
         super.layout()
         glass?.frame = bounds
         let size = titleLabel.intrinsicContentSize
-        let width = min(size.width, max(0, bounds.width - 39))
-        titleLabel.frame = NSRect(x: 12, y: (bounds.height - size.height) / 2, width: width, height: size.height)
-        caret.frame = NSRect(x: 12 + width + 8, y: (bounds.height - caret.size) / 2, width: caret.size, height: caret.size)
+        let caretX = bounds.width - 8 - caret.size
+        iconView.frame = NSRect(x: 8, y: (bounds.height - Self.iconSide) / 2, width: Self.iconSide, height: Self.iconSide)
+        if let warning {
+            warning.frame = NSRect(x: 8, y: (bounds.height - warning.size) / 2, width: warning.size, height: warning.size)
+        }
+        titleLabel.frame = NSRect(x: textX, y: (bounds.height - size.height) / 2,
+                                  width: min(size.width, max(0, caretX - 8 - textX)), height: size.height)
+        caret.frame = NSRect(x: caretX, y: (bounds.height - caret.size) / 2, width: caret.size, height: caret.size)
     }
 
     override func viewDidMoveToSuperview() {
@@ -170,6 +209,11 @@ final class SettingsCapsulePopUpButton: NSButton, HostEnvironmentReading {
     @objc private func openMenu() { _ = presentMenu() }
 
     private func presentMenu() -> Bool {
+        if let presents {
+            guard window != nil, isEnabled else { return false }
+            presents(self)
+            return true
+        }
         guard window != nil, let menu = selectionMenu() else { return false }
         return popUpMenuBelow(menu)
     }

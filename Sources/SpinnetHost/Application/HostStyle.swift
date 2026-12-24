@@ -87,6 +87,9 @@ enum HostStyle {
         static let needsAttention = NSColor.systemOrange
         static let failed = NSColor.systemRed
         static let ongoing = NSColor.controlAccentColor
+        /// A line that says what does not work, and the glyph before it.
+        static let warningText = dynamic(light: 0x9A4A00, dark: 0xFFB454)
+        static let warningGlyph = dynamic(light: 0xD96A00, dark: 0xFF9500)
     }
 
     /// A quiet neutral fill for controls and wells: 6–8% of the label colour.
@@ -290,6 +293,7 @@ enum HostStyle {
         static let marketplaceSortWidth: CGFloat = 96
         static let marketplaceDetailsBadge: CGFloat = 56
         static let configurationSheetSize = NSSize(width: 520, height: 478)
+        static let pluginSheetWidth: CGFloat = 600
         static let selectedCardRing: CGFloat = 2
         static let columnSectionGap = Space.s4
         static let popUpMenuMinimumWidth: CGFloat = 184
@@ -633,19 +637,13 @@ final class HostGlassView: NSView {
         } else {
             layer?.backgroundColor = nil
             let view: NSView
-            if veil != nil {
-                let blur = NSVisualEffectView()
-                // The lightest material: the veil over it sets the colour.
-                blur.material = .popover
-                blur.blendingMode = .withinWindow
-                blur.state = .active
-                view = blur
-            } else if #available(macOS 26.0, *) {
+            if veil == nil, #available(macOS 26.0, *) {
                 let native = NSGlassEffectView()
                 native.cornerRadius = cornerRadius
                 view = native
             } else {
                 let blur = NSVisualEffectView()
+                // The lightest material: a veil over it sets the colour.
                 blur.material = glass == .chip ? .toolTip : .popover
                 blur.blendingMode = .behindWindow
                 blur.state = .active

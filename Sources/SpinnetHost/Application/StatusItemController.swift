@@ -10,6 +10,11 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     var pluginIcon: (PluginID) -> NSImage? = { _ in nil } {
         didSet { taskWindows?.pluginIcon = pluginIcon }
     }
+    /// The icon that names a Plugin in the menu's second level.
+    var pluginRowIcon: (PluginID) -> MenuItemIcon? {
+        get { services.icon }
+        set { services.icon = newValue }
+    }
     private let taskWindows: TaskDetailWindows?
     /// A newer Spinnet is listed first and opens its update.
     private let updates: SpinnetUpdatesModel?
@@ -117,7 +122,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         if let update = updates?.available {
             let updateItem = NSMenuItem(title: localized("Spinnet \(update.version) Is Available"),
                                          action: #selector(StatusItemActionTarget.openUpdate(_:)), keyEquivalent: "")
-            updateItem.image = PhosphorIcon.arrowCircleUp.image(size: 17, color: HostStyle.accent)
+            updateItem.showIcon(PhosphorIcon.arrowCircleUp.image(size: 17, color: HostStyle.accent))
             updateItem.attributedTitle = NSAttributedString(string: updateItem.title, attributes: [
                 .font: HostStyle.Settings.Font.bodyStrong.nsFont(scale: 1), .foregroundColor: HostStyle.accent
             ])
@@ -133,6 +138,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
             keyEquivalent: ","
         )
         settingsItem.target = actionTarget
+        settingsItem.showIcon(.gearSix)
         settingsItem.setAccessibilityLabel(localized("Settings"))
         settingsItem.setAccessibilityHelp(localized("Open Spinnet Settings."))
         menu.addItem(settingsItem)
@@ -172,18 +178,20 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         if listedActivities.contains(where: \.taskIsEnded) {
             let clear = NSMenuItem(title: localized("Clear Ended Tasks"), action: #selector(StatusItemActionTarget.clearEndedTasks(_:)), keyEquivalent: "")
             clear.target = actionTarget
+            clear.showIcon(.broom)
             clear.setAccessibilityHelp(localized("Clear all ended Tasks."))
             menu.addItem(clear)
         }
         if !listedActivities.isEmpty { menu.addItem(.separator()) }
 
-        services.append(to: menu)
+        services.append(to: menu, siblings: [settingsItem.title, localized("Quit Spinnet")])
         let quitItem = NSMenuItem(
             title: localized("Quit Spinnet"),
             action: #selector(StatusItemActionTarget.quit(_:)),
             keyEquivalent: "q"
         )
         quitItem.target = actionTarget
+        quitItem.showIcon(.power)
         quitItem.setAccessibilityLabel(localized("Quit Spinnet"))
         quitItem.setAccessibilityHelp(localized("Quit the Spinnet Host."))
         menu.addItem(quitItem)
@@ -193,6 +201,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     func menuWillOpen(_ menu: NSMenu) {
         openMenu = menu
         replaceItems(in: menu)
+        services.parentOpened()
         reconcileTick()
     }
 

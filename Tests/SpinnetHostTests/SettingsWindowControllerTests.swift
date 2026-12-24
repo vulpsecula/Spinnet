@@ -332,15 +332,9 @@ final class SettingsWindowControllerTests: XCTestCase {
             editor: try makeEditor(),
             metadata: .current,
             defaults: defaults,
-            // Without Accessibility, so the first-run guide has something to ask for.
             accessibilityPermissionCheck: { false },
             mouseInputConflictCheck: { _ in [] }
         )
-
-        XCTAssertTrue(model.privacy.permissionGuidePresented)
-        model.privacy.dismissPermissionGuide()
-        XCTAssertFalse(model.privacy.permissionGuidePresented)
-        XCTAssertTrue(defaults.bool(forKey: "privacy.permission-guide-shown"))
 
         model.appearance.theme = "Dark"
         model.appearance.menuSize = "Large"
@@ -363,11 +357,8 @@ final class SettingsWindowControllerTests: XCTestCase {
         XCTAssertEqual(model.appearance.configuration.fontWeight, "Bold")
 
         model.clipboardHistory.collectionEnabled = true
-        model.clipboardHistory.collectionPaused = true
         model.clipboardHistory.retention = .oneWeek
-        XCTAssertEqual(model.clipboardHistory.status, "Paused — existing entries are retained")
         XCTAssertTrue(defaults.bool(forKey: "privacy.clipboard-collection-enabled"))
-        XCTAssertTrue(defaults.bool(forKey: "privacy.clipboard-collection-paused"))
         XCTAssertEqual(defaults.string(forKey: "privacy.clipboard-retention"), "1 week")
 
         let restored = SettingsWindowModel(
@@ -377,9 +368,7 @@ final class SettingsWindowControllerTests: XCTestCase {
             accessibilityPermissionCheck: { true },
             mouseInputConflictCheck: { _ in [] }
         )
-        XCTAssertFalse(restored.privacy.permissionGuidePresented)
         XCTAssertTrue(restored.clipboardHistory.collectionEnabled)
-        XCTAssertTrue(restored.clipboardHistory.collectionPaused)
         XCTAssertEqual(restored.clipboardHistory.retention, .oneWeek)
     }
 

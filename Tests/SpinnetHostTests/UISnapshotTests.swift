@@ -80,6 +80,75 @@ final class UISnapshotTests: XCTestCase {
             .write(to: directory.appendingPathComponent("\(name).png"))
     }
 
+    /// The Settings-Menus and Settings-App-List boards: the rows of a menu's
+    /// second level, which AppKit draws only while a menu is open, and the
+    /// App list for each place that opens it.
+    func testMenuRowsAndAppLists() throws {
+        func badge(_ symbol: String) -> MenuItemIcon { MenuItemIcon(symbolName: symbol) }
+        let app = { (name: String) in ListedApp(at: URL(fileURLWithPath: "/System/Applications/\(name).app")) }
+        let catalog = AppCatalog(defaults: UserDefaults(suiteName: UUID().uuidString)!, running: { ["Calendar", "Mail", "Notes"].map(app) },
+                                 installed: { ["Books", "Calculator", "Dictionary", "Maps", "Music", "Photos", "Reminders"].map(app) },
+                                 runInBackground: { $0() }, deliver: { $0() })
+        catalog.refresh {}
+        func list(_ height: CGFloat, search: String = "", _ content: AppListContent) -> AppListView {
+            let model = AppListModel(catalog: catalog) { content }
+            model.search(search)
+            let view = AppListView(model: model, listHeight: height)
+            view.search.field.stringValue = search
+            return view
+        }
+        try eachAppearance { name in
+            let rows: [HostMenuRow.Content] = [
+                .init(icon: badge("character.bubble"), title: "Translator", news: "2.2.0", trailing: .text("10:24")),
+                .init(icon: badge("mug"), title: "Homebrew", news: "2.7.0, asks for more access",
+                      dot: HostStyle.Status.needsAttention, trailing: .text("10:24")),
+                .init(icon: badge("camera"), title: "Shottr", news: "Update check failed", dot: HostStyle.Status.failed,
+                      trailing: .button(title: "Retry", label: "Retry", action: {})),
+                .init(icon: badge("mug"), title: "redis", news: "Running", dot: HostStyle.Status.done,
+                      trailing: .button(title: "Stop", label: "Stop redis", action: {}), opensOnClick: false),
+                .init(icon: badge("mug"), title: "postgresql@16", news: "Run by the system", dot: HostStyle.Chrome.tertiary, trailing: .lock)
+            ]
+            let views = rows.map(HostMenuRow.init)
+            views[1].isHighlighted = true
+            let lists = [
+                list(288, .init(leading: [.init(title: nil, items: [.init(app: .init(name: "Default Menu", bundleID: "default", url: nil), icon: NSApp.applicationIconImage)]),
+                                          .init(title: "Have their own Menu", items: [.init(app: app("Mail"), detail: "3 Slots", mark: .chosen),
+                                                                                      .init(app: app("Notes"), detail: "1 Slot")])],
+                                removal: .init(title: "Remove Mail’s Menu", perform: {}))),
+                list(208, .init(leading: [.init(title: "Never collected from", items: [.init(app: app("Passwords"), detail: "Always", mark: .locked),
+                                                                                       .init(app: app("Notes"), mark: .chosen)])])),
+                list(208, search: "figmo", .init())
+            ]
+            let height = lists.map(\.intrinsicContentSize.height).max()!
+            let host = FlippedSnapshotView(frame: NSRect(x: 0, y: 0, width: 320 + 276 * 3, height: height + 40))
+            for (index, view) in views.enumerated() {
+                view.frame = NSRect(x: 20, y: 20 + CGFloat(index) * HostMenuRow.height, width: 280, height: HostMenuRow.height)
+                host.addSubview(view)
+            }
+            for (index, view) in lists.enumerated() {
+                view.frame = NSRect(origin: NSPoint(x: 320 + CGFloat(index) * 276, y: 20), size: view.intrinsicContentSize)
+                host.addSubview(view)
+            }
+            try writeInWindow(host, "menus-and-app-lists-\(name)")
+        }
+    }
+
+    /// Puts a view that has no window of its own in one, on the window
+    /// background, and writes it.
+    private func writeInWindow(_ view: NSView, _ name: String) throws {
+        let window = HostWindow(contentRect: view.frame, styleMask: [.borderless], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = view
+        // Drawn by the window server, but beyond the screens.
+        if Self.capturesOnScreen { window.setFrameOrigin(NSPoint(x: -6000, y: 0)) }
+        view.wantsLayer = true
+        NSApp.effectiveAppearance.performAsCurrentDrawingAppearance {
+            view.layer?.backgroundColor = NSColor.windowBackgroundColor.cgColor
+        }
+        defer { window.close() }
+        try write(view, name)
+    }
+
     /// Draws a window at the size its controller opens it at. With no screen
     /// (Codex's sandbox) a shown window is held at its minimum height; ordered
     /// out, it takes any size.
@@ -168,7 +237,6 @@ final class UISnapshotTests: XCTestCase {
         let activation = ActivationModel(isOfficialBuild: true, store: activationStore, defaults: defaults,
                                          purchaseURL: URL(string: "https://example.com/buy"), now: { snapshotDate })
         let controller = SettingsWindowController(editor: editor, defaults: defaults, activation: activation)
-        controller.model.privacy.dismissPermissionGuide()
         controller.model.trigger.isEnabled = true
         controller.model.trigger.mouseButton = 4
         controller.model.trigger.keyboardShortcut = MenuKeyboardShortcut(manualText: "⌃⌥Space")
@@ -212,7 +280,6 @@ final class UISnapshotTests: XCTestCase {
             return PluginUpdateRun(results: [(installed.id, .success(check))], stoppedBy: nil, cancelled: false)
         }
         updates.checkNow()
-        if let review = updates.pendingConfirmation { updates.declineConfirmation(review.id) }
         controller.model.menuEditor.selectMenuItem(at: 0)
         controller.window?.contentView?.layoutSubtreeIfNeeded()
         return controller
@@ -255,7 +322,7 @@ final class UISnapshotTests: XCTestCase {
                 RunLoop.main.run(until: Date().addingTimeInterval(0.45))
             }
             let sheet = SlotConfigurationSheetViewController(editor: controller.model.editor, slotIndex: 0,
-                                                              onSaved: { _ in }, onOpenPluginSettings: { _ in })
+                                                              onSaved: { _ in }, onOpenPluginSettings: { _, _ in })
             let sheetWindow = HostWindow(contentRect: sheet.view.bounds, styleMask: [.borderless], backing: .buffered, defer: false)
             sheetWindow.isReleasedWhenClosed = false
             sheetWindow.appearance = NSApp.appearance
@@ -427,6 +494,72 @@ final class UISnapshotTests: XCTestCase {
         }
     }
 
+    /// The small sheets of Settings: Plugin Removal with and without its
+    /// data, and the first question of Clipboard History.
+    func testSettingsSheets() throws {
+        try eachAppearance { appearance in
+            for keeps in [true, false] {
+                let removal = PluginRemovalSheetViewController(
+                    title: "Remove Translator?", consequence: "Slot 6 becomes unavailable",
+                    kept: PluginKeptData(hasSettings: true, credentialCount: 1, bytes: 48_000),
+                    icon: MenuItemIcon(symbolName: "globe"), onRemove: { _ in }, onCancel: {})
+                _ = removal.view
+                removal.keepsData.isOn = keeps
+                removal.keepsData.sendAction(removal.keepsData.action, to: removal.keepsData.target)
+                try writeSheet(removal, "settings-sheet-removal-\(keeps ? "keep" : "delete")-\(appearance)")
+            }
+            let defaults = try XCTUnwrap(UserDefaults(suiteName: "UISnapshotTests.sheets"))
+            defer { defaults.removePersistentDomain(forName: "UISnapshotTests.sheets") }
+            let clipboard = ClipboardHistorySettingsModel(store: nil, defaults: defaults)
+            try writeSheet(ClipboardCollectionSheetViewController(model: clipboard), "settings-sheet-collection-\(appearance)")
+            let repositories = fixtureRepositories()
+            for value in ["", "not a repository"] {
+                let sheet = AddRepositorySheetViewController(repositories: repositories, onClose: {})
+                _ = sheet.view
+                sheet.repositoryField.stringValue = value
+                if !value.isEmpty { _ = repositories.addRepository(value) }
+                sheet.applyModelState()
+                try writeSheet(sheet, "settings-sheet-add-repository\(value.isEmpty ? "" : "-refused")-\(appearance)")
+            }
+        }
+    }
+
+    private func writeSheet(_ controller: NSViewController, _ name: String) throws {
+        let sheet = HostWindow(contentRect: controller.view.frame, styleMask: [.borderless], backing: .buffered, defer: false)
+        sheet.contentViewController = controller
+        sheet.backgroundColor = HostStyle.Chrome.window
+        sheet.isReleasedWhenClosed = false
+        sheet.appearance = NSApp.appearance
+        if Self.capturesOnScreen { sheet.setFrameOrigin(NSPoint(x: -6000, y: 0)) }
+        defer { sheet.close() }
+        sheet.contentView?.layoutSubtreeIfNeeded()
+        try write(controller.view, name)
+    }
+
+    /// The Homebrew-Services board: its rows, before the first answer,
+    /// nothing to show, and a failed read.
+    func testHomebrewServicesWindow() throws {
+        func service(_ name: String, _ status: String, own: Bool = true) -> JSONValue {
+            .object(["name": .string(name), "status": .string(status), "user_owned": .bool(own)])
+        }
+        let answers: [(String, () throws -> [JSONValue]?)] = [
+            ("rows", { [service("postgresql@16", "started"), service("redis", "none"), service("mysql", "error"), service("unbound", "started", own: false)] }),
+            ("reading", { nil }), ("none", { [] }),
+            ("failed", { throw PluginHostServiceError.failed("Homebrew timed out.") })
+        ]
+        try eachAppearance { appearance in
+            for (name, answer) in answers {
+                let model = ReviewedServicesSurface(authorizeRead: {}, read: { _ in .object(["services": .array(try answer() ?? [])]) },
+                                                    authorizeControl: { _, _ in }, control: { _, _, _ in },
+                                                    background: { if (try? answer()) != .some(nil) { $0() } }, executor: { $0() }, schedule: { _, _ in })
+                model.setVisible(true)
+                let view = ReviewedServicesView()
+                view.update(model)
+                try writeOffscreen(view, size: ReviewedServicesView.boardSize, name: "homebrew-services-\(name)-\(appearance)")
+            }
+        }
+    }
+
     func testSettingsPages() throws {
         try eachAppearance { appearance in
             let controller = try makeController()
@@ -482,7 +615,6 @@ final class UISnapshotTests: XCTestCase {
         model.trigger.mouseButton = 4
         model.trigger.keyboardShortcut = MenuKeyboardShortcut(manualText: "⌃⌥Space")
         model.trigger.trackpadTrigger = .threeFingers
-        model.privacy.dismissPermissionGuide()
         let manifest = try XCTUnwrap(editor.installedPlugins.manifest(translator))
         for capability in [PluginCapability.readSelectedText, .contactHTTPS] {
             model.privacy.setCapabilityDecision(.granted, for: translator, pluginVersion: manifest.version, capability: capability)
@@ -493,9 +625,10 @@ final class UISnapshotTests: XCTestCase {
         model.pluginData.runInBackground = { $0() }
         model.pluginData.deliver = { $0() }
         model.pluginData.retainedPluginData = { [RetainedPluginData(id: PluginID("com.example.bob"), name: "Bob", source: .unknown)] }
-        model.pluginData.storedBytes = { $0 == translator ? 48_000 : 0 }
+        model.pluginData.keptData = { id in
+            id == translator ? PluginKeptData(hasSettings: true, credentialCount: 1, bytes: 48_000) : PluginKeptData(bytes: id.rawValue.hasSuffix("bob") ? 12_000 : 0)
+        }
         model.pluginData.refresh()
-        model.pluginData.toggleDetails(translator)
         model.selectPage(.privacyAndPermissions)
 
         let window = HostWindow(contentRect: NSRect(x: 0, y: 0, width: 1280, height: 1260),
@@ -513,6 +646,9 @@ final class UISnapshotTests: XCTestCase {
         window.setContentSize(size)
         defer { window.close() }
         try write(root.view, "settings-privacy-full-\(appearance)")
+        model.pluginData.search = "Translator"
+        RunLoop.main.run(until: Date().addingTimeInterval(0.3))
+        try write(root.view, "settings-privacy-search-\(appearance)")
     }
 
     private func writeOpenMenuPanel(trigger: MenuTriggerModel, privacy: PrivacyPermissionsModel,
@@ -756,6 +892,44 @@ final class UISnapshotTests: XCTestCase {
         }
     }
 
+    /// The chip with the shadow the window server casts around it, over a
+    /// plain grey; its window sits beyond the screens, out of the user's way.
+    /// Windows as the window server draws them, the first in front.
+    private func capture(_ windows: [NSWindow]) -> CGImage? {
+        var numbers = windows.map { UnsafeRawPointer(bitPattern: UInt($0.windowNumber)) }
+        let list = numbers.withUnsafeMutableBufferPointer {
+            CFArrayCreate(nil, $0.baseAddress, windows.count, nil)
+        }
+        return list.flatMap { CGImage(windowListFromArrayScreenBounds: .null, windowArray: $0, imageOption: [.bestResolution]) }
+    }
+
+    func testHostToastShadowOnScreen() throws {
+        guard Self.capturesOnScreen else { throw XCTSkip("Needs SPINNET_UI_SNAPSHOT_ONSCREEN=1") }
+        let beyond = CGRect(x: -6000, y: 0, width: 1440, height: 900)
+        let placement = HostFeedbackPlacement(screens: { [FocusedWindowScreen(frame: beyond, visibleFrame: beyond)] },
+                                              pointer: { NSPoint(x: beyond.midX, y: beyond.midY) })
+        try eachAppearance { appearance in
+            let presenter = HostToastPresenter(placement: placement, schedule: { _, _ in })
+            defer { presenter.dismiss() }
+            presenter.present(for: nil) { chip in
+                chip.text = "Safari removed from Never Collect From"
+                chip.setAction("Undo", perform: {})
+            }
+            RunLoop.main.run(until: Date().addingTimeInterval(0.6))
+            // The chip's window over its shadow's.
+            let captured = try XCTUnwrap(capture([presenter.window, presenter.shadow.window]))
+            let area = CGRect(x: 0, y: 0, width: captured.width + 80, height: captured.height + 80)
+            let context = try XCTUnwrap(CGContext(data: nil, width: Int(area.width), height: Int(area.height), bitsPerComponent: 8,
+                                                  bytesPerRow: 0, space: try XCTUnwrap(CGColorSpace(name: CGColorSpace.sRGB)),
+                                                  bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+            context.setFillColor(gray: appearance == "dark" ? 0.35 : 0.94, alpha: 1)
+            context.fill(area)
+            context.draw(captured, in: CGRect(x: 40, y: 40, width: captured.width, height: captured.height))
+            try XCTUnwrap(NSBitmapImageRep(cgImage: try XCTUnwrap(context.makeImage())).representation(using: .png, properties: [:]))
+                .write(to: directory.appendingPathComponent("host-toast-shadow-\(appearance).png"))
+        }
+    }
+
     func testPluginViewFrameStates() throws {
         try eachAppearance { appearance in
             for state in ["default", "pinned", "error"] {
@@ -935,13 +1109,13 @@ final class UISnapshotTests: XCTestCase {
         }
     }
 
-    /// Clipboard History in the states its one board does not show: paused,
+    /// Clipboard History in the states its one board does not show: off,
     /// with a copy of each kind; off with nothing retained; and refused by
     /// the Plugin's grant. Drawn through the window controller, so the same
     /// test draws either toolkit.
     func testClipboardHistoryStates() throws {
         let states: [(name: String, query: (Int) throws -> ClipboardHistorySnapshot)] = [
-            ("paused", { _ in try Self.clipboardSnapshot(state: "paused") }),
+            ("off", { _ in try Self.clipboardSnapshot(state: "off") }),
             ("off-empty", { _ in try Self.clipboardSnapshot(state: "off", entries: []) }),
             ("denied", { _ in throw PluginHostServiceError.capabilityDenied(.readClipboardHistory) }),
         ]
@@ -1365,34 +1539,142 @@ extension UISnapshotTests {
         }
     }
 
-    /// The Plugin Settings fields board: the TranslatorSettings fixture's
-    /// form, as the Plugin Settings sheet draws it.
-    func testPluginUIBoardSettings() throws {
-        let package = Self.boardFixtures.appendingPathComponent("TranslatorSettings.spinnetplugin", isDirectory: true)
-        let manifest = try PluginManifestLoader.load(packageAt: package).manifest
+    /// The Plugin sheet board: a Plugin with settings in both parts, one
+    /// without, and one whose update asks for more.
+    /// A Plugin's details in the Library's column: installed, not installed,
+    /// and what cannot be read yet.
+    func testPluginDetails() throws {
+        let official = try OfficialPluginFixtures.all()
+        func details(_ name: String, installed: Bool) throws -> PluginDetails {
+            let package = try XCTUnwrap(official.first { $0.manifest.name == name }), manifest = package.manifest
+            return PluginDetails(
+                name: name, subtitle: installed ? "\(manifest.version), used in Slots 3 and 6" : manifest.version,
+                explanation: PluginDetails.explanation(of: manifest.id, manifest: manifest),
+                icon: MenuItemIcon(manifest: manifest, packageRoot: package.rootURL),
+                contents: .known(manifest, packageRoot: package.rootURL),
+                allowed: installed ? Set(manifest.capabilities.prefix(1)) : nil,
+                releaseNotes: installed ? nil : "Translate Selection sends the selected text to Bob and shows the result in Bob’s window.",
+                releaseURL: installed ? nil : URL(string: "https://github.com/vulpsecula/SpinnetPlugins"),
+                facts: (installed ? [] : [.init(title: "Released", value: "3 December 2026"), .init(title: "Size", value: "42 KB")])
+                    + [.init(title: "Source", value: "vulpsecula/SpinnetPlugins"), .init(title: "Identifier", value: manifest.id.rawValue)])
+        }
+        func column(_ details: PluginDetails, _ control: NSView) -> NSView {
+            let view = PluginDetailsView()
+            view.show(details, control: control)
+            view.frame = NSRect(x: 0, y: 0, width: 392, height: view.measure(width: 392).height)
+            return view
+        }
+        let published = PublishedPlugin(id: PluginID("com.spinnet.bob"), releaseTitle: "Bob", version: "1.1.0")
         try eachAppearance { appearance in
+            let more = { PluginLibraryToolButton(icon: .dotsThree, label: "More", size: HostStyle.Settings.Control.sm) }
+            try writeInWindow(column(try details("Homebrew", installed: true), more()), "details-installed-\(appearance)")
+            try writeInWindow(column(try details("Bob", installed: false),
+                             MarketplaceInstallControl.make(plugin: published, state: .available, isBusy: false, prominent: true) {}),
+                      "details-published-\(appearance)")
+            for (name, contents) in [("reading", PluginDetails.Contents.reading), ("failed", .failed), ("unavailable", .unavailable)] {
+                let bob = try details("Bob", installed: false)
+                try writeInWindow(column(PluginDetails(name: bob.name, subtitle: bob.subtitle, explanation: bob.explanation, icon: nil,
+                                                       contents: contents, facts: bob.facts),
+                                 MarketplaceInstallControl.make(plugin: published, state: .available, isBusy: false, prominent: true) {}),
+                          "details-\(name)-\(appearance)")
+            }
+        }
+    }
+
+    /// The one sheet that asks before an install and before updates that ask
+    /// for more, as the board draws its four cases.
+    func testInstallAndUpdateSheets() throws {
+        let official = try OfficialPluginFixtures.all()
+        let translator = try PluginManifestLoader.load(packageAt: TestRepository.root
+            .appendingPathComponent("Tests/Fixtures/HostPlugins/Translator.spinnetplugin", isDirectory: true))
+        func named(_ name: String) throws -> PluginPackage { try XCTUnwrap(official.first { $0.manifest.name == name }) }
+        func installing(_ package: PluginPackage, missing: Bool = false) throws -> PluginReviewSheetViewController {
+            let manifest = package.manifest
+            let app = manifest.scope(for: .controlExternalApp)?.externalApps.first
+            let pending = PendingPluginInstallation(source: package.rootURL, review: .init(
+                manifest: manifest, requestedAccess: manifest.capabilities,
+                prerequisites: missing ? [.init(kind: .externalApp(bundleID: app?.bundleID ?? "", displayName: app?.displayName ?? ""),
+                                                commandIDs: manifest.commands.map(\.id), isSatisfied: false)] : []),
+                installationSource: .github(try PluginUpdateSource(github: OfficialPlugin.repository)))
+            return PluginReviewSheetViewController(installation: pending, onCancel: {}, onInstall: { _ in })
+        }
+        /// An update from a version that did not ask for `new`.
+        func update(_ package: PluginPackage, from version: String, new: [PluginCapability]) throws -> PluginUpdatesModel.Confirmation.Item {
+            let manifest = package.manifest
+            let installed = try PluginManifest(id: manifest.id, name: manifest.name, version: version,
+                                               commands: manifest.commands.filter { $0.execution == .javascript })
+            return .init(installed: installed, offer: .init(tag: "v", manifest: manifest,
+                review: .init(manifest: manifest, requestedAccess: new), packageURL: package.rootURL))
+        }
+        func updating(_ items: PluginUpdatesModel.Confirmation.Item...) -> PluginReviewSheetViewController {
+            PluginReviewSheetViewController(confirmation: .init(items: items), onDecline: {}, onUpdate: { _ in })
+        }
+        try eachAppearance { appearance in
+            try writeSheet(try installing(translator), "install-translator-\(appearance)")
+            try writeSheet(try installing(named("Bob"), missing: true), "install-bob-\(appearance)")
+            let homebrew = try update(named("Homebrew"), from: "2.5.0", new: [.runReviewedToolTasks])
+            try writeSheet(updating(homebrew), "update-homebrew-\(appearance)")
+            try writeSheet(updating(homebrew, try update(translator, from: "2.1.0", new: [.contactHTTPS]),
+                                    try update(named("Bob"), from: "1.1.0", new: [])), "update-several-\(appearance)")
+        }
+    }
+
+    func testPluginSheets() throws {
+        func sheet(_ package: PluginPackage, _ change: (inout PluginSettingsSheetViewController.Contents) -> Void = { _ in },
+                   grants: PluginCapabilityGrantStore = .init(), opensAccess: Bool = false) throws -> PluginSettingsSheetViewController {
+            let manifest = package.manifest
+            var contents = PluginSettingsSheetViewController.Contents(
+                icon: MenuItemIcon(manifest: manifest, packageRoot: package.rootURL), usedSlots: "Slots 3 and 6")
+            contents.data = PluginDataManagementModel(manifests: { [manifest] }, refused: { [] })
+            contents.data?.runInBackground = { $0() }
+            contents.data?.deliver = { $0() }
+            contents.data?.keptData = { _ in PluginKeptData(hasSettings: true, credentialCount: 1, bytes: 48_000) }
+            if manifest.hasSettings {
+                let store = try PluginSettingsStore(fileURL: FileManager.default.temporaryDirectory
+                    .appendingPathComponent("SpinnetBoard-\(UUID().uuidString).json"))
+                let credentials = InMemoryPluginCredentialStore()
+                try? credentials.setSecret("deepl-secret-key", for: manifest.id, reference: "deepl")
+                contents.settings = PluginSettingsModel(
+                    manifest: manifest, store: store, credentialStore: credentials,
+                    approveConsent: { _, _ in }, consent: { HTTPSEndpointConsent(manifest: manifest, settings: $0, grantStore: grants) },
+                    onSaved: {})
+            }
+            change(&contents)
+            let privacy = PrivacyPermissionsModel(grantStore: grants, manifests: { [manifest] }, accessibilityPermissionCheck: { true },
+                                                  defaults: try XCTUnwrap(UserDefaults(suiteName: "UISnapshotTests.pluginSheets")),
+                                                  screenRecordingPermissionCheck: { true })
+            return PluginSettingsSheetViewController(manifest: manifest, privacy: privacy, contents: contents,
+                                                     opensAccess: opensAccess, onDone: {})
+        }
+        func granting(_ package: PluginPackage, except refused: Set<PluginCapability> = []) -> PluginCapabilityGrantStore {
             let grants = PluginCapabilityGrantStore()
-            let store = try PluginSettingsStore(fileURL: FileManager.default.temporaryDirectory
-                .appendingPathComponent("SpinnetBoard-\(UUID().uuidString).json"))
-            let model = PluginSettingsModel(
-                manifest: manifest, store: store, credentialStore: InMemoryPluginCredentialStore(),
-                approveConsent: { _, _ in },
-                consent: { HTTPSEndpointConsent(manifest: manifest, settings: $0, grantStore: grants) },
-                onSaved: {}
-            )
-            let view = PluginSettingsFormView(model: model)
-            let root = HostView()
-            root.frame.size = NSSize(width: 520, height: 820)
-            view.frame = root.bounds.insetBy(dx: 20, dy: 20)
-            view.autoresizingMask = [.width, .height]
-            root.addSubview(view)
-            let window = HostWindow(contentRect: root.frame, styleMask: [.titled], backing: .buffered, defer: false)
-            window.isReleasedWhenClosed = false
-            window.contentView = root
-            window.setFrameOrigin(NSPoint(x: 200, y: 100))
-            window.orderFrontRegardless()
-            defer { window.close() }
-            try write(root, "plugin-ui-settings-\(appearance)")
+            for capability in package.manifest.capabilities where !refused.contains(capability) {
+                grants.setDecision(.granted, for: package.manifest.id, pluginVersion: package.manifest.version, capability: capability,
+                                   scope: package.manifest.scope(for: capability))
+            }
+            return grants
+        }
+        let official = try OfficialPluginFixtures.all()
+        let translator = try PluginManifestLoader.load(packageAt: TestRepository.root
+            .appendingPathComponent("Tests/Fixtures/HostPlugins/Translator.spinnetplugin", isDirectory: true))
+        try eachAppearance { appearance in
+            for opensAccess in [false, true] {
+                let controller = try sheet(translator, { contents in
+                    guard let settings = contents.settings else { return }
+                    settings.setChoice("DeepL", enabled: true, for: "sources")
+                    settings.setChoice("OpenAI", enabled: true, for: "sources")
+                    if !opensAccess {
+                        settings.type("http://api-free.deepl.com", for: "deepl_endpoint")
+                        settings.settle("deepl_endpoint")
+                        settings.type("https://translate.example.com", for: "openai_endpoint")
+                        settings.settle("openai_endpoint")
+                    }
+                }, grants: granting(translator, except: opensAccess ? [.writeClipboard] : []), opensAccess: opensAccess)
+                try writeSheet(controller, "plugin-sheet-translator-\(opensAccess ? "access" : "settings")-\(appearance)")
+            }
+            for package in official {
+                try writeSheet(try sheet(package, grants: granting(package)), "plugin-sheet-\(package.manifest.name)-\(appearance)")
+            }
         }
     }
 
@@ -1510,4 +1792,8 @@ private final class BoardImages: PluginPageImageProvider {
                                    options: [])
         return context.makeImage()
     }
+}
+
+private final class FlippedSnapshotView: NSView {
+    override var isFlipped: Bool { true }
 }

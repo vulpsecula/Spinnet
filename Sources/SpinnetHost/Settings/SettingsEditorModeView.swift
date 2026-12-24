@@ -364,7 +364,17 @@ final class SettingsEditorModeView: HostView {
             onPresetPlacement: editor.placePreset,
             onInstallPlugin: editor.choosePluginPackage,
             pluginSource: model.pluginInstallationSource,
+            usedSlots: editor.usedSlots(of:),
             onPluginSettings: { [privacy = model.privacy] in privacy.showPluginSettings($0) },
+            allowedAccess: { [privacy = model.privacy] in
+                Set(privacy.capabilityGrants(for: $0).filter { $0.decision == .granted }.map(\.capability))
+            },
+            onPluginAccess: { [privacy = model.privacy] in privacy.showPluginSettings($0, opensAccess: true) },
+            recentUpdates: RecentPluginUpdates.Actions(
+                icon: { [host = model.editor] in MenuItemIcon(manifest: $0, packageRoot: host.installedPlugins.packageRoot($0.id)) },
+                asksForAccess: { [privacy = model.privacy] in !privacy.pendingCapabilityRequests(for: $0).isEmpty },
+                open: { [privacy = model.privacy] in privacy.showPluginSettings($0) }
+            ),
             onRemovePlugin: editor.requestPluginRemoval,
             refusedPluginsForQuery: editor.libraryRefusedPlugins(matching:),
             onRemoveRefusedPlugin: editor.requestPluginRemoval,

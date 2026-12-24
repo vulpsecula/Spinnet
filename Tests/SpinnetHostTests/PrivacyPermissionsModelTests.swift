@@ -72,7 +72,7 @@ final class PrivacyPermissionsModelTests: XCTestCase {
         model.setCapabilityDecision(.granted, for: m.id, pluginVersion: m.version, capability: .readSelectedText)
 
         // Two notifications, from two paths that both have to stay: the model
-        // signals synchronously so grantRequestedAccess can iterate freshly
+        // signals synchronously so decideRequestedAccess can iterate freshly
         // computed grants, and the grant store's observer signals again for
         // windows that did not make the edit. A looser assertion here would
         // pass even with one of them deleted.
@@ -225,7 +225,7 @@ final class PrivacyPermissionsModelTests: XCTestCase {
         let m = try manifest(capabilities: [.readSelectedText, .writeClipboard])
         let model = makeModel(manifests: [m])
 
-        model.grantRequestedAccess(m, [.readSelectedText, .writeClipboard])
+        model.decideRequestedAccess(m, allowed: [.readSelectedText, .writeClipboard], declined: [])
 
         XCTAssertTrue(model.pendingCapabilityRequests(for: m).isEmpty)
         XCTAssertTrue(model.capabilityGrants.allSatisfy { $0.decision == .granted })
@@ -237,7 +237,7 @@ final class PrivacyPermissionsModelTests: XCTestCase {
         store.setDecision(.denied, for: m.id, pluginVersion: m.version, capability: .writeClipboard)
         let model = makeModel(manifests: [m], grantStore: store)
 
-        model.grantRequestedAccess(m, [.readSelectedText, .writeClipboard])
+        model.decideRequestedAccess(m, allowed: [.readSelectedText, .writeClipboard], declined: [])
 
         XCTAssertEqual(store.decision(for: m.id, pluginVersion: m.version, capability: .readSelectedText), .granted)
         XCTAssertEqual(store.decision(for: m.id, pluginVersion: m.version, capability: .writeClipboard), .denied)
@@ -265,16 +265,6 @@ final class PrivacyPermissionsModelTests: XCTestCase {
 
         XCTAssertEqual(model.capabilityGrants.first?.decision, .granted)
         XCTAssertGreaterThan(authorityChanges, 0)
-    }
-
-    func testDismissingThePermissionGuideIsRemembered() throws {
-        let first = makeModel(manifests: [try manifest()])
-        XCTAssertTrue(first.permissionGuidePresented, "The guide shows on a fresh install")
-
-        first.dismissPermissionGuide()
-
-        let second = makeModel(manifests: [try manifest()])
-        XCTAssertFalse(second.permissionGuidePresented)
     }
 
     // MARK: Screen Recording
@@ -435,26 +425,5 @@ final class PrivacyPermissionsModelTests: XCTestCase {
             screenRecordingPermissionRequest: { false }
         )
         XCTAssertFalse(model.screenRecordingAwaitsRestart)
-    }
-
-    /// The first-run guide asks for Accessibility; once it is granted there is
-    /// nothing left to guide, whether it was granted before launch or while
-    /// Spinnet runs.
-    func testThePermissionGuideIsNotShownOnceAccessibilityIsGranted() throws {
-        let grantedBeforeLaunch = try XCTUnwrap(UserDefaults(suiteName: "SpinnetHostTests.Guide.\(UUID().uuidString)"))
-        XCTAssertFalse(PrivacyPermissionsModel(grantStore: PluginCapabilityGrantStore(), manifests: { [] },
-                                               accessibilityPermissionCheck: { true },
-                                               defaults: grantedBeforeLaunch).permissionGuidePresented)
-
-        var granted = false
-        let model = makeModel(manifests: [], accessibilityGranted: { granted })
-        XCTAssertTrue(model.permissionGuidePresented, "a first run without Accessibility shows the guide")
-        granted = true
-        model.refreshSystemPermissionStatus()
-        XCTAssertFalse(model.permissionGuidePresented)
-
-        granted = false
-        XCTAssertFalse(makeModel(manifests: [], accessibilityGranted: { granted }).permissionGuidePresented,
-                       "a guide that has done its job stays dismissed, even if access is later lost")
     }
 }

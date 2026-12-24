@@ -11,6 +11,7 @@ rules the Host checks when it loads the package.
   "engines": {"spinnet": "^1.0.0"},
   "id": "com.example.plugin",
   "name": "Example Plugin",
+  "description": "Opens a page and tidies the selected text.",
   "version": "1.0.0",
   "capabilities": ["read_selected_text", "write_clipboard"],
   "preset": {
@@ -51,6 +52,13 @@ rules the Host checks when it loads the package.
 `id`, `name`, `version`, Command IDs, and Command titles must be non-empty and
 no longer than 256 characters. Command IDs must be unique, and the protocol
 version must be `1.0`.
+
+An optional `description`, under the same rule, says in one sentence what the
+Plugin does for the user. Its details in the Library and the Marketplace show it
+under the name, before the Actions, so write it for someone who has not
+installed the Plugin yet, and leave out how to use it. Without one the details
+start with the Actions. It is display text: it
+may change in any version and is [translated](localization.md) like the name.
 
 `engines.spinnet` declares the Host versions the Plugin supports. Use exact
 `M.m.p` or caret `^M.m.p`; see [compatibility](compatibility.md) for the bounded
@@ -349,25 +357,28 @@ decision. Adding a host does not change the Capability's own decision.
 
 ## Installing, updating and removing
 
-Install or Update Plugin in the Library first checks the package without
-copying it. For an installation, the review lists undecided access, grouped
-as Reads, Monitors, Contacts, Controls, Changes, and System Access. It also
-shows unmet environment prerequisites such as a missing External App or
-System Permission. Confirming an installation copies the package into
-Host-owned storage and grants the reviewed access. A package with no
-requested access or unmet environment prerequisites installs at once.
+Installing a Plugin, from the Marketplace or from a file, first checks the
+package without copying it into Host-owned storage. A sheet then lists each
+undecided access with a switch, the needed before the optional, and names the
+Commands that use it. It also shows unmet environment prerequisites such as a
+missing External App or System Permission, which do not prevent the
+installation. Installing grants the access left on and denies the rest. A
+package with no requested access or unmet environment prerequisites installs
+at once.
 
-Replacing an installed Plugin with a different version applies without a
-review; Settings summarizes it unless the user turned summaries off. The replacement keeps decisions for unchanged scopes
-and leaves new or changed scopes undecided. General records applied
-Plugin Updates and refusals. The Access page shows the decisions for the
-installed version. Revoking access leaves the Plugin and its Menu Items in
+Replacing an installed Plugin with a different version keeps decisions for
+unchanged scopes and leaves new or changed scopes undecided; an update the user
+applies asks about those first ([Update Source](update-source.md)). Settings
+summarizes applied updates unless the user turned summaries off, and the
+Library's Recent Updates records updates and refusals. The Access part of the
+Plugin sheet shows the decisions for the installed version. Revoking access leaves the Plugin and its Menu Items in
 place, makes affected Commands unavailable with a Grant Access repair route,
 and retires any running helper at once.
 
 Removing a Plugin forgets its access decisions. The user can keep its Plugin
 Settings, [Plugin Storage](host-services.md#plugin-storage) and credentials for
-a later installation, or delete them. Menu Items made from it stay in their
+a later installation, or delete them; for a few seconds the removal can be
+undone, which brings back the Plugin, its data and its decisions. Menu Items made from it stay in their
 Menu Slots, unavailable. Clearing a Plugin's data forgets its settings,
 storage, credentials and access decisions while leaving the installed package
 and Menu Items in place.
@@ -375,8 +386,8 @@ Every Plugin follows the same rules, whoever publishes it; the app itself
 contains no Plugins.
 
 A Plugin that declares an `update_source` also offers Check for Update on its
-Library entry. Update applies an accepted version. General also checks and
-applies updates in bulk. See [Update Source](update-source.md) for the
+Library entry. Update applies an accepted version, and the Library's Update All
+applies all of them. See [Update Source](update-source.md) for the
 declaration, the release format and how a version is chosen.
 
 ## The Preset
@@ -479,14 +490,15 @@ as `configuration_fields`, plus `ordered_choices` and `list`, and
 overridable. A setting may declare `used_when` naming another `choice` or
 `ordered_choices` setting and some of its choices; it is in use while that
 setting holds (or, for `ordered_choices`, contains) one of them. The sheet
-shows only settings in use, and a setting not in use is never missing, never
-checked when the sheet saves, and never needs endpoint consent.
+shows only settings in use, each choice's settings under it, and a setting not
+in use is never missing, never checked, and never needs endpoint consent.
 
 A setting may declare a `group`, the heading it sits under in the Plugin
 Settings sheet, so a Plugin with many settings reads as a few short groups;
 settings with no group come first, each group keeps the order its settings
 were declared in, and a missing value names its group ("DeepL API Key").
-`group` is only valid in `settings_fields`.
+`group` is only valid in `settings_fields`. Every change in the sheet applies at
+once; a value that cannot be used says why, and the last good one stays in use.
 
 The user fills Plugin Settings in from the Library before placing anything; the
 Library marks the Preset "Needs Plugin Settings" until every setting in use has
@@ -501,7 +513,7 @@ settings key may not also be a key of a Command's `configuration_fields`.
 A script receives one input object: the settings, then the Menu Item's
 overrides, then the Command's own fields. An `https_endpoint` setting reaches
 every Command, so a host the Plugin did not declare needs consent in the Plugin
-Settings sheet before it saves. A Plugin View may show some of its `choice` and
+Settings sheet before the address is used. A Plugin View may show some of its `choice` and
 `toggle` settings as [controls](views.md#components).
 
 ## Migrations

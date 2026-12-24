@@ -285,10 +285,7 @@ final class GeneralSettingsTests: XCTestCase {
         let names = controller.presentationSnapshot.accessibleNames
         let developer = try XCTUnwrap(names.firstIndex(of: "Developer"))
         XCTAssertGreaterThan(developer, try XCTUnwrap(names.firstIndex(of: "Show Status Item")))
-        // The permission guide overlays the window and lists its names after
-        // the page content, so only the page's own tail is compared.
-        let pageNames = names.filter { !["Spinnet Permissions", "Open Accessibility Settings", "Skip for now"].contains($0) }
-        XCTAssertEqual(Array(pageNames[try XCTUnwrap(pageNames.firstIndex(of: "Developer"))...]), [
+        XCTAssertEqual(Array(names[developer...]), [
             "Developer",
             "Relaunch Spinnet",
             "Lifecycle Test Window",

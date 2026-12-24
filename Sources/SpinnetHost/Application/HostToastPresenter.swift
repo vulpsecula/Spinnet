@@ -71,6 +71,7 @@ final class HostToastPresenter {
 
     private let panel: HostFeedbackPanel
     private let chip = HostToastChip(text: "")
+    let shadow = HostToastShadow()
     private let displayDuration: TimeInterval
     private let schedule: Schedule
     let placement: HostFeedbackPlacement
@@ -91,6 +92,7 @@ final class HostToastPresenter {
         panel.hasShadow = false
         panel.setAccessibilityLabel(accessibilityLabel)
 
+        chip.castsShadow = false
         panel.contentView = chip
     }
 
@@ -119,6 +121,7 @@ final class HostToastPresenter {
         let message = [chip.text, chip.reason].compactMap { $0 }.joined(separator: "\n")
         panel.setAccessibilityValue(message)
         panel.orderFrontRegardless()
+        shadow.show(behind: panel, cornerRadius: chip.layer?.cornerRadius ?? HostStyle.Radius.chip)
         NSAccessibility.post(element: panel, notification: .announcementRequested,
                              userInfo: [.announcement: message, .priority: NSAccessibilityPriorityLevel.high.rawValue])
         shown += 1
@@ -139,6 +142,7 @@ final class HostToastPresenter {
 
     func dismiss() {
         shown += 1
+        shadow.hide()
         panel.orderOut(nil)
     }
 

@@ -19,10 +19,6 @@ extension PluginSystemPermission {
     var localizedExplanation: String { localized(key: explanation) }
 }
 
-extension PluginConsentGroup {
-    var localizedTitle: String { localized(key: rawValue) }
-}
-
 extension MenuItemPresetReadiness {
     var localizedLabel: String { localized(key: label) }
 }
@@ -58,24 +54,6 @@ extension MenuItemPreset {
         let state = [name, localizedStateLabel, localizedConfigurationLabel]
             + (localizedUnavailableReason.map { [$0] } ?? [])
         return localized("\(state.joined(separator: localized(", "))), Commands: \(commandNames)")
-    }
-}
-
-extension PluginPrerequisite {
-    var localizedInstallationNote: String {
-        let count = commandIDs.count
-        switch kind {
-        case .externalApp(_, let name):
-            return count == 1
-                ? localized("\(name) isn’t installed on this Mac. Install it to use 1 Command.")
-                : localized("\(name) isn’t installed on this Mac. Install it to use \(count) Commands.")
-        case .hostComponent(.backgroundOperations):
-            return localized("Some Tasks need Spinnet Background Operations. Enable it in Privacy & Permissions.")
-        case .systemPermission:
-            let repair = reason.localizedDescription
-            return count == 1 ? localized("\(repair). Affects 1 Command.")
-                : localized("\(repair). Affects \(count) Commands.")
-        }
     }
 }
 
@@ -215,16 +193,28 @@ private extension String {
 }
 
 extension ReviewedServicesSurface {
-    /// Its status line; a read failure stays as it is.
-    var localizedMessage: String {
-        if !rows.isEmpty, message.hasSuffix(" services (changes require Host Confirmation)") { // Not localized: SpinnetCore's English
-            return localized("\(rows.count) services (changes require Host Confirmation)")
-        }
-        return localized(key: message)
+    var localizedProblem: String? { problem.map { localized(key: $0) } }
+
+    /// What stands in for the rows while there are none.
+    var localizedPlaceholder: String {
+        hasNoServices ? localized("No Homebrew services for this account") : localized("Reading Homebrew Services…")
     }
 }
 
 extension ReviewedServicesSurface.Row {
-    /// Its status, saying when another account owns the service.
-    var localizedStatus: String { userOwned ? status : localized("\(status) (other account)") }
+    /// Homebrew's status in the user's words; one Spinnet does not know is
+    /// shown as Homebrew gives it.
+    var localizedStatus: String {
+        guard userOwned else { return localized("Run by the system") }
+        switch status {
+        case "started": return localized("Running") // Not localized: Homebrew's status
+        case "none", "stopped": return localized("Stopped") // Not localized: Homebrew's status
+        case "scheduled": return localized("Scheduled") // Not localized: Homebrew's status
+        case "error": return localized("Stopped with an error") // Not localized: Homebrew's status
+        default: return status
+        }
+    }
+
+    /// Whether launchd holds the service, so that Stop is what is left to do.
+    var isLoaded: Bool { status != "none" && status != "stopped" } // Not localized: Homebrew's status
 }

@@ -16,6 +16,7 @@ extension XCTestCase {
         NSApp.appearance = light
         let view = makeView()
         view.updateHostEnvironment { $0.textScale = scale }
+        assertOwnSizesAreFinite(in: view, name)
         let live = AppearanceTestWindow(view, appearance: light, width: width, margin: margin)
         defer { live.window.close() }
         let initialSize = live.measure()
@@ -41,6 +42,17 @@ extension XCTestCase {
         }
         let difference = try BoardPixelDifference(render(fresh.root), render(live.root))
         XCTAssertTrue(difference.passes, "\(name): \(difference.changedRatio), \(difference.largestRegion)")
+        try assertFocusFitsEachControl(in: live.root, name)
+    }
+
+    /// Before a view has a width it may be asked for its own size. Auto Layout
+    /// stops the app over an infinite one, so none of a view's parts gives one.
+    @MainActor
+    private func assertOwnSizesAreFinite(in view: NSView, _ name: String) {
+        let size = view.intrinsicContentSize
+        XCTAssertTrue(abs(size.width) < 100_000 && abs(size.height) < 100_000,
+                      "\(name): \(type(of: view)) reports \(size); see NSSize.asOwnSize")
+        view.subviews.forEach { assertOwnSizesAreFinite(in: $0, name) }
     }
 
     /// Pins `view` to `parent`'s leading, top and bottom edges, and to its

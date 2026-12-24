@@ -604,16 +604,17 @@ export interface Item {
  * buttons for item actions. In a multiple collection an action runs once for the
  * whole selection, a performed one on the items' texts joined by newlines;
  * `single: true` (only there) makes it unavailable while several items are selected.
+ * `icon` is drawn before the title in the context menu.
  */
 export type ItemAction =
-  | { id: ID; title: string; default?: true; single?: boolean }
+  | { id: ID; title: string; icon?: IconSource; default?: true; single?: boolean }
   /** Delivers `item_action` and shows checked for an item whose `marks` include `toggle`. */
-  | { id: ID; title: string; default?: true; single?: boolean; toggle: ID }
+  | { id: ID; title: string; icon?: IconSource; default?: true; single?: boolean; toggle: ID }
   /**
    * Performed on the item's text, which becomes the operation's primary member
    * text; with `notify`, `operation_finished` reports the outcome with the item.
    */
-  | { id: ID; title: string; default?: true; single?: boolean; perform: ItemActionID; closes_view?: boolean; notify?: boolean };
+  | { id: ID; title: string; icon?: IconSource; default?: true; single?: boolean; perform: ItemActionID; closes_view?: boolean; notify?: boolean };
 
 /** The item as shown when the user acted. */
 export interface ItemSnapshot {
@@ -705,7 +706,7 @@ export interface PageComponents {
   section(options: { id: ID; title?: string; items: Item[] }): Section;
   section(options: { id: ID; title?: string; count: number }): SectionHeader;
   item(options: { id: ID; title: string; subtitle?: string; symbol?: string; accessory?: string; text?: string; actions?: ID[]; marks?: ID[]; icon?: IconSource }): Item;
-  itemAction(options: { id: ID; title: string; default?: true; perform?: ItemActionID; closesView?: boolean; notify?: boolean; toggle?: ID; single?: boolean }): ItemAction;
+  itemAction(options: { id: ID; title: string; icon?: IconSource; default?: true; perform?: ItemActionID; closesView?: boolean; notify?: boolean; toggle?: ID; single?: boolean }): ItemAction;
 }
 
 /**

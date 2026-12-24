@@ -269,41 +269,11 @@ final class SettingsShellBehaviorTests: XCTestCase {
         XCTAssertFalse(controller.model.isOpenMenuPanelOpen)
     }
 
-    func testPermissionGuideBannerVisibilityAndActions() throws {
-        var opened: URL?
-        let controller = try makeSettingsController(openURL: { opened = $0; return true })
-        defer { controller.close() }
-        let model = controller.model
-        let root = try XCTUnwrap(controller.window?.contentView)
-        func banner() -> PermissionGuideBannerView? {
-            root.layoutSubtreeIfNeeded()
-            return root.subviews.compactMap { $0 as? PermissionGuideBannerView }.first
-        }
-
-        model.privacy.permissionGuidePresented = true
-        let shown = try XCTUnwrap(banner())
-        XCTAssertEqual(root.bounds.maxY - shown.frame.maxY, 16)
-        XCTAssertEqual(root.bounds.maxX - shown.frame.maxX, 16)
-        let buttons = shown.subviews.compactMap { $0 as? NSButton }
-        try XCTUnwrap(buttons.first { $0.title == "Open Accessibility Settings" }).performClick(nil)
-        XCTAssertEqual(opened?.absoluteString, "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")
-
-        model.openWelcomeGuide()
-        XCTAssertNil(banner())
-        XCTAssertTrue(model.privacy.permissionGuidePresented)
-        model.welcomeGuide.skip()
-        XCTAssertTrue(banner() === shown)
-        try XCTUnwrap(buttons.first { $0.title == "Skip for now" }).performClick(nil)
-        XCTAssertFalse(model.privacy.permissionGuidePresented)
-        XCTAssertNil(banner())
-    }
-
     func testQuittingRemovesTheShellAndRestoresModelState() throws {
         let controller = try makeSettingsController()
         defer { controller.close() }
         let root = try XCTUnwrap(controller.window?.contentView)
         controller.select(page: .about)
-        controller.model.privacy.permissionGuidePresented = true
         controller.model.isOpenMenuPanelOpen = true
         root.layoutSubtreeIfNeeded()
 
@@ -318,7 +288,6 @@ final class SettingsShellBehaviorTests: XCTestCase {
         // The sidebar sits in the native split view's sidebar item.
         XCTAssertTrue(root.subviews.contains { containsNavigation($0) })
         XCTAssertTrue(root.subviews.contains { $0 is SettingsOpenMenuPanelLayer })
-        XCTAssertTrue(root.subviews.contains { $0 is PermissionGuideBannerView })
     }
 
     private func containsNavigation(_ view: NSView) -> Bool {
@@ -334,7 +303,6 @@ final class SettingsShellBehaviorTests: XCTestCase {
         let editor = try makeEditor()
         for _ in 1..<slotCount { try editor.addEmptySlot() }
         let controller = SettingsWindowController(editor: editor, defaults: defaults, openURL: openURL)
-        controller.model.privacy.dismissPermissionGuide()
         controller.window?.contentView?.layoutSubtreeIfNeeded()
         return controller
     }

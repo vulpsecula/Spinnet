@@ -35,7 +35,9 @@ final class HomebrewNativeSourceStagingTests: XCTestCase {
         let executable = "Adobe AIR Installer.app/Contents/MacOS/Adobe AIR Installer"
         XCTAssertNoThrow(try HomebrewNativeSourceStaging.select(evidence: evidence, configuration: configuration, token: "adobe-air", purpose: .vendorInstaller(executable: executable)))
         XCTAssertNoThrow(try HomebrewNativeSourceStaging.select(evidence: evidence, configuration: configuration, token: "adobe-air", purpose: .relativeRemoval(recipeExecutable: executable)))
-        XCTAssertNoThrow(try HomebrewNativeSourceStaging.select(evidence: evidence, configuration: configuration, token: "shadowsocksx-ng", purpose: .relativeRemoval(recipeExecutable: configuration.appDirectory.path + "/ShadowsocksX-NG.app/Contents/Resources/proxy_conf_helper")))
+        for tool in try HomebrewSignedCatalogFixture.removalTools.get() {
+            XCTAssertNoThrow(try HomebrewNativeSourceStaging.select(evidence: evidence, configuration: configuration, token: tool.token, purpose: .relativeRemoval(recipeExecutable: tool.executable)), tool.token)
+        }
         XCTAssertNoThrow(try HomebrewNativeSourceStaging.select(evidence: evidence, configuration: configuration, token: "asix-ax88179", purpose: .packageRemoval(path: "AX88179_178A_Uninstall.pkg")))
         XCTAssertThrowsError(try HomebrewNativeSourceStaging.select(evidence: evidence, configuration: configuration, token: "asix-ax88179", purpose: .packageInstaller(path: "AX88179_178A_Uninstall.pkg")))
         XCTAssertThrowsError(try HomebrewNativeSourceStaging.select(evidence: evidence, configuration: configuration, token: "zoom", purpose: .packageInstaller(path: "Unselected.pkg")))

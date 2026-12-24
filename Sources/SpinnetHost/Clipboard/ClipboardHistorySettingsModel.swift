@@ -7,18 +7,19 @@ enum ClipboardRetention: String, CaseIterable, Equatable {
     case oneWeek = "1 week"
     case oneMonth = "1 month"
 
-    var hours: Int {
+    var days: Int {
         switch self {
-        case .oneDay: return 24
-        case .oneWeek: return 24 * 7
-        case .oneMonth: return 24 * 30
+        case .oneDay: return 1
+        case .oneWeek: return 7
+        case .oneMonth: return 30
         }
     }
+
+    init(days: Int) { self = Self.allCases.first { $0.days == days } ?? .oneDay }
 }
 
-/// Drives the Sensitive Data Collection settings for Clipboard History: the
-/// collection switch, pause, retention period, and the applications excluded
-/// from collection.
+/// Drives Privacy's Clipboard History settings: the collection switch, how
+/// long entries are kept, and the Apps nothing is collected from.
 ///
 /// Every edit is submitted to the Clipboard History Store and only becomes
 /// final when the Store reports what it actually committed. Until then
@@ -33,15 +34,19 @@ final class ClipboardHistorySettingsModel: ObservableObject {
     @Published var collectionEnabled: Bool {
         didSet { submitCurrentSettings() }
     }
-    @Published var collectionPaused: Bool {
-        didSet { submitCurrentSettings() }
-    }
     @Published var retention: ClipboardRetention {
         didSet { submitCurrentSettings() }
     }
 
     @Published var error: String?
-    /// Set to a fresh value to move keyboard focus to the exclusion list.
+    /// Set while collection waits for the user's answer, the first time they
+    /// turn it on.
+    @Published private(set) var asksBeforeCollecting = false
+    /// How many entries are kept, read when the page shows and after each change.
+    @Published private(set) var entryCount = 0
+    /// Offers Undo once history has been cleared.
+    var undo: HostUndoPresenter?
+    /// Set to a fresh value to move keyboard focus to Never collect from.
     @Published var exclusionsFocus: UUID?
     @Published private(set) var isSaving = false
     @Published private(set) var excludedApplications: [String]
@@ -49,18 +54,9 @@ final class ClipboardHistorySettingsModel: ObservableObject {
     var onWillChange: (() throws -> Void)?
     var onChange: (() -> Void)?
 
-    var status: String {
-        if let error { return localized("Clipboard History error: \(error)") }
-        if isSaving { return localized("Saving Clipboard History settings…") }
-        guard collectionEnabled else { return localized("Off — no new entries are collected") }
-        return collectionPaused
-            ? localized("Paused — existing entries are retained")
-            : localized("On — collecting clipboard content on this Mac")
-    }
-
     private enum Keys {
         static let collectionEnabled = "privacy.clipboard-collection-enabled"
-        static let collectionPaused = "privacy.clipboard-collection-paused"
+        static let collectionAsked = "privacy.clipboard-collection-asked"
         static let retention = "privacy.clipboard-retention"
     }
 
@@ -74,14 +70,38 @@ final class ClipboardHistorySettingsModel: ObservableObject {
         self.store = store
         self.defaults = defaults
         excludedApplications = store?.excludedApplications ?? ClipboardHistoryStore.defaultExcludedApplications
-        collectionEnabled = store?.settings.enabled ?? defaults.bool(forKey: Keys.collectionEnabled)
-        collectionPaused = store?.settings.paused ?? defaults.bool(forKey: Keys.collectionPaused)
+        collectionEnabled = store.map(\.settings).map { $0.enabled && !$0.paused } ?? defaults.bool(forKey: Keys.collectionEnabled)
         if let store {
-            retention = ClipboardRetention.allCases
-                .first { $0.hours == store.settings.retentionDays * 24 } ?? .oneDay
+            retention = ClipboardRetention(days: store.settings.retentionDays)
+            entryCount = store.copyCount
+            // Whoever collects already, or did, has decided before.
+            if store.settings.enabled || entryCount > 0 { defaults.set(true, forKey: Keys.collectionAsked) }
         } else {
-            retention = ClipboardRetention(rawValue: defaults.string(forKey: Keys.retention) ?? ClipboardRetention.oneDay.rawValue) ?? .oneDay
+            retention = defaults.string(forKey: Keys.retention).flatMap(ClipboardRetention.init)
+                ?? ClipboardRetention(days: ClipboardHistoryBudgets.defaultRetentionDays)
         }
+    }
+
+    // MARK: Collection
+
+    /// The switch. The first time it is turned on, one question comes first.
+    func setCollecting(_ collects: Bool) {
+        if collects, !collectionEnabled, !defaults.bool(forKey: Keys.collectionAsked) { asksBeforeCollecting = true }
+        else if collects != collectionEnabled { collectionEnabled = collects }
+    }
+
+    func cancelCollecting() { asksBeforeCollecting = false }
+
+    func confirmCollecting() {
+        guard asksBeforeCollecting else { return }
+        asksBeforeCollecting = false
+        defaults.set(true, forKey: Keys.collectionAsked)
+        collectionEnabled = true
+    }
+
+    func refreshEntryCount() {
+        let count = store?.copyCount ?? 0
+        if count != entryCount { entryCount = count }
     }
 
     // MARK: Exclusions
@@ -96,8 +116,28 @@ final class ClipboardHistorySettingsModel: ObservableObject {
 
     // MARK: Whole-store operations
 
+    /// Clears at once and offers Undo. The entries are set aside until then.
     func clear(completion: ((String?) -> Void)? = nil) {
-        submit(.clear, completion: completion)
+        // The Store sets one clearing aside at a time.
+        undo?.end()
+        let count = store?.copyCount ?? 0
+        submit(.clear) { [weak self] error in
+            completion?(error)
+            guard error == nil, count > 0, let self else { return }
+            self.undo?.offer(count == 1 ? localized("Cleared 1 entry") : localized("Cleared \(count) entries"),
+                             HostUndoSteps(undo: { [weak self] in self?.finishClearing(.restoreCleared) },
+                                           discard: { [weak self] in self?.finishClearing(.discardCleared) }))
+        }
+    }
+
+    /// Neither changes what is collected, so the collector is left alone.
+    private func finishClearing(_ control: ClipboardHistoryControl) {
+        store?.submitControl(control) { [weak self] _, _ in
+            DispatchQueue.main.async {
+                self?.refreshEntryCount()
+                self?.onChange?()
+            }
+        }
     }
 
     func delete(copyIDs: Set<UUID>, completion: ((String?) -> Void)? = nil) {
@@ -109,16 +149,6 @@ final class ClipboardHistorySettingsModel: ObservableObject {
         submit(asNew ? .addText(text, editedFrom: copyID) : .replaceText(copyID: copyID, text: text), completion: completion)
     }
 
-    /// Turning collection off is shown immediately so the switch does not sit
-    /// in its old position while persistence runs.
-    func turnOff(deleteEntries: Bool) {
-        applyingCommittedSettings = true
-        collectionEnabled = false
-        collectionPaused = false
-        applyingCommittedSettings = false
-        submit(.turnOff(deleteEntries: deleteEntries))
-    }
-
     // MARK: Internals
 
     private func setExcludedApplications(_ bundleIDs: [String]) {
@@ -128,12 +158,11 @@ final class ClipboardHistorySettingsModel: ObservableObject {
 
     private func submitCurrentSettings() {
         guard !applyingCommittedSettings else { return }
-        submit(.configure(enabled: collectionEnabled, paused: collectionPaused, retentionDays: retention.hours / 24))
+        submit(.configure(enabled: collectionEnabled, paused: false, retentionDays: retention.days))
     }
 
     private func saveDefaults() {
         defaults.set(collectionEnabled, forKey: Keys.collectionEnabled)
-        defaults.set(collectionPaused, forKey: Keys.collectionPaused)
         defaults.set(retention.rawValue, forKey: Keys.retention)
     }
 
@@ -161,15 +190,14 @@ final class ClipboardHistorySettingsModel: ObservableObject {
                 defer { completion?(error?.localizedDescription) }
                 guard let self, requestID == self.controlID else { return }
                 self.applyingCommittedSettings = true
-                self.collectionEnabled = settings.enabled
-                self.collectionPaused = settings.paused
-                self.retention = ClipboardRetention.allCases
-                    .first { $0.hours == settings.retentionDays * 24 } ?? .oneDay
+                self.collectionEnabled = settings.enabled && !settings.paused
+                self.retention = ClipboardRetention(days: settings.retentionDays)
                 self.excludedApplications = settings.excludedApplications
                 self.applyingCommittedSettings = false
                 self.isSaving = false
                 self.error = error?.localizedDescription
                 self.saveDefaults()
+                self.refreshEntryCount()
                 self.onChange?()
             }
         }

@@ -503,16 +503,19 @@ final class PageNSCollectionView: NSCollectionView, PluginPageFocusTarget, NSMen
         super.rightMouseDown(with: event)
     }
 
-    /// The item's context menu: its item actions, the default first, a
-    /// toggle checked when the item carries its mark. Nothing else.
+    /// The item's context menu: its item actions, the default first. A
+    /// toggle, checked when the item carries its mark, stands apart from
+    /// what does something.
     override func menu(for event: NSEvent) -> NSMenu? {
         guard let model, let position = position(at: event) else { return nil }
         let entries = model.contextMenu(at: position)
         guard !entries.isEmpty else { return nil }
         let menu = NSMenu()
         menu.autoenablesItems = false
-        for entry in entries {
+        for (index, entry) in entries.enumerated() {
+            if index > 0, (entry.action.toggle == nil) != (entries[index - 1].action.toggle == nil) { menu.addItem(.separator()) }
             let item = NSMenuItem(title: entry.title, action: #selector(chooseMenuEntry(_:)), keyEquivalent: "")
+            if let icon = entry.action.icon { PageIconImageView.show(icon, on: item) }
             item.target = self
             item.isEnabled = entry.isEnabled
             item.state = entry.isChecked ? .on : .off

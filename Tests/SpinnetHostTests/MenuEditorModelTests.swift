@@ -202,6 +202,8 @@ final class MenuEditorModelTests: XCTestCase {
 
     func testInstallingAsksTheUserToAllowTheRequestedAccessBeforeAnythingIsInstalled() throws {
         let model = try makeModel()
+        let undo = HostUndoPresenter()
+        model.undo = undo
         let manifest = try makeManifest("com.example.uppercase", name: "Uppercase")
         let source = URL(fileURLWithPath: "/tmp/Uppercase.spinnetplugin")
         model.reviewPluginInstallation = { _ in
@@ -209,22 +211,23 @@ final class MenuEditorModelTests: XCTestCase {
         }
         var installed: [URL] = []
         model.installPlugin = { installed.append($0); return manifest }
-        var granted: [(PluginID, [PluginCapability])] = []
-        model.grantRequestedAccess = { granted.append(($0.id, $1)) }
+        var decided: [(PluginID, Set<PluginCapability>, Set<PluginCapability>)] = []
+        model.decideRequestedAccess = { decided.append(($0.id, $1, $2)) }
 
         model.installPluginPackage(at: source)
 
         XCTAssertEqual(model.pendingInstallation?.review.manifest, manifest)
         XCTAssertTrue(installed.isEmpty, "Nothing is installed until the user allows it")
 
-        model.confirmPendingInstallation()
+        model.confirmPendingInstallation(declining: [.writeClipboard])
 
         XCTAssertEqual(installed, [source])
-        XCTAssertEqual(granted.map(\.0), [manifest.id])
-        XCTAssertEqual(granted.first?.1, [.readSelectedText, .writeClipboard])
+        XCTAssertEqual(decided.map(\.0), [manifest.id])
+        XCTAssertEqual(decided.first?.1, [.readSelectedText])
+        XCTAssertEqual(decided.first?.2, [.writeClipboard])
         XCTAssertNil(model.pendingInstallation)
-        XCTAssertEqual(model.installationResult,
-                       PluginInstallationResult(title: "Plugin Installed", message: "Uppercase 1.0.0 is installed."))
+        XCTAssertNil(model.installationResult)
+        XCTAssertEqual(undo.shown?.title, "Uppercase installed")
     }
 
     func testCancellingAnInstallInstallsNothing() throws {
@@ -246,6 +249,8 @@ final class MenuEditorModelTests: XCTestCase {
 
     func testAPluginThatAsksForNoNewAccessInstallsStraightAway() throws {
         let model = try makeModel()
+        let undo = HostUndoPresenter()
+        model.undo = undo
         let manifest = try makeManifest("com.example.uppercase", name: "Uppercase")
         model.reviewPluginInstallation = { _ in PluginInstallationReview(manifest: manifest, requestedAccess: []) }
         var installed: [URL] = []
@@ -255,8 +260,8 @@ final class MenuEditorModelTests: XCTestCase {
 
         XCTAssertEqual(installed.count, 1)
         XCTAssertNil(model.pendingInstallation)
-        XCTAssertEqual(model.installationResult,
-                       PluginInstallationResult(title: "Plugin Installed", message: "Uppercase 1.0.0 is installed."))
+        XCTAssertNil(model.installationResult)
+        XCTAssertEqual(undo.shown?.title, "Uppercase installed")
     }
 
     private func fixtureManifest(version: String) throws -> PluginManifest {
@@ -274,7 +279,7 @@ final class MenuEditorModelTests: XCTestCase {
         model.reviewPluginInstallation = { _ in PluginInstallationReview(manifest: update, requestedAccess: []) }
         model.installPlugin = { _ in update }
         var recorded: (String?, String, Error?)?
-        model.onPluginUpdate = { candidate, previous, error in recorded = (previous?.version, candidate.version, error) }
+        model.onPluginUpdate = { candidate, previous, _, error in recorded = (previous?.version, candidate.version, error) }
 
         model.installPluginPackage(at: URL(fileURLWithPath: "/tmp/Fixture.spinnetplugin"))
 
@@ -289,19 +294,35 @@ final class MenuEditorModelTests: XCTestCase {
     /// the result is the only sign it happened, and it shows every time.
     func testInstallingTheSameVersionAgainIsReportedEveryTime() throws {
         let model = try makeModel()
+        let undo = HostUndoPresenter()
+        model.undo = undo
         let same = try fixtureManifest(version: "1.0.0")
         model.reviewPluginInstallation = { _ in PluginInstallationReview(manifest: same, requestedAccess: []) }
         model.installPlugin = { _ in same }
-        let expected = PluginInstallationResult(
-            title: "Plugin Reinstalled", message: "Fixture 1.0.0 is installed again. Its access decisions are kept."
-        )
 
         model.installPluginPackage(at: URL(fileURLWithPath: "/tmp/Fixture.spinnetplugin"))
-        XCTAssertEqual(model.installationResult, expected)
-        model.installationResult = nil
+        XCTAssertEqual(undo.shown?.title, "Fixture installed again")
+        undo.tell("Something else")
         model.installPluginPackage(at: URL(fileURLWithPath: "/tmp/Fixture.spinnetplugin"))
 
-        XCTAssertEqual(model.installationResult, expected)
+        XCTAssertEqual(undo.shown?.title, "Fixture installed again")
+        XCTAssertNil(undo.shown?.detail, "Nothing was away, so nothing is back")
+    }
+
+    /// Data kept through Plugin Removal is there again, and the toast says so.
+    func testInstallingARemovedPluginAgainSaysItsDataIsBack() throws {
+        let model = try makeModel()
+        let undo = HostUndoPresenter()
+        model.undo = undo
+        let manifest = try makeManifest("com.example.uppercase", name: "Uppercase")
+        model.keptData = { _ in PluginKeptData(hasSettings: true, credentialCount: 1, bytes: 48_000) }
+        model.reviewPluginInstallation = { _ in PluginInstallationReview(manifest: manifest, requestedAccess: []) }
+        model.installPlugin = { _ in manifest }
+
+        model.installPluginPackage(at: URL(fileURLWithPath: "/tmp/Uppercase.spinnetplugin"))
+
+        XCTAssertEqual(undo.shown?.title, "Uppercase installed")
+        XCTAssertEqual(undo.shown?.detail, "Its settings and API key are back")
     }
 
     /// Installing from the Library goes through the real installation store,
@@ -340,35 +361,23 @@ final class MenuEditorModelTests: XCTestCase {
         ))
     }
 
-    func testTheRemovalConfirmationNamesTheSlotsWhoseMenuItemsUseThePlugin() throws {
+    func testRemovalNamesEverySlotThatUsesThePlugin() throws {
         let model = try makeModel()
+        model.keptData = { _ in PluginKeptData(hasSettings: true) }
         let used = try XCTUnwrap(model.editor.installedPlugins.menuItemPresets.first { $0.pluginID == PluginID("com.spinnet.fixture") })
 
         model.requestPluginRemoval(used)
+        XCTAssertEqual(model.removalConsequence, "Slot 1 becomes unavailable")
 
-        XCTAssertEqual(
-            model.removalMessage,
-            "Its access is forgotten. Choose whether to keep its settings, storage and credentials. "
-                + "The Menu Item in Slot 1 uses it; it stays in the Menu and is marked unavailable."
-        )
-    }
-
-    func testTheRemovalConfirmationListsEverySlotThatUsesThePlugin() throws {
-        let model = try makeModel()
+        model.cancelPluginRemoval()
         XCTAssertTrue(model.placePreset(pluginID: "com.spinnet.fixture", at: 2))
-        let used = try XCTUnwrap(model.editor.installedPlugins.menuItemPresets.first { $0.pluginID == PluginID("com.spinnet.fixture") })
-
         model.requestPluginRemoval(used)
-
-        XCTAssertEqual(
-            model.removalMessage,
-            "Its access is forgotten. Choose whether to keep its settings, storage and credentials. "
-                + "The Menu Items in Slots 1 and 3 use it; they stay in the Menu and are marked unavailable."
-        )
+        XCTAssertEqual(model.removalConsequence, "Slots 1 and 3 become unavailable")
     }
 
-    func testTheRemovalConfirmationSaysNothingAboutTheMenuWhenNoMenuItemUsesThePlugin() throws {
+    func testRemovalSaysNothingAboutTheMenuWhenNoMenuItemUsesThePlugin() throws {
         let model = try makeModel()
+        model.keptData = { _ in PluginKeptData(hasSettings: true) }
         let unused = MenuItemPreset(
             pluginID: PluginID("com.example.unused"),
             name: "Unused",
@@ -378,7 +387,7 @@ final class MenuEditorModelTests: XCTestCase {
 
         model.requestPluginRemoval(unused)
 
-        XCTAssertEqual(model.removalMessage, "Its access is forgotten. Choose whether to keep its settings, storage and credentials.")
+        XCTAssertNil(model.removalConsequence)
     }
 
     func testLibrarySearchMatchesPresetAndCommandTitles() throws {

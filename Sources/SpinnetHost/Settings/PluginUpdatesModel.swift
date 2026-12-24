@@ -27,15 +27,17 @@ final class PluginUpdatesModel: ObservableObject {
             let offer: PluginUpdateOffer
             var id: PluginID { offer.manifest.id }
             var installedVersion: String { installed.version }
+            /// What the new version asks for that the installed one did not.
+            var newAccess: [PluginCapability] { offer.review.newAccess(since: installed) }
         }
 
         let id = UUID()
         let items: [Item]
     }
 
-    /// Retained until Settings presents it and the user answers.
+    /// The updates the user asked for that ask for more access, kept until
+    /// Settings presents them and the user answers.
     @Published private(set) var pendingConfirmation: Confirmation?
-    private var queuedConfirmations: [Confirmation] = []
 
     struct Record: Codable, Equatable, Identifiable {
         private(set) var id = UUID()
@@ -45,6 +47,8 @@ final class PluginUpdatesModel: ObservableObject {
         let date: Date
         let failure: String?
         let leftNewAccessUndecided: Bool
+        /// Nil in a record kept by an earlier version.
+        var pluginID: PluginID?
     }
 
     private static let historyKey = "plugin-updates.history"
@@ -94,9 +98,9 @@ final class PluginUpdatesModel: ObservableObject {
     /// Checks several Plugins at once; it reaches the network and stops
     /// asking once the second argument answers true.
     var checkPluginUpdates: (([PluginID], @escaping () -> Bool) -> PluginUpdateRun)?
-    /// Applies an accepted version on the main thread. The Host records the
-    /// result before this returns.
-    var startUpdate: ((PluginUpdateOffer) -> Void)?
+    /// Applies an accepted version on the main thread, with the new access
+    /// the user turned on. The Host records the result before this returns.
+    var startUpdate: ((PluginUpdateOffer, Set<PluginCapability>) -> Void)?
     /// Where a check runs and lands, and the clocks and timer of the daily
     /// check; see `DailyCheckSchedule`.
     var runInBackground: (DispatchQoS.QoSClass, @escaping () -> Void) -> Void {
@@ -149,6 +153,18 @@ final class PluginUpdatesModel: ObservableObject {
         manifests().first { $0.id == pluginID }
     }
 
+    /// The installed Plugin a record is about, nil once it is removed.
+    func plugin(for record: Record) -> PluginManifest? {
+        manifests().first { record.pluginID == nil ? $0.name == record.pluginName : $0.id == record.pluginID }
+    }
+
+    /// Whether `record` is a failure nothing has put right since: the newest
+    /// record about a Plugin that is still installed.
+    func needsRetry(_ record: Record) -> Bool {
+        guard record.failure != nil, let plugin = plugin(for: record), plugin.updateSource != nil else { return false }
+        return history.first { self.plugin(for: $0)?.id == plugin.id }?.id == record.id
+    }
+
     /// Whether the Library shows update controls for the Plugin.
     func offersUpdates(for pluginID: PluginID) -> Bool {
         manifest(pluginID)?.updateSource != nil
@@ -198,7 +214,6 @@ final class PluginUpdatesModel: ObservableObject {
                 guard let self else { return }
                 self.recordCheck(result, for: installed)
                 self.entries[pluginID] = Self.entry(for: result, installed: installed)
-                self.requestConfirmation(for: [pluginID])
             }
         }
     }
@@ -224,21 +239,22 @@ final class PluginUpdatesModel: ObservableObject {
         }
     }
 
-    /// Applies a current offer after confirmation or a daily automatic check.
-    func update(_ pluginID: PluginID) {
+    /// Applies a current offer. New access stays undecided unless allowed.
+    private func apply(_ pluginID: PluginID, allowing allowed: Set<PluginCapability> = []) {
         guard let offer = availableUpdate(for: pluginID)?.offer, let startUpdate else { return }
         entries[pluginID] = nil
-        startUpdate(offer)
+        startUpdate(offer, allowed)
     }
 
-    func reviewUpdate(for pluginID: PluginID) {
-        requestConfirmation(for: [pluginID])
+    /// Updates one Plugin, asking first when the new version asks for more.
+    func update(_ pluginID: PluginID) {
+        update([pluginID])
     }
 
-    /// Offers to apply the currently available updates together.
+    /// Updates every Plugin that has an update waiting, in one go.
     func updateAll() {
         guard !isCheckingAll else { return }
-        requestConfirmation(for: availablePluginIDs)
+        update(availablePluginIDs)
     }
 
     private func availableUpdate(for pluginID: PluginID) -> Confirmation.Item? {
@@ -246,41 +262,34 @@ final class PluginUpdatesModel: ObservableObject {
         return Confirmation.Item(installed: entry.installed, offer: offer)
     }
 
-    private func requestConfirmation(for pluginIDs: [PluginID]) {
+    /// Updates that ask for nothing new are applied at once.
+    private func update(_ pluginIDs: [PluginID]) {
         let items = pluginIDs.compactMap(availableUpdate(for:))
-        guard !items.isEmpty else { return }
-        let confirmation = Confirmation(items: items)
-        if let pendingConfirmation {
-            guard pendingConfirmation.items != items, !queuedConfirmations.contains(where: { $0.items == items }) else { return }
-            queuedConfirmations.append(confirmation)
+        guard !items.isEmpty, pendingConfirmation?.items != items else { return }
+        if items.allSatisfy(\.newAccess.isEmpty) {
+            apply(items)
         } else {
-            pendingConfirmation = confirmation
+            pendingConfirmation = Confirmation(items: items)
         }
+    }
+
+    private func apply(_ items: [Confirmation.Item], allowing allowed: [PluginID: Set<PluginCapability>] = [:]) {
+        guard appliedInRun == nil else { return }
+        appliedInRun = []
+        for item in items where availableUpdate(for: item.id) == item { apply(item.id, allowing: allowed[item.id] ?? []) }
+        finishApplicationBatch()
     }
 
     func declineConfirmation(_ id: Confirmation.ID) {
         guard pendingConfirmation?.id == id else { return }
-        advanceConfirmation()
-    }
-
-    func confirmUpdate(_ id: Confirmation.ID) {
-        guard let confirmation = pendingConfirmation, confirmation.id == id, appliedInRun == nil else { return }
-        appliedInRun = []
-        for item in confirmation.items where availableUpdate(for: item.id) == item { update(item.id) }
-        finishApplicationBatch()
-        advanceConfirmation()
-    }
-
-    private func advanceConfirmation() {
-        while !queuedConfirmations.isEmpty {
-            let queued = queuedConfirmations.removeFirst()
-            let items = queued.items.filter { availableUpdate(for: $0.id) == $0 }
-            if !items.isEmpty {
-                pendingConfirmation = Confirmation(items: items)
-                return
-            }
-        }
         pendingConfirmation = nil
+    }
+
+    /// Applies the updates with the new access the user turned on for each.
+    func confirmUpdate(_ id: Confirmation.ID, allowing allowed: [PluginID: Set<PluginCapability>] = [:]) {
+        guard let confirmation = pendingConfirmation, confirmation.id == id, appliedInRun == nil else { return }
+        pendingConfirmation = nil
+        apply(confirmation.items, allowing: allowed)
     }
 
     private func finishApplicationBatch() {
@@ -289,13 +298,12 @@ final class PluginUpdatesModel: ObservableObject {
         summarize(applied)
     }
 
-    func recordApplication(of manifest: PluginManifest, replacing previous: PluginManifest?, error: Error?) {
-        let hasNewAccess = error == nil && manifest.capabilities.contains { capability in
-            previous?.capabilities.contains(capability) != true
-                || previous?.scope(for: capability) != manifest.scope(for: capability)
-        }
+    func recordApplication(of manifest: PluginManifest, replacing previous: PluginManifest?,
+                           allowing allowed: Set<PluginCapability> = [], error: Error?) {
+        let hasNewAccess = error == nil && !allowed.isSuperset(of: manifest.newCapabilities(since: previous))
         let entry = Record(pluginName: manifest.name, fromVersion: previous?.version, toVersion: manifest.version,
-                           date: now(), failure: error.map(localizedFailure), leftNewAccessUndecided: hasNewAccess)
+                           date: now(), failure: error.map(localizedFailure), leftNewAccessUndecided: hasNewAccess,
+                           pluginID: manifest.id)
         record(entry)
         if appliedInRun != nil {
             appliedInRun?.append(entry)
@@ -354,11 +362,13 @@ final class PluginUpdatesModel: ObservableObject {
         switch result {
         case .failure(let error):
             record(Record(pluginName: installed.name, fromVersion: installed.version, toVersion: nil,
-                          date: now(), failure: localizedFailure(error), leftNewAccessUndecided: false))
+                          date: now(), failure: localizedFailure(error), leftNewAccessUndecided: false,
+                          pluginID: installed.id))
         case .success(let check):
             for refusal in check.refusals.reversed() {
                 record(Record(pluginName: installed.name, fromVersion: installed.version, toVersion: refusal.version,
-                              date: now(), failure: refusal.localizedReason, leftNewAccessUndecided: false))
+                              date: now(), failure: refusal.localizedReason, leftNewAccessUndecided: false,
+                              pluginID: installed.id))
             }
         }
     }
@@ -427,7 +437,6 @@ final class PluginUpdatesModel: ObservableObject {
         }
         var failures: [(name: String, message: String)] = []
         var checked: Set<PluginID> = []
-        var available: Set<PluginID> = []
         for (pluginID, result) in run.results {
             guard let plugin = installed[pluginID] else { continue }
             checked.insert(pluginID)
@@ -441,13 +450,8 @@ final class PluginUpdatesModel: ObservableObject {
                 }
             }
             entries[pluginID] = Self.entry(for: result, installed: plugin)
-            if automatic {
-                if checksAutomatically, !cancellation.isCancelled, !run.cancelled { update(pluginID) }
-            } else if status(for: pluginID) == .available {
-                available.insert(pluginID)
-            }
+            if automatic, checksAutomatically, !cancellation.isCancelled, !run.cancelled { apply(pluginID) }
         }
-        if !automatic { requestConfirmation(for: availablePluginIDs.filter { available.contains($0) }) }
         // A Plugin the run did not get to, because it was stopped, shows
         // what it showed before.
         for pluginID in installed.keys where !checked.contains(pluginID) {
@@ -466,8 +470,8 @@ final class PluginUpdatesModel: ObservableObject {
     }
 
     var accessibleNames: [String] {
-        var names = [localized("Update Plugins automatically"), localized("Check Now"),
-                     localized("Show a summary after updating Plugins")]
+        var names = [localized("Update Plugins Automatically"), localized("Check Now"),
+                     localized("Show Summary After Updates")]
         if let updateAllLabel {
             names.append(localized("Show in Library"))
             names.append(updateAllLabel)

@@ -7,6 +7,11 @@ import SpinnetWindowing
 /// Shift-Tab move to the next and previous field instead of typing a tab,
 /// and Escape closes the view as it does from any other field.
 final class FocusMovingTextEditorTests: XCTestCase {
+    override func setUp() {
+        super.setUp()
+        _ = NSApplication.shared
+    }
+
     func testTabAndShiftTabMoveFocusAndEscapeReachesTheWindow() {
         let coordinator = FocusMovingTextEditor.TextDelegate(onChange: { _ in })
         let window = RecordingWindow()

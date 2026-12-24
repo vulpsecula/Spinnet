@@ -92,9 +92,9 @@ Clipboard History.
 `clipboardHistory.show` all require the `read_clipboard_history`
 Capability, including the manifest's exact data-type scope. None of them
 enables or resumes collection: only the Host collects clipboard changes, and
-only while the user has turned collection on. Collection, pause, retention
-(1, 7 or 30 days) and clearing are the user's settings, independent of any
-grant.
+only while the user has turned collection on. Collection, retention (1, 7 or
+30 days), the Apps never collected from and clearing are the user's settings,
+independent of any grant.
 
 The supported `data_types` are `text`, `url`, `image`, `rich_text`,
 `file_reference`, and `binary`. Known UTType families are normalized to their
@@ -430,7 +430,7 @@ Host Command instead, so it needs no script.
 Each Plugin has its own key-value store of JSON values, kept between
 invocations and launches, which no other Plugin can reach (ADR 0015). It needs
 no Capability and no consent: a Plugin keeps there only what it already holds.
-The Library shows how much each Plugin keeps and offers Clear Stored Data.
+Privacy & Permissions shows how much each Plugin keeps and offers to clear it.
 On removal the user chooses whether to keep the store for a later install;
 an update keeps it. It is not the Keychain and never the place for a secret.
 [`schemas/plugin-storage.schema.json`](../schemas/plugin-storage.schema.json)

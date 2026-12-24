@@ -12,7 +12,7 @@ final class AppearanceSettingsPanelBehaviorTests: XCTestCase {
             XCTAssertEqual(appearance.theme, "Dark")
             try segment("Icon Only", in: "Menu Item Names", panel: panel).performClick(nil)
             panel.layoutSubtreeIfNeeded()
-            let typeface = try control(MenuFontPopUpButton.self, in: panel)
+            let typeface = try control(AppearanceMenuCapsuleButton.self, label: "Menu Font", in: panel)
             let weight = try control(AppearanceMenuCapsuleButton.self, label: "Menu Font Weight", in: panel)
             let size = try control(AppearanceMenuCapsuleButton.self, label: "Menu Font Size", in: panel)
             for chooser in [typeface, weight, size] { XCTAssertFalse(chooser.isEnabled) }
@@ -20,9 +20,7 @@ final class AppearanceSettingsPanelBehaviorTests: XCTestCase {
             panel.layoutSubtreeIfNeeded()
             for chooser in [typeface, weight, size] { XCTAssertTrue(chooser.isEnabled) }
 
-            typeface.menuNeedsUpdate(try XCTUnwrap(typeface.menu))
-            typeface.selectItem(withTitle: testMenuFontFamily)
-            XCTAssertTrue(typeface.sendAction(typeface.action, to: typeface.target))
+            try choose(testMenuFontFamily, from: typeface)
             XCTAssertEqual(appearance.font, testMenuFontFamily)
             try choose("Bold", from: weight)
             XCTAssertEqual(appearance.fontWeight, "Bold")
@@ -59,19 +57,10 @@ final class AppearanceSettingsPanelBehaviorTests: XCTestCase {
             let sliderView = try control(MenuSizeSliderView.self, in: panel)
             let slider = sliderView.nativeSlider
             let travel = sliderView.nativeThumbTravel
-            let start = try mouse(.leftMouseDown, on: slider, x: slider.bounds.midX)
             let target = travel.upperBound - (travel.upperBound - travel.lowerBound) * 0.04
-            NSApp.postEvent(try mouse(.leftMouseUp, on: slider, x: target), atStart: true)
-            NSApp.postEvent(try mouse(.leftMouseDragged, on: slider, x: target), atStart: true)
-            NSApp.postEvent(try mouse(.leftMouseDragged, on: slider, x: slider.bounds.midX + 20), atStart: true)
-            NSApp.postEvent(start, atStart: true)
-            let down = try XCTUnwrap(NSApp.nextEvent(matching: .leftMouseDown, until: Date(), inMode: .default, dequeue: true))
-            NSApp.sendEvent(down)
-            // Without a WindowServer mouse target, AppKit can leave the synthetic
-            // events in the queue. Keep them out of the next test.
-            _ = NSApp.nextEvent(matching: .leftMouseDragged, until: Date(), inMode: .default, dequeue: true)
-            _ = NSApp.nextEvent(matching: .leftMouseDragged, until: Date(), inMode: .default, dequeue: true)
-            _ = NSApp.nextEvent(matching: .leftMouseUp, until: Date(), inMode: .default, dequeue: true)
+            try press([slider.bounds.midX, target].map {
+                slider.convert(NSPoint(x: $0, y: slider.bounds.midY), to: nil)
+            }, in: window)
             XCTAssertEqual(appearance.menuSize, "Large")
             XCTAssertTrue(appearance.canUndo)
             appearance.undo()
@@ -182,14 +171,15 @@ final class AppearanceSettingsPanelBehaviorTests: XCTestCase {
 
     func testTypefacePreviewsAreLoadedOnlyWhenTheMenuOpens() throws {
         let families = MenuAppearanceConfiguration.fontOptions
-        let popup = MenuFontPopUpButton(selection: "System", options: families)
-        XCTAssertEqual(popup.itemTitles, ["System"])
-        popup.selection = testMenuFontFamily
-        XCTAssertEqual(popup.itemTitles, [testMenuFontFamily])
-        let menu = try XCTUnwrap(popup.menu)
-        popup.menuNeedsUpdate(menu)
-        XCTAssertEqual(popup.itemTitles, families)
-        XCTAssertEqual(popup.titleOfSelectedItem, testMenuFontFamily)
+        var asked = 0
+        let popup = AppearanceMenuCapsuleButton(label: "Menu Font", titles: families, selectedIndex: 0, onSelect: { _ in })
+        popup.preview = { asked += 1; return MenuFontPreview.title(families[$0]) }
+        popup.selectedIndex = try XCTUnwrap(families.firstIndex(of: testMenuFontFamily))
+        XCTAssertEqual(popup.accessibilityValue() as? String, testMenuFontFamily)
+        XCTAssertEqual(asked, 0)
+        let menu = try XCTUnwrap(popup.selectionMenu())
+        XCTAssertEqual(menu.items.map(\.title), families)
+        XCTAssertEqual(menu.items.first { $0.state == .on }?.title, testMenuFontFamily)
         for item in menu.items {
             let title = try XCTUnwrap(item.attributedTitle)
             let font = try XCTUnwrap(title.attribute(.font, at: 0, effectiveRange: nil) as? NSFont)
@@ -207,6 +197,7 @@ final class AppearanceSettingsPanelBehaviorTests: XCTestCase {
             let views = descendants(panel)
             let label = try XCTUnwrap(views.compactMap { $0 as? HostLabel }.first { $0.text == "Menu Theme" })
             let height = label.frame.height
+            let chooserHeight = try control(AppearanceMenuCapsuleButton.self, label: "Menu Font", in: panel).frame.height
             appearance.theme = "Light"
             trigger.alternateActionMode = .alternateRing
             appearance.fontWeight = "Bold"
@@ -217,7 +208,7 @@ final class AppearanceSettingsPanelBehaviorTests: XCTestCase {
             XCTAssertTrue(try segment("Alternate Ring", in: "Alternate Actions", panel: panel).isAccessibilitySelected())
             XCTAssertEqual(try control(AppearanceMenuCapsuleButton.self, label: "Menu Font Weight", in: panel)
                 .accessibilityValue() as? String, "Bold")
-            XCTAssertEqual(try control(MenuFontPopUpButton.self, in: panel).font?.pointSize, 19.5)
+            XCTAssertGreaterThan(try control(AppearanceMenuCapsuleButton.self, label: "Menu Font", in: panel).frame.height, chooserHeight)
             XCTAssertGreaterThan(label.frame.height, height)
             XCTAssertTrue(views.allSatisfy { !$0.hasAmbiguousLayout })
         }
@@ -229,21 +220,20 @@ final class AppearanceSettingsPanelBehaviorTests: XCTestCase {
         defer { defaults.removePersistentDomain(forName: suite) }
         let controller = SettingsWindowController(editor: try makeEditor(), defaults: defaults, openURL: { _ in false })
         defer { controller.close() }
-        controller.model.privacy.dismissPermissionGuide()
         controller.select(page: .appearance)
 
         let root = try XCTUnwrap(controller.window?.contentView)
         root.layoutSubtreeIfNeeded()
         let panel = try control(AppearanceSettingsPanelView.self, in: root)
-        let typeface = try control(MenuFontPopUpButton.self, in: panel)
-        XCTAssertEqual(typeface.font?.pointSize, 13)
+        let typeface = try control(AppearanceMenuCapsuleButton.self, label: "Menu Font", in: panel)
+        let height = typeface.intrinsicContentSize.height
 
         controller.model.appearance.textScale = 1.5
         root.layoutSubtreeIfNeeded()
         XCTAssertTrue(try control(AppearanceSettingsPanelView.self, in: root) === panel)
-        XCTAssertTrue(try control(MenuFontPopUpButton.self, in: panel) === typeface)
+        XCTAssertTrue(try control(AppearanceMenuCapsuleButton.self, label: "Menu Font", in: panel) === typeface)
         XCTAssertEqual(panel.hostEnvironment.textScale, 1.5)
-        XCTAssertEqual(typeface.font?.pointSize, 19.5)
+        XCTAssertGreaterThan(typeface.intrinsicContentSize.height, height)
     }
 
     private func makePanel(_ appearance: MenuAppearanceModel, _ trigger: MenuTriggerModel) -> AppearanceSettingsPanelView {
@@ -254,8 +244,7 @@ final class AppearanceSettingsPanelBehaviorTests: XCTestCase {
     }
 
     private func mount(_ panel: AppearanceSettingsPanelView) -> NSWindow {
-        let window = HostWindow(contentRect: panel.frame, styleMask: [.titled], backing: .buffered, defer: false)
-        window.isReleasedWhenClosed = false
+        let window = makeKeyboardWindow(size: panel.frame.size)
         window.contentMinSize = panel.bounds.size
         window.contentView?.addSubview(panel)
         window.contentView?.layoutSubtreeIfNeeded()
@@ -273,14 +262,6 @@ final class AppearanceSettingsPanelBehaviorTests: XCTestCase {
 
     private func descendants(_ root: NSView) -> [NSView] {
         [root] + root.subviews.flatMap(descendants)
-    }
-
-    private func mouse(_ type: NSEvent.EventType, on view: NSView, x: CGFloat) throws -> NSEvent {
-        let window = try XCTUnwrap(view.window)
-        let point = view.convert(NSPoint(x: x, y: view.bounds.midY), to: nil)
-        return try XCTUnwrap(NSEvent.mouseEvent(with: type, location: point, modifierFlags: [],
-            timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber, context: nil,
-            eventNumber: 0, clickCount: 1, pressure: 1))
     }
 
     private func choose(_ title: String, from button: AppearanceMenuCapsuleButton) throws {

@@ -13,7 +13,8 @@ final class AppearanceSettingsPanelView: HostView {
     private let theme: AppearanceThemeTiles
     private let size: MenuSizeControlView
     private let names: AppearanceSegmentGroup
-    private let typeface: MenuFontPopUpButton
+    private let typeface: AppearanceMenuCapsuleButton
+    private let typefaces: [String]
     private let weight: AppearanceMenuCapsuleButton
     private let fontSize: AppearanceMenuCapsuleButton
     private let alternateActions: AppearanceSegmentGroup
@@ -31,8 +32,15 @@ final class AppearanceSettingsPanelView: HostView {
         let nameOptions = MenuAppearanceConfiguration.menuItemNamesOptions
         names = Self.segments(localized("Menu Item Names"), options: nameOptions, value: appearance.menuItemNames,
                               title: { localized(key: $0) }) { appearance.menuItemNames = $0 }
-        typeface = MenuFontPopUpButton(selection: appearance.font, options: MenuAppearanceConfiguration.fontOptions)
-        typeface.onSelect = { appearance.font = $0 }
+        // A saved typeface that is no longer installed stays in the list.
+        let options = MenuAppearanceConfiguration.fontOptions
+        let typefaces = options.contains(appearance.font) ? options : options + [appearance.font]
+        self.typefaces = typefaces
+        typeface = AppearanceMenuCapsuleButton(label: localized("Menu Font"), titles: typefaces.map(MenuFontPreview.name),
+                                               selectedIndex: typefaces.firstIndex(of: appearance.font) ?? -1) {
+            appearance.font = typefaces[$0]
+        }
+        typeface.preview = { MenuFontPreview.title(typefaces[$0]) }
         let weights = MenuAppearanceConfiguration.fontWeightOptions
         weight = AppearanceMenuCapsuleButton(label: localized("Menu Font Weight"), titles: weights.map { localized(key: $0) },
                                              selectedIndex: weights.firstIndex(of: appearance.fontWeight) ?? -1) {
@@ -70,7 +78,7 @@ final class AppearanceSettingsPanelView: HostView {
             AppearanceControlRow(localized("Alternate Actions"), control: alternateActions, preferredWidth: 210)
         ])
         let font = SettingsGroupedRowsView([
-            AppearanceControlRow(localized("Typeface"), control: typeface, preferredWidth: 85),
+            AppearanceControlRow(localized("Typeface"), control: typeface),
             AppearanceControlRow(localized("Weight"), control: weight),
             AppearanceControlRow(localized("Size"), control: fontSize)
         ])
@@ -97,8 +105,7 @@ final class AppearanceSettingsPanelView: HostView {
         names.control.selectedIndex = MenuAppearanceConfiguration.menuItemNamesOptions.firstIndex(of: appearanceModel.menuItemNames) ?? -1
         alternateActions.control.selectedIndex = Self.alternateModes.firstIndex(of: trigger.alternateActionMode) ?? -1
         textSize.control.selectedIndex = HostTextScale.options.firstIndex(of: appearanceModel.textScale) ?? -1
-        typeface.selection = appearanceModel.font
-        typeface.textScale = hostEnvironment.textScale
+        typeface.selectedIndex = typefaces.firstIndex(of: appearanceModel.font) ?? -1
         weight.selectedIndex = MenuAppearanceConfiguration.fontWeightOptions.firstIndex(of: appearanceModel.fontWeight) ?? -1
         fontSize.selectedIndex = MenuAppearanceConfiguration.fontSizeOptions.firstIndex(
             of: MenuAppearanceConfiguration.normalizedFontSize(appearanceModel.fontSize)
@@ -230,11 +237,6 @@ private final class AppearanceControlRow: PluginLibraryLayout {
         super.init()
         addSubview(label)
         addSubview(control)
-        if control is MenuFontPopUpButton {
-            control.wantsLayer = true
-            control.layer?.cornerRadius = HostStyle.Settings.Radius.sm
-            refreshLayerColors()
-        }
     }
 
     required init?(coder: NSCoder) { fatalError("Not supported") }
@@ -264,9 +266,5 @@ private final class AppearanceControlRow: PluginLibraryLayout {
         place(label, x: inset, y: (bounds.height - sizes.label.height) / 2, width: sizes.label.width, height: sizes.label.height)
         place(control, x: bounds.width - inset - sizes.control.width, y: (bounds.height - sizes.control.height) / 2,
               width: sizes.control.width, height: sizes.control.height)
-    }
-
-    override func updateLayerColors() {
-        if control is MenuFontPopUpButton { control.layer?.backgroundColor = HostStyle.Chrome.glass(1).cgColor }
     }
 }

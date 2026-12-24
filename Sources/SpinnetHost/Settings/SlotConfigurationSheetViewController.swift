@@ -34,7 +34,7 @@ final class SlotConfigurationSheetViewController: HostViewController {
         onCancel: @escaping () -> Void = {},
         credentialStore: PluginCredentialStore? = nil,
         pluginSettings: (PluginManifest) -> [String: JSONValue] = { _ in [:] },
-        onOpenPluginSettings: ((PluginManifest) -> Void)? = nil
+        onOpenPluginSettings: ((PluginManifest, PluginSettingsSheetViewController.Part) -> Void)? = nil
     ) {
         model = nil
         super.init(nibName: nil, bundle: nil)
@@ -48,8 +48,7 @@ final class SlotConfigurationSheetViewController: HostViewController {
             onDismiss: onCancel,
             credentialStore: credentialStore,
             pluginSettings: pluginSettings,
-            onOpenPluginSettings: onOpenPluginSettings,
-            parent: self
+            onOpenPluginSettings: onOpenPluginSettings
         )
         contentView = content
     }
@@ -99,10 +98,7 @@ final class SlotConfigurationSheetViewController: HostViewController {
                 pluginSettings: { [store = model.pluginSettingsStore] manifest in
                     manifest.resolvedSettings(stored: store?.values(for: manifest.id) ?? [:])
                 },
-                onOpenPluginSettings: { [weak self] manifest in
-                    self?.openPluginSettings(for: manifest)
-                },
-                parent: self
+                onOpenPluginSettings: { [weak self] in self?.openPluginSettings(for: $0, part: $1) }
             )
             contentView = content
             if isViewLoaded { embed(content) }
@@ -125,7 +121,7 @@ final class SlotConfigurationSheetViewController: HostViewController {
         }
     }
 
-    private func openPluginSettings(for manifest: PluginManifest) {
+    private func openPluginSettings(for manifest: PluginManifest, part: PluginSettingsSheetViewController.Part) {
         guard let model, view.window != nil, pluginSettingsPresenter == nil else { return }
         let presenter = HostSheetPresenter(
             onUserDismiss: { [model] in model.closePluginSettings() },
@@ -139,26 +135,10 @@ final class SlotConfigurationSheetViewController: HostViewController {
         )
         pluginSettingsPresenter = presenter
         presenter.update(isPresented: true, over: self) { [weak self, model] in
-            let controller = PluginSettingsSheetViewController(
-                privacy: model.privacy,
-                manifest: manifest,
-                onDone: { [weak self, model] in
-                    model.closePluginSettings()
-                    self?.closePluginSettings()
-                },
-                onCancel: { [weak self, model] in
-                    model.closePluginSettings()
-                    self?.closePluginSettings()
-                },
-                connections: model.connectionSettingsModel(for: manifest),
-                screenshotSettings: manifest.commands.contains { $0.hostCommand?.captureSource != nil }
-                    ? model.screenshots : nil,
-                settings: model.pluginSettingsModel(for: manifest),
-                storage: model.pluginStorageModel(for: manifest)
-            )
-            let scale = self?.view.hostEnvironment.textScale ?? CGFloat(model.appearance.textScale)
-            controller.view.updateHostEnvironment { $0.textScale = scale }
-            return controller
+            PluginSettingsSheetViewController(model: model, manifest: manifest, opensAccess: part == .access) {
+                model.closePluginSettings()
+                self?.closePluginSettings()
+            }
         }
     }
 
@@ -200,7 +180,7 @@ final class SlotConfigurationSheetContentView: HostView {
     private var allowedEndpointHosts: Set<String> = []
     private var errorMessage: String?
 
-    private let scroll = NSScrollView()
+    private let scroll = HostScrollView()
     private let document = PluginSheetStack(spacing: HostStyle.Settings.configurationStackGap, padding: HostStyle.Settings.Space.s5, topInset: HostStyle.Settings.Space.s1, fillsWidth: true)
     private let footerRow: PluginSheetRow
     private let pluginSettingsButton: PluginSheetButton?
@@ -225,8 +205,7 @@ final class SlotConfigurationSheetContentView: HostView {
         onDismiss: @escaping () -> Void = {},
         credentialStore: PluginCredentialStore? = nil,
         pluginSettings: (PluginManifest) -> [String: JSONValue] = { _ in [:] },
-        onOpenPluginSettings: ((PluginManifest) -> Void)? = nil,
-        parent: NSViewController? = nil
+        onOpenPluginSettings: ((PluginManifest, PluginSettingsSheetViewController.Part) -> Void)? = nil
     ) {
         self.onSaved = onSaved
         self.onDismiss = onDismiss
@@ -258,7 +237,7 @@ final class SlotConfigurationSheetContentView: HostView {
                     manifest: manifest,
                     commandIDs: Set(draft.selectedCommands.map(\.id)),
                     inputs: draft.selectedInputs,
-                    parent: parent
+                    onManage: { onOpenPluginSettings?(manifest, .access) }
                 )
             }
             unavailableWarning = nil
@@ -276,7 +255,7 @@ final class SlotConfigurationSheetContentView: HostView {
 
         if let manifest = draft.manifest, let onOpenPluginSettings {
             let button = SlotSheetButton(localized("Plugin Settings")) {
-                onOpenPluginSettings(manifest)
+                onOpenPluginSettings(manifest, .settings)
             }
             button.spokenHelp = localized("Plugin Settings: \(manifest.name)")
             button.toolTip = button.spokenHelp
@@ -300,10 +279,7 @@ final class SlotConfigurationSheetContentView: HostView {
 
         frame.size = HostStyle.Settings.configurationSheetSize
         scroll.drawsBackground = false
-        scroll.verticalScroller = HostScroller()
-        scroll.hasVerticalScroller = true
-        scroll.scrollerStyle = .overlay
-        scroll.autohidesScrollers = true
+        scroll.installHostScroller()
         scroll.documentView = document
 
         for child in [scroll, footerRow] { addSubview(child) }

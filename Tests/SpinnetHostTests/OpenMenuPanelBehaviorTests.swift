@@ -144,7 +144,6 @@ final class OpenMenuPanelBehaviorTests: XCTestCase {
         defer { defaults.removePersistentDomain(forName: domain) }
         let controller = SettingsWindowController(editor: try makeEditor(), defaults: defaults)
         defer { controller.close() }
-        controller.model.privacy.dismissPermissionGuide()
         controller.present()
         let window = try XCTUnwrap(controller.window)
         let root = try XCTUnwrap(window.contentView)

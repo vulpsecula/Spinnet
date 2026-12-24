@@ -45,13 +45,13 @@ enum UIPreviewRenderer {
             consent: { HTTPSEndpointConsent(manifest: manifest, settings: $0, grantStore: grants) },
             onSaved: {}
         )
-        model.values["sources"] = .array([.string("Google"), .string("DeepL"), .string("OpenAI")])
-        let size = NSSize(width: 464, height: 760)
-        let view = PluginSettingsFormView(model: model)
+        for choice in ["Google", "DeepL", "OpenAI"] { model.setChoice(choice, enabled: true, for: "sources") }
+        let size = NSSize(width: 600, height: 760)
+        let view = PluginSettingsPageView(model: model)
         try render(view, size: size, to: directory.appendingPathComponent("plugin-settings.png"))
     }
 
-    private static func render(_ view: PluginSettingsFormView, size: NSSize, to url: URL) throws {
+    private static func render(_ view: PluginSettingsPageView, size: NSSize, to url: URL) throws {
         _ = NSApplication.shared
         let bounds = NSRect(origin: .zero, size: size)
         let window = HostWindow(contentRect: bounds, styleMask: .borderless, backing: .buffered, defer: false)
@@ -66,7 +66,7 @@ enum UIPreviewRenderer {
         }
         root.addSubview(view)
         let width = size.width - 24
-        view.frame = NSRect(x: 12, y: 12, width: width, height: view.size(forWidth: width).height)
+        view.frame = NSRect(x: 12, y: 12, width: width, height: view.contentHeight(forWidth: width))
         root.layoutSubtreeIfNeeded()
 
         let scale = 2

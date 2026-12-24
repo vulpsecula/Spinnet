@@ -26,23 +26,87 @@ final class ReviewedServicesMenuTests: XCTestCase {
         let owner = PluginID("external.services")
         controller.showServices(surface, owner: owner)
         let menu = controller.makeMenu()
+        assertFollowsTheIconRule(menu)
         let services = try XCTUnwrap(menu.items.first { $0.title == "Homebrew Services" }?.submenu)
         XCTAssertEqual(reads, 0, "Registering a menu cannot start background collection")
         services.delegate?.menuWillOpen?(services)
         XCTAssertEqual(reads, 1)
-        let controls = try XCTUnwrap(services.items.first { $0.title == "redis: started" }?.submenu)
-        let restart = try XCTUnwrap(controls.items.firstIndex { $0.title == "Restart" })
+        let redis = try XCTUnwrap(services.items.firstIndex { $0.title == "redis" })
+        XCTAssertNil(services.items[redis].submenu, "No third level")
+        let row = try XCTUnwrap(services.items[redis].view as? HostMenuRow)
+        XCTAssertEqual(row.content.news, "Running")
+        XCTAssertEqual(row.button?.title, "Stop")
+        let foreign = try XCTUnwrap(services.items.first { $0.title == "postgresql@16" })
+        XCTAssertFalse(foreign.isEnabled)
+        XCTAssertNil((foreign.view as? HostMenuRow)?.button, "The system's services cannot be stopped here")
+        let stop = try XCTUnwrap(services.items[redis] as? HostMenuItem)
         services.delegate?.menuDidClose?(services)
-        controls.performActionForItem(at: restart)
-        XCTAssertEqual(operations, ["serviceRestart"])
-        let foreign = try XCTUnwrap(services.items.first { $0.title == "postgresql@16: started (other account)" })
-        XCTAssertNil(foreign.submenu)
+        _ = stop.target?.perform(stop.action)
+        XCTAssertEqual(operations, ["serviceStop"])
         RunLoop.main.run(until: Date().addingTimeInterval(0.01))
         timers.forEach { $0() }
         XCTAssertEqual(reads, 1, "Closed menus stop polling")
         controller.invalidateServices(owner)
         XCTAssertFalse(controller.makeMenu().items.contains { $0.title == "Homebrew Services" })
-        controls.performActionForItem(at: restart)
-        XCTAssertEqual(operations, ["serviceRestart"], "Removed owners cannot reuse old controls")
+        _ = stop.target?.perform(stop.action)
+        XCTAssertEqual(operations, ["serviceStop"], "Removed owners cannot reuse old controls")
+    }
+    func testNoServicesIsSaidInTheRowAndReadAgainWhenTheMenuOpens() throws {
+        _ = NSApplication.shared
+        var names: [String] = []
+        let surface = ReviewedServicesSurface(authorizeRead: {}, read: { _ in
+            .object(["services": .array(names.map { .object(["name": .string($0), "status": .string("none"), "user_owned": .bool(true)]) })])
+        }, authorizeControl: { _, _ in }, control: { _, _, _ in }, background: { $0() }, executor: { $0() }, schedule: { _, _ in })
+        let controller = StatusItemController(openSettings: {}, quit: {})
+        controller.showServices(surface, owner: PluginID("external.services"))
+        let menu = controller.makeMenu()
+        let item = try XCTUnwrap(menu.items.first { $0.title == "Homebrew Services" })
+        let services = try XCTUnwrap(item.submenu)
+        services.delegate?.menuWillOpen?(services)
+        services.delegate?.menuDidClose?(services)
+        XCTAssertFalse(item.isEnabled)
+        XCTAssertNil(item.submenu)
+        XCTAssertEqual(item.accessibilityLabel(), "Homebrew Services, None")
+        names = ["redis"]
+        RunLoop.main.run(until: Date().addingTimeInterval(0.01))
+        menu.delegate?.menuWillOpen?(menu)
+        let again = try XCTUnwrap(menu.items.first { $0.title.hasPrefix("Homebrew Services") })
+        XCTAssertTrue(again.isEnabled)
+        XCTAssertEqual(again.submenu?.items.map(\.title), ["redis"])
+    }
+
+    /// The window's rows offer what can be done to each service now, and a
+    /// read that finds nothing new leaves them, and the button in use, alone.
+    func testEachServiceInTheWindowHasItsOwnControls() throws {
+        _ = NSApplication.shared
+        var answer: [(String, String, Bool)] = [("mysql", "started", true), ("redis", "none", true), ("unbound", "started", false)]
+        var operations: [String] = [], outcome: String?, fails = false
+        let model = ReviewedServicesSurface(authorizeRead: {}, read: { _ in
+            if fails { throw PluginHostServiceError.failed("Homebrew timed out.") }
+            return .object(["services": .array(answer.map { .object(["name": .string($0.0), "status": .string($0.1), "user_owned": .bool($0.2)]) })])
+        }, authorizeControl: { _, _ in }, control: { operation, name, done in operations.append("\(operation) \(name)"); done(outcome) },
+           background: { $0() }, executor: { $0() }, schedule: { _, _ in })
+        let view = ReviewedServicesView()
+        model.onChange = { view.update(model) }
+        model.setVisible(true)
+        XCTAssertEqual(view.rows.map { $0.buttons.map(\.title) }, [["Restart", "Stop"], ["Start"], []])
+        XCTAssertEqual(view.rows[0].buttons[1].accessibleName, "Stop mysql")
+        let first = view.rows[0]
+        model.refresh()
+        XCTAssertTrue(view.rows[0] === first)
+        view.rows[0].buttons[1].performClick(nil)
+        XCTAssertEqual(operations, ["serviceStop mysql"])
+        XCTAssertNil(model.problem)
+        answer[0].1 = "none"
+        model.refresh()
+        XCTAssertEqual(view.rows[0].buttons.map(\.title), ["Start"])
+        outcome = "Another Homebrew Task is running or waiting for confirmation."
+        view.rows[0].buttons[0].performClick(nil)
+        XCTAssertEqual(model.problem, outcome)
+        XCTAssertNil(model.readProblem, "Nothing to read again")
+        fails = true
+        model.refresh()
+        XCTAssertTrue(view.rows.isEmpty)
+        XCTAssertNotNil(model.readProblem)
     }
 }

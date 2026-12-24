@@ -61,7 +61,8 @@ final class RefusedPluginLaunchTests: XCTestCase {
         ]))
         let model = MenuEditorModel(editor: HostConfigurationEditor(registry: registry, configuration: configuration))
         let store = installer(registry, storage: storage)
-        model.removePlugin = { try store.uninstall($0) }
+        model.removePlugin = { try store.uninstall($0, keepingData: $1); return nil }
+        model.keptData = { _ in PluginKeptData(hasSettings: true) }
         model.reviewPluginInstallation = { try store.review($0) }
         model.installPlugin = { try store.install(from: $0) }
         return model
@@ -108,15 +109,16 @@ final class RefusedPluginLaunchTests: XCTestCase {
                                for: Self.probeID)
         grants.setDecision(.granted, for: Self.probeID, pluginVersion: "1.0.0", capability: .readSelectedText)
         let model = try library(over: registry, storage: storage)
+        let undo = HostUndoPresenter()
+        model.undo = undo
         let menuBefore = model.editor.configuration.menu
         XCTAssertEqual(model.menuSlots[0].item?.primaryAction.availability,
                        .unavailable(.pluginRefused(Self.reason)))
 
         model.requestPluginRemoval(try XCTUnwrap(model.libraryRefusedPlugins(matching: "").first))
         XCTAssertEqual(model.removalTitle, "Remove Candidate Probe?")
-        XCTAssertEqual(model.removalMessage, "Its access is forgotten. Choose whether to keep its settings, storage and credentials. "
-            + "The Menu Item in Slot 1 uses it; it stays in the Menu and is marked unavailable.")
-        model.confirmPluginRemoval()
+        XCTAssertEqual(model.removalConsequence, "Slot 1 becomes unavailable")
+        model.confirmPluginRemoval(keepingData: false)
 
         XCTAssertNil(model.pluginPendingRemoval)
         XCTAssertTrue(model.libraryRefusedPlugins(matching: "").isEmpty)
@@ -125,8 +127,8 @@ final class RefusedPluginLaunchTests: XCTestCase {
         XCTAssertEqual(try storage.answer(.listStorageKeys, input: .null, for: Self.probeID), .array([]))
         XCTAssertEqual(model.editor.configuration.menu, menuBefore)
         XCTAssertEqual(model.menuSlots[0].item?.primaryAction.availability, .unavailable(.pluginMissing))
-        XCTAssertEqual(model.placementMessage,
-                       "Candidate Probe removed. Menu Items that used it are kept and marked unavailable.")
+        XCTAssertEqual(undo.shown?.title, "Candidate Probe removed")
+        XCTAssertEqual(undo.shown?.detail, "Slot 1 is unavailable")
     }
 
     /// A package whose manifest cannot be read has only its ID to go by.

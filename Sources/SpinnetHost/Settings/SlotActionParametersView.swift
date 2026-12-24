@@ -224,6 +224,11 @@ final class SlotActionParametersView: PluginSheetStack {
                 let update: () -> Void
 
                 switch field.kind {
+                case .application:
+                    let app = AppParameterView(value: readString(), label: "\(command.title) \(field.displayTitle)",
+                                               onChange: writeString)
+                    editor = app
+                    update = { app.updateValue(readString()) }
                 case .folder, .file:
                     let path = ResourcePathFieldView(kind: field.kind, value: readString(), onChange: writeString)
                     editor = path
@@ -304,7 +309,12 @@ final class SlotActionParametersView: PluginSheetStack {
             let writeInput: (String) -> Void = { draft.setInputText($0, for: command.id) }
 
             switch metadata?.kind ?? .text {
-            case .application, .file, .folder:
+            case .application:
+                let app = AppParameterView(value: readInput(), label: axLabel, onChange: writeInput)
+                return (PluginSheetRow([(HostLabel(localized("Opens"), style: HostStyle.Settings.Font.body), .ideal),
+                                        (app, .remaining)], spacing: HostStyle.Settings.Space.s3),
+                        { app.updateValue(readInput()) })
+            case .file, .folder:
                 let path = ResourcePathFieldView(kind: metadata?.kind ?? .file, value: readInput(), onChange: writeInput)
                 path.setAccessibilityLabel(axLabel)
                 return (path, {

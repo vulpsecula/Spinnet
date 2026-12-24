@@ -74,6 +74,9 @@ public enum ClipboardHistoryBudgets {
     /// Retention periods offered in Settings, in days.
     public static let retentionDayOptions = [1, 7, 30]
 
+    /// How long entries are kept until the user chooses.
+    public static let defaultRetentionDays = 7
+
     /// Pasteboard sampling interval. Source attribution uses the foreground
     /// application at this boundary, not a verified pasteboard writer.
     public static let samplingInterval: TimeInterval = 0.5

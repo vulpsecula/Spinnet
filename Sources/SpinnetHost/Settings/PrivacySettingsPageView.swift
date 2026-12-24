@@ -11,7 +11,7 @@ final class PrivacySettingsPageView: HostView {
     private let systemHeading = PrivacySectionHeading(localized("System Permissions"))
     private let permissions: [PluginSystemPermission: PermissionRowView]
     private let backgroundOperations: BackgroundOperationsPermissionRowView
-    private let clipboardCard: ClipboardHistorySettingsCardView
+    private let clipboardCard: ClipboardHistoryCardView
     private var exclusionsFocus: UUID?
 
     convenience init(model: SettingsWindowModel, openURL: @escaping (URL) -> Bool) {
@@ -45,18 +45,12 @@ final class PrivacySettingsPageView: HostView {
         systemRows.append(backgroundOperations)
         column.append(PrivacyCardLayout(content: systemRows), bottom: HostStyle.Settings.Space.s5)
 
-        column.append(PrivacySectionHeading(localized("Sensitive Data Collection")), bottom: HostStyle.Settings.sectionHeadingGap)
-        clipboardCard = ClipboardHistorySettingsCardView(model: clipboardHistory)
+        clipboardCard = ClipboardHistoryCardView(model: clipboardHistory)
         column.append(clipboardCard, bottom: HostStyle.Settings.Space.s5)
-        column.append(PluginDataManagementCardView(model: pluginData, privacy: privacy) { [weak model] entry in
-            guard let model else { return }
-            let plugins = model.editor.installedPlugins
-            if let preset = plugins.menuItemPreset(entry.id) {
-                model.menuEditor.requestPluginRemoval(preset)
-            } else if let refused = plugins.refusedPlugins.first(where: { $0.id == entry.id }) {
-                model.menuEditor.requestPluginRemoval(refused)
-            }
-        })
+        column.append(PluginReachCardView(model: pluginData, privacy: privacy) { [weak menuEditor] in
+            menuEditor?.requestPluginRemoval($0)
+        }, bottom: HostStyle.Settings.Space.s5)
+        column.append(PluginDataCardView(model: pluginData))
         scroll = SettingsPageScrollView(page: .privacyAndPermissions, column: column, width: HostStyle.Settings.columnWidth,
                                         top: HostStyle.Settings.Space.s5, bottom: HostStyle.Settings.Space.s8)
         super.init()
@@ -79,7 +73,11 @@ final class PrivacySettingsPageView: HostView {
         privacy.refreshBackgroundOperationsStatusAsynchronously()
         pluginRefreshToken = menuEditor.refreshToken
         pluginData.refresh()
-        if clipboardHistory.exclusionsFocus != nil { scrollToExclusions() }
+        clipboardHistory.refreshEntryCount()
+        if exclusionsFocus != clipboardHistory.exclusionsFocus {
+            exclusionsFocus = clipboardHistory.exclusionsFocus
+            showNeverCollect()
+        }
     }
 
     override func applyModelState() {
@@ -104,18 +102,22 @@ final class PrivacySettingsPageView: HostView {
         }
         backgroundOperations.update(status: privacy.backgroundOperationsStatus,
                                     error: privacy.backgroundOperationsError, working: privacy.backgroundOperationsEnabling)
-        if exclusionsFocus != clipboardHistory.exclusionsFocus {
+        if window != nil, exclusionsFocus != clipboardHistory.exclusionsFocus {
             exclusionsFocus = clipboardHistory.exclusionsFocus
-            scrollToExclusions()
+            showNeverCollect()
         }
     }
 
-    private func scrollToExclusions() {
-        guard window != nil else { return }
-        // Let the column settle before converting the exclusion heading's frame.
+    /// The Clipboard History window's Never Collect From comes here: the
+    /// App list opens under its row.
+    private func showNeverCollect() {
+        // Let the column settle before converting the row's frame.
         DispatchQueue.main.async { [weak self] in
             guard let self, self.window != nil else { return }
-            self.scroll.scroll(toTop: self.clipboardCard.exclusionsHeading)
+            self.scroll.scroll(toTop: self.clipboardCard)
+            self.layoutSubtreeIfNeeded()
+            let picker = self.clipboardCard.picker
+            if self.window?.attachedSheet == nil { picker.list.present(under: picker.popUp) }
         }
     }
 }
@@ -141,6 +143,13 @@ class PrivacyLayoutView: HostView {
     override func layout() {
         super.layout()
         _ = arrange(width: bounds.width, placing: true)
+    }
+
+    /// Pinned by constraints, the height follows the width a layout pass gives.
+    override func setFrameSize(_ newSize: NSSize) {
+        let widthChanged = frame.width != newSize.width
+        super.setFrameSize(newSize)
+        if widthChanged && !translatesAutoresizingMaskIntoConstraints { invalidateIntrinsicContentSize() }
     }
 
     var alignsLabelsToPixels: Bool { true }

@@ -203,3 +203,13 @@ extension HostView {
 
     @objc private func displayOptionsChangedForColors() { refreshLayerColors() }
 }
+
+extension NSSize {
+    /// What a view measured without a limit reports as its intrinsic size: a
+    /// view that fills the width it is offered has none of its own. Auto
+    /// Layout stops the app over an infinite one.
+    var asOwnSize: NSSize {
+        NSSize(width: width.isFinite ? width : NSView.noIntrinsicMetric,
+               height: height.isFinite ? height : NSView.noIntrinsicMetric)
+    }
+}

@@ -137,7 +137,11 @@ one line at 13 pt (the spec's 180 is too narrow for it).
 - **Privacy & Permissions** rows put the status under the name as a status
   dot and a `bodySm` Secondary line. Their buttons share one 128 wide column
   and say only the action: Open Settings when granted, an accent-filled
-  Enable when not; VoiceOver hears the full title.
+  Enable when not; VoiceOver hears the full title. Below them the page answers
+  three questions in order: what Spinnet collects (one switch; its choices show
+  only while it is on), what Plugins can reach (grouped by what is reached, not
+  by Plugin, each group opening on the Plugins behind it) and what Plugins keep.
+  A row leads to the Plugin sheet; the page has no second set of switches.
 - **General** keeps its master switch centred above the groups: Spinnet's icon
   at 68 and its name in `titleSm`, then a 44 pt Inactive | Active control 264
   wide, radius 14, with thumbs of radius 10 inset 4 and labels in `cta`.
@@ -159,8 +163,14 @@ one line at 13 pt (the spec's 180 is too narrow for it).
     → Plugin cards two to a row, On the Menu then Not on the Menu.
   - **The Marketplace**, top down: the repository pop-up, Refresh,
     Repositories → search, the filter pop-up (Not Installed, Installed, All)
-    → Published Plugins as Plugin cards under a sort pop-up. A Plugin's
-    details replace them under a Back | Forward capsule.
+    → Published Plugins as Plugin cards under a sort pop-up.
+  - **Plugin details** are one page for both panes and take the place of the
+    list under a Back | Forward capsule; the list keeps its search, filter and
+    scroll. Top down: the header with the one thing to do (Install, Update, or
+    ⋯), one sentence on what the Plugin is for, Actions in the order a Menu Item made from the Preset has them, Access
+    with the needed first, Release Notes, Information. A long list of Actions
+    folds behind Show All. What an uninstalled Plugin contains is read from its
+    package; while that runs or when it fails, the Actions section says so.
   - **Appearance**: the page title is the column's title, and Reset sits
     beside Undo | Redo. The column holds Menu Theme as Visual Choice Tiles,
     then Menu, Menu Font and Settings Window as group cards.
@@ -176,11 +186,11 @@ one line at 13 pt (the spec's 180 is too narrow for it).
   single lines that never truncate: the title, then the set triggers as glyphs
   or the reason something needs attention. A click opens the Open Menu panel,
   or turns Spinnet on when it is off.
-- **Host panels** (a Plugin View, Clipboard History, a Task window): a 44 pt
-  title bar with Close at the left and Pin at the right as 28 glass circles 8
-  in, concentric with the panel's corner, and the title in `cta` centred with
-  an optional 12 pt subtitle under it. Below it the content keeps two lanes
-  and no box of its own:
+- **Host panels** (a Plugin View, Clipboard History, Homebrew Services, a Task
+  window): a 44 pt title bar with Close at the left and Pin at the right as 28
+  glass circles 8 in, concentric with the panel's corner, and the title in
+  `cta` centred with an optional 12 pt subtitle under it. Below it the content
+  keeps two lanes and no box of its own:
   - **surfaces** (a List card, a picture, a progress card) sit 8 in from the
     sides and the foot with radius 14, so a 440 panel leaves 424 for its
     widest picture;
@@ -190,18 +200,49 @@ one line at 13 pt (the spec's 180 is too narrow for it).
     radius 12.
 
   A surface never holds another surface. A toast is an inverse chip near the
-  View's foot.
+  View's foot. The panel is glass over whatever is behind its window.
 - **Clipboard History** shows its App filter on view: a row of App chips under
   the search, All Apps first, scrolling sideways with a fade at the right
-  edge. An image row is 160 high around a 216 × 144 picture, fitted whole and
-  never cropped. The foot counts the entries, or the selected ones. Collecting
-  is the normal state and goes unsaid; a banner says when it is off or paused.
+  edge; an empty history has no such row. An image row is 160 high around a
+  216 × 144 picture, fitted whole and never cropped. The foot counts the
+  entries, or the selected ones. Collecting is the normal state and goes
+  unsaid; a banner says when it is off.
 - **Action feedback** never opens a window or takes focus. After half a
   second a chip shows at the bottom centre of the screen the Command acted
   on, 48 above the visible frame and over every app: spinner, Menu Item title,
   Cancel. A Plugin toast outside a visible View uses the same chip. A quick
   success shows nothing; after a spinner, a check for 1.5 s. A failure says
   what failed and why in Host words for 3 s, or 6 s with Retry.
+- **Undo before asking.** What can be put back happens at once, and a toast
+  at the bottom centre of the screen says what happened and offers Undo for 8 s;
+  a new one ends the one before. A question comes first only when nothing can
+  put it back, or when there is a real choice, such as keeping a Plugin's data;
+  a Plugin that keeps nothing is removed without one.
+- **The Plugin sheet** has two parts, Settings and Access, and one with neither
+  settings nor data shows Access alone. Every change applies at once, so its
+  only button is Done; ⌘Z takes a change back. A field that cannot be used says
+  why under itself and the last good value stays in use. A choice's own fields
+  sit under it and show only while it is chosen. Installing, and updating to a
+  version that asks for more, show the same access rows with their switches
+  before anything is granted; an update lists only what is new, off.
+- **Menus with a second level** never go deeper than two. The second level
+  opens beside its row, which stays marked, by hover, click or →, and closes
+  with ←. A row that needs the user carries its button in place. A row with
+  nothing behind it says so (None yet) and does not open.
+- **Menu items** that do something start with their icon; an item that chooses
+  (a filter, an order, a repository), a toggle and a line of status have none.
+  Within one separated group either every item has an icon or none has. An
+  action keeps its icon and its name wherever it appears, and what removes
+  something comes last, after a separator, with the trash. The Host's icons are
+  Phosphor's, a Plugin's are system symbols, and an item that stands for a
+  Plugin shows that Plugin's icon. A menu opened on a thing lists what can be
+  done with it, never its name or its settings: the thing is selected behind it.
+- **Choosing an App** uses the App list, a panel under its pop-up with the
+  search focused: running Apps first, then every App by name; ↑ ↓ and Return
+  choose. Choose in Finder is its last row, for an App the list does not have.
+- **Fields** say where typing goes with the caret. Only in a sheet with several
+  fields does the one in use also have a ring, drawn in the field's own shape;
+  a search field, and a sheet's only field, have none.
 - **Sheets** (Host Confirmation, the Configuration Sheet): 20 in, a
   `pageTitle` title, then two buttons 8 apart with Cancel on the left. The confirming button is filled: the accent, or
   `refused` when the action cannot be undone. Return presses the filled
@@ -259,7 +300,10 @@ unit keeps both ("128 entries", "23 days left").
 | Button | 28 high, 12 side padding | radius 10, glass; the primary one is an accent fill with white text; adjacent buttons share one glass container, 8 apart |
 | Icon button | 28 circle | glass, Label glyph |
 | Pop-up | 28 high | radius 10, glass, up-down chevron |
-| Pop-up menu | items 24 high | radius 12 panel, 4 padding, items of radius 8; a check column, the title, a Secondary count at the right; separators inset 8; the chosen item names the pop-up |
+| Pop-up menu | items 24 high | radius 12 panel, 4 padding, items of radius 8; a check column, a 16 icon where the item does something, the title, a Secondary count at the right; separators inset 8; the chosen item names the pop-up |
+| Two-line menu row | 40 high | radius 8, 24 icon, 13 pt title over an 11 pt Secondary line that may start with a status dot; at the right a time, or a 24 high button |
+| App list row | 32 high | radius 8, 20 App icon (a 16 glyph in its place for Choose in Finder and for removing), 13 pt name, a Secondary note at the right; the highlighted row is accent with white text |
+| Access row | min 44 | 13 pt title over a `bodySm` line naming what is reached or which Commands use it, switch at the right; a caret at the left opens Used by, Hosts and Types when there is more; off and needed, the line says what becomes unavailable in warning colours |
 | Pane title | `pageTitle`, 20 apart | a tab list of plain titles: the chosen pane in Label, the others in Secondary |
 | Stage control | 28 high | white veil at 28% (Dark 10%) with a 0.5 pt white edge at 55% (Dark 18%), radius 14 (an icon button is a 28 circle), no blur or shadow; text takes the spec's light-glass shadow, white at 45%, 2 radius, 0.5 down |
 | Two-button capsule | 28 high | capsule of two 36-wide buttons with a 0.5 pt divider: Back and Forward in Plugin details in glass, Undo and Redo on the stage as a stage control; a button dims when it has nothing to do |
@@ -273,7 +317,7 @@ unit keeps both ("128 entries", "23 days left").
 | App chip | 28 high, capsule | `fill`, 18 App icon of radius 5, 12 pt title; chosen: accent at 14% with accent semibold text |
 | Action feedback chip | 32 high, radius 12; 52 high, radius 14 with a reason line | the toast's inverse chip, text 12 in: status glyph or spinner, 13 pt title, optional 12 pt reason under it, one 24-high action of radius 8, 4 from the edge (6 on the two-line chip) |
 | Search field | 28 high, capsule | `fill`, 14 pt magnifying glass in Secondary |
-| Plugin card | 192 × 96 | radius 12 on `groupCard`, 28 pt icon, name, Slot locator with Slot and version; in the Marketplace, the icon (initials until it has loaded), the name, the version and identifier, and one state at the top right, where Installed opens a menu with Remove. A click off its button opens its details; while they are open, the card has a 2 pt accent ring |
+| Plugin card | 192 × 96 | radius 12 on `groupCard`, 28 pt icon, name, Slot locator with Slot and version; in the Marketplace, the icon (initials until it has loaded), the name, the version and identifier, and one state at the top right, where Installed opens a menu with Remove. A double-click in the Library, or a click off its button in the Marketplace, opens its Plugin details |
 | Sidebar foot card | 200 × 52 | glass, radius 14; 28 badge with Spinnet's mark and an 8 pt status dot; 13 semibold title over an 11 pt line |
 | Spinnet's mark | 16–18 | the Status Item's drawing, `Resources/IconDesign/StatusItem.svg`, in one colour: the Menu page's sidebar icon and the sidebar foot card's badge. A drawing of the Menu itself (theme tiles, Slot locators) keeps the Menu's proportions |
 

@@ -13,7 +13,13 @@ final class PluginLibraryPanelView: PluginLibraryLayout {
         let onPresetPlacement: (String, Int) -> Bool
         let onInstallPlugin: () -> Void
         let pluginSource: (PluginID) -> PluginInstallationSource
+        /// "Slots 3 and 6", or nil when no Slot uses the Plugin.
+        let usedSlots: (PluginID) -> String?
         let onPluginSettings: (PluginID) -> Void
+        /// The access that is on for an installed Plugin, and the sheet that changes it.
+        let allowedAccess: (PluginManifest) -> Set<PluginCapability>
+        let onPluginAccess: (PluginID) -> Void
+        let recentUpdates: RecentPluginUpdates.Actions
         let onRemovePlugin: (MenuItemPreset) -> Void
         let refusedPluginsForQuery: (String) -> [RefusedPlugin]
         let onRemoveRefusedPlugin: (RefusedPlugin) -> Void
@@ -42,12 +48,18 @@ final class PluginLibraryPanelView: PluginLibraryLayout {
                                                                   width: HostStyle.Settings.sideColumnWidth - HostStyle.Settings.marketplaceSearchWidth
                                                                       - HostStyle.Settings.Space.s2)
     private let discover: SettingsTextLinkButton
-    private var detail: MarketplaceDetailsView?
-    private var detailPlugin: PublishedPlugin?
-    private var detailSource: PluginUpdateSource?
+    /// The Plugin whose details were opened last in this tab.
+    private enum DetailsSubject: Equatable {
+        case installed(PluginID)
+        case published(PublishedPlugin, in: PluginUpdateSource)
+    }
+    private var subject: DetailsSubject?
     private var showsDetails = false
-    private lazy var navigation = MarketplaceNavigationView(back: { [weak self] in self?.showMarketplaceList() },
-                                                            forward: { [weak self] in self?.showMarketplaceDetails() })
+    private var details: PluginDetailsView?
+    /// What the control in the details last offered.
+    private var shownControl: DetailsControl?
+    private lazy var navigation = PluginDetailsNavigationView(back: { [weak self] in self?.showList() },
+                                                              forward: { [weak self] in self?.showDetails() })
     private var marketplace: MarketplaceListView?
     private let libraryScroll = PluginLibraryScrollView()
     private let placement = HostLabel.library("", size: 11.5, color: HostStyle.Chrome.secondary)
@@ -156,37 +168,38 @@ final class PluginLibraryPanelView: PluginLibraryLayout {
         libraryScroll.contentView.scroll(to: .zero)
         marketplace?.removeFromSuperview()
         marketplace = nil
-        detail?.removeFromSuperview()
-        detail = nil
+        subject = nil
         showsDetails = false
-        detailPlugin = nil
-        detailSource = nil
+        updateDetails()
         didShowMarketplace = false
         setNeedsModelUpdate()
     }
 
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
         if event.modifierFlags.intersection([.command, .option, .control, .shift]) == .command,
-           event.charactersIgnoringModifiers == "k", !showsDetails, searchRow.focus() { return true }
+           let key = event.charactersIgnoringModifiers {
+            if key == "k", !showsDetails, searchRow.focus() { return true }
+            if key == "[", showsDetails { showList(); return true }
+            if key == "]", !showsDetails, subject != nil { showDetails(); return true }
+        }
         return super.performKeyEquivalent(with: event)
     }
 
     private func optionsItems() -> [NSMenuItem] {
+        let install = HostMenuItem(localized("Install Plugin from File"), icon: .filePlus, action: inputs.onInstallPlugin)
         switch tab {
         case .library:
-            var items: [NSMenuItem] = [HostMenuItem(localized("Install or Update Plugin"), action: inputs.onInstallPlugin)]
-            if let updates = inputs.pluginUpdates {
-                let automatic = HostMenuItem(localized("Update Plugins automatically")) { updates.checksAutomatically.toggle() }
-                automatic.state = updates.checksAutomatically ? .on : .off
-                items += [.separator(), automatic]
-                items += PluginUpdateControlsView.menuItems(updates)
-            }
-            return items
+            guard let updates = inputs.pluginUpdates else { return [install] }
+            let automatic = HostMenuItem(localized("Update Plugins Automatically")) { updates.checksAutomatically.toggle() }
+            automatic.state = updates.checksAutomatically ? .on : .off
+            let summary = HostMenuItem(localized("Show Summary After Updates")) { updates.showsUpdateSummary.toggle() }
+            summary.state = updates.showsUpdateSummary ? .on : .off
+            let recent = RecentPluginUpdates.item(updates, besides: [install, automatic, summary].map(\.title),
+                                                  actions: inputs.recentUpdates)
+            return [install, .separator(), automatic, summary, .separator(), recent]
         case .marketplace:
-            let repositories = inputs.repositories.map {
-                MarketplaceRepositoryItemsView.items(repositories: $0) { [weak self] in self?.openAddRepository() }
-            } ?? []
-            return repositories + [.separator(), HostMenuItem(localized("Install Plugin from File"), action: inputs.onInstallPlugin)]
+            // The repositories have a pop-up of their own beside it.
+            return [install]
         }
     }
 
@@ -211,11 +224,11 @@ final class PluginLibraryPanelView: PluginLibraryLayout {
         if let review {
             guard window?.attachedSheet == nil || reviewPresenter.isPresented else { return }
             reviewPresenter.update(isPresented: true, over: sheetAnchor) {
-                MarketplaceInstallSheetViewController(installation: review, onCancel: { [weak self] in
+                PluginReviewSheetViewController(installation: review, onCancel: { [weak self] in
                     repositories.cancelReview()
                     self?.synchronizeSheets()
-                }, onInstall: { [weak self] in
-                    repositories.confirmReview()
+                }, onInstall: { [weak self] declined in
+                    repositories.confirmReview(declining: declined)
                     self?.synchronizeSheets()
                 })
             }
@@ -244,6 +257,11 @@ final class PluginLibraryPanelView: PluginLibraryLayout {
             shownUpdates = available
         }
         if library {
+            // A Plugin that was removed leaves its details.
+            if case .installed(let id)? = subject, preset(id) == nil {
+                subject = nil
+                showsDetails = false
+            }
             if !inputs.libraryFilters.contains(libraryFilter) { libraryFilter = .all }
             tagPicker.value = showsUpdates ? localized("Updates") : tagTitle(libraryFilter)
             searchRow.setControls(repository: nil, filter: tagPicker)
@@ -253,11 +271,15 @@ final class PluginLibraryPanelView: PluginLibraryLayout {
         } else {
             searchRow.setControls(repository: nil, filter: marketplacePicker)
         }
+        updateDetails()
         searchRow.isHidden = showsDetails
-        libraryScroll.isHidden = !library
+        updatesBlock?.isHidden = showsDetails
+        libraryScroll.isHidden = !library || showsDetails
+        marketplace?.isHidden = showsDetails
         updatePlacement()
-        navigation.isHidden = library || detailPlugin == nil
-        navigation.update(showingDetails: showsDetails, canGoForward: !showsDetails && detailPlugin != nil)
+        navigation.isHidden = subject == nil
+        navigation.update(list: library ? localized("All Plugins") : localized("Published Plugins"),
+                          showingDetails: showsDetails, canGoForward: !showsDetails && subject != nil)
         synchronizeSheets()
         needsLayout = true
     }
@@ -291,26 +313,14 @@ final class PluginLibraryPanelView: PluginLibraryLayout {
             else if repositories.listing == .idle { repositories.refresh() }
         }
         let source = repositories.selectedSource
-        if detailSource != source {
-            showsDetails = false
-            detailPlugin = nil
-        } else if let selected = detailPlugin, case .loaded(let listing) = repositories.listing {
-            detailPlugin = listing.plugins.first { $0.id == selected.id }
-            if detailPlugin == nil { showsDetails = false }
+        var opened: PublishedPlugin?
+        if case .published(let plugin, in: source)? = subject {
+            if case .loaded(let listing) = repositories.listing { opened = listing.plugins.first { $0.id == plugin.id } }
+            else { opened = plugin }
         }
-        detail?.removeFromSuperview()
-        detail = nil
-        marketplace?.isHidden = showsDetails
-        if showsDetails, let plugin = detailPlugin {
-            let view = MarketplaceDetailsView(plugin: plugin, repository: source, state: repositories.state(for: plugin),
-                                              isBusy: repositories.isInstalling, icon: marketplaceIcon(plugin),
-                                              remove: { [weak self] in self?.inputs.onRemovePublishedPlugin(plugin.id) }) {
-                repositories.install(plugin)
-            }
-            detail = view
-            addSubview(view)
-            return
-        }
+        subject = opened.map { .published($0, in: source) }
+        if subject == nil { showsDetails = false }
+        if showsDetails { return }
         repositoryPicker.title = localized("Repository: \(source.github)")
         repositoryPicker.value = source.github
         repositoryPicker.isEnabled = !repositories.isInstalling
@@ -320,19 +330,16 @@ final class PluginLibraryPanelView: PluginLibraryLayout {
         searchRow.setControls(repository: repositoryPicker, filter: marketplacePicker)
 
         let select: (PublishedPlugin) -> Void = { [weak self] in
-            guard let self else { return }
-            detailPlugin = $0
-            detailSource = source
-            showMarketplaceDetails()
+            self?.open(.published($0, in: source))
         }
         let remove: (PluginID) -> Void = { [weak self] in self?.inputs.onRemovePublishedPlugin($0) }
         if let marketplace {
             marketplace.update(repositories: repositories, search: searchText, filter: marketplaceFilter,
-                               sort: marketplaceSort, sortControl: sortPicker, selected: detailPlugin?.id, icon: marketplaceIcon,
+                               sort: marketplaceSort, sortControl: sortPicker, selected: opened?.id, icon: marketplaceIcon,
                                remove: remove, openDetails: select)
         } else {
             let view = MarketplaceListView(repositories: repositories, search: searchText, filter: marketplaceFilter,
-                                           sort: marketplaceSort, sortControl: sortPicker, selected: detailPlugin?.id, icon: marketplaceIcon,
+                                           sort: marketplaceSort, sortControl: sortPicker, selected: opened?.id, icon: marketplaceIcon,
                                            remove: remove, openDetails: select)
             marketplace = view
             addSubview(view)
@@ -346,19 +353,157 @@ final class PluginLibraryPanelView: PluginLibraryLayout {
         return MenuItemIcon(manifest: manifest, packageRoot: installed.packageRoot(plugin.id))
     }
 
-    private func showMarketplaceList() {
+    // MARK: Plugin details
+
+    private func open(_ subject: DetailsSubject) {
+        if self.subject != subject {
+            details?.removeFromSuperview()
+            details = nil
+        }
+        self.subject = subject
+        showDetails()
+    }
+
+    private func showList() {
         showsDetails = false
         applyModelState()
         layoutSubtreeIfNeeded()
         window?.makeFirstResponder(navigation.forward)
     }
 
-    private func showMarketplaceDetails() {
-        guard detailPlugin != nil else { return }
+    private func showDetails() {
+        guard let subject else { return }
         showsDetails = true
+        if case .published(let plugin, _) = subject, inputs.editor.installedPlugins.manifest(plugin.id) == nil {
+            inputs.repositories?.readContents(of: plugin)
+        }
         applyModelState()
         layoutSubtreeIfNeeded()
         window?.makeFirstResponder(navigation.back)
+    }
+
+    /// What the control in the header depends on, besides what is shown.
+    private enum DetailsControl: Equatable {
+        case installed(PluginUpdatesModel.Status?)
+        case published(PluginRepositoryModel.InstallState, isBusy: Bool)
+    }
+
+    private func updateDetails() {
+        guard showsDetails, let subject, let (content, control) = detailsContent(subject) else {
+            details?.removeFromSuperview()
+            details = nil
+            return
+        }
+        let view = details ?? PluginDetailsView(openAccess: { [weak self] in
+            if case .installed(let id)? = self?.subject { self?.inputs.onPluginAccess(id) }
+            if case .published(let plugin, _)? = self?.subject { self?.inputs.onPluginAccess(plugin.id) }
+        }, readAgain: { [weak self] in
+            if case .published(let plugin, _)? = self?.subject { self?.inputs.repositories?.readContents(of: plugin) }
+        })
+        if details == nil {
+            details = view
+            addSubview(view)
+        } else if view.details == content, shownControl == control { return }
+        shownControl = control
+        view.show(content, control: detailsControl(subject))
+    }
+
+    private func detailsContent(_ subject: DetailsSubject) -> (PluginDetails, DetailsControl)? {
+        let installed = inputs.editor.installedPlugins
+        switch subject {
+        case .installed(let id):
+            guard let preset = preset(id), let manifest = installed.manifest(id) else { return nil }
+            let updates = inputs.pluginUpdates, status = updates?.status(for: id)
+            let source = inputs.pluginSource(id)
+            // The listing tells more about a release than its package does.
+            var release: PublishedPlugin?
+            if case .github(let repository) = source, let repositories = inputs.repositories,
+               repositories.selectedSource.isSame(as: repository), case .loaded(let listing) = repositories.listing {
+                release = listing.plugins.first { $0.id == id && $0.version == manifest.version }
+            }
+            let version = updates?.availableVersion(for: id).flatMap { status == .available ? $0 : nil }
+            return (PluginDetails(
+                name: preset.name, subtitle: version.map { localized("\(manifest.version) to \($0)") } ?? usage(of: id, version: manifest.version),
+                explanation: PluginDetails.explanation(of: id, manifest: manifest),
+                icon: MenuItemIcon(preset: preset),
+                problem: status == .failed || status == .refused ? updates?.message(for: id) : preset.localizedUnavailableReason,
+                contents: .known(manifest, packageRoot: installed.packageRoot(id)), allowed: inputs.allowedAccess(manifest),
+                releaseNotes: release?.releaseNotes, releaseURL: release?.releaseURL,
+                facts: facts(id, release: release, source: source.localizedTitle)), .installed(status))
+        case .published(let plugin, let repository):
+            guard let repositories = inputs.repositories else { return nil }
+            let state = repositories.state(for: plugin), manifest = installed.manifest(plugin.id)
+            var problem: String?
+            if case .failed(let message) = state { problem = message }
+            let contents: PluginDetails.Contents
+            if let manifest { contents = .known(manifest, packageRoot: installed.packageRoot(plugin.id)) }
+            else {
+                contents = switch repositories.contents(of: plugin) {
+                case .read(let package)?: .known(package.manifest, packageRoot: package.rootURL)
+                case .reading?: .reading
+                case .failed?: .failed
+                case .unavailable?, nil: .unavailable
+                }
+            }
+            return (PluginDetails(
+                name: plugin.releaseTitle,
+                subtitle: manifest.map { usage(of: plugin.id, version: $0.version) } ?? plugin.version,
+                explanation: PluginDetails.explanation(of: plugin.id, manifest: contents.manifest),
+                icon: marketplaceIcon(plugin), problem: problem, contents: contents, allowed: manifest.map(inputs.allowedAccess),
+                releaseNotes: plugin.releaseNotes, releaseURL: plugin.releaseURL,
+                facts: facts(plugin.id, release: plugin, source: repository.github,
+                             newest: manifest.map { $0.version != plugin.version } == true ? plugin.version : nil)),
+                    .published(state, isBusy: repositories.isInstalling))
+        }
+    }
+
+    private func detailsControl(_ subject: DetailsSubject) -> NSView {
+        switch subject {
+        case .published(let plugin, _):
+            guard let repositories = inputs.repositories else { return NSView() }
+            return MarketplaceInstallControl.make(plugin: plugin, state: repositories.state(for: plugin),
+                                                  isBusy: repositories.isInstalling, prominent: true,
+                                                  remove: { [weak self] in self?.inputs.onRemovePublishedPlugin(plugin.id) }) {
+                repositories.install(plugin)
+            }
+        case .installed(let id):
+            guard let preset = preset(id) else { return NSView() }
+            let more = PluginLibraryToolButton(icon: .dotsThree, label: localized("More Actions for \(preset.name)"),
+                                               size: HostStyle.Settings.Control.sm)
+            more.menuItems = { [weak self] in
+                guard let self else { return [] }
+                return PluginLibraryRowView.menuItems(preset, updates: inputs.pluginUpdates,
+                                                      onFill: cardHelp(preset).canFill ? { [weak self] in self?.fillSelectedSlot(with: preset) } : nil,
+                                                      onDetails: nil,
+                                                      onSettings: { [weak self] in self?.inputs.onPluginSettings(id) },
+                                                      onRemove: { [weak self] in self?.inputs.onRemovePlugin(preset) })
+            }
+            guard let updates = inputs.pluginUpdates, updates.status(for: id) == .available else { return more }
+            return PluginLibraryLine([PluginLibraryRowView.updateButton(preset, updates: updates), more],
+                                     spacing: HostStyle.Settings.Space.s2)
+        }
+    }
+
+    private func preset(_ id: PluginID) -> MenuItemPreset? {
+        inputs.libraryPresetsForQuery("", .all).first { $0.pluginID == id }
+    }
+
+    /// "2.2.0, used in Slot 3".
+    private func usage(of id: PluginID, version: String) -> String {
+        inputs.usedSlots(id).map { localized("\(version), used in \($0)") } ?? version
+    }
+
+    private func facts(_ id: PluginID, release: PublishedPlugin?, source: String, newest: String? = nil) -> [PluginDetails.Fact] {
+        let released = release?.publishedAt?.formatted(.dateTime.day().month(.wide).year().locale(HostLocalization.locale))
+        return [(localized("Newest Version"), newest), (localized("Released"), released),
+                (localized("Size"), release?.packageBytes.map(PluginKeptData.size)),
+                (localized("Source"), source), (localized("Identifier"), id.rawValue)]
+            .compactMap { title, value in value.map { .init(title: title, value: $0) } }
+    }
+
+    private func fillSelectedSlot(with preset: MenuItemPreset) {
+        guard preset.isAvailable else { return }
+        _ = inputs.onPresetPlacement(preset.id, inputs.selectedMenuIndex())
     }
 
     private func tagTitle(_ filter: LibraryFilter) -> String {
@@ -540,8 +685,9 @@ final class PluginLibraryPanelView: PluginLibraryLayout {
                                     source: inputs.pluginSource(preset.pluginID).localizedTitle, updates: inputs.pluginUpdates,
                                     help: help.text, canFillSelectedSlot: help.canFill, draggable: draggable,
                                     onFill: { [weak self] in
-            guard let self, preset.isAvailable else { return }
-            _ = inputs.onPresetPlacement(preset.id, inputs.selectedMenuIndex())
+            self?.fillSelectedSlot(with: preset)
+        }, onDetails: { [weak self] in
+            self?.open(.installed(preset.pluginID))
         }, onSettings: { [weak self] in
             self?.inputs.onPluginSettings(preset.pluginID)
         }, onRemove: { [weak self] in
@@ -560,10 +706,10 @@ final class PluginLibraryPanelView: PluginLibraryLayout {
         let footer = placement.isHidden ? 0 : placement.librarySize(width: width).height
         place(placement, x: 0, y: bounds.height - footer, width: width, height: footer)
         let bottom = bounds.height - (placement.isHidden ? 0 : footer + gap)
-        if showsDetails, let detail {
+        if showsDetails, let details {
             place(navigation, x: 0, y: headerEnd, width: width, height: height)
             let top = headerEnd + height + HostStyle.Settings.Space.s4
-            place(detail, x: 0, y: top, width: width, height: bottom - top)
+            place(details, x: 0, y: top, width: width, height: bottom - top)
             return
         }
 
@@ -576,12 +722,12 @@ final class PluginLibraryPanelView: PluginLibraryLayout {
         let searchHeight = searchRow.measure(width: width).height
         place(searchRow, x: 0, y: searchTop, width: width, height: searchHeight)
         let top = searchTop + searchHeight + HostStyle.Settings.columnSectionGap
+        let end = bottom - (navigation.isHidden ? 0 : height + gap)
+        place(navigation, x: 0, y: end + gap, width: width, height: height)
         if tab == .marketplace, let marketplace {
-            let end = bottom - (navigation.isHidden ? 0 : height + gap)
             place(marketplace, x: 0, y: top, width: width, height: end - top)
-            place(navigation, x: 0, y: end + gap, width: width, height: height)
         } else {
-            place(libraryScroll, x: 0, y: top, width: width, height: bottom - top)
+            place(libraryScroll, x: 0, y: top, width: width, height: end - top)
             libraryScroll.layoutList()
         }
     }

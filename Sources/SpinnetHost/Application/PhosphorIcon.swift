@@ -1,5 +1,6 @@
 import AppKit
 import CoreText
+import os
 
 /// The Host's functional icons (controls, states, window chrome) in
 /// Phosphor, as the Host and Settings boards draw them; Plugin Icons keep
@@ -11,8 +12,6 @@ struct PhosphorIcon: Hashable {
     let codepoint: UInt32
     var weight: Weight = .regular
 
-    var glyph: String { String(UnicodeScalar(codepoint).map(Character.init) ?? " ") }
-
     func weight(_ weight: Weight) -> PhosphorIcon { PhosphorIcon(codepoint: codepoint, weight: weight) }
 
     // Names follow Phosphor's own.
@@ -21,9 +20,11 @@ struct PhosphorIcon: Hashable {
     static let arrowSquareOut = PhosphorIcon(codepoint: 0xE5DE)
     static let arrowUUpLeft = PhosphorIcon(codepoint: 0xE08A)
     static let arrowUUpRight = PhosphorIcon(codepoint: 0xE08C)
+    static let arrowCounterClockwise = PhosphorIcon(codepoint: 0xE038)
     static let arrowClockwise = PhosphorIcon(codepoint: 0xE036)
     static let arrowsClockwise = PhosphorIcon(codepoint: 0xE094)
     static let batteryFull = PhosphorIcon(codepoint: 0xE0C0)
+    static let broom = PhosphorIcon(codepoint: 0xEC54)
     static let caretDown = PhosphorIcon(codepoint: 0xE136, weight: .bold)
     static let caretLeft = PhosphorIcon(codepoint: 0xE138, weight: .bold)
     static let caretRight = PhosphorIcon(codepoint: 0xE13A, weight: .bold)
@@ -35,8 +36,12 @@ struct PhosphorIcon: Hashable {
     static let circle = PhosphorIcon(codepoint: 0xE18A)
     static let circleDashed = PhosphorIcon(codepoint: 0xEB44)
     static let clock = PhosphorIcon(codepoint: 0xE19A)
+    static let clockCounterClockwise = PhosphorIcon(codepoint: 0xE1A0)
     static let dotsThreeCircle = PhosphorIcon(codepoint: 0xE200)
     static let dotsSixVertical = PhosphorIcon(codepoint: 0xEAE2)
+    static let eraser = PhosphorIcon(codepoint: 0xE21E)
+    static let eye = PhosphorIcon(codepoint: 0xE220)
+    static let filePlus = PhosphorIcon(codepoint: 0xE236)
     static let gearFine = PhosphorIcon(codepoint: 0xE87C)
     static let gearSix = PhosphorIcon(codepoint: 0xE272)
     static let githubLogo = PhosphorIcon(codepoint: 0xE576)
@@ -47,7 +52,9 @@ struct PhosphorIcon: Hashable {
     static let minus = PhosphorIcon(codepoint: 0xE32A)
     static let mouse = PhosphorIcon(codepoint: 0xE33A)
     static let paintBrush = PhosphorIcon(codepoint: 0xE6F0)
+    static let pencilSimple = PhosphorIcon(codepoint: 0xE3B4)
     static let plus = PhosphorIcon(codepoint: 0xE3D4)
+    static let power = PhosphorIcon(codepoint: 0xE3DA)
     static let pushPin = PhosphorIcon(codepoint: 0xE3E2)
     static let puzzlePiece = PhosphorIcon(codepoint: 0xE596)
     static let shieldCheck = PhosphorIcon(codepoint: 0xE40C)
@@ -81,6 +88,14 @@ struct PhosphorIcon: Hashable {
     static let arrowsLeftRight = PhosphorIcon(codepoint: 0xE0A0)
     static let warningCircleFill = PhosphorIcon(codepoint: 0xE4E2, weight: .fill)
     static let xCircle = PhosphorIcon(codepoint: 0xE4F8)
+    static let lockSimple = PhosphorIcon(codepoint: 0xE308)
+    static let folder = PhosphorIcon(codepoint: 0xE24A)
+    static let prohibit = PhosphorIcon(codepoint: 0xE3DE)
+    static let warningCircle = PhosphorIcon(codepoint: 0xE4E2)
+    static let cursorText = PhosphorIcon(codepoint: 0xE7D8)
+    static let monitor = PhosphorIcon(codepoint: 0xE32E)
+    static let link = PhosphorIcon(codepoint: 0xE2E2)
+    static let gauge = PhosphorIcon(codepoint: 0xE628)
 
     /// Registers the three weights for this process once.
     static let registered: Bool = {
@@ -92,50 +107,92 @@ struct PhosphorIcon: Hashable {
         return true
     }()
 
-    func nsFont(size: CGFloat) -> NSFont {
+    /// The icon as its font draws it, nil when the font or the glyph is
+    /// missing, and its em square's middle. The font itself stays in here:
+    /// an icon set as text has uneven strokes on screen.
+    func outline(size: CGFloat) -> (path: CGPath, middle: CGPoint)? {
         _ = Self.registered
-        return NSFont(name: weight.rawValue, size: size) ?? .systemFont(ofSize: size)
-    }
-
-    /// Icons made of the same part repeated. As one glyph their parts fall on
-    /// different fractions of a pixel, so one dot or chevron looks bolder or
-    /// thinner than the next.
-    private static let repeated: Set<UInt32> = [caretUpDown, dotsThree, dotsThreeCircle, dotsSixVertical]
-        .reduce(into: []) { $0.insert($1.codepoint) }
-
-    /// Draws an icon of repeated parts around `centre`, each part a whole
-    /// number of pixels from the middle. False for every other icon, which
-    /// the caller draws as text.
-    func drawEvenly(at centre: CGPoint, size: CGFloat, color: NSColor, in context: CGContext) -> Bool {
-        guard Self.repeated.contains(codepoint), let scalar = UnicodeScalar(codepoint) else { return false }
-        let font = nsFont(size: size) as CTFont
+        guard let font = NSFont(name: weight.rawValue, size: size) as CTFont?, let scalar = UnicodeScalar(codepoint) else { return nil }
         var character = UniChar(truncatingIfNeeded: scalar.value)
         var glyph = CGGlyph()
         guard CTFontGetGlyphsForCharacters(font, &character, &glyph, 1),
-              let outline = CTFontCreatePathForGlyph(font, glyph, nil) else { return false }
+              let path = CTFontCreatePathForGlyph(font, glyph, nil), !path.isEmpty else { return nil }
+        // The em square runs from the descent to the ascent.
+        return (path, CGPoint(x: size / 2, y: (CTFontGetAscent(font) - CTFontGetDescent(font)) / 2))
+    }
+
+    /// Icons made of the same part repeated: their parts must fall on the same
+    /// fraction of a pixel, or one dot looks bolder than the next.
+    private static let repeated: Set<UInt32> = [caretUpDown, dotsThree, dotsThreeCircle, dotsSixVertical]
+        .reduce(into: []) { $0.insert($1.codepoint) }
+
+    /// The part of the size every stroke gains, which gives an icon the weight
+    /// of the text beside it: macOS thickens text on screen by about as much.
+    private static let strokeGain: CGFloat = 0.015
+
+    /// An icon ready to fill, its middle at the origin.
+    private struct Shape {
+        let path: CGPath
+        /// From the middle of the em square to the middle of the shape.
+        let offset: CGPoint
+    }
+
+    private struct ShapeKey: Hashable {
+        let icon: PhosphorIcon
+        let size: CGFloat
+        let scale: CGFloat
+    }
+
+    /// Thickening an outline takes longer than drawing it, so shapes are kept.
+    private static let shapes = OSAllocatedUnfairLock<[ShapeKey: Shape]>(initialState: [:])
+
+    private func shape(size: CGFloat, scale: CGFloat) -> Shape? {
+        let isRepeated = Self.repeated.contains(codepoint)
+        let key = ShapeKey(icon: self, size: size, scale: isRepeated ? scale : 1)
+        if let shape = Self.shapes.withLock({ $0[key] }) { return shape }
+        guard let (outline, em) = outline(size: size) else { return nil }
+        let path = CGMutablePath()
+        var offset = CGPoint.zero
+        if isRepeated {
+            // Each part a whole number of pixels from the middle.
+            for part in Self.parts(of: outline) {
+                let box = part.boundingBoxOfPath
+                path.addPath(part, transform: CGAffineTransform(
+                    translationX: ((box.midX - em.x) * scale).rounded() / scale - box.midX,
+                    y: ((box.midY - em.y) * scale).rounded() / scale - box.midY))
+            }
+        } else {
+            let box = outline.boundingBoxOfPath
+            offset = CGPoint(x: box.midX - em.x, y: box.midY - em.y)
+            path.addPath(outline, transform: CGAffineTransform(translationX: -box.midX, y: -box.midY))
+        }
+        let edge = path.copy(strokingWithWidth: size * Self.strokeGain, lineCap: .round, lineJoin: .round, miterLimit: 1)
+        let shape = Shape(path: path.union(edge), offset: offset)
+        Self.shapes.withLock {
+            if $0.count >= 512 { $0.removeAll() }
+            $0[key] = shape
+        }
+        return shape
+    }
+
+    /// Draws the icon around `centre`. The middle of its outline falls on a
+    /// pixel's edge or a pixel's middle, so both halves of a symmetric icon
+    /// soften alike. Drawn as text, one arrow of a pair would look bolder, and
+    /// icons whose outlines run the other way would stay thinner than the rest.
+    func draw(at centre: CGPoint, size: CGFloat, color: NSColor, in context: CGContext) {
         let toDevice = context.userSpaceToDeviceSpaceTransform
         let scale = max(hypot(toDevice.a, toDevice.b), 0.01)
-        // On a pixel edge or a pixel's middle, both sides soften alike.
-        var middle = centre.applying(toDevice)
+        guard let shape = shape(size: size, scale: scale) else { return }
+        var middle = CGPoint(x: centre.x + shape.offset.x, y: centre.y + shape.offset.y).applying(toDevice)
         middle.x = (middle.x * 2).rounded() / 2
         middle.y = (middle.y * 2).rounded() / 2
         middle = middle.applying(toDevice.inverted())
-        // The em square runs from the descent to the ascent.
-        let em = CGPoint(x: size / 2, y: (CTFontGetAscent(font) - CTFontGetDescent(font)) / 2)
-        let path = CGMutablePath()
-        for part in Self.parts(of: outline) {
-            let box = part.boundingBoxOfPath
-            let offset = CGPoint(x: box.midX - em.x, y: box.midY - em.y)
-            path.addPath(part, transform: CGAffineTransform(
-                translationX: middle.x + (offset.x * scale).rounded() / scale - box.midX,
-                y: middle.y + (offset.y * scale).rounded() / scale - box.midY))
-        }
         context.saveGState()
         defer { context.restoreGState() }
+        context.translateBy(x: middle.x, y: middle.y)
         context.setFillColor(color.cgColor)
-        context.addPath(path)
+        context.addPath(shape.path)
         context.fillPath()
-        return true
     }
 
     private static func parts(of outline: CGPath) -> [CGPath] {
@@ -160,15 +217,9 @@ struct PhosphorIcon: Hashable {
     /// The glyph as an image of `size` points, tinted with `color` (a
     /// template image when `color` is nil), for AppKit views.
     func image(size: CGFloat, color: NSColor? = nil) -> NSImage {
-        let font = nsFont(size: size)
-        let text = NSAttributedString(string: glyph, attributes: [.font: font, .foregroundColor: color ?? .black])
         let image = NSImage(size: NSSize(width: size, height: size), flipped: false) { rect in
-            if let context = NSGraphicsContext.current?.cgContext,
-               drawEvenly(at: CGPoint(x: rect.midX, y: rect.midY), size: size, color: color ?? .black, in: context) {
-                return true
-            }
-            let bounds = text.boundingRect(with: rect.size, options: [.usesLineFragmentOrigin])
-            text.draw(at: NSPoint(x: (rect.width - bounds.width) / 2, y: (rect.height - bounds.height) / 2))
+            guard let context = NSGraphicsContext.current?.cgContext else { return false }
+            draw(at: CGPoint(x: rect.midX, y: rect.midY), size: size, color: color ?? .black, in: context)
             return true
         }
         image.isTemplate = color == nil

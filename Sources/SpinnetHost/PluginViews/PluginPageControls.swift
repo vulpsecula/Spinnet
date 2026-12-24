@@ -39,7 +39,6 @@ struct PageTextField {
         view.model = model
         view.isBordered = false
         view.drawsBackground = false
-        view.focusRingType = .none
         view.usesSingleLineMode = true
         view.cell?.isScrollable = true
         view.cell?.wraps = false
@@ -129,7 +128,7 @@ struct PageTextField {
     }
 }
 
-final class PageNSTextField: NSTextField, PluginPageFocusTarget {
+final class PageNSTextField: HostPlainTextField, PluginPageFocusTarget {
     var component = ""
     weak var model: PluginPageModel?
 

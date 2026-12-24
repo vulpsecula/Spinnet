@@ -72,7 +72,7 @@ final class HostFlowView: HostView {
         super.willRemoveSubview(subview)
     }
 
-    override var intrinsicContentSize: NSSize { measure(width: bounds.width > 0 ? bounds.width : .infinity) }
+    override var intrinsicContentSize: NSSize { measure(width: bounds.width > 0 ? bounds.width : .infinity).asOwnSize }
 
     override func setFrameSize(_ newSize: NSSize) {
         let widthChanged = newSize.width != frame.width

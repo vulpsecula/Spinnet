@@ -24,7 +24,6 @@ final class PluginLibrarySearchRowView: PluginLibraryLayout, NSTextFieldDelegate
         field.isBezeled = false
         field.drawsBackground = false
         field.textColor = HostStyle.Chrome.label
-        field.focusRingType = .none
         field.lineBreakMode = .byTruncatingTail
         field.usesSingleLineMode = true
         field.delegate = self
@@ -165,7 +164,7 @@ private final class PluginLibrarySearchCell: NSTextFieldCell {
 }
 
 
-final class PluginLibrarySearchField: NSTextField {
+final class PluginLibrarySearchField: HostPlainTextField {
     var spokenLabel = ""
 
     override func accessibilityRole() -> NSAccessibility.Role? { .textField }

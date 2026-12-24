@@ -7,7 +7,7 @@ final class PluginUpdatesAutoToggleView: PluginLibraryLayout {
     private let hint = localized("When on, Spinnet checks daily and applies accepted Plugin updates. Manual updates ask you to confirm.")
 
     init(updates: PluginUpdatesModel) {
-        let label = localized("Update Plugins automatically")
+        let label = localized("Update Plugins Automatically")
         toggle = GeneralSettingsToggle(label: label, hint: hint) { updates.checksAutomatically = $0 }
         super.init()
         toggle.controlSize = .small

@@ -39,44 +39,47 @@ final class PrivacySettingsPageTwinTests: XCTestCase {
 
     func testClipboardCard() throws {
         for scale: CGFloat in [1, 1.5] {
-            for state in ["off", "collecting", "paused"] {
+            for state in ["off", "collecting"] {
                 let fixture = try makePrivacyPageFixture(scale: scale)
                 fixture.clipboard.collectionEnabled = state != "off"
-                fixture.clipboard.collectionPaused = state == "paused"
                 fixture.clipboard.addExcludedApplication(bundleID: "com.apple.finder")
                 fixture.clipboard.addExcludedApplication(bundleID: "org.example.uninstalled")
                 try checkAppearance("privacy/clipboard/\(state)/\(scale)", width: 680, scale: scale) {
-                    PrivacyTwinStage(ClipboardHistorySettingsCardView(model: fixture.clipboard))
+                    PrivacyTwinStage(ClipboardHistoryCardView(model: fixture.clipboard))
                 }
             }
         }
     }
 
-    func testPluginCard() throws {
+    func testPluginCards() throws {
         for scale: CGFloat in [1, 1.5] {
-            for state in ["loading", "no-match", "closed", "open", "more"] {
+            for state in ["no-match", "closed", "open", "search"] {
                 let fixture = try makePrivacyPageFixture(scale: scale)
-                let manifests = state == "loading" ? [] : try (0..<(state == "more" ? 23 : 1)).map(makePrivacyPlugin)
-                let refused = RefusedPlugin(id: PluginID("example.refused"), manifest: nil, reason: "Unsupported version")
-                let model = PluginDataManagementModel(manifests: { manifests }, refused: { manifests.isEmpty ? [] : [refused] })
-                model.runInBackground = state == "loading" ? { _ in } : { $0() }
+                let manifests = try (0..<4).map(makePrivacyPlugin)
+                let model = PluginDataManagementModel(manifests: { manifests }, refused: { [] })
+                model.runInBackground = { $0() }
                 model.deliver = { $0() }
                 model.retainedPluginData = { [RetainedPluginData(id: PluginID("example.removed"), name: "Removed", source: .unknown)] }
-                model.storedBytes = { _ in 48_000 }
+                model.keptData = { _ in PluginKeptData(credentialCount: 1, bytes: 48_000) }
                 model.refresh()
-                if state == "no-match" { model.search = "Does not exist" }
-                if state == "open", let manifest = manifests.first {
+                for manifest in manifests.dropLast() {
                     fixture.privacy.setCapabilityDecision(.granted, for: manifest.id, pluginVersion: manifest.version,
                                                           capability: .readSelectedText)
-                    model.toggleDetails(manifest.id)
                 }
-                try checkAppearance("privacy/plugins/\(state)/\(scale)", width: 680, scale: scale) {
-                    PrivacyTwinStage(PluginDataManagementCardView(model: model, privacy: fixture.privacy))
+                model.search = ["no-match": "Does not exist", "search": "Plugin 1"][state] ?? ""
+                try checkAppearance("privacy/reach/\(state)/\(scale)", width: 680, scale: scale) {
+                    let card = PluginReachCardView(model: model, privacy: fixture.privacy) { _ in }
+                    if state == "open" { card.toggle(.selection) }
+                    return PrivacyTwinStage(card)
+                }
+                if state == "closed" {
+                    try checkAppearance("privacy/data/\(scale)", width: 680, scale: scale) {
+                        PrivacyTwinStage(PluginDataCardView(model: model))
+                    }
                 }
             }
         }
     }
-
 }
 
 @MainActor

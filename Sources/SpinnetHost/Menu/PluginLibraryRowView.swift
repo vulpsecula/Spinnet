@@ -5,10 +5,12 @@ import SpinnetCore
 /// group-card fill, 12 in. The Plugin Icon at 28 with its state or Update
 /// button at the right; the name in 13 semibold; then the Slot locator,
 /// where the Plugin sits, and its version. The ⋯ button shows on hover and
-/// opens the card's menu; the card rings in the accent while it is open.
+/// opens the card's menu; the card rings in the accent while it is open. A
+/// double-click opens the Plugin's details.
 final class PluginLibraryRowView: LibraryRowCardView, NSDraggingSource, NSGestureRecognizerDelegate, NSViewToolTipOwner, NSMenuDelegate {
     let preset: MenuItemPreset
     private let onFill: () -> Void
+    private let onDetails: (() -> Void)?
     private let onSettings: () -> Void
     private let onRemove: () -> Void
     private let updates: PluginUpdatesModel?
@@ -38,13 +40,14 @@ final class PluginLibraryRowView: LibraryRowCardView, NSDraggingSource, NSGestur
     init(preset: MenuItemPreset, version: String, place: String, slots: [Int] = [], slotCount: Int = 8,
          source: String, updates: PluginUpdatesModel?,
          help: String, canFillSelectedSlot: Bool, draggable: Bool = true, onFill: @escaping () -> Void,
-         onSettings: @escaping () -> Void, onRemove: @escaping () -> Void) {
+         onDetails: (() -> Void)? = nil, onSettings: @escaping () -> Void, onRemove: @escaping () -> Void) {
         self.preset = preset
         installedVersion = version
         self.updates = updates
         self.canFillSelectedSlot = canFillSelectedSlot
         canDrag = preset.isAvailable && draggable
         self.onFill = onFill
+        self.onDetails = onDetails
         self.onSettings = onSettings
         self.onRemove = onRemove
         unavailableOpacity = preset.isAvailable ? 1 : 0.45
@@ -65,16 +68,7 @@ final class PluginLibraryRowView: LibraryRowCardView, NSDraggingSource, NSGestur
 
         var trailing: NSView?
         if status == .available, let updates {
-            let title = HostLabel(localized("Update"), style: HostStyle.Settings.Font.bodyStrong, color: .white)
-            let capsule = PluginLibraryCapsule([title], padding: HostStyle.Settings.Space.s3,
-                                               height: HostStyle.Settings.Control.sm,
-                                               width: max(70, title.intrinsicContentSize.width + 2 * HostStyle.Settings.Space.s3),
-                                               cornerRadius: HostStyle.Settings.Radius.sm)
-            capsule.fill = { (HostStyle.accentGradient.top, HostStyle.accentGradient.bottom) }
-            capsule.border = { .clear }
-            let update = PluginLibraryButton(title: localized("Update \(preset.name) to \(updates.availableVersion(for: preset.pluginID) ?? "")"),
-                                             content: capsule) { updates.reviewUpdate(for: preset.pluginID) }
-            trailing = update
+            trailing = Self.updateButton(preset, updates: updates)
         } else if status == .checking {
             let height = HostStyle.Settings.Control.sm
             trailing = PluginLibraryFixedFrame(PluginLibraryProgressIndicator(), width: height, height: height)
@@ -104,6 +98,10 @@ final class PluginLibraryRowView: LibraryRowCardView, NSDraggingSource, NSGestur
                 onFill()
                 return true
             },
+            NSAccessibilityCustomAction(name: localized("Plugin Details: \(preset.name)")) {
+                onDetails?()
+                return onDetails != nil
+            },
             NSAccessibilityCustomAction(name: localized("Plugin Settings: \(preset.name)")) {
                 onSettings()
                 return true
@@ -113,6 +111,12 @@ final class PluginLibraryRowView: LibraryRowCardView, NSDraggingSource, NSGestur
                 return true
             }
         ])
+        if onDetails != nil {
+            let click = NSClickGestureRecognizer(target: self, action: #selector(openDetails))
+            click.numberOfClicksRequired = 2
+            click.delegate = self
+            addGestureRecognizer(click)
+        }
         if canDrag {
             let pan = NSPanGestureRecognizer(target: self, action: #selector(trackDrag(_:)))
             pan.delegate = self
@@ -211,20 +215,39 @@ final class PluginLibraryRowView: LibraryRowCardView, NSDraggingSource, NSGestur
         for child in helpTargets { child.setAccessibilityHelp(helpText) }
     }
 
+    @objc private func openDetails() { onDetails?() }
+
     func contextMenu() -> NSMenu {
         let menu = NSMenu()
         menu.autoenablesItems = false
-        if canFillSelectedSlot {
-            menu.addItem(HostMenuItem(localized("Add to Selected Slot"), action: onFill))
-            menu.addItem(.separator())
-        }
-        menu.addItem(HostMenuItem(localized("Plugin Settings"), action: onSettings))
-        if let updates, updates.offersUpdates(for: preset.pluginID) {
-            menu.addItem(HostMenuItem(localized("Check for Update")) { [preset] in updates.checkForUpdate(preset.pluginID) })
-        }
-        menu.addItem(.separator())
-        menu.addItem(HostMenuItem(localized("Remove"), action: onRemove))
+        for item in Self.menuItems(preset, updates: updates, onFill: canFillSelectedSlot ? onFill : nil, onDetails: onDetails,
+                                   onSettings: onSettings, onRemove: onRemove) { menu.addItem(item) }
         return menu
+    }
+
+    /// What an installed Plugin offers, on its card and in its details.
+    static func menuItems(_ preset: MenuItemPreset, updates: PluginUpdatesModel?, onFill: (() -> Void)?, onDetails: (() -> Void)?,
+                          onSettings: @escaping () -> Void, onRemove: @escaping () -> Void) -> [NSMenuItem] {
+        var items: [NSMenuItem] = []
+        if let onFill { items += [HostMenuItem(localized("Add to Selected Slot"), icon: .plus, action: onFill), .separator()] }
+        if let onDetails { items.append(HostMenuItem(localized("Plugin Details"), icon: .info, action: onDetails)) }
+        items.append(HostMenuItem(localized("Plugin Settings"), icon: .gearSix, action: onSettings))
+        if let updates, updates.offersUpdates(for: preset.pluginID) {
+            items.append(HostMenuItem(localized("Check for Update"), icon: .arrowsClockwise) { updates.checkForUpdate(preset.pluginID) })
+        }
+        return items + [.separator(), HostMenuItem(localized("Remove"), icon: .trash, action: onRemove)]
+    }
+
+    static func updateButton(_ preset: MenuItemPreset, updates: PluginUpdatesModel) -> PluginLibraryButton {
+        let title = HostLabel(localized("Update"), style: HostStyle.Settings.Font.bodyStrong, color: .white)
+        let capsule = PluginLibraryCapsule([title], padding: HostStyle.Settings.Space.s3,
+                                           height: HostStyle.Settings.Control.sm,
+                                           width: max(70, title.intrinsicContentSize.width + 2 * HostStyle.Settings.Space.s3),
+                                           cornerRadius: HostStyle.Settings.Radius.sm)
+        capsule.fill = { (HostStyle.accentGradient.top, HostStyle.accentGradient.bottom) }
+        capsule.border = { .clear }
+        return PluginLibraryButton(title: localized("Update \(preset.name) to \(updates.availableVersion(for: preset.pluginID) ?? "")"),
+                                   content: capsule) { updates.update(preset.pluginID) }
     }
 
     func gestureRecognizer(_ gestureRecognizer: NSGestureRecognizer, shouldAttemptToRecognizeWith event: NSEvent) -> Bool {
@@ -233,7 +256,7 @@ final class PluginLibraryRowView: LibraryRowCardView, NSDraggingSource, NSGestur
             if hit is NSButton { return false }
             view = hit.superview
         }
-        return canDrag && dragGhost == nil
+        return !(gestureRecognizer is NSPanGestureRecognizer) || canDrag && dragGhost == nil
     }
 
     func dragPasteboardWriter() -> NSPasteboardWriting? {

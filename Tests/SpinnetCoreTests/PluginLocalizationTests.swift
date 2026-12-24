@@ -66,7 +66,7 @@ final class PluginLocalizationTests: XCTestCase {
         let source = try JSONDecoder().decode(PluginManifest.self, from: Data("""
         {
           "protocol_version": "1.0", "engines": {"spinnet":"^1.0.0"},
-          "id": "Greeting", "name": "Greeting", "version": "1.0.0", "tags":["text"],
+          "id": "Greeting", "name": "Greeting", "description": "Greets you.", "version": "1.0.0", "tags":["text"],
           "commands": [
             {"id":"Hello", "title":"Hello", "description":"Description", "execution":"javascript", "script":"run.js",
              "configuration_field":{"kind":"choice","title":"Field","placeholder":"Hint","choices":["Value"],"choice_titles":["Choice"]}},
@@ -85,12 +85,14 @@ final class PluginLocalizationTests: XCTestCase {
           "default_settings":{"setting":"Value","rows":[{"Value":"Value"}]}
         }
         """.utf8))
-        let strings = ["Greeting":"问候", "Hello":"你好", "Description":"描述", "Field":"字段", "Hint":"提示",
+        let strings = ["Greeting":"问候", "Greets you.":"向你问好。", "Hello":"你好", "Description":"描述", "Field":"字段", "Hint":"提示",
                        "Choice":"选项", "Group":"分组", "Column":"列", "Value":"值", "text":"文字",
                        "run.js":"脚本", "1.0.0":"版本", "setting":"设置"]
         let translated = try source.localized(by: strings)
         XCTAssertEqual(translated.id, source.id)
         XCTAssertEqual(translated.name, "问候")
+        XCTAssertEqual(source.explanation, "Greets you.")
+        XCTAssertEqual(translated.explanation, "向你问好。")
         XCTAssertEqual(translated.version, source.version)
         XCTAssertEqual(translated.tags, source.tags)
         XCTAssertEqual(translated.preset, source.preset)

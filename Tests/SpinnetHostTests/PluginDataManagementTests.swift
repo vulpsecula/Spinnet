@@ -23,48 +23,71 @@ final class PluginDataManagementTests: XCTestCase {
         model.deliver = { $0() }
         model.refresh()
         XCTAssertEqual(model.entries.first?.managementIcon, MenuItemIcon(manifest: manifest, packageRoot: root))
-        XCTAssertEqual(model.entries.first?.managementIcon.picture?.url, root.appendingPathComponent("icons/app.png"))
+        XCTAssertEqual(model.entries.first?.managementIcon?.picture?.url, root.appendingPathComponent("icons/app.png"))
     }
 
-    func testManagementPagesRowsAndConstructsAccessDetailsOnlyOnRequest() throws {
-        let manifests = try (0..<25).map(manifest)
+    func testPluginDataListsOnlyPluginsThatKeepSomething() throws {
+        let manifests = try (0..<3).map(manifest)
         let model = PluginDataManagementModel(manifests: { manifests }, refused: { [] })
         model.runInBackground = { $0() }
         model.deliver = { $0() }
         model.retainedPluginData = { [RetainedPluginData(id: PluginID("removed.plugin"), name: "Removed", source: .unknown)] }
+        let kept: [PluginID: PluginKeptData] = [manifests[1].id: .init(credentialCount: 1, bytes: 48_000),
+                                                PluginID("removed.plugin"): .init(bytes: 12_000)]
+        model.keptData = { kept[$0] ?? .init() }
         model.refresh()
-        XCTAssertEqual(model.entries.count, 26)
-        XCTAssertEqual(model.visible.count, 20)
-        XCTAssertTrue(model.expanded.isEmpty)
-        model.showMore()
-        XCTAssertEqual(model.visible.count, 26)
+        XCTAssertEqual(model.entries.count, 4)
+        XCTAssertEqual(Set(model.kept.map(\.id)), Set(kept.keys))
+        XCTAssertEqual(model.keptBytes, 60_000)
         model.search = "removed.plugin"
-        XCTAssertEqual(model.visible.map(\.id), [PluginID("removed.plugin")])
-        XCTAssertEqual(model.visibleCount, 20)
-        model.search = ""
-        model.toggleDetails(manifests[0].id)
-        XCTAssertEqual(model.expanded, [manifests[0].id])
+        XCTAssertEqual(model.matching.map(\.id), [PluginID("removed.plugin")])
+        XCTAssertEqual(model.kept.count, 2, "Searching what Plugins reach leaves their data listed")
     }
 
-    func testClearRequiresConfirmationAndRefreshesTheList() throws {
+    func testClearingActsAtOnceAndUndoBringsTheDataBack() throws {
         let plugin = try manifest(1)
-        var retained = [RetainedPluginData(id: PluginID("gone"), name: "Gone", source: .unknown)]
-        var cleared: [PluginID] = []
+        let gone = PluginID("gone")
+        var kept: [PluginID: PluginKeptData] = [plugin.id: .init(hasSettings: true, bytes: 48_000), gone: .init(bytes: 12_000)]
+        let undo = HostUndoPresenter()
         let model = PluginDataManagementModel(manifests: { [plugin] }, refused: { [] })
+        model.undo = undo
         model.runInBackground = { $0() }
         model.deliver = { $0() }
-        model.retainedPluginData = { retained }
-        model.clearPluginData = { id in cleared.append(id); retained.removeAll { $0.id == id } }
+        model.retainedPluginData = { kept[gone] == nil ? [] : [RetainedPluginData(id: gone, name: "Gone", source: .unknown)] }
+        model.keptData = { kept[$0] ?? .init() }
+        model.clearPluginData = { id in
+            let before = kept.removeValue(forKey: id)
+            return HostUndoSteps(undo: { kept[id] = before })
+        }
         model.refresh()
-        let gone = try XCTUnwrap(model.entries.first { $0.id == PluginID("gone") })
-        model.requestClear(gone)
-        XCTAssertTrue(cleared.isEmpty)
-        model.cancelClear()
-        XCTAssertTrue(cleared.isEmpty)
-        model.requestClear(gone)
-        model.confirmClear()
-        XCTAssertEqual(cleared, [gone.id])
-        XCTAssertEqual(model.entries.map(\.id), [plugin.id])
+
+        model.clear(gone)
+        XCTAssertEqual(model.kept.map(\.id), [plugin.id])
+        XCTAssertEqual(undo.shown?.title, "Gone data deleted, \(PluginKeptData.size(12_000))")
+        undo.undo()
+        XCTAssertEqual(Set(model.kept.map(\.id)), [gone, plugin.id])
+
+        model.clear(plugin.id)
+        XCTAssertEqual(model.kept.map(\.id), [gone])
+        XCTAssertEqual(undo.shown?.detail, "Its settings and access start over")
+        XCTAssertTrue(model.entries.contains { $0.id == plugin.id }, "It stays installed")
+    }
+
+    func testAFailedClearIsToldAndLeavesTheRow() throws {
+        struct Refused: LocalizedError { var errorDescription: String? { "The disk is full." } }
+        let plugin = try manifest(1)
+        let undo = HostUndoPresenter()
+        let model = PluginDataManagementModel(manifests: { [plugin] }, refused: { [] })
+        model.undo = undo
+        model.runInBackground = { $0() }
+        model.deliver = { $0() }
+        model.keptData = { _ in .init(bytes: 1) }
+        model.clearPluginData = { _ in throw Refused() }
+        model.refresh()
+        model.clear(plugin.id)
+        XCTAssertFalse(undo.isOffering)
+        XCTAssertEqual(undo.shown?.detail, "The disk is full.")
+        XCTAssertEqual(model.kept.map(\.id), [plugin.id])
     }
 
     func testSlowRefreshCannotReplaceANewerResult() {
@@ -74,12 +97,10 @@ final class PluginDataManagementTests: XCTestCase {
         model.deliver = { $0() }
         model.retainedPluginData = { [RetainedPluginData(id: PluginID("old"), name: "Old", source: .unknown)] }
         model.refresh()
-        XCTAssertTrue(model.isLoading)
         model.retainedPluginData = { [RetainedPluginData(id: PluginID("new"), name: "New", source: .unknown)] }
         model.refresh()
         work[1]()
         XCTAssertEqual(model.entries.map(\.id), [PluginID("new")])
-        XCTAssertFalse(model.isLoading)
         work[0]()
         XCTAssertEqual(model.entries.map(\.id), [PluginID("new")])
     }

@@ -122,7 +122,7 @@ Only the Host may broker missing official bottle manifests. Fixed HTTPS routes
 are `ghcr.io/token` with `repository:homebrew/core/<image>:pull`, then the exact
 `ghcr.io/v2/homebrew/core/<image>/manifests/<version>` reported by Homebrew.
 Chosen/dependency package names and recipe versions reach ghcr.io. This data flow
-is disclosed in the read Capability review. No redirect, arbitrary host or
+is listed under Contacts with the read Capability's access. No redirect, arbitrary host or
 package-content download is permitted. Replies are capped at 128 KiB, 1 MiB
 aggregate and twenty manifests for the entire read. Registry tokens stay in the
 Host request headers. Temporary metadata files are deleted when the read ends;

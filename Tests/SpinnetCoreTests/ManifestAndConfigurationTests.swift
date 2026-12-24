@@ -57,6 +57,21 @@ final class ManifestAndConfigurationTests: XCTestCase {
         XCTAssertThrowsError(try PluginManifestLoader.decode(duplicate))
     }
 
+    func testAPluginDescriptionIsOptionalRoundTripsAndFollowsTheNamesRule() throws {
+        func manifest(_ explanation: String?) throws -> PluginManifest {
+            try PluginManifest(id: PluginID("com.example.described"), name: "Described", explanation: explanation, version: "1.0.0",
+                               commands: [.init(id: CommandID("run"), title: "Run", execution: .javascript, script: "run.js")])
+        }
+        let described = try manifest("Says what it does.")
+        let encoded = try JSONEncoder().encode(described)
+        XCTAssertEqual(try JSONDecoder().decode(PluginManifest.self, from: encoded), described)
+        XCTAssertTrue(String(decoding: encoded, as: UTF8.self).contains("\"description\":\"Says what it does.\""))
+        XCTAssertFalse(String(decoding: try JSONEncoder().encode(manifest(nil)), as: UTF8.self).contains("description"))
+        XCTAssertThrowsError(try manifest(" "))
+        XCTAssertThrowsError(try manifest(String(repeating: "d", count: 257)))
+        XCTAssertNoThrow(try manifest(String(repeating: "d", count: 256)))
+    }
+
     func testHostCommandCatalogueExposesInputContractsAndAuthority() throws {
         let manifest = try PluginManifestLoader.decode(Data(#"""
         {
@@ -221,10 +236,6 @@ final class ManifestAndConfigurationTests: XCTestCase {
         let restored = try JSONDecoder().decode(PluginManifest.self, from: JSONEncoder().encode(manifest))
         XCTAssertEqual(restored.optionalCapabilities, [.readSelectedText])
         XCTAssertEqual(restored.requiredCapabilities(for: command), [])
-        XCTAssertTrue(PluginPermissionDisclosure(manifest: restored).details(for: .reads)
-            .contains("Optional for Commands"))
-        XCTAssertTrue(PluginPermissionDisclosure(manifest: restored).details(for: .systemAccess)
-            .contains("Accessibility"), "Optional selected-text access still discloses its separate System Permission")
 
         XCTAssertThrowsError(try PluginManifest(
             id: PluginID("com.example.optional"),

@@ -1,0 +1,201 @@
+import AppKit
+import SpinnetWindowing
+import UniformTypeIdentifiers
+
+/// Opens the App list 4 under the control it belongs to and closes it as a
+/// menu closes: on a click outside, on Esc, or once an App is chosen.
+final class AppListPresenter: NSObject, NSWindowDelegate {
+    enum Alignment { case leading, trailing }
+
+    private let alignment: Alignment
+    private let listHeight: CGFloat
+    /// Whether the list stays open for more than one choice.
+    private let staysOpen: Bool
+    private let content: () -> AppListContent
+    private let onChoose: (ListedApp) -> Void
+    private let catalog: AppCatalog
+    /// Lets the user pick an App bundle in Finder; nil when they cancel.
+    var chooseInFinder: () -> URL? = AppListPresenter.runOpenPanel
+
+    private var panel: AppListPanel?
+    private(set) var listView: AppListView?
+    private weak var anchor: NSView?
+    private var monitor: Any?
+
+    init(alignment: Alignment, listHeight: CGFloat = 288, staysOpen: Bool = false, catalog: AppCatalog = .shared,
+         content: @escaping () -> AppListContent, onChoose: @escaping (ListedApp) -> Void) {
+        self.alignment = alignment
+        self.listHeight = listHeight
+        self.staysOpen = staysOpen
+        self.catalog = catalog
+        self.content = content
+        self.onChoose = onChoose
+    }
+
+    deinit { monitor.map(NSEvent.removeMonitor) }
+
+    var isPresented: Bool { panel != nil }
+
+    /// Opens the list, or closes it when it is open.
+    func toggle(under anchor: NSView) {
+        if isPresented { close() } else { present(under: anchor) }
+    }
+
+    func present(under anchor: NSView) {
+        guard !isPresented, let parent = anchor.window else { return }
+        let model = AppListModel(catalog: catalog, content: content)
+        let view = AppListView(model: model, listHeight: listHeight)
+        view.onChoose = { [weak self] in self?.choose($0) }
+        view.onFinder = { [weak self] in self?.openFinder() }
+        view.onRemoval = { [weak self] in
+            self?.close()
+            model.content.removal?.perform()
+        }
+        view.onClose = { [weak self] in self?.close() }
+        let panel = AppListPanel(content: view)
+        panel.onFinder = { [weak self] in self?.openFinder() }
+        panel.onClose = { [weak self] in self?.close() }
+        panel.appearance = anchor.effectiveAppearance
+        panel.delegate = self
+        view.updateHostEnvironment { $0 = anchor.hostEnvironment }
+        self.anchor = anchor
+        self.panel = panel
+        listView = view
+        panel.setFrame(frame(size: view.intrinsicContentSize, under: anchor, in: parent), display: false)
+        parent.addChildWindow(panel, ordered: .above)
+        panel.makeKeyAndOrderFront(nil)
+        _ = panel.makeFirstResponder(view.search.field)
+        monitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown]) { [weak self] event in
+            guard let self, let panel = self.panel, event.window !== panel else { return event }
+            let isOnAnchor = self.anchor.map { $0.window === event.window
+                && $0.bounds.contains($0.convert(event.locationInWindow, from: nil)) } ?? false
+            self.close()
+            // The control that opened the list closes it, as a pop-up does.
+            return isOnAnchor ? nil : event
+        }
+        model.refreshCatalog { [weak self, weak view] in
+            guard self?.listView === view else { return }
+            view?.reload(scrolls: true)
+        }
+    }
+
+    func close() {
+        guard let panel else { return }
+        self.panel = nil
+        listView = nil
+        monitor.map(NSEvent.removeMonitor)
+        monitor = nil
+        panel.delegate = nil
+        let parent = panel.parent
+        let wasKey = panel.isKeyWindow
+        parent?.removeChildWindow(panel)
+        panel.orderOut(nil)
+        if wasKey { parent?.makeKey() }
+    }
+
+    func windowDidResignKey(_ notification: Notification) { close() }
+
+    private func choose(_ app: ListedApp) {
+        guard staysOpen else {
+            close()
+            onChoose(app)
+            return
+        }
+        onChoose(app)
+        listView?.model.reload()
+        listView?.reload(scrolls: false)
+    }
+
+    private func openFinder() {
+        let anchor = anchor
+        close()
+        guard let url = chooseInFinder() else { return }
+        let app = ListedApp(at: url)
+        catalog.remember(app)
+        onChoose(app)
+        if staysOpen, let anchor { present(under: anchor) }
+    }
+
+    private func frame(size: NSSize, under anchor: NSView, in parent: NSWindow) -> NSRect {
+        let control = parent.convertToScreen(anchor.convert(anchor.bounds, to: nil))
+        let gap = NSView.menuBelowGap
+        var frame = NSRect(x: alignment == .leading ? control.minX : control.maxX - size.width,
+                           y: control.minY - gap - size.height, width: size.width, height: size.height)
+        if let screen = parent.screen?.visibleFrame {
+            if frame.minY < screen.minY, control.maxY + gap + size.height <= screen.maxY { frame.origin.y = control.maxY + gap }
+            frame.origin.y = min(max(frame.minY, screen.minY), screen.maxY - size.height)
+            frame.origin.x = min(max(frame.minX, screen.minX), screen.maxX - size.width)
+        }
+        return frame
+    }
+
+    private static func runOpenPanel() -> URL? {
+        let panel = HostDialogs.makeOpenPanel()
+        panel.prompt = localized("Choose")
+        panel.directoryURL = URL(fileURLWithPath: "/Applications", isDirectory: true)
+        panel.allowedContentTypes = [.applicationBundle]
+        panel.canChooseDirectories = false
+        panel.allowsMultipleSelection = false
+        return panel.runModal() == .OK ? panel.url : nil
+    }
+}
+
+/// The App list's window: a menu's glass and corner, which takes the
+/// keyboard without taking Settings' place as the main window.
+private final class AppListPanel: HostPanel {
+    var onFinder: () -> Void = {}
+    var onClose: () -> Void = {}
+
+    init(content: NSView) {
+        super.init(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        isOpaque = false
+        backgroundColor = .clear
+        hasShadow = true
+        isReleasedWhenClosed = false
+        hidesOnDeactivate = true
+        level = .popUpMenu
+        animationBehavior = .none
+        setAccessibilityLabel(localized("Apps"))
+        contentView = AppListSurface(content: content)
+    }
+
+    override var canBecomeKey: Bool { true }
+    override var canBecomeMain: Bool { false }
+
+    override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        guard event.modifierFlags.intersection([.command, .option, .control, .shift]) == .command else {
+            return super.performKeyEquivalent(with: event)
+        }
+        switch event.charactersIgnoringModifiers {
+        case "o": onFinder()
+        case "w": onClose()
+        default: return super.performKeyEquivalent(with: event)
+        }
+        return true
+    }
+}
+
+private final class AppListSurface: HostView {
+    private let glass = SettingsGlassView(cornerRadius: HostStyle.Settings.Radius.md)
+    private let tint = HostView()
+    private let content: NSView
+
+    init(content: NSView) {
+        self.content = content
+        super.init()
+        tint.layer?.cornerRadius = HostStyle.Settings.Radius.md
+        tint.layer?.cornerCurve = .continuous
+        for view in [glass, tint, content] { addSubview(view) }
+        setAccessibilityElement(false)
+        refreshLayerColors()
+    }
+
+    required init?(coder: NSCoder) { fatalError("Not supported") }
+
+    override func updateLayerColors() { tint.layer?.backgroundColor = OpenMenuPanel.tint.cgColor }
+
+    override func layout() {
+        super.layout()
+        for view in [glass, tint, content] { view.frame = bounds }
+    }
+}

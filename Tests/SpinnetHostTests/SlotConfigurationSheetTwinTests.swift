@@ -126,7 +126,7 @@ final class SlotConfigurationSheetTwinTests: XCTestCase {
                     slotIndex: 0,
                     permissionModel: simple.privacy,
                     onSaved: { _ in },
-                    onOpenPluginSettings: { _ in }
+                    onOpenPluginSettings: { _, _ in }
                 ).view
             }
         }

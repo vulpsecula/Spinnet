@@ -402,6 +402,29 @@ final class PluginPagePanelTests: XCTestCase {
     /// A click selects, a double-click performs the default item action, and
     /// the context menu lists the item actions, a toggle checked for an
     /// item carrying its mark, and nothing else.
+    /// An item action's icon stands before its title; one macOS has no
+    /// symbol for leaves the title alone.
+    func testItemActionsShowTheirIconsInTheMenu() throws {
+        func action(_ id: String, _ icon: [String: JSONValue]?) -> JSONValue {
+            var members: [String: JSONValue] = ["id": .string(id), "title": .string(id)]
+            members["icon"] = icon.map(JSONValue.object)
+            return .object(members)
+        }
+        try show(PageHarness.page("icons", [.object([
+            "kind": .string("list"), "id": .string("results"),
+            "actions": .array([action("Remove", ["symbol": .string("trash")]), action("Unknown", ["symbol": .string("no.such.symbol")]),
+                               action("Finder", ["app": .string("com.apple.finder"), "symbol": .string("folder")]), action("Plain", nil)]),
+            "items": .array([.object(["id": .string("i0"), "title": .string("Item")])])
+        ])]))
+        let menu = try XCTUnwrap(collectionView.menu(for: try mouse(.rightMouseDown, at: 0)))
+        XCTAssertEqual(menu.items.map { $0.image != nil }, [true, false, true, false])
+        if #available(macOS 27.0, *) { XCTAssertEqual(menu.items[0].preferredImageVisibility, .visible) }
+        XCTAssertTrue(menu.items[0].image?.isTemplate == true, "Drawn in the menu's own colour")
+        settle(0.5)
+        XCTAssertEqual(menu.items[2].image?.size, NSSize(width: 16, height: 16), "The App's icon, once read")
+        XCTAssertFalse(try XCTUnwrap(menu.items[2].image).isTemplate)
+    }
+
     func testMouseAndContextMenuOnTheCells() throws {
         try show(PageHarness.windowed(marked: [3]))
         try settleInitialRanges(marked: [3])
@@ -421,11 +444,12 @@ final class PluginPagePanelTests: XCTestCase {
         try harness.answer(nil)
 
         let menu = try XCTUnwrap(view.menu(for: try mouse(.rightMouseDown, at: 3)))
-        XCTAssertEqual(menu.items.map(\.title), ["Insert", "Copy", "Favourite"])
-        XCTAssertEqual(menu.items.map(\.state), [.off, .off, .on])
+        XCTAssertEqual(menu.items.map { $0.isSeparatorItem ? "-" : $0.title }, ["Insert", "Copy", "-", "Favourite"],
+                       "A toggle stands apart from what does something")
+        XCTAssertEqual(menu.items.map(\.state), [.off, .off, .off, .on])
         XCTAssertNil(view.menu(for: try mouse(.rightMouseDown, at: 3).withLocation(of: 1500, in: view)),
                      "Nothing for a placeholder")
-        menu.performActionForItem(at: 2)
+        menu.performActionForItem(at: 3)
         guard case .itemAction(_, _, "favourite", let toggled, _, _)? = harness.events.last?.event else {
             return XCTFail("No toggle")
         }

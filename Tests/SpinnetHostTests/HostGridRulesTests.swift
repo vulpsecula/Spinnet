@@ -162,8 +162,6 @@ final class HostGridRulesTests: XCTestCase {
         XCTAssertEqual(HostStyle.Settings.themeTileLabelGap, 8)
         XCTAssertEqual(HostStyle.Settings.marketplaceHeaderGap, 12)
         XCTAssertEqual(StageHintChipView.verticalPadding, 4)
-        XCTAssertEqual(PluginAccessDetailRow.textX, 32)
-        XCTAssertEqual(PluginAccessDetailRow.statusGap, 2)
         XCTAssertEqual(HostActivityMenuRow.inset, 10)
         XCTAssertEqual(HostActivityMenuRow.textX, 10 + 28 + 10)
     }

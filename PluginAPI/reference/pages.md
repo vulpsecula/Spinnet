@@ -161,8 +161,11 @@ default?}` does too, and toggles a mark; `{id, title, perform:
 Host on the item's text, as the operation's primary member `text`, without an
 event and under the Capability that operation needs. The `default: true`
 action (at most one) runs on Return and double-click; every action the item
-offers is in its context menu, the default first. The Host draws no buttons
-for item actions and no bar below the collection. ⌘C performs a
+offers is in its context menu, the default first, a toggle apart from the
+others. An action may have an [`icon`](#icons), drawn before its title there:
+give one to every action that does something, or to none, and none to a
+toggle. Say in `title` what the action does to the item. The Host draws no
+buttons for item actions and no bar below the collection. ⌘C performs a
 `clipboard.write` item action when the collection has exactly one.
 
 **Selection** is one item, kept by ID across answers; when its item leaves,
@@ -596,8 +599,8 @@ colour sits on is the Plugin's to keep.
 
 ### Icons
 
-The `icon` component's `source` and a list or grid item's `icon` accept the
-same shapes:
+The `icon` component's `source`, a list or grid item's `icon` and an item
+action's `icon` accept the same shapes:
 
 | Source | What the Host draws |
 | --- | --- |
@@ -618,7 +621,9 @@ with the body text). The style's `color` tints a system symbol (default
 `secondary`). VoiceOver reads `label` when present. Otherwise the component
 is decorative. A Collection draws the icon at its own size as the row's
 leading icon or the grid cell's content. An item can carry either `symbol`
-or `icon`. These sources are for View Pages. The manifest's
+or `icon`. A context menu draws an item action's icon at 16 points, a system
+symbol in the menu's own colour, and nothing where macOS has no such symbol.
+These sources are for View Pages. The manifest's
 [Plugin Icon and Command Icon](manifest.md#plugin-icon) follow their own rules.
 
 ### Images

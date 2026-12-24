@@ -15,7 +15,7 @@ final class SettingsControlKitBehaviorTests: XCTestCase {
             XCTAssertTrue(button.acceptsFirstMouse(for: nil))
             try click(button)
             XCTAssertEqual(presses, 1, "\(type(of: button))")
-            try click(button, dragOut: true)
+            try click(button, releaseInside: false)
             XCTAssertEqual(presses, 1, "\(type(of: button))")
         }
     }
@@ -264,6 +264,8 @@ final class SettingsControlKitBehaviorTests: XCTestCase {
         XCTAssertEqual(buttons.map { $0.isAccessibilitySelected() }, [false, false, true])
         buttons[0].isEnabled = false
         try click(buttons[0])
+        // A key the button leaves alone goes to the focused one.
+        XCTAssertTrue(window.makeFirstResponder(nil))
         buttons[0].keyDown(with: try key(" ", code: 49, in: window))
         XCTAssertEqual(changes, [1])
     }
@@ -299,7 +301,7 @@ final class SettingsControlKitBehaviorTests: XCTestCase {
         defer { window.close() }
         let buttons = try XCTUnwrap(control.accessibilityChildren() as? [NSButton])
         try click(buttons[0])
-        try click(buttons[1], dragOut: true)
+        try click(buttons[1], releaseInside: false)
         XCTAssertEqual(changes, [])
         try click(buttons[1])
         try click(buttons[1])
@@ -318,31 +320,11 @@ final class SettingsControlKitBehaviorTests: XCTestCase {
     }
 
     private func mount(_ view: NSView, size: NSSize? = nil) -> NSWindow {
-        _ = NSApplication.shared
-        let window = HostWindow(contentRect: NSRect(x: 0, y: 0, width: 420, height: 260),
-                              styleMask: [.titled], backing: .buffered, defer: false)
-        window.isReleasedWhenClosed = false
+        let window = makeKeyboardWindow()
         window.contentView?.addSubview(view)
         view.frame = NSRect(origin: NSPoint(x: 30, y: 30), size: size ?? view.intrinsicContentSize)
         window.contentView?.layoutSubtreeIfNeeded()
         return window
-    }
-
-    private func click(_ button: NSButton, dragOut: Bool = false) throws {
-        let inside = button.bounds.midX
-        let release = dragOut ? button.bounds.maxX + 20 : inside
-        let window = try XCTUnwrap(button.window)
-        window.orderFrontRegardless()
-        NSApp.postEvent(try mouse(.leftMouseUp, on: button, x: release), atStart: true)
-        if dragOut { NSApp.postEvent(try mouse(.leftMouseDragged, on: button, x: release), atStart: true) }
-        NSApp.postEvent(try mouse(.leftMouseDown, on: button, x: inside), atStart: true)
-        let down = try XCTUnwrap(NSApp.nextEvent(matching: .leftMouseDown, until: Date(),
-                                                 inMode: .default, dequeue: true))
-        NSApp.sendEvent(down)
-        // A disabled control never enters the cell's tracking loop.
-        if !button.isEnabled {
-            _ = NSApp.nextEvent(matching: .leftMouseUp, until: Date(), inMode: .default, dequeue: true)
-        }
     }
 
     private func clickHalf(_ control: GlassStateSwitch, x: CGFloat, release: CGFloat? = nil) throws {

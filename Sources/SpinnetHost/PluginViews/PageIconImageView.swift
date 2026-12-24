@@ -12,6 +12,24 @@ final class PageIconImageView: NSImageView {
     private var request: Request?
     private var appImage: NSImage?
 
+    /// Shows `source` before a menu item's title, an App's icon once read.
+    static func show(_ source: PluginPageIconSource, on item: NSMenuItem) {
+        switch source {
+        case .symbol(let name):
+            item.showIcon(symbol: name)
+        case .app(let bundleIdentifier, let fallback):
+            func sized(_ image: NSImage) -> NSImage {
+                let copy = image.copy() as? NSImage ?? image
+                copy.size = NSSize(width: NSMenuItem.iconSide, height: NSMenuItem.iconSide)
+                return copy
+            }
+            let known = appIcons.icon(forBundleIdentifier: bundleIdentifier, pixelSide: Int(NSMenuItem.iconSide) * 2) { [weak item] in
+                item?.showIcon(sized($0))
+            }
+            if let known { item.showIcon(sized(known)) } else if let fallback { item.showIcon(symbol: fallback) }
+        }
+    }
+
     init() {
         super.init(frame: .zero)
         imageScaling = .scaleProportionallyDown

@@ -60,6 +60,15 @@ final class PluginViewPins {
         save()
     }
 
+    /// Returns what puts back `pluginID`'s Pin and geometry as they are now.
+    func remembering(_ pluginID: PluginID) -> () -> Void {
+        guard let entry = entries[pluginID.rawValue] else { return {} }
+        return { [weak self] in
+            self?.entries[pluginID.rawValue] = entry
+            self?.save()
+        }
+    }
+
     private func save() {
         guard let defaults, let data = try? JSONEncoder().encode(entries) else { return }
         defaults.set(data, forKey: Self.defaultsKey)

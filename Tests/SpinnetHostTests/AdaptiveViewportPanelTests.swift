@@ -43,17 +43,19 @@ final class AdaptiveViewportPanelTests: XCTestCase {
     }
 
     /// Measure the drawn opaque backgrounds, rather than a layout wrapper.
-    private func cardRectangles(_ bitmap: NSBitmapImageRep, points: NSSize) -> [NSRect] {
-        // Tolerance covers the display profile applied by AppKit snapshots.
-        let step = 2
-        let width = bitmap.pixelsWide / step, height = bitmap.pixelsHigh / step
-        var mask = [UInt8](repeating:0,count:width * height)
-        for y in 0..<height { for x in 0..<width {
-            guard let color = bitmap.colorAt(x:x * step,y:y * step) else { continue }
-            if abs(color.redComponent - 34.0/255) < 0.05,
-               abs(color.greenComponent - 51.0/255) < 0.05,
-               abs(color.blueComponent - 68.0/255) < 0.05 { mask[y * width + x] = 1 }
-        } }
+    private func cardRectangles(_ bitmap: NSBitmapImageRep, points: NSSize) throws -> [NSRect] {
+        // Drawn at half the size, and from the display's own colours to sRGB.
+        let width = bitmap.pixelsWide / 2, height = bitmap.pixelsHigh / 2
+        let context = try XCTUnwrap(CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
+                                              space: XCTUnwrap(CGColorSpace(name: CGColorSpace.sRGB)),
+                                              bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        context.interpolationQuality = .none
+        context.draw(try XCTUnwrap(bitmap.cgImage), in: CGRect(x: 0, y: 0, width: width, height: height))
+        let pixels = try XCTUnwrap(context.data).assumingMemoryBound(to: UInt8.self)
+        var mask = [UInt8](repeating: 0, count: width * height)
+        for index in mask.indices where zip(0..<3, [34, 51, 68]).allSatisfy({ abs(Int(pixels[index * 4 + $0]) - $1) < 13 }) {
+            mask[index] = 1
+        }
         var rectangles: [NSRect] = []
         for start in mask.indices where mask[start] == 1 {
             var queue = [start], cursor = 0, minX = start % width, maxX = minX, minY = start / width, maxY = minY
@@ -109,7 +111,7 @@ final class AdaptiveViewportPanelTests: XCTestCase {
                 "No scrolling at supported frame \(size)")
             let bitmap = try XCTUnwrap(view.bitmapImageRepForCachingDisplay(in:view.bounds))
             view.cacheDisplay(in:view.bounds,to:bitmap)
-            let cards = cardRectangles(bitmap,points:view.bounds.size)
+            let cards = try cardRectangles(bitmap,points:view.bounds.size)
             XCTAssertEqual(cards.count,4,"All four actual styled card backgrounds exist")
             guard !cards.isEmpty else { return XCTFail("No native card background pixels") }
             let drawnViewport = view.isFlipped ? viewport : NSRect(x:viewport.minX,y:view.bounds.height - viewport.maxY,width:viewport.width,height:viewport.height)

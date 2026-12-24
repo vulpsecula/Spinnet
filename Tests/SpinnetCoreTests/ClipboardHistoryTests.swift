@@ -307,6 +307,50 @@ final class ClipboardHistoryTests: XCTestCase {
         XCTAssertEqual(try restarted.query(dataTypes: ["text"]).entries, [])
     }
 
+    func testClearedHistoryComesBackBehindNewCopiesUntilItIsDiscardedOrRelaunched() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let file = directory.appendingPathComponent("history.json")
+        var store = try ClipboardHistoryStore(fileURL: file)
+        var count = 0
+        func copy(_ text: String) throws {
+            count += 1
+            try store.observe(changeCount: count, content: .init(text: text, type: .richText, data: Data(text.utf8), format: "public.rtf"),
+                              sourceName: "Notes", sourceBundleID: "notes")
+        }
+        func texts() throws -> [String] { try store.query(dataTypes: ["rich_text"]).entries.map(\.text) }
+        func payloads() -> Int {
+            FileManager.default.enumerator(at: directory, includingPropertiesForKeys: [.isRegularFileKey])?
+                .compactMap { $0 as? URL }.filter { UUID(uuidString: $0.lastPathComponent) != nil }.count ?? 0
+        }
+        try store.applyControl(.configure(enabled: true, paused: false, retentionDays: 7))
+        try copy("one"); try copy("two")
+        XCTAssertEqual(store.copyCount, 2)
+        let before = try texts()
+
+        try store.applyControl(.clear)
+        XCTAssertEqual(try texts(), [])
+        XCTAssertEqual(store.copyCount, 0)
+        try copy("two"); try copy("three")
+        try store.applyControl(.restoreCleared)
+        XCTAssertEqual(try texts().count, 3, "What was copied again is not doubled")
+        XCTAssertEqual(try texts().last, before.last)
+        XCTAssertEqual(payloads(), 3)
+
+        try store.applyControl(.clear)
+        try store.applyControl(.discardCleared)
+        XCTAssertEqual(payloads(), 0)
+        try store.applyControl(.restoreCleared)
+        XCTAssertEqual(try texts(), [])
+
+        try copy("four")
+        try store.applyControl(.clear)
+        store = try ClipboardHistoryStore(fileURL: file)
+        XCTAssertEqual(payloads(), 0, "A launch ends the Undo")
+        try store.applyControl(.restoreCleared)
+        XCTAssertEqual(try texts(), [])
+    }
+
     func testCurrentClipboardGrantDoesNotAuthorizeHistoryAndHistoryDoesNotReadCurrentClipboard() throws {
         let command = CommandDeclaration(id: CommandID("read"), title: "Read", execution: .javascript, script: "read.js")
         let currentScope = PluginCapabilityScope(capability: .readCurrentClipboard, commandIDs: [command.id], dataTypes: ["text"])

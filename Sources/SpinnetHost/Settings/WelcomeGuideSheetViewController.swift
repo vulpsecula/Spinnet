@@ -254,15 +254,16 @@ final class WelcomeGuideSheetViewController: HostViewController {
         reviewPresenter = presenter
         presentedReview = next
         presenter.update(isPresented: true, over: self) {
-            PluginInstallSheetViewController(installation: next, appearance: appearance,
-                                             onCancel: { [weak self] in self?.resolveReview(next, install: false) },
-                                             onInstall: { [weak self] in self?.resolveReview(next, install: true) })
+            PluginReviewSheetViewController(installation: next, appearance: appearance,
+                                            onCancel: { [weak self] in self?.resolveReview(next, declining: nil) },
+                                            onInstall: { [weak self] in self?.resolveReview(next, declining: $0) })
         }
     }
 
-    private func resolveReview(_ review: PendingPluginInstallation, install: Bool) {
+    /// Installs without the access the user turned off, or not at all.
+    private func resolveReview(_ review: PendingPluginInstallation, declining declined: Set<PluginCapability>?) {
         guard !closingReview, officialPlugins.pendingReview == review else { return }
-        if install { officialPlugins.confirmReview() } else { officialPlugins.cancelReview() }
+        if let declined { officialPlugins.confirmReview(declining: declined) } else { officialPlugins.cancelReview() }
     }
 
     private func closeReview() {

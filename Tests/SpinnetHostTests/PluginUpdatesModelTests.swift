@@ -168,6 +168,7 @@ final class PluginUpdatesModelTests: XCTestCase {
         updates.checkForUpdate(pluginID)
 
         updates.update(pluginID)
+        updates.confirmUpdate(try XCTUnwrap(updates.pendingConfirmation).id)
 
         XCTAssertNil(settings.menuEditor.pendingInstallation)
         XCTAssertNil(settings.menuEditor.installationResult)

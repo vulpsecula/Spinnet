@@ -89,7 +89,8 @@ final class MenuItemIconPickerView: PluginSheetStack {
 
         required init?(coder: NSCoder) { fatalError("Not supported") }
 
-        override var intrinsicContentSize: NSSize { size(forWidth: 8 * 42 + 24) }
+        /// Eight symbols wide, whatever it is offered.
+        override func size(forWidth width: CGFloat) -> NSSize { super.size(forWidth: 8 * 42 + 24) }
 
         private func showSymbols(_ query: String) {
             onSearch(query)
@@ -118,17 +119,14 @@ final class MenuItemIconPickerView: PluginSheetStack {
         }
     }
 
-    private final class SymbolScroll: NSScrollView, PluginSheetMeasuring {
+    private final class SymbolScroll: HostScrollView, PluginSheetMeasuring {
         private let grid: PluginSheetStack
 
         init(document: PluginSheetStack) {
             grid = document
             super.init(frame: .zero)
             drawsBackground = false
-            verticalScroller = HostScroller()
-            hasVerticalScroller = true
-            scrollerStyle = .overlay
-            autohidesScrollers = true
+            installHostScroller()
             documentView = grid
         }
 

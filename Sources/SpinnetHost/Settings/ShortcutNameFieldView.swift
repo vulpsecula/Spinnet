@@ -105,6 +105,11 @@ final class ShortcutNameFieldView: PluginSheetRow, NSMenuDelegate {
 
         required init?(coder: NSCoder) { fatalError("Not supported") }
 
+        override var focusRingMaskBounds: NSRect { bounds }
+        override func drawFocusRingMask() {
+            NSBezierPath(roundedRect: bounds, xRadius: HostStyle.Settings.Radius.sm, yRadius: HostStyle.Settings.Radius.sm).fill()
+        }
+
         override func accessibilityLabel() -> String? { spokenTitle }
         override func accessibilityTitle() -> String? { nil }
         override func accessibilityFrame() -> NSRect { settingsAccessibilityFrame }

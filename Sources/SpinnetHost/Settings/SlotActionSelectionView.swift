@@ -61,7 +61,7 @@ final class SlotActionSelectionView: PluginSheetStack {
             let isDark = effectiveAppearance.isDark
             for (index, command) in plugin.commands.enumerated() {
                 guard let item = primaryPopUp.item(at: index) else { continue }
-                item.image = Self.menuImage(for: draft.icon(for: command.id), side: 16, dark: isDark)
+                item.showIcon(Self.menuImage(for: draft.icon(for: command.id), side: NSMenuItem.iconSide, dark: isDark))
             }
         }
     }
@@ -114,7 +114,7 @@ final class SlotActionSelectionView: PluginSheetStack {
         func size(forWidth width: CGFloat) -> NSSize { measure(width: width, place: false) }
 
         override var intrinsicContentSize: NSSize {
-            size(forWidth: bounds.width > 0 ? bounds.width : .infinity)
+            size(forWidth: bounds.width > 0 ? bounds.width : .infinity).asOwnSize
         }
 
         override func layout() {
@@ -208,7 +208,7 @@ final class SlotActionSelectionView: PluginSheetStack {
         func size(forWidth width: CGFloat) -> NSSize { measure(width: width, place: false) }
 
         override var intrinsicContentSize: NSSize {
-            size(forWidth: bounds.width > 0 ? bounds.width : .infinity)
+            size(forWidth: bounds.width > 0 ? bounds.width : .infinity).asOwnSize
         }
 
         override func layout() {

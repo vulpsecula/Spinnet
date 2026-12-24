@@ -212,15 +212,6 @@ final class DeepLinkTemplateTests: XCTestCase {
 
     // MARK: Consent
 
-    func testConsentListsEveryTemplate() throws {
-        let details = PluginPermissionDisclosure(manifest: try Self.manifest()).details(for: .controls)
-
-        XCTAssertTrue(details.contains("Notes Example (com.example.notes)"), details)
-        XCTAssertTrue(details.contains("notes-example://note/new"), details)
-        XCTAssertTrue(details.contains("notes-example://search?q={query} (query: text, at most 100 characters)"), details)
-        XCTAssertTrue(details.contains("notes-example://folder/{folder} (folder: inbox, archive)"), details)
-    }
-
     func testChangingATemplateAsksForConsentAgain() throws {
         let manifest = try Self.manifest()
         let grants = PluginCapabilityGrantStore()

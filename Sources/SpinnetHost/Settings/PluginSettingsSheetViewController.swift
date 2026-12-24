@@ -1,135 +1,253 @@
 import AppKit
 import SpinnetCore
 
+/// One sheet for a Plugin, in two parts: its settings and its access. Every
+/// change applies at once and ⌘Z takes it back, so there is only Done.
 final class PluginSettingsSheetViewController: HostViewController {
-    private let model: SettingsWindowModel?
-    private let privacy: PrivacyPermissionsModel
-    private let onDone: () -> Void
-    private let onCancel: () -> Void
-    private var manifest: PluginManifest?
-    private var settings: PluginSettingsModel?
-    private var settingsView: PluginSheetContentView?
-    private var permissionsPage: PluginPermissionsPageView?
-    private var cancelButton: PluginSheetButton?
-    private weak var storageSection: PluginStorageSectionView?
-    private weak var connectionsSection: ExternalAppConnectionsSectionView?
-    private let size = NSSize(width: 600, height: 640)
+    enum Part: Int { case settings, access }
 
-    init(model: SettingsWindowModel) {
-        self.model = model
-        privacy = model.privacy
-        onDone = model.closePluginSettings
-        onCancel = model.closePluginSettings
-        super.init(nibName: nil, bundle: nil)
-        observe(model)
-        observe(model.privacy)
-        observe(model.appearance)
+    /// What the sheet shows besides access, and what its foot does.
+    struct Contents {
+        var icon: MenuItemIcon?
+        /// "Slots 3 and 6".
+        var usedSlots: String?
+        /// The update that brought this version and left new access undecided.
+        var update: PluginUpdatesModel.Record?
+        var settings: PluginSettingsModel?
+        var screenshots: ScreenshotSettingsModel?
+        /// Checks the Plugin's Apps anew each time its access to them changed.
+        var connections: () -> ExternalAppConnectionsModel? = { nil }
+        var data: PluginDataManagementModel?
     }
 
-    init(privacy: PrivacyPermissionsModel, manifest: PluginManifest, onDone: @escaping () -> Void,
-         onCancel: @escaping () -> Void, connections: ExternalAppConnectionsModel? = nil,
-         screenshotSettings: ScreenshotSettingsModel? = nil, settings: PluginSettingsModel? = nil,
-         storage: PluginStorageModel? = nil) {
-        model = nil
+    let manifest: PluginManifest
+    private let privacy: PrivacyPermissionsModel
+    private let contents: Contents
+    private let onDone: () -> Void
+    private let history: SettingsUndoHistory
+    private var part: Part
+    private var connections: ExternalAppConnectionsModel?
+    private var connectionRows: [String: PluginConnectionRowView] = [:]
+
+    private(set) var settingsPage: PluginSettingsPageView?
+    private(set) var accessList: PluginAccessListView?
+    private(set) lazy var done = HostCapsuleButton(title: localized("Done"), role: .accent) { [weak self] in self?.finish() }
+    private lazy var clear = PrivacyFooterLink(localized("Clear Data"), accessibilityLabel: localized("Clear \(manifest.name) data"),
+                                               destructive: true) { [weak self] in self?.clearData() }
+    private let clearSize = HostLabel(style: HostStyle.Settings.Font.bodySm, color: HostStyle.Chrome.secondary)
+    private lazy var foot = SettingsSheetFootView(links: [clear, clearSize], buttons: [done])
+
+    init(manifest: PluginManifest, privacy: PrivacyPermissionsModel, contents: Contents = Contents(), opensAccess: Bool = false,
+         onDone: @escaping () -> Void) {
+        self.manifest = manifest
         self.privacy = privacy
+        self.contents = contents
         self.onDone = onDone
-        self.onCancel = onCancel
+        history = contents.settings?.history ?? SettingsUndoHistory()
+        part = opensAccess ? .access : .settings
         super.init(nibName: nil, bundle: nil)
-        installContent(manifest: manifest, connections: connections,
-                       screenshots: screenshotSettings, settings: settings, storage: storage)
     }
 
     required init?(coder: NSCoder) { fatalError("Not supported") }
 
+    /// The sheet over the Settings window, or over the sheet of a Menu Item.
+    convenience init(model: SettingsWindowModel, manifest: PluginManifest, opensAccess: Bool = false,
+                     onDone: @escaping () -> Void) {
+        let plugins = model.editor.installedPlugins
+        let pending = model.privacy.pendingCapabilityRequests(for: manifest)
+        let contents = Contents(
+            icon: MenuItemIcon(manifest: manifest, packageRoot: plugins.packageRoot(manifest.id)),
+            usedSlots: model.menuEditor.usedSlots(of: manifest.id),
+            update: pending.isEmpty ? nil : model.pluginUpdates.history.last {
+                $0.pluginID == manifest.id && $0.toVersion == manifest.version && $0.leftNewAccessUndecided
+            },
+            settings: model.pluginSettingsModel(for: manifest),
+            screenshots: manifest.commands.contains { $0.hostCommand?.captureSource != nil } ? model.screenshots : nil,
+            connections: { [weak model] in model?.renewConnectionSettings(for: manifest) },
+            data: model.pluginData
+        )
+        self.init(manifest: manifest, privacy: model.privacy, contents: contents,
+                  opensAccess: opensAccess || !pending.isEmpty, onDone: onDone)
+        view.updateHostEnvironment { $0.textScale = CGFloat(model.appearance.textScale) }
+        observe(model.appearance)
+        textScale = { [weak model] in model.map { CGFloat($0.appearance.textScale) } }
+    }
+
+    private var textScale: () -> CGFloat? = { nil }
+
+    // MARK: Building
+
     override func loadView() {
-        let root = HostView()
-        root.frame.size = size
-        view = root
-        preferredContentSize = size
+        renewConnections()
+        let access = currentAccess
+        let hasSettings = contents.settings != nil || contents.screenshots != nil
+        let hasAccess = !access.isEmpty || connections != nil
+        let isCompact = !hasSettings && PluginAccessListView.fitsCompactSheet(access)
+        let content = PrivacyVerticalLayout()
+        if hasSettings {
+            let page = PluginSettingsPageView(model: contents.settings, screenshots: contents.screenshots, parent: self)
+            settingsPage = page
+            content.append(page)
+        }
+        if hasAccess {
+            let list = PluginAccessListView(pluginName: manifest.name, access: access, state: accessState, isCompact: isCompact,
+                                            trailingRows: { [weak self] in self?.rowsForConnections(leading: $0) ?? [] }) { [weak self] in
+                self?.decide($0, granted: $1)
+            }
+            accessList = list
+            content.append(list)
+        }
+        if !hasSettings && !hasAccess {
+            content.append(PluginAccessListView.card([SettingsControlRow(title: localized("Asks for no access"))]))
+        }
+        var parts: CapsuleSegmentedControl?
+        if hasSettings && hasAccess {
+            parts = CapsuleSegmentedControl(titles: [localized("Settings"), localized("Access")], selectedIndex: part.rawValue) { [weak self] in
+                self?.show(Part(rawValue: $0) ?? .settings)
+            }
+        } else {
+            part = hasSettings ? .settings : .access
+        }
+        self.parts = parts
+        let header = SettingsSheetHeaderView(badge: SettingsSheetHeaderView.badge(contents.icon), title: manifest.name,
+                                             subtitle: subtitle, accessory: parts)
+        done.shortcut = .defaultAction
+        let sheet = SettingsSheetView(width: isCompact ? SettingsSheetView.width : HostStyle.Settings.pluginSheetWidth,
+                                      header: header, content: content, foot: foot)
+        // Both parts keep the height of the taller one, so the control that
+        // changes them stays under the pointer.
+        sheet.contentFloor = { [weak self] width in
+            max(self?.settingsPage?.contentHeight(forWidth: width) ?? 0, self?.accessList?.contentHeight(forWidth: width) ?? 0)
+        }
+        sheet.onKeyEquivalent = { [weak self] in self?.handleUndo($0) ?? false }
+        sheet.setAccessibilityElement(true)
+        sheet.setAccessibilityRole(.group)
+        sheet.setAccessibilityLabel(localized("Plugin Settings for \(manifest.name)"))
+        view = sheet
+        observe(privacy)
+        if let data = contents.data {
+            observe(data)
+            data.measure(manifest)
+        }
+        if let settings = contents.settings { observe(settings) }
+        show(part)
         applyModelState()
-        if let settingsView, settingsView.superview == nil { embed(settingsView) }
+    }
+
+    private weak var parts: CapsuleSegmentedControl?
+
+    /// "2.2.0, used in Slots 3 and 6".
+    private var subtitle: String {
+        if let update = contents.update {
+            return Calendar.current.isDateInToday(update.date) ? localized("\(manifest.version), updated today")
+                : localized("\(manifest.version), updated \(update.date.formatted(date: .abbreviated, time: .omitted))")
+        }
+        return contents.usedSlots.map { localized("\(manifest.version), used in \($0)") } ?? manifest.version
+    }
+
+    private func show(_ part: Part) {
+        self.part = part
+        parts?.selectedIndex = part.rawValue
+        settingsPage?.isHidden = part != .settings
+        accessList?.isHidden = part != .access
+        (view as? SettingsSheetView)?.invalidatePrivacyLayout()
+        (view as? SettingsSheetView)?.scrollToTop()
     }
 
     override func applyModelState() {
-        guard let model else { return }
-        let scale = CGFloat(model.appearance.textScale)
-        if view.hostEnvironment.textScale != scale { view.updateHostEnvironment { $0.textScale = scale } }
-        guard let manifest = privacy.pluginSettingsManifest else {
-            closePermissions()
-            settingsView?.removeFromSuperview()
-            settingsView = nil
-            settings = nil
-            self.manifest = nil
+        if let scale = textScale(), view.hostEnvironment.textScale != scale { view.updateHostEnvironment { $0.textScale = scale } }
+        accessList?.update(access: currentAccess, state: accessState)
+        for row in connections?.rows ?? [] { connectionRows[row.id]?.update(row.status) }
+        let kept = contents.data?.entries.first { $0.id == manifest.id }?.kept ?? PluginKeptData()
+        clear.isHidden = kept.isEmpty
+        clearSize.isHidden = kept.bytes == 0
+        clearSize.text = kept.bytes == 0 ? "" : PluginKeptData.size(kept.bytes)
+        foot.invalidatePrivacyLayout()
+    }
+
+    // MARK: Access
+
+    private var currentAccess: [PluginAccess] {
+        PluginAccess.all(of: manifest, consentedHosts: privacy.consentedHTTPSHosts(for: manifest))
+    }
+
+    private var accessState: PluginAccessListView.State {
+        let grants = privacy.capabilityGrants(for: manifest)
+        let undecided = contents.update == nil ? [] : grants.filter { $0.decision == .notDetermined }
+        return .init(on: Set(grants.filter { $0.decision == .granted }.map(\.capability)),
+                     fresh: Dictionary(uniqueKeysWithValues: undecided.map { ($0.capability, manifest.version) }))
+    }
+
+    private func decide(_ capability: PluginCapability, granted: Bool) {
+        let before = privacy.capabilityGrants(for: manifest).first { $0.capability == capability }?.decision ?? .notDetermined
+        let after: PluginCapabilityGrantDecision = granted ? .granted : .denied
+        history.seal()
+        history.record(undo: { [weak self] in self?.set(before, for: capability) }, redo: { [weak self] in self?.set(after, for: capability) })
+        set(after, for: capability)
+    }
+
+    private func set(_ decision: PluginCapabilityGrantDecision, for capability: PluginCapability) {
+        privacy.setCapabilityDecision(decision, for: manifest.id, pluginVersion: manifest.version, capability: capability)
+        if capability == .controlExternalApp { renewConnections() }
+        applyModelState()
+    }
+
+    // MARK: Connections
+
+    private func renewConnections() {
+        guard !manifest.externalAppConnections.isEmpty, let model = contents.connections() else { return }
+        connections = model
+        observe(model)
+        if isViewLoaded { model.refresh() }
+    }
+
+    private func rowsForConnections(leading: CGFloat) -> [NSView] {
+        (connections?.rows ?? []).map { row in
+            let view = PluginConnectionRowView(name: row.check.app.displayName, leading: leading) { [weak self] in self?.connections?.connect(row.id) }
+            view.update(row.status)
+            connectionRows[row.id] = view
+            return view
+        }
+    }
+
+    override func viewDidAppear() {
+        super.viewDidAppear()
+        connections?.refresh()
+        NotificationCenter.default.addObserver(self, selector: #selector(refreshConnections), name: NSApplication.didBecomeActiveNotification, object: nil)
+    }
+
+    override func viewWillDisappear() {
+        super.viewWillDisappear()
+        NotificationCenter.default.removeObserver(self, name: NSApplication.didBecomeActiveNotification, object: nil)
+        connections?.close()
+    }
+
+    @objc private func refreshConnections() { connections?.refresh() }
+
+    // MARK: Foot and keys
+
+    private func clearData() {
+        view.window?.makeFirstResponder(nil)
+        contents.data?.clear(manifest.id)
+    }
+
+    /// Everything shown is in use before the sheet closes. One that is not
+    /// keeps it open, with the keyboard in its field.
+    private func finish() {
+        if view.window?.firstResponder is NSTextView { view.window?.makeFirstResponder(nil) }
+        if let unresolved = contents.settings?.finish() {
+            show(.settings)
+            settingsPage?.layoutSubtreeIfNeeded()
+            settingsPage?.focus(unresolved)
             return
         }
-        if self.manifest != manifest {
-            installContent(manifest: manifest, connections: model.connectionSettingsModel(for: manifest),
-                           screenshots: manifest.commands.contains { $0.hostCommand?.captureSource != nil } ? model.screenshots : nil,
-                           settings: model.pluginSettingsModel(for: manifest),
-                           storage: model.pluginStorageModel(for: manifest))
-            if privacy.pluginSettingsShowPermissions { openPermissions() }
-        }
-        cancelButton?.isHidden = settings == nil
-        settingsView?.needsLayout = true
+        onDone()
     }
 
-    private func installContent(manifest: PluginManifest, connections: ExternalAppConnectionsModel?,
-                                screenshots: ScreenshotSettingsModel?, settings: PluginSettingsModel?, storage: PluginStorageModel?) {
-        closePermissions()
-        settingsView?.removeFromSuperview()
-        self.manifest = manifest
-        self.settings = settings
-
-        var sections: [NSView] = []
-        if let screenshots { sections.append(ScreenshotSettingsSectionView(model: screenshots)) }
-        if let settings { sections.append(PluginSettingsFormView(model: settings, parent: self)) }
-        if let connections {
-            let section = ExternalAppConnectionsSectionView(model: connections)
-            sections.append(section)
-            connectionsSection = section
-        }
-        sections.append(PluginPermissionsLinkView(pluginName: manifest.name) { [weak self] in self?.openPermissions() })
-        if let storage {
-            let section = PluginStorageSectionView(model: storage, pluginName: manifest.name)
-            sections.append(section)
-            storageSection = section
-        }
-        let cancel = PluginSheetButton(localized("Cancel"), shortcut: .cancel, action: onCancel)
-        cancel.isHidden = settings == nil
-        cancelButton = cancel
-        let complete = PluginSheetButton(settings == nil ? localized("Done") : localized("Save"), shortcut: .defaultAction) { [weak self] in
-            guard let self, self.settings?.save() != false else { return }
-            self.onDone()
-        }
-        let content = PluginSheetContentView(height: 640, header: [pluginSheetLabel(localized("Plugin Settings"), .title)],
-                                             document: PluginSheetStack(sections, spacing: 16), footer: [
-                                                PluginSheetRow([cancel, PluginSheetRow.spacer(), complete])
-                                             ])
-        settingsView = content
-        if isViewLoaded { embed(content) }
-    }
-
-    private func embed(_ child: NSView) {
-        child.frame = view.bounds
-        child.autoresizingMask = [.width, .height]
-        view.addSubview(child)
-    }
-
-    private func openPermissions() {
-        guard permissionsPage == nil, let manifest else { return }
-        let page = PluginPermissionsPageView(privacy: privacy, manifest: manifest) { [weak self] in self?.closePermissions() }
-        view.window?.makeFirstResponder(nil)
-        settingsView?.isHidden = true
-        permissionsPage = page
-        embed(page)
-    }
-
-    private func closePermissions() {
-        guard let permissionsPage else { return }
-        permissionsPage.removeFromSuperview()
-        self.permissionsPage = nil
-        settingsView?.isHidden = false
-        connectionsSection?.refresh()
-        storageSection?.refresh()
+    private func handleUndo(_ event: NSEvent) -> Bool {
+        if history.handle(event, in: view.window) { return true }
+        guard SettingsUndoHistory.isUndo(event), let undo = contents.data?.undo, undo.isOffering else { return false }
+        undo.undo()
+        return true
     }
 }

@@ -36,7 +36,7 @@ final class PermissionActionColumn {
 /// A system permission: its name with its status under it, and its button,
 /// as wide as the other buttons in the card, at the trailing edge.
 class PermissionRowView: PrivacyLayoutView {
-    private let tile: PermissionTileView
+    private let tile: SettingsGlyphBadgeView
     private let titleLabel: HostLabel
     private let statusPill = PermissionStatusView()
     private let actionButton: PanelPillButton
@@ -50,7 +50,7 @@ class PermissionRowView: PrivacyLayoutView {
 
     init(tile: PermissionTile, title: String, accessibilityName: String? = nil,
          action: @escaping () -> Void) {
-        self.tile = PermissionTileView(tile)
+        self.tile = SettingsGlyphBadgeView(tile.icon)
         titleLabel = HostLabel(title, style: HostStyle.Settings.Font.body, color: HostStyle.Chrome.label)
         actionButton = PanelPillButton(title: "", prominent: false, action: action)
         super.init()
@@ -228,30 +228,5 @@ private final class PermissionRestartLinkView: HostView {
         super.layout()
         label.frame = bounds
         button.frame = bounds
-    }
-}
-
-private final class PermissionTileView: HostView {
-    private let icon: HostIconView
-    init(_ tile: PermissionTile) {
-        icon = HostIconView(tile.icon, size: 12, color: HostStyle.accent)
-        super.init()
-        setAccessibilityElement(false)
-        layer?.cornerRadius = HostStyle.Settings.badgeSize / 2
-        addSubview(icon)
-        refreshLayerColors()
-    }
-
-    override func updateLayerColors() {
-        layer?.backgroundColor = HostStyle.faded(HostStyle.accent, HostStyle.Settings.badgeTint).cgColor
-    }
-
-    required init?(coder: NSCoder) { fatalError("Not supported") }
-
-    override func layout() {
-        super.layout()
-        let side = icon.size
-        icon.frame = NSRect(x: pixelRounded(bounds.midX - side / 2), y: pixelRounded(bounds.midY - side / 2),
-                            width: side, height: side)
     }
 }

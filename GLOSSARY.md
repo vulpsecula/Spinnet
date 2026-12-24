@@ -23,7 +23,7 @@ An installed Plugin whose package or interface declaration the Host cannot load.
 _Avoid_: Unavailable Plugin, broken Plugin, disabled Plugin
 
 **Plugin Removal**:
-Removing a Plugin from the Library while retaining its Menu Items as unavailable. The user chooses whether to keep its Plugin Settings, Plugin Storage and credentials; Capability decisions are always forgotten.
+Removing a Plugin from the Library while retaining its Menu Items as unavailable. When it has Plugin Settings, Plugin Storage or credentials, the user chooses whether to keep them; Capability decisions are always forgotten. A removal can be undone for a few seconds, which brings all of it back.
 _Avoid_: Delete Plugin, uninstall preset, clear Plugin
 
 **Plugin Update**:

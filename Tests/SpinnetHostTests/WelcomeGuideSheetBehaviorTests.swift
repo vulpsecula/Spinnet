@@ -255,7 +255,7 @@ final class WelcomeGuideSheetBehaviorTests: XCTestCase {
         XCTAssertNotNil(fixture.officialPlugins.pendingReview)
         settle(controller.view)
         let cancelSheet = try XCTUnwrap(attachedSheet(to: window))
-        XCTAssertTrue(cancelSheet.contentViewController is PluginInstallSheetViewController)
+        XCTAssertTrue(cancelSheet.contentViewController is PluginReviewSheetViewController)
         try button("Cancel", in: try XCTUnwrap(cancelSheet.contentView)).performClick(nil)
         XCTAssertTrue(drain { fixture.officialPlugins.pendingReview == nil && self.currentSheet(on: window) == nil })
         XCTAssertTrue(installed.isEmpty)

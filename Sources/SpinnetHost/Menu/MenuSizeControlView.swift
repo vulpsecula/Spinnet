@@ -158,7 +158,7 @@ final class MenuSizeControlView: HostView, NSTextFieldDelegate {
     }
 }
 
-private final class MenuSizePercentageField: NSTextField {
+private final class MenuSizePercentageField: HostPlainTextField {
     var wellFrame: NSRect = .zero
 
     override func draw(_ dirtyRect: NSRect) {

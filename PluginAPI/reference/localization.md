@@ -14,7 +14,8 @@ matches available languages using macOS localization matching, falling back
 to English when none matches. Missing entries use the English source text.
 Changes to the language preference take effect at the next Host launch.
 
-The Host translates the Plugin name, Command titles and descriptions, and the
+The Host translates the Plugin name and description, Command titles and
+descriptions, and the
 titles, placeholders, groups, choice titles and list column titles and
 placeholders of declared configuration and settings fields. Choices without
 choice titles continue to display their values. IDs, choices, keys, defaults,

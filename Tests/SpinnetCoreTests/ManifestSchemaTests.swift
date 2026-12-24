@@ -103,6 +103,7 @@ final class ManifestSchemaTests: XCTestCase {
             ("another protocol_version", changed { $0["protocol_version"] = .string("2.0") }, "/protocol_version"),
             ("blank id", changed { $0["id"] = .string("  ") }, "/id"),
             ("name over 256 characters", changed { $0["name"] = .string(String(repeating: "n", count: 257)) }, "/name"),
+            ("blank description", changed { $0["description"] = .string(" ") }, "/description"),
             ("no commands", changed { $0["commands"] = .array([]) }, "/commands"),
             ("misspelt member", changed { $0["capabilites"] = .array([]) }, "/capabilites"),
             ("unknown Capability", changed { $0["capabilities"] = .array([.string("read_minds")]) }, "/capabilities/0"),
@@ -249,6 +250,7 @@ final class DocumentedManifestSchemaTests: XCTestCase {
             `id`, `name`, `version`, Command IDs, and Command titles must be non-empty and no longer than \
             256 characters.
             """, in: page)
+        XCTAssertPublished("An optional `description`, under the same rule, says in one sentence what the Plugin does", in: page)
         XCTAssertEqual(try definition("text")["minLength"], .number(1))
         XCTAssertEqual(try definition("text")["maxLength"], .number(256))
 

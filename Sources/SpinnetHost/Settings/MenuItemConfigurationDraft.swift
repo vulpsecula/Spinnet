@@ -300,7 +300,18 @@ final class MenuItemConfigurationDraft: ObservableObject {
 
     /// Whether the draft can be saved: a Menu Item of a loaded Plugin needs
     /// a Primary Action.
-    var canSave: Bool { manifest == nil || !selectedCommands.isEmpty }
+    var canSave: Bool { manifest == nil || (!selectedCommands.isEmpty && !needsAnotherApp) }
+
+    /// Whether a selected Command's App was deleted, so there is nothing to
+    /// open until another is chosen.
+    private var needsAnotherApp: Bool {
+        selectedCommands.contains { command in
+            let field = command.configurationField ?? command.hostCommand?.configurationField
+            guard field?.kind == .application else { return false }
+            let value = inputText(for: command.id).trimmingCharacters(in: .whitespacesAndNewlines)
+            return !value.isEmpty && !HostResourceAvailability.resourceExists(kind: .application, value: value)
+        }
+    }
 
     /// The Host configuration with this Menu Item configured as the draft
     /// says. Without a loaded Plugin only its alias and icon change.

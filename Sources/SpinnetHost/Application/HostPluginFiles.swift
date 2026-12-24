@@ -37,14 +37,16 @@ struct HostPluginFiles {
         settings: PluginSettingsStore? = nil,
         credentials: PluginCredentialStore? = nil,
         persistGrants: (() throws -> Void)? = nil,
-        forgetHostPreferences: @escaping (PluginID) -> Void
+        forgetHostPreferences: @escaping (PluginID) -> Void,
+        rememberHostPreferences: @escaping (PluginID) -> () -> Void = { _ in {} }
     ) -> PluginInstallationStore {
         PluginInstallationStore(
             directory: pluginsDirectory, registry: registry, grants: grants,
             persistGrants: persistGrants ?? { [self, grants] in try saveCapabilityGrants(grants.allGrants) },
             storage: storage ?? PluginStorage(directory: pluginStorageDirectory),
             settings: settings, credentials: credentials,
-            forgetHostPreferences: forgetHostPreferences
+            forgetHostPreferences: forgetHostPreferences,
+            rememberHostPreferences: rememberHostPreferences
         )
     }
 }

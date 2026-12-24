@@ -18,8 +18,7 @@ private final class RadialMenuEditButton: NSButton {
     /// The boards' Edit capsule: white, a soft shadow, the title in the
     /// accent.
     override func draw(_ dirtyRect: NSRect) {
-        let shape = NSBezierPath(roundedRect: bounds.insetBy(dx: 1, dy: 1.5), xRadius: (bounds.height - 3) / 2,
-                                 yRadius: (bounds.height - 3) / 2)
+        let shape = capsule
         NSGraphicsContext.saveGraphicsState()
         let shadow = NSShadow()
         shadow.shadowColor = NSColor(srgbRed: 20 / 255, green: 40 / 255, blue: 90 / 255, alpha: 0.24)
@@ -41,6 +40,14 @@ private final class RadialMenuEditButton: NSButton {
         let size = text.size()
         text.draw(at: NSPoint(x: (bounds.width - size.width) / 2, y: (bounds.height - size.height) / 2))
     }
+
+    private var capsule: NSBezierPath {
+        NSBezierPath(roundedRect: bounds.insetBy(dx: 1, dy: 1.5), xRadius: (bounds.height - 3) / 2, yRadius: (bounds.height - 3) / 2)
+    }
+
+    override var focusRingMaskBounds: NSRect { capsule.bounds }
+    override func drawFocusRingMask() { capsule.fill() }
+
     var draggingEnteredProvider: ((NSDraggingInfo) -> NSDragOperation)?
     var draggingUpdatedProvider: ((NSDraggingInfo) -> NSDragOperation)?
     var performDragProvider: ((NSDraggingInfo) -> Bool)?
@@ -1366,34 +1373,7 @@ final class RadialMenuView: NSView {
         let slot = slots[index]
         let menu = NSMenu(title: localized("Slot \(index + 1)"))
 
-        let slotInfo = NSMenuItem(
-            title: localized("Slot \(index + 1) — \(slot.isEmpty ? localized("Empty") : slot.title)"),
-            action: nil,
-            keyEquivalent: ""
-        )
-        slotInfo.isEnabled = false
-        menu.addItem(slotInfo)
-
-        if let item = slot.item {
-            let primaryInfo = NSMenuItem(
-                title: localized("Primary Action: \(item.primaryAction.displayTitle)"),
-                action: nil,
-                keyEquivalent: ""
-            )
-            primaryInfo.isEnabled = false
-            menu.addItem(primaryInfo)
-
-            for alternate in item.alternateActions {
-                let alternateInfo = NSMenuItem(
-                    title: localized("Alternate Action: \(alternate.displayTitle)"),
-                    action: nil,
-                    keyEquivalent: ""
-                )
-                alternateInfo.isEnabled = false
-                menu.addItem(alternateInfo)
-            }
-
-            menu.addItem(.separator())
+        if slot.item != nil {
             let editItem = NSMenuItem(
                 title: localized("Edit Slot"),
                 action: #selector(editContextMenuSlot(_:)),
@@ -1401,8 +1381,8 @@ final class RadialMenuView: NSView {
             )
             editItem.target = self
             editItem.toolTip = localized("Choose the Slot's Actions or give the Slot a custom name")
+            editItem.showIcon(.pencilSimple)
             menu.addItem(editItem)
-        } else {
             menu.addItem(.separator())
         }
 
@@ -1415,6 +1395,7 @@ final class RadialMenuView: NSView {
             emptyItem.target = self
             emptyItem.isEnabled = !slot.isEmpty
             emptyItem.toolTip = localized("Show no Menu Item in this Slot while this App is the Current App")
+            emptyItem.showIcon(.eraser)
             menu.addItem(emptyItem)
             let resetItem = NSMenuItem(
                 title: localized("Reset to Default"),
@@ -1424,6 +1405,7 @@ final class RadialMenuView: NSView {
             resetItem.target = self
             resetItem.isEnabled = appOverride == .overridden
             resetItem.toolTip = localized("Use the default Menu's Menu Item in this Slot for this App")
+            resetItem.showIcon(.arrowCounterClockwise)
             menu.addItem(resetItem)
             menu.addItem(.separator())
         }
@@ -1440,6 +1422,7 @@ final class RadialMenuView: NSView {
             : slotAction.isEnabled
             ? localized("Delete this Slot after confirmation")
             : localized("A Menu must contain at least one Slot")
+        slotAction.showIcon(.trash)
         menu.addItem(slotAction)
         return menu
     }

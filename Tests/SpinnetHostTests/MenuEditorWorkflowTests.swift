@@ -145,33 +145,45 @@ final class MenuEditorWorkflowTests: XCTestCase {
         XCTAssertFalse(model.menuEditor.canUndoSlotEdit)
     }
 
-    func testRemovingAPluginFromTheLibraryConfirmsFirstAndKeepsTheMenuIntact() throws {
+    /// With nothing kept there is nothing to ask: the Plugin goes at once and
+    /// Undo takes it back.
+    func testRemovingAPluginThatKeepsNothingGoesStraightThroughAndCanBeUndone() throws {
         let model = SettingsWindowModel(editor: try makeEditor(), metadata: .current)
         var removed: [PluginID] = []
-        model.menuEditor.removePlugin = { removed.append($0) }
+        var undone = 0, discarded = 0
+        model.menuEditor.keptData = { _ in PluginKeptData() }
+        model.menuEditor.removePlugin = { id, keep in
+            XCTAssertFalse(keep)
+            removed.append(id)
+            return HostUndoSteps(undo: { undone += 1 }, discard: { discarded += 1 })
+        }
         let preset = try XCTUnwrap(model.editor.installedPlugins.menuItemPresets.first)
         let menuBefore = model.editor.configuration.menu
 
         model.menuEditor.requestPluginRemoval(preset)
-        XCTAssertEqual(model.menuEditor.pluginPendingRemoval?.pluginID, preset.pluginID)
-        XCTAssertTrue(removed.isEmpty, "Removal must wait for the confirmation")
-
-        model.menuEditor.confirmPluginRemoval()
 
         XCTAssertEqual(removed, [preset.pluginID])
         XCTAssertNil(model.menuEditor.pluginPendingRemoval)
         XCTAssertEqual(model.editor.configuration.menu, menuBefore)
+        XCTAssertTrue(model.undo.isOffering)
+        XCTAssertEqual(model.undo.shown?.title, "\(preset.name) removed")
+        XCTAssertEqual(model.undo.shown?.detail, "Slot 1 is unavailable")
+        model.undo.undo()
+        XCTAssertEqual([undone, discarded], [1, 0])
+        XCTAssertFalse(model.undo.isOffering)
     }
 
     func testCancellingAPluginRemovalRemovesNothing() throws {
         let model = SettingsWindowModel(editor: try makeEditor(), metadata: .current)
         var removed: [PluginID] = []
-        model.menuEditor.removePlugin = { removed.append($0) }
+        model.menuEditor.keptData = { _ in PluginKeptData(hasSettings: true) }
+        model.menuEditor.removePlugin = { id, _ in removed.append(id); return nil }
         let preset = try XCTUnwrap(model.editor.installedPlugins.menuItemPresets.first)
 
         model.menuEditor.requestPluginRemoval(preset)
+        XCTAssertEqual(model.menuEditor.pluginPendingRemoval?.pluginID, preset.pluginID)
         model.menuEditor.cancelPluginRemoval()
-        model.menuEditor.confirmPluginRemoval()
+        model.menuEditor.confirmPluginRemoval(keepingData: true)
 
         XCTAssertTrue(removed.isEmpty)
         XCTAssertNil(model.menuEditor.pluginPendingRemoval)
@@ -181,15 +193,33 @@ final class MenuEditorWorkflowTests: XCTestCase {
         let model = SettingsWindowModel(editor: try makeEditor(), metadata: .current)
         let preset = try XCTUnwrap(model.editor.installedPlugins.menuItemPresets.first)
         var choices: [Bool] = []
-        model.menuEditor.removePluginKeepingData = { id, keep in
+        model.menuEditor.keptData = { _ in PluginKeptData(bytes: 48_000) }
+        model.menuEditor.removePlugin = { id, keep in
             XCTAssertEqual(id, preset.pluginID)
             choices.append(keep)
+            return nil
         }
         model.menuEditor.requestPluginRemoval(preset)
+        XCTAssertTrue(choices.isEmpty, "Its data waits for the answer")
         model.menuEditor.confirmPluginRemoval(keepingData: true)
         model.menuEditor.requestPluginRemoval(preset)
         model.menuEditor.confirmPluginRemoval(keepingData: false)
         XCTAssertEqual(choices, [true, false])
+    }
+
+    /// A removal that fails says so, and never looks like one that worked.
+    func testAFailedRemovalIsToldAndOffersNoUndo() throws {
+        struct Refused: LocalizedError { var errorDescription: String? { "The package is in use." } }
+        let model = SettingsWindowModel(editor: try makeEditor(), metadata: .current)
+        model.menuEditor.keptData = { _ in PluginKeptData() }
+        model.menuEditor.removePlugin = { _, _ in throw Refused() }
+        let preset = try XCTUnwrap(model.editor.installedPlugins.menuItemPresets.first)
+
+        model.menuEditor.requestPluginRemoval(preset)
+
+        XCTAssertFalse(model.undo.isOffering)
+        XCTAssertEqual(model.undo.shown?.title, "\(preset.name) was not removed")
+        XCTAssertEqual(model.undo.shown?.detail, "The package is in use.")
     }
 
     /// Open URL runs a Host Command, and is still a Plugin the user may remove.
@@ -204,11 +234,10 @@ final class MenuEditorWorkflowTests: XCTestCase {
             metadata: .current
         )
         var removed: [PluginID] = []
-        model.menuEditor.removePlugin = { removed.append($0) }
+        model.menuEditor.removePlugin = { id, _ in removed.append(id); return nil }
         let openURL = try XCTUnwrap(model.editor.installedPlugins.menuItemPresets.first { $0.name == "Open URL" })
 
         model.menuEditor.requestPluginRemoval(openURL)
-        model.menuEditor.confirmPluginRemoval()
 
         XCTAssertEqual(removed, [PluginID("com.spinnet.builtin.open-url")])
     }
@@ -419,7 +448,7 @@ final class MenuEditorWorkflowTests: XCTestCase {
         let emptyConfiguration = model.editor.configuration
         XCTAssertFalse(model.menuEditor.placePreset(pluginID: plugin.id.rawValue, at: 0))
         XCTAssertEqual(model.editor.configuration, emptyConfiguration)
-        XCTAssertEqual(model.menuEditor.placementMessage, "Invalid Action: Preset requires setup")
+        XCTAssertNil(model.menuEditor.placementMessage, "the sheet says what is missing")
         for accessibleName in [
             "Copy, Ready to Use, No Configuration, Commands: Copy Selected Text",
             "Search Tools, Setup Required, Configurable, Commands: Search the Web, Search Documentation"

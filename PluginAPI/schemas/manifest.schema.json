@@ -24,6 +24,10 @@
     "name": {
       "$ref": "#/$defs/text"
     },
+    "description": {
+      "description": "One sentence on what the Plugin does, for its details in the Library and the Marketplace. Display-only.",
+      "$ref": "#/$defs/text"
+    },
     "version": {
       "$ref": "#/$defs/text"
     },

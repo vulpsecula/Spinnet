@@ -83,7 +83,8 @@ final class HomebrewNativeVendorOriginWorkerTests: XCTestCase {
     func testFixedWorkerIndependentlyReverifiesSourceBeforeRejectingWrongOriginalBytes() throws {
         try XCTSkipIf(SlowTests.skipped, SlowTests.reason)
         XCTAssertNotEqual(getuid(), 0, "Current-UID source seam, not Root acceptance")
-        let snapshot = try HomebrewSignedCatalogFixture.snapshot("shadowsocksx-ng")
+        let tool = try XCTUnwrap(HomebrewSignedCatalogFixture.removalTools.get().first)
+        let snapshot = try HomebrewSignedCatalogFixture.snapshot(tool.token)
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).resolvingSymlinksInPath()
         try NativeFileQuarantine.makePrivateDirectory(root)
         defer { try? FileManager.default.removeItem(at: root) }
@@ -92,8 +93,8 @@ final class HomebrewNativeVendorOriginWorkerTests: XCTestCase {
         try Data("wrong original fixture bytes".utf8).write(to: image); XCTAssertEqual(chmod(image.path, 0o600), 0)
         let evidence = try XCTUnwrap(snapshot.officialEvidence), configuration = try XCTUnwrap(snapshot.configuration)
         let request = HomebrewNativeVendorOriginWorker.Request(envelope: envelope, sourceSHA256: evidence.catalog.envelopeSHA256,
-            projectionSHA256: try evidence.catalog.projectionDigest("shadowsocksx-ng", configuration: configuration),
-            configuration: configuration, token: "shadowsocksx-ng", recipeExecutable: "/Applications/ShadowsocksX-NG.app/Contents/Resources/proxy_conf_helper",
+            projectionSHA256: try evidence.catalog.projectionDigest(tool.token, configuration: configuration),
+            configuration: configuration, token: tool.token, recipeExecutable: tool.executable,
             originalDownload: image, staging: root, ownerUID: getuid(), deadline: Date().addingTimeInterval(10))
         let tools = Bundle(for: HomebrewNativeVendorOriginWorkerTests.self).bundleURL.deletingLastPathComponent()
         let result = HomebrewNativeVendorOriginWorker.run(request, toolsDirectory: tools)

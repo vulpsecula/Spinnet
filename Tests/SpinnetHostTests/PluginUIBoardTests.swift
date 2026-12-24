@@ -105,11 +105,7 @@ final class PluginUIBoardTests: XCTestCase {
         XCTAssertNotNil(fill.backgroundColor)
     }
 
-    func testAPathFieldShowsTheAppOrTheShortenedPathAtRest() {
-        let app = ResourcePathFieldView(kind: .application, value: "/System/Applications/Calculator.app", onChange: { _ in })
-        XCTAssertEqual(app.field.display?.text, "Calculator")
-        XCTAssertNotNil(app.field.display?.icon)
-        XCTAssertEqual(app.field.stringValue, "/System/Applications/Calculator.app", "the stored path is kept for editing")
+    func testAPathFieldShowsTheShortenedPathAtRest() {
         let folder = ResourcePathFieldView(kind: .folder, value: NSHomeDirectory() + "/Documents", onChange: { _ in })
         XCTAssertEqual(folder.field.display?.text, "~/Documents")
         folder.updateValue("")
@@ -117,8 +113,8 @@ final class PluginUIBoardTests: XCTestCase {
     }
 
     func testAPathFieldWithAValueIsNotFocusedWhenItsWindowOpens() {
-        for (value, focused) in [("/System/Applications/Calculator.app", false), ("", true)] {
-            let view = ResourcePathFieldView(kind: .application, value: value, onChange: { _ in })
+        for (value, focused) in [("/System/Applications", false), ("", true)] {
+            let view = ResourcePathFieldView(kind: .folder, value: value, onChange: { _ in })
             host(view)
             let window = view.window
             window?.setFrameOrigin(NSPoint(x: -6000, y: -6000))
@@ -281,8 +277,8 @@ final class PluginUIBoardTests: XCTestCase {
     }
 
     func testPluginSettingsFollowTheBoard() throws {
-        let form = try settingsForm()
-        let views = descendants(form)
+        let page = try settingsPage()
+        let views = descendants(page)
         // The credential's Show sits inside its box.
         let credential = try XCTUnwrap(views.compactMap { $0 as? CredentialFieldView }.first)
         let secure = try XCTUnwrap(descendants(credential).compactMap { $0 as? NSSecureTextField }.first)
@@ -291,18 +287,16 @@ final class PluginUIBoardTests: XCTestCase {
         let reveal = try XCTUnwrap(descendants(credential).compactMap { $0 as? PluginSheetButton }.first)
         XCTAssertLessThan(reveal.frame.maxX, secure.frame.maxX)
         XCTAssertEqual((secure.cell as? ConfigurationSecureFieldBoxCell)?.trailingInset, CredentialFieldView.revealRoom)
-        // Group names stay as written.
-        let heading = try XCTUnwrap(views.compactMap { $0 as? HostLabel }.first { $0.text == "DeepL" })
-        XCTAssertFalse(heading.isUppercased)
-        // Still needed is one orange line with no box of its own.
-        let missing = try XCTUnwrap(views.compactMap { $0 as? PluginSheetSymbolLabel }
-            .first { ($0.accessibilityValue() as? String)?.hasPrefix("Still needed") == true })
-        XCTAssertTrue(missing.superview === form, "not wrapped in a tinted box")
-        // A list of addresses shows them in the monospaced face.
-        XCTAssertTrue(views.compactMap { $0 as? HostLabel }.contains {
-            $0.attributedText?.string.contains("{query}") == true
-                && ($0.attributedText?.attribute(.font, at: 0, effectiveRange: nil) as? NSFont)?.isFixedPitch == true
-        })
+        // A key that is still needed says for what, in its own field.
+        XCTAssertEqual(credential.hint, "Needed to use DeepL")
+        // A choice's fields start in one column, its names in another.
+        let translator = try settingsPage(TestRepository.root.appendingPathComponent("Tests/Fixtures/HostPlugins/Translator.spinnetplugin"))
+        let nested = descendants(translator).compactMap { $0 as? PluginSettingRowView }.filter { $0.superview is SettingsReorderBlock }
+        XCTAssertFalse(nested.isEmpty)
+        for row in nested {
+            let editor = try XCTUnwrap(row.subviews.first { !($0 is HostLabel) && !($0 is HostCapsuleButton) })
+            XCTAssertEqual(editor.frame.minX, 44 + 104 + 12, row.key)
+        }
     }
 
     func testAMissingResourceIsOneOrangeBoxWithChooseAgain() {
@@ -381,8 +375,8 @@ final class PluginUIBoardTests: XCTestCase {
         return controller
     }
 
-    private func settingsForm() throws -> PluginSettingsFormView {
-        let package = Self.fixtures.appendingPathComponent("TranslatorSettings.spinnetplugin", isDirectory: true)
+    private func settingsPage(_ package: URL? = nil) throws -> PluginSettingsPageView {
+        let package = package ?? Self.fixtures.appendingPathComponent("TranslatorSettings.spinnetplugin", isDirectory: true)
         let manifest = try PluginManifestLoader.load(packageAt: package).manifest
         let grants = PluginCapabilityGrantStore()
         let store = try PluginSettingsStore(fileURL: FileManager.default.temporaryDirectory
@@ -393,10 +387,10 @@ final class PluginUIBoardTests: XCTestCase {
             consent: { HTTPSEndpointConsent(manifest: manifest, settings: $0, grantStore: grants) },
             onSaved: {}
         )
-        let form = PluginSettingsFormView(model: model)
-        form.frame.size = NSSize(width: 480, height: 800)
-        host(form)
-        return form
+        let page = PluginSettingsPageView(model: model)
+        page.frame.size = NSSize(width: 560, height: 800)
+        host(page)
+        return page
     }
 
     private func host(_ view: NSView) {

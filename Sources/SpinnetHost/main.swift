@@ -45,7 +45,8 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
                 self.clipboardWindowAction = nil
             }
             self.pluginViewPins.forget(pluginID)
-        }
+        },
+        rememberHostPreferences: { [unowned self] in self.pluginViewPins.remembering($0) }
     )
     /// Each Plugin's Pin (ADR 0016), kept across launches and updates and
     /// forgotten when the Plugin is removed.
@@ -162,6 +163,8 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
     private static let defaultSlotCount = 8
 
     func applicationWillTerminate(_ notification: Notification) {
+        // What could still be undone is final now.
+        settings?.undo.end()
         HostQuit.shared.terminationProceeds()
         actionDispatcher?.shutdown()
         keepAwake.shutdown()
@@ -505,35 +508,39 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
                 try repositoryUpdater.newestRelease(of: plugin.id, named: plugin.releaseTitle, from: source,
                                                     cancellation: cancellation)
             }
-            let publishedIcons = PublishedPluginIcons(
+            let publishedPackages = PublishedPluginPackages(
                 transport: URLSessionHTTPSTransport(),
-                directory: Self.cachesDirectory.appendingPathComponent("Marketplace Icons", isDirectory: true) // Not localized: a folder name
+                directory: Self.cachesDirectory.appendingPathComponent("Marketplace Plugins", isDirectory: true) // Not localized: a folder name
             )
-            settings.readPublishedPluginIcon = { try publishedIcons.icon(of: $0, from: $1, cancellation: $2) }
+            settings.readPublishedPluginPackage = { try publishedPackages.package(of: $0, from: $1, cancellation: $2) }
             // A single timer for the next due check; nothing is asked at launch.
             settings.startAutomaticPluginUpdateChecks()
             // Only a released Official Build updates itself.
             settings.spinnetUpdates.start(SparkleUpdater())
-            settings.removePluginKeepingData = { [unowned self] pluginID, keep in
+            let pluginAuthorityChanged = { [unowned self] in
+                self.clipboardBroker?.responseCache.clear()
+                if let configuration = self.currentConfiguration {
+                    self.menu.reload(items: self.makeMenuSlots(from: configuration))
+                }
+            }
+            let undoSteps = { [unowned self] (undo: PluginUndo) in
+                HostUndoSteps(undo: {
+                    defer { pluginAuthorityChanged() }
+                    try self.pluginInstallation.undo(undo)
+                }, discard: { self.pluginInstallation.discard(undo) })
+            }
+            settings.removePlugin = { [unowned self] pluginID, keep in
                 defer {
                     pluginUpdater.discardOffers(for: pluginID)
-                    self.clipboardBroker?.responseCache.clear()
-                    if let configuration = self.currentConfiguration {
-                        self.menu.reload(items: self.makeMenuSlots(from: configuration))
-                    }
+                    pluginAuthorityChanged()
                 }
-                try self.pluginInstallation.uninstall(pluginID, keepingData: keep)
+                return undoSteps(try self.pluginInstallation.uninstallKeepingUndo(pluginID, keepingData: keep))
             }
             settings.pluginInstallationSource = { [unowned self] in self.pluginInstallation.installationSource(for: $0) }
             settings.retainedPluginData = { [unowned self] in try self.pluginInstallation.retainedPluginData() }
             settings.clearPluginData = { [unowned self] pluginID in
-                defer {
-                    self.clipboardBroker?.responseCache.clear()
-                    if let configuration = self.currentConfiguration {
-                        self.menu.reload(items: self.makeMenuSlots(from: configuration))
-                    }
-                }
-                try self.pluginInstallation.clearPluginData(pluginID)
+                defer { pluginAuthorityChanged() }
+                return undoSteps(try self.pluginInstallation.clearPluginDataKeepingUndo(pluginID))
             }
             settings.onCapabilityGrantChanged = { [weak self] _ in
                 do {
@@ -574,7 +581,7 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
             installStatusItem()
             settings.onShowsStatusItemChanged = { [weak self] in self?.statusItemController?.setShowsStatusItem($0) }
             try installTriggers()
-            if settings.openAtLaunch() || settings.permissionGuidePresented {
+            if settings.openAtLaunch() {
                 settings.present()
             } else {
                 presentActivationReminderIfDue()
@@ -755,6 +762,9 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
             let symbol = NSImage(systemSymbolName: icon.drawable.symbolName, accessibilityDescription: nil)
             symbol?.isTemplate = true
             return symbol
+        }
+        controller.pluginRowIcon = { [weak self] pluginID in
+            self?.registry.package(for: pluginID).map { MenuItemIcon(manifest: $0.manifest, packageRoot: $0.rootURL) }
         }
         controller.setShowsStatusItem(settings.showsStatusItem)
         controller.install()
@@ -1063,7 +1073,11 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
                         taskOperations.perform(input, for: action, accepted: accepted, authorize: {
                             guard let operation = ReviewedServicesSurface.Operation(rawValue: operation) else { throw PluginHostServiceError.invalidInput("Unknown service control") }
                             try authorizeControl(operation, name)
-                        }, completion: { result in done(result.outcome == .succeeded ? nil : result.message ?? result.outcome.name) })
+                        }, completion: { result in
+                            // Declining is an answer, not a problem to show.
+                            let isAnswered = [.succeeded, .declined, .cancelled].contains(result.outcome)
+                            done(isAnswered ? nil : result.message ?? result.outcome.name)
+                        })
                     } catch { done(error.localizedDescription) }
                 }, closeControl: { taskOperations.abandon(action.pluginID, because: .viewClosed) })
             if presentation == .menu {

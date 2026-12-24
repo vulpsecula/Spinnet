@@ -123,22 +123,28 @@ final class PluginLibraryTwinTests: XCTestCase {
         }
     }
 
-    func testMarketplaceDetails() throws {
-        let plugin = PublishedPlugin(id: PluginID("com.example.dictionary"), releaseTitle: "Dictionary", version: "1.0.0",
-                                     publishedAt: Date(timeIntervalSince1970: 1_800_000_000),
-                                     releaseNotes: "Look up the selected word in Dictionary.",
-                                     releaseURL: URL(string: "https://github.com/example/plugins/releases/tag/com.example.dictionary/v1.0.0"))
-        for state: PluginRepositoryModel.InstallState in [.available, .installed, .failed("Could not connect.")] {
-            try checkAppearance("marketplace-details/\(state)", width: 392) {
-                let details = MarketplaceDetailsView(plugin: plugin, repository: PluginRepositoryModel.official,
-                                                     state: state, isBusy: false, icon: nil, install: {})
-                details.heightAnchor.constraint(equalToConstant: 420).isActive = true
-                return details
+    func testPluginDetails() throws {
+        let manifest = try PluginManifest(id: PluginID("com.example.dictionary"), name: "Dictionary", version: "1.0.0",
+                                          capabilities: [.readSelectedText], commands: [
+            .init(id: CommandID("look-up"), title: "Look Up", execution: .javascript, script: "look-up.js",
+                  explanation: "Looks up the selected word."),
+            .init(id: CommandID("open"), title: "Open Dictionary", execution: .javascript, script: "open.js")])
+        for contents: PluginDetails.Contents in [.known(manifest, packageRoot: nil), .unavailable, .failed] {
+            let name = if case .known = contents { "known" } else { "\(contents)" }
+            try checkAppearance("plugin-details/\(name)", width: 392) {
+                let view = PluginDetailsView()
+                view.show(PluginDetails(name: "Dictionary", subtitle: "1.0.0", explanation: "Looks up words in Dictionary.",
+                                        icon: nil, contents: contents,
+                                        releaseNotes: "Look up the selected word in Dictionary.",
+                                        facts: [.init(title: "Source", value: "example/plugins")]),
+                          control: NSView())
+                view.heightAnchor.constraint(equalToConstant: 620).isActive = true
+                return view
             }
         }
-        try checkAppearance("marketplace-navigation") {
-            let navigation = MarketplaceNavigationView(back: {}, forward: {})
-            navigation.update(showingDetails: true, canGoForward: false)
+        try checkAppearance("plugin-details-navigation") {
+            let navigation = PluginDetailsNavigationView(back: {}, forward: {})
+            navigation.update(list: "Published Plugins", showingDetails: true, canGoForward: false)
             return navigation
         }
     }
@@ -239,7 +245,7 @@ final class PluginLibraryTwinTests: XCTestCase {
         let other = PluginUpdatesModel.Confirmation.Item(installed: installedOther, offer: makeOffer(nextOther))
         let confirmation = PluginUpdatesModel.Confirmation(items: [item, other])
         try checkAppearance("review-plugin-updates", width: 600) {
-            PluginUpdateReviewSheetViewController(confirmation: confirmation, onDecline: {}, onUpdate: {}).view
+            PluginReviewSheetViewController(confirmation: confirmation, onDecline: {}, onUpdate: { _ in }).view
         }
     }
 
@@ -358,7 +364,9 @@ func fixturePanelInputs(editor: HostConfigurationEditor, tab: PluginLibraryPrese
                         placement: String? = nil, selectTab: @escaping (PluginLibraryPresentation.Tab) -> Void = { _ in }) -> PluginLibraryPanelView.Inputs {
     PluginLibraryPanelView.Inputs(editor: editor, app: nil, selectedMenuIndex: { 0 }, placementMessage: { placement }, libraryPresetsForQuery: presets,
                                   libraryFilters: filters, onPresetPlacement: { _, _ in true }, onInstallPlugin: install,
-                                  pluginSource: { _ in .unknown }, onPluginSettings: { _ in }, onRemovePlugin: { _ in },
+                                  pluginSource: { _ in .unknown }, usedSlots: { _ in nil }, onPluginSettings: { _ in },
+                                  allowedAccess: { _ in [] }, onPluginAccess: { _ in },
+                                  recentUpdates: .init(icon: { _ in .neutral }, asksForAccess: { _ in false }, open: { _ in }), onRemovePlugin: { _ in },
                                   refusedPluginsForQuery: { _ in [] }, onRemoveRefusedPlugin: { _ in }, onRemovePublishedPlugin: remove,
                                   pluginUpdates: updates,
                                   repositories: repositories, tab: tab, selectTab: selectTab)

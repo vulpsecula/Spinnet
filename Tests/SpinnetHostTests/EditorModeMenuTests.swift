@@ -875,10 +875,9 @@ final class EditorModeMenuTests: XCTestCase {
         let menu = try XCTUnwrap(view.menu(for: event))
 
         XCTAssertEqual(selectedIndex, 0)
-        XCTAssertTrue(menu.items.contains { $0.title == "Slot 1 — Fixture" })
-        XCTAssertTrue(menu.items.contains { $0.title == "Primary Action: Open URL" })
-        XCTAssertTrue(menu.items.contains { $0.title == "Edit Slot" })
-        XCTAssertFalse(menu.items.contains { $0.title == "Move to Slot" })
+        XCTAssertEqual(menu.items.map { $0.isSeparatorItem ? "-" : $0.title }, ["Edit Slot", "-", "Delete Slot"],
+                       "Only what it does: the Slot is selected behind it")
+        assertFollowsTheIconRule(menu)
         let deleteItem = try XCTUnwrap(menu.items.first { $0.title == "Delete Slot" })
         XCTAssertTrue(deleteItem.isEnabled)
 
