@@ -48,7 +48,7 @@
     {
       "name": "apps",
       "holds": "operations",
-      "summary": "External App integration through Reviewed App Interfaces and Deep Link Templates, and the App in front: identifying it by an App Target, and closing its window or quitting it as its own ⌘W and ⌘Q do, or force quitting it (#83)"
+      "summary": "External App integration through App Scripts and Deep Link Templates, and the App in front: identifying it by an App Target, and closing its window or quitting it as its own ⌘W and ⌘Q do, or force quitting it (#83)"
     },
     {
       "name": "system",
@@ -503,7 +503,7 @@
     {
       "id": "keyboard.press",
       "namespace": "keyboard",
-      "summary": "Presses a keyboard shortcut in the focused App.",
+      "summary": "Posts a shortcut, optionally requiring a named App to be in front.",
       "status": "offered",
       "input": "schemas/namespaces.schema.json#/$defs/keyboard.press.input",
       "result": "schemas/namespaces.schema.json#/$defs/keyboard.press.result",
@@ -715,7 +715,7 @@
     {
       "id": "open.url",
       "namespace": "open",
-      "summary": "Opens a link in the browser in front, or else the default browser.",
+      "summary": "Opens a URL, optionally in a chosen installed App registered to open it.",
       "status": "offered",
       "input": "schemas/namespaces.schema.json#/$defs/open.url.input",
       "result": "schemas/namespaces.schema.json#/$defs/open.url.result",
@@ -857,12 +857,12 @@
       }
     },
     {
-      "id": "apps.perform",
+      "id": "apps.runScript",
       "namespace": "apps",
-      "summary": "Sends one operation of an External App's Reviewed App Interface.",
+      "summary": "Runs a declared App Script handler in a confined runner.",
       "status": "offered",
-      "input": "schemas/namespaces.schema.json#/$defs/apps.perform.input",
-      "result": "schemas/namespaces.schema.json#/$defs/apps.perform.result",
+      "input": "schemas/namespaces.schema.json#/$defs/apps.runScript.input",
+      "result": "schemas/namespaces.schema.json#/$defs/apps.runScript.result",
       "primary_member": null,
       "capabilities": [
         "control_external_app"
@@ -874,8 +874,9 @@
         "automation_permission_needed",
         "external_app_not_running",
         "external_app_missing",
-        "external_app_operation_unsupported",
-        "host_service_failed"
+        "app_script_failed",
+        "host_service_failed",
+        "timed_out"
       ],
       "targets": null,
       "default_title": "Open",
@@ -884,18 +885,20 @@
           "status": "offered"
         },
         "command": {
-          "status": "offered",
-          "note": "The Command's input fixes bundle_id and operation and its configuration fields fill arguments, as deep links fill parameters; Bob's Commands then start no helper"
+          "status": "not_offered",
+          "reason": "App Scripts run as calls within a bounded JavaScript invocation."
         },
         "view_action": {
-          "status": "offered"
+          "status": "not_offered",
+          "reason": "App Scripts run as calls within a bounded JavaScript invocation."
         },
         "request": {
-          "status": "offered"
+          "status": "not_offered",
+          "reason": "App Scripts run as calls within a bounded JavaScript invocation."
         },
         "source": {
-          "status": "offered",
-          "note": "Only the reviewed Spotify playback read; no launch or Automation prompt"
+          "status": "not_offered",
+          "reason": "App Scripts run as calls within a bounded JavaScript invocation."
         }
       }
     },
@@ -1343,6 +1346,42 @@
           "status": "reserved",
           "owner": "future Host release",
           "reason": "In a view the focused window belongs to an App the Host would have to show as the target, which the current interface defines for insertion only; no workload asks for it"
+        }
+      }
+    },
+    {
+      "id": "window.goToFolder",
+      "namespace": "window",
+      "summary": "Takes the Open or Save panel in front, in any App, to a folder.",
+      "status": "offered",
+      "input": "schemas/namespaces.schema.json#/$defs/window.goToFolder.input",
+      "result": "schemas/namespaces.schema.json#/$defs/window.goToFolder.result",
+      "primary_member": "path",
+      "capabilities": [
+        "navigate_file_panels"
+      ],
+      "system_permission": "accessibility",
+      "failures": [
+        "capability_denied",
+        "system_permission_denied",
+        "host_service_failed"
+      ],
+      "targets": "focused_window",
+      "entry_points": {
+        "call": {
+          "status": "offered"
+        },
+        "command": {
+          "status": "not_offered",
+          "reason": "It answers whether a panel was in front, which only a script can use"
+        },
+        "view_action": {
+          "status": "not_offered",
+          "reason": "It answers whether a panel was in front, which only a script can use"
+        },
+        "request": {
+          "status": "not_offered",
+          "reason": "It answers whether a panel was in front, which only a script can use"
         }
       }
     },
@@ -2219,13 +2258,6 @@
       ]
     },
     {
-      "name": "control_external_app",
-      "operations": [
-        "apps.perform",
-        "apps.openDeepLink"
-      ]
-    },
-    {
       "name": "position_focused_window",
       "operations": [
         "window.read",
@@ -2302,6 +2334,12 @@
         "system.metrics"
       ],
       "note": "aggregate CPU, physical memory, startup disk capacity and internal battery only; no System Permission or continuous Sensitive Data Collection."
+    },
+    {
+      "name": "navigate_file_panels",
+      "operations": [
+        "window.goToFolder"
+      ]
     }
   ],
   "not_offered": [
@@ -2338,7 +2376,7 @@
     {
       "area": "AppleScript and arbitrary Apple Events",
       "raycast": "runAppleScript",
-      "reason": "Apple Events go only through Reviewed App Interfaces the Host ships (ADR 0012)"
+      "reason": "App Scripts send Apple Events only to their declared External App through the confined runner."
     },
     {
       "area": "OAuth sign-in",

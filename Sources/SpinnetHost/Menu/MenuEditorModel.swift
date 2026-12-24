@@ -37,9 +37,11 @@ extension RefusedPlugin {
     /// could not be read.
     var libraryName: String { name ?? id.rawValue }
 
+    var localizedReason: String { localizedRefusal(reason) }
+
     /// What VoiceOver reads for its Library row: the name, then why the Host
     /// refused it.
-    var libraryAccessibilityLabel: String { localized("\(libraryName), refused: \(reason)") }
+    var libraryAccessibilityLabel: String { localized("\(libraryName), refused: \(localizedReason)") }
 }
 
 /// What became of an install, reported as an alert every time: the Library's
@@ -91,7 +93,9 @@ final class MenuEditorModel: ObservableObject {
     /// one or back: all of the page that follows a hover is the Library's
     /// message row, the cards' help and Add.
     let libraryFollowsSelection = PassthroughSubject<Void, Never>()
-    @Published var editingMenuIndex: Int?
+    @Published var editingMenuIndex: Int? {
+        didSet { if editingMenuIndex == nil { reportPlacedMenuItem() } }
+    }
     @Published private(set) var presetPendingReplacement: PendingPresetReplacement?
     @Published private(set) var pendingPresetSetup: PendingPresetSetup?
     @Published private(set) var refreshToken = 0
@@ -110,9 +114,10 @@ final class MenuEditorModel: ObservableObject {
     /// Grants requests the user approved in the installation review.
     var grantRequestedAccess: ((PluginManifest, [PluginCapability]) -> Void)?
     var removePlugin: ((PluginID) throws -> Void)?
-    /// Returns true when connection setup takes ownership of this placement.
-    var preparePluginConnections: ((PluginID, @escaping (Bool) -> Void) -> Bool)?
-    private var connectionPlacementIntent: UUID?
+    /// A Plugin's Preset is in a Slot and its Configuration Sheet, if it has
+    /// one, is closed. The Actions are the ones the user kept.
+    var onMenuItemPlaced: ((PluginID, [ActionConfiguration]) -> Void)?
+    private var placedMenuItem: (pluginID: PluginID, slotID: UUID, app: AppBundleIdentifier?)?
     @Published private(set) var pluginPendingRemoval: PendingPluginRemoval?
     @Published private(set) var canUndoSlotEdit = false
     @Published private(set) var canRedoSlotEdit = false
@@ -788,11 +793,7 @@ final class MenuEditorModel: ObservableObject {
     }
 
     func placePreset(pluginID: String, at index: Int) -> Bool {
-        connectionPlacementIntent = nil
-        return placePreset(pluginID: PluginID(pluginID), at: index, connectionsPrepared: false)
-    }
-
-    private func placePreset(pluginID: PluginID, at index: Int, connectionsPrepared: Bool) -> Bool {
+        let pluginID = PluginID(pluginID)
         let slots = editedSlots
         guard slots.indices.contains(index) else { return false }
         selectedMenuIndex = index
@@ -812,9 +813,6 @@ final class MenuEditorModel: ObservableObject {
             placementMessage = preset.unavailableReason?.localizedDescription ?? localized("The selected Preset is unavailable.")
             return false
         }
-        if !connectionsPrepared, deferForConnections(pluginID: pluginID, resume: { [weak self] in
-            _ = self?.placePreset(pluginID: pluginID, at: index, connectionsPrepared: true)
-        }) { return false }
         if preset.readiness == .setupRequired {
             pendingPresetSetup = PendingPresetSetup(
                 pluginID: pluginID,
@@ -861,11 +859,7 @@ final class MenuEditorModel: ObservableObject {
     /// from the Library onto an occupied Slot does. One undo takes it back.
     @discardableResult
     func insertPreset(pluginID: String, at index: Int) -> Bool {
-        connectionPlacementIntent = nil
-        return insertPreset(pluginID: PluginID(pluginID), at: index, connectionsPrepared: false)
-    }
-
-    private func insertPreset(pluginID: PluginID, at index: Int, connectionsPrepared: Bool) -> Bool {
+        let pluginID = PluginID(pluginID)
         guard requireDefaultMenuForArrangement() else { return false }
         guard (0...editor.configuration.menu.slots.count).contains(index) else { return false }
         guard let preset = editor.installedPlugins.menuItemPreset(pluginID) else {
@@ -876,9 +870,6 @@ final class MenuEditorModel: ObservableObject {
             placementMessage = preset.unavailableReason?.localizedDescription ?? localized("The selected Preset is unavailable.")
             return false
         }
-        if !connectionsPrepared, deferForConnections(pluginID: pluginID, resume: { [weak self] in
-            _ = self?.insertPreset(pluginID: pluginID, at: index, connectionsPrepared: true)
-        }) { return false }
         let insertion = PendingSlotInsertion(
             configurationBefore: editor.configuration,
             slotIDsBefore: slotIDs,
@@ -916,19 +907,13 @@ final class MenuEditorModel: ObservableObject {
             slotIDsAfter: slotIDs
         )))
         if preset.isConfigurable { editingMenuIndex = index }
+        menuItemPlaced(pluginID, at: index)
         return true
     }
 
     func confirmPresetReplacement() {
         guard let pending = presetPendingReplacement else { return }
         presetPendingReplacement = nil
-        if deferForConnections(pluginID: pending.pluginID, resume: { [weak self] in
-            self?.applyConfirmedPresetReplacement(pending)
-        }) { return }
-        applyConfirmedPresetReplacement(pending)
-    }
-
-    private func applyConfirmedPresetReplacement(_ pending: PendingPresetReplacement) {
         guard let preset = editor.installedPlugins.menuItemPreset(pending.pluginID) else {
             placementMessage = localized("The selected Preset is unavailable.")
             return
@@ -945,27 +930,21 @@ final class MenuEditorModel: ObservableObject {
         _ = applyPreset(pluginID: pending.pluginID, at: pending.slotIndex, replacing: true)
     }
 
-    /// A setup answer may arrive after an edit, reorder, removal, or a newer
-    /// placement request. Retain the original composition and package definition;
-    /// accepting the answer never retargets a different Slot or replaces edits.
-    private func deferForConnections(pluginID: PluginID, resume: @escaping () -> Void) -> Bool {
-        guard let preparePluginConnections else { return false }
-        let intent = UUID()
-        connectionPlacementIntent = intent
-        let configuration = editor.configuration
-        let identities = slotIDs
-        let app = editedAppID
-        let manifest = editor.installedPlugins.manifest(pluginID)
-        let deferred = preparePluginConnections(pluginID) { [weak self] ready in
-            guard let self, self.connectionPlacementIntent == intent else { return }
-            self.connectionPlacementIntent = nil
-            guard ready, self.editor.configuration == configuration,
-                  self.slotIDs == identities, self.editedAppID == app,
-                  self.editor.installedPlugins.manifest(pluginID) == manifest else { return }
-            resume()
-        }
-        if !deferred { connectionPlacementIntent = nil }
-        return deferred
+    private func menuItemPlaced(_ pluginID: PluginID, at index: Int) {
+        guard slotIDs.indices.contains(index) else { return }
+        placedMenuItem = (pluginID, slotIDs[index], editedAppID)
+        if editingMenuIndex == nil { reportPlacedMenuItem() }
+    }
+
+    private func reportPlacedMenuItem() {
+        guard let placed = placedMenuItem else { return }
+        placedMenuItem = nil
+        guard placed.app == editedAppID, let index = slotIDs.firstIndex(of: placed.slotID),
+              editedSlots.indices.contains(index), let item = editedSlots[index].item else { return }
+        let ids = Set([item.primaryActionID] + item.alternateActionIDs)
+        onMenuItemPlaced?(placed.pluginID, editor.configuration.actions.filter {
+            ids.contains($0.id) && $0.pluginID == placed.pluginID
+        })
     }
 
     /// What confirming the pending replacement changes. For an App's
@@ -1015,6 +994,7 @@ final class MenuEditorModel: ObservableObject {
             slotIDsBefore: setup.insertion?.slotIDsBefore,
             slotIDsAfter: setup.insertion == nil ? nil : slotIDs
         )))
+        menuItemPlaced(setup.pluginID, at: setup.slotIndex)
     }
 
     func saveMenuItemConfiguration(_ configuration: HostConfiguration) {
@@ -1101,12 +1081,11 @@ final class MenuEditorModel: ObservableObject {
         switchEditedApp(to: app)
     }
 
-    /// Shows `app`'s Slots. A replacement or a placement waiting for
-    /// connections was asked for in the App shown before, so it is dropped.
+    /// Shows `app`'s Slots. A replacement was asked for in the App shown
+    /// before, so it is dropped.
     private func switchEditedApp(to app: AppBundleIdentifier?) {
         guard app != editedAppID else { return }
         presetPendingReplacement = nil
-        connectionPlacementIntent = nil
         editedApp = app.map(self.app(for:))
         showEditedAppIcon()
         refreshMenuSlots()
@@ -1338,6 +1317,7 @@ final class MenuEditorModel: ObservableObject {
             if editor.installedPlugins.menuItemPreset(pluginID)?.isConfigurable == true {
                 editingMenuIndex = index
             }
+            menuItemPlaced(pluginID, at: index)
             return true
         } catch {
             placementMessage = error.localizedDescription

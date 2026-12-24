@@ -27,3 +27,5 @@ Historical `Tests/RegressionBaseline/` files are unchanged.
 `ManifestSchemaTests` validates the official Plugin fixtures against the
 Host's published schema. `RegressionBaselineTests` migrates historical user data
 against a registry holding them. Neither changes the historical baseline.
+
+The retired Bob and Spotify manifests are preserved as refusal inputs. The corresponding packages in OfficialPlugins are metadata fixtures for current Host admission, saved Actions and scoped grants. Their App Script source is a harmless placeholder. The published Plugins supply their real handlers in SpinnetPlugins.

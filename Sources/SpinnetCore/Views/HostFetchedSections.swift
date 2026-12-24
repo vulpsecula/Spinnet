@@ -265,7 +265,7 @@ struct FetchedAnswer: Equatable {
                  .invalidInput(let message), .unavailable(let message), .failed(let message),
                  .storageLimitExceeded(let message), .toolReadFailed(let message):
                 return message
-            case .capabilityDenied, .capabilityScopeDenied, .systemPermissionDenied, .automationPermissionDenied, .insertion, .tool, .appRead:
+            case .capabilityDenied, .capabilityScopeDenied, .systemPermissionDenied, .automationPermissionDenied, .insertion, .tool, .appScriptAvailability, .appScriptFailed:
                 return error.description
             }
         case PluginRuntimeError.protocolViolation(let message):

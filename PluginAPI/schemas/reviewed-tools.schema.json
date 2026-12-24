@@ -5,7 +5,7 @@
   "description": "Existing local data only; the Host projects bounded results and prohibits network for the process group.",
   "$defs": {
     "tool": {
-      "description": "The reviewed tool profile. Homebrew is the only one; a second profile is a Host release, as a Reviewed App Interface is.",
+      "description": "The reviewed tool profile. Homebrew is the only one; a second profile is a Host release.",
       "const": "homebrew"
     },
     "package_kind": {

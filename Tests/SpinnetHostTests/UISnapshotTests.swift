@@ -916,8 +916,7 @@ final class UISnapshotTests: XCTestCase {
                 grants: PluginCapabilityGrantStore(),
                 query: { _ in snapshot }, restoration: { _ in [] },
                 openPrivacy: {}, openPluginSettings: {}, openIgnoredApplications: {},
-                clearHistory: { $0(nil) }, deleteCopies: { $1(nil) }, notify: { _ in }, paster: ClipboardHistoryPaster(),
-                retentionDays: { 7 })
+                clearHistory: { $0(nil) }, deleteCopies: { $1(nil) }, notify: { _ in }, paster: ClipboardHistoryPaster())
             controller.present()
             let deadline = Date().addingTimeInterval(2)
             while controller.model.snapshot == nil, Date() < deadline { RunLoop.main.run(until: Date().addingTimeInterval(0.05)) }

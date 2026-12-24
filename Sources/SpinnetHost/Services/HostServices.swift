@@ -27,6 +27,8 @@ protocol HostCommandAdapter {
     func openFile(_ path: String) -> Bool
     func openFolder(_ path: String) -> Bool
     func openURL(_ url: URL) -> Bool
+    func openURL(_ url: URL, application: String) -> Bool
+    func openPath(_ path: String, application: String) -> Bool
     func invokeKeyboardShortcut(_ shortcut: HostKeyboardShortcut) -> Bool
     func invokeService(name: String, input: String?) -> Bool
     func invokeShortcut(name: String, input: String?) -> Bool
@@ -35,9 +37,15 @@ protocol HostCommandAdapter {
     func cutText() -> Bool
 }
 
+extension HostCommandAdapter {
+    func openURL(_ url: URL, application: String) -> Bool { false }
+    func openPath(_ path: String, application: String) -> Bool { false }
+}
+
 struct HostKeyboardShortcut: Equatable, Hashable {
     let keyCode: UInt16
     let modifiers: UInt64
+    var bundleID: String? = nil
 }
 
 /// AppKit and Carbon implementation of the common Host Command adapters.
@@ -46,19 +54,18 @@ final class AppKitHostCommandAdapter: HostCommandAdapter {
     private static let shortcutExecutionTimeout: TimeInterval = 4
 
     func openApplication(_ value: String) -> Bool {
-        let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return false }
-
-        if looksLikePath(trimmed) {
-            let url = fileURL(for: trimmed)
-            guard FileManager.default.fileExists(atPath: url.path) else { return false }
-            return NSWorkspace.shared.open(url)
-        }
-
-        guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: trimmed) else {
-            return false
-        }
+        guard let url = Self.applicationURL(for: value) else { return false }
         return NSWorkspace.shared.open(url)
+    }
+
+    static func applicationURL(for value: String) -> URL? {
+        let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return nil }
+        if trimmed.hasPrefix("/") || trimmed.hasPrefix("~") || trimmed.contains("/") || trimmed.hasSuffix(".app") {
+            let url = URL(fileURLWithPath: (trimmed as NSString).expandingTildeInPath)
+            return FileManager.default.fileExists(atPath: url.path) ? url : nil
+        }
+        return NSWorkspace.shared.urlForApplication(withBundleIdentifier: trimmed)
     }
 
     func openFile(_ path: String) -> Bool {
@@ -81,6 +88,20 @@ final class AppKitHostCommandAdapter: HostCommandAdapter {
         LinkOpener().open(url)
     }
 
+    func openURL(_ url: URL, application: String) -> Bool {
+        LinkOpener().open(url, application: application)
+    }
+
+    /// Whether the file or folder and the App exist, so macOS was asked to
+    /// open one in the other. No other App is tried.
+    func openPath(_ path: String, application: String) -> Bool {
+        let url = fileURL(for: path)
+        guard FileManager.default.fileExists(atPath: url.path),
+              let app = Self.applicationURL(for: application) else { return false }
+        NSWorkspace.shared.open([url], withApplicationAt: app, configuration: NSWorkspace.OpenConfiguration(), completionHandler: nil)
+        return true
+    }
+
     func invokeKeyboardShortcut(_ shortcut: HostKeyboardShortcut) -> Bool {
         guard let keyDown = CGEvent(
             keyboardEventSource: nil,
@@ -95,6 +116,8 @@ final class AppKitHostCommandAdapter: HostCommandAdapter {
         let flags = CGEventFlags(rawValue: shortcut.modifiers)
         keyDown.flags = flags
         keyUp.flags = flags
+        if let bundleID = shortcut.bundleID,
+           NSWorkspace.shared.frontmostApplication?.bundleIdentifier?.caseInsensitiveCompare(bundleID) != .orderedSame { return false }
         keyDown.post(tap: .cghidEventTap)
         keyUp.post(tap: .cghidEventTap)
         return true
@@ -182,9 +205,7 @@ final class AppKitHostCommandAdapter: HostCommandAdapter {
         return URL(fileURLWithPath: expanded)
     }
 
-    private func looksLikePath(_ value: String) -> Bool {
-        value.hasPrefix("/") || value.hasPrefix("~") || value.contains("/") || value.hasSuffix(".app")
-    }
+
 }
 
 /// The Host-level executor validates and authorizes a Command before handing
@@ -288,6 +309,12 @@ final class AppKitHostCommandExecutor: ContextualHostCommandExecutor, CatalogueC
         }
     }
 
+    /// Opens `path` in the App `input` names, or by default.
+    private func opened(_ path: String, by input: JSONValue, otherwise open: (String) -> Bool) -> Bool {
+        guard case .object(let fields) = input, case .string(let application)? = fields["application"] else { return open(path) }
+        return adapter.openPath(path, application: application)
+    }
+
     private func perform(_ command: HostCommand, input: JSONValue, for action: ActionConfiguration,
                          package: PluginPackage?) throws -> JSONValue {
         guard command.isValidInput(input) else {
@@ -302,7 +329,11 @@ final class AppKitHostCommandExecutor: ContextualHostCommandExecutor, CatalogueC
                   let value = stringValue(from: input, keys: command.valueKeys) else {
                 throw HostCommandExecutionError.invalidInput("Expected a URL string")
             }
-            guard adapter.openURL(url) else {
+            let opened: Bool
+            if case .object(let fields) = input, case .string(let application)? = fields["application"] {
+                opened = adapter.openURL(url, application: application)
+            } else { opened = adapter.openURL(url) }
+            guard opened else {
                 throw HostCommandExecutionError.failed("The URL could not be opened")
             }
             return .object(["opened": .string(value)])
@@ -322,7 +353,7 @@ final class AppKitHostCommandExecutor: ContextualHostCommandExecutor, CatalogueC
                 keys: command.valueKeys,
                 description: "a file path" // Not localized: a Host Command failure, kept in the Action failure record
             )
-            guard adapter.openFile(path) else {
+            guard opened(path, by: input, otherwise: adapter.openFile) else {
                 throw HostCommandExecutionError.unavailable("The file is not available")
             }
             return .object(["opened": .string(path)])
@@ -332,7 +363,7 @@ final class AppKitHostCommandExecutor: ContextualHostCommandExecutor, CatalogueC
                 keys: command.valueKeys,
                 description: "a folder path" // Not localized: a Host Command failure, kept in the Action failure record
             )
-            guard adapter.openFolder(path) else {
+            guard opened(path, by: input, otherwise: adapter.openFolder) else {
                 throw HostCommandExecutionError.unavailable("The folder is not available")
             }
             return .object(["opened": .string(path)])
@@ -517,7 +548,7 @@ final class AppKitHostCommandExecutor: ContextualHostCommandExecutor, CatalogueC
             case .capsLock: flags |= UInt64(CGEventFlags.maskAlphaShift.rawValue)
             }
         }
-        return HostKeyboardShortcut(keyCode: keyCode, modifiers: modifiers)
+        return HostKeyboardShortcut(keyCode: keyCode, modifiers: modifiers, bundleID: parsed.bundleID)
     }
 
     private func keyCode(for value: String) throws -> UInt16 {

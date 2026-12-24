@@ -79,14 +79,19 @@ extension PluginPrerequisite {
     }
 }
 
+/// A Refused Plugin's reason stays as recorded, except the one the user
+/// repairs by installing the current version.
+func localizedRefusal(_ reason: String) -> String {
+    reason == AppScriptDeclaration.retiredScopeReason
+        ? localized("This version no longer works with Spinnet. Install the current version of this Plugin.") : reason
+}
+
 extension ActionUnavailableReason {
-    /// A Refused Plugin's reason is the refusal the Host recorded and stays
-    /// as recorded.
     var localizedDescription: String {
         switch self {
         case .pluginMissing: return localized("Plugin is not registered")
         case .pluginDisabled: return localized("Plugin is disabled")
-        case .pluginRefused(let reason): return reason
+        case .pluginRefused(let reason): return localizedRefusal(reason)
         case .commandMissing: return localized("Command is no longer registered")
         case .commandChanged: return localized("Command definition changed")
         case .resourceMissing: return localized("Referenced resource is missing")

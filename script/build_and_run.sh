@@ -109,6 +109,7 @@ ALLOW_ADHOC_SIGNING="${SPINNET_ALLOW_ADHOC_SIGNING:-0}"
 # packaging and both signing modes use this same inventory.
 HELPER_SPECS=(
     'SpinnetPluginHelper|'
+    "SpinnetAppScriptRunner|$ID_PREFIX.app-script-runner"
     "SpinnetToolTaskRunner|$ID_PREFIX.task-runner"
     "SpinnetHomebrewAskpass|$ID_PREFIX.homebrew-askpass"
     "SpinnetToolAuthorizationClient|$ID_PREFIX.authorization-client"
@@ -336,7 +337,7 @@ $UPDATE_KEYS
   <key>NSPrincipalClass</key>
   <string>NSApplication</string>
   <key>NSAppleEventsUsageDescription</key>
-  <string>Spinnet sends an app only the requests it has reviewed for that app, when you choose a Command of a Plugin you allowed to control it.</string>
+  <string>Spinnet runs App Scripts supplied by Plugins you allow to control an App, including reading and changing its content.</string>
 </dict>
 </plist>
 PLIST
@@ -351,6 +352,9 @@ for specification in "${HELPER_SPECS[@]}"; do
     identifier="${specification#*|}"
     arguments=("${SIGNING_ARGUMENTS[@]}")
     if [[ -n "$identifier" ]]; then arguments+=(--identifier "$identifier"); fi
+    if [[ "$tool" == "SpinnetAppScriptRunner" ]]; then
+        arguments+=(--entitlements "$ROOT_DIR/Resources/SpinnetAppScriptRunner.entitlements")
+    fi
     codesign "${arguments[@]}" "$APP_CONTENTS/Helpers/$tool"
 done
 # Sparkle's own tools first, then the framework that seals them.

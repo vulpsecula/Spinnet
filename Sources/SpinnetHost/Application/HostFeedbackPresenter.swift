@@ -160,6 +160,12 @@ enum HostFailureWording {
             reason.removeFirst(prefix.count)
         }
         switch reason {
+        case "The Current App changed. Run the Action again.": // Not localized: a failure-record reason, matched
+            return localized("The Current App changed. Run the Action again.")
+        case "The External App is not running": // Not localized: a failure-record reason, matched
+            return localized("The External App is not running")
+        case "Run the Action to allow Automation access": // Not localized: a failure-record reason, matched
+            return localized("Run the Action to allow Automation access")
         case "No focused window", "Focused window": // Not localized: failure-record reasons, matched
             return localized("No window is in front.")
         case "The focused window cannot be moved or resized", "The focused window does not report its frame": // Not localized: failure-record reasons, matched
@@ -173,6 +179,7 @@ enum HostFailureWording {
             return localized("The window in front cannot change full screen.")
         case "The focused window is in full screen; leave full screen before choosing a layout": // Not localized: a failure-record reason, matched
             return localized("The window in front is in full screen.")
+        case "The App cannot open this URL": return localized("The App cannot open this URL") // Not localized: the matched failure-record reason
         case "The URL could not be opened": return localized("The link could not be opened.") // Not localized: the matched failure-record reason
         case "The application is not available": return localized("The App is not available.") // Not localized: the matched failure-record reason
         case "The file is not available": return localized("The file is not available.") // Not localized: the matched failure-record reason

@@ -364,7 +364,7 @@ final class SettingsEditorModeView: HostView {
             onPresetPlacement: editor.placePreset,
             onInstallPlugin: editor.choosePluginPackage,
             pluginSource: model.pluginInstallationSource,
-            onPluginSettings: model.privacy.showPluginSettings,
+            onPluginSettings: { [privacy = model.privacy] in privacy.showPluginSettings($0) },
             onRemovePlugin: editor.requestPluginRemoval,
             refusedPluginsForQuery: editor.libraryRefusedPlugins(matching:),
             onRemoveRefusedPlugin: editor.requestPluginRemoval,

@@ -356,11 +356,9 @@ final class HostOperationsPerformer: HostOperationPerformer {
         guard let package = registry.package(for: action.pluginID), let broker = broker() else {
             return completion(HostOperationResult(.refused(.commandUnavailable), message: "Host Services are unavailable")) // Not localized: a Requested Host Operation result returned to the Plugin
         }
-        var request = PluginRuntimeHostServiceRequest(invocationID: UUID().uuidString, actionID: action.id,
+        let request = PluginRuntimeHostServiceRequest(invocationID: UUID().uuidString, actionID: action.id,
                                                       service: implementation.service, input: implementation.input,
                                                       operation: operation.perform)
-        request.allowsAutomationPrompt = true
-        request.allowsTerminalHandoff = true
         queue.async {
             let result: HostOperationResult
             do {

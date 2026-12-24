@@ -82,7 +82,10 @@
         return compact({ id: o.id, title: o.title, shortcut: o.shortcut });
       },
       copyText: standardAction("clipboard.write", "Copy", "text"),
-      openURL: standardAction("open.url", "Open in Browser", "url"),
+      openURL: function (value) {
+        const o = options(value);
+        return compact({ ...standardAction("open.url", "Open in Browser", "url")(o), application: o.application });
+      },
       insertText: standardAction("selection.replace", "Insert", "text"),
       openPluginSettings: standardAction("host.showPluginSettings", "Plugin Settings", null),
       show: function (view, value) {

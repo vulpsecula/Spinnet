@@ -87,7 +87,7 @@ input, id?, title?, closes_view?, notify?}`, on the user's click and without a V
 Event, under the Capability that operation needs, as current standard
 actions do. It may perform `host.showPluginSettings`, `selection.replace`,
 `clipboard.write`, `clipboardHistory.show`, `open.url`, `open.path`,
-`open.application`, `apps.perform` or `apps.openDeepLink`, with the input a
+`open.application` or `apps.openDeepLink`, with the input a
 request of the same ID takes; its title defaults to the catalogue's. The SDK
 builds one from its operation: `spinnet.open.url.action(url, { title:
 "Homepage" })`, `spinnet.clipboard.write.action(text)`. An insert button

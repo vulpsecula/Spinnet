@@ -81,7 +81,7 @@ final class HostComponentGeometryTests: XCTestCase {
         XCTAssertEqual(popups.map(\.focusRingType), [.none, .none])
         let footer = ClipboardHistoryFooterView()
         footer.frame = NSRect(x: 0, y: 0, width: 640, height: 44)
-        footer.update(state: .collecting, summary: "Collecting, 128 entries, kept 7 days", busy: false)
+        footer.update(summary: "128 entries", busy: false)
         footer.layoutSubtreeIfNeeded()
         let clear = try XCTUnwrap(descendants(HostCapsuleButton.self, in: footer).first)
         XCTAssertEqual(clear.frame.height, 28)

@@ -157,7 +157,7 @@ Settings, Menu Items, and decisions for unchanged Capability
 scopes are kept. New or changed scopes remain undecided in Plugin Settings.
 A refused version, being offline or GitHub's rate limit is shown on the
 Library entry, and the installed version keeps working. A Plugin without an
-Update Source shows no update controls.
+Update Source shows no update controls. A Plugin refused for a retired App interface must be replaced with its current version from the Library.
 
 General's "Update Plugins automatically" (on by default) checks each Plugin
 with an Update Source at most once a day across launches and applies
@@ -212,6 +212,10 @@ decisions per Plugin version. Removing a Plugin forgets its grants.
 Startup preserves Refused Plugins' decisions and drops those of Plugins that
 are no longer installed. Menu Items of a Plugin that is not installed stay in
 their Slots as unavailable until a Plugin with the same identity is installed.
+
+A Plugin that controls another App runs its own App Scripts. The grant covers
+whatever that App lets scripts do, and macOS asks once per App before Spinnet
+may control it.
 
 Clipboard History collection defaults off. When enabled, the Host retains
 copies locally in owner-only storage. A Plugin needs a type-scoped

@@ -52,18 +52,6 @@ public final class RecordedHostServices: PluginHostServiceBroker {
         self.keepAwake = keepAwake
     }
 
-    static func validateTerminalHandoff(input: JSONValue, package: PluginPackage, action: ActionConfiguration) throws {
-        try PluginInterfaceContracts.host.check(package.manifest)
-        guard package.manifest.declares(.controlExternalApp, for: action.commandID),
-              PluginInterfaceContracts.host.permits(TerminalHomebrew.member, declaredBy: package.manifest),
-              package.manifest.scope(for: .controlExternalApp)?.externalApps.contains(where: { $0.bundleID == TerminalHomebrew.bundleID && $0.operationFamilies.contains(TerminalHomebrew.family) }) == true,
-              case .object(let fields) = input, Set(fields.keys).isSubset(of: ["bundle_id", "operation", "arguments"]),
-              fields["operation"] == .string("homebrew"), case .object(let arguments)? = fields["arguments"] else {
-            throw PluginHostServiceError.unavailable("Terminal Homebrew needs its declared App scope and typed arguments")
-        }
-        _ = try TerminalHomebrew.arguments(arguments)
-    }
-
     public func execute(request: PluginRuntimeHostServiceRequest, for package: PluginPackage,
                         action: ActionConfiguration) throws -> JSONValue {
         // Every Capability the Command declares counts as granted; one it
@@ -74,33 +62,8 @@ public final class RecordedHostServices: PluginHostServiceBroker {
            !package.manifest.declares(capability, for: action.commandID) {
             throw PluginHostServiceError.capabilityDenied(capability)
         }
-        if request.service == .performAppOperation, request.input.value(atPointer: "/bundle_id") == .string(TerminalHomebrew.bundleID) {
-            guard request.allowsTerminalHandoff else { throw PluginHostServiceError.unavailable("Terminal Homebrew needs a committed requested operation") }
-            try Self.validateTerminalHandoff(input: request.input, package: package, action: action)
-        }
-        if request.service == .performAppOperation, request.input.value(atPointer: "/bundle_id") == .string(SpotifyPlayback.bundleID) {
-            guard case .object(let fields) = request.input, case .string(let operation)? = fields["operation"],
-                  Set(fields.keys).isSubset(of: ["bundle_id", "operation", "arguments"]) else {
-                throw PluginHostServiceError.invalidInput("apps.perform expects bundle_id, operation and optional arguments")
-            }
-            var arguments: [String: JSONValue] = [:]
-            if let supplied = fields["arguments"] {
-                guard case .object(let values) = supplied else { throw PluginHostServiceError.invalidInput("Spotify arguments must be an object") }
-                arguments = values
-            }
-            if SpotifyControls.operationNames.contains(operation) {
-                do { try PluginInterfaceContracts.host.check(package.manifest) }
-                catch { throw PluginHostServiceError.unavailable(error.localizedDescription) }
-                guard PluginInterfaceContracts.host.permits(SpotifyControls.member, declaredBy: package.manifest) else {
-                    throw PluginHostServiceError.unavailable("Spotify \(operation) is not provided by this Host")
-                }
-            }
-            let interface = ReviewedAppInterface.interface(for: SpotifyPlayback.bundleID)!
-            let family = interface.operations.first(where: { $0.name == operation })?.family ?? SpotifyControls.family(for: operation)
-            guard let family, package.manifest.scope(for: .controlExternalApp)?.externalApps.contains(where: {
-                $0.bundleID == SpotifyPlayback.bundleID && $0.operationFamilies.contains(family)
-            }) == true else { throw PluginHostServiceError.capabilityScopeDenied(.controlExternalApp) }
-            _ = try interface.request(operation: operation, arguments: arguments)
+        if request.service == .runAppScript {
+            _ = try AppScriptCall(request.input, manifest: package.manifest, commandID: action.commandID)
         }
         if request.service == .showReviewedServices {
             try ReviewedServicesAddition.validate(request.input)

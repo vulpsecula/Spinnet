@@ -1,7 +1,0 @@
-{
-  "bundle_id": "com.spotify.client",
-  "operation": "toggle_repeat",
-  "arguments": {
-    "repeating": true
-  }
-}

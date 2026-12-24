@@ -35,6 +35,8 @@ final class PrivacyPermissionsModel: ObservableObject {
 
     /// The Plugin whose access sheet is open, for review or for consent.
     @Published var pluginSettingsManifest: PluginManifest?
+    /// The sheet opens on its Plugin Permissions.
+    private(set) var pluginSettingsShowPermissions = false
     /// True when that sheet is an install-time consent prompt rather than a
     /// review of decisions already made.
 
@@ -364,8 +366,9 @@ final class PrivacyPermissionsModel: ObservableObject {
     }
 
     /// Opens the Plugin Settings sheet, from the Library or a Menu Slot.
-    func showPluginSettings(_ pluginID: PluginID) {
+    func showPluginSettings(_ pluginID: PluginID, permissions: Bool = false) {
         refreshCapabilityGrants()
+        pluginSettingsShowPermissions = permissions
         pluginSettingsManifest = manifests().first { $0.id == pluginID }
     }
 }

@@ -292,8 +292,8 @@ Settings.
 
 ### Window
 
-- Search field with a clear button; Refresh (⌘R); More menu: Clear History…,
-  Ignored Applications…, Plugin Settings…, Privacy Settings….
+- Search field with a clear button; More menu: Ignored Applications, Plugin
+  Settings, Refresh. Clear History sits at the foot.
 - Filters: Type (All Types, Text, Rich Text, Links, Images, Files, Other), App
   (All Applications, then each source App), Sort (Newest First, Oldest First,
   Source Application, Type); "Reset" appears when any is changed.
@@ -301,8 +301,8 @@ Settings.
   only — source contents are not stored.", or "Unavailable — *reason*".
 - Double-click or Return pastes into the previous App; the context menu offers
   Paste, Copy to Clipboard and Delete (or "Delete *n* Entries"); ⌘⌫ deletes, ⌫ alone does not.
-  The footer shows "*n* entries", "*n* of *m* entries" when filtering, the
-  selection count, Delete and Paste.
+  The footer shows "*n* entries", "*n* of *m* entries" when filtering, or
+  "*n* selected" when several are.
 - Scrolling to the end loads more.
 - Collection off or paused → a banner ("Collection is off. Retained entries
   remain readable until they expire." / "Collection is paused. No new
@@ -353,12 +353,9 @@ Needs Bob (`com.hezongyidev.Bob`). Bob owns its own windows and results.
 
 ### Permission prompts
 
-- `control_external_app` for "Bob (com.hezongyidev.Bob): translate", the
-  operations of the Host's Reviewed App Interface for Bob (all Commands);
+- `control_external_app` for Bob: anything Bob lets scripts do (all Commands);
   `read_selected_text` for Translate Selection; `read_current_clipboard`
-  optional (copy fallback). macOS asks for Automation consent the first time,
-  explaining that Spinnet sends an app only the requests it has reviewed for
-  it. A grant given before W8 (#55) still applies.
+  optional (copy fallback). macOS asks for Automation consent the first time.
 
 ## Shottr (`com.spinnet.shottr`)
 

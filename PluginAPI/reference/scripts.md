@@ -68,7 +68,7 @@ A Host Service fails with one of these categories:
 | `system_permission_denied` | Spinnet lacks the macOS permission the service needs |
 | `automation_permission_denied` | macOS refused Spinnet's Apple Events to the application |
 | `external_app_missing` | The External App is not installed |
-| `external_app_operation_unsupported` | The application's Reviewed App Interface has no such operation |
+| `external_app_operation_unsupported` | The External App cannot handle the requested operation |
 | `host_service_failed` | The input was invalid, or the provider or request failed |
 | `storage_limit_exceeded` | A Plugin Storage write would pass a limit, and stored nothing |
 
@@ -198,3 +198,5 @@ Unknown protocol versions, message types or terminal kinds, missing fields,
 invalid values, messages over 1 MiB, and duplicate, out-of-order or unsolicited
 messages close that helper's connection, and any waiting Action ends with
 `runtime_protocol_failed`. A retired helper's work is never replayed.
+
+App Scripts may throw catchable `app_script_failed` Errors with a numeric `number`, `external_app_not_running` or `automation_permission_needed`. See [App Scripts](app-scripts.md).

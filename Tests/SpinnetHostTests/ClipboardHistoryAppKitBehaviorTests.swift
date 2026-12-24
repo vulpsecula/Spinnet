@@ -61,9 +61,9 @@ final class ClipboardHistoryAppKitBehaviorTests: XCTestCase {
 
     /// The App filter is on view under the search: All Apps first and
     /// chosen, a chip per App, one chosen at a time; image rows are 160 high
-    /// around a whole 216 × 144 picture; the foot shows collecting state in a
-    /// status pill (Clipboard-History board).
-    func testAppChipsImageRowsAndCollectingPill() throws {
+    /// around a whole 216 × 144 picture; the foot counts the entries and
+    /// says nothing of collecting, the normal state (Clipboard-History board).
+    func testAppChipsImageRowsAndEntryCount() throws {
         let snapshot = try Fixture.snapshot(kinds: [.text, .image])
         let harness = makeHistory(query: { _ in snapshot })
         defer { harness.window.close() }
@@ -89,9 +89,12 @@ final class ClipboardHistoryAppKitBehaviorTests: XCTestCase {
         XCTAssertTrue(tile.bounds.insetBy(dx: -0.5, dy: -0.5).contains(picture.frame), "Fitted whole, never cropped")
         XCTAssertEqual(picture.frame.width / picture.frame.height, 1280.0 / 720.0, accuracy: 0.02)
 
-        let pill = content.footer.summary
-        XCTAssertEqual(pill.intrinsicContentSize.height, 28)
-        XCTAssertEqual(pill.tone, .good)
+        XCTAssertEqual(content.footer.summary.text, "2 of 2 entries", "Both copies come from Notes")
+        chips.chipViews[0].performClick(nil)
+        Fixture.wait { content.footer.summary.text == "2 entries" }
+        XCTAssertEqual(content.footer.summary.text, "2 entries")
+        content.list.onSelectionChange(Set(snapshot.copies.map(\.id)))
+        XCTAssertEqual(content.footer.summary.text, "2 selected", "A selection of several takes the count's place")
     }
 
     /// Clear History sits at the foot as a borderless red text button, not
@@ -104,7 +107,7 @@ final class ClipboardHistoryAppKitBehaviorTests: XCTestCase {
             .first { $0.pullsDown })
         let menu = try XCTUnwrap(popup.menu)
         XCTAssertEqual(menu.items.dropFirst().map(menuTitle), [
-            "Ignored Applications", "—", "Plugin Settings", "Privacy Settings", "—", "Refresh"
+            "Ignored Applications", "—", "Plugin Settings", "—", "Refresh"
         ])
         let clear = try XCTUnwrap(Fixture.descendants(of: harness.window.content)
             .compactMap { $0 as? HostCapsuleButton }.first { $0.title == "Clear History" })
@@ -120,8 +123,8 @@ final class ClipboardHistoryAppKitBehaviorTests: XCTestCase {
             .first { $0.title == "Clear History" })
         confirm.performClick(nil)
         XCTAssertFalse(clear.isEnabled)
-        for index in [1, 3, 4] { send(menu.items[index]) }
-        XCTAssertEqual(harness.calls.more, ["clear", "ignored", "plugin", "privacy"])
+        for index in [1, 3] { send(menu.items[index]) }
+        XCTAssertEqual(harness.calls.more, ["clear", "ignored", "plugin"])
         harness.calls.clearCompletion?(nil)
         Fixture.wait { harness.model.snapshot != nil && clear.isEnabled }
     }

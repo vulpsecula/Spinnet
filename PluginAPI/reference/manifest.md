@@ -265,7 +265,7 @@ outcome.
 | --- | --- | --- |
 | `open.url` | URL string or `{ "url": "…" }` | User-configured destination; no Capability |
 | `open.application` | Application path or bundle identifier | User-configured destination; no Capability |
-| `open.path` | File/folder path or `{ "path": "…" }` | User-configured destination; path must exist |
+| `open.path` | File/folder path or `{ "path": "…", "application": "…" }`; `application` is optional | User-configured destination; path must exist |
 | `keyboard.press` | `{ "key": "P", "modifiers": ["command"] }` or `key_code` | Accessibility |
 | `system.runService` | Service name or `{ "name": "…", "input": "…" }` | User-configured Service, context must support it |
 | `system.runShortcut` | Shortcut name or `{ "name": "…", "input": "…" }` | User-configured Shortcut |
@@ -277,7 +277,6 @@ outcome.
 | `apps.openDeepLink` | Declared template's configured parameters | `control_external_app` |
 | `host.showPluginSettings` | `null` | Opens the calling Plugin's settings |
 | `clipboardHistory.show` | `null` | Scoped `read_clipboard_history`; Host-rendered history |
-| `apps.perform` | Fixed `bundle_id` and `operation`, with configured arguments | Scoped `control_external_app`; reviewed App operation |
 | `system.keepAwake` | Typed keep-awake Effect input | `keep_awake` |
 | `window.toggleFullScreen` | `null` | `position_focused_window`, Accessibility |
 | `window.restore` | `null` | `position_focused_window`, Accessibility |
@@ -323,22 +322,21 @@ The optional `capability_scopes` array adds concrete disclosure. Each entry has
 `capability`, `command_ids`, `data_types`, `includes_existing_host_data`,
 `https_hosts`, and `external_apps` (use empty arrays for unused fields). Each
 External App entry contains `bundle_id`, and optionally `name`,
-`operation_families`, and `deep_link_templates`; it names at least one of the
-last two, and needs a `name` with templates. Command IDs must belong to the
+`scripting`, and `deep_link_templates`. It needs `scripting: true` or Deep Link Templates, and a name for either. Command IDs must belong to the
 manifest; HTTPS hosts are exact hostnames without schemes, paths, ports,
 credentials, or wildcards. A scope is persisted with its grant: any change
 requires a new decision, even if the version string is reused.
 
 `read_selected_text`, `write_clipboard`, `position_focused_window`,
-`open_url`, `open_local_path`, `capture_screen`, `read_frontmost_app` and
-`quit_frontmost_app` need no scope; every other Capability does. A scope that
+`open_url`, `open_local_path`, `capture_screen`, `navigate_file_panels`,
+`read_frontmost_app` and `quit_frontmost_app` need no scope; every other Capability does. A scope that
 is declared anyway for `read_selected_text` or `write_clipboard`, like the
 required one for `insert_into_focused_app`, may name Command IDs and the
-`text` data type only; for the other six it may name Command IDs only.
+`text` data type only; for the other seven it may name Command IDs only.
 `read_frontmost_app` and `quit_frontmost_app` cover [the App in front](apps.md). `read_current_clipboard`, `read_clipboard_history` and
 `monitor_clipboard` scopes must name data types. History declarations must name data types and disclose access to
 retained Host data. Contact and External App declarations must name hosts and
-operation families or Deep Link Templates, respectively. None of these
+App Scripts or Deep Link Templates, respectively. None of these
 declarations enables background collection, network access, Automation, or
 general app control by itself, and `monitor_clipboard` stays unavailable even
 after consent.
@@ -542,5 +540,9 @@ the schema rejects them: `script_path` and `javascript` for `script`,
 `script` executions.
 
 External App connection prerequisites use the [connection schema](../schemas/external-app-connections.schema.json).
-They name reviewed Apps and dependent Command IDs. Connection setup belongs to
-Host-owned Plugin Settings and grants no operation by itself.
+They name Apps and dependent Command IDs that have App Scripts. Connection setup belongs to
+Host-owned Plugin Settings and grants no operation by itself. A Preset can be
+placed before its App is connected or its access granted; the Host then names
+what is missing.
+
+The optional `app_scripts` array declares package AppleScript source, targets, Command IDs and launch policy. See [App Scripts](app-scripts.md).

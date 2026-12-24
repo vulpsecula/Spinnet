@@ -33,15 +33,7 @@ struct PluginPrerequisitesTests {
         #expect(registry.menuItemPreset(for: package.manifest.id)?.isAvailable == true)
     }
 
-    @Test func unnamedExternalAppUsesItsReviewedName() throws {
-        let package = try makePackage(target: .init(bundleID: "com.hezongyidev.Bob", operationFamilies: ["translate"]),
-                                      affected: [play])
-        let registry = PluginRegistry(externalAppExists: { _ in false })
 
-        let prerequisite = try #require(registry.prerequisites(for: package).first)
-        #expect(prerequisite.kind == .externalApp(bundleID: "com.hezongyidev.Bob", displayName: "Bob"))
-        #expect(!prerequisite.isSatisfied)
-    }
 
     @Test func installedExternalAppSatisfiesThePrerequisite() throws {
         let package = try makePackage(target: spotify, affected: [play, search])
@@ -51,17 +43,6 @@ struct PluginPrerequisitesTests {
         #expect(prerequisite.isSatisfied)
         try registry.register(package)
         #expect(registry.menuItemPreset(for: package.manifest.id)?.isAvailable == true)
-    }
-
-    @Test func unnamedExternalAppFallsBackToItsInstalledNameThenBundleID() throws {
-        let target = PluginCapabilityScope.ExternalAppScope(bundleID: "com.example.player", operationFamilies: ["play"])
-        let package = try makePackage(target: target, affected: [play])
-        let installed = PluginRegistry(externalAppExists: { _ in true }, installedExternalAppName: { _ in "My Player" })
-
-        #expect(installed.prerequisites(for: package).first?.kind
-                == .externalApp(bundleID: target.bundleID, displayName: "My Player"))
-        #expect(PluginRegistry().prerequisites(for: package).first?.kind
-                == .externalApp(bundleID: target.bundleID, displayName: target.bundleID))
     }
 
     @Test func derivesHostPrerequisitesForAffectedCommands() throws {

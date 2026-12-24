@@ -292,11 +292,10 @@ final class HTTPSRequestBudgetsTests: XCTestCase {
 
 final class ExternalAppBudgetsTests: XCTestCase {
 
-    /// PluginAPI/reference/host-services.md, "apps.perform"
+    /// PluginAPI/reference/app-scripts.md
     func testRequestTextBudgetMatchesDocumentedInterface() {
-        XCTAssertPublished("Only `translateText` takes `text`, non-blank and at most 128 KiB of UTF-8",
-                           in: "reference/host-services.md")
-        XCTAssertEqual(ExternalAppBudgets.maximumRequestTextBytes, 128 * 1024)
+        XCTAssertPublished("512 KiB of UTF-8 text", in: "reference/app-scripts.md")
+        XCTAssertEqual(ExternalAppBudgets.maximumRequestTextBytes, 512 * 1024)
     }
 }
 

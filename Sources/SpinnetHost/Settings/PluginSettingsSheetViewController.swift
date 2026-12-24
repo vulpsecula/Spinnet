@@ -18,7 +18,7 @@ final class PluginSettingsSheetViewController: HostViewController {
     init(model: SettingsWindowModel) {
         self.model = model
         privacy = model.privacy
-        onDone = model.finishPluginSettings
+        onDone = model.closePluginSettings
         onCancel = model.closePluginSettings
         super.init(nibName: nil, bundle: nil)
         observe(model)
@@ -27,7 +27,7 @@ final class PluginSettingsSheetViewController: HostViewController {
     }
 
     init(privacy: PrivacyPermissionsModel, manifest: PluginManifest, onDone: @escaping () -> Void,
-         onCancel: @escaping () -> Void, connections: ExternalAppConnectionsModel? = nil, requiresConnection: Bool = false,
+         onCancel: @escaping () -> Void, connections: ExternalAppConnectionsModel? = nil,
          screenshotSettings: ScreenshotSettingsModel? = nil, settings: PluginSettingsModel? = nil,
          storage: PluginStorageModel? = nil) {
         model = nil
@@ -35,7 +35,7 @@ final class PluginSettingsSheetViewController: HostViewController {
         self.onDone = onDone
         self.onCancel = onCancel
         super.init(nibName: nil, bundle: nil)
-        installContent(manifest: manifest, connections: connections, requiresConnection: requiresConnection,
+        installContent(manifest: manifest, connections: connections,
                        screenshots: screenshotSettings, settings: settings, storage: storage)
     }
 
@@ -64,16 +64,16 @@ final class PluginSettingsSheetViewController: HostViewController {
         }
         if self.manifest != manifest {
             installContent(manifest: manifest, connections: model.connectionSettingsModel(for: manifest),
-                           requiresConnection: model.connectionSetupRequired,
                            screenshots: manifest.commands.contains { $0.hostCommand?.captureSource != nil } ? model.screenshots : nil,
                            settings: model.pluginSettingsModel(for: manifest),
                            storage: model.pluginStorageModel(for: manifest))
+            if privacy.pluginSettingsShowPermissions { openPermissions() }
         }
-        cancelButton?.isHidden = settings == nil && !model.connectionSetupRequired
+        cancelButton?.isHidden = settings == nil
         settingsView?.needsLayout = true
     }
 
-    private func installContent(manifest: PluginManifest, connections: ExternalAppConnectionsModel?, requiresConnection: Bool,
+    private func installContent(manifest: PluginManifest, connections: ExternalAppConnectionsModel?,
                                 screenshots: ScreenshotSettingsModel?, settings: PluginSettingsModel?, storage: PluginStorageModel?) {
         closePermissions()
         settingsView?.removeFromSuperview()
@@ -95,7 +95,7 @@ final class PluginSettingsSheetViewController: HostViewController {
             storageSection = section
         }
         let cancel = PluginSheetButton(localized("Cancel"), shortcut: .cancel, action: onCancel)
-        cancel.isHidden = settings == nil && !requiresConnection
+        cancel.isHidden = settings == nil
         cancelButton = cancel
         let complete = PluginSheetButton(settings == nil ? localized("Done") : localized("Save"), shortcut: .defaultAction) { [weak self] in
             guard let self, self.settings?.save() != false else { return }

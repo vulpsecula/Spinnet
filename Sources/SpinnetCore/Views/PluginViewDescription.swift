@@ -388,7 +388,7 @@ public struct PluginViewAction: Equatable {
 
     public init(parsing value: JSONValue) throws {
         let members = try PluginViewDescription.object(value, "An action", allowed: [
-            "id", "title", "shortcut", "perform", "text", "url", "closes_view"
+            "id", "title", "shortcut", "perform", "text", "url", "application", "closes_view"
         ])
         let title = try PluginViewDescription.text(members["title"], "An action's title")
         self.title = title
@@ -405,7 +405,7 @@ public struct PluginViewAction: Equatable {
         }
         switch (members["id"], members["perform"]) {
         case (let id?, nil):
-            guard members["text"] == nil, members["url"] == nil, members["closes_view"] == nil else {
+            guard members["text"] == nil, members["url"] == nil, members["application"] == nil, members["closes_view"] == nil else {
                 throw PluginViewDescription.violation("The action \(title) delivers an event and has a standard action's members")
             }
             kind = .event(try PluginViewDescription.identifier(id, "The action \(title)'s id"))
@@ -432,6 +432,7 @@ public enum PluginViewStandardAction: Equatable {
     case copyText(String)
     /// `open.url`, under `open_url` and its link rules.
     case openURL(String)
+    case openURLInApp(String, String)
     /// `selection.replace`, under the insertion Capability and target checks.
     case insertText(String)
     /// `host.showPluginSettings`: the Plugin's own Plugin Settings sheet.
@@ -442,7 +443,7 @@ public enum PluginViewStandardAction: Equatable {
     public var service: PluginHostService? {
         switch self {
         case .copyText: return .writeClipboard
-        case .openURL: return .openURL
+        case .openURL, .openURLInApp: return .openURL
         case .insertText: return .insertText
         case .openPluginSettings: return nil
         }
@@ -459,13 +460,20 @@ public enum PluginViewStandardAction: Equatable {
                     + (member.map { "exactly a \($0)" } ?? "no text or url"))
             }
         }
+        if members["application"] != nil, perform != "open.url" {
+            throw PluginViewDescription.violation("Only open.url accepts application")
+        }
         switch perform {
         case "clipboard.write":
             try only("text")
             self = .copyText(try PluginViewDescription.text(members["text"], "The action \(title)'s text", allowsBlank: true))
         case "open.url":
             try only("url")
-            self = .openURL(try PluginViewDescription.text(members["url"], "The action \(title)'s url"))
+            let link = try PluginViewDescription.text(members["url"], "The action \(title)'s url")
+            if let target = members["application"] {
+                let input = try OpenURLInput(.object(["url": .string(link), "application": target]))
+                self = .openURLInApp(link, input.application!)
+            } else { self = .openURL(link) }
         case "selection.replace":
             try only("text")
             let text = try PluginViewDescription.text(members["text"], "The action \(title)'s text", allowsBlank: true)

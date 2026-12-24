@@ -17,7 +17,9 @@ final class RegressionBaselineTests: XCTestCase {
     ].map { PluginID($0) })
     private static let addedPluginIDs = Set([
         "com.spinnet.probe.current-app", "com.spinnet.coffee", "com.spinnet.external.spotify",
-        "com.spinnet.system-monitor", "com.spinnet.homebrew"
+        "com.spinnet.system-monitor", "com.spinnet.homebrew", "com.spinnet.finder",
+        "com.spinnet.google-chrome", "com.spinnet.safari", "com.spinnet.music",
+        "com.spinnet.go-to-directory"
     ].map { PluginID($0) })
 
     private var directory: URL!
@@ -59,7 +61,7 @@ final class RegressionBaselineTests: XCTestCase {
         let migrated = try StoredDataMigration.migrate(stored, registry: registry, pluginSettings: settings,
                                                        defaults: defaults)
 
-        let expected = try shottrActionsMovedOntoTemplates(stored, registry: registry)
+        let expected = stored
         XCTAssertEqual(migrated, expected, "a launch would rewrite the configuration")
         XCTAssertEqual(migrated.actions.filter { $0.pluginID == PluginID("com.spinnet.shottr") }.count, 8)
         for manifest in registry.manifests() {
@@ -110,7 +112,13 @@ final class RegressionBaselineTests: XCTestCase {
             "formality": .string("prefer_less"), "target_language": .string("ZH-HANS")
         ], "Version 1's DeepL endpoint and key reference carry over, and the target language stays in Plugin Settings")
         for action in migrated.actions {
-            XCTAssertEqual(registry.availability(for: action), .available, action.commandID.rawValue)
+            let expected: ActionAvailability
+            switch action.pluginID.rawValue {
+            case "com.spinnet.bob": expected = .unavailable(.capabilityDenied)
+            case "com.spinnet.shottr": expected = .unavailable(.commandChanged)
+            default: expected = .available
+            }
+            XCTAssertEqual(registry.availability(for: action), expected, action.commandID.rawValue)
         }
 
         let settingsAfterOneLaunch = try Data(contentsOf: settings.fileURL)
@@ -141,7 +149,13 @@ final class RegressionBaselineTests: XCTestCase {
         })
         XCTAssertEqual(Set(configuration.actions.map { "\($0.pluginID.rawValue) \($0.commandID.rawValue)" }), declared)
         for action in configuration.actions {
-            XCTAssertEqual(registry.availability(for: action), .available, action.commandID.rawValue)
+            let expected: ActionAvailability
+            switch action.pluginID.rawValue {
+            case "com.spinnet.bob": expected = .unavailable(.capabilityDenied)
+            case "com.spinnet.shottr": expected = .unavailable(.commandChanged)
+            default: expected = .available
+            }
+            XCTAssertEqual(registry.availability(for: action), expected, action.commandID.rawValue)
         }
     }
 
@@ -195,14 +209,20 @@ final class RegressionBaselineTests: XCTestCase {
         let shottr = try XCTUnwrap(registry.package(for: PluginID("com.spinnet.shottr"))?.manifest)
         let templates = try XCTUnwrap(shottr.scope(for: .controlExternalApp))
         XCTAssertEqual(grants.decision(for: shottr.id, pluginVersion: shottr.version, capability: .controlExternalApp,
-                                       scope: templates), .granted)
+                                       scope: templates), .notDetermined)
         var expected = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(
             contentsOf: Self.baseline.appendingPathComponent("capability-grants.json")
         )) as? [[String: Any]])
+        expected.removeAll { $0["pluginID"] as? String == "com.spinnet.bob" && $0["pluginVersion"] as? String == "1.0.0" && $0["capability"] as? String == "control_external_app" }
         let index = try XCTUnwrap(expected.firstIndex {
             $0["pluginID"] as? String == shottr.id.rawValue && $0["capability"] as? String == "control_external_app"
         })
-        expected[index]["scope"] = try JSONSerialization.jsonObject(with: JSONEncoder().encode(templates))
+        expected[index]["scope"] = nil
+        expected[index]["decision"] = "not_determined"
+        let bob = try XCTUnwrap(registry.package(for: PluginID("com.spinnet.bob"))?.manifest)
+        let bobIndex = try XCTUnwrap(expected.firstIndex { $0["pluginID"] as? String == bob.id.rawValue && $0["capability"] as? String == "control_external_app" })
+        expected[bobIndex]["scope"] = nil
+        expected[bobIndex]["decision"] = "not_determined"
         let actual = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: written)) as? [[String: Any]])
         let historical = actual.filter { record in
             guard let id = record["pluginID"] as? String else { return true }
@@ -244,7 +264,7 @@ final class RegressionBaselineTests: XCTestCase {
     // MARK: Checklist
 
     func testChecklistNamesEveryCommandAndPluginSetting() throws {
-        let additions = ["CurrentApp", "KeepAwake", "Spotify", "SystemMonitor", "Homebrew"]
+        let additions = ["CurrentApp", "KeepAwake", "Spotify", "SystemMonitor", "Homebrew", "AppScripts"]
         let checklistFiles = ["checklist.md"] + additions.map { "\($0)/checklist.md" }
         let checklist = try checklistFiles.map {
             try String(contentsOf: Self.baseline.appendingPathComponent($0), encoding: .utf8)

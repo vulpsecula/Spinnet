@@ -54,6 +54,27 @@ final class PluginSchemaCompositionTests: XCTestCase {
                                 else { XCTAssertThrowsError(try contracts.check(manifest), context) }
                             }
                         } else { try PluginInterfaceContracts.host.check(manifest) }
+                    } else if entry.schema == "namespaces.schema.json" {
+                        switch entry.definition {
+                        case "apps.runScript.input":
+                            let command = CommandID("control")
+                            let manifest = try PluginManifest(appScripts: [.init(id: "tabs", file: "tabs.applescript", bundleID: "com.example.browser")],
+                                id: .init("com.example.script-schema"), name: "Example", version: "1.0",
+                                capabilities: [.controlExternalApp], capabilityScopes: [
+                                    .init(capability: .controlExternalApp, commandIDs: [command], externalApps: [
+                                        .init(bundleID: "com.example.browser", name: "Browser", scripting: true)
+                                    ])
+                                ], commands: [.init(id: command, title: "Control", execution: .javascript, scriptPath: "main.js")])
+                            _ = try AppScriptCall(value, manifest: manifest, commandID: command)
+                        case "open.url.input": _ = try OpenURLInput(value)
+                        case "keyboard.press.input": _ = try CommandKeyboardShortcutInput(value)
+                        case "host_command_id", "request_id":
+                            let point: HostServiceEntryPoint = entry.definition == "host_command_id" ? .command : .request
+                            guard case .string(let name) = value, HostServiceCatalogue.operation(name)?.isOffered(at: point) == true else {
+                                throw PluginHostServiceError.unavailable("Operation not offered")
+                            }
+                        default: XCTFail("Missing Host input parser: \(String(describing: entry.definition))")
+                        }
                     } else {
                         let manifest = try PluginManifest(id: .init("com.example.schema-composition"),
                             name: "Schema composition", version: "1.0", commands: [
@@ -121,10 +142,6 @@ final class JSONSchemaLogicTests: XCTestCase {
 
     func testExistingServiceCommandSchemasEnforceConditionalPackageSelectors() throws {
         let schemas = TestRepository.root.appendingPathComponent("PluginAPI/schemas")
-        let terminal = try JSONSchemaSubsetValidator(schemaAt: schemas.appendingPathComponent("terminal-homebrew.schema.json"))
-        XCTAssertEqual(terminal.errors(for: .object(["command": .string("services")])), [])
-        XCTAssertFalse(terminal.errors(for: .object(["command": .string("services"), "package": .string("redis")])).isEmpty)
-        XCTAssertEqual(terminal.errors(for: .object(["command": .string("services"), "action": .string("info"), "package": .string("redis")])), [])
         let output = try JSONSchemaSubsetValidator(definition: "input", inSchemaAt: schemas.appendingPathComponent("command-output.schema.json"))
         let base: [String: JSONValue] = ["tool": .string("homebrew"), "operation": .string("commandOutput"), "command": .string("services")]
         XCTAssertEqual(output.errors(for: .object(base)), [])

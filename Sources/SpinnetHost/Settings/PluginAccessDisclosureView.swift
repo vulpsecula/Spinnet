@@ -56,7 +56,7 @@ final class PluginAccessDisclosureView: PluginSheetStack {
         let disclosure = PluginPermissionDisclosure(manifest: manifest, commandIDs: commandIDs, inputs: inputs,
                                                     consentedHTTPSHosts: consentedHTTPSHosts)
         for (group, label) in details {
-            label.text = disclosure.details(for: group)
+            label.text = disclosure.details(for: group, appName: NativeAppScripts.installedName, scriptingDisclosure: { name in localized("\(name): anything \(name) lets scripts do, such as reading and changing its content") })
         }
         if showsDecisions {
             for (capability, row) in decisionRows {

@@ -61,28 +61,7 @@ final class HostServicesTests: XCTestCase {
         }
     }
 
-    func testExternalAppScopeNamesOperationsAndRechecksDependency() throws {
-        let command = CommandDeclaration(id: CommandID("capture"), title: "Capture", hostServiceID: "host.toast")
-        let scope = PluginCapabilityScope(capability: .controlExternalApp, commandIDs: [command.id], externalApps: [
-            .init(bundleID: "com.hezongyidev.Bob", operationFamilies: ["translate"])
-        ])
-        let manifest = try PluginManifest(id: PluginID("example.adapter"), name: "Adapter", version: "1",
-            capabilities: [.controlExternalApp], capabilityScopes: [scope], commands: [command])
-        let grants = PluginCapabilityGrantStore()
-        grants.setDecision(.granted, for: manifest.id, pluginVersion: "1", capability: .controlExternalApp, scope: scope)
-        var installed = false
-        let registry = PluginRegistry(grantStore: grants, externalAppExists: { _ in installed })
-        try registry.register(PluginPackage(rootURL: URL(fileURLWithPath: "/tmp/adapter.spinnetplugin"), manifest: manifest))
-        let action = try ActionConfiguration(id: ActionID("capture"), pluginID: manifest.id, command: command, input: .string("capture"))
-        XCTAssertEqual(registry.availability(for: action), .unavailable(.externalAppMissing("Bob")))
-        let runner = HostActionRunner(executor: AppKitHostCommandExecutor(grantStore: grants))
-        guard case .failed = runner.invoke(action, using: registry).terminal else { return XCTFail("Missing dependency must fail") }
-        installed = true
-        XCTAssertEqual(registry.availability(for: action), .available)
-        let disclosure = PluginPermissionDisclosure(manifest: manifest).details(for: .controls)
-        XCTAssertTrue(disclosure.contains("com.hezongyidev.Bob"))
-        XCTAssertTrue(disclosure.contains("translate"))
-    }
+
 
     func testLiteralCopyDisclosesOnlyItsActualInputRequirements() throws {
         let command = CommandDeclaration(id: CommandID("copy"), title: "Copy", hostServiceID: "clipboard.write")
@@ -365,6 +344,7 @@ final class HostServicesTests: XCTestCase {
         let commands = [
             command("fixture.copy", "clipboard.write", fixed: .object(["text": .string("copied")])),
             command("fixture.folder", "open.path", field: .folder),
+            command("fixture.folder-in-app", "open.path", fixed: .object(["application": .string("com.example.editor")]), field: .folder),
             command("fixture.paste", "selection.paste"),
             command("fixture.toast", "host.toast", fixed: .object(["text": .string("Done")])),
             command("fixture.settings", "host.showPluginSettings")
@@ -394,7 +374,7 @@ final class HostServicesTests: XCTestCase {
         XCTAssertEqual(refused.category, .capabilityDenied)
         grants.setDecision(.granted, for: manifest.id, pluginVersion: manifest.version, capability: .writeClipboard)
         for (command, input) in [(commands[0], JSONValue.null), (commands[1], .string(folder.path)),
-                                 (commands[2], .null), (commands[3], .null), (commands[4], .null)] {
+                                 (commands[2], .string(folder.path)), (commands[3], .null), (commands[4], .null), (commands[5], .null)] {
             guard case .succeeded = try run(command, input) else { return XCTFail("\(command.id.rawValue) failed") }
         }
         let refusing = HostActionRunner(executor: AppKitHostCommandExecutor(
@@ -409,6 +389,7 @@ final class HostServicesTests: XCTestCase {
 
         XCTAssertEqual(adapter.copiedTexts, ["copied"])
         XCTAssertEqual(adapter.openedFolders, [folder.path])
+        XCTAssertEqual(adapter.openedPathsInApps, [[folder.path, "com.example.editor"]])
         XCTAssertEqual(adapter.pasteCount, 1)
         XCTAssertEqual(toasts, ["Done"])
         XCTAssertEqual(settings, [manifest.id])
@@ -923,6 +904,7 @@ private final class RecordingHostCommandAdapter: HostCommandAdapter {
     private(set) var openedFiles: [String] = []
     private(set) var openedFolders: [String] = []
     private(set) var openedURLs: [String] = []
+    private(set) var openedPathsInApps: [[String]] = []
     private(set) var keyboardShortcuts: [HostKeyboardShortcut] = []
     private(set) var services: [(String, String?)] = []
     private(set) var shortcuts: [(String, String?)] = []
@@ -946,6 +928,11 @@ private final class RecordingHostCommandAdapter: HostCommandAdapter {
 
     func openFolder(_ path: String) -> Bool {
         openedFolders.append(path)
+        return accepted
+    }
+
+    func openPath(_ path: String, application: String) -> Bool {
+        openedPathsInApps.append([path, application])
         return accepted
     }
 

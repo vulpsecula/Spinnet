@@ -155,7 +155,8 @@
         "keep_awake",
         "read_reviewed_tools",
         "run_reviewed_tool_tasks",
-        "read_system_status"
+        "read_system_status",
+        "navigate_file_panels"
       ]
     },
     "failure": {
@@ -182,7 +183,9 @@
         "tool_failed",
         "output_too_large",
         "external_app_not_running",
-        "automation_permission_needed"
+        "automation_permission_needed",
+        "app_script_failed",
+        "timed_out"
       ]
     },
     "namespace": {

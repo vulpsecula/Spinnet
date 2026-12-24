@@ -53,9 +53,8 @@ if (event?.type === "submitted") {
 | `clipboard.write` | `text` | `write_clipboard` |
 | `clipboardHistory.show` | none | `read_clipboard_history` |
 | `open.url` | `url`, http or https with a host | `open_url` |
-| `open.path` | `path`, absolute or `~/` | `open_local_path` |
+| `open.path` | `path`, absolute or `~/`, and optionally `application` | `open_local_path` |
 | `open.application` | `application`, a path or bundle identifier | `open_local_path` |
-| `apps.perform` | `{bundle_id, operation, arguments?}` | `control_external_app`; macOS asks for Automation |
 | `apps.openDeepLink` | `{template, parameters?}` | `control_external_app` |
 | `apps.quit` | `{target?, force?}`, or none for the App in front | `quit_frontmost_app`; Accessibility except for Force Quit; a Host Confirmation for Force Quit and for an App not in front ([the App in front](apps.md)) |
 | `apps.close` | `{target?}`, or none for the App in front | `quit_frontmost_app`, Accessibility; a Host Confirmation for an App not in front ([the App in front](apps.md)) |
@@ -324,4 +323,6 @@ rule, and gives the `operation_finished` event to run next.
 
 `tools.showServices` opens the native Services Surface or menu under the Homebrew services read grant. Its typed controls separately require the mutation grant and Host Confirmation. `tools.startTask` starts the confirmed Task defined in [Reviewed Tasks](reviewed-tasks.md); success means the runner started and its state was recorded, not that package work completed.
 
-Task and preflight failures are `tool_missing`, `tool_failed`, `tool_timed_out`, `output_too_large`, `tool_busy`, `package_not_found`, `source_not_allowed`, `already_installed`, `not_outdated`, `task_not_found`, `task_finished`, `plan_changed`. Spotify source-only status failures are `external_app_not_running` and `automation_permission_needed`; see [Spotify](spotify.md).
+Task and preflight failures are `tool_missing`, `tool_failed`, `tool_timed_out`, `output_too_large`, `tool_busy`, `package_not_found`, `source_not_allowed`, `already_installed`, `not_outdated`, `task_not_found`, `task_finished`, `plan_changed`.
+
+App Script call failures `external_app_not_running` and `automation_permission_needed` are documented in [App Scripts](app-scripts.md).

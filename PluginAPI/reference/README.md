@@ -16,11 +16,10 @@ All compatible Plugins use the same current schemas and [TypeScript surface](../
 | Requested Host Operations and outcomes | [Host operations](host-operations.md) | [Operations schema](../schemas/host-operations.schema.json) |
 | Visible-page observations and delivery | [Sources](sources.md), [activity cadence](activities.md) | [Sources schema](../schemas/host-run-sources.schema.json) |
 | App Targets, Quit and Close | [Apps](apps.md) | [Namespace inputs/results](../schemas/namespaces.schema.json) |
-| Local Spotify and connection setup | [Spotify](spotify.md) | [Playback](../schemas/spotify.schema.json), [controls](../schemas/spotify-controls.schema.json), [connections](../schemas/external-app-connections.schema.json) |
+| App Scripts and connection setup | [App Scripts](app-scripts.md) | [Manifest](../schemas/manifest.schema.json), [connections](../schemas/external-app-connections.schema.json), [Deep Links](../schemas/external-apps.schema.json) |
 | Keep-awake Effects | [Keep awake](keep-awake.md) | [Namespace inputs/results](../schemas/namespaces.schema.json) |
 | Reviewed Homebrew data and Tasks | [Tools](tools.md), [management reads](homebrew-management-reads.md), [Tasks](reviewed-tasks.md), [Services surface](services-surface.md) | [Reviewed tools](../schemas/reviewed-tools.schema.json), [management reads](../schemas/homebrew-management-reads.schema.json) |
 | Unused dependencies | [Autoremove](homebrew-autoremove.md) | [Autoremove schema](../schemas/homebrew-autoremove.schema.json) |
-| Terminal handoff | [Terminal Homebrew](terminal-homebrew.md) | [Terminal arguments](../schemas/terminal-homebrew.schema.json) |
 | Native command output and Task transcripts | [Command output](command-output.md) | [Output schema](../schemas/command-output.schema.json) |
 | Separately scoped catalog refresh | [Catalog refresh](catalog-refresh.md) | [Refresh schema](../schemas/catalog-refresh.schema.json) |
 | System authentication and recovery | [Homebrew authorization](homebrew-system-authorization.md) | Reviewed tool admission and ownership still apply |

@@ -39,7 +39,7 @@ final class ExternalAppConnectionsSectionView: PluginSheetStack {
 
     override func applyModelState() {
         let content: [NSView] = model.rows.map { row in
-            let view = rows[row.id] ?? ConnectionRow(name: row.check.interface.name, status: row.status) { [model] in
+            let view = rows[row.id] ?? ConnectionRow(name: row.check.app.displayName, status: row.status) { [model] in
                 model.connect(row.id)
             }
             rows[row.id] = view
@@ -55,7 +55,7 @@ final class ExternalAppConnectionsSectionView: PluginSheetStack {
         private let progress = ConnectionProgressIndicator()
         private let message = pluginSheetLabel("", .caption, color: .secondaryLabelColor)
         private let automation = PluginSheetButton(localized("Open Automation Settings")) {
-            if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Automation") {
+            if let url = MenuItemAccessReminder.automationSettingsURL {
                 NSWorkspace.shared.open(url)
             }
         }

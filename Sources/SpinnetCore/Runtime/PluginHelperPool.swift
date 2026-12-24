@@ -24,6 +24,7 @@ final class PluginHelperPool {
 
         let pluginID: PluginID
         var helper: PluginHelperProcess?
+        var control: ActionExecutionControl?
         var retired = false
         var busy = false
         var waiters: [Waiter] = []
@@ -65,6 +66,7 @@ final class PluginHelperPool {
             leases[pluginID] = lease
             if !lease.busy, lease.waiters.isEmpty, !lease.retired {
                 lease.busy = true
+                lease.control = control
                 lease.waitedForBusy = false
                 lease.idleToken = UUID()
                 condition.unlock()
@@ -98,6 +100,7 @@ final class PluginHelperPool {
                 if !lease.busy, lease.waiters.first === waiter {
                     lease.waiters.removeFirst()
                     lease.busy = true
+                    lease.control = control
                     lease.waitedForBusy = waiter.wasBusyAtArrival
                     lease.idleToken = UUID()
                     condition.unlock()
@@ -199,6 +202,7 @@ final class PluginHelperPool {
     func release(_ lease: Lease) {
         condition.lock()
         lease.busy = false
+        lease.control = nil
         let token = UUID()
         lease.idleToken = token
         let shouldSchedule = !lease.retired && lease.helper != nil
@@ -292,6 +296,7 @@ final class PluginHelperPool {
     ) {
         guard !lease.retired else { return }
         lease.retired = true
+        lease.control?.retireRunner(reason)
         lease.retirementReason = reason
         lease.retirementAllowsReplacement = allowsReplacement
         lease.helper?.terminate(

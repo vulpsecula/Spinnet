@@ -448,7 +448,7 @@ final class LocalizationCompletenessTests: XCTestCase {
                 mouseInputConflictCheck: { _ in [] })
             model.openAtLaunch()
             // Brands, and the URL of 打开 URL, are the same in both languages.
-            let pluginNames = ["Bob", "Shottr", "Spotify", "Homebrew", "SpinnetPlugins", "URL"]
+            let pluginNames = ["Bob", "Shottr", "Spotify", "Homebrew", "Google Chrome", "Safari", "SpinnetPlugins", "URL"]
             while true {
                 let english = model.welcomeGuideAccessibleNames
                     .map { LocalizedSurfaces.removing(pluginNames, from: $0) }

@@ -83,7 +83,6 @@ final class SettingsPresentations {
             self?.endingPresenter = nil
             self?.activeSheet = nil
             self?.presenter = nil
-            if sheet == .pluginSettings { model.pluginSettingsDidDismiss() }
             parent?.setNeedsModelUpdate()
         })
         self.presenter = presenter
@@ -146,6 +145,8 @@ final class SettingsPresentations {
                 .init(title: localized("Reset"), isDefault: true, id: "reset-appearance")
             ])
         }
+        // The Configuration Sheet of the added Menu Item comes first.
+        if editor.editingMenuIndex == nil, let reminder = model.accessReminder { return reminder.alert }
         return nil
     }
 
@@ -164,6 +165,8 @@ final class SettingsPresentations {
         case "reset-appearance":
             model.confirmsAppearanceReset = false
             model.appearance.reset()
+        case "dismiss-access": model.dismissAccessReminder()
+        case "resolve-access": model.resolveAccessReminder(openURL: openURL)
         default: preconditionFailure("Unknown Settings alert action") // Not localized: an internal invariant
         }
     }

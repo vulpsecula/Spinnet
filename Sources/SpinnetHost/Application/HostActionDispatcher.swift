@@ -96,6 +96,7 @@ final class HostActionDispatcher {
             executionFeedback[action.id] = presenter
             let enqueue = scheduling.enqueue
             let lifecycle = ActionLifecycle(action: action, title: registry.title(of:), now: scheduling.now, schedule: scheduling.schedule,
+                preparesAppScripts: !(registry.package(for: action.pluginID)?.manifest.scripts(for: action.commandID).isEmpty ?? true),
                 execute: { action, control, finish in
                     // Initial Actions keep their deadline while waiting on the
                     // Plugin queue. View Events restart theirs only when run.

@@ -13,6 +13,7 @@ public struct CommandKeyboardShortcutInput: Equatable {
         case command, shift, option, control, function, capsLock
     }
 
+    public let bundleID: String?
     public let key: Key
     public let modifiers: Set<Modifier>
     public let rawModifierFlags: UInt64
@@ -20,6 +21,7 @@ public struct CommandKeyboardShortcutInput: Equatable {
     public init(_ input: JSONValue) throws {
         switch input {
         case .string(let value):
+            bundleID = nil
             let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !trimmed.isEmpty else { throw Self.invalid("Expected a keyboard shortcut") }
             var key = trimmed
@@ -42,6 +44,10 @@ public struct CommandKeyboardShortcutInput: Equatable {
             self.modifiers = modifiers
             rawModifierFlags = 0
         case .object(let values):
+            if let target = values["bundle_id"] {
+                guard case .string(let id) = target, !id.isEmpty else { throw Self.invalid("Invalid keyboard target") }
+                bundleID = id
+            } else { bundleID = nil }
             if case .number(let value)? = values["key_code"], value.isFinite,
                value.rounded() == value, (0...127).contains(value) {
                 key = .virtualCode(UInt16(value))

@@ -21,7 +21,7 @@ public enum HomebrewCommandOutput {
               command != "services" || fields["action"] == nil || [JSONValue.string("list"), .string("info")].contains(fields["action"]!) else {
             throw PluginHostServiceError.invalidInput("commandOutput accepts only reviewed read-only Homebrew commands")
         }
-        return try TerminalHomebrew.arguments(fields)
+        return try HomebrewCommandArguments.arguments(fields)
     }
 
     public static func check(_ input: JSONValue, manifest: PluginManifest, contracts: PluginInterfaceContracts = .host) throws {

@@ -18,6 +18,7 @@ public final class ActionLifecycle {
     private let now: () -> TimeInterval
     private let schedule: Schedule
     private let execute: Execute
+    private let preparesAppScripts: Bool
     private let onChange: (ActionExecutionState) -> Void
     private var control: ActionExecutionControl?
     private var startedAt: TimeInterval?
@@ -29,6 +30,7 @@ public final class ActionLifecycle {
         schedule: @escaping Schedule = { delay, operation in
             DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: operation)
         },
+        preparesAppScripts: Bool = false,
         execute: @escaping Execute,
         onChange: @escaping (ActionExecutionState) -> Void
     ) {
@@ -37,6 +39,7 @@ public final class ActionLifecycle {
         self.now = now
         self.schedule = schedule
         self.execute = execute
+        self.preparesAppScripts = preparesAppScripts
         self.onChange = onChange
     }
 
@@ -44,6 +47,7 @@ public final class ActionLifecycle {
         guard startedAt == nil else { return }
         let control = ActionExecutionControl()
         self.control = control
+        if preparesAppScripts { control.beginPreparation() }
         startedAt = now()
         onChange(state)
         schedule(ScriptedActionBudgets.progressDelay) { [weak self] in
@@ -51,8 +55,20 @@ public final class ActionLifecycle {
             self.state = .running(progressVisible: true)
             self.onChange(self.state)
         }
-        schedule(ScriptedActionBudgets.actionDeadline) { [weak self] in self?.stop(.timedOut) }
+        schedule(ScriptedActionBudgets.actionDeadline) { [weak self] in self?.checkDeadline() }
         execute(action, control) { [weak self] outcome in self?.finish(outcome) }
+    }
+
+    private func checkDeadline() {
+        guard case .running = state else { return }
+        if preparesAppScripts, let control {
+            let remaining = control.deadline - ProcessInfo.processInfo.systemUptime
+            if remaining > 0 {
+                schedule(min(remaining, 0.25)) { [weak self] in self?.checkDeadline() }
+                return
+            }
+        }
+        stop(.timedOut)
     }
 
     public func cancel() { stop(.cancelled) }
@@ -67,7 +83,7 @@ public final class ActionLifecycle {
 
     private func finish(_ outcome: ActionOutcome) {
         guard case .running = state else { return }
-        if let startedAt, now() - startedAt >= ScriptedActionBudgets.actionDeadline {
+        if preparesAppScripts ? ProcessInfo.processInfo.systemUptime >= (control?.deadline ?? .infinity) : (startedAt.map { now() - $0 >= ScriptedActionBudgets.actionDeadline } ?? false) {
             stop(.timedOut)
         } else {
             publish(outcome)
@@ -86,29 +102,43 @@ public final class ActionExecutionControl {
     private let lock = NSLock()
     private var error: PluginRuntimeError?
     private var termination: (() -> Void)?
+    private var runnerTermination: (() -> Void)?
+    private var runnerRetired: PluginRuntimeError?
     private var startedAt = ProcessInfo.processInfo.systemUptime
+    private var preparing = false
 
     public init() {}
 
     public var deadline: TimeInterval {
         lock.lock()
         defer { lock.unlock() }
-        return startedAt + ScriptedActionBudgets.actionDeadline
+        return preparing ? .infinity : startedAt + ScriptedActionBudgets.actionDeadline
     }
 
     /// Starts the deadline again now, for work that waited its turn before
     /// beginning, such as a View Event queued behind the Plugin's Action.
     public func restartDeadline() {
         lock.lock()
+        preparing = false
         startedAt = ProcessInfo.processInfo.systemUptime
         lock.unlock()
     }
 
-    public func check() throws {
+    public func beginPreparation() {
+        lock.lock()
+        preparing = true
+        lock.unlock()
+    }
+
+    public func checkCancellation() throws {
         lock.lock()
         let failure = error
         lock.unlock()
         if let failure { throw failure }
+    }
+
+    public func check() throws {
+        try checkCancellation()
         if ProcessInfo.processInfo.systemUptime >= deadline { throw PluginRuntimeError.timedOut }
     }
 
@@ -117,7 +147,9 @@ public final class ActionExecutionControl {
         guard error == nil else { lock.unlock(); return }
         error = reason
         let terminate = termination
+        let terminateRunner = runnerTermination
         lock.unlock()
+        terminateRunner?()
         terminate?()
     }
 
@@ -127,6 +159,29 @@ public final class ActionExecutionControl {
         let stopped = error != nil
         lock.unlock()
         if stopped { operation() }
+    }
+
+    public func startRunner(start: () throws -> Void, terminate: @escaping () -> Void) throws {
+        lock.lock()
+        defer { lock.unlock() }
+        if let error = error ?? runnerRetired { throw error }
+        try start()
+        runnerTermination = terminate
+    }
+
+    func retireRunner(_ reason: PluginRuntimeError) {
+        lock.lock()
+        runnerRetired = reason
+        if error == nil, runnerTermination != nil { error = ProcessInfo.processInfo.systemUptime >= startedAt + ScriptedActionBudgets.actionDeadline ? .timedOut : reason }
+        let terminate = runnerTermination
+        lock.unlock()
+        terminate?()
+    }
+
+    public func clearRunnerTermination() {
+        lock.lock()
+        runnerTermination = nil
+        lock.unlock()
     }
 
     func clearTermination() {

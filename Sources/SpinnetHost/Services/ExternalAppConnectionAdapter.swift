@@ -2,21 +2,13 @@ import AppKit
 import Carbon
 import SpinnetCore
 
-/// Native I/O for the Host's reviewed connection check. Passive inspection never
+/// Native I/O for the Host's connection check. Passive inspection never
 /// sends an application event, runs a script, launches an App, or prompts.
 struct ExternalAppConnectionAdapter {
     struct Native {
-        var installed: (String) -> Bool = { NSWorkspace.shared.urlForApplication(withBundleIdentifier: $0) != nil }
-        var running: (String) -> Bool = { !NSRunningApplication.runningApplications(withBundleIdentifier: $0).isEmpty }
-        var permission: (String, Bool) -> OSStatus = { bundleID, prompt in
-            let target = NSAppleEventDescriptor(bundleIdentifier: bundleID)
-            return AEDeterminePermissionToAutomateTarget(target.aeDesc, typeWildCard, typeWildCard, prompt)
-        }
-        var read: (AppleEventRequest) throws -> Void = { request in
-            // The catalogue currently reviews a connection check only for this
-            // request format. Other adapters need their own reviewed bounded read.
-            _ = try SpotifyAppleEvents().perform(request, allowsPrompt: false)
-        }
+        var installed: (String) -> Bool = { NativeAppScripts.installed($0) != nil }
+        var running: (String) -> Bool = NativeAppScripts.running
+        var permission: (String, Bool) -> OSStatus = NativeAppScripts.permission
     }
     var native = Native()
 
@@ -30,20 +22,7 @@ struct ExternalAppConnectionAdapter {
         guard inspected == .ready else { return inspected }
         // Consent can suspend the worker while registration or access changes.
         guard authorized() else { return .ownerInvalid }
-        do {
-            let request = try check.interface.request(operation: check.operation.name, arguments: [:])
-            try native.read(request)
-            guard authorized() else { return .ownerInvalid }
-            return inspect(check, prompt: false, previouslyAuthorized: true)
-        } catch let error as PluginHostServiceError {
-            switch error {
-            case .automationPermissionDenied: return .permissionDenied
-            case .appRead(.permissionNeeded): return .permissionNeeded
-            case .appRead(.notRunning): return .notRunning
-            case .externalAppMissing: return .notInstalled
-            default: return .failed(error.localizedDescription)
-            }
-        } catch { return .failed(error.localizedDescription) }
+        return inspect(check, prompt: false, previouslyAuthorized: true)
     }
 
     private func inspect(_ check: ExternalAppConnectionCheck, prompt: Bool, previouslyAuthorized: Bool = false) -> ExternalAppConnectionStatus {
@@ -58,7 +37,7 @@ struct ExternalAppConnectionAdapter {
         case OSStatus(-1744): return .permissionNeeded
         case OSStatus(-1743): return .permissionDenied
         // A stopped target with unknown consent cannot establish a connection.
-        case OSStatus(-600): return .failed(localized("Start \(check.interface.name) to check its connection."))
+        case OSStatus(-600): return .failed(localized("Start \(check.app.displayName) to check its connection."))
         default: return .failed(localized("Automation permission could not be checked. Try connecting again."))
         }
     }

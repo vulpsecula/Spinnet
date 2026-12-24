@@ -186,10 +186,12 @@ public enum HostCommand: String, Codable, CaseIterable, Equatable, Hashable, Sen
     public func isValidInput(_ input: JSONValue) -> Bool {
         switch self {
         case .openURL:
+            if case .object(let fields) = input, fields["application"] != nil { return (try? OpenURLInput(input)) != nil }
             return resolvedURL(from: input) != nil
         case .openApplication:
             return stringValue(from: input, keys: valueKeys) != nil
         case .openFile, .openFolder:
+            if case .object(let fields) = input, fields["application"] != nil { return (try? OpenPathInput(input)) != nil }
             return stringValue(from: input, keys: valueKeys) != nil
         case .invokeKeyboardShortcut:
             return (try? CommandKeyboardShortcutInput(input)) != nil
@@ -446,6 +448,7 @@ public struct PluginManifest: Codable, Equatable, Sendable {
     public let protocolVersion: String
     /// The supported Host version range, encoded as engines.spinnet.
     public let hostCompatibility: HostCompatibility
+    public let appScripts: [AppScriptDeclaration]
     public let externalAppConnections: [ExternalAppConnectionDeclaration]
     public let id: PluginID
     public let name: String
@@ -490,6 +493,7 @@ public struct PluginManifest: Codable, Equatable, Sendable {
     public init(
         protocolVersion: String = Self.supportedProtocolVersion,
         hostCompatibility: HostCompatibility = .current,
+        appScripts: [AppScriptDeclaration] = [],
         externalAppConnections: [ExternalAppConnectionDeclaration] = [],
         id: PluginID,
         name: String,
@@ -508,6 +512,7 @@ public struct PluginManifest: Codable, Equatable, Sendable {
     ) throws {
         self.protocolVersion = protocolVersion
         self.hostCompatibility = hostCompatibility
+        self.appScripts = appScripts
         self.externalAppConnections = externalAppConnections
         self.id = id
         self.name = name
@@ -531,6 +536,7 @@ public struct PluginManifest: Codable, Equatable, Sendable {
         case engines
         case obsoleteAPILevel = "api_level"
         case obsoleteCandidates = "candidate_contracts"
+        case appScripts = "app_scripts"
         case externalAppConnections = "external_app_connections"
         case id
         case name
@@ -552,6 +558,7 @@ public struct PluginManifest: Codable, Equatable, Sendable {
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encode(protocolVersion, forKey: .protocolVersion)
         try container.encode(["spinnet": hostCompatibility], forKey: .engines)
+        if !appScripts.isEmpty { try container.encode(appScripts, forKey: .appScripts) }
         if !externalAppConnections.isEmpty { try container.encode(externalAppConnections, forKey: .externalAppConnections) }
         try container.encode(id, forKey: .id)
         try container.encode(name, forKey: .name)
@@ -581,6 +588,7 @@ public struct PluginManifest: Codable, Equatable, Sendable {
         }
         self.hostCompatibility = compatibility
         self.protocolVersion = try container.decode(String.self, forKey: .protocolVersion)
+        self.appScripts = container.contains(.appScripts) ? try container.decode([AppScriptDeclaration].self, forKey: .appScripts) : []
         self.externalAppConnections = try container.decodeIfPresent([ExternalAppConnectionDeclaration].self, forKey: .externalAppConnections) ?? []
         if container.contains(.externalAppConnections), externalAppConnections.isEmpty {
             throw ConfigurationError.invalidManifest("external_app_connections names no External App")
@@ -660,9 +668,16 @@ public struct PluginManifest: Codable, Equatable, Sendable {
                           && url.user == nil && url.query == nil && url.fragment == nil
                   }),
                   scope.externalApps.allSatisfy({
-                      !$0.bundleID.isEmpty && (!$0.operationFamilies.isEmpty || !$0.deepLinkTemplates.isEmpty)
+                      AppScriptDeclaration.validBundleID($0.bundleID) && ($0.scripting || !$0.deepLinkTemplates.isEmpty)
+                          && (!$0.scripting || $0.name?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false)
                   }) else {
                 throw ConfigurationError.invalidManifest("Invalid Capability scope")
+            }
+            guard scope.externalApps.isEmpty || scope.capability == .controlExternalApp else {
+                throw ConfigurationError.invalidManifest("Only control_external_app can declare External Apps")
+            }
+            guard Set(scope.externalApps.map(\.bundleID)).count == scope.externalApps.count else {
+                throw ConfigurationError.invalidManifest("Duplicate External App")
             }
             try validateDeepLinkTemplates(in: scope)
             if [.readReviewedTools, .runReviewedToolTasks].contains(scope.capability) {
@@ -693,6 +708,11 @@ public struct PluginManifest: Codable, Equatable, Sendable {
                  !scope.dataTypes.isEmpty) {
                 throw ConfigurationError.invalidManifest("This Capability acts only on the focused window")
             }
+            if scope.capability == .navigateFilePanels &&
+                (!scope.httpsHosts.isEmpty || !scope.externalApps.isEmpty || scope.includesExistingHostData ||
+                 !scope.dataTypes.isEmpty) {
+                throw ConfigurationError.invalidManifest("This Capability only takes the Open or Save panel in front to a folder")
+            }
             if [.openURL, .openLocalPath].contains(scope.capability) &&
                 (!scope.httpsHosts.isEmpty || !scope.externalApps.isEmpty || scope.includesExistingHostData ||
                  !scope.dataTypes.isEmpty) {
@@ -718,7 +738,7 @@ public struct PluginManifest: Codable, Equatable, Sendable {
                 throw ConfigurationError.invalidManifest("This Capability only inserts text into the focused App")
             }
         }
-        for capability in capabilities where ![.readSelectedText, .writeClipboard, .positionFocusedWindow, .openURL, .openLocalPath, .captureScreen, .readFrontmostApp, .quitFrontmostApp, .keepAwake, .readSystemStatus].contains(capability) {
+        for capability in capabilities where ![.readSelectedText, .writeClipboard, .positionFocusedWindow, .openURL, .openLocalPath, .captureScreen, .readFrontmostApp, .quitFrontmostApp, .keepAwake, .readSystemStatus, .navigateFilePanels].contains(capability) {
             guard scope(for: capability) != nil else {
                 throw ConfigurationError.invalidManifest("\(capability.title) requires a concrete Capability scope")
             }
@@ -748,6 +768,7 @@ public struct PluginManifest: Codable, Equatable, Sendable {
             try validate(command)
             try validateConfigurationField(command)
         }
+        try AppScriptDeclaration.validate(self)
         try ExternalAppConnections.validate(self)
         try validateSettings()
         try migrations.validate(commands: commands, settingsKeys: Set(settingsFields.compactMap(\.key)))
@@ -1081,6 +1102,7 @@ public struct PluginManifest: Codable, Equatable, Sendable {
 public struct PluginPackage {
     /// The package directory on disk.
     public let rootURL: URL
+    public let appScriptSources: [String: String]
     public let manifest: PluginManifest
     public let language: String
     public let strings: [String: String]
@@ -1093,9 +1115,11 @@ public struct PluginPackage {
         manifest: PluginManifest,
         isVisibleInLibrary: Bool = true,
         language: String = "en",
-        strings: [String: String] = [:]
+        strings: [String: String] = [:],
+        appScriptSources: [String: String] = [:]
     ) {
         self.rootURL = rootURL
+        self.appScriptSources = appScriptSources
         self.manifest = manifest
         self.isVisibleInLibrary = isVisibleInLibrary
         self.language = language
@@ -1127,7 +1151,8 @@ public enum PluginManifestLoader {
         let language = PluginLanguage.best(among: Array(tables.keys), for: languages)
         let strings = tables[language] ?? [:]
         return PluginPackage(rootURL: rootURL, manifest: try manifest.localized(by: strings),
-                             language: language, strings: strings)
+                             language: language, strings: strings,
+                             appScriptSources: try AppScriptDeclaration.readSources(manifest.appScripts, in: rootURL))
     }
 }
 
@@ -1804,6 +1829,8 @@ public struct HostActionRunner {
                         delivering: delivery
                     ))
                 )
+            } catch let error as PluginHostServiceError {
+                return failure(for: action, category: error.actionFailureCategory, message: error.localizedDescription)
             } catch let error as PluginRuntimeError {
                 return failure(
                     for: action,

@@ -12,6 +12,7 @@ let package = Package(
         .library(name: "SpinnetCore", targets: ["SpinnetCore"]),
         .library(name: "SpinnetPluginTestKit", targets: ["SpinnetPluginTestKit"]),
         .executable(name: "SpinnetHost", targets: ["SpinnetHost"]),
+        .executable(name: "SpinnetAppScriptRunner", targets: ["SpinnetAppScriptRunner"]),
         .executable(name: "SpinnetPluginHelper", targets: ["SpinnetPluginHelper"]),
         .executable(name: "SpinnetToolTaskRunner", targets: ["SpinnetToolTaskRunner"]),
         .executable(name: "SpinnetHomebrewAskpass", targets: ["SpinnetHomebrewAskpass"]),
@@ -35,6 +36,7 @@ let package = Package(
         .executableTarget(name: "SpinnetArchiveBootstrap"),
         .executableTarget(name: "SpinnetArchiveDecoder", linkerSettings: [.linkedLibrary("archive"), .linkedLibrary("compression"), .linkedLibrary("xar"), .linkedLibrary("z")]),
         .target(name: "SpinnetCore"),
+        .executableTarget(name: "SpinnetAppScriptRunner", dependencies: ["SpinnetCore"], linkerSettings: [.linkedLibrary("sandbox")]),
         // Shared native window policy for the Host and its UI helpers.
         .target(name: "SpinnetWindowing"),
         // Native Reviewed Tool execution is unavailable to the Plugin helper
@@ -69,7 +71,7 @@ let package = Package(
             name: "SpinnetPluginAPI",
             path: "PluginAPI/sdk",
             exclude: ["adaptive-layout.d.ts", "external-app-connections.d.ts", "homebrew-autoremove.d.ts",
-                      "homebrew-management.d.ts", "spinnet.d.ts", "views.d.ts", "spotify-controls.d.ts",
+                      "homebrew-management.d.ts", "spinnet.d.ts", "views.d.ts",
                       "update-source.d.ts", "plugin-icon.d.ts", "plugin-tags.d.ts"],
             sources: ["SpinnetSDK.swift"],
             resources: [.embedInCode("view-builders.js"), .embedInCode("spinnet.js"),
@@ -114,7 +116,7 @@ let package = Package(
         ),
         .testTarget(
             name: "SpinnetCoreTests",
-            dependencies: ["SpinnetReviewedTools", "SpinnetTestSupport", "SpinnetCore", "SpinnetPluginHelper", "SpinnetPluginTestKit", "SpinnetPrivilegedToolHelper", "SpinnetReceiptInventory", "SpinnetArchiveBootstrap", "SpinnetArchiveDecoder", "SpinnetPathInventory", "SpinnetPathRemoval", "SpinnetVendorOrigin", "SpinnetVendorOriginFixture", "SpinnetTaskLogFixture", "SpinnetLaunchServiceInventory", "SpinnetLaunchServiceFixture"],
+            dependencies: ["SpinnetReviewedTools", "SpinnetTestSupport", "SpinnetCore", "SpinnetAppScriptRunner", "SpinnetPluginHelper", "SpinnetPluginTestKit", "SpinnetPrivilegedToolHelper", "SpinnetReceiptInventory", "SpinnetArchiveBootstrap", "SpinnetArchiveDecoder", "SpinnetPathInventory", "SpinnetPathRemoval", "SpinnetVendorOrigin", "SpinnetVendorOriginFixture", "SpinnetTaskLogFixture", "SpinnetLaunchServiceInventory", "SpinnetLaunchServiceFixture"],
             resources: [.copy("ArchiveFixtures")]
         ),
         .testTarget(

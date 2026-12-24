@@ -173,3 +173,40 @@ final class RefusedPluginLaunchTests: XCTestCase {
         XCTAssertTrue(model.libraryPresets(matching: "").contains { $0.pluginID == Self.probeID })
     }
 }
+
+extension RefusedPluginLaunchTests {
+    func testRetiredAppInterfaceIsRefusedAndReplacementKeepsIndependentGrantsAndStorage() throws {
+        let package = try OfficialPluginFixtures.named("Bob")
+        let old = TestRepository.tests.appendingPathComponent("Fixtures/HostPlugins/retired-bob-manifest.json")
+        let installed = directory.appendingPathComponent("Plugins")
+        let oldPackage = installed.appendingPathComponent("old.spinnetplugin")
+        try FileManager.default.createDirectory(at: installed, withIntermediateDirectories: true)
+        try FileManager.default.copyItem(at: package.rootURL, to: oldPackage)
+        try Data(contentsOf: old).write(to: oldPackage.appendingPathComponent("manifest.json"))
+        try JSONEncoder().encode([package.manifest.id.rawValue: "old.spinnetplugin"])
+            .write(to: installed.appendingPathComponent("installed.json"))
+        try StoredDataMigration.restoreCapabilityGrants(from: Data(contentsOf: TestRepository.tests
+            .appendingPathComponent("RegressionBaseline/capability-grants.json")), into: grants)
+        let registry = PluginRegistry(grantStore: grants)
+        let storage = PluginStorage(directory: directory.appendingPathComponent("Storage"))
+        _ = try storage.answer(.setStorageValue, input: .object(["key": .string("fixture"), "value": .number(42)]), for: package.manifest.id)
+        let store = installer(registry, storage: storage)
+        try store.restore()
+        let refused = try XCTUnwrap(registry.refusedPlugin(package.manifest.id))
+        XCTAssertNil(refused.manifest)
+        XCTAssertEqual(refused.installedVersion, package.manifest.version)
+        XCTAssertEqual(refused.reason, AppScriptDeclaration.retiredScopeReason)
+        XCTAssertEqual(refused.localizedReason, localized("This version no longer works with Spinnet. Install the current version of this Plugin."))
+        let review = try store.review(package.rootURL)
+        XCTAssertEqual(review.requestedAccess, [.controlExternalApp])
+        try store.install(from: package.rootURL)
+        XCTAssertNil(registry.refusedPlugin(package.manifest.id))
+        XCTAssertEqual(grants.decision(for: package.manifest.id, pluginVersion: package.manifest.version,
+                                       capability: .controlExternalApp, scope: package.manifest.scope(for: .controlExternalApp)), .notDetermined)
+        XCTAssertEqual(grants.decision(for: package.manifest.id, pluginVersion: package.manifest.version,
+                                       capability: .readSelectedText, scope: package.manifest.scope(for: .readSelectedText)), .granted)
+        XCTAssertEqual(grants.decision(for: package.manifest.id, pluginVersion: package.manifest.version,
+                                       capability: .readCurrentClipboard, scope: package.manifest.scope(for: .readCurrentClipboard)), .denied)
+        XCTAssertEqual(try storage.answer(.getStorageValue, input: .string("fixture"), for: package.manifest.id), .number(42))
+    }
+}

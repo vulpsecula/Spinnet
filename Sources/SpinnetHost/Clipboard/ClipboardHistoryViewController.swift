@@ -13,7 +13,6 @@ final class ClipboardHistoryViewController: HostViewController {
         var loadPreview: ((UUID) async -> NSImage?)?
         var deleteCopies: (Set<UUID>, @escaping (String?) -> Void) -> Void = { $1(nil) }
         var close: () -> Void = {}
-        var retentionDays: () -> Int? = { nil }
     }
 
     private let model: ClipboardHistoryWindowModel
@@ -55,7 +54,6 @@ final class ClipboardHistoryViewController: HostViewController {
         content.footer.onClear = { [weak self] in self?.confirmClearHistory() }
         header.onIgnoredApplications = actions.openIgnoredApplications
         header.onPluginSettings = actions.openPluginSettings
-        header.onPrivacy = actions.openPrivacy
         let list = content.list
         list.onSelectionChange = { [weak self] ids in
             self?.selection = ids
@@ -171,17 +169,7 @@ final class ClipboardHistoryViewController: HostViewController {
         case (false, false): entries = localized("\(count) entries")
         case (false, true): entries = localized("\(count) entries loaded")
         }
-        let state: String = switch snapshot.state {
-        case .collecting: localized("Collecting")
-        case .paused: localized("Paused")
-        case .off: localized("Off")
-        }
-        var parts = [state, entries]
-        if selection.count > 1 { parts.append(localized("\(selection.count) selected")) }
-        if let days = actions.retentionDays() {
-            parts.append(days == 1 ? localized("kept 1 day") : localized("kept \(days) days"))
-        }
-        content.footer.update(state: snapshot.state, summary: parts.joined(separator: localized(", ")), busy: busy)
+        content.footer.update(summary: selection.count > 1 ? localized("\(selection.count) selected") : entries, busy: busy)
         content.needsLayout = true
     }
 

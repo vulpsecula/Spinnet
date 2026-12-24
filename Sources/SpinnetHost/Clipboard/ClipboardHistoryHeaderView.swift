@@ -19,7 +19,6 @@ final class ClipboardHistoryHeaderView: HostView, NSTextFieldDelegate {
     var onRefresh: () -> Void = {}
     var onIgnoredApplications: () -> Void = {}
     var onPluginSettings: () -> Void = {}
-    var onPrivacy: () -> Void = {}
 
     private lazy var clear = ClipboardHistoryButton(image: PhosphorIcon.xCircle.weight(.fill).image(size: 15),
                                                     help: localized("Clear Search")) { [weak self] in
@@ -61,7 +60,6 @@ final class ClipboardHistoryHeaderView: HostView, NSTextFieldDelegate {
         label.image = PhosphorIcon.dotsThreeCircle.image(size: 17, color: .textColor)
         menu.items = [label, menuItem(localized("Ignored Applications"), action: #selector(ignoredApplications)),
                       .separator(), menuItem(localized("Plugin Settings"), action: #selector(pluginSettings)),
-                      menuItem(localized("Privacy Settings"), action: #selector(privacy)),
                       .separator(), menuItem(localized("Refresh"), action: #selector(refreshHistory))]
         more.menu = menu
         more.synchronizeTitleAndSelectedItem()
@@ -183,7 +181,6 @@ final class ClipboardHistoryHeaderView: HostView, NSTextFieldDelegate {
     @objc private func submit() { onSubmit() }
     @objc private func ignoredApplications() { onIgnoredApplications() }
     @objc private func pluginSettings() { onPluginSettings() }
-    @objc private func privacy() { onPrivacy() }
     @objc private func changeKind() {
         guard ClipboardHistoryBrowsing.Kind.allCases.indices.contains(kinds.indexOfSelectedItem) else { return }
         changeBrowsing { $0.kind = ClipboardHistoryBrowsing.Kind.allCases[kinds.indexOfSelectedItem] }

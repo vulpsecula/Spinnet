@@ -110,9 +110,12 @@ final class SettingsWindowModel: ObservableObject {
     /// is open so edits survive a redraw.
     private var openPluginSettings: PluginSettingsModel?
     private var openConnections: ExternalAppConnectionsModel?
-    private var pendingConnectionPlacement: (id: UUID, pluginID: PluginID, completion: (Bool) -> Void)?
-    private var completedConnectionPlacement: (() -> Void)?
-    var connectionSetupRequired: Bool { pendingConnectionPlacement != nil }
+    private var accessReview: UUID?
+    /// What the Menu Item just added still needs before it can run.
+    @Published private(set) var accessReminder: MenuItemAccessReminder?
+    /// Whether macOS was told not to let Spinnet control the App. It may wait
+    /// for the App, so it is never asked on the main thread.
+    var automationDenied: (String) -> Bool = { _ in false }
     /// Where Plugins keep their Plugin Storage, shown and cleared per Plugin.
     var pluginStorage: PluginStorage? {
         didSet { pluginData.storedBytes = pluginStorage?.usage(of:) }
@@ -232,8 +235,8 @@ final class SettingsWindowModel: ObservableObject {
             self?.menuEditor.refreshMenuSlots()
             self?.onScreenshotSettingsChanged?()
         }
-        menuEditor.preparePluginConnections = { [weak self] pluginID, completion in
-            self?.prepareConnections(for: pluginID, completion: completion) ?? false
+        menuEditor.onMenuItemPlaced = { [weak self] pluginID, actions in
+            self?.remindOfMissingAccess(for: actions, of: pluginID)
         }
         menuEditor.onPluginUpdate = { [weak pluginUpdates] candidate, previous, error in
             pluginUpdates?.recordApplication(of: candidate, replacing: previous, error: error)
@@ -397,60 +400,62 @@ final class SettingsWindowModel: ObservableObject {
     func connectionSettingsModel(for manifest: PluginManifest) -> ExternalAppConnectionsModel? {
         guard !manifest.externalAppConnections.isEmpty else { return nil }
         if let openConnections, openConnections.pluginID == manifest.id { return openConnections }
-        if let pending = pendingConnectionPlacement, pending.pluginID != manifest.id {
-            pending.completion(false)
-            pendingConnectionPlacement = nil
-        }
         openConnections?.close()
         let model = privacy.connectionSettings?(manifest.id)
         openConnections = model
         return model
     }
 
-    private func prepareConnections(for pluginID: PluginID, completion: @escaping (Bool) -> Void) -> Bool {
-        guard let manifest = editor.installedPlugins.manifest(pluginID),
-              !manifest.externalAppConnections.isEmpty,
-              let model = privacy.connectionSettings?(pluginID) else { return false }
-        let presetCommands = Set([manifest.preset.defaultPrimaryCommandID ?? manifest.commands[0].id] + manifest.preset.defaultAlternateCommandIDs)
-        guard manifest.externalAppConnections.contains(where: {
-            !Set($0.commandIDs).isDisjoint(with: presetCommands)
-        }) else { return false }
-        model.placementCommandIDs = presetCommands
-        pendingConnectionPlacement?.completion(false)
-        openConnections?.close()
-        let intent = UUID()
-        pendingConnectionPlacement = (intent, pluginID, completion)
-        openConnections = model
-        model.refresh { [weak self, weak model] connected in
-            guard let self, let model, self.pendingConnectionPlacement?.id == intent else { return }
-            if connected {
-                self.pendingConnectionPlacement = nil
-                self.openConnections = nil
-                model.close()
-                completion(model.isConnected)
-            } else {
-                model.onConnected = { [weak self] in self?.finishPluginSettings() }
-                self.privacy.showPluginSettings(pluginID)
+    /// Adding a Menu Item never waits for access; what is missing is said
+    /// afterwards, once, with the way to allow it.
+    private func remindOfMissingAccess(for actions: [ActionConfiguration], of pluginID: PluginID) {
+        guard let manifest = editor.installedPlugins.manifest(pluginID) else { return }
+        let missing = MenuItemAccessReminder(manifest: manifest, actions: actions, privacy: privacy)
+        let used = Set(actions.map(\.commandID))
+        let connections = privacy.connectionSettings?(pluginID)
+        let connected = Set(manifest.externalAppConnections.filter { !used.isDisjoint(with: $0.commandIDs) }.map(\.bundleID))
+        let scripted = Set(used.flatMap { manifest.scripts(for: $0) }.map(\.bundleID)).subtracting(connected)
+        guard !scripted.isEmpty || !connected.isEmpty else {
+            accessReminder = missing.isEmpty ? nil : missing
+            return
+        }
+        let revision = UUID()
+        accessReminder = nil
+        accessReview = revision
+        let finish = { [weak self, automationDenied] (unconnected: [String]) in
+            DispatchQueue.global(qos: .userInitiated).async {
+                let denied = scripted.filter(automationDenied)
+                DispatchQueue.main.async {
+                    guard let self, self.accessReview == revision else { return }
+                    self.accessReview = nil
+                    var missing = missing
+                    missing.connections = unconnected
+                    missing.automation = (manifest.scope(for: .controlExternalApp)?.externalApps ?? [])
+                        .filter { denied.contains($0.bundleID) }.map(\.displayName)
+                    self.accessReminder = missing.isEmpty ? nil : missing
+                }
             }
         }
-        return true
-    }
-
-    /// The placement continues from the sheet's dismissal, so a configurable
-    /// Preset can safely open its own Configuration Sheet afterwards.
-    func finishPluginSettings() {
-        if let pending = pendingConnectionPlacement {
-            guard let model = openConnections, model.isConnected else { return }
-            completedConnectionPlacement = { pending.completion(model.isConnected) }
-            pendingConnectionPlacement = nil
+        guard let connections, !connected.isEmpty else { return finish([]) }
+        connections.refresh { rows in
+            finish(rows.filter { connected.contains($0.id) && [.permissionNeeded, .permissionDenied].contains($0.status) }
+                .map(\.check.app.displayName))
+            connections.close()
         }
-        closePluginSettings()
     }
 
-    func pluginSettingsDidDismiss() {
-        let completion = completedConnectionPlacement
-        completedConnectionPlacement = nil
-        completion?()
+    func dismissAccessReminder() { accessReminder = nil }
+
+    /// Goes where the first missing access can be allowed.
+    func resolveAccessReminder(openURL: (URL) -> Bool) {
+        guard let reminder = accessReminder else { return }
+        accessReminder = nil
+        switch reminder.destination {
+        case .pluginPermissions: privacy.showPluginSettings(reminder.pluginID, permissions: true)
+        case .pluginSettings: privacy.showPluginSettings(reminder.pluginID)
+        case .privacyPage: selectPage(.privacyAndPermissions)
+        case .automationSettings: if let url = MenuItemAccessReminder.automationSettingsURL { _ = openURL(url) }
+        }
     }
 
     /// The Stored Data section, which every Plugin has.
@@ -463,8 +468,6 @@ final class SettingsWindowModel: ObservableObject {
     }
 
     func closePluginSettings() {
-        pendingConnectionPlacement?.completion(false)
-        pendingConnectionPlacement = nil
         openConnections?.close()
         openConnections = nil
         privacy.pluginSettingsManifest = nil

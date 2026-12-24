@@ -59,16 +59,13 @@ public struct PluginInterfaceContracts: Equatable {
         members.formUnion(ReviewedToolTasksAddition.members)
         members.formUnion(ReviewedServicesAddition.members)
         members.formUnion(SystemMetrics.members)
-        members.insert(SpotifyPlayback.sourceMember)
         members.formUnion(PageSizing.members)
         members.formUnion(HostRunSourceAddition.members)
         members.formUnion(AdaptivePageLayout.members)
         members.formUnion(AdaptiveViewportLayout.members)
-        members.formUnion(SpotifyControls.members)
         members.formUnion(ExternalAppConnections.members)
         members.formUnion(HomebrewAutoremove.members)
         members.formUnion(LiveActivityDelivery.members)
-        members.formUnion(TerminalHomebrew.members)
         members.formUnion(HomebrewCommandOutput.members)
         members.formUnion(HomebrewCatalogRefresh.members)
         members.formUnion(["settings", "form", "detail", "actions"].map(PluginInterfaceMember.viewComponent))
@@ -109,12 +106,15 @@ public struct RefusedPlugin: Equatable {
     /// Its manifest, when it could be read, so an install over it is an
     /// update that carries its access decisions forward.
     public let manifest: PluginManifest?
+    /// Identity metadata for preserving independent grants when replacing a refused package.
+    public let installedVersion: String?
     /// Why the Host refused it, as the user reads it.
     public let reason: String
 
-    public init(id: PluginID, manifest: PluginManifest?, reason: String) {
+    public init(id: PluginID, manifest: PluginManifest?, reason: String, installedVersion: String? = nil) {
         self.id = id
         self.manifest = manifest
+        self.installedVersion = installedVersion ?? manifest?.version
         self.reason = reason
     }
 

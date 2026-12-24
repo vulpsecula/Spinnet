@@ -96,7 +96,7 @@ final class HostOperationsContractTests: XCTestCase {
             (.object(["perform": .string("clipboardHistory.show"), "input": .string("x")]),
              "The script's operation gives clipboardHistory.show input, which it takes none of"),
             (.object(["perform": .string("apps.perform"), "input": .object(["bundle_id": .string("com.example")])]),
-             "The script's operation gives apps.perform no operation"),
+             "The script's operation names apps.perform, which is not a Host Service of the Plugin API catalogue"),
             (.object(["perform": .string("insert_text"), "input": .string("x")]),
              "The script's operation names insert_text, an internal adapter name; a request names selection.replace"),
             (.object(["perform": .string("host.confirm")]),

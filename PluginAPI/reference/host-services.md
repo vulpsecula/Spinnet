@@ -258,6 +258,25 @@ forgets a window's frame when it closes or is restored. A window Spinnet never
 moved fails with "nothing to restore". Restoring needs no prior read: the frame
 is looked up for the window focused when the request arrives.
 
+### window.goToFolder
+
+It accepts `{"path":…}` or the path itself, absolute or starting with `~/`,
+and returns `{"shown":true}` once the Open or Save panel in front shows that
+folder. It works in every App that uses the panels macOS provides, as a
+window or as a sheet. When no such panel is in front it returns
+`{"shown":false}` and presses nothing, so a Plugin can do something else:
+
+```js
+if (!spinnet.window.goToFolder({ path }).shown) spinnet.open.path({ path });
+```
+
+It requires the `navigate_file_panels` Capability and the Accessibility System
+Permission. The Host uses the panel's own Go to Folder field (⇧⌘G); it never
+opens, saves or chooses a file, and tells the Plugin nothing about the panel
+or its App. A folder that does not exist fails with `host_service_failed`
+before anything is pressed, as does a panel that does not follow within three
+seconds.
+
 ## Opening
 
 ### open.url
@@ -278,6 +297,8 @@ Permission. It accepts an absolute local path or `~/path`, up to 4096 UTF-8
 bytes, with no control characters or `//` prefix. The Host expands `~`, checks
 that the target exists, and opens it in Finder or its default App, launching an
 application if the path is one. It returns `null`, never file contents.
+`application`, an installed App's path or bundle identifier, opens the path in
+that App instead; no other App is tried when it is missing.
 
 ## Screen
 
@@ -383,46 +404,11 @@ TC3). OAuth is not covered.
 
 ## External Apps
 
-`apps.perform` and `apps.openDeepLink` require the `control_external_app`
-Capability, whose scope names each External App the Plugin reaches. Their
-inputs, and every Reviewed App Interface the Host ships, are published in
-[`schemas/external-apps.schema.json`](../schemas/external-apps.schema.json).
-Which Command uses which operation or template is the Plugin's choice. When an
-External App a Command reaches is not installed, its Menu Items are
-unavailable with "Install <App> to use <App> Commands", naming the application
-as the Plugin's manifest does.
+`apps.runScript` and `apps.openDeepLink` require the scoped `control_external_app` Capability.
 
-### apps.perform
+### apps.runScript
 
-Its input is `{bundle_id, operation, arguments?}`; the reviewed operation defines
-the result, including observed Spotify playback, volume or Next outcome.
-The Host sends Apple Events only through a Reviewed App Interface it ships for
-that application (ADR 0012): the scope's `operation_families` must include the
-operation's family, the operation must be one the interface describes, and its
-arguments must be exactly the interface's parameters within their budgets. The
-Host then builds the one request the interface describes, sends it to the
-interface's handler, and escapes the argument as an AppleScript string literal;
-the Plugin cannot send AppleScript source, arbitrary Apple Events, or another
-handler. macOS asks the user separately for Automation consent, which they
-manage in System Settings > Privacy & Security > Automation.
-
-Bob (`com.hezongyidev.Bob`) uses its `request` handler for two families:
-
-- `translate`: `selectionTranslate`, `snipTranslate`, `inputTranslate`,
-  `pasteboardTranslate`, `translateText`, `showTranslateWindow`, and
-  `silentSelectionTranslate` and `silentInputBoxTranslate` (Bob 1.21.0), which
-  replace the selected text or the whole input box with its translation.
-- `ocr`: `snipOCR`, `fileOCR`, `pasteboardOCR`, `showOCRWindow`, and
-  `silentSnipOCR`, which copies the recognized text without a window.
-
-Only `translateText` takes `text`, non-blank and at most 128 KiB of UTF-8. Bob
-reads the selection, clipboard, files or screen where asked and handles the
-result itself.
-
-[Spotify](spotify.md) offers reviewed local playback and controls, with
-Host-owned connection setup. [Terminal Homebrew](terminal-homebrew.md) is a typed,
-gesture-requested handoff, never a synchronous raw shell call. Adding a reviewed
-application or operation requires a Host release.
+Runs one declared App Script handler with typed positional arguments. See [App Scripts](app-scripts.md) for values, errors, execution and authority.
 
 ### apps.openDeepLink
 
@@ -467,3 +453,5 @@ fails with `storage_limit_exceeded`, a Host Service failure the helper
 throws into the script as an `Error` (with that `code`) the script may catch;
 uncaught, it ends the Action as `host_service_failed`. A write replaces only
 its own key's value, all at once.
+
+`open.url` optionally takes `application` (an installed App path or bundle ID). Only HTTP and HTTPS links registered for that App are accepted with this member, and no fallback App is used. `keyboard.press` optionally takes `bundle_id`; the Host refuses to post keys unless that App is in front at the final check. Focus may change between the check and the posted keys.

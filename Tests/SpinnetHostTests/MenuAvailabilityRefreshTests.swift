@@ -65,8 +65,9 @@ final class MenuAvailabilityRefreshTests: XCTestCase {
         {"engines":{"spinnet":"^1.0.0"},"protocol_version":"1.0","id":"test.connection","name":"Connection","version":"1.0",
 
         "external_app_connections":[{"bundle_id":"com.spotify.client","command_ids":["control"]}],
+        "app_scripts":[{"id":"control","file":"control.applescript","bundle_id":"com.spotify.client","command_ids":["control"]}],
         "capabilities":["control_external_app"],"optional_capabilities":["control_external_app"],
-        "capability_scopes":[{"capability":"control_external_app","command_ids":["control"],"data_types":[],"includes_existing_host_data":false,"https_hosts":[],"external_apps":[{"bundle_id":"com.spotify.client","operation_families":["playback_read","playback_control"]}]}],
+        "capability_scopes":[{"capability":"control_external_app","command_ids":["control"],"data_types":[],"includes_existing_host_data":false,"https_hosts":[],"external_apps":[{"bundle_id":"com.spotify.client","name":"Spotify","scripting":true}]}],
         "preset":{"readiness":"ready_to_use","is_configurable":true,"default_primary_command_id":"control"},
         "commands":[{"id":"control","title":"Control","execution":"javascript","script":"control.js","is_configurable":false}]}
         """.utf8))
@@ -75,7 +76,7 @@ final class MenuAvailabilityRefreshTests: XCTestCase {
             capability: .controlExternalApp, scope: manifest.scope(for: .controlExternalApp))
         let service = HostExternalAppConnections(adapter: ExternalAppConnectionAdapter(native: .init(
             installed: { _ in true }, running: { _ in false },
-            permission: { _, _ in noErr }, read: { _ in })))
+            permission: { _, _ in noErr })))
         let registry = PluginRegistry(grantStore: grants, externalAppExists: { _ in true },
             externalAppConnectionStatus: { service.status($0) })
         try registry.register(PluginPackage(rootURL: URL(fileURLWithPath: "/tmp/connection-host-test"), manifest: manifest))

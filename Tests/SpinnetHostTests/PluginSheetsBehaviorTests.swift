@@ -233,7 +233,7 @@ final class PluginSheetsBehaviorTests: XCTestCase {
         XCTAssertTrue(drain { fixture.model.rows.first?.status == .ready })
         section.removeFromSuperview()
         var closed = false
-        fixture.model.refresh { closed = !$0 }
+        fixture.model.refresh { closed = $0.isEmpty }
         XCTAssertTrue(closed)
     }
 

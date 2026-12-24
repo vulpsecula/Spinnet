@@ -144,6 +144,47 @@
           "pattern": "^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})/(?!\\.\\.?$)[A-Za-z0-9._-]{1,100}$"
         }
       }
+    },
+    "app_scripts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "file",
+          "bundle_id"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "file": {
+            "type": "string",
+            "pattern": "^(?!/)(?!.*(?:^|/)\\.\\.?/).+\\.applescript$"
+          },
+          "bundle_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9._-]+$",
+            "not": {
+              "pattern": "^[cC][oO][mM]\\.[aA][pP][pP][lL][eE]\\.[sS][yY][sS][tT][eE][mM][eE][vV][eE][nN][tT][sS]$"
+            }
+          },
+          "command_ids": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "type": "string"
+            }
+          },
+          "launches_app": {
+            "type": "boolean",
+            "description": "Whether the Host opens the App in the background before the Command starts. Absent means false."
+          }
+        }
+      }
     }
   },
   "if": {
@@ -194,7 +235,8 @@
         "keep_awake",
         "read_reviewed_tools",
         "run_reviewed_tool_tasks",
-        "read_system_status"
+        "read_system_status",
+        "navigate_file_panels"
       ]
     },
     "capabilityScope": {
@@ -246,7 +288,7 @@
           }
         },
         "external_apps": {
-          "description": "The External Apps a control_external_app scope reaches. Each names operation_families, deep_link_templates, or both; the Host requires at least one.",
+          "description": "External Apps the scope reaches through scripting or Deep Link Templates.",
           "type": "array",
           "items": {
             "type": "object",
@@ -257,19 +299,14 @@
             "properties": {
               "bundle_id": {
                 "type": "string",
-                "minLength": 1
+                "pattern": "^[A-Za-z0-9._-]+$",
+                "not": {
+                  "pattern": "^[cC][oO][mM]\\.[aA][pP][pP][lL][eE]\\.[sS][yY][sS][tT][eE][mM][eE][vV][eE][nN][tT][sS]$"
+                }
               },
               "name": {
                 "description": "The application's name, shown in consent and in the guidance when it is not installed. Required with deep_link_templates.",
                 "$ref": "#/$defs/text"
-              },
-              "operation_families": {
-                "description": "Families of operations from the Host's Reviewed App Interface for this application, which a script sends with the perform_app_operation Host Service. An application without a Reviewed App Interface has none.",
-                "type": "array",
-                "items": {
-                  "type": "string"
-                },
-                "minItems": 1
               },
               "deep_link_templates": {
                 "description": "Links into the application's own URL scheme. A script opens one with the open_deep_link Host Service; a Command opens one with the deep_link.open Host Command. The Host opens a link only in this application, without bringing it forward. Changing a template asks for consent again.",
@@ -278,8 +315,60 @@
                   "$ref": "#/$defs/deepLinkTemplate"
                 },
                 "minItems": 1
+              },
+              "scripting": {
+                "type": "boolean"
               }
-            }
+            },
+            "anyOf": [
+              {
+                "required": [
+                  "scripting",
+                  "name"
+                ],
+                "properties": {
+                  "scripting": {
+                    "const": true
+                  }
+                }
+              },
+              {
+                "required": [
+                  "deep_link_templates"
+                ]
+              }
+            ],
+            "allOf": [
+              {
+                "if": {
+                  "required": [
+                    "scripting"
+                  ],
+                  "properties": {
+                    "scripting": {
+                      "const": true
+                    }
+                  }
+                },
+                "then": {
+                  "required": [
+                    "name"
+                  ]
+                }
+              },
+              {
+                "if": {
+                  "required": [
+                    "deep_link_templates"
+                  ]
+                },
+                "then": {
+                  "required": [
+                    "name"
+                  ]
+                }
+              }
+            ]
           }
         }
       }

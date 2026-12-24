@@ -58,6 +58,8 @@ public enum HostServiceFailure: String, Hashable {
     case capabilityDenied = "capability_denied"
     case systemPermissionDenied = "system_permission_denied"
     case automationPermissionDenied = "automation_permission_denied"
+    case appScriptFailed = "app_script_failed"
+    case timedOut = "timed_out"
     case externalAppNotRunning = "external_app_not_running"
     case automationPermissionNeeded = "automation_permission_needed"
     case externalAppMissing = "external_app_missing"
@@ -198,7 +200,7 @@ public enum HostServiceCatalogue {
         reserve("selection.readFinderItems", at: [.call]),
 
         define("keyboard.press", commandOnly, permission: .accessibility, failures: keystrokeFailures,
-               input: ["key", "key_code", "modifiers"], commands: [.invokeKeyboardShortcut]),
+               input: ["key", "key_code", "modifiers", "bundle_id"], commands: [.invokeKeyboardShortcut]),
 
         define("clipboard.read", calledOnly, capabilities: [.readCurrentClipboard], failures: failures,
                services: [.readCurrentClipboard]),
@@ -212,21 +214,20 @@ public enum HostServiceCatalogue {
         define("clipboardHistory.show", [.call: .offered, .command: .offered, .viewAction: .offered, .request: .offered],
                capabilities: [.readClipboardHistory], failures: failures, services: [.presentClipboardHistory]),
 
-        define("open.url", performed, capabilities: [.openURL], failures: failures, primary: "url", input: ["url"],
+        define("open.url", performed, capabilities: [.openURL], failures: failures, primary: "url", input: ["url", "application"],
                commandCapabilities: [], services: [.openURL], commands: [.openURL]),
         define("open.path", [.call: .offered, .command: .offered, .viewAction: .offered, .request: .offered],
-               capabilities: [.openLocalPath], failures: failures, primary: "path", input: ["path"],
+               capabilities: [.openLocalPath], failures: failures, primary: "path", input: ["path", "application"],
                commandCapabilities: [], services: [.openLocalPath], commands: [.openFile, .openFolder]),
         define("open.application", [.call: .offered, .command: .offered, .viewAction: .offered, .request: .offered],
                capabilities: [.openLocalPath], failures: failures, primary: "application", input: ["application"],
                commandCapabilities: [], commands: [.openApplication]),
         reserve("open.reveal", at: [.call, .command, .viewAction, .request]),
 
-        define("apps.perform", [.call: .offered, .command: .offered, .viewAction: .offered, .request: .offered, .source: .offered],
+        define("apps.runScript", [.call: .offered, .command: .notOffered, .viewAction: .notOffered, .request: .notOffered, .source: .notOffered],
                capabilities: [.controlExternalApp], permission: .automation,
-               failures: [.capabilityDenied, .automationPermissionDenied, .automationPermissionNeeded, .externalAppNotRunning, .externalAppMissing,
-                          .externalAppOperationUnsupported, .hostServiceFailed],
-               input: ["bundle_id", "operation", "arguments"], services: [.performAppOperation]),
+               failures: [.capabilityDenied, .automationPermissionDenied, .automationPermissionNeeded, .externalAppNotRunning, .externalAppMissing, .appScriptFailed, .hostServiceFailed, .timedOut],
+               input: ["script", "handler", "arguments"], services: [.runAppScript]),
         define("apps.openDeepLink", [.call: .offered, .command: .offered, .viewAction: .offered, .request: .offered],
                capabilities: [.controlExternalApp], failures: [.capabilityDenied, .externalAppMissing, .hostServiceFailed],
                input: ["template", "parameters"], services: [.openDeepLink], commands: [.openDeepLink]),
@@ -263,6 +264,8 @@ public enum HostServiceCatalogue {
         define("window.restore", [.call: .offered, .command: .offered, .viewAction: .reserved, .request: .reserved],
                capabilities: [.positionFocusedWindow], permission: .accessibility, failures: permissionFailures,
                services: [.restoreFocusedWindowFrame]),
+        define("window.goToFolder", calledOnly, capabilities: [.navigateFilePanels], permission: .accessibility,
+               failures: permissionFailures, primary: "path", input: ["path"], services: [.goToFolderInFilePanel]),
 
         define("screen.capture", [.call: .offered, .command: .offered, .viewAction: .reserved, .request: .reserved],
                capabilities: [.captureScreen], permission: .screenRecording, failures: permissionFailures,
@@ -378,11 +381,6 @@ public extension HostServiceCatalogue {
             guard let operation = operation(id), operation.isOffered(at: .command) else {
                 throw HostServiceRefusal.notCatalogued(id, use: use)
             }
-            if id == "apps.perform", command.fixedInput?.value(atPointer: "/bundle_id") == .string(SpotifyPlayback.bundleID),
-               case .string(let name)? = command.fixedInput?.value(atPointer: "/operation"),
-               SpotifyControls.operationNames.contains(name), !contracts.permits(SpotifyControls.member, declaredBy: manifest) {
-                throw HostServiceRefusal.invalidCommand(command.id, plugin: manifest.name, reason: "Spotify \(name) is not provided by this Host")
-            }
             try operation.check(command, of: manifest)
         }
     }
@@ -394,7 +392,6 @@ extension HostServiceDefinition {
     var membersACommandFixes: [String] {
         switch id {
         case "screen.capture": return ["source"]
-        case "apps.perform": return ["bundle_id", "operation"]
         default: return []
         }
     }
@@ -403,7 +400,6 @@ extension HostServiceDefinition {
     /// names, rather than naming members themselves.
     var memberFilledByFields: String? {
         switch id {
-        case "apps.perform": return "arguments"
         case HostServiceCatalogue.deepLinkOperation: return "parameters"
         default: return nil
         }
@@ -478,14 +474,6 @@ public extension PluginInterfaceContracts {
         do {
             let (service, input) = try operation.callImplementation(of: call.input)
             try HomebrewAutoremove.check(input, service: call.name, manifest: manifest, contracts: self)
-            if service == .performAppOperation, input.value(atPointer: "/bundle_id") == .string(TerminalHomebrew.bundleID) {
-                return .failure(.unavailable("Terminal Homebrew is available only as a gesture-requested Host Operation"))
-            }
-            if service == .performAppOperation, input.value(atPointer: "/bundle_id") == .string(SpotifyPlayback.bundleID),
-               case .string(let name)? = input.value(atPointer: "/operation"),
-               SpotifyControls.operationNames.contains(name), !permits(SpotifyControls.member, declaredBy: manifest) {
-                return .failure(.unavailable("Spotify \(name) is not provided by this Host"))
-            }
             return .success(PluginRuntimeHostServiceRequest(invocationID: call.invocationID, actionID: call.actionID,
                                                             requestID: call.requestID, service: service, input: input,
                                                             operation: operation.id))
@@ -536,6 +524,7 @@ extension HostServiceDefinition {
             }
             service = serviceAdapters[0]
         }
+        if try namesApplicationToOpenIn(id, input) { return (service, input) }
         guard let primary = primaryMember else { return (service, input) }
         let value: JSONValue
         if case .string = input {
@@ -597,8 +586,7 @@ extension HostServiceDefinition {
     /// The operation's input for an Action of `command`: the Command's fixed
     /// members, then the configured ones. A single configuration field gives
     /// the primary member, or the whole input of an operation without one;
-    /// configuration fields give the members they are keyed by, or for
-    /// `apps.perform` its `arguments`.
+    /// configuration fields give the members they are keyed by.
     func commandInput(for command: CommandDeclaration, actionInput: JSONValue) -> JSONValue {
         var members: [String: JSONValue] = [:]
         if case .object(let fixed)? = command.fixedInput { members = fixed }
@@ -656,12 +644,14 @@ extension HostServiceDefinition {
         case "keyboard.press": return .hostCommand(.invokeKeyboardShortcut, input)
         case "clipboard.write": return .hostCommand(.copyText, .string(try primaryText()))
         case "clipboardHistory.show": return .hostService(.presentClipboardHistory, .null)
-        case "open.url": return .hostCommand(.openURL, .string(try primaryText()))
+        case "open.url":
+            if try namesApplicationToOpenIn(id, input) { return .hostCommand(.openURL, input) }
+            return .hostCommand(.openURL, .string(try primaryText()))
         case "open.path":
             let path = try primaryText()
-            return .hostCommand(isDirectory(path) ? .openFolder : .openFile, .string(path))
+            return .hostCommand(isDirectory(path) ? .openFolder : .openFile,
+                                try namesApplicationToOpenIn(id, input) ? input : .string(path))
         case "open.application": return .hostCommand(.openApplication, .string(try primaryText()))
-        case "apps.perform": return .hostService(.performAppOperation, input)
         case "system.runShortcut": return .hostCommand(.invokeShortcut, input)
         case "system.runService": return .hostCommand(.invokeService, input)
         case "window.toggleFullScreen": return .hostService(.toggleFocusedWindowFullScreen, .null)

@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: MIT
 // Contract type-check sample, including intentional errors; see ../README.md.
-import type { Globals, Page, AutoremovePreview, SpotifyVolume, SpotifyNextOutcome } from "../../sdk/spinnet";
 declare const spinnet: Globals["spinnet"];
 const c = spinnet.ui.components;
 const browser: import("../../sdk/spinnet").ReviewedPackage = {
@@ -17,8 +16,6 @@ const source = spinnet.tools.read.source("unused", {tool:"homebrew",operation:"p
 const page: Page = spinnet.ui.page({id:"metrics",title:"Metrics",content:[cards],sources:[source]});
 spinnet.ui.showPage(page);
 spinnet.ui.request(spinnet.tools.startTask.operation({tool:"homebrew",operation:"autoremove"}));
-const volume: SpotifyVolume = spinnet.apps.perform({bundle_id:"com.spotify.client",operation:"set_volume",arguments:{volume:50}});
-const outcome: SpotifyNextOutcome = spinnet.apps.perform({bundle_id:"com.spotify.client",operation:"next_checked"});
 void [preview, volume, outcome];
 
 // View Actions compose through every public page container.
@@ -47,21 +44,10 @@ const genericRemove: import("../../sdk/spinnet").RequestedOperation<"tools.start
 spinnet.ui.showPage(spinnet.ui.page({id:"generic-preview-page",title:"Unused dependencies",sources:[genericPreviewSource],content:[removeActions]}),{operation:genericRemove});
 // @ts-expect-error mutating Tasks cannot be Host-run sources
 spinnet.ui.source("invalid-task","tools.read",{tool:"homebrew",operation:"autoremove"});
-// @ts-expect-error App sources read playback; they never execute controls
-spinnet.ui.source("invalid-control","apps.perform",{bundle_id:"com.spotify.client",operation:"set_volume",arguments:{volume:50}});
+// @ts-expect-error App Scripts are calls only
+spinnet.ui.source("invalid-control","apps.runScript",{script:"tabs",handler:"currentPage"});
 void [genericPreview,typedPreviewResult,typedPreviewSource];
 
-// Generic calls expose all current Spotify result shapes.
-const genericVolume: import("../../sdk/spinnet").ResultOf<"apps.perform"> = volume;
-const genericNextOutcome: import("../../sdk/spinnet").ResultOf<"apps.perform"> = outcome;
-const genericVolumeCall = globals.requestHostService("apps.perform",{bundle_id:"com.spotify.client",operation:"volume"});
-const genericNextCall = globals.requestHostService("apps.perform",{bundle_id:"com.spotify.client",operation:"next_checked"});
-if (genericVolumeCall && "volume" in genericVolumeCall) {
-  const currentVolume: number = genericVolumeCall.volume;
-  void currentVolume;
-}
-if (genericNextCall && "outcome" in genericNextCall) {
-  const nextOutcome: SpotifyNextOutcome["outcome"] = genericNextCall.outcome;
-  void nextOutcome;
-}
-void [genericVolume,genericNextOutcome];
+const scriptResult = globals.requestHostService("apps.runScript", {script: "tabs", handler: "currentPage"});
+const directResult = spinnet.apps.runScript({script: "tabs", handler: "currentPage", arguments: [null, true, 42]});
+void [scriptResult, directResult];

@@ -195,6 +195,9 @@ public struct RequestedHostOperation: Equatable, Hashable {
             do { _ = try HomebrewTaskInput(input) } catch { throw violation("gives tools.startTask invalid reviewed input") }
             return
         }
+        do {
+            if try namesApplicationToOpenIn(id, input) { return }
+        } catch { throw violation("gives \(id) invalid input") }
         if let primary = definition.primaryMember {
             guard let text = primaryText(input, member: primary) else {
                 throw violation("gives \(id) no \(primary): its input is \(primary) as a string, or an object of \(primary) alone")
@@ -227,11 +230,7 @@ public struct RequestedHostOperation: Equatable, Hashable {
         if let unknown = members.keys.sorted().first(where: { !definition.inputMembers.contains($0) }) {
             throw violation("gives \(id) the input member \(unknown), which it does not take")
         }
-        if id == "apps.perform", members["bundle_id"] == .string(TerminalHomebrew.bundleID) {
-            guard members["operation"] == .string("homebrew"), case .object(let arguments)? = members["arguments"] else { throw violation("gives Terminal an unsupported operation") }
-            do { _ = try TerminalHomebrew.arguments(arguments) } catch { throw violation("gives Terminal invalid Homebrew arguments") }
-        }
-        let required = id == "apps.perform" ? ["bundle_id", "operation"] : ["template"]
+        let required = ["template"]
         for member in required {
             guard case .string(let text)? = members[member], !text.trimmingCharacters(in: .whitespaces).isEmpty else {
                 throw violation("gives \(id) no \(member)")
@@ -294,8 +293,6 @@ public enum HostOperationReason: String, CaseIterable, Hashable {
     case capabilityDenied = "capability_denied"
     case systemPermissionDenied = "system_permission_denied"
     case automationPermissionDenied = "automation_permission_denied"
-    case externalAppNotRunning = "external_app_not_running"
-    case automationPermissionNeeded = "automation_permission_needed"
     case externalAppMissing = "external_app_missing"
     case externalAppOperationUnsupported = "external_app_operation_unsupported"
     case hostServiceFailed = "host_service_failed"
@@ -324,7 +321,8 @@ public enum HostOperationReason: String, CaseIterable, Hashable {
         case .capabilityDenied, .capabilityScopeDenied: self = .capabilityDenied
         case .systemPermissionDenied: self = .systemPermissionDenied
         case .automationPermissionDenied: self = .automationPermissionDenied
-        case .appRead(let failure): self = HostOperationReason(rawValue: failure.rawValue)!
+        case .appScriptAvailability: self = .hostServiceFailed
+        case .appScriptFailed: self = .hostServiceFailed
         case .externalAppMissing: self = .externalAppMissing
         case .externalAppOperationUnsupported: self = .externalAppOperationUnsupported
         case .insertion(let failure): self = failure.reason

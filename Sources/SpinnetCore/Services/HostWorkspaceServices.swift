@@ -2,17 +2,23 @@ import Foundation
 
 /// Validated resource opening and Plugin-scoped frontmost App identification.
 public struct HostWorkspaceServices {
+    private let targetedURLOpener: (URL, String) throws -> Void
     private let urlOpener: (URL) throws -> Void
     private let localPathOpener: (URL) throws -> Void
+    private let targetedLocalPathOpener: (URL, String) throws -> Void
     private let applicationOpener: (String) throws -> Void
     private let frontmostAppIdentifier: (PluginID) throws -> JSONValue
 
     public init(urlOpener: @escaping (URL) throws -> Void = { _ in throw PluginHostServiceError.unavailable("Opening links") },
+                targetedURLOpener: @escaping (URL, String) throws -> Void = { _, _ in throw PluginHostServiceError.unavailable("Opening links in an App") },
                 localPathOpener: @escaping (URL) throws -> Void = { _ in throw PluginHostServiceError.unavailable("Opening local paths") },
+                targetedLocalPathOpener: @escaping (URL, String) throws -> Void = { _, _ in throw PluginHostServiceError.unavailable("Opening local paths in an App") },
                 applicationOpener: @escaping (String) throws -> Void = { _ in throw PluginHostServiceError.unavailable("Opening applications") },
                 frontmostAppIdentifier: @escaping (PluginID) throws -> JSONValue = { _ in throw PluginHostServiceError.unavailable("The App in front") }) {
         self.urlOpener = urlOpener
+        self.targetedURLOpener = targetedURLOpener
         self.localPathOpener = localPathOpener
+        self.targetedLocalPathOpener = targetedLocalPathOpener
         self.applicationOpener = applicationOpener
         self.frontmostAppIdentifier = frontmostAppIdentifier
     }
@@ -31,18 +37,20 @@ public struct HostWorkspaceServices {
             try applicationOpener(application)
             return .null
         case .openLocalPath:
-            guard case .string(let path) = request.input else {
-                throw PluginHostServiceError.invalidInput("open_local_path expects a local path")
+            let input = try OpenPathInput(request.input)
+            if let application = input.application {
+                try targetedLocalPathOpener(input.url, application)
+            } else {
+                try localPathOpener(input.url)
             }
-            try localPathOpener(OpenableLocalPath.validate(path))
             return .null
         case .openURL:
-            guard case .string(let text) = request.input else {
-                throw PluginHostServiceError.invalidInput("open_url expects a link string")
+            let input = try OpenURLInput(request.input)
+            if let application = input.application {
+                try targetedURLOpener(input.url, application)
+            } else {
+                try urlOpener(input.url)
             }
-            // Validated here, not trusted from the script: only an http or
-            // https link reaches the browser, and nothing comes back.
-            try urlOpener(OpenableURL.validate(text))
             return .null
         case .identifyFrontmostApp:
             guard request.input == .null else {

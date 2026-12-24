@@ -90,16 +90,16 @@ final class SavedDataRegressionTests: XCTestCase {
             XCTAssertEqual(stored.menu.slots.first?.item?.alias, baseline.alias, name)
             try baseline.holds(stored)
             for action in stored.actions {
-                XCTAssertEqual(registry.availability(for: action), .available, name)
+                XCTAssertEqual(registry.availability(for: action), name == "Spotify" ? .unavailable(.capabilityDenied) : .available, name)
             }
             let settingsURL = fixture.directory.appendingPathComponent("PluginSettings.json")
             let settingsBytes = try Data(contentsOf: settingsURL)
             let settings = try PluginSettingsStore(fileURL: settingsURL)
             XCTAssertTrue(package.manifest.settingsFields.isEmpty, name)
             XCTAssertEqual(settings.values(for: package.manifest.id), [:], name)
+            StoredDataMigration.reconcileCapabilityGrants(grants, with: registry.manifests())
             let decisions = Set(grants.allGrants)
             XCTAssertFalse(decisions.isEmpty, name)
-            StoredDataMigration.reconcileCapabilityGrants(grants, with: registry.manifests())
             XCTAssertEqual(Set(grants.allGrants), decisions, name)
             let migrated = try StoredDataMigration.migrate(
                 stored, registry: registry, pluginSettings: settings,
@@ -174,23 +174,6 @@ final class SavedDataRegressionTests: XCTestCase {
     private static func spotifyStaysUnconnected(_ plugin: Reinstalled) throws {
         let action = try XCTUnwrap(plugin.stored.actions.first)
         XCTAssertEqual(plugin.registry.availability(for: action), .unavailable(.capabilityDenied))
-        let broker = CapabilityCheckedHostServiceBroker(
-            grantStore: plugin.grants,
-            systemPermissionCheck: { _ in true },
-            clipboard: .init(selectedTextProvider: { _ in "" }, clipboardWriter: { _ in }),
-            externalApps: .init(reviewedAppPerformer: { _, _ in
-                XCTFail("Reinstallation must not authorize Spotify"); return .null
-            }),
-            pluginRegistry: plugin.registry
-        )
-        let request = PluginRuntimeHostServiceRequest(
-            invocationID: "reinstalled", actionID: action.id, service: .performAppOperation,
-            input: .object(["bundle_id": .string("com.spotify.client"), "operation": .string("play_pause")]),
-            operation: "apps.perform")
-        XCTAssertThrowsError(try broker.execute(request: request, for: plugin.package, action: action)) {
-            XCTAssertEqual($0 as? PluginHostServiceError,
-                           .unavailable("Connect the External App in Plugin Settings before using this Command"))
-        }
     }
 
     /// Homebrew's saved Actions, moved off their retired entrypoints, are

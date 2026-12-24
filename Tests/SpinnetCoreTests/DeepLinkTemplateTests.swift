@@ -72,7 +72,7 @@ final class DeepLinkTemplateTests: XCTestCase {
 
         XCTAssertEqual(app.bundleID, "com.example.notes")
         XCTAssertEqual(app.name, "Notes Example")
-        XCTAssertEqual(app.operationFamilies, [])
+        XCTAssertFalse(app.scripting)
         XCTAssertEqual(app.deepLinkTemplates.map(\.id), ["new", "search", "open"])
         XCTAssertEqual(app.deepLinkTemplates[1].parameters,
                        [.init(key: "query", kind: .text, maxLength: 100)])
@@ -87,26 +87,7 @@ final class DeepLinkTemplateTests: XCTestCase {
 
     /// Bob's grant carries over only if its scope is persisted exactly as
     /// before: no name and no templates are written for it.
-    func testAnOperationOnlyScopeKeepsItsPersistedForm() throws {
-        let scope = PluginCapabilityScope(capability: .controlExternalApp, commandIDs: [CommandID("bob.translate")],
-                                          externalApps: [.init(bundleID: "com.example.Bob", operationFamilies: ["translate"])])
-        let encoded = try JSONDecoder().decode(JSONValue.self, from: JSONEncoder().encode(scope))
 
-        XCTAssertEqual(encoded, .object([
-            "capability": .string("control_external_app"),
-            "command_ids": .array([.string("bob.translate")]),
-            "data_types": .array([]),
-            "includes_existing_host_data": .bool(false),
-            "https_hosts": .array([]),
-            "external_apps": .array([.object([
-                "bundle_id": .string("com.example.Bob"),
-                "operation_families": .array([.string("translate")])
-            ])])
-        ]))
-        let templated = try XCTUnwrap(Self.manifest().scope(for: .controlExternalApp))
-        XCTAssertEqual(try JSONDecoder().decode(PluginCapabilityScope.self, from: JSONEncoder().encode(templated)),
-                       templated, "a templated scope survives the grant file")
-    }
 
     func testTemplatesThatCouldReachBeyondTheirAppAreRejected() {
         func app(_ url: String, parameters: String = "[]") -> String {

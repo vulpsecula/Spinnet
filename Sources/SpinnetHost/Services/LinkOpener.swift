@@ -16,6 +16,14 @@ struct LinkOpener {
 
     var environment: Environment = .live
 
+    func open(_ link: URL, application: String) -> Bool {
+        guard let app = AppKitHostCommandAdapter.applicationURL(for: application), let id = Bundle(url: app)?.bundleIdentifier,
+              NSWorkspace.shared.urlForApplication(withBundleIdentifier: id) != nil,
+              environment.browsers(link).contains(where: { $0.resolvingSymlinksInPath() == app.resolvingSymlinksInPath() }) else { return false }
+        environment.openWith(link, app) {}
+        return true
+    }
+
     /// Whether the system accepted the request. Called on the main thread.
     func open(_ link: URL) -> Bool {
         if let front = environment.appInFront()?.standardizedFileURL,

@@ -194,7 +194,8 @@ one line at 13 pt (the spec's 180 is too narrow for it).
 - **Clipboard History** shows its App filter on view: a row of App chips under
   the search, All Apps first, scrolling sideways with a fade at the right
   edge. An image row is 160 high around a 216 × 144 picture, fitted whole and
-  never cropped. Collecting state sits in a status pill in the foot.
+  never cropped. The foot counts the entries, or the selected ones. Collecting
+  is the normal state and goes unsaid; a banner says when it is off or paused.
 - **Action feedback** never opens a window or takes focus. After half a
   second a chip shows at the bottom centre of the screen the Command acted
   on, 48 above the visible frame and over every app: spinner, Menu Item title,
@@ -272,15 +273,17 @@ unit keeps both ("128 entries", "23 days left").
 | App chip | 28 high, capsule | `fill`, 18 App icon of radius 5, 12 pt title; chosen: accent at 14% with accent semibold text |
 | Action feedback chip | 32 high, radius 12; 52 high, radius 14 with a reason line | the toast's inverse chip, text 12 in: status glyph or spinner, 13 pt title, optional 12 pt reason under it, one 24-high action of radius 8, 4 from the edge (6 on the two-line chip) |
 | Search field | 28 high, capsule | `fill`, 14 pt magnifying glass in Secondary |
-| Plugin card | 192 × 96 | radius 12 on `groupCard`, 28 pt icon, name, Slot locator with Slot and version; in the Marketplace, the icon (initials until it has loaded), the name, the version and identifier, and one state at the top right, where Installed opens a menu with Remove…. A click off its button opens its details; while they are open, the card has a 2 pt accent ring |
+| Plugin card | 192 × 96 | radius 12 on `groupCard`, 28 pt icon, name, Slot locator with Slot and version; in the Marketplace, the icon (initials until it has loaded), the name, the version and identifier, and one state at the top right, where Installed opens a menu with Remove. A click off its button opens its details; while they are open, the card has a 2 pt accent ring |
 | Sidebar foot card | 200 × 52 | glass, radius 14; 28 badge with Spinnet's mark and an 8 pt status dot; 13 semibold title over an 11 pt line |
 | Spinnet's mark | 16–18 | the Status Item's drawing, `Resources/IconDesign/StatusItem.svg`, in one colour: the Menu page's sidebar icon and the sidebar foot card's badge. A drawing of the Menu itself (theme tiles, Slot locators) keeps the Menu's proportions |
 
 ## The Menu
 
-The Menu is a translucent glass plate: the Hub on top as a cap with no colour
-of its own, then a selected key raised, then the other keys. The accent tints
-single-colour glyphs only; full-colour icons show in full. Key corners are 10
-outside and 6 inside, 16 on the selected key, with a 3 pt gutter between keys
-and around the Hub. Increase Contrast strokes keys and the Hub with 1 pt at
-40% Label.
+The Menu is a translucent glass plate: the Hub on top as a cap, then a selected
+key raised, then the other keys. The Hub is glass tinted with the Current App
+icon's own background, its subject on top, and neutral glass where the icon has
+no background to take; nothing else on the Menu takes an App's colour. The
+accent tints single-colour glyphs only; full-colour icons show in full. Key
+corners are 10 outside and 6 inside, 16 on the selected key, with a 3 pt gutter
+between keys and around the Hub. Increase Contrast strokes keys and the Hub
+with 1 pt at 40% Label.

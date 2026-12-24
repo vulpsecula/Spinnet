@@ -218,15 +218,25 @@ public final class PluginInstallationStore {
                 // The executable loader remains strict. Read a refused legacy
                 // declaration only as predecessor metadata for equal-scope
                 // decisions when the user later replaces it; never register it.
-                if manifest == nil, name == URL(fileURLWithPath: name).lastPathComponent,
+                if manifest == nil, (error as? ConfigurationError) != AppScriptDeclaration.retiredScopeRefusal,
+                   name == URL(fileURLWithPath: name).lastPathComponent,
                    let data = try? Data(contentsOf: directory.appendingPathComponent(name).appendingPathComponent("manifest.json")),
                    let value = try? JSONDecoder().decode(JSONValue.self, from: data),
                    let previous = try? historicalManifestForAccessComparison(value),
                    previous.id == pluginID {
                     manifest = previous
                 }
+                var installedVersion: String?
+                let isRetired = (error as? ConfigurationError) == AppScriptDeclaration.retiredScopeRefusal
+                if isRetired,
+                   name == URL(fileURLWithPath: name).lastPathComponent,
+                   let data = try? Data(contentsOf: directory.appendingPathComponent(name).appendingPathComponent("manifest.json")),
+                   let identity = try? JSONDecoder().decode(RefusedIdentity.self, from: data), identity.id == pluginID {
+                    installedVersion = identity.version
+                }
                 registry.recordRefused(RefusedPlugin(id: pluginID, manifest: manifest,
-                                                     reason: error.localizedDescription))
+                                                     reason: isRetired ? AppScriptDeclaration.retiredScopeReason : error.localizedDescription,
+                                                     installedVersion: installedVersion))
             }
         }
     }
@@ -246,6 +256,11 @@ public final class PluginInstallationStore {
         }
         let data = try JSONEncoder().encode(JSONValue.object(fields))
         return try JSONDecoder().decode(PluginManifest.self, from: data)
+    }
+
+    private struct RefusedIdentity: Decodable {
+        let id: PluginID
+        let version: String
     }
 
     /// The manifest an install of `pluginID` replaces: the registered one, or
@@ -283,7 +298,8 @@ public final class PluginInstallationStore {
         return PluginInstallationReview(
             manifest: candidate.manifest,
             requestedAccess: grants.requestsAfterInstallation(
-                of: candidate.manifest, replacing: replacedManifest(candidate.manifest.id)
+                of: candidate.manifest, replacing: replacedManifest(candidate.manifest.id),
+                refusedVersion: registry.refusedPlugin(candidate.manifest.id)?.installedVersion
             ),
             prerequisites: includingPrerequisites ? registry.prerequisites(for: candidate) : []
         )
@@ -326,7 +342,8 @@ public final class PluginInstallationStore {
                 try storage?.clear(package.manifest.id)
                 forgetHostPreferences(package.manifest.id)
             }
-            grants.prepareInstallation(of: package.manifest, replacing: replacedManifest(package.manifest.id))
+            grants.prepareInstallation(of: package.manifest, replacing: replacedManifest(package.manifest.id),
+                                       refusedVersion: registry.refusedPlugin(package.manifest.id)?.installedVersion)
             // Persist inherited and newly requested scope decisions before
             // publishing the package, including across a Host restart.
             try persistGrants()

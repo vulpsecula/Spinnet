@@ -75,7 +75,7 @@ members their keys name. The Command may fix other members in its own
 ```
 
 A member is fixed or configured, never both, and every member belongs to the
-operation's input. `screen.capture` fixes its `source`. `apps.perform` fixes
+operation's input. `screen.capture` fixes its `source`.
 `bundle_id` and `operation` in `input`, and `apps.openDeepLink` names its
 template with `deep_link_template`; their configuration fields, keyed by the
 parameter names, fill `arguments` and `parameters`. A Command needs the
@@ -205,16 +205,16 @@ Handing a link, path or application to the App that opens it.
 | ID | Input | Result | Offered as | Needs |
 | --- | --- | --- | --- | --- |
 | `open.url` | `url` | null | call, Command, page action, request | `open_url`; nothing as a Command |
-| `open.path` | `path` | null | call, Command, page action, request | `open_local_path`; nothing as a Command |
+| `open.path` | `path`, `application?` | null | call, Command, page action, request | `open_local_path`; nothing as a Command |
 | `open.application` | `application` | null | call, Command, page action, request | `open_local_path`; nothing as a Command |
 
 ### `apps`
 
-External App integration through Reviewed App Interfaces and Deep Link Templates, and the App in front: identifying it, closing its window and quitting it ([the App in front](apps.md)).
+External App integration through App Scripts and Deep Link Templates, and the App in front: identifying it, closing its window and quitting it ([the App in front](apps.md)).
 
 | ID | Input | Result | Offered as | Needs |
 | --- | --- | --- | --- | --- |
-| `apps.perform` | `{bundle_id, operation, arguments?}` | null, or [Spotify playback](spotify.md) | call, Command, page action, request; source for Spotify playback only | `control_external_app`, Automation (sources never prompt) |
+| `apps.runScript` | `{script, handler, arguments?}` | JSON value | call | `control_external_app`, Automation |
 | `apps.openDeepLink` | `{template, parameters?}` | null | call, Command, page action, request | `control_external_app` |
 | `apps.frontmost` | none | `{target, name, bundle_id, exits}` or null | call | `read_frontmost_app` |
 | `apps.quit` | `{target?, force?}` or none | null | page action, request | `quit_frontmost_app`; Accessibility except for Force Quit; a Host Confirmation for Force Quit and for an App not in front |
@@ -249,6 +249,7 @@ The focused window.
 | `window.setFrame` | `{x, y, width, height}` | null | call | `position_focused_window`, Accessibility |
 | `window.toggleFullScreen` | none | null | call, Command | `position_focused_window`, Accessibility |
 | `window.restore` | none | null | call, Command | `position_focused_window`, Accessibility |
+| `window.goToFolder` | `path` | `{shown}` | call | `navigate_file_panels`, Accessibility |
 
 ### `screen`
 
@@ -358,3 +359,5 @@ session, sleeping display, owner replacement and revocation cancel or discard
 reads through the shared source engine. No background collection is retained.
 
 `tools.showServices` presents the controlled native Homebrew Services Surface or menu. It requires the scoped `read_reviewed_tools` grant; each mutation separately requires `run_reviewed_tool_tasks` and Host Confirmation. See [Reviewed Tasks](reviewed-tasks.md).
+
+`open.url` optionally takes `application` (an installed App path or bundle ID). Only HTTP and HTTPS links registered for that App are accepted with this member, and no fallback App is used. `keyboard.press` optionally takes `bundle_id`; the Host refuses to post keys unless that App is in front at the final check. Focus may change between the check and the posted keys.

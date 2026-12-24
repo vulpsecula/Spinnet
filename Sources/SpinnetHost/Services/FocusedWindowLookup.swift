@@ -13,7 +13,7 @@ enum FocusedWindowLookup {
             return focusedWindow(application)
         }
 
-        // Some applications, including Spotify, expose a focused window by
+        // Some applications expose a focused window by
         // PID while the system-wide AXFocusedApplication value is absent.
         // Do not accept that window if another application took focus during
         // the read. The provider also compares window identity before writing.

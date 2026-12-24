@@ -32,7 +32,7 @@ final class SDKCompositionTests: XCTestCase {
         let helper = try PluginTestHelper(); defer { helper.shutdown() }
         let index = try JSONDecoder().decode(Index.self, from: Data(contentsOf: Self.api.appendingPathComponent("fixtures/conformance/index.json")))
         let examples = index.cases.filter { $0.sdk_script != nil }
-        XCTAssertEqual(Set(examples.compactMap(\.sdk_script)), Set(["sdk/activity-source.js", "sdk/terminal-homebrew.js", "sdk/command-output.js", "sdk/catalog-refresh.js"]))
+        XCTAssertEqual(Set(examples.compactMap(\.sdk_script)), Set(["sdk/activity-source.js", "sdk/command-output.js", "sdk/catalog-refresh.js"]))
         for fixture in examples {
             let script = try String(contentsOf: Self.api.appendingPathComponent("fixtures/" + XCTUnwrap(fixture.sdk_script)), encoding: .utf8)
             for check in fixture.checks where check.valid {

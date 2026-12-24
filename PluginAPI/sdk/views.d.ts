@@ -177,7 +177,7 @@ export interface UIArea {
   /** Copies `text`; needs `write_clipboard`. Titled "Copy" unless given a title. */
   copyText(options: { text: string; title?: string; shortcut?: Shortcut; closesView?: boolean }): StandardAction;
   /** Opens an http or https link; needs `open_url`. Titled "Open in Browser" unless given a title. */
-  openURL(options: { url: string; title?: string; shortcut?: Shortcut; closesView?: boolean }): StandardAction;
+  openURL(options: { url: string; application?: string; title?: string; shortcut?: Shortcut; closesView?: boolean }): StandardAction;
   /**
    * Inserts `text` into the App the view came from, in place of its
    * selection; needs `insert_into_focused_app` and Accessibility. Titled
@@ -398,7 +398,7 @@ export type StandardAction = {
   closes_view?: boolean;
 } & (
   | { perform: "clipboard.write"; text: string }
-  | { perform: "open.url"; url: string }
+  | { perform: "open.url"; url: string; application?: string }
   /** At most 128 KiB of text. */
   | { perform: "selection.replace"; text: string }
   | { perform: "host.showPluginSettings" }

@@ -204,9 +204,10 @@ final class RegistryAndStoreTests: XCTestCase {
         let scope = PluginCapabilityScope(
             capability: .controlExternalApp,
             commandIDs: [command.id],
-            externalApps: [.init(bundleID: "com.example.helper", operationFamilies: ["read-selection"])]
+            externalApps: [.init(bundleID: "com.example.helper", name: "Helper", scripting: true)]
         )
         let manifest = try PluginManifest(
+            appScripts: [.init(id: "read", file: "read.applescript", bundleID: "com.example.helper")],
             id: PluginID("com.example.optional-app"),
             name: "Optional App Access",
             version: "1.0.0",

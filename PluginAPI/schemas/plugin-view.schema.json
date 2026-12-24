@@ -381,6 +381,10 @@
         },
         "closes_view": {
           "type": "boolean"
+        },
+        "application": {
+          "type": "string",
+          "minLength": 1
         }
       },
       "allOf": [
@@ -471,6 +475,25 @@
             "properties": {
               "text": false,
               "url": false
+            }
+          }
+        },
+        {
+          "if": {
+            "not": {
+              "required": [
+                "perform"
+              ],
+              "properties": {
+                "perform": {
+                  "const": "open.url"
+                }
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "application": false
             }
           }
         }

@@ -10,28 +10,20 @@ import XCTest
 /// with the reason it may stay or the W ticket under #47 that removes it. The
 /// Plugin-behaviour exceptions may only shrink: a new occurrence fails, and
 /// so does an exception that no longer matches what it excuses. Adding an
-/// official Plugin can expose an existing Reviewed App Interface for the first
-/// time; list that reviewed authority with its exact count, as for Bob. The Clipboard History window, the
+/// official Plugin uses the same generic services. The Clipboard History window, the
 /// one Host Surface, needs none: the Host presents it for whichever Plugin
 /// asks and names no Plugin to do so.
 final class ArchitectureGuardTests: XCTestCase {
     private static let repository = TestRepository.root
 
     static let exceptions: [ArchitectureGuard.Exception] = [
-        // Bob's Reviewed App Interface: the Apple Events operations the Host
-        // has reviewed for Bob, which Plugins choose from (ADR 0012).
-        .init("Sources/SpinnetCore/Services/ReviewedAppInterface.swift", "com.hezongyidev.Bob", .reviewedAppInterface),
-        // Spotify's reviewed operation catalogue and fixed Apple Events target
-        // predate its bundling. These are Host-owned authority (ADR 0012),
-        // available to every granted External App Adapter, not Plugin logic.
-        .init("Sources/SpinnetCore/Services/SpotifyPlayback.swift", "com.spotify.client", .reviewedAppInterface),
-        .init("Sources/SpinnetHost/Services/SpotifyAppleEvents.swift", "com.spotify.client", count: 2, .reviewedAppInterface),
-        // The links the Host reviewed for Shottr before they became Deep Link
-        // Templates, kept only to check that a grant may carry over to them.
-        .init("Sources/SpinnetHost/Application/Migrations/DeepLinkMigration.swift", "cc.ffitch.shottr", .retiredReview),
         // Window Position's Command ID is also the catalogue ID of the Host
         // Service any Plugin may name (ADR 0020).
         .init("Sources/SpinnetCore/Services/HostServiceCatalogue.swift", "window.restore", count: 2, .catalogueID),
+
+        // Apps the test kit offers a Plugin's tests as the App in front.
+        .init("Sources/SpinnetPluginTestKit/RecordedApps.swift", "com.apple.Safari", .testFixture),
+        .init("Sources/SpinnetPluginTestKit/RecordedApps.swift", "com.apple.finder", .testFixture),
 
         // The retired Screenshot Plugin's Menu Items and grant move onto
         // another Plugin, which no manifest's `migrations` can declare.
@@ -64,6 +56,21 @@ final class ArchitectureGuardTests: XCTestCase {
         }
     }
 
+    func testScriptedAppBundleIDsDoNotAppearInServicesOrRuntime() throws {
+        let fixtureApps = try OfficialPluginFixtures.all().flatMap { $0.manifest.appScripts.map(\.bundleID) }
+        let scriptedApps = Set(fixtureApps + ["com.spotify.client", "com.hezongyidev.bob", "com.apple.finder",
+                            "com.google.chrome", "com.apple.safari", "com.apple.music", "com.apple.terminal", "com.apple.systemevents"])
+        let sources = try hostSources().filter { path, _ in
+            path.contains("/Services/") || path.contains("/Runtime/")
+        }
+        let declared = scriptedApps.map {
+            ArchitectureGuard.DeclaredLiteral(text: $0, kind: .externalAppBundleID, pluginID: $0)
+        }
+        XCTAssertEqual(ArchitectureGuard.violations(declared: declared, sources: sources, exceptions: [
+            .init("Sources/SpinnetCore/Services/AppScripts.swift", "com.apple.systemevents", .refusedSystemEventsTarget)
+        ]), [])
+    }
+
     /// Plugin behaviour lives outside the Host: every exception stays for a
     /// documented reason, and none waits for a ticket to remove it.
     func testNoExceptionIsLeftToMigrate() {
@@ -86,6 +93,19 @@ final class ArchitectureGuardTests: XCTestCase {
 
     /// Every Swift file under `Sources/`, keyed by its path from the
     /// repository root.
+    /// A child can exit between any two writes, and SIGPIPE would end the Host.
+    func testEveryPipeAChildReadsThrowsWhenBroken() throws {
+        let assignment = try NSRegularExpression(pattern: #"\.standardInput = (\w+)\s*$"#, options: .anchorsMatchLines)
+        for (path, source) in try hostSources() {
+            let range = NSRange(source.startIndex..., in: source)
+            for match in assignment.matches(in: source, range: range) {
+                let name = String(source[Range(match.range(at: 1), in: source)!])
+                XCTAssertNotNil(source.range(of: "let \(name) = .*throwingOnBrokenPipe\\(\\)", options: .regularExpression),
+                                "\(path): create \(name) with Pipe().throwingOnBrokenPipe()")
+            }
+        }
+    }
+
     private func hostSources() throws -> [String: String] {
         let root = Self.repository.appendingPathComponent("Sources").standardizedFileURL
         let files = FileManager.default.enumerator(at: root, includingPropertiesForKeys: nil)?

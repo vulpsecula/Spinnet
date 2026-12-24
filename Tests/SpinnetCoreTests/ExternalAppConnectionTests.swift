@@ -4,12 +4,13 @@ import SpinnetCore
 import SpinnetPluginTestKit
 
 final class ExternalAppConnectionTests: XCTestCase {
-    private func data(connections: String = "[{\"bundle_id\":\"com.spotify.client\",\"command_ids\":[\"control\"]}]", families: String = "\"playback_read\",\"playback_control\"", scopeCommands: String = "\"control\"") -> Data {
+    private func data(connections: String = "[{\"bundle_id\":\"com.spotify.client\",\"command_ids\":[\"control\"]}]", scripting: String = "true", scopeCommands: String = "\"control\"") -> Data {
         Data("""
         {"engines":{"spinnet":"^1.0.0"},"protocol_version":"1.0","id":"test.connection","name":"Connection","version":"1.0",
         "external_app_connections":\(connections),
+        "app_scripts":[{"id":"control","file":"control.applescript","bundle_id":"com.spotify.client","command_ids":["control"]}],
         "capabilities":["control_external_app"],"optional_capabilities":["control_external_app"],
-        "capability_scopes":[{"capability":"control_external_app","command_ids":[\(scopeCommands)],"data_types":[],"includes_existing_host_data":false,"https_hosts":[],"external_apps":[{"bundle_id":"com.spotify.client","operation_families":[\(families)]}]}],
+        "capability_scopes":[{"capability":"control_external_app","command_ids":[\(scopeCommands)],"data_types":[],"includes_existing_host_data":false,"https_hosts":[],"external_apps":[{"bundle_id":"com.spotify.client","name":"Player","scripting":\(scripting)}]}],
         "commands":[{"id":"control","title":"Control","execution":"javascript","script":"control.js"}, {"id":"other","title":"Other","execution":"javascript","script":"other.js"}]}
         """.utf8)
     }
@@ -57,33 +58,39 @@ final class ExternalAppConnectionTests: XCTestCase {
             "[{\"bundle_id\":\"com.spotify.client\",\"command_ids\":[\"control\",\"control\"]}]",
             "[{\"bundle_id\":\"com.spotify.client\",\"command_ids\":[\"control\"],\"operation\":\"play\"}]"
         ] { XCTAssertThrowsError(try PluginManifestLoader.decode(data(connections: connections)), connections) }
-        XCTAssertThrowsError(try PluginManifestLoader.decode(data(families: "\"playback_control\"")))
+        XCTAssertThrowsError(try PluginManifestLoader.decode(data(scripting: "false")))
         XCTAssertThrowsError(try PluginManifestLoader.decode(data(scopeCommands: "\"other\"")))
     }
 
-    func testNewPlacementIsBlockedButExistingConfigurationSurvivesRevocation() throws {
+    /// A connection decides whether a Command runs, never whether it can be
+    /// in the Menu: a gate here kept an unconnected Spotify out of it.
+    func testNoConnectionStateKeepsACommandOutOfTheMenu() throws {
         let manifest = try PluginManifestLoader.decode(data())
         let grants = PluginCapabilityGrantStore()
-        grants.setDecision(.granted, for: manifest.id, pluginVersion: manifest.version,
-            capability: .controlExternalApp, scope: manifest.scope(for: .controlExternalApp))
         var state = ExternalAppConnectionStatus.permissionNeeded
         let registry = PluginRegistry(grantStore: grants, externalAppExists: { _ in true },
             externalAppConnectionStatus: { _ in state })
         try registry.register(PluginPackage(rootURL: URL(fileURLWithPath: "/tmp/connection-test"), manifest: manifest))
         let empty = try HostConfiguration(actions: [], menu: MenuConfiguration(slots: [.empty]))
-        let editor = HostConfigurationEditor(registry: registry, configuration: empty)
-        func configure() throws -> HostConfiguration {
-            try editor.configuredMenuItem(at: 0, pluginID: manifest.id, primaryCommandID: CommandID("control"), replacingEmptySlot: true)
+        func place() throws -> ActionConfiguration {
+            let editor = HostConfigurationEditor(registry: registry, configuration: empty)
+            XCTAssertNoThrow(try editor.configuredMenuItem(at: 0, pluginID: manifest.id,
+                primaryCommandID: CommandID("control"), replacingEmptySlot: true))
+            let independent = try editor.configuredMenuItem(at: 0, pluginID: manifest.id,
+                primaryCommandID: CommandID("other"), replacingEmptySlot: true)
+            let replacing = HostConfigurationEditor(registry: registry, configuration: independent)
+            return try XCTUnwrap(try replacing.configuredMenuItem(at: 0, pluginID: manifest.id,
+                primaryCommandID: CommandID("control")).actions.first)
         }
-        XCTAssertThrowsError(try configure())
-        XCTAssertEqual(editor.configuration, empty)
-        state = .notRunning
-        let configured = try configure()
-        let existing = HostConfigurationEditor(registry: registry, configuration: configured)
-        state = .permissionDenied
-        XCTAssertNoThrow(try existing.configuredMenuItem(at: 0, pluginID: manifest.id,
-            primaryCommandID: CommandID("control")))
-        XCTAssertEqual(existing.configuration, configured)
+        XCTAssertEqual(registry.availability(for: try place()).reason, .capabilityDenied)
+        grants.setDecision(.granted, for: manifest.id, pluginVersion: manifest.version,
+            capability: .controlExternalApp, scope: manifest.scope(for: .controlExternalApp))
+        for (status, reason) in [(ExternalAppConnectionStatus.permissionNeeded, ActionUnavailableReason.externalAppConnectionRequired("Player")),
+                                 (.permissionDenied, .externalAppConnectionRequired("Player")),
+                                 (.notRunning, .externalAppNotRunning("Player"))] {
+            state = status
+            XCTAssertEqual(registry.availability(for: try place()).reason, reason, "\(status)")
+        }
     }
 
     func testReadinessProviderCanReenterRegistryAndCannotReturnSuccessAfterReplacement() throws {
@@ -103,37 +110,7 @@ final class ExternalAppConnectionTests: XCTestCase {
         XCTAssertEqual(registry.externalAppConnectionStatus(for: check), .ownerInvalid)
     }
 
-    func testDependentCommandsCannotPromptWithoutConnectionAuthority() throws {
-        let manifest = try PluginManifestLoader.decode(data())
-        let package = PluginPackage(rootURL: URL(fileURLWithPath: "/tmp/connection-test"), manifest: manifest)
-        let grants = PluginCapabilityGrantStore()
-        grants.setDecision(.granted, for: manifest.id, pluginVersion: manifest.version,
-            capability: .controlExternalApp, scope: manifest.scope(for: .controlExternalApp))
-        var state = ExternalAppConnectionStatus.ready
-        let registry = PluginRegistry(grantStore: grants, externalAppExists: { _ in true }, externalAppConnectionStatus: { _ in state })
-        try registry.register(package)
-        let action = try ActionConfiguration(id: ActionID("control"), pluginID: manifest.id, command: manifest.commands[0], input: .null)
-        var sends = 0
-        let broker = CapabilityCheckedHostServiceBroker(
-            grantStore: grants,
-            systemPermissionCheck: { _ in true },
-            clipboard: .init(selectedTextProvider: { _ in "" }, clipboardWriter: { _ in }),
-            externalApps: .init(
-                reviewedAppPerformer: { _, allowsPrompt in
-                XCTAssertFalse(allowsPrompt)
-                sends += 1
-                return .null
-            }
-            ),
-            pluginRegistry: registry
-        )
-        let request = PluginRuntimeHostServiceRequest(invocationID: "control", actionID: action.id,
-            service: .performAppOperation, input: .object(["bundle_id": .string("com.spotify.client"), "operation": .string("pause")]))
-        XCTAssertNoThrow(try broker.execute(request: request, for: package, action: action))
-        state = .permissionDenied
-        XCTAssertThrowsError(try broker.execute(request: request, for: package, action: action))
-        XCTAssertEqual(sends, 1)
-    }
+
 
     func testCurrentConnectionSchemaAndLoaderRefuseRetiredDeclarations() throws {
         let root = TestRepository.root
@@ -158,6 +135,7 @@ final class ExternalAppConnectionTests: XCTestCase {
         try FileManager.default.createDirectory(at: source, withIntermediateDirectories: true)
         try data().write(to: source.appendingPathComponent("manifest.json"))
         try Data("null".utf8).write(to: source.appendingPathComponent("control.js"))
+        try Data("on test()\nreturn 1\nend test".utf8).write(to: source.appendingPathComponent("control.applescript"))
         try Data("null".utf8).write(to: source.appendingPathComponent("other.js"))
         let grants = PluginCapabilityGrantStore()
         let registry = PluginRegistry(grantStore: grants)
@@ -180,22 +158,4 @@ final class ExternalAppConnectionTests: XCTestCase {
         XCTAssertThrowsError(try run.result.get())
         XCTAssertTrue(run.requests.isEmpty)
     }
-
-    func testReplacingExistingIndependentActionCannotBypassConnectionSetup() throws {
-        let manifest = try PluginManifestLoader.decode(data())
-        let grants = PluginCapabilityGrantStore()
-        grants.setDecision(.granted, for: manifest.id, pluginVersion: manifest.version,
-            capability: .controlExternalApp, scope: manifest.scope(for: .controlExternalApp))
-        let registry = PluginRegistry(grantStore: grants, externalAppConnectionStatus: { _ in .permissionNeeded })
-        try registry.register(PluginPackage(rootURL: URL(fileURLWithPath: "/tmp/connection-test"), manifest: manifest))
-        let originalAction = try ActionConfiguration(id: ActionID("original"), pluginID: manifest.id,
-            command: manifest.commands[1], input: .null)
-        let item = try MenuItemConfiguration(primaryActionID: originalAction.id)
-        let original = try HostConfiguration(actions: [originalAction], menu: MenuConfiguration(items: [item]))
-        let editor = HostConfigurationEditor(registry: registry, configuration: original)
-        XCTAssertThrowsError(try editor.configuredMenuItem(at: 0, pluginID: manifest.id, primaryCommandID: CommandID("control")))
-        XCTAssertEqual(editor.configuration, original)
-        XCTAssertNoThrow(try editor.configuredMenuItem(at: 0, pluginID: manifest.id, primaryCommandID: CommandID("other")))
-    }
-
 }

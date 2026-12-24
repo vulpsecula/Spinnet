@@ -119,7 +119,7 @@ public extension PluginManifest {
                 }, maxRows: source.maxRows)
         }
         return try PluginManifest(protocolVersion: protocolVersion, hostCompatibility: hostCompatibility,
-            externalAppConnections: externalAppConnections, id: id, name: text(name), version: version,
+            appScripts: appScripts, externalAppConnections: externalAppConnections, id: id, name: text(name), version: version,
             icon: icon, tags: tags, capabilities: capabilities, optionalCapabilities: optionalCapabilities,
             capabilityScopes: capabilityScopes, commands: commands.map { command in
                 CommandDeclaration(id: command.id, title: text(command.title), execution: command.execution,

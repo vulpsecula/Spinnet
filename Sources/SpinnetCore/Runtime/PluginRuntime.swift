@@ -139,7 +139,8 @@ public enum PluginRuntimeProtocol {
     /// any bytes were received.
     public static func readFrame(
         from handle: FileHandle,
-        label: String
+        label: String,
+        maximumBytes: Int = maximumMessageBytes
     ) throws -> Data? {
         var line = Data()
         while true {
@@ -153,7 +154,7 @@ public enum PluginRuntimeProtocol {
 
             if let newline = chunk.firstIndex(of: 0x0A) {
                 line.append(contentsOf: chunk[..<newline])
-                try validateMessageSize(line, description: label)
+                guard line.count <= maximumBytes else { throw PluginRuntimeError.protocolViolation(label + " exceeds the message limit") }
                 let trailingStart = chunk.index(after: newline)
                 guard trailingStart == chunk.endIndex else {
                     throw PluginRuntimeError.protocolViolation(
@@ -164,7 +165,7 @@ public enum PluginRuntimeProtocol {
             }
 
             line.append(contentsOf: chunk)
-            try validateMessageSize(line, description: label)
+            guard line.count <= maximumBytes else { throw PluginRuntimeError.protocolViolation(label + " exceeds the message limit") }
         }
     }
 
@@ -481,13 +482,6 @@ public struct PluginRuntimeHostServiceRequest: Codable, Equatable, Hashable {
     /// showed when the user acted. Execution checks it against current focus.
     /// Host provenance only; never decoded from a helper message.
     public var insertionTarget: InsertionTargetCapture?
-    /// Trusted Host provenance only. A Requested Host Operation may permit
-    /// a reviewed read to ask for Automation consent outside a helper deadline.
-    /// Never encoded or decoded from helper messages.
-    public var allowsAutomationPrompt = false
-    /// Set only after a gesture-requested operation commits; never decoded.
-    public var allowsTerminalHandoff = false
-
     public init(
         protocolVersion: String = PluginRuntimeProtocol.version,
         invocationID: String,
@@ -627,6 +621,7 @@ public enum PluginRuntimeFailureCategory: String, Codable, Equatable, Hashable {
     case toolTimedOut = "tool_timed_out"
     case toolFailed = "tool_failed"
     case outputTooLarge = "output_too_large"
+    case appScriptFailed = "app_script_failed"
     case externalAppNotRunning = "external_app_not_running"
     case automationPermissionNeeded = "automation_permission_needed"
     case externalAppMissing = "external_app_missing"
@@ -644,7 +639,7 @@ public enum PluginRuntimeFailureCategory: String, Codable, Equatable, Hashable {
     /// refusal can never fall through to a later protected operation; a
     /// write that did not fit harms nothing and the script may recover.
     public var isCatchableByScript: Bool {
-        [.storageLimitExceeded, .toolBusy, .packageNotFound, .sourceNotAllowed, .alreadyInstalled, .notOutdated, .taskNotFound, .taskFinished, .planChanged, .toolMissing, .toolTimedOut, .toolFailed, .outputTooLarge].contains(self)
+        [.appScriptFailed, .externalAppNotRunning, .automationPermissionNeeded, .storageLimitExceeded, .toolBusy, .packageNotFound, .sourceNotAllowed, .alreadyInstalled, .notOutdated, .taskNotFound, .taskFinished, .planChanged, .toolMissing, .toolTimedOut, .toolFailed, .outputTooLarge].contains(self)
     }
 }
 
@@ -652,7 +647,10 @@ public struct PluginRuntimeFailure: Codable, Equatable, Hashable {
     public let category: PluginRuntimeFailureCategory
     public let message: String
 
-    public init(category: PluginRuntimeFailureCategory, message: String) {
+    public let number: Int?
+
+    public init(category: PluginRuntimeFailureCategory, message: String, number: Int? = nil) {
+        self.number = number
         self.category = category
         self.message = message
     }
@@ -1348,6 +1346,15 @@ public final class PluginRuntimeSupervisor: ScriptedActionExecutor {
         control: ActionExecutionControl,
         delivering delivery: ViewEventDelivery
     ) throws -> JSONValue {
+        var preparation: AppScriptPreparation?
+        defer { preparation?.end() }
+        if delivery == .actionStart, !package.manifest.scripts(for: action.commandID).isEmpty {
+            if let broker = hostServiceBroker as? CapabilityCheckedHostServiceBroker {
+                control.beginPreparation()
+                preparation = try broker.prepareAppScripts(for: package, action: action, control: control)
+            }
+            control.restartDeadline()
+        }
         var lease = try helpers.acquire(pluginID: action.pluginID, control: control)
         defer { helpers.release(lease) }
         try control.check()
@@ -1413,7 +1420,7 @@ public final class PluginRuntimeSupervisor: ScriptedActionExecutor {
 
         let create = { [self] (helperLease: PluginHelperPool.Lease) throws -> PluginHelperProcess in
             let process = processFactory()
-            let inputPipe = pipeFactory()
+            let inputPipe = pipeFactory().throwingOnBrokenPipe()
             let outputPipe = pipeFactory()
             process.executableURL = helperURL
             process.arguments = helperArguments
@@ -1486,6 +1493,7 @@ public final class PluginRuntimeSupervisor: ScriptedActionExecutor {
             )
         }
         control.registerTermination(helpers.cancellation(for: lease))
+        try preparation?.check()
         let terminal: PluginRuntimeTerminal
         do {
             try control.check()
@@ -1554,7 +1562,7 @@ public final class PluginRuntimeSupervisor: ScriptedActionExecutor {
                 runtimeError = .externalAppMissing(failure.message)
             case .externalAppOperationUnsupported:
                 runtimeError = .externalAppOperationUnsupported(failure.message)
-            case .externalAppNotRunning, .automationPermissionNeeded, .toolBusy, .packageNotFound, .sourceNotAllowed, .alreadyInstalled, .notOutdated, .taskNotFound, .taskFinished, .planChanged, .toolMissing, .toolTimedOut, .toolFailed, .outputTooLarge, .hostServiceFailed, .storageLimitExceeded:
+            case .appScriptFailed, .externalAppNotRunning, .automationPermissionNeeded, .toolBusy, .packageNotFound, .sourceNotAllowed, .alreadyInstalled, .notOutdated, .taskNotFound, .taskFinished, .planChanged, .toolMissing, .toolTimedOut, .toolFailed, .outputTooLarge, .hostServiceFailed, .storageLimitExceeded:
                 runtimeError = .hostServiceFailed(failure.message)
             case .insertionTargetChanged:
                 runtimeError = .insertionTargetChanged(failure.message)
@@ -1608,7 +1616,7 @@ public final class PluginRuntimeSupervisor: ScriptedActionExecutor {
                     let result = try resolvedRequest.namingItsOperation {
                         if let broker = hostServiceBroker as? CapabilityCheckedHostServiceBroker {
                             return try broker.execute(request: resolvedRequest, for: package, action: action,
-                                                      storageGeneration: storageGeneration)
+                                                      storageGeneration: storageGeneration, control: control)
                         }
                         return try hostServiceBroker.execute(request: resolvedRequest, for: package, action: action)
                     }
@@ -1632,7 +1640,7 @@ public final class PluginRuntimeSupervisor: ScriptedActionExecutor {
                         requestID: request.requestID,
                         outcome: .failed(PluginRuntimeFailure(
                             category: error.runtimeFailureCategory,
-                            message: error.localizedDescription
+                            message: error.localizedDescription, number: error.appScriptErrorNumber
                         )),
                         optionalCapabilityDenied: optionalDenial
                     )

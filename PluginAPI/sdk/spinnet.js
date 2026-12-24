@@ -9,9 +9,9 @@
     clipboard: ["read", "write"],
     clipboardHistory: ["read", "readContent", "show"],
     open: ["url", "path", "application"],
-    apps: ["perform", "openDeepLink", "frontmost"],
+    apps: ["runScript", "openDeepLink", "frontmost"],
     system: ["metrics"],
-    window: ["read", "setFrame", "toggleFullScreen", "restore"],
+    window: ["read", "setFrame", "toggleFullScreen", "restore", "goToFolder"],
     screen: ["capture"],
     http: ["request"],
     text: ["detectLanguage"],
@@ -28,7 +28,7 @@
     clipboard: ["write"],
     clipboardHistory: ["show"],
     open: ["url", "path", "application"],
-    apps: ["perform", "openDeepLink", "quit", "close"],
+    apps: ["openDeepLink", "quit", "close"],
     system: ["keepAwake"],
     activities: ["stop"],
     tools: ["showServices", "startTask"]
@@ -140,10 +140,6 @@
       const member = callable ? function (input) { return callable(input); } : {};
       member.operation = operation(name + "." + verb);
       member.action = action(name + "." + verb);
-      if (name === "apps" && verb === "perform") member.source = function (id, input, value) {
-        if (!input || input.bundle_id !== "com.spotify.client" || input.operation !== "playback" || (input.arguments && Object.keys(input.arguments).length)) throw new Error("apps.perform sources require Spotify playback");
-        return source(id, "apps.perform", input, value);
-      };
       members[verb] = Object.freeze(member);
     }
     sdk[name] = members;

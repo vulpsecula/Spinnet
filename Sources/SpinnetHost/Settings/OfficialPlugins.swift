@@ -57,12 +57,17 @@ extension OfficialPlugin {
             plugin("com.spinnet.coffee", "Keep Awake", "Keeps the Mac awake until stopped, for a while or while an App runs.", symbol: "cup.and.saucer", starter: true, menu: true), // Not localized: identifiers; the name and summary are catalog keys
             plugin("com.spinnet.bob", "Bob", "Translates the selection, typed text, the clipboard or a capture with Bob."), // Not localized: identifiers; the name and summary are catalog keys
             plugin("com.spinnet.clipboard-history", "Clipboard History", "Browses what you copied earlier.", symbol: "list.clipboard"), // Not localized: identifiers; the name and summary are catalog keys
+            plugin("com.spinnet.finder", "Finder", "Copies paths, opens folders in Terminal and more in Finder."), // Not localized: identifiers; the name and summary are catalog keys
+            plugin("com.spinnet.go-to-directory", "Go to Directory", "Goes to a folder in Finder, or in an Open or Save panel.", symbol: "arrowshape.turn.up.right"), // Not localized: identifiers; the name and summary are catalog keys
+            plugin("com.spinnet.google-chrome", "Google Chrome", "Copies links and handles tabs in Google Chrome."), // Not localized: identifiers; the name and summary are catalog keys
             plugin("com.spinnet.homebrew", "Homebrew", "Shows, searches and updates Homebrew packages."), // Not localized: identifiers; the name and summary are catalog keys
+            plugin("com.spinnet.music", "Music", "Plays, pauses and skips songs in Music."), // Not localized: identifiers; the name and summary are catalog keys
             plugin("com.spinnet.builtin.open-file", "Open File", "Opens a file you choose.", symbol: "doc"), // Not localized: identifiers; the name and summary are catalog keys
             plugin("com.spinnet.builtin.open-folder", "Open Folder", "Opens a folder you choose.", symbol: "folder"), // Not localized: identifiers; the name and summary are catalog keys
             plugin("com.spinnet.builtin.keyboard-shortcut", "Run Keyboard Shortcut", "Presses a keyboard shortcut you choose.", symbol: "command"), // Not localized: identifiers; the name and summary are catalog keys
             plugin("com.spinnet.builtin.service", "Run macOS Service", "Runs a macOS Service you choose.", symbol: "gearshape.2"), // Not localized: identifiers; the name and summary are catalog keys
             plugin("com.spinnet.builtin.run-shortcut", "Run Shortcut", "Runs a shortcut from the Shortcuts App.", symbol: "square.2.layers.3d"), // Not localized: identifiers; the name and summary are catalog keys
+            plugin("com.spinnet.safari", "Safari", "Copies links and handles tabs in Safari."), // Not localized: identifiers; the name and summary are catalog keys
             plugin("com.spinnet.shottr", "Shottr", "Captures the screen with Shottr."), // Not localized: identifiers; the name and summary are catalog keys
             plugin("com.spinnet.smart-jump", "Smart Jump", "Opens the link, path or search in the selected text.", symbol: "arrow.up.forward.app"), // Not localized: identifiers; the name and summary are catalog keys
             plugin("com.spinnet.external.spotify", "Spotify", "Plays, pauses and skips songs in Spotify."), // Not localized: identifiers; the name and summary are catalog keys

@@ -1,6 +1,21 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "Finder": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "访达"}}}},
+    "Google Chrome": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "Google Chrome"}}}},
+    "Safari": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "Safari 浏览器"}}}},
+    "Music": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "音乐"}}}},
+    "Copies paths, opens folders in Terminal and more in Finder.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "在访达中拷贝路径、在终端中打开文件夹等。"}}}},
+    "Copies links and handles tabs in Google Chrome.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "在 Google Chrome 中拷贝链接和管理标签页。"}}}},
+    "Plays, pauses and skips songs in Music.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "在音乐中播放、暂停和跳过歌曲。"}}}},
+    "Copies links and handles tabs in Safari.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "在 Safari 浏览器中拷贝链接和管理标签页。"}}}},
+    "Run App Scripts to control the named External Apps, including reading and changing their content, and open the links listed for them.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "运行 App 脚本以控制指定的外部 App，包括读取和更改其内容，以及打开列出的链接。"}}}},
+    "%@: anything %@ lets scripts do, such as reading and changing its content": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "%1$@：%2$@ 允许脚本执行的一切操作，例如读取和更改其内容"}}}},
+    "The Current App changed. Run the Action again.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "当前 App 已更改。请重新运行动作。"}}}},
+    "The App cannot open this URL": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "此 App 无法打开该网址"}}}},
+    "This version no longer works with Spinnet. Install the current version of this Plugin.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "此版本无法在当前的 Spinnet 中使用。请安装此插件的当前版本。"}}}},
+    "The External App is not running": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "外部 App 未运行"}}}},
+    "Run the Action to allow Automation access": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "运行动作以允许自动化访问"}}}},
     "Download and install Spinnet updates automatically": {
       "localizations": {
         "zh-Hans": {
@@ -4637,16 +4652,6 @@
         }
       }
     },
-    "Install Spotify to use this panel": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "安装 Spotify 以使用此面板"
-          }
-        }
-      }
-    },
     "Install or Update Plugin": {
       "localizations": {
         "zh-Hans": {
@@ -6737,16 +6742,6 @@
         }
       }
     },
-    "Privacy Settings": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "隐私设置"
-          }
-        }
-      }
-    },
     "Progress": {
       "localizations": {
         "zh-Hans": {
@@ -7847,16 +7842,6 @@
         }
       }
     },
-    "Send the named External Apps only the operations Spinnet has reviewed for them, and open only the links listed for them.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "只向指定的外部 App 发送 Spinnet 为它们审核过的操作，并且只打开为它们列出的链接。"
-          }
-        }
-      }
-    },
     "Sensitive Data Collection": {
       "localizations": {
         "zh-Hans": {
@@ -8563,16 +8548,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "SpinnetPlugins 中没有 Spinnet 可以安装的 %@ 版本。"
-          }
-        }
-      }
-    },
-    "Spotify's scripting interface is unavailable": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Spotify 的脚本接口不可用"
           }
         }
       }
@@ -9543,26 +9518,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "取消固定视图"
-          }
-        }
-      }
-    },
-    "Unsupported Spotify control": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "不支持的 Spotify 控制"
-          }
-        }
-      }
-    },
-    "Unsupported Spotify operation": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "不支持的 Spotify 操作"
           }
         }
       }
@@ -11438,8 +11393,6 @@
     "Ended %@": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "结束于 %@"}}}},
     "Finished, but a restart is required. This needs you; Spinnet will not restart for you.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "已完成，需要你手动重启。Spinnet 不会替你重启。"}}}},
     "Insert into": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "插入到"}}}},
-    "kept %lld days": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "保留 %lld 天"}}}},
-    "kept 1 day": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "保留 1 天"}}}},
     "Minimize": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "最小化"}}}},
     "No target was shown": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "未显示插入目标"}}}},
     "Running (%@)": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "运行中（%@）"}}}},
@@ -11515,7 +11468,16 @@
     "Click to run its Action": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "点按运行它的动作"}}}},
     "The Menu closes, and the Action works on the App you are in.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "菜单关闭，动作作用于你正在使用的 App。"}}}},
     "Spinnet opens a radial Menu wherever you are. This guide sets it up with you, and then you run it once yourself.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "无论你在哪里，Spinnet 都能打开环形菜单。本指南会带你完成设置，再由你亲自用一次。"}}}},
-    "Skip": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "跳过"}}}}
+    "Skip": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "跳过"}}}},
+    "%@ Needs Permission": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "%@ 需要权限"}}}},
+    "It is in the Menu, but some of its Actions cannot run until you allow:": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "它已在菜单中，但要先允许以下权限，部分动作才能运行："}}}},
+    "Control %@ (macOS Automation)": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "控制 %@（macOS 自动化）"}}}},
+    "Open Plugin Settings": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "打开插件设置"}}}},
+    "Open Privacy & Permissions": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "打开隐私与权限"}}}},
+    "Choose the Folder in Open and Save Panels": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "在“打开”和“存储”窗口中选择文件夹"}}}},
+    "Take the Open or Save panel in front, in any App, to a folder. Spinnet never opens, saves or chooses a file there, and the Plugin learns only whether such a panel was in front.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "让任意 App 中最前面的“打开”或“存储”窗口跳转到某个文件夹。Spinnet 不会在其中打开、存储或选择文件，插件只知道当时是否有这类窗口。"}}}},
+    "Go to Directory": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "前往目录"}}}},
+    "Goes to a folder in Finder, or in an Open or Save panel.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "在访达或“打开”“存储”窗口中前往某个文件夹。"}}}}
   },
   "version": "1.0"
 }

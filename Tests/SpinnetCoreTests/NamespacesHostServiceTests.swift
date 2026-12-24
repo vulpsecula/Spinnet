@@ -33,12 +33,15 @@ final class NamespacesHostServiceTests: XCTestCase {
 
     private func broker(clipboard: @escaping (String) -> Void = { _ in },
                         application: @escaping (String) -> Void = { _ in },
+                        filePanel: @escaping (URL) throws -> Bool = { _ in false },
+                        accessibility: Bool = true,
                         capture: @escaping (ScreenCaptureRequest) -> Void = { _ in },
                         preferredCapture: @escaping (ScreenCaptureSource) -> Void = { _ in }) -> CapabilityCheckedHostServiceBroker {
         CapabilityCheckedHostServiceBroker(
             grantStore: grants,
-            systemPermissionCheck: { _ in true },
+            systemPermissionCheck: { _ in accessibility },
             clipboard: .init(selectedTextProvider: { _ in "selected" }, clipboardWriter: clipboard),
+            windows: .init(filePanelNavigator: filePanel),
             workspace: .init(applicationOpener: application),
             screenCapture: .init(screenCapturer: capture, preferredScreenCapturer: preferredCapture)
         )
@@ -70,6 +73,30 @@ final class NamespacesHostServiceTests: XCTestCase {
             XCTAssertEqual(($0 as? PluginRuntimeError)?.failureCategory, .capabilityDenied)
         }
         XCTAssertEqual(opened, ["com.apple.TextEdit"])
+    }
+
+    /// The script learns whether an Open or Save panel was in front, and names
+    /// nothing but the folder.
+    func testGoingToAFolderInAFilePanelNeedsItsOwnGrantAndAccessibility() throws {
+        var folders: [String] = []
+        func answer(_ call: String, granting: [PluginCapability] = [.navigateFilePanels],
+                    accessibility: Bool = true, shown: Bool = true) throws -> PluginTestRun {
+            let host = broker(filePanel: { folders.append($0.path); return shown }, accessibility: accessibility)
+            return try run("spinnet.window.goToFolder(\(call)).shown", capabilities: [.writeClipboard, .navigateFilePanels],
+                           granting: granting, broker: host)
+        }
+        func category(_ run: PluginTestRun) -> ActionFailureCategory? {
+            do { _ = try run.result.get(); return nil } catch { return (error as? PluginRuntimeError)?.failureCategory }
+        }
+        XCTAssertEqual(category(try answer(#""/Library""#, granting: [.writeClipboard])), .capabilityDenied)
+        XCTAssertEqual(category(try answer(#""/Library""#, accessibility: false)), .systemPermissionDenied)
+        for refused in [#""Library""#, "null", #"{ path: "/Library", application: "com.apple.finder" }"#] {
+            XCTAssertNotNil(category(try answer(refused)), refused)
+        }
+        XCTAssertEqual(folders, [])
+        XCTAssertEqual(try answer(#""/Library""#).result.get(), .bool(true))
+        XCTAssertEqual(try answer(#"{ path: "~/" }"#, shown: false).result.get(), .bool(false))
+        XCTAssertEqual(folders, ["/Library", NSHomeDirectory()])
     }
 
     /// Decision N9: a capture naming only its source follows the user's

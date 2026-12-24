@@ -73,6 +73,7 @@ public final class PluginViewHostActions {
     private let authorize: Authorize
     private let manifest: (PluginID) -> PluginManifest?
     private let copyText: (String) throws -> Void
+    private let openURLInApp: (URL, String) throws -> Void
     private let openURL: (URL) throws -> Void
     /// Inserts text into the target and calls back once, with nil when it
     /// was delivered.
@@ -89,6 +90,7 @@ public final class PluginViewHostActions {
                 manifest: @escaping (PluginID) -> PluginManifest?,
                 copyText: @escaping (String) throws -> Void,
                 openURL: @escaping (URL) throws -> Void,
+                openURLInApp: @escaping (URL, String) throws -> Void = { _, _ in throw PluginHostServiceError.unavailable("Opening links in an App") },
                 insertText: @escaping InsertText,
                 openPluginSettings: @escaping (PluginID) -> Void,
                 readSettings: @escaping (PluginManifest) -> [String: JSONValue],
@@ -97,6 +99,7 @@ public final class PluginViewHostActions {
         self.manifest = manifest
         self.copyText = copyText
         self.openURL = openURL
+        self.openURLInApp = openURLInApp
         self.insertText = insertText
         self.openPluginSettings = openPluginSettings
         self.readSettings = readSettings
@@ -125,6 +128,8 @@ public final class PluginViewHostActions {
         case .openURL(let link):
             // The same rule as `open_url`: only an http or https link.
             try openURL(OpenableURL.validate(link))
+        case .openURLInApp(let link, let app):
+            try openURLInApp(OpenableURL.validate(link), app)
         case .insertText(let text):
             insertText(text, target, finished)
             return

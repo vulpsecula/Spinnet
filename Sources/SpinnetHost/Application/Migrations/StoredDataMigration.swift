@@ -28,7 +28,6 @@ enum StoredDataMigration {
         }
         // Commands that ran a script and now open a Deep Link Template keep
         // their Actions.
-        configuration = try DeepLinkMigration.migrate(configuration, registry: registry) ?? configuration
         // Actions from before their Plugin declared settings carried every
         // value; those move into Plugin Settings once.
         if let pluginSettings {
@@ -72,14 +71,20 @@ enum StoredDataMigration {
     /// Restores saved decisions one at a time, as the user made them, so a
     /// scope keeps the hosts the user added to it.
     static func restoreCapabilityGrants(from data: Data, into grants: PluginCapabilityGrantStore) throws {
-        for grant in try JSONDecoder().decode([PluginCapabilityGrant].self, from: data) {
-            grants.setDecision(
-                grant.decision,
-                for: grant.pluginID,
-                pluginVersion: grant.pluginVersion,
-                capability: grant.capability,
-                scope: grant.scope
-            )
+        let entries = try JSONDecoder().decode([JSONValue].self, from: data)
+        for entry in entries {
+            do {
+                let grant = try JSONDecoder().decode(PluginCapabilityGrant.self, from: JSONEncoder().encode(entry))
+                grants.setDecision(
+                    grant.decision,
+                    for: grant.pluginID,
+                    pluginVersion: grant.pluginVersion,
+                    capability: grant.capability,
+                    scope: grant.scope
+                )
+            } catch let error as ConfigurationError {
+                guard error == AppScriptDeclaration.retiredScopeRefusal else { throw error }
+            }
         }
     }
 
@@ -97,7 +102,6 @@ enum StoredDataMigration {
         ScreenshotPluginMigration.carryGrant(in: grants)
         // A decision on routes the Host reviewed carries over to Deep Link
         // Templates only if they open the same links.
-        DeepLinkMigration.carryGrants(in: grants, for: manifests)
         for manifest in manifests {
             grants.register(pluginID: manifest.id, pluginVersion: manifest.version, capabilities: manifest.capabilities)
         }

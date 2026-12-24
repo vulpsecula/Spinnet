@@ -41,50 +41,32 @@ final class MenuEditorModelTests: XCTestCase {
         MenuEditorModel(editor: try makeEditor(slots: slots))
     }
 
-    func testConnectionSetupDefersPlacementAndContinuesOnlyOnce() throws {
+    /// The Configuration Sheet comes first, so the report has what the user
+    /// kept, and a Menu Item is reported once.
+    func testAPlacedMenuItemIsReportedOnceItsConfigurationSheetCloses() throws {
         let model = try makeModel()
-        var finish: ((Bool) -> Void)?
-        model.preparePluginConnections = { id, completion in
+        var placed: [[ActionConfiguration]] = []
+        model.onMenuItemPlaced = { id, actions in
             XCTAssertEqual(id, PluginID("com.spinnet.fixture"))
-            finish = completion
-            return true
+            placed.append(actions)
         }
-        XCTAssertFalse(model.placePreset(pluginID: "com.spinnet.fixture", at: 1))
-        XCTAssertTrue(model.editor.configuration.menu.slots[1].item == nil)
-        XCTAssertNotNil(finish)
-        finish?(true)
-        XCTAssertNotNil(model.editor.configuration.menu.slots[1].item)
-        let placed = model.editor.configuration
-        finish?(true)
-        XCTAssertEqual(model.editor.configuration, placed)
-    }
+        XCTAssertTrue(model.placePreset(pluginID: "com.spinnet.fixture", at: 1))
+        XCTAssertEqual(model.editingMenuIndex, 1)
+        XCTAssertEqual(placed.count, 0)
+        model.editingMenuIndex = nil
+        XCTAssertEqual(placed.map { $0.map(\.commandID.rawValue) }, [["fixture.open"]])
 
-    func testCancellingOrEditingDuringConnectionSetupPreservesTheMenu() throws {
-        let model = try makeModel()
-        var finish: ((Bool) -> Void)?
-        model.preparePluginConnections = { _, completion in finish = completion; return true }
-        let original = model.editor.configuration
-        XCTAssertFalse(model.placePreset(pluginID: "com.spinnet.fixture", at: 1))
-        finish?(false)
-        XCTAssertEqual(model.editor.configuration, original)
-        XCTAssertFalse(model.insertPreset(pluginID: "com.spinnet.fixture", at: 0))
-        XCTAssertEqual(model.editor.configuration, original, "Connection setup must precede insertion of even an empty Slot")
-        model.addEmptySlot()
-        let edited = model.editor.configuration
-        finish?(true)
-        XCTAssertEqual(model.editor.configuration, edited)
-    }
-
-    func testANewerPlacementIntentSupersedesThePendingConnectionAnswer() throws {
-        let model = try makeModel()
-        var finish: ((Bool) -> Void)?
-        model.preparePluginConnections = { _, completion in finish = completion; return true }
-        XCTAssertFalse(model.placePreset(pluginID: "com.spinnet.fixture", at: 1))
-        let before = model.editor.configuration
-        // Selecting an occupied Slot starts a different replacement decision.
+        XCTAssertTrue(model.insertPreset(pluginID: "com.spinnet.fixture", at: 0))
+        model.editingMenuIndex = nil
         XCTAssertFalse(model.placePreset(pluginID: "com.spinnet.fixture", at: 0))
-        finish?(true)
-        XCTAssertEqual(model.editor.configuration, before)
+        XCTAssertEqual(placed.count, 2, "Asking to replace places nothing yet")
+        model.confirmPresetReplacement()
+        model.editingMenuIndex = nil
+        XCTAssertEqual(placed.count, 3)
+
+        model.editingMenuIndex = 0
+        model.editingMenuIndex = nil
+        XCTAssertEqual(placed.count, 3, "Editing a Menu Item does not add one")
     }
 
     func testSlotsArePresentedForTheWholeMenu() throws {

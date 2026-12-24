@@ -242,15 +242,22 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
                 },
                     focusedWindowFrameRestorer: { [pluginHostServiceProvider] in
                     try pluginHostServiceProvider.restoreFocusedWindowFrame()
-                }
+                },
+                    filePanelNavigator: { folder in try FilePanelNavigator().goToFolder(folder) }
                 ),
                 workspace: .init(
                     urlOpener: { [pluginHostServiceProvider] url in
                     try pluginHostServiceProvider.openURL(url)
                 },
+                    targetedURLOpener: { [pluginHostServiceProvider] url, app in
+                        try pluginHostServiceProvider.openURL(url, application: app)
+                    },
                     localPathOpener: { [pluginHostServiceProvider] url in
                     try pluginHostServiceProvider.openLocalPath(url)
                 },
+                    targetedLocalPathOpener: { [pluginHostServiceProvider] url, app in
+                        try pluginHostServiceProvider.openLocalPath(url, application: app)
+                    },
                     applicationOpener: { application in
                     guard AppKitHostCommandAdapter().openApplication(application) else {
                         throw PluginHostServiceError.unavailable("The application is not available")
@@ -277,10 +284,8 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
                 ),
                 network: .init(httpsTransport: URLSessionHTTPSTransport(), credentialStore: pluginCredentials),
                 externalApps: .init(
-                    appleEventSender: { request in try AppleEventSender().send(request) },
                     deepLinkOpener: { link in try DeepLinkOpener().open(link) },
-                    reviewedAppPerformer: { request, prompt in try SpotifyAppleEvents().perform(request, allowsPrompt: prompt) },
-                    homebrewExecutable: HomebrewReadProfile.discover
+                    appScripts: NativeAppScripts.services
                 ),
                 tools: .init(
                     reader: HomebrewReadProfile(management: HomebrewManagementReads(targets: .shared, transport: URLSessionHTTPSTransport())),
@@ -430,6 +435,7 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
                 ExternalAppConnectionsModel(pluginID: pluginID, registry: registry,
                     grants: capabilityGrants, service: externalAppConnections)
             }
+            settings.automationDenied = NativeAppScripts.permissionDenied
             externalAppConnections.onChange = { [weak self] in
                 guard let self else { return }
                 self.settings.refreshMenuSlots()
@@ -721,7 +727,7 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
             let declared = try StoredDataMigration.applyMigrations(
                 declaredBy: manifest, to: configuration, pluginSettings: pluginSettings
             )
-            migrated = try DeepLinkMigration.migrate(declared, registry: registry) ?? declared
+            migrated = declared
         } catch {
             migrated = configuration
             onFailure(error)
@@ -877,8 +883,7 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
         let sources = HostRunSources(adapters: ["http.request": broker.httpSourceAdapter(using: registry),
             ReviewedToolReads.id: broker.reviewedToolSourceAdapter(using: registry),
             "activities.list": broker.activitySourceAdapter(using: registry),
-            SystemMetrics.id: broker.systemMetricsSourceAdapter(using: registry),
-            "apps.perform": broker.reviewedAppSourceAdapter(using: registry)],
+            SystemMetrics.id: broker.systemMetricsSourceAdapter(using: registry)],
             schedule: { delay, operation in
                 let timer = Timer(timeInterval: delay, repeats: false) { _ in operation() }
                 timer.tolerance = delay * 0.1
@@ -950,6 +955,7 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
             manifest: { registry.package(for: $0)?.manifest },
             copyText: { try provider.writeClipboard($0) },
             openURL: { try provider.openURL($0) },
+            openURLInApp: { try provider.openURL($0, application: $1) },
             insertText: { [textInserter, targetedInserter] text, target, finished in
                 switch target {
                 case .origin(let origin):
@@ -1118,8 +1124,7 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
         }, saveText: { [weak self] copyID, text, asNew, completion in
             guard let self else { completion(localized("Host closed")); return }
             self.settings.saveClipboardHistoryText(text, editing: copyID, asNew: asNew, completion: completion)
-        }, notify: { [weak self] message in self?.feedback.showMessage(message) },
-            retentionDays: { [weak self] in self?.clipboardStore.settings.retentionDays })
+        }, notify: { [weak self] message in self?.feedback.showMessage(message) })
         clipboardWindow?.present()
     }
 

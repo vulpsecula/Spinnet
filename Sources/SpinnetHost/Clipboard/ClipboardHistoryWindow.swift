@@ -190,8 +190,7 @@ final class ClipboardHistoryWindow: NSWindowController, NSWindowDelegate {
          deleteCopies: @escaping (Set<UUID>, @escaping (String?) -> Void) -> Void,
          saveText: @escaping (UUID, String, _ asNew: Bool, @escaping (String?) -> Void) -> Void = { $3(nil) },
          notify: @escaping (String) -> Void,
-         paster: ClipboardHistoryPaster = ClipboardHistoryPaster(),
-         retentionDays: @escaping () -> Int? = { nil }) {
+         paster: ClipboardHistoryPaster = ClipboardHistoryPaster()) {
         self.pluginID = pluginID
         self.pins = pins
         self.grants = grants
@@ -227,7 +226,7 @@ final class ClipboardHistoryWindow: NSWindowController, NSWindowDelegate {
             open: { [weak self] copy in self?.open(copy) },
             toggle: { [weak self] copy in self?.toggle(copy) },
             loadPreview: { [weak self] copyID in await self?.preview(of: copyID) }, deleteCopies: deleteCopies,
-            close: { [weak window] in window?.performClose(nil) }, retentionDays: retentionDays))
+            close: { [weak window] in window?.performClose(nil) }))
         window.contentViewController = controller
         window.contentMinSize = NSSize(width: 560, height: 420)
         window.setContentSize(NSSize(width: 640, height: 640))

@@ -11,7 +11,7 @@ public enum ActionUnavailableReason: Equatable, Hashable, CustomStringConvertibl
     case commandChanged
     case resourceMissing
     /// The External App the Command reaches is not installed. It holds the
-    /// application's name as the manifest, or its Reviewed App Interface,
+    /// application's name as the manifest
     /// gives it.
     case externalAppMissing(String)
     case externalAppOperationUnsupported
@@ -252,7 +252,7 @@ public final class PluginRegistry {
         guard admission.pluginID == package.manifest.id,
               ownerAdmissions[admission.pluginID] == admission.identity,
               !disabledPluginIDs.contains(admission.pluginID), let current = packages[admission.pluginID] else { return false }
-        return current.rootURL == package.rootURL && current.manifest == package.manifest
+        return current.rootURL == package.rootURL && current.manifest == package.manifest && current.appScriptSources == package.appScriptSources
     }
 
     /// Observers must only retire runtime work; they must not reenter the registry.
@@ -276,7 +276,7 @@ public final class PluginRegistry {
         defer { lock.unlock() }
         guard let current = packages[package.manifest.id],
               current.rootURL == package.rootURL,
-              current.manifest == package.manifest,
+              current.manifest == package.manifest, current.appScriptSources == package.appScriptSources,
               !disabledPluginIDs.contains(package.manifest.id) else {
             throw PluginRuntimeError.invalidAction("Plugin package is no longer active")
         }
@@ -490,12 +490,14 @@ public final class PluginRegistry {
                                     capabilities: [PluginCapability]) -> [PluginCapabilityScope.ExternalAppScope] {
         manifest.capabilityScopes.filter {
             capabilities.contains($0.capability) && $0.commandIDs.contains(commandID)
-        }.flatMap(\.externalApps)
+        }.flatMap(\.externalApps).filter { app in
+            !app.deepLinkTemplates.isEmpty || manifest.scripts(for: commandID).contains { $0.bundleID == app.bundleID }
+        }
     }
 
     private func externalAppKind(for target: PluginCapabilityScope.ExternalAppScope) -> PluginPrerequisite.Kind {
         let name = target.displayName
-        let resolved = name == target.bundleID ? installedExternalAppName(target.bundleID) ?? name : name
+        let resolved = installedExternalAppName(target.bundleID) ?? name
         return .externalApp(bundleID: target.bundleID, displayName: resolved)
     }
 
@@ -572,11 +574,11 @@ public final class PluginRegistry {
             let status = externalAppConnectionStatus(for: check)
             switch status {
             case .ready: break
-            case .notRunning, .notRunningUnchecked: return .unavailable(.externalAppNotRunning(check.interface.name))
-            case .notInstalled: return .unavailable(.externalAppMissing(check.interface.name))
+            case .notRunning, .notRunningUnchecked: return .unavailable(.externalAppNotRunning(check.app.displayName))
+            case .notInstalled: return .unavailable(.externalAppMissing(check.app.displayName))
             case .capabilityDenied: return .unavailable(.capabilityDenied)
             case .ownerInvalid: return .unavailable(.pluginDisabled)
-            default: return .unavailable(.externalAppConnectionRequired(check.interface.name))
+            default: return .unavailable(.externalAppConnectionRequired(check.app.displayName))
             }
         }
         guard let grantStore, let package = package(for: action.pluginID) else { return identity }
@@ -594,13 +596,6 @@ public final class PluginRegistry {
             ) != .granted
         }) { return .unavailable(.capabilityDenied) }
         let targets = externalAppTargets(in: package.manifest, commandID: action.commandID, capabilities: capabilities)
-        // Operation families need a Reviewed App Interface that offers them;
-        // Deep Link Templates need nothing the Host has reviewed.
-        if targets.contains(where: { target in
-            guard !target.operationFamilies.isEmpty else { return false }
-            guard let interface = ReviewedAppInterface.interface(for: target.bundleID) else { return true }
-            return !Set(target.operationFamilies).isSubset(of: interface.operations.map(\.family))
-        }) { return .unavailable(.externalAppOperationUnsupported) }
         for target in targets {
             let prerequisite = evaluate(externalAppKind(for: target), commands: [action.commandID])
             if !prerequisite.isSatisfied { return .unavailable(prerequisite.reason) }
@@ -694,12 +689,10 @@ extension PluginRegistry {
         guard let package = packages[pluginID], !disabledPluginIDs.contains(pluginID),
               let owner = ownerAdmissions[pluginID] else { return [] }
         return package.manifest.externalAppConnections.compactMap { declaration in
-            guard let interface = ReviewedAppInterface.interface(for: declaration.bundleID),
-                  let name = interface.connectionCheckOperation,
-                  let operation = interface.operations.first(where: { $0.name == name && $0.parameters.isEmpty }) else { return nil }
+            guard let app = package.manifest.scope(for: .controlExternalApp)?.externalApps.first(where: { $0.bundleID == declaration.bundleID }) else { return nil }
             return ExternalAppConnectionCheck(package: package,
                 admission: PluginOwnerAdmission(pluginID: pluginID, identity: owner),
-                declaration: declaration, interface: interface, operation: operation)
+                declaration: declaration, app: app)
         }
     }
 
@@ -726,23 +719,5 @@ extension PluginRegistry {
         if let failure = refusal() { return failure }
         let status = connectionStatusProvider(check)
         return refusal() ?? status
-    }
-
-    /// Configuration checks accept an authorized but stopped App; runtime
-    /// availability additionally requires it to be running. Existing Menu Items
-    /// may still be edited when a connection is revoked.
-    public func externalAppConnectionPlacementAvailability(for pluginID: PluginID,
-                                                            commandIDs: [CommandID]) -> ActionAvailability {
-        guard isEnabled(for: pluginID) else { return .unavailable(.pluginDisabled) }
-        for check in externalAppConnectionChecks(for: pluginID)
-            where !Set(check.declaration.commandIDs).isDisjoint(with: commandIDs) {
-            let status = externalAppConnectionStatus(for: check)
-            guard !status.isConnected else { continue }
-            if status == .capabilityDenied { return .unavailable(.capabilityDenied) }
-            if status == .ownerInvalid { return .unavailable(.pluginDisabled) }
-            if status == .notInstalled { return .unavailable(.externalAppMissing(check.interface.name)) }
-            return .unavailable(.externalAppConnectionRequired(check.interface.name))
-        }
-        return .available
     }
 }

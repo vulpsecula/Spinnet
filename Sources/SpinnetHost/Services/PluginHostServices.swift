@@ -239,12 +239,27 @@ final class AppKitPluginHostServiceProvider {
         }
     }
 
+    func openURL(_ url: URL, application: String) throws {
+        guard onMain({ LinkOpener().open(url, application: application) }) else {
+            throw PluginHostServiceError.failed("The App cannot open this URL")
+        }
+    }
+
     func openLocalPath(_ url: URL) throws {
         guard url.isFileURL, FileManager.default.fileExists(atPath: url.path) else {
             throw PluginHostServiceError.unavailable("The local file or folder does not exist")
         }
         guard onMain({ NSWorkspace.shared.open(url) }) else {
             throw PluginHostServiceError.failed("The local file or folder could not be opened")
+        }
+    }
+
+    func openLocalPath(_ url: URL, application: String) throws {
+        guard url.isFileURL, FileManager.default.fileExists(atPath: url.path) else {
+            throw PluginHostServiceError.unavailable("The local file or folder does not exist")
+        }
+        guard onMain({ AppKitHostCommandAdapter().openPath(url.path, application: application) }) else {
+            throw PluginHostServiceError.unavailable("The application is not available")
         }
     }
 }

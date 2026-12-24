@@ -6,15 +6,18 @@ public struct HostWindowServices {
     private let focusedWindowFrameSetter: (WindowRect) throws -> Void
     private let focusedWindowFullScreenToggler: () throws -> Void
     private let focusedWindowFrameRestorer: () throws -> Void
+    private let filePanelNavigator: (URL) throws -> Bool
 
     public init(focusedWindowProvider: @escaping () throws -> FocusedWindow = { throw PluginHostServiceError.unavailable("Focused window") },
                 focusedWindowFrameSetter: @escaping (WindowRect) throws -> Void = { _ in throw PluginHostServiceError.unavailable("Focused window") },
                 focusedWindowFullScreenToggler: @escaping () throws -> Void = { throw PluginHostServiceError.unavailable("Focused window") },
-                focusedWindowFrameRestorer: @escaping () throws -> Void = { throw PluginHostServiceError.unavailable("Focused window") }) {
+                focusedWindowFrameRestorer: @escaping () throws -> Void = { throw PluginHostServiceError.unavailable("Focused window") },
+                filePanelNavigator: @escaping (URL) throws -> Bool = { _ in throw PluginHostServiceError.unavailable("Open and Save panels") }) {
         self.focusedWindowProvider = focusedWindowProvider
         self.focusedWindowFrameSetter = focusedWindowFrameSetter
         self.focusedWindowFullScreenToggler = focusedWindowFullScreenToggler
         self.focusedWindowFrameRestorer = focusedWindowFrameRestorer
+        self.filePanelNavigator = filePanelNavigator
     }
 
     func execute(_ request: PluginRuntimeHostServiceRequest, for package: PluginPackage,
@@ -45,6 +48,12 @@ public struct HostWindowServices {
             }
             try focusedWindowFrameRestorer()
             return .null
+        case .goToFolderInFilePanel:
+            let input = try OpenPathInput(request.input)
+            guard input.application == nil else {
+                throw PluginHostServiceError.invalidInput("window.goToFolder expects only a path")
+            }
+            return .object(["shown": .bool(try filePanelNavigator(input.url))])
         default: throw PluginHostServiceError.unavailable("This Host Service is not in the HostWindowServices module")
         }
     }

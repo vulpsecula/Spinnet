@@ -1,6 +1,8 @@
 {
   "protocol_version": "1.0",
-  "engines": {"spinnet": "^1.0.0"},
+  "engines": {
+    "spinnet": "^1.0.0"
+  },
   "id": "com.spinnet.external.spotify",
   "name": "Spotify",
   "version": "1.2.0",
@@ -31,10 +33,7 @@
         {
           "bundle_id": "com.spotify.client",
           "name": "Spotify",
-          "operation_families": [
-            "playback_read",
-            "playback_control"
-          ]
+          "scripting": true
         }
       ]
     }
@@ -120,7 +119,7 @@
       "script": "actions.js",
       "configuration_field": {
         "kind": "text",
-        "title": "Volume (0\u2013100)",
+        "title": "Volume (0–100)",
         "placeholder": "50"
       }
     },
@@ -135,6 +134,24 @@
   ],
   "external_app_connections": [
     {
+      "bundle_id": "com.spotify.client",
+      "command_ids": [
+        "spotify.toggle",
+        "spotify.play",
+        "spotify.pause",
+        "spotify.previous",
+        "spotify.next",
+        "spotify.volume-up",
+        "spotify.volume-down",
+        "spotify.volume",
+        "spotify.mute"
+      ]
+    }
+  ],
+  "app_scripts": [
+    {
+      "id": "control",
+      "file": "control.applescript",
       "bundle_id": "com.spotify.client",
       "command_ids": [
         "spotify.toggle",

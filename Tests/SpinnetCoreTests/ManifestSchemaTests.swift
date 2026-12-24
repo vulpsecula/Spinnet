@@ -19,7 +19,7 @@ final class ManifestSchemaTests: XCTestCase {
 
     func testEveryOfficialManifestValidatesAndDeclaresHostCompatibility() throws {
         let urls = try officialManifestURLs()
-        XCTAssertEqual(urls.count, 22, "Twenty-two official Plugin fixtures")
+        XCTAssertEqual(urls.count, 27, "Twenty-seven official Plugin fixtures")
         for url in urls {
             let manifest = try JSONDecoder().decode(JSONValue.self, from: Data(contentsOf: url))
             XCTAssertEqual(try validator().errors(for: manifest), [], url.lastPathComponent)

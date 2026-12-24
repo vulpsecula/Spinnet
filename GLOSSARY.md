@@ -305,15 +305,15 @@ An application installed outside Spinnet that exposes an app-owned integration i
 _Avoid_: Plugin, dependency
 
 **External App Adapter**:
-A Plugin that maps its Commands to a specific External App's Reviewed App Interface or Deep Link Templates, without gaining general control over installed applications.
+A Plugin that maps its Commands to a specific External App through App Scripts or Deep Link Templates, without gaining general control over installed applications.
 _Avoid_: External App, universal app integration
 
 **External App Connection**:
 A Plugin-declared prerequisite that certain Commands need an External App, checked and repaired through Host-owned Plugin Settings and shared by their Menu Items. It is separate from the authority granted by a Capability or System Permission and from each Action's configured input.
 _Avoid_: Initializer, setup Action
 
-**Reviewed App Interface**:
-The Host's reviewed description of the Apple Events operations one External App accepts, from which an External App Adapter may choose. Adding one is a Host release.
+**App Script**:
+AppleScript source supplied by a Plugin and run in a confined helper to control one declared External App under the Plugin's scoped Capability.
 _Avoid_: Host adapter, AppleScript bridge
 
 **Deep Link Template**:
@@ -456,7 +456,7 @@ The Chinese for each term, chosen once for the interface's 简体中文. Host-ow
 | External App | 外部 App |
 | External App Adapter | 外部 App 适配器 |
 | External App Connection | 外部 App 连接 |
-| Reviewed App Interface | 已审核的 App 接口 |
+| App Script | App 脚本 |
 | Deep Link Template | 深层链接模板 |
 | Reviewed Tool Profile | 已审核的工具配置 |
 | Task | 任务 |

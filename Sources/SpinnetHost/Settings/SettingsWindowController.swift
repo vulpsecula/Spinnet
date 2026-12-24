@@ -185,6 +185,11 @@ final class SettingsWindowController: NSWindowController {
         set { model.privacy.connectionSettings = newValue }
     }
 
+    var automationDenied: (String) -> Bool {
+        get { model.automationDenied }
+        set { model.automationDenied = newValue }
+    }
+
     var onPluginSettingsChanged: (() -> Void)? {
         get { model.onPluginSettingsChanged }
         set { model.onPluginSettingsChanged = newValue }

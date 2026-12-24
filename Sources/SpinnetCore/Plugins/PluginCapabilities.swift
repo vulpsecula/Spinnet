@@ -31,11 +31,13 @@ public enum PluginCapability: String, Codable, CaseIterable, Equatable, Hashable
     case readReviewedTools = "read_reviewed_tools"
     case runReviewedToolTasks = "run_reviewed_tool_tasks"
     case readSystemStatus = "read_system_status"
+    /// Takes the Open or Save panel in front to a folder.
+    case navigateFilePanels = "navigate_file_panels"
 
     public var isSupportedByHostServices: Bool {
         [.readSelectedText, .writeClipboard, .readCurrentClipboard, .readClipboardHistory,
          .positionFocusedWindow, .openURL, .openLocalPath, .captureScreen, .contactHTTPS,
-         .controlExternalApp, .insertIntoFocusedApp, .readFrontmostApp, .quitFrontmostApp, .keepAwake, .readReviewedTools, .runReviewedToolTasks, .readSystemStatus].contains(self)
+         .controlExternalApp, .insertIntoFocusedApp, .readFrontmostApp, .quitFrontmostApp, .keepAwake, .readReviewedTools, .runReviewedToolTasks, .readSystemStatus, .navigateFilePanels].contains(self)
     }
 
     public var title: String {
@@ -60,6 +62,7 @@ public enum PluginCapability: String, Codable, CaseIterable, Equatable, Hashable
         case .readReviewedTools: return "Read Reviewed Tools"
         case .runReviewedToolTasks: return "Manage Reviewed Homebrew Tasks"
         case .keepAwake: return "Keep the Mac and Display Awake"
+        case .navigateFilePanels: return "Choose the Folder in Open and Save Panels"
         }
     }
 
@@ -74,12 +77,13 @@ public enum PluginCapability: String, Codable, CaseIterable, Equatable, Hashable
         case .readClipboardHistory: return "Read declared data types, including retained entries collected before this grant."
         case .monitorClipboard: return "Requires separate Host Sensitive Data Collection opt-in."
         case .contactHTTPS: return "Contact only the declared HTTPS hosts through Host Services."
-        case .controlExternalApp: return "Send the named External Apps only the operations Spinnet has reviewed for them, and open only the links listed for them."
+        case .controlExternalApp: return "Run App Scripts to control the named External Apps, including reading and changing their content, and open the links listed for them."
         case .positionFocusedWindow: return "Read the focused window's frame and its screen, move or resize that window, and move it into or out of full screen."
         case .openURL: return "Open http and https links in a browser. The browser, not the Plugin, loads the page."
         case .openLocalPath: return "Open local files and folders in Finder or their default app, including launching applications. The receiving app can read the file; the Plugin receives no file contents."
         case .captureScreen: return "Ask the Host to take a screenshot of an area, the full screen, or a window, then copy it or save it to a folder you chose for the Menu Item. The Plugin never receives the image."
         case .insertIntoFocusedApp: return "Replace the selection in the focused App with text the Plugin supplies."
+        case .navigateFilePanels: return "Take the Open or Save panel in front, in any App, to a folder. Spinnet never opens, saves or chooses a file there, and the Plugin learns only whether such a panel was in front."
         case .readFrontmostApp: return "Read the name and bundle identifier of the App in front of Spinnet, and which ways Spinnet would close or quit it. Never a list of your Apps."
         case .runReviewedToolTasks: return "Manage packages, taps and services for your account through Tasks. Package changes require Host Confirmation. A separate permission allows automatic updates to Homebrew, taps, formulae and casks when opening Plugin pages. Tasks continue after the view closes, prevent idle sleep, and can be stopped without undoing changes already made."
         case .readSystemStatus: return "Read aggregate CPU use, memory use, startup disk capacity and internal battery status. No process names, paths or history."
@@ -200,8 +204,8 @@ public final class PluginCapabilityGrantStore {
 
     /// Inherit decisions only for the same Plugin and identical Capability
     /// scope. Snapshot first because an update may reuse its version string.
-    public func prepareInstallation(of manifest: PluginManifest, replacing previous: PluginManifest?) {
-        for grant in inheritedGrants(for: manifest, replacing: previous) {
+    public func prepareInstallation(of manifest: PluginManifest, replacing previous: PluginManifest?, refusedVersion: String? = nil) {
+        for grant in inheritedGrants(for: manifest, replacing: previous, refusedVersion: refusedVersion) {
             setDecision(grant.decision, for: grant.pluginID, pluginVersion: grant.pluginVersion,
                         capability: grant.capability, scope: grant.scope)
         }
@@ -210,14 +214,14 @@ public final class PluginCapabilityGrantStore {
     /// The Capabilities nobody will have decided on once `manifest` is
     /// installed over `previous`: what the user is asked to allow first.
     public func requestsAfterInstallation(of manifest: PluginManifest,
-                                          replacing previous: PluginManifest?) -> [PluginCapability] {
-        inheritedGrants(for: manifest, replacing: previous)
+                                          replacing previous: PluginManifest?, refusedVersion: String? = nil) -> [PluginCapability] {
+        inheritedGrants(for: manifest, replacing: previous, refusedVersion: refusedVersion)
             .filter { $0.decision == .notDetermined }
             .map(\.capability)
     }
 
     private func inheritedGrants(for manifest: PluginManifest,
-                                 replacing previous: PluginManifest?) -> [PluginCapabilityGrant] {
+                                 replacing previous: PluginManifest?, refusedVersion: String?) -> [PluginCapabilityGrant] {
         manifest.capabilities.map { capability -> PluginCapabilityGrant in
             var scope = manifest.scope(for: capability)
             let decision: PluginCapabilityGrantDecision
@@ -227,6 +231,15 @@ public final class PluginCapabilityGrantStore {
                                          capability: capability, scope: scope)
                 if let declared = scope {
                     let added = consentedHTTPSHosts(for: previous.id, pluginVersion: previous.version, declaredScope: declared)
+                    if !added.isEmpty { scope = declared.withConsentedHTTPSHosts(added) }
+                }
+            } else if previous == nil, let refusedVersion {
+                // The refused declaration cannot supply authority. Preserve
+                // independent decisions whose stored scope still matches.
+                decision = self.decision(for: manifest.id, pluginVersion: refusedVersion,
+                                         capability: capability, scope: scope)
+                if let declared = scope {
+                    let added = consentedHTTPSHosts(for: manifest.id, pluginVersion: refusedVersion, declaredScope: declared)
                     if !added.isEmpty { scope = declared.withConsentedHTTPSHosts(added) }
                 }
             } else {
@@ -551,6 +564,7 @@ public enum PluginHostService: String, Codable, CaseIterable, Equatable, Hashabl
     /// Full screen is not a frame, so it is not a `set_focused_window_frame`
     /// input; the Plugin supplies nothing and learns nothing.
     case toggleFocusedWindowFullScreen = "toggle_focused_window_full_screen"
+    case goToFolderInFilePanel = "go_to_folder_in_file_panel"
     /// Returns the focused window to the frame it had before Spinnet last
     /// moved it. The Host remembers that frame; the Plugin supplies nothing.
     case restoreFocusedWindowFrame = "restore_focused_window_frame"
@@ -564,10 +578,8 @@ public enum PluginHostService: String, Codable, CaseIterable, Equatable, Hashabl
     /// One HTTPS request to a host in the Plugin's consented contact scope.
     /// The Host owns the transport, redirects, and Credential Uses.
     case httpsRequest = "https_request"
-    /// Sends one operation of an External App's Reviewed App Interface, from
-    /// a family the scope names. The Plugin cannot send arbitrary Apple
-    /// Events or scripts.
-    case performAppOperation = "perform_app_operation"
+    /// Invokes one declared App Script handler.
+    case runAppScript = "run_app_script"
     /// Opens one of the Plugin's Deep Link Templates, filled in with bounded
     /// values, in the application that handles its scheme, without bringing
     /// it forward.
@@ -620,6 +632,7 @@ public enum PluginHostService: String, Codable, CaseIterable, Equatable, Hashabl
             return .writeClipboard
         case .readFocusedWindow, .setFocusedWindowFrame, .toggleFocusedWindowFullScreen, .restoreFocusedWindowFrame:
             return .positionFocusedWindow
+        case .goToFolderInFilePanel: return .navigateFilePanels
         case .openURL:
             return .openURL
         case .openLocalPath: return .openLocalPath
@@ -627,7 +640,7 @@ public enum PluginHostService: String, Codable, CaseIterable, Equatable, Hashabl
             return .captureScreen
         case .httpsRequest:
             return .contactHTTPS
-        case .performAppOperation, .openDeepLink:
+        case .runAppScript, .openDeepLink:
             return .controlExternalApp
         case .insertText:
             return .insertIntoFocusedApp
@@ -644,7 +657,8 @@ public enum PluginHostService: String, Codable, CaseIterable, Equatable, Hashabl
 
     public var requiredSystemPermission: PluginSystemPermission? {
         switch self {
-        case .readSelectedText, .readFocusedWindow, .setFocusedWindowFrame, .toggleFocusedWindowFullScreen, .restoreFocusedWindowFrame:
+        case .readSelectedText, .readFocusedWindow, .setFocusedWindowFrame, .toggleFocusedWindowFullScreen, .restoreFocusedWindowFrame,
+             .goToFolderInFilePanel:
             return .accessibility
         case .writeClipboard, .readCurrentClipboard, .readClipboardHistory,
              .readClipboardHistoryContent, .presentClipboardHistory:
@@ -655,7 +669,7 @@ public enum PluginHostService: String, Codable, CaseIterable, Equatable, Hashabl
             return .screenRecording
         case .httpsRequest:
             return nil
-        case .performAppOperation, .openDeepLink:
+        case .runAppScript, .openDeepLink:
             return nil
         case .insertText:
             return .accessibility
@@ -689,7 +703,8 @@ public enum PluginHostServiceError: Error, Equatable, CustomStringConvertible, L
     case tool(ReviewedToolFailure)
     /// Native reviewed-read failure detail, already bounded and sanitized.
     case toolReadFailed(String)
-    case appRead(ReviewedAppReadFailure)
+    case appScriptAvailability(AppScriptAvailabilityFailure)
+    case appScriptFailed(number: Int, message: String)
 
     public var description: String {
         switch self {
@@ -713,7 +728,8 @@ public enum PluginHostServiceError: Error, Equatable, CustomStringConvertible, L
             return "Host Service failed: \(message)"
         case .storageLimitExceeded(let message):
             return message
-        case .appRead(let failure): return failure.message
+        case .appScriptFailed(_, let message): return message
+        case .appScriptAvailability(let failure): return failure.message
         case .tool(let failure): return failure.message
         case .toolReadFailed(let message): return message
         case .insertion(let failure):
@@ -739,7 +755,8 @@ public enum PluginHostServiceError: Error, Equatable, CustomStringConvertible, L
             return .hostServiceFailed
         case .storageLimitExceeded:
             return .storageLimitExceeded
-        case .appRead(let failure): return PluginRuntimeFailureCategory(rawValue: failure.rawValue)!
+        case .appScriptFailed: return .appScriptFailed
+        case .appScriptAvailability(let failure): return PluginRuntimeFailureCategory(rawValue: failure.rawValue)!
         case .tool(let failure): return PluginRuntimeFailureCategory(rawValue: failure.rawValue)!
         case .toolReadFailed: return .toolFailed
         case .insertion(let failure):
@@ -761,7 +778,7 @@ public enum PluginHostServiceError: Error, Equatable, CustomStringConvertible, L
             return .externalAppOperationUnsupported
         case .invalidInput, .unavailable, .failed, .storageLimitExceeded:
             return .hostServiceFailed
-        case .tool, .toolReadFailed, .appRead: return .hostServiceFailed
+        case .tool, .toolReadFailed, .appScriptAvailability, .appScriptFailed: return .hostServiceFailed
         case .insertion(let failure):
             return failure.reason == .targetChanged ? .insertionTargetChanged : .hostServiceFailed
         }
@@ -771,7 +788,7 @@ public enum PluginHostServiceError: Error, Equatable, CustomStringConvertible, L
 public enum ExternalAppBudgets {
     /// Maximum user text the Host copies into one External App request.
     /// Structured JSON and AppleScript string encoding add bounded overhead.
-    public static let maximumRequestTextBytes = 128 * 1024
+    public static let maximumRequestTextBytes = 512 * 1024
 }
 
 /// The Host-side seam used to broker a validated Plugin request. The package
@@ -900,10 +917,81 @@ public final class CapabilityCheckedHostServiceBroker: PluginHostServiceBroker {
     }
 
     func execute(request: PluginRuntimeHostServiceRequest, for package: PluginPackage,
-                 action: ActionConfiguration, storageGeneration: UInt64?) throws -> JSONValue {
+                 action: ActionConfiguration, storageGeneration: UInt64?, control: ActionExecutionControl? = nil) throws -> JSONValue {
         let admission = request.service == .keepAwakeEffect ? keepAwakeAdmission(for: package) : nil
         return try execute(request: request, for: package, action: action, effectAdmission: admission,
-                           storageGeneration: storageGeneration)
+                           storageGeneration: storageGeneration, control: control)
+    }
+
+    public func prepareAppScripts(for package: PluginPackage, action: ActionConfiguration,
+                                  control: ActionExecutionControl) throws -> AppScriptPreparation {
+        let scripts = package.manifest.scripts(for: action.commandID)
+        guard !scripts.isEmpty else { return AppScriptPreparation() }
+        guard package.manifest.id == action.pluginID,
+              package.manifest.commands.contains(where: { $0.matchesExecutableDefinition(action.declaredCommand) }),
+              let registry = pluginRegistry, let owner = registry.ownerAdmission(for: package.manifest.id),
+              registry.isCurrent(owner, for: package) else {
+            throw PluginHostServiceError.unavailable("App Script owner is unavailable")
+        }
+        let invalidation = registry.observeInvalidation { id in
+            if id == package.manifest.id { control.stop(.helperTerminated) }
+        }
+        let revocation = grantStore.observeRevocation { id in
+            if id == package.manifest.id { control.stop(.helperTerminated) }
+        }
+        let granted = grantStore.isGranted(.controlExternalApp, for: action.commandID, in: package.manifest)
+        let front = externalApps.appScripts.frontApp()
+        let cleanup = {
+            registry.removeInvalidationObserver(invalidation)
+            self.grantStore.removeRevocationObserver(revocation)
+        }
+        func check() throws {
+            try control.checkCancellation()
+            guard registry.isCurrent(owner, for: package) else {
+                throw PluginHostServiceError.unavailable("App Script owner is unavailable")
+            }
+            if granted, !grantStore.isGranted(.controlExternalApp, for: action.commandID, in: package.manifest) {
+                throw PluginHostServiceError.capabilityDenied(.controlExternalApp)
+            }
+        }
+        do {
+            try check()
+            guard granted else {
+                guard package.manifest.optionalCapabilities.contains(.controlExternalApp) else {
+                    throw PluginHostServiceError.capabilityDenied(.controlExternalApp)
+                }
+                return AppScriptPreparation(validate: check, finish: cleanup)
+            }
+            var changed = false
+            var prepared = Set<String>()
+            for script in scripts where prepared.insert(script.bundleID).inserted {
+                try check()
+                let touched = try namingMissingApp(script.bundleID, in: package.manifest) {
+                    try externalApps.appScripts.prepare(script.bundleID, script.launchesApp, control, check)
+                }
+                changed = changed || touched
+            }
+            try check()
+            return AppScriptPreparation(validate: {
+                try check()
+                if changed, self.externalApps.appScripts.frontApp() != front {
+                    throw PluginHostServiceError.failed("The Current App changed. Run the Action again.")
+                }
+            }, finish: cleanup)
+        } catch {
+            cleanup()
+            throw error
+        }
+    }
+
+    /// An App that is not installed can only be named by the manifest.
+    private func namingMissingApp<Value>(_ bundleID: String, in manifest: PluginManifest, _ body: () throws -> Value) throws -> Value {
+        do {
+            return try body()
+        } catch PluginHostServiceError.externalAppMissing {
+            let app = manifest.scope(for: .controlExternalApp)?.externalApps.first { $0.bundleID == bundleID }
+            throw PluginHostServiceError.externalAppMissing(externalApps.appScripts.missingApp(app?.displayName ?? bundleID))
+        }
     }
 
     /// Captures ownership before dispatch; no manifest/version equality can
@@ -926,7 +1014,7 @@ public final class CapabilityCheckedHostServiceBroker: PluginHostServiceBroker {
 
     private func execute(request: PluginRuntimeHostServiceRequest, for package: PluginPackage,
                          action: ActionConfiguration, effectAdmission: KeepAwakeAdmission?,
-                         storageGeneration: UInt64?) throws -> JSONValue {
+                         storageGeneration: UInt64?, control: ActionExecutionControl? = nil) throws -> JSONValue {
         let service = request.service
         if service == .keepAwakeEffect, let registry = pluginRegistry {
             guard let effectAdmission, registry.isCurrent(effectAdmission.registration, for: package),
@@ -948,8 +1036,8 @@ public final class CapabilityCheckedHostServiceBroker: PluginHostServiceBroker {
             try HomebrewReadInput(request.input).authorize(in: package.manifest.scope(for: .readReviewedTools))
         case .httpsRequest:
             try network.validate(request.input, for: package, grantStore: grantStore)
-        case .performAppOperation:
-            _ = try externalApps.appleEventRequest(from: request.input, package: package)
+        case .runAppScript:
+            _ = try AppScriptCall(request.input, manifest: package.manifest, commandID: action.commandID)
         case .openDeepLink:
             _ = try externalApps.deepLink(from: request.input, scope: package.manifest.scope(for: .controlExternalApp))
         default: break
@@ -1000,7 +1088,7 @@ public final class CapabilityCheckedHostServiceBroker: PluginHostServiceBroker {
             return try clipboard.execute(request, for: package, action: action,
                 allowsCopyFallback: service == .readSelectedText
                     && grantStore.allowsSelectedTextCopyFallback(for: action.commandID, in: package.manifest))
-        case .readFocusedWindow, .setFocusedWindowFrame, .toggleFocusedWindowFullScreen, .restoreFocusedWindowFrame:
+        case .readFocusedWindow, .setFocusedWindowFrame, .toggleFocusedWindowFullScreen, .restoreFocusedWindowFrame, .goToFolderInFilePanel:
             return try windows.execute(request, for: package, action: action)
         case .openLocalPath, .openURL, .identifyFrontmostApp:
             return try workspace.execute(request, for: package, action: action)
@@ -1008,18 +1096,17 @@ public final class CapabilityCheckedHostServiceBroker: PluginHostServiceBroker {
             return try screenCapture.execute(request, for: package, action: action)
         case .httpsRequest:
             return try network.perform(request.input, for: package, grantStore: grantStore)
-        case .performAppOperation:
-            if request.input.value(atPointer: "/bundle_id") == .string(TerminalHomebrew.bundleID), !request.allowsTerminalHandoff {
-                throw PluginHostServiceError.unavailable("Terminal Homebrew is available only as a gesture-requested Host Operation")
+        case .runAppScript:
+            let call = try AppScriptCall(request.input, manifest: package.manifest, commandID: action.commandID)
+            guard let control, let source = package.appScriptSources[call.script.id],
+                  let registry = pluginRegistry, let owner = registry.ownerAdmission(for: package.manifest.id),
+                  registry.isCurrent(owner, for: package) else {
+                throw PluginHostServiceError.unavailable("App Script owner or source is unavailable")
             }
-            let event = try externalApps.appleEventRequest(from: request.input, package: package)
-            if event.bundleID == SpotifyPlayback.bundleID {
-                return try performReviewedApp(event, package: package, action: action,
-                    allowsPrompt: package.manifest.externalAppConnections.isEmpty
-                        && event.handler == "playback" && request.allowsAutomationPrompt)
+            try control.check()
+            return try namingMissingApp(call.script.bundleID, in: package.manifest) {
+                try externalApps.appScripts.run(call, source, control)
             }
-            try externalApps.send(event)
-            return .null
         case .openDeepLink:
             try externalApps.openDeepLink(request.input, scope: package.manifest.scope(for: .controlExternalApp))
             return .null
@@ -1056,49 +1143,6 @@ public final class CapabilityCheckedHostServiceBroker: PluginHostServiceBroker {
 
     func validateHTTPSource(_ input: JSONValue, for package: PluginPackage) throws {
         try network.validate(input, for: package, grantStore: grantStore)
-    }
-
-    public func reviewedAppSourceAdapter(using registry: PluginRegistry) -> HostSourceAdapter {
-        HostSourceAdapter(minimumInterval: 1, deadline: 3,
-            ownerIdentity: { registry.ownerAdmission(for: $0.pluginID).map(AnyHashable.init) },
-            authorize: { [self] action, source in
-                try SpotifyPlayback.validateSource(source.input)
-                guard let package = registry.package(for: action.pluginID), registry.isEnabled(for: action.pluginID) else {
-                    throw PluginHostServiceError.unavailable("The Plugin is no longer active")
-                }
-                _ = try self.externalApps.appleEventRequest(from: source.input, package: package)
-                try self.authorize(.performAppOperation, for: package, action: action)
-            }, sample: { [self] action, source, cancellation in
-                guard !cancellation.isCancelled, let package = registry.package(for: action.pluginID) else {
-                    throw PluginHostServiceError.unavailable("The playback read was cancelled")
-                }
-                let request = try self.externalApps.appleEventRequest(from: source.input, package: package)
-                let result = try self.performReviewedApp(request, package: package, action: action, allowsPrompt: false, registry: registry)
-                guard !cancellation.isCancelled else { throw PluginHostServiceError.unavailable("The playback read was cancelled") }
-                return result
-            })
-    }
-
-    private func performReviewedApp(_ request: AppleEventRequest, package: PluginPackage, action: ActionConfiguration,
-                                    allowsPrompt: Bool, registry: PluginRegistry? = nil) throws -> JSONValue {
-        let registry = registry ?? pluginRegistry
-        let admission = registry?.ownerAdmission(for: package.manifest.id)
-        let validity = ReviewedToolReadValidity()
-        let observer = grantStore.observeRevocation { owner in if owner == package.manifest.id { validity.revoke() } }
-        defer { grantStore.removeRevocationObserver(observer) }
-        func check() throws {
-            guard validity.isCurrent else { throw PluginHostServiceError.capabilityDenied(.controlExternalApp) }
-            try authorize(.performAppOperation, for: package, action: action)
-            if let registry {
-                guard let admission, registry.isCurrent(admission, for: package), registry.isEnabled(for: package.manifest.id) else {
-                    throw PluginHostServiceError.unavailable("The accepted Plugin registration is no longer current")
-                }
-            }
-        }
-        try check()
-        let result = try externalApps.performReviewed(request, allowsPrompt: allowsPrompt)
-        try check()
-        return result
     }
 
     /// A visible-page read has no helper and the source's fifteen-second

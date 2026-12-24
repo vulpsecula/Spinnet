@@ -3,12 +3,10 @@
 import type { HomebrewManagementReadInput, HomebrewManagementReadResult, ReviewedPackage } from "./homebrew-management";
 import type { Adaptive, FitOptions } from "./adaptive-layout";
 import type { AutoremovePreviewInput, AutoremoveTaskInput, AutoremovePreview, AutoremoveRead } from "./homebrew-autoremove";
-import type { SpotifyControlCallable, SpotifyVolume, SpotifyNextOutcome, SpotifyShuffle, SpotifyRepeat, SpotifyPosition } from "./spotify-controls";
 export type { HomebrewManagementReadInput, HomebrewManagementReadResult, ReviewedPackage } from "./homebrew-management";
 export type { Adaptive, Fit, FitOptions, DensityProfile, DensityProfileOptions } from "./adaptive-layout";
 export type { ExternalAppConnectionDeclaration, ExternalAppConnectionsManifest } from "./external-app-connections";
 export type { AutoremovePreviewInput, AutoremoveTaskInput, AutoremovePreview } from "./homebrew-autoremove";
-export type { SpotifyControlInput, SpotifyVolume, SpotifyNextOutcome, SpotifyShuffle, SpotifyRepeat, SpotifyPosition } from "./spotify-controls";
 
 import type {
   Accent,
@@ -48,10 +46,10 @@ export interface Operations {
   "clipboardHistory.read": { input: null | { offset: number }; result: ClipboardHistoryPage };
   "clipboardHistory.readContent": { input: { entry_id: string; offset: number; length: number }; result: ClipboardHistoryContent };
   "clipboardHistory.show": { input: null; result: null };
-  "open.url": { input: string | { url: string }; result: null };
-  "open.path": { input: string | { path: string }; result: null };
+  "open.url": { input: string | { url: string; application?: string }; result: null };
+  "open.path": { input: string | { path: string; application?: string }; result: null };
   "open.application": { input: string | { application: string }; result: null };
-  "apps.perform": { input: { bundle_id: string; operation: string; arguments?: Record<string, JSONValue> }; result: SpotifyPlayback | SpotifyVolume | SpotifyNextOutcome | SpotifyShuffle | SpotifyRepeat | SpotifyPosition | null };
+  "apps.runScript": { input: { script: string; handler: string; arguments?: JSONValue[] }; result: JSONValue };
   "apps.openDeepLink": { input: { template: string; parameters?: Record<string, string> }; result: null };
   "apps.frontmost": { input: null; result: FrontmostApp | null };
   "apps.quit": { input: null | { target?: AppTarget; force?: boolean }; result: null };
@@ -69,6 +67,7 @@ export interface Operations {
   "window.setFrame": { input: WindowRect; result: null };
   "window.toggleFullScreen": { input: null; result: null };
   "window.restore": { input: null; result: null };
+  "window.goToFolder": { input: string | { path: string }; result: { shown: boolean } };
   "screen.capture": { input: ScreenCapture; result: null };
   "http.request": { input: HTTPSRequest; result: HTTPSResponse };
   "text.detectLanguage": { input: string | { text: string }; result: string | null };
@@ -95,7 +94,7 @@ export type CallID =
   | "open.url"
   | "open.path"
   | "open.application"
-  | "apps.perform"
+  | "apps.runScript"
   | "apps.openDeepLink"
   | "apps.frontmost"
   | "system.metrics"
@@ -103,6 +102,7 @@ export type CallID =
   | "window.setFrame"
   | "window.toggleFullScreen"
   | "window.restore"
+  | "window.goToFolder"
   | "screen.capture"
   | "http.request"
   | "text.detectLanguage"
@@ -118,7 +118,7 @@ export type CallID =
 export type HostCommandID =
   | "host.toast" | "host.showPluginSettings" | "selection.copy" | "selection.cut" | "selection.paste"
   | "keyboard.press" | "clipboard.write" | "clipboardHistory.show"
-  | "open.url" | "open.path" | "open.application" | "apps.perform" | "apps.openDeepLink"
+  | "open.url" | "open.path" | "open.application" | "apps.openDeepLink"
   | "system.runShortcut" | "system.runService" | "system.keepAwake" | "window.toggleFullScreen" | "window.restore"
   | "screen.capture" | "tools.showServices";
 
@@ -131,7 +131,7 @@ export type RequestID =
   | "open.url"
   | "open.path"
   | "open.application"
-  | "apps.perform"
+
   | "apps.openDeepLink"
   | "apps.quit"
   | "apps.close"
@@ -148,8 +148,8 @@ export type ItemActionID = "selection.replace" | "clipboard.write";
 
 /** A key by name or by virtual key code (0 to 127), with modifiers. */
 export type KeyboardShortcut =
-  | { key: string; modifiers?: ("command" | "shift" | "option" | "control")[] }
-  | { key_code: number; modifiers?: ("command" | "shift" | "option" | "control")[] };
+  | { key: string; bundle_id?: string; modifiers?: ("command" | "shift" | "option" | "control")[] }
+  | { key_code: number; bundle_id?: string; modifiers?: ("command" | "shift" | "option" | "control")[] };
 
 /**
  * A screen capture. A source alone copies or saves as the user's screenshot
@@ -232,8 +232,6 @@ export type OperationReason =
   | "capability_denied"
   | "system_permission_denied"
   | "automation_permission_denied"
-  | "external_app_not_running"
-  | "automation_permission_needed"
   | "external_app_missing"
   | "external_app_operation_unsupported"
   | "host_service_failed"
@@ -780,9 +778,9 @@ export interface ClipboardHistoryNamespace {
 
 /** Handing a link, path or application to the App that opens it. */
 export interface OpenNamespace {
-  /** Opens an http or https link in the browser in front, or else the default browser. @id open.url @entry call request view_action */
+  /** Opens an http or https link, optionally in a specified registered App. @id open.url @entry call request view_action */
   readonly url: Callable<"open.url"> & Performable<"open.url">;
-  /** Opens an absolute or `~/` path. @id open.path @entry call request view_action */
+  /** Opens an absolute or `~/` path, optionally in a specified App. @id open.path @entry call request view_action */
   readonly path: Callable<"open.path"> & Performable<"open.path">;
   /** Opens an application by path or bundle identifier; needs open_local_path. @id open.application @entry call request view_action */
   readonly application: Callable<"open.application"> & Performable<"open.application">;
@@ -790,8 +788,8 @@ export interface OpenNamespace {
 
 /** External Apps through reviewed interfaces and Deep Link Templates. */
 export interface AppsNamespace {
-  /** One operation of a Reviewed App Interface. @id apps.perform @entry call request view_action */
-  readonly perform: SpotifyControlCallable & Callable<"apps.perform"> & Performable<"apps.perform"> & { source(id: ID, input: SpotifyReadInput, options?: SourceOptions): AppSource };
+  /** Runs a declared App Script handler. @id apps.runScript @entry call */
+  readonly runScript: Callable<"apps.runScript">;
   /** One of the Plugin's Deep Link Templates. @id apps.openDeepLink @entry call request view_action */
   readonly openDeepLink: Callable<"apps.openDeepLink"> & Performable<"apps.openDeepLink">;
   /**
@@ -858,6 +856,12 @@ export interface WindowNamespace {
   readonly toggleFullScreen: Callable<"window.toggleFullScreen">;
   /** @id window.restore @entry call */
   readonly restore: Callable<"window.restore">;
+  /**
+   * Takes the Open or Save panel in front, in any App, to an existing folder.
+   * `shown` is false when no such panel is in front; needs
+   * navigate_file_panels. @id window.goToFolder @entry call
+   */
+  readonly goToFolder: Callable<"window.goToFolder">;
 }
 
 export interface ScreenNamespace {
@@ -996,23 +1000,20 @@ export type ReviewedToolReadErrorCode = "tool_missing" | "tool_timed_out" | "too
 export interface ReviewedToolReadError extends Error { readonly code: ReviewedToolReadErrorCode; }
 
 /** Host-run sources (#82, #87); HTTPS and Homebrew sample once and forbid every. */
-export type SourceID = "http.request" | "tools.read" | "system.metrics" | "apps.perform" | "activities.list";
+export type SourceID = "http.request" | "tools.read" | "system.metrics" | "activities.list";
 export interface SourceOptions { deliver?: { pointer?: string } | true; errorPointer?: string; statusMessages?: Record<string, string>; }
 export interface HTTPSource { id: ID; perform: "http.request"; input: HTTPSRequest; deliver?: { pointer?: string }; error_pointer?: string; status_messages?: Record<string, string>; }
 export interface ToolSource { id: ID; perform: "tools.read"; input: ReviewedToolReadInput; deliver?: { pointer?: string }; }
 export interface ActivitySource { id: ID; perform: "activities.list"; input: null; every?: number; deliver?: {pointer?: string}; }
 export interface MetricsSource { id: ID; perform: "system.metrics"; input: SystemMetricsInput; every?: number; deliver?: {pointer?: string}; }
-export type Source = HTTPSource | ToolSource | ActivitySource | MetricsSource | AppSource;
+export type Source = HTTPSource | ToolSource | ActivitySource | MetricsSource;
 export type BindingFormat = "text" | "integer" | "decimal" | "percent" | "bytes" | "duration";
 export interface Binding { source: ID; pointer: string; format?: BindingFormat; unavailable?: string; }
-export type SourceResult = (HTTPSResponse & { json?: JSONValue }) | ReviewedToolReadResult | SystemMetricsResult | SpotifyPlayback | HostActivity[];
+export type SourceResult = (HTTPSResponse & { json?: JSONValue }) | ReviewedToolReadResult | SystemMetricsResult | HostActivity[];
 /** Not a gesture; requesting an operation in its answer is refused. */
 export type SourceDeliveredEvent = { type: "source_delivered"; page: ID; source: ID; sequence: number } &
-  ({ result: JSONValue; failure?: never } | { failure: { category: "capability_denied" | "host_service_failed" | "timed_out" | "external_app_missing" | "external_app_not_running" | "automation_permission_needed" | "automation_permission_denied" | "external_app_operation_unsupported" | ReviewedToolReadErrorCode; message: string }; result?: never });
+  ({ result: JSONValue; failure?: never } | { failure: { category: "capability_denied" | "host_service_failed" | "timed_out" | ReviewedToolReadErrorCode; message: string }; result?: never });
 
-export interface SpotifyReadInput { bundle_id: "com.spotify.client"; operation: "playback"; arguments?: Record<string, never>; }
-export interface SpotifyPlayback { state: "playing" | "paused" | "stopped"; position: number; track: null | { id?: string; name?: string; artist?: string; album?: string; duration?: number; artwork_url?: string }; }
-export interface AppSource { id: ID; perform: "apps.perform"; input: SpotifyReadInput; every?: number; deliver?: {pointer?: string}; }
 
 
 /** Supported compatibility syntax, additionally bounded and checked by the Host. */
@@ -1033,12 +1034,6 @@ type OutputRead = ((input:CommandOutputInput)=>CommandOutputResult) & {
 };
 export type CatalogRefreshInput = {tool:"homebrew"; operation:"refreshCatalog"};
 export type CatalogRefreshOperation = {perform:"tools.startTask"; input:CatalogRefreshInput; id?:string; notify?:boolean; closes_view?:boolean};
-/** Requested operation only; the Host checks the reviewed Terminal handoff. */
-export type TerminalHomebrewArguments = {
-  command: "list" | "outdated" | "search" | "info" | "update" | "upgrade" | "install" | "uninstall" | "adopt" | "services" | "tap" | "untap" | "doctor" | "cleanup" | "autoremove" | "config" | "version";
-  package?: string; kind?: "formula" | "cask"; action?: "list" | "start" | "stop" | "restart" | "info";
-};
-
 declare global {
   const input: JSONValue;
   const inputJSON: string;
@@ -1051,3 +1046,6 @@ declare global {
   const spinnet: Spinnet;
   function requestHostService<K extends CallID>(name: K, input?: InputOf<K>): ResultOf<K>;
 }
+
+/** Failures a script may catch from apps.runScript. */
+export type AppScriptError = Error & ({ code: "app_script_failed"; number: number } | { code: "external_app_not_running" | "automation_permission_needed" | "capability_denied" });

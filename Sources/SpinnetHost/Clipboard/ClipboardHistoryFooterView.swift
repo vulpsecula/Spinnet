@@ -3,10 +3,10 @@ import SpinnetCore
 
 final class ClipboardHistoryFooterView: HostView {
     private typealias Controls = ClipboardHistoryControls
-    /// Collecting state in a status pill: Collecting (green dot), Paused
-    /// (orange), Off (grey).
-    let summary = SettingsStatusPill(text: "")
-    private var state: ClipboardHistorySnapshot.State = .collecting
+    /// How many entries are listed, or how many are selected. Collecting is
+    /// the normal state and goes unsaid; the banner above the list says when
+    /// it is off or paused.
+    let summary = Controls.label(style: HostTextStyle(size: 12, monospacedDigit: true))
     private lazy var clear = HostCapsuleButton(title: localized("Clear History"), role: .destructiveLink) { [weak self] in
         self?.onClear()
     }
@@ -24,20 +24,10 @@ final class ClipboardHistoryFooterView: HostView {
         NSSize(width: NSView.noIntrinsicMetric, height: HostStyle.titleBarHeight)
     }
 
-    func update(state: ClipboardHistorySnapshot.State, summary: String, busy: Bool) {
-        self.state = state
+    func update(summary: String, busy: Bool) {
         self.summary.text = summary
         clear.isEnabled = !busy
-        refreshLayerColors()
         needsLayout = true
-    }
-
-    override func updateLayerColors() {
-        summary.tone = switch state {
-        case .collecting: .good
-        case .paused: .attention
-        case .off: .neutral
-        }
     }
 
     override func layout() {

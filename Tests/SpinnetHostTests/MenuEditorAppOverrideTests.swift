@@ -145,21 +145,6 @@ final class MenuEditorAppOverrideTests: XCTestCase {
         XCTAssertFalse(model.canUndoSlotEdit)
     }
 
-    func testAPlacementWaitingForConnectionsIsDroppedWhenAnotherAppIsChosen() throws {
-        let model = try makeModel()
-        var finish: ((Bool) -> Void)?
-        model.preparePluginConnections = { _, completion in finish = completion; return true }
-        model.addApp(bundleIdentifier: "com.apple.Safari", name: "Safari")
-        let before = model.editor.configuration
-
-        XCTAssertFalse(model.placePreset(pluginID: fixture, at: 1))
-        model.editApp(nil)
-        finish?(true)
-
-        XCTAssertEqual(model.editor.configuration, before)
-        XCTAssertFalse(model.canUndoSlotEdit)
-    }
-
     func testAPendingReplacementIsDroppedWhenAnotherAppIsChosen() throws {
         let model = try makeModel()
         model.addApp(bundleIdentifier: "com.apple.Safari", name: "Safari")

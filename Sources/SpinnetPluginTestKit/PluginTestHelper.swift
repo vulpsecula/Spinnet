@@ -87,7 +87,15 @@ public final class PluginTestHelper {
     /// holding the test bundle or one of its parents, which is where SwiftPM
     /// and Xcode put it when the test target depends on it.
     public static func locate() -> URL? {
-        if let value = ProcessInfo.processInfo.environment["SPINNET_PLUGIN_HELPER_URL"] {
+        locateExecutable("SpinnetPluginHelper", override: "SPINNET_PLUGIN_HELPER_URL")
+    }
+
+    public static func locateAppScriptRunner() -> URL? {
+        locateExecutable("SpinnetAppScriptRunner", override: "SPINNET_APP_SCRIPT_RUNNER_URL")
+    }
+
+    private static func locateExecutable(_ name: String, override: String) -> URL? {
+        if let value = ProcessInfo.processInfo.environment[override] {
             let url = URL(fileURLWithPath: value)
             return FileManager.default.isExecutableFile(atPath: url.path) ? url : nil
         }
@@ -95,7 +103,7 @@ public final class PluginTestHelper {
         for start in starts {
             var directory = start.deletingLastPathComponent()
             for _ in 0..<5 {
-                let candidate = directory.appendingPathComponent("SpinnetPluginHelper")
+                let candidate = directory.appendingPathComponent(name)
                 if FileManager.default.isExecutableFile(atPath: candidate.path) { return candidate }
                 directory.deleteLastPathComponent()
             }

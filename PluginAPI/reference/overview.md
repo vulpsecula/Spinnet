@@ -38,7 +38,7 @@ and pure `keepAwake` request/action builders.
 | `open` | `open.url` | call, Command, page action, request | `open_url`; as a Command, none | none |
 |  | `open.path` | call, Command, page action, request | `open_local_path`; as a Command, none | none |
 |  | `open.application` | call, Command, page action, request | `open_local_path`; as a Command, none | none |
-| `apps` | `apps.perform` | call, Command, page action, request | `control_external_app` | Automation, asked by macOS |
+| `apps` | `apps.runScript` | call | `control_external_app` | Automation, asked by macOS |
 |  | `apps.openDeepLink` | call, Command, page action, request | `control_external_app` | none |
 |  | `apps.frontmost` | call | `read_frontmost_app` | none |
 |  | `apps.quit` | page action, request, after a Host Confirmation for Force Quit or an App not in front | `quit_frontmost_app` | Accessibility, except Force Quit |
@@ -51,6 +51,7 @@ and pure `keepAwake` request/action builders.
 |  | `window.setFrame` | call | `position_focused_window` | Accessibility |
 |  | `window.toggleFullScreen` | call, Command | `position_focused_window` | Accessibility |
 |  | `window.restore` | call, Command | `position_focused_window` | Accessibility |
+|  | `window.goToFolder` | call | `navigate_file_panels` | Accessibility |
 | `screen` | `screen.capture` | call, Command | `capture_screen` | Screen Recording |
 | `http` | `http.request` | call, source | `contact_https` | none |
 | `text` | `text.detectLanguage` | call | none | none |
@@ -172,8 +173,7 @@ sources sample once within 15 seconds, use the call's scope and result, and stop
 their process group when hidden or closed. HTTPS `http.request`
 samples once, within 15 seconds, bypasses the section cache and adds parsed `json`.
 Local adapters have a one-second minimum; changed-result deliveries have a
-15-second floor except the one-second activity source. The Host coalesces to the latest result. Metrics and reviewed Spotify playback
-sources are offered in the current interface. See [sources](sources.md),
+15-second floor except the one-second activity source. The Host coalesces to the latest result. Metrics sources are offered in the current interface. See [sources](sources.md),
 [schemas](../schemas/host-run-sources.schema.json), and [recordings](../fixtures/sources/index.json).
 
 `system.metrics` is a current call and visible source for aggregate
@@ -181,8 +181,7 @@ CPU, memory, startup disk capacity and battery. It requires `read_system_status`
 no System Permission, and samples at most once per second. See the metric units
 and unavailable-value rules in [the namespace reference](namespaces.md#systemmetrics)
 and [schema](../schemas/system-metrics.schema.json).
-Local Spotify's current Reviewed App Interface and playback source are documented
-in [spotify.md](spotify.md), with [typed schema](../schemas/spotify.schema.json).
+[App Scripts](app-scripts.md) provide generic External App control.
 
 `tools.showServices` presents a controlled panel or Status Item Services menu through the [native Services Host Surface](services-surface.md)
 under a scoped Homebrew services read grant. Its native user-owned Start/Stop/Restart
@@ -191,4 +190,4 @@ The expanded Homebrew `tools.read` profile is documented in
 [management reads](homebrew-management-reads.md), with
 [typed operations/results](../schemas/homebrew-management-reads.schema.json).
 
-Spotify controls and External App connections are described in [Spotify](spotify.md).
+External App connections are described in [App Scripts](app-scripts.md).

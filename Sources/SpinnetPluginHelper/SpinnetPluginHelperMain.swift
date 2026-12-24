@@ -105,6 +105,7 @@ struct SpinnetPluginHelperMain {
                     return "!"
                 }
                 thrown.setValue(error.failure.category.rawValue, forProperty: "code")
+                if let number = error.failure.number { thrown.setValue(number, forProperty: "number") }
                 catchableFailures.append((thrown, error.failure))
                 context.exception = thrown
                 return "null"

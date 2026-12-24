@@ -1394,31 +1394,6 @@
       ]
     },
     {
-      "name": "sdk-terminal-homebrew",
-      "sdk_script": "sdk/terminal-homebrew.js",
-      "value": {
-        "operation": {
-          "perform": "apps.perform",
-          "input": {
-            "bundle_id": "com.apple.Terminal",
-            "operation": "homebrew",
-            "arguments": {
-              "command": "upgrade",
-              "kind": "cask",
-              "package": "firefox"
-            }
-          }
-        }
-      },
-      "checks": [
-        {
-          "schema": "pages.schema.json",
-          "definition": "answer",
-          "valid": true
-        }
-      ]
-    },
-    {
       "name": "sdk-command-output",
       "sdk_script": "sdk/command-output.js",
       "value": {
@@ -1441,7 +1416,7 @@
             {
               "kind": "text",
               "id": "output",
-              "text": "Waiting\u2026",
+              "text": "Waiting…",
               "format": "output"
             }
           ]
@@ -1466,7 +1441,7 @@
             {
               "kind": "text",
               "id": "status",
-              "text": "Updating\u2026"
+              "text": "Updating…"
             }
           ]
         },
@@ -3709,15 +3684,35 @@
               "kind": "list",
               "id": "clips",
               "selection": "multiple",
-              "selected": ["a", "b"],
+              "selected": [
+                "a",
+                "b"
+              ],
               "items": [
-                {"id": "a", "title": "A"},
-                {"id": "b", "title": "B"},
-                {"id": "c", "title": "C"}
+                {
+                  "id": "a",
+                  "title": "A"
+                },
+                {
+                  "id": "b",
+                  "title": "B"
+                },
+                {
+                  "id": "c",
+                  "title": "C"
+                }
               ],
               "actions": [
-                {"id": "open", "title": "Open", "default": true},
-                {"id": "rename", "title": "Rename", "single": true}
+                {
+                  "id": "open",
+                  "title": "Open",
+                  "default": true
+                },
+                {
+                  "id": "rename",
+                  "title": "Rename",
+                  "single": true
+                }
               ]
             }
           ]
@@ -3743,7 +3738,12 @@
               "id": "clips",
               "selection": "multiple",
               "total": 10,
-              "items": [{"id": "a", "title": "A"}]
+              "items": [
+                {
+                  "id": "a",
+                  "title": "A"
+                }
+              ]
             }
           ]
         }
@@ -3766,8 +3766,15 @@
             {
               "kind": "list",
               "id": "clips",
-              "selected": ["a"],
-              "items": [{"id": "a", "title": "A"}]
+              "selected": [
+                "a"
+              ],
+              "items": [
+                {
+                  "id": "a",
+                  "title": "A"
+                }
+              ]
             }
           ]
         }
@@ -3790,8 +3797,19 @@
             {
               "kind": "list",
               "id": "clips",
-              "items": [{"id": "a", "title": "A"}],
-              "actions": [{"id": "rename", "title": "Rename", "single": true}]
+              "items": [
+                {
+                  "id": "a",
+                  "title": "A"
+                }
+              ],
+              "actions": [
+                {
+                  "id": "rename",
+                  "title": "Rename",
+                  "single": true
+                }
+              ]
             }
           ]
         }
@@ -3816,11 +3834,21 @@
               "id": "clips",
               "selection_events": true,
               "items": [
-                {"id": "a", "title": "A"},
-                {"id": "b", "title": "B"}
+                {
+                  "id": "a",
+                  "title": "A"
+                },
+                {
+                  "id": "b",
+                  "title": "B"
+                }
               ]
             },
-            {"kind": "text", "id": "detail", "text": "A"}
+            {
+              "kind": "text",
+              "id": "detail",
+              "text": "A"
+            }
           ]
         }
       },
@@ -3843,7 +3871,12 @@
               "kind": "grid",
               "id": "clips",
               "selection_events": 1,
-              "items": [{"id": "a", "title": "A"}]
+              "items": [
+                {
+                  "id": "a",
+                  "title": "A"
+                }
+              ]
             }
           ]
         }
@@ -4381,6 +4414,111 @@
           "schema": "pages.schema.json",
           "definition": "answer",
           "valid": false
+        }
+      ]
+    },
+    {
+      "name": "app-script-call",
+      "value": {
+        "script": "tabs",
+        "handler": "currentPage",
+        "arguments": [
+          null,
+          true,
+          42,
+          "text",
+          {
+            "custom": "value"
+          }
+        ]
+      },
+      "checks": [
+        {
+          "schema": "namespaces.schema.json",
+          "definition": "apps.runScript.input",
+          "valid": true
+        }
+      ]
+    },
+    {
+      "name": "app-script-undeclared-input",
+      "value": {
+        "script": "tabs",
+        "handler": "currentPage",
+        "source": "return 42"
+      },
+      "checks": [
+        {
+          "schema": "namespaces.schema.json",
+          "definition": "apps.runScript.input",
+          "valid": false
+        }
+      ]
+    },
+    {
+      "name": "app-script-invalid-handler",
+      "value": {
+        "script": "tabs",
+        "handler": "currentPage()"
+      },
+      "checks": [
+        {
+          "schema": "namespaces.schema.json",
+          "definition": "apps.runScript.input",
+          "valid": false
+        }
+      ]
+    },
+    {
+      "name": "app-script-command-refused",
+      "value": "apps.runScript",
+      "checks": [
+        {
+          "schema": "namespaces.schema.json",
+          "definition": "host_command_id",
+          "valid": false
+        }
+      ]
+    },
+    {
+      "name": "app-script-request-refused",
+      "value": "apps.runScript",
+      "checks": [
+        {
+          "schema": "namespaces.schema.json",
+          "definition": "request_id",
+          "valid": false
+        }
+      ]
+    },
+    {
+      "name": "open-url-in-app",
+      "value": {
+        "url": "https://example.com",
+        "application": "com.example.browser"
+      },
+      "checks": [
+        {
+          "schema": "namespaces.schema.json",
+          "definition": "open.url.input",
+          "valid": true
+        }
+      ]
+    },
+    {
+      "name": "keyboard-in-app",
+      "value": {
+        "key": "P",
+        "modifiers": [
+          "command"
+        ],
+        "bundle_id": "com.example.browser"
+      },
+      "checks": [
+        {
+          "schema": "namespaces.schema.json",
+          "definition": "keyboard.press.input",
+          "valid": true
         }
       ]
     }

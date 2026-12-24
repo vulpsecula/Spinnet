@@ -162,7 +162,6 @@ final class ExternalAppConnectionsModel: ObservableObject {
     }
     @Published private(set) var rows: [Row]
     let pluginID: PluginID
-    var placementCommandIDs: Set<CommandID>?
     private var grantObserver: UUID?
     private let registry: PluginRegistry
     private let grants: PluginCapabilityGrantStore
@@ -171,7 +170,6 @@ final class ExternalAppConnectionsModel: ObservableObject {
     private var generation: UInt64 = 0
     private var closed = false
     private var connecting = false
-    var onConnected: (() -> Void)?
 
     init(pluginID: PluginID, registry: PluginRegistry, grants: PluginCapabilityGrantStore, service: HostExternalAppConnections) {
         self.pluginID = pluginID
@@ -183,31 +181,23 @@ final class ExternalAppConnectionsModel: ObservableObject {
         }
     }
     deinit { if let grantObserver { grants.removeChangeObserver(grantObserver) } }
-    var isConnected: Bool {
-        let required = rows.filter { row in
-            placementCommandIDs.map { !Set(row.check.declaration.commandIDs).isDisjoint(with: $0) } ?? true
-        }
-        return authorityIsCurrent() && !required.isEmpty && required.allSatisfy {
-            $0.status.isConnected && registry.externalAppConnectionAuthorization(for: $0.check).isAvailable
-        }
-    }
-
-    func refresh(completion: ((Bool) -> Void)? = nil) {
-        guard !closed else { completion?(false); return }
-        guard validateAuthority() else { completion?(false); return }
+    /// `completion` hears the refreshed rows, or none once this model retired.
+    func refresh(completion: (([Row]) -> Void)? = nil) {
+        guard !closed else { completion?([]); return }
+        guard validateAuthority() else { completion?([]); return }
         guard !connecting else { return }
         generation &+= 1
         let revision = generation
         let checks = rows.map(\.check)
         service.refresh(registry: registry, checks: checks) { [weak self] statuses in
             guard let self, !self.closed, self.generation == revision else { return }
-            guard self.validateAuthority() else { completion?(false); return }
+            guard self.validateAuthority() else { completion?([]); return }
             self.rows = zip(checks, statuses).map { check, status in
                 let authorization = self.registry.externalAppConnectionAuthorization(for: check)
                 return Row(check: check, status: authorization.isAvailable ? status
                     : (authorization.reason == .capabilityDenied ? .capabilityDenied : .ownerInvalid))
             }
-            completion?(self.isConnected)
+            completion?(self.rows)
         }
     }
 
@@ -225,7 +215,6 @@ final class ExternalAppConnectionsModel: ObservableObject {
             guard self.validateAuthority() else { return }
             self.connecting = false
             self.rows[index].status = status
-            if self.isConnected { self.onConnected?() }
         }
     }
 
@@ -239,5 +228,5 @@ final class ExternalAppConnectionsModel: ObservableObject {
         return false
     }
 
-    func close() { closed = true; generation &+= 1; onConnected = nil }
+    func close() { closed = true; generation &+= 1 }
 }

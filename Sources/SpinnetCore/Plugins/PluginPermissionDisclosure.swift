@@ -52,7 +52,7 @@ public extension PluginManifest {
     private func systemPermissions(for capabilities: [PluginCapability], command: CommandDeclaration) -> [PluginSystemPermission] {
         var permissions: [PluginSystemPermission] = []
         if capabilities.contains(.readSelectedText) || capabilities.contains(.positionFocusedWindow)
-            || capabilities.contains(.insertIntoFocusedApp)
+            || capabilities.contains(.insertIntoFocusedApp) || capabilities.contains(.navigateFilePanels)
             || command.hostCommand?.requiredSystemPermission == .accessibility
             || command.hostServiceID.flatMap(HostServiceCatalogue.operation)?.systemPermission?.checked == .accessibility {
             permissions.append(.accessibility)
@@ -89,7 +89,8 @@ public struct PluginPermissionDisclosure {
         commands = manifest.commands.filter { commandIDs?.contains($0.id) ?? true }
     }
 
-    public func details(for group: PluginConsentGroup) -> String {
+    public func details(for group: PluginConsentGroup, appName: (String) -> String? = { _ in nil },
+                        scriptingDisclosure: (String) -> String = { "\($0): anything \($0) lets scripts do, such as reading and changing its content" }) -> String {
         let scopes = manifest.capabilityScopes.filter { scope in
             scope.commandIDs.contains { id in commands.contains { $0.id == id } } && scope.capability.consentGroup == group
         }
@@ -113,8 +114,8 @@ public struct PluginPermissionDisclosure {
                 }
                 for app in scope.externalApps {
                     let label = app.displayName == app.bundleID ? app.bundleID : "\(app.displayName) (\(app.bundleID))"
-                    if !app.operationFamilies.isEmpty {
-                        lines.append("\(label): \(app.operationFamilies.joined(separator: ", "))")
+                    if app.scripting {
+                        lines.append(scriptingDisclosure(appName(app.bundleID) ?? app.displayName))
                     }
                     // Every link the Plugin may open is listed, so a changed
                     // template is a changed disclosure.
@@ -214,6 +215,9 @@ public struct PluginPermissionDisclosure {
             if manifest.capabilities.contains(.openURL), !names(.openURL).isEmpty {
                 affected.append("Open http and https links in a browser. Commands: \(names(.openURL)). The website receives the link, including any text in it; the Plugin receives nothing back.\(optionalNote(.openURL))")
             }
+            if manifest.capabilities.contains(.navigateFilePanels), !names(.navigateFilePanels).isEmpty {
+                affected.append("\(PluginCapability.navigateFilePanels.explanation) Commands: \(names(.navigateFilePanels)).\(optionalNote(.navigateFilePanels))")
+            }
             if manifest.capabilities.contains(.openLocalPath), !names(.openLocalPath).isEmpty {
                 affected.append("\(PluginCapability.openLocalPath.explanation) Commands: \(names(.openLocalPath)).\(optionalNote(.openLocalPath))")
             }
@@ -238,7 +242,7 @@ public extension PluginCapability {
         case .writeClipboard: return .changes
         case .monitorClipboard: return .monitors
         case .contactHTTPS: return .contacts
-        case .controlExternalApp, .positionFocusedWindow: return .controls
+        case .controlExternalApp, .positionFocusedWindow, .navigateFilePanels: return .controls
         case .openURL, .openLocalPath: return .controls
         case .captureScreen: return .controls
         case .insertIntoFocusedApp: return .changes

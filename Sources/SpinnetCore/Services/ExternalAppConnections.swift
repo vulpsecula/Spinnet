@@ -6,7 +6,7 @@ public struct ExternalAppConnectionDeclaration: Codable, Equatable, Sendable {
     public let commandIDs: [CommandID]
 
     public init(bundleID: String, commandIDs: [CommandID]) {
-        self.bundleID = bundleID
+        self.bundleID = AppScriptDeclaration.canonicalBundleID(bundleID)
         self.commandIDs = commandIDs
     }
 
@@ -16,7 +16,7 @@ public struct ExternalAppConnectionDeclaration: Codable, Equatable, Sendable {
             throw ConfigurationError.invalidManifest("External App connections accept only bundle_id and command_ids")
         }
         let container = try decoder.container(keyedBy: CodingKeys.self)
-        bundleID = try container.decode(String.self, forKey: .bundleID)
+        bundleID = AppScriptDeclaration.canonicalBundleID(try container.decode(String.self, forKey: .bundleID))
         commandIDs = try container.decode([CommandID].self, forKey: .commandIDs)
     }
 
@@ -40,14 +40,12 @@ public enum ExternalAppConnections {
             guard !connection.commandIDs.isEmpty,
                   Set(connection.commandIDs).count == connection.commandIDs.count,
                   connection.commandIDs.allSatisfy({ id in manifest.commands.contains { $0.id == id } }),
-                  let interface = ReviewedAppInterface.interface(for: connection.bundleID),
-                  let checkName = interface.connectionCheckOperation,
-                  let check = interface.operations.first(where: { $0.name == checkName }), check.parameters.isEmpty,
                   let scope = manifest.scope(for: .controlExternalApp),
                   connection.commandIDs.allSatisfy(scope.commandIDs.contains),
                   let app = scope.externalApps.first(where: { $0.bundleID == connection.bundleID }),
-                  app.operationFamilies.contains(check.family) else {
-                throw ConfigurationError.invalidManifest("An External App connection needs declared Commands and a scoped, reviewed read-only check")
+                  app.scripting,
+                  connection.commandIDs.allSatisfy({ id in manifest.scripts(for: id).contains { $0.bundleID == connection.bundleID } }) else {
+                throw ConfigurationError.invalidManifest("An External App connection needs declared Commands and a scoped App Script")
             }
         }
     }
@@ -76,6 +74,5 @@ public struct ExternalAppConnectionCheck {
     public let package: PluginPackage
     public let admission: PluginOwnerAdmission
     public let declaration: ExternalAppConnectionDeclaration
-    public let interface: ReviewedAppInterface
-    public let operation: ReviewedAppInterface.Operation
+    public let app: PluginCapabilityScope.ExternalAppScope
 }

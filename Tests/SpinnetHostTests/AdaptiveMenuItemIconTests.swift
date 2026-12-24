@@ -52,7 +52,7 @@ final class AdaptiveMenuItemIconTests: XCTestCase {
             capabilities: [.controlExternalApp],
             capabilityScopes: [PluginCapabilityScope(
                 capability: .controlExternalApp, commandIDs: commands.map(\.id),
-                externalApps: bundleIDs.map { .init(bundleID: $0, operationFamilies: ["translate"]) })],
+                externalApps: bundleIDs.map { .init(bundleID: $0, name: $0, scripting: true) })],
             commands: commands, preset: MenuItemPresetDeclaration(readiness: .readyToUse, isConfigurable: false))
     }
 
