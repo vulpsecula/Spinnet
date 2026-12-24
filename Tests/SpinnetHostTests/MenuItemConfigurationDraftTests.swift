@@ -183,6 +183,43 @@ final class MenuItemConfigurationDraftTests: XCTestCase {
         XCTAssertEqual(draft.selectedCommands.map(\.id), [CommandID("listen")])
     }
 
+    /// A Setup-Required Preset waits for what only the user can choose, also
+    /// when a script takes it; what the Plugin fills in or a switch may stay.
+    func testASetupRequiredPresetCannotBeSavedBeforeItsInputIsChosen() throws {
+        func command(_ id: String, _ kind: CommandConfigurationFieldKind) -> CommandDeclaration {
+            CommandDeclaration(id: CommandID(id), title: id, execution: .javascript, isConfigurable: true, script: "run.js",
+                               configurationField: CommandConfigurationField(kind: kind))
+        }
+        func draft(_ readiness: MenuItemPresetReadiness) throws -> MenuItemConfigurationDraft {
+            let commands = [command("go", .folder), command("terminal", .application), command("quiet", .toggle), command("spare", .text)]
+            let filled: [CommandID: JSONValue] = [CommandID("terminal"): .string("")]
+            let registry = PluginRegistry()
+            try registry.register(PluginPackage(rootURL: URL(fileURLWithPath: "/tmp/Go.spinnetplugin"), manifest: PluginManifest(
+                id: speech, name: "Go", version: "1.0.0", commands: commands,
+                preset: MenuItemPresetDeclaration(
+                    readiness: readiness, defaultPrimaryCommandID: CommandID("go"),
+                    defaultAlternateCommandIDs: [CommandID("terminal"), CommandID("quiet")],
+                    defaultInputs: readiness == .setupRequired ? filled : filled.merging([
+                        CommandID("go"): .string("~/Downloads"), CommandID("quiet"): .bool(false)
+                    ]) { $1 }))))
+            let editor = try HostConfigurationEditor(registry: registry, configuration: HostConfiguration(
+                actions: [], menu: MenuConfiguration(slots: [.empty])))
+            return MenuItemConfigurationDraft(editor: editor, slotIndex: 0, presetPluginID: speech)
+        }
+        let setup = try draft(.setupRequired)
+        XCTAssertFalse(setup.canSave)
+        setup.setInputText("  ", for: CommandID("go"))
+        XCTAssertFalse(setup.canSave)
+        setup.setInputText("~/Downloads", for: CommandID("go"))
+        XCTAssertTrue(setup.canSave)
+        setup.setAlternate(CommandID("spare"), enabled: true)
+        XCTAssertTrue(setup.canSave, "A Command the Preset does not bind may take nothing")
+
+        let ready = try draft(.readyToUse)
+        ready.setInputText("", for: CommandID("go"))
+        XCTAssertTrue(ready.canSave, "The Command runs without it")
+    }
+
     /// A Menu Item whose Plugin is gone keeps its Actions; only its alias
     /// and icon can change.
     func testAMenuItemOfAMissingPluginSavesOnlyItsAliasAndIcon() throws {

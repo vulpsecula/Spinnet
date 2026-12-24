@@ -299,8 +299,21 @@ final class MenuItemConfigurationDraft: ObservableObject {
     // MARK: Saving
 
     /// Whether the draft can be saved: a Menu Item of a loaded Plugin needs
-    /// a Primary Action.
-    var canSave: Bool { manifest == nil || (!selectedCommands.isEmpty && !needsAnotherApp) }
+    /// a Primary Action and what its Setup-Required Preset leaves to the user.
+    var canSave: Bool { manifest == nil || (!selectedCommands.isEmpty && !needsSetup && !needsAnotherApp) }
+
+    /// Whether a Command the Preset binds by default has no input yet,
+    /// neither the user's nor one from the Plugin.
+    private var needsSetup: Bool {
+        guard let manifest, manifest.preset.readiness == .setupRequired else { return false }
+        let preset = manifest.preset
+        let bound = [preset.defaultPrimaryCommandID ?? manifest.commands[0].id] + preset.defaultAlternateCommandIDs
+        return configurableCommands.contains { command in
+            guard bound.contains(command.id), preset.defaultInputs[command.id] == nil,
+                  let field = Self.field(of: command), field.kind != .toggle else { return false }
+            return inputText(for: command.id).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        }
+    }
 
     /// Whether a selected Command's App was deleted, so there is nothing to
     /// open until another is chosen.

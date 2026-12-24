@@ -398,7 +398,8 @@ is `ready_to_use` when every configurable default Primary and Alternate Command
 has a valid, immediately executable value in `default_inputs`; a
 non-configurable Command does not need an input. Otherwise use
 `setup_required`: the Library shows the Preset, which needs the Configuration
-Sheet before it can be added. Preset-level `is_configurable` says whether the
+Sheet before it can be added. The sheet cannot be saved while such a Command
+has neither an input nor a value in `default_inputs`. Preset-level `is_configurable` says whether the
 Menu Item can be edited; each Command's `is_configurable` independently says
 whether that Command has an Action parameter editor. A manifest without
 `preset` appears as a configurable, Setup-Required Preset whose Primary Command
