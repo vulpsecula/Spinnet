@@ -362,16 +362,22 @@ final class PluginLibraryBehaviorTests: XCTestCase {
         openDetails.performClick(nil)
         XCTAssertNotNil(descendant(PluginDetailsView.self, in: panel))
         XCTAssertTrue(list.isHidden)
-        XCTAssertFalse(try XCTUnwrap(button("Forward", in: panel)).isEnabled)
-        try XCTUnwrap(button("Back to All Plugins", in: panel)).performClick(nil)
+        let back = try XCTUnwrap(button("Back to Published Plugins", in: panel))
+        let listHeight = list.frame.height
+        back.performClick(nil)
+        XCTAssertNil(descendant(PluginDetailsView.self, in: panel))
+        // User request: nothing leads forward again, and the list keeps its
+        // whole height.
+        XCTAssertTrue(back.isHiddenOrHasHiddenAncestor)
+        XCTAssertEqual(list.frame.height, listHeight)
+        XCTAssertEqual(list.frame.maxY, panel.bounds.maxY)
         XCTAssertFalse(list.isHidden)
         XCTAssertEqual(panel.searchText, "Fixture")
         XCTAssertEqual(panel.searchRow.field.stringValue, "Fixture")
         XCTAssertEqual(sort.value, "Name")
         XCTAssertEqual(filter.value, "All Plugins")
         XCTAssertEqual(scroll.contentView.bounds.origin, before)
-        try XCTUnwrap(button("Forward", in: panel)).performClick(nil)
-        XCTAssertNotNil(descendant(PluginDetailsView.self, in: panel))
+        XCTAssertTrue(window.firstResponder === openDetails)
     }
 
     /// A search that finds nothing says where the Plugin is and leads there

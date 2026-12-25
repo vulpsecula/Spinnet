@@ -22,19 +22,18 @@ final class MarketplaceListView: PluginLibraryLayout {
 
     init(repositories: PluginRepositoryModel, search: String, filter: PluginLibraryPresentation.MarketplaceFilter,
          sort: PluginLibraryPresentation.MarketplaceSort, scroll: PluginLibraryScrollView = PluginLibraryScrollView(),
-         sortControl: NSView? = nil, selected: PluginID? = nil,
-         describe: (PublishedPlugin) -> Description = { _ in .init() }, actions: Actions = .init()) {
+         sortControl: NSView? = nil, describe: (PublishedPlugin) -> Description = { _ in .init() }, actions: Actions = .init()) {
         self.scroll = scroll
         super.init()
         addSubview(scroll)
-        update(repositories: repositories, search: search, filter: filter, sort: sort, sortControl: sortControl, selected: selected,
+        update(repositories: repositories, search: search, filter: filter, sort: sort, sortControl: sortControl,
                describe: describe, actions: actions)
     }
 
     required init?(coder: NSCoder) { fatalError("Not supported") }
 
     func update(repositories: PluginRepositoryModel, search: String, filter: PluginLibraryPresentation.MarketplaceFilter,
-                sort: PluginLibraryPresentation.MarketplaceSort, sortControl: NSView?, selected: PluginID?,
+                sort: PluginLibraryPresentation.MarketplaceSort, sortControl: NSView?,
                 describe: (PublishedPlugin) -> Description, actions: Actions) {
         group(localized("Marketplace"))
         var contents: [NSView] = []
@@ -65,7 +64,7 @@ final class MarketplaceListView: PluginLibraryLayout {
                     let description = describe(plugin), state = repositories.state(for: plugin)
                     let content = MarketplaceRowView.Content(
                         plugin: plugin, state: state, icon: description.icon, explanation: description.explanation,
-                        isNew: repositories.installedThisVisit.contains(plugin.id), selected: selected == plugin.id)
+                        isNew: repositories.installedThisVisit.contains(plugin.id))
                     let row = rows[plugin.id] ?? MarketplaceRowView(content, actions: actions.row)
                     row.update(content, actions: actions.row)
                     shown[plugin.id] = row

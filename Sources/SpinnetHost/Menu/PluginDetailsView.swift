@@ -227,66 +227,33 @@ final class PluginDetailsView: PluginLibraryLayout {
     }
 }
 
-/// Back and Forward between a list of Plugins and one Plugin's details.
+/// The way back from one Plugin's details to the list they were opened from.
 final class PluginDetailsNavigationView: PluginLibraryLayout {
-    let back: PluginLibraryButton
-    let forward: PluginLibraryButton
-    private let divider = SettingsRowDividerView()
-    private let capsule = SettingsCapsuleLayer()
+    let back: PluginLibraryToolButton
     private let listTitle = HostLabel(style: HostStyle.Settings.Font.body, color: HostStyle.Chrome.secondary)
-    private let buttonWidth = HostStyle.Settings.navigationButtonWidth
 
-    init(back: @escaping () -> Void, forward: @escaping () -> Void) {
-        self.back = Self.button(.caretLeft, title: localized("Back to All Plugins"), action: back)
-        self.forward = Self.button(.caretRight, title: localized("Forward"), action: forward)
+    init(back: @escaping () -> Void) {
+        self.back = PluginLibraryToolButton(icon: .caretLeft, label: "", size: HostStyle.Settings.Control.sm, action: back)
         super.init()
-        layer?.addSublayer(capsule)
-        for view in [self.back, self.forward, divider, listTitle] as [NSView] { addSubview(view) }
-        group(localized("Back and Forward"))
-        refreshLayerColors()
+        for view in [self.back, listTitle] as [NSView] { addSubview(view) }
     }
 
     required init?(coder: NSCoder) { fatalError("Not supported") }
 
-    func update(list: String, showingDetails: Bool, canGoForward: Bool) {
-        listTitle.text = list
-        back.isEnabled = showingDetails
-        back.content.alphaValue = showingDetails ? 1 : HostStyle.Settings.disabledStageControlOpacity
-        forward.isEnabled = canGoForward
-        forward.content.alphaValue = canGoForward ? 1 : HostStyle.Settings.disabledStageControlOpacity
+    func update(tab: PluginLibraryPresentation.Tab) {
+        let library = tab == .library
+        listTitle.text = library ? localized("All Plugins") : localized("Published Plugins")
+        back.title = library ? localized("Back to All Plugins") : localized("Back to Published Plugins")
     }
 
     override func measure(width: CGFloat) -> NSSize {
-        NSSize(width: 2 * buttonWidth + HostStyle.Settings.hairline + HostStyle.Settings.Space.s2 + listTitle.librarySize().width,
+        NSSize(width: HostStyle.Settings.Control.sm + HostStyle.Settings.Space.s2 + listTitle.librarySize().width,
                height: HostStyle.Settings.Control.sm)
     }
 
     override func placeContent() {
-        let line = HostStyle.Settings.hairline
-        let height = HostStyle.Settings.Control.sm
-        let capsuleWidth = 2 * buttonWidth + line
-        withoutLayerActions { capsule.resize(to: NSRect(x: 0, y: 0, width: capsuleWidth, height: height)) }
-        place(back, x: 0, y: 0, width: buttonWidth, height: height)
-        place(forward, x: buttonWidth + line, y: 0, width: buttonWidth, height: height)
-        let dividerHeight = HostStyle.Settings.historyDividerHeight
-        divider.frame = NSRect(x: buttonWidth, y: (height - dividerHeight) / 2, width: line, height: dividerHeight)
-        let size = listTitle.librarySize()
-        place(listTitle, x: capsuleWidth + HostStyle.Settings.Space.s2, y: (height - size.height) / 2,
-              width: size.width, height: size.height)
-    }
-
-    override func updateLayerColors() {
-        withoutLayerActions {
-            let fill = HostStyle.Settings.buttonGlass
-            capsule.setFill(fill.0, fill.1)
-            capsule.setBorder(HostStyle.Settings.cardLine, width: HostStyle.Settings.hairline)
-        }
-    }
-
-    private static func button(_ icon: PhosphorIcon, title: String, action: @escaping () -> Void) -> PluginLibraryButton {
-        let glyph = PluginLibraryGlyphView(icon, size: 14, color: HostStyle.Chrome.label)
-        return PluginLibraryButton(title: title, content: PluginLibraryFixedFrame(glyph, width: HostStyle.Settings.navigationButtonWidth,
-                                                                                 height: HostStyle.Settings.Control.sm),
-                                   action: action)
+        let side = HostStyle.Settings.Control.sm, size = listTitle.librarySize()
+        place(back, x: 0, y: 0, width: side, height: side)
+        place(listTitle, x: side + HostStyle.Settings.Space.s2, y: (side - size.height) / 2, width: size.width, height: size.height)
     }
 }

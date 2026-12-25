@@ -180,9 +180,9 @@ one line at 13 pt (the spec's 180 is too narrow for it).
     Refreshing never empties a list; when it fails, a line over the list says
     why.
   - **Plugin details** are one page for both panes and take the place of the
-    list under a Back | Forward capsule; the list keeps its search, filter and
-    scroll. Top down: the header with the one thing to do (Install, Update,
-    Allow, or ⋯), one sentence on what the Plugin is for, Actions in the order
+    list under a Back button with the list's name; the list keeps its search,
+    filter and scroll. Top down: the header with the one thing to do (Install,
+    Update, Allow, or ⋯), one sentence on what the Plugin is for, Actions in the order
     a Menu Item made from the Preset has them, Access with the most serious
     first, Release Notes, Information. A long list of Actions
     folds behind Show All. What an uninstalled Plugin contains is read from its
@@ -359,7 +359,7 @@ unit keeps both ("128 entries", "23 days left").
 | Access row | min 44 | a caret, a 22 soft badge, 13 pt title over a `bodySm` Secondary line with what the Plugin uses it for; High Risk at the right of the title, a 12 pt warning glyph and a `bodySm` Secondary word; the whole row opens on what it allows and reaches, labels in a 104 wide column |
 | Pane title | `pageTitle`, 20 apart | a tab list of plain titles: the chosen pane in Label, the others in Secondary |
 | Stage control | 28 high | white veil at 28% (Dark 10%) with a 0.5 pt white edge at 55% (Dark 18%), radius 14 (an icon button is a 28 circle), no blur or shadow; text takes the spec's light-glass shadow, white at 45%, 2 radius, 0.5 down |
-| Two-button capsule | 28 high | capsule of two 36-wide buttons with a 0.5 pt divider: Back and Forward in Plugin details in glass, Undo and Redo on the stage as a stage control; a button dims when it has nothing to do |
+| Two-button capsule | 28 high | capsule of two 36-wide buttons with a 0.5 pt divider: Undo and Redo on the stage, as a stage control; a button dims when it has nothing to do |
 | Switch | 52 × 24 | accent when on, `fill` when off |
 | Segmented control | 28 high | `fill` track radius 12, white thumb radius 10, 2 inset, segments 2 apart; 12 pt titles, at least 6 clear on each side, semibold Label when chosen, medium Secondary otherwise |
 | Visual Choice Tile | 52 picture | picture radius 6 inside 4 padding; chosen: 1.5 pt Label-at-72% frame of radius 10; 11 pt title below |

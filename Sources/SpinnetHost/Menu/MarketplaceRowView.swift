@@ -14,8 +14,6 @@ final class MarketplaceRowView: PluginLibraryLayout {
         /// It was installed here a moment ago: its button leads to the
         /// Library, where it is dragged onto the Menu.
         var isNew = false
-        /// Its details were the last opened.
-        var selected = false
     }
 
     struct Actions {
@@ -33,7 +31,7 @@ final class MarketplaceRowView: PluginLibraryLayout {
     private let name = HostLabel(style: HostStyle.Settings.Font.bodyStrong)
     private let detail = HostLabel(style: HostStyle.Settings.Font.bodySm)
     private(set) var trailing = NSView()
-    private lazy var detailButton = PluginLibraryButton(title: localized("\(content.plugin.releaseTitle) details"), content: NSView()) { [weak self] in
+    private(set) lazy var detailButton = PluginLibraryButton(title: localized("\(content.plugin.releaseTitle) details"), content: NSView()) { [weak self] in
         self.map { $0.actions.openDetails($0.content.plugin) }
     }
     private var hovering = false
@@ -118,7 +116,7 @@ final class MarketplaceRowView: PluginLibraryLayout {
 
     override func updateLayerColors() {
         withoutLayerActions {
-            background.setFill(hovering || content.selected ? HostStyle.Settings.fill : .clear)
+            background.setFill(hovering ? HostStyle.Settings.fill : .clear)
         }
     }
 

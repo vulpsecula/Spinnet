@@ -148,8 +148,8 @@ final class PluginLibraryTwinTests: XCTestCase {
             }
         }
         try checkAppearance("plugin-details-navigation") {
-            let navigation = PluginDetailsNavigationView(back: {}, forward: {})
-            navigation.update(list: "Published Plugins", showingDetails: true, canGoForward: false)
+            let navigation = PluginDetailsNavigationView(back: {})
+            navigation.update(tab: .marketplace)
             return navigation
         }
     }

@@ -55,18 +55,17 @@ final class PluginLibraryPanelView: PluginLibraryLayout {
                                                                   width: HostStyle.Settings.sideColumnWidth - HostStyle.Settings.marketplaceSearchWidth
                                                                       - HostStyle.Settings.Space.s2)
     private let discover: SettingsTextLinkButton
-    /// The Plugin whose details were opened last in this tab.
+    /// The Plugin whose details take the place of the list.
     private enum DetailsSubject: Equatable {
         case installed(PluginID)
         case published(PublishedPlugin, in: PluginUpdateSource)
     }
     private var subject: DetailsSubject?
-    private var showsDetails = false
+    private var showsDetails: Bool { subject != nil }
     private var details: PluginDetailsView?
     /// What the control in the details last offered.
     private var shownControl: DetailsControl?
-    private lazy var navigation = PluginDetailsNavigationView(back: { [weak self] in self?.showList() },
-                                                              forward: { [weak self] in self?.showDetails() })
+    private lazy var navigation = PluginDetailsNavigationView { [weak self] in self?.showList() }
     private var marketplace: MarketplaceListView?
     private let libraryScroll = PluginLibraryScrollView()
     private let libraryRefresh: LibraryRefreshToolButton?
@@ -183,7 +182,6 @@ final class PluginLibraryPanelView: PluginLibraryLayout {
         marketplace?.removeFromSuperview()
         marketplace = nil
         subject = nil
-        showsDetails = false
         updateDetails()
         didShowMarketplace = false
         setNeedsModelUpdate()
@@ -194,7 +192,6 @@ final class PluginLibraryPanelView: PluginLibraryLayout {
            let key = event.charactersIgnoringModifiers {
             if key == "k", !showsDetails, searchRow.focus() { return true }
             if key == "[", showsDetails { showList(); return true }
-            if key == "]", !showsDetails, subject != nil { showDetails(); return true }
         }
         return super.performKeyEquivalent(with: event)
     }
@@ -295,10 +292,7 @@ final class PluginLibraryPanelView: PluginLibraryLayout {
         }
         if library {
             // A Plugin that was removed leaves its details.
-            if case .installed(let id)? = subject, preset(id) == nil {
-                subject = nil
-                showsDetails = false
-            }
+            if case .installed(let id)? = subject, preset(id) == nil { subject = nil }
             if !inputs.libraryFilters.contains(libraryFilter) { libraryFilter = .all }
             tagPicker.value = showsUpdates ? localized("Updates") : tagTitle(libraryFilter)
             searchRow.setControls(repository: nil, filter: tagPicker)
@@ -314,9 +308,8 @@ final class PluginLibraryPanelView: PluginLibraryLayout {
         updateSummary?.isHidden = showsDetails
         libraryScroll.isHidden = !library || showsDetails
         marketplace?.isHidden = showsDetails
-        navigation.isHidden = subject == nil
-        navigation.update(list: library ? localized("All Plugins") : localized("Published Plugins"),
-                          showingDetails: showsDetails, canGoForward: !showsDetails && subject != nil)
+        navigation.isHidden = !showsDetails
+        navigation.update(tab: tab)
         synchronizeSheets()
         needsLayout = true
     }
@@ -338,13 +331,15 @@ final class PluginLibraryPanelView: PluginLibraryLayout {
             else if repositories.listing == .idle { repositories.refresh() }
         }
         let source = repositories.selectedSource
-        var opened: PublishedPlugin?
-        if case .published(let plugin, in: source)? = subject {
-            if case .loaded(let listing) = repositories.listing { opened = listing.plugins.first { $0.id == plugin.id } }
-            else { opened = plugin }
+        if let shown = subject {
+            // A Plugin that is no longer published leaves its details.
+            var opened: PublishedPlugin?
+            if case .published(let plugin, in: source) = shown {
+                if case .loaded(let listing) = repositories.listing { opened = listing.plugins.first { $0.id == plugin.id } }
+                else { opened = plugin }
+            }
+            subject = opened.map { .published($0, in: source) }
         }
-        subject = opened.map { .published($0, in: source) }
-        if subject == nil { showsDetails = false }
         if showsDetails { return }
         repositoryPicker.title = localized("Repository: \(source.github)")
         repositoryPicker.value = source.github
@@ -369,11 +364,10 @@ final class PluginLibraryPanelView: PluginLibraryLayout {
         }
         if let marketplace {
             marketplace.update(repositories: repositories, search: searchText, filter: marketplaceFilter,
-                               sort: marketplaceSort, sortControl: sortPicker, selected: opened?.id, describe: describe, actions: actions)
+                               sort: marketplaceSort, sortControl: sortPicker, describe: describe, actions: actions)
         } else {
             let view = MarketplaceListView(repositories: repositories, search: searchText, filter: marketplaceFilter,
-                                           sort: marketplaceSort, sortControl: sortPicker, selected: opened?.id,
-                                           describe: describe, actions: actions)
+                                           sort: marketplaceSort, sortControl: sortPicker, describe: describe, actions: actions)
             marketplace = view
             addSubview(view)
         }
@@ -416,25 +410,25 @@ final class PluginLibraryPanelView: PluginLibraryLayout {
             details = nil
         }
         self.subject = subject
-        showDetails()
-    }
-
-    private func showList() {
-        showsDetails = false
-        applyModelState()
-        layoutSubtreeIfNeeded()
-        window?.makeFirstResponder(navigation.forward)
-    }
-
-    private func showDetails() {
-        guard let subject else { return }
-        showsDetails = true
         if case .published(let plugin, _) = subject, inputs.editor.installedPlugins.manifest(plugin.id) == nil {
             inputs.repositories?.readContents(of: plugin)
         }
         applyModelState()
         layoutSubtreeIfNeeded()
         window?.makeFirstResponder(navigation.back)
+    }
+
+    private func showList() {
+        let left = subject
+        subject = nil
+        applyModelState()
+        layoutSubtreeIfNeeded()
+        // The keyboard goes on from the row the details were opened from.
+        if case .published(let plugin, _)? = left, let row = marketplace?.rows[plugin.id] {
+            window?.makeFirstResponder(row.detailButton)
+        } else {
+            window?.makeFirstResponder(tabs.first { $0.selected })
+        }
     }
 
     /// What the control in the header depends on, besides what is shown.
@@ -805,12 +799,10 @@ final class PluginLibraryPanelView: PluginLibraryLayout {
         let searchHeight = searchRow.measure(width: width).height
         place(searchRow, x: 0, y: searchTop, width: width, height: searchHeight)
         let top = searchTop + searchHeight + HostStyle.Settings.columnSectionGap
-        let end = bottom - (navigation.isHidden ? 0 : height + gap)
-        place(navigation, x: 0, y: end + gap, width: width, height: height)
         if tab == .marketplace, let marketplace {
-            place(marketplace, x: 0, y: top, width: width, height: end - top)
+            place(marketplace, x: 0, y: top, width: width, height: bottom - top)
         } else {
-            place(libraryScroll, x: 0, y: top, width: width, height: end - top)
+            place(libraryScroll, x: 0, y: top, width: width, height: bottom - top)
             libraryScroll.layoutList()
         }
     }

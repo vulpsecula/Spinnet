@@ -1679,12 +1679,23 @@ extension UISnapshotTests {
             view.frame = NSRect(x: 0, y: 0, width: 392, height: view.measure(width: 392).height)
             return view
         }
+        /// The way back over the details, as the column shows them.
+        func page(_ details: NSView, from tab: PluginLibraryPresentation.Tab) -> NSView {
+            let navigation = PluginDetailsNavigationView(back: {}), page = NSView()
+            navigation.update(tab: tab)
+            let top = HostStyle.Settings.Control.sm + HostStyle.Settings.Space.s4
+            page.frame = NSRect(x: 0, y: 0, width: 392, height: details.frame.height + top)
+            navigation.frame = NSRect(x: 0, y: page.frame.height - HostStyle.Settings.Control.sm, width: 392, height: HostStyle.Settings.Control.sm)
+            page.addSubview(navigation)
+            page.addSubview(details)
+            return page
+        }
         let published = PublishedPlugin(id: PluginID("com.spinnet.bob"), releaseTitle: "Bob", version: "1.1.0")
         try eachAppearance { appearance in
             let more = { PluginLibraryToolButton(icon: .dotsThree, label: "More", size: HostStyle.Settings.Control.sm) }
-            try writeInWindow(column(try details("Homebrew", installed: true), more()), "details-installed-\(appearance)")
-            try writeInWindow(column(try details("Bob", installed: false),
-                             MarketplaceInstallControl.make(plugin: published, state: .available, prominent: true) {}),
+            try writeInWindow(page(column(try details("Homebrew", installed: true), more()), from: .library), "details-installed-\(appearance)")
+            try writeInWindow(page(column(try details("Bob", installed: false),
+                             MarketplaceInstallControl.make(plugin: published, state: .available, prominent: true) {}), from: .marketplace),
                       "details-published-\(appearance)")
             for (name, contents) in [("reading", PluginDetails.Contents.reading), ("failed", .failed), ("unavailable", .unavailable)] {
                 let bob = try details("Bob", installed: false)
