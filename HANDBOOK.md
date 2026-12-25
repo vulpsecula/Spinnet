@@ -10,28 +10,33 @@ behaviour and Plugin development live in
 A first launch without a saved Menu starts with eight empty Slots. A launch
 with no Plugin installed opens the Welcome Guide, which walks through System
 Permissions and how to open the Menu, offers the Official Plugins as a
-checklist with the recommended ones checked, then has the user run Spinnet
-once. Install & Continue downloads each checked Plugin's newest acceptable
-version from SpinnetPlugins, every row with its own progress, failure and
-Retry. Then one sheet lists what each of them asks for: Install installs them
-all, Cancel none. If the default Menu is
-empty, the last step places the Starter Menu, unless the user chose an empty
-one. There the user opens the real Menu with their own trigger, runs Copy
-Selected Text on a sample text and Paste into an empty box; each part is
-ticked off as it really happens, and none has to be done to finish. Open Menu
-Editor waits, and says so, until every install the guide started has
-installed or failed, so no lookup or review is left behind the closed guide. Once
-completed or skipped it does not open by itself again; General's Open Welcome
-Guide reopens it. Open Settings → Menu and add a Plugin's Preset to a Slot. Each Menu Item has one
-Primary Action and optional Alternate Actions. Settings → Appearance chooses how
-to reach them: Right Click (the default) opens the Action list. Alternate Ring
-opens an arc of Alternate Actions when the pointer moves past the Menu Item's
-outer edge or the Item is right-clicked. Move back into the Menu or press Esc
-to close the ring; click an available Action to run it. With Click & Drag,
-release over an Action to run it, or elsewhere outside the Menu to cancel.
-Items without Alternate Actions have no ring, and
-unavailable Actions remain visible but disabled.
-Its Configuration Sheet saves or cancels edits together; Menu arrangement,
+checklist with the recommended ones checked, has the user add one more Plugin
+and run Spinnet once, then shows what the two kinds of Plugin are for. Install
+& Continue downloads each checked Plugin's newest acceptable version from
+SpinnetPlugins, every row with its own progress, failure and Retry. Then one
+sheet lists what each of them asks for: Install installs them all, Cancel none.
+If the default Menu is empty, the Starter Menu is placed next, unless the user
+chose an empty one. Add a Plugin then goes through the Marketplace and the
+Library: the user installs Smart Jump and drags it onto the default Menu, which
+keeps what its Slots hold. In Try It the user opens the real Menu with their
+own trigger, runs Copy Selected Text on a sample text, Paste into an empty box
+and, when it is on the Menu, Smart Jump on a text with a link; each part is
+ticked off as it really happens, and none has to be done to go on. The last two
+steps are played, not run: For Every App shows Window Position and Clipboard
+History, and For One App shows Finder's Actions on an App Override and Go to
+Directory in an Open panel. Open Menu Editor waits, and says so, until every
+install the guide started has installed or failed, so no lookup or review is
+left behind the closed guide. Once completed or skipped it does not open by
+itself again; General's Open Welcome Guide reopens it. Open Settings → Menu and
+add a Plugin's Preset to a Slot. Each Menu Item has one Primary Action and
+optional Alternate Actions. Settings → Appearance chooses how to reach them:
+Right Click (the default) opens the Action list. Alternate Ring opens an arc of
+Alternate Actions when the pointer moves past the Menu Item's outer edge or the
+Item is right-clicked. Move back into the Menu or press Esc to close the ring;
+click an available Action to run it. With Click & Drag, release over an Action
+to run it, or elsewhere outside the Menu to cancel. Items without Alternate
+Actions have no ring, and unavailable Actions remain visible but disabled. Its
+Configuration Sheet saves or cancels edits together; Menu arrangement,
 appearance and triggers save automatically. Unavailable Actions keep their
 Slots and can be repaired in Settings.
 

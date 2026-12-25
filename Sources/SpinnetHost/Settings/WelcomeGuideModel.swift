@@ -7,8 +7,17 @@ enum WelcomeGuideStep: String, CaseIterable, Equatable {
     case systemPermissions
     case menuTrigger
     case officialPlugins
+    /// The user installs a Plugin from the Marketplace and drags it into a
+    /// Slot.
+    case addPlugin
     /// The user opens the Menu and runs Actions on it.
     case tryIt
+    /// The stage plays Plugins that work in every App.
+    case everyApp
+    /// The stage plays Plugins that belong to one App.
+    case oneApp
+
+    var isLast: Bool { self == Self.allCases.last }
 }
 
 /// How the default Menu starts when it is empty.
@@ -27,7 +36,11 @@ enum WelcomeGuideMenuStart: Equatable {
 final class WelcomeGuideModel: ObservableObject {
     @Published private(set) var isPresented = false
     @Published private(set) var step: WelcomeGuideStep = .welcome {
-        didSet { if step != oldValue { practice.reset() } }
+        didSet {
+            guard step != oldValue else { return }
+            practice.reset()
+            onLeave?(oldValue)
+        }
     }
     let practice: WelcomeGuidePracticeModel
     /// The Official Plugins step's choice, when it offers the Starter Menu.
@@ -35,8 +48,11 @@ final class WelcomeGuideModel: ObservableObject {
 
     /// Finishing the guide continues in the Menu Editor.
     var onComplete: (() -> Void)?
-    /// The Try It step begins: what the user runs there has to be on the Menu.
-    var onTryIt: (() -> Void)?
+    /// The Add a Plugin or Try It step begins: both work on the user's own
+    /// Menu, so what the guide places has to be on it.
+    var onMenuNeeded: (() -> Void)?
+    /// The step that was left; the guide is already on the next one.
+    var onLeave: ((WelcomeGuideStep) -> Void)?
     /// Each opening starts the Official Plugins step afresh.
     var onOpen: (() -> Void)?
     /// Completed or skipped: what it had under way ends.
@@ -112,7 +128,7 @@ final class WelcomeGuideModel: ObservableObject {
 
     private func move(to next: WelcomeGuideStep) {
         step = next
-        if next == .tryIt { onTryIt?() }
+        if next == .addPlugin || next == .tryIt { onMenuNeeded?() }
     }
 
     func back() {

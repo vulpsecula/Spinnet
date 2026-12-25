@@ -24,7 +24,11 @@ struct OfficialPlugin: Identifiable, Equatable {
     /// What it does in the Welcome Guide's practice, if it takes part.
     let practice: Practice?
 
-    enum Practice { case copy, paste }
+    enum Practice { case copy, paste, openLink }
+
+    /// It serves one App, so it belongs in that App's App Override rather
+    /// than on the default Menu.
+    let isForOneApp: Bool
 
     /// Its name as the installed Plugin gives it in the interface language.
     var title: String { localized(key: name) }
@@ -42,9 +46,9 @@ extension OfficialPlugin {
         let source = try! PluginUpdateSource(github: repository)
         func plugin(_ id: String, _ name: String, _ summary: String, symbol: String? = nil,
                     starter: Bool = false, menu: Bool = false, needs: PluginSystemPermission? = nil,
-                    practice: Practice? = nil) -> OfficialPlugin {
+                    practice: Practice? = nil, oneApp: Bool = false) -> OfficialPlugin {
             OfficialPlugin(id: PluginID(id), name: name, summaryKey: summary, updateSource: source,
-                           isStarter: starter, inStarterMenu: menu, symbolName: symbol, systemPermission: needs, practice: practice)
+                           isStarter: starter, inStarterMenu: menu, symbolName: symbol, systemPermission: needs, practice: practice, isForOneApp: oneApp)
         }
         return [
             plugin("com.spinnet.builtin.copy-selected-text", "Copy Selected Text", "Copies the selected text.", symbol: "doc.on.doc", starter: true, menu: true, needs: .accessibility, practice: .copy), // Not localized: identifiers; the name and summary are catalog keys
@@ -57,9 +61,9 @@ extension OfficialPlugin {
             plugin("com.spinnet.coffee", "Keep Awake", "Keeps the Mac awake until stopped, for a while or while an App runs.", symbol: "cup.and.saucer", starter: true, menu: true), // Not localized: identifiers; the name and summary are catalog keys
             plugin("com.spinnet.bob", "Bob", "Translates the selection, typed text, the clipboard or a capture with Bob."), // Not localized: identifiers; the name and summary are catalog keys
             plugin("com.spinnet.clipboard-history", "Clipboard History", "Browses what you copied earlier.", symbol: "list.clipboard"), // Not localized: identifiers; the name and summary are catalog keys
-            plugin("com.spinnet.finder", "Finder", "Copies paths, opens folders in Terminal and more in Finder."), // Not localized: identifiers; the name and summary are catalog keys
+            plugin("com.spinnet.finder", "Finder", "Copies paths, opens folders in Terminal and more in Finder.", oneApp: true), // Not localized: identifiers; the name and summary are catalog keys
             plugin("com.spinnet.go-to-directory", "Go to Directory", "Goes to a folder in Finder, or in an Open or Save panel.", symbol: "arrowshape.turn.up.right"), // Not localized: identifiers; the name and summary are catalog keys
-            plugin("com.spinnet.google-chrome", "Google Chrome", "Copies links and handles tabs in Google Chrome."), // Not localized: identifiers; the name and summary are catalog keys
+            plugin("com.spinnet.google-chrome", "Google Chrome", "Copies links and handles tabs in Google Chrome.", oneApp: true), // Not localized: identifiers; the name and summary are catalog keys
             plugin("com.spinnet.homebrew", "Homebrew", "Shows, searches and updates Homebrew packages."), // Not localized: identifiers; the name and summary are catalog keys
             plugin("com.spinnet.music", "Music", "Plays, pauses and skips songs in Music."), // Not localized: identifiers; the name and summary are catalog keys
             plugin("com.spinnet.builtin.open-file", "Open File", "Opens a file you choose.", symbol: "doc"), // Not localized: identifiers; the name and summary are catalog keys
@@ -67,9 +71,9 @@ extension OfficialPlugin {
             plugin("com.spinnet.builtin.keyboard-shortcut", "Run Keyboard Shortcut", "Presses a keyboard shortcut you choose.", symbol: "command"), // Not localized: identifiers; the name and summary are catalog keys
             plugin("com.spinnet.builtin.service", "Run macOS Service", "Runs a macOS Service you choose.", symbol: "gearshape.2"), // Not localized: identifiers; the name and summary are catalog keys
             plugin("com.spinnet.builtin.run-shortcut", "Run Shortcut", "Runs a shortcut from the Shortcuts App.", symbol: "square.2.layers.3d"), // Not localized: identifiers; the name and summary are catalog keys
-            plugin("com.spinnet.safari", "Safari", "Copies links and handles tabs in Safari."), // Not localized: identifiers; the name and summary are catalog keys
+            plugin("com.spinnet.safari", "Safari", "Copies links and handles tabs in Safari.", oneApp: true), // Not localized: identifiers; the name and summary are catalog keys
             plugin("com.spinnet.shottr", "Shottr", "Captures the screen with Shottr."), // Not localized: identifiers; the name and summary are catalog keys
-            plugin("com.spinnet.smart-jump", "Smart Jump", "Opens the link, path or search in the selected text.", symbol: "arrow.up.forward.app"), // Not localized: identifiers; the name and summary are catalog keys
+            plugin("com.spinnet.smart-jump", "Smart Jump", "Opens the link, path or search in the selected text.", symbol: "arrow.up.forward.app", practice: .openLink), // Not localized: identifiers; the name and summary are catalog keys
             plugin("com.spinnet.external.spotify", "Spotify", "Plays, pauses and skips songs in Spotify."), // Not localized: identifiers; the name and summary are catalog keys
             plugin("com.spinnet.system-monitor", "System Monitor", "Shows how busy the Mac is.", symbol: "gauge.with.dots.needle.33percent"), // Not localized: identifiers; the name and summary are catalog keys
             plugin("com.spinnet.translator", "Translator", "Translates the selection, typed text or the clipboard.", symbol: "character.bubble"), // Not localized: identifiers; the name and summary are catalog keys
@@ -82,9 +86,11 @@ extension OfficialPlugin {
     /// The Starter Menu's Plugins, in Slot order.
     static var starterMenu: [PluginID] { all.filter(\.inStarterMenu).map(\.id) }
 
-    /// The two the Welcome Guide's practice runs.
+    /// The three the Welcome Guide's practice runs.
     static let copySelectedText = plugin(for: .copy)
     static let paste = plugin(for: .paste)
+    /// The one the guide also installs from the Marketplace.
+    static let smartJump = plugin(for: .openLink)
 
     private static func plugin(for practice: Practice) -> PluginID {
         guard let plugin = all.first(where: { $0.practice == practice }) else {
@@ -198,6 +204,14 @@ final class OfficialPluginInstallModel: ObservableObject {
     func retry(_ pluginID: PluginID) {
         guard case .failed = state(for: pluginID) else { return }
         start(plugins.filter { $0.id == pluginID })
+    }
+
+    /// Installs one Plugin by itself, checked or not, as the Marketplace does.
+    func install(_ pluginID: PluginID) {
+        switch state(for: pluginID) {
+        case .notInstalled, .failed: start(plugins.filter { $0.id == pluginID })
+        case .downloading, .installed: break
+        }
     }
 
     private func start(_ chosen: [OfficialPlugin]) {

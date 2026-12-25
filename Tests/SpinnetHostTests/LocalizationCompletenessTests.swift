@@ -479,7 +479,7 @@ final class LocalizationCompletenessTests: XCTestCase {
                     .map { LocalizedSurfaces.removing(pluginNames, from: $0) }
                     .filter(LocalizedSurfaces.containsUntranslatedEnglish)
                 XCTAssertEqual(english, [], "\(model.welcomeGuide.step)")
-                guard model.welcomeGuide.step != .tryIt else { break }
+                guard !model.welcomeGuide.step.isLast else { break }
                 model.welcomeGuide.next()
             }
             for plugin in model.officialPlugins.plugins {

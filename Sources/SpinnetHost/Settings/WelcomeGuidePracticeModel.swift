@@ -12,7 +12,9 @@ final class WelcomeGuidePracticeModel: ObservableObject {
         case copy
         /// Runs Paste into the empty box.
         case paste
-        /// Runs whatever is on a Menu without Copy Selected Text and Paste.
+        /// Runs Smart Jump on a text with a link in it.
+        case openLink
+        /// Runs whatever is on a Menu without any of the Plugins above.
         case runAnything
     }
 
@@ -34,7 +36,7 @@ final class WelcomeGuidePracticeModel: ObservableObject {
     /// The part the user is on, nil once every part is done.
     var current: Part? { parts.first { !done.contains($0) } }
     /// An Action was run to its end, rather than the Menu only opened.
-    var ranAction: Bool { done.contains(.paste) || done.contains(.runAnything) }
+    var ranAction: Bool { done.contains { [.paste, .openLink, .runAnything].contains($0) } }
     var awaitsCopy: Bool { clipboardBeforeCopy != nil && !done.contains(.copy) }
 
     func reset() {
@@ -55,6 +57,7 @@ final class WelcomeGuidePracticeModel: ObservableObject {
             clipboardBeforeCopy = clipboardChangeCount()
         }
         if pluginID == OfficialPlugin.paste, parts.contains(.paste) { pasteStarted = true }
+        if pluginID == OfficialPlugin.smartJump { finish(.openLink) }
         finish(.runAnything)
     }
 
@@ -83,13 +86,24 @@ struct WelcomeGuideMenu: Equatable {
     /// The first Slots, from 0, whose Primary Action is the Plugin's.
     var copySlot: Int?
     var pasteSlot: Int?
+    var openLinkSlot: Int?
     var isEmpty = true
 
     func practiceParts(accessibilityGranted: Bool) -> [WelcomeGuidePracticeModel.Part] {
-        if copySlot != nil, pasteSlot != nil {
-            // Both reach the App through Accessibility.
-            return accessibilityGranted ? [.openMenu, .copy, .paste] : [.openMenu]
-        }
+        var parts: [WelcomeGuidePracticeModel.Part] = []
+        if copySlot != nil, pasteSlot != nil { parts += [.copy, .paste] }
+        if openLinkSlot != nil { parts.append(.openLink) }
+        // They reach the App through Accessibility.
+        if !parts.isEmpty { return accessibilityGranted ? [.openMenu] + parts : [.openMenu] }
         return isEmpty ? [.openMenu] : [.openMenu, .runAnything]
+    }
+
+    func slot(for part: WelcomeGuidePracticeModel.Part) -> Int? {
+        switch part {
+        case .copy: copySlot
+        case .paste: pasteSlot
+        case .openLink: openLinkSlot
+        case .openMenu, .runAnything: nil
+        }
     }
 }

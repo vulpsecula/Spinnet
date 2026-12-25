@@ -13,7 +13,8 @@ final class PluginLibraryRowView: LibraryRowCardView, NSDraggingSource, NSGestur
     private let onDetails: (() -> Void)?
     /// Nil when the Plugin has nothing to set.
     private let onSettings: (() -> Void)?
-    private let onRemove: () -> Void
+    /// Nil where the card only places its Plugin.
+    private let onRemove: (() -> Void)?
     private let updates: PluginUpdatesModel?
     private var canFillSelectedSlot: Bool
     private var helpTargets: [NSView] = []
@@ -42,7 +43,7 @@ final class PluginLibraryRowView: LibraryRowCardView, NSDraggingSource, NSGestur
          source: String, updates: PluginUpdatesModel?,
          help: String, canFillSelectedSlot: Bool, draggable: Bool = true, onFill: @escaping () -> Void,
          onAllow: @escaping () -> Void = {}, onDetails: (() -> Void)? = nil, onSettings: (() -> Void)? = nil,
-         onRemove: @escaping () -> Void) {
+         onRemove: (() -> Void)?) {
         self.preset = preset
         installedVersion = version
         self.updates = updates
@@ -114,9 +115,11 @@ final class PluginLibraryRowView: LibraryRowCardView, NSDraggingSource, NSGestur
                 return onDetails != nil
             },
             settings,
-            NSAccessibilityCustomAction(name: localized("Remove Plugin: \(preset.name)")) {
-                onRemove()
-                return true
+            onRemove.map { onRemove in
+                NSAccessibilityCustomAction(name: localized("Remove Plugin: \(preset.name)")) {
+                    onRemove()
+                    return true
+                }
             }
         ].compactMap { $0 })
         if onDetails != nil {
@@ -233,14 +236,16 @@ final class PluginLibraryRowView: LibraryRowCardView, NSDraggingSource, NSGestur
 
     /// What an installed Plugin offers, on its card and in its details.
     static func menuItems(_ preset: MenuItemPreset, updates: PluginUpdatesModel?, onFill: (() -> Void)?, onDetails: (() -> Void)?,
-                          onSettings: (() -> Void)?, onRemove: @escaping () -> Void) -> [NSMenuItem] {
+                          onSettings: (() -> Void)?, onRemove: (() -> Void)?) -> [NSMenuItem] {
         var items: [NSMenuItem] = []
-        if let onFill { items += [HostMenuItem(localized("Add to Selected Slot"), icon: .plus, action: onFill), .separator()] }
+        if let onFill { items.append(HostMenuItem(localized("Add to Selected Slot"), icon: .plus, action: onFill)) }
+        if onFill != nil, onDetails != nil || onSettings != nil || onRemove != nil { items.append(.separator()) }
         if let onDetails { items.append(HostMenuItem(localized("Plugin Details"), icon: .info, action: onDetails)) }
         if let onSettings { items.append(HostMenuItem(localized("Plugin Settings"), icon: .settings, action: onSettings)) }
         if let updates, updates.offersUpdates(for: preset.pluginID) {
             items.append(HostMenuItem(localized("Check for Update"), icon: .refreshCw) { updates.checkForUpdate(preset.pluginID) })
         }
+        guard let onRemove else { return items }
         return items + [.separator(), HostMenuItem(localized("Remove"), icon: .trash2, action: onRemove)]
     }
 

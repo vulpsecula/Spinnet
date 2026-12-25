@@ -133,7 +133,7 @@ final class OfficialPluginInstallTests: XCTestCase {
         XCTAssertEqual(Set(official.pendingReview.map { $0.review.manifest.name }), Set(starterNames))
         XCTAssertTrue(official.pendingReview.allSatisfy { $0.review.requestedAccess == $0.review.manifest.capabilities })
         official.confirmReview()
-        XCTAssertEqual(settings.welcomeGuide.step, .tryIt)
+        XCTAssertEqual(settings.welcomeGuide.step, .addPlugin)
         XCTAssertEqual(installedNames, Set(starterNames))
         XCTAssertEqual(store.installationSource(for: try id("Cut")), .github(try PluginUpdateSource(github: repository)))
         for name in starterNames { XCTAssertEqual(official.state(for: try id(name)), .installed, name) }
@@ -159,7 +159,7 @@ final class OfficialPluginInstallTests: XCTestCase {
         settings.continueWelcomeGuide()
         official.confirmReview()
         XCTAssertEqual(installedNames, Set(starterNames))
-        XCTAssertEqual(settings.welcomeGuide.step, .tryIt)
+        XCTAssertEqual(settings.welcomeGuide.step, .addPlugin)
     }
 
     func testMissingExternalAppInTheGuideCanBeReviewedAndInstalled() throws {
@@ -194,7 +194,7 @@ final class OfficialPluginInstallTests: XCTestCase {
         XCTAssertEqual(official.continueTitle, "Continue")
         settings.continueWelcomeGuide()
 
-        XCTAssertEqual(settings.welcomeGuide.step, .tryIt)
+        XCTAssertEqual(settings.welcomeGuide.step, .addPlugin)
         XCTAssertEqual(transport.requests, [])
         XCTAssertFalse(settings.offersStarterMenu, "Nothing of the Starter Menu was installed")
         XCTAssertFalse(settings.accessibleNames.contains("Starter Menu"))
@@ -226,7 +226,7 @@ final class OfficialPluginInstallTests: XCTestCase {
 
         // The step can be skipped with failures left.
         settings.welcomeGuide.next()
-        XCTAssertEqual(settings.welcomeGuide.step, .tryIt)
+        XCTAssertEqual(settings.welcomeGuide.step, .addPlugin)
     }
 
     func testAPluginWithNoAcceptableReleaseSaysWhy() throws {
@@ -343,7 +343,7 @@ final class OfficialPluginInstallTests: XCTestCase {
 
         // It is there for the practice, before the guide is completed. Open
         // Application and Open URL need setup, so they stay in the Library.
-        XCTAssertEqual(settings.welcomeGuide.step, .tryIt)
+        XCTAssertEqual(settings.welcomeGuide.step, .addPlugin)
         XCTAssertEqual(pluginIDs(inSlotsOf: editor.configuration), placedStarterMenu)
         XCTAssertEqual(settings.welcomeGuideMenu, WelcomeGuideMenu(slotCount: 8, copySlot: 0, pasteSlot: 2, isEmpty: false))
         settings.welcomeGuide.complete()
@@ -427,7 +427,7 @@ final class OfficialPluginInstallTests: XCTestCase {
         XCTAssertTrue(installedNames.isEmpty)
         XCTAssertEqual(official.pendingReview.count, starterNames.count - 1)
         official.confirmReview()
-        XCTAssertEqual(settings.welcomeGuide.step, .tryIt)
+        XCTAssertEqual(settings.welcomeGuide.step, .addPlugin)
         XCTAssertEqual(pluginIDs(inSlotsOf: editor.configuration), [
             "com.spinnet.builtin.copy-selected-text", "com.spinnet.builtin.cut", "com.spinnet.builtin.screenshot",
             "com.spinnet.probe.current-app", "com.spinnet.coffee", nil, nil, nil,
@@ -443,6 +443,59 @@ final class OfficialPluginInstallTests: XCTestCase {
             "com.spinnet.builtin.copy-selected-text", "com.spinnet.builtin.cut", "com.spinnet.builtin.screenshot",
             "com.spinnet.probe.current-app", "com.spinnet.coffee", "com.spinnet.builtin.paste", nil, nil,
         ])
+    }
+
+    /// The Add a Plugin step: one Plugin from the Marketplace, reviewed as
+    /// there, then onto the user's own Menu.
+    func testThePluginOfTheAddAPluginStepInstallsAloneAndStaysOnTheStep() throws {
+        try publish("Smart Jump")
+        try launch(slots: 3)
+        toOfficialStep()
+        for plugin in official.plugins { official.setSelected(false, for: plugin.id) }
+        settings.continueWelcomeGuide()
+        XCTAssertEqual(settings.welcomeGuide.step, .addPlugin)
+
+        official.install(OfficialPlugin.smartJump)
+        XCTAssertEqual(official.pendingReview.map(\.review.manifest.id), [OfficialPlugin.smartJump], "It asks as the Marketplace does")
+        official.cancelReview()
+        XCTAssertTrue(installedNames.isEmpty)
+        official.install(OfficialPlugin.smartJump)
+        official.confirmReview()
+
+        XCTAssertEqual(installedNames, ["Smart Jump"])
+        XCTAssertEqual(settings.welcomeGuide.step, .addPlugin, "The user still drags it onto the Menu")
+        XCTAssertNil(settings.welcomeGuideMenu.openLinkSlot, "Installing places nothing")
+
+        XCTAssertTrue(settings.addToMenuInWelcomeGuide(OfficialPlugin.smartJump, at: 1))
+        XCTAssertEqual(pluginIDs(inSlotsOf: editor.configuration), [nil, OfficialPlugin.smartJump.rawValue, nil])
+        XCTAssertFalse(settings.addToMenuInWelcomeGuide(OfficialPlugin.smartJump, at: 1), "The guide replaces nothing")
+        XCTAssertEqual(settings.welcomeGuideMenu.practiceParts(accessibilityGranted: true), [.openMenu, .openLink])
+        XCTAssertEqual(settings.welcomeGuideMenu.practiceParts(accessibilityGranted: false), [.openMenu])
+    }
+
+    func testLeavingTheAddAPluginStepDropsWhatItStillDownloads() throws {
+        try publish("Smart Jump")
+        try launch(slots: 3)
+        settings.welcomeGuide.next()
+        while settings.welcomeGuide.step != .addPlugin { settings.welcomeGuide.next() }
+        var held: [() -> Void] = []
+        official.runInBackground = { held.append($0) }
+        official.install(OfficialPlugin.smartJump)
+        XCTAssertTrue(official.hasInstallsUnderWay)
+
+        settings.welcomeGuide.next()
+        XCTAssertFalse(official.hasInstallsUnderWay)
+        for work in held { work() }
+        XCTAssertTrue(official.pendingReview.isEmpty, "A review never opens on another step")
+        XCTAssertTrue(installedNames.isEmpty)
+    }
+
+    func testAFullMenuTakesThePluginInANewSlot() throws {
+        for name in ["Paste", "Smart Jump"] { try store.installAgreeing(from: try OfficialPluginFixtures.named(name).rootURL) }
+        try launch(slots: 1)
+        XCTAssertTrue(settings.menuEditor.placePreset(pluginID: OfficialPlugin.paste.rawValue, at: 0))
+        XCTAssertTrue(settings.addToMenuInWelcomeGuide(OfficialPlugin.smartJump))
+        XCTAssertEqual(pluginIDs(inSlotsOf: editor.configuration), [OfficialPlugin.paste.rawValue, OfficialPlugin.smartJump.rawValue])
     }
 
     /// The guide shows a Plugin before its package is here, so what it shows

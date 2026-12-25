@@ -395,6 +395,8 @@ struct MenuEditorStageInputs {
     let previewScale: CGFloat
     let previewCanvasDiameter: CGFloat
     var drawsAtMenuSize = false
+    /// A preview that only takes Plugins from the Library.
+    var takesPresetsOnly = false
     /// The stage behind the Menu, which its keys are glass over.
     var backdrop: MenuEditorStageView.Backdrop?
     let onSelection: (Int) -> Void
@@ -438,6 +440,7 @@ struct MenuEditorStageInputs {
     }
 
     private func applyCallbacks(to view: RadialMenuView) {
+        view.takesPresetsOnly = takesPresetsOnly
         guard mode == .editor, allowsEditing else {
             view.onEditorSelection = nil
             view.onEditorEditRequested = nil
@@ -445,12 +448,12 @@ struct MenuEditorStageInputs {
             view.onEditorSlotEmptyRequested = nil
             view.onEditorSlotResetRequested = nil
             view.onEditorSlotAllowRequested = nil
-            view.onPresetDrop = nil
-            view.onPresetInsert = nil
+            view.onPresetDrop = takesPresetsOnly ? onPresetDrop : nil
+            view.onPresetInsert = takesPresetsOnly ? onPresetInsert : nil
             view.onSlotDrop = nil
             view.onEditorSlotRemove = nil
             view.onSlotDragPhase = nil
-            view.presetPreview = nil
+            view.presetPreview = takesPresetsOnly ? presetPreview : nil
             return
         }
         view.onEditorSelection = onSelection

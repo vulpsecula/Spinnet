@@ -17,7 +17,8 @@ final class MarketplaceRowView: PluginLibraryLayout {
     }
 
     struct Actions {
-        var openDetails: (PublishedPlugin) -> Void = { _ in }
+        /// Nil where the row only installs its Plugin.
+        var openDetails: ((PublishedPlugin) -> Void)?
         var install: (PublishedPlugin) -> Void = { _ in }
         /// Shows an installed Plugin's card in the Library.
         var showInLibrary: ((PluginID) -> Void)?
@@ -32,7 +33,7 @@ final class MarketplaceRowView: PluginLibraryLayout {
     private let detail = HostLabel(style: HostStyle.Settings.Font.bodySm)
     private(set) var trailing = NSView()
     private(set) lazy var detailButton = PluginLibraryButton(title: localized("\(content.plugin.releaseTitle) details"), content: NSView()) { [weak self] in
-        self.map { $0.actions.openDetails($0.content.plugin) }
+        self.map { $0.actions.openDetails?($0.content.plugin) }
     }
     private var hovering = false
 
@@ -58,6 +59,7 @@ final class MarketplaceRowView: PluginLibraryLayout {
     }
 
     private func show() {
+        detailButton.isHidden = actions.openDetails == nil
         let plugin = content.plugin
         group(plugin.releaseTitle)
         name.text = plugin.releaseTitle
@@ -116,13 +118,13 @@ final class MarketplaceRowView: PluginLibraryLayout {
 
     override func updateLayerColors() {
         withoutLayerActions {
-            background.setFill(hovering ? HostStyle.Settings.fill : .clear)
+            background.setFill(hovering && !detailButton.isHidden ? HostStyle.Settings.fill : .clear)
         }
     }
 
     override func hitTest(_ point: NSPoint) -> NSView? {
         guard let hit = super.hitTest(point) else { return nil }
-        return hit is NSButton ? hit : detailButton
+        return hit is NSButton || detailButton.isHidden ? hit : detailButton
     }
 
     // MARK: Pointer

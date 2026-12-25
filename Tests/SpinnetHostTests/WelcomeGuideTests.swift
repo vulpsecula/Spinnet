@@ -57,19 +57,19 @@ final class WelcomeGuideTests: XCTestCase {
         XCTAssertFalse(try launch(withPlugins: true).welcomeGuide.isPresented)
     }
 
-    func testTheGuideStepsThroughPermissionsTheMenuTriggerAndOfficialPluginsToTheFinish() throws {
+    func testTheGuideSetsUpTheMenuThenRunsItThenShowsBothKindsOfPlugin() throws {
         let guide = try launch().welcomeGuide
         XCTAssertFalse(guide.canGoBack)
 
         var visited = [guide.step]
-        while guide.step != .tryIt {
+        while !guide.step.isLast {
             guide.next()
             visited.append(guide.step)
         }
-        XCTAssertEqual(visited, [.welcome, .systemPermissions, .menuTrigger, .officialPlugins, .tryIt])
+        XCTAssertEqual(visited, [.welcome, .systemPermissions, .menuTrigger, .officialPlugins, .addPlugin, .tryIt, .everyApp, .oneApp])
 
         guide.back()
-        XCTAssertEqual(guide.step, .officialPlugins)
+        XCTAssertEqual(guide.step, .everyApp)
         XCTAssertTrue(guide.isPresented)
     }
 
@@ -173,7 +173,7 @@ final class WelcomeGuideTests: XCTestCase {
     func testCompletingTheGuideOpensTheMenuEditorAndItDoesNotReappear() throws {
         let first = try launch()
         first.selectPage(.general)
-        while first.welcomeGuide.step != .tryIt { first.welcomeGuide.next() }
+        while !first.welcomeGuide.step.isLast { first.welcomeGuide.next() }
 
         first.welcomeGuide.complete()
 
@@ -184,7 +184,7 @@ final class WelcomeGuideTests: XCTestCase {
 
     func testGeneralReopensTheGuideAtWelcomeAfterItWasCompleted() throws {
         let first = try launch()
-        while first.welcomeGuide.step != .tryIt { first.welcomeGuide.next() }
+        while !first.welcomeGuide.step.isLast { first.welcomeGuide.next() }
         first.welcomeGuide.complete()
 
         let later = try launch(withPlugins: true)

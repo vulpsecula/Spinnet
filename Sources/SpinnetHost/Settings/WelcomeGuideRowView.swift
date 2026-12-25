@@ -14,6 +14,24 @@ final class WelcomeGuideRowView: PrivacyLayoutView {
     private let titleLabel = HostLabel(style: HostStyle.Settings.Font.body, color: HostStyle.Chrome.label)
     private let detailLabel = HostLabel(style: HostStyle.Settings.Font.bodySm, color: HostStyle.Chrome.secondary)
     private var trailing: NSView?
+    private var button: PluginLibraryButton?
+    /// Makes the whole line a button.
+    var onPress: (() -> Void)? {
+        didSet {
+            button?.removeFromSuperview()
+            button = nil
+            guard onPress != nil else { return }
+            let fill = WelcomeGuideRowFill()
+            let button = PluginLibraryButton(title: spokenText, content: fill) { [weak self] in self?.onPress?() }
+            button.highlightChanged = { [weak fill] in fill?.isPressed = $0 }
+            addSubview(button, positioned: .below, relativeTo: badgeView)
+            self.button = button
+            spokenRole = nil
+            setAccessibilityElement(false)
+            invalidatePrivacyLayout()
+        }
+    }
+    private var spokenText = ""
 
     init(_ badge: Badge, title: String, detail: String = "", isCurrent: Bool = true) {
         super.init()
@@ -30,7 +48,9 @@ final class WelcomeGuideRowView: PrivacyLayoutView {
     func update(_ badge: Badge, title: String, detail: String = "", isCurrent: Bool = true) {
         badgeView.update(badge, isCurrent: isCurrent)
         let spoken = badge == .done ? localized("\(title), done") : title
-        setAccessibilityValue(detail.isEmpty ? spoken : "\(spoken). \(detail)")
+        spokenText = detail.isEmpty ? spoken : "\(spoken). \(detail)"
+        setAccessibilityValue(spokenText)
+        button?.title = spokenText
         guard titleLabel.text != title || detailLabel.text != detail else { return }
         titleLabel.text = title
         detailLabel.text = detail
@@ -45,7 +65,14 @@ final class WelcomeGuideRowView: PrivacyLayoutView {
         invalidatePrivacyLayout()
     }
 
-    override func accessibilityChildren() -> [Any]? { [] }
+    override func accessibilityChildren() -> [Any]? { button.map { [$0] } ?? [] }
+
+    /// The texts and the badge lie over the button, so they pass it their clicks.
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        guard let hit = super.hitTest(point) else { return nil }
+        guard let button, !button.isHidden, trailing.map({ !hit.isDescendant(of: $0) }) ?? true else { return hit }
+        return button
+    }
 
     override func arrange(width: CGFloat, placing: Bool) -> CGFloat {
         let inset = HostStyle.Settings.Space.s4
@@ -62,11 +89,49 @@ final class WelcomeGuideRowView: PrivacyLayoutView {
         place(badgeView, x: inset, y: (height - badge) / 2, width: badge, height: badge, placing: placing)
         place(titleLabel, x: leading, y: top, width: textWidth, height: title.height, placing: placing)
         place(detailLabel, x: leading, y: top + title.height + gap, width: textWidth, height: detail.height, placing: placing)
+        if let button { place(button, x: 0, y: 0, width: width, height: height, placing: placing) }
         if let trailing {
             place(trailing, x: width - inset - end.width, y: (height - end.height) / 2, width: end.width, height: end.height,
                   placing: placing)
         }
         return height
+    }
+}
+
+/// What a line that is a button shows under the pointer and while pressed.
+private final class WelcomeGuideRowFill: HostView {
+    private let shape = CALayer()
+    private var isHovered = false { didSet { refreshLayerColors() } }
+    var isPressed = false { didSet { refreshLayerColors() } }
+
+    override init() {
+        super.init()
+        setAccessibilityElement(false)
+        shape.cornerRadius = HostStyle.Settings.Radius.md
+        shape.cornerCurve = .continuous
+        layer?.addSublayer(shape)
+    }
+
+    required init?(coder: NSCoder) { fatalError("Not supported") }
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        trackPointer()
+        if window == nil { isHovered = false }
+    }
+
+    override func mouseEntered(with event: NSEvent) { isHovered = true }
+    override func mouseExited(with event: NSEvent) { isHovered = false }
+
+    override func updateLayerColors() {
+        withoutLayerActions {
+            shape.backgroundColor = isPressed || isHovered ? HostStyle.Chrome.well(isPressed ? 0.09 : 0.05).cgColor : nil
+        }
+    }
+
+    override func layout() {
+        super.layout()
+        withoutLayerActions { shape.frame = bounds.insetBy(dx: HostStyle.Settings.Space.s1, dy: HostStyle.Settings.Space.s1) }
     }
 }
 

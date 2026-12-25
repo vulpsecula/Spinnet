@@ -147,6 +147,17 @@ final class RadialMenuView: NSView {
     /// only.
     private var editorCentre = MenuEditorCentre.defaultMenu
     private let allowsEditing: Bool
+    /// A preview that takes Plugins dragged from the Library into empty or
+    /// new Slots, as the Welcome Guide's does: nothing on it is edited or
+    /// replaced.
+    var takesPresetsOnly = false {
+        didSet {
+            guard takesPresetsOnly != oldValue, !allowsEditing else { return }
+            if takesPresetsOnly { registerForDraggedTypes([Self.libraryPresetPasteboardType, Self.textPasteboardType]) }
+            else { unregisterDraggedTypes() }
+        }
+    }
+    private var takesDrags: Bool { presentationMode == .editor && (allowsEditing || takesPresetsOnly) }
     private let previewScale: CGFloat
     private let previewCanvasDiameter: CGFloat?
     /// Whether an Editor Mode canvas draws the Menu at its own size instead
@@ -1025,17 +1036,17 @@ final class RadialMenuView: NSView {
     }
 
     override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation {
-        guard presentationMode == .editor, allowsEditing else { return [] }
+        guard takesDrags else { return [] }
         return dropOperation(for: sender)
     }
 
     override func draggingUpdated(_ sender: NSDraggingInfo) -> NSDragOperation {
-        guard presentationMode == .editor, allowsEditing else { return [] }
+        guard takesDrags else { return [] }
         return dropOperation(for: sender)
     }
 
     override func draggingExited(_ sender: NSDraggingInfo?) {
-        guard presentationMode == .editor, allowsEditing else { return }
+        guard takesDrags else { return }
         if let sender, bounds.contains(convert(sender.draggingLocation, from: nil)) { return }
         // A Slot carried out of the canvas, as to the Remove well at the
         // stage's foot, keeps its drag: as the drag's source the Menu
@@ -1058,7 +1069,7 @@ final class RadialMenuView: NSView {
     }
 
     override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
-        guard presentationMode == .editor, allowsEditing else { return false }
+        guard takesDrags else { return false }
         if !isSlotDrag(sender), let presetID = Self.libraryPresetID(from: sender.draggingPasteboard) {
             return dropPreset(presetID, at: convert(sender.draggingLocation, from: nil))
         }
@@ -1147,7 +1158,9 @@ final class RadialMenuView: NSView {
             if fraction < 0.2 { return .insert(index) }
             if fraction > 0.8 { return .insert(index + 1) }
         }
-        return base[index].presentation.isEmpty ? .fill(index) : .replace(index)
+        if base[index].presentation.isEmpty { return .fill(index) }
+        guard takesPresetsOnly else { return .replace(index) }
+        return count < 12 ? .insert(index) : .full
     }
 
     /// What letting the Preset go does, as the label under it says.
@@ -3193,7 +3206,7 @@ final class RadialMenuView: NSView {
     /// Whether the Slot at `index` reads DROP HERE: the selected one when it
     /// is empty, and any empty one as it will be once risen.
     private func offersDrop(at index: Int) -> Bool {
-        presentationMode == .editor && allowsEditing && slots[index].isEmpty && (selectedIndex == index || askedRaise == 1)
+        takesDrags && slots[index].isEmpty && (selectedIndex == index || askedRaise == 1)
     }
 
     private func drawSlotText(at index: Int) {

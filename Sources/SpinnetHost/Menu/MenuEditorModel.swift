@@ -826,6 +826,9 @@ final class MenuEditorModel: ObservableObject {
         return applyPreset(pluginID: pluginID, at: index, replacing: replacing)
     }
 
+    /// Shows the default Menu, where the Welcome Guide places Plugins.
+    func showDefaultMenu() { switchEditedApp(to: nil) }
+
     /// Places each Plugin's Menu Item Preset, in order, into the next empty
     /// Slot of the default Menu: the Welcome Guide's Starter Menu. Only an
     /// installed, available Ready-to-Use Preset is placed, so no Configuration

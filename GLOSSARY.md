@@ -123,8 +123,12 @@ The non-executing presentation of a Menu inside the Menu Editor.
 _Avoid_: Preview Menu, test Menu
 
 **Welcome Guide**:
-The Host's first-run walkthrough of System Permissions, how to open the Menu and which Official Plugins to install. It ends with the user running Actions on the real Menu, then opens the Menu Editor. It opens at a launch with no Plugin installed until completed or skipped, and General reopens it.
+The Host's first-run walkthrough of System Permissions, how to open the Menu and which Official Plugins to install. The user then installs one more Plugin from the Marketplace, drags it onto the Menu and runs Actions on the real Menu. It ends with two Lessons and opens the Menu Editor. It opens at a launch with no Plugin installed until completed or skipped, and General reopens it.
 _Avoid_: Onboarding, setup assistant, permission guide
+
+**Lesson**:
+A step of the Welcome Guide that plays what Actions do on a drawn screen and runs none of them. One Lesson shows Plugins for every App, the other Plugins for one App.
+_Avoid_: Demo, tutorial, tour
 
 **Starter Menu**:
 The Menu Items the Welcome Guide places in an empty default Menu before the user tries it out, if any of its Official Plugins is installed and the user did not choose an empty Menu. Each comes from a Ready-to-Use Preset, so none needs a Configuration Sheet.

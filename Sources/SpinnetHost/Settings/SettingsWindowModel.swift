@@ -219,9 +219,17 @@ final class SettingsWindowModel: ObservableObject {
             guard let welcomeGuide, welcomeGuide.isPresented, welcomeGuide.step == .officialPlugins else { return }
             welcomeGuide.next()
         }
-        // The practice runs what the Starter Menu places, so it is placed
-        // as the step begins.
-        welcomeGuide.onTryIt = { [weak self] in self?.placeStarterMenu() }
+        // The user adds to the Starter Menu and then runs it, so it is
+        // placed as the first of those steps begins.
+        welcomeGuide.onMenuNeeded = { [weak self] in
+            self?.menuEditor.showDefaultMenu()
+            self?.placeStarterMenu()
+        }
+        // What the Marketplace row still downloads goes with its step.
+        welcomeGuide.onLeave = { [weak self] left in
+            guard let self, left == .addPlugin, welcomeGuide.step != .officialPlugins else { return }
+            officialPlugins.cancel()
+        }
         welcomeGuide.onComplete = { [weak self] in self?.selectPage(.menu) }
         // The Library bumps its token after each install, update or removal.
         pluginUpdates.observeInstalledPlugins(menuEditor.$refreshToken.dropFirst())
@@ -298,14 +306,28 @@ final class SettingsWindowModel: ObservableObject {
         return WelcomeGuideMenu(slotCount: plugins.count,
                                 copySlot: plugins.firstIndex(of: OfficialPlugin.copySelectedText),
                                 pasteSlot: plugins.firstIndex(of: OfficialPlugin.paste),
+                                openLinkSlot: plugins.firstIndex(of: OfficialPlugin.smartJump),
                                 isEmpty: editor.configuration.menu.slots.allSatisfy { $0.item == nil })
+    }
+
+    /// Puts an installed Plugin on the default Menu where the user let it go
+    /// in the guide, or without a Slot into the first empty one.
+    @discardableResult
+    func addToMenuInWelcomeGuide(_ pluginID: PluginID, at slot: Int? = nil) -> Bool {
+        let slots = editor.configuration.menu.slots
+        if let slot = slot ?? slots.firstIndex(where: { $0.item == nil }) {
+            guard slots.indices.contains(slot), slots[slot].item == nil else { return false }
+            return menuEditor.placePreset(pluginID: pluginID.rawValue, at: slot)
+        }
+        return slots.count < 12 && menuEditor.insertPreset(pluginID: pluginID.rawValue, at: slots.count)
     }
 
     /// The Menu on the guide's stage: the default Menu once it holds Menu
     /// Items, else what the guide would place there.
     var welcomeGuideStageSlots: [EditorMenuSlot] {
         let current = menuEditor.editorSlots
-        guard current.allSatisfy(\.presentation.isEmpty) else { return current }
+        // The Add a Plugin step's Menu is the real one, empty or not.
+        guard current.allSatisfy(\.presentation.isEmpty), welcomeGuide.step != .addPlugin else { return current }
         var plugins = OfficialPlugin.all.filter(\.inStarterMenu)
         if welcomeGuide.step == .officialPlugins || welcomeGuide.step == .tryIt {
             plugins = welcomeGuide.menuStart == .empty ? [] : plugins.filter { officialPlugins.isWanted($0.id) }

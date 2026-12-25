@@ -81,11 +81,8 @@ final class WelcomeGuideSheetTwinTests: XCTestCase {
 
     func testTryItStep() throws {
         for scale: CGFloat in [1, 1.5] {
-            for variant in ["practice", "without-accessibility", "empty-menu", "failed"] {
-                let fixture = try WelcomeGuideTwinFixture(
-                    accessibilityGranted: variant != "without-accessibility",
-                    failedPluginIDs: variant == "failed" ? [OfficialPlugin.all[1].id] : []
-                )
+            for variant in ["practice", "without-accessibility", "empty-menu"] {
+                let fixture = try WelcomeGuideTwinFixture(accessibilityGranted: variant != "without-accessibility")
                 if variant == "empty-menu" { fixture.practiceMenu = WelcomeGuideMenu() }
                 fixture.advance(to: .tryIt)
                 let view = fixture.appKitView()
@@ -99,7 +96,26 @@ final class WelcomeGuideSheetTwinTests: XCTestCase {
                 let spoken = accessibilityDump(of: view)
                 XCTAssertTrue(spoken.contains("Open the Menu"), variant)
                 XCTAssertEqual(spoken.contains("Choose Copy Selected Text"), !["without-accessibility", "empty-menu"].contains(variant), variant)
-                XCTAssertEqual(spoken.contains("Go back to try again."), variant == "failed", variant)
+            }
+        }
+    }
+
+    func testAddAPluginStep() throws {
+        for scale: CGFloat in [1, 1.5] {
+            for failed in [false, true] {
+                let fixture = try WelcomeGuideTwinFixture(failedPluginIDs: failed ? [OfficialPlugin.all[1].id] : [])
+                fixture.advance(to: .addPlugin)
+                let view = fixture.appKitView()
+                let window = HostWindow(contentRect: NSRect(origin: .zero, size: view.fittingSize),
+                                        styleMask: [.borderless], backing: .buffered, defer: false)
+                window.isReleasedWhenClosed = false
+                defer { window.close() }
+                window.contentView = view
+                view.updateHostEnvironment { $0.textScale = scale }
+                view.layoutSubtreeIfNeeded()
+                let spoken = accessibilityDump(of: view)
+                XCTAssertTrue(spoken.contains("Install Smart Jump"))
+                XCTAssertEqual(spoken.contains("Go back to try again."), failed)
             }
         }
     }

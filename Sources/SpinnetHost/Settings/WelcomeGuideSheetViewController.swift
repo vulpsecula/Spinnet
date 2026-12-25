@@ -11,6 +11,14 @@ struct WelcomeGuideMenuSource {
     var practiceMenu: () -> WelcomeGuideMenu = { WelcomeGuideMenu() }
     /// The icon an installed Plugin shows in the Library.
     var pluginIcon: (PluginID) -> MenuItemIcon? = { _ in nil }
+    /// An installed Plugin's Preset, nil while it is not installed.
+    var preset: (PluginID) -> MenuItemPreset? = { _ in nil }
+    var pluginVersion: (PluginID) -> String = { _ in "" }
+    /// Puts an installed Plugin into the first empty Slot.
+    var addToMenu: (PluginID) -> Bool = { _ in false }
+    /// The Plugin was let go on an empty Slot, or between two.
+    var onPresetDrop: (String, Int) -> Bool = { _, _ in false }
+    var onPresetInsert: (String, Int) -> Bool = { _, _ in false }
 }
 
 final class WelcomeGuideSheetViewController: HostViewController {
@@ -42,7 +50,12 @@ final class WelcomeGuideSheetViewController: HostViewController {
                   menu: WelcomeGuideMenuSource(offersStarterMenu: { model.offersStarterMenu },
                                                stageSlots: { model.welcomeGuideStageSlots },
                                                practiceMenu: { model.welcomeGuideMenu },
-                                               pluginIcon: { model.menuEditor.presetPreview(pluginID: $0.rawValue)?.icon }),
+                                               pluginIcon: { model.menuEditor.presetPreview(pluginID: $0.rawValue)?.icon },
+                                               preset: { model.editor.installedPlugins.menuItemPreset($0) },
+                                               pluginVersion: { model.editor.installedPlugins.manifest($0)?.version.description ?? "" },
+                                               addToMenu: { model.addToMenuInWelcomeGuide($0) },
+                                               onPresetDrop: { model.addToMenuInWelcomeGuide(PluginID($0), at: $1) },
+                                               onPresetInsert: { model.menuEditor.insertPreset(pluginID: $0, at: $1) }),
                   continueGuide: model.continueWelcomeGuide)
         observe(model.menuEditor)
     }
@@ -77,7 +90,12 @@ final class WelcomeGuideSheetViewController: HostViewController {
         view = WelcomeGuideSheetContentView(onStarterMenuChange: { [guide] in guide.menuStart = $0 ? .starterMenu : .empty },
                                             onSkip: guide.skip, onBack: guide.back) { [weak self] in
             guard let self else { return }
-            if guide.step == .tryIt { guide.complete() } else { continueGuide() }
+            if guide.step.isLast { guide.complete() } else { continueGuide() }
+        }
+        content.stage.onPresetDrop = menuSource.onPresetDrop
+        content.stage.onPresetInsert = menuSource.onPresetInsert
+        content.stage.presetPreview = { [menuSource] id in
+            menuSource.preset(PluginID(id)).map { ($0.name, MenuItemIcon(preset: $0)) }
         }
         preferredContentSize = WelcomeGuideSheetContentView.size
         content.onWindowChanged = { [weak self] in
@@ -112,23 +130,32 @@ final class WelcomeGuideSheetViewController: HostViewController {
         case let column as WelcomeGuideTriggerColumnView: column.updateTrigger()
         case let column as WelcomeGuidePluginsView: column.updatePlugins()
         case let column as WelcomeGuidePracticeView: column.updatePractice()
+        case let column as WelcomeGuideAddPluginView: column.updatePlugin()
         default: break
         }
+        if current == .addPlugin { content.stage.hint = addPluginHint }
         if let practice = content.stage.overlay as? WelcomeGuidePracticeStageView {
             practice.updatePractice()
             // The Menu fills the stage while there is no text to work on.
-            content.stage.setContent(guide.practice.parts.contains(.copy) ? .none : .menu)
+            content.stage.setContent(guide.practice.parts.contains { $0 == .copy || $0 == .openLink } ? .none : .menu)
         }
         let title = switch current {
-        case .tryIt: localized("Open Menu Editor")
+        case .oneApp: localized("Open Menu Editor")
         case .officialPlugins: officialPlugins.continueTitle
         default: localized("Continue")
         }
-        content.updateControls(back: guide.canGoBack, skip: current != .tryIt, title: title,
+        content.updateControls(back: guide.canGoBack, skip: !current.isLast, title: title,
                                enabled: current != .officialPlugins || !officialPlugins.hasInstallsUnderWay)
         updatePermissionPoll()
         updateCopyPoll()
         updateReview()
+    }
+
+    private var addPluginHint: String {
+        let plugin = OfficialPlugin.title(of: OfficialPlugin.smartJump)
+        if menuSource.practiceMenu().openLinkSlot != nil { return localized("\(plugin) is on your Menu") }
+        return menuSource.preset(OfficialPlugin.smartJump) == nil ? localized("This is your Menu")
+            : localized("Drag \(plugin) here")
     }
 
     private func updateStage(_ step: WelcomeGuideStep) {
@@ -139,6 +166,7 @@ final class WelcomeGuideSheetViewController: HostViewController {
 
     private func show(_ step: WelcomeGuideStep) {
         content.stage.onMoment = nil
+        content.stage.onAct = nil
         let column: WelcomeGuideColumnView
         var stage = WelcomeGuideStageView.Content.menu
         var overlay: NSView?
@@ -157,14 +185,31 @@ final class WelcomeGuideSheetViewController: HostViewController {
                                               openAccessibilitySettings: openAccessibilitySettings)
         case .officialPlugins:
             column = WelcomeGuidePluginsView(officialPlugins: officialPlugins, installedIcon: menuSource.pluginIcon)
+        case .addPlugin:
+            column = WelcomeGuideAddPluginView(plugin: OfficialPlugin.all.first { $0.id == OfficialPlugin.smartJump }!,
+                                               officialPlugins: officialPlugins, menu: menuSource)
+            stage = .addPlugin
+        case .everyApp:
+            column = lessonColumn(.everyApp)
+            stage = .lesson(.everyApp)
+        case .oneApp:
+            column = lessonColumn(.oneApp)
+            stage = .lesson(.oneApp)
         case .tryIt:
-            column = WelcomeGuidePracticeView(practice: guide.practice, officialPlugins: officialPlugins, privacy: privacy,
-                                              trigger: trigger, menu: menuSource.practiceMenu, openURL: openURL)
+            column = WelcomeGuidePracticeView(practice: guide.practice, privacy: privacy, trigger: trigger,
+                                              menu: menuSource.practiceMenu, openURL: openURL)
             stage = .none
             overlay = WelcomeGuidePracticeStageView(practice: guide.practice, trigger: trigger, privacy: privacy)
         }
         content.show(step, column: column)
         content.stage.show(stage, overlay: overlay)
+    }
+
+    private func lessonColumn(_ lesson: WelcomeGuideLesson) -> WelcomeGuideColumnView {
+        let stage = content.stage
+        let column = WelcomeGuideLessonView(lesson) { [weak stage] in stage?.play(act: $0) }
+        stage.onAct = { [weak column] in column?.show(act: $0) }
+        return column
     }
 
     private var shouldPollPermissions: Bool {
@@ -238,7 +283,7 @@ final class WelcomeGuideSheetViewController: HostViewController {
 
     /// One sheet for all the Plugins that are to be installed.
     private func updateReview() {
-        let next = guide.isPresented && guide.step == .officialPlugins && !isDisappearing ? officialPlugins.pendingReview : []
+        let next = guide.isPresented && [.officialPlugins, .addPlugin].contains(guide.step) && !isDisappearing ? officialPlugins.pendingReview : []
         if presentedReview != next { closeReview() }
         guard !next.isEmpty, let window = view.window, window.attachedSheet == nil, reviewPresenter == nil else { return }
 

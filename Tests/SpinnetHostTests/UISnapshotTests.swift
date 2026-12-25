@@ -956,14 +956,33 @@ final class UISnapshotTests: XCTestCase {
                     try snap("3-trigger")
                     model.welcomeGuide.next()
                     try snap("4-plugins")
-                    for package in try OfficialPluginFixtures.all() where OfficialPlugin.starterMenu.contains(package.manifest.id) {
+                    let packages = try OfficialPluginFixtures.all()
+                    for package in packages where OfficialPlugin.starterMenu.contains(package.manifest.id) {
                         try registry.register(package)
                     }
                     model.welcomeGuide.next()
-                    try snap("5-practice")
+                    try snap("5-add-marketplace")
+                    try registry.register(try XCTUnwrap(packages.first { $0.manifest.id == OfficialPlugin.smartJump }))
+                    model.menuEditor.refreshMenuSlots()
+                    model.welcomeGuide.objectWillChange.send()
+                    try snap("5-add-library")
+                    XCTAssertTrue(model.addToMenuInWelcomeGuide(OfficialPlugin.smartJump))
+                    try snap("5-add-placed")
+                    model.welcomeGuide.next()
+                    try snap("6-practice")
                     model.menuDidOpen()
                     model.actionWillRun(of: OfficialPlugin.copySelectedText)
-                    try snap("5-practice-opened")
+                    try snap("6-practice-opened")
+                    model.welcomeGuide.practice.setParts([.openMenu, .openLink])
+                    try snap("6-practice-link")
+                    let stage = try XCTUnwrap(guide.view.subviews.compactMap { $0 as? WelcomeGuideStageView }.first)
+                    for (name, lesson) in [("7-every", WelcomeGuideLesson.everyApp), ("8-one", .oneApp)] {
+                        model.welcomeGuide.next()
+                        for act in lesson.acts.indices {
+                            stage.play(act: act)
+                            try snap("\(name)-\(act + 1)")
+                        }
+                    }
                 }
             }
         }

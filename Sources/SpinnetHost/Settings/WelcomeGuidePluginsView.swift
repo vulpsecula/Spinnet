@@ -13,7 +13,10 @@ final class WelcomeGuidePluginsView: WelcomeGuideColumnView {
         }
         super.init()
         appendText(localized("Plugins give the Menu its Actions. The recommended ones are checked and take their places on the Menu."))
-        let groups = [(localized("Recommended"), rows.filter(\.plugin.isStarter)), (localized("More Plugins"), rows.filter { !$0.plugin.isStarter })]
+        let more = rows.filter { !$0.plugin.isStarter }
+        let groups = [(localized("Recommended"), rows.filter(\.plugin.isStarter)),
+                      (localized("More for Every App"), more.filter { !$0.plugin.isForOneApp }),
+                      (localized("For One App"), more.filter(\.plugin.isForOneApp))]
         for (title, rows) in groups where !rows.isEmpty {
             append(PrivacySectionHeading(title), bottom: HostStyle.Settings.sectionHeadingGap)
             appendCard(rows, bottom: HostStyle.Settings.Space.s5)

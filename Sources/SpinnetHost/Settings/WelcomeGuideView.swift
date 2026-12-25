@@ -8,7 +8,10 @@ extension WelcomeGuideStep {
         case .systemPermissions: return localized("System Permissions")
         case .menuTrigger: return localized("Open the Menu")
         case .officialPlugins: return localized("Install Plugins")
+        case .addPlugin: return localized("Add a Plugin")
         case .tryIt: return localized("Try It")
+        case .everyApp: return localized("For Every App")
+        case .oneApp: return localized("For One App")
         }
     }
 
@@ -56,6 +59,7 @@ extension WelcomeGuidePracticeModel.Part {
         case .openMenu: localized("Open the Menu")
         case .copy: localized("Choose \(OfficialPlugin.title(of: OfficialPlugin.copySelectedText))")
         case .paste: localized("Open the Menu again and choose \(OfficialPlugin.title(of: OfficialPlugin.paste))")
+        case .openLink: localized("Open the Menu again and choose \(OfficialPlugin.title(of: OfficialPlugin.smartJump))")
         case .runAnything: localized("Choose any Menu Item")
         }
     }
@@ -85,13 +89,20 @@ extension SettingsWindowModel {
             if offersStarterMenu {
                 names.append(contentsOf: [localized("Starter Menu"), localized("Empty Menu")])
             }
+        case .addPlugin:
+            names.append(localized("Install \(OfficialPlugin.title(of: OfficialPlugin.smartJump))"))
+            names.append(localized("Drag it onto the Menu"))
+        case .everyApp:
+            names.append(contentsOf: WelcomeGuideLesson.everyApp.acts.map(\.title))
+        case .oneApp:
+            names.append(contentsOf: WelcomeGuideLesson.oneApp.acts.map(\.title))
+            names.append(localized("Open Menu Editor"))
         case .tryIt:
             let parts = welcomeGuideMenu.practiceParts(accessibilityGranted: privacy.accessibilityPermissionGranted)
             names.append(contentsOf: parts.map(\.title))
-            names.append(localized("Open Menu Editor"))
         }
         if guide.canGoBack { names.append(localized("Back")) }
-        if guide.step != .tryIt {
+        if !guide.step.isLast {
             names.append(guide.step == .officialPlugins ? officialPlugins.continueTitle : localized("Continue"))
             names.append(localized("Skip Welcome Guide"))
         }
