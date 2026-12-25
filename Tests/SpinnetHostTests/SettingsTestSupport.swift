@@ -47,7 +47,7 @@ extension XCTestCase {
             name: "Fixture",
             explanation: "Opens a page and transforms text.",
             version: "1.0.0",
-            capabilities: capabilities,
+            capabilities: [.openURL] + capabilities.filter { $0 != .openURL },
             commands: [CommandDeclaration(
                 id: CommandID("fixture.open"),
                 title: "Open URL",

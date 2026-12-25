@@ -5,30 +5,39 @@ import SpinnetCore
 /// scope and filled in, only in the application the manifest declares and
 /// without bringing it forward (ADR 0012).
 struct DeepLinkOpener {
+    /// The App macOS opens a link in.
+    struct Handler {
+        let application: URL
+        let bundleID: String?
+    }
+
     private let applicationURL: (String) -> URL?
-    private let handlerBundleIdentifier: (URL) -> String?
-    private let open: (URL, _ activatesApplication: Bool) -> Bool
+    private let handler: (URL) -> Handler?
+    private let open: (_ link: URL, _ application: URL, _ activatesApplication: Bool) -> Bool
 
     init(
         applicationURL: @escaping (String) -> URL?,
-        handlerBundleIdentifier: @escaping (URL) -> String?,
-        open: @escaping (URL, _ activatesApplication: Bool) -> Bool
+        handler: @escaping (URL) -> Handler?,
+        open: @escaping (_ link: URL, _ application: URL, _ activatesApplication: Bool) -> Bool
     ) {
         self.applicationURL = applicationURL
-        self.handlerBundleIdentifier = handlerBundleIdentifier
+        self.handler = handler
         self.open = open
     }
 
     init(workspace: NSWorkspace = .shared) {
         self.init(
             applicationURL: { workspace.urlForApplication(withBundleIdentifier: $0) },
-            handlerBundleIdentifier: { link in
-                workspace.urlForApplication(toOpen: link).flatMap { Bundle(url: $0)?.bundleIdentifier }
+            handler: { link in
+                workspace.urlForApplication(toOpen: link).map {
+                    Handler(application: $0, bundleID: Bundle(url: $0)?.bundleIdentifier)
+                }
             },
-            open: { link, activatesApplication in
+            open: { link, application, activatesApplication in
                 let configuration = NSWorkspace.OpenConfiguration()
                 configuration.activates = activatesApplication
-                workspace.open(link, configuration: configuration) { _, error in
+                // In the App that was checked, whatever takes over the scheme meanwhile.
+                workspace.open([link], withApplicationAt: application, configuration: configuration) { _, error in
                     if let error {
                         // The error can name the filled-in link, which may hold the
                         // user's text, so it stays private.
@@ -49,14 +58,15 @@ struct DeepLinkOpener {
         }
         // The scheme must belong to the declared app, so a template cannot
         // reach whichever other app registered it.
-        guard handlerBundleIdentifier(link.url) == link.bundleID else {
+        guard let handler = handler(link.url), let bundleID = handler.bundleID,
+              AppScriptDeclaration.canonicalBundleID(bundleID) == AppScriptDeclaration.canonicalBundleID(link.bundleID) else {
             throw PluginHostServiceError.externalAppOperationUnsupported(
                 localized("\(application) does not open \(link.url.scheme ?? ""): links; update \(application) or turn on its URL scheme in its settings, then try again")
             )
         }
         // Preserve the frontmost application, so a link that acts on its
         // window or scroll position sees the app that opened Runtime Mode.
-        guard open(link.url, false) else {
+        guard open(link.url, handler.application, false) else {
             throw PluginHostServiceError.failed("\(application) did not accept the link")
         }
     }

@@ -67,7 +67,7 @@ final class ScreenshotTests: XCTestCase {
         let package = PluginPackage(rootURL: URL(fileURLWithPath: "/tmp/Screenshot.spinnetplugin"),
                                     manifest: manifest)
         let grants = PluginCapabilityGrantStore()
-        grants.setDecision(.granted, for: manifest.id, pluginVersion: manifest.version, capability: .captureScreen)
+        grants.agree(to: manifest)
         var granted: Set<PluginSystemPermission> = [.accessibility]
         let registry = PluginRegistry(grantStore: grants, systemPermissionCheck: { granted.contains($0) })
         try registry.register(package)
@@ -329,7 +329,7 @@ final class ScreenshotTests: XCTestCase {
         XCTAssertThrowsError(try broker.execute(request: request(input, action), for: package, action: action)) {
             XCTAssertEqual($0 as? PluginHostServiceError, .capabilityDenied(.captureScreen))
         }
-        grants.setDecision(.granted, for: manifest.id, pluginVersion: manifest.version, capability: .captureScreen)
+        grants.agree(to: manifest)
         screenRecording = false
         XCTAssertThrowsError(try broker.execute(request: request(input, action), for: package, action: action)) {
             XCTAssertEqual($0 as? PluginHostServiceError, .systemPermissionDenied(.screenRecording))
@@ -352,7 +352,7 @@ final class ScreenshotTests: XCTestCase {
         let package = PluginPackage(rootURL: URL(fileURLWithPath: "/tmp/shooter"), manifest: manifest)
         let action = try makeAction(manifest.commands[0], pluginID: manifest.id)
         let grants = PluginCapabilityGrantStore()
-        grants.setDecision(.granted, for: manifest.id, pluginVersion: manifest.version, capability: .readSelectedText)
+        grants.agree(to: manifest)
         var captures = 0
         let broker = makeBroker(grants: grants, permissions: { _ in true }, capture: { _ in captures += 1 })
 
@@ -388,7 +388,7 @@ final class ScreenshotTests: XCTestCase {
         let registry = PluginRegistry()
         try registry.register(package)
         let grants = PluginCapabilityGrantStore()
-        grants.setDecision(.granted, for: package.manifest.id, pluginVersion: package.manifest.version, capability: .captureScreen)
+        grants.agree(to: package.manifest)
         let supervisor = PluginRuntimeSupervisor(helperURL: helper)
         defer { supervisor.shutdown() }
         var captures: [ScreenCaptureRequest] = []
@@ -448,7 +448,7 @@ final class ScreenshotTests: XCTestCase {
         CapabilityCheckedHostServiceBroker(
             grantStore: grants,
             systemPermissionCheck: permissions,
-            clipboard: .init(selectedTextProvider: { _ in "" }, clipboardWriter: { _ in }),
+            clipboard: .init(selectedTextProvider: { "" }, clipboardWriter: { _ in }),
             screenCapture: .init(screenCapturer: capture)
         )
     }

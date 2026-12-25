@@ -19,13 +19,13 @@ final class HostServicesTests: XCTestCase {
         let registry = PluginRegistry(grantStore: grants)
         var saved = Data()
         let installer = PluginInstallationStore(directory: directory.appendingPathComponent("installed"),
-            registry: registry, grants: grants, persistGrants: { saved = try JSONEncoder().encode(grants.allGrants) })
+            registry: registry, grants: grants, persistGrants: { saved = try JSONEncoder().encode(grants.allConsents) })
         try JSONEncoder().encode(original).write(to: source.appendingPathComponent("manifest.json"))
-        try installer.install(from: source)
-        grants.setDecision(.granted, for: original.id, pluginVersion: "1", capability: .writeClipboard)
+        try installer.installAgreeing(from: source)
+        grants.agree(to: original)
         try JSONEncoder().encode(updated).write(to: source.appendingPathComponent("manifest.json"))
-        try installer.install(from: source)
-        let restored = PluginCapabilityGrantStore(grants: try JSONDecoder().decode([PluginCapabilityGrant].self, from: saved))
+        try installer.installAgreeing(from: source)
+        let restored = PluginCapabilityGrantStore(consents: try JSONDecoder().decode([PluginConsent].self, from: saved))
         let restoredRegistry = PluginRegistry(grantStore: restored)
         try PluginInstallationStore(directory: directory.appendingPathComponent("installed"), registry: restoredRegistry,
             grants: restored, persistGrants: {}).restore()
@@ -40,8 +40,9 @@ final class HostServicesTests: XCTestCase {
         let expanded = try PluginManifest(id: original.id, name: original.name, version: "3",
             capabilities: [.writeClipboard, .readSelectedText], commands: [command])
         try JSONEncoder().encode(expanded).write(to: source.appendingPathComponent("manifest.json"))
-        try installer.install(from: source)
-        XCTAssertEqual(grants.decision(for: original.id, pluginVersion: "3", capability: .writeClipboard), .granted)
+        XCTAssertThrowsError(try installer.install(from: source))
+        XCTAssertEqual(registry.package(for: original.id)?.manifest, updated)
+        XCTAssertTrue(grants.allows(.writeClipboard, in: updated))
         let configuration = try HostConfiguration(actions: [action], menu: MenuConfiguration(items: [
             MenuItemConfiguration(primaryActionID: action.id)
         ]))
@@ -50,31 +51,36 @@ final class HostServicesTests: XCTestCase {
         defer { defaults.removePersistentDomain(forName: suite) }
         let model = SettingsWindowModel(editor: HostConfigurationEditor(registry: registry, configuration: configuration),
             metadata: .current, capabilityGrantStore: grants, defaults: defaults, accessibilityPermissionCheck: { true })
-        XCTAssertEqual(model.privacy.pendingCapabilityRequests(for: expanded), [.readSelectedText])
-        model.privacy.setCapabilityDecision(.denied, for: original.id, pluginVersion: "3",
-                                            capability: .readSelectedText)
-        XCTAssertEqual(grants.decision(for: original.id, pluginVersion: "3", capability: .writeClipboard), .granted)
-        XCTAssertEqual(grants.decision(for: original.id, pluginVersion: "3", capability: .readSelectedText), .denied)
+        XCTAssertEqual(model.privacy.missingAccess(of: expanded), [.readSelectedText])
+        XCTAssertTrue(grants.allows(.writeClipboard, in: expanded))
+        XCTAssertFalse(grants.allows(.readSelectedText, in: expanded))
         let updatedRunner = HostActionRunner(executor: AppKitHostCommandExecutor(adapter: adapter, grantStore: grants))
         guard case .succeeded = updatedRunner.invoke(action, using: registry).terminal else {
-            return XCTFail("Denying only the new request must not revoke inherited Clipboard access")
+            return XCTFail("The installed version must still work while an update waits")
         }
     }
 
     func testScopedClipboardGrantCannotAuthorizeAnExcludedCommand() throws {
         let first = CommandDeclaration(id: CommandID("first"), title: "First", hostServiceID: "clipboard.write")
-        let second = CommandDeclaration(id: CommandID("second"), title: "Second", hostServiceID: "clipboard.write")
+        let second = CommandDeclaration(id: CommandID("second"), title: "Second", execution: .javascript, script: "second.js")
         let scope = PluginCapabilityScope(capability: .writeClipboard, commandIDs: [first.id], dataTypes: ["text"])
         let manifest = try PluginManifest(id: PluginID("example.exclusion"), name: "Exclusion", version: "1",
             capabilities: [.writeClipboard], capabilityScopes: [scope], commands: [first, second])
         let grants = PluginCapabilityGrantStore()
-        grants.setDecision(.granted, for: manifest.id, pluginVersion: "1", capability: .writeClipboard, scope: scope)
+        grants.agree(to: manifest)
         let registry = PluginRegistry(grantStore: grants)
         try registry.register(PluginPackage(rootURL: URL(fileURLWithPath: "/tmp/exclusion.spinnetplugin"), manifest: manifest))
-        let action = try ActionConfiguration(id: ActionID("second"), pluginID: manifest.id, command: second, input: .string("secret"))
+        let action = try ActionConfiguration(id: ActionID("second"), pluginID: manifest.id, command: second, input: .null)
         let adapter = RecordingHostCommandAdapter()
-        let runner = HostActionRunner(executor: AppKitHostCommandExecutor(adapter: adapter, grantStore: grants))
-        guard case .failed = runner.invoke(action, using: registry).terminal else { return XCTFail("Excluded Command must be denied") }
+        XCTAssertFalse(grants.allows(.writeClipboard, for: second.id, in: manifest))
+        let broker = CapabilityCheckedHostServiceBroker(grantStore: grants, systemPermissionCheck: { _ in true },
+            clipboard: .init(selectedTextProvider: { "" }, clipboardWriter: { _ = adapter.copyText($0) }))
+        let request = PluginRuntimeHostServiceRequest(invocationID: "second", actionID: action.id,
+                                                      service: .writeClipboard, input: .string("secret"))
+        let package = try XCTUnwrap(registry.package(for: manifest.id))
+        XCTAssertThrowsError(try broker.execute(request: request, for: package, action: action)) { error in
+            XCTAssertEqual(error as? PluginHostServiceError, .capabilityDenied(.writeClipboard))
+        }
         XCTAssertTrue(adapter.copiedTexts.isEmpty)
     }
 
@@ -85,10 +91,10 @@ final class HostServicesTests: XCTestCase {
         let manifest = try PluginManifest(id: PluginID("example.mixed"), name: "Mixed", version: "1",
             capabilities: [.readSelectedText, .readClipboardHistory], capabilityScopes: [scope], commands: [command])
         let access = PluginAccess.all(of: manifest)
-        XCTAssertEqual(access.map(\.title), ["Read Selected Text", "Read Clipboard History"])
-        let history = try XCTUnwrap(access.last?.details)
-        XCTAssertEqual(history.first { $0.label == "Used by" }?.lines, ["Read Text"])
-        XCTAssertEqual(history.first { $0.label == "Allows" }?.lines.first?.contains("collected before this grant"), true)
+        XCTAssertEqual(access.map(\.title), ["Read Clipboard History", "Read Selected Text"])
+        let history = try XCTUnwrap(access.first?.details)
+        XCTAssertEqual(access.first?.purpose, "Used by Read Text")
+        XCTAssertEqual(history.first { $0.label == "Allows" }?.lines.first?.contains("before you installed the Plugin"), true)
         XCTAssertEqual(history.first { $0.label == "Types" }?.lines, ["Text"])
     }
 
@@ -97,26 +103,26 @@ final class HostServicesTests: XCTestCase {
         let scope = PluginCapabilityScope(capability: .contactHTTPS, commandIDs: [command.id],
                                           dataTypes: ["text"], httpsHosts: ["api.example.com"])
         let expandedScope = PluginCapabilityScope(capability: .contactHTTPS, commandIDs: [command.id],
-                                                  dataTypes: ["text", "image"], httpsHosts: ["api.example.com", "images.example.com"])
+                                                  dataTypes: ["text"], httpsHosts: ["api.example.com", "images.example.com"])
         let original = try PluginManifest(id: PluginID("example.scoped"), name: "Scoped", version: "1",
             capabilities: [.contactHTTPS], capabilityScopes: [scope], commands: [command])
         let expanded = try PluginManifest(id: original.id, name: original.name, version: original.version,
             capabilities: [.contactHTTPS], capabilityScopes: [expandedScope], commands: [command])
         let grants = PluginCapabilityGrantStore()
-        grants.setDecision(.granted, for: original.id, pluginVersion: "1", capability: .contactHTTPS, scope: scope)
-        let persisted = try JSONEncoder().encode(grants.allGrants)
-        let restored = PluginCapabilityGrantStore(grants: try JSONDecoder().decode([PluginCapabilityGrant].self, from: persisted))
+        grants.agree(to: original)
+        let persisted = try JSONEncoder().encode(grants.allConsents)
+        let restored = PluginCapabilityGrantStore(consents: try JSONDecoder().decode([PluginConsent].self, from: persisted))
         let registry = PluginRegistry(grantStore: restored)
         try registry.register(PluginPackage(rootURL: URL(fileURLWithPath: "/tmp/scoped.spinnetplugin"), manifest: expanded))
         let action = try ActionConfiguration(id: ActionID("translate"), pluginID: original.id, command: command, input: .string("text"))
         let runner = HostActionRunner(executor: AppKitHostCommandExecutor(grantStore: restored))
         XCTAssertEqual(registry.availability(for: action), .unavailable(.capabilityDenied))
         guard case .failed = runner.invoke(action, using: registry).terminal else { return XCTFail("Old scope must not authorize expansion") }
-        restored.setDecision(.granted, for: original.id, pluginVersion: "1", capability: .contactHTTPS, scope: expandedScope)
+        restored.agree(to: expanded)
         // Contact is a Host Service now (#29), so a decision on the new scope restores the Command.
         XCTAssertEqual(registry.availability(for: action), .available)
         let contact = try XCTUnwrap(PluginAccess.all(of: expanded).first)
-        XCTAssertEqual(contact.details.first { $0.label == "Used by" }?.lines, ["Translate"])
+        XCTAssertEqual(contact.purpose, "Used by Translate")
         XCTAssertEqual(contact.details.first { $0.label == "Hosts" }?.lines, ["api.example.com, images.example.com"])
     }
 
@@ -134,9 +140,11 @@ final class HostServicesTests: XCTestCase {
         var savedGrants = Data()
         let installer = PluginInstallationStore(directory: directory.appendingPathComponent("installed"),
                                                 registry: registry, grants: grants,
-                                                persistGrants: { savedGrants = try JSONEncoder().encode(grants.allGrants) })
-        try installer.install(from: source)
-        let restoredGrants = PluginCapabilityGrantStore(grants: try JSONDecoder().decode([PluginCapabilityGrant].self, from: savedGrants))
+                                                persistGrants: { savedGrants = try JSONEncoder().encode(grants.allConsents) })
+        try installer.installAgreeing(from: source)
+        grants.removeConsent(for: manifest.id)
+        savedGrants = try JSONEncoder().encode(grants.allConsents)
+        let restoredGrants = PluginCapabilityGrantStore(consents: try JSONDecoder().decode([PluginConsent].self, from: savedGrants))
         let restoredRegistry = PluginRegistry(grantStore: restoredGrants)
         try PluginInstallationStore(directory: directory.appendingPathComponent("installed"), registry: restoredRegistry,
                                     grants: restoredGrants, persistGrants: {}).restore()
@@ -152,11 +160,17 @@ final class HostServicesTests: XCTestCase {
                                         defaults: defaults, accessibilityPermissionCheck: { true })
         let adapter = RecordingHostCommandAdapter()
         let runner = HostActionRunner(executor: AppKitHostCommandExecutor(adapter: adapter, grantStore: restoredGrants))
-        for decision in [PluginCapabilityGrantDecision.denied, .granted, .denied] {
-            model.privacy.setCapabilityDecision(decision, for: manifest.id, pluginVersion: manifest.version, capability: .writeClipboard)
-            XCTAssertEqual(model.menuEditor.menuSlots.first?.item?.primaryAction.availability.isAvailable, decision == .granted)
+        model.privacy.agreeToPlugin = { restoredGrants.agree(to: $0) }
+        for allowed in [false, true, false] {
+            if allowed {
+                model.privacy.reviewAccess(of: manifest.id)
+                model.privacy.agree()
+            } else {
+                restoredGrants.removeConsent(for: manifest.id)
+            }
+            XCTAssertEqual(model.menuEditor.menuSlots.first?.item?.primaryAction.availability.isAvailable, allowed)
             XCTAssertEqual(editor.configuration, configuration)
-            if decision == .granted {
+            if allowed {
                 guard case .succeeded = runner.invoke(action, using: restoredRegistry).terminal else { return XCTFail("Repair must execute") }
             } else {
                 guard case .failed = runner.invoke(action, using: restoredRegistry).terminal else { return XCTFail("Denial must persist") }
@@ -192,7 +206,7 @@ final class HostServicesTests: XCTestCase {
                                          capabilities: [.writeClipboard], commands: [command])
         let root = URL(fileURLWithPath: "/tmp/update.spinnetplugin")
         try registry.register(PluginPackage(rootURL: root, manifest: original))
-        grants.setDecision(.granted, for: original.id, pluginVersion: "1", capability: .writeClipboard)
+        grants.agree(to: original)
         let action = try ActionConfiguration(id: ActionID("copy"), pluginID: original.id, command: command, input: .string("hello"))
         XCTAssertTrue(registry.availability(for: action).isAvailable)
         let expanded = try PluginManifest(id: original.id, name: "Update", version: "1",
@@ -203,9 +217,9 @@ final class HostServicesTests: XCTestCase {
         let runner = HostActionRunner(executor: AppKitHostCommandExecutor(adapter: adapter, grantStore: grants))
         guard case .failed = runner.invoke(action, using: registry).terminal else { return XCTFail("Update needs consent") }
         XCTAssertTrue(adapter.copiedTexts.isEmpty)
-        grants.setDecision(.granted, for: original.id, pluginVersion: "1", capability: .writeClipboard)
+        grants.agree(to: original)
         XCTAssertFalse(registry.availability(for: action).isAvailable, "All expanded requests need a decision before activation")
-        grants.setDecision(.denied, for: original.id, pluginVersion: "1", capability: .readSelectedText)
+        grants.agree(to: expanded)
         XCTAssertTrue(registry.availability(for: action).isAvailable)
     }
 
@@ -221,14 +235,14 @@ final class HostServicesTests: XCTestCase {
         let adapter = RecordingHostCommandAdapter()
         let runner = HostActionRunner(executor: AppKitHostCommandExecutor(
             adapter: adapter, grantStore: grants, systemPermissionCheck: { _ in true }))
-        for decision in [PluginCapabilityGrantDecision.denied, .granted, .denied, .granted] {
-            grants.setDecision(decision, for: manifest.id, pluginVersion: manifest.version, capability: .writeClipboard)
-            XCTAssertEqual(registry.availability(for: action).isAvailable, decision == .granted)
+        for allowed in [false, true, false, true] {
+            if allowed { grants.agree(to: manifest) } else { grants.removeConsent(for: manifest.id) }
+            XCTAssertEqual(registry.availability(for: action).isAvailable, allowed)
             let outcome = runner.invoke(action, using: registry)
-            if decision == .granted {
+            if allowed {
                 guard case .succeeded = outcome.terminal else { return XCTFail("Grant Access must repair execution") }
             } else {
-                XCTAssertEqual(registry.availability(for: action).reason?.description, "Grant Access in Plugin Settings")
+                XCTAssertEqual(registry.availability(for: action).reason?.description, "Allow this Plugin's access in the Library")
                 guard case .failed = outcome.terminal else { return XCTFail("Denied access must not execute") }
             }
             XCTAssertNotNil(registry.package(for: manifest.id))
@@ -259,12 +273,7 @@ final class HostServicesTests: XCTestCase {
             manifest: manifest
         )
         let grants = PluginCapabilityGrantStore()
-        grants.setDecision(
-            .granted,
-            for: manifest.id,
-            pluginVersion: manifest.version,
-            capability: .writeClipboard
-        )
+        grants.agree(to: manifest)
         var feedback: [String] = []
         let adapter = RecordingHostCommandAdapter()
         let executor = AppKitHostCommandExecutor(
@@ -339,7 +348,7 @@ final class HostServicesTests: XCTestCase {
         ]
         let manifest = try PluginManifest(
             id: PluginID("com.example.catalogue"),
-            name: "Catalogue Fixture", version: "1.0.0", capabilities: [.writeClipboard], commands: commands,
+            name: "Catalogue Fixture", version: "1.0.0", capabilities: [.writeClipboard, .openLocalPath], commands: commands,
             preset: MenuItemPresetDeclaration(readiness: .setupRequired)
         )
         let registry = PluginRegistry()
@@ -360,7 +369,7 @@ final class HostServicesTests: XCTestCase {
 
         guard case .failed(let refused) = try run(commands[0]) else { return XCTFail("Copying needs its grant") }
         XCTAssertEqual(refused.category, .capabilityDenied)
-        grants.setDecision(.granted, for: manifest.id, pluginVersion: manifest.version, capability: .writeClipboard)
+        grants.agree(to: manifest)
         for (command, input) in [(commands[0], JSONValue.null), (commands[1], .string(folder.path)),
                                  (commands[2], .string(folder.path)), (commands[3], .null), (commands[4], .null), (commands[5], .null)] {
             guard case .succeeded = try run(command, input) else { return XCTFail("\(command.id.rawValue) failed") }
@@ -446,23 +455,13 @@ final class HostServicesTests: XCTestCase {
         let registry = PluginRegistry()
         try registry.register(package)
         let grants = PluginCapabilityGrantStore()
-        for capability in [PluginCapability.readSelectedText, .writeClipboard] {
-            grants.setDecision(
-                .granted,
-                for: manifest.id,
-                pluginVersion: manifest.version,
-                capability: capability
-            )
-        }
+        grants.agree(to: manifest)
         let adapter = RecordingHostCommandAdapter()
         let executor = AppKitHostCommandExecutor(
             adapter: adapter,
             grantStore: grants,
             systemPermissionCheck: { _ in true },
-            selectedTextProvider: { allowClipboardCopyFallback in
-                XCTAssertFalse(allowClipboardCopyFallback)
-                return "selected from the focused app"
-            }
+            selectedTextProvider: { "selected from the focused app" }
         )
         let action = try ActionConfiguration(
             id: ActionID("copy-selection"),
@@ -497,19 +496,16 @@ final class HostServicesTests: XCTestCase {
             rootURL: URL(fileURLWithPath: "/tmp/copy.spinnetplugin"),
             manifest: manifest
         )
-        let registry = PluginRegistry()
-        try registry.register(package)
         let grants = PluginCapabilityGrantStore()
-        grants.setDecision(.granted, for: manifest.id, pluginVersion: manifest.version, capability: .writeClipboard)
+        let registry = PluginRegistry(grantStore: grants)
+        try registry.register(package)
+        grants.agree(only: .writeClipboard, to: manifest)
         let adapter = RecordingHostCommandAdapter()
         let executor = AppKitHostCommandExecutor(
             adapter: adapter,
             grantStore: grants,
             systemPermissionCheck: { _ in true },
-            selectedTextProvider: { allowClipboardCopyFallback in
-                XCTAssertFalse(allowClipboardCopyFallback)
-                return "selection"
-            }
+            selectedTextProvider: { "selection" }
         )
         let action = try ActionConfiguration(
             id: ActionID("copy-selection"),
@@ -520,14 +516,15 @@ final class HostServicesTests: XCTestCase {
 
         let outcome = HostActionRunner(executor: executor).invoke(action, using: registry)
 
+        XCTAssertEqual(registry.availability(for: action), .unavailable(.capabilityDenied))
         guard case .failed(let failure) = outcome.terminal else {
             return XCTFail("A missing selection grant should fail")
         }
-        XCTAssertEqual(failure.category, .capabilityDenied)
+        XCTAssertEqual(failure.category, .commandUnavailable)
         XCTAssertTrue(adapter.copiedTexts.isEmpty)
     }
 
-    func testCopyTextMayUseSimulatedFallbackOnlyWithTextScopedClipboardGrant() throws {
+    func testCopyTextUsesTheSameSelectionProviderWithTextScopedClipboardAccess() throws {
         let command = CommandDeclaration(id: CommandID("copy"), title: "Copy", hostServiceID: "selection.copy")
         let clipboardScope = PluginCapabilityScope(
             capability: .readCurrentClipboard,
@@ -543,30 +540,19 @@ final class HostServicesTests: XCTestCase {
             commands: [command]
         )
         let grants = PluginCapabilityGrantStore()
-        for capability in [PluginCapability.readSelectedText, .writeClipboard] {
-            grants.setDecision(.granted, for: manifest.id, pluginVersion: manifest.version, capability: capability)
-        }
-        grants.setDecision(
-            .granted,
-            for: manifest.id,
-            pluginVersion: manifest.version,
-            capability: .readCurrentClipboard,
-            scope: clipboardScope
-        )
+        grants.agree(to: manifest)
         let registry = PluginRegistry(grantStore: grants)
         try registry.register(PluginPackage(
             rootURL: URL(fileURLWithPath: "/tmp/copy-fallback.spinnetplugin"),
             manifest: manifest
         ))
         let adapter = RecordingHostCommandAdapter()
-        var fallbackAuthorization: Bool?
         let executor = AppKitHostCommandExecutor(
             adapter: adapter,
             grantStore: grants,
             systemPermissionCheck: { _ in true },
-            selectedTextProvider: { allowClipboardCopyFallback in
-                fallbackAuthorization = allowClipboardCopyFallback
-                return allowClipboardCopyFallback ? "temporary clipboard selection" : "AX selection"
+            selectedTextProvider: {
+                "selected text"
             }
         )
         let action = try ActionConfiguration(
@@ -579,10 +565,9 @@ final class HostServicesTests: XCTestCase {
         let outcome = HostActionRunner(executor: executor).invoke(action, using: registry)
 
         guard case .succeeded = outcome.terminal else {
-            return XCTFail("The granted text-scoped clipboard fallback should be available")
+            return XCTFail("The selection provider should be used")
         }
-        XCTAssertEqual(fallbackAuthorization, true)
-        XCTAssertEqual(adapter.copiedTexts, ["temporary clipboard selection"])
+        XCTAssertEqual(adapter.copiedTexts, ["selected text"])
     }
 
     func testTheHostCommandPluginsExposeIndependentHostOperations() throws {
@@ -804,6 +789,95 @@ final class HostServicesTests: XCTestCase {
             return XCTFail("Malformed input must fail")
         }
         XCTAssertEqual(failure.category, .hostServiceFailed)
+    }
+
+    func testPluginFileOpeningRefusesCommandAppsEvenThroughASymbolicLink() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let script = directory.appendingPathComponent("script.command")
+        let link = directory.appendingPathComponent("document.txt")
+        let document = directory.appendingPathComponent("notes.txt")
+        try Data().write(to: script)
+        try Data().write(to: document)
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: script)
+        let terminal = "com.apple.Terminal"
+        let opening = PluginFileOpening { file, named in
+            named ?? (file.lastPathComponent == script.lastPathComponent ? terminal : "com.apple.TextEdit")
+        }
+        let adapter = RecordingHostCommandAdapter()
+        let grants = PluginCapabilityGrantStore()
+        let executor = AppKitHostCommandExecutor(adapter: adapter, fileOpening: opening, grantStore: grants)
+        XCTAssertEqual(opening.refusal(toOpen: script, in: nil), PluginFileOpening.refusal)
+        XCTAssertEqual(opening.refusal(toOpen: link, in: nil), PluginFileOpening.refusal)
+        XCTAssertEqual(opening.refusal(toOpen: document, in: terminal), PluginFileOpening.refusal)
+        XCTAssertNil(opening.refusal(toOpen: document, in: nil))
+        XCTAssertNil(opening.refusal(toOpen: directory, in: terminal))
+        func open(_ url: URL, in app: String? = nil) throws {
+            var input: [String: JSONValue] = ["path": .string(url.path)]
+            if let app { input["application"] = .string(app) }
+            let command = CommandDeclaration(id: CommandID("open"), title: "Open", isConfigurable: false,
+                                             hostServiceID: "open.path", fixedInput: .object(input))
+            let manifest = try PluginManifest(id: PluginID("example.open"), name: "Open", version: "1",
+                                              capabilities: [.openLocalPath], commands: [command])
+            grants.agree(to: manifest)
+            let action = try ActionConfiguration(id: ActionID("open"), pluginID: manifest.id, command: command, input: .null)
+            let registry = PluginRegistry(grantStore: grants)
+            try registry.register(PluginPackage(rootURL: directory, manifest: manifest))
+            let outcome = HostActionRunner(executor: executor).invoke(action, using: registry)
+            if case .failed(let failure) = outcome.terminal {
+                throw failure
+            }
+        }
+        for url in [script, link] {
+            for app in [nil, terminal] {
+                XCTAssertThrowsError(try open(url, in: app)) { error in
+                    XCTAssertEqual((error as? ActionFailure)?.message,
+                                   HostCommandExecutionError.unavailable(PluginFileOpening.refusal).localizedDescription)
+                }
+            }
+        }
+        XCTAssertTrue(adapter.openedFiles.isEmpty)
+        XCTAssertTrue(adapter.openedPathsInApps.isEmpty)
+        XCTAssertTrue(adapter.openedFolders.isEmpty)
+        try open(document)
+        try open(directory, in: terminal)
+        XCTAssertEqual(adapter.openedFiles, [document.path])
+        XCTAssertEqual(adapter.openedPathsInApps, [[directory.path, terminal]])
+    }
+
+    /// `open.application` with a script's path would run it in Terminal.
+    func testAPathNamesAnAppOnlyWhenOneIsThere() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let calculator = URL(fileURLWithPath: "/System/Applications/Calculator.app")
+        let script = directory.appendingPathComponent("script.command")
+        let tool = directory.appendingPathComponent("tool")
+        try Data("#!/bin/sh\n".utf8).write(to: script)
+        try Data("#!/bin/sh\n".utf8).write(to: tool)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: tool.path)
+        let disguised = directory.appendingPathComponent("Disguised.app")
+        let linked = directory.appendingPathComponent("Linked.app")
+        try FileManager.default.createSymbolicLink(at: disguised, withDestinationURL: script)
+        try FileManager.default.createSymbolicLink(at: linked, withDestinationURL: calculator)
+
+        for path in [script.path, tool.path, disguised.path, directory.path, directory.path + "/Missing.app"] {
+            XCTAssertNil(AppKitHostCommandAdapter.applicationURL(for: path), path)
+        }
+        XCTAssertEqual(AppKitHostCommandAdapter.applicationURL(for: calculator.path)?.path, calculator.path)
+        XCTAssertEqual(AppKitHostCommandAdapter.applicationURL(for: linked.path)?.path, linked.path)
+        XCTAssertNotNil(AppKitHostCommandAdapter.applicationURL(for: "com.apple.calculator"))
+    }
+
+    func testFileRefusalIsExplainedInBothLanguages() {
+        HostLocalization.withLanguage(.english) {
+            XCTAssertEqual(HostFailureWording.hostReason(PluginFileOpening.refusal),
+                           "Plugins cannot open files in Terminal and other Apps that run commands.")
+        }
+        HostLocalization.withLanguage(.simplifiedChinese) {
+            XCTAssertEqual(HostFailureWording.hostReason(PluginFileOpening.refusal), "插件不能用终端这类能执行命令的 App 打开文件。")
+        }
     }
 
     func testUnavailableHostCommandHasStableUserVisibleFailure() throws {

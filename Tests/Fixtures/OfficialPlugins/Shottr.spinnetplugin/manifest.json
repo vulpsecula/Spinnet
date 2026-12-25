@@ -4,9 +4,9 @@
   "id": "com.spinnet.shottr",
   "name": "Shottr",
   "version": "1.0.0",
-  "capabilities": ["control_external_app"],
+  "capabilities": ["open_app_links"],
   "capability_scopes": [{
-    "capability": "control_external_app",
+    "capability": "open_app_links",
     "command_ids": [
       "shottr.capture_area",
       "shottr.capture_fullscreen",

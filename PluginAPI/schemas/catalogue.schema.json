@@ -138,25 +138,25 @@
     },
     "capability": {
       "enum": [
-        "read_selected_text",
-        "write_clipboard",
-        "read_current_clipboard",
-        "read_clipboard_history",
-        "monitor_clipboard",
-        "contact_https",
         "control_external_app",
-        "position_focused_window",
-        "open_url",
-        "open_local_path",
-        "capture_screen",
         "insert_into_focused_app",
-        "read_frontmost_app",
-        "quit_frontmost_app",
-        "keep_awake",
-        "read_reviewed_tools",
+        "read_clipboard_history",
+        "read_selected_text",
+        "read_current_clipboard",
+        "contact_https",
+        "open_url",
+        "open_app_links",
+        "open_local_path",
         "run_reviewed_tool_tasks",
+        "quit_frontmost_app",
+        "capture_screen",
+        "write_clipboard",
+        "position_focused_window",
+        "navigate_file_panels",
+        "read_frontmost_app",
+        "read_reviewed_tools",
         "read_system_status",
-        "navigate_file_panels"
+        "keep_awake"
       ]
     },
     "failure": {
@@ -238,7 +238,7 @@
           "$ref": "#/$defs/text"
         },
         "capabilities": {
-          "description": "The Capabilities this entry point needs when they differ from the operation's: a Command's configured input needs none where current's Host Command needed none.",
+          "description": "The Capabilities this entry point needs when they differ from the operation's: a Command's input needs none when the user configures it, and the operation's when the manifest gives it.",
           "type": "array",
           "uniqueItems": true,
           "items": {
@@ -395,6 +395,10 @@
             "reviewed_tool_task"
           ]
         },
+        "needs_user_action": {
+          "description": "true: a script's call works only while it answers the user, at the Action's start or in the answer to an event the user caused. In any other answer it ends the invocation with host_service_failed.",
+          "const": true
+        },
         "default_title": {
           "$ref": "#/$defs/text"
         },
@@ -549,6 +553,7 @@
       "required": [
         "name",
         "status",
+        "caused_by_user",
         "note"
       ],
       "additionalProperties": false,
@@ -561,13 +566,17 @@
             "offered"
           ]
         },
+        "caused_by_user": {
+          "description": "Whether the event is the user's doing, so its answer may make calls marked needs_user_action. false for what the Host sends by itself.",
+          "type": "boolean"
+        },
         "note": {
           "$ref": "#/$defs/text"
         }
       }
     },
     "capability_row": {
-      "description": "One Capability and the operations it covers, derived from the operations; the Host's disclosure and refusal messages read this table.",
+      "description": "One Capability and the operations it covers, in the order the user reads them.",
       "type": "object",
       "required": [
         "name",

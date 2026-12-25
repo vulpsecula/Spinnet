@@ -1911,7 +1911,7 @@
       ]
     },
     "command": {
-      "description": "A manifest Command names a catalogue ID in host_command and may declare fixed input. The Host also checks what a shape cannot say: input's members belong to the operation's input and no configuration field supplies one of them again; the Action's input, merged with input, satisfies the operation's input definition.",
+      "description": "A manifest Command names a catalogue ID in host_command and may declare fixed input. The Host also checks what a shape cannot say: input's members belong to the operation's input and no configuration field supplies one of them again; the Action's input, merged with input, satisfies the operation's input definition. Input a manifest gives is the Plugin's choice: opening a link, path or App it names needs the Capability a script's call needs, and the link is http or https with a host.",
       "type": "object",
       "required": [
         "id",
@@ -2063,6 +2063,51 @@
             "properties": {
               "host_command": {
                 "const": "apps.openDeepLink"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "host_command"
+            ],
+            "properties": {
+              "host_command": {
+                "enum": [
+                  "system.runShortcut",
+                  "system.runService"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "input": false
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "host_command"
+            ],
+            "properties": {
+              "host_command": {
+                "const": "keyboard.press"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "input": {
+                "properties": {
+                  "bundle_id": {
+                    "not": {
+                      "$ref": "manifest.schema.json#/$defs/refusedApp"
+                    }
+                  }
+                }
               }
             }
           }

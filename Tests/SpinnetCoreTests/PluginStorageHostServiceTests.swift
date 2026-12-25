@@ -16,7 +16,7 @@ final class PluginStorageHostServiceTests: XCTestCase {
         broker = CapabilityCheckedHostServiceBroker(
             grantStore: PluginCapabilityGrantStore(),
             systemPermissionCheck: { _ in false },
-            clipboard: .init(selectedTextProvider: { _ in "" }, clipboardWriter: { _ in }),
+            clipboard: .init(selectedTextProvider: { "" }, clipboardWriter: { _ in }),
             pluginStorage: storage
         )
     }
@@ -135,7 +135,7 @@ final class PluginStorageHostServiceTests: XCTestCase {
         broker = CapabilityCheckedHostServiceBroker(
             grantStore: PluginCapabilityGrantStore(),
             systemPermissionCheck: { _ in false },
-            clipboard: .init(selectedTextProvider: { _ in "" }, clipboardWriter: { _ in })
+            clipboard: .init(selectedTextProvider: { "" }, clipboardWriter: { _ in })
         )
         let keeper = try makePackage("com.example.keeper")
 

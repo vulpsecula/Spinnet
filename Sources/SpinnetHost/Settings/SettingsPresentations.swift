@@ -5,7 +5,8 @@ import SpinnetCore
 @MainActor
 final class SettingsPresentations {
     private enum Sheet: Equatable {
-        case pluginSettings(PluginManifest), installation(PendingPluginInstallation), removal(PendingPluginRemoval), collection, welcomeGuide, slot
+        case agreement(PluginManifest), pluginSettings(PluginManifest), installation(PendingPluginInstallation)
+        case removal(PendingPluginRemoval), collection, welcomeGuide, slot
     }
 
     private let model: SettingsWindowModel
@@ -62,6 +63,7 @@ final class SettingsPresentations {
     }
 
     private var nextSheet: Sheet? {
+        if let manifest = model.privacy.pluginAwaitingAgreement { return .agreement(manifest) }
         if let manifest = model.privacy.pluginSettingsManifest { return .pluginSettings(manifest) }
         if let installation = model.menuEditor.pendingInstallation { return .installation(installation) }
         if let removal = model.menuEditor.pluginPendingRemoval { return .removal(removal) }
@@ -73,6 +75,7 @@ final class SettingsPresentations {
 
     private func wants(_ sheet: Sheet) -> Bool {
         switch sheet {
+        case .agreement(let manifest): model.privacy.pluginAwaitingAgreement == manifest
         case .pluginSettings(let manifest): model.privacy.pluginSettingsManifest == manifest
         case .installation(let installation): model.menuEditor.pendingInstallation == installation
         case .removal(let removal): model.menuEditor.pluginPendingRemoval == removal
@@ -84,7 +87,7 @@ final class SettingsPresentations {
 
     private func present(_ sheet: Sheet, over parent: SettingsRootViewController) {
         let presenter = HostSheetPresenter(onUserDismiss: { [weak self] in self?.userDismissed(sheet) },
-                                          onDidDismiss: { [model, weak self, weak parent] in
+                                          onDidDismiss: { [weak self, weak parent] in
             self?.endingPresenter = nil
             self?.activeSheet = nil
             self?.presenter = nil
@@ -94,13 +97,18 @@ final class SettingsPresentations {
         activeSheet = sheet
         presenter.update(isPresented: true, over: parent) {
             switch sheet {
+            case .agreement(let manifest):
+                PluginReviewSheetViewController(allowing: model.privacy.missingAccess(of: manifest), of: manifest,
+                                                addedHosts: model.privacy.addedHTTPSHosts(for: manifest),
+                                                icon: MenuItemIcon(manifest: manifest, packageRoot: model.editor.installedPlugins.packageRoot(manifest.id)),
+                                                appearance: model.appearance,
+                                                onCancel: model.privacy.cancelAgreement, onAllow: model.privacy.agree)
             case .pluginSettings(let manifest):
-                PluginSettingsSheetViewController(model: model, manifest: manifest,
-                                                  opensAccess: model.privacy.opensPluginAccess) { [model] in model.closePluginSettings() }
+                PluginSettingsSheetViewController(model: model, manifest: manifest) { [model] in model.closePluginSettings() }
             case .installation(let installation):
-                PluginReviewSheetViewController(installation: installation, appearance: model.appearance,
+                PluginReviewSheetViewController(installations: [installation], appearance: model.appearance,
                                                 onCancel: model.menuEditor.cancelPendingInstallation,
-                                                onInstall: { [model] in model.menuEditor.confirmPendingInstallation(declining: $0) })
+                                                onInstall: model.menuEditor.confirmPendingInstallation)
             case .removal(let removal): PluginRemovalSheetViewController(model: model, removal: removal)
             case .collection: ClipboardCollectionSheetViewController(model: model.clipboardHistory)
             case .welcomeGuide: WelcomeGuideSheetViewController(model: model, openURL: openURL,
@@ -114,6 +122,7 @@ final class SettingsPresentations {
         guard !model.isQuitting, wants(sheet) else { return }
         let editor = model.menuEditor
         switch sheet {
+        case .agreement: model.privacy.cancelAgreement()
         case .pluginSettings: model.closePluginSettings()
         case .installation: editor.cancelPendingInstallation()
         case .removal: editor.cancelPluginRemoval()

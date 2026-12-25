@@ -3,8 +3,8 @@ import SpinnetCore
 
 /// What a launch does to the data an earlier Spinnet saved, before anything
 /// runs: Actions move off retired Commands as each Plugin's manifest declares
-/// and into Plugin Settings, and capability decisions line up with the Plugins
-/// this launch registered.
+/// and into Plugin Settings, and the decisions it kept for each Capability
+/// become what the user agreed to for each Plugin.
 ///
 /// It lives apart from the application delegate so the regression baseline's
 /// fixtures go through exactly the steps a launch takes.
@@ -68,49 +68,58 @@ enum StoredDataMigration {
         return try manifest.migrate(configuration) ?? configuration
     }
 
-    /// Restores saved decisions one at a time, as the user made them, so a
-    /// scope keeps the hosts the user added to it.
-    static func restoreCapabilityGrants(from data: Data, into grants: PluginCapabilityGrantStore) throws {
-        let entries = try JSONDecoder().decode([JSONValue].self, from: data)
-        for entry in entries {
-            do {
-                let grant = try JSONDecoder().decode(PluginCapabilityGrant.self, from: JSONEncoder().encode(entry))
-                grants.setDecision(
-                    grant.decision,
-                    for: grant.pluginID,
-                    pluginVersion: grant.pluginVersion,
-                    capability: grant.capability,
-                    scope: grant.scope
-                )
-            } catch let error as ConfigurationError {
-                guard error == AppScriptDeclaration.retiredScopeRefusal else { throw error }
-            }
+    /// A decision on one Capability, as an earlier Spinnet saved it.
+    private struct SavedDecision: Decodable {
+        let pluginID: PluginID
+        let pluginVersion: String
+        let capability: String
+        let decision: String
+        let scope: JSONValue?
+    }
+
+    /// What the user agreed to, read from the decisions an earlier Spinnet
+    /// saved. Only those on a Plugin's installed version count, and only when
+    /// they allowed all of it. A Plugin with anything refused or never decided
+    /// asks for everything once, so nothing is switched on for the user. The
+    /// hosts they had added stay for when they allow it.
+    static func consents(fromDecisions data: Data,
+                         installedVersion: (PluginID) -> String?) throws -> [PluginConsent] {
+        let decisions = try JSONDecoder().decode([SavedDecision].self, from: data)
+        // One on a Capability nothing can use any more says nothing.
+        let current = decisions.filter {
+            $0.pluginVersion == installedVersion($0.pluginID) && PluginCapability(rawValue: $0.capability) != nil
+        }
+        return Dictionary(grouping: current, by: \.pluginID).map { pluginID, decisions in
+            let allowed = decisions.filter { $0.decision == "granted" }
+            var addedHosts: [String] = []
+            let grants = allowed.flatMap { grants(from: $0, addedHosts: &addedHosts) }
+            return PluginConsent(pluginID: pluginID, grants: allowed.count == decisions.count ? grants : [],
+                                 addedHTTPSHosts: addedHosts)
         }
     }
 
-    /// Lines decisions up with the Plugins this launch registered: each
-    /// declared Capability gets an entry, and the decisions of Plugins that
-    /// are gone are dropped. The Refused Plugins
-    /// in `refused` are not gone: their decisions stay for a Host that can
-    /// run them.
-    static func reconcileCapabilityGrants(
-        _ grants: PluginCapabilityGrantStore,
-        with manifests: [PluginManifest],
-        keeping refused: [PluginID] = []
-    ) {
-        // Before decisions for Plugins that are gone are discarded below.
-        ScreenshotPluginMigration.carryGrant(in: grants)
-        // A decision on routes the Host reviewed carries over to Deep Link
-        // Templates only if they open the same links.
-        for manifest in manifests {
-            grants.register(pluginID: manifest.id, pluginVersion: manifest.version, capabilities: manifest.capabilities)
+    /// One allowed decision as what the user agreed to. A scope this Spinnet
+    /// cannot read gives nothing, so the Plugin asks for it.
+    private static func grants(from decision: SavedDecision, addedHosts: inout [String]) -> [PluginCapabilityGrant] {
+        guard let capability = PluginCapability(rawValue: decision.capability) else { return [] }
+        guard case .object(var members)? = decision.scope else { return [PluginCapabilityGrant(capability)] }
+        // Hosts the user added stood among those the Plugin declares.
+        if case .array(let hosts)? = members.removeValue(forKey: "consented_https_hosts") {
+            addedHosts += hosts.compactMap { if case .string(let host) = $0 { return host } else { return nil } }
         }
-        grants.discardGrants(outside: Set(manifests.map(\.id) + refused))
-    }
-
-    static func encodeCapabilityGrants(_ grants: PluginCapabilityGrantStore) throws -> Data {
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-        return try encoder.encode(grants.allGrants)
+        guard let scope = try? JSONDecoder().decode(PluginCapabilityScope.self,
+                                                    from: JSONEncoder().encode(JSONValue.object(members))) else { return [] }
+        guard capability == .controlExternalApp else { return [PluginCapabilityGrant(capability, scope: scope)] }
+        // Links into an App were part of controlling it, and are their own
+        // Capability now.
+        func grant(_ capability: PluginCapability, _ apps: [PluginCapabilityScope.ExternalAppScope]) -> [PluginCapabilityGrant] {
+            apps.isEmpty ? [] : [PluginCapabilityGrant(capability, scope: PluginCapabilityScope(
+                capability: capability, commandIDs: scope.commandIDs, externalApps: apps))]
+        }
+        return grant(.controlExternalApp, scope.externalApps.filter(\.scripting).map {
+            .init(bundleID: $0.bundleID, name: $0.name, scripting: true)
+        }) + grant(.openAppLinks, scope.externalApps.filter { !$0.deepLinkTemplates.isEmpty }.map {
+            .init(bundleID: $0.bundleID, name: $0.name, deepLinkTemplates: $0.deepLinkTemplates)
+        })
     }
 }

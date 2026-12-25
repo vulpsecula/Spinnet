@@ -2,7 +2,6 @@ import SpinnetCore
 
 enum SelectedTextReadResolver {
     static func readSelectedText(
-        allowClipboardCopyFallback: Bool,
         accessibilityRead: () throws -> String,
         clipboardCopyFallback: () throws -> SelectedTextCopyResult
     ) throws -> String {
@@ -10,16 +9,13 @@ enum SelectedTextReadResolver {
         do {
             accessibilityText = try accessibilityRead()
         } catch {
-            guard allowClipboardCopyFallback else { throw error }
             return try selectedText(
                 from: clipboardCopyFallback(),
                 preservingAccessibilityError: error
             )
         }
 
-        guard accessibilityText.isEmpty, allowClipboardCopyFallback else {
-            return accessibilityText
-        }
+        guard accessibilityText.isEmpty else { return accessibilityText }
         return try selectedText(
             from: clipboardCopyFallback(),
             preservingAccessibilityError: nil

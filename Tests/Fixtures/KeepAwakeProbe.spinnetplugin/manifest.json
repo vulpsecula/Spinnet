@@ -50,9 +50,6 @@
       }
     }
   ],
-  "optional_capabilities": [
-    "read_frontmost_app"
-  ],
   "capability_scopes": [
     {
       "capability": "keep_awake",

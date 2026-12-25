@@ -67,21 +67,9 @@ final class WelcomeGuideSheetBehaviorTests: XCTestCase {
         XCTAssertEqual(fixture.guide.step, .tryIt)
         settle(controller.view)
 
-        // Try It step — no Skip; Open Menu Editor disabled while installs are under way.
         XCTAssertNil(optionalButton(spoken: "Skip Welcome Guide", in: controller.view))
-        fixture.installsUnderWay = true
-        fixture.guide.menuStart = .empty // trigger model update
-        settle(controller.view)
         let openEditor = try button("Open Menu Editor", in: controller.view)
         XCTAssertEqual(openEditor.keyEquivalent, "\r")
-        XCTAssertFalse(openEditor.isEnabled)
-        openEditor.performClick(nil)
-        XCTAssertEqual(completed, 0)
-
-        // Once installs finish, Open Menu Editor enables and Return completes the guide.
-        fixture.installsUnderWay = false
-        fixture.guide.menuStart = .starterMenu
-        settle(controller.view)
         XCTAssertTrue(openEditor.isEnabled)
         XCTAssertTrue(window.performKeyEquivalent(with: try key("\r", code: 36, window: window)))
         XCTAssertEqual(completed, 1)
@@ -138,7 +126,10 @@ final class WelcomeGuideSheetBehaviorTests: XCTestCase {
             retried.append(plugin.id)
             return PluginReleaseLookup(offer: nil, refusals: [])
         }
-        fixture.officialPlugins.retry(second.id)
+        for plugin in fixture.officialPlugins.plugins {
+            fixture.officialPlugins.setSelected(plugin.id == second.id, for: plugin.id)
+        }
+        fixture.officialPlugins.installSelected()
         retried.removeAll()
         fixture.advance(to: .officialPlugins)
         settle(controller.view)
@@ -250,40 +241,39 @@ final class WelcomeGuideSheetBehaviorTests: XCTestCase {
         presenter.update(isPresented: true, over: parent) { controller }
         let window = try XCTUnwrap(attachedSheet(to: settings))
 
-        // 1. Cancel path.
-        fixture.officialPlugins.retry(plugins[0].id)
-        XCTAssertNotNil(fixture.officialPlugins.pendingReview)
+        fixture.advance(to: .officialPlugins)
+        for plugin in fixture.officialPlugins.plugins {
+            fixture.officialPlugins.setSelected(plugins.contains { $0.id == plugin.id }, for: plugin.id)
+        }
+        // Cancel leaves the same selection ready for another Continue.
+        fixture.officialPlugins.installSelected()
+        XCTAssertEqual(fixture.officialPlugins.pendingReview.count, 2)
         settle(controller.view)
         let cancelSheet = try XCTUnwrap(attachedSheet(to: window))
         XCTAssertTrue(cancelSheet.contentViewController is PluginReviewSheetViewController)
         try button("Cancel", in: try XCTUnwrap(cancelSheet.contentView)).performClick(nil)
-        XCTAssertTrue(drain { fixture.officialPlugins.pendingReview == nil && self.currentSheet(on: window) == nil })
+        XCTAssertTrue(drain { fixture.officialPlugins.pendingReview.isEmpty && self.currentSheet(on: window) == nil })
         XCTAssertTrue(installed.isEmpty)
 
         // 2. Ending the sheet without a Cancel response still cancels the review.
-        fixture.officialPlugins.retry(plugins[0].id)
-        XCTAssertNotNil(fixture.officialPlugins.pendingReview)
+        fixture.officialPlugins.installSelected()
+        XCTAssertEqual(fixture.officialPlugins.pendingReview.count, 2)
         settle(controller.view)
         let dismissSheet = try XCTUnwrap(attachedSheet(to: window))
         window.endSheet(dismissSheet)
-        XCTAssertTrue(drain { fixture.officialPlugins.pendingReview == nil && self.currentSheet(on: window) == nil })
+        XCTAssertTrue(drain { fixture.officialPlugins.pendingReview.isEmpty && self.currentSheet(on: window) == nil })
         XCTAssertTrue(installed.isEmpty)
 
-        // 3. Install advances to the next queued review after the first sheet closes.
-        fixture.officialPlugins.retry(plugins[0].id)
-        fixture.officialPlugins.retry(plugins[1].id)
-        XCTAssertNotNil(fixture.officialPlugins.pendingReview)
+        // Install commits the whole selection in one sheet.
+        fixture.officialPlugins.installSelected()
+        XCTAssertEqual(fixture.officialPlugins.pendingReview.count, 2)
         settle(controller.view)
         let installSheet = try XCTUnwrap(attachedSheet(to: window))
+        let review = try XCTUnwrap(installSheet.contentViewController as? PluginReviewSheetViewController)
+        XCTAssertEqual(Set(review.lists.keys), Set(plugins.map(\.id)))
+        XCTAssertTrue(review.lists.values.allSatisfy { $0.access.map(\.capability) == [.readSelectedText] })
         try button("Install", in: try XCTUnwrap(installSheet.contentView)).performClick(nil)
-        XCTAssertTrue(drain {
-            fixture.officialPlugins.pendingReview?.review.manifest.id == plugins[1].id
-                && self.currentSheet(on: window).map { $0 !== installSheet } == true
-        })
-        XCTAssertEqual(installed, [plugins[0].id])
-        let secondSheet = try XCTUnwrap(currentSheet(on: window))
-        try button("Install", in: try XCTUnwrap(secondSheet.contentView)).performClick(nil)
-        XCTAssertTrue(drain { fixture.officialPlugins.pendingReview == nil && self.currentSheet(on: window) == nil })
+        XCTAssertTrue(drain { fixture.officialPlugins.pendingReview.isEmpty && self.currentSheet(on: window) == nil })
         XCTAssertEqual(installed, plugins.map(\.id))
     }
 
@@ -543,7 +533,6 @@ private final class BehaviorFixture {
     let officialPlugins: OfficialPluginInstallModel
     let privacy: PrivacyPermissionsModel
     let trigger: MenuTriggerModel
-    var installsUnderWay = false
     var offersStarterMenu = true
     var clipboardChanges = 0
     private let slots = (0..<8).map { _ in EditorMenuSlot(id: UUID(), presentation: .empty) }
@@ -574,9 +563,6 @@ private final class BehaviorFixture {
                                    trackpadConflictCheck: { _ in [] })
         changes = { [weak self] in self?.clipboardChanges ?? 0 }
         guide.open()
-        guide.hasInstallsUnderWay = { [weak self] in
-            (self?.installsUnderWay ?? false) || (self?.officialPlugins.hasInstallsUnderWay ?? false)
-        }
     }
 
     deinit {

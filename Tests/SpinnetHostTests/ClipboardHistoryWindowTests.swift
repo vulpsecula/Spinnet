@@ -18,7 +18,6 @@ final class ClipboardHistoryWindowTests: XCTestCase {
         }
         let controller = ClipboardHistoryWindow(
             pluginID: PluginID("com.example.history"),
-            grants: PluginCapabilityGrantStore(),
             query: { offset in try store.query(dataTypes: ["text"], offset: offset) },
             restoration: { _ in [] }, openPrivacy: {}, openPluginSettings: {}, openIgnoredApplications: {},
             clearHistory: { $0(nil) }, deleteCopies: { $1(nil) }, notify: { _ in }
@@ -77,7 +76,7 @@ final class ClipboardHistoryWindowTests: XCTestCase {
         var offsets: [Int] = []
         let model = ClipboardHistoryWindowModel(query: { offset in
             offsets.append(offset)
-            if denied { throw PluginHostServiceError.capabilityDenied(.readClipboardHistory) }
+            if denied { throw PluginHostServiceError.unavailable("History could not be read") }
             return offset == 0 ? first : second
         })
         model.refresh()
@@ -93,9 +92,9 @@ final class ClipboardHistoryWindowTests: XCTestCase {
 
         denied = true
         model.recheck()
-        pump { model.snapshot == nil }
+        pump { model.error != nil }
+        XCTAssertEqual(model.error, PluginHostServiceError.unavailable("History could not be read").localizedDescription)
         XCTAssertNil(model.snapshot)
-        XCTAssertTrue(model.accessDenied)
     }
 
     /// Space opens the selected copy and closes it again, as Quick Look does:
@@ -238,7 +237,7 @@ final class ClipboardHistoryWindowTests: XCTestCase {
         var blockNextQuery = false
         var queryIsBlocked = false
         let controller = ClipboardHistoryWindow(
-            pluginID: PluginID("com.example.history"), grants: PluginCapabilityGrantStore(),
+            pluginID: PluginID("com.example.history"),
             query: { offset in
                 let shouldBlock = queryLock.withLock {
                     guard blockNextQuery else { return false }
@@ -304,7 +303,6 @@ final class ClipboardHistoryWindowTests: XCTestCase {
         }
         let controller = ClipboardHistoryWindow(
             pluginID: PluginID("com.example.history"), pins: pins,
-            grants: PluginCapabilityGrantStore(),
             query: { offset in try store.query(dataTypes: ["text"], offset: offset) },
             restoration: { try store.restoration(copyID: $0, dataTypes: ["text"]) },
             openPrivacy: {}, openPluginSettings: {}, openIgnoredApplications: {},

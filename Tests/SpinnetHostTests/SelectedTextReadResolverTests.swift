@@ -5,7 +5,6 @@ import SpinnetCore
 final class SelectedTextReadResolverTests: XCTestCase {
     func testUnavailableCopyAfterEmptyAccessibilityDoesNotClaimThereIsNoSelection() {
         XCTAssertThrowsError(try SelectedTextReadResolver.readSelectedText(
-            allowClipboardCopyFallback: true,
             accessibilityRead: { "" },
             clipboardCopyFallback: { .unavailable }
         )) { error in
@@ -16,7 +15,6 @@ final class SelectedTextReadResolverTests: XCTestCase {
 
     func testCompletedCopyWithoutSelectionAfterEmptyAccessibilityReturnsEmptyText() throws {
         XCTAssertEqual(try SelectedTextReadResolver.readSelectedText(
-            allowClipboardCopyFallback: true,
             accessibilityRead: { "" },
             clipboardCopyFallback: { .noSelection }
         ), "")
@@ -34,17 +32,12 @@ final class SelectedTextReadResolverTests: XCTestCase {
         let action = try ActionConfiguration(id: ActionID("selection.read"), pluginID: manifest.id,
                                              command: command, input: .null)
         let grants = PluginCapabilityGrantStore()
-        for capability in manifest.capabilities {
-            grants.setDecision(.granted, for: manifest.id, pluginVersion: manifest.version,
-                               capability: capability, scope: manifest.scope(for: capability))
-        }
+        grants.agree(to: manifest)
         var copyResult = SelectedTextCopyResult.unavailable
         let broker = CapabilityCheckedHostServiceBroker(
             grantStore: grants, systemPermissionCheck: { _ in true },
-            clipboard: .init(selectedTextProvider: { allowsCopy in
-                XCTAssertTrue(allowsCopy)
-                return try SelectedTextReadResolver.readSelectedText(
-                    allowClipboardCopyFallback: allowsCopy,
+            clipboard: .init(selectedTextProvider: {
+                try SelectedTextReadResolver.readSelectedText(
                     accessibilityRead: { "" }, clipboardCopyFallback: { copyResult })
             }))
         let request = PluginRuntimeHostServiceRequest(invocationID: "selection-test", actionID: action.id,
@@ -62,7 +55,6 @@ final class SelectedTextReadResolverTests: XCTestCase {
         var copyProbeCount = 0
 
         let text = try SelectedTextReadResolver.readSelectedText(
-            allowClipboardCopyFallback: true,
             accessibilityRead: { throw expectedError },
             clipboardCopyFallback: {
                 copyProbeCount += 1
@@ -79,7 +71,6 @@ final class SelectedTextReadResolverTests: XCTestCase {
         var copyProbeCount = 0
 
         XCTAssertThrowsError(try SelectedTextReadResolver.readSelectedText(
-            allowClipboardCopyFallback: true,
             accessibilityRead: { throw expectedError },
             clipboardCopyFallback: {
                 copyProbeCount += 1
@@ -95,7 +86,6 @@ final class SelectedTextReadResolverTests: XCTestCase {
         var copyProbeCount = 0
 
         let text = try SelectedTextReadResolver.readSelectedText(
-            allowClipboardCopyFallback: true,
             accessibilityRead: { "selected text" },
             clipboardCopyFallback: {
                 copyProbeCount += 1
@@ -107,11 +97,10 @@ final class SelectedTextReadResolverTests: XCTestCase {
         XCTAssertEqual(copyProbeCount, 0)
     }
 
-    func testEmptyAccessibilityResultFallsBackToSimulatedCopyWhenAuthorized() throws {
+    func testEmptyAccessibilityResultFallsBackToSimulatedCopy() throws {
         var copyProbeCount = 0
 
         let text = try SelectedTextReadResolver.readSelectedText(
-            allowClipboardCopyFallback: true,
             accessibilityRead: { "" },
             clipboardCopyFallback: {
                 copyProbeCount += 1
@@ -123,36 +112,4 @@ final class SelectedTextReadResolverTests: XCTestCase {
         XCTAssertEqual(copyProbeCount, 1)
     }
 
-    func testEmptyAccessibilityResultDoesNotCopyWithoutClipboardAuthorization() throws {
-        var copyProbeCount = 0
-
-        let text = try SelectedTextReadResolver.readSelectedText(
-            allowClipboardCopyFallback: false,
-            accessibilityRead: { "" },
-            clipboardCopyFallback: {
-                copyProbeCount += 1
-                return .selected("Codex Terminal selection")
-            }
-        )
-
-        XCTAssertEqual(text, "")
-        XCTAssertEqual(copyProbeCount, 0)
-    }
-
-    func testDisabledCopyFallbackPreservesTheAccessibilityError() {
-        let expectedError = NSError(domain: "AX", code: 3)
-        var copyProbeCount = 0
-
-        XCTAssertThrowsError(try SelectedTextReadResolver.readSelectedText(
-            allowClipboardCopyFallback: false,
-            accessibilityRead: { throw expectedError },
-            clipboardCopyFallback: {
-                copyProbeCount += 1
-                return .noSelection
-            }
-        )) { error in
-            XCTAssertEqual(error as NSError, expectedError)
-        }
-        XCTAssertEqual(copyProbeCount, 0)
-    }
 }

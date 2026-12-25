@@ -34,16 +34,12 @@ public final class RecordedHostSources {
 
     public init(of plugin: PluginUnderTest, for invocation: PluginTestInvocation,
                 responses: [String: HTTPSTransportResponse] = [:], secrets: [String: String] = [:],
-                deniedCapabilities: Set<PluginCapability> = [], operations: [String: RecordedHostServices.Answer] = [:]) throws {
+                operations: [String: RecordedHostServices.Answer] = [:]) throws {
         self.plugin = plugin; self.invocation = invocation
         action = try plugin.action(for: invocation)
         transport = Transport(responses)
         grants = PluginCapabilityGrantStore()
-        for capability in plugin.manifest.capabilities {
-            grants.setDecision(deniedCapabilities.contains(capability) ? .denied : .granted,
-                for: plugin.manifest.id, pluginVersion: plugin.manifest.version, capability: capability,
-                scope: plugin.manifest.scope(for: capability))
-        }
+        grants.agree(to: plugin.manifest)
         registry = PluginRegistry(grantStore: grants)
         try registry.register(plugin.package)
         credentials = InMemoryPluginCredentialStore()
@@ -51,7 +47,7 @@ public final class RecordedHostSources {
         let broker = CapabilityCheckedHostServiceBroker(
             grantStore: grants,
             systemPermissionCheck: { _ in true },
-            clipboard: .init(selectedTextProvider: { _ in "" }, clipboardWriter: { _ in }),
+            clipboard: .init(selectedTextProvider: { "" }, clipboardWriter: { _ in }),
             network: .init(httpsTransport: transport, credentialStore: credentials)
         )
         let tools = broker.reviewedToolSourceAdapter(using: registry)

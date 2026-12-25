@@ -39,7 +39,7 @@ final class PluginViewPinsTests: XCTestCase {
     }
 
     func testRemovingThePluginForgetsItsPinAndGeometryAcrossARestart() throws {
-        try installation.install(from: Self.fixture)
+        try installation.installAgreeing(from: Self.fixture)
         pinAndPlace()
         let other = PluginID("com.example.other")
         pins.setPinned(true, for: other)
@@ -55,11 +55,11 @@ final class PluginViewPinsTests: XCTestCase {
     }
 
     func testAnUpdateKeepsThePinAndGeometry() throws {
-        try installation.install(from: Self.fixture)
+        try installation.installAgreeing(from: Self.fixture)
         pinAndPlace()
 
         // Installing a registered Plugin again is an update.
-        try installation.install(from: Self.fixture)
+        try installation.installAgreeing(from: Self.fixture)
 
         XCTAssertNotNil(registry.package(for: Self.pluginID))
         let restarted = PluginViewPins(defaults: defaults)
@@ -70,11 +70,11 @@ final class PluginViewPinsTests: XCTestCase {
     /// A Plugin installed after it was removed starts unpinned, even if its
     /// panel's last move reached the memory after the removal.
     func testInstallingARemovedPluginAgainStartsUnpinned() throws {
-        try installation.install(from: Self.fixture)
+        try installation.installAgreeing(from: Self.fixture)
         try installation.uninstall(Self.pluginID)
         pinAndPlace()
 
-        try installation.install(from: Self.fixture)
+        try installation.installAgreeing(from: Self.fixture)
 
         XCTAssertFalse(pins.isPinned(Self.pluginID))
         XCTAssertNil(pins.geometry(for: Self.pluginID))

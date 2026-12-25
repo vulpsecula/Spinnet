@@ -13,17 +13,15 @@ final class RecentPluginUpdatesTests: XCTestCase {
     private func model(_ records: [PluginUpdatesModel.Record], plugins: [PluginManifest]) throws -> PluginUpdatesModel {
         let defaults = UserDefaults(suiteName: UUID().uuidString)!
         defaults.set(try JSONEncoder().encode(records), forKey: "plugin-updates.history")
-        return PluginUpdatesModel(manifests: { plugins }, defaults: defaults)
+        return PluginUpdatesModel(installed: { plugins.map(InstalledPlugin.init) }, defaults: defaults)
     }
 
-    private func record(_ plugin: PluginManifest, to version: String?, at date: Date = Date(), failure: String? = nil,
-                        undecided: Bool = false) -> PluginUpdatesModel.Record {
-        .init(pluginName: plugin.name, fromVersion: "1.0.0", toVersion: version, date: date, failure: failure,
-              leftNewAccessUndecided: undecided, pluginID: plugin.id)
+    private func record(_ plugin: PluginManifest, to version: String?, at date: Date = Date(), failure: String? = nil) -> PluginUpdatesModel.Record {
+        .init(pluginName: plugin.name, fromVersion: "1.0.0", toVersion: version, date: date, failure: failure, pluginID: plugin.id)
     }
 
-    private func actions(asks: Bool = false, open: @escaping (PluginID) -> Void = { _ in }) -> RecentPluginUpdates.Actions {
-        .init(icon: { _ in .neutral }, asksForAccess: { _ in asks }, open: open)
+    private func actions(open: @escaping (PluginID) -> Void = { _ in }) -> RecentPluginUpdates.Actions {
+        .init(icon: { _ in .neutral }, open: open)
     }
 
     private func rows(_ menu: NSMenu) -> [HostMenuRow] { menu.items.compactMap { $0.view as? HostMenuRow } }
@@ -37,12 +35,12 @@ final class RecentPluginUpdatesTests: XCTestCase {
 
     func testARowNamesTheVersionAndOpensThatPlugin() throws {
         let alpha = try plugin("example.alpha", "Alpha"), beta = try plugin("example.beta", "Beta")
-        let updates = try model([record(alpha, to: "1.1.0", undecided: true),
+        let updates = try model([record(alpha, to: "1.1.0"),
                                  record(beta, to: "1.1.0", at: Date().addingTimeInterval(-86_400))], plugins: [alpha, beta])
         var opened: [PluginID] = []
-        let menu = RecentPluginUpdates.menu(updates, actions: actions(asks: true) { opened.append($0) })
+        let menu = RecentPluginUpdates.menu(updates, actions: actions() { opened.append($0) })
         XCTAssertEqual(menu.items.map(\.title), ["Today", "Alpha", "Yesterday", "Beta"])
-        XCTAssertEqual(rows(menu).map(\.content.news), ["1.1.0, asks for more access", "1.1.0"])
+        XCTAssertEqual(rows(menu).map(\.content.news), ["1.1.0", "1.1.0"])
         menu.performActionForItem(at: 1)
         XCTAssertEqual(opened, [alpha.id])
     }

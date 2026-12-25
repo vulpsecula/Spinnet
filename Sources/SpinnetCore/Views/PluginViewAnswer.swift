@@ -128,6 +128,20 @@ public enum PluginViewEvent: Equatable, Hashable {
         }
     }
 
+    /// Whether the user did something for this event to be sent: a gesture,
+    /// typing, selecting, or changing a setting. What the Host delivers by
+    /// itself is not, so the view the user left open cannot use it to read or
+    /// act on what they do elsewhere.
+    public var isCausedByUser: Bool {
+        switch self {
+        case .submitted, .actionChosen, .pageSubmitted, .pageActionChosen, .itemAction, .called,
+             .fieldChanged, .pageFieldChanged, .settingChanged, .settingsSwapped, .selectionChanged:
+            return true
+        case .sectionDelivered, .operationFinished, .loadRange, .sourceDelivered:
+            return false
+        }
+    }
+
     public var json: JSONValue {
         switch self {
         case .fieldChanged(let field, let values):
@@ -204,6 +218,10 @@ public struct ViewEventDelivery: Equatable, Hashable {
     /// Whether the invocation answers a gesture: the Action's start or a
     /// gesture event.
     public var answersGesture: Bool { event?.isGesture ?? true }
+
+    /// Whether the invocation answers something the user did: the Action's
+    /// start or an event they caused.
+    public var answersUser: Bool { event?.isCausedByUser ?? true }
 
     /// The Action's own invocation, before any view exists.
     public static let actionStart = ViewEventDelivery(event: nil, state: .null)

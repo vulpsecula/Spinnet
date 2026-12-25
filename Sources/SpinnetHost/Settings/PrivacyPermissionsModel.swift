@@ -6,18 +6,15 @@ import SpinnetCore
 import SpinnetReviewedTools
 import ServiceManagement
 
-/// Owns the three layers of authority the Privacy & Permissions page presents:
-/// the Host's System Permissions, the Capabilities granted to each Plugin, and
-/// the consent sheet shown when a Plugin asks for something new.
+/// Owns the authority Settings presents: the Host's System Permissions and
+/// Background Operations, what the user agreed to for each Plugin and the
+/// hosts they added, and the sheets about one Plugin.
 ///
 /// Authority decides what a Menu Item can do, so every change here has to reach
-/// the Menu Editor: a revoked Capability or a lost System Permission turns
-/// Actions unavailable. `onAuthorityChanged` is that signal, and it fires for
-/// grant edits, permission refreshes, and grants changed by another window.
+/// the Menu Editor: a lost System Permission or a Plugin that lacks the user's
+/// agreement turns Actions unavailable. `onAuthorityChanged` is that signal,
+/// and it fires for permission refreshes and for every change of agreement.
 final class PrivacyPermissionsModel: ObservableObject {
-    /// The complete snapshot is available to callers that explicitly need it;
-    /// Settings reads one Plugin's decisions only when its details are opened.
-    var capabilityGrants: [PluginCapabilityGrant] { manifests().flatMap { capabilityGrants(for: $0) } }
     @Published private(set) var accessibilityPermissionGranted: Bool
     @Published private(set) var screenRecordingPermissionGranted: Bool
     /// The user asked for Screen Recording during this run and it still reads
@@ -33,23 +30,24 @@ final class PrivacyPermissionsModel: ObservableObject {
     /// True while an Enable request waits, possibly for macOS's administrator dialog.
     @Published private(set) var backgroundOperationsEnabling = false
 
-    /// The Plugin whose access sheet is open, for review or for consent.
+    /// The Plugin whose Plugin Settings sheet is open.
     @Published var pluginSettingsManifest: PluginManifest?
-    /// The sheet opens on its Access part.
-    private(set) var opensPluginAccess = false
-    /// True when that sheet is an install-time consent prompt rather than a
-    /// review of decisions already made.
+    /// An installed Plugin that waits for the user's agreement, while the
+    /// sheet that lists what it asks for is open.
+    @Published private(set) var pluginAwaitingAgreement: PluginManifest?
 
     /// Fires whenever authority changes in a way that can alter Menu Item
     /// availability.
     var onAuthorityChanged: (() -> Void)?
     /// Host-rendered connection setup, shared by Library and Menu Item sheets.
     var connectionSettings: ((PluginID) -> ExternalAppConnectionsModel)?
-    /// Fires with the full grant set so the Host can re-authorize running work.
-    var onGrantsChanged: (([PluginCapabilityGrant]) -> Void)?
-    /// Saves the proposed endpoint decision before it becomes observable.
+    /// Records that the user agreed to everything an installed Plugin declares.
+    var agreeToPlugin: ((PluginManifest) throws -> Void)?
+    /// Says that the agreement could not be saved, and why.
+    var onAgreementFailed: ((PluginManifest, Error) -> Void)?
+    /// Saves the hosts a user adds or takes back before that takes effect.
     /// The writer uses its argument and must not read back from grantStore.
-    var persistEndpointGrants: ([PluginCapabilityGrant]) throws -> Void = { _ in }
+    var persistPluginConsents: ([PluginConsent]) throws -> Void = { _ in }
     var onEndpointConsentSaved: (() -> Void)?
 
     private enum Keys {
@@ -118,14 +116,12 @@ final class PrivacyPermissionsModel: ObservableObject {
         self.accessibilityPermissionRequest = accessibilityPermissionRequest
         self.defaults = defaults
         accessibilityPermissionGranted = accessibilityPermissionCheck()
-        refreshCapabilityGrants()
 
-        // Another window can change a decision. Republishing off the main
-        // thread would fault SwiftUI, so hop when the notification does not
-        // already arrive there.
+        // Installing, removing and clearing change what a Plugin may do, some
+        // of them off the main thread, which is where views are told.
         grantObserver = grantStore.observeChanges { [weak self] in
             let refresh = { [weak self] in
-                self?.refreshCapabilityGrants()
+                self?.objectWillChange.send()
                 self?.onAuthorityChanged?()
             }
             if Thread.isMainThread { refresh() } else { DispatchQueue.main.async(execute: refresh) }
@@ -266,58 +262,35 @@ final class PrivacyPermissionsModel: ObservableObject {
         return true
     }
 
-    // MARK: Capabilities
+    // MARK: What the user agreed to
 
-    func refreshCapabilityGrants() {
-        objectWillChange.send()
+    /// What an installed Plugin declares that the user has not agreed to. All
+    /// its Actions are unavailable until they do.
+    func missingAccess(of manifest: PluginManifest) -> [PluginCapability] {
+        grantStore.missing(in: manifest)
     }
 
-    func capabilityGrants(for manifest: PluginManifest) -> [PluginCapabilityGrant] {
-        manifest.capabilities.map { capability in
-            PluginCapabilityGrant(
-                pluginID: manifest.id,
-                pluginVersion: manifest.version,
-                capability: capability,
-                decision: grantStore.decision(for: manifest.id, pluginVersion: manifest.version,
-                                              capability: capability, scope: manifest.scope(for: capability)),
-                scope: manifest.scope(for: capability)
-            )
-        }
+    /// Lists what the Plugin asks for, as installing it does, with Allow.
+    func reviewAccess(of pluginID: PluginID) {
+        pluginAwaitingAgreement = manifests().first { $0.id == pluginID && !missingAccess(of: $0).isEmpty }
     }
 
-    func setCapabilityDecision(
-        _ decision: PluginCapabilityGrantDecision,
-        for pluginID: PluginID,
-        pluginVersion: String,
-        capability: PluginCapability
-    ) {
-        grantStore.setDecision(
-            decision,
-            for: pluginID,
-            pluginVersion: pluginVersion,
-            capability: capability,
-            scope: manifests().first { $0.id == pluginID && $0.version == pluginVersion }?.scope(for: capability)
-        )
-        refreshCapabilityGrants()
-        onAuthorityChanged?()
-        onGrantsChanged?(grantStore.allGrants)
+    func agree() {
+        guard let manifest = pluginAwaitingAgreement else { return }
+        pluginAwaitingAgreement = nil
+        do { try agreeToPlugin?(manifest) } catch { onAgreementFailed?(manifest, error) }
     }
 
-    /// Capabilities this Plugin declares that have no decision yet. An update
-    /// that widens a scope lands here again even when its version is unchanged.
-    func pendingCapabilityRequests(for manifest: PluginManifest) -> [PluginCapability] {
-        manifest.capabilities.filter {
-            grantStore.decision(for: manifest.id, pluginVersion: manifest.version,
-                                capability: $0, scope: manifest.scope(for: $0)) == .notDetermined
-        }
+    func cancelAgreement() {
+        guard pluginAwaitingAgreement != nil else { return }
+        pluginAwaitingAgreement = nil
     }
 
-    // MARK: Contact hosts
+    // MARK: Hosts the user added
 
     /// Hosts the user added to this Plugin's contact scope.
-    func consentedHTTPSHosts(for manifest: PluginManifest) -> [String] {
-        guard let declared = manifest.scope(for: .contactHTTPS) else { return [] }
-        return grantStore.consentedHTTPSHosts(for: manifest.id, pluginVersion: manifest.version, declaredScope: declared)
+    func addedHTTPSHosts(for manifest: PluginManifest) -> [String] {
+        grantStore.addedHTTPSHosts(for: manifest)
     }
 
     /// What a Configuration Sheet must disclose before saving these inputs.
@@ -332,35 +305,26 @@ final class PrivacyPermissionsModel: ObservableObject {
 
     /// Records the user's consent to new endpoint hosts, or refuses the save.
     func approveEndpointConsent(_ consent: HTTPSEndpointConsent, allowedHosts: Set<String>) throws {
-        try consent.commit(allowedHosts: allowedHosts, grantStore: grantStore, persisting: persistEndpointGrants)
+        try consent.commit(allowedHosts: allowedHosts, grantStore: grantStore, persisting: persistPluginConsents)
         if !consent.newHosts.isEmpty { onEndpointConsentSaved?() }
     }
 
-    /// Takes back consent the user just gave, as Undo does.
-    func forgetEndpointConsent(_ hosts: [String], for manifest: PluginManifest) {
-        guard let declared = manifest.scope(for: .contactHTTPS) else { return }
-        grantStore.setConsentedHTTPSHosts(consentedHTTPSHosts(for: manifest).filter { !hosts.contains($0) },
-                                          for: manifest.id, pluginVersion: manifest.version, declaredScope: declared)
-        onGrantsChanged?(grantStore.allGrants)
+    /// Adds back hosts the user had added before.
+    func addHTTPSHosts(_ hosts: [String], for manifest: PluginManifest) throws {
+        try grantStore.addHTTPSHosts(hosts, for: manifest, persisting: persistPluginConsents)
+        onEndpointConsentSaved?()
     }
 
-    // MARK: Consent and review sheets
-
-    /// Records what the user turned on and off before installing the Plugin,
-    /// for the access that is still undecided now that it is installed. A
-    /// decision made in between is left as it is.
-    func decideRequestedAccess(_ manifest: PluginManifest, allowed: Set<PluginCapability>, declined: Set<PluginCapability>) {
-        refreshCapabilityGrants()
-        for capability in pendingCapabilityRequests(for: manifest) where allowed.contains(capability) || declined.contains(capability) {
-            setCapabilityDecision(allowed.contains(capability) ? .granted : .denied, for: manifest.id,
-                                  pluginVersion: manifest.version, capability: capability)
-        }
+    /// Takes back hosts the user added. The Plugin's running work stops.
+    func removeAddedHTTPSHosts(_ hosts: [String], for manifest: PluginManifest) throws {
+        try grantStore.removeAddedHTTPSHosts(hosts, for: manifest.id, persisting: persistPluginConsents)
+        onEndpointConsentSaved?()
     }
 
-    /// Opens the Plugin Settings sheet, from the Library or a Menu Slot.
-    func showPluginSettings(_ pluginID: PluginID, opensAccess: Bool = false) {
-        refreshCapabilityGrants()
-        opensPluginAccess = opensAccess
+    // MARK: Plugin Settings
+
+    /// Opens the Plugin Settings sheet.
+    func showPluginSettings(_ pluginID: PluginID) {
         pluginSettingsManifest = manifests().first { $0.id == pluginID }
     }
 }

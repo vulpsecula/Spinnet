@@ -1,7 +1,7 @@
 # Reviewed Services Host Surface (current)
 
 `tools.showServices` shows a controlled native Host Surface for Homebrew's
-current user-owned services. Any installed Plugin declaring and granted
+current user-owned services. Any installed Plugin declaring
 `read_reviewed_tools` for Homebrew operation `services`, kind `formula`, may
 request it. No System Permission is needed.
 
@@ -22,15 +22,15 @@ reviewed package-name grammar and status strings are bounded to 64 characters.
 Only the latest result is kept. No Plugin helper runs for status or controls.
 One Services presentation is registered at a time. A new request replaces its
 owner, with the invoking Plugin registration and Action retained for current
-read and control authorization. Revocation, disable, removal or replacement
+read and control authorization. Disable, removal or replacement
 removes the menu section or closes the panel.
 
 The panel reads once on show, then with a five-second fixed delay after each
 answer while visible; after a failed read it offers Retry. The menu reads only while its Services
 submenu is expanded, with the same five-second delay; registering a closed
 menu does not collect status. At most one read is in
-flight; it cancels on hide, close, display sleep, inactive user session,
-owner replacement or revocation. A hidden interval creates no backlog and
+flight; it cancels on hide, close, display sleep, inactive user session or
+owner replacement. A hidden interval creates no backlog and
 late results never redraw a closed or replaced Surface.
 
 Native Start, Stop and Restart controls stand in the row of the service they
@@ -43,9 +43,8 @@ before confirmation and again before launch, generates the confirmation,
 and refuses a changed/foreign/root target. There are no Plugin-supplied
 commands, flags, paths, usernames, environment or `launchctl` calls.
 
-A Plugin can make the Task grant optional on a JavaScript Command requesting
-the Surface, so users may inspect status without the controls that change a service.
-The Host Command entry follows ordinary declarative Command capability rules.
+A Command that declares only `read_reviewed_tools` shows the Surface without the
+controls that change a service.
 Closing/replacing the panel or removing/replacing the menu registration
 cancels pending confirmation. Collapsing the menu pauses reads and leaves an
 explicitly selected Host Confirmation available; already confirmed

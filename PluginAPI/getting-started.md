@@ -48,8 +48,9 @@ unavailable; keep Command IDs stable and follow the [update rules](reference/man
 - Use the [current types](sdk/spinnet.d.ts) for editor assistance.
 - Read [scripts and answers](reference/scripts.md), [pages](reference/pages.md)
   and the [Host Service catalogue](reference/namespaces.md) as needed.
-- Declare each protected operation's Capability and scope in the manifest;
-  declarations request authority, and the Host enforces the user's grants.
+- Declare each protected operation's Capability, scope and purpose in the
+  manifest; the user agrees to them by installing the Plugin, and the Host
+  refuses everything else.
 - Use the [SpinnetPluginTestKit](../Sources/SpinnetPluginTestKit/README.md) to run
   the package through the helper and check actual answers. Contract validation
   supplements the normal in-app check of your Plugin's behavior.

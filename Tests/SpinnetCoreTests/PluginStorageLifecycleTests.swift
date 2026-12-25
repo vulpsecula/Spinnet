@@ -86,7 +86,7 @@ final class PluginStorageLifecycleTests: XCTestCase {
             hostServiceBroker: CapabilityCheckedHostServiceBroker(
                 grantStore: PluginCapabilityGrantStore(),
                 systemPermissionCheck: { _ in false },
-                clipboard: .init(selectedTextProvider: { _ in "" }, clipboardWriter: { _ in }),
+                clipboard: .init(selectedTextProvider: { "" }, clipboardWriter: { _ in }),
                 pluginStorage: storage
             )
         )
@@ -124,7 +124,7 @@ final class PluginStorageLifecycleTests: XCTestCase {
 
     func testRemovingAPluginDeletesItsStorageAndLeavesOthers() throws {
         let (_, storage, installation) = makeInstallation()
-        let manifest = try installation.install(from: Self.fixture)
+        let manifest = try installation.installAgreeing(from: Self.fixture)
         try storage.setValue(.number(3), forKey: "runs", of: manifest.id)
         let other = PluginID("com.example.other")
         try storage.setValue(.number(1), forKey: "runs", of: other)
@@ -150,15 +150,15 @@ final class PluginStorageLifecycleTests: XCTestCase {
 
     func testAnUpdateKeepsTheStorage() throws {
         let (registry, storage, installation) = makeInstallation()
-        try installation.install(from: Self.fixture)
+        try installation.installAgreeing(from: Self.fixture)
         try storage.setValue(.number(3), forKey: "runs", of: counterID)
 
-        try installation.install(from: fixture(version: "1.1.0"))
+        try installation.installAgreeing(from: fixture(version: "1.1.0"))
 
         XCTAssertEqual(registry.package(for: counterID)?.manifest.version, "1.1.0")
         XCTAssertEqual(try storage.value(forKey: "runs", of: counterID), .number(3))
         // Installing the same version again is an update too.
-        try installation.install(from: fixture(version: "1.1.0"))
+        try installation.installAgreeing(from: fixture(version: "1.1.0"))
         XCTAssertEqual(try storage.value(forKey: "runs", of: counterID), .number(3))
     }
 
@@ -167,12 +167,12 @@ final class PluginStorageLifecycleTests: XCTestCase {
     /// a write already on its way when the user removed it.
     func testRestoringARemovedPluginStartsEmpty() throws {
         let (registry, storage, installation) = makeInstallation()
-        try installation.install(from: Self.fixture)
+        try installation.installAgreeing(from: Self.fixture)
         try storage.setValue(.number(3), forKey: "runs", of: counterID)
         try installation.uninstall(counterID)
         try storage.setValue(.number(4), forKey: "late", of: counterID)
 
-        try installation.install(from: Self.fixture)
+        try installation.installAgreeing(from: Self.fixture)
 
         XCTAssertNotNil(registry.package(for: counterID))
         XCTAssertEqual(try storage.keys(of: counterID), [])
@@ -181,13 +181,13 @@ final class PluginStorageLifecycleTests: XCTestCase {
     /// A refused install leaves what the registered Plugin keeps alone.
     func testARefusedInstallLeavesTheStorageAlone() throws {
         let (registry, storage, installation) = makeInstallation()
-        try installation.install(from: Self.fixture)
+        try installation.installAgreeing(from: Self.fixture)
         try storage.setValue(.number(3), forKey: "runs", of: counterID)
         let refused = try fixture(version: "1.1.0")
         try FileManager.default.createSymbolicLink(at: refused.appendingPathComponent("escape.js"),
                                                    withDestinationURL: URL(fileURLWithPath: "/etc/passwd"))
 
-        XCTAssertThrowsError(try installation.install(from: refused))
+        XCTAssertThrowsError(try installation.installAgreeing(from: refused))
 
         XCTAssertEqual(registry.package(for: counterID)?.manifest.version, "1.0.0")
         XCTAssertEqual(try storage.value(forKey: "runs", of: counterID), .number(3))

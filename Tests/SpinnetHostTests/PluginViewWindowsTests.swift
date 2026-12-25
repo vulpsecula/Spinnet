@@ -150,16 +150,16 @@ final class PluginViewWindowsTests: XCTestCase {
         XCTAssertFalse(harness.window() === window)
     }
 
-    func testRevokingAccessReportsOnlyThePluginWindowItActuallyCloses() throws {
+    /// Access is lost by what the user just did, such as removing a host they
+    /// had added, so there is nothing to tell them.
+    func testLosingAccessClosesTheWindowWithoutAReport() throws {
         try harness.present(PluginViewHarness.form(title: "First"))
         let window = try XCTUnwrap(harness.window())
 
         harness.sessions.end(pluginID: harness.pluginID, because: .capabilityRevoked)
 
         XCTAssertEqual(window.closes, 1)
-        XCTAssertEqual(harness.reports, ["Access revoked; View Gallery window closed."])
-        harness.sessions.end(pluginID: harness.pluginID, because: .capabilityRevoked)
-        XCTAssertEqual(harness.reports.count, 1, "There is no window left to close or report")
+        XCTAssertEqual(harness.reports, [])
     }
 
     /// A script that breaks the interface ends its session; the Host says so.

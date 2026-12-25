@@ -21,7 +21,7 @@ final class ActivitySourceDeliveryTests: XCTestCase {
         publish("running")
         let broker = CapabilityCheckedHostServiceBroker(grantStore: PluginCapabilityGrantStore(),
             systemPermissionCheck: { _ in true },
-            clipboard: .init(selectedTextProvider: { _ in "" }, clipboardWriter: { _ in }), activities: activities)
+            clipboard: .init(selectedTextProvider: { "" }, clipboardWriter: { _ in }), activities: activities)
         let page = try PluginPage(parsing: .object([
             "id": .string("task"), "title": .string("Task"),
             "sources": .array([.object(["id": .string("activities"), "perform": .string("activities.list"),
@@ -110,7 +110,7 @@ final class ActivitySourceDeliveryTests: XCTestCase {
             let broker = CapabilityCheckedHostServiceBroker(
                 grantStore: grants,
                 systemPermissionCheck: { _ in true },
-                clipboard: .init(selectedTextProvider: { _ in "" }, clipboardWriter: { _ in }),
+                clipboard: .init(selectedTextProvider: { "" }, clipboardWriter: { _ in }),
                 activities: activities
             )
             let page = try PluginPage(parsing: .object([

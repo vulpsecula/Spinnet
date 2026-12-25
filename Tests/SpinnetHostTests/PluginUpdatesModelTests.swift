@@ -32,8 +32,8 @@ final class PluginUpdatesModelTests: XCTestCase {
             metadata: .current, capabilityGrantStore: grants, defaults: defaults,
             accessibilityPermissionCheck: { true }, mouseInputConflictCheck: { _ in [] })
         settings.menuEditor.reviewPluginInstallation = { [store] in try store!.review($0) }
-        settings.menuEditor.installPlugin = { [store] in try store!.install(from: $0) }
-        settings.menuEditor.applyPluginUpdate = { try updater.apply($0) }
+        settings.menuEditor.installPlugin = { [store] in try store!.install($0) }
+        settings.menuEditor.applyPluginUpdate = { try updater.apply($0, agreed: $1) }
         settings.pluginUpdates.checkPluginUpdate = { try updater.check($0) }
         settings.pluginUpdates.runInBackground = { $1() }
         settings.pluginUpdates.deliver = { $0() }
@@ -49,7 +49,7 @@ final class PluginUpdatesModelTests: XCTestCase {
     private var installedVersion: String? { registry.package(for: pluginID)?.manifest.version }
 
     private func install(version: String, updateSource: String? = PluginReleaseFixture.repository) throws {
-        try store.install(from: PluginReleaseFixture.package(
+        try store.installAgreeing(from: PluginReleaseFixture.package(
             PluginReleaseFixture.manifest(version: version, updateSource: updateSource), in: directory))
     }
 
@@ -63,7 +63,7 @@ final class PluginUpdatesModelTests: XCTestCase {
     func testARefusedPluginWithAnUpdateSourceCanStillBeCheckedAndUpdated() throws {
         let package = try PluginReleaseFixture.package(PluginReleaseFixture.manifest(version: "1.0.0"), in: directory)
         let manifest = try PluginManifestLoader.load(packageAt: package).manifest
-        registry.recordRefused(RefusedPlugin(id: pluginID, manifest: manifest, reason: "It needs a newer Spinnet."))
+        registry.recordRefused(RefusedPlugin(id: pluginID, installed: InstalledPlugin(manifest), reason: "It needs a newer Spinnet."))
         try publish(version: "1.1.0")
 
         XCTAssertTrue(updates.offersUpdates(for: pluginID), "A refused Plugin offers update controls")
@@ -71,24 +71,26 @@ final class PluginUpdatesModelTests: XCTestCase {
 
         XCTAssertEqual(updates.availableVersion(for: pluginID), "1.1.0")
         updates.update(pluginID)
+        XCTAssertEqual(updates.pendingConfirmation?.items.first?.newAccess, [.writeClipboard])
+        updates.confirmUpdate(try XCTUnwrap(updates.pendingConfirmation).id)
 
         XCTAssertEqual(installedVersion, "1.1.0")
         XCTAssertNil(registry.refusedPlugin(pluginID))
     }
 
-    func testAnUpdateKeepsAnAccessDecisionMadeAfterTheCheck() throws {
+    func testAnUpdateKeepsAgreementRestoredAfterTheCheck() throws {
         try install(version: "1.0.0")
         try publish(version: "1.0.1")
         updates.checkForUpdate(pluginID)
-        // The check found write_clipboard undecided; the user decides it before updating.
-        grants.setDecision(.granted, for: pluginID, pluginVersion: "1.0.0", capability: .writeClipboard)
-
+        let manifest = try XCTUnwrap(registry.package(for: pluginID)?.manifest)
+        grants.removeConsent(for: pluginID)
+        grants.agree(to: manifest)
         updates.update(pluginID)
 
         XCTAssertNil(settings.menuEditor.pendingInstallation)
         XCTAssertEqual(installedVersion, "1.0.1")
-        XCTAssertEqual(grants.decision(for: pluginID, pluginVersion: "1.0.1", capability: .writeClipboard), .granted)
-        XCTAssertEqual(updates.history.first?.leftNewAccessUndecided, false)
+        XCTAssertTrue(grants.allows(.writeClipboard, in: manifest))
+        XCTAssertNil(updates.history.first?.failure)
     }
 
     func testAnUpdateBelowRefusedVersionsShowsTheirReasons() throws {
@@ -159,11 +161,10 @@ final class PluginUpdatesModelTests: XCTestCase {
         XCTAssertEqual(installedVersion, "1.0.0", "Nothing installs automatically")
     }
 
-    func testAnUpdateIsSummarizedAndLeavesNewCapabilitiesUndecided() throws {
+    func testAnUpdateIsSummarizedAndAgreesToAllNewAccess() throws {
         let now = Date(timeIntervalSince1970: 1_800_000_000)
         updates.now = { now }
         try install(version: "1.0.0")
-        grants.setDecision(.granted, for: pluginID, pluginVersion: "1.0.0", capability: .writeClipboard)
         try publish(version: "2.0.0", capabilities: ["write_clipboard", "read_selected_text"])
         updates.checkForUpdate(pluginID)
 
@@ -173,15 +174,15 @@ final class PluginUpdatesModelTests: XCTestCase {
         XCTAssertNil(settings.menuEditor.pendingInstallation)
         XCTAssertNil(settings.menuEditor.installationResult)
         XCTAssertEqual(updates.updateSummary, PluginInstallationResult(
-            title: "Plugin Updated", message: "Updatable · 1.0.0 → 2.0.0\nReview new access in Plugin Settings"))
+            title: "Plugin Updated", message: "Updatable · 1.0.0 → 2.0.0"))
         XCTAssertEqual(installedVersion, "2.0.0")
-        XCTAssertEqual(grants.decision(for: pluginID, pluginVersion: "2.0.0", capability: .writeClipboard), .granted)
-        XCTAssertEqual(grants.decision(for: pluginID, pluginVersion: "2.0.0", capability: .readSelectedText), .notDetermined)
         let manifest = try XCTUnwrap(registry.package(for: pluginID)?.manifest)
-        XCTAssertEqual(settings.privacy.pendingCapabilityRequests(for: manifest), [.readSelectedText])
+        XCTAssertTrue(grants.allows(.writeClipboard, in: manifest))
+        XCTAssertTrue(grants.allows(.readSelectedText, in: manifest))
+        XCTAssertTrue(settings.privacy.missingAccess(of: manifest).isEmpty)
         let action = try ActionConfiguration(id: ActionID("run"), pluginID: pluginID,
                                              command: manifest.commands[0], input: .null)
-        XCTAssertEqual(registry.availability(for: action), .unavailable(.capabilityDenied))
+        XCTAssertEqual(registry.availability(for: action), .available)
         XCTAssertEqual(updates.status(for: pluginID), .notChecked)
         let record = try XCTUnwrap(updates.history.first)
         XCTAssertEqual(record.pluginName, "Updatable")
@@ -189,13 +190,12 @@ final class PluginUpdatesModelTests: XCTestCase {
         XCTAssertEqual(record.toVersion, "2.0.0")
         XCTAssertEqual(record.date, now)
         XCTAssertNil(record.failure)
-        XCTAssertTrue(record.leftNewAccessUndecided)
-        XCTAssertEqual(PluginUpdatesModel(manifests: { [] }, defaults: defaults).history, [record])
+        XCTAssertTrue(updates.availableUpdates.isEmpty)
+        XCTAssertEqual(PluginUpdatesModel(installed: { [] }, defaults: defaults).history, [record])
     }
 
     func testAnUpdateAskingForNothingNewIsAppliedOnceTheUserAsks() throws {
         try install(version: "1.0.0")
-        grants.setDecision(.granted, for: pluginID, pluginVersion: "1.0.0", capability: .writeClipboard)
         try publish(version: "1.0.1")
         updates.checkForUpdate(pluginID)
 
@@ -212,9 +212,9 @@ final class PluginUpdatesModelTests: XCTestCase {
         try install(version: "1.0.0")
         try publish(version: "2.0.0")
         let apply = try XCTUnwrap(settings.menuEditor.applyPluginUpdate)
-        settings.menuEditor.applyPluginUpdate = { offer in
+        settings.menuEditor.applyPluginUpdate = { offer, agreed in
             try FileManager.default.removeItem(at: offer.packageURL.appendingPathComponent("manifest.json"))
-            return try apply(offer)
+            return try apply(offer, agreed)
         }
         updates.checkForUpdate(pluginID)
 
@@ -260,11 +260,11 @@ final class PluginUpdatesModelTests: XCTestCase {
         for index in 0..<21 {
             let next = try PluginManifestLoader.decode(JSONSerialization.data(
                 withJSONObject: PluginReleaseFixture.manifest(version: "1.0.\(index + 1)")))
-            updates.recordApplication(of: next, replacing: manifest, error: nil)
+            updates.recordApplication(of: next, replacing: InstalledPlugin(manifest), error: nil)
             date += 1
         }
 
-        let restored = PluginUpdatesModel(manifests: { [] }, defaults: defaults).history
+        let restored = PluginUpdatesModel(installed: { [] }, defaults: defaults).history
         XCTAssertEqual(restored.count, 20)
         XCTAssertEqual(restored.first?.date, start + 20)
         XCTAssertEqual(restored.last?.date, start + 1)
@@ -276,14 +276,14 @@ final class PluginUpdatesModelTests: XCTestCase {
         updates.checkForUpdate(pluginID)
         updates.update(pluginID)
 
-        let relaunched = PluginUpdatesModel(manifests: { [] }, defaults: defaults)
+        let relaunched = PluginUpdatesModel(installed: { [] }, defaults: defaults)
         XCTAssertEqual(relaunched.updateSummary, PluginInstallationResult(
             title: "Plugin Updated", message: "Updatable · 1.0.0 → 1.0.1"))
 
         relaunched.updateSummaryShown()
 
         XCTAssertNil(relaunched.updateSummary)
-        XCTAssertNil(PluginUpdatesModel(manifests: { [] }, defaults: defaults).updateSummary)
+        XCTAssertNil(PluginUpdatesModel(installed: { [] }, defaults: defaults).updateSummary)
         XCTAssertEqual(relaunched.history.count, 1, "History is kept")
     }
 
@@ -303,7 +303,7 @@ final class PluginUpdatesModelTests: XCTestCase {
         XCTAssertEqual(installedVersion, "1.0.2")
         XCTAssertNil(updates.updateSummary)
         XCTAssertEqual(updates.history.first?.toVersion, "1.0.2", "History still records it")
-        XCTAssertFalse(PluginUpdatesModel(manifests: { [] }, defaults: defaults).showsUpdateSummary)
+        XCTAssertFalse(PluginUpdatesModel(installed: { [] }, defaults: defaults).showsUpdateSummary)
     }
 
     func testARepeatedCheckFailureIsRecordedOnce() throws {

@@ -4,7 +4,7 @@ import SpinnetCore
 /// The Host's own decisions about a Plugin's access, checked over the real
 /// helper without drawing anything (#69, PROOF.md "On the running Host").
 /// Everything here is Host code from SpinnetCore: the installation store and
-/// its review, the permission disclosure the install sheet shows, the
+/// its review, which the install sheet shows, the
 /// broker's authorization of a Plugin View's standard actions, the failure
 /// and repair route the view shows, and the grant store's revocation, wired
 /// to the View Session and the helper as the Host wires them. Only the
@@ -61,21 +61,12 @@ final class AuthorityChecks {
                expected: "write_clipboard, insert_into_focused_app",
                actual: requested.isEmpty ? "nothing" : requested.joined(separator: ", "),
                passed: Set(requested) == ["write_clipboard", "insert_into_focused_app"])
-        // The sheet puts what no Command needs under Optional.
-        let optional = manifest.capabilities.filter { capability in
-            !manifest.commands.contains { manifest.requiredCapabilities(for: $0).contains(capability) }
-        }
-        let expected = [PluginCapability.writeClipboard, .insertIntoFocusedApp]
-        record("Install: the access the sheet lists as optional", label,
-               expected: expected.map(\.title).joined(separator: ", "),
-               actual: optional.isEmpty ? "nothing" : optional.map(\.title).joined(separator: ", "),
-               passed: Set(optional) == Set(expected))
-
-        let installed = try store.install(from: packageURL)
-        for capability in installed.capabilities {
-            grants.setDecision(.granted, for: installed.id, pluginVersion: installed.version, capability: capability,
-                               scope: installed.scope(for: capability))
-        }
+        let unasked = Result { try store.install(from: packageURL) }
+        var refused = false
+        if case .failure = unasked { refused = registry.package(for: manifest.id) == nil }
+        record("Install: refused without the user's agreement", label, expected: "refused, nothing installed",
+               actual: refused ? "refused, nothing installed" : "installed", passed: refused)
+        let installed = try store.install(from: packageURL, agreedTo: review)
         guard let updateURL else { return }
         guard let command = installed.commands.first(where: { $0.execution == .javascript }) else {
             throw MeasurementError("\(label) declares no scripted Command")
@@ -90,16 +81,10 @@ final class AuthorityChecks {
                actual: update.requestedAccess.isEmpty ? "nothing" : update.requestedAccess.map(\.rawValue).joined(separator: ", "),
                passed: update.requestedAccess.isEmpty)
         let updated = try store.install(from: updateURL)
-        let decisions = updated.capabilities.map { capability in
-            "\(capability.rawValue) \(grants.decision(for: updated.id, pluginVersion: updated.version, capability: capability, scope: updated.scope(for: capability)).title)"
-        }
-        record("Update: grants carried to the new version", updateLabel,
-               expected: "both Allowed (the decisions made for \(installed.version))",
-               actual: decisions.joined(separator: ", "),
-               passed: updated.capabilities.allSatisfy {
-                   grants.decision(for: updated.id, pluginVersion: updated.version, capability: $0,
-                                   scope: updated.scope(for: $0)) == .granted
-               })
+        let missing = grants.missing(in: updated)
+        record("Update: what the user agreed to covers the new version", updateLabel, expected: "all of it",
+               actual: missing.isEmpty ? "all of it" : "all but " + missing.map(\.rawValue).joined(separator: ", "),
+               passed: missing.isEmpty)
         let availability = registry.availability(for: menuItemAction)
         record("Update: the existing Menu Item keeps working", updateLabel, expected: "available",
                actual: availability.isAvailable ? "available" : "unavailable: \(availability)",
@@ -112,13 +97,10 @@ final class AuthorityChecks {
         let manifest = try PluginManifestLoader.load(packageAt: packageURL).manifest
         let label = "\(manifest.name) \(manifest.version)"
         let grants = PluginCapabilityGrantStore()
-        func decide(_ decision: PluginCapabilityGrantDecision, _ capability: PluginCapability) {
-            grants.setDecision(decision, for: manifest.id, pluginVersion: manifest.version, capability: capability,
-                               scope: manifest.scope(for: capability))
-        }
-        // Denied in Privacy & Permissions before the view opens.
-        decide(.granted, .writeClipboard)
-        decide(.denied, .insertIntoFocusedApp)
+        // The user agreed to an earlier version, which did not insert.
+        grants.restore(PluginConsent(pluginID: manifest.id, grants: [
+            PluginCapabilityGrant(.writeClipboard, scope: manifest.scope(for: .writeClipboard))
+        ]), for: manifest.id)
 
         let accessibility = Locked(true)
         let copied = Locked<[String]>([])
@@ -127,7 +109,7 @@ final class AuthorityChecks {
             grantStore: grants,
             systemPermissionCheck: { _ in accessibility.value },
             clipboard: .init(
-                selectedTextProvider: { _ in throw PluginHostServiceError.unavailable("not used by Emoji") },
+                selectedTextProvider: { throw PluginHostServiceError.unavailable("not used by Emoji") },
                 clipboardWriter: { copied.value.append($0) }
             )
         )
@@ -176,17 +158,17 @@ final class AuthorityChecks {
 
         let deniedInsert = perform(insert)
         let copyBeside = perform(copy)
-        record("Insert denied in Privacy & Permissions: Insert", label,
+        record("Insert not agreed to: Insert", label,
                expected: "refused: Capability insert_into_focused_app is not granted | repair: Open Plugin Settings",
                actual: deniedInsert + (inserted.value.isEmpty ? "; nothing inserted" : "; inserted \(inserted.value)"),
                passed: deniedInsert.hasPrefix("refused: Capability insert_into_focused_app is not granted | repair: Open Plugin Settings")
                    && inserted.value.isEmpty)
-        record("Insert denied in Privacy & Permissions: Copy still works", label,
+        record("Insert not agreed to: Copy still works", label,
                expected: "performed; the clipboard gets exactly \(emoji)",
                actual: "\(copyBeside); copied \(copied.value)",
                passed: copyBeside == "performed" && copied.value == [emoji])
 
-        decide(.granted, .insertIntoFocusedApp)
+        grants.agree(to: manifest)
         accessibility.value = false
         let noAccessibility = perform(insert)
         record("Accessibility off: Insert", label,
@@ -196,7 +178,7 @@ final class AuthorityChecks {
                    && inserted.value.isEmpty)
         accessibility.value = true
         let granted = perform(insert)
-        record("Both granted: Insert reaches the Host's insertion", label,
+        record("Agreed to both: Insert reaches the Host's insertion", label,
                expected: "performed with exactly \(emoji) (the AX insertion itself is script/ax_insertion_matrix.sh's)",
                actual: "\(granted); handed \(inserted.value)",
                passed: granted == "performed" && inserted.value == [emoji])
@@ -205,7 +187,7 @@ final class AuthorityChecks {
         if let failure = try type("cat", into: rig).failure { throw MeasurementError("Typing failed: \(failure)") }
         guard let helper = rig.runningHelper() else { throw MeasurementError("No helper ran for \(label)") }
         let revoked = Clock.now()
-        decide(.denied, .writeClipboard)
+        grants.removeConsent(for: manifest.id)
         var helperGoneMs: Double?
         while Clock.milliseconds(from: revoked, to: Clock.now()) < 3000 {
             if !helper.isRunning {
@@ -219,7 +201,7 @@ final class AuthorityChecks {
             Clock.sleep(milliseconds: 10)
             ended = rig.lastEnd
         }
-        record("Revoke a grant while the view is open", label,
+        record("Remove what the user agreed to while the view is open", label,
                expected: "the View Session ends (capabilityRevoked) and the helper exits at once",
                actual: "session ended: \(ended.map { "\($0)" } ?? "no"); helper "
                    + (helperGoneMs.map { String(format: "exited after %.1f ms", $0) } ?? "still running after 3 s"),

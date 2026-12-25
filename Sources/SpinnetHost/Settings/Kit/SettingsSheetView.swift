@@ -1,22 +1,20 @@
 import AppKit
 
 /// A sheet's header: the Plugin's icon, what the sheet is about and one line
-/// under it, with an optional control at the trailing edge.
+/// under it.
 final class SettingsSheetHeaderView: PrivacyLayoutView {
     static let badgeSide = HostStyle.Settings.Control.lg
 
     let title: HostLabel
     private let subtitle = HostLabel(style: HostStyle.Settings.Font.bodySm, color: HostStyle.Chrome.secondary)
     private let badge: NSView?
-    private let accessory: NSView?
 
-    init(badge: NSView? = nil, title: String, subtitle: String? = nil, accessory: NSView? = nil) {
+    init(badge: NSView? = nil, title: String, subtitle: String? = nil) {
         self.title = HostLabel(title, style: HostStyle.Settings.Font.pageTitle)
         self.badge = badge
-        self.accessory = accessory
         super.init()
         self.title.accessibilityKind = .heading
-        for view in [badge, self.title, self.subtitle, accessory].compactMap({ $0 }) { addSubview(view) }
+        for view in [badge, self.title, self.subtitle].compactMap({ $0 }) { addSubview(view) }
         setAccessibilityElement(false)
         update(subtitle: subtitle)
     }
@@ -37,21 +35,17 @@ final class SettingsSheetHeaderView: PrivacyLayoutView {
         let inset = HostStyle.Settings.Space.s1
         let gap = HostStyle.Settings.Space.s3
         let side = badge?.intrinsicContentSize ?? .zero
-        let tail = accessory?.intrinsicContentSize ?? .zero
         let x = inset + (badge == nil ? 0 : side.width + gap)
-        let textWidth = max(1, width - x - inset - (accessory == nil ? 0 : tail.width + gap))
+        let textWidth = max(1, width - x - inset)
         let titleHeight = title.size(forWidth: textWidth).height
         let subtitleHeight = subtitle.isHidden ? 0 : subtitle.size(forWidth: textWidth).height + HostStyle.Settings.subtitleGap
-        let height = max(side.height, titleHeight + subtitleHeight, tail.height)
+        let height = max(side.height, titleHeight + subtitleHeight)
         let y = (height - titleHeight - subtitleHeight) / 2
         if let badge { place(badge, x: inset, y: (height - side.height) / 2, width: side.width, height: side.height, placing: placing) }
         place(title, x: x, y: y, width: textWidth, height: titleHeight, placing: placing)
         if !subtitle.isHidden {
             place(subtitle, x: x, y: y + titleHeight + HostStyle.Settings.subtitleGap, width: textWidth,
                   height: subtitleHeight - HostStyle.Settings.subtitleGap, placing: placing)
-        }
-        if let accessory {
-            place(accessory, x: width - tail.width, y: (height - tail.height) / 2, width: tail.width, height: tail.height, placing: placing)
         }
         return height
     }
@@ -112,9 +106,6 @@ final class SettingsSheetView: PrivacyLayoutView {
     private let foot: SettingsSheetFootView
     private let scroll = HostScrollView()
     private let document = HostView()
-    /// The height the content keeps at least, at a width: that of a part
-    /// not shown now, so the sheet stays put as the user changes parts.
-    var contentFloor: (CGFloat) -> CGFloat = { _ in 0 }
     /// Sees a key before the controls, as ⌘Z for the whole sheet.
     var onKeyEquivalent: ((NSEvent) -> Bool)?
 
@@ -130,6 +121,7 @@ final class SettingsSheetView: PrivacyLayoutView {
         scroll.drawsBackground = false
         scroll.installHostScroller()
         scroll.documentView = document
+        scroll.fadesLowerEdge = true
         // Cards draw their hairline on their own edge.
         for view in [header, scroll, foot] as [NSView] { addSubview(view) }
         frame.size = intrinsicContentSize
@@ -149,7 +141,7 @@ final class SettingsSheetView: PrivacyLayoutView {
         let footHeight = foot.contentHeight(forWidth: inner)
         let contentHeight = content.contentHeight(forWidth: inner)
         let fixed = 2 * inset + headerHeight + footHeight + 2 * gap
-        let shown = max(0, min(max(contentHeight, contentFloor(inner)), Self.maximumHeight - fixed))
+        let shown = max(0, min(contentHeight, Self.maximumHeight - fixed))
         place(header, x: inset, y: inset, width: inner, height: headerHeight, placing: placing)
         if placing {
             // The scroll bar stays in the sheet's margin.
@@ -169,11 +161,6 @@ final class SettingsSheetView: PrivacyLayoutView {
 
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
         onKeyEquivalent?(event) == true || super.performKeyEquivalent(with: event)
-    }
-
-    func scrollToTop() {
-        scroll.contentView.scroll(to: .zero)
-        scroll.reflectScrolledClipView(scroll.contentView)
     }
 
     override func viewDidMoveToWindow() {

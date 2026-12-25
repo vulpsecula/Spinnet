@@ -52,9 +52,7 @@ final class PrivacyPermissionsModelTests: XCTestCase {
     func testEveryDeclaredCapabilityStartsUndecided() throws {
         let model = makeModel(manifests: [try manifest(capabilities: [.readSelectedText, .writeClipboard])])
 
-        XCTAssertEqual(model.capabilityGrants.count, 2)
-        XCTAssertTrue(model.capabilityGrants.allSatisfy { $0.decision == .notDetermined })
-        XCTAssertEqual(Set(model.pendingCapabilityRequests(for: try manifest(capabilities: [.readSelectedText, .writeClipboard]))),
+        XCTAssertEqual(Set(model.missingAccess(of: try manifest(capabilities: [.readSelectedText, .writeClipboard]))),
                        [.readSelectedText, .writeClipboard])
     }
 
@@ -63,23 +61,16 @@ final class PrivacyPermissionsModelTests: XCTestCase {
     /// availability after a grant or a revocation.
     func testADecisionNotifiesThatAuthorityChanged() throws {
         let m = try manifest()
-        let model = makeModel(manifests: [m])
+        let store = PluginCapabilityGrantStore()
+        let model = makeModel(manifests: [m], grantStore: store)
         var authorityChanges = 0
-        var reportedGrants: [[PluginCapabilityGrant]] = []
         model.onAuthorityChanged = { authorityChanges += 1 }
-        model.onGrantsChanged = { reportedGrants.append($0) }
-
-        model.setCapabilityDecision(.granted, for: m.id, pluginVersion: m.version, capability: .readSelectedText)
-
-        // Two notifications, from two paths that both have to stay: the model
-        // signals synchronously so decideRequestedAccess can iterate freshly
-        // computed grants, and the grant store's observer signals again for
-        // windows that did not make the edit. A looser assertion here would
-        // pass even with one of them deleted.
-        XCTAssertEqual(authorityChanges, 2)
-        XCTAssertEqual(reportedGrants.count, 1, "The Host is told once per decision")
-        XCTAssertEqual(model.capabilityGrants.first?.decision, .granted)
-        XCTAssertTrue(model.pendingCapabilityRequests(for: m).isEmpty)
+        model.agreeToPlugin = { store.agree(to: $0) }
+        model.reviewAccess(of: m.id)
+        model.agree()
+        XCTAssertEqual(authorityChanges, 1)
+        XCTAssertEqual(store.consent(for: m.id), PluginConsent(to: m))
+        XCTAssertTrue(model.missingAccess(of: m).isEmpty)
     }
 
     func testRefreshingSystemPermissionsNotifiesThatAuthorityChanged() throws {
@@ -134,12 +125,12 @@ final class PrivacyPermissionsModelTests: XCTestCase {
         XCTAssertEqual(requests, 1)
         XCTAssertEqual(model.backgroundOperationsStatus, .approvalRequired)
         XCTAssertNil(model.backgroundOperationsError, "Pending system approval is normal setup, not a Task failure")
-        XCTAssertTrue(model.capabilityGrants.allSatisfy { $0.decision == .notDetermined })
+        XCTAssertEqual(model.missingAccess(of: plugin), plugin.capabilities)
         state = .enabled
         model.refreshSystemPermissionStatus()
         XCTAssertEqual(model.backgroundOperationsStatus, .enabled)
         XCTAssertEqual(requests, 1, "Returning from System Settings only refreshes")
-        XCTAssertTrue(model.capabilityGrants.allSatisfy { $0.decision == .notDetermined })
+        XCTAssertEqual(model.missingAccess(of: plugin), plugin.capabilities)
     }
 
     func testEnablingWaitsOffTheMainThreadAndIgnoresARepeatedClick() {
@@ -221,26 +212,28 @@ final class PrivacyPermissionsModelTests: XCTestCase {
         }
     }
 
-    func testAllowingAnInstallGrantsTheAccessItAskedFor() throws {
-        let m = try manifest(capabilities: [.readSelectedText, .writeClipboard])
-        let model = makeModel(manifests: [m])
-
-        model.decideRequestedAccess(m, allowed: [.readSelectedText, .writeClipboard], declined: [])
-
-        XCTAssertTrue(model.pendingCapabilityRequests(for: m).isEmpty)
-        XCTAssertTrue(model.capabilityGrants.allSatisfy { $0.decision == .granted })
-    }
-
-    func testAllowingAnInstallLeavesADecisionAlreadyMade() throws {
+    func testCancellingAReviewPreservesPartialConsentAndAllowAgreesToEverything() throws {
         let m = try manifest(capabilities: [.readSelectedText, .writeClipboard])
         let store = PluginCapabilityGrantStore()
-        store.setDecision(.denied, for: m.id, pluginVersion: m.version, capability: .writeClipboard)
+        store.agree(only: .readSelectedText, to: m)
         let model = makeModel(manifests: [m], grantStore: store)
+        model.agreeToPlugin = { store.agree(to: $0) }
+        let previous = store.consent(for: m.id)
 
-        model.decideRequestedAccess(m, allowed: [.readSelectedText, .writeClipboard], declined: [])
+        model.reviewAccess(of: m.id)
+        XCTAssertEqual(model.pluginAwaitingAgreement, m)
+        XCTAssertEqual(model.missingAccess(of: m), [.writeClipboard])
+        model.cancelAgreement()
+        XCTAssertNil(model.pluginAwaitingAgreement)
+        XCTAssertEqual(store.consent(for: m.id), previous)
 
-        XCTAssertEqual(store.decision(for: m.id, pluginVersion: m.version, capability: .readSelectedText), .granted)
-        XCTAssertEqual(store.decision(for: m.id, pluginVersion: m.version, capability: .writeClipboard), .denied)
+        model.reviewAccess(of: m.id)
+        model.agree()
+        XCTAssertNil(model.pluginAwaitingAgreement)
+        XCTAssertEqual(store.consent(for: m.id), PluginConsent(to: m))
+        XCTAssertTrue(model.missingAccess(of: m).isEmpty)
+        model.reviewAccess(of: m.id)
+        XCTAssertNil(model.pluginAwaitingAgreement)
     }
 
     func testPluginSettingsOpensForTheChosenPlugin() throws {
@@ -260,10 +253,9 @@ final class PrivacyPermissionsModelTests: XCTestCase {
         model.onAuthorityChanged = { authorityChanges += 1 }
 
         // Another window writing straight to the store, not through this model.
-        store.setDecision(.granted, for: m.id, pluginVersion: m.version,
-                          capability: .readSelectedText, scope: m.scope(for: .readSelectedText))
+        store.agree(to: m)
 
-        XCTAssertEqual(model.capabilityGrants.first?.decision, .granted)
+        XCTAssertTrue(model.missingAccess(of: m).isEmpty)
         XCTAssertGreaterThan(authorityChanges, 0)
     }
 

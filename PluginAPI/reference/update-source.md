@@ -4,7 +4,7 @@ A Plugin may declare an Update Source: the GitHub repository where its newer
 versions are published. A user who installed the Plugin, from a file or any
 other way, can check its Library entry for a Plugin Update and apply it with
 Update. General's daily check and Check Now apply accepted Plugin Updates
-automatically. An Update Source grants no authority. Publishing needs only a
+that ask for no more access automatically. An Update Source gives no access. Publishing needs only a
 GitHub Release.
 
 This is an addition to the current interface. It is declared in the
@@ -135,9 +135,9 @@ each Plugin as above within the bounds below, which apply to each Plugin.
 When that shared list is larger than the answer bound, each Plugin's own
 prefix is listed instead. Being offline, a timeout or GitHub's rate limit
 stops the check of the remaining Plugins until the next one; nothing is
-retried sooner. An accepted update found by the daily check is applied; one
-found when the user asked for the check is offered on the Plugin until the
-user applies it.
+retried sooner. An accepted update found by the daily check is applied unless
+it asks for more access; that one, and one found when the user asked for the
+check, is offered on the Plugin until the user applies it.
 
 | Bound | Value |
 | --- | --- |
@@ -155,20 +155,19 @@ user applies it.
 
 The Host revalidates the package against the currently installed Plugin and
 the install checks before replacing it. Applying a Plugin Update keeps Plugin
-Storage, Plugin Settings, Menu Items and Capability decisions for unchanged
-scopes. The Host runs the version's migrations and leaves new or changed
-Capability scopes undecided. Commands that require undecided access report
-“Grant Access in Plugin Settings.”
+Storage, Plugin Settings, Menu Items and the user's agreement to its access,
+and runs the version's migrations.
 
-Automatic Plugin Updates apply without a confirmation sheet, and so does an
-update the user applies when its version asks for no more access. When it does,
-a sheet lists only the new access, off, with a switch for each; what the user
-leaves off stays undecided. Settings then shows one summary alert listing each
-Plugin's versions, any failure and any new access to review. Updates applied while Settings is closed are summarized the next time
-the user opens Settings; nothing is shown on its own. The user can turn the
-summary off in the alert or in the Library's options, whose Recent Updates
-shows applied updates and failures with their reasons, and which versions ask
-for more access.
+A version that [reaches no further](manifest.md#scopes) than the user agreed
+to is applied without a confirmation sheet, automatically or when the user
+chooses Update. One that asks for more is never applied on its own: it stays
+offered on the Plugin, the installed version keeps working, and choosing Update
+shows a sheet that lists only the added access with its purposes. Update All
+shows one sheet for all of them. Settings then shows one summary alert listing
+each Plugin's versions and any failure. Updates applied while Settings is closed
+are summarized the next time the user opens Settings; nothing is shown on its
+own. The user can turn the summary off in the alert or in the Library's options,
+whose Recent Updates shows applied updates and failures with their reasons.
 
 A Plugin without an Update Source offers no update controls. A Refused Plugin
 with an Update Source can still be updated to a version this Host accepts.

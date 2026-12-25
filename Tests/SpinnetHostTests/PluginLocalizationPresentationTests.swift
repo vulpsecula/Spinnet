@@ -30,7 +30,7 @@ final class PluginLocalizationPresentationTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: root) }
         let store = PluginInstallationStore(directory: root, registry: registry,
                                             grants: PluginCapabilityGrantStore(), persistGrants: {})
-        let installed = try store.install(from: fixture)
+        let installed = try store.installAgreeing(from: fixture)
         XCTAssertEqual(installed.name, "问候")
         func item() throws -> MenuItemPresentation {
             try XCTUnwrap(MenuPresentationFactory.makeSlots(configuration: configuration,
@@ -47,7 +47,7 @@ final class PluginLocalizationPresentationTests: XCTestCase {
         try JSONSerialization.data(withJSONObject: source).write(to: manifestURL)
         try JSONEncoder().encode(["Greeting": "问候", "Say hello": "问好"])
             .write(to: update.appendingPathComponent("localizations/zh-Hans.json"))
-        XCTAssertEqual(try store.install(from: update).commands[0].title, "问好")
+        XCTAssertEqual(try store.installAgreeing(from: update).commands[0].title, "问好")
         XCTAssertEqual(try item().primaryAction.title, "问好")
         XCTAssertTrue(try item().primaryAction.isAvailable)
         registry.unregister(action.pluginID)

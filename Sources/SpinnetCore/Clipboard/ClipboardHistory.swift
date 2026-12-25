@@ -9,7 +9,12 @@ public struct ClipboardContent: Codable, Equatable {
     /// The store numbers each such image as it keeps it: "Image 1", "Image 2".
     public static let unnamedImageText = "Image"
 
-    public enum ContentType: String, Codable { case text, url, image, binary, richText = "rich_text", fileReference = "file_reference" }
+    public enum ContentType: String, Codable, CaseIterable {
+        case text, url, image, binary, richText = "rich_text", fileReference = "file_reference"
+
+        /// Every type, as a manifest writes them.
+        public static let allNames = allCases.map(\.rawValue)
+    }
     /// Known UTI families cannot be downgraded to the unrestricted binary category.
     public static func contentType(forFormat format: String) -> ContentType {
         if format == ClipboardMarkdown.format || format == "public.markdown" { return .richText }
@@ -760,7 +765,8 @@ public final class ClipboardHistoryStore {
     /// Rebuilds one copy's pasteboard items from its retained payloads, limited
     /// to `dataTypes`. File references come back as their source URL only while
     /// the referenced file is still the one that was copied.
-    public func restoration(copyID: UUID, dataTypes: [String]) throws -> [ClipboardHistoryRestoredItem] {
+    public func restoration(copyID: UUID,
+                            dataTypes: [String] = ClipboardContent.ContentType.allNames) throws -> [ClipboardHistoryRestoredItem] {
         try requirePreparedHistory()
         return try transactions.sync { try performRestoration(copyID: copyID, dataTypes: dataTypes) }
     }
@@ -797,7 +803,7 @@ public final class ClipboardHistoryStore {
         return restored
     }
 
-    public func query(dataTypes: [String], offset: Int = 0) throws -> ClipboardHistorySnapshot {
+    public func query(dataTypes: [String] = ClipboardContent.ContentType.allNames, offset: Int = 0) throws -> ClipboardHistorySnapshot {
         try requirePreparedHistory()
         return try transactions.sync { try performQuery(dataTypes: dataTypes, offset: offset) }
     }

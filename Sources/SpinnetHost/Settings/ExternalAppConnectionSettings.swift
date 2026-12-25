@@ -10,7 +10,7 @@ extension ExternalAppConnectionStatus {
         case .notInstalled: return localized("Install \(name) to connect.")
         case .permissionNeeded: return localized("Not connected")
         case .permissionDenied: return localized("Allow Spinnet to control \(name) in macOS Automation settings, then connect again.")
-        case .capabilityDenied: return localized("Turn on \(PluginCapability.controlExternalApp.localizedTitle) to connect")
+        case .capabilityDenied: return localized("Allow this Plugin's access in the Library")
         case .ownerInvalid: return localized("This Plugin changed or is unavailable. Close and reopen Plugin Settings.")
         case .busy: return localized("Checking connection…")
         case .failed(let message): return localized("Connection check failed: \(message)")

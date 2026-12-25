@@ -76,7 +76,7 @@ final class MenuItemOwnIconTests: XCTestCase {
         XCTAssertFalse(try XCTUnwrap(model.menuSlots[0].item).primaryAction.isAvailable)
         XCTAssertEqual(model.menuSlots[0].item?.icon, MenuItemIcon(symbolName: "star"))
 
-        registry.recordRefused(RefusedPlugin(id: pluginID, manifest: nil, reason: "Needs a newer Spinnet"))
+        registry.recordRefused(RefusedPlugin(id: pluginID, installed: nil, reason: "Needs a newer Spinnet"))
         model.refreshMenuSlots()
         XCTAssertEqual(model.menuSlots[0].item?.icon, MenuItemIcon(symbolName: "star"))
     }

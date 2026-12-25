@@ -77,7 +77,8 @@ final class HostActionDispatcher {
         let receive = scheduling.receive
         guard configuredAction.execution == .javascript else {
             // Capture an Effect's owner before dispatch. Queueing cannot turn
-            // an earlier registration/grant into a replacement owner's Effect.
+            // an earlier registration or agreement into a replacement
+            // owner's Effect.
             let invocation = runner.prepareInvocation(configuredAction, using: registry)
             scheduling.enqueue(nil) { [weak self] in
                 let outcome = invocation()

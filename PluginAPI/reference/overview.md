@@ -26,7 +26,7 @@ and pure `keepAwake` request/action builders.
 |  | `host.showPluginSettings` | Command, page action, request | none | none |
 | `selection` | `selection.readText` | call | `read_selected_text` | Accessibility |
 |  | `selection.replace` | call, page action, request | `insert_into_focused_app` | Accessibility |
-|  | `selection.copy` | Command | `read_selected_text`, `write_clipboard` | Accessibility |
+|  | `selection.copy` | Command | none | Accessibility |
 |  | `selection.cut` | Command | none | Accessibility |
 |  | `selection.paste` | Command | none | Accessibility |
 | `keyboard` | `keyboard.press` | Command | none | Accessibility |
@@ -34,12 +34,12 @@ and pure `keepAwake` request/action builders.
 |  | `clipboard.write` | call, Command, page action, request | `write_clipboard` | none |
 | `clipboardHistory` | `clipboardHistory.read` | call | `read_clipboard_history` | none |
 |  | `clipboardHistory.readContent` | call | `read_clipboard_history` | none |
-|  | `clipboardHistory.show` | call, Command, page action, request | `read_clipboard_history` | none |
-| `open` | `open.url` | call, Command, page action, request | `open_url`; as a Command, none | none |
-|  | `open.path` | call, Command, page action, request | `open_local_path`; as a Command, none | none |
-|  | `open.application` | call, Command, page action, request | `open_local_path`; as a Command, none | none |
+|  | `clipboardHistory.show` | call, Command, page action, request | none | none |
+| `open` | `open.url` | call, Command, page action, request | `open_url`; none for a link the user configured | none |
+|  | `open.path` | call, Command, page action, request | `open_local_path`; none for a path the user configured | none |
+|  | `open.application` | call, Command, page action, request | `open_local_path`; none for an App the user configured | none |
 | `apps` | `apps.runScript` | call | `control_external_app` | Automation, asked by macOS |
-|  | `apps.openDeepLink` | call, Command, page action, request | `control_external_app` | none |
+|  | `apps.openDeepLink` | call, Command, page action, request | `open_app_links` | none |
 |  | `apps.frontmost` | call | `read_frontmost_app` | none |
 |  | `apps.quit` | page action, request, after a Host Confirmation for Force Quit or an App not in front | `quit_frontmost_app` | Accessibility, except Force Quit |
 |  | `apps.close` | page action, request, after a Host Confirmation for an App not in front | `quit_frontmost_app` | Accessibility |
@@ -68,8 +68,9 @@ and pure `keepAwake` request/action builders.
 
 Reserved entry points in `catalogue.json` are refused until a later Host release adds them.
 `selection.cut`, `selection.paste`, `keyboard.press`, `system.runShortcut`
-and `system.runService` are offered only as Commands, whose input the user
-configures.
+and `system.runService` are offered only as Commands. The user names the
+Shortcut or Service; a manifest never does. Many calls work only [while the
+Plugin answers the user](host-services.md#calls-that-wait-for-the-user).
 
 ### Pages, in `spinnet.ui.components`
 
@@ -156,10 +157,10 @@ See [lifetime and limitations](keep-awake.md),
 
 ## Reviewed local Homebrew data
 
-`tools.read` requires a scoped `read_reviewed_tools` grant. See
+`tools.read` requires a scoped `read_reviewed_tools` Capability. See
 [inputs, sources, bounds and regression coverage](tools.md) and
 [schema](../schemas/reviewed-tools.schema.json). Install and upgrade use separately
-granted, Host-confirmed [Reviewed Tasks](reviewed-tasks.md). Native Homebrew runs
+declared, Host-confirmed [Reviewed Tasks](reviewed-tasks.md). Native Homebrew runs
 as the current user. System sudo/PAM handles authentication; when a password is
 needed, the signed Host-owned askpass window passes it directly to sudo without
 saving it or sharing it with the Plugin. [Authorization and legacy recovery](homebrew-system-authorization.md)
@@ -184,7 +185,7 @@ and [schema](../schemas/system-metrics.schema.json).
 [App Scripts](app-scripts.md) provide generic External App control.
 
 `tools.showServices` presents a controlled panel or Status Item Services menu through the [native Services Host Surface](services-surface.md)
-under a scoped Homebrew services read grant. Its native user-owned Start/Stop/Restart
+under a `read_reviewed_tools` scope with the Homebrew `services` operation. Its native user-owned Start/Stop/Restart
 controls separately enter Host-confirmed reviewed Task admission.
 The expanded Homebrew `tools.read` profile is documented in
 [management reads](homebrew-management-reads.md), with

@@ -9,6 +9,7 @@ final class MenuItemAccessReminderTests: XCTestCase {
     private var denied: Set<String> = []
 
     private func settings(grants: PluginCapabilityGrantStore = .init()) throws -> SettingsWindowModel {
+        grants.agree(to: manifest)
         let registry = PluginRegistry(grantStore: grants, externalAppExists: { _ in true })
         try registry.register(PluginPackage(rootURL: URL(fileURLWithPath: "/tmp/access"), manifest: manifest))
         let empty = try HostConfiguration(actions: [], menu: MenuConfiguration(slots: [.empty, .empty]))
@@ -24,7 +25,6 @@ final class MenuItemAccessReminderTests: XCTestCase {
     {"engines":{"spinnet":"^1.0.0"},"protocol_version":"1.0","id":"test.access","name":"Notes","version":"1.0.0",
      "app_scripts":[{"id":"notes","file":"notes.applescript","bundle_id":"com.example.notes"}],
      "capabilities":["control_external_app","write_clipboard","read_selected_text"],
-     "optional_capabilities":["write_clipboard"],
      "capability_scopes":[
       {"capability":"control_external_app","command_ids":["copy"],"data_types":[],"includes_existing_host_data":false,"https_hosts":[],"external_apps":[{"bundle_id":"com.example.notes","name":"Notes App","scripting":true}]},
       {"capability":"write_clipboard","command_ids":["copy"],"data_types":["text"],"includes_existing_host_data":false,"https_hosts":[],"external_apps":[]},
@@ -32,13 +32,6 @@ final class MenuItemAccessReminderTests: XCTestCase {
      "preset":{"readiness":"ready_to_use","is_configurable":false,"default_primary_command_id":"copy"},
      "commands":[{"id":"copy","title":"Copy","execution":"javascript","script":"main.js","is_configurable":false}]}
     """.utf8))
-
-    private func grant(_ capabilities: [PluginCapability], in grants: PluginCapabilityGrantStore) {
-        for capability in capabilities {
-            grants.setDecision(.granted, for: manifest.id, pluginVersion: manifest.version, capability: capability,
-                               scope: manifest.scope(for: capability))
-        }
-    }
 
     private func add(to model: SettingsWindowModel) -> MenuItemAccessReminder? {
         let reviewed = expectation(description: "Access reviewed")
@@ -50,11 +43,10 @@ final class MenuItemAccessReminderTests: XCTestCase {
         return model.accessReminder
     }
 
-    func testEveryMissingAccessIsNamedAndLeadsToPluginPermissions() throws {
+    func testMissingSystemPermissionsAndAutomationLeadToPrivacy() throws {
         denied = ["com.example.notes"]
         let model = try settings()
         let reminder = try XCTUnwrap(add(to: model))
-        XCTAssertEqual(reminder.capabilities, [.controlExternalApp, .readSelectedText], "Optional access is asked for when used")
         XCTAssertEqual(reminder.systemPermissions, [.accessibility])
         XCTAssertEqual(reminder.automation, ["Notes App"])
 
@@ -64,24 +56,21 @@ final class MenuItemAccessReminderTests: XCTestCase {
         XCTAssertEqual(alert.message, """
         It is in the Menu, but some of its Actions cannot run until you allow:
 
-        \(PluginCapability.controlExternalApp.localizedTitle)
-        \(PluginCapability.readSelectedText.localizedTitle)
         Accessibility
         Control Notes App (macOS Automation)
         """)
-        XCTAssertEqual(alert.buttons.map(\.title), ["Not Now", "Change Access"])
+        XCTAssertEqual(alert.buttons.map(\.title), ["Not Now", "Open Privacy & Permissions"])
         model.menuEditor.editingMenuIndex = 0
         XCTAssertNil(presentations.nextAlert, "The Configuration Sheet comes first")
         model.menuEditor.editingMenuIndex = nil
         presentations.performAlertAction("resolve-access")
-        XCTAssertEqual(model.privacy.pluginSettingsManifest?.id, manifest.id)
-        XCTAssertTrue(model.privacy.opensPluginAccess)
+        XCTAssertEqual(model.page, .privacyAndPermissions)
+        XCTAssertNil(model.privacy.pluginSettingsManifest)
         XCTAssertNil(presentations.nextAlert)
     }
 
     func testTheButtonFollowsWhatIsStillMissing() throws {
         let grants = PluginCapabilityGrantStore()
-        grant([.controlExternalApp, .readSelectedText], in: grants)
         denied = ["com.example.notes"]
         let page = try settings(grants: grants)
         XCTAssertEqual(try XCTUnwrap(add(to: page)).alert.buttons.last?.title, "Open Privacy & Permissions")

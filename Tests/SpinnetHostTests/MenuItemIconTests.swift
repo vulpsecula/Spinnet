@@ -81,7 +81,7 @@ final class MenuItemIconTests: XCTestCase {
     func testARefusedPluginsMenuItemShowsTheNeutralSymbol() throws {
         let (model, registry) = try makeEditor(icon: .symbol("music.note"))
         registry.unregister(pluginID)
-        registry.recordRefused(RefusedPlugin(id: pluginID, manifest: nil, reason: "Needs a newer Spinnet"))
+        registry.recordRefused(RefusedPlugin(id: pluginID, installed: nil, reason: "Needs a newer Spinnet"))
         model.refreshMenuSlots()
         let item = try XCTUnwrap(model.menuSlots[0].item)
         XCTAssertEqual(item.primaryAction.availability.reason, .pluginRefused("Needs a newer Spinnet"))
@@ -114,12 +114,12 @@ final class MenuItemIconTests: XCTestCase {
             try Data("null".utf8).write(to: url.appendingPathComponent("run.js"))
             return url
         }
-        try store.install(from: package(manifest(icon: nil), "v1"))
+        try store.installAgreeing(from: package(manifest(icon: nil), "v1"))
         let editor = HostConfigurationEditor(
             registry: registry, configuration: try HostConfiguration(actions: [], menu: MenuConfiguration(slots: [.empty, .empty])))
         let model = MenuEditorModel(editor: editor)
         model.reviewPluginInstallation = { try store.review($0) }
-        model.installPlugin = { try store.install(from: $0) }
+        model.installPlugin = { try store.install($0) }
         XCTAssertTrue(model.placePreset(pluginID: pluginID.rawValue, at: 0))
         let arranged = model.editor.configuration
         XCTAssertEqual(model.menuSlots[0].item?.icon, .neutral)

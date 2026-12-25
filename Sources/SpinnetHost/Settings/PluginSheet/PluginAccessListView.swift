@@ -1,178 +1,87 @@
 import AppKit
 import SpinnetCore
 
-/// The access a Plugin asks for as rows with a switch each, what it needs
-/// apart from what is optional. Its own sheet and the ones that install or
-/// update it show the same rows.
+/// What a Plugin can access, or asks for, as one card with the most serious
+/// first. It has nothing to set: the sheets that ask before a Plugin is
+/// installed or updated and its details in the Library show the same rows.
 final class PluginAccessListView: PrivacyVerticalLayout {
-    struct State: Equatable {
-        var on: Set<PluginCapability>
-        /// What an update asked for and the user has not decided on, with the
-        /// version that asked.
-        var fresh: [PluginCapability: String] = [:]
-    }
+    /// Where a row's badge starts, after its caret.
+    static let leading = HostStyle.Settings.Space.s4 + PluginAccessCaretButton.side + HostStyle.Settings.Space.s3
 
-    private let pluginName: String
-    private let beforeInstall: Bool
-    /// A sheet with nothing but these rows says in each what it reaches.
-    private let isCompact: Bool
-    private let showsBadges: Bool
-    /// One Plugin's part of a sheet about several: a single card with every
-    /// row open, which says nothing more about a switch that is off.
-    private let isGrouped: Bool
-    private let leadingRows: (CGFloat) -> [NSView]
-    private let trailingRows: (CGFloat) -> [NSView]
-    private let onChange: (PluginCapability, Bool) -> Void
-    private var opened: Set<PluginCapability>
-    private(set) var access: [PluginAccess] = []
-    private(set) var state = State(on: [])
-    private(set) var rows: [PluginAccessRowView] = []
-    private weak var needed: PrivacySectionHeading?
+    let access: [PluginAccess]
+    let rows: [PluginAccessRowView]
+    /// A row opened or closed.
+    var onResize: () -> Void = {}
 
-    /// `leadingRows` and `trailingRows` join the first card, as the App a
-    /// Plugin connects to; they start where its rows do.
-    init(pluginName: String, access: [PluginAccess], state: State, beforeInstall: Bool = false, isCompact: Bool = false,
-         showsBadges: Bool = false, isGrouped: Bool = false, leadingRows: @escaping (CGFloat) -> [NSView] = { _ in [] },
-         trailingRows: @escaping (CGFloat) -> [NSView] = { _ in [] }, onChange: @escaping (PluginCapability, Bool) -> Void) {
-        self.pluginName = pluginName
-        self.beforeInstall = beforeInstall
-        self.isCompact = isCompact
-        self.showsBadges = showsBadges
-        self.isGrouped = isGrouped
-        self.leadingRows = leadingRows
-        self.trailingRows = trailingRows
-        self.onChange = onChange
-        opened = isGrouped ? Set(access.map(\.capability)) : isCompact ? [] : [.contactHTTPS]
+    /// `before` joins the card above the access, as what is missing on this
+    /// Mac. The websites are on view at once in a sheet that asks.
+    init(_ access: [PluginAccess], before: [NSView] = [], showsHosts: Bool = false) {
+        self.access = access
+        rows = access.map(PluginAccessRowView.init)
         super.init()
-        update(access: access, state: state)
+        for row in rows {
+            if showsHosts, row.access.capability == .contactHTTPS { row.setExpanded(true, animated: false) }
+            row.onToggle = { [weak self, weak row] in
+                guard let row else { return }
+                row.setExpanded(!row.isExpanded, animated: true)
+                self?.onResize()
+            }
+        }
+        append(Self.card(before + rows))
     }
 
     required init?(coder: NSCoder) { fatalError("Not supported") }
 
-    /// A sheet that lists little is narrow and says it all in the rows.
+    /// Without websites to list, the narrow sheet has the room.
     static func fitsCompactSheet(_ access: [PluginAccess]) -> Bool {
-        !access.contains { $0.capability == .contactHTTPS } && Set(access.map(\.isOptional)).count < 2
-    }
-
-    func update(access: [PluginAccess], state: State) {
-        let changed = self.access != access || self.state.fresh != state.fresh || rows.isEmpty
-        self.access = access
-        self.state = state
-        if changed { build() }
-        for (row, item) in zip(rows, sorted) { update(row, item) }
-        let needs = access.filter { !$0.isOptional }
-        needed?.count = localized("\(needs.filter { state.on.contains($0.capability) }.count) of \(needs.count) on")
-    }
-
-    /// What an update just asked for comes first.
-    private var sorted: [PluginAccess] {
-        let sections = [access.filter { !$0.isOptional }, access.filter(\.isOptional)]
-        return sections.flatMap { section in
-            section.filter { state.fresh[$0.capability] != nil } + section.filter { state.fresh[$0.capability] == nil }
-        }
-    }
-
-    private func build() {
-        let isExpandable = { (item: PluginAccess) in self.isCompact ? item.hasMoreToSay : !item.details.isEmpty }
-        let keepsCaretColumn = access.contains(where: isExpandable)
-        rows = sorted.map { item in
-            let row = PluginAccessRowView(item, isExpandable: isExpandable(item), keepsCaretColumn: keepsCaretColumn,
-                                          badge: showsBadges ? SettingsGlyphBadgeView(PluginReachGroup(item.capability).icon) : nil) { [weak self] on in
-                self?.onChange(item.capability, on)
-            }
-            row.setExpanded(opened.contains(item.capability) && isExpandable(item), animated: false)
-            row.onToggle = { [weak self, weak row] in
-                guard let self, let row else { return }
-                if self.opened.remove(item.capability) == nil { self.opened.insert(item.capability) }
-                row.setExpanded(self.opened.contains(item.capability), animated: true)
-            }
-            return row
-        }
-        let leading = HostStyle.Settings.Space.s4 + (keepsCaretColumn ? PluginAccessCaretButton.side + HostStyle.Settings.Space.s3 : 0)
-        let before = leadingRows(leading)
-        let after = trailingRows(leading)
-        if isGrouped {
-            setRows([Row(view: Self.card(before + rows + after))])
-            return
-        }
-        let needs = rows.filter { !$0.access.isOptional }
-        let optional = rows.filter(\.access.isOptional)
-        var sections: [Row] = []
-        func add(_ title: String?, _ rows: [NSView]) {
-            guard !rows.isEmpty else { return }
-            var top = sections.isEmpty ? 0 : HostStyle.Settings.Space.s5
-            if let title {
-                let heading = PrivacySectionHeading(title)
-                if title == localized("Needed") { needed = heading }
-                sections.append(Row(view: heading, top: top, bottom: HostStyle.Settings.Space.s2))
-                top = 0
-            }
-            sections.append(Row(view: Self.card(rows), top: top))
-        }
-        add(needs.isEmpty || isCompact && optional.isEmpty ? nil : localized("Needed"), before + needs + after)
-        // An update that only adds optional access has nothing to tell it from.
-        let isAllNew = needs.isEmpty && access.allSatisfy { state.fresh[$0.capability] != nil }
-        add(isAllNew ? nil : localized("Optional"), optional)
-        setRows(sections)
+        !access.contains { $0.capability == .contactHTTPS }
     }
 
     static func card(_ rows: [NSView]) -> PrivacyCardLayout {
         let content = PrivacyVerticalLayout()
         for (index, row) in rows.enumerated() {
-            row.removeFromSuperview()
             if index > 0 { content.append(SettingsRowDividerView(inset: HostStyle.Settings.Space.s2_5)) }
             content.append(row)
         }
         return PrivacyCardLayout(content: content)
     }
-
-    private func update(_ row: PluginAccessRowView, _ item: PluginAccess) {
-        let isOn = state.on.contains(item.capability)
-        row.toggle.isOn = isOn
-        if let version = state.fresh[item.capability], !isOn {
-            row.text.update(detail: localized("New in \(version)"), dot: HostStyle.Status.needsAttention)
-        } else if !isOn, !isGrouped, let consequence = item.consequence(pluginName: pluginName, beforeInstall: beforeInstall) {
-            row.text.update(warning: consequence)
-        } else {
-            row.text.update(detail: isCompact ? item.scope : nil)
-        }
-    }
 }
 
-/// One access row: a caret that opens what it reaches, its title and what
-/// is wrong with it, and its switch.
+/// One Capability: what it is and what the Plugin needs it for, with a mark
+/// on those that can change the user's content without asking each time. It
+/// opens to exactly what it reaches.
 final class PluginAccessRowView: PrivacyLayoutView {
     let access: PluginAccess
-    let text: SettingsRowLines
-    let toggle: GeneralSettingsToggle
-    var onToggle: () -> Void = {}
     private(set) var isExpanded = false
-    private let opener: PluginAccessCaretButton?
-    private let keepsCaretColumn: Bool
-    private let badge: NSView?
+    var onToggle: () -> Void = {}
+    private let title: HostLabel
+    private let purpose: HostLabel
+    private let badge: SettingsGlyphBadgeView
+    private let mark: PluginHighRiskMarkView?
+    private let opener: PluginAccessCaretButton
     private let details: PluginAccessDetailsView
 
-    init(_ access: PluginAccess, isExpandable: Bool, keepsCaretColumn: Bool, badge: NSView? = nil,
-         onChange: @escaping (Bool) -> Void) {
+    init(_ access: PluginAccess) {
         self.access = access
-        self.keepsCaretColumn = keepsCaretColumn
-        self.badge = badge
-        text = SettingsRowLines(access.title)
-        toggle = GeneralSettingsToggle(label: access.title, onChange: onChange)
-        opener = isExpandable ? PluginAccessCaretButton(access.title) : nil
+        title = HostLabel(access.title, style: HostStyle.Settings.Font.body, color: HostStyle.Chrome.label)
+        purpose = HostLabel(access.purpose, style: HostStyle.Settings.Font.bodySm, color: HostStyle.Chrome.secondary)
+        badge = SettingsGlyphBadgeView(access.capability.glyph)
+        mark = access.capability.isHighRisk ? PluginHighRiskMarkView() : nil
+        opener = PluginAccessCaretButton(access.title)
         details = PluginAccessDetailsView(access.details)
         super.init()
         spokenRole = .group
-        setAccessibilityLabel(access.title)
-        for view in [text, badge, opener, toggle, details].compactMap({ $0 }) as [NSView] { addSubview(view) }
+        setAccessibilityLabel(mark == nil ? access.title : localized("\(access.title), High Risk"))
+        for view in [title, purpose, badge, mark, opener, details].compactMap({ $0 }) as [NSView] { addSubview(view) }
         details.isHidden = true
-        opener?.onPress = { [weak self] in self?.onToggle() }
+        if mark != nil { opener.toolTip = localized("It can change your content without asking you each time.") }
+        opener.onPress = { [weak self] in self?.onToggle() }
     }
 
     required init?(coder: NSCoder) { fatalError("Not supported") }
 
     func setExpanded(_ expanded: Bool, animated: Bool) {
-        guard let opener, expanded != isExpanded else { return }
+        guard expanded != isExpanded else { return }
         isExpanded = expanded
         details.isHidden = !expanded
         opener.setExpanded(expanded, animated: animated)
@@ -182,29 +91,63 @@ final class PluginAccessRowView: PrivacyLayoutView {
     override func arrange(width: CGFloat, placing: Bool) -> CGFloat {
         let inset = HostStyle.Settings.Space.s4
         let gap = HostStyle.Settings.Space.s3
-        let caret = PluginAccessCaretButton.side
-        var x = inset + (keepsCaretColumn ? caret + gap : 0)
-        let badgeSize = badge?.intrinsicContentSize ?? .zero
-        let badgeX = x
-        if badge != nil { x += badgeSize.width + gap }
-        let switchSize = toggle.intrinsicContentSize
-        let textWidth = max(1, width - x - gap - switchSize.width - inset)
-        let textHeight = text.contentHeight(forWidth: textWidth)
+        let side = badge.intrinsicContentSize
+        let x = PluginAccessListView.leading + side.width + gap
+        let textWidth = max(1, width - x - inset)
+        let markSize = mark?.intrinsicContentSize ?? .zero
+        let titleWidth = max(1, textWidth - (mark == nil ? 0 : markSize.width + gap))
+        let titleHeight = title.size(forWidth: titleWidth).height
+        let purposeHeight = purpose.size(forWidth: textWidth).height
+        let textHeight = titleHeight + HostStyle.Settings.subtitleGap + purposeHeight
         let height = max(HostStyle.Settings.Control.lg, textHeight + 2 * HostStyle.Settings.Space.s2)
-        if let badge {
-            place(badge, x: badgeX, y: (height - badgeSize.height) / 2, width: badgeSize.width, height: badgeSize.height, placing: placing)
+        let y = (height - textHeight) / 2
+        place(badge, x: PluginAccessListView.leading, y: (height - side.height) / 2, width: side.width, height: side.height, placing: placing)
+        place(title, x: x, y: y, width: titleWidth, height: titleHeight, placing: placing)
+        place(purpose, x: x, y: y + titleHeight + HostStyle.Settings.subtitleGap, width: textWidth, height: purposeHeight, placing: placing)
+        if let mark {
+            // On the title's first line; the purpose has the full width.
+            let line = title.size(forWidth: .infinity).height
+            place(mark, x: width - inset - markSize.width, y: y + (line - markSize.height) / 2,
+                  width: markSize.width, height: markSize.height, placing: placing)
         }
-        place(text, x: x, y: (height - textHeight) / 2, width: textWidth, height: textHeight, placing: placing)
-        // The whole row up to the switch opens it.
-        if let opener { place(opener, y: 0, width: width - inset - switchSize.width - gap, height: height, placing: placing) }
-        place(toggle, x: width - inset - switchSize.width, y: (height - switchSize.height) / 2,
-              width: switchSize.width, height: switchSize.height, placing: placing)
+        // The whole row opens it.
+        place(opener, y: 0, width: width, height: height, placing: placing)
         guard isExpanded else { return height }
-        let detailsX = inset + caret + gap
-        let detailsWidth = width - detailsX - inset
+        let detailsWidth = width - PluginAccessListView.leading - inset
         let detailsHeight = details.contentHeight(forWidth: detailsWidth)
-        place(details, x: detailsX, y: height, width: detailsWidth, height: detailsHeight, placing: placing)
+        place(details, x: PluginAccessListView.leading, y: height, width: detailsWidth, height: detailsHeight, placing: placing)
         return height + detailsHeight + HostStyle.Settings.Space.s3
+    }
+}
+
+/// "High Risk", at the end of a row's title.
+final class PluginHighRiskMarkView: PrivacyLayoutView {
+    private let glyph = HostIconView(.warning.weight(.fill), size: 12, color: HostStyle.Status.warningGlyph)
+    private let label = HostLabel(localized("High Risk"), style: HostStyle.Settings.Font.bodySm, color: HostStyle.Chrome.secondary)
+
+    override init() {
+        super.init()
+        // The row's own name says it.
+        label.accessibilityKind = .hidden
+        addSubview(glyph)
+        addSubview(label)
+        setAccessibilityElement(false)
+    }
+
+    required init?(coder: NSCoder) { fatalError("Not supported") }
+
+    override var intrinsicContentSize: NSSize {
+        let text = label.intrinsicContentSize
+        return NSSize(width: glyph.size + HostStyle.Settings.glyphGap + text.width, height: max(glyph.size, text.height))
+    }
+
+    override func arrange(width: CGFloat, placing: Bool) -> CGFloat {
+        let text = label.intrinsicContentSize
+        let height = max(glyph.size, text.height)
+        place(glyph, y: pixelRounded((height - glyph.size) / 2), width: glyph.size, height: glyph.size, placing: placing)
+        place(label, x: glyph.size + HostStyle.Settings.glyphGap, y: (height - text.height) / 2,
+              width: text.width, height: text.height, placing: placing)
+        return height
     }
 }
 
@@ -253,9 +196,12 @@ final class PluginAccessCaretButton: PrivacyPlainButton {
     }
 }
 
-/// "Used by" and what else the access says, labels in one column.
+/// What the access covers, labels in one column, or above their lines where
+/// there is no room for one.
 final class PluginAccessDetailsView: PrivacyLayoutView {
     static let labelColumn: CGFloat = 104
+    /// Narrower than this, a column would leave the lines too little.
+    static let columnWidth: CGFloat = 320
     private let rows: [(label: HostLabel, lines: [HostLabel])]
 
     init(_ details: [PluginAccess.Detail]) {
@@ -271,14 +217,16 @@ final class PluginAccessDetailsView: PrivacyLayoutView {
     required init?(coder: NSCoder) { fatalError("Not supported") }
 
     override func arrange(width: CGFloat, placing: Bool) -> CGFloat {
-        let gap = HostStyle.Settings.Space.s3
         let leading = HostStyle.Settings.Space.s1 // Lines of 12/20.
+        let isStacked = width < Self.columnWidth
+        let labelWidth = isStacked ? width : Self.labelColumn
+        let x = isStacked ? 0 : Self.labelColumn + HostStyle.Settings.Space.s3
         var y: CGFloat = 0
-        for row in rows {
-            let label = row.label.size(forWidth: Self.labelColumn).height
-            place(row.label, y: y + leading / 2, width: Self.labelColumn, height: label, placing: placing)
-            var bottom = y
-            let x = Self.labelColumn + gap
+        for (index, row) in rows.enumerated() {
+            if isStacked, index > 0 { y += HostStyle.Settings.Space.s1 }
+            let label = row.label.size(forWidth: labelWidth).height
+            place(row.label, y: y + leading / 2, width: labelWidth, height: label, placing: placing)
+            var bottom = isStacked ? y + label + leading : y
             for line in row.lines {
                 let height = line.size(forWidth: max(1, width - x)).height
                 place(line, x: x, y: bottom + leading / 2, width: width - x, height: height, placing: placing)

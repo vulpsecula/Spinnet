@@ -2,14 +2,14 @@ import Foundation
 
 /// Clipboard and selected-text input parsing, bounded history reads and native effects after authorization.
 public struct HostClipboardServices {
-    private let selectedTextProvider: (_ allowingCopyFallback: Bool) throws -> String
+    private let selectedTextProvider: () throws -> String
     private let clipboardWriter: (String) throws -> Void
     private let currentClipboardProvider: () throws -> ClipboardContent?
     private let clipboardHistoryProvider: ([String], Int) throws -> ClipboardHistorySnapshot
     private let clipboardHistoryContentProvider: (UUID, [String], Int, Int) throws -> ClipboardHistoryContentChunk
     private let clipboardHistoryPresenter: (PluginPackage, ActionConfiguration) -> Void
 
-    public init(selectedTextProvider: @escaping (_ allowingCopyFallback: Bool) throws -> String = { _ in throw PluginHostServiceError.unavailable("Selected text") },
+    public init(selectedTextProvider: @escaping () throws -> String = { throw PluginHostServiceError.unavailable("Selected text") },
                 clipboardWriter: @escaping (String) throws -> Void = { _ in throw PluginHostServiceError.unavailable("Clipboard writing") },
                 currentClipboardProvider: @escaping () throws -> ClipboardContent? = { nil },
                 clipboardHistoryProvider: @escaping ([String], Int) throws -> ClipboardHistorySnapshot = { _, _ in throw PluginHostServiceError.unavailable("Clipboard History") },
@@ -24,7 +24,7 @@ public struct HostClipboardServices {
     }
 
     func execute(_ request: PluginRuntimeHostServiceRequest, for package: PluginPackage,
-                 action: ActionConfiguration, allowsCopyFallback: Bool) throws -> JSONValue {
+                 action: ActionConfiguration) throws -> JSONValue {
         switch request.service {
         case .readClipboardHistoryContent:
             guard case .object(let fields) = request.input, fields.count == 3,
@@ -50,10 +50,9 @@ public struct HostClipboardServices {
             guard request.input == .null else {
                 throw PluginHostServiceError.invalidInput("present_clipboard_history expects null")
             }
-            // The Host Surface: the granted Capability decides, not where the
-            // Plugin came from.
+            // The Host Surface: the user reads their own history in it, and
+            // the Plugin learns nothing.
             clipboardHistoryPresenter(package, action)
-            // The Plugin learns nothing from presenting; the user reads the window.
             return .null
         case .readClipboardHistory:
             var offset = 0
@@ -76,7 +75,7 @@ public struct HostClipboardServices {
                 throw PluginHostServiceError.invalidInput("read_selected_text expects null or {\"best_effort\": true}")
             }
             do {
-                return .string(try selectedTextProvider(allowsCopyFallback))
+                return .string(try selectedTextProvider())
             } catch {
                 // A failed Host Service ends the Plugin's Action, so a Plugin
                 // with its own fallback asks for null instead. Refusals were

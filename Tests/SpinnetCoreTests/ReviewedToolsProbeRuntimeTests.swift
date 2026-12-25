@@ -8,12 +8,11 @@ import SpinnetPluginTestKit
 final class ReviewedToolsProbeRuntimeTests: XCTestCase {
     private let fixture = TestRepository.tests.appendingPathComponent("Fixtures/ReviewedToolsProbe.spinnetplugin")
 
-    func testOptionalReviewedToolGrantDoesNotRecoverAnOutOfScopeRequest() throws {
+    func testReviewedToolRefusalsEndTheInvocation() throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".spinnetplugin")
         defer { try? FileManager.default.removeItem(at: directory) }
         try FileManager.default.copyItem(at: fixture, to: directory)
         var manifest = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: directory.appendingPathComponent("manifest.json"))) as? [String: Any])
-        manifest["optional_capabilities"] = ["read_reviewed_tools"]
         var scopes = try XCTUnwrap(manifest["capability_scopes"] as? [[String: Any]])
         scopes[0]["reviewed_tools"] = [["tool": "homebrew", "operations": ["installed"], "kinds": ["formula"]]]
         manifest["capability_scopes"] = scopes
@@ -43,19 +42,21 @@ final class ReviewedToolsProbeRuntimeTests: XCTestCase {
         let checked = CapabilityCheckedHostServiceBroker(
             grantStore: grants,
             systemPermissionCheck: { _ in true },
-            clipboard: .init(selectedTextProvider: { _ in "" }, clipboardWriter: { _ in }),
+            clipboard: .init(selectedTextProvider: { "" }, clipboardWriter: { _ in }),
             tools: .init(reader: profile)
         )
-        for decision in [PluginCapabilityGrantDecision.granted, .denied] {
-            grants.setDecision(decision, for: plugin.manifest.id, pluginVersion: plugin.manifest.version, capability: .readReviewedTools, scope: plugin.manifest.scope(for: .readReviewedTools))
+        for agreed in [true, false] {
+            if agreed { grants.agree(to: plugin.manifest) } else { grants.removeConsent(for: plugin.manifest.id) }
             let run = helper.run(PluginTestInvocation("probe.read", input: .object(["tool": .string("homebrew"), "operation": .string("installed"), "kind": .string("cask")])), of: plugin, answering: checked)
             guard case .failure(let error) = run.result, case .capabilityDenied = error as? PluginRuntimeError else { return XCTFail("Scope must be terminal with either grant decision") }
         }
         XCTAssertEqual(discovered, 0)
         let denied = helper.run(PluginTestInvocation("probe.read", input: .object(["tool": .string("homebrew"), "operation": .string("installed"), "kind": .string("formula")])), of: plugin,
             answering: RecordedHostServices(operations: ["tools.read": .failure(.capabilityDenied(.readReviewedTools)), "storage.set": .answer { _ in continuations += 1; return .null }]))
-        XCTAssertEqual(try denied.result.get(), .string("capability_denied"))
-        XCTAssertEqual(continuations, 1, "A valid request may recover a denied optional grant")
+        guard case .failure(let error) = denied.result, case .capabilityDenied = error as? PluginRuntimeError else {
+            return XCTFail("A denied Capability must end the invocation")
+        }
+        XCTAssertEqual(continuations, 0)
     }
 
     func testPublishedPackageReadsInstalledDataThroughTheRealHelper() throws {
@@ -74,8 +75,7 @@ final class ReviewedToolsProbeRuntimeTests: XCTestCase {
         let grants = PluginCapabilityGrantStore()
         let registry = PluginRegistry(grantStore: grants)
         try registry.register(plugin.package)
-        grants.setDecision(.granted, for: plugin.manifest.id, pluginVersion: plugin.manifest.version,
-            capability: .readReviewedTools, scope: plugin.manifest.scope(for: .readReviewedTools))
+        grants.agree(to: plugin.manifest)
         let action = try plugin.action(for: PluginTestInvocation("probe.read"))
         let page: JSONValue = .object(["id": .string("brew"), "title": .string("Packages"),
             "sources": .array([.object(["id": .string("local"), "perform": .string("tools.read"), "input": .object(["tool": .string("homebrew"), "operation": .string("installed"), "kind": .string("formula")]), "deliver": .object([:])])]),
@@ -96,7 +96,7 @@ final class ReviewedToolsProbeRuntimeTests: XCTestCase {
         let broker = CapabilityCheckedHostServiceBroker(
             grantStore: grants,
             systemPermissionCheck: { _ in true },
-            clipboard: .init(selectedTextProvider: { _ in "" }, clipboardWriter: { _ in }),
+            clipboard: .init(selectedTextProvider: { "" }, clipboardWriter: { _ in }),
             tools: .init(reader: profile),
             pluginRegistry: registry
         )
@@ -125,17 +125,16 @@ final class ReviewedToolsProbeRuntimeTests: XCTestCase {
     func testAReadRevokedAndRegrantedDuringExecutionCannotReturnOldData() throws {
         let plugin = try PluginUnderTest(packageAt: fixture)
         let grants = PluginCapabilityGrantStore()
-        let scope = plugin.manifest.scope(for: .readReviewedTools)
-        grants.setDecision(.granted, for: plugin.manifest.id, pluginVersion: plugin.manifest.version, capability: .readReviewedTools, scope: scope)
+        grants.agree(to: plugin.manifest)
         let profile = HomebrewReadProfile(executable: { URL(fileURLWithPath: "/opt/homebrew/bin/brew") }) { _, _, _, _ in
-            grants.setDecision(.denied, for: plugin.manifest.id, pluginVersion: plugin.manifest.version, capability: .readReviewedTools, scope: scope)
-            grants.setDecision(.granted, for: plugin.manifest.id, pluginVersion: plugin.manifest.version, capability: .readReviewedTools, scope: scope)
+            grants.removeConsent(for: plugin.manifest.id)
+            grants.agree(to: plugin.manifest)
             return HomebrewReadOutput(status: 0, stdout: Data(#"{"formulae":[],"casks":[]}"#.utf8))
         }
         let broker = CapabilityCheckedHostServiceBroker(
             grantStore: grants,
             systemPermissionCheck: { _ in false },
-            clipboard: .init(selectedTextProvider: { _ in "" }, clipboardWriter: { _ in }),
+            clipboard: .init(selectedTextProvider: { "" }, clipboardWriter: { _ in }),
             tools: .init(reader: profile)
         )
         let invocation = PluginTestInvocation("probe.read")

@@ -8,7 +8,6 @@ final class WelcomeGuideRowView: PrivacyLayoutView {
         case number(Int)
         case done
         case attention
-        case working
     }
 
     private let badgeView = WelcomeGuideBadgeView()
@@ -74,7 +73,6 @@ final class WelcomeGuideRowView: PrivacyLayoutView {
 private final class WelcomeGuideBadgeView: HostView {
     private let number = HostLabel(style: HostStyle.Settings.Font.caption)
     private let icon = HostIconView(.check, size: 12)
-    private let spinner = NSProgressIndicator()
     private var badge = WelcomeGuideRowView.Badge.number(1)
     private var isCurrent = true
 
@@ -83,11 +81,7 @@ private final class WelcomeGuideBadgeView: HostView {
         setAccessibilityElement(false)
         layer?.cornerRadius = HostStyle.Settings.badgeSize / 2
         number.accessibilityKind = .hidden
-        spinner.style = .spinning
-        spinner.controlSize = .small
-        spinner.isDisplayedWhenStopped = false
-        spinner.setAccessibilityElement(false)
-        for view in [number, icon, spinner] { addSubview(view) }
+        for view in [number, icon] { addSubview(view) }
     }
 
     required init?(coder: NSCoder) { fatalError("Not supported") }
@@ -98,7 +92,6 @@ private final class WelcomeGuideBadgeView: HostView {
         number.isHidden = true
         icon.isHidden = true
         icon.size = 12
-        if badge == .working { spinner.startAnimation(nil) } else { spinner.stopAnimation(nil) }
         switch badge {
         case .number(let value):
             number.isHidden = false
@@ -113,7 +106,6 @@ private final class WelcomeGuideBadgeView: HostView {
         case .attention:
             icon.isHidden = false
             icon.icon = .warning
-        case .working: break
         }
         refreshLayerColors()
         needsLayout = true
@@ -128,7 +120,7 @@ private final class WelcomeGuideBadgeView: HostView {
         number.textColor = tint
         icon.color = tint
         let fill: NSColor? = switch badge {
-        case .done, .working: nil
+        case .done: nil
         case .attention: HostStyle.faded(tint, HostStyle.Settings.badgeTint)
         default: isCurrent ? HostStyle.faded(tint, HostStyle.Settings.badgeTint) : HostStyle.Chrome.well(0.06)
         }
@@ -137,9 +129,8 @@ private final class WelcomeGuideBadgeView: HostView {
 
     override func layout() {
         super.layout()
-        for view in [number, icon, spinner] as [NSView] {
-            let size = view === icon ? NSSize(width: icon.size, height: icon.size)
-                : view === spinner ? NSSize(width: 16, height: 16) : view.intrinsicContentSize
+        for view in [number, icon] as [NSView] {
+            let size = view === icon ? NSSize(width: icon.size, height: icon.size) : view.intrinsicContentSize
             view.frame = NSRect(x: pixelRounded(bounds.midX - size.width / 2), y: pixelRounded(bounds.midY - size.height / 2),
                                 width: size.width, height: size.height)
         }

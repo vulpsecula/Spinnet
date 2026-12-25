@@ -40,44 +40,39 @@ final class KeepAwakeProbeRuntimeTests: XCTestCase {
         let broker = CapabilityCheckedHostServiceBroker(
             grantStore: grants,
             systemPermissionCheck: { _ in false },
-            clipboard: .init(selectedTextProvider: { _ in "" }, clipboardWriter: { _ in }),
+            clipboard: .init(selectedTextProvider: { "" }, clipboardWriter: { _ in }),
             keepAwakeEffects: recorded.effects,
             activities: recorded.activities
         )
-        let token = grants.observeCapabilityRevocation { recorded.effects.revoke($0) }
+        let token = grants.observeRevocation { recorded.effects.invalidate($0) }
         defer { grants.removeRevocationObserver(token); recorded.effects.shutdown() }
         let helper = try PluginTestHelper()
         defer { helper.shutdown() }
         let invocation = PluginTestInvocation("probe.direct")
         XCTAssertThrowsError(try helper.run(invocation, of: plugin, answering: broker).answer())
         XCTAssertEqual(recorded.power.count, 0)
-        grants.setDecision(.granted, for: plugin.manifest.id, pluginVersion: plugin.manifest.version,
-                           capability: .keepAwake, scope: plugin.manifest.scope(for: .keepAwake))
+        grants.agree(to: plugin.manifest)
         _ = try helper.run(invocation, of: plugin, answering: broker).answer()
         XCTAssertEqual(recorded.power.held, [.idleSystem, .idleDisplay])
-        grants.setDecision(.denied, for: plugin.manifest.id, pluginVersion: plugin.manifest.version,
-                           capability: .keepAwake, scope: plugin.manifest.scope(for: .keepAwake))
+        grants.removeConsent(for: plugin.manifest.id)
         XCTAssertEqual(recorded.power.count, 0)
         XCTAssertEqual(recorded.activities.list(), [])
     }
 
-    func testRevokingAppIdentityStopsOnlyTheAppBoundEffect() throws {
+    func testNarrowingConsentStopsAllEffectsOfThePlugin() throws {
         let plugin = try PluginUnderTest(packageAt: fixture)
         let recorded = RecordedKeepAwake()
         let grants = PluginCapabilityGrantStore()
         let broker = CapabilityCheckedHostServiceBroker(
             grantStore: grants,
             systemPermissionCheck: { _ in false },
-            clipboard: .init(selectedTextProvider: { _ in "" }, clipboardWriter: { _ in }),
+            clipboard: .init(selectedTextProvider: { "" }, clipboardWriter: { _ in }),
             keepAwakeEffects: recorded.effects,
             activities: recorded.activities
         )
-        let token = grants.observeCapabilityRevocation { recorded.apps.targets.forget($0.pluginID); recorded.effects.revoke($0) }
+        let token = grants.observeRevocation { recorded.apps.targets.forget($0); recorded.effects.invalidate($0) }
         defer { grants.removeRevocationObserver(token); recorded.effects.shutdown() }
-        for capability in [PluginCapability.keepAwake, .readFrontmostApp] {
-            grants.setDecision(.granted, for: plugin.manifest.id, pluginVersion: plugin.manifest.version,
-                capability: capability, scope: plugin.manifest.scope(for: capability))
-        }
+        grants.agree(to: plugin.manifest)
         guard case .object(let front) = recorded.apps.targets.identifyFrontmost(of: recorded.apps, for: plugin.manifest.id),
               case .string(let target)? = front["target"] else { return XCTFail("No App Target") }
         let action = try plugin.action(for: PluginTestInvocation("probe.coffee"))
@@ -87,28 +82,24 @@ final class KeepAwakeProbeRuntimeTests: XCTestCase {
             _ = try broker.execute(request: request, for: plugin.package, action: action)
         }
         XCTAssertEqual(recorded.power.count, 6)
-        grants.setDecision(.denied, for: plugin.manifest.id, pluginVersion: plugin.manifest.version,
-            capability: .readFrontmostApp, scope: plugin.manifest.scope(for: .readFrontmostApp))
-        XCTAssertEqual(recorded.power.count, 4, "Revoking App identity must preserve manual and timed effects")
-        XCTAssertEqual(recorded.activities.list(for: plugin.manifest.id).map(\.status).sorted(), ["1m 00s remaining", "Until stopped"])
+        grants.agree(only: .keepAwake, to: plugin.manifest)
+        XCTAssertEqual(recorded.power.count, 0)
+        XCTAssertEqual(recorded.activities.list(for: plugin.manifest.id), [])
         recorded.advance(by: 60)
-        XCTAssertEqual(recorded.power.count, 2, "The preserved timer still expires normally")
+        XCTAssertEqual(recorded.power.count, 0)
     }
 
-    func testUnrelatedRevocationPreservesEffectsButRemovingAllGrantsStopsThem() throws {
+    func testRenewingConsentPreservesEffectsButRemovingConsentStopsThem() throws {
         let plugin = try PluginUnderTest(packageAt: fixture)
         let recorded = RecordedKeepAwake()
         let grants = PluginCapabilityGrantStore()
-        let token = grants.observeCapabilityRevocation { recorded.effects.revoke($0) }
+        let token = grants.observeRevocation { recorded.effects.invalidate($0) }
         defer { grants.removeRevocationObserver(token); recorded.effects.shutdown() }
-        for capability in [PluginCapability.keepAwake, .contactHTTPS] {
-            grants.setDecision(.granted, for: plugin.manifest.id, pluginVersion: plugin.manifest.version,
-                capability: capability, scope: plugin.manifest.scope(for: capability))
-        }
+        grants.agree(to: plugin.manifest)
         let broker = CapabilityCheckedHostServiceBroker(
             grantStore: grants,
             systemPermissionCheck: { _ in false },
-            clipboard: .init(selectedTextProvider: { _ in "" }, clipboardWriter: { _ in }),
+            clipboard: .init(selectedTextProvider: { "" }, clipboardWriter: { _ in }),
             keepAwakeEffects: recorded.effects,
             activities: recorded.activities
         )
@@ -116,16 +107,15 @@ final class KeepAwakeProbeRuntimeTests: XCTestCase {
         let request = PluginRuntimeHostServiceRequest(invocationID: "start", actionID: action.id,
             service: .keepAwakeEffect, input: KeepAwakeRequest().json, operation: "system.keepAwake")
         _ = try broker.execute(request: request, for: plugin.package, action: action)
-        grants.setDecision(.denied, for: plugin.manifest.id, pluginVersion: plugin.manifest.version,
-            capability: .contactHTTPS, scope: plugin.manifest.scope(for: .contactHTTPS))
+        grants.agree(to: plugin.manifest)
         XCTAssertEqual(recorded.power.count, 2)
         XCTAssertEqual(recorded.activities.list(for: plugin.manifest.id).count, 1)
-        grants.removeGrants(for: plugin.manifest.id)
+        grants.removeConsent(for: plugin.manifest.id)
         XCTAssertEqual(recorded.power.count, 0)
         XCTAssertEqual(recorded.activities.list(), [])
     }
 
-    func testAppAuthorityRegrantCannotReviveAnAcceptedAppStartButManualStartRemainsCurrent() throws {
+    func testRegrantCannotReviveAnAcceptedEffect() throws {
         let plugin = try PluginUnderTest(packageAt: fixture)
         let recorded = RecordedKeepAwake()
         let grants = PluginCapabilityGrantStore()
@@ -133,18 +123,15 @@ final class KeepAwakeProbeRuntimeTests: XCTestCase {
         try registry.register(plugin.package)
         // Keep the target here to isolate authority-lifetime protection from
         // App Target forgetting, which the production observer also performs.
-        let token = grants.observeCapabilityRevocation { recorded.effects.revoke($0) }
+        let token = grants.observeRevocation { recorded.effects.invalidate($0) }
         defer { grants.removeRevocationObserver(token); recorded.effects.shutdown() }
-        for capability in [PluginCapability.keepAwake, .readFrontmostApp] {
-            grants.setDecision(.granted, for: plugin.manifest.id, pluginVersion: plugin.manifest.version,
-                capability: capability, scope: plugin.manifest.scope(for: capability))
-        }
+        grants.agree(to: plugin.manifest)
         guard case .object(let front) = recorded.apps.targets.identifyFrontmost(of: recorded.apps, for: plugin.manifest.id),
               case .string(let target)? = front["target"] else { return XCTFail("No App Target") }
         let broker = CapabilityCheckedHostServiceBroker(
             grantStore: grants,
             systemPermissionCheck: { _ in false },
-            clipboard: .init(selectedTextProvider: { _ in "" }, clipboardWriter: { _ in }),
+            clipboard: .init(selectedTextProvider: { "" }, clipboardWriter: { _ in }),
             keepAwakeEffects: recorded.effects,
             activities: recorded.activities,
             pluginRegistry: registry
@@ -153,15 +140,15 @@ final class KeepAwakeProbeRuntimeTests: XCTestCase {
         let admitted = try XCTUnwrap(broker.keepAwakeAdmission(for: plugin.package))
         let appRequest = PluginRuntimeHostServiceRequest(invocationID: "paused", actionID: action.id,
             service: .keepAwakeEffect, input: KeepAwakeRequest(mode: .appAlive(target)).json, operation: "system.keepAwake")
-        for decision in [PluginCapabilityGrantDecision.denied, .granted] {
-            grants.setDecision(decision, for: plugin.manifest.id, pluginVersion: plugin.manifest.version,
-                capability: .readFrontmostApp, scope: plugin.manifest.scope(for: .readFrontmostApp))
-        }
+        grants.agree(only: .keepAwake, to: plugin.manifest)
+        grants.agree(to: plugin.manifest)
         XCTAssertThrowsError(try broker.execute(request: appRequest, for: plugin.package, action: action, admittedOwner: admitted))
         XCTAssertEqual(recorded.power.count, 0)
         let manualRequest = PluginRuntimeHostServiceRequest(invocationID: "paused-manual", actionID: action.id,
             service: .keepAwakeEffect, input: KeepAwakeRequest().json, operation: "system.keepAwake")
-        _ = try broker.execute(request: manualRequest, for: plugin.package, action: action, admittedOwner: admitted)
+        XCTAssertThrowsError(try broker.execute(request: manualRequest, for: plugin.package, action: action, admittedOwner: admitted))
+        XCTAssertEqual(recorded.power.count, 0)
+        _ = try broker.execute(request: manualRequest, for: plugin.package, action: action)
         XCTAssertEqual(recorded.power.count, 2)
         _ = try broker.execute(request: appRequest, for: plugin.package, action: action)
         XCTAssertEqual(recorded.power.count, 4, "Only a new App-bound call may use the new authority lifetime")
@@ -175,14 +162,13 @@ final class KeepAwakeProbeRuntimeTests: XCTestCase {
             let registry = PluginRegistry()
             try registry.register(plugin.package)
             let observation = registry.observeInvalidation { recorded.effects.invalidate($0) }
-            let revocation = grants.observeCapabilityRevocation { recorded.effects.revoke($0) }
+            let revocation = grants.observeRevocation { recorded.effects.invalidate($0) }
             defer { registry.removeInvalidationObserver(observation); grants.removeRevocationObserver(revocation); recorded.effects.shutdown() }
-            grants.setDecision(.granted, for: plugin.manifest.id, pluginVersion: plugin.manifest.version,
-                capability: .keepAwake, scope: plugin.manifest.scope(for: .keepAwake))
+            grants.agree(to: plugin.manifest)
             let broker = CapabilityCheckedHostServiceBroker(
                 grantStore: grants,
                 systemPermissionCheck: { _ in false },
-                clipboard: .init(selectedTextProvider: { _ in "" }, clipboardWriter: { _ in }),
+                clipboard: .init(selectedTextProvider: { "" }, clipboardWriter: { _ in }),
                 keepAwakeEffects: recorded.effects,
                 activities: recorded.activities,
                 pluginRegistry: registry
@@ -200,10 +186,8 @@ final class KeepAwakeProbeRuntimeTests: XCTestCase {
                 try registry.setEnabled(false, for: plugin.manifest.id)
                 try registry.setEnabled(true, for: plugin.manifest.id)
             } else {
-                grants.setDecision(.denied, for: plugin.manifest.id, pluginVersion: plugin.manifest.version,
-                    capability: .keepAwake, scope: plugin.manifest.scope(for: .keepAwake))
-                grants.setDecision(.granted, for: plugin.manifest.id, pluginVersion: plugin.manifest.version,
-                    capability: .keepAwake, scope: plugin.manifest.scope(for: .keepAwake))
+                grants.removeConsent(for: plugin.manifest.id)
+                grants.agree(to: plugin.manifest)
             }
             XCTAssertThrowsError(try resume(), "The same manifest/version must not make stale accepted work current")
             XCTAssertEqual(recorded.power.count, 0)
@@ -222,14 +206,13 @@ final class KeepAwakeProbeRuntimeTests: XCTestCase {
             let registry = PluginRegistry()
             try registry.register(plugin.package)
             let mutation = registry.observeInvalidation { recorded.effects.invalidate($0) }
-            let revocation = grants.observeCapabilityRevocation { recorded.effects.revoke($0) }
+            let revocation = grants.observeRevocation { recorded.effects.invalidate($0) }
             defer { registry.removeInvalidationObserver(mutation); grants.removeRevocationObserver(revocation); recorded.effects.shutdown() }
-            grants.setDecision(.granted, for: plugin.manifest.id, pluginVersion: plugin.manifest.version,
-                capability: .keepAwake, scope: plugin.manifest.scope(for: .keepAwake))
+            grants.agree(to: plugin.manifest)
             let broker = CapabilityCheckedHostServiceBroker(
                 grantStore: grants,
                 systemPermissionCheck: { _ in false },
-                clipboard: .init(selectedTextProvider: { _ in "" }, clipboardWriter: { _ in }),
+                clipboard: .init(selectedTextProvider: { "" }, clipboardWriter: { _ in }),
                 keepAwakeEffects: recorded.effects,
                 activities: recorded.activities,
                 pluginRegistry: registry
@@ -244,10 +227,8 @@ final class KeepAwakeProbeRuntimeTests: XCTestCase {
                 try registry.setEnabled(false, for: plugin.manifest.id)
                 try registry.setEnabled(true, for: plugin.manifest.id)
             } else {
-                grants.setDecision(.denied, for: plugin.manifest.id, pluginVersion: plugin.manifest.version,
-                    capability: .keepAwake, scope: plugin.manifest.scope(for: .keepAwake))
-                grants.setDecision(.granted, for: plugin.manifest.id, pluginVersion: plugin.manifest.version,
-                    capability: .keepAwake, scope: plugin.manifest.scope(for: .keepAwake))
+                grants.removeConsent(for: plugin.manifest.id)
+                grants.agree(to: plugin.manifest)
             }
             guard case .failed = resume().terminal else { return XCTFail("Stale direct click started after \(change)") }
             XCTAssertEqual(recorded.power.count, 0)

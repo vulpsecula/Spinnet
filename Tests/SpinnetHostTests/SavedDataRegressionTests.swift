@@ -22,7 +22,7 @@ final class SavedDataRegressionTests: XCTestCase {
         /// More that the saved configuration holds.
         var holds: (HostConfiguration) throws -> Void = { _ in }
         /// What the saved Actions can do once the Plugin is installed again.
-        var afterInstallingAgain: (Reinstalled) throws -> Void = SavedDataRegressionTests.actionsWaitForAccess
+        var afterInstallingAgain: (Reinstalled) throws -> Void = SavedDataRegressionTests.actionsAreAvailable
     }
 
     /// A Plugin removed and installed again after a relaunch.
@@ -52,7 +52,7 @@ final class SavedDataRegressionTests: XCTestCase {
             XCTAssertEqual(primary.input, .string("37"))
             XCTAssertEqual(item.disabledAlternateActionIDs.count, 1)
         },
-        afterInstallingAgain: SavedDataRegressionTests.spotifyStaysUnconnected)
+        afterInstallingAgain: SavedDataRegressionTests.actionsAreAvailable)
     private static let homebrew = Baseline(
         plugin: "Homebrew", directory: "Homebrew", actionCount: 14, alias: "Homebrew · development Mac",
         requestedAccess: [.readReviewedTools, .runReviewedToolTasks],
@@ -78,29 +78,32 @@ final class SavedDataRegressionTests: XCTestCase {
 
     /// Homebrew's saved data moves off retired entrypoints at launch, so its
     /// own tests follow that.
-    func testALaunchRestoresASavedMenuItemItsActionsAliasAndDecisionsUnchanged() throws {
+    func testALaunchRestoresASavedMenuItemItsActionsAliasAndConsent() throws {
         try forEach([Self.currentApp, Self.systemMonitor, Self.keepAwake, Self.spotify]) { baseline, fixture, package in
             let name = baseline.plugin
-            let grants = try fixture.restoredGrants()
+            let grants = PluginCapabilityGrantStore()
             let registry = Self.registry(grants)
             try registry.register(package)
+            try fixture.restoreConsents(into: grants, for: registry)
             let stored = try fixture.configuration()
             XCTAssertEqual(Set(stored.actions.map(\.commandID)), Set(package.manifest.commands.map(\.id)), name)
             XCTAssertEqual(stored.actions.count, baseline.actionCount, name)
             XCTAssertEqual(stored.menu.slots.first?.item?.alias, baseline.alias, name)
             try baseline.holds(stored)
             for action in stored.actions {
-                XCTAssertEqual(registry.availability(for: action), name == "Spotify" ? .unavailable(.capabilityDenied) : .available, name)
+                XCTAssertEqual(registry.availability(for: action), ["Spotify", "Keep Awake"].contains(name) ? .unavailable(.capabilityDenied) : .available, name)
             }
             let settingsURL = fixture.directory.appendingPathComponent("PluginSettings.json")
             let settingsBytes = try Data(contentsOf: settingsURL)
             let settings = try PluginSettingsStore(fileURL: settingsURL)
             XCTAssertTrue(package.manifest.settingsFields.isEmpty, name)
             XCTAssertEqual(settings.values(for: package.manifest.id), [:], name)
-            StoredDataMigration.reconcileCapabilityGrants(grants, with: registry.manifests())
-            let decisions = Set(grants.allGrants)
-            XCTAssertFalse(decisions.isEmpty, name)
-            XCTAssertEqual(Set(grants.allGrants), decisions, name)
+            let consents = grants.allConsents
+            if ["Spotify", "Keep Awake"].contains(name) {
+                XCTAssertEqual(grants.missing(in: package.manifest), package.manifest.capabilities, name)
+            } else {
+                XCTAssertTrue(grants.missing(in: package.manifest).isEmpty, name)
+            }
             let migrated = try StoredDataMigration.migrate(
                 stored, registry: registry, pluginSettings: settings,
                 defaults: XCTUnwrap(UserDefaults(suiteName: fixture.defaultsSuite)))
@@ -109,9 +112,8 @@ final class SavedDataRegressionTests: XCTestCase {
             try HostConfigurationStore(fileURL: fixture.directory.appendingPathComponent("configuration.json")).save(migrated)
             XCTAssertEqual(try fixture.configuration(), stored, name)
             let restored = PluginCapabilityGrantStore()
-            try StoredDataMigration.restoreCapabilityGrants(
-                from: StoredDataMigration.encodeCapabilityGrants(grants), into: restored)
-            XCTAssertEqual(Set(restored.allGrants), decisions, name)
+            try fixture.restoreConsents(into: restored, for: registry)
+            XCTAssertEqual(restored.allConsents, consents, name)
         }
     }
 
@@ -120,9 +122,10 @@ final class SavedDataRegressionTests: XCTestCase {
         try forEach([Self.currentApp, Self.systemMonitor, Self.spotify, Self.homebrew]) { baseline, fixture, package in
             let name = baseline.plugin
             let id = package.manifest.id
-            let grants = try fixture.restoredGrants()
+            let grants = PluginCapabilityGrantStore()
             let registry = Self.registry(grants)
             try registry.register(package)
+            try fixture.restoreConsents(into: grants, for: registry)
             let stored = try fixture.configuration()
             let storage = PluginStorage(directory: fixture.directory.appendingPathComponent("Storage"))
             try storage.setValue(.string("transient business state"), forKey: "state", of: id)
@@ -132,7 +135,7 @@ final class SavedDataRegressionTests: XCTestCase {
             defer { registry.removeInvalidationObserver(observation) }
             let installedDirectory = fixture.directory.appendingPathComponent("Plugins")
             let store = PluginInstallationStore(directory: installedDirectory, registry: registry, grants: grants,
-                                                persistGrants: {}, storage: storage,
+                                                persistGrants: { try fixture.files.saveConsents(grants.allConsents) }, storage: storage,
                                                 forgetHostPreferences: { forgotten.append($0) })
 
             try store.uninstall(id)
@@ -140,7 +143,7 @@ final class SavedDataRegressionTests: XCTestCase {
             XCTAssertEqual(invalidated, [id], name)
             XCTAssertEqual(forgotten, [id], name)
             XCTAssertEqual(try storage.keys(of: id), [], name)
-            XCTAssertTrue(grants.allGrants.isEmpty, name)
+            XCTAssertTrue(grants.allConsents.isEmpty, name)
             XCTAssertEqual(try fixture.configuration(), stored, name)
             for action in stored.actions {
                 XCTAssertEqual(registry.availability(for: action), .unavailable(.pluginMissing), name)
@@ -154,34 +157,24 @@ final class SavedDataRegressionTests: XCTestCase {
             try relaunchedStore.restore()
             XCTAssertNil(relaunchedRegistry.package(for: id), name)
             XCTAssertEqual(Set(try relaunchedStore.review(package.rootURL).requestedAccess), baseline.requestedAccess, name)
-            try relaunchedStore.install(from: package.rootURL)
+            try relaunchedStore.installAgreeing(from: package.rootURL)
             let reinstalled = try XCTUnwrap(relaunchedRegistry.package(for: id), name)
-            XCTAssertTrue(grants.allGrants.allSatisfy { $0.decision == .notDetermined }, name)
+            XCTAssertEqual(grants.consent(for: id), PluginConsent(to: reinstalled.manifest), name)
             try baseline.afterInstallingAgain(Reinstalled(package: reinstalled, stored: stored,
                                                           registry: relaunchedRegistry, grants: grants))
         }
     }
 
-    private static func actionsWaitForAccess(_ plugin: Reinstalled) throws {
+    private static func actionsAreAvailable(_ plugin: Reinstalled) throws {
         for action in plugin.stored.actions {
-            XCTAssertEqual(plugin.registry.availability(for: action), .unavailable(.capabilityDenied),
-                           plugin.package.manifest.name)
+            XCTAssertEqual(plugin.registry.availability(for: action), .available, plugin.package.manifest.name)
         }
-    }
-
-    /// Spotify's Capability is optional in the accepted package; the broker
-    /// refuses playback until a new scoped grant is given.
-    private static func spotifyStaysUnconnected(_ plugin: Reinstalled) throws {
-        let action = try XCTUnwrap(plugin.stored.actions.first)
-        XCTAssertEqual(plugin.registry.availability(for: action), .unavailable(.capabilityDenied))
     }
 
     /// Homebrew's saved Actions, moved off their retired entrypoints, are
     /// available as soon as reading is allowed again.
     private static func homebrewReadsOnceAllowed(_ plugin: Reinstalled) throws {
         let manifest = plugin.package.manifest
-        plugin.grants.setDecision(.granted, for: manifest.id, pluginVersion: manifest.version,
-                                  capability: .readReviewedTools, scope: manifest.scope(for: .readReviewedTools))
         let migrated = try manifest.migrate(plugin.stored) ?? plugin.stored
         for action in migrated.actions {
             XCTAssertEqual(plugin.registry.availability(for: action), .available)

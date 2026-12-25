@@ -8,7 +8,7 @@ import Foundation
 /// another's, and the key holds a credential's reference rather than its
 /// secret. Nothing is written to disk: a restart starts with none. Only a
 /// successful answer is kept, and a request is only asked of the cache after
-/// the Plugin's authority has been checked afresh, so revoking access stops
+/// the Plugin's authority has been checked afresh, so losing access stops
 /// cached answers too.
 public final class FetchedResponseCache {
     /// How long a kept answer stays usable.

@@ -359,7 +359,7 @@ final class PluginViewModel: ObservableObject {
         if isBusy { labels.append(Self.busyLabel) }
         if isPerformingOperation { labels.append(operationProgress ?? Self.operationBusyLabel) }
         if let error { labels.append(error.message) }
-        if let route = repairRoute { labels.append(route.title) }
+        if let route = repairRoute { labels.append(route.localizedTitle) }
         if let toast { labels.append(toast) }
         return labels
     }
@@ -694,9 +694,7 @@ final class PluginViewWindows: PluginViewRenderer {
         entry.window.close()
         environment.sections.sessionEnded(session)
         environment.images?.sessionEnded(session)
-        if reason == .capabilityRevoked {
-            report(localized("Access revoked; \(environment.pluginName(session.pluginID)) window closed."))
-        } else if case .failed(let failure) = reason {
+        if case .failed(let failure) = reason {
             let title = entry.model?.title ?? entry.page?.title ?? environment.actionTitle(session.action)
             report(localized("\(environment.pluginName(session.pluginID)) — \(title) closed: \(failure.message)"))
         }

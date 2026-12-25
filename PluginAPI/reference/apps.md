@@ -63,7 +63,7 @@ may also bind an App-alive effect to it (#84).
   starts again is a new App with a new target.
 - Reading the same App again gives the same target.
 - It stops naming the App once the App quits, the Plugin is updated,
-  disabled or removed or loses any Capability, or Spinnet quits. A Plugin
+  disabled or removed, or Spinnet quits. A Plugin
   holds at most 16; reading a seventeenth App forgets the target read least
   recently.
 - It is `app_` and 32 lowercase hexadecimal digits and means nothing
@@ -168,7 +168,7 @@ and for Force Quit that unsaved changes will be lost. No Plugin text appears
 in it. It is drawn near the
 pointer without activating Spinnet; Cancel is its default button, so Return
 and Escape decline. Closing the view, updating, disabling or removing the
-Plugin, revoking a Capability or quitting Spinnet cancels it; unanswered for
+Plugin, or quitting Spinnet cancels it; unanswered for
 60 seconds, it expires. One is on screen at a time: a confirmation another
 Plugin asks for meanwhile waits its turn, and its 60 seconds start when it
 is shown. See [Host Confirmation](host-operations.md#host-confirmation).
@@ -181,11 +181,11 @@ is shown. See [Host Confirmation](host-operations.md#host-confirmation).
 | `refused` | `no_target` | Spinnet or no App the Host can name was in front when it accepted the request, the target names nothing for this Plugin, or the App quit or was replaced before the Host could act |
 | `refused` | `target_protected` | The App does not offer that exit, its menu having no enabled ⌘Q or ⌘W item then, or the Host performs none on it: Spinnet, or an App that is not regular |
 | `refused` | `system_permission_denied` | A Close or Quit while Spinnet does not have Accessibility |
-| `refused` | `capability_denied`, `command_unavailable` | The Capability was revoked, or the Plugin or Command changed, by the time the Host acted |
+| `refused` | `capability_denied`, `command_unavailable` | The Plugin's access or its Command changed by the time the Host acted |
 | `failed` | `host_service_failed` | The App or macOS did not take the press or the exit |
 | `declined` | | The user declined the Host Confirmation; never for a Close or graceful Quit of the App in front, which asks nothing |
 | `expired` | | The Host Confirmation went unanswered for 60 seconds |
-| `cancelled` | | The view closed, the Plugin changed or lost a Capability, or Spinnet quit, before the operation ran: while it waited behind another operation, while the Host read the App's menu, or while its Host Confirmation was unanswered or waiting its turn |
+| `cancelled` | | The view closed, the Plugin changed, or Spinnet quit, before the operation ran: while it waited behind another operation, while the Host read the App's menu, or while its Host Confirmation was unanswered or waiting its turn |
 
 No outcome, reason or message given to the Plugin names the App; the Host
 shows its own message, which may. An outcome after the view closed reaches
@@ -205,9 +205,8 @@ it, App Targets and `exits` included, and
 `apps.close` with the Host's own rules, the App in front when `perform` is
 called being the one in front when the Host accepted the request; it records
 the Host Confirmation it showed, if any, and answers it as the test says. A
-test can bring another App to the front, quit or relaunch an App, change
-its menu, or revoke a Capability while the confirmation is shown
-(`whileConfirming`).
+test can bring another App to the front, quit or relaunch an App, or change
+its menu while the confirmation is shown (`whileConfirming`).
 
 ## Limits
 

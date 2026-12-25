@@ -50,21 +50,18 @@ holds.
 
 ## Failures
 
-A refused required Capability or any System Permission ends the whole
-invocation even if the script catches the error. A denied Capability the
-manifest declares optional for the current Command is thrown as an `Error`
-whose `code` is `capability_denied`; the script may catch it and offer another
-path. Each later request still checks its own grant. An undeclared or
-out-of-scope Capability is never recoverable, even when its optional grant is denied. The Host checks the request's target, operation and data scope independently before deciding whether a missing optional grant can be caught. A Plugin Storage write over a
-limit is also catchable, with `code` `storage_limit_exceeded`. A business
-error, such as a service answering 404, is a result the script handles,
+A refused Capability or System Permission ends the whole invocation even if the
+script catches the error, and so does a [call that waits for the
+user](host-services.md#calls-that-wait-for-the-user) made without one. A Plugin
+Storage write over a limit is catchable, with `code` `storage_limit_exceeded`.
+A business error, such as a service answering 404, is a result the script handles,
 not a failure.
 
 A Host Service fails with one of these categories:
 
 | Category | Meaning |
 | --- | --- |
-| `capability_denied` | The Plugin was not granted the Capability, or the target is outside its scope |
+| `capability_denied` | The Plugin does not declare the Capability for the Command, the target is outside its scope, or the user has not agreed to it |
 | `system_permission_denied` | Spinnet lacks the macOS permission the service needs |
 | `automation_permission_denied` | macOS refused Spinnet's Apple Events to the application |
 | `external_app_missing` | The External App is not installed |
@@ -97,9 +94,9 @@ Plugin or Command is missing, disabled or changed), or `invalid_configuration`
   and a view's `state` do.
 - One invocation runs at a time per Plugin. Consecutive invocations reuse the
   Plugin's helper, which exits after 30 seconds idle, and is ended at once
-  when the Plugin is disabled, removed or updated, when a Capability it holds
-  is revoked, or when Spinnet quits. Registering a Plugin, opening the Menu,
-  and Host Commands start no helper.
+  when the Plugin is disabled, removed or updated, when the user takes back a
+  host they added, or when Spinnet quits. Registering a Plugin, opening the
+  Menu, and Host Commands start no helper.
 
 ## The helper protocol
 
@@ -136,7 +133,7 @@ protocol errors; no invocation selects a historical mode.
 While the script runs, the helper may request a Host Service. The request
 carries only the invocation and Action identifiers; the Host takes the Plugin's
 identity from the connection, never from a message, and checks the current
-manifest, grant and System Permission for every request:
+manifest, the user's agreement and the System Permission for every request:
 
 ```json
 {
@@ -168,12 +165,7 @@ with `host_service_failed` and the reason.
 }
 ```
 
-A failed outcome carries one of the failure categories above. For a denied
-optional Capability declared and scoped to the current Command, the Host
-adds `"optional_capability_denied": true` to its response; this marks that
-single denial as catchable and grants no authority. It is omitted otherwise
-and valid only with a `capability_denied` failure. This is Host-to-helper
-metadata, never a Plugin request or answer member.
+A failed outcome carries one of the failure categories above.
 
 Each invocation
 ends in exactly one terminal message, `succeeded` with the script's answer as

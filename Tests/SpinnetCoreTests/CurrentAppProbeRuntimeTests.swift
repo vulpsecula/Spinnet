@@ -194,11 +194,17 @@ final class CurrentAppProbeRuntimeTests: XCTestCase {
         // The outcome reaches the script without naming the App.
         let delivery = try XCTUnwrap(performed.delivery)
         XCTAssertFalse("\(delivery.json)".contains("TextEdit"))
-        let finished = try helper.run(PluginTestInvocation("probe.current", event: delivery, state: try run.answer().state,
+        let finished = helper.run(PluginTestInvocation("probe.current", event: delivery, state: try run.answer().state,
                                                            view: opened.pageJSON),
-                                      of: plugin, answering: RecordedHostServices(apps: apps)).answer()
-        guard case .object(let state) = finished.state else { return XCTFail() }
-        XCTAssertEqual(state["outcomes"], .array([.array([.string("quit"), .string("succeeded"), .null])]))
+                                      of: plugin, answering: RecordedHostServices(apps: apps))
+        XCTAssertEqual(delivery.json.value(atPointer: "/operation"), .string("quit"))
+        XCTAssertEqual(delivery.json.value(atPointer: "/outcome"), .string("succeeded"))
+        XCTAssertNil(delivery.json.value(atPointer: "/reason"))
+        XCTAssertThrowsError(try finished.answer()) { error in
+            XCTAssertEqual(error as? PluginRuntimeError, .hostServiceFailed(
+                "Host Service is unavailable: apps.frontmost works only while the script answers the user, not operation_finished"))
+        }
+        XCTAssertTrue(finished.requests.isEmpty)
     }
 
     func testForceQuitNamesTheLossAndQuitIsRefusedForAnAppWithoutCommandQ() throws {
@@ -288,10 +294,33 @@ final class CurrentAppProbeRuntimeTests: XCTestCase {
         let reopened = try self.opened(helper, over: apps)
         let again = choose("force", after: reopened)
         let second = helper.run(again, of: plugin, answering: RecordedHostServices(apps: apps))
-        let revoking = RecordedHostOperations(apps: apps)
-        revoking.whileConfirming = { revoking.deniedCapabilities.insert(.quitFrontmostApp) }
-        XCTAssertEqual(try revoking.perform(second, of: plugin, for: again)?.outcome, .refused(.capabilityDenied))
+        let operation = try XCTUnwrap(second.answer().operation)
+        let request = try AppExitRequest(perform: operation.perform, input: operation.input)
+        let grants = PluginCapabilityGrantStore()
+        grants.agree(to: plugin.manifest)
+        let confirmation = RevokingConfirmation { grants.removeConsent(for: self.plugin.manifest.id) }
+        let performer = AppExitPerformer(apps: apps, targets: apps.targets, confirmations: confirmation, schedule: { _, _ in })
+        var outcome: HostOperationOutcome?
+        performer.perform(request, accepted: performer.accept(request), for: try plugin.action(for: again),
+                          pluginName: plugin.manifest.name, authorize: {
+            guard grants.allows(.quitFrontmostApp, in: self.plugin.manifest) else {
+                throw PluginHostServiceError.capabilityDenied(.quitFrontmostApp)
+            }
+        }, completion: { outcome = $0.outcome })
+        XCTAssertEqual(outcome, .refused(.capabilityDenied))
         XCTAssertEqual(apps.exits, [])
+    }
+
+    private final class RevokingConfirmation: HostConfirming {
+        let revoke: () -> Void
+        init(_ revoke: @escaping () -> Void) { self.revoke = revoke }
+
+        func confirm(_ confirmation: HostConfirmation, for action: ActionConfiguration,
+                     answer completion: @escaping (HostConfirmationAnswer) -> Void) -> () -> Void {
+            revoke()
+            completion(.confirmed)
+            return {}
+        }
     }
 
     // MARK: Separate authority

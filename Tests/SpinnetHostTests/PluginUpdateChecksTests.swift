@@ -60,7 +60,7 @@ final class PluginUpdateChecksTests: XCTestCase {
         transport = RecordedGitHubTransport()
         updater = PluginUpdater(store: store, registry: registry, transport: transport,
                                 downloads: directory.appendingPathComponent("Downloads"))
-        try store.install(from: PluginReleaseFixture.package(PluginReleaseFixture.manifest(version: "1.0.0"), in: directory))
+        try store.installAgreeing(from: PluginReleaseFixture.package(PluginReleaseFixture.manifest(version: "1.0.0"), in: directory))
     }
 
     override func tearDownWithError() throws {
@@ -77,8 +77,8 @@ final class PluginUpdateChecksTests: XCTestCase {
             metadata: .current, capabilityGrantStore: grants, defaults: defaults,
             accessibilityPermissionCheck: { true }, mouseInputConflictCheck: { _ in [] })
         settings.menuEditor.reviewPluginInstallation = { [store] in try store!.review($0) }
-        settings.menuEditor.installPlugin = { [store] in try store!.install(from: $0) }
-        settings.menuEditor.applyPluginUpdate = { [updater] in try updater!.apply($0) }
+        settings.menuEditor.installPlugin = { [store] in try store!.install($0) }
+        settings.menuEditor.applyPluginUpdate = { [updater] in try updater!.apply($0, agreed: $1) }
         updates.checkPluginUpdate = { [updater] in try updater!.check($0) }
         updates.checkPluginUpdates = { [updater] in updater!.checkAll($0, isCancelled: $1) }
         updates.runInBackground = { [unowned self] priority, work in
@@ -132,6 +132,27 @@ final class PluginUpdateChecksTests: XCTestCase {
         XCTAssertEqual(liveTimers.map(\.interval), [day], "The next check is a day later")
         XCTAssertEqual(registry.package(for: pluginID)?.manifest.version, "1.1.0")
         XCTAssertEqual(updates.updateSummary?.title, "Plugin Updated")
+    }
+
+    func testAutomaticUpdateAskingForMoreStaysAvailableUntilConfirmed() throws {
+        try publish(version: "1.1.0", capabilities: ["read_selected_text"])
+        try launch()
+        liveTimers[0].fire()
+
+        XCTAssertEqual(registry.package(for: pluginID)?.manifest.version, "1.0.0")
+        XCTAssertEqual(updates.status(for: pluginID), .available)
+        XCTAssertEqual(updates.availableVersion(for: pluginID), "1.1.0")
+        XCTAssertEqual(updates.availableUpdates.first?.newAccess, [.readSelectedText])
+        XCTAssertNil(updates.pendingConfirmation)
+        XCTAssertNil(updates.updateSummary)
+        XCTAssertTrue(updates.history.isEmpty)
+
+        updates.update(pluginID)
+        let confirmation = try XCTUnwrap(updates.pendingConfirmation)
+        XCTAssertEqual(confirmation.items.first?.newAccess, [.readSelectedText])
+        updates.confirmUpdate(confirmation.id)
+        XCTAssertEqual(registry.package(for: pluginID)?.manifest.version, "1.1.0")
+        XCTAssertEqual(updates.history.first?.toVersion, "1.1.0")
     }
 
     func testAutomaticChecksRunAtMostOnceADayAcrossLaunches() throws {
@@ -312,7 +333,7 @@ final class PluginUpdateChecksTests: XCTestCase {
 
     func testCheckNowOffersFoundUpdatesAndUpdateAllAppliesThemTogether() throws {
         let secondID = PluginID("com.example.second")
-        try store.install(from: PluginReleaseFixture.package(
+        try store.installAgreeing(from: PluginReleaseFixture.package(
             PluginReleaseFixture.manifest(id: secondID.rawValue, version: "1.0.0"), in: directory))
         try publish(version: "1.2.0", for: secondID)
         try publish(version: "1.1.0", capabilities: ["read_selected_text"])
@@ -357,11 +378,11 @@ final class PluginUpdateChecksTests: XCTestCase {
         XCTAssertEqual(registry.package(for: secondID)?.manifest.version, "1.0.0")
         XCTAssertNil(updates.updateSummary)
 
-        updates.confirmUpdate(confirmation.id, allowing: [pluginID: [.readSelectedText]])
+        updates.confirmUpdate(confirmation.id)
         updates.confirmUpdate(confirmation.id)
 
-        XCTAssertEqual(grants.decision(for: pluginID, pluginVersion: "1.1.0", capability: .readSelectedText), .granted)
-        XCTAssertEqual(updates.history.map(\.leftNewAccessUndecided), [false, false])
+        XCTAssertTrue(grants.allows(.readSelectedText, in: try XCTUnwrap(registry.package(for: pluginID)?.manifest)))
+        XCTAssertEqual(updates.history.compactMap(\.failure), [])
         XCTAssertEqual(started.count, 2)
         XCTAssertEqual(Set(started), Set([pluginID, secondID]))
         XCTAssertNil(updates.pendingConfirmation)
@@ -373,12 +394,12 @@ final class PluginUpdateChecksTests: XCTestCase {
         XCTAssertEqual(updates.updateSummary?.title, "Plugins Updated")
     }
 
-    func testNewAccessLeftOffStaysUndecidedAndAFailureIsSummarized() throws {
+    func testNotNowKeepsTheOfferAndAFailureIsSummarized() throws {
         try publish(version: "1.1.0", capabilities: ["read_selected_text"])
         try launch()
         let apply = settings.menuEditor.applyPluginUpdate
         var attempts = 0
-        settings.menuEditor.applyPluginUpdate = { _ in
+        settings.menuEditor.applyPluginUpdate = { _, _ in
             attempts += 1
             throw CocoaError(.fileWriteNoPermission)
         }
@@ -386,6 +407,9 @@ final class PluginUpdateChecksTests: XCTestCase {
         updates.checkNow()
         updates.updateAll()
         updates.declineConfirmation(try XCTUnwrap(updates.pendingConfirmation).id)
+        XCTAssertNil(updates.pendingConfirmation)
+        XCTAssertEqual(updates.status(for: pluginID), .available)
+        XCTAssertEqual(updates.availableUpdates.first?.newAccess, [.readSelectedText])
         updates.updateAll()
 
         XCTAssertEqual(attempts, 0)
@@ -406,9 +430,8 @@ final class PluginUpdateChecksTests: XCTestCase {
         updates.update(pluginID)
         updates.confirmUpdate(try XCTUnwrap(updates.pendingConfirmation).id)
         XCTAssertEqual(registry.package(for: pluginID)?.manifest.version, "1.1.0")
-        XCTAssertEqual(grants.decision(for: pluginID, pluginVersion: "1.1.0", capability: .readSelectedText), .notDetermined,
-                       "The Plugin sheet still shows it as new")
-        XCTAssertEqual(updates.history.first?.leftNewAccessUndecided, true)
+        XCTAssertTrue(grants.allows(.readSelectedText, in: try XCTUnwrap(registry.package(for: pluginID)?.manifest)))
+        XCTAssertNil(updates.history.first?.failure)
     }
 
     func testAnUpdateThatAsksForNothingNewIsAppliedAtOnce() throws {
@@ -520,7 +543,7 @@ final class PluginUpdateChecksTests: XCTestCase {
 
     func testPluginsWithoutAnUpdateSourceAreNotChecked() throws {
         try store.uninstall(pluginID)
-        try store.install(from: PluginReleaseFixture.package(
+        try store.installAgreeing(from: PluginReleaseFixture.package(
             PluginReleaseFixture.manifest(version: "1.0.0", updateSource: nil), in: directory))
         try launch()
 

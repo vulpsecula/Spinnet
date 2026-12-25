@@ -32,7 +32,7 @@ final class ExternalAppSchemaTests: XCTestCase {
 
     func testEveryDeepLinkTheHostOpensIsOfThePublishedShape() throws {
         let schema = try JSONSchemaSubsetValidator(definition: "open_deep_link.input", inSchemaAt: Self.schemaURL)
-        let scope = try XCTUnwrap(DeepLinkTemplateTests.manifest().scope(for: .controlExternalApp))
+        let scope = try XCTUnwrap(DeepLinkTemplateTests.manifest().scope(for: .openAppLinks))
         let candidates: [(String, [String: JSONValue])] = [
             ("new", [:]), ("search", ["query": .string("groceries")]), ("open", ["folder": .string("archive")]),
             // Refused:

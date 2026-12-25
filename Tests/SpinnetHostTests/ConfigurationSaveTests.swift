@@ -91,8 +91,9 @@ final class ConfigurationSaveTests: XCTestCase {
         try store.setValues(["target": .string("untouched")], for: PluginID("example.other"))
         let credentials = Credentials()
         let (consent, grants) = try endpoint()
-        grants.setDecision(.granted, for: PluginID("example.other"), pluginVersion: "1", capability: .writeClipboard)
-        let previousGrants = grants.allGrants
+        let other = PluginConsent(pluginID: PluginID("example.other"), grants: [.init(.writeClipboard)])
+        grants.restore(other, for: other.pluginID)
+        let previousGrants = grants.allConsents
         var notifications = 0
         let observation = grants.observeChanges { notifications += 1 }
         defer { grants.removeChangeObserver(observation) }
@@ -109,7 +110,7 @@ final class ConfigurationSaveTests: XCTestCase {
         let reread = try PluginSettingsStore(fileURL: store.fileURL)
         XCTAssertFalse(reread.hasValues(for: owner))
         XCTAssertEqual(reread.values(for: PluginID("example.other")), ["target": .string("untouched")])
-        XCTAssertEqual(grants.allGrants, previousGrants)
+        XCTAssertEqual(grants.allConsents, previousGrants)
         XCTAssertEqual(credentials.items["a"], "old-a")
         XCTAssertEqual(notifications, 0)
         XCTAssertEqual(credentials.publications, 0)
@@ -188,7 +189,7 @@ final class ConfigurationSaveTests: XCTestCase {
             commitConsent: { consent, allowed in
                 try consent.commit(allowedHosts: allowed, grantStore: grants, persisting: { proposed in
                     XCTAssertTrue(saved)
-                    XCTAssertTrue(proposed.contains { $0.scope?.consentedHTTPSHosts.contains("self.example") == true })
+                    XCTAssertTrue(proposed.contains { $0.addedHTTPSHosts.contains("self.example") })
                 })
             }
         )

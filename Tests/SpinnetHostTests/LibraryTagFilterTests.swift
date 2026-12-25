@@ -101,7 +101,7 @@ final class LibraryTagFilterTests: XCTestCase {
 
     func testRefusedPluginsStayListedWhateverTheFilter() throws {
         try installMixedLibrary()
-        registry.recordRefused(RefusedPlugin(id: PluginID("com.example.broken"), manifest: nil, reason: "Needs a newer Spinnet"))
+        registry.recordRefused(RefusedPlugin(id: PluginID("com.example.broken"), installed: nil, reason: "Needs a newer Spinnet"))
         let model = try model()
         for filter in model.libraryFilters {
             XCTAssertEqual(model.libraryRefusedPlugins(matching: "").map(\.id.rawValue), ["com.example.broken"], "\(filter)")

@@ -30,9 +30,9 @@ The HTTPS result is `{status, headers, body, json?}`: existing `http.request`
 fields with the parsed JSON body when parsing succeeds. Only 2xx responses
 succeed. A failed response uses `status_messages` first, then a nonblank string
 at `error_pointer` in the JSON body, then the status message. Sources bypass
-`FetchedResponseCache`. The Command must declare `contact_https`, its grant
-must stand, and the destination must be among its current consented hosts.
-Authority is read without prompting before each send and before showing or
+`FetchedResponseCache`. The Command must declare `contact_https`, the user must
+have agreed to it, and the destination must be a host it declares or the user
+added. Authority is read without prompting before each send and before showing or
 queuing its result. A refused read may deliver its bounded failure metadata,
 but never the refused result. Credential Uses never expose a stored secret to the script.
 
@@ -60,7 +60,7 @@ With `deliver`, the first outcome is queued, then only changes to the watched
 value or failure category. `source_delivered` contains `page`, `source`, positive
 `sequence`, and exactly one of `result` and `failure: {category, message}`.
 Supported failure categories are `capability_denied`, `host_service_failed` and
-`timed_out`; they also offer `tool_missing`, `tool_timed_out`, `tool_failed` and `output_too_large` for reviewed tool sources. It is not a gesture; its answer may not request an operation.
+`timed_out`; they also offer `tool_missing`, `tool_timed_out`, `tool_failed` and `output_too_large` for reviewed tool sources. It is not a gesture and not the user's doing; its answer may not request an operation or make a [call that waits for the user](host-services.md#calls-that-wait-for-the-user).
 Deliveries of a non-activity source ID are at least 15 seconds apart, across
 redefinitions. An
 `activities.list` source may deliver changed state at a minimum interval of
@@ -78,9 +78,9 @@ Plugin Settings changes keep their current input until the next script answer.
 Stored or removed referenced credentials replace affected records and discard
 old-secret results. New definitions in non-gesture answers wait the adapter's
 minimum interval before sampling. Queued provenance is tested at dispatch;
-a dropped delivery is never redelivered. Ending the session, disable, update,
-removal or Capability revocation cancels every source. Adding authority retries
-a once source which failed for want of it.
+a dropped delivery is never redelivered. Ending the session, disable, update or
+removal cancels every source. Adding authority, such as a host the user allows,
+retries a once source which failed for want of it.
 
 Bounds: eight sources/page; at most one sample in flight/source; one pending
 result/source; source result at most 512 KiB of encoded JSON; state and page

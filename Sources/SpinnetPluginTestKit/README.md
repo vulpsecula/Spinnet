@@ -29,7 +29,7 @@ If the helper is somewhere else, set `SPINNET_PLUGIN_HELPER_URL` to its path.
 
 Declare `"engines": {"spinnet": "^1.0.0"}` and use the single
 [current interface](../../PluginAPI/README.md). The kit applies the Host's
-version compatibility checks, Capability grants and scopes. Retired
+version compatibility checks, declared Capabilities and scopes. Retired
 `api_level` and `candidate_contracts` declarations are refused.
 
 Visible `activities.list` sources deliver changed local data with a one-second
@@ -125,7 +125,7 @@ Each Host Service answers every request the same way:
 - `try .encoding(value)` returns an `Encodable` value, such as a
   `FocusedWindow`, encoded as the Host encodes it.
 
-The recordings stand in for the user's grants and the Host, not for the
+The recordings stand in for the user's agreement and the Host, not for the
 manifest. A request for a service whose Capability the Command does not
 declare is refused with `capabilityDenied`, as the Host refuses it, and a
 service with no recorded answer fails the run naming the service.
@@ -170,10 +170,10 @@ XCTAssertEqual(fetches.requests.first?.headers["Authorization"], "Key s3cret")
 
 Each request is held to the Host's rules: Credential Uses are applied from
 `credentials`, a host outside the manifest's scope is refused unless it is in
-`consentedHosts`, a section with `cache` is answered again from its last 2xx
-answer across `fetch` calls, and `deniedCapabilities` refuses a declared
-Capability. A `show` section's `state` is the answer the Host extracts or why
-there is none. A `deliver` section is `.loading` with a `delivery`, the
+`addedHosts`, the hosts the user added, and a section with `cache` is answered
+again from its last 2xx answer across `fetch` calls. A `show` section's
+`state` is the answer the Host extracts or why there is none. A `deliver`
+section is `.loading` with a `delivery`, the
 `section_delivered` event to run the script with next. `fetches.requests`
 lists what reached the network, as it left.
 
@@ -242,8 +242,8 @@ let finished = helper.run(PluginTestInvocation("emoji.search", event: delivery, 
 ```
 
 `perform` throws `capabilityDenied`, as the Host refuses the whole answer,
-for a Capability the Command does not declare or the test lists in
-`deniedCapabilities`. A synchronous `selection.replace` answered with
+for a Capability the Command does not declare. A synchronous
+`selection.replace` answered with
 `.failure(.insertion(.changedWithoutNames))` fails the run with
 `insertion_target_changed`, as a changed target fails it in the Host.
 
@@ -268,7 +268,7 @@ let opened = try helper.run(PluginTestInvocation("current.show"), of: plugin,
 // ... the user chooses Quit, whose answer requests apps.quit with the target
 apps.bringToFront(.safari)                                  // TextEdit is no longer in front: the Host asks
 let operations = RecordedHostOperations(apps: apps)          // the user confirms
-operations.whileConfirming = { apps.quit(.textEdit) }       // or revoke a Capability
+operations.whileConfirming = { apps.quit(.textEdit) }       // gone before the user answers
 let performed = try XCTUnwrap(operations.perform(run, of: plugin, for: quit))
 XCTAssertEqual(performed.confirmation?.title, "Quit TextEdit?")
 XCTAssertEqual(performed.outcome, .refused(.noTarget))
@@ -357,7 +357,7 @@ XCTAssertEqual(emoji.window?.columns, 16)
 The page reads Component Styles, columns, icons, images and progress (#81)
 as the Host does, so `page?.component(id)` gives each with its style.
 `click(_:)` presses a `progress` component's cancel by its ID or title, only
-while its state is `running`, as the Host draws it. `images(consentedHosts:)`
+while its state is `running`, as the Host draws it. `images(addedHosts:)`
 tells what each `image` would show, without the network: a package
 resource is read and decoded within the Host's bounds (`.loaded`), and an
 HTTPS source is `.loading` when the handler's Command declares
@@ -401,7 +401,7 @@ For reviewed Homebrew reads, record values under `operations: ["tools.read": .va
 ## Recorded Host-run sources
 
 `RecordedHostSources` runs a page's sources through the real broker and source
-engine with recorded HTTPS answers, reviewed tool answers and a deterministic clock. Record a Homebrew source with `operations: ["tools.read": .value(result)]` or a typed failure such as `.failure(.tool(.missing))`; the broker checks its current grant and tool/operation/kind scope before looking up any answer. Its page starts
+engine with recorded HTTPS answers, reviewed tool answers and a deterministic clock. Record a Homebrew source with `operations: ["tools.read": .value(result)]` or a typed failure such as `.failure(.tool(.missing))`; the broker checks the user's agreement and the tool/operation/kind scope before looking up any answer. Its page starts
 hidden: `present(page)` declares it and `setVisible(true)` permits sampling.
 `shown(component)` reads its Host-formatted value; `deliveries` holds the recorded
 `source_delivered` events to feed to `PluginTestHelper`; `advance(by:)` runs source

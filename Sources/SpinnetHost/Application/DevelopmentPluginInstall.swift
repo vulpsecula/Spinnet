@@ -6,11 +6,12 @@ import SpinnetCore
 /// the launcher's `--install-plugins`. Each package goes through the same
 /// install-and-update path the Library takes, so an official Plugin from a
 /// SpinnetPlugins checkout is installed exactly as a user would install it:
-/// an update keeps Plugin Storage and Capability decisions, a new Plugin
-/// starts empty, and nothing is granted. The launcher installs only after it
+/// an update keeps Plugin Storage, a new Plugin starts empty, and installing
+/// it agrees to everything it declares. The launcher installs only after it
 /// has quit any running Host, since a running Host would not see the change.
 /// The report of installed Plugins also runs beside a running Host: it reads
-/// the Plugins as saved on disk, not what that Host has registered.
+/// the Plugins as saved on disk, not what that Host has registered, and
+/// changes nothing.
 struct DevelopmentPluginInstall {
     struct Report: Equatable {
         var lines: [String] = []
@@ -25,13 +26,18 @@ struct DevelopmentPluginInstall {
     /// that cannot be installed is reported and the rest still install.
     func installPackages(in directory: URL) throws -> Report {
         let packages = try Self.packages(in: directory)
-        let (registry, store) = try restore()
+        let files = HostPluginFiles(dataDirectory: dataDirectory)
+        let grants = PluginCapabilityGrantStore()
+        let registry = PluginRegistry(grantStore: grants)
+        let store = installationStore(files, registry: registry, grants: grants)
+        try store.restore()
+        try files.restoreConsents(into: grants, for: registry)
         var report = Report()
         for package in packages {
             do {
                 let review = try store.review(package)
                 let previous = registry.package(for: review.manifest.id)?.manifest.version
-                let manifest = try store.install(from: package)
+                let manifest = try store.install(from: package, agreedTo: review)
                 var line: String
                 switch previous {
                 case nil: line = "installed \(manifest.id.rawValue) \(manifest.version)"
@@ -39,7 +45,7 @@ struct DevelopmentPluginInstall {
                 case let previous?: line = "updated \(manifest.id.rawValue) \(previous) -> \(manifest.version)"
                 }
                 if !review.requestedAccess.isEmpty {
-                    line += ", asks for " + review.requestedAccess.map(\.rawValue).sorted().joined(separator: ", ")
+                    line += ", now allows " + review.requestedAccess.map(\.rawValue).joined(separator: ", ")
                 }
                 report.lines.append(line)
             } catch {
@@ -53,7 +59,10 @@ struct DevelopmentPluginInstall {
     /// The Plugins a launch would register from the saved data, with their
     /// versions, and any it would refuse.
     func installedPlugins() throws -> Report {
-        let (registry, _) = try restore()
+        let grants = PluginCapabilityGrantStore()
+        let registry = PluginRegistry(grantStore: grants)
+        try installationStore(HostPluginFiles(dataDirectory: dataDirectory), registry: registry, grants: grants)
+            .registerInstalledPlugins()
         var report = Report()
         report.lines = registry.manifests().sorted { $0.id.rawValue < $1.id.rawValue }
             .map { "\($0.id.rawValue) \($0.version) \($0.name)" }
@@ -64,16 +73,10 @@ struct DevelopmentPluginInstall {
         return report
     }
 
-    private func restore() throws -> (PluginRegistry, PluginInstallationStore) {
-        let files = HostPluginFiles(dataDirectory: dataDirectory)
-        let grants = PluginCapabilityGrantStore()
-        try files.restoreCapabilityGrants(into: grants)
-        let registry = PluginRegistry(grantStore: grants)
+    private func installationStore(_ files: HostPluginFiles, registry: PluginRegistry,
+                                   grants: PluginCapabilityGrantStore) -> PluginInstallationStore {
         let pins = PluginViewPins(defaults: defaults)
-        let store = files.installationStore(registry: registry, grants: grants,
-                                            forgetHostPreferences: { pins.forget($0) })
-        try store.restore()
-        return (registry, store)
+        return files.installationStore(registry: registry, grants: grants, forgetHostPreferences: { pins.forget($0) })
     }
 
     private static func packages(in directory: URL) throws -> [URL] {

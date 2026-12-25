@@ -415,8 +415,8 @@ final class PluginSettingsTests: XCTestCase {
         let consent = HTTPSEndpointConsent(manifest: manifest, settings: ["endpoint": .string("https://self.example.org/v2")],
                                            grantStore: grants)
         XCTAssertEqual(consent.newHosts, ["self.example.org"])
-        XCTAssertThrowsError(try consent.approve(allowedHosts: [], grantStore: grants))
-        try consent.approve(allowedHosts: ["self.example.org"], grantStore: grants)
+        XCTAssertThrowsError(try consent.commit(allowedHosts: [], grantStore: grants))
+        try consent.commit(allowedHosts: ["self.example.org"], grantStore: grants)
         XCTAssertEqual(HTTPSEndpointConsent(manifest: manifest, settings: ["endpoint": .string("https://self.example.org")],
                                             grantStore: grants).newHosts, [])
     }

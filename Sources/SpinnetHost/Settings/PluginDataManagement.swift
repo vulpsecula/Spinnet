@@ -12,14 +12,21 @@ extension PluginInstallationSource {
     }
 }
 
-/// What Spinnet keeps for one Plugin besides its package and its access.
+/// What Spinnet keeps for one Plugin besides its package and what the user
+/// agreed to when they installed it.
 struct PluginKeptData: Equatable {
     var hasSettings = false
     var credentialCount = 0
     /// Plugin Storage.
     var bytes = 0
+    /// The hosts the user added to the websites it may contact.
+    var addedHosts: [String] = []
 
+    /// Whether removing the Plugin has nothing to ask about. The hosts the
+    /// user added always go with it.
     var isEmpty: Bool { !hasSettings && credentialCount == 0 && bytes == 0 }
+    /// Whether clearing would change nothing.
+    var hasNothingToClear: Bool { isEmpty && addedHosts.isEmpty }
 
     private var keys: String? {
         switch credentialCount {
@@ -29,6 +36,13 @@ struct PluginKeptData: Equatable {
         }
     }
     private var size: String? { bytes == 0 ? nil : Self.size(bytes) }
+    private var websites: String? {
+        switch addedHosts.count {
+        case 0: return nil
+        case 1: return localized("1 added website")
+        case let count: return localized("\(count) added websites")
+        }
+    }
 
     static func size(_ bytes: Int) -> String {
         ByteCountFormatter.string(fromByteCount: Int64(bytes), countStyle: .file)
@@ -39,10 +53,10 @@ struct PluginKeptData: Equatable {
         [hasSettings ? localized("Settings") : nil, keys, size].compactMap { $0 }.joined(separator: localized(", "))
     }
 
-    /// The part of a Plugin Data row: "1 API key, 48 KB". Settings are named
-    /// only when nothing else is kept.
+    /// The part of a Plugin Data row: "1 API key, 48 KB, 1 added website".
+    /// Settings are named only when nothing else is kept.
     var amount: String {
-        let parts = [keys, size].compactMap { $0 }
+        let parts = [keys, size, websites].compactMap { $0 }
         return parts.isEmpty ? (hasSettings ? localized("Settings") : "") : parts.joined(separator: localized(", "))
     }
 
@@ -73,7 +87,6 @@ struct PluginDataEntry: Identifiable, Equatable {
 
 /// The Plugins Privacy & Permissions lists, what each keeps, and clearing it.
 final class PluginDataManagementModel: ObservableObject {
-    @Published var search = ""
     @Published private(set) var entries: [PluginDataEntry] = []
 
     /// Read in the background: credentials and stored files are measured.
@@ -81,6 +94,9 @@ final class PluginDataManagementModel: ObservableObject {
     var retainedPluginData: () throws -> [RetainedPluginData] = { [] }
     /// Clears what is kept for a Plugin and returns how to take that back.
     var clearPluginData: ((PluginID) throws -> HostUndoSteps?)?
+    /// Takes back a host the user added, and adds it again.
+    var removeAddedHost: ((String, PluginManifest) throws -> Void)?
+    var addHost: ((String, PluginManifest) throws -> Void)?
     var undo: HostUndoPresenter?
     var afterClear: () -> Void = {}
     var packageRoot: (PluginID) -> URL? = { _ in nil }
@@ -100,7 +116,7 @@ final class PluginDataManagementModel: ObservableObject {
         let known = Dictionary(entries.map { ($0.id, $0.kept) }, uniquingKeysWith: { first, _ in first })
         let installed = manifests().map { PluginDataEntry(id: $0.id, name: $0.name, status: .installed, manifest: $0,
                                                           packageRoot: packageRoot($0.id), kept: known[$0.id] ?? .init()) }
-        let rejected = refused().map { PluginDataEntry(id: $0.id, name: $0.libraryName, status: .refused, manifest: $0.manifest,
+        let rejected = refused().map { PluginDataEntry(id: $0.id, name: $0.libraryName, status: .refused, manifest: nil,
                                                        kept: known[$0.id] ?? .init()) }
         let active = installed + rejected
         let activeIDs = Set(active.map(\.id))
@@ -153,19 +169,11 @@ final class PluginDataManagementModel: ObservableObject {
         if sorted != entries { entries = sorted }
     }
 
-    var isSearching: Bool { !search.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
-    var matching: [PluginDataEntry] {
-        let term = search.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !term.isEmpty else { return entries }
-        return entries.filter { $0.name.localizedCaseInsensitiveContains(term) || $0.id.rawValue.localizedCaseInsensitiveContains(term) }
-    }
-
     /// The Plugins that keep something.
-    var kept: [PluginDataEntry] { entries.filter { !$0.kept.isEmpty } }
+    var kept: [PluginDataEntry] { entries.filter { !$0.kept.hasNothingToClear } }
     var keptBytes: Int { kept.reduce(0) { $0 + $1.kept.bytes } }
 
-    /// Clears at once and offers Undo. For an installed Plugin its settings
-    /// and access decisions go too, so the toast says so.
+    /// Clears at once and offers Undo.
     func clear(_ id: PluginID) {
         guard let clearPluginData, let entry = entries.first(where: { $0.id == id }) else { return }
         defer { afterClearing() }
@@ -174,13 +182,30 @@ final class PluginDataManagementModel: ObservableObject {
             let amount = entry.kept.amount
             let title = entry.status == .removed ? localized("\(entry.name) data deleted, \(amount)")
                 : localized("\(entry.name) data cleared, \(amount)")
-            undo?.offer(title, detail: entry.status == .installed ? localized("Its settings and access start over") : nil,
+            undo?.offer(title, detail: entry.status == .installed && entry.kept.hasSettings ? localized("Its settings start over") : nil,
                         HostUndoSteps(undo: { [weak self] in
                             defer { self?.afterClearing() }
                             try steps.undo()
                         }, discard: steps.discard))
         } catch {
             undo?.tell(localized("\(entry.name) data was not cleared"), detail: localizedFailure(error))
+        }
+    }
+
+    /// Takes back one host the user added, at once and with Undo.
+    func removeHost(_ host: String, of id: PluginID) {
+        guard let removeAddedHost, let entry = entries.first(where: { $0.id == id }), let manifest = entry.manifest else { return }
+        defer { afterClearing() }
+        do {
+            try removeAddedHost(host, manifest)
+            undo?.offer(localized("\(entry.name) can no longer contact \(host)"), detail: nil, HostUndoSteps(undo: { [weak self] in
+                // It may have been updated since.
+                guard let self, let manifest = manifests().first(where: { $0.id == id }) else { return }
+                defer { afterClearing() }
+                try addHost?(host, manifest)
+            }, discard: {}))
+        } catch {
+            undo?.tell(localized("\(entry.name) can still contact \(host)"), detail: localizedFailure(error))
         }
     }
 

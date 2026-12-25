@@ -51,7 +51,7 @@ final class InstalledPluginsTests: XCTestCase {
     /// A Refused Plugin is installed but offers no manifest to present.
     func testARefusedPluginIsInstalledButHasNothingToPresent() throws {
         let registry = PluginRegistry()
-        registry.recordRefused(RefusedPlugin(id: pluginID, manifest: try manifest(), reason: "Needs a newer Spinnet"))
+        registry.recordRefused(RefusedPlugin(id: pluginID, installed: InstalledPlugin(try manifest()), reason: "Needs a newer Spinnet"))
         let plugins = InstalledPlugins(registry: registry)
 
         XCTAssertTrue(plugins.isInstalled(pluginID))

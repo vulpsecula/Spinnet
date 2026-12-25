@@ -70,8 +70,7 @@ final class SlotConfigurationSheetTwinTests: XCTestCase {
                 MenuItemAccessSummaryView(
                     privacy: fixture.privacy,
                     manifest: fixture.manifest,
-                    commandIDs: [CommandID("access.multi")],
-                    inputs: [:]
+                    commandIDs: [CommandID("access.multi")]
                 )
             }
         }
@@ -81,20 +80,18 @@ final class SlotConfigurationSheetTwinTests: XCTestCase {
         let fixture = try SlotSheetFixtures.accessFixture()
         let copyFixture = try SlotSheetFixtures.copyAccessFixture()
         let screenFixture = try SlotSheetFixtures.screenRecordingAccessFixture()
-        let cases: [(String, PluginManifest, PrivacyPermissionsModel, Set<CommandID>, [CommandID: JSONValue])] = [
-            ("none", fixture.manifest, fixture.privacy, [CommandID("access.none")], [:]),
-            ("several", fixture.manifest, fixture.privacy, [CommandID("access.multi")], [:]),
-            ("with-input", copyFixture.manifest, copyFixture.privacy, [CommandID("access.copy")], [CommandID("access.copy"): .string("Fixed text")]),
-            ("without-input", copyFixture.manifest, copyFixture.privacy, [CommandID("access.copy")], [CommandID("access.copy"): .null]),
-            ("screen-recording", screenFixture.manifest, screenFixture.privacy, [CommandID("access.capture")], [:])
+        let cases: [(String, PluginManifest, PrivacyPermissionsModel, Set<CommandID>)] = [
+            ("none", fixture.manifest, fixture.privacy, [CommandID("access.none")]),
+            ("several", fixture.manifest, fixture.privacy, [CommandID("access.multi")]),
+            ("copy", copyFixture.manifest, copyFixture.privacy, [CommandID("access.copy")]),
+            ("screen-recording", screenFixture.manifest, screenFixture.privacy, [CommandID("access.capture")])
         ]
-        for (name, manifest, privacy, commandIDs, inputs) in cases {
+        for (name, manifest, privacy, commandIDs) in cases {
             try twinInteractive("AccessSummary-\(name)", width: 492, scale: 1) {
                 MenuItemAccessSummaryView(
                     privacy: privacy,
                     manifest: manifest,
                     commandIDs: commandIDs,
-                    inputs: inputs,
                     isExpanded: true
                 )
             }
@@ -126,7 +123,7 @@ final class SlotConfigurationSheetTwinTests: XCTestCase {
                     slotIndex: 0,
                     permissionModel: simple.privacy,
                     onSaved: { _ in },
-                    onOpenPluginSettings: { _, _ in }
+                    onOpenPluginSettings: { _ in }
                 ).view
             }
         }
@@ -329,7 +326,7 @@ enum SlotSheetFixtures {
         )
     }
 
-    static func simpleSheet() throws -> (editor: HostConfigurationEditor, privacy: PrivacyPermissionsModel) {
+    static func simpleSheet(settings: [CommandConfigurationField] = []) throws -> (editor: HostConfigurationEditor, privacy: PrivacyPermissionsModel) {
         let manifest = try PluginManifest(
             id: PluginID("com.example.simple"),
             name: "Simple Plugin",
@@ -345,7 +342,8 @@ enum SlotSheetFixtures {
                     explanation: "Runs the simple task immediately."
                 )
             ],
-            preset: MenuItemPresetDeclaration(readiness: .readyToUse, isConfigurable: false)
+            preset: MenuItemPresetDeclaration(readiness: .readyToUse, isConfigurable: false),
+            settingsFields: settings
         )
         let registry = PluginRegistry()
         try registry.register(PluginPackage(rootURL: URL(fileURLWithPath: "/tmp/simple.spinnetplugin"), manifest: manifest))
@@ -390,7 +388,6 @@ enum SlotSheetFixtures {
             name: "Access Plugin",
             version: "1.0.0",
             capabilities: [.readSelectedText, .writeClipboard, .contactHTTPS],
-            optionalCapabilities: [.writeClipboard],
             capabilityScopes: [
                 PluginCapabilityScope(capability: .readSelectedText, commandIDs: [multiCommand.id],
                                       dataTypes: ["text"], includesExistingHostData: false, httpsHosts: [], externalApps: []),
@@ -402,8 +399,7 @@ enum SlotSheetFixtures {
             commands: [noneCommand, multiCommand]
         )
         let grants = PluginCapabilityGrantStore()
-        grants.setDecision(.granted, for: manifest.id, pluginVersion: manifest.version, capability: .readSelectedText,
-                           scope: manifest.scope(for: .readSelectedText))
+        grants.agree(to: manifest)
         let privacy = try privacy([manifest], grants: grants)
         return (manifest, privacy)
     }
@@ -424,8 +420,7 @@ enum SlotSheetFixtures {
             commands: [copyCommand]
         )
         let grants = PluginCapabilityGrantStore()
-        grants.setDecision(.granted, for: manifest.id, pluginVersion: manifest.version, capability: .writeClipboard,
-                           scope: manifest.scope(for: .writeClipboard))
+        grants.agree(to: manifest)
         let privacy = try privacy([manifest], grants: grants)
         return (manifest, privacy)
     }

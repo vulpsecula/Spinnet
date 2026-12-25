@@ -1,7 +1,8 @@
 import Foundation
 
-/// Concrete scope displayed by the Host. Scope equality is part of a grant,
-/// so changing a target or data category invalidates the old decision.
+/// What one Capability reaches and which Commands use it, as the Host shows
+/// it. The user agrees to what it reaches, so a version that reaches further
+/// needs their agreement first.
 public struct PluginCapabilityScope: Codable, Equatable, Hashable, Sendable {
     public let capability: PluginCapability
     public let commandIDs: [CommandID]
@@ -19,11 +20,6 @@ public struct PluginCapabilityScope: Codable, Equatable, Hashable, Sendable {
             self.tool = tool; self.operations = operations; self.kinds = kinds
         }
     }
-    /// Hosts the user added to a `contact_https` scope in a Configuration
-    /// Sheet, such as a self-hosted endpoint. Only the Host records them, so a
-    /// manifest that declares any is rejected; they persist with the grant and
-    /// are forgotten when the declared part of the scope changes.
-    public let consentedHTTPSHosts: [String]
 
     private enum CodingKeys: String, CodingKey {
         case capability
@@ -33,7 +29,7 @@ public struct PluginCapabilityScope: Codable, Equatable, Hashable, Sendable {
         case httpsHosts = "https_hosts"
         case externalApps = "external_apps"
         case reviewedTools = "reviewed_tools"
-        case consentedHTTPSHosts = "consented_https_hosts"
+        case addedHTTPSHosts = "consented_https_hosts"
     }
 
     /// One External App reached by App Scripts or Deep Link Templates.
@@ -89,7 +85,7 @@ public struct PluginCapabilityScope: Codable, Equatable, Hashable, Sendable {
 
     public init(capability: PluginCapability, commandIDs: [CommandID], dataTypes: [String] = [],
                 includesExistingHostData: Bool = false, httpsHosts: [String] = [],
-                externalApps: [ExternalAppScope] = [], reviewedTools: [ReviewedToolScope] = [], consentedHTTPSHosts: [String] = []) {
+                externalApps: [ExternalAppScope] = [], reviewedTools: [ReviewedToolScope] = []) {
         self.capability = capability
         self.commandIDs = commandIDs
         self.dataTypes = dataTypes
@@ -97,11 +93,13 @@ public struct PluginCapabilityScope: Codable, Equatable, Hashable, Sendable {
         self.httpsHosts = httpsHosts
         self.externalApps = externalApps
         self.reviewedTools = reviewedTools
-        self.consentedHTTPSHosts = consentedHTTPSHosts
     }
 
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
+        guard !container.contains(.addedHTTPSHosts) else {
+            throw ConfigurationError.invalidManifest("Only the user adds hosts to what a Plugin declares")
+        }
         self.init(
             capability: try container.decode(PluginCapability.self, forKey: .capability),
             commandIDs: try container.decode([CommandID].self, forKey: .commandIDs),
@@ -109,8 +107,7 @@ public struct PluginCapabilityScope: Codable, Equatable, Hashable, Sendable {
             includesExistingHostData: try container.decode(Bool.self, forKey: .includesExistingHostData),
             httpsHosts: try container.decode([String].self, forKey: .httpsHosts),
             externalApps: try container.decode([ExternalAppScope].self, forKey: .externalApps),
-            reviewedTools: try container.decodeIfPresent([ReviewedToolScope].self, forKey: .reviewedTools) ?? [],
-            consentedHTTPSHosts: try container.decodeIfPresent([String].self, forKey: .consentedHTTPSHosts) ?? []
+            reviewedTools: try container.decodeIfPresent([ReviewedToolScope].self, forKey: .reviewedTools) ?? []
         )
     }
 
@@ -123,26 +120,6 @@ public struct PluginCapabilityScope: Codable, Equatable, Hashable, Sendable {
         try container.encode(httpsHosts, forKey: .httpsHosts)
         try container.encode(externalApps, forKey: .externalApps)
         if !reviewedTools.isEmpty { try container.encode(reviewedTools, forKey: .reviewedTools) }
-        if !consentedHTTPSHosts.isEmpty {
-            try container.encode(consentedHTTPSHosts, forKey: .consentedHTTPSHosts)
-        }
-    }
-
-    /// The scope as the manifest declares it, without hosts the user added.
-    public var declaredPart: PluginCapabilityScope {
-        withConsentedHTTPSHosts([])
-    }
-
-    public func withConsentedHTTPSHosts(_ hosts: [String]) -> PluginCapabilityScope {
-        PluginCapabilityScope(capability: capability, commandIDs: commandIDs, dataTypes: dataTypes,
-                              includesExistingHostData: includesExistingHostData, httpsHosts: httpsHosts,
-                              externalApps: externalApps, reviewedTools: reviewedTools, consentedHTTPSHosts: hosts)
-    }
-
-    /// Every host a request may reach: the declared ones, then the ones the
-    /// user added.
-    public var contactableHTTPSHosts: [String] {
-        httpsHosts + consentedHTTPSHosts.filter { !httpsHosts.contains($0) }
     }
 }
 
@@ -152,21 +129,20 @@ public extension PluginManifest {
     }
 
     /// Every host this Plugin's requests and pictures may reach: the hosts
-    /// it declares for `contact_https`, then `consentedHosts`, the ones the
-    /// user added. None when it declares no `contact_https`.
-    func contactableHTTPSHosts(consentedHosts: [String]) -> [String] {
-        scope(for: .contactHTTPS)?.withConsentedHTTPSHosts(consentedHosts).contactableHTTPSHosts ?? []
+    /// it declares for `contact_https`, then `addedHosts`, the ones the user
+    /// added in its settings. None when it declares no `contact_https`.
+    func contactableHTTPSHosts(addedHosts: [String]) -> [String] {
+        guard let declared = scope(for: .contactHTTPS)?.httpsHosts else { return [] }
+        return declared + addedHosts.filter { !declared.contains($0) }
     }
 
     /// The same, with the hosts the user added as `grantStore` keeps them now.
     func contactableHTTPSHosts(in grantStore: PluginCapabilityGrantStore) -> [String] {
-        guard let declared = scope(for: .contactHTTPS) else { return [] }
-        return contactableHTTPSHosts(consentedHosts: grantStore.consentedHTTPSHosts(
-            for: id, pluginVersion: version, declaredScope: declared))
+        contactableHTTPSHosts(addedHosts: grantStore.addedHTTPSHosts(for: self))
     }
 
     /// Why a request or picture of this Plugin's that names `host` is not
-    /// sent while the grant stands: the user has not allowed that host.
+    /// sent: neither the Plugin nor the user named that host.
     func refusalToContact(_ host: String) -> String {
         "\(name) may not contact \(host) until it is allowed in its Plugin Settings"
     }

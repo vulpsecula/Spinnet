@@ -99,7 +99,7 @@ final class ManifestAndConfigurationTests: XCTestCase {
             "open.application", "open.path", "open.path", "keyboard.press", "system.runService",
             "system.runShortcut", "clipboard.write", "selection.paste", "selection.cut", "host.toast"
         ])
-        XCTAssertEqual(HostCommand.copyText.requiredCapability, .writeClipboard)
+        XCTAssertEqual(HostServiceCatalogue.operation("clipboard.write")?.commandCapabilities, [.writeClipboard])
         XCTAssertEqual(HostCommand.invokeKeyboardShortcut.requiredSystemPermission, .accessibility)
         XCTAssertEqual(HostCommand.pasteText.requiredSystemPermission, .accessibility)
         XCTAssertEqual(HostCommand.cutText.requiredSystemPermission, .accessibility)
@@ -218,51 +218,22 @@ final class ManifestAndConfigurationTests: XCTestCase {
         XCTAssertNil(manifest.commands[0].hostCommand)
     }
 
-    func testOptionalCapabilitiesRoundTripAndRejectInvalidDeclarations() throws {
-        let command = CommandDeclaration(
-            id: CommandID("fixture.read"),
-            title: "Read",
-            execution: .javascript,
-            script: "read.js"
-        )
-        let manifest = try PluginManifest(
-            id: PluginID("com.example.optional"),
-            name: "Optional Reader",
-            version: "1.0.0",
-            capabilities: [.readSelectedText],
-            optionalCapabilities: [.readSelectedText],
-            commands: [command]
-        )
-        let restored = try JSONDecoder().decode(PluginManifest.self, from: JSONEncoder().encode(manifest))
-        XCTAssertEqual(restored.optionalCapabilities, [.readSelectedText])
-        XCTAssertEqual(restored.requiredCapabilities(for: command), [])
-
-        XCTAssertThrowsError(try PluginManifest(
-            id: PluginID("com.example.optional"),
-            name: "Optional Reader",
-            version: "1.0.0",
-            capabilities: [.readSelectedText],
-            optionalCapabilities: [.writeClipboard],
-            commands: [command]
-        ), "An optional Capability must also be declared")
-        XCTAssertThrowsError(try PluginManifest(
-            id: PluginID("com.example.optional"),
-            name: "Optional Reader",
-            version: "1.0.0",
-            capabilities: [.readSelectedText],
-            optionalCapabilities: [.readSelectedText, .readSelectedText],
-            commands: [command]
-        ), "Optional Capability declarations must be unique")
-
-        let hostCommand = CommandDeclaration(id: CommandID("fixture.copy"), title: "Copy", hostCommand: .copyText)
-        XCTAssertThrowsError(try PluginManifest(
-            id: PluginID("com.example.optional"),
-            name: "Optional Reader",
-            version: "1.0.0",
-            capabilities: [.writeClipboard],
-            optionalCapabilities: [.writeClipboard],
-            commands: [hostCommand]
-        ), "Optional access is defined for JavaScript Commands only")
+    func testLegacyOptionalCapabilitiesLoadAsDeclaredCapabilities() throws {
+        let data = Data("""
+        {
+          "protocol_version": "1.0", "engines": {"spinnet":"^1.0.0"},
+          "id": "com.example.reader", "name": "Reader", "version": "1.0.0",
+          "capabilities": ["read_selected_text", "write_clipboard"],
+          "optional_capabilities": ["read_selected_text"],
+          "commands": [{"id": "fixture.read", "title": "Read", "execution": "javascript", "script": "read.js"}]
+        }
+        """.utf8)
+        let manifest = try PluginManifestLoader.decode(data)
+        XCTAssertEqual(manifest.capabilities, [.readSelectedText, .writeClipboard])
+        XCTAssertTrue(manifest.declares(.readSelectedText, for: manifest.commands[0].id))
+        XCTAssertEqual(PluginCapabilityGrantStore().missing(in: manifest), manifest.capabilities)
+        let encoded = try JSONEncoder().encode(manifest)
+        XCTAssertFalse(String(decoding: encoded, as: UTF8.self).contains("optional_capabilities"))
     }
 
     func testManifestRejectsJavaScriptCommandWithoutAScriptReference() {

@@ -19,7 +19,7 @@ with ongoing work ahead of ended history. The original `log` remains a summary
 of up to 20 lines of 200 characters, projected from the retained Task Output.
 When that transcript is truncated, older lines may no longer be available
 for the summary. Older journals retain their original recorded summaries.
-Grants, owner isolation,
+Capabilities, owner isolation,
 Host Confirmation, Stop and no-replay semantics are unchanged by this addition.
 Task authorization follows the current [Homebrew profile](homebrew-system-authorization.md).
 Task progress remains actual printable Homebrew output; no synthetic percentage is

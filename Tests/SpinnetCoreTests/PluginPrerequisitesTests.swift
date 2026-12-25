@@ -82,8 +82,8 @@ struct PluginPrerequisitesTests {
     private func makePackage(target: PluginCapabilityScope.ExternalAppScope, affected: [CommandID]) throws -> PluginPackage {
         let manifest = try PluginManifest(
             id: PluginID("com.example.spotify"), name: "Spotify", version: "1.0.0",
-            capabilities: [.controlExternalApp],
-            capabilityScopes: [.init(capability: .controlExternalApp, commandIDs: affected, externalApps: [target])],
+            capabilities: [.openAppLinks],
+            capabilityScopes: [.init(capability: .openAppLinks, commandIDs: affected, externalApps: [target])],
             commands: [
                 .init(id: play, title: "Play", execution: .javascript, scriptPath: "play.js"),
                 .init(id: search, title: "Search", execution: .javascript, scriptPath: "search.js")

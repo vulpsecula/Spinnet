@@ -322,8 +322,9 @@ final class PluginRepositoryModel: ObservableObject {
         failures[id] = nil
     }
 
-    func confirmReview(declining declined: Set<PluginCapability> = []) {
-        guard let pending = pendingReview?.declining(declined) else { return }
+    /// The user agreed to what the review lists.
+    func confirmReview() {
+        guard let pending = pendingReview?.agreed() else { return }
         pendingReview = nil
         do {
             try finishInstall(pending)

@@ -14,7 +14,7 @@ final class PluginSheetsTwinTests: XCTestCase {
                         prerequisites: requested ? [.init(kind: .externalApp(bundleID: "com.example.target", displayName: "Target App"),
                                                           commandIDs: manifest.commands.map(\.id), isSatisfied: false)] : []))
                 try checkAppearance("Installation-\(requested)-\(scale)", scale: scale) {
-                    PluginReviewSheetViewController(installation: installation, onCancel: {}, onInstall: { _ in }).view
+                    PluginReviewSheetViewController(installations: [installation], onCancel: {}, onInstall: {}).view
                 }
             }
         }
@@ -27,27 +27,29 @@ final class PluginSheetsTwinTests: XCTestCase {
         draft.type("https://self.example.org", for: "endpoint")
         draft.settle("endpoint")
         let plain = try PluginSheetFixtures.manifest()
-        let access = try PluginSheetFixtures.manifest(access: true)
         let connections = try PluginSheetFixtures.connections()
-        let grants = PluginCapabilityGrantStore()
-        grants.setDecision(.granted, for: access.id, pluginVersion: access.version, capability: .readSelectedText)
-        grants.setDecision(.denied, for: access.id, pluginVersion: access.version, capability: .writeClipboard)
         let screenshots = ScreenshotSettingsModel(defaults: try PluginSheetFixtures.defaults())
         for scale: CGFloat in [1, 1.5] {
-            let sheets: [(String, PluginManifest, PluginSettingsSheetViewController.Contents, Bool)] = [
-                ("plain", plain, .init(), false),
-                ("access", access, .init(usedSlots: "Slot 3"), true),
-                ("settings", draft.manifest, .init(settings: draft), false),
-                ("settings-access", draft.manifest, .init(settings: draft), true),
-                ("connection", connections.manifest, .init(connections: { connections.model }), true),
-                ("screenshot", plain, .init(screenshots: screenshots), false)
+            let sheets: [(String, PluginManifest, PluginSettingsSheetViewController.Contents)] = [
+                ("settings", draft.manifest, .init(settings: draft)),
+                ("connection", connections.manifest, .init(connections: connections.model)),
+                ("screenshot", plain, .init(screenshots: screenshots))
             ]
-            for (name, manifest, contents, opensAccess) in sheets {
-                let privacy = try PluginSheetFixtures.privacy([manifest], grants: grants)
+            for (name, manifest, contents) in sheets {
                 try checkAppearance("PluginSheet-\(name)-\(scale)", scale: scale) {
-                    PluginSettingsSheetViewController(manifest: manifest, privacy: privacy, contents: contents,
-                                                      opensAccess: opensAccess, onDone: {}).view
+                    PluginSettingsSheetViewController(manifest: manifest, contents: contents,
+                                                      onDone: {}).view
                 }
+            }
+        }
+    }
+
+    func testAllowSheet() throws {
+        let manifest = try PluginSheetFixtures.manifest(access: true)
+        for scale: CGFloat in [1, 1.5] {
+            try checkAppearance("Allow-\(scale)", scale: scale) {
+                PluginReviewSheetViewController(allowing: manifest.capabilities, of: manifest, addedHosts: [], icon: nil,
+                                                onCancel: {}, onAllow: {}).view
             }
         }
     }
@@ -141,8 +143,10 @@ enum PluginSheetFixtures {
         let scopes = access ? [PluginCapabilityScope(capability: .contactHTTPS, commandIDs: [command.id],
             dataTypes: ["text"], includesExistingHostData: false, httpsHosts: ["api.example.com"], externalApps: [])] : []
         return try PluginManifest(id: PluginID("com.example.sheets"), name: "Fixture", version: "1.0.0",
-                                  capabilities: capabilities, optionalCapabilities: access ? [.writeClipboard] : [],
-                                  capabilityScopes: scopes, commands: [command], settingsFields: fields, defaultSettings: defaults)
+                                  capabilities: capabilities,
+                                  capabilityScopes: scopes, commands: [command],
+                                  preset: .init(readiness: .readyToUse, defaultPrimaryCommandID: command.id),
+                                  settingsFields: fields, defaultSettings: defaults)
     }
 
     static func settings(includeURL: Bool = false) throws -> PluginSettingsModel {
@@ -166,7 +170,7 @@ enum PluginSheetFixtures {
             .appendingPathComponent("PluginSheets-\(UUID()).json"))
         let grants = PluginCapabilityGrantStore()
         return PluginSettingsModel(manifest: manifest, store: store, credentialStore: InMemoryPluginCredentialStore(),
-            approveConsent: { try $0.approve(allowedHosts: $1, grantStore: grants) },
+            approveConsent: { try $0.commit(allowedHosts: $1, grantStore: grants) },
             consent: { HTTPSEndpointConsent(manifest: manifest, settings: $0, grantStore: grants) }, onSaved: {})
     }
 
@@ -181,14 +185,13 @@ enum PluginSheetFixtures {
         {"engines":{"spinnet":"^1.0.0"},"protocol_version":"1.0","id":"test.connection","name":"Connection","version":"1.0",
          "external_app_connections":[{"bundle_id":"com.spotify.client","command_ids":["control"]}],
         "app_scripts":[{"id":"control","file":"control.applescript","bundle_id":"com.spotify.client","command_ids":["control"]}],
-         "capabilities":["control_external_app"],"optional_capabilities":["control_external_app"],
+         "capabilities":["control_external_app"],
          "capability_scopes":[{"capability":"control_external_app","command_ids":["control"],"data_types":[],"includes_existing_host_data":false,"https_hosts":[],"external_apps":[{"bundle_id":"com.spotify.client","name":"Spotify","scripting":true}]}],
          "preset":{"readiness":"ready_to_use","is_configurable":true,"default_primary_command_id":"control"},
          "commands":[{"id":"control","title":"Control","execution":"javascript","script":"control.js","is_configurable":false}]}
         """.utf8))
         let grants = PluginCapabilityGrantStore()
-        grants.setDecision(.granted, for: manifest.id, pluginVersion: manifest.version, capability: .controlExternalApp,
-                           scope: manifest.scope(for: .controlExternalApp))
+        grants.agree(to: manifest)
         let registry = PluginRegistry(grantStore: grants, externalAppExists: { _ in true },
                                       externalAppConnectionStatus: { _ in status() })
         try registry.register(PluginPackage(rootURL: URL(fileURLWithPath: "/tmp/connection"), manifest: manifest))

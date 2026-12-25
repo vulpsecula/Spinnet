@@ -5,7 +5,7 @@ final class ClipboardHistoryContentView: HostView {
     enum Body {
         case none
         case loading
-        case message(String, manageAccess: Bool)
+        case message(String)
         case list
     }
 
@@ -21,13 +21,9 @@ final class ClipboardHistoryContentView: HostView {
     private let message = Controls.label(lines: nil)
     private let banner = ClipboardHistoryStatusLabel(symbol: "pause.circle")
     private let managementError = ClipboardHistoryStatusLabel(symbol: "exclamationmark.triangle", color: .systemRed)
-    private lazy var manageAccess = ClipboardHistoryButton(localized("Manage Access in Library")) { [weak self] in
-        self?.onManageAccess()
-    }
     private lazy var privacy = ClipboardHistoryButton(localized("Open Privacy Settings")) { [weak self] in
         self?.onPrivacy()
     }
-    var onManageAccess: () -> Void = {}
     var onPrivacy: () -> Void = {}
 
     override init() {
@@ -35,7 +31,7 @@ final class ClipboardHistoryContentView: HostView {
         addSubview(glass)
         message.alignment = .center
         for view in [titleBar, header, headerDivider, managementError, banner, privacy,
-                     bannerDivider, footerDivider, footer, loading, message, manageAccess] {
+                     bannerDivider, footerDivider, footer, loading, message] {
             addSubview(view)
         }
         update(body: .none, banner: nil, managementError: nil)
@@ -54,7 +50,6 @@ final class ClipboardHistoryContentView: HostView {
         self.managementError.isHidden = managementError == nil
         loading.isHidden = true
         message.isHidden = true
-        manageAccess.isHidden = true
         footer.isHidden = true
         footerDivider.isHidden = true
         switch body {
@@ -63,12 +58,10 @@ final class ClipboardHistoryContentView: HostView {
         case .loading:
             list.removeFromSuperview()
             loading.isHidden = false
-        case .message(let value, let access):
+        case .message(let value):
             list.removeFromSuperview()
-            message.alignment = access ? .left : .center
             message.text = value
             message.isHidden = false
-            manageAccess.isHidden = !access
         case .list:
             if list.superview == nil { addSubview(list, positioned: .below, relativeTo: footerDivider) }
             footer.isHidden = false
@@ -113,12 +106,7 @@ final class ClipboardHistoryContentView: HostView {
         if !message.isHidden {
             let width = min(max(0, width - 32), message.intrinsicContentSize.width)
             let size = NSSize(width: width, height: message.size(forWidth: width).height)
-            let buttonSize = manageAccess.intrinsicContentSize
-            let messageCenter = manageAccess.isHidden ? center : center - (buttonSize.height + 10) / 2
-            let leading = (bounds.width - width) / 2
-            Controls.place(message, x: manageAccess.isHidden ? leading : leading - 0.25, centerY: messageCenter, size: size)
-            Controls.place(manageAccess, x: (bounds.width - buttonSize.width) / 2,
-                           centerY: center + (size.height + 10) / 2, size: buttonSize)
+            Controls.place(message, x: (bounds.width - width) / 2, centerY: center, size: size)
         }
         if list.superview != nil {
             let height = footer.intrinsicContentSize.height

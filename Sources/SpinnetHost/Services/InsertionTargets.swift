@@ -278,7 +278,7 @@ final class HostOperationsPerformer: HostOperationPerformer {
 
     /// The Action's authority over `operation` as it stands now: the Plugin
     /// and its Command still available, then what `authorize` checks. A
-    /// Capability revoked, a permission removed or a Plugin changed since
+    /// Capability lost, a permission removed or a Plugin changed since
     /// the commit refuses it.
     private func checkAuthorityAsItStands(_ operation: RequestedHostOperation, for action: ActionConfiguration) throws {
         guard registry.package(for: action.pluginID) != nil, !Self.commandIsGone(registry.availability(for: action)) else {

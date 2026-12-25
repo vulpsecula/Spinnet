@@ -12,7 +12,7 @@ The Host validates typed input and current authority, reserves one
 Host-wide slot, reads the selected package metadata and current source trust,
 then confirms the native command and selected targets. Cancel is the default. No task queues,
 automatic package update/cleanup, mutation retries or replay exist. Catalog
-refresh requires its separate grant as described above. After
+refresh requires its own operation in the scope, as described above. After
 confirmation the Host checks identity, scope, source trust and the selected
 metadata again; a changed selection is refused for review. Canonical package names resolved
 from aliases or renames are frozen in the confirmed Task, and existing canonical
@@ -105,8 +105,8 @@ The runner continues confirmed work if the Host crashes and writes its
 result. Recovery reads the journal and validates process start identities.
 It never runs a saved mutation again. A missing runner/result is shown as
 interrupted or unknown, with no fabricated success. The Host preserves a
-Stop control for detached work after revocation, disable or removal; the
-Plugin receives nothing more. Same-scope updates may retain ownership;
+Stop control for detached work after the Plugin was removed, disabled or lost
+the access; the Plugin receives nothing more. Same-scope updates may retain ownership;
 scope changes detach it. Normal exit offers Wait and Quit (default), Stop
 and Quit, or Don't Quit, with no logout timeout. Waiting keeps Stop
 available. General retains ended Tasks for one hour by default; the user can
@@ -130,7 +130,7 @@ outcome. No Homebrew Ruby implementation is injected or loaded by the Host.
 An opaque adoption target requires the `cask` kind in the original `adopt`
 scope. Doctor targets require each resolved repair's package kind under the
 original `doctorFix` scope; they do not borrow an unrelated `install`, `link`
-or `cleanup` grant. A Fix All target freezes at most eight reviewed repairs
+or `cleanup` operation. A Fix All target freezes at most eight reviewed repairs
 under one Host Confirmation. Unsupported guidance is never part of that set.
 
 Typed refusals include `tool_busy`, `package_not_found`,
@@ -143,7 +143,7 @@ semantics remain an idempotent no-op for absent effect handles.
 ## Explicit global catalog update
 
 `{tool: "homebrew", operation: "update"}` starts the fixed `brew update` Task.
-It accepts no package name, kind, path or flags. Its Task grant requires both
+It accepts no package name, kind, path or flags. Its Task scope requires both
 formula and cask kinds because it updates Homebrew itself and all configured
 tap/package catalogs. The Host confirmation discloses that global scope even
 when the gesture came from one package. Reads never trigger this mutation;

@@ -37,7 +37,7 @@ final class PluginUpdateTests: XCTestCase {
 
     @discardableResult
     private func install(version: String, capabilities: [String] = ["write_clipboard"]) throws -> PluginManifest {
-        try store.install(from: PluginReleaseFixture.package(
+        try store.installAgreeing(from: PluginReleaseFixture.package(
             PluginReleaseFixture.manifest(version: version, capabilities: capabilities), in: directory))
     }
 
@@ -68,7 +68,7 @@ final class PluginUpdateTests: XCTestCase {
         let previous = PluginLanguage.preferences
         defer { PluginLanguage.preferences = previous }
         PluginLanguage.preferences = ["zh-Hans"]
-        let installed = try store.install(from: PluginReleaseFixture.package(
+        let installed = try store.installAgreeing(from: PluginReleaseFixture.package(
             PluginReleaseFixture.manifest(version: "1.0.0", capabilities: []), in: directory,
             strings: ["Updatable": "可更新", "Run": "运行"]))
         XCTAssertEqual(installed.name, "可更新")
@@ -113,7 +113,7 @@ final class PluginUpdateTests: XCTestCase {
             PluginReleaseFixture.assetURL(tag: tag("1.2.0"))
         ], "A lower version is neither looked up nor fetched once a higher one is accepted")
 
-        let applied = try updater.apply(XCTUnwrap(check.update))
+        let applied = try updater.apply(XCTUnwrap(check.update), agreed: false)
 
         XCTAssertEqual(applied.version, "1.2.0")
         XCTAssertEqual(store.installationSource(for: applied.id), .github(try PluginUpdateSource(github: PluginReleaseFixture.repository)))
@@ -121,10 +121,9 @@ final class PluginUpdateTests: XCTestCase {
         XCTAssertEqual(leftoverDownloads(), [], "Applying removes the downloaded package")
     }
 
-    func testApplyingKeepsPluginStorageSettingsMenuItemsAndDecisionsAndLeavesNewCapabilitiesUndecided() throws {
+    func testExpandedUpdateWaitsForAgreementAndKeepsStorageSettingsAndMenuItems() throws {
         let installed = try install(version: "1.0.0")
         try storage.setValue(.string("kept"), forKey: "counter", of: installed.id)
-        grants.setDecision(.granted, for: installed.id, pluginVersion: "1.0.0", capability: .writeClipboard)
         let settingsURL = directory.appendingPathComponent("plugin-settings.json")
         try PluginSettingsStore(fileURL: settingsURL).setValues(["target": .string("FR")], for: installed.id)
         let editor = HostConfigurationEditor(registry: registry, configuration: try HostConfiguration(
@@ -138,11 +137,17 @@ final class PluginUpdateTests: XCTestCase {
         let update = try XCTUnwrap(try updater.check(installed.id).update)
 
         XCTAssertEqual(update.review.requestedAccess, [.readSelectedText],
-                       "The check reports the Capability that would be left undecided")
+                       "The check lists only the added Capability")
         XCTAssertTrue(update.review.prerequisites.isEmpty)
         XCTAssertEqual(installedVersion, "1.0.0")
 
-        try updater.apply(update)
+        let saved = grants.allConsents
+        XCTAssertThrowsError(try updater.apply(update, agreed: false))
+        XCTAssertEqual(installedVersion, "1.0.0")
+        XCTAssertEqual(grants.allConsents, saved)
+        XCTAssertEqual(registry.availability(for: try XCTUnwrap(configuration.actions.first)), .available)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: update.packageURL.path))
+        try updater.apply(update, agreed: true)
 
         XCTAssertEqual(installedVersion, "2.0.0")
         XCTAssertEqual(try storage.value(forKey: "counter", of: installed.id), .string("kept"))
@@ -150,9 +155,9 @@ final class PluginUpdateTests: XCTestCase {
         XCTAssertEqual(editor.configuration, configuration, "The Menu Item placed for the Plugin stays")
         XCTAssertEqual(editor.configuration.actions.map(\.pluginID), [installed.id])
         XCTAssertNotNil(registry.menuItemPreset(for: installed.id))
-        XCTAssertEqual(grants.decision(for: installed.id, pluginVersion: "2.0.0", capability: .writeClipboard), .granted)
-        XCTAssertEqual(grants.decision(for: installed.id, pluginVersion: "2.0.0", capability: .readSelectedText),
-                       .notDetermined)
+        XCTAssertTrue(grants.allows(.writeClipboard, in: update.manifest))
+        XCTAssertTrue(grants.allows(.readSelectedText, in: update.manifest))
+        XCTAssertEqual(grants.missing(in: update.manifest), [])
     }
 
     func testAReleaseThatIsNotTheDeclaredRepositorysAssetIsRefusedWithoutDownloading() throws {
@@ -391,7 +396,7 @@ final class PluginUpdateTests: XCTestCase {
     }
 
     func testAPluginWithoutAnUpdateSourceIsNeverChecked() throws {
-        try store.install(from: PluginReleaseFixture.package(
+        try store.installAgreeing(from: PluginReleaseFixture.package(
             PluginReleaseFixture.manifest(version: "1.0.0", updateSource: nil), in: directory))
 
         XCTAssertEqual(failedCheck(), .noUpdateSource("Updatable"))
@@ -446,7 +451,7 @@ final class PluginUpdateTests: XCTestCase {
     private let sibling = PluginID("com.example.sibling")
 
     private func installSibling(version: String, updateSource: String = PluginReleaseFixture.repository) throws {
-        try store.install(from: PluginReleaseFixture.package(PluginReleaseFixture.manifest(
+        try store.installAgreeing(from: PluginReleaseFixture.package(PluginReleaseFixture.manifest(
             id: sibling.rawValue, version: version, updateSource: updateSource), in: directory))
     }
 
@@ -642,7 +647,7 @@ final class PluginUpdateTests: XCTestCase {
                        ["The package declares the Update Source someone-else/plugins, not example-org/plugins."])
         XCTAssertNil(installedVersion, "Looking up installs nothing")
 
-        try store.install(from: offer.packageURL)
+        try store.install(from: offer.packageURL, agreedTo: offer.review)
         XCTAssertEqual(installedVersion, "1.0.0")
     }
 

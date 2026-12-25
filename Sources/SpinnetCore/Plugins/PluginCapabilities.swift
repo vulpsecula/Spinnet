@@ -1,519 +1,100 @@
 import Foundation
 
-/// Authority a Plugin must receive before the Host will perform a protected
-/// operation on its behalf.
+/// What a Plugin may ask for, one protected thing the Host does for it at a
+/// time. The cases are in the order the user reads them: what can change or
+/// destroy their work first, then what sees it, what leaves the Mac or opens
+/// something, and what is visible or minor.
 public enum PluginCapability: String, Codable, CaseIterable, Equatable, Hashable, Sendable {
-    case readSelectedText = "read_selected_text"
-    case writeClipboard = "write_clipboard"
-    case readCurrentClipboard = "read_current_clipboard"
-    case readClipboardHistory = "read_clipboard_history"
-    case monitorClipboard = "monitor_clipboard"
-    case contactHTTPS = "contact_https"
+    /// Anything one named App lets scripts do. Never an App that runs
+    /// whatever it is told to (`RefusedApps`).
     case controlExternalApp = "control_external_app"
-    case positionFocusedWindow = "position_focused_window"
-    case openURL = "open_url"
-    case openLocalPath = "open_local_path"
-    case captureScreen = "capture_screen"
-    /// Typing text into the focused App in place of its selection. Separate
+    /// Typing text into the App in front in place of its selection. Separate
     /// from `write_clipboard`: inserting changes a document, copying does not.
     case insertIntoFocusedApp = "insert_into_focused_app"
-    /// the current interface (#83): identifying the App in front, by its name,
-    /// bundle identifier and an App Target. Separate from quitting it.
-    case readFrontmostApp = "read_frontmost_app"
-    /// the current interface (#83): asking the Host to close the front window
-    /// of, quit or force quit the App in front, or one an App Target names,
-    /// Close and Quit exactly as the App's own ⌘W and ⌘Q do; Force Quit, and
-    /// a close or quit of an App not in front, after a Host Confirmation. It
-    /// tells the Plugin nothing about the App.
-    case quitFrontmostApp = "quit_frontmost_app"
-    /// Host-owned prevention of idle system and display sleep (the current interface).
-    case keepAwake = "keep_awake"
-    case readReviewedTools = "read_reviewed_tools"
+
+    case readClipboardHistory = "read_clipboard_history"
+    case readSelectedText = "read_selected_text"
+    case readCurrentClipboard = "read_current_clipboard"
+
+    case contactHTTPS = "contact_https"
+    case openURL = "open_url"
+    /// The declared Deep Link Templates of a named App. Separate from
+    /// controlling it: a link is fixed, listed for the user, and answers with
+    /// nothing.
+    case openAppLinks = "open_app_links"
+    case openLocalPath = "open_local_path"
+
     case runReviewedToolTasks = "run_reviewed_tool_tasks"
-    case readSystemStatus = "read_system_status"
+    /// Asking the Host to close the front window of, quit or force quit the
+    /// App in front, or one an App Target names: Close and Quit exactly as
+    /// the App's own ⌘W and ⌘Q do; Force Quit, and a close or quit of an App
+    /// not in front, after a Host Confirmation. It tells the Plugin nothing
+    /// about the App.
+    case quitFrontmostApp = "quit_frontmost_app"
+    case captureScreen = "capture_screen"
+    case writeClipboard = "write_clipboard"
+    case positionFocusedWindow = "position_focused_window"
     /// Takes the Open or Save panel in front to a folder.
     case navigateFilePanels = "navigate_file_panels"
+    /// Identifying the App in front, by its name, bundle identifier and an
+    /// App Target. Separate from quitting it.
+    case readFrontmostApp = "read_frontmost_app"
+    case readReviewedTools = "read_reviewed_tools"
+    case readSystemStatus = "read_system_status"
+    /// Host-owned prevention of idle system and display sleep.
+    case keepAwake = "keep_awake"
 
-    public var isSupportedByHostServices: Bool {
-        [.readSelectedText, .writeClipboard, .readCurrentClipboard, .readClipboardHistory,
-         .positionFocusedWindow, .openURL, .openLocalPath, .captureScreen, .contactHTTPS,
-         .controlExternalApp, .insertIntoFocusedApp, .readFrontmostApp, .quitFrontmostApp, .keepAwake, .readReviewedTools, .runReviewedToolTasks, .readSystemStatus, .navigateFilePanels].contains(self)
-    }
+    /// Marked for the user: it can change or destroy their work, in Apps that
+    /// Spinnet knows nothing about.
+    public var isHighRisk: Bool { self == .controlExternalApp || self == .insertIntoFocusedApp }
 
     public var title: String {
         switch self {
-        case .readSelectedText:
-            return "Read Selected Text"
-        case .writeClipboard:
-            return "Write Clipboard"
-        case .readCurrentClipboard: return "Read Current Clipboard"
-        case .readClipboardHistory: return "Read Clipboard History"
-        case .monitorClipboard: return "Monitor Clipboard"
-        case .contactHTTPS: return "Contact HTTPS Hosts"
         case .controlExternalApp: return "Control External Apps"
-        case .positionFocusedWindow: return "Move and Resize the Focused Window"
+        case .insertIntoFocusedApp: return "Insert Text into the Current App"
+        case .readClipboardHistory: return "Read Clipboard History"
+        case .readSelectedText: return "Read Selected Text"
+        case .readCurrentClipboard: return "Read Current Clipboard"
+        case .contactHTTPS: return "Exchange Data with Websites"
         case .openURL: return "Open Links"
-        case .openLocalPath: return "Open Local Files and Folders"
+        case .openAppLinks: return "Open External App Links"
+        case .openLocalPath: return "Open Files, Folders and Apps"
+        case .runReviewedToolTasks: return "Manage Homebrew Packages and Services"
+        case .quitFrontmostApp: return "Close Windows and Quit Apps"
         case .captureScreen: return "Capture the Screen"
-        case .insertIntoFocusedApp: return "Insert Text into the Focused App"
-        case .readFrontmostApp: return "Identify the App in Front"
-        case .quitFrontmostApp: return "Close or Quit the App in Front"
-        case .readSystemStatus: return "Read Basic System Status"
-        case .readReviewedTools: return "Read Homebrew Packages and Services"
-        case .runReviewedToolTasks: return "Manage Homebrew Tasks"
-        case .keepAwake: return "Keep the Mac and Display Awake"
+        case .writeClipboard: return "Write to the Clipboard"
+        case .positionFocusedWindow: return "Move and Resize the Focused Window"
         case .navigateFilePanels: return "Choose the Folder in Open and Save Panels"
+        case .readFrontmostApp: return "Identify the Current App"
+        case .readReviewedTools: return "Read Homebrew Packages and Services"
+        case .readSystemStatus: return "Read System Status"
+        case .keepAwake: return "Keep the Mac Awake"
         }
     }
 
+    /// What it covers, whichever Plugin asks for it.
     public var explanation: String {
         switch self {
-        case .readSelectedText:
-            return "Lets the Plugin ask the Host for the current selected text."
-        case .writeClipboard:
-            return "Lets the Plugin ask the Host to replace the current clipboard text."
-        case .readCurrentClipboard:
-            return "Read the declared data types from the current clipboard. A Command that reads selected text also uses this grant for a temporary Copy fallback when an app does not expose its selection through Accessibility. Without the grant, it uses Accessibility-only selection."
-        case .readClipboardHistory: return "Read declared data types, including retained entries collected before this grant."
-        case .monitorClipboard: return "Requires separate Host Sensitive Data Collection opt-in."
-        case .contactHTTPS: return "Contact only the declared HTTPS hosts through Host Services."
-        case .controlExternalApp: return "Run App Scripts to control the named External Apps, including reading and changing their content, and open the links listed for them."
-        case .positionFocusedWindow: return "Read the focused window's frame and its screen, move or resize that window, and move it into or out of full screen."
+        case .controlExternalApp: return "Do anything the App lets scripts do, such as reading, changing and deleting its content."
+        case .insertIntoFocusedApp: return "Replace the selection in the Current App with text the Plugin supplies."
+        case .readClipboardHistory: return "Read what Clipboard History keeps, including what it kept before you installed the Plugin."
+        case .readSelectedText: return "Read the text selected in the Current App. When the App does not share it, Spinnet copies it and then puts your clipboard back."
+        case .readCurrentClipboard: return "Read what is on the clipboard when you use the Plugin."
+        case .contactHTTPS: return "Send data to these websites and read what they answer."
         case .openURL: return "Open http and https links in a browser. The browser, not the Plugin, loads the page."
-        case .openLocalPath: return "Open local files and folders in Finder or their default app, including launching applications. The receiving app can read the file; the Plugin receives no file contents."
-        case .captureScreen: return "Ask the Host to take a screenshot of an area, the full screen, or a window, then copy it or save it to a folder you chose for the Menu Item. The Plugin never receives the image."
-        case .insertIntoFocusedApp: return "Replace the selection in the focused App with text the Plugin supplies."
+        case .openAppLinks: return "Open these links. The App decides what each one does."
+        case .openLocalPath: return "Open files and folders in Finder or another App, and open Apps. The App that opens a file can read it; the Plugin receives nothing from it."
+        case .runReviewedToolTasks: return "Install, upgrade and remove packages, and start and stop services, after you confirm it. Updating Homebrew itself needs no confirmation. A Task goes on after the view closes and keeps the Mac awake; stopping it does not undo what it already changed."
+        case .quitFrontmostApp: return "Ask Spinnet to close the front window of, quit or force quit the App in front, or one the Plugin identified. Close and Quit are the App's own ⌘W and ⌘Q, so it may ask you to save first, and only Apps whose menus offer them can be closed or quit that way. Spinnet names the App and asks you before a force quit, or before closing or quitting an App that is not in front; it never closes or quits Spinnet or parts of macOS."
+        case .captureScreen: return "Take a screenshot of an area, the full screen or a window, then copy it or save it to a folder you chose. The Plugin never receives the image."
+        case .writeClipboard: return "Replace what is on the clipboard with text."
+        case .positionFocusedWindow: return "Read the focused window's frame and its screen, move or resize that window, and move it into or out of full screen."
         case .navigateFilePanels: return "Take the Open or Save panel in front, in any App, to a folder. Spinnet never opens, saves or chooses a file there, and the Plugin learns only whether such a panel was in front."
         case .readFrontmostApp: return "Read the name and bundle identifier of the App in front of Spinnet, and which ways Spinnet would close or quit it. Never a list of your Apps."
-        case .runReviewedToolTasks: return "Manage packages, taps and services for your account through Tasks. Package changes require Host Confirmation. A separate permission allows automatic updates to Homebrew, taps, formulae and casks when opening Plugin pages. Tasks continue after the view closes, prevent idle sleep, and can be stopped without undoing changes already made."
-        case .readSystemStatus: return "Read aggregate CPU use, memory use, startup disk capacity and internal battery status. No process names, paths or history."
         case .readReviewedTools: return "Read Homebrew packages, taps, services, brew doctor results, and installed Apps that Homebrew can adopt. Reading data never installs or upgrades packages or changes trusted sources."
-        case .keepAwake: return "Prevent idle system and display sleep while the Host owns an effect. Explicit Sleep, closing the lid and low-battery sleep still apply. Stop any effect from the Spinnet Status Item."
-        case .quitFrontmostApp: return "Ask Spinnet to close the front window of, quit or force quit the App in front, or one the Plugin identified. Close and Quit are the App's own ⌘W and ⌘Q, so it may ask you to save first, and only Apps whose menus offer them can be closed or quit that way. Spinnet names the App and asks you before a force quit, or before closing or quitting an App that is not in front; it never closes or quits Spinnet or parts of macOS."
+        case .readSystemStatus: return "Read aggregate CPU use, memory use, startup disk capacity and internal battery status. No process names, paths or history."
+        case .keepAwake: return "Keep the Mac and its display from sleeping while idle. Choosing Sleep, closing the lid and a low battery still put it to sleep. Stop it from the Spinnet Status Item at any time."
         }
-    }
-}
-
-/// The Host keeps an explicit decision instead of treating an absent entry as
-/// an implicit grant. This lets a later Settings surface distinguish a new
-/// request from an intentional denial.
-public enum PluginCapabilityGrantDecision: String, Codable, CaseIterable, Equatable, Hashable {
-    case notDetermined = "not_determined"
-    case denied
-    case granted
-
-    public var title: String {
-        switch self {
-        case .notDetermined:
-            return "Not Determined"
-        case .denied:
-            return "Denied"
-        case .granted:
-            return "Granted"
-        }
-    }
-}
-
-public struct PluginCapabilityGrant: Codable, Equatable, Hashable {
-    public let pluginID: PluginID
-    public let pluginVersion: String
-    public let capability: PluginCapability
-    public let decision: PluginCapabilityGrantDecision
-    public let scope: PluginCapabilityScope?
-
-    public init(
-        pluginID: PluginID,
-        pluginVersion: String,
-        capability: PluginCapability,
-        decision: PluginCapabilityGrantDecision,
-        scope: PluginCapabilityScope? = nil
-    ) {
-        self.pluginID = pluginID
-        self.pluginVersion = pluginVersion
-        self.capability = capability
-        self.decision = decision
-        self.scope = scope
-    }
-}
-
-/// Authority removed from one Capability, or every Capability when the
-/// Plugin's decisions are removed. Resource owners can release only work
-/// that depended on this authority.
-public struct PluginCapabilityRevocation {
-    public let pluginID: PluginID
-    public let capability: PluginCapability?
-}
-
-/// Host-owned storage for the current user decision for each Plugin
-/// Capability. The store is deliberately independent from the Plugin package
-/// so revocation is observed by the next Host Service request.
-public final class PluginCapabilityGrantStore {
-    private let lock = NSLock()
-    private var decisions: [PluginID: [String: [PluginCapability: PluginCapabilityGrantDecision]]] = [:]
-    private var scopes: [PluginID: [String: [PluginCapability: PluginCapabilityScope]]] = [:]
-
-    private var revocationObservers: [UUID: (PluginID) -> Void] = [:]
-    private var capabilityRevocationObservers: [UUID: (PluginCapabilityRevocation) -> Void] = [:]
-    private var changeObservers: [UUID: () -> Void] = [:]
-
-    public func observeChanges(_ observer: @escaping () -> Void) -> UUID {
-        lock.lock()
-        defer { lock.unlock() }
-        let token = UUID()
-        changeObservers[token] = observer
-        return token
-    }
-
-    public func removeChangeObserver(_ token: UUID) {
-        lock.lock()
-        defer { lock.unlock() }
-        changeObservers.removeValue(forKey: token)
-    }
-
-    /// Observers retire helpers synchronously and must not reenter this store.
-    public func observeRevocation(_ observer: @escaping (PluginID) -> Void) -> UUID {
-        lock.lock()
-        defer { lock.unlock() }
-        let token = UUID()
-        revocationObservers[token] = observer
-        return token
-    }
-
-    /// Synchronous authority-lifetime notification. Observers must not
-    /// reenter this store; callbacks complete before new grants can be read.
-    public func observeCapabilityRevocation(_ observer: @escaping (PluginCapabilityRevocation) -> Void) -> UUID {
-        lock.lock(); defer { lock.unlock() }
-        let token = UUID()
-        capabilityRevocationObservers[token] = observer
-        return token
-    }
-
-    public func removeRevocationObserver(_ token: UUID) {
-        lock.lock()
-        defer { lock.unlock() }
-        revocationObservers.removeValue(forKey: token)
-        capabilityRevocationObservers.removeValue(forKey: token)
-    }
-
-    public init(grants: [PluginCapabilityGrant] = []) {
-        for grant in grants {
-            decisions[grant.pluginID, default: [:]][grant.pluginVersion, default: [:]][grant.capability] = grant.decision
-            scopes[grant.pluginID, default: [:]][grant.pluginVersion, default: [:]][grant.capability] = grant.scope
-        }
-    }
-
-    /// Inherit decisions only for the same Plugin and identical Capability
-    /// scope. Snapshot first because an update may reuse its version string.
-    public func prepareInstallation(of manifest: PluginManifest, replacing previous: PluginManifest?, refusedVersion: String? = nil) {
-        for grant in inheritedGrants(for: manifest, replacing: previous, refusedVersion: refusedVersion) {
-            setDecision(grant.decision, for: grant.pluginID, pluginVersion: grant.pluginVersion,
-                        capability: grant.capability, scope: grant.scope)
-        }
-    }
-
-    /// The Capabilities nobody will have decided on once `manifest` is
-    /// installed over `previous`: what the user is asked to allow first.
-    public func requestsAfterInstallation(of manifest: PluginManifest,
-                                          replacing previous: PluginManifest?, refusedVersion: String? = nil) -> [PluginCapability] {
-        inheritedGrants(for: manifest, replacing: previous, refusedVersion: refusedVersion)
-            .filter { $0.decision == .notDetermined }
-            .map(\.capability)
-    }
-
-    private func inheritedGrants(for manifest: PluginManifest,
-                                 replacing previous: PluginManifest?, refusedVersion: String?) -> [PluginCapabilityGrant] {
-        manifest.capabilities.map { capability -> PluginCapabilityGrant in
-            var scope = manifest.scope(for: capability)
-            let decision: PluginCapabilityGrantDecision
-            if let previous, previous.id == manifest.id,
-               previous.capabilities.contains(capability), previous.scope(for: capability) == scope {
-                decision = self.decision(for: previous.id, pluginVersion: previous.version,
-                                         capability: capability, scope: scope)
-                if let declared = scope {
-                    let added = consentedHTTPSHosts(for: previous.id, pluginVersion: previous.version, declaredScope: declared)
-                    if !added.isEmpty { scope = declared.withConsentedHTTPSHosts(added) }
-                }
-            } else if previous == nil, let refusedVersion {
-                // The refused declaration cannot supply authority. Preserve
-                // independent decisions whose stored scope still matches.
-                decision = self.decision(for: manifest.id, pluginVersion: refusedVersion,
-                                         capability: capability, scope: scope)
-                if let declared = scope {
-                    let added = consentedHTTPSHosts(for: manifest.id, pluginVersion: refusedVersion, declaredScope: declared)
-                    if !added.isEmpty { scope = declared.withConsentedHTTPSHosts(added) }
-                }
-            } else {
-                decision = .notDetermined
-            }
-            return PluginCapabilityGrant(pluginID: manifest.id, pluginVersion: manifest.version,
-                                         capability: capability, decision: decision, scope: scope)
-        }
-    }
-
-    public func decision(
-        for pluginID: PluginID,
-        pluginVersion: String,
-        capability: PluginCapability,
-        scope: PluginCapabilityScope? = nil
-    ) -> PluginCapabilityGrantDecision {
-        lock.lock()
-        defer { lock.unlock() }
-        // Hosts the user added extend a scope without changing its decision.
-        guard scopes[pluginID]?[pluginVersion]?[capability]?.declaredPart == scope?.declaredPart else { return .notDetermined }
-        return decisions[pluginID]?[pluginVersion]?[capability] ?? .notDetermined
-    }
-
-    /// Whether the active decision authorizes a Capability for this declared
-    /// Command and, when requested, a concrete data type within its scope.
-    public func isGranted(
-        _ capability: PluginCapability,
-        for commandID: CommandID,
-        in manifest: PluginManifest,
-        dataType: String? = nil
-    ) -> Bool {
-        guard manifest.declares(capability, for: commandID) else { return false }
-        let scope = manifest.scope(for: capability)
-        if let dataType, scope?.dataTypes.contains(dataType) != true { return false }
-        return decision(
-            for: manifest.id,
-            pluginVersion: manifest.version,
-            capability: capability,
-            scope: scope
-        ) == .granted
-    }
-
-    /// Reading a selection by a targeted Command-C lets the copied text pass
-    /// through the clipboard, so a Command may do it only with a text-scoped
-    /// `read_current_clipboard` grant. Without one the Host stays
-    /// Accessibility-only.
-    public func allowsSelectedTextCopyFallback(for commandID: CommandID, in manifest: PluginManifest) -> Bool {
-        isGranted(.readCurrentClipboard, for: commandID, in: manifest, dataType: "text")
-    }
-
-    public func setDecision(
-        _ decision: PluginCapabilityGrantDecision,
-        for pluginID: PluginID,
-        pluginVersion: String,
-        capability: PluginCapability,
-        scope: PluginCapabilityScope? = nil
-    ) {
-        lock.lock()
-        let previous = decisions[pluginID]?[pluginVersion]?[capability]
-        let previousScope = scopes[pluginID]?[pluginVersion]?[capability]
-        // A decision on the unchanged declared scope keeps the hosts the user
-        // added to it; any other scope replaces them.
-        var scope = scope
-        if let previousScope, scope?.consentedHTTPSHosts.isEmpty == true, previousScope.declaredPart == scope {
-            scope = previousScope
-        }
-        decisions[pluginID, default: [:]][pluginVersion, default: [:]][capability] = decision
-        scopes[pluginID, default: [:]][pluginVersion, default: [:]][capability] = scope
-        if previous == .granted && (decision != .granted || previousScope != scope) {
-            for observer in revocationObservers.values { observer(pluginID) }
-            let revocation = PluginCapabilityRevocation(pluginID: pluginID, capability: capability)
-            for observer in capabilityRevocationObservers.values { observer(revocation) }
-        }
-        let observers = Array(changeObservers.values)
-        lock.unlock()
-        observers.forEach { $0() }
-    }
-
-    /// Drops every decision recorded for a Plugin. A removed Plugin that is
-    /// installed again asks for access from scratch, because the decision the
-    /// user made applied to a package that is no longer there. Observers see
-    /// this as a revocation, so a request already in flight stops.
-    public func removeGrants(for pluginID: PluginID) {
-        lock.lock()
-        let hadGrants = decisions.removeValue(forKey: pluginID) != nil
-        scopes.removeValue(forKey: pluginID)
-        if hadGrants {
-            let revocation = PluginCapabilityRevocation(pluginID: pluginID, capability: nil)
-            for observer in capabilityRevocationObservers.values { observer(revocation) }
-        }
-        let revocations = hadGrants ? Array(revocationObservers.values) : []
-        let observers = hadGrants ? Array(changeObservers.values) : []
-        lock.unlock()
-        revocations.forEach { $0(pluginID) }
-        observers.forEach { $0() }
-    }
-
-    /// Drops decisions for Plugins outside the supplied set. A Plugin that was
-    /// removed, or whose package stopped being discovered, leaves its decisions
-    /// behind otherwise, and they would be waiting to be inherited by anything
-    /// that later claims the same identity.
-    ///
-    /// The caller must pass the complete set of registered Plugins. Discovery
-    /// fails the launch rather than registering fewer, so "not registered" here
-    /// means gone rather than not loaded yet.
-    public func discardGrants(outside registeredPluginIDs: Set<PluginID>) {
-        lock.lock()
-        let orphans = Set(decisions.keys).subtracting(registeredPluginIDs)
-        lock.unlock()
-        for pluginID in orphans { removeGrants(for: pluginID) }
-    }
-
-    /// Registers every declared Capability without changing an existing user
-    /// decision. New entries remain explicitly `notDetermined` so a settings
-    /// surface can present the complete scope requested by a Plugin.
-    public func register(
-        pluginID: PluginID,
-        pluginVersion: String,
-        capabilities: [PluginCapability]
-    ) {
-        lock.lock()
-        var pluginVersions = decisions[pluginID, default: [:]]
-        var pluginDecisions = pluginVersions[pluginVersion, default: [:]]
-        for capability in capabilities {
-            if pluginDecisions[capability] == nil {
-                pluginDecisions[capability] = .notDetermined
-            }
-        }
-        pluginVersions[pluginVersion] = pluginDecisions
-        decisions[pluginID] = pluginVersions
-        lock.unlock()
-    }
-
-    /// Returns every requested Capability in the supplied order, including
-    /// Capabilities with no prior decision.
-    public func grants(
-        for pluginID: PluginID,
-        pluginVersion: String,
-        capabilities: [PluginCapability]
-    ) -> [PluginCapabilityGrant] {
-        register(
-            pluginID: pluginID,
-            pluginVersion: pluginVersion,
-            capabilities: capabilities
-        )
-        return capabilities.map {
-            PluginCapabilityGrant(
-                pluginID: pluginID,
-                pluginVersion: pluginVersion,
-                capability: $0,
-                decision: decision(
-                    for: pluginID,
-                    pluginVersion: pluginVersion,
-                    capability: $0
-                )
-            )
-        }
-    }
-
-    /// Hosts the user added to the Plugin's declared `contact_https` scope, or
-    /// none when the stored scope was decided for a different declaration.
-    public func consentedHTTPSHosts(
-        for pluginID: PluginID,
-        pluginVersion: String,
-        declaredScope: PluginCapabilityScope
-    ) -> [String] {
-        lock.lock()
-        defer { lock.unlock() }
-        guard let stored = scopes[pluginID]?[pluginVersion]?[declaredScope.capability],
-              stored.declaredPart == declaredScope.declaredPart else { return [] }
-        return stored.consentedHTTPSHosts
-    }
-
-    /// Records the hosts the user consented to, such as a self-hosted
-    /// endpoint entered in a Configuration Sheet. That consent is the decision
-    /// for those hosts; the Capability's decision for the declared hosts is
-    /// kept. Removing a host retires running work like any revocation.
-    public func setConsentedHTTPSHosts(
-        _ hosts: [String],
-        for pluginID: PluginID,
-        pluginVersion: String,
-        declaredScope: PluginCapabilityScope
-    ) {
-        lock.lock()
-        let capability = declaredScope.capability
-        let previousScope = scopes[pluginID]?[pluginVersion]?[capability]
-        let matches = previousScope?.declaredPart == declaredScope.declaredPart
-        let previousDecision = matches ? decisions[pluginID]?[pluginVersion]?[capability] : nil
-        var unique: [String] = []
-        for host in hosts.map({ $0.lowercased() })
-        where !unique.contains(host) && !declaredScope.httpsHosts.contains(host) {
-            unique.append(host)
-        }
-        decisions[pluginID, default: [:]][pluginVersion, default: [:]][capability] = previousDecision ?? .notDetermined
-        scopes[pluginID, default: [:]][pluginVersion, default: [:]][capability] = declaredScope.withConsentedHTTPSHosts(unique)
-        let removed = !Set(matches ? previousScope?.consentedHTTPSHosts ?? [] : []).subtracting(unique).isEmpty
-        if previousDecision == .granted && removed {
-            for observer in revocationObservers.values { observer(pluginID) }
-            let revocation = PluginCapabilityRevocation(pluginID: pluginID, capability: capability)
-            for observer in capabilityRevocationObservers.values { observer(revocation) }
-        }
-        let observers = Array(changeObservers.values)
-        lock.unlock()
-        observers.forEach { $0() }
-    }
-
-    /// A stable snapshot suitable for persistence by a Host settings layer.
-    /// Adds endpoint consent without exposing a transient decision to running
-    /// work. Persistence runs under the authority lock and must not reenter it.
-    public func addConsentedHTTPSHosts(_ hosts: [String], for pluginID: PluginID, pluginVersion: String,
-                                      declaredScope: PluginCapabilityScope,
-                                      persisting: ([PluginCapabilityGrant]) throws -> Void) throws {
-        lock.lock()
-        let observers: [() -> Void]
-        do {
-            let capability = declaredScope.capability
-            let previous = scopes[pluginID]?[pluginVersion]?[capability]
-            guard previous == nil || previous?.declaredPart == declaredScope.declaredPart else {
-                throw ConfigurationError.invalidAction("The Plugin's declared access changed. Reopen its settings before saving.")
-            }
-            var added = previous?.consentedHTTPSHosts ?? []
-            for host in hosts.map({ $0.lowercased() }) where !added.contains(host) && !declaredScope.httpsHosts.contains(host) {
-                added.append(host)
-            }
-            let decision = previous?.declaredPart == declaredScope.declaredPart
-                ? decisions[pluginID]?[pluginVersion]?[capability] ?? .notDetermined : .notDetermined
-            let scope = declaredScope.withConsentedHTTPSHosts(added)
-            var proposed = grantsUnderLock.filter {
-                !($0.pluginID == pluginID && $0.pluginVersion == pluginVersion && $0.capability == capability)
-            }
-            proposed.append(PluginCapabilityGrant(pluginID: pluginID, pluginVersion: pluginVersion,
-                                                  capability: capability, decision: decision, scope: scope))
-            try persisting(proposed)
-            decisions[pluginID, default: [:]][pluginVersion, default: [:]][capability] = decision
-            scopes[pluginID, default: [:]][pluginVersion, default: [:]][capability] = scope
-            observers = Array(changeObservers.values)
-        } catch {
-            lock.unlock()
-            throw error
-        }
-        lock.unlock()
-        observers.forEach { $0() }
-    }
-
-    public var allGrants: [PluginCapabilityGrant] {
-        lock.lock()
-        defer { lock.unlock() }
-        return grantsUnderLock
-    }
-
-    private var grantsUnderLock: [PluginCapabilityGrant] {
-        return decisions
-            .flatMap { pluginID, versions in
-                versions.flatMap { pluginVersion, capabilities in
-                    capabilities.map { capability, decision in
-                        PluginCapabilityGrant(
-                            pluginID: pluginID,
-                            pluginVersion: pluginVersion,
-                            capability: capability,
-                            decision: decision,
-                            scope: scopes[pluginID]?[pluginVersion]?[capability]
-                        )
-                    }
-                }
-            }
-            .sorted {
-                if $0.pluginID != $1.pluginID {
-                    return $0.pluginID.rawValue < $1.pluginID.rawValue
-                }
-                if $0.pluginVersion != $1.pluginVersion {
-                    return $0.pluginVersion < $1.pluginVersion
-                }
-                return $0.capability.rawValue < $1.capability.rawValue
-            }
     }
 }
 
@@ -535,9 +116,9 @@ public enum PluginSystemPermission: String, Codable, CaseIterable, Equatable, Ha
     public var explanation: String {
         switch self {
         case .accessibility:
-            return "Lets Spinnet intercept the configured Side Button, see the chosen trackpad tap, read selected text, send keyboard actions such as Paste or Cut, move the focused window, and close or quit an App through its own menu for Plugins you allow to."
+            return "Lets Spinnet intercept the configured Side Button, see the chosen trackpad tap, read selected text, send keyboard actions such as Paste or Cut, move the focused window, and close or quit an App through its own menu for the Plugins you installed."
         case .screenRecording:
-            return "Lets Spinnet take screenshots, for its own Capture commands and for Plugins you allow to capture the screen. Spinnet asks for it only when you choose Enable Screen Recording."
+            return "Lets Spinnet take screenshots, for its own Capture commands and for Plugins that capture the screen. Spinnet asks for it only when you choose Enable Screen Recording."
         }
     }
 }
@@ -550,9 +131,8 @@ public enum PluginHostService: String, Codable, CaseIterable, Equatable, Hashabl
     case readCurrentClipboard = "read_current_clipboard"
     case readClipboardHistory = "read_clipboard_history"
     /// Opens the Clipboard History window, the one Host Surface (ADR 0002).
-    /// It needs only the `read_clipboard_history` grant, whatever the Plugin's
-    /// origin, and returns nothing to the Plugin, so it is named rather than
-    /// hidden in another service's input.
+    /// The user reads their own history there and the Plugin learns nothing,
+    /// so it needs no Capability.
     case presentClipboardHistory = "present_clipboard_history"
     /// The focused window's frame and its screen's visible frame, and nothing
     /// else from the accessibility tree.
@@ -619,14 +199,15 @@ public enum PluginHostService: String, Codable, CaseIterable, Equatable, Hashabl
         [.getStorageValue, .setStorageValue, .removeStorageValue, .listStorageKeys, .clearStorage].contains(self)
     }
 
-    /// The Capability a Plugin must be granted to request the service, or
-    /// nil when the service gives it nothing it does not already hold.
+    /// The Capability the user must have agreed to for a Plugin to request
+    /// the service, or nil when the service gives it nothing it does not
+    /// already hold.
     public var requiredCapability: PluginCapability? {
         switch self {
         case .readSelectedText:
             return .readSelectedText
         case .readCurrentClipboard: return .readCurrentClipboard
-        case .readClipboardHistory, .readClipboardHistoryContent, .presentClipboardHistory:
+        case .readClipboardHistory, .readClipboardHistoryContent:
             return .readClipboardHistory
         case .writeClipboard:
             return .writeClipboard
@@ -640,8 +221,10 @@ public enum PluginHostService: String, Codable, CaseIterable, Equatable, Hashabl
             return .captureScreen
         case .httpsRequest:
             return .contactHTTPS
-        case .runAppScript, .openDeepLink:
+        case .runAppScript:
             return .controlExternalApp
+        case .openDeepLink:
+            return .openAppLinks
         case .insertText:
             return .insertIntoFocusedApp
         case .systemMetrics: return .readSystemStatus
@@ -650,7 +233,8 @@ public enum PluginHostService: String, Codable, CaseIterable, Equatable, Hashabl
         case .listActivities, .stopActivity: return nil
         case .identifyFrontmostApp:
             return .readFrontmostApp
-        case .detectLanguage, .getStorageValue, .setStorageValue, .removeStorageValue, .listStorageKeys, .clearStorage:
+        case .presentClipboardHistory, .detectLanguage, .getStorageValue, .setStorageValue, .removeStorageValue,
+             .listStorageKeys, .clearStorage:
             return nil
         }
     }
@@ -802,8 +386,8 @@ public protocol PluginHostServiceBroker {
 }
 
 /// Broker for public Host Services. Every request checks the
-/// current manifest declaration, current user grant, and current System
-/// Permission before touching a protected Host provider.
+/// current manifest declaration, what the user agreed to, and the current
+/// System Permission before touching a protected Host provider.
 public final class CapabilityCheckedHostServiceBroker: PluginHostServiceBroker {
     private let grantStore: PluginCapabilityGrantStore
     private let systemPermissionCheck: (PluginSystemPermission) -> Bool
@@ -850,7 +434,7 @@ public final class CapabilityCheckedHostServiceBroker: PluginHostServiceBroker {
 
     /// Checks what a request for `service` needs before anything is touched:
     /// that the Action is the Plugin's own, that the Command declares the
-    /// Capability and the user granted it, and that macOS grants the System
+    /// Capability and the user agreed to it, and that macOS grants the System
     /// Permission. A Plugin View's standard actions are checked the same way.
     public func authorize(_ service: PluginHostService, for package: PluginPackage,
                           action: ActionConfiguration) throws {
@@ -876,22 +460,10 @@ public final class CapabilityCheckedHostServiceBroker: PluginHostServiceBroker {
                 throw PluginHostServiceError.unavailable("Connect the External App in Plugin Settings before using this Command")
             }
         }
-        grantStore.register(
-            pluginID: package.manifest.id,
-            pluginVersion: package.manifest.version,
-            capabilities: package.manifest.capabilities
-        )
         let isPluginsOwnAction = package.manifest.id == action.pluginID
             && package.manifest.commands.contains(where: { $0.matchesExecutableDefinition(action.declaredCommand) })
         for capability in capabilities {
-            guard isPluginsOwnAction,
-                  package.manifest.declares(capability, for: action.commandID),
-                  grantStore.decision(
-                      for: package.manifest.id,
-                      pluginVersion: package.manifest.version,
-                      capability: capability,
-                      scope: package.manifest.scope(for: capability)
-                  ) == .granted else {
+            guard isPluginsOwnAction, grantStore.allows(capability, for: action.commandID, in: package.manifest) else {
                 throw PluginHostServiceError.capabilityDenied(capability)
             }
         }
@@ -939,7 +511,6 @@ public final class CapabilityCheckedHostServiceBroker: PluginHostServiceBroker {
         let revocation = grantStore.observeRevocation { id in
             if id == package.manifest.id { control.stop(.helperTerminated) }
         }
-        let granted = grantStore.isGranted(.controlExternalApp, for: action.commandID, in: package.manifest)
         let front = externalApps.appScripts.frontApp()
         let cleanup = {
             registry.removeInvalidationObserver(invalidation)
@@ -950,18 +521,11 @@ public final class CapabilityCheckedHostServiceBroker: PluginHostServiceBroker {
             guard registry.isCurrent(owner, for: package) else {
                 throw PluginHostServiceError.unavailable("App Script owner is unavailable")
             }
-            if granted, !grantStore.isGranted(.controlExternalApp, for: action.commandID, in: package.manifest) {
+            guard grantStore.allows(.controlExternalApp, for: action.commandID, in: package.manifest) else {
                 throw PluginHostServiceError.capabilityDenied(.controlExternalApp)
             }
         }
         do {
-            try check()
-            guard granted else {
-                guard package.manifest.optionalCapabilities.contains(.controlExternalApp) else {
-                    throw PluginHostServiceError.capabilityDenied(.controlExternalApp)
-                }
-                return AppScriptPreparation(validate: check, finish: cleanup)
-            }
             var changed = false
             var prepared = Set<String>()
             for script in scripts where prepared.insert(script.bundleID).inserted {
@@ -1022,8 +586,8 @@ public final class CapabilityCheckedHostServiceBroker: PluginHostServiceBroker {
                 throw PluginHostServiceError.unavailable("The accepted effect owner is no longer current")
             }
         }
-        // Request scope is independent of a grant. Check it first so denial of
-        // an optional grant cannot turn an invalid request into a catchable one.
+        // What a request may name is set by the manifest, so an invalid one
+        // fails as that, whatever the user agreed to.
         switch service {
         case .showReviewedServices:
             try ReviewedServicesAddition.validate(request.input)
@@ -1039,7 +603,7 @@ public final class CapabilityCheckedHostServiceBroker: PluginHostServiceBroker {
         case .runAppScript:
             _ = try AppScriptCall(request.input, manifest: package.manifest, commandID: action.commandID)
         case .openDeepLink:
-            _ = try externalApps.deepLink(from: request.input, scope: package.manifest.scope(for: .controlExternalApp))
+            _ = try externalApps.deepLink(from: request.input, scope: package.manifest.scope(for: .openAppLinks))
         default: break
         }
         try authorize(service, for: package, action: action)
@@ -1085,9 +649,7 @@ public final class CapabilityCheckedHostServiceBroker: PluginHostServiceBroker {
             return .null
         case .readClipboardHistoryContent, .readCurrentClipboard, .presentClipboardHistory,
              .readClipboardHistory, .readSelectedText, .writeClipboard:
-            return try clipboard.execute(request, for: package, action: action,
-                allowsCopyFallback: service == .readSelectedText
-                    && grantStore.allowsSelectedTextCopyFallback(for: action.commandID, in: package.manifest))
+            return try clipboard.execute(request, for: package, action: action)
         case .readFocusedWindow, .setFocusedWindowFrame, .toggleFocusedWindowFullScreen, .restoreFocusedWindowFrame, .goToFolderInFilePanel:
             return try windows.execute(request, for: package, action: action)
         case .openLocalPath, .openURL, .identifyFrontmostApp:
@@ -1108,7 +670,7 @@ public final class CapabilityCheckedHostServiceBroker: PluginHostServiceBroker {
                 try externalApps.appScripts.run(call, source, control)
             }
         case .openDeepLink:
-            try externalApps.openDeepLink(request.input, scope: package.manifest.scope(for: .controlExternalApp))
+            try externalApps.openDeepLink(request.input, scope: package.manifest.scope(for: .openAppLinks))
             return .null
         case .insertText, .detectLanguage:
             return try text.execute(request, for: package, action: action)
@@ -1127,9 +689,9 @@ public final class CapabilityCheckedHostServiceBroker: PluginHostServiceBroker {
     /// Plugin's Command that presented the view, and answers with the
     /// `https_request` result. Like every Host Service request it reads the
     /// Plugin's authority afresh: the Plugin must still be active, the
-    /// Command must declare `contact_https`, the grant must stand and the
-    /// destination must be among the hosts consented to now, so a revocation
-    /// stops the next send, cached answers included. The request has the
+    /// Command must declare `contact_https`, the user must have agreed to it
+    /// and the destination must be among the hosts allowed now, so taking a
+    /// host back stops the next send, cached answers included. The request has the
     /// section's own budget and leaves with its Credential Uses applied.
     public func sendHostFetchedRequest(_ request: HostFetchedRequest, for action: ActionConfiguration,
                                        using registry: PluginRegistry,
@@ -1211,7 +773,7 @@ public final class CapabilityCheckedHostServiceBroker: PluginHostServiceBroker {
     /// Reads the picture of an `image` component (#81) with the authority of
     /// `action`, the session's handler, read now: a resource from the
     /// Plugin's own package, or an HTTPS address its Command may contact,
-    /// under the same `contact_https` grant and hosts as its own requests.
+    /// under the same `contact_https` agreement and hosts as its own requests.
     /// An Image Source grants nothing of its own.
     public func loadPageImage(_ source: PluginImageSource, for action: ActionConfiguration, using registry: PluginRegistry,
                               cancellation: HostFetchedSections.Cancellation) throws -> Data {

@@ -23,7 +23,7 @@ final class AbsentPluginMenuItemsTests: XCTestCase {
 
     func testMenuItemsOfAPluginThatIsNotInstalledStayUntilItIsInstalledAgain() throws {
         let package = try OfficialPluginFixtures.named("System Monitor")
-        let grants = try fixture.restoredGrants()
+        let grants = PluginCapabilityGrantStore()
         let registry = PluginRegistry(grantStore: grants)
         let installed = fixture.directory.appendingPathComponent("Plugins")
         let store = PluginInstallationStore(directory: installed, registry: registry, grants: grants, persistGrants: {})
@@ -33,8 +33,9 @@ final class AbsentPluginMenuItemsTests: XCTestCase {
 
         // A launch: nothing is installed, so the Plugin is simply absent.
         try store.restore()
-        StoredDataMigration.reconcileCapabilityGrants(grants, with: registry.manifests(),
-                                                      keeping: registry.refusedPlugins().map(\.id))
+        try fixture.files.saveConsents([PluginConsent(to: package.manifest)])
+        try fixture.restoreConsents(into: grants, for: registry)
+        XCTAssertEqual(try JSONDecoder().decode([PluginConsent].self, from: Data(contentsOf: fixture.files.consentsFile)), [])
         let settings = try PluginSettingsStore(fileURL: fixture.directory.appendingPathComponent("PluginSettings.json"))
         let launched = try StoredDataMigration.migrate(stored, registry: registry, pluginSettings: settings,
                                                       defaults: XCTUnwrap(UserDefaults(suiteName: fixture.defaultsSuite)))
@@ -44,17 +45,16 @@ final class AbsentPluginMenuItemsTests: XCTestCase {
         for action in launched.actions {
             XCTAssertEqual(registry.availability(for: action), .unavailable(.pluginMissing))
         }
-        XCTAssertTrue(grants.allGrants.allSatisfy { $0.pluginID != package.manifest.id },
+        XCTAssertTrue(grants.allConsents.allSatisfy { $0.pluginID != package.manifest.id },
                       "An absent Plugin's decisions are forgotten like a removed one's")
 
         // Installing the same identity restores them, asking for access again.
         XCTAssertEqual(Set(try store.review(package.rootURL).requestedAccess), [.readSystemStatus])
-        try store.install(from: package.rootURL)
+        XCTAssertThrowsError(try store.install(from: package.rootURL))
         for action in launched.actions {
-            XCTAssertEqual(registry.availability(for: action), .unavailable(.capabilityDenied))
+            XCTAssertEqual(registry.availability(for: action), .unavailable(.pluginMissing))
         }
-        grants.setDecision(.granted, for: package.manifest.id, pluginVersion: package.manifest.version,
-                           capability: .readSystemStatus, scope: package.manifest.scope(for: .readSystemStatus))
+        try store.installAgreeing(from: package.rootURL)
         for action in launched.actions {
             XCTAssertEqual(registry.availability(for: action), .available)
         }

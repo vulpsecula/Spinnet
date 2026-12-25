@@ -149,8 +149,18 @@ final class SlotConfigurationSheetBehaviorTests: XCTestCase {
         XCTAssertEqual(saves, 0)
     }
 
+    /// Offered only for a Plugin that has settings: its access is not one.
+    func testPluginSettingsAreNotOfferedWithoutAny() throws {
+        for (fields, offered) in [([], false), ([CommandConfigurationField(kind: .text, title: "Name", key: "name")], true)] {
+            let fixture = try SlotSheetFixtures.simpleSheet(settings: fields)
+            let controller = SlotConfigurationSheetViewController(editor: fixture.editor, slotIndex: 0, permissionModel: fixture.privacy,
+                                                                  onSaved: { _ in }, onOpenPluginSettings: { _ in })
+            XCTAssertEqual(descendants(of: controller.view).contains { ($0 as? NSButton)?.title == "Plugin Settings" }, offered)
+        }
+    }
+
     func testPluginSettingsReturnsToTheSameDraft() throws {
-        let fixture = try SlotSheetFixtures.simpleSheet()
+        let fixture = try SlotSheetFixtures.simpleSheet(settings: [.init(kind: .text, title: "Name", key: "name")])
         let settings = SettingsWindowController(editor: fixture.editor, defaults: try SlotSheetFixtures.defaults())
         settings.present()
         defer { settings.close() }

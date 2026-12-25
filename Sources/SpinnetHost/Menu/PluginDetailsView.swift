@@ -29,8 +29,8 @@ struct PluginDetails: Equatable {
     let icon: MenuItemIcon?
     var problem: String?
     let contents: Contents
-    /// The access that is on. Nil while the Plugin is not installed.
-    var allowed: Set<PluginCapability>?
+    /// The hosts the user added to the ones the Plugin declares.
+    var addedHosts: [String] = []
     var releaseNotes: String?
     var releaseURL: URL?
     var facts: [Fact] = []
@@ -57,13 +57,13 @@ final class PluginDetailsView: PluginLibraryLayout {
     static let listedActions = 6
 
     private let scroll = PluginLibraryScrollView()
-    private let openAccess: () -> Void
     private let readAgain: () -> Void
     private(set) var details: PluginDetails?
     private var listsEveryAction = false
+    /// Kept while it lists the same, so the rows the user opened stay open.
+    private(set) var accessList: PluginAccessListView?
 
-    init(openAccess: @escaping () -> Void = {}, readAgain: @escaping () -> Void = {}) {
-        self.openAccess = openAccess
+    init(readAgain: @escaping () -> Void = {}) {
         self.readAgain = readAgain
         super.init()
         addSubview(scroll)
@@ -121,7 +121,7 @@ final class PluginDetailsView: PluginLibraryLayout {
     private func contentSections(_ details: PluginDetails) -> [NSView] {
         switch details.contents {
         case .known(let manifest, let root):
-            return [actions(manifest, packageRoot: root), access(manifest, allowed: details.allowed)]
+            return [actions(manifest, packageRoot: root), access(manifest, addedHosts: details.addedHosts)]
         case .reading:
             return [message(localized("Reading what it contains…"), leading: PluginLibraryProgressIndicator())]
         case .unavailable:
@@ -162,18 +162,23 @@ final class PluginDetailsView: PluginLibraryLayout {
         return PluginLibrarySectionView(title: localized("Actions"), count: commands.count, content: SettingsGroupedRowsView(rows))
     }
 
-    private func access(_ manifest: PluginManifest, allowed: Set<PluginCapability>?) -> NSView {
-        let all = PluginAccess.all(of: manifest)
-        var rows: [NSView] = (all.filter { !$0.isOptional } + all.filter(\.isOptional)).map { access in
-            let state = allowed.map { $0.contains(access.capability) ? localized("On") : localized("Off") }
-                ?? (access.isOptional ? localized("Optional") : nil)
-            let label = state.map { HostLabel($0, style: HostStyle.Settings.Font.bodyRegular, color: HostStyle.Chrome.secondary) }
-            return SettingsControlRow(title: access.title, detail: access.summary, controls: [label].compactMap { $0 })
+    private func access(_ manifest: PluginManifest, addedHosts: [String]) -> NSView {
+        let access = PluginAccess.all(of: manifest, addedHosts: addedHosts)
+        guard !access.isEmpty else {
+            accessList = nil
+            return PluginLibrarySectionView(title: localized("Access"), count: nil, content: SettingsGroupedRowsView([
+                SettingsControlRow(title: localized("Asks for no access"))
+            ]))
         }
-        if rows.isEmpty { rows = [SettingsControlRow(title: localized("Asks for no access"))] }
-        let change = allowed == nil || all.isEmpty ? nil
-            : SettingsTextLinkButton(title: localized("Change Access")) { [weak self] in self?.openAccess() }
-        return PluginLibrarySectionView(title: localized("Access"), count: nil, action: change, content: SettingsGroupedRowsView(rows))
+        let list = accessList?.access == access ? accessList! : PluginAccessListView(access)
+        accessList = list
+        let section = PluginLibrarySectionView(title: localized("Access"), count: nil, content: list)
+        list.onResize = { [weak self, weak section] in
+            section?.needsLayout = true
+            self?.scroll.layoutList()
+            self?.layoutSubtreeIfNeeded()
+        }
+        return section
     }
 
     // MARK: Where it comes from

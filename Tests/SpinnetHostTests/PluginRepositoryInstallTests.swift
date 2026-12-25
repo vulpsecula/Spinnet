@@ -32,8 +32,8 @@ final class PluginRepositoryInstallTests: XCTestCase {
         settings = SettingsWindowModel(editor: editor, metadata: .current, capabilityGrantStore: grants,
                                        defaults: defaults, accessibilityPermissionCheck: { true },
                                        mouseInputConflictCheck: { _ in [] })
+        settings.menuEditor.installPlugin = { [store] in try store!.install($0) }
         settings.menuEditor.reviewPluginInstallation = { [store] in try store!.review($0) }
-        settings.menuEditor.installPluginWithSource = { [store] in try store!.install(from: $0, source: $1) }
         let updater = PluginUpdater(store: store, registry: registry, transport: transport,
                                     downloads: directory.appendingPathComponent("Downloads"))
         let browser = PluginRepositoryBrowser(transport: transport)
@@ -95,7 +95,7 @@ final class PluginRepositoryInstallTests: XCTestCase {
         model.confirmReview()
         XCTAssertEqual(registry.package(for: pluginID)?.manifest.version, "1.2.0")
         XCTAssertEqual(store.installationSource(for: pluginID), .github(try PluginUpdateSource(github: repository)))
-        XCTAssertEqual(grants.decision(for: pluginID, pluginVersion: "1.2.0", capability: .writeClipboard), .granted)
+        XCTAssertTrue(grants.allows(.writeClipboard, in: try XCTUnwrap(registry.package(for: pluginID)?.manifest)))
         XCTAssertEqual(model.state(for: plugin), .installed)
         XCTAssertEqual(editor.configuration, originalMenu, "Installing does not place a Menu Item")
     }
@@ -124,7 +124,7 @@ final class PluginRepositoryInstallTests: XCTestCase {
         model.install(plugin)
         XCTAssertNotNil(model.pendingReview)
         let local = try PluginReleaseFixture.package(PluginReleaseFixture.manifest(version: "1.0.0"), in: directory)
-        try store.install(from: local)
+        try store.installAgreeing(from: local)
         model.confirmReview()
         XCTAssertEqual(registry.package(for: pluginID)?.manifest.version, "1.0.0")
         XCTAssertEqual(model.state(for: plugin), .installed)

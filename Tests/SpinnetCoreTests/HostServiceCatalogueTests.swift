@@ -51,6 +51,7 @@ final class HostServiceCatalogueTests: XCTestCase {
         for (definition, operation) in zip(HostServiceCatalogue.operations, published) {
             let id = definition.id
             XCTAssertEqual(definition.isReserved, string(operation["status"]) == "reserved", id)
+            XCTAssertEqual(operation["needs_user_action"] ?? .bool(false), .bool(definition.needsUserAction), id)
             XCTAssertEqual(definition.namespace, string(operation["namespace"]), id)
             XCTAssertEqual(definition.capabilities.map(\.rawValue), strings(operation["capabilities"]), id)
             XCTAssertEqual(definition.systemPermission?.rawValue, string(operation["system_permission"]), id)
@@ -83,6 +84,57 @@ final class HostServiceCatalogueTests: XCTestCase {
             for adapter in definition.commandAdapters {
                 XCTAssertTrue(HostServiceCatalogue.ids(replacing: adapter).contains(id), id)
             }
+        }
+    }
+
+    func testPublishedEventsAgreeOnWhatTheUserCauses() throws {
+        let item = PluginPageItemSnapshot(id: "item", section: nil, text: "Item")
+        let events: [PluginViewEvent] = [
+            .fieldChanged(field: "field", values: .null), .submitted(values: .null), .actionChosen("choose"),
+            .settingChanged(key: "setting", value: .null), .settingsSwapped(first: "one", second: "two"),
+            .sectionDelivered(section: "section", response: .null),
+            .operationFinished(id: nil, perform: "clipboard.write", outcome: .succeeded),
+            .itemAction(page: "page", collection: "list", action: "choose", item: item, values: .null),
+            .loadRange(page: "page", collection: "list", start: 0, count: 1),
+            .selectionChanged(page: "page", collection: "list", items: [item], values: .null),
+            .called, .sourceDelivered(page: "page", source: "source", sequence: 1, result: .null, failure: nil)
+        ]
+        guard case .array(let published)? = try json("catalogue.json")["events"] else { return XCTFail("Missing events") }
+        XCTAssertEqual(published.count, events.count)
+        for (row, event) in zip(published, events) {
+            guard case .object(let entry) = row else { return XCTFail("Expected event row") }
+            XCTAssertEqual(entry["name"], .string(event.typeName))
+            XCTAssertEqual(entry["caused_by_user"], .bool(event.isCausedByUser), event.typeName)
+        }
+        XCTAssertTrue(PluginViewEvent.pageFieldChanged(page: "page", field: "field", values: .null).isCausedByUser)
+        XCTAssertTrue(PluginViewEvent.pageSubmitted(page: "page", field: "field", values: .null, selection: .null).isCausedByUser)
+        XCTAssertTrue(PluginViewEvent.pageActionChosen(page: "page", action: "choose", values: .null, selection: .null).isCausedByUser)
+    }
+
+    func testCapabilityOrderTitlesAndHighRiskMarksMatchThePublishedInterface() throws {
+        guard case .array(let rows)? = try json("catalogue.json")["capabilities"] else { return XCTFail("Missing Capabilities") }
+        let capabilities = PluginCapability.allCases
+        XCTAssertEqual(rows.count, capabilities.count)
+        for (row, capability) in zip(rows, capabilities) {
+            guard case .object(let entry) = row else { return XCTFail("Expected Capability row") }
+            XCTAssertEqual(entry["name"], .string(capability.rawValue))
+        }
+
+        // The catalogue lists names and operations. The manifest reference gives
+        // the titles and identifies the first two rows as High Risk.
+        let reference = try String(contentsOf: Self.pluginAPI.appendingPathComponent("reference/manifest.md"), encoding: .utf8)
+        let section = try XCTUnwrap(reference.components(separatedBy: "## Capabilities and scopes").last)
+        let table = try XCTUnwrap(section.components(separatedBy: "### What each access is for").first)
+        XCTAssertTrue(table.contains("first\ntwo are marked High Risk"))
+        let lines = table.components(separatedBy: "\n").filter { $0.hasPrefix("| `") }
+        XCTAssertEqual(lines.count, capabilities.count)
+        for (index, pair) in zip(lines, capabilities).enumerated() {
+            let (line, capability) = pair
+            let columns = line.components(separatedBy: " | ")
+            guard columns.count >= 2 else { return XCTFail(line) }
+            XCTAssertEqual(columns[0], "| `\(capability.rawValue)`")
+            XCTAssertEqual(columns[1].components(separatedBy: ", or ").first, capability.title)
+            XCTAssertEqual(capability.isHighRisk, index < 2, capability.rawValue)
         }
     }
 

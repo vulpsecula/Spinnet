@@ -15,7 +15,8 @@ to English when none matches. Missing entries use the English source text.
 Changes to the language preference take effect at the next Host launch.
 
 The Host translates the Plugin name and description, Command titles and
-descriptions, and the
+descriptions, the [purposes](manifest.md#what-each-access-is-for) of its
+Capabilities, and the
 titles, placeholders, groups, choice titles and list column titles and
 placeholders of declared configuration and settings fields. Choices without
 choice titles continue to display their values. IDs, choices, keys, defaults,

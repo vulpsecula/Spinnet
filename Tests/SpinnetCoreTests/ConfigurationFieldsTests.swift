@@ -108,23 +108,21 @@ final class ConfigurationFieldsTests: XCTestCase {
     func testASelfHostedEndpointNeedsConsentBeforeSaveAndIsThenPartOfTheContactScope() throws {
         let manifest = try manifest(fields: remoteFields)
         let grants = PluginCapabilityGrantStore()
-        let declared = try XCTUnwrap(manifest.scope(for: .contactHTTPS))
-        grants.setDecision(.granted, for: manifest.id, pluginVersion: manifest.version,
-                           capability: .contactHTTPS, scope: declared)
+        grants.agree(to: manifest)
         let run = CommandID("remote.run")
 
         let declaredOnly = HTTPSEndpointConsent(manifest: manifest, inputs: [run: validInput()], grantStore: grants)
         XCTAssertEqual(declaredOnly.newHosts, [])
-        XCTAssertNoThrow(try declaredOnly.approve(allowedHosts: [], grantStore: grants))
+        XCTAssertNoThrow(try declaredOnly.commit(allowedHosts: [], grantStore: grants))
 
         let selfHosted = HTTPSEndpointConsent(
             manifest: manifest, inputs: [run: validInput(endpoint: "https://Translate.Self-Hosted.test/v2")], grantStore: grants
         )
         XCTAssertEqual(selfHosted.newHosts, ["translate.self-hosted.test"])
-        XCTAssertThrowsError(try selfHosted.approve(allowedHosts: [], grantStore: grants)) { error in
+        XCTAssertThrowsError(try selfHosted.commit(allowedHosts: [], grantStore: grants)) { error in
             XCTAssertTrue(error.localizedDescription.contains("translate.self-hosted.test"))
         }
-        XCTAssertEqual(grants.consentedHTTPSHosts(for: manifest.id, pluginVersion: manifest.version, declaredScope: declared), [],
+        XCTAssertEqual(grants.addedHTTPSHosts(for: manifest), [],
                        "Refusing consent records nothing")
 
         // Allowing one host is not consent to another: an endpoint edited
@@ -132,14 +130,13 @@ final class ConfigurationFieldsTests: XCTestCase {
         let edited = HTTPSEndpointConsent(
             manifest: manifest, inputs: [run: validInput(endpoint: "https://other.self-hosted.test")], grantStore: grants
         )
-        XCTAssertThrowsError(try edited.approve(allowedHosts: ["translate.self-hosted.test"], grantStore: grants))
-        XCTAssertEqual(grants.consentedHTTPSHosts(for: manifest.id, pluginVersion: manifest.version, declaredScope: declared), [])
+        XCTAssertThrowsError(try edited.commit(allowedHosts: ["translate.self-hosted.test"], grantStore: grants))
+        XCTAssertEqual(grants.addedHTTPSHosts(for: manifest), [])
 
-        try selfHosted.approve(allowedHosts: ["translate.self-hosted.test"], grantStore: grants)
-        XCTAssertEqual(grants.consentedHTTPSHosts(for: manifest.id, pluginVersion: manifest.version, declaredScope: declared),
+        try selfHosted.commit(allowedHosts: ["translate.self-hosted.test"], grantStore: grants)
+        XCTAssertEqual(grants.addedHTTPSHosts(for: manifest),
                        ["translate.self-hosted.test"])
-        XCTAssertEqual(grants.decision(for: manifest.id, pluginVersion: manifest.version,
-                                       capability: .contactHTTPS, scope: declared), .granted)
+        XCTAssertTrue(grants.allows(.contactHTTPS, in: manifest))
         XCTAssertEqual(HTTPSEndpointConsent(manifest: manifest, inputs: [run: validInput(endpoint: "https://translate.self-hosted.test")],
                                             grantStore: grants).newHosts, [], "Consent is asked once per host")
     }

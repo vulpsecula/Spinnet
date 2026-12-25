@@ -10,10 +10,6 @@ extension PluginCapability {
     var localizedExplanation: String { localized(key: explanation) }
 }
 
-extension PluginCapabilityGrantDecision {
-    var localizedTitle: String { localized(key: title) }
-}
-
 extension PluginSystemPermission {
     var localizedTitle: String { localized(key: title) }
     var localizedExplanation: String { localized(key: explanation) }
@@ -42,7 +38,11 @@ extension MenuItemPreset {
         return needsPluginSettings ? localized("Needs Plugin Settings") : readiness.localizedLabel
     }
 
-    var localizedUnavailableReason: String? { unavailableReason?.localizedDescription }
+    /// Said in the Library, which has the button for it.
+    var localizedUnavailableReason: String? {
+        unavailableReason == .capabilityDenied ? localized("Its Actions are unavailable until you allow its access")
+            : unavailableReason?.localizedDescription
+    }
 
     var localizedConfigurationLabel: String {
         isConfigurable ? localized("Configurable") : localized("No Configuration")
@@ -61,7 +61,7 @@ extension MenuItemPreset {
 /// repairs by installing the current version.
 func localizedRefusal(_ reason: String) -> String {
     reason == AppScriptDeclaration.retiredScopeReason
-        ? localized("This version no longer works with Spinnet. Install its current version from the Marketplace.") : reason
+        ? localized("This version no longer works with Spinnet. Update it, or install its current version from the Marketplace.") : reason
 }
 
 extension ActionUnavailableReason {
@@ -78,7 +78,7 @@ extension ActionUnavailableReason {
         case .externalAppNotRunning(let app): return localized("Start \(app) to use its Commands")
         case .externalAppOperationUnsupported:
             return localized("This External App operation is not supported by Spinnet")
-        case .capabilityDenied: return localized("Grant Access in Plugin Settings")
+        case .capabilityDenied: return localized("Allow this Plugin's access in the Library")
         case .systemPermissionDenied: return localized("Enable Accessibility in Privacy & Permissions")
         case .hostServiceUnavailable: return localized("Required Host Service is not available in this version")
         case .backgroundOperationsRequired:
@@ -87,6 +87,31 @@ extension ActionUnavailableReason {
         case .pluginSettingsIncomplete: return localized("Complete this Plugin's Plugin Settings in the Library")
         case .saveFolderUnavailable:
             return localized("Screenshot save folder is missing or not writable; choose it again in Screenshot Plugin Settings")
+        }
+    }
+}
+
+extension DeepLinkTemplate.Parameter {
+    var localizedDisclosure: String {
+        switch kind {
+        case .choice: return disclosure
+        case .text: return localized("\(key): text, at most \(maxLength ?? 0) characters")
+        }
+    }
+}
+
+extension PluginViewRepairRoute {
+    var localizedGuidance: String {
+        switch self {
+        case .pluginSettings: return localized("See this Plugin's settings and what it can access")
+        case .privacyAndPermissions: return ActionUnavailableReason.systemPermissionDenied.localizedDescription
+        }
+    }
+
+    var localizedTitle: String {
+        switch self {
+        case .pluginSettings: return localized("Open Plugin Settings")
+        case .privacyAndPermissions: return localized("Open Privacy & Permissions")
         }
     }
 }

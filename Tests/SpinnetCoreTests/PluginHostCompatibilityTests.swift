@@ -168,7 +168,7 @@ final class PluginHostCompatibilityTests: XCTestCase {
         let registry = PluginRegistry()
         let store = PluginInstallationStore(directory: directory, registry: registry, grants: PluginCapabilityGrantStore(), persistGrants: {})
         let accepted = try manifest()
-        try store.install(from: package(accepted))
+        try store.installAgreeing(from: package(accepted))
         XCTAssertEqual(registry.package(for: pluginID)?.manifest, accepted)
     }
 
@@ -181,10 +181,10 @@ final class PluginHostCompatibilityTests: XCTestCase {
         let first = PluginInstallationStore(directory: installed, registry: registry, grants: grants, persistGrants: {}, storage: storage)
         let original = try manifest()
         let source = try package(original)
-        try first.install(from: source)
+        try first.installAgreeing(from: source)
         try storage.setValue(.number(3), forKey: "runs", of: pluginID)
-        grants.setDecision(.granted, for: pluginID, pluginVersion: original.version, capability: .writeClipboard, scope: original.scope(for: .writeClipboard))
-        let savedGrants = grants.allGrants
+        grants.agree(to: original)
+        let savedGrants = grants.allConsents
         let action = try ActionConfiguration(id: .init("saved-action"), pluginID: pluginID, command: original.commands[0], input: .string("saved input"))
         let item = try MenuItemConfiguration(primaryActionID: action.id, alias: "Saved alias")
         let configuration = try HostConfiguration(actions: [action], menu: MenuConfiguration(slots: [.empty, .occupied(item), .empty]))
@@ -203,7 +203,7 @@ final class PluginHostCompatibilityTests: XCTestCase {
         XCTAssertEqual(relaunched.availability(for: action), .unavailable(.pluginRefused(refusal.reason)))
         XCTAssertEqual(try Data(contentsOf: copy.appendingPathComponent("manifest.json")), legacyData)
         XCTAssertEqual(try storage.value(forKey: "runs", of: pluginID), .number(3))
-        XCTAssertEqual(grants.allGrants, savedGrants)
+        XCTAssertEqual(grants.allConsents, savedGrants)
         XCTAssertEqual(try JSONDecoder().decode(HostConfiguration.self, from: savedMenu), configuration)
         try restored.install(from: source)
         XCTAssertEqual(try storage.value(forKey: "runs", of: pluginID), .number(3))
@@ -229,14 +229,14 @@ extension PluginHostCompatibilityTests {
             .init(kind: .text, title: "Query", key: "query")
         ]
         let scopes: [PluginCapabilityScope] = template.map { template in [
-            .init(capability: .controlExternalApp, commandIDs: [.init("saved.run")], externalApps: [
+            .init(capability: .openAppLinks, commandIDs: [.init("saved.run")], externalApps: [
                 .init(bundleID: "com.example.deep-links", name: "Example", deepLinkTemplates: [
                     .init(id: template, url: "example://open?q={query}", parameters: [.init(key: "query", kind: .text, maxLength: 100)])
                 ])
             ])
         ] } ?? []
         return try PluginManifest(id: pluginID, name: "Compatibility", version: "1.0.0",
-            capabilities: [.writeClipboard, .captureScreen] + (template == nil ? [] : [.controlExternalApp]), capabilityScopes: scopes,
+            capabilities: [.writeClipboard, .captureScreen] + (template == nil ? [] : [.openAppLinks]), capabilityScopes: scopes,
             commands: [CommandDeclaration(id: .init("saved.run"), title: title, execution: .host,
                 configurationField: pathKind.map { .init(kind: $0) },
                 configurationFields: fields, deepLinkTemplate: template, hostServiceID: service, fixedInput: fixedInput)])
@@ -297,7 +297,7 @@ extension PluginHostCompatibilityTests {
 }
 
 extension PluginHostCompatibilityTests {
-    func testHistoricalRefusalMetadataCannotInheritFromAnotherIdentityOrInvalidManifest() throws {
+    func testRefusedPackageMetadataCannotChangeConsentForTheInstalledID() throws {
         let original = try manifest(version: "0.9.0")
         let replacement = try manifest(version: "1.0.0")
         let invalid: [(String, (inout [String: JSONValue]) -> Void)] = [
@@ -319,15 +319,19 @@ extension PluginHostCompatibilityTests {
             try data(fields).write(to: root.appendingPathComponent("manifest.json"))
             try JSONEncoder().encode([pluginID.rawValue: "legacy.spinnetplugin"]).write(to: installed.appendingPathComponent("installed.json"))
             let grants = PluginCapabilityGrantStore()
-            grants.setDecision(.granted, for: pluginID, pluginVersion: original.version, capability: .writeClipboard, scope: original.scope(for: .writeClipboard))
+            grants.agree(to: original)
             let registry = PluginRegistry()
             let store = PluginInstallationStore(directory: installed, registry: registry, grants: grants, persistGrants: {})
             try store.restore()
             XCTAssertNil(registry.package(for: pluginID), name)
-            XCTAssertNil(registry.refusedPlugin(pluginID)?.manifest, name)
-            XCTAssertEqual(try store.review(package(replacement)).requestedAccess, [.writeClipboard], name)
-            XCTAssertEqual(grants.decision(for: pluginID, pluginVersion: original.version,
-                capability: .writeClipboard, scope: original.scope(for: .writeClipboard)), .granted, name)
+            let refused = try XCTUnwrap(registry.refusedPlugin(pluginID))
+            if name == "changed identity" || name == "empty identity" {
+                XCTAssertNil(refused.installed, name)
+            } else {
+                XCTAssertEqual(refused.installed, InstalledPlugin(original), name)
+            }
+            XCTAssertEqual(try store.review(package(replacement)).requestedAccess, [], name)
+            XCTAssertTrue(grants.allows(.writeClipboard, in: original), name)
         }
     }
 }

@@ -54,8 +54,8 @@ public struct PluginUpdateRefusal: Equatable, Sendable {
 public struct PluginUpdateOffer: Equatable, Sendable {
     public let tag: String
     public let manifest: PluginManifest
-    /// A snapshot of the undecided access at lookup time. The install store
-    /// prepares current Capability decisions when the package is applied.
+    /// What it asks for that the user had not agreed to when it was found.
+    /// Applying it needs their agreement to that.
     public let review: PluginInstallationReview
     /// The unpacked package the update installs.
     public let packageURL: URL
@@ -163,8 +163,8 @@ public enum PluginUpdateError: Error, Equatable, LocalizedError {
 
 /// Checks a Plugin's Update Source and applies a Plugin Update through the
 /// same install-and-replace path as a Library install, so Plugin Storage,
-/// Plugin Settings, Menu Items and Capability decisions are kept and newly
-/// requested Capabilities are left for the user. Nothing installs unless the
+/// Plugin Settings and Menu Items are kept, and a version that asks for more
+/// is applied only with the user's agreement. Nothing installs unless the
 /// caller applies an offer.
 ///
 /// A check lists the Plugin's release tags by prefix, so other Plugins
@@ -191,11 +191,9 @@ public final class PluginUpdater {
         try? FileManager.default.removeItem(at: downloads)
     }
 
-    private func installedManifest(_ pluginID: PluginID) throws -> PluginManifest {
-        guard let manifest = registry.package(for: pluginID)?.manifest ?? registry.refusedPlugin(pluginID)?.manifest else {
-            throw PluginUpdateError.notInstalled(pluginID)
-        }
-        return manifest
+    private func installedPlugin(_ pluginID: PluginID) throws -> InstalledPlugin {
+        guard let installed = registry.installedPlugin(pluginID) else { throw PluginUpdateError.notInstalled(pluginID) }
+        return installed
     }
 
     private func workspace(for pluginID: PluginID) -> URL {
@@ -206,7 +204,7 @@ public final class PluginUpdater {
     /// looked up and fetched, highest first and within the published
     /// bounds, until one is accepted.
     public func check(_ pluginID: PluginID) throws -> PluginUpdateCheck {
-        let installed = try installedManifest(pluginID)
+        let installed = try installedPlugin(pluginID)
         guard let source = installed.updateSource else { throw PluginUpdateError.noUpdateSource(installed.name) }
         let tags = try listTags(of: source, prefix: Self.tagPrefix(of: pluginID))
         return try check(installed, source: source, tags: tags)
@@ -235,10 +233,10 @@ public final class PluginUpdater {
         var seen: Set<PluginID> = []
         let pluginIDs = pluginIDs.filter { seen.insert($0).inserted }
         var results: [PluginID: Result<PluginUpdateCheck, Error>] = [:]
-        var groups: [(source: PluginUpdateSource, plugins: [PluginManifest])] = []
+        var groups: [(source: PluginUpdateSource, plugins: [InstalledPlugin])] = []
         for pluginID in pluginIDs {
             do {
-                let installed = try installedManifest(pluginID)
+                let installed = try installedPlugin(pluginID)
                 guard let source = installed.updateSource else { throw PluginUpdateError.noUpdateSource(installed.name) }
                 if let index = groups.firstIndex(where: { $0.source.isSame(as: source) }) {
                     groups[index].plugins.append(installed)
@@ -308,7 +306,7 @@ public final class PluginUpdater {
         let version: PluginVersion?
     }
 
-    private func check(_ installed: PluginManifest, source: PluginUpdateSource, tags: [String]) throws -> PluginUpdateCheck {
+    private func check(_ installed: InstalledPlugin, source: PluginUpdateSource, tags: [String]) throws -> PluginUpdateCheck {
         let target = Target(id: installed.id, name: installed.name, version: try PluginVersion(installed.version))
         let found = try lookUp(target, source: source, tags: tags)
         return PluginUpdateCheck(pluginID: installed.id, installedVersion: installed.version,
@@ -381,11 +379,12 @@ public final class PluginUpdater {
     }
 
     /// Installs an offer from `check` in place of the installed version,
-    /// keeping what an update keeps, and removes its download. Returns the
-    /// registered manifest.
+    /// keeping what an update keeps, and removes its download. `agreed` says
+    /// that the user agreed to what `offer.review` lists; without that, an
+    /// offer that asks for more is refused. Returns the registered manifest.
     @discardableResult
-    public func apply(_ offer: PluginUpdateOffer) throws -> PluginManifest {
-        let installed = try installedManifest(offer.manifest.id)
+    public func apply(_ offer: PluginUpdateOffer, agreed: Bool = false) throws -> PluginManifest {
+        let installed = try installedPlugin(offer.manifest.id)
         guard let source = installed.updateSource, offer.manifest.updateSource.map(source.isSame) == true,
               try PluginVersion(offer.manifest.version) > PluginVersion(installed.version) else {
             throw PluginUpdateError.changedSinceCheck(
@@ -394,7 +393,8 @@ public final class PluginUpdater {
         guard (try? PluginManifestLoader.load(packageAt: offer.packageURL).manifest) == offer.manifest else {
             throw PluginUpdateError.changedSinceCheck(HostText("The downloaded package changed."))
         }
-        let manifest = try store.install(from: offer.packageURL, source: .github(source))
+        let manifest = try store.install(from: offer.packageURL, source: .github(source),
+                                         agreedTo: agreed ? offer.review : nil)
         // Every offer kept for the Plugin was made for the version it replaced.
         discardOffers(for: offer.manifest.id, also: offer.packageURL.deletingLastPathComponent())
         return manifest

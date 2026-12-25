@@ -366,14 +366,17 @@ final class SettingsEditorModeView: HostView {
             pluginSource: model.pluginInstallationSource,
             usedSlots: editor.usedSlots(of:),
             onPluginSettings: { [privacy = model.privacy] in privacy.showPluginSettings($0) },
-            allowedAccess: { [privacy = model.privacy] in
-                Set(privacy.capabilityGrants(for: $0).filter { $0.decision == .granted }.map(\.capability))
-            },
-            onPluginAccess: { [privacy = model.privacy] in privacy.showPluginSettings($0, opensAccess: true) },
+            hasPluginSettings: { [weak model] in model?.hasPluginSettings($0) ?? false },
+            onAllowPlugin: { [privacy = model.privacy] in privacy.reviewAccess(of: $0) },
+            addedHosts: { [privacy = model.privacy] in privacy.addedHTTPSHosts(for: $0) },
+            requestedDetails: model.requestedPluginDetails,
+            requestedDetailsShown: { [weak model] in model?.pluginDetailsShown() },
             recentUpdates: RecentPluginUpdates.Actions(
-                icon: { [host = model.editor] in MenuItemIcon(manifest: $0, packageRoot: host.installedPlugins.packageRoot($0.id)) },
-                asksForAccess: { [privacy = model.privacy] in !privacy.pendingCapabilityRequests(for: $0).isEmpty },
-                open: { [privacy = model.privacy] in privacy.showPluginSettings($0) }
+                icon: { [host = model.editor] in
+                    let installed = host.installedPlugins
+                    return installed.manifest($0).map { MenuItemIcon(manifest: $0, packageRoot: installed.packageRoot($0.id)) }
+                },
+                open: { [weak model] in model?.showPluginDetails($0) }
             ),
             onRemovePlugin: editor.requestPluginRemoval,
             refusedPluginsForQuery: editor.libraryRefusedPlugins(matching:),

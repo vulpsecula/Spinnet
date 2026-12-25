@@ -44,10 +44,33 @@ final class ResourceAvailabilityTests: XCTestCase {
         }
     }
 
+    /// A manifest names the App its keys go to; the user may still choose any.
+    func testAManifestPressesNoKeysInARefusedAppIgnoringCase() throws {
+        func keyboard(_ id: String) throws -> PluginManifest {
+            try PluginManifestLoader.decode(Data("""
+            {
+              "protocol_version": "1.0", "engines": {"spinnet":"^1.0.0"},
+              "id": "com.example.keys", "name": "Keys", "version": "1.0.0",
+              "commands": [{"id": "press", "title": "Press", "execution": "host",
+                            "host_command": "keyboard.press", "input": {"key": "P", "bundle_id": "\(id)"}}]
+            }
+            """.utf8))
+        }
+        XCTAssertNoThrow(try PluginInterfaceContracts.host.check(keyboard("com.example.editor")))
+        for app in RefusedApps.bundleIDs {
+            for id in [app.lowercased(), app.uppercased()] {
+                XCTAssertThrowsError(try PluginInterfaceContracts.host.check(keyboard(id)), id) { error in
+                    XCTAssertTrue(error.localizedDescription.contains("presses no keys in \(id)"), id)
+                }
+            }
+        }
+    }
+
     func testFixedCatalogueTargetReachesHostResolverWithoutChangingSavedInput() throws {
         let command = CommandDeclaration(id: CommandID("open"), title: "Open", hostServiceID: "open.application",
             fixedInput: .object(["application": .string("com.example.editor")]))
-        let manifest = try PluginManifest(id: PluginID("example.resource"), name: "Resource", version: "1", commands: [command])
+        let manifest = try PluginManifest(id: PluginID("example.resource"), name: "Resource", version: "1",
+                                          capabilities: [.openLocalPath], commands: [command])
         let registry = PluginRegistry()
         try registry.register(.init(rootURL: URL(fileURLWithPath: "/tmp/resource.spinnetplugin"), manifest: manifest))
         let saved = try action(command)

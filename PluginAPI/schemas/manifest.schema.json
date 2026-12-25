@@ -47,20 +47,25 @@
       }
     },
     "capabilities": {
-      "description": "The protected Host functionality the Plugin may request. A declaration is not a grant: the user decides each one.",
+      "description": "The access the Plugin asks for. The user agrees to all of it by installing the Plugin; there are no switches.",
       "type": "array",
       "items": {
         "$ref": "#/$defs/capability"
       },
       "uniqueItems": true
     },
-    "optional_capabilities": {
-      "description": "Declared Capabilities whose denial does not stop a JavaScript Command from starting.",
-      "type": "array",
-      "items": {
+    "capability_purposes": {
+      "description": "What the Plugin uses each declared Capability for, by Capability ID: one line the user reads under the Capability before installing. Translated like the Plugin's name. The Host also checks that each one is declared.",
+      "type": "object",
+      "propertyNames": {
         "$ref": "#/$defs/capability"
       },
-      "uniqueItems": true
+      "additionalProperties": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 120,
+        "pattern": "^[^\\r\\n]*\\S[^\\r\\n]*$"
+      }
     },
     "capability_scopes": {
       "type": "array",
@@ -172,7 +177,7 @@
             "type": "string",
             "pattern": "^[A-Za-z0-9._-]+$",
             "not": {
-              "pattern": "^[cC][oO][mM]\\.[aA][pP][pP][lL][eE]\\.[sS][yY][sS][tT][eE][mM][eE][vV][eE][nN][tT][sS]$"
+              "$ref": "#/$defs/refusedApp"
             }
           },
           "command_ids": {
@@ -222,25 +227,54 @@
     },
     "capability": {
       "enum": [
-        "read_selected_text",
-        "write_clipboard",
-        "read_current_clipboard",
-        "read_clipboard_history",
-        "monitor_clipboard",
-        "contact_https",
         "control_external_app",
-        "position_focused_window",
-        "open_url",
-        "open_local_path",
-        "capture_screen",
         "insert_into_focused_app",
-        "read_frontmost_app",
-        "quit_frontmost_app",
-        "keep_awake",
-        "read_reviewed_tools",
+        "read_clipboard_history",
+        "read_selected_text",
+        "read_current_clipboard",
+        "contact_https",
+        "open_url",
+        "open_app_links",
+        "open_local_path",
         "run_reviewed_tool_tasks",
+        "quit_frontmost_app",
+        "capture_screen",
+        "write_clipboard",
+        "position_focused_window",
+        "navigate_file_panels",
+        "read_frontmost_app",
+        "read_reviewed_tools",
         "read_system_status",
-        "navigate_file_panels"
+        "keep_awake"
+      ]
+    },
+    "refusedApp": {
+      "description": "Apps no Plugin may control, link into or press keys in, because they run whatever they are told to. The Host compares them without regard to case and also refuses its own bundle ID. See reference/app-scripts.md.",
+      "enum": [
+        "com.apple.systemevents",
+        "com.apple.VoiceOver",
+        "com.apple.Terminal",
+        "com.apple.ScriptEditor2",
+        "com.apple.Automator",
+        "com.apple.shortcuts",
+        "com.apple.shortcuts.events",
+        "com.apple.FolderActionsSetup",
+        "com.apple.FolderActionsDispatcher",
+        "com.apple.RemoteDesktop",
+        "com.googlecode.iterm2",
+        "com.mitchellh.ghostty",
+        "com.latenightsw.ScriptDebugger8",
+        "com.red-sweater.fastscripts3",
+        "com.stairways.keyboardmaestro.engine",
+        "com.stairways.keyboardmaestro.editor",
+        "com.stairways.keyboardmaestro.editor.engine",
+        "org.hammerspoon.Hammerspoon",
+        "com.hegenberg.BetterTouchTool",
+        "com.hegenberg.bettertouchtool-setapp",
+        "com.runningwithcrayons.Alfred",
+        "at.obdev.LaunchBar",
+        "com.vulpsecula.SpinnetHost",
+        "com.vulpsecula.SpinnetHost.dev"
       ]
     },
     "capabilityScope": {
@@ -292,12 +326,13 @@
           }
         },
         "external_apps": {
-          "description": "External Apps the scope reaches through scripting or Deep Link Templates.",
+          "description": "The External Apps a control_external_app or open_app_links scope reaches. Empty in every other scope.",
           "type": "array",
           "items": {
             "type": "object",
             "required": [
-              "bundle_id"
+              "bundle_id",
+              "name"
             ],
             "additionalProperties": false,
             "properties": {
@@ -305,15 +340,15 @@
                 "type": "string",
                 "pattern": "^[A-Za-z0-9._-]+$",
                 "not": {
-                  "pattern": "^[cC][oO][mM]\\.[aA][pP][pP][lL][eE]\\.[sS][yY][sS][tT][eE][mM][eE][vV][eE][nN][tT][sS]$"
+                  "$ref": "#/$defs/refusedApp"
                 }
               },
               "name": {
-                "description": "The application's name, shown in consent and in the guidance when it is not installed. Required with deep_link_templates.",
+                "description": "The application's name, shown with the access it is part of and in the guidance when it is not installed.",
                 "$ref": "#/$defs/text"
               },
               "deep_link_templates": {
-                "description": "Links into the application's own URL scheme. A script opens one with the open_deep_link Host Service; a Command opens one with the deep_link.open Host Command. The Host opens a link only in this application, without bringing it forward. Changing a template asks for consent again.",
+                "description": "In an open_app_links scope: links into the application's own URL scheme. A script opens one with apps.openDeepLink; a Command opens one with apps.openDeepLink as its Host Command. The Host opens a link only in this application, without bringing it forward. Changing a template asks the user again.",
                 "type": "array",
                 "items": {
                   "$ref": "#/$defs/deepLinkTemplate"
@@ -321,61 +356,93 @@
                 "minItems": 1
               },
               "scripting": {
-                "type": "boolean"
+                "description": "In a control_external_app scope: the Plugin's App Scripts may control this application.",
+                "const": true
               }
-            },
-            "anyOf": [
-              {
-                "required": [
-                  "scripting",
-                  "name"
-                ],
-                "properties": {
-                  "scripting": {
-                    "const": true
-                  }
-                }
-              },
-              {
-                "required": [
-                  "deep_link_templates"
-                ]
-              }
+            }
+          }
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "required": [
+              "capability"
             ],
-            "allOf": [
-              {
-                "if": {
+            "properties": {
+              "capability": {
+                "const": "control_external_app"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "external_apps": {
+                "minItems": 1,
+                "items": {
                   "required": [
                     "scripting"
                   ],
                   "properties": {
-                    "scripting": {
-                      "const": true
-                    }
+                    "deep_link_templates": false
                   }
-                },
-                "then": {
-                  "required": [
-                    "name"
-                  ]
                 }
-              },
-              {
-                "if": {
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "capability"
+            ],
+            "properties": {
+              "capability": {
+                "const": "open_app_links"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "external_apps": {
+                "minItems": 1,
+                "items": {
                   "required": [
                     "deep_link_templates"
-                  ]
-                },
-                "then": {
-                  "required": [
-                    "name"
+                  ],
+                  "properties": {
+                    "scripting": false
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "capability"
+            ],
+            "properties": {
+              "capability": {
+                "not": {
+                  "enum": [
+                    "control_external_app",
+                    "open_app_links"
                   ]
                 }
               }
-            ]
+            }
+          },
+          "then": {
+            "properties": {
+              "external_apps": {
+                "maxItems": 0
+              }
+            }
           }
         }
-      }
+      ]
     },
     "preset": {
       "description": "The Plugin's single Library entry.",

@@ -18,10 +18,8 @@ final class PluginRemovalTests: XCTestCase {
     }
 
     func testRemovingAnInstalledPluginDeletesItsCopyAndDoesNotComeBack() throws {
-        let (directory, registry, grants, store) = try makeStore()
-        let manifest = try store.install(from: ScriptedPackageFixture.write())
-        grants.setDecision(.granted, for: manifest.id, pluginVersion: manifest.version,
-                           capability: .readSelectedText)
+        let (directory, registry, _, store) = try makeStore()
+        let manifest = try store.installAgreeing(from: ScriptedPackageFixture.write())
         XCTAssertNotNil(registry.package(for: manifest.id))
 
         try store.uninstall(manifest.id)
@@ -39,36 +37,27 @@ final class PluginRemovalTests: XCTestCase {
 
     func testRemovingAPluginForgetsTheAccessTheUserGrantedIt() throws {
         let (_, _, grants, store) = try makeStore()
-        let manifest = try store.install(from: ScriptedPackageFixture.write())
-        grants.setDecision(.granted, for: manifest.id, pluginVersion: manifest.version,
-                           capability: .readSelectedText)
+        let manifest = try store.installAgreeing(from: ScriptedPackageFixture.write())
 
         try store.uninstall(manifest.id)
 
-        XCTAssertEqual(
-            grants.decision(for: manifest.id, pluginVersion: manifest.version,
-                            capability: .readSelectedText),
-            .notDetermined,
-            "A reinstalled Plugin must ask again rather than inherit a decision"
-        )
-        XCTAssertTrue(grants.allGrants.allSatisfy { $0.pluginID != manifest.id })
+        XCTAssertEqual(grants.missing(in: manifest), manifest.capabilities)
+        XCTAssertTrue(grants.allConsents.allSatisfy { $0.pluginID != manifest.id })
     }
 
     /// A removed Plugin is gone, and comes back only when the user installs
     /// it again; nothing keeps a reinstall away, whoever published it.
     func testInstallingARemovedPluginAgainBringsItBackAcrossLaunches() throws {
         let (directory, registry, grants, store) = try makeStore()
-        let manifest = try store.install(from: ScriptedPackageFixture.write())
-        grants.setDecision(.granted, for: manifest.id, pluginVersion: manifest.version,
-                           capability: .readSelectedText)
+        let manifest = try store.installAgreeing(from: ScriptedPackageFixture.write())
         try store.uninstall(manifest.id)
 
-        try store.install(from: ScriptedPackageFixture.write())
-
+        let source = try ScriptedPackageFixture.write()
+        XCTAssertThrowsError(try store.install(from: source))
+        XCTAssertEqual(try store.review(source).requestedAccess, manifest.capabilities)
+        try store.installAgreeing(from: source)
         XCTAssertNotNil(registry.package(for: manifest.id))
-        XCTAssertEqual(grants.decision(for: manifest.id, pluginVersion: manifest.version,
-                                       capability: .readSelectedText), .notDetermined,
-                       "A Plugin coming back asks for access again")
+        XCTAssertEqual(grants.missing(in: manifest), [])
         let relaunched = PluginRegistry()
         try PluginInstallationStore(
             directory: directory, registry: relaunched, grants: grants, persistGrants: {}
@@ -81,7 +70,7 @@ final class PluginRemovalTests: XCTestCase {
     /// installed Plugins alone decide what a launch registers.
     func testRecordsLeftByAHostThatShippedPluginsDoNotAffectALaunch() throws {
         let (directory, _, grants, store) = try makeStore()
-        let manifest = try store.install(from: ScriptedPackageFixture.write())
+        let manifest = try store.installAgreeing(from: ScriptedPackageFixture.write())
         try Data(#"["\#(manifest.id.rawValue)"]"#.utf8)
             .write(to: directory.appendingPathComponent("removed.json"))
         try Data("not a manifest snapshot".utf8)
@@ -97,7 +86,7 @@ final class PluginRemovalTests: XCTestCase {
 
     func testRemovingAPluginWritesNoRecordBesideTheInstalledIndex() throws {
         let (directory, _, _, store) = try makeStore()
-        let manifest = try store.install(from: ScriptedPackageFixture.write())
+        let manifest = try store.installAgreeing(from: ScriptedPackageFixture.write())
 
         try store.uninstall(manifest.id)
 
@@ -105,22 +94,17 @@ final class PluginRemovalTests: XCTestCase {
         XCTAssertEqual(remaining, ["installed.json"])
     }
 
-    func testStartupForgetsDecisionsLeftBehindByPluginsThatAreGone() throws {
+    func testRestoringInstalledPackagesDoesNotAgreeToAnything() throws {
+        let (directory, _, _, store) = try makeStore()
+        let manifest = try store.installAgreeing(from: ScriptedPackageFixture.write())
         let grants = PluginCapabilityGrantStore()
-        let present = PluginID("com.example.present")
-        let gone = PluginID("com.example.gone")
-        for pluginID in [present, gone] {
-            grants.setDecision(.granted, for: pluginID, pluginVersion: "1.0.0",
-                               capability: .readSelectedText)
-        }
-
-        grants.discardGrants(outside: [present])
-
-        XCTAssertEqual(grants.decision(for: present, pluginVersion: "1.0.0",
-                                       capability: .readSelectedText), .granted)
-        XCTAssertEqual(grants.decision(for: gone, pluginVersion: "1.0.0",
-                                       capability: .readSelectedText), .notDetermined)
-        XCTAssertTrue(grants.allGrants.allSatisfy { $0.pluginID != gone })
+        let registry = PluginRegistry(grantStore: grants)
+        let relaunched = PluginInstallationStore(directory: directory, registry: registry, grants: grants, persistGrants: {})
+        try relaunched.restore()
+        XCTAssertEqual(registry.package(for: manifest.id)?.manifest, manifest)
+        XCTAssertTrue(grants.allConsents.isEmpty)
+        XCTAssertEqual(grants.missing(in: manifest), manifest.capabilities)
+        XCTAssertEqual(registry.menuItemPreset(for: manifest.id)?.unavailableReason, .capabilityDenied)
     }
 
     func testInstallingThroughASymlinkStoresTheRealPackage() throws {
@@ -131,7 +115,7 @@ final class PluginRemovalTests: XCTestCase {
         try FileManager.default.createSymbolicLink(at: link, withDestinationURL: real)
         addTeardownBlock { try? FileManager.default.removeItem(at: link) }
 
-        let manifest = try store.install(from: link)
+        let manifest = try store.installAgreeing(from: link)
 
         XCTAssertNotNil(registry.package(for: manifest.id))
         let installed = try XCTUnwrap(
@@ -155,7 +139,7 @@ final class PluginRemovalTests: XCTestCase {
             withDestinationURL: URL(fileURLWithPath: "/etc/passwd")
         )
 
-        XCTAssertThrowsError(try store.install(from: source))
+        XCTAssertThrowsError(try store.installAgreeing(from: source))
 
         XCTAssertNil(registry.package(for: ScriptedPackageFixture.pluginID))
         let leftovers = (try? FileManager.default.contentsOfDirectory(
@@ -188,7 +172,7 @@ final class PluginRemovalTests: XCTestCase {
 
     func testRemovingAPluginLeavesTheMenuItemsThatUsedItInPlace() throws {
         let (_, registry, _, store) = try makeStore()
-        let manifest = try store.install(from: ScriptedPackageFixture.write())
+        let manifest = try store.installAgreeing(from: ScriptedPackageFixture.write())
         let command = try XCTUnwrap(manifest.commands.first { $0.execution == .host })
         let action = try ActionConfiguration(
             id: ActionID("kept"), pluginID: manifest.id, command: command,

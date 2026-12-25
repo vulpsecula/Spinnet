@@ -54,7 +54,6 @@ final class PluginDataLifecycleTests: XCTestCase {
         try settings.setValues(["language": .string("zh")], for: id)
         try storage.setValue(.string("saved"), forKey: "item", of: id)
         try credentials.setSecret("secret", for: id, reference: "key")
-        grants.setDecision(.granted, for: id, pluginVersion: "1.0.0", capability: .writeClipboard)
     }
 
     func testSourceIsPersistedAndLegacyInstallDoesNotPretendItsUpdateSourceWasItsSource() throws {
@@ -67,48 +66,50 @@ final class PluginDataLifecycleTests: XCTestCase {
         XCTAssertEqual(store.installationSource(for: id), .unknown)
 
         let github = try PluginUpdateSource(github: PluginReleaseFixture.repository)
-        try store.install(from: path, source: .github(github))
+        try store.installAgreeing(from: path, source: .github(github))
         try launch()
         XCTAssertEqual(store.installationSource(for: id), .github(github))
-        try store.install(from: path, source: .localFile)
+        try store.installAgreeing(from: path, source: .localFile)
         try launch()
         XCTAssertEqual(store.installationSource(for: id), .localFile)
     }
 
     func testRemovalCanKeepDataAcrossLaunchAndReinstallButForgetsAccess() throws {
-        try store.install(from: package())
+        try store.installAgreeing(from: package())
         try populate()
         let oldGeneration = storage.generation(for: id)
         try store.uninstall(id, keepingData: true)
         XCTAssertNil(registry.package(for: id))
-        XCTAssertEqual(grants.decision(for: id, pluginVersion: "1.0.0", capability: .writeClipboard), .notDetermined)
+        XCTAssertNil(grants.consent(for: id))
         let lateWrite: JSONValue = .object(["key": .string("late"), "value": .string("old")])
         XCTAssertThrowsError(try storage.answer(.setStorageValue, input: lateWrite, for: id, generation: oldGeneration))
 
         try launch()
         XCTAssertEqual(try store.retainedPluginData().map(\.id), [id])
-        try store.install(from: package("1.1.0"))
+        let source = try package("1.1.0")
+        XCTAssertEqual(try store.review(source).requestedAccess, [.writeClipboard])
+        let installed = try store.installAgreeing(from: source)
         XCTAssertEqual(settings.values(for: id)["language"], .string("zh"))
         XCTAssertEqual(try storage.value(forKey: "item", of: id), .string("saved"))
         XCTAssertEqual(try credentials.secret(for: id, reference: "key"), "secret")
-        XCTAssertEqual(grants.decision(for: id, pluginVersion: "1.1.0", capability: .writeClipboard), .notDetermined)
+        XCTAssertTrue(grants.allows(.writeClipboard, in: installed))
         XCTAssertEqual(try store.retainedPluginData(), [])
     }
 
     func testRemovalWithoutKeepingDataClearsSettingsStorageCredentialsAndAccess() throws {
-        try store.install(from: package())
+        try store.installAgreeing(from: package())
         try populate()
         try store.uninstall(id, keepingData: false)
         XCTAssertFalse(settings.hasValues(for: id))
         XCTAssertEqual(try storage.keys(of: id), [])
         XCTAssertNil(try credentials.secret(for: id, reference: "key"))
-        XCTAssertEqual(grants.decision(for: id, pluginVersion: "1.0.0", capability: .writeClipboard), .notDetermined)
+        XCTAssertNil(grants.consent(for: id))
         try launch()
         XCTAssertEqual(try store.retainedPluginData(), [])
     }
 
     func testClearingInstalledPluginDataKeepsThePackageAndRevokesItsRunningWork() throws {
-        try store.install(from: package())
+        try store.installAgreeing(from: package())
         try populate()
         var invalidated: [PluginID] = []
         let observation = registry.observeInvalidation { invalidated.append($0) }
@@ -122,12 +123,12 @@ final class PluginDataLifecycleTests: XCTestCase {
         XCTAssertFalse(settings.hasValues(for: id))
         XCTAssertEqual(try storage.keys(of: id), [])
         XCTAssertNil(try credentials.secret(for: id, reference: "key"))
-        XCTAssertEqual(grants.decision(for: id, pluginVersion: "1.0.0", capability: .writeClipboard), .notDetermined)
+        XCTAssertTrue(grants.allows(.writeClipboard, in: try XCTUnwrap(registry.package(for: id)).manifest))
         XCTAssertEqual(store.installationSource(for: id), .localFile)
     }
 
     func testKeptDataCanBeClearedAfterRemovalAndAnotherLaunch() throws {
-        try store.install(from: package())
+        try store.installAgreeing(from: package())
         try populate()
         try store.uninstall(id, keepingData: true)
         try launch()
@@ -150,7 +151,7 @@ final class PluginDataLifecycleTests: XCTestCase {
     }
 
     func testRemovalCleanupFailureRemainsVisibleAndCanBeRetried() throws {
-        try store.install(from: package())
+        try store.installAgreeing(from: package())
         try populate()
         let failing = FailingCredentials(credentials)
         store = PluginInstallationStore(directory: directory.appendingPathComponent("Plugins"), registry: registry,
@@ -167,7 +168,7 @@ final class PluginDataLifecycleTests: XCTestCase {
     }
 
     func testClearingDataDoesNotEnableADisabledPlugin() throws {
-        try store.install(from: package())
+        try store.installAgreeing(from: package())
         try registry.setEnabled(false, for: id)
         try store.clearPluginData(id)
         XCTAssertFalse(registry.isEnabled(for: id))
@@ -175,7 +176,7 @@ final class PluginDataLifecycleTests: XCTestCase {
     }
 
     func testLateStorageWriteCannotRecreateDataAfterHostClearsIt() throws {
-        try store.install(from: package())
+        try store.installAgreeing(from: package())
         try populate()
         let oldGeneration = storage.generation(for: id)
         try store.clearPluginData(id)
@@ -197,7 +198,7 @@ final class PluginDataLifecycleTests: XCTestCase {
 
     func testUndoingARemovalPutsBackThePackageDataAndAccess() throws {
         for keepingData in [true, false] {
-            try store.install(from: package(), source: .github(PluginUpdateSource(github: PluginReleaseFixture.repository)))
+            try store.installAgreeing(from: package(), source: .github(PluginUpdateSource(github: PluginReleaseFixture.repository)))
             try populate()
             let source = store.installationSource(for: id)
             let undo = try store.uninstallKeepingUndo(id, keepingData: keepingData)
@@ -213,7 +214,7 @@ final class PluginDataLifecycleTests: XCTestCase {
     }
 
     func testUndoingAClearPutsBackTheDataOfInstalledAndRemovedPlugins() throws {
-        try store.install(from: package())
+        try store.installAgreeing(from: package())
         try populate()
         try store.undo(store.clearPluginDataKeepingUndo(id))
         try assertPopulated()
@@ -227,9 +228,9 @@ final class PluginDataLifecycleTests: XCTestCase {
     }
 
     func testUndoIsRefusedOnceThePluginIsInstalledAgainAndLeavesNothingAside() throws {
-        try store.install(from: package())
+        try store.installAgreeing(from: package())
         let undo = try store.uninstallKeepingUndo(id, keepingData: false)
-        try store.install(from: package("1.1.0"))
+        try store.installAgreeing(from: package("1.1.0"))
         XCTAssertThrowsError(try store.undo(undo))
         XCTAssertEqual(registry.package(for: id)?.manifest.version, "1.1.0")
         let aside = directory.appendingPathComponent("Plugins/Undo")
@@ -240,10 +241,34 @@ final class PluginDataLifecycleTests: XCTestCase {
         XCTAssertNil(registry.package(for: id))
     }
 
+    func testUndoRestoresAddedHostsAndOnlyRemovalForgetsConsent() throws {
+        let source = try PluginReleaseFixture.package(PluginReleaseFixture.manifest(version: "1.0.0"), in: directory)
+        let file = source.appendingPathComponent("manifest.json")
+        try JSONEncoder().encode(NetworkPluginFixture.manifest()).write(to: file)
+        try Data("null".utf8).write(to: source.appendingPathComponent("fetch.js"))
+        try Data("null".utf8).write(to: source.appendingPathComponent("copy.js"))
+        let manifest = try store.installAgreeing(from: source)
+        try grants.addHTTPSHosts(["self.example.com"], for: manifest)
+        let saved = grants.allConsents
+
+        let clear = try store.clearPluginDataKeepingUndo(manifest.id)
+        XCTAssertEqual(grants.allConsents, [PluginConsent(to: manifest)])
+        XCTAssertEqual(grants.addedHTTPSHosts(for: manifest), [])
+        try store.undo(clear)
+        XCTAssertEqual(grants.allConsents, saved)
+
+        let removal = try store.uninstallKeepingUndo(manifest.id, keepingData: false)
+        XCTAssertNil(grants.consent(for: manifest.id))
+        try store.undo(removal)
+        XCTAssertEqual(grants.allConsents, saved)
+        XCTAssertEqual(grants.addedHTTPSHosts(for: manifest), ["self.example.com"])
+        XCTAssertEqual(registry.package(for: manifest.id)?.manifest, manifest)
+    }
+
     private func assertPopulated(file: StaticString = #filePath, line: UInt = #line) throws {
         XCTAssertEqual(settings.values(for: id)["language"], .string("zh"), file: file, line: line)
         XCTAssertEqual(try storage.value(forKey: "item", of: id), .string("saved"), file: file, line: line)
         XCTAssertEqual(try credentials.secret(for: id, reference: "key"), "secret", file: file, line: line)
-        XCTAssertEqual(grants.decision(for: id, pluginVersion: "1.0.0", capability: .writeClipboard), .granted, file: file, line: line)
+        XCTAssertTrue(grants.allows(.writeClipboard, in: try XCTUnwrap(registry.package(for: id)).manifest), file: file, line: line)
     }
 }

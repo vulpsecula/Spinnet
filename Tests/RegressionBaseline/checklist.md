@@ -31,20 +31,21 @@ Command ID or a Plugin Settings key in the six manifests is missing from it.
   in the editor, unticked, with its values, and absent from the context menu.
 - **Descriptions.** Every Command's description shows as the Menu Item's
   explanation, taken from the registered Command rather than the stored Action.
-- **Access.** Library → Plugin → Plugin Settings → Access lists every declared
-  Capability with a switch, the needed before the optional. A required Capability that is
-  not granted makes the Menu Item unavailable: "Grant Access in Plugin
-  Settings". An optional one that is not granted is skipped and the Command
-  still runs.
+- **Access.** Library → Plugin → Access lists every declared Capability, the
+  most serious first, each with what the Plugin uses it for and without a
+  switch; a row opens on what it allows and reaches. A Plugin whose access the
+  user has not agreed to in full shows Allow on its card and in its details,
+  and all its Menu Items are unavailable until then: "Allow this Plugin's
+  access in the Library".
 - **Plugin Settings.** Every change applies at once and ⌘Z takes it back; the
   sheet has only Done. Fields in a group are shown under the group's name; a
   field whose `used_when` is not met is hidden. A missing value the current sources need
   makes every Menu Item of the Plugin unavailable: "Complete this Plugin's
   Plugin Settings in the Library".
 - **Installation.** Library options → Install Plugin from File asks "Install
-  *name*?" with a switch for each access it requests, before anything is
-  copied. Install grants the access left on; Cancel installs nothing. A Plugin
-  that asks for no new access installs at once. A refusal, such as a Plugin
+  *name*?" with a list of the access it asks for, before anything is copied.
+  Install agrees to all of it; Cancel installs nothing. A Plugin that asks for
+  no access installs at once. A refusal, such as a Plugin
   that needs a newer Plugin API Level, is an alert.
 - **Removal.** Library → Plugin → Remove removes it at once, or first asks
   whether to keep its data when it has any. A toast names the Slots whose Menu
@@ -54,11 +55,13 @@ Command ID or a Plugin Settings key in the six manifests is missing from it.
 - **Coming back.** A removed Bundled Plugin has no separate way back.
   Installing a copy of its package installs that copy, like any other Plugin,
   with its Menu Items working again: access is **not** inherited, and the
-  install asks for every Capability again. An install ends in a toast
+  install lists every Capability again. An install ends in a toast
   ("*name* installed" or "*name* installed again"); one that fails, in the
   alert Plugin Not Installed.
-- **Updates.** A new Plugin version with an unchanged Capability scope keeps
-  the user's decision; a changed scope asks again.
+- **Updates.** A new Plugin version that reaches no further than what the user
+  agreed to is applied at once. One that reaches further leaves the installed
+  version in use and asks "Update *name*?" with the new access alone: Update
+  agrees and applies it, Not Now leaves it for later.
 
 ## Translator (`com.spinnet.translator`)
 
@@ -156,15 +159,16 @@ its own, so the window rules are those of every Plugin View.
   network for now; try again later", 403 "Google refused the request", 413
   "The text is too long for Google"; OpenAI 401 "The service rejected the
   OpenAI API key"; any other status "The service answered *status*".
-- Network access revoked while the view is open → the view closes (as any
-  Plugin View does when its Plugin loses a grant it uses).
+- Translator removed, or an added host removed by Clear Data, while the view is
+  open → the view closes (as any Plugin View does when its Plugin loses
+  access).
 
 ### Permission prompts
 
 - `read_selected_text` (Accessibility) for Translate Selection.
-- `read_current_clipboard` is optional: granted, it lets Translate Selection
-  fall back to a targeted copy and lets Translate Clipboard read the
-  clipboard; not granted, Translate Selection stays Accessibility-only.
+- `read_current_clipboard` for Translate Clipboard. Translate Selection does not
+  need it: where the App gives no selection, Spinnet copies it and puts the
+  clipboard back.
 - `contact_https` for the declared hosts, plus any host the user allowed.
 
 ## Smart Jump (`com.spinnet.smart-jump`)
@@ -231,9 +235,8 @@ Escape, its close button, or clicking elsewhere while unpinned closes it.
 
 ### Permission prompts
 
-- `read_selected_text` required; `read_current_clipboard` optional (copy
-  fallback), `write_clipboard` optional (Copy Result), `open_local_path`
-  optional (paths), `open_url` required.
+- `read_selected_text`, `write_clipboard` (Copy Result), `open_local_path`
+  (paths) and `open_url`.
 
 ## Window Position (`com.spinnet.window-position`)
 
@@ -312,14 +315,12 @@ Settings.
 
 ### Errors and repair routes
 
-- Access denied → the window shows the error and "Manage Access in Library…".
-- Any Plugin granted `read_clipboard_history` may open this window, installed
-  or Bundled; without the grant it is refused.
+- Any installed Plugin may open this window in answer to the user; the window
+  is Spinnet's own and the Plugin learns nothing of what it shows.
 
 ### Permission prompts
 
-- `read_clipboard_history`, covering existing retained data, for all data
-  types.
+- None. A Plugin whose script reads the history needs `read_clipboard_history`.
 
 ## Bob (`com.spinnet.bob`)
 
@@ -354,8 +355,8 @@ Needs Bob (`com.hezongyidev.Bob`). Bob owns its own windows and results.
 ### Permission prompts
 
 - `control_external_app` for Bob: anything Bob lets scripts do (all Commands);
-  `read_selected_text` for Translate Selection; `read_current_clipboard`
-  optional (copy fallback). macOS asks for Automation consent the first time.
+  `read_selected_text` for Translate Selection. macOS asks for Automation
+  consent the first time.
 
 ## Shottr (`com.spinnet.shottr`)
 
@@ -391,29 +392,33 @@ Plugin helper, and Shottr is not brought forward.
 
 ### Permission prompts
 
-- `control_external_app` listing "Shottr (cc.ffitch.shottr) links, opened
-  without bringing it forward" and each of the eight `shottr://grab/…`
-  templates, the delayed one with "delay_seconds: 3, 5, 10". A grant given to
-  Shottr's `capture` operations before W8 (#55) carries over, because the
-  templates open exactly those links; a changed template asks again.
+- `open_app_links` listing "Links to Shottr" and each of the eight
+  `shottr://grab/…` templates, the delayed one with "delay_seconds: 3, 5, 10";
+  nothing else lets it control Shottr. A changed template asks again.
 
 ## Fixture data
 
-The files beside this one are user data in the formats the Host writes to
-`~/Library/Application Support/Spinnet/`. `RegressionBaselineTests` loads them
-through the launch path (`StoredDataMigration`) and requires that nothing
-changes and that they write back unchanged. A ticket that changes a format
-adds its migration and keeps this test passing on these files unchanged.
-The expected changes so far: since W8 (#55) the Shottr Actions move onto
-its Deep Link Templates, keeping their IDs and inputs, and its
-`control_external_app` grant is stored with the templates; since W6 (#53)
-Smart Jump's engines, saved as text, are written as `list` rows.
+The files beside this one are user data in the formats the Host writes, or
+once wrote, to `~/Library/Application Support/Spinnet/`.
+`RegressionBaselineTests` loads them through the launch path
+(`StoredDataMigration`) and requires that nothing changes and that they write
+back unchanged. A ticket that changes a format adds its migration and keeps
+this test passing on these files unchanged. The expected changes so far:
+since W8 (#55) the Shottr Actions move onto its Deep Link Templates, keeping
+their IDs and inputs; since W6 (#53) Smart Jump's engines, saved as text, are
+written as `list` rows; and `capability-grants.json`, one decision per
+Capability, is read once into `plugin-access.json`, one agreement per Plugin,
+and stays byte for byte as it was. From this file Copy Selected Text,
+Screenshot, Clipboard History and Window Position stay allowed. Bob, Smart
+Jump and Translator each have a Capability refused or undecided, and Shottr's
+decision names none of its links, so these four ask once more and show Allow
+in the Library.
 
 | File | Covers |
 | --- | --- |
 | `configuration.json` | One Action for every Command of the six Plugins (56); aliases (including non-ASCII); enabled, disabled and interleaved Alternate Actions; an empty Slot; Command inputs for `bob.translate_text` (multi-line), `shottr.capture_delayed` (non-default), `window.resize` and `window.move`; a legacy input still held by a `shottr.capture_fullscreen` Action |
 | `PluginSettings.json` | Non-default Translator settings (reordered sources, Pro DeepL endpoint, self-hosted OpenAI base URL, a renamed credential reference) and a custom Smart Jump engine list |
-| `capability-grants.json` | Granted, denied and undecided decisions; declared scopes; a user-allowed host on `contact_https`; a decision kept for an older Bob version; the Host Command Plugins' decisions |
+| `capability-grants.json` | Decisions as the Host saved them before one agreement covered a Plugin: granted, denied and undecided; declared scopes; a host the user added on `contact_https`, which is kept; a decision for an older Bob version; the Host Command Plugins' decisions |
 | `keychain-items.json` | The Keychain items the credential references name (service and account; never a secret) |
 | `TranslatorVersion1/` | The Translator Menu Item and Plugin Settings as Translator 1 wrote them: `translator.copy` and `translator.replace` Actions, configurable Actions with inputs (one overriding `target_language`), and DeepL's `endpoint` and `credential` under their old keys. Translator's manifest `migrations` must turn them into exactly the Translator Actions of `configuration.json`, and a second launch must change nothing |
 

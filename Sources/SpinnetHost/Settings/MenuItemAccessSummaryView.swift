@@ -1,25 +1,21 @@
 import AppKit
 import SpinnetCore
 
+/// What the Commands chosen for a Slot use of the Plugin's access.
 final class MenuItemAccessSummaryView: PluginSheetStack {
     private let privacy: PrivacyPermissionsModel
     private let manifest: PluginManifest
-    private let onManage: () -> Void
     private var commandIDs: Set<CommandID>
-    private var inputs: [CommandID: JSONValue]
     private var isExpanded = false
     private let disclosure: DisclosureHeader
     private let bodyStack = PluginSheetStack(spacing: 10, topInset: 8, fillsWidth: true)
     private let bodyContainer: IndentedBody
 
-    init(privacy: PrivacyPermissionsModel, manifest: PluginManifest, commandIDs: Set<CommandID>,
-         inputs: [CommandID: JSONValue], isExpanded: Bool = false, onManage: @escaping () -> Void = {}) {
+    init(privacy: PrivacyPermissionsModel, manifest: PluginManifest, commandIDs: Set<CommandID>, isExpanded: Bool = false) {
         self.privacy = privacy
         self.manifest = manifest
         self.commandIDs = commandIDs
-        self.inputs = inputs
         self.isExpanded = isExpanded
-        self.onManage = onManage
         disclosure = DisclosureHeader(title: localized("Selected Commands — Access"), isExpanded: isExpanded) { _ in }
         bodyContainer = IndentedBody(body: bodyStack)
         super.init([disclosure, bodyContainer], spacing: 0, fillsWidth: true)
@@ -32,10 +28,9 @@ final class MenuItemAccessSummaryView: PluginSheetStack {
 
     required init?(coder: NSCoder) { fatalError("Not supported") }
 
-    func update(commandIDs: Set<CommandID>, inputs: [CommandID: JSONValue]) {
-        guard self.commandIDs != commandIDs || self.inputs != inputs else { return }
+    func update(commandIDs: Set<CommandID>) {
+        guard self.commandIDs != commandIDs else { return }
         self.commandIDs = commandIDs
-        self.inputs = inputs
         applyModelState()
     }
 
@@ -49,26 +44,8 @@ final class MenuItemAccessSummaryView: PluginSheetStack {
 
     override func applyModelState() {
         bodyContainer.isHidden = !isExpanded
-        var items: [NSView] = []
-
-        for capability in capabilities {
-            let isGranted = granted(capability)
-            items.append(AccessSymbolLabel(
-                "\(capability.localizedTitle): \(isGranted ? localized("Granted") : localized("Not granted"))",
-                symbol: isGranted ? "checkmark.circle" : "lock"
-            ))
-        }
-        for capability in optionalCapabilities {
-            let isGranted = granted(capability)
-            items.append(AccessSymbolLabel(
-                isGranted ? localized("\(capability.localizedTitle) (Optional): Granted")
-                    : localized("\(capability.localizedTitle) (Optional): Not granted"),
-                symbol: isGranted ? "checkmark.circle" : "lock"
-            ))
-        }
-        if capabilities.isEmpty && optionalCapabilities.isEmpty {
-            items.append(HostLabel(localized("No Plugin access required for these Commands.")))
-        }
+        var items: [NSView] = PluginAccess.all(of: manifest).filter { used.contains($0.capability) }.map { HostLabel($0.title) }
+        if items.isEmpty { items.append(HostLabel(localized("No Plugin access required for these Commands."))) }
         if needsScreenRecording {
             if privacy.screenRecordingAwaitsRestart {
                 items.append(AccessSymbolLabel(privacy.statusTitle(for: .screenRecording),
@@ -90,44 +67,16 @@ final class MenuItemAccessSummaryView: PluginSheetStack {
                 items.append(enableButton)
             }
         }
-        let manageButton = PluginSheetButton(localized("Change Access"), action: onManage)
-        manageButton.nameForAccessibility(localized("Change Access for \(manifest.name)"))
-        items.append(manageButton)
 
         bodyStack.replaceItems(items)
         invalidateSheetLayout()
     }
 
-    private var capabilities: [PluginCapability] {
-        manifest.capabilities.filter { capability in
-            manifest.commands.contains { command in
-                commandIDs.contains(command.id)
-                    && manifest.requiredCapabilities(for: command, input: inputs[command.id]).contains(capability)
-            }
-        }
-    }
-
-    private var optionalCapabilities: [PluginCapability] {
-        manifest.capabilities.filter { capability in
-            manifest.commands.contains { command in
-                commandIDs.contains(command.id)
-                    && manifest.optionalCapabilities(forCommand: command).contains(capability)
-            }
-        }
-    }
-
+    private var commands: [CommandDeclaration] { manifest.commands.filter { commandIDs.contains($0.id) } }
+    private var used: Set<PluginCapability> { Set(commands.flatMap(manifest.requiredCapabilities)) }
     private var needsScreenRecording: Bool {
-        !privacy.screenRecordingPermissionGranted && manifest.commands.contains { command in
-            commandIDs.contains(command.id)
-                && manifest.requiredSystemPermissions(for: command, input: inputs[command.id]).contains(.screenRecording)
-        }
-    }
-
-    private func granted(_ capability: PluginCapability) -> Bool {
-        privacy.capabilityGrants(for: manifest).contains {
-            $0.pluginID == manifest.id && $0.pluginVersion == manifest.version
-                && $0.capability == capability && $0.decision == .granted
-        }
+        !privacy.screenRecordingPermissionGranted
+            && commands.contains { manifest.requiredSystemPermissions(for: $0).contains(.screenRecording) }
     }
 
     private func openScreenRecordingSettings() {

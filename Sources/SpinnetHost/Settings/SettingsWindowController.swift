@@ -15,9 +15,9 @@ final class SettingsWindowController: NSWindowController {
         get { model.menuEditor.persistConfiguration }
         set { model.menuEditor.persistConfiguration = newValue }
     }
-    var persistEndpointGrants: ([PluginCapabilityGrant]) throws -> Void {
-        get { model.privacy.persistEndpointGrants }
-        set { model.privacy.persistEndpointGrants = newValue }
+    var persistPluginConsents: ([PluginConsent]) throws -> Void {
+        get { model.privacy.persistPluginConsents }
+        set { model.privacy.persistPluginConsents = newValue }
     }
     var onEndpointConsentSaved: (() -> Void)? {
         get { model.privacy.onEndpointConsentSaved }
@@ -27,20 +27,20 @@ final class SettingsWindowController: NSWindowController {
     var onTriggerChanged: ((MenuTriggerConfiguration) -> Void)?
     var onEnabledChanged: ((Bool) -> Void)?
     var onMouseCaptureChanged: ((Bool, MouseButtonCaptureSession) -> Void)?
-    var onCapabilityGrantChanged: (([PluginCapabilityGrant]) -> Void)?
+    /// Records that the user agreed to everything an installed Plugin declares.
+    var agreeToPlugin: ((PluginManifest) throws -> Void)? {
+        get { model.privacy.agreeToPlugin }
+        set { model.privacy.agreeToPlugin = newValue }
+    }
     var reviewPluginInstallation: ((URL) throws -> PluginInstallationReview)? {
         get { model.menuEditor.reviewPluginInstallation }
         set { model.menuEditor.reviewPluginInstallation = newValue }
     }
-    var installPlugin: ((URL) throws -> PluginManifest)? {
+    var installPlugin: ((PendingPluginInstallation) throws -> PluginManifest)? {
         get { model.menuEditor.installPlugin }
         set { model.menuEditor.installPlugin = newValue }
     }
-    var installPluginWithSource: ((URL, PluginInstallationSource) throws -> PluginManifest)? {
-        get { model.menuEditor.installPluginWithSource }
-        set { model.menuEditor.installPluginWithSource = newValue }
-    }
-    var applyPluginUpdate: ((PluginUpdateOffer) throws -> PluginManifest)? {
+    var applyPluginUpdate: ((PluginUpdateOffer, Bool) throws -> PluginManifest)? {
         get { model.menuEditor.applyPluginUpdate }
         set { model.menuEditor.applyPluginUpdate = newValue }
     }
@@ -120,8 +120,8 @@ final class SettingsWindowController: NSWindowController {
             PluginReviewSheetViewController(confirmation: confirmation, appearance: model.appearance, onDecline: { [weak self] in
                 self?.model.pluginUpdates.declineConfirmation(confirmation.id)
                 self?.endUpdateReview()
-            }, onUpdate: { [weak self] allowed in
-                self?.model.pluginUpdates.confirmUpdate(confirmation.id, allowing: allowed)
+            }, onUpdate: { [weak self] in
+                self?.model.pluginUpdates.confirmUpdate(confirmation.id)
                 self?.endUpdateReview()
             })
         }
@@ -204,9 +204,10 @@ final class SettingsWindowController: NSWindowController {
         get { model.clipboardHistory.onWillChange }
         set { model.clipboardHistory.onWillChange = newValue }
     }
+    func hasPluginSettings(_ manifest: PluginManifest) -> Bool { model.hasPluginSettings(manifest) }
     func showPluginSettings(_ pluginID: PluginID) {
         model.selectPage(.menu)
-        model.privacy.showPluginSettings(pluginID)
+        model.showPluginSettings(pluginID)
         present()
     }
 
@@ -351,9 +352,6 @@ final class SettingsWindowController: NSWindowController {
         model.onMouseCaptureChanged = { [weak self] isCapturing, capture in
             self?.onMouseCaptureChanged?(isCapturing, capture)
         }
-        model.privacy.onGrantsChanged = { [weak self] grants in
-            self?.onCapabilityGrantChanged?(grants)
-        }
         let workspaceNotifications = NSWorkspace.shared.notificationCenter
         for name in [
             NSWorkspace.didLaunchApplicationNotification,
@@ -458,24 +456,6 @@ final class SettingsWindowController: NSWindowController {
         model.selectPage(page)
         settingsRoot.applyModelState()
         settingsRoot.focusNavigation()
-    }
-
-    var capabilityGrants: [PluginCapabilityGrant] {
-        model.privacy.capabilityGrants
-    }
-
-    func setCapabilityDecision(
-        _ decision: PluginCapabilityGrantDecision,
-        for pluginID: PluginID,
-        pluginVersion: String,
-        capability: PluginCapability
-    ) {
-        model.privacy.setCapabilityDecision(
-            decision,
-            for: pluginID,
-            pluginVersion: pluginVersion,
-            capability: capability
-        )
     }
 }
 

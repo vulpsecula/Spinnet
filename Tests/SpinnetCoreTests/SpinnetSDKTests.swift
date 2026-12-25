@@ -106,30 +106,9 @@ final class SpinnetSDKTests: XCTestCase {
         XCTAssertEqual(run.requests.map(\.service), [.writeClipboard])
     }
 
-    func testOptionalCapabilityDenialCanBeCaughtBeforeAnIndependentGrantedOperation() throws {
+    func testSystemPermissionDenialStillEndsInvocation() throws {
         let plugin = try writePlugin(capabilities: ["read_selected_text", "write_clipboard"],
-                                     optional: ["read_selected_text"], script: """
-            (() => {
-              try { spinnet.selection.readText(); }
-              catch (error) {
-                if (error.code !== "capability_denied") throw error;
-                spinnet.clipboard.write("manual input");
-                return "continued safely";
-              }
-              return "unexpected read";
-            })()
-            """)
-        let run = helper.run(PluginTestInvocation("example.run"), of: plugin, answering: RecordedHostServices([
-            .readSelectedText: .failure(.capabilityDenied(.readSelectedText)),
-            .writeClipboard: .value(.null)
-        ]))
-        XCTAssertEqual(try run.result.get(), .string("continued safely"))
-        XCTAssertEqual(run.requests.map(\.service), [.readSelectedText, .writeClipboard])
-    }
-
-    func testOptionalSystemPermissionDenialStillEndsInvocation() throws {
-        let plugin = try writePlugin(capabilities: ["read_selected_text", "write_clipboard"],
-                                     optional: ["read_selected_text"], script: """
+                                     script: """
             (() => {
               try { spinnet.selection.readText(); } catch (error) {}
               spinnet.clipboard.write("must not reach here");
@@ -144,9 +123,9 @@ final class SpinnetSDKTests: XCTestCase {
         XCTAssertEqual(run.requests.map(\.service), [.readSelectedText])
     }
 
-    func testDeclaredRequiredDenialCannotFallThroughEvenAlongsideAnOptionalCapability() throws {
+    func testDeclaredCapabilityDenialCannotFallThrough() throws {
         let plugin = try writePlugin(capabilities: ["read_selected_text", "write_clipboard"],
-                                     optional: ["write_clipboard"], script: """
+                                     script: """
             (() => {
               try { spinnet.selection.readText(); } catch (error) {}
               spinnet.clipboard.write("must not reach here");
@@ -161,9 +140,9 @@ final class SpinnetSDKTests: XCTestCase {
         XCTAssertEqual(run.requests.map(\.service), [.readSelectedText])
     }
 
-    func testOptionalCapabilityOutsideCommandScopeCannotBeCaught() throws {
+    func testCapabilityOutsideCommandScopeCannotBeCaught() throws {
         let source = try writePlugin(capabilities: ["read_selected_text", "write_clipboard"],
-                                     optional: ["read_selected_text"], script: """
+                                     script: """
             (() => {
               try { spinnet.selection.readText(); } catch (error) {}
               spinnet.clipboard.write("must not reach here");
@@ -188,8 +167,8 @@ final class SpinnetSDKTests: XCTestCase {
         XCTAssertEqual(run.requests.map(\.service), [.readSelectedText])
     }
 
-    func testUncaughtOptionalDenialKeepsCapabilityFailureCategory() throws {
-        let plugin = try writePlugin(capabilities: ["read_selected_text"], optional: ["read_selected_text"],
+    func testUncaughtCapabilityDenialKeepsCapabilityFailureCategory() throws {
+        let plugin = try writePlugin(capabilities: ["read_selected_text"],
                                      script: "spinnet.selection.readText()")
         let run = helper.run(PluginTestInvocation("example.run"), of: plugin, answering: RecordedHostServices([
             .readSelectedText: .failure(.capabilityDenied(.readSelectedText))
@@ -571,18 +550,16 @@ final class SpinnetSDKTests: XCTestCase {
     }
 
     /// A one-Command package in a temporary directory, removed after the test.
-    private func writePlugin(capabilities: [String], optional: [String] = [], script: String) throws -> PluginUnderTest {
+    private func writePlugin(capabilities: [String], script: String) throws -> PluginUnderTest {
         let root = FileManager.default.temporaryDirectory
             .appendingPathComponent("SpinnetSDK-\(UUID().uuidString).spinnetplugin", isDirectory: true)
         addTeardownBlock { try? FileManager.default.removeItem(at: root) }
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         let list = capabilities.map { "\"\($0)\"" }.joined(separator: ", ")
-        let optionalList = optional.map { "\"\($0)\"" }.joined(separator: ", ")
         try """
         {
           "protocol_version": "1.0", "engines": {"spinnet":"^1.0.0"}, "id": "com.example.sdk", "name": "SDK Example", "version": "1.0.0",
           "capabilities": [\(list)],
-          "optional_capabilities": [\(optionalList)],
           "commands": [
             {"id": "example.run", "title": "Run", "execution": "javascript", "is_configurable": false, "script": "run.js"}
           ]

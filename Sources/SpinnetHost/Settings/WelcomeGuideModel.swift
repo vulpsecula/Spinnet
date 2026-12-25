@@ -39,6 +39,8 @@ final class WelcomeGuideModel: ObservableObject {
     var onTryIt: (() -> Void)?
     /// Each opening starts the Official Plugins step afresh.
     var onOpen: (() -> Void)?
+    /// Completed or skipped: what it had under way ends.
+    var onClose: (() -> Void)?
 
     private let defaults: UserDefaults
     private let hasInstalledPlugins: () -> Bool
@@ -85,6 +87,7 @@ final class WelcomeGuideModel: ObservableObject {
     func skip() {
         defaults.set(true, forKey: Self.finishedKey)
         isPresented = false
+        onClose?()
     }
 
     func open() {
@@ -94,14 +97,7 @@ final class WelcomeGuideModel: ObservableObject {
         isPresented = true
     }
 
-    /// Whether Official Plugin installs started in the guide are still under
-    /// way; Open Menu Editor waits until each has installed or failed.
-    var hasInstallsUnderWay: () -> Bool = { false }
-
-    var canComplete: Bool { !hasInstallsUnderWay() }
-
     func complete() {
-        guard canComplete else { return }
         skip()
         onComplete?()
     }

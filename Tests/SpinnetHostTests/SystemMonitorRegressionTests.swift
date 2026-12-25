@@ -19,19 +19,20 @@ final class SystemMonitorRegressionTests: XCTestCase {
 
     func testSavedDeniedMetricAccessSurvivesLaunchWithoutOriginPrivilege() throws {
         let package = try OfficialPluginFixtures.named("System Monitor")
-        let grants = try fixture.restoredGrants()
-        grants.setDecision(.denied, for: package.manifest.id, pluginVersion: package.manifest.version,
-            capability: .readSystemStatus, scope: package.manifest.scope(for: .readSystemStatus))
-        let encoded = try StoredDataMigration.encodeCapabilityGrants(grants)
-        let restored = PluginCapabilityGrantStore()
-        try StoredDataMigration.restoreCapabilityGrants(from: encoded, into: restored)
-        StoredDataMigration.reconcileCapabilityGrants(restored, with: [package.manifest])
-        let registry = PluginRegistry(grantStore: restored)
+        let grants = PluginCapabilityGrantStore()
+        let registry = PluginRegistry(grantStore: grants)
         try registry.register(package)
-        XCTAssertEqual(restored.decision(for: package.manifest.id, pluginVersion: package.manifest.version,
-            capability: .readSystemStatus, scope: package.manifest.scope(for: .readSystemStatus)), .denied)
+        try fixture.restoreConsents(into: grants, for: registry)
+        XCTAssertTrue(grants.allows(.readSystemStatus, in: package.manifest))
+        grants.removeConsent(for: package.manifest.id)
+        try fixture.files.saveConsents(grants.allConsents)
+        let restored = PluginCapabilityGrantStore()
+        let relaunched = PluginRegistry(grantStore: restored)
+        try relaunched.register(package)
+        try fixture.restoreConsents(into: restored, for: relaunched)
+        XCTAssertEqual(restored.missing(in: package.manifest), [.readSystemStatus])
         for action in try fixture.configuration().actions {
-            XCTAssertEqual(registry.availability(for: action), .unavailable(.capabilityDenied))
+            XCTAssertEqual(relaunched.availability(for: action), .unavailable(.capabilityDenied))
         }
     }
 }

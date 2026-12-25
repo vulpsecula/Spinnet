@@ -26,7 +26,7 @@ final class PluginSettingsModel: ObservableObject {
     private let store: PluginSettingsStore
     private let credentialStore: PluginCredentialStore?
     private let approveConsent: (HTTPSEndpointConsent, Set<String>) throws -> Void
-    private let forgetConsent: ([String]) -> Void
+    private let forgetConsent: ([String]) throws -> Void
     private let consent: ([String: JSONValue]) -> HTTPSEndpointConsent
     private let onSaved: () -> Void
 
@@ -35,7 +35,7 @@ final class PluginSettingsModel: ObservableObject {
         store: PluginSettingsStore,
         credentialStore: PluginCredentialStore?,
         approveConsent: @escaping (HTTPSEndpointConsent, Set<String>) throws -> Void,
-        forgetConsent: @escaping ([String]) -> Void = { _ in },
+        forgetConsent: @escaping ([String]) throws -> Void = { _ in },
         consent: @escaping ([String: JSONValue]) -> HTTPSEndpointConsent,
         onSaved: @escaping () -> Void
     ) {
@@ -115,7 +115,8 @@ final class PluginSettingsModel: ObservableObject {
         guard write(value, for: key, allowing: hosts) else { return }
         history.record(tag: tag, undo: { [weak self] in
             guard let self, self.write(old, for: key, forgetsAll: !hadValues) else { return }
-            if !hosts.isEmpty { self.forgetConsent(hosts) }
+            guard !hosts.isEmpty else { return }
+            do { try self.forgetConsent(hosts) } catch { self.failures[key] = localizedFailure(error) }
         }, redo: { [weak self] in _ = self?.write(value, for: key, allowing: hosts) })
     }
 

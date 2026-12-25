@@ -4,7 +4,7 @@ import Darwin
 public struct AppScriptDeclaration: Codable, Equatable, Sendable {
     public static let retiredScopeRefusal = ConfigurationError.invalidManifest("operation_families has been retired; declare app_scripts")
     /// What the user reads about an installed Plugin that still declares it.
-    public static let retiredScopeReason = "This version no longer works with Spinnet. Install its current version from the Marketplace."
+    public static let retiredScopeReason = "This version no longer works with Spinnet. Update it, or install its current version from the Marketplace."
     public let id: String
     public let file: String
     public let bundleID: String
@@ -39,13 +39,14 @@ public struct AppScriptDeclaration: Codable, Equatable, Sendable {
                   launchesApp: container.contains(.launchesApp) ? try container.decode(Bool.self, forKey: .launchesApp) : false)
     }
 
-    static func canonicalBundleID(_ value: String) -> String {
+    /// macOS takes bundle IDs without regard to case, so two are the same App
+    /// when these are equal.
+    public static func canonicalBundleID(_ value: String) -> String {
         value.unicodeScalars.allSatisfy(\.isASCII) ? value.lowercased() : value
     }
 
     public static func validBundleID(_ value: String) -> Bool {
-        value.lowercased() != "com.apple.systemevents" && value.utf8.count <= 255
-            && value.range(of: #"\A[A-Za-z0-9._-]+\z"#, options: .regularExpression) != nil
+        value.utf8.count <= 255 && value.range(of: #"\A[A-Za-z0-9._-]+\z"#, options: .regularExpression) != nil
     }
 
     private var components: [String] { file.components(separatedBy: "/") }
@@ -60,7 +61,7 @@ public struct AppScriptDeclaration: Codable, Equatable, Sendable {
             let commands = script.commandIDs ?? scope.commandIDs.filter { manifest.command($0)?.execution == .javascript }
             guard !script.id.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, script.file.hasSuffix(".applescript"),
                   script.components.allSatisfy({ !$0.isEmpty && $0 != "." && $0 != ".." && !$0.contains("\0") }),
-                  validBundleID(script.bundleID),
+                  validBundleID(script.bundleID), !RefusedApps.contains(script.bundleID),
                   scope.externalApps.contains(where: { $0.bundleID == script.bundleID && $0.scripting }),
                   !commands.isEmpty, Set(commands).count == commands.count,
                   commands.allSatisfy({ scope.commandIDs.contains($0) && manifest.command($0)?.execution == .javascript }) else {

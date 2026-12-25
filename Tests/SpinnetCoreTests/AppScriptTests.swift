@@ -8,11 +8,10 @@ final class AppScriptTests: XCTestCase {
     private let target = "com.example.editor"
 
     private func manifest(scripts: [AppScriptDeclaration]? = nil,
-                          apps: [PluginCapabilityScope.ExternalAppScope]? = nil,
-                          optional: Bool = false) throws -> PluginManifest {
+                          apps: [PluginCapabilityScope.ExternalAppScope]? = nil) throws -> PluginManifest {
         try PluginManifest(appScripts: scripts ?? [.init(id: "edit", file: "edit.applescript", bundleID: target, commandIDs: [id])],
                            id: .init("test.app-script"), name: "Script", version: "1.0.0",
-                           capabilities: [.controlExternalApp], optionalCapabilities: optional ? [.controlExternalApp] : [],
+                           capabilities: [.controlExternalApp],
                            capabilityScopes: [.init(capability: .controlExternalApp, commandIDs: [id, .init("other")],
                                                     externalApps: apps ?? [.init(bundleID: target, name: "Editor", scripting: true)])],
                            commands: [.init(id: id, title: "Control", execution: .javascript, scriptPath: "main.js"),
@@ -20,6 +19,46 @@ final class AppScriptTests: XCTestCase {
     }
 
     private var input: JSONValue { .object(["script": .string("edit"), "handler": .string("handler"), "arguments": .array([.null, .bool(true), .number(42)])]) }
+
+    func testRefusedAppsMatchTheSchemaAndReferenceIgnoringCase() throws {
+        let api = TestRepository.root.appendingPathComponent("PluginAPI")
+        let data = try Data(contentsOf: api.appendingPathComponent("schemas/manifest.schema.json"))
+        let schema = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        let definitions = try XCTUnwrap(schema["$defs"] as? [String: Any])
+        let refused = try XCTUnwrap(definitions["refusedApp"] as? [String: Any])
+        let ids = try XCTUnwrap(refused["enum"] as? [String])
+        let reference = try String(contentsOf: api.appendingPathComponent("reference/app-scripts.md"), encoding: .utf8)
+        let section = try XCTUnwrap(reference.components(separatedBy: "## Apps a Plugin cannot control").last)
+        let documented = section.components(separatedBy: "\n").filter { $0.hasPrefix("| ") }
+            .flatMap { $0.components(separatedBy: "`").enumerated().compactMap { $0.offset.isMultiple(of: 2) ? nil : $0.element } }
+        let expected = RefusedApps.bundleIDs.map { $0.lowercased() }
+        XCTAssertEqual(ids.map { $0.lowercased() }, expected)
+        XCTAssertEqual(documented.map { $0.lowercased() }, expected)
+        XCTAssertEqual(Set(expected).count, expected.count)
+        for id in expected {
+            XCTAssertTrue(RefusedApps.contains(id.uppercased()), id)
+        }
+        if let own = Bundle.main.bundleIdentifier {
+            XCTAssertTrue(RefusedApps.contains(own))
+            XCTAssertTrue(RefusedApps.contains(own.uppercased()))
+        }
+        XCTAssertFalse(RefusedApps.contains(target))
+    }
+
+    func testLoaderRefusesScriptsAndLinksIntoEveryRefusedAppIgnoringCase() throws {
+        let script = try JSONEncoder().encode(manifest())
+        let link = try JSONEncoder().encode(DeepLinkTemplateTests.manifest())
+        for (data, allowed) in [(script, target), (link, "com.example.notes")] {
+            XCTAssertNoThrow(try PluginManifestLoader.decode(data))
+            let json = String(decoding: data, as: UTF8.self)
+            for app in RefusedApps.bundleIDs {
+                for id in [app.lowercased(), app.uppercased()] {
+                    let changed = json.replacingOccurrences(of: allowed, with: id)
+                    XCTAssertThrowsError(try PluginManifestLoader.decode(Data(changed.utf8)), id)
+                }
+            }
+        }
+    }
 
     func testManifestRefusesInvalidDeclarationsAndRetiredScope() throws {
         for app in [
@@ -74,7 +113,7 @@ final class AppScriptTests: XCTestCase {
     }
 
     func testPreparationUsesGrantedCommandsAndRechecksFrontApp() throws {
-        let manifest = try manifest(optional: true)
+        let manifest = try manifest()
         let package = PluginPackage(rootURL: URL(fileURLWithPath: "/tmp/app-script-fixture"), manifest: manifest)
         let grants = PluginCapabilityGrantStore()
         let registry = PluginRegistry(grantStore: grants)
@@ -91,11 +130,11 @@ final class AppScriptTests: XCTestCase {
                 return true
             }, frontApp: { front })), pluginRegistry: registry)
         let control = ActionExecutionControl()
-        let denied = try broker.prepareAppScripts(for: package, action: action, control: control)
-        try denied.check()
-        denied.end()
+        XCTAssertThrowsError(try broker.prepareAppScripts(for: package, action: action, control: control)) {
+            XCTAssertEqual($0 as? PluginHostServiceError, .capabilityDenied(.controlExternalApp))
+        }
         XCTAssertEqual(calls, [])
-        grants.setDecision(.granted, for: manifest.id, pluginVersion: manifest.version, capability: .controlExternalApp, scope: manifest.scope(for: .controlExternalApp))
+        grants.agree(to: manifest)
         let preparation = try broker.prepareAppScripts(for: package, action: action, control: control)
         defer { preparation.end() }
         XCTAssertThrowsError(try preparation.check())
@@ -108,7 +147,7 @@ final class AppScriptTests: XCTestCase {
         let grants = PluginCapabilityGrantStore()
         let registry = PluginRegistry(grantStore: grants)
         try registry.register(package)
-        grants.setDecision(.granted, for: manifest.id, pluginVersion: manifest.version, capability: .controlExternalApp, scope: manifest.scope(for: .controlExternalApp))
+        grants.agree(to: manifest)
         let broker = CapabilityCheckedHostServiceBroker(grantStore: grants, systemPermissionCheck: { _ in true },
             externalApps: .init(appScripts: .init(prepare: { bundle, _, _, _ in throw PluginHostServiceError.externalAppMissing(bundle) })),
             pluginRegistry: registry)
@@ -155,8 +194,7 @@ extension AppScriptTests {
         let grants = PluginCapabilityGrantStore()
         let registry = PluginRegistry(grantStore: grants)
         try registry.register(package)
-        grants.setDecision(.granted, for: manifest.id, pluginVersion: manifest.version,
-                           capability: .controlExternalApp, scope: manifest.scope(for: .controlExternalApp))
+        grants.agree(to: manifest)
         let supervisor = PluginRuntimeSupervisor(helperURL: try XCTUnwrap(PluginTestHelper.locate()), registry: registry, grantStore: grants)
         defer { supervisor.shutdown() }
         let started = DispatchSemaphore(value: 0), finished = DispatchSemaphore(value: 0)
@@ -181,8 +219,7 @@ extension AppScriptTests {
             do { _ = try supervisor.execute(action, in: package, using: broker); XCTFail("Revocation must end the invocation") } catch {}
         }
         XCTAssertEqual(started.wait(timeout: .now() + 3), .success)
-        grants.setDecision(.denied, for: manifest.id, pluginVersion: manifest.version,
-                           capability: .controlExternalApp, scope: manifest.scope(for: .controlExternalApp))
+        grants.removeConsent(for: manifest.id)
         XCTAssertFalse(process.isRunning)
         XCTAssertEqual(finished.wait(timeout: .now() + 2), .success)
     }
@@ -197,7 +234,7 @@ extension AppScriptTests {
         let package = PluginPackage(rootURL: URL(fileURLWithPath: "/tmp/open-url-fixture"), manifest: manifest)
         let action = try ActionConfiguration(id: .init("open"), pluginID: manifest.id, command: command, input: .null)
         let grants = PluginCapabilityGrantStore()
-        grants.setDecision(.granted, for: manifest.id, pluginVersion: manifest.version, capability: .openURL)
+        grants.agree(to: manifest)
         var openedDefault = false
         var chosen: String?
         let broker = CapabilityCheckedHostServiceBroker(grantStore: grants, systemPermissionCheck: { _ in true },
@@ -224,7 +261,7 @@ extension AppScriptTests {
         let package = PluginPackage(rootURL: URL(fileURLWithPath: "/tmp/open-path-fixture"), manifest: manifest)
         let action = try ActionConfiguration(id: .init("open"), pluginID: manifest.id, command: command, input: .null)
         let grants = PluginCapabilityGrantStore()
-        grants.setDecision(.granted, for: manifest.id, pluginVersion: manifest.version, capability: .openLocalPath)
+        grants.agree(to: manifest)
         var openedDefault: [String] = [], chosen: [String] = []
         let broker = CapabilityCheckedHostServiceBroker(grantStore: grants, systemPermissionCheck: { _ in true },
             workspace: .init(localPathOpener: { openedDefault.append($0.path) }, targetedLocalPathOpener: { url, application in

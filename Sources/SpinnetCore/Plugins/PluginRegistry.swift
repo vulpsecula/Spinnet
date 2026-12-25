@@ -42,7 +42,7 @@ public enum ActionUnavailableReason: Codable, Equatable, Hashable, CustomStringC
         case .externalAppConnectionRequired(let app): return "Connect \(app) in Plugin Settings"
         case .externalAppNotRunning(let app): return "Start \(app) to use its Commands"
         case .externalAppOperationUnsupported: return "This External App operation is not supported by Spinnet"
-        case .capabilityDenied: return "Grant Access in Plugin Settings"
+        case .capabilityDenied: return "Allow this Plugin's access in the Library"
         case .systemPermissionDenied: return "Enable Accessibility in Privacy & Permissions"
         case .hostServiceUnavailable: return "Required Host Service is not available in this version"
         case .backgroundOperationsRequired: return "Enable Spinnet Background Operations in Privacy & Permissions to run these Tasks"
@@ -369,13 +369,19 @@ public final class PluginRegistry {
         return refused[pluginID]
     }
 
+    /// What names the Plugin and finds its updates, loaded or refused.
+    public func installedPlugin(_ pluginID: PluginID) -> InstalledPlugin? {
+        lock.lock()
+        defer { lock.unlock() }
+        return (packages[pluginID]?.manifest).map(InstalledPlugin.init) ?? refused[pluginID]?.installed
+    }
+
     public func replace(_ package: PluginPackage) throws {
         try package.manifest.validate()
         try contracts.check(package.manifest)
 
-        // Installation owns migration and persistence. Scope-bound decisions
-        // prevent a replacement from broadening a grant, including when its
-        // version string is reused. Registry replacement still retires helpers.
+        // The installation has the user's agreement to what this package
+        // declares and saved it. Replacing still retires running helpers.
 
         lock.lock()
         defer { lock.unlock() }
@@ -444,8 +450,7 @@ public final class PluginRegistry {
         var result = externalAppPrerequisites(for: manifest)
         for permission in PluginSystemPermission.allCases {
             let affected = manifest.commands.filter { command in
-                manifest.requiredSystemPermissions(for: command, input: manifest.preset.defaultInputs[command.id])
-                    .contains(permission)
+                manifest.requiredSystemPermissions(for: command).contains(permission)
             }.map(\.id)
             if !affected.isEmpty {
                 result.append(evaluate(.systemPermission(permission), commands: affected))
@@ -466,11 +471,8 @@ public final class PluginRegistry {
         var bundleIDs: [String] = []
         var affected: [String: Set<CommandID>] = [:]
         for command in manifest.commands {
-            // Optional access determines when a Command may ask for authority.
-            // The declared External App is still needed when it uses that access.
-            let capabilities = manifest.requiredCapabilities(for: command, input: manifest.preset.defaultInputs[command.id])
-                + manifest.optionalCapabilities(forCommand: command)
-            for target in externalAppTargets(in: manifest, commandID: command.id, capabilities: capabilities) {
+            for target in externalAppTargets(in: manifest, commandID: command.id,
+                                             capabilities: manifest.requiredCapabilities(for: command)) {
                 if targets[target.bundleID] == nil {
                     targets[target.bundleID] = target
                     bundleIDs.append(target.bundleID)
@@ -515,6 +517,12 @@ public final class PluginRegistry {
         manifest.hasSettings && !pluginSettingsComplete(manifest)
     }
 
+    private func unavailableReasonForPreset(of manifest: PluginManifest) -> ActionUnavailableReason? {
+        if disabledPluginIDs.contains(manifest.id) { return .pluginDisabled }
+        if let grantStore, !grantStore.missing(in: manifest).isEmpty { return .capabilityDenied }
+        return missingExternalAppForPreset(in: manifest)
+    }
+
     private func missingExternalAppForPreset(in manifest: PluginManifest) -> ActionUnavailableReason? {
         // A Preset with independent Commands can still be placed and configured.
         let missing = externalAppPrerequisites(for: manifest).filter { !$0.isSatisfied }
@@ -535,9 +543,7 @@ public final class PluginRegistry {
                     name: package.manifest.name,
                     commands: package.manifest.commands,
                     declaration: package.manifest.preset,
-                    unavailableReason: disabledPluginIDs.contains(package.manifest.id)
-                        ? .pluginDisabled
-                        : missingExternalAppForPreset(in: package.manifest),
+                    unavailableReason: unavailableReasonForPreset(of: package.manifest),
                     needsPluginSettings: needsPluginSettings(package.manifest),
                     icon: package.manifest.identityIcon,
                     representedApp: package.manifest.representedApp,
@@ -570,6 +576,11 @@ public final class PluginRegistry {
     public func availability(for action: ActionConfiguration) -> ActionAvailability {
         let identity = identityAvailability(for: action)
         guard identity.isAvailable else { return identity }
+        // The user agrees to a Plugin as a whole, so while something it
+        // declares is missing from that, none of its Commands run.
+        if let grantStore, let manifest = package(for: action.pluginID)?.manifest, !grantStore.missing(in: manifest).isEmpty {
+            return .unavailable(.capabilityDenied)
+        }
         for check in externalAppConnectionChecks(for: action.pluginID) where check.declaration.commandIDs.contains(action.commandID) {
             let status = externalAppConnectionStatus(for: check)
             switch status {
@@ -581,27 +592,14 @@ public final class PluginRegistry {
             default: return .unavailable(.externalAppConnectionRequired(check.app.displayName))
             }
         }
-        guard let grantStore, let package = package(for: action.pluginID) else { return identity }
-        // Resolve every new required scope before activating this revision. Explicit
-        // denial completes review while keeping only affected Commands off.
-        if package.manifest.capabilities.contains(where: {
-            !package.manifest.optionalCapabilities.contains($0)
-                && grantStore.decision(for: action.pluginID, pluginVersion: package.manifest.version,
-                    capability: $0, scope: package.manifest.scope(for: $0)) == .notDetermined
-        }) { return .unavailable(.capabilityDenied) }
-        let capabilities = package.manifest.requiredCapabilities(for: action.declaredCommand, input: action.input)
-        if capabilities.contains(where: {
-            !package.manifest.declares($0, for: action.commandID) || grantStore.decision(
-                for: action.pluginID, pluginVersion: package.manifest.version, capability: $0, scope: package.manifest.scope(for: $0)
-            ) != .granted
-        }) { return .unavailable(.capabilityDenied) }
+        guard grantStore != nil, let package = package(for: action.pluginID) else { return identity }
+        let capabilities = package.manifest.requiredCapabilities(for: action.declaredCommand)
         let targets = externalAppTargets(in: package.manifest, commandID: action.commandID, capabilities: capabilities)
         for target in targets {
             let prerequisite = evaluate(externalAppKind(for: target), commands: [action.commandID])
             if !prerequisite.isSatisfied { return .unavailable(prerequisite.reason) }
         }
-        if capabilities.contains(where: { !$0.isSupportedByHostServices }) { return .unavailable(.hostServiceUnavailable) }
-        let permissions = package.manifest.requiredSystemPermissions(for: action.declaredCommand, input: action.input)
+        let permissions = package.manifest.requiredSystemPermissions(for: action.declaredCommand)
         for permission in permissions {
             let prerequisite = evaluate(.systemPermission(permission), commands: [action.commandID])
             if !prerequisite.isSatisfied { return .unavailable(prerequisite.reason) }
@@ -705,7 +703,7 @@ extension PluginRegistry {
         }
         let manifest = check.package.manifest
         guard let grantStore, check.declaration.commandIDs.allSatisfy({
-            grantStore.isGranted(.controlExternalApp, for: $0, in: manifest)
+            grantStore.allows(.controlExternalApp, for: $0, in: manifest)
         }) else { return .unavailable(.capabilityDenied) }
         return .available
     }

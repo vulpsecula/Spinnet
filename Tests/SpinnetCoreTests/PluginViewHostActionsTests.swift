@@ -25,10 +25,7 @@ final class PluginViewHostActionsTests: XCTestCase {
     override func setUpWithError() throws {
         package = try PluginManifestLoader.load(packageAt: Self.fixture)
         grants = PluginCapabilityGrantStore()
-        for capability in [PluginCapability.writeClipboard, .openURL, .insertIntoFocusedApp] {
-            grants.setDecision(.granted, for: package.manifest.id, pluginVersion: package.manifest.version,
-                               capability: capability, scope: package.manifest.scope(for: capability))
-        }
+        grants.agree(to: package.manifest)
         accessibilityGranted = true
         copied = []
         opened = []
@@ -40,7 +37,7 @@ final class PluginViewHostActionsTests: XCTestCase {
             grantStore: grants,
             systemPermissionCheck: { [unowned self] _ in self.accessibilityGranted },
             clipboard: .init(
-                selectedTextProvider: { _ in "" },
+                selectedTextProvider: { "" },
                 clipboardWriter: { _ in XCTFail("A standard action does not go through the service's own effect") }
             )
         )
@@ -88,8 +85,7 @@ final class PluginViewHostActionsTests: XCTestCase {
             (.insertText("x"), .insertIntoFocusedApp)
         ]
         for (standard, capability) in refused {
-            grants.setDecision(.denied, for: package.manifest.id, pluginVersion: package.manifest.version,
-                               capability: capability, scope: package.manifest.scope(for: capability))
+            grants.removeConsent(for: package.manifest.id)
             XCTAssertThrowsError(try actions.perform(standard, for: action, origin: nil)) { error in
                 XCTAssertEqual(error as? PluginHostServiceError, .capabilityDenied(capability))
                 let failure = actions.failure(error, for: action)
@@ -115,7 +111,7 @@ final class PluginViewHostActionsTests: XCTestCase {
         XCTAssertEqual(outcomes["copy"], .some(nil))
 
         try actions.perform(.insertText("inserted"), for: action, origin: nil) { outcomes["insert"] = $0 }
-        XCTAssertNil(outcomes["insert"], "Still being typed")
+        XCTAssertFalse(outcomes.keys.contains("insert"), "Still being typed")
         deliveries.first?(.unavailable("The App to insert into is no longer open"))
         XCTAssertEqual(outcomes["insert"], .some(.unavailable("The App to insert into is no longer open")))
     }
@@ -211,7 +207,8 @@ final class PluginViewHostActionsTests: XCTestCase {
         XCTAssertEqual(PluginViewRepairRoute(failure(.systemPermissionDenied)), .privacyAndPermissions)
         XCTAssertNil(PluginViewRepairRoute(failure(.timedOut)))
         XCTAssertNil(PluginViewRepairRoute(failure(.hostServiceFailed)))
-        XCTAssertEqual(PluginViewRepairRoute.pluginSettings.guidance, ActionUnavailableReason.capabilityDenied.description)
+        XCTAssertEqual(PluginViewRepairRoute.pluginSettings.guidance, "See this Plugin's settings and what it can access")
+        XCTAssertEqual(ActionUnavailableReason.capabilityDenied.description, "Allow this Plugin's access in the Library")
         XCTAssertEqual(PluginViewRepairRoute.privacyAndPermissions.guidance,
                        ActionUnavailableReason.systemPermissionDenied.description)
     }

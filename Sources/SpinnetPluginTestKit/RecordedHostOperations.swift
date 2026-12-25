@@ -20,11 +20,10 @@ import SpinnetCore
 /// and checked, Spinnet, an App that is not regular, or a Close or Quit the
 /// App's recorded menu does not offer refused, a Host Confirmation, for
 /// Force Quit or an App that was not in front, recorded and answered with
-/// `confirmation`, and authority, identity and the menu item checked again
-/// before the exit. A Close or graceful Quit of the App in front asks
-/// nothing. `whileConfirming` runs while a
-/// confirmation is on screen, so a test can revoke a Capability or quit the
-/// App meanwhile.
+/// `confirmation`, and identity and the menu item checked again before the
+/// exit. A Close or graceful Quit of the App in front asks nothing.
+/// `whileConfirming` runs while a confirmation is on screen, so a test can
+/// quit the App meanwhile.
 public final class RecordedHostOperations {
     /// One request the Host performed.
     public struct Performed: Equatable {
@@ -49,8 +48,6 @@ public final class RecordedHostOperations {
 
     /// The outcome of each catalogue ID, when not success.
     public var outcomes: [String: HostOperationOutcome]
-    /// Declared Capabilities the user refused.
-    public var deniedCapabilities: Set<PluginCapability>
     /// Every request performed, in order.
     public private(set) var performed: [Performed] = []
     /// The recorded Apps `apps.quit` and `apps.close` act on.
@@ -63,11 +60,10 @@ public final class RecordedHostOperations {
     private let contracts: PluginInterfaceContracts
     private let keepAwake: RecordedKeepAwake?
 
-    public init(_ outcomes: [String: HostOperationOutcome] = [:], deniedCapabilities: Set<PluginCapability> = [],
-                apps: RecordedApps? = nil, confirmation: HostConfirmationAnswer? = .confirmed,
+    public init(_ outcomes: [String: HostOperationOutcome] = [:], apps: RecordedApps? = nil,
+                confirmation: HostConfirmationAnswer? = .confirmed,
                 contracts: PluginInterfaceContracts = .host, keepAwake: RecordedKeepAwake? = nil) {
         self.outcomes = outcomes
-        self.deniedCapabilities = deniedCapabilities
         self.apps = apps
         self.confirmation = confirmation
         self.contracts = contracts
@@ -93,7 +89,7 @@ public final class RecordedHostOperations {
             try HomebrewTaskInput(operation.input).authorize(in: manifest.scope(for: .runReviewedToolTasks))
         }
         for capability in operation.definition?.capabilities ?? []
-        where !manifest.declares(capability, for: invocation.commandID) || deniedCapabilities.contains(capability) {
+        where !manifest.declares(capability, for: invocation.commandID) {
             throw PluginHostServiceError.capabilityDenied(capability)
         }
         let shown = invocation.delivery(permits: contracts.permitting(manifest)).insertionTarget
@@ -112,7 +108,7 @@ public final class RecordedHostOperations {
                 if operation.perform == KeepAwakeAddition.id {
                     let request = try KeepAwakeRequest(input: operation.input)
                     if case .appAlive = request.mode,
-                       !manifest.declares(.readFrontmostApp, for: invocation.commandID) || deniedCapabilities.contains(.readFrontmostApp) {
+                       !manifest.declares(.readFrontmostApp, for: invocation.commandID) {
                         throw PluginHostServiceError.capabilityDenied(.readFrontmostApp)
                     }
                     try keepAwake.effects.start(request, owner: manifest.id, pluginName: manifest.name)
@@ -144,13 +140,8 @@ public final class RecordedHostOperations {
         var outcome = HostOperationResult(.expired, message: "The Host Confirmation went unanswered")
         guard let request = try? AppExitRequest(perform: operation.perform, input: operation.input),
               let action = try? plugin.action(for: invocation) else { return (outcome, nil) }
-        let capabilities = operation.definition?.capabilities ?? []
         performer.perform(request, accepted: performer.accept(request), for: action, pluginName: plugin.manifest.name,
-                          authorize: { [weak self] in
-            for capability in capabilities where self?.deniedCapabilities.contains(capability) == true {
-                throw PluginHostServiceError.capabilityDenied(capability)
-            }
-        }, completion: { outcome = $0 })
+                          authorize: {}, completion: { outcome = $0 })
         return (outcome, confirmer.shown)
     }
 }

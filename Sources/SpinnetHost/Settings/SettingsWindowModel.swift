@@ -36,6 +36,8 @@ final class SettingsWindowModel: ObservableObject {
     @Published var isOpenMenuPanelOpen = false
     /// The Plugins panel's tab on the Menu page.
     @Published var pluginsPanelTab: PluginLibraryPresentation.Tab = .library
+    /// The Plugin whose details the Library should open, until it did.
+    @Published private(set) var requestedPluginDetails: PluginID?
     /// True while Spinnet quits. The window then shows no content, which
     /// takes down every sheet and alert in it: AppKit refuses to quit while a
     /// sheet is attached. Each keeps its own state for a cancelled quit.
@@ -77,8 +79,8 @@ final class SettingsWindowModel: ObservableObject {
     /// Clipboard History settings own their own state, persistence and
     /// submission to the Store.
     let clipboardHistory: ClipboardHistorySettingsModel
-    /// Privacy & Permissions owns System Permission status, Capability
-    /// decisions, and the consent sheet.
+    /// Privacy & Permissions owns System Permission status and what the user
+    /// agreed to for each Plugin.
     let privacy: PrivacyPermissionsModel
     /// The Menu Trigger owns its own values, persistence and conflict detection.
     let trigger: MenuTriggerModel
@@ -172,11 +174,8 @@ final class SettingsWindowModel: ObservableObject {
         clipboardHistory.undo = undo
         pluginData.packageRoot = { [editor] in editor.installedPlugins.packageRoot($0) }
         // A refused Plugin can be updated too, to a version this Host runs.
-        pluginUpdates = PluginUpdatesModel(manifests: { [editor] in
-            let installed = editor.installedPlugins
-            return installed.manifests + installed.refusedPlugins.compactMap(\.manifest)
-        }, defaults: defaults)
-        pluginUpdates.startUpdate = { [weak menuEditor] in menuEditor?.installPluginUpdate($0, allowing: $1) }
+        pluginUpdates = PluginUpdatesModel(installed: { [editor] in editor.installedPlugins.allInstalled }, defaults: defaults)
+        pluginUpdates.startUpdate = { [weak menuEditor] in menuEditor?.installPluginUpdate($0, agreed: $1) }
         spinnetUpdates = SpinnetUpdatesModel(defaults: defaults)
         // A Refused Plugin is installed too.
         welcomeGuide = WelcomeGuideModel(defaults: defaults, hasInstalledPlugins: { [editor] in
@@ -206,30 +205,32 @@ final class SettingsWindowModel: ObservableObject {
                 }
             })
         pluginRepositories.observeInstalledPlugins(menuEditor.$refreshToken.dropFirst())
-        pluginData.afterClear = { [weak self, weak privacy, weak menuEditor] in
+        pluginData.afterClear = { [weak self, weak menuEditor] in
             self?.openPluginSettings?.reload()
-            privacy?.refreshCapabilityGrants()
             menuEditor?.refreshMenuSlots()
         }
+        pluginData.removeAddedHost = { [weak privacy] in try privacy?.removeAddedHTTPSHosts([$0], for: $1) }
+        pluginData.addHost = { [weak privacy] in try privacy?.addHTTPSHosts([$0], for: $1) }
         menuEditor.keptData = { [weak self] in self?.keptData(of: $0) ?? PluginKeptData() }
         pluginData.keptData = { [weak self] in self?.keptData(of: $0) ?? PluginKeptData() }
         welcomeGuide.onOpen = { [weak self] in
             self?.placedStarterMenu = false
             self?.officialPlugins.reset()
         }
-        // The practice runs what the Starter Menu places, so it is placed
-        // as the step begins, or once the last install of it is done.
-        welcomeGuide.onTryIt = { [weak self] in self?.placeStarterMenu() }
-        officialPlugins.onInstallsDone = { [weak self] in
-            guard let self, welcomeGuide.isPresented, welcomeGuide.step == .tryIt else { return }
-            placeStarterMenu()
+        welcomeGuide.onClose = { [weak officialPlugins] in officialPlugins?.cancel() }
+        // Continue waited for the installs.
+        officialPlugins.onInstalled = { [weak welcomeGuide] in
+            guard let welcomeGuide, welcomeGuide.isPresented, welcomeGuide.step == .officialPlugins else { return }
+            welcomeGuide.next()
         }
-        welcomeGuide.hasInstallsUnderWay = { [weak officialPlugins] in officialPlugins?.hasInstallsUnderWay ?? false }
+        // The practice runs what the Starter Menu places, so it is placed
+        // as the step begins.
+        welcomeGuide.onTryIt = { [weak self] in self?.placeStarterMenu() }
         welcomeGuide.onComplete = { [weak self] in self?.selectPage(.menu) }
         // The Library bumps its token after each install, update or removal.
         pluginUpdates.observeInstalledPlugins(menuEditor.$refreshToken.dropFirst())
-        // Authority decides Menu Item availability, so a grant or permission
-        // change has to recompute the Slots.
+        // Authority decides Menu Item availability, so a change of it has to
+        // recompute the Slots.
         privacy.onAuthorityChanged = { [weak menuEditor] in menuEditor?.refreshMenuSlots() }
         // So does the save folder, while the settings save.
         screenshots.onChange = { [weak self] in
@@ -239,13 +240,11 @@ final class SettingsWindowModel: ObservableObject {
         menuEditor.onMenuItemPlaced = { [weak self] pluginID, actions in
             self?.remindOfMissingAccess(for: actions, of: pluginID)
         }
-        menuEditor.onPluginUpdate = { [weak pluginUpdates] candidate, previous, allowed, error in
-            pluginUpdates?.recordApplication(of: candidate, replacing: previous, allowing: allowed, error: error)
+        menuEditor.onPluginUpdate = { [weak pluginUpdates] candidate, previous, error in
+            pluginUpdates?.recordApplication(of: candidate, replacing: previous, error: error)
         }
-        menuEditor.refreshPluginAccess = { [weak privacy] in privacy?.refreshCapabilityGrants() }
-        // The switches of an install or update are the user's decisions.
-        menuEditor.decideRequestedAccess = { [weak privacy] manifest, allowed, declined in
-            privacy?.decideRequestedAccess(manifest, allowed: allowed, declined: declined)
+        privacy.onAgreementFailed = { [undo] manifest, error in
+            undo.tell(localized("\(manifest.name) was not allowed"), detail: localizedFailure(error))
         }
     }
 
@@ -265,11 +264,11 @@ final class SettingsWindowModel: ObservableObject {
         return relaunchPage != nil || welcomeGuide.isPresented
     }
 
-    /// The guide's Continue: on the Official Plugins step it also installs
-    /// what is checked.
+    /// The guide's Continue. The Official Plugins step first installs what is
+    /// checked and goes on once that is done.
     func continueWelcomeGuide() {
-        if welcomeGuide.step == .officialPlugins { officialPlugins.installSelected() }
-        welcomeGuide.next()
+        if welcomeGuide.step == .officialPlugins, officialPlugins.canInstallSelected { officialPlugins.installSelected() }
+        else { welcomeGuide.next() }
     }
 
     /// The Official Plugins step offers the Starter Menu while the default
@@ -283,8 +282,7 @@ final class SettingsWindowModel: ObservableObject {
     /// default Menu held Menu Items when the guide opened. A Plugin that
     /// failed and was retried joins the ones already placed.
     private func placeStarterMenu() {
-        guard welcomeGuide.menuStart == .starterMenu, !officialPlugins.hasInstallsUnderWay,
-              offersStarterMenu || placedStarterMenu else { return }
+        guard welcomeGuide.menuStart == .starterMenu, offersStarterMenu || placedStarterMenu else { return }
         let onMenu = Set(welcomeGuideSlotPlugins.compactMap { $0 })
         if menuEditor.fillEmptySlots(withPresetsOf: OfficialPlugin.starterMenu.filter { !onMenu.contains($0) }) > 0 {
             placedStarterMenu = true
@@ -385,7 +383,35 @@ final class SettingsWindowModel: ObservableObject {
     func keptData(of pluginID: PluginID) -> PluginKeptData {
         PluginKeptData(hasSettings: pluginSettingsStore.map { !$0.values(for: pluginID).isEmpty } ?? false,
                        credentialCount: credentialStore?.secretCount(for: pluginID) ?? 0,
-                       bytes: pluginStorage?.usage(of: pluginID) ?? 0)
+                       bytes: pluginStorage?.usage(of: pluginID) ?? 0,
+                       addedHosts: editor.installedPlugins.manifest(pluginID).map(privacy.addedHTTPSHosts) ?? [])
+    }
+
+    /// Whether Plugin Settings have anything to show for the Plugin.
+    func hasPluginSettings(_ manifest: PluginManifest) -> Bool {
+        manifest.hasSettings || manifest.capturesScreen || !manifest.externalAppConnections.isEmpty
+    }
+
+    /// Opens what the user can do about the Plugin: allow what it still waits
+    /// for, change its settings, or read its details where it has none.
+    func showPluginSettings(_ pluginID: PluginID) {
+        guard let manifest = editor.installedPlugins.manifest(pluginID) else { return }
+        if !privacy.missingAccess(of: manifest).isEmpty { privacy.reviewAccess(of: pluginID) }
+        else if hasPluginSettings(manifest) { privacy.showPluginSettings(pluginID) }
+        else { showPluginDetails(pluginID) }
+    }
+
+    /// Opens the Plugin's details in the Library.
+    func showPluginDetails(_ pluginID: PluginID) {
+        selectPage(.menu)
+        guard page == .menu else { return }
+        pluginsPanelTab = .library
+        requestedPluginDetails = pluginID
+    }
+
+    func pluginDetailsShown() {
+        guard requestedPluginDetails != nil else { return }
+        requestedPluginDetails = nil
     }
 
     /// The settings section for a Plugin that declares settings.
@@ -395,7 +421,7 @@ final class SettingsWindowModel: ObservableObject {
         let model = PluginSettingsModel(
             manifest: manifest, store: store, credentialStore: credentialStore,
             approveConsent: { [privacy] in try privacy.approveEndpointConsent($0, allowedHosts: $1) },
-            forgetConsent: { [privacy] in privacy.forgetEndpointConsent($0, for: manifest) },
+            forgetConsent: { [privacy] in try privacy.removeAddedHTTPSHosts($0, for: manifest) },
             consent: { [privacy] in privacy.endpointConsent(for: manifest, settings: $0) },
             onSaved: { [weak self] in
                 self?.menuEditor.refreshMenuSlots()
@@ -407,8 +433,8 @@ final class SettingsWindowModel: ObservableObject {
         return model
     }
 
-    /// The same check from the start: one whose access was turned off and on
-    /// again cannot go on.
+    /// The same check from the start: one whose Plugin lost the user's
+    /// agreement in between cannot go on.
     func renewConnectionSettings(for manifest: PluginManifest) -> ExternalAppConnectionsModel? {
         guard !manifest.externalAppConnections.isEmpty else { return nil }
         openConnections?.close()
@@ -461,7 +487,7 @@ final class SettingsWindowModel: ObservableObject {
         guard let reminder = accessReminder else { return }
         accessReminder = nil
         switch reminder.destination {
-        case .pluginAccess: privacy.showPluginSettings(reminder.pluginID, opensAccess: true)
+        case .pluginSettings: showPluginSettings(reminder.pluginID)
         case .privacyPage: selectPage(.privacyAndPermissions)
         case .automationSettings: if let url = MenuItemAccessReminder.automationSettingsURL { _ = openURL(url) }
         }
@@ -532,9 +558,6 @@ final class SettingsWindowModel: ObservableObject {
                 localized("Keep entries for"),
                 localized("Never collect from")
             ])
-            names.append(contentsOf: privacy.capabilityGrants.map { grant in
-                "\(grant.capability.localizedTitle): \(grant.decision.localizedTitle)"
-            })
         } else if page == .about {
             names.append(contentsOf: activation.accessibleNames)
         }

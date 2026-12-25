@@ -92,20 +92,20 @@ extension ReviewedServicesSurfaceTests {
         let broker = CapabilityCheckedHostServiceBroker(
             grantStore: grants,
             systemPermissionCheck: { _ in XCTFail("Services requires no System Permission"); return false },
-            clipboard: .init(selectedTextProvider: { _ in "" }, clipboardWriter: { _ in }),
+            clipboard: .init(selectedTextProvider: { "" }, clipboardWriter: { _ in }),
             tools: .init(presenter: { _, _, presentation in shown += 1; presentations.append(presentation) })
         )
         let request = PluginRuntimeHostServiceRequest(invocationID: "surface", actionID: action.id, service: .showReviewedServices, input: .object(["tool": .string("homebrew")]), operation: ReviewedServicesAddition.id)
         XCTAssertThrowsError(try broker.execute(request: request, for: package, action: action))
         XCTAssertEqual(shown, 0)
-        grants.setDecision(.granted, for: manifest.id, pluginVersion: manifest.version, capability: .readReviewedTools, scope: scope)
+        grants.agree(to: manifest)
         XCTAssertEqual(try broker.execute(request: request, for: package, action: action), .null)
         XCTAssertEqual(shown, 1)
         XCTAssertEqual(presentations, [.surface])
         let menuRequest = PluginRuntimeHostServiceRequest(invocationID: "menu", actionID: action.id, service: .showReviewedServices, input: .object(["tool": .string("homebrew"), "presentation": .string("menu")]), operation: ReviewedServicesAddition.id)
         XCTAssertEqual(try broker.execute(request: menuRequest, for: package, action: action), .null)
         XCTAssertEqual(presentations, [.surface, .menu])
-        grants.setDecision(.denied, for: manifest.id, pluginVersion: manifest.version, capability: .readReviewedTools, scope: scope)
+        grants.removeConsent(for: manifest.id)
         XCTAssertThrowsError(try broker.execute(request: request, for: package, action: action))
         XCTAssertEqual(shown, 2)
     }
@@ -122,16 +122,16 @@ extension ReviewedServicesSurfaceTests {
         let command = CommandDeclaration(id: CommandID("services"), title: "Services", execution: .javascript, script: "services.js")
         let readScope = PluginCapabilityScope(capability: .readReviewedTools, commandIDs: [command.id], reviewedTools: [.init(tool: "homebrew", operations: ["services"], kinds: ["formula"])])
         let taskScope = PluginCapabilityScope(capability: .runReviewedToolTasks, commandIDs: [command.id], reviewedTools: [.init(tool: "homebrew", operations: ["serviceRestart"], kinds: ["formula"])])
-        let manifest = try PluginManifest(id: PluginID("com.example.services"), name: "Services", version: "1.0", capabilities: [.readReviewedTools, .runReviewedToolTasks], optionalCapabilities: [.runReviewedToolTasks], capabilityScopes: [readScope,taskScope], commands: [command])
+        let manifest = try PluginManifest(id: PluginID("com.example.services"), name: "Services", version: "1.0", capabilities: [.readReviewedTools, .runReviewedToolTasks], capabilityScopes: [readScope,taskScope], commands: [command])
         let package = PluginPackage(rootURL: URL(fileURLWithPath: "/private/tmp/services-fixture"), manifest: manifest)
         let action = try ActionConfiguration(id: ActionID("services"), pluginID: manifest.id, command: command, input: .null)
         let grants = PluginCapabilityGrantStore(), registry = PluginRegistry()
         try registry.register(package)
-        grants.setDecision(.granted, for: manifest.id, pluginVersion: manifest.version, capability: .readReviewedTools, scope: readScope)
+        grants.agree(only: .readReviewedTools, to: manifest)
         let broker = CapabilityCheckedHostServiceBroker(
             grantStore: grants,
             systemPermissionCheck: { _ in false },
-            clipboard: .init(selectedTextProvider: { _ in "" }, clipboardWriter: { _ in })
+            clipboard: .init(selectedTextProvider: { "" }, clipboardWriter: { _ in })
         )
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }
@@ -153,7 +153,7 @@ extension ReviewedServicesSurfaceTests {
         XCTAssertFalse(surface.canChoose(.restart, name: "redis"))
         XCTAssertThrowsError(try surface.choose(.restart, name: "redis"))
         XCTAssertTrue(confirmation.shown.isEmpty)
-        grants.setDecision(.granted, for: manifest.id, pluginVersion: manifest.version, capability: .runReviewedToolTasks, scope: taskScope)
+        grants.agree(to: manifest)
         try surface.choose(.restart, name: "redis")
         XCTAssertEqual(confirmation.shown.count, 1)
         XCTAssertTrue(confirmation.shown[0].message.contains("redis"))

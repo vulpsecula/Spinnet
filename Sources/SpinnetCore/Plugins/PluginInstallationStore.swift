@@ -1,17 +1,22 @@
 import Foundation
 
 /// What installing a package would do, worked out before anything is copied
-/// so the user can allow it first.
+/// so the user can agree to it first.
 public struct PluginInstallationReview: Equatable, Sendable {
     /// The Plugin the install registers.
     public let manifest: PluginManifest
-    /// The Capabilities nobody will have decided on once it is installed.
+    /// The Capabilities it declares that the user has not agreed to, or not
+    /// with this reach. It is installed only with their agreement to these.
     public let requestedAccess: [PluginCapability]
+    /// Hosts the user had added, which it may contact with those it declares.
+    public let addedHTTPSHosts: [String]
     public let prerequisites: [PluginPrerequisite]
 
-    public init(manifest: PluginManifest, requestedAccess: [PluginCapability], prerequisites: [PluginPrerequisite] = []) {
+    public init(manifest: PluginManifest, requestedAccess: [PluginCapability], addedHTTPSHosts: [String] = [],
+                prerequisites: [PluginPrerequisite] = []) {
         self.manifest = manifest
         self.requestedAccess = requestedAccess
+        self.addedHTTPSHosts = addedHTTPSHosts
         self.prerequisites = prerequisites
     }
 }
@@ -25,7 +30,7 @@ public struct PluginUndo {
     /// The installed copy's name, for a removal.
     fileprivate let packageName: String?
     fileprivate let record: Data?
-    fileprivate let grants: [PluginCapabilityGrant]
+    fileprivate let consent: PluginConsent?
     fileprivate let hadStorage: Bool
     fileprivate let settings: [String: JSONValue]?
     fileprivate let secrets: [String: String]
@@ -33,9 +38,9 @@ public struct PluginUndo {
 }
 
 /// Owns installed package copies and an atomic index. Every Plugin, whoever
-/// publishes it, is installed, updated and removed here the same way.
-/// Importing never starts a helper or grants access. Old copies remain
-/// available if writing fails.
+/// publishes it, is installed, updated and removed here the same way: only
+/// with the user's agreement to everything it declares, and without starting
+/// a helper. Old copies remain available if writing fails.
 ///
 /// It also records installation sources and retained data, while preserving
 /// the original installed index format for older Hosts.
@@ -51,7 +56,7 @@ public final class PluginInstallationStore {
     private let rememberHostPreferences: (PluginID) -> () -> Void
 
     /// `forgetHostPreferences` forgets what the Host remembers of a Plugin
-    /// outside its Plugin Storage and access decisions, such as its Pin.
+    /// outside its Plugin Storage and what the user agreed to, such as its Pin.
     /// `rememberHostPreferences` returns what puts them back.
     public init(directory: URL, registry: PluginRegistry, grants: PluginCapabilityGrantStore,
                 persistGrants: @escaping () throws -> Void, storage: PluginStorage? = nil,
@@ -145,8 +150,8 @@ public final class PluginInstallationStore {
     /// Removes a Plugin the user no longer wants. Menu Items that referenced it
     /// are left alone: they report the same unavailability as a disabled
     /// Plugin, so nothing the user arranged is discarded by a removal. The
-    /// user can retain Plugin Settings, Plugin Storage and credentials; access
-    /// decisions and Host preferences such as its Pin are always forgotten.
+    /// user can retain Plugin Settings, Plugin Storage and credentials; what
+    /// they agreed to and Host preferences such as its Pin are always forgotten.
     ///
     /// The durable record is written before the Plugin leaves the registry, so
     /// a crash in between leaves the removal done rather than half done.
@@ -172,21 +177,22 @@ public final class PluginInstallationStore {
         }
         registry.unregister(pluginID)
         storage?.invalidatePendingRequests(for: pluginID)
-        grants.removeGrants(for: pluginID)
+        grants.removeConsent(for: pluginID)
         try persistGrants()
         // Clearing the data forgets the Host's preferences for it too.
         if keepingData { forgetHostPreferences(pluginID) } else { try clearPluginData(pluginID) }
     }
 
-    /// Clears the Plugin's own data, settings, credentials and decisions,
-    /// leaving its package and Menu Items in place. Invalidate running work
-    /// while clearing so a helper cannot keep using the previous authority.
+    /// Clears the Plugin's own data, settings and credentials, and the hosts
+    /// the user added in those settings. Its package and Menu Items stay, and
+    /// so does what the user agreed to: an installed Plugin has all of it.
+    /// Running work ends, so a helper cannot keep using what was cleared.
     public func clearPluginData(_ pluginID: PluginID) throws {
         let enabled = registry.package(for: pluginID) != nil && registry.isEnabled(for: pluginID)
         if enabled { try registry.setEnabled(false, for: pluginID) }
         defer { if enabled { try? registry.setEnabled(true, for: pluginID) } }
         storage?.invalidatePendingRequests(for: pluginID)
-        grants.removeGrants(for: pluginID)
+        try grants.removeAddedHTTPSHosts(for: pluginID)
         try persistGrants()
         try storage?.clear(pluginID)
         try settings?.restoreValues(nil, for: pluginID)
@@ -232,7 +238,7 @@ public final class PluginInstallationStore {
             let undo = PluginUndo(
                 pluginID: pluginID, folder: folder, packageName: packageName,
                 record: try readRecords()[pluginID.rawValue].map { try JSONEncoder().encode($0) },
-                grants: grants.allGrants.filter { $0.pluginID == pluginID }, hadStorage: hadStorage,
+                consent: grants.consent(for: pluginID), hadStorage: hadStorage,
                 settings: settings.flatMap { $0.hasValues(for: pluginID) ? $0.values(for: pluginID) : nil },
                 secrets: try credentials?.secrets(for: pluginID) ?? [:],
                 restoreHostPreferences: rememberHostPreferences(pluginID)
@@ -245,8 +251,9 @@ public final class PluginInstallationStore {
         }
     }
 
-    /// Puts back the package, data, credentials, access decisions and Host
-    /// preferences as they were. Refuses once the Plugin was installed again.
+    /// Puts back the package, data, credentials, what the user agreed to and
+    /// Host preferences as they were. Refuses once the Plugin was installed
+    /// again.
     public func undo(_ undo: PluginUndo) throws {
         let id = undo.pluginID
         defer { discard(undo) }
@@ -261,10 +268,11 @@ public final class PluginInstallationStore {
         if undo.hadStorage { try storage?.restore(id, from: undo.folder.appendingPathComponent("storage")) }
         try settings?.restoreValues(undo.settings, for: id)
         for (reference, secret) in undo.secrets { try credentials?.setSecret(secret, for: id, reference: reference) }
-        for grant in undo.grants {
-            grants.setDecision(grant.decision, for: id, pluginVersion: grant.pluginVersion,
-                               capability: grant.capability, scope: grant.scope)
-        }
+        // Clearing took only the hosts the user added, and the Plugin may have
+        // been updated since.
+        grants.restore(undo.packageName != nil ? undo.consent
+            : PluginConsent(pluginID: id, grants: grants.consent(for: id)?.grants ?? [],
+                            addedHTTPSHosts: undo.consent?.addedHTTPSHosts ?? []), for: id)
         try persistGrants()
         undo.restoreHostPreferences()
         var records = try readRecords()
@@ -298,16 +306,22 @@ public final class PluginInstallationStore {
         }
     }
 
+    /// Registers every installed Plugin at launch.
+    public func restore() throws {
+        // Undo is never offered across launches.
+        try? FileManager.default.removeItem(at: undoDirectory)
+        try registerInstalledPlugins()
+    }
+
     /// Registers every installed Plugin. One this Host cannot register, such
     /// as a broken package, incompatible Host range or obsolete declaration,
     /// is recorded as a Refused Plugin with the reason
-    /// and left installed, and the others restore regardless. Unreadable
-    /// indexes or failed persistence stop the restore.
-    public func restore() throws {
+    /// and left installed, and the others register regardless. Unreadable
+    /// indexes stop it. It only reads, so a report can use it beside the
+    /// running Host that owns these files.
+    public func registerInstalledPlugins() throws {
         cachedIndex = nil
         cachedRecords = nil
-        // Undo is never offered across launches.
-        try? FileManager.default.removeItem(at: undoDirectory)
         _ = try readRecords()
         let installed = try readIndex()
         for (rawID, name) in installed.sorted(by: { $0.key < $1.key }) {
@@ -316,70 +330,27 @@ public final class PluginInstallationStore {
     }
 
     private func registerInstalledCopy(_ name: String, of pluginID: PluginID) {
-        var manifest: PluginManifest?
+        var installed: InstalledPlugin?
         do {
             guard name == URL(fileURLWithPath: name).lastPathComponent else {
                 throw ConfigurationError.invalidManifest("Invalid installed package location")
             }
-            let package = try PluginManifestLoader.load(packageAt: directory.appendingPathComponent(name))
+            let root = directory.appendingPathComponent(name)
+            installed = InstalledPlugin(packageAt: root)
+            let package = try PluginManifestLoader.load(packageAt: root)
             guard package.manifest.id == pluginID else {
                 throw ConfigurationError.invalidManifest("Installed Plugin identity changed")
             }
-            manifest = package.manifest
+            // Named in the user's language.
+            installed = InstalledPlugin(package.manifest)
             try registry.register(package)
         } catch {
-            // The executable loader remains strict. Read a refused legacy
-            // declaration only as predecessor metadata for equal-scope
-            // decisions when the user later replaces it; never register it.
-            if manifest == nil, (error as? ConfigurationError) != AppScriptDeclaration.retiredScopeRefusal,
-               name == URL(fileURLWithPath: name).lastPathComponent,
-               let data = try? Data(contentsOf: directory.appendingPathComponent(name).appendingPathComponent("manifest.json")),
-               let value = try? JSONDecoder().decode(JSONValue.self, from: data),
-               let previous = try? historicalManifestForAccessComparison(value),
-               previous.id == pluginID {
-                manifest = previous
-            }
-            var retired: RefusedIdentity?
-            let isRetired = (error as? ConfigurationError) == AppScriptDeclaration.retiredScopeRefusal
-            if isRetired,
-               name == URL(fileURLWithPath: name).lastPathComponent,
-               let data = try? Data(contentsOf: directory.appendingPathComponent(name).appendingPathComponent("manifest.json")),
-               let identity = try? JSONDecoder().decode(RefusedIdentity.self, from: data), identity.id == pluginID {
-                retired = identity
-            }
-            registry.recordRefused(RefusedPlugin(id: pluginID, manifest: manifest,
-                                                 reason: isRetired ? AppScriptDeclaration.retiredScopeReason : error.localizedDescription,
-                                                 installedVersion: retired?.version, name: retired?.name))
+            let retired = [AppScriptDeclaration.retiredScopeRefusal, DeepLinkTemplate.retiredScopeRefusal]
+                .contains(error as? ConfigurationError)
+            registry.recordRefused(RefusedPlugin(
+                id: pluginID, installed: installed?.id == pluginID ? installed : nil,
+                reason: retired ? AppScriptDeclaration.retiredScopeReason : error.localizedDescription))
         }
-    }
-
-    /// A refused legacy declaration predates engines.spinnet. Its version
-    /// selector is irrelevant to equal-scope grant inheritance. Adapt only
-    /// this read; public package decoding still refuses every old
-    /// declaration, including one also containing engines.
-    private func historicalManifestForAccessComparison(_ value: JSONValue) throws -> PluginManifest {
-        guard case .object(var fields) = value else {
-            throw ConfigurationError.invalidManifest("Invalid recorded Plugin manifest")
-        }
-        fields.removeValue(forKey: "api_level")
-        fields.removeValue(forKey: "candidate_contracts")
-        if fields["engines"] == nil {
-            fields["engines"] = .object(["spinnet": .string(HostCompatibility.current.rawValue)])
-        }
-        let data = try JSONEncoder().encode(JSONValue.object(fields))
-        return try JSONDecoder().decode(PluginManifest.self, from: data)
-    }
-
-    private struct RefusedIdentity: Decodable {
-        let id: PluginID
-        let version: String
-        let name: String?
-    }
-
-    /// The manifest an install of `pluginID` replaces: the registered one, or
-    /// that of a Refused Plugin when it could be read.
-    private func replacedManifest(_ pluginID: PluginID) -> PluginManifest? {
-        registry.package(for: pluginID)?.manifest ?? registry.refusedPlugin(pluginID)?.manifest
     }
 
     /// A package must be a plain tree. A symbolic link inside it would let a
@@ -410,10 +381,8 @@ public final class PluginInstallationStore {
         let candidate = try check(source.resolvingSymlinksInPath())
         return PluginInstallationReview(
             manifest: candidate.manifest,
-            requestedAccess: grants.requestsAfterInstallation(
-                of: candidate.manifest, replacing: replacedManifest(candidate.manifest.id),
-                refusedVersion: registry.refusedPlugin(candidate.manifest.id)?.installedVersion
-            ),
+            requestedAccess: grants.missing(in: candidate.manifest),
+            addedHTTPSHosts: grants.addedHTTPSHosts(for: candidate.manifest),
             prerequisites: includingPrerequisites ? registry.prerequisites(for: candidate) : []
         )
     }
@@ -424,18 +393,51 @@ public final class PluginInstallationStore {
         return candidate
     }
 
+    /// Whether the user agreed to everything `manifest` declares, before or
+    /// in `review`, the list of this same package they were shown.
+    private func checkAgreement(to manifest: PluginManifest, in review: PluginInstallationReview?) throws {
+        let missing = grants.missing(in: manifest)
+        guard !missing.isEmpty else { return }
+        guard let review, review.manifest == manifest, Set(missing).isSubset(of: review.requestedAccess) else {
+            throw ConfigurationError.invalidAction("\(manifest.name) asks for access you have not agreed to. Review it first.")
+        }
+    }
+
+    /// The user agreed to everything the installed Plugin declares, shown to
+    /// them from `manifest`.
+    public func agree(to manifest: PluginManifest) throws {
+        guard registry.package(for: manifest.id)?.manifest == manifest else {
+            throw ConfigurationError.invalidAction("\(manifest.name) changed since you reviewed it. Review it again.")
+        }
+        let previous = grants.consent(for: manifest.id)
+        grants.agree(to: manifest)
+        do {
+            try persistGrants()
+        } catch {
+            grants.restore(previous, for: manifest.id)
+            throw error
+        }
+    }
+
     /// Installs the package the user chose, whatever its identity: a new
     /// Plugin, a Plugin Update, or a Plugin the user removed earlier.
+    ///
+    /// `review` is the list the user agreed to. Without one, a package that
+    /// asks for anything they have not agreed to is refused, and the installed
+    /// version stays as it is.
     @discardableResult
-    public func install(from package: URL, source installationSource: PluginInstallationSource = .localFile) throws -> PluginManifest {
+    public func install(from package: URL, source installationSource: PluginInstallationSource = .localFile,
+                        agreedTo review: PluginInstallationReview? = nil) throws -> PluginManifest {
         // Copying follows no links, so a symlinked package would be installed
         // as the link itself and break as soon as it is read from elsewhere.
         let source = package.resolvingSymlinksInPath()
         let candidate = try check(source)
+        try checkAgreement(to: candidate.manifest, in: review)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let name = UUID().uuidString + ".spinnetplugin"
         let destination = directory.appendingPathComponent(name)
         try FileManager.default.copyItem(at: source, to: destination)
+        let previousConsent = grants.consent(for: candidate.manifest.id)
         var previousRecords: [String: Record]?
         var recordsChanged = false
         do {
@@ -455,10 +457,9 @@ public final class PluginInstallationStore {
                 try storage?.clear(package.manifest.id)
                 forgetHostPreferences(package.manifest.id)
             }
-            grants.prepareInstallation(of: package.manifest, replacing: replacedManifest(package.manifest.id),
-                                       refusedVersion: registry.refusedPlugin(package.manifest.id)?.installedVersion)
-            // Persist inherited and newly requested scope decisions before
-            // publishing the package, including across a Host restart.
+            // Saved before the package is published, so a Host that stops in
+            // between never starts it without the user's agreement.
+            grants.agree(to: package.manifest)
             try persistGrants()
             var index = try readIndex()
             var records = existingRecords
@@ -482,6 +483,10 @@ public final class PluginInstallationStore {
             // An indexed copy must survive a later activation failure.
             if (try? readIndex().values.contains(name)) != true {
                 if recordsChanged, let previousRecords { try? writeRecords(previousRecords) }
+                if grants.consent(for: candidate.manifest.id) != previousConsent {
+                    grants.restore(previousConsent, for: candidate.manifest.id)
+                    try? persistGrants()
+                }
                 try? FileManager.default.removeItem(at: destination)
             }
             throw error

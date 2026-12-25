@@ -92,6 +92,9 @@ public struct HostServiceDefinition: Hashable {
     /// `capabilities`: a Command's input is what the user configured
     /// (decision N7).
     public let commandCapabilityOverride: [PluginCapability]?
+    /// It reaches what the user is working on, opens something or controls an
+    /// App, so a script gets it only while it answers the user.
+    public let needsUserAction: Bool
     /// Internal execution adapters; their raw names are not public IDs.
     public let serviceAdapters: [PluginHostService]
     public let commandAdapters: [HostCommand]
@@ -105,8 +108,43 @@ public struct HostServiceDefinition: Hashable {
 
     public func isOffered(at entryPoint: HostServiceEntryPoint) -> Bool { offering(at: entryPoint).isOffered }
 
-    /// The Capabilities a Command naming it needs.
+    /// The Capabilities a Command naming it needs for input the user
+    /// configured.
     public var commandCapabilities: [PluginCapability] { commandCapabilityOverride ?? capabilities }
+
+    /// The Capabilities `command` of `manifest` needs, which names it. What
+    /// the manifest gives is the Plugin's choice, not the user's, so it needs
+    /// what a script's call does.
+    public func capabilities(for command: CommandDeclaration, of manifest: PluginManifest) -> [PluginCapability] {
+        inputGiven(by: manifest, to: command).isEmpty ? commandCapabilities : capabilities
+    }
+
+    /// Every value `manifest` itself gives a member of `command`'s input:
+    /// fixed, as the Preset's default, or offered as a choice. A saved Action
+    /// keeps only which Command it runs, so all of it is read from the
+    /// declaration, whichever copy of the Command is asked about.
+    public func inputGiven(by manifest: PluginManifest, to command: CommandDeclaration) -> [String: [JSONValue]] {
+        let command = manifest.command(command.id) ?? command
+        var given: [String: [JSONValue]] = [:]
+        func give(_ member: String?, _ value: JSONValue) {
+            if case .string(let text) = value, text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return }
+            guard let member, value != .null, given[member]?.contains(value) != true else { return }
+            given[member, default: []].append(value)
+        }
+        if case .object(let fixed)? = command.fixedInput { fixed.forEach { give($0.key, $0.value) } }
+        if let configured = manifest.preset.defaultInputs[command.id] {
+            if case .object(let members) = commandInput(for: command, actionInput: configured) {
+                members.forEach { give($0.key, $0.value) }
+            } else {
+                give(primaryMember ?? inputMembers.first, commandInput(for: command, actionInput: configured))
+            }
+        }
+        for choice in command.configurationField?.choices ?? [] { give(primaryMember ?? inputMembers.first, .string(choice)) }
+        for field in command.configurationFields {
+            for choice in field.choices { give(memberFilledByFields ?? field.key, .string(choice)) }
+        }
+        return given
+    }
 }
 
 /// Current Host Services and their public catalogue IDs. Internal adapters
@@ -153,12 +191,13 @@ public enum HostServiceCatalogue {
         _ id: String, _ entryPoints: [HostServiceEntryPoint: HostServiceOffering],
         capabilities: [PluginCapability] = [], permission: HostServiceSystemPermission? = nil,
         failures: [HostServiceFailure] = [.hostServiceFailed], primary: String? = nil, input: [String] = [],
-        commandCapabilities: [PluginCapability]? = nil, services: [PluginHostService] = [], commands: [HostCommand] = []
+        commandCapabilities: [PluginCapability]? = nil, needsUserAction: Bool = false,
+        services: [PluginHostService] = [], commands: [HostCommand] = []
     ) -> HostServiceDefinition {
         HostServiceDefinition(id: id, isReserved: false, capabilities: capabilities, systemPermission: permission,
                               failures: failures, primaryMember: primary, inputMembers: input,
                               entryPoints: entryPoints, commandCapabilityOverride: commandCapabilities,
-                              serviceAdapters: services, commandAdapters: commands)
+                              needsUserAction: needsUserAction, serviceAdapters: services, commandAdapters: commands)
     }
 
     private static func reserve(_ id: String, at reserved: [HostServiceEntryPoint],
@@ -171,7 +210,7 @@ public enum HostServiceCatalogue {
         return HostServiceDefinition(id: id, isReserved: true, capabilities: [], systemPermission: nil,
                                      failures: [.hostServiceFailed], primaryMember: nil, inputMembers: [],
                                      entryPoints: entryPoints, commandCapabilityOverride: nil,
-                                     serviceAdapters: [], commandAdapters: [])
+                                     needsUserAction: false, serviceAdapters: [], commandAdapters: [])
     }
 
     /// Every operation, offered or reserved, in the catalogue's order.
@@ -186,13 +225,13 @@ public enum HostServiceCatalogue {
         reserve("host.launchCommand", at: [.viewAction, .request]),
 
         define("selection.readText", calledOnly, capabilities: [.readSelectedText], permission: .accessibility,
-               failures: permissionFailures, input: ["best_effort"], services: [.readSelectedText]),
+               failures: permissionFailures, input: ["best_effort"], needsUserAction: true, services: [.readSelectedText]),
         define("selection.replace", [.call: .offered, .command: .reserved, .viewAction: .offered, .request: .offered],
                capabilities: [.insertIntoFocusedApp], permission: .accessibility,
                failures: permissionFailures + [.insertionTargetChanged], primary: "text", input: ["text"],
                services: [.insertText]),
-        define("selection.copy", commandOnly, capabilities: [.readSelectedText, .writeClipboard],
-               permission: .accessibility, failures: permissionFailures, commands: [.copyText]),
+        define("selection.copy", commandOnly, permission: .accessibility, failures: keystrokeFailures,
+               commands: [.copyText]),
         define("selection.cut", commandOnly, permission: .accessibility, failures: keystrokeFailures,
                commands: [.cutText]),
         define("selection.paste", commandOnly, permission: .accessibility, failures: keystrokeFailures,
@@ -203,41 +242,41 @@ public enum HostServiceCatalogue {
                input: ["key", "key_code", "modifiers", "bundle_id"], commands: [.invokeKeyboardShortcut]),
 
         define("clipboard.read", calledOnly, capabilities: [.readCurrentClipboard], failures: failures,
-               services: [.readCurrentClipboard]),
+               needsUserAction: true, services: [.readCurrentClipboard]),
         define("clipboard.write", performed, capabilities: [.writeClipboard], failures: failures, primary: "text",
-               input: ["text"], services: [.writeClipboard], commands: [.copyText]),
+               input: ["text"], needsUserAction: true, services: [.writeClipboard], commands: [.copyText]),
 
         define("clipboardHistory.read", calledOnly, capabilities: [.readClipboardHistory], failures: failures,
-               input: ["offset"], services: [.readClipboardHistory]),
+               input: ["offset"], needsUserAction: true, services: [.readClipboardHistory]),
         define("clipboardHistory.readContent", calledOnly, capabilities: [.readClipboardHistory], failures: failures,
-               input: ["entry_id", "offset", "length"], services: [.readClipboardHistoryContent]),
+               input: ["entry_id", "offset", "length"], needsUserAction: true, services: [.readClipboardHistoryContent]),
         define("clipboardHistory.show", [.call: .offered, .command: .offered, .viewAction: .offered, .request: .offered],
-               capabilities: [.readClipboardHistory], failures: failures, services: [.presentClipboardHistory]),
+               needsUserAction: true, services: [.presentClipboardHistory]),
 
         define("open.url", performed, capabilities: [.openURL], failures: failures, primary: "url", input: ["url", "application"],
-               commandCapabilities: [], services: [.openURL], commands: [.openURL]),
+               commandCapabilities: [], needsUserAction: true, services: [.openURL], commands: [.openURL]),
         define("open.path", [.call: .offered, .command: .offered, .viewAction: .offered, .request: .offered],
                capabilities: [.openLocalPath], failures: failures, primary: "path", input: ["path", "application"],
-               commandCapabilities: [], services: [.openLocalPath], commands: [.openFile, .openFolder]),
+               commandCapabilities: [], needsUserAction: true, services: [.openLocalPath], commands: [.openFile, .openFolder]),
         define("open.application", [.call: .offered, .command: .offered, .viewAction: .offered, .request: .offered],
                capabilities: [.openLocalPath], failures: failures, primary: "application", input: ["application"],
-               commandCapabilities: [], commands: [.openApplication]),
+               commandCapabilities: [], needsUserAction: true, commands: [.openApplication]),
         reserve("open.reveal", at: [.call, .command, .viewAction, .request]),
 
         define("apps.runScript", [.call: .offered, .command: .notOffered, .viewAction: .notOffered, .request: .notOffered, .source: .notOffered],
                capabilities: [.controlExternalApp], permission: .automation,
                failures: [.capabilityDenied, .automationPermissionDenied, .automationPermissionNeeded, .externalAppNotRunning, .externalAppMissing, .appScriptFailed, .hostServiceFailed, .timedOut],
-               input: ["script", "handler", "arguments"], services: [.runAppScript]),
+               input: ["script", "handler", "arguments"], needsUserAction: true, services: [.runAppScript]),
         define("apps.openDeepLink", [.call: .offered, .command: .offered, .viewAction: .offered, .request: .offered],
-               capabilities: [.controlExternalApp], failures: [.capabilityDenied, .externalAppMissing, .hostServiceFailed],
-               input: ["template", "parameters"], services: [.openDeepLink], commands: [.openDeepLink]),
+               capabilities: [.openAppLinks], failures: [.capabilityDenied, .externalAppMissing, .hostServiceFailed],
+               input: ["template", "parameters"], needsUserAction: true, services: [.openDeepLink], commands: [.openDeepLink]),
         // The App in front and its exits (#83), appended to the current interface. Quit
         // presses the App's ⌘Q item through Accessibility, but Force Quit,
         // under the same ID, needs no System Permission; Close always
         // presses its ⌘W item.
         define(CurrentAppAddition.frontmostID, [.call: .offered, .command: .notOffered, .viewAction: .notOffered,
                                                 .request: .notOffered],
-               capabilities: [.readFrontmostApp], failures: failures, services: []),
+               capabilities: [.readFrontmostApp], failures: failures, needsUserAction: true, services: []),
         define(CurrentAppAddition.quitID, [.call: .notOffered, .command: .reserved, .viewAction: .offered,
                                            .request: .offered],
                capabilities: [.quitFrontmostApp], failures: permissionFailures, input: ["target", "force"]),
@@ -255,21 +294,23 @@ public enum HostServiceCatalogue {
         define(SystemMetrics.id, [.call: .offered, .source: .offered, .command: .notOffered, .viewAction: .notOffered, .request: .notOffered], capabilities: [.readSystemStatus], failures: failures, input: ["metrics"]),
 
         define("window.read", calledOnly, capabilities: [.positionFocusedWindow], permission: .accessibility,
-               failures: permissionFailures, services: [.readFocusedWindow]),
+               failures: permissionFailures, needsUserAction: true, services: [.readFocusedWindow]),
         define("window.setFrame", calledOnly, capabilities: [.positionFocusedWindow], permission: .accessibility,
-               failures: permissionFailures, input: ["x", "y", "width", "height"], services: [.setFocusedWindowFrame]),
+               failures: permissionFailures, input: ["x", "y", "width", "height"], needsUserAction: true,
+               services: [.setFocusedWindowFrame]),
         define("window.toggleFullScreen", [.call: .offered, .command: .offered, .viewAction: .reserved, .request: .reserved],
                capabilities: [.positionFocusedWindow], permission: .accessibility, failures: permissionFailures,
-               services: [.toggleFocusedWindowFullScreen]),
+               needsUserAction: true, services: [.toggleFocusedWindowFullScreen]),
         define("window.restore", [.call: .offered, .command: .offered, .viewAction: .reserved, .request: .reserved],
                capabilities: [.positionFocusedWindow], permission: .accessibility, failures: permissionFailures,
-               services: [.restoreFocusedWindowFrame]),
+               needsUserAction: true, services: [.restoreFocusedWindowFrame]),
         define("window.goToFolder", calledOnly, capabilities: [.navigateFilePanels], permission: .accessibility,
-               failures: permissionFailures, primary: "path", input: ["path"], services: [.goToFolderInFilePanel]),
+               failures: permissionFailures, primary: "path", input: ["path"], needsUserAction: true,
+               services: [.goToFolderInFilePanel]),
 
         define("screen.capture", [.call: .offered, .command: .offered, .viewAction: .reserved, .request: .reserved],
                capabilities: [.captureScreen], permission: .screenRecording, failures: permissionFailures,
-               primary: "source", input: ["source", "copy_to_clipboard", "save"],
+               primary: "source", input: ["source", "copy_to_clipboard", "save"], needsUserAction: true,
                services: [.captureScreen], commands: [.captureArea, .captureFullScreen, .captureWindow]),
 
         define("http.request", [.call: .offered, .command: .notOffered, .viewAction: .notOffered, .request: .notOffered,
@@ -408,7 +449,8 @@ extension HostServiceDefinition {
     /// A Command fixes some members of the input in `input` and configures
     /// the rest, never one member both ways; a single configuration field
     /// supplies the primary member, or the whole input of an operation with
-    /// none. It needs the Capabilities the operation needs as a Command.
+    /// none. It needs the Capabilities the operation needs as a Command, and
+    /// what the manifest gives it keeps to the rules of a script's call.
     func check(_ command: CommandDeclaration, of manifest: PluginManifest) throws {
         func invalid(_ reason: String) -> HostServiceRefusal {
             .invalidCommand(command.id, plugin: manifest.name, reason: reason)
@@ -448,10 +490,30 @@ extension HostServiceDefinition {
         if id == "screen.capture", case .string(let source)? = fixed["source"], ScreenCaptureSource(rawValue: source) == nil {
             throw invalid("\(id) captures an area, fullscreen or a window, not \(source)")
         }
-        if let capability = commandCapabilities.first(where: { !manifest.capabilities.contains($0) }) {
-            throw invalid("\(id) needs Capability \(capability.rawValue)")
+        let given = inputGiven(by: manifest, to: command)
+        if onlyTheUserGivesInput, command.fixedInput != nil || !given.isEmpty {
+            throw invalid("only the user chooses what \(id) runs, so a manifest gives it no input")
+        }
+        for case .string(let app) in given["bundle_id"] ?? [] where RefusedApps.contains(app) {
+            throw invalid("\(id) presses no keys in \(app), which runs whatever it is told to")
+        }
+        if let capability = capabilities(for: command, of: manifest).first(where: { !manifest.declares($0, for: command.id) }) {
+            throw invalid("\(id) needs Capability \(capability.rawValue)" + (given.isEmpty ? "" : " for the input its manifest gives"))
+        }
+        if id == "open.url" {
+            for case .string(let link) in given["url"] ?? [] {
+                do {
+                    _ = try OpenableURL.validate(link)
+                } catch PluginHostServiceError.invalidInput(let reason) {
+                    throw invalid("\(id) cannot open \(link) for its manifest: \(reason)")
+                }
+            }
         }
     }
+
+    /// A Shortcut or a Service can do anything, so what runs is never a
+    /// manifest's choice.
+    private var onlyTheUserGivesInput: Bool { ["system.runShortcut", "system.runService"].contains(id) }
 }
 
 // MARK: - Calls

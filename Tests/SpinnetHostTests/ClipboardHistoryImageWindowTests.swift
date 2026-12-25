@@ -134,7 +134,7 @@ final class ClipboardHistoryImageWindowTests: XCTestCase {
         let sizes = [NSSize(width: 700, height: 500), .zero, NSSize(width: 900, height: 600), NSSize(width: 520, height: 400)]
         let payloads = try sizes.map { $0 == .zero ? Data() : try png(Int($0.width), Int($0.height)) }
         let controller = ClipboardHistoryWindow(
-            pluginID: PluginID("com.example.history"), grants: PluginCapabilityGrantStore(), query: { _ in snapshot },
+            pluginID: PluginID("com.example.history"), query: { _ in snapshot },
             restoration: { id in [.init(representations: [.init(format: "public.png", data: payloads[ids.firstIndex(of: id)!])])] },
             openPrivacy: {}, openPluginSettings: {}, openIgnoredApplications: {},
             clearHistory: { $0(nil) }, deleteCopies: { $1(nil) }, notify: { XCTFail($0) })

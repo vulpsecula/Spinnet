@@ -98,14 +98,14 @@ final class HomebrewCommandOutputTests: XCTestCase {
         let broker = CapabilityCheckedHostServiceBroker(
             grantStore: grants,
             systemPermissionCheck: { _ in true },
-            clipboard: .init(selectedTextProvider: { _ in "" }, clipboardWriter: { _ in }),
+            clipboard: .init(selectedTextProvider: { "" }, clipboardWriter: { _ in }),
             tools: .init(reader: profile)
         )
         let request = PluginRuntimeHostServiceRequest(invocationID: "run", actionID: action.id, service: .reviewedToolRead, input: .object(["tool": .string("homebrew"), "operation": .string("commandOutput"), "command": .string("version")]), operation: "tools.read")
         XCTAssertThrowsError(try broker.execute(request: request, for: package, action: action)); XCTAssertEqual(launches, 0)
-        grants.setDecision(.granted, for: current.id, pluginVersion: current.version, capability: .readReviewedTools, scope: scope)
+        grants.agree(to: current)
         XCTAssertEqual(try broker.execute(request: request, for: package, action: action).value(atPointer: "/output"), .string("Homebrew native output"))
-        grants.setDecision(.denied, for: current.id, pluginVersion: current.version, capability: .readReviewedTools, scope: scope)
+        grants.removeConsent(for: current.id)
         XCTAssertThrowsError(try broker.execute(request: request, for: package, action: action)); XCTAssertEqual(launches, 1)
         let activity: JSONValue = .object(["log": .array([.string("legacy")]), "output": .string("full output"), "output_truncated": .bool(false)])
         XCTAssertEqual(HomebrewCommandOutput.activities([activity]), [activity])

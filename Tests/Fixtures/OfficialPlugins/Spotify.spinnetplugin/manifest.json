@@ -9,9 +9,6 @@
   "capabilities": [
     "control_external_app"
   ],
-  "optional_capabilities": [
-    "control_external_app"
-  ],
   "capability_scopes": [
     {
       "capability": "control_external_app",

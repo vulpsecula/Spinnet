@@ -58,12 +58,15 @@ final class AppKitHostCommandAdapter: HostCommandAdapter {
         return NSWorkspace.shared.open(url)
     }
 
+    /// The App `value` names by its path or bundle identifier. A path to
+    /// anything else names none: a script opened as an App would run in
+    /// Terminal, which `PluginFileOpening` refuses.
     static func applicationURL(for value: String) -> URL? {
         let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return nil }
         if trimmed.hasPrefix("/") || trimmed.hasPrefix("~") || trimmed.contains("/") || trimmed.hasSuffix(".app") {
             let url = URL(fileURLWithPath: (trimmed as NSString).expandingTildeInPath)
-            return FileManager.default.fileExists(atPath: url.path) ? url : nil
+            return PluginFileOpening.opened(by: url).isApplication ? url : nil
         }
         return NSWorkspace.shared.urlForApplication(withBundleIdentifier: trimmed)
     }
@@ -210,12 +213,13 @@ final class AppKitHostCommandAdapter: HostCommandAdapter {
 
 /// The Host-level executor validates and authorizes a Command before handing
 /// it to an external adapter. Contextual execution is used by the registry
-/// path so a Plugin cannot bypass its current Capability decision.
+/// path so a Plugin cannot do more than the user agreed to.
 final class AppKitHostCommandExecutor: ContextualHostCommandExecutor, CatalogueCommandExecutor {
     private let adapter: HostCommandAdapter
+    private let fileOpening: PluginFileOpening
     private let grantStore: PluginCapabilityGrantStore?
     private let systemPermissionCheck: (PluginSystemPermission) -> Bool
-    private let selectedTextProvider: ((Bool) throws -> String)?
+    private let selectedTextProvider: (() throws -> String)?
     private let feedbackPresenter: (String) -> Void
     /// Starts a capture of the source a Screenshot Host Command names, as the
     /// Screenshot Plugin Settings say.
@@ -227,6 +231,7 @@ final class AppKitHostCommandExecutor: ContextualHostCommandExecutor, CatalogueC
 
     init(
         adapter: HostCommandAdapter = AppKitHostCommandAdapter(),
+        fileOpening: PluginFileOpening = PluginFileOpening(),
         grantStore: PluginCapabilityGrantStore? = nil,
         systemPermissionCheck: @escaping (PluginSystemPermission) -> Bool = { permission in
             switch permission {
@@ -236,7 +241,7 @@ final class AppKitHostCommandExecutor: ContextualHostCommandExecutor, CatalogueC
                 return CGPreflightScreenCaptureAccess()
             }
         },
-        selectedTextProvider: ((Bool) throws -> String)? = nil,
+        selectedTextProvider: (() throws -> String)? = nil,
         feedbackPresenter: @escaping (String) -> Void = { _ in },
         screenCapture: @escaping (ScreenCaptureSource) throws -> Void = { _ in
             throw PluginHostServiceError.unavailable("Screen capture")
@@ -245,6 +250,7 @@ final class AppKitHostCommandExecutor: ContextualHostCommandExecutor, CatalogueC
         pluginSettingsPresenter: @escaping (PluginID) -> Void = { _ in }
     ) {
         self.adapter = adapter
+        self.fileOpening = fileOpening
         self.grantStore = grantStore
         self.systemPermissionCheck = systemPermissionCheck
         self.selectedTextProvider = selectedTextProvider
@@ -309,10 +315,20 @@ final class AppKitHostCommandExecutor: ContextualHostCommandExecutor, CatalogueC
         }
     }
 
-    /// Opens `path` in the App `input` names, or by default.
-    private func opened(_ path: String, by input: JSONValue, otherwise open: (String) -> Bool) -> Bool {
-        guard case .object(let fields) = input, case .string(let application)? = fields["application"] else { return open(path) }
-        return adapter.openPath(path, application: application)
+    /// Opens `path` in the App `input` names, or by default. A path the
+    /// manifest gives is the Plugin's choice, one in the user's configuration
+    /// is theirs.
+    private func opened(_ path: String, by input: JSONValue, for action: ActionConfiguration, in package: PluginPackage?,
+                        otherwise open: (String) -> Bool) throws -> Bool {
+        var application: String?
+        if case .object(let fields) = input, case .string(let named)? = fields["application"] { application = named }
+        if let package, let operation = action.hostServiceID.flatMap(HostServiceCatalogue.operation),
+           operation.inputGiven(by: package.manifest, to: action.declaredCommand)["path"]?.contains(.string(path)) == true,
+           let refusal = fileOpening.refusal(toOpen: URL(fileURLWithPath: (path as NSString).expandingTildeInPath),
+                                             in: application) {
+            throw HostCommandExecutionError.unavailable(refusal)
+        }
+        return application.map { adapter.openPath(path, application: $0) } ?? open(path)
     }
 
     private func perform(_ command: HostCommand, input: JSONValue, for action: ActionConfiguration,
@@ -353,7 +369,7 @@ final class AppKitHostCommandExecutor: ContextualHostCommandExecutor, CatalogueC
                 keys: command.valueKeys,
                 description: "a file path" // Not localized: a Host Command failure, kept in the Action failure record
             )
-            guard opened(path, by: input, otherwise: adapter.openFile) else {
+            guard try opened(path, by: input, for: action, in: package, otherwise: adapter.openFile) else {
                 throw HostCommandExecutionError.unavailable("The file is not available")
             }
             return .object(["opened": .string(path)])
@@ -363,7 +379,7 @@ final class AppKitHostCommandExecutor: ContextualHostCommandExecutor, CatalogueC
                 keys: command.valueKeys,
                 description: "a folder path" // Not localized: a Host Command failure, kept in the Action failure record
             )
-            guard opened(path, by: input, otherwise: adapter.openFolder) else {
+            guard try opened(path, by: input, for: action, in: package, otherwise: adapter.openFolder) else {
                 throw HostCommandExecutionError.unavailable("The folder is not available")
             }
             return .object(["opened": .string(path)])
@@ -401,10 +417,7 @@ final class AppKitHostCommandExecutor: ContextualHostCommandExecutor, CatalogueC
                         "Selected text is unavailable from the Host" // Not localized: a Host Command failure, kept in the Action failure record
                     )
                 }
-                let copyFallbackIsAllowed = package.map { package in
-                    grantStore?.allowsSelectedTextCopyFallback(for: action.commandID, in: package.manifest) == true
-                } ?? false
-                text = try selectedTextProvider(copyFallbackIsAllowed)
+                text = try selectedTextProvider()
             } else {
                 text = try requiredString(
                     from: input,
@@ -457,20 +470,15 @@ final class AppKitHostCommandExecutor: ContextualHostCommandExecutor, CatalogueC
     }
 
     private func authorize(_ action: ActionConfiguration, package: PluginPackage?) throws {
-        let required = package?.manifest.requiredCapabilities(for: action.declaredCommand, input: action.input)
+        let required = package?.manifest.requiredCapabilities(for: action.declaredCommand)
             ?? action.hostCommand?.requiredCapability.map { [$0] } ?? []
         for capability in required {
-            guard let package, package.manifest.declares(capability, for: action.commandID),
-                  let grantStore,
-                  grantStore.decision(for: package.manifest.id, pluginVersion: package.manifest.version,
-                                      capability: capability, scope: package.manifest.scope(for: capability)) == .granted else {
+            guard let package, let grantStore,
+                  grantStore.allows(capability, for: action.commandID, in: package.manifest) else {
                 throw HostCommandExecutionError.capabilityDenied(capability)
             }
-            guard capability.isSupportedByHostServices else {
-                throw HostCommandExecutionError.unavailable("Required Host Service is not available in this version")
-            }
         }
-        let permissions = package?.manifest.requiredSystemPermissions(for: action.declaredCommand, input: action.input)
+        let permissions = package?.manifest.requiredSystemPermissions(for: action.declaredCommand)
             ?? action.hostCommand?.requiredSystemPermission.map { [$0] } ?? []
         for permission in permissions where !systemPermissionCheck(permission) {
             throw HostCommandExecutionError.systemPermissionDenied(permission)

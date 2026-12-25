@@ -57,6 +57,29 @@ final class PluginTestKitTests: XCTestCase {
         XCTAssertEqual(run.requests, [PluginTestRequest(service: .writeClipboard, input: .string("copied"), operation: "clipboard.write")])
     }
 
+    /// The view the user left open may not read what they select elsewhere:
+    /// a script that answers what the Host delivered by itself is refused,
+    /// and the same request answering the user is not.
+    func testOnlyAnAnswerToTheUserReadsWhatTheySelected() throws {
+        let plugin = try writePlugin(capabilities: ["read_selected_text"], script: """
+            requestHostService("selection.readText")
+            """)
+        let recorded: [PluginHostService: RecordedHostServices.Answer] = [.readSelectedText: .value(.string("hello"))]
+
+        let delivered = helper.run(
+            PluginTestInvocation("example.run", event: .sectionDelivered(section: "answer", response: .null)),
+            of: plugin, answering: RecordedHostServices(recorded))
+        XCTAssertThrowsError(try delivered.result.get()) {
+            XCTAssertEqual("\($0)", "Plugin Host Service failed: Host Service is unavailable: selection.readText works only while the script "
+                           + "answers the user, not section_delivered")
+        }
+        XCTAssertEqual(delivered.requests, [], "It never reaches the Host Services")
+
+        let submitted = helper.run(PluginTestInvocation("example.run", event: .submitted(values: .object([:]))),
+                                   of: plugin, answering: RecordedHostServices(recorded))
+        XCTAssertEqual(try submitted.result.get(), .string("hello"))
+    }
+
     /// A recorded failure reaches the script as the Host's would: it ends
     /// the run with the Host's failure category, even if the script catches it.
     func testARecordedFailureEndsTheRunAsTheHostsWould() throws {
@@ -247,16 +270,11 @@ final class PluginTestKitTests: XCTestCase {
         XCTAssertEqual(fetches.requests.map { $0.url.host }, ["api.example.com", "errors.example.com", "api.example.com"])
         XCTAssertEqual(fetches.requests.first?.headers["Authorization"], "Key s3cret")
 
-        fetches.consentedHosts = ["self.example.com"]
+        fetches.addedHosts = ["self.example.com"]
         fetches.responses["self.example.com"] = RecordedHostFetchedSections.json(#"{"text":"Mine"}"#)
         let consented = try fetches.fetch(XCTUnwrap(view), of: plugin, for: PluginTestInvocation("example.run"))
         XCTAssertEqual(consented[3].state, .text("Mine"))
         XCTAssertEqual(fetches.requests.count, 6, "Only the section with cache was answered from its last answer")
-
-        fetches.deniedCapabilities = [.contactHTTPS]
-        let denied = try fetches.fetch(XCTUnwrap(view), of: plugin, for: PluginTestInvocation("example.run"))
-        XCTAssertEqual(denied[0].state, .failed("Network access is not granted to this Plugin"))
-        XCTAssertEqual(fetches.requests.count, 6, "Nothing is sent without the grant, cached answers included")
     }
 
     // MARK: - Support

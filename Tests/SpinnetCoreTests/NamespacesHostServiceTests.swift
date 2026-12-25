@@ -24,9 +24,11 @@ final class NamespacesHostServiceTests: XCTestCase {
         let plugin = try PluginUnderTest(packageAt: NamespacesProbeFixture.write(scripts: ["shout.js": script]) {
             $0["capabilities"] = .array(capabilities.map { .string($0.rawValue) })
         })
-        for capability in granted ?? capabilities {
-            grants.setDecision(.granted, for: plugin.manifest.id, pluginVersion: plugin.manifest.version,
-                               capability: capability, scope: plugin.manifest.scope(for: capability))
+        if let granted {
+            let consent = PluginConsent(pluginID: plugin.manifest.id, grants: granted.map { PluginCapabilityGrant($0) })
+            grants.restore(consent, for: plugin.manifest.id)
+        } else {
+            grants.agree(to: plugin.manifest)
         }
         return helper.run(PluginTestInvocation("probe.shout"), of: plugin, answering: broker)
     }
@@ -40,7 +42,7 @@ final class NamespacesHostServiceTests: XCTestCase {
         CapabilityCheckedHostServiceBroker(
             grantStore: grants,
             systemPermissionCheck: { _ in accessibility },
-            clipboard: .init(selectedTextProvider: { _ in "selected" }, clipboardWriter: clipboard),
+            clipboard: .init(selectedTextProvider: { "selected" }, clipboardWriter: clipboard),
             windows: .init(filePanelNavigator: filePanel),
             workspace: .init(applicationOpener: application),
             screenCapture: .init(screenCapturer: capture, preferredScreenCapturer: preferredCapture)

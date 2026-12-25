@@ -322,7 +322,7 @@ final class UISnapshotTests: XCTestCase {
                 RunLoop.main.run(until: Date().addingTimeInterval(0.45))
             }
             let sheet = SlotConfigurationSheetViewController(editor: controller.model.editor, slotIndex: 0,
-                                                              onSaved: { _ in }, onOpenPluginSettings: { _, _ in })
+                                                              onSaved: { _ in }, onOpenPluginSettings: { _ in })
             let sheetWindow = HostWindow(contentRect: sheet.view.bounds, styleMask: [.borderless], backing: .buffered, defer: false)
             sheetWindow.isReleasedWhenClosed = false
             sheetWindow.appearance = NSApp.appearance
@@ -595,13 +595,12 @@ final class UISnapshotTests: XCTestCase {
                                                                   httpsHosts: ["example.com"])] : []
             let manifest = try PluginManifest(id: id, name: name, version: "1.0.0", icon: .symbol(symbol),
                                               capabilities: capabilities,
-                                              optionalCapabilities: id == translator ? [.writeClipboard] : [],
                                               capabilityScopes: scopes, commands: [command])
             try registry.register(PluginPackage(rootURL: directory, manifest: manifest))
         }
         let legacy = try PluginManifest(id: PluginID("com.example.legacy-tabs"), name: "Legacy Tabs",
                                         version: "1.0.0", commands: [command])
-        registry.recordRefused(RefusedPlugin(id: legacy.id, manifest: legacy, reason: "Unsupported version"))
+        registry.recordRefused(RefusedPlugin(id: legacy.id, installed: InstalledPlugin(legacy), reason: "Unsupported version"))
         let editor = HostConfigurationEditor(registry: registry, configuration: try HostConfiguration(
             actions: [], menu: MenuConfiguration(slots: Array(repeating: .empty, count: 8))))
         let suite = "UISnapshotTests.privacy.\(UUID())"
@@ -615,10 +614,6 @@ final class UISnapshotTests: XCTestCase {
         model.trigger.mouseButton = 4
         model.trigger.keyboardShortcut = MenuKeyboardShortcut(manualText: "⌃⌥Space")
         model.trigger.trackpadTrigger = .threeFingers
-        let manifest = try XCTUnwrap(editor.installedPlugins.manifest(translator))
-        for capability in [PluginCapability.readSelectedText, .contactHTTPS] {
-            model.privacy.setCapabilityDecision(.granted, for: translator, pluginVersion: manifest.version, capability: capability)
-        }
         model.clipboardHistory.collectionEnabled = true
         model.clipboardHistory.retention = .oneWeek
         model.clipboardHistory.addExcludedApplication(bundleID: "com.1password.1password")
@@ -626,7 +621,7 @@ final class UISnapshotTests: XCTestCase {
         model.pluginData.deliver = { $0() }
         model.pluginData.retainedPluginData = { [RetainedPluginData(id: PluginID("com.example.bob"), name: "Bob", source: .unknown)] }
         model.pluginData.keptData = { id in
-            id == translator ? PluginKeptData(hasSettings: true, credentialCount: 1, bytes: 48_000) : PluginKeptData(bytes: id.rawValue.hasSuffix("bob") ? 12_000 : 0)
+            id == translator ? PluginKeptData(hasSettings: true, credentialCount: 1, bytes: 48_000, addedHosts: ["self.example.org"]) : PluginKeptData(bytes: id.rawValue.hasSuffix("bob") ? 12_000 : 0)
         }
         model.pluginData.refresh()
         model.selectPage(.privacyAndPermissions)
@@ -646,9 +641,6 @@ final class UISnapshotTests: XCTestCase {
         window.setContentSize(size)
         defer { window.close() }
         try write(root.view, "settings-privacy-full-\(appearance)")
-        model.pluginData.search = "Translator"
-        RunLoop.main.run(until: Date().addingTimeInterval(0.3))
-        try write(root.view, "settings-privacy-search-\(appearance)")
     }
 
     private func writeOpenMenuPanel(trigger: MenuTriggerModel, privacy: PrivacyPermissionsModel,
@@ -1096,7 +1088,6 @@ final class UISnapshotTests: XCTestCase {
         try eachAppearance { appearance in
             let controller = ClipboardHistoryWindow(
                 pluginID: PluginID("com.example.history"), pins: PluginViewPins(defaults: nil),
-                grants: PluginCapabilityGrantStore(),
                 query: { _ in snapshot }, restoration: { _ in [] },
                 openPrivacy: {}, openPluginSettings: {}, openIgnoredApplications: {},
                 clearHistory: { $0(nil) }, deleteCopies: { $1(nil) }, notify: { _ in }, paster: ClipboardHistoryPaster())
@@ -1132,7 +1123,7 @@ final class UISnapshotTests: XCTestCase {
             try eachAppearance { appearance in
                 let controller = ClipboardHistoryWindow(
                     pluginID: PluginID("com.example.history"), pins: PluginViewPins(defaults: nil),
-                    grants: PluginCapabilityGrantStore(), query: state.query, restoration: { _ in [] },
+                    query: state.query, restoration: { _ in [] },
                     openPrivacy: {}, openPluginSettings: {}, openIgnoredApplications: {},
                     clearHistory: { $0(nil) }, deleteCopies: { $1(nil) }, notify: { _ in }, paster: ClipboardHistoryPaster())
                 controller.present()
@@ -1563,7 +1554,7 @@ extension UISnapshotTests {
                 explanation: PluginDetails.explanation(of: manifest.id, manifest: manifest),
                 icon: MenuItemIcon(manifest: manifest, packageRoot: package.rootURL),
                 contents: .known(manifest, packageRoot: package.rootURL),
-                allowed: installed ? Set(manifest.capabilities.prefix(1)) : nil,
+                addedHosts: installed && manifest.capabilities.contains(.contactHTTPS) ? ["self.example.org"] : [],
                 releaseNotes: installed ? nil : "Translate Selection sends the selected text to Bob and shows the result in Bob’s window.",
                 releaseURL: installed ? nil : URL(string: "https://github.com/vulpsecula/SpinnetPlugins"),
                 facts: (installed ? [] : [.init(title: "Released", value: "3 December 2026"), .init(title: "Size", value: "42 KB")])
@@ -1607,18 +1598,18 @@ extension UISnapshotTests {
                 prerequisites: missing ? [.init(kind: .externalApp(bundleID: app?.bundleID ?? "", displayName: app?.displayName ?? ""),
                                                 commandIDs: manifest.commands.map(\.id), isSatisfied: false)] : []),
                 installationSource: .github(try PluginUpdateSource(github: OfficialPlugin.repository)))
-            return PluginReviewSheetViewController(installation: pending, onCancel: {}, onInstall: { _ in })
+            return PluginReviewSheetViewController(installations: [pending], onCancel: {}, onInstall: {})
         }
         /// An update from a version that did not ask for `new`.
         func update(_ package: PluginPackage, from version: String, new: [PluginCapability]) throws -> PluginUpdatesModel.Confirmation.Item {
             let manifest = package.manifest
             let installed = try PluginManifest(id: manifest.id, name: manifest.name, version: version,
                                                commands: manifest.commands.filter { $0.execution == .javascript })
-            return .init(installed: installed, offer: .init(tag: "v", manifest: manifest,
+            return .init(installed: InstalledPlugin(installed), offer: .init(tag: "v", manifest: manifest,
                 review: .init(manifest: manifest, requestedAccess: new), packageURL: package.rootURL))
         }
         func updating(_ items: PluginUpdatesModel.Confirmation.Item...) -> PluginReviewSheetViewController {
-            PluginReviewSheetViewController(confirmation: .init(items: items), onDecline: {}, onUpdate: { _ in })
+            PluginReviewSheetViewController(confirmation: .init(items: items), onDecline: {}, onUpdate: {})
         }
         try eachAppearance { appearance in
             try writeSheet(try installing(translator), "install-translator-\(appearance)")
@@ -1632,7 +1623,7 @@ extension UISnapshotTests {
 
     func testPluginSheets() throws {
         func sheet(_ package: PluginPackage, _ change: (inout PluginSettingsSheetViewController.Contents) -> Void = { _ in },
-                   grants: PluginCapabilityGrantStore = .init(), opensAccess: Bool = false) throws -> PluginSettingsSheetViewController {
+                   grants: PluginCapabilityGrantStore = .init()) throws -> PluginSettingsSheetViewController {
             let manifest = package.manifest
             var contents = PluginSettingsSheetViewController.Contents(
                 icon: MenuItemIcon(manifest: manifest, packageRoot: package.rootURL), usedSlots: "Slots 3 and 6")
@@ -1651,39 +1642,29 @@ extension UISnapshotTests {
                     onSaved: {})
             }
             change(&contents)
-            let privacy = PrivacyPermissionsModel(grantStore: grants, manifests: { [manifest] }, accessibilityPermissionCheck: { true },
-                                                  defaults: try XCTUnwrap(UserDefaults(suiteName: "UISnapshotTests.pluginSheets")),
-                                                  screenRecordingPermissionCheck: { true })
-            return PluginSettingsSheetViewController(manifest: manifest, privacy: privacy, contents: contents,
-                                                     opensAccess: opensAccess, onDone: {})
+            return PluginSettingsSheetViewController(manifest: manifest, contents: contents, onDone: {})
         }
-        func granting(_ package: PluginPackage, except refused: Set<PluginCapability> = []) -> PluginCapabilityGrantStore {
+        func granting(_ package: PluginPackage) -> PluginCapabilityGrantStore {
             let grants = PluginCapabilityGrantStore()
-            for capability in package.manifest.capabilities where !refused.contains(capability) {
-                grants.setDecision(.granted, for: package.manifest.id, pluginVersion: package.manifest.version, capability: capability,
-                                   scope: package.manifest.scope(for: capability))
-            }
+            grants.agree(to: package.manifest)
             return grants
         }
         let official = try OfficialPluginFixtures.all()
         let translator = try PluginManifestLoader.load(packageAt: TestRepository.root
             .appendingPathComponent("Tests/Fixtures/HostPlugins/Translator.spinnetplugin", isDirectory: true))
         try eachAppearance { appearance in
-            for opensAccess in [false, true] {
-                let controller = try sheet(translator, { contents in
-                    guard let settings = contents.settings else { return }
-                    settings.setChoice("DeepL", enabled: true, for: "sources")
-                    settings.setChoice("OpenAI", enabled: true, for: "sources")
-                    if !opensAccess {
-                        settings.type("http://api-free.deepl.com", for: "deepl_endpoint")
-                        settings.settle("deepl_endpoint")
-                        settings.type("https://translate.example.com", for: "openai_endpoint")
-                        settings.settle("openai_endpoint")
-                    }
-                }, grants: granting(translator, except: opensAccess ? [.writeClipboard] : []), opensAccess: opensAccess)
-                try writeSheet(controller, "plugin-sheet-translator-\(opensAccess ? "access" : "settings")-\(appearance)")
-            }
-            for package in official {
+            let controller = try sheet(translator, { contents in
+                guard let settings = contents.settings else { return }
+                settings.setChoice("DeepL", enabled: true, for: "sources")
+                settings.setChoice("OpenAI", enabled: true, for: "sources")
+                settings.type("http://api-free.deepl.com", for: "deepl_endpoint")
+                settings.settle("deepl_endpoint")
+                settings.type("https://translate.example.com", for: "openai_endpoint")
+                settings.settle("openai_endpoint")
+            }, grants: granting(translator))
+            try writeSheet(controller, "plugin-sheet-translator-settings-\(appearance)")
+            for package in official where package.manifest.hasSettings || package.manifest.capturesScreen
+                || !package.manifest.externalAppConnections.isEmpty {
                 try writeSheet(try sheet(package, grants: granting(package)), "plugin-sheet-\(package.manifest.name)-\(appearance)")
             }
         }

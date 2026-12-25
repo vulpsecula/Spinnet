@@ -189,7 +189,7 @@ final class HostOperationsTests: XCTestCase {
         let broker = CapabilityCheckedHostServiceBroker(
             grantStore: grants,
             systemPermissionCheck: { _ in accessibility },
-            clipboard: .init(selectedTextProvider: { _ in "" }, clipboardWriter: copied)
+            clipboard: .init(selectedTextProvider: { "" }, clipboardWriter: copied)
         )
         return HostOperationsPerformer(registry: registry, broker: { broker }, inserter: inserter,
                                        openPluginSettings: settings)
@@ -199,10 +199,7 @@ final class HostOperationsTests: XCTestCase {
         let grants = PluginCapabilityGrantStore()
         let registry = PluginRegistry(grantStore: grants)
         let manifest = try registry.register(packageAt: Self.probePackage)
-        for capability in manifest.capabilities {
-            grants.setDecision(.granted, for: manifest.id, pluginVersion: manifest.version, capability: capability,
-                               scope: manifest.scope(for: capability))
-        }
+        grants.agree(to: manifest)
         let command = try XCTUnwrap(manifest.commands.first { $0.id == CommandID("probe.pick") })
         return (registry, grants, try ActionConfiguration(id: ActionID("pick"), pluginID: manifest.id, command: command,
                                                           input: .null))
@@ -237,7 +234,7 @@ final class HostOperationsTests: XCTestCase {
         XCTAssertEqual(copied, ["♥"])
 
         let manifest = try XCTUnwrap(registry.package(for: action.pluginID)?.manifest)
-        grants.setDecision(.denied, for: manifest.id, pluginVersion: manifest.version, capability: .writeClipboard)
+        grants.removeConsent(for: manifest.id)
         XCTAssertThrowsError(try performer.authorize(copy, for: action)) {
             XCTAssertEqual($0 as? PluginHostServiceError, .capabilityDenied(.writeClipboard))
         }
@@ -293,16 +290,13 @@ final class HostOperationsTests: XCTestCase {
         let registry = PluginRegistry(grantStore: grants)
         let manifest = try registry.register(packageAt: Self.probePackage.deletingLastPathComponent()
             .appendingPathComponent("CurrentAppProbe.spinnetplugin", isDirectory: true))
-        for capability in manifest.capabilities {
-            grants.setDecision(.granted, for: manifest.id, pluginVersion: manifest.version, capability: capability,
-                               scope: manifest.scope(for: capability))
-        }
+        grants.agree(to: manifest)
         let command = try XCTUnwrap(manifest.commands.first { $0.id == CommandID("probe.quit_front") })
         let action = try ActionConfiguration(id: ActionID("quit"), pluginID: manifest.id, command: command, input: .null)
         let broker = CapabilityCheckedHostServiceBroker(
             grantStore: grants,
             systemPermissionCheck: { _ in true },
-            clipboard: .init(selectedTextProvider: { _ in "" }, clipboardWriter: { _ in })
+            clipboard: .init(selectedTextProvider: { "" }, clipboardWriter: { _ in })
         )
         let desktop = DesktopRunningApps(environment: .init(frontmost: { nil }, application: { _ in nil },
                                                             ownProcessIdentifier: 1, observe: { _, _ in NSObject() },

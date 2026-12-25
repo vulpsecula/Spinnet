@@ -12,8 +12,9 @@ with no Plugin installed opens the Welcome Guide, which walks through System
 Permissions and how to open the Menu, offers the Official Plugins as a
 checklist with the recommended ones checked, then has the user run Spinnet
 once. Install & Continue downloads each checked Plugin's newest acceptable
-version from SpinnetPlugins and installs it through the Library's review, one
-row at a time with its own progress, failure and Retry. If the default Menu is
+version from SpinnetPlugins, every row with its own progress, failure and
+Retry. Then one sheet lists what each of them asks for: Install installs them
+all, Cancel none. If the default Menu is
 empty, the last step places the Starter Menu, unless the user chose an empty
 one. There the user opens the real Menu with their own trigger, runs Copy
 Selected Text on a sample text and Paste into an empty box; each part is
@@ -82,14 +83,16 @@ SpinnetPlugins. Add Repository accepts another public GitHub repository as
 `owner/name` or an HTTPS GitHub repository URL; added repositories are saved
 and can be removed from the browser without removing their installed Plugins.
 Search the selected repository and choose Install. Spinnet downloads the newest
-compatible release; when it asks for access, a sheet lists each access with a
-switch and installs with the ones left on. An already installed Plugin is
+compatible release; when it asks for access, a sheet lists all of it, the most
+serious first and each with what the Plugin uses it for, and Install agrees to
+it. There are no switches: a Plugin gets everything on the list and nothing
+else, and removing it takes that back. An already installed Plugin is
 marked Installed and is updated from its own Update Source instead; click
 Installed to remove it. Installing does not place a Menu Item in a Slot.
 Install Plugin from File, in the Library's options, chooses a local package.
 
 Click a published Plugin, or double-click a Plugin in the Library, for its
-details: the Actions it contains, the access it uses, its release notes, and
+details: the Actions it contains, the access it has, its release notes, and
 its version, size, source and identifier. Before a Plugin is installed, its
 Actions and access are read from its downloaded package, which is neither
 installed nor run.
@@ -102,15 +105,19 @@ package, a GitHub repository, or an unknown source for older installs that did
 not record one. The installation source is separate from the Update Source
 declared in the package. Removing a Plugin that has Plugin Settings, Plugin
 Storage or credentials offers to keep them; one that has none is removed at
-once. Its access decisions are forgotten in either case, and its Menu Items
+once. What the user agreed to is forgotten in either case, and its Menu Items
 stay unavailable in their Slots. For 8 seconds, Undo brings the Plugin back
 with its data and access. A later install can use data the user kept, but asks
-for access again. Privacy & Permissions → What Plugins Can Reach groups the
-access that is on by what it reaches, such as the screen or the network, and
-opens each Plugin's sheet; Plugin Data lists what installed and removed Plugins
-keep. Clear Data removes settings, storage, credentials, access decisions and
-Host view preferences, while leaving the installed package and Menu Items in
-place, and can be undone the same way.
+for the access again. Privacy & Permissions → Plugin Data lists what installed
+and removed Plugins keep, and under a Plugin the hosts the user added for it,
+each with its own Remove. Clear Data removes settings, storage, credentials,
+those hosts and Host view preferences, while leaving the installed package, its
+access and Menu Items in place, and can be undone the same way.
+
+A Plugin whose access the user has not agreed to in full shows Allow on its
+Library card and in its details, and none of its Actions run until then. That
+happens after moving from a Spinnet that had a switch for each access, with
+one of them off.
 
 ### Menu Opening Delay
 
@@ -158,12 +165,11 @@ tags starting `<plugin-id>/v`, looks up their releases newest first, and
 offers the highest newer version it accepts: same Plugin identity and Update
 Source, a strictly greater SemVer version, a compatible Host range, and a
 package downloaded over HTTPS from the repository's release asset. After
-applying updates, Settings shows a summary of the versions applied, failures
-and new access to review. If Settings is closed, the summary waits until
-the user opens it. Show Summary After Updates in the Library's options, or
-the alert's own checkbox, turns the summary off. Plugin Storage, Plugin
-Settings, Menu Items, and decisions for unchanged Capability
-scopes are kept. New or changed scopes remain undecided in Plugin Settings.
+applying updates, Settings shows a summary of the versions applied and any
+failures. If Settings is closed, the summary waits until the user opens it.
+Show Summary After Updates in the Library's options, or the alert's own
+checkbox, turns the summary off. Plugin Storage, Plugin Settings, Menu Items
+and what the user agreed to are kept.
 A refused version, being offline or GitHub's rate limit is shown on the
 Library entry, and the installed version keeps working. A Plugin without an
 Update Source shows no update controls. A Plugin refused for a retired App interface is replaced with its current version from the Marketplace.
@@ -174,10 +180,9 @@ applies accepted updates. Turning it off cancels an automatic check in progress.
 The Library's Check All for Updates and a Library entry's Check for Update only
 find updates: each one shows on its Plugin until it is applied with Update, or
 with Update All. An update applies at once unless its version asks for more
-access. Then a sheet lists the new access, off, with a switch for each: Update
-applies the update with the ones turned on and leaves the others undecided, and
-Not Now leaves the update available. If Settings is closed, the sheet waits
-until you open it. Tags are listed once per repository. Recent Updates, in the
+access. Then the installed version stays as it is and a sheet lists the new
+access: Update agrees to it and applies the update, and Not Now leaves the
+update available. If Settings is closed, the sheet waits until you open it. Tags are listed once per repository. Recent Updates, in the
 Library's options, shows the last 20 applied updates and failures and
 notes when a version asks for more access. Authors publish releases
 as described in [Update Source](PluginAPI/reference/update-source.md).
@@ -214,22 +219,32 @@ translated; the remaining Host surfaces follow.
 
 ### Privacy and ongoing work
 
-Privacy & Permissions separates macOS System Permissions, Sensitive Data
-Collection and each Plugin's Capability grants. The Host stores Capability
-decisions per Plugin version. Removing a Plugin forgets its grants.
-Startup preserves Refused Plugins' decisions and drops those of Plugins that
-are no longer installed. Menu Items of a Plugin that is not installed stay in
-their Slots as unavailable until a Plugin with the same identity is installed.
+Privacy & Permissions holds the macOS System Permissions, Sensitive Data
+Collection and what Plugins keep. A Plugin's Capabilities are agreed to when it
+is installed, all together, and shown in its details in the Library. The Host
+saves what the user agreed to for each Plugin, with what each Capability
+reached, in `plugin-access.json`; a version that reaches further needs their
+agreement before it is installed. Removing a Plugin forgets it. Startup keeps
+what was agreed to for Refused Plugins and drops that of Plugins no longer
+installed. Menu Items of a Plugin that is not installed stay in their Slots as
+unavailable until a Plugin with the same identity is installed.
 
-A Plugin that controls another App runs its own App Scripts. The grant covers
-whatever that App lets scripts do, and macOS asks once per App before Spinnet
-may control it.
+Two limits hold whatever the user agreed to. No Plugin controls an App whose
+job is to run commands or automate the Mac, such as Terminal, Script Editor or
+Shortcuts, or opens a file in one. And a Plugin reads the selected text or the
+clipboard, writes to it, types into or moves a window only in answer to
+something the user just did with that Plugin, never on its own while a page is
+open.
+
+A Plugin that controls another App runs its own App Scripts. The Capability
+covers whatever that App lets scripts do, and macOS asks once per App before
+Spinnet may control it.
 
 Clipboard History collection defaults off. When enabled, the Host retains
 copies locally in owner-only storage. A Plugin needs a type-scoped
-`read_clipboard_history` Capability to read them. The same grant allows a
-Plugin to open the Host-rendered history window: the user reads their own
-data there, and the Plugin learns nothing from the window.
+`read_clipboard_history` Capability to read them. Opening the Host-rendered
+history window needs none: the user reads their own data there, and the Plugin
+learns nothing from the window.
 
 A Menu Item that opens a website shows that site's icon. Spinnet fetches it
 from the site over HTTPS, asking only for its front page and icon files,
@@ -286,8 +301,8 @@ and the launcher hold the identities.
 Reserve `swift run SpinnetHost` for targeted debugging. Quit existing Hosts
 before switching entrypoints because they share saved user data. Confirm the
 running app path and Plugin versions when reporting packaged-app acceptance.
-Launch can write Capability-grant records and migrate existing settings, even
-before the user edits a Menu.
+Launch can write what the user agreed to for each Plugin and migrate existing
+settings, even before the user edits a Menu.
 
 ### Plugins for development
 
@@ -303,9 +318,8 @@ install them through the path a user takes:
 
 `--install-plugins DIR` installs or updates every `.spinnetplugin` package in
 `DIR`, or in `DIR/Plugins` for a SpinnetPlugins checkout, into the user's saved
-data before the app opens. An update keeps Plugin Storage and Capability
-decisions; newly requested Capabilities stay undecided, as with a Library
-update. `--verify` reports the installed Plugin versions, as saved on disk,
+data before the app opens. Naming the folder agrees to everything its Plugins
+ask for. An update keeps Plugin Storage. `--verify` reports the installed Plugin versions, as saved on disk,
 once the app has stayed up. Both modes write or read your real saved data.
 A leading `--official` builds an [Official Build](#source-and-binaries) instead
 of a source build.
@@ -458,7 +472,7 @@ open and reports any failure to restore a partially written credential.
 Scripted Actions launch `SpinnetPluginHelper` on demand. Registration, idle
 state, Menu opening and Host Commands do not launch a Plugin helper.
 Scripted Actions reuse one serialized helper per Plugin. Disable, removal,
-update, Capability revocation and Host shutdown retire the relevant helpers.
+update, loss of access and Host shutdown retire the relevant helpers.
 The Host owns progress, cancellation, deadlines and terminal feedback.
 
 Capability-checked Host Services use the documented helper protocol. Timing,

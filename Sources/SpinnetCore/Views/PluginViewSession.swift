@@ -43,7 +43,8 @@ public enum PluginViewSessionEnd: Equatable {
     case closedByPlugin
     /// The Plugin was updated, disabled or removed.
     case pluginChanged
-    /// The user revoked a Capability the Plugin holds.
+    /// The Plugin lost access it had: it was removed, or a host the user
+    /// added was taken back.
     case capabilityRevoked
     /// The script broke the Documented Plugin Interface.
     case failed(ActionFailure)
@@ -823,9 +824,9 @@ public final class PluginViewSessions {
     public func session(for pluginID: PluginID) -> PluginViewSession? { sessions[pluginID] }
 
     /// Ends a Plugin's session when the Plugin is updated, disabled or
-    /// removed, or a Capability it holds is revoked. The observers fire on
-    /// whichever thread made the change, so `executor` brings the ending
-    /// onto the sessions' own.
+    /// removed, or loses access it had. The observers fire on whichever
+    /// thread made the change, so `executor` brings the ending onto the
+    /// sessions' own.
     public func observe(registry: PluginRegistry, grantStore: PluginCapabilityGrantStore,
                         on executor: @escaping (@escaping () -> Void) -> Void) {
         self.registry = registry

@@ -63,8 +63,8 @@ final class DevelopmentPluginInstallTests: XCTestCase {
         let report = try installer().installPackages(in: directory)
 
         XCTAssertEqual(report.lines, [
-            "installed com.spinnet.coffee 1.0.0, asks for keep_awake, read_frontmost_app",
-            "installed com.spinnet.builtin.screenshot 1.0.0, asks for capture_screen"
+            "installed com.spinnet.coffee 1.0.0, now allows keep_awake, read_frontmost_app",
+            "installed com.spinnet.builtin.screenshot 1.0.0, now allows capture_screen"
         ], "Packages install in the order of their file names")
         XCTAssertFalse(report.failed)
         let registry = try launchedRegistry()
@@ -83,7 +83,7 @@ final class DevelopmentPluginInstallTests: XCTestCase {
 
         let report = try installer().installPackages(in: checkout)
 
-        XCTAssertEqual(report.lines, ["installed com.spinnet.builtin.screenshot 1.0.0, asks for capture_screen"])
+        XCTAssertEqual(report.lines, ["installed com.spinnet.builtin.screenshot 1.0.0, now allows capture_screen"])
     }
 
     func testANewerPackageUpdatesThePluginKeepingItsStorageAndDecisions() throws {
@@ -93,22 +93,23 @@ final class DevelopmentPluginInstallTests: XCTestCase {
         try storage.setValue(.string("kept"), forKey: "state", of: pluginID)
         let package = try OfficialPluginFixtures.named("Keep Awake")
         let grants = PluginCapabilityGrantStore()
-        let grantsURL = dataDirectory.appendingPathComponent("capability-grants.json")
-        try StoredDataMigration.restoreCapabilityGrants(from: Data(contentsOf: grantsURL), into: grants)
-        grants.setDecision(.granted, for: pluginID, pluginVersion: "1.0.0", capability: .keepAwake,
-                           scope: package.manifest.scope(for: .keepAwake))
-        try StoredDataMigration.encodeCapabilityGrants(grants).write(to: grantsURL)
+        let files = HostPluginFiles(dataDirectory: dataDirectory)
+        let registry = try launchedRegistry()
+        try files.restoreConsents(into: grants, for: registry)
+        grants.agree(only: .keepAwake, to: package.manifest)
+        try files.saveConsents(grants.allConsents)
 
         let report = try installer().installPackages(in: packages(["Keep Awake": "1.1.0"]))
 
-        XCTAssertEqual(report.lines, ["updated com.spinnet.coffee 1.0.0 -> 1.1.0, asks for read_frontmost_app"],
-                       "Only the Capability nobody decided on is left to ask for")
+        XCTAssertEqual(report.lines, ["updated com.spinnet.coffee 1.0.0 -> 1.1.0, now allows read_frontmost_app"],
+                       "Only the newly allowed Capability is reported")
         XCTAssertEqual(try launchedRegistry().package(for: pluginID)?.manifest.version, "1.1.0")
         XCTAssertEqual(try storage.value(forKey: "state", of: pluginID), .string("kept"))
         let saved = PluginCapabilityGrantStore()
-        try StoredDataMigration.restoreCapabilityGrants(from: Data(contentsOf: grantsURL), into: saved)
-        XCTAssertEqual(saved.decision(for: pluginID, pluginVersion: "1.1.0", capability: .keepAwake,
-                                      scope: package.manifest.scope(for: .keepAwake)), .granted)
+        let updated = try launchedRegistry()
+        try files.restoreConsents(into: saved, for: updated)
+        let manifest = try XCTUnwrap(updated.package(for: pluginID)?.manifest)
+        XCTAssertEqual(saved.consent(for: pluginID), PluginConsent(to: manifest))
     }
 
     func testARefusedPackageIsReportedAndTheOthersStillInstall() throws {
@@ -122,7 +123,7 @@ final class DevelopmentPluginInstallTests: XCTestCase {
         XCTAssertTrue(report.failed)
         XCTAssertEqual(report.lines.count, 2)
         XCTAssertTrue(report.lines[0].hasPrefix("refused Broken.spinnetplugin: "), report.lines[0])
-        XCTAssertEqual(report.lines[1], "installed com.spinnet.builtin.screenshot 1.0.0, asks for capture_screen")
+        XCTAssertEqual(report.lines[1], "installed com.spinnet.builtin.screenshot 1.0.0, now allows capture_screen")
         XCTAssertNotNil(try launchedRegistry().package(for: PluginID("com.spinnet.builtin.screenshot")))
     }
 

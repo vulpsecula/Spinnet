@@ -40,7 +40,7 @@ export interface FocusedWindow {
   displayIndex: number;
 }
 
-/** The current clipboard, when it holds content the grant's scope allows. */
+/** The current clipboard, when it holds content the Capability's scope allows. */
 export interface ClipboardContent {
   text: string;
   type: "text" | "url";
@@ -90,7 +90,7 @@ export interface CredentialUse {
   };
 }
 
-/** One HTTPS request to a host the user consented to. */
+/** One HTTPS request to a host the Plugin declares or the user added. */
 export interface HTTPSRequest {
   method: "GET" | "POST";
   url: string;
@@ -117,11 +117,6 @@ export interface ScreenCaptureRequest {
 /** What `spinnet.storage.set` throws when a write would pass a limit. */
 export interface StorageLimitError extends Error {
   readonly code: "storage_limit_exceeded";
-}
-
-/** A denied optional Capability declared for the current Command; later calls still check their grants. */
-export interface OptionalCapabilityError extends Error {
-  readonly code: "capability_denied";
 }
 
 /**

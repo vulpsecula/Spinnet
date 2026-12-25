@@ -30,14 +30,14 @@ final class PluginRuntimeTests: XCTestCase {
         try store.observe(changeCount: 1, content: .init(text: "collected without a helper", type: .text), sourceName: "Notes", sourceBundleID: "notes")
         XCTAssertEqual(launches, 0)
         let action = try ActionConfiguration(id: ActionID("history"), pluginID: package.manifest.id, command: package.manifest.commands[0], input: .null)
-        grants.setDecision(.granted, for: package.manifest.id, pluginVersion: package.manifest.version, capability: .readClipboardHistory, scope: package.manifest.scope(for: .readClipboardHistory))
+        grants.agree(to: package.manifest)
         var queries = 0
         var presentations = 0
         let broker = CapabilityCheckedHostServiceBroker(
             grantStore: grants,
             systemPermissionCheck: { _ in false },
             clipboard: .init(
-                selectedTextProvider: { _ in "" },
+                selectedTextProvider: { "" },
                 clipboardWriter: { _ in },
                 clipboardHistoryProvider: { types, offset in queries += 1; return try store.query(dataTypes: types, offset: offset) },
                 clipboardHistoryPresenter: { shownPackage, shownAction in
@@ -232,17 +232,11 @@ final class PluginRuntimeTests: XCTestCase {
         XCTAssertThrowsError(try PluginRuntimeProtocol.encodeInvocation(above))
     }
 
-    func testOptionalDenialMetadataCannotMakeOtherFailuresRecoverable() throws {
-        for outcome in [PluginRuntimeHostServiceOutcome.succeeded(.null),
-                        .failed(PluginRuntimeFailure(category: .systemPermissionDenied, message: "No System Permission"))] {
-            let response = PluginRuntimeHostServiceResponse(invocationID: "invocation-1", actionID: ActionID("action-1"),
-                requestID: "request-1", outcome: outcome, optionalCapabilityDenied: true)
-            XCTAssertThrowsError(try PluginRuntimeProtocol.encodeHostServiceResponse(response))
-        }
+    func testCapabilityDenialRoundTripsAsAHostServiceFailure() throws {
         let response = PluginRuntimeHostServiceResponse(invocationID: "invocation-1", actionID: ActionID("action-1"),
-            requestID: "request-1", outcome: .failed(PluginRuntimeFailure(category: .capabilityDenied, message: "No optional grant")),
-            optionalCapabilityDenied: true)
-        XCTAssertEqual(try PluginRuntimeProtocol.decodeHostServiceResponse(PluginRuntimeProtocol.encodeHostServiceResponse(response)), response)
+            requestID: "request-1", outcome: .failed(PluginRuntimeFailure(category: .capabilityDenied, message: "No consent")))
+        let encoded = try PluginRuntimeProtocol.encodeHostServiceResponse(response)
+        XCTAssertEqual(try PluginRuntimeProtocol.decodeHostServiceResponse(encoded), response)
     }
 
     func testResponseMessageLimitAcceptsAtMostOneMiB() throws {
@@ -599,10 +593,7 @@ final class PluginRuntimeTests: XCTestCase {
         let action = try ActionConfiguration(id: ActionID("blocked-service"), pluginID: package.manifest.id,
                                             command: command, input: .null)
         let grants = PluginCapabilityGrantStore()
-        for capability in [PluginCapability.readSelectedText, .writeClipboard] {
-            grants.setDecision(.granted, for: package.manifest.id,
-                               pluginVersion: package.manifest.version, capability: capability)
-        }
+        grants.agree(to: package.manifest)
         let entered = DispatchSemaphore(value: 0)
         let release = DispatchSemaphore(value: 0)
         defer { release.signal() }
@@ -610,7 +601,7 @@ final class PluginRuntimeTests: XCTestCase {
             grantStore: grants,
             systemPermissionCheck: { _ in true },
             clipboard: .init(
-                selectedTextProvider: { _ in
+                selectedTextProvider: {
                 entered.signal()
                 _ = release.wait(timeout: .now() + 5)
                 return "late result"
@@ -705,23 +696,12 @@ final class PluginRuntimeTests: XCTestCase {
         )
 
         let grantStore = PluginCapabilityGrantStore()
-        grantStore.setDecision(
-            .granted,
-            for: package.manifest.id,
-            pluginVersion: package.manifest.version,
-            capability: .readSelectedText
-        )
-        grantStore.setDecision(
-            .granted,
-            for: package.manifest.id,
-            pluginVersion: package.manifest.version,
-            capability: .writeClipboard
-        )
+        grantStore.agree(to: package.manifest)
         var clipboardValue: String?
         let hostServiceBroker = CapabilityCheckedHostServiceBroker(
             grantStore: grantStore,
             systemPermissionCheck: { _ in true },
-            clipboard: .init(selectedTextProvider: { _ in "Spinnet Plugin fixture" }, clipboardWriter: { clipboardValue = $0 })
+            clipboard: .init(selectedTextProvider: { "Spinnet Plugin fixture" }, clipboardWriter: { clipboardValue = $0 })
         )
         let supervisor = PluginRuntimeSupervisor(helperURL: helperURL)
         let result = try supervisor.execute(
@@ -756,23 +736,12 @@ final class PluginRuntimeTests: XCTestCase {
         let registry = PluginRegistry()
         try registry.register(package)
         let grantStore = PluginCapabilityGrantStore()
-        grantStore.setDecision(
-            .granted,
-            for: package.manifest.id,
-            pluginVersion: package.manifest.version,
-            capability: .readSelectedText
-        )
-        grantStore.setDecision(
-            .granted,
-            for: package.manifest.id,
-            pluginVersion: package.manifest.version,
-            capability: .writeClipboard
-        )
+        grantStore.agree(to: package.manifest)
         var clipboardValue: String?
         let hostServiceBroker = CapabilityCheckedHostServiceBroker(
             grantStore: grantStore,
             systemPermissionCheck: { _ in true },
-            clipboard: .init(selectedTextProvider: { _ in "Spinnet Plugin fixture" }, clipboardWriter: { clipboardValue = $0 })
+            clipboard: .init(selectedTextProvider: { "Spinnet Plugin fixture" }, clipboardWriter: { clipboardValue = $0 })
         )
         let runner = HostActionRunner(
             executor: NoopHostCommandExecutor(),
@@ -799,7 +768,7 @@ final class PluginRuntimeTests: XCTestCase {
         let package = try loadFixturePackage()
         XCTAssertEqual(
             package.manifest.capabilities,
-            [.readSelectedText, .writeClipboard]
+            [.readSelectedText, .writeClipboard, .openURL]
         )
         let command = try XCTUnwrap(package.manifest.commands.first {
             $0.id == CommandID("fixture.transform_text")
@@ -810,29 +779,17 @@ final class PluginRuntimeTests: XCTestCase {
             command: command,
             input: .string("Spinnet Plugin fixture")
         )
-        let registry = PluginRegistry()
-        try registry.register(package)
-
         let grantStore = PluginCapabilityGrantStore()
-        grantStore.setDecision(
-            .denied,
-            for: package.manifest.id,
-            pluginVersion: package.manifest.version,
-            capability: .readSelectedText
-        )
-        grantStore.setDecision(
-            .granted,
-            for: package.manifest.id,
-            pluginVersion: package.manifest.version,
-            capability: .writeClipboard
-        )
+        let registry = PluginRegistry(grantStore: grantStore)
+        try registry.register(package)
+        grantStore.agree(only: .writeClipboard, .openURL, to: package.manifest)
         var selectedTextProviderCalled = false
         var clipboardWriterCalled = false
         let hostServiceBroker = CapabilityCheckedHostServiceBroker(
             grantStore: grantStore,
             systemPermissionCheck: { _ in true },
             clipboard: .init(
-                selectedTextProvider: { _ in
+                selectedTextProvider: {
                 selectedTextProviderCalled = true
                 return "Spinnet Plugin fixture"
             },
@@ -849,7 +806,8 @@ final class PluginRuntimeTests: XCTestCase {
         guard case .failed(let failure) = outcome.terminal else {
             return XCTFail("A withheld read Capability should fail the Action")
         }
-        XCTAssertEqual(failure.category, .capabilityDenied)
+        XCTAssertEqual(failure.category, .commandUnavailable)
+        XCTAssertEqual(failure.unavailable, .capabilityDenied)
         XCTAssertFalse(selectedTextProviderCalled)
         XCTAssertFalse(clipboardWriterCalled)
     }
@@ -866,29 +824,17 @@ final class PluginRuntimeTests: XCTestCase {
             command: command,
             input: .string("Spinnet Plugin fixture")
         )
-        let registry = PluginRegistry()
-        try registry.register(package)
-
         let grantStore = PluginCapabilityGrantStore()
-        grantStore.setDecision(
-            .granted,
-            for: package.manifest.id,
-            pluginVersion: package.manifest.version,
-            capability: .readSelectedText
-        )
-        grantStore.setDecision(
-            .denied,
-            for: package.manifest.id,
-            pluginVersion: package.manifest.version,
-            capability: .writeClipboard
-        )
+        let registry = PluginRegistry(grantStore: grantStore)
+        try registry.register(package)
+        grantStore.agree(only: .readSelectedText, .openURL, to: package.manifest)
         var selectedTextProviderCalled = false
         var clipboardWriterCalled = false
         let hostServiceBroker = CapabilityCheckedHostServiceBroker(
             grantStore: grantStore,
             systemPermissionCheck: { _ in true },
             clipboard: .init(
-                selectedTextProvider: { _ in
+                selectedTextProvider: {
                 selectedTextProviderCalled = true
                 return "Spinnet Plugin fixture"
             },
@@ -905,8 +851,9 @@ final class PluginRuntimeTests: XCTestCase {
         guard case .failed(let failure) = outcome.terminal else {
             return XCTFail("A withheld write Capability should fail the Action")
         }
-        XCTAssertEqual(failure.category, .capabilityDenied)
-        XCTAssertTrue(selectedTextProviderCalled)
+        XCTAssertEqual(failure.category, .commandUnavailable)
+        XCTAssertEqual(failure.unavailable, .capabilityDenied)
+        XCTAssertFalse(selectedTextProviderCalled)
         XCTAssertFalse(clipboardWriterCalled)
     }
 
@@ -926,24 +873,13 @@ final class PluginRuntimeTests: XCTestCase {
         try registry.register(package)
 
         let grantStore = PluginCapabilityGrantStore()
-        grantStore.setDecision(
-            .granted,
-            for: package.manifest.id,
-            pluginVersion: package.manifest.version,
-            capability: .readSelectedText
-        )
-        grantStore.setDecision(
-            .granted,
-            for: package.manifest.id,
-            pluginVersion: package.manifest.version,
-            capability: .writeClipboard
-        )
+        grantStore.agree(to: package.manifest)
         var selectedTextProviderCalled = false
         let hostServiceBroker = CapabilityCheckedHostServiceBroker(
             grantStore: grantStore,
             systemPermissionCheck: { _ in false },
             clipboard: .init(
-                selectedTextProvider: { _ in
+                selectedTextProvider: {
                 selectedTextProviderCalled = true
                 return "Spinnet Plugin fixture"
             },
@@ -980,30 +916,14 @@ final class PluginRuntimeTests: XCTestCase {
         try registry.register(package)
 
         let grantStore = PluginCapabilityGrantStore()
-        grantStore.setDecision(
-            .granted,
-            for: package.manifest.id,
-            pluginVersion: package.manifest.version,
-            capability: .readSelectedText
-        )
-        grantStore.setDecision(
-            .granted,
-            for: package.manifest.id,
-            pluginVersion: package.manifest.version,
-            capability: .writeClipboard
-        )
+        grantStore.agree(to: package.manifest)
         var clipboardWriterCalled = false
         let hostServiceBroker = CapabilityCheckedHostServiceBroker(
             grantStore: grantStore,
             systemPermissionCheck: { _ in true },
             clipboard: .init(
-                selectedTextProvider: { _ in
-                grantStore.setDecision(
-                    .denied,
-                    for: package.manifest.id,
-                    pluginVersion: package.manifest.version,
-                    capability: .writeClipboard
-                )
+                selectedTextProvider: {
+                grantStore.removeConsent(for: package.manifest.id)
                 return "Spinnet Plugin fixture"
             },
                 clipboardWriter: { _ in clipboardWriterCalled = true }
@@ -1051,16 +971,11 @@ final class PluginRuntimeTests: XCTestCase {
         try registry.register(package)
 
         let grantStore = PluginCapabilityGrantStore()
-        grantStore.setDecision(
-            .granted,
-            for: package.manifest.id,
-            pluginVersion: package.manifest.version,
-            capability: .readSelectedText
-        )
+        grantStore.agree(to: package.manifest)
         let hostServiceBroker = CapabilityCheckedHostServiceBroker(
             grantStore: grantStore,
             systemPermissionCheck: { _ in true },
-            clipboard: .init(selectedTextProvider: { _ in "selected text" }, clipboardWriter: { _ in })
+            clipboard: .init(selectedTextProvider: { "selected text" }, clipboardWriter: { _ in })
         )
 
         let outcome = HostActionRunner(
@@ -1621,19 +1536,16 @@ final class PluginRuntimeTests: XCTestCase {
         let command = try XCTUnwrap(package.manifest.commands.first { $0.id == CommandID("fixture.transform_text") })
         let action = try ActionConfiguration(id: ActionID("revocation"), pluginID: package.manifest.id,
             command: command, input: .null)
-        for capability in package.manifest.capabilities {
-            let registry = PluginRegistry()
-            try registry.register(package)
+        for capability in [PluginCapability.readSelectedText, .writeClipboard] {
             let grants = PluginCapabilityGrantStore()
-            for grant in PluginCapability.allCases {
-                grants.setDecision(.granted, for: package.manifest.id,
-                    pluginVersion: package.manifest.version, capability: grant)
-            }
+            let registry = PluginRegistry(grantStore: grants)
+            try registry.register(package)
+            grants.agree(to: package.manifest)
             var writes = 0
             let broker = CapabilityCheckedHostServiceBroker(
                 grantStore: grants,
                 systemPermissionCheck: { _ in true },
-                clipboard: .init(selectedTextProvider: { _ in "example" }, clipboardWriter: { _ in writes += 1 })
+                clipboard: .init(selectedTextProvider: { "example" }, clipboardWriter: { _ in writes += 1 })
             )
             var processes: [Process] = []
             let supervisor = PluginRuntimeSupervisor(helperURL: try XCTUnwrap(helperURLIfBuilt()),
@@ -1646,16 +1558,18 @@ final class PluginRuntimeTests: XCTestCase {
                 return XCTFail("Granted Action should succeed")
             }
             XCTAssertEqual(writes, 1)
-            grants.setDecision(.denied, for: package.manifest.id,
-                pluginVersion: package.manifest.version, capability: capability)
+            let remaining = try XCTUnwrap(package.manifest.capabilities.first { $0 != capability })
+            grants.agree(only: remaining, .openURL, to: package.manifest)
+            XCTAssertEqual(grants.missing(in: package.manifest), [capability])
             XCTAssertFalse(processes[0].isRunning)
             let outcome = runner.invoke(try action.newInvocation(), using: registry)
             guard case .failed(let failure) = outcome.terminal else {
                 return XCTFail("The new Action must observe revocation")
             }
-            XCTAssertEqual(failure.category, .capabilityDenied)
+            XCTAssertEqual(failure.category, .commandUnavailable)
+            XCTAssertEqual(failure.unavailable, .capabilityDenied)
             XCTAssertEqual(writes, 1)
-            XCTAssertEqual(supervisor.launchCount, 2)
+            XCTAssertEqual(supervisor.launchCount, 1, "Missing consent prevents a new helper launch")
         }
     }
 
@@ -1665,10 +1579,7 @@ final class PluginRuntimeTests: XCTestCase {
         let action = try ActionConfiguration(id: ActionID("serialized"), pluginID: package.manifest.id,
             command: command, input: .null)
         let grants = PluginCapabilityGrantStore()
-        for capability in PluginCapability.allCases {
-            grants.setDecision(.granted, for: package.manifest.id,
-                pluginVersion: package.manifest.version, capability: capability)
-        }
+        grants.agree(to: package.manifest)
         let entered = DispatchSemaphore(value: 0)
         let release = DispatchSemaphore(value: 1)
         defer { release.signal(); release.signal() }
@@ -1676,7 +1587,7 @@ final class PluginRuntimeTests: XCTestCase {
             grantStore: grants,
             systemPermissionCheck: { _ in true },
             clipboard: .init(
-                selectedTextProvider: { _ in
+                selectedTextProvider: {
                 entered.signal()
                 guard release.wait(timeout: .now() + 3) == .success else {
                     throw PluginRuntimeError.timedOut

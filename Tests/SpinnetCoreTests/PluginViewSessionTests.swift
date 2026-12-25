@@ -522,13 +522,13 @@ final class PluginViewSessionTests: XCTestCase {
     func testRevokingACapabilityEndsThePluginsSession() throws {
         let pluginID = PluginID("com.example.view")
         let grants = PluginCapabilityGrantStore()
-        grants.setDecision(.granted, for: pluginID, pluginVersion: "1.0.0", capability: .writeClipboard)
+        grants.restore(PluginConsent(pluginID: pluginID, grants: [.init(.writeClipboard)]), for: pluginID)
         sessions.observe(registry: PluginRegistry(), grantStore: grants, on: { $0() })
         let session = try start(try Self.action(pluginID: pluginID))
         let other = try start(try Self.action(pluginID: PluginID("com.example.other")))
         session.send(.submitted(values: .null))
 
-        grants.setDecision(.denied, for: pluginID, pluginVersion: "1.0.0", capability: .writeClipboard)
+        grants.removeConsent(for: pluginID)
 
         XCTAssertTrue(session.isEnded)
         XCTAssertFalse(other.isEnded, "Another Plugin's view stays")

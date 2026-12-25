@@ -34,7 +34,7 @@ final class SlotConfigurationSheetViewController: HostViewController {
         onCancel: @escaping () -> Void = {},
         credentialStore: PluginCredentialStore? = nil,
         pluginSettings: (PluginManifest) -> [String: JSONValue] = { _ in [:] },
-        onOpenPluginSettings: ((PluginManifest, PluginSettingsSheetViewController.Part) -> Void)? = nil
+        onOpenPluginSettings: ((PluginManifest) -> Void)? = nil
     ) {
         model = nil
         super.init(nibName: nil, bundle: nil)
@@ -98,7 +98,8 @@ final class SlotConfigurationSheetViewController: HostViewController {
                 pluginSettings: { [store = model.pluginSettingsStore] manifest in
                     manifest.resolvedSettings(stored: store?.values(for: manifest.id) ?? [:])
                 },
-                onOpenPluginSettings: { [weak self] in self?.openPluginSettings(for: $0, part: $1) }
+                onOpenPluginSettings: { [weak self] in self?.openPluginSettings(for: $0) },
+                hasPluginSettings: model.hasPluginSettings
             )
             contentView = content
             if isViewLoaded { embed(content) }
@@ -121,7 +122,7 @@ final class SlotConfigurationSheetViewController: HostViewController {
         }
     }
 
-    private func openPluginSettings(for manifest: PluginManifest, part: PluginSettingsSheetViewController.Part) {
+    private func openPluginSettings(for manifest: PluginManifest) {
         guard let model, view.window != nil, pluginSettingsPresenter == nil else { return }
         let presenter = HostSheetPresenter(
             onUserDismiss: { [model] in model.closePluginSettings() },
@@ -135,7 +136,7 @@ final class SlotConfigurationSheetViewController: HostViewController {
         )
         pluginSettingsPresenter = presenter
         presenter.update(isPresented: true, over: self) { [weak self, model] in
-            PluginSettingsSheetViewController(model: model, manifest: manifest, opensAccess: part == .access) {
+            PluginSettingsSheetViewController(model: model, manifest: manifest) {
                 model.closePluginSettings()
                 self?.closePluginSettings()
             }
@@ -205,7 +206,8 @@ final class SlotConfigurationSheetContentView: HostView {
         onDismiss: @escaping () -> Void = {},
         credentialStore: PluginCredentialStore? = nil,
         pluginSettings: (PluginManifest) -> [String: JSONValue] = { _ in [:] },
-        onOpenPluginSettings: ((PluginManifest, PluginSettingsSheetViewController.Part) -> Void)? = nil
+        onOpenPluginSettings: ((PluginManifest) -> Void)? = nil,
+        hasPluginSettings: (PluginManifest) -> Bool = \.hasSettings
     ) {
         self.onSaved = onSaved
         self.onDismiss = onDismiss
@@ -232,13 +234,7 @@ final class SlotConfigurationSheetContentView: HostView {
                 onSecretChange: { credentials.typed[$0] = $1 }
             )
             accessSummary = permissionModel.map {
-                MenuItemAccessSummaryView(
-                    privacy: $0,
-                    manifest: manifest,
-                    commandIDs: Set(draft.selectedCommands.map(\.id)),
-                    inputs: draft.selectedInputs,
-                    onManage: { onOpenPluginSettings?(manifest, .access) }
-                )
+                MenuItemAccessSummaryView(privacy: $0, manifest: manifest, commandIDs: Set(draft.selectedCommands.map(\.id)))
             }
             unavailableWarning = nil
         } else {
@@ -253,10 +249,8 @@ final class SlotConfigurationSheetContentView: HostView {
             )
         }
 
-        if let manifest = draft.manifest, let onOpenPluginSettings {
-            let button = SlotSheetButton(localized("Plugin Settings")) {
-                onOpenPluginSettings(manifest, .settings)
-            }
+        if let manifest = draft.manifest, let onOpenPluginSettings, hasPluginSettings(manifest) {
+            let button = SlotSheetButton(localized("Plugin Settings")) { onOpenPluginSettings(manifest) }
             button.spokenHelp = localized("Plugin Settings: \(manifest.name)")
             button.toolTip = button.spokenHelp
             pluginSettingsButton = button
@@ -333,7 +327,7 @@ final class SlotConfigurationSheetContentView: HostView {
                 endpointConsentView = nil
             }
             if let accessSummary {
-                accessSummary.update(commandIDs: Set(draft.selectedCommands.map(\.id)), inputs: draft.selectedInputs)
+                accessSummary.update(commandIDs: Set(draft.selectedCommands.map(\.id)))
                 items.append(accessSummary)
             }
         } else if let unavailableWarning {

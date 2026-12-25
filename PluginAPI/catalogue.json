@@ -294,6 +294,7 @@
         "host_service_failed"
       ],
       "targets": "focused_app",
+      "needs_user_action": true,
       "entry_points": {
         "call": {
           "status": "offered"
@@ -361,13 +362,9 @@
       "input": "schemas/namespaces.schema.json#/$defs/selection.copy.input",
       "result": "schemas/namespaces.schema.json#/$defs/selection.copy.result",
       "primary_member": null,
-      "capabilities": [
-        "read_selected_text",
-        "write_clipboard"
-      ],
+      "capabilities": [],
       "system_permission": "accessibility",
       "failures": [
-        "capability_denied",
         "system_permission_denied",
         "host_service_failed"
       ],
@@ -379,7 +376,7 @@
         },
         "command": {
           "status": "offered",
-          "note": "The read may fall back to Command-C under a separate read_current_clipboard grant,"
+          "note": "The user's own copy; the Plugin learns nothing, so it needs no Capability."
         },
         "view_action": {
           "status": "reserved",
@@ -553,6 +550,7 @@
         "host_service_failed"
       ],
       "targets": null,
+      "needs_user_action": true,
       "entry_points": {
         "call": {
           "status": "offered"
@@ -588,6 +586,7 @@
         "host_service_failed"
       ],
       "targets": null,
+      "needs_user_action": true,
       "default_title": "Copy",
       "item_action": true,
       "entry_points": {
@@ -624,6 +623,7 @@
         "host_service_failed"
       ],
       "targets": null,
+      "needs_user_action": true,
       "entry_points": {
         "call": {
           "status": "offered"
@@ -659,6 +659,7 @@
         "host_service_failed"
       ],
       "targets": null,
+      "needs_user_action": true,
       "entry_points": {
         "call": {
           "status": "offered"
@@ -685,20 +686,18 @@
       "input": "schemas/namespaces.schema.json#/$defs/clipboardHistory.show.input",
       "result": "schemas/namespaces.schema.json#/$defs/clipboardHistory.show.result",
       "primary_member": null,
-      "capabilities": [
-        "read_clipboard_history"
-      ],
+      "capabilities": [],
       "system_permission": null,
       "failures": [
-        "capability_denied",
         "host_service_failed"
       ],
       "targets": null,
+      "needs_user_action": true,
       "default_title": "Clipboard History",
       "entry_points": {
         "call": {
           "status": "offered",
-          "note": "The Plugin may open the Host-rendered history surface under its history grant."
+          "note": "The user reads their own history in the Host's window; the Plugin learns nothing, so it needs no Capability."
         },
         "command": {
           "status": "offered",
@@ -729,6 +728,7 @@
         "host_service_failed"
       ],
       "targets": null,
+      "needs_user_action": true,
       "default_title": "Open in Browser",
       "entry_points": {
         "call": {
@@ -736,7 +736,7 @@
         },
         "command": {
           "status": "offered",
-          "note": "A configured link of any scheme, without a Capability, as the url.open: the user chose it (design 6.2)",
+          "note": "A link the user configures may have any scheme and needs no Capability; one the manifest gives follows the rules of a call.",
           "capabilities": []
         },
         "view_action": {
@@ -764,6 +764,7 @@
         "host_service_failed"
       ],
       "targets": null,
+      "needs_user_action": true,
       "default_title": "Open",
       "entry_points": {
         "call": {
@@ -771,7 +772,7 @@
         },
         "command": {
           "status": "offered",
-          "note": "A configured path, without a Capability, as the file.open and folder.open; the configuration field's kind (file or folder) decides what the user can pick",
+          "note": "A path the user configures needs no Capability; one the manifest gives follows the rules of a call. The configuration field's kind (file or folder) decides what the user can pick.",
           "capabilities": []
         },
         "view_action": {
@@ -799,15 +800,16 @@
         "host_service_failed"
       ],
       "targets": null,
+      "needs_user_action": true,
       "default_title": "Open",
       "entry_points": {
         "call": {
           "status": "offered",
-          "note": "Needs open_local_path, which already lets a script launch an application by its path; no new authority (design 6.3)"
+          "note": "Needs open_local_path, which already lets a script launch an application by its path."
         },
         "command": {
           "status": "offered",
-          "note": "A configured application, without a Capability",
+          "note": "An application the user configures needs no Capability; one the manifest gives follows the rules of a call.",
           "capabilities": []
         },
         "view_action": {
@@ -879,6 +881,7 @@
         "timed_out"
       ],
       "targets": null,
+      "needs_user_action": true,
       "default_title": "Open",
       "entry_points": {
         "call": {
@@ -911,7 +914,7 @@
       "result": "schemas/namespaces.schema.json#/$defs/apps.openDeepLink.result",
       "primary_member": null,
       "capabilities": [
-        "control_external_app"
+        "open_app_links"
       ],
       "system_permission": null,
       "failures": [
@@ -920,6 +923,7 @@
         "host_service_failed"
       ],
       "targets": null,
+      "needs_user_action": true,
       "default_title": "Open",
       "entry_points": {
         "call": {
@@ -954,6 +958,7 @@
         "host_service_failed"
       ],
       "targets": "frontmost_app",
+      "needs_user_action": true,
       "entry_points": {
         "call": {
           "status": "offered",
@@ -1073,7 +1078,7 @@
         },
         "command": {
           "status": "offered",
-          "note": "A configured Shortcut, without a Capability"
+          "note": "Always a Shortcut the user configures; the manifest may not give its input."
         },
         "view_action": {
           "status": "reserved",
@@ -1109,7 +1114,7 @@
         },
         "command": {
           "status": "offered",
-          "note": "A configured Service, without a Capability"
+          "note": "Always a Service the user configures; the manifest may not give its input."
         },
         "view_action": {
           "status": "reserved",
@@ -1219,6 +1224,7 @@
         "host_service_failed"
       ],
       "targets": "focused_window",
+      "needs_user_action": true,
       "entry_points": {
         "call": {
           "status": "offered"
@@ -1255,6 +1261,7 @@
         "host_service_failed"
       ],
       "targets": "focused_window",
+      "needs_user_action": true,
       "entry_points": {
         "call": {
           "status": "offered"
@@ -1291,6 +1298,7 @@
         "host_service_failed"
       ],
       "targets": "focused_window",
+      "needs_user_action": true,
       "entry_points": {
         "call": {
           "status": "offered"
@@ -1329,6 +1337,7 @@
         "host_service_failed"
       ],
       "targets": "focused_window",
+      "needs_user_action": true,
       "entry_points": {
         "call": {
           "status": "offered"
@@ -1367,6 +1376,7 @@
         "host_service_failed"
       ],
       "targets": "focused_window",
+      "needs_user_action": true,
       "entry_points": {
         "call": {
           "status": "offered"
@@ -1403,6 +1413,7 @@
         "host_service_failed"
       ],
       "targets": null,
+      "needs_user_action": true,
       "entry_points": {
         "call": {
           "status": "offered",
@@ -2159,77 +2170,101 @@
     {
       "name": "field_changed",
       "status": "offered",
+      "caused_by_user": true,
       "note": "Unchanged for a form/detail view; events are not operations; a page's version adds members"
     },
     {
       "name": "submitted",
       "status": "offered",
+      "caused_by_user": true,
       "note": "Unchanged for a form/detail view; events are not operations; a page's version adds members"
     },
     {
       "name": "action_chosen",
       "status": "offered",
+      "caused_by_user": true,
       "note": "Unchanged for a form/detail view; events are not operations; a page's version adds members"
     },
     {
       "name": "setting_changed",
       "status": "offered",
+      "caused_by_user": true,
       "note": "Unchanged for a form/detail view; events are not operations"
     },
     {
       "name": "settings_swapped",
       "status": "offered",
+      "caused_by_user": true,
       "note": "Unchanged for a form/detail view; events are not operations"
     },
     {
       "name": "section_delivered",
       "status": "offered",
+      "caused_by_user": false,
       "note": "Unchanged for a form/detail view; events are not operations"
     },
     {
       "name": "operation_finished",
       "status": "offered",
+      "caused_by_user": false,
       "note": "Names the operation by its catalogue ID in perform (was kind)"
     },
     {
       "name": "item_action",
       "status": "offered",
+      "caused_by_user": true,
       "note": "A page's item action the Plugin answers, toggles included"
     },
     {
       "name": "load_range",
       "status": "offered",
+      "caused_by_user": false,
       "note": "Asks for the missing positions of a collection's window"
     },
     {
       "name": "selection_changed",
       "status": "offered",
+      "caused_by_user": true,
       "note": "Opt-in per collection with selection_events; the user's settled selection, not a gesture"
     },
     {
       "name": "called",
       "status": "offered",
+      "caused_by_user": true,
       "note": "An Explicit Call of the Plugin into its open View Session"
     },
     {
       "name": "source_delivered",
       "status": "offered",
+      "caused_by_user": false,
       "note": "Bounded change-gated source result; no gesture and no operation slot"
     }
   ],
   "capabilities": [
     {
-      "name": "read_selected_text",
+      "name": "control_external_app",
       "operations": [
-        "selection.readText",
-        "selection.copy"
+        "apps.runScript"
+      ],
+      "note": "One named App at a time, and never an App that runs whatever it is told to."
+    },
+    {
+      "name": "insert_into_focused_app",
+      "operations": [
+        "selection.replace"
       ]
     },
     {
-      "name": "write_clipboard",
+      "name": "read_clipboard_history",
       "operations": [
-        "selection.copy",
-        "clipboard.write"
+        "clipboardHistory.read",
+        "clipboardHistory.readContent"
+      ]
+    },
+    {
+      "name": "read_selected_text",
+      "operations": [
+        "selection.readText"
       ]
     },
     {
@@ -2239,22 +2274,56 @@
       ]
     },
     {
-      "name": "read_clipboard_history",
-      "operations": [
-        "clipboardHistory.read",
-        "clipboardHistory.readContent",
-        "clipboardHistory.show"
-      ]
-    },
-    {
-      "name": "monitor_clipboard",
-      "operations": [],
-      "note": "Declared and granted but used by no operation, : monitoring stays unavailable"
-    },
-    {
       "name": "contact_https",
       "operations": [
         "http.request"
+      ]
+    },
+    {
+      "name": "open_url",
+      "operations": [
+        "open.url"
+      ]
+    },
+    {
+      "name": "open_app_links",
+      "operations": [
+        "apps.openDeepLink"
+      ],
+      "note": "Only the declared Deep Link Templates of a named App."
+    },
+    {
+      "name": "open_local_path",
+      "operations": [
+        "open.path",
+        "open.application"
+      ]
+    },
+    {
+      "name": "run_reviewed_tool_tasks",
+      "operations": [
+        "tools.startTask"
+      ],
+      "note": "Separate from reading; Tasks other than refreshCatalog need Host Confirmation, and current resolved targets."
+    },
+    {
+      "name": "quit_frontmost_app",
+      "operations": [
+        "apps.quit",
+        "apps.close"
+      ],
+      "note": "Close and Quit are the App's own ⌘W and ⌘Q; every force quit, and every close or quit of an App not in front when the Host accepts the request, asks a Host Confirmation; it reveals nothing about the App"
+    },
+    {
+      "name": "capture_screen",
+      "operations": [
+        "screen.capture"
+      ]
+    },
+    {
+      "name": "write_clipboard",
+      "operations": [
+        "clipboard.write"
       ]
     },
     {
@@ -2267,28 +2336,9 @@
       ]
     },
     {
-      "name": "open_url",
+      "name": "navigate_file_panels",
       "operations": [
-        "open.url"
-      ]
-    },
-    {
-      "name": "open_local_path",
-      "operations": [
-        "open.path",
-        "open.application"
-      ]
-    },
-    {
-      "name": "capture_screen",
-      "operations": [
-        "screen.capture"
-      ]
-    },
-    {
-      "name": "insert_into_focused_app",
-      "operations": [
-        "selection.replace"
+        "window.goToFolder"
       ]
     },
     {
@@ -2296,22 +2346,7 @@
       "operations": [
         "apps.frontmost"
       ],
-      "note": "identifies the App in front; it grants no exit"
-    },
-    {
-      "name": "quit_frontmost_app",
-      "operations": [
-        "apps.quit",
-        "apps.close"
-      ],
-      "note": "Close and Quit are the App's own ⌘W and ⌘Q; every force quit, and every close or quit of an App not in front when the Host accepts the request, asks a Host Confirmation; it reveals nothing about the App"
-    },
-    {
-      "name": "keep_awake",
-      "operations": [
-        "system.keepAwake"
-      ],
-      "note": "user grant for preventing idle system and display sleep; no explicit Sleep/lid override. App-alive also needs read_frontmost_app."
+      "note": "Identifies the App in front; it allows no exit."
     },
     {
       "name": "read_reviewed_tools",
@@ -2319,27 +2354,21 @@
         "tools.read",
         "tools.showServices"
       ],
-      "note": "requires reviewed_tools scopes by tool, operations and kinds; existing local package data only."
-    },
-    {
-      "name": "run_reviewed_tool_tasks",
-      "operations": [
-        "tools.startTask"
-      ],
-      "note": "Separate scoped mutation authority; trusted Host confirmation and current resolved targets required."
+      "note": "Needs reviewed_tools scopes by tool, operations and kinds; existing local package data only."
     },
     {
       "name": "read_system_status",
       "operations": [
         "system.metrics"
       ],
-      "note": "aggregate CPU, physical memory, startup disk capacity and internal battery only; no System Permission or continuous Sensitive Data Collection."
+      "note": "Aggregate CPU, physical memory, startup disk capacity and internal battery only; no System Permission or continuous Sensitive Data Collection."
     },
     {
-      "name": "navigate_file_panels",
+      "name": "keep_awake",
       "operations": [
-        "window.goToFolder"
-      ]
+        "system.keepAwake"
+      ],
+      "note": "Prevents idle system and display sleep; explicit Sleep and closing the lid still apply. App-alive also needs read_frontmost_app."
     }
   ],
   "not_offered": [
@@ -2361,7 +2390,7 @@
     {
       "area": "AI and AI tools",
       "raycast": "AI.ask, Tools",
-      "reason": "Handing a Plugin's operations to a model lets the model, not the user, decide what runs and with what data, which consent to a Capability cannot cover"
+      "reason": "Handing a Plugin's operations to a model lets the model, not the user, decide what runs and with what data, which agreeing to a Plugin's access cannot cover"
     },
     {
       "area": "Browser extension access",

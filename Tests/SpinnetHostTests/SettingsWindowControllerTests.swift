@@ -62,47 +62,19 @@ final class SettingsWindowControllerTests: XCTestCase {
         XCTAssertFalse(controller.presentationSnapshot.visibleRegions.contains(.editorMode))
     }
 
-    func testPrivacyPagePresentsAndUpdatesPluginCapabilityGrants() throws {
+    func testPrivacyPageLeavesPluginAccessToTheLibrary() throws {
         let store = PluginCapabilityGrantStore()
-        let editor = try makeEditor(
-            capabilities: [.readSelectedText, .writeClipboard]
-        )
-        store.register(
-            pluginID: PluginID("com.spinnet.fixture"),
-            pluginVersion: "1.0.0",
-            capabilities: [.readSelectedText, .writeClipboard]
-        )
-        let controller = SettingsWindowController(
-            editor: editor,
-            capabilityGrantStore: store
-        )
+        let editor = try makeEditor(capabilities: [.readSelectedText, .writeClipboard])
+        let controller = SettingsWindowController(editor: editor, capabilityGrantStore: store)
         controller.select(page: .privacyAndPermissions)
+        let names = controller.presentationSnapshot.accessibleNames
+        XCTAssertFalse(names.contains("What Plugins Can Reach"))
+        XCTAssertFalse(names.contains { $0.contains("Read Selected Text") })
+        XCTAssertTrue(store.allConsents.isEmpty)
 
-        XCTAssertTrue(
-            controller.presentationSnapshot.accessibleNames.contains(
-                "Read Selected Text: Not Determined"
-            )
-        )
-        controller.setCapabilityDecision(
-            .granted,
-            for: PluginID("com.spinnet.fixture"),
-            pluginVersion: "1.0.0",
-            capability: .readSelectedText
-        )
-
-        XCTAssertEqual(
-            store.decision(
-                for: PluginID("com.spinnet.fixture"),
-                pluginVersion: "1.0.0",
-                capability: .readSelectedText
-            ),
-            .granted
-        )
-        XCTAssertTrue(
-            controller.presentationSnapshot.accessibleNames.contains(
-                "Read Selected Text: Granted"
-            )
-        )
+        controller.model.showPluginSettings(PluginID("com.spinnet.fixture"))
+        XCTAssertEqual(controller.model.privacy.pluginAwaitingAgreement?.id, PluginID("com.spinnet.fixture"))
+        XCTAssertNil(controller.model.privacy.pluginSettingsManifest)
     }
 
     func testAboutPageExposesApplicationIdentityAndLinksAtSettingsBoundary() throws {

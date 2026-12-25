@@ -61,13 +61,6 @@ final class ClipboardHistoryTwinTests: XCTestCase {
         })
     }
 
-    func testAccessDenied() throws {
-        let model = ClipboardHistoryWindowModel { _ in throw PluginHostServiceError.capabilityDenied(.readClipboardHistory) }
-        model.refresh()
-        ClipboardHistoryTestFixture.wait { model.accessDenied }
-        try compareHistory("access-denied", model: model)
-    }
-
     func testManagementError() throws {
         let snapshot = try ClipboardHistoryTestFixture.snapshot()
         let model = loaded(snapshot)
@@ -173,7 +166,7 @@ final class ClipboardHistoryTwinTests: XCTestCase {
                     .contains { $0 is NSProgressIndicator && !$0.isHiddenOrHasHiddenAncestor }, id)
             }
             let expected = [
-                "search": "First", "no-matches": "Nothing", "access-denied": "Manage Access in Library",
+                "search": "First", "no-matches": "Nothing",
                 "management-error": "Could not delete the selected entry.",
                 "text-detail-saving": "Save", "text-detail-error": "Save failed."
             ]

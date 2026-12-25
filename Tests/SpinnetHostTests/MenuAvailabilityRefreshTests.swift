@@ -66,14 +66,13 @@ final class MenuAvailabilityRefreshTests: XCTestCase {
 
         "external_app_connections":[{"bundle_id":"com.spotify.client","command_ids":["control"]}],
         "app_scripts":[{"id":"control","file":"control.applescript","bundle_id":"com.spotify.client","command_ids":["control"]}],
-        "capabilities":["control_external_app"],"optional_capabilities":["control_external_app"],
+        "capabilities":["control_external_app"],
         "capability_scopes":[{"capability":"control_external_app","command_ids":["control"],"data_types":[],"includes_existing_host_data":false,"https_hosts":[],"external_apps":[{"bundle_id":"com.spotify.client","name":"Spotify","scripting":true}]}],
         "preset":{"readiness":"ready_to_use","is_configurable":true,"default_primary_command_id":"control"},
         "commands":[{"id":"control","title":"Control","execution":"javascript","script":"control.js","is_configurable":false}]}
         """.utf8))
         let grants = PluginCapabilityGrantStore()
-        grants.setDecision(.granted, for: manifest.id, pluginVersion: manifest.version,
-            capability: .controlExternalApp, scope: manifest.scope(for: .controlExternalApp))
+        grants.agree(to: manifest)
         let service = HostExternalAppConnections(adapter: ExternalAppConnectionAdapter(native: .init(
             installed: { _ in true }, running: { _ in false },
             permission: { _, _ in noErr })))

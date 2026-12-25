@@ -220,11 +220,6 @@ final class MenuItemConfigurationDraft: ObservableObject {
         Dictionary(uniqueKeysWithValues: configurableCommands.map { ($0.id, inputValue(for: $0.id)) })
     }
 
-    /// Every selected Command's input, for the access it would need.
-    var selectedInputs: [CommandID: JSONValue] {
-        Dictionary(uniqueKeysWithValues: selectedCommands.map { ($0.id, inputValue(for: $0.id)) })
-    }
-
     /// A toggle input: on when it is true, "true", or an object whose
     /// `enabled`, `value` or `checked` member is true.
     func isOn(_ commandID: CommandID) -> Bool {

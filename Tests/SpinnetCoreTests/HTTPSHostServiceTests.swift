@@ -66,10 +66,7 @@ final class HTTPSHostServiceTests: XCTestCase {
         manifest = try NetworkPluginFixture.manifest()
         package = PluginPackage(rootURL: URL(fileURLWithPath: "/tmp/network"), manifest: manifest)
         grants = PluginCapabilityGrantStore()
-        for capability in manifest.capabilities {
-            grants.setDecision(.granted, for: manifest.id, pluginVersion: manifest.version,
-                               capability: capability, scope: manifest.scope(for: capability))
-        }
+        grants.agree(to: manifest)
         credentials = InMemoryPluginCredentialStore()
         transport = ScriptedHTTPSTransport()
     }
@@ -78,7 +75,7 @@ final class HTTPSHostServiceTests: XCTestCase {
         CapabilityCheckedHostServiceBroker(
             grantStore: grants,
             systemPermissionCheck: { _ in true },
-            clipboard: .init(selectedTextProvider: { _ in "" }, clipboardWriter: { _ in }),
+            clipboard: .init(selectedTextProvider: { "" }, clipboardWriter: { _ in }),
             network: .init(httpsTransport: transport, credentialStore: credentials)
         )
     }
@@ -232,8 +229,7 @@ final class HTTPSHostServiceTests: XCTestCase {
         let scoped = try NetworkPluginFixture.manifest(hosts: ["api.example.com", "cdn.example.com"])
         manifest = scoped
         package = PluginPackage(rootURL: URL(fileURLWithPath: "/tmp/network"), manifest: scoped)
-        grants.setDecision(.granted, for: scoped.id, pluginVersion: scoped.version,
-                           capability: .contactHTTPS, scope: scoped.scope(for: .contactHTTPS))
+        grants.agree(to: scoped)
         try credentials.setSecret("s3cr3t-key", for: scoped.id, reference: "primary")
         transport.responses = [
             HTTPSTransportResponse(status: 302, headers: ["location": "https://cdn.example.com/file"], body: Data()),
@@ -267,22 +263,20 @@ final class HTTPSHostServiceTests: XCTestCase {
 
     // MARK: Authority
 
-    func testRevokingContactDisablesOnlyTheCommandsThatUseTheNetwork() throws {
+    func testMissingContactConsentDisablesEveryCommand() throws {
         let registry = PluginRegistry(grantStore: grants, systemPermissionCheck: { _ in true })
         try registry.register(package)
         XCTAssertEqual(registry.availability(for: try action("fetch")), .available)
         XCTAssertEqual(registry.availability(for: try action("copy")), .available)
 
-        grants.setDecision(.denied, for: manifest.id, pluginVersion: manifest.version,
-                           capability: .contactHTTPS, scope: manifest.scope(for: .contactHTTPS))
+        grants.agree(only: .writeClipboard, to: manifest)
         XCTAssertEqual(registry.availability(for: try action("fetch")), .unavailable(.capabilityDenied))
-        XCTAssertEqual(registry.availability(for: try action("copy")), .available)
+        XCTAssertEqual(registry.availability(for: try action("copy")), .unavailable(.capabilityDenied))
         XCTAssertThrowsError(try request(get("https://api.example.com/"))) { error in
             XCTAssertEqual(error as? PluginHostServiceError, .capabilityDenied(.contactHTTPS))
         }
         // A Command outside the contact scope cannot reach the network either.
-        grants.setDecision(.granted, for: manifest.id, pluginVersion: manifest.version,
-                           capability: .contactHTTPS, scope: manifest.scope(for: .contactHTTPS))
+        grants.agree(to: manifest)
         XCTAssertThrowsError(try request(get("https://api.example.com/"), from: "copy"))
         XCTAssertEqual(transport.requests, [])
     }
@@ -290,54 +284,48 @@ final class HTTPSHostServiceTests: XCTestCase {
     // MARK: User-consented hosts
 
     func testAUserConsentedHostJoinsTheContactScopeWithoutChangingTheDecision() throws {
-        let declared = try XCTUnwrap(manifest.scope(for: .contactHTTPS))
         XCTAssertThrowsError(try request(get("https://translate.self-hosted.test/")))
 
-        grants.setConsentedHTTPSHosts(["translate.self-hosted.test"], for: manifest.id,
-                                      pluginVersion: manifest.version, declaredScope: declared)
-        XCTAssertEqual(grants.decision(for: manifest.id, pluginVersion: manifest.version,
-                                       capability: .contactHTTPS, scope: declared), .granted)
-        XCTAssertEqual(grants.consentedHTTPSHosts(for: manifest.id, pluginVersion: manifest.version, declaredScope: declared),
+        try grants.addHTTPSHosts(["translate.self-hosted.test"], for: manifest)
+        XCTAssertTrue(grants.allows(.contactHTTPS, in: manifest))
+        XCTAssertEqual(grants.addedHTTPSHosts(for: manifest),
                        ["translate.self-hosted.test"])
         transport.responses = [ScriptedHTTPSTransport.json("{}")]
         XCTAssertNoThrow(try request(get("https://translate.self-hosted.test/v2/translate")))
 
-        // Revoking and granting again from Plugin Settings keeps the host the
-        // user added; the added host is part of the persisted scope.
-        grants.setDecision(.denied, for: manifest.id, pluginVersion: manifest.version,
-                           capability: .contactHTTPS, scope: declared)
-        grants.setDecision(.granted, for: manifest.id, pluginVersion: manifest.version,
-                           capability: .contactHTTPS, scope: declared)
-        let persisted = try JSONDecoder().decode([PluginCapabilityGrant].self,
-                                                 from: JSONEncoder().encode(grants.allGrants))
-        let restored = PluginCapabilityGrantStore(grants: persisted)
-        XCTAssertEqual(restored.consentedHTTPSHosts(for: manifest.id, pluginVersion: manifest.version, declaredScope: declared),
+        // Renewing agreement keeps the host the user added.
+        grants.agree(to: manifest)
+        let persisted = try JSONDecoder().decode([PluginConsent].self,
+                                                 from: JSONEncoder().encode(grants.allConsents))
+        let restored = PluginCapabilityGrantStore(consents: persisted)
+        XCTAssertEqual(restored.addedHTTPSHosts(for: manifest),
                        ["translate.self-hosted.test"])
-        XCTAssertEqual(restored.decision(for: manifest.id, pluginVersion: manifest.version,
-                                         capability: .contactHTTPS, scope: declared), .granted)
+        XCTAssertTrue(restored.allows(.contactHTTPS, in: manifest))
     }
 
-    func testAChangedDeclaredScopeForgetsTheUserConsentedHosts() throws {
-        let declared = try XCTUnwrap(manifest.scope(for: .contactHTTPS))
-        grants.setConsentedHTTPSHosts(["translate.self-hosted.test"], for: manifest.id,
-                                      pluginVersion: manifest.version, declaredScope: declared)
+    func testChangingDeclaredHostsKeepsAddedHostsAndAsksOnlyForNewReach() throws {
+        try grants.addHTTPSHosts(["translate.self-hosted.test"], for: manifest)
         var retired: [PluginID] = []
         _ = grants.observeRevocation { retired.append($0) }
 
-        // An update that keeps the scope inherits the decision and the host.
         let same = try NetworkPluginFixture.manifest()
-        grants.prepareInstallation(of: same, replacing: manifest)
-        XCTAssertEqual(grants.consentedHTTPSHosts(for: same.id, pluginVersion: same.version, declaredScope: declared),
-                       ["translate.self-hosted.test"])
+        XCTAssertEqual(grants.missing(in: same), [])
+        XCTAssertEqual(grants.addedHTTPSHosts(for: same), ["translate.self-hosted.test"])
+        let previouslyAdded = try NetworkPluginFixture.manifest(hosts: ["api.example.com", "translate.self-hosted.test"])
+        XCTAssertEqual(grants.missing(in: previouslyAdded), [])
+        XCTAssertEqual(grants.addedHTTPSHosts(for: previouslyAdded), [])
 
-        // An update that widens the declared hosts asks again from scratch.
         let widened = try NetworkPluginFixture.manifest(hosts: ["api.example.com", "api2.example.com"])
-        grants.prepareInstallation(of: widened, replacing: manifest)
-        let widenedScope = try XCTUnwrap(widened.scope(for: .contactHTTPS))
-        XCTAssertEqual(grants.decision(for: widened.id, pluginVersion: widened.version,
-                                       capability: .contactHTTPS, scope: widenedScope), .notDetermined)
-        XCTAssertEqual(grants.consentedHTTPSHosts(for: widened.id, pluginVersion: widened.version, declaredScope: widenedScope), [])
-        XCTAssertEqual(retired, [manifest.id], "A running helper loses the narrowed authority")
+        XCTAssertEqual(grants.missing(in: widened), [.contactHTTPS])
+        XCTAssertFalse(grants.allows(.contactHTTPS, in: widened))
+        XCTAssertEqual(grants.addedHTTPSHosts(for: widened), ["translate.self-hosted.test"])
+        XCTAssertTrue(retired.isEmpty, "Reviewing a wider scope leaves the installed Plugin working")
+        grants.agree(to: widened)
+        XCTAssertEqual(widened.contactableHTTPSHosts(in: grants),
+                       ["api.example.com", "api2.example.com", "translate.self-hosted.test"])
+        XCTAssertTrue(retired.isEmpty)
+        grants.agree(to: same)
+        XCTAssertEqual(retired, [manifest.id], "Narrowing the scope stops running work")
     }
 
     func testAManifestCannotDeclareUserConsentedHosts() throws {
@@ -356,7 +344,7 @@ final class HTTPSHostServiceTests: XCTestCase {
     }
 
     func testNetworkingIsNowAnAvailableHostService() throws {
-        XCTAssertTrue(PluginCapability.contactHTTPS.isSupportedByHostServices)
+        XCTAssertTrue(HostServiceCatalogue.operation("http.request")?.capabilities.contains(.contactHTTPS) == true)
         XCTAssertEqual(PluginHostService.httpsRequest.requiredCapability, .contactHTTPS)
         XCTAssertNil(PluginHostService.httpsRequest.requiredSystemPermission)
     }

@@ -50,7 +50,7 @@ enum ArchitectureGuard {
     /// Why the Host may still name a Plugin-specific literal.
     enum Reason: CustomStringConvertible {
         case retiredPluginMigration
-        case refusedSystemEventsTarget
+        case refusedApp
         case testFixture
         /// A Plugin API catalogue ID that a Plugin also happens to use as a
         /// Command ID; the Host names the operation, not the Plugin.
@@ -64,7 +64,7 @@ enum ArchitectureGuard {
         var description: String {
             switch self {
             case .retiredPluginMigration: return "retired-Plugin migration"
-            case .refusedSystemEventsTarget: return "refused System Events target"
+            case .refusedApp: return "refused App"
             case .testFixture: return "test fixture"
             case .catalogueID: return "Plugin API catalogue ID"
             case .officialPluginList: return "Official Plugin list"

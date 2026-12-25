@@ -51,11 +51,11 @@ if (event?.type === "submitted") {
 | --- | --- | --- |
 | `selection.replace` | `text`, at most 128 KiB, tabs and line breaks but no other control character | `insert_into_focused_app`, Accessibility |
 | `clipboard.write` | `text` | `write_clipboard` |
-| `clipboardHistory.show` | none | `read_clipboard_history` |
+| `clipboardHistory.show` | none | nothing |
 | `open.url` | `url`, http or https with a host | `open_url` |
 | `open.path` | `path`, absolute or `~/`, and optionally `application` | `open_local_path` |
 | `open.application` | `application`, a path or bundle identifier | `open_local_path` |
-| `apps.openDeepLink` | `{template, parameters?}` | `control_external_app` |
+| `apps.openDeepLink` | `{template, parameters?}` | `open_app_links` |
 | `apps.quit` | `{target?, force?}`, or none for the App in front | `quit_frontmost_app`; Accessibility except for Force Quit; a Host Confirmation for Force Quit and for an App not in front ([the App in front](apps.md)) |
 | `apps.close` | `{target?}`, or none for the App in front | `quit_frontmost_app`, Accessibility; a Host Confirmation for an App not in front ([the App in front](apps.md)) |
 | `system.keepAwake` | `{mode: "manual"}`, `{mode: "duration", seconds}` or `{mode: "app_alive", target}` | `keep_awake`; App-alive also `read_frontmost_app`; [effect lifetime](keep-awake.md) survives view closure |
@@ -80,7 +80,7 @@ a valid shape for what the Plugin declares, that the answer answers a
 gesture, and what needs no target: the text limit and its characters, a
 link's scheme and host, a path's form. A problem with any of these is a
 protocol violation. It then checks that the Command that produced the answer
-declares the operation's Capability, the user has granted it, and macOS
+declares the operation's Capability, the user has agreed to it, and macOS
 grants the System Permission it needs. A refusal refuses the whole answer,
 as a refused Host Service refuses an invocation: the view keeps its last
 good view and state, shows the refusal and the way to repair it, the toast
@@ -97,9 +97,9 @@ answer being accepted.
 | Outcome | Meaning |
 | --- | --- |
 | `succeeded` | The operation completed as it defines |
-| `refused` | A check at execution failed, such as a revoked Capability or a changed target; nothing was done |
+| `refused` | A check at execution failed, such as a missing System Permission or a changed target; nothing was done |
 | `failed` | The effect failed after the Host began it |
-| `cancelled` | The request's owner ended before it ran: its view closed, or the Plugin was updated, disabled, removed or lost a Capability |
+| `cancelled` | The request's owner ended before it ran: its view closed, or the Plugin was updated, disabled or removed |
 | `declined`, `expired` | A Host Confirmation was declined, or went unanswered for 60 seconds; only `apps.quit` and `apps.close` ask for one |
 
 - The Host checks the Capability, the System Permission, the Plugin and its
@@ -195,8 +195,8 @@ state. No current operation can be cancelled once it has started.
 
 ## Ending
 
-Closing the view, updating, disabling or removing the Plugin, revoking a
-Capability it uses, or quitting Spinnet cancels an operation that has not
+Closing the view, updating, disabling or removing the Plugin, or quitting
+Spinnet cancels an operation that has not
 started; the Host says so unless the user closed the view. One that has
 started finishes; its outcome is shown by the Host and, when it asked to
 `notify` and its view closed, delivered [after the view
@@ -218,7 +218,7 @@ names stays in front; Cancel is its default button, so Return and Escape
 decline, and only a click on the Host's own button confirms. An
 operation waiting on it holds the Plugin's operation slot, so gestures
 wait behind it; closing the view, updating, disabling or removing the
-Plugin, revoking a Capability or quitting Spinnet cancels it. Unanswered
+Plugin, or quitting Spinnet cancels it. Unanswered
 for 60 seconds, it expires. One confirmation is on screen at a time: one
 another Plugin asks for meanwhile waits its turn, and its 60 seconds start
 when it is shown. `host.confirm`, a Plugin-worded question, stays reserved.
@@ -321,7 +321,7 @@ rule, and gives the `operation_finished` event to run next.
 
 ## Reviewed Tool operations
 
-`tools.showServices` opens the native Services Surface or menu under the Homebrew services read grant. Its typed controls separately require the mutation grant and Host Confirmation. `tools.startTask` starts the confirmed Task defined in [Reviewed Tasks](reviewed-tasks.md); success means the runner started and its state was recorded, not that package work completed.
+`tools.showServices` opens the native Services Surface or menu under a `read_reviewed_tools` scope with the Homebrew `services` operation. Its typed controls separately require `run_reviewed_tool_tasks` and Host Confirmation. `tools.startTask` starts the confirmed Task defined in [Reviewed Tasks](reviewed-tasks.md); success means the runner started and its state was recorded, not that package work completed.
 
 Task and preflight failures are `tool_missing`, `tool_failed`, `tool_timed_out`, `output_too_large`, `tool_busy`, `package_not_found`, `source_not_allowed`, `already_installed`, `not_outdated`, `task_not_found`, `task_finished`, `plan_changed`.
 

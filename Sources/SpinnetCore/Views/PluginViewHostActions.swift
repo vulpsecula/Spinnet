@@ -26,7 +26,8 @@ public enum PluginViewInsertionTarget: Equatable {
 /// Where the user repairs a refusal shown in a Plugin View, chosen by the
 /// failure's category, as a Menu Item's unavailable reason names it.
 public enum PluginViewRepairRoute: Equatable {
-    /// The Plugin's Plugin Settings sheet, where its access is granted.
+    /// The Plugin's Plugin Settings, or what it can access when it has nothing
+    /// to set.
     case pluginSettings
     /// Privacy & Permissions, where Spinnet's System Permissions are.
     case privacyAndPermissions
@@ -39,10 +40,10 @@ public enum PluginViewRepairRoute: Equatable {
         }
     }
 
-    /// What to do, in the words a Menu Item uses for the same refusal.
+    /// What the button is for.
     public var guidance: String {
         switch self {
-        case .pluginSettings: return ActionUnavailableReason.capabilityDenied.description
+        case .pluginSettings: return "See this Plugin's settings and what it can access"
         case .privacyAndPermissions: return ActionUnavailableReason.systemPermissionDenied.description
         }
     }

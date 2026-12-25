@@ -917,7 +917,7 @@ export interface Spinnet {
   readonly text: TextNamespace;
   readonly storage: StorageNamespace;
   readonly ui: UI;
-  /** The running Host SemVer; capabilities remain separately granted. */
+  /** The running Host SemVer and the language of the Plugin's text; it says nothing about the Plugin's access. */
   readonly environment: Environment;
   /** Translates English source text and replaces named placeholders in one pass. */
   readonly localized: (text: string, values?: Readonly<Record<string, unknown>>) => string;
@@ -989,7 +989,7 @@ export type ReviewedToolTaskInput =
   | {tool: "homebrew"; operation: "changeLanguage"; kind: "cask"; name: string; language: string}
   | {tool: "homebrew"; operation: "doctorFix" | "adopt"; target: string};
 export interface ToolsNamespace {
-  /** Controlled native user-owned services Surface or Status Item menu. Read grant opens it; controls require a separate current Task grant and confirmation. @id tools.showServices @entry command request view_action */
+  /** Controlled native user-owned services Surface or Status Item menu. read_reviewed_tools opens it; its controls need run_reviewed_tool_tasks and confirmation. @id tools.showServices @entry command request view_action */
   readonly showServices: Performable<"tools.showServices">;
   /** Starts a confirmed Task of the Reviewed Tool Profile. @id tools.startTask @entry request view_action */
   readonly startTask: Performable<"tools.startTask">;
@@ -1049,4 +1049,4 @@ declare global {
 }
 
 /** Failures a script may catch from apps.runScript. */
-export type AppScriptError = Error & ({ code: "app_script_failed"; number: number } | { code: "external_app_not_running" | "automation_permission_needed" | "capability_denied" });
+export type AppScriptError = Error & ({ code: "app_script_failed"; number: number } | { code: "external_app_not_running" | "automation_permission_needed" });

@@ -61,7 +61,7 @@ Mainstream command launchers often ask you to take your hand off the mouse, reme
 - **Sweep to trigger**: The recommended way to use Spinnet—open the Menu at your pointer, glide toward an item, and release. Effortless and zero learning curve.
 - **Stay in place**: The Menu floats over the Current App without stealing focus, with a translucent design that keeps visual distraction to a minimum.
 - **Purely native**: The Host renders every interface and Plugin View in pure AppKit with no WebView or resident helper; script helpers launch on demand and exit when done.
-- **Clear permission boundaries**: macOS System Permissions, Sensitive Data Collection, and per-Plugin Capabilities are granted and revoked separately under **Settings → Privacy & Permissions**.
+- **Clear permission boundaries**: Before you install a Plugin, Spinnet lists everything it can reach and why, the most serious first; an update that asks for more waits until you agree. macOS System Permissions and Sensitive Data Collection stay separate, under **Settings → Privacy & Permissions**.
 
 ## Quick start
 

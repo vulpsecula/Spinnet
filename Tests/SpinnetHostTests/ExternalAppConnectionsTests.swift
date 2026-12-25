@@ -20,14 +20,13 @@ final class ExternalAppConnectionsTests: XCTestCase {
 
         "external_app_connections":[{"bundle_id":"com.spotify.client","command_ids":["control"]}],
         "app_scripts":[{"id":"control","file":"control.applescript","bundle_id":"com.spotify.client","command_ids":["control"]}],
-        "capabilities":["control_external_app"],"optional_capabilities":["control_external_app"],
+        "capabilities":["control_external_app"],
         "capability_scopes":[{"capability":"control_external_app","command_ids":["control"],"data_types":[],"includes_existing_host_data":false,"https_hosts":[],"external_apps":[{"bundle_id":"com.spotify.client","name":"Spotify","scripting":true}]}],
         "preset":{"readiness":"ready_to_use","is_configurable":true,"default_primary_command_id":"control"},
         "commands":[{"id":"control","title":"Control","execution":"javascript","script":"control.js","is_configurable":false}]}
         """.utf8))
         let grants = PluginCapabilityGrantStore()
-        grants.setDecision(.granted, for: manifest.id, pluginVersion: manifest.version,
-            capability: .controlExternalApp, scope: manifest.scope(for: .controlExternalApp))
+        grants.agree(to: manifest)
         let service = HostExternalAppConnections(adapter: ExternalAppConnectionAdapter(native: native))
         let registry = PluginRegistry(grantStore: grants, externalAppExists: { _ in true },
             externalAppConnectionStatus: { service.status($0) })
@@ -66,13 +65,11 @@ final class ExternalAppConnectionsTests: XCTestCase {
         XCTAssertEqual(refresh(), .ready)
         running = false
         XCTAssertEqual(refresh(), .notRunning)
-        f.grants.setDecision(.granted, for: PluginID("test.unrelated"), pluginVersion: "1.0",
-            capability: .writeClipboard)
+        let other = PluginConsent(pluginID: PluginID("test.unrelated"), grants: [.init(.writeClipboard)])
+        f.grants.restore(other, for: other.pluginID)
         XCTAssertEqual(refresh(), .notRunning, "Unrelated Plugin grants must not erase the known connection")
-        f.grants.setDecision(.denied, for: f.manifest.id, pluginVersion: f.manifest.version,
-            capability: .controlExternalApp, scope: f.manifest.scope(for: .controlExternalApp))
-        f.grants.setDecision(.granted, for: f.manifest.id, pluginVersion: f.manifest.version,
-            capability: .controlExternalApp, scope: f.manifest.scope(for: .controlExternalApp))
+        f.grants.removeConsent(for: f.manifest.id)
+        f.grants.agree(to: f.manifest)
         XCTAssertEqual(refresh(), .notRunningUnchecked, "A revoke and regrant starts a new authority lifetime")
     }
 
@@ -100,10 +97,8 @@ final class ExternalAppConnectionsTests: XCTestCase {
             // Main-thread test work remains responsive while consent is pending.
             if replace { try f.registry.replace(f.package) }
             else {
-                f.grants.setDecision(.denied, for: f.manifest.id, pluginVersion: f.manifest.version,
-                    capability: .controlExternalApp, scope: f.manifest.scope(for: .controlExternalApp))
-                f.grants.setDecision(.granted, for: f.manifest.id, pluginVersion: f.manifest.version,
-                    capability: .controlExternalApp, scope: f.manifest.scope(for: .controlExternalApp))
+                f.grants.removeConsent(for: f.manifest.id)
+                f.grants.agree(to: f.manifest)
             }
             model.refresh() // Activation during consent must not replace the attempt.
             release.signal()
@@ -130,10 +125,8 @@ final class ExternalAppConnectionsTests: XCTestCase {
         }
         settings.privacy.showPluginSettings(f.manifest.id)
         let model = try XCTUnwrap(settings.renewConnectionSettings(for: f.manifest))
-        f.grants.setDecision(.denied, for: f.manifest.id, pluginVersion: f.manifest.version,
-            capability: .controlExternalApp, scope: f.manifest.scope(for: .controlExternalApp))
-        f.grants.setDecision(.granted, for: f.manifest.id, pluginVersion: f.manifest.version,
-            capability: .controlExternalApp, scope: f.manifest.scope(for: .controlExternalApp))
+        f.grants.removeConsent(for: f.manifest.id)
+        f.grants.agree(to: f.manifest)
         allowed = true
         let refreshed = expectation(description: "Retired settings refreshed")
         // Let the grant notifications start their refreshes before this final
@@ -179,10 +172,10 @@ final class ExternalAppConnectionsTests: XCTestCase {
             XCTAssertEqual(settings.accessReminder?.connections, reminded ? ["Spotify"] : nil)
             XCTAssertNil(settings.privacy.pluginSettingsManifest)
             if reminded {
-                XCTAssertEqual(settings.accessReminder?.capabilities, [])
+                XCTAssertEqual(settings.accessReminder?.destination, .pluginSettings)
                 settings.resolveAccessReminder { _ in XCTFail("Connect is in Plugin Settings"); return false }
                 XCTAssertEqual(settings.privacy.pluginSettingsManifest?.id, f.manifest.id)
-                XCTAssertTrue(settings.privacy.opensPluginAccess)
+                XCTAssertNil(settings.privacy.pluginAwaitingAgreement)
                 XCTAssertNil(settings.accessReminder)
             }
             withExtendedLifetime(subscription) {}

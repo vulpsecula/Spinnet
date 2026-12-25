@@ -131,10 +131,9 @@ public final class PluginTestPage {
     /// package resource is read and decoded within the Host's budgets, to
     /// its pixel size; an HTTPS source is checked against what the
     /// handler's Command declares and the hosts the user added, and
-    /// reported as `.loading`, which the Host would fetch once
-    /// `contact_https` is granted. A refusal is `.failed` with the reason
-    /// the image shows.
-    public func images(consentedHosts: [String] = []) -> [String: PageImageState] {
+    /// reported as `.loading`, which the Host would fetch. A refusal is
+    /// `.failed` with the reason the image shows.
+    public func images(addedHosts: [String] = []) -> [String: PageImageState] {
         var states: [String: PageImageState] = [:]
         for case .image(let image) in page?.components ?? [] {
             switch image.source {
@@ -147,7 +146,7 @@ public final class PluginTestPage {
                 }
             case .url:
                 states[image.id] = plugin.manifest.refusal(toLoad: image.source, for: CommandID(handler.commandID),
-                                                           consentedHosts: consentedHosts).map(PageImageState.failed) ?? .loading
+                                                           addedHosts: addedHosts).map(PageImageState.failed) ?? .loading
             }
         }
         return states

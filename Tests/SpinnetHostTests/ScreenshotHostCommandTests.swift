@@ -197,28 +197,19 @@ final class ScreenshotHostCommandTests: XCTestCase {
         XCTAssertNil(try ScreenshotPluginMigration.migrate(configuration))
     }
 
-    /// The user already allowed screen capture for the Plugin the Host
-    /// Commands replace, so the migrated Menu Items keep working.
-    func testAGrantForTheRetiredPluginCarriesOverToTheHostCommands() throws {
+    func testTheRetiredScreenshotPluginsConsentDoesNotCarryOver() throws {
         let (package, _, grants) = try screenshotPackage()
-        let manifest = package.manifest
-        grants.setDecision(.granted, for: ScreenshotPluginMigration.retiredPluginID,
-                           pluginVersion: ScreenshotPluginMigration.retiredPluginVersion, capability: .captureScreen)
-
-        ScreenshotPluginMigration.carryGrant(in: grants)
-        XCTAssertEqual(grants.decision(for: manifest.id, pluginVersion: manifest.version, capability: .captureScreen), .granted)
-
-        // A decision the user made for the Host Commands themselves stands.
-        grants.setDecision(.denied, for: manifest.id, pluginVersion: manifest.version, capability: .captureScreen)
-        ScreenshotPluginMigration.carryGrant(in: grants)
-        XCTAssertEqual(grants.decision(for: manifest.id, pluginVersion: manifest.version, capability: .captureScreen), .denied)
-
-        // A denial or no decision for the retired Plugin grants nothing.
-        let fresh = PluginCapabilityGrantStore()
-        fresh.setDecision(.denied, for: ScreenshotPluginMigration.retiredPluginID,
-                          pluginVersion: ScreenshotPluginMigration.retiredPluginVersion, capability: .captureScreen)
-        ScreenshotPluginMigration.carryGrant(in: fresh)
-        XCTAssertEqual(fresh.decision(for: manifest.id, pluginVersion: manifest.version, capability: .captureScreen), .notDetermined)
+        let retired = ScreenshotPluginMigration.retiredPluginID
+        let data = Data("""
+        [{"pluginID":"\(retired.rawValue)","pluginVersion":"1.0.0","capability":"capture_screen","decision":"granted"}]
+        """.utf8)
+        let migrated = try StoredDataMigration.consents(fromDecisions: data) {
+            $0 == package.manifest.id ? package.manifest.version : nil
+        }
+        XCTAssertTrue(migrated.isEmpty)
+        XCTAssertEqual(grants.missing(in: package.manifest), [.captureScreen])
+        grants.agree(to: package.manifest)
+        XCTAssertTrue(grants.allows(.captureScreen, in: package.manifest))
     }
 
     // MARK: - The Screenshot Plugin Settings
@@ -265,7 +256,7 @@ final class ScreenshotHostCommandTests: XCTestCase {
     }
 
     private func grant(_ package: PluginPackage, in grants: PluginCapabilityGrantStore) {
-        grants.setDecision(.granted, for: package.manifest.id, pluginVersion: package.manifest.version, capability: .captureScreen)
+        grants.agree(to: package.manifest)
     }
 
     private func action(_ command: CommandDeclaration, in package: PluginPackage) throws -> ActionConfiguration {

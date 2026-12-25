@@ -179,7 +179,7 @@ final class PluginLibraryBehaviorTests: XCTestCase {
         let suite = "test-library-update-all.\(UUID())"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
-        let updates = PluginUpdatesModel(manifests: { [installed, other] }, defaults: defaults)
+        let updates = PluginUpdatesModel(installed: { [installed, other].map(InstalledPlugin.init) }, defaults: defaults)
         updates.runInBackground = { _, work in work() }
         updates.deliver = { $0() }
         updates.checkPluginUpdates = { ids, _ in
@@ -254,6 +254,58 @@ final class PluginLibraryBehaviorTests: XCTestCase {
 
     /// User request: the details list what a Plugin does, from the Library by
     /// a double-click and from the Marketplace.
+    func testAllowCardBlocksPlacementUntilASuccessfulSave() throws {
+        let manifest = try PluginSheetFixtures.manifest(access: true)
+        let grants = PluginCapabilityGrantStore()
+        grants.agree(only: .readSelectedText, to: manifest)
+        let registry = PluginRegistry(grantStore: grants)
+        try registry.register(PluginPackage(rootURL: URL(fileURLWithPath: "/tmp/fixture"), manifest: manifest))
+        let configuration = try HostConfiguration(actions: [], menu: .init(slots: [.empty]))
+        let model = SettingsWindowModel(editor: HostConfigurationEditor(registry: registry, configuration: configuration),
+                                        metadata: .current, capabilityGrantStore: grants, defaults: try PluginSheetFixtures.defaults(),
+                                        accessibilityPermissionCheck: { true })
+        var fails = true
+        let store = PluginInstallationStore(directory: FileManager.default.temporaryDirectory, registry: registry, grants: grants,
+            persistGrants: { if fails { throw CocoaError(.fileWriteNoPermission) } })
+        model.privacy.agreeToPlugin = { try store.agree(to: $0) }
+        let preset = try XCTUnwrap(registry.menuItemPreset(for: manifest.id))
+        XCTAssertEqual(preset.unavailableReason, .capabilityDenied)
+        let card = PluginLibraryRowView(preset: preset, version: manifest.version, place: "", source: "", updates: nil,
+                                        help: "", canFillSelectedSlot: false, onFill: { XCTFail("Unavailable") },
+                                        onAllow: { model.privacy.reviewAccess(of: manifest.id) }, onRemove: {})
+        XCTAssertFalse(card.contextMenu().items.contains { $0.title == "Add to Selected Slot" })
+        XCTAssertFalse(model.menuEditor.placePreset(pluginID: manifest.id.rawValue, at: 0))
+        XCTAssertNil(model.menuEditor.editedSlots[0].item)
+        let allow = try XCTUnwrap(descendants(PluginLibraryButton.self, in: card).first { $0.accessibilityLabel() == "Allow Fixture" })
+        let previous = grants.consent(for: manifest.id)
+        allow.performClick(nil)
+        XCTAssertEqual(model.privacy.pluginAwaitingAgreement, manifest)
+        let missing = model.privacy.missingAccess(of: manifest)
+        XCTAssertEqual(missing, [.writeClipboard, .contactHTTPS])
+        let review = PluginReviewSheetViewController(allowing: missing, of: manifest, addedHosts: [], icon: nil,
+                                                     onCancel: model.privacy.cancelAgreement, onAllow: model.privacy.agree)
+        _ = review.view
+        XCTAssertEqual(review.lists[manifest.id]?.access.map(\.capability), [.contactHTTPS, .writeClipboard])
+        XCTAssertEqual(review.confirm.title, "Allow")
+        review.cancel.performClick(nil)
+        XCTAssertNil(model.privacy.pluginAwaitingAgreement)
+        XCTAssertEqual(grants.consent(for: manifest.id), previous)
+
+        allow.performClick(nil)
+        model.privacy.agree()
+        XCTAssertEqual(grants.consent(for: manifest.id), previous)
+        XCTAssertEqual(registry.menuItemPreset(for: manifest.id)?.unavailableReason, .capabilityDenied)
+        XCTAssertEqual(model.undo.shown?.title, "Fixture was not allowed")
+        XCTAssertNotNil(model.undo.shown?.detail)
+
+        fails = false
+        allow.performClick(nil)
+        model.privacy.agree()
+        XCTAssertTrue(grants.missing(in: manifest).isEmpty)
+        XCTAssertTrue(model.menuEditor.placePreset(pluginID: manifest.id.rawValue, at: 0))
+        XCTAssertEqual(model.menuEditor.menuSlots.first?.item?.primaryAction.availability, .available)
+    }
+
     func testDetailsListTheActionsAndAccessOfAPlugin() throws {
         let commands = (1...9).map { CommandDeclaration(id: CommandID("c\($0)"), title: "Command \($0)", execution: .javascript,
                                                         script: "c.js", explanation: "Does \($0).") }
@@ -275,11 +327,11 @@ final class PluginLibraryBehaviorTests: XCTestCase {
         XCTAssertGreaterThan(about.convert(about.bounds, to: nil).minY, firstRow.convert(firstRow.bounds, to: nil).maxY,
                              "What the Plugin is for comes before its Actions")
         XCTAssertEqual(rows().filter { $0.hasPrefix("Command") }.count, PluginDetailsView.listedActions)
-        XCTAssertTrue(rows().contains(PluginCapability.readSelectedText.localizedTitle))
+        XCTAssertEqual(view.accessList?.access.map(\.capability), [.readSelectedText, .openURL])
         try XCTUnwrap(button("Show All 9", in: view)).performClick(nil)
         XCTAssertEqual(rows().filter { $0.hasPrefix("Command") }.count, 9)
         XCTAssertNotNil(button("Show Fewer", in: view))
-        XCTAssertNil(button("Change Access", in: view), "Nothing is on before it is installed")
+        XCTAssertNil(button("Change Access", in: view), "Access is read-only")
     }
 
     func testDoubleClickingALibraryCardOpensItsDetails() throws {
@@ -501,6 +553,7 @@ final class PluginLibraryBehaviorTests: XCTestCase {
         updates.startUpdate = { offer, _ in applied.append(offer.manifest.id) }
         let update = try XCTUnwrap(button("Update to 2.0.0", in: controls))
         update.performClick(nil)
+        XCTAssertNil(updates.pendingConfirmation)
         XCTAssertEqual(applied, [installed.id])
     }
 
@@ -561,7 +614,7 @@ final class PluginLibraryBehaviorTests: XCTestCase {
         let name = "test-library-check-updates.\(UUID())"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
         addTeardownBlock { defaults.removePersistentDomain(forName: name) }
-        let updates = PluginUpdatesModel(manifests: { [installed] }, defaults: defaults)
+        let updates = PluginUpdatesModel(installed: { [installed].map(InstalledPlugin.init) }, defaults: defaults)
         updates.runInBackground = { _, work in work() }
         updates.deliver = { $0() }
         return (updates, installed, offer)

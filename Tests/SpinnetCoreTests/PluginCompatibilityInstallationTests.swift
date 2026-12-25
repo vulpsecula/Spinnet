@@ -41,7 +41,7 @@ final class PluginCompatibilityInstallationTests: XCTestCase {
     func testCompatiblePackageIsReviewedInstalledAndAvailable() throws {
         let host = try launch(), source = try source()
         let review = try host.store.review(source)
-        try host.store.install(from: source)
+        try host.store.install(from: source, agreedTo: review)
         XCTAssertEqual(review.manifest.hostCompatibility.rawValue, "^1.0.0")
         XCTAssertEqual(host.registry.availability(for: try action(in: source)), .available)
     }
@@ -49,15 +49,15 @@ final class PluginCompatibilityInstallationTests: XCTestCase {
         let first = try launch("1.1.0"), source = try source {
             $0["engines"] = .object(["spinnet": .string("^1.1.0")])
         }
-        let original = try first.store.install(from: source)
-        let other = try first.store.install(from: ScriptedPackageFixture.write())
+        let original = try first.store.installAgreeing(from: source)
+        let other = try first.store.installAgreeing(from: ScriptedPackageFixture.write())
         try first.storage.setValue(.number(3), forKey: "runs", of: original.id)
         let next = try launch("1.0.0")
         try next.store.restore()
         XCTAssertNotNil(next.registry.package(for: other.id), "Other compatible Plugins still restore")
         XCTAssertNil(next.registry.package(for: original.id))
         let refused = try XCTUnwrap(next.registry.refusedPlugin(original.id))
-        XCTAssertEqual(refused.manifest, original)
+        XCTAssertEqual(refused.installed, InstalledPlugin(original))
         XCTAssertEqual(refused.reason, UnsupportedPluginHostVersion(requiredBy: original, hostVersion: try HostVersion("1.0.0")).localizedDescription)
         let saved = try action(in: source)
         XCTAssertEqual(next.registry.availability(for: saved), .unavailable(.pluginRefused(refused.reason)))
@@ -70,8 +70,8 @@ final class PluginCompatibilityInstallationTests: XCTestCase {
     }
     func testBrokenInstalledPackageDoesNotStopOtherRestores() throws {
         let first = try launch(), source = try source()
-        try first.store.install(from: source)
-        let other = try first.store.install(from: ScriptedPackageFixture.write())
+        try first.store.installAgreeing(from: source)
+        let other = try first.store.installAgreeing(from: ScriptedPackageFixture.write())
         let root = try XCTUnwrap(first.registry.package(for: CandidateProbeFixture.pluginID)).rootURL
         try Data("{".utf8).write(to: root.appendingPathComponent("manifest.json"))
         let next = try launch(); try next.store.restore()
@@ -83,7 +83,7 @@ final class PluginCompatibilityInstallationTests: XCTestCase {
     }
     func testCompatibleRevisionReplacesRefusedCopyAndKeepsStorage() throws {
         let first = try launch(), source = try source()
-        try first.store.install(from: source)
+        try first.store.installAgreeing(from: source)
         try first.storage.setValue(.number(3), forKey: "runs", of: CandidateProbeFixture.pluginID)
         let next = try launch("2.0.0"); try next.store.restore()
         let replacement = try self.source {
@@ -97,16 +97,16 @@ final class PluginCompatibilityInstallationTests: XCTestCase {
         XCTAssertEqual(installedCopies().count, 1)
     }
     func testRemovingRefusedPluginForgetsItsStorageAndGrants() throws {
-        let first = try launch(), source = try source()
-        try first.store.install(from: source)
+        let first = try launch(), source = try source { $0["capabilities"] = .array([.string("read_selected_text")]) }
+        try first.store.installAgreeing(from: source)
         try first.storage.setValue(.number(3), forKey: "runs", of: CandidateProbeFixture.pluginID)
-        grants.setDecision(.granted, for: CandidateProbeFixture.pluginID, pluginVersion: "1.0.0", capability: .readSelectedText)
+        XCTAssertNotNil(grants.consent(for: CandidateProbeFixture.pluginID))
         let next = try launch("2.0.0"); try next.store.restore()
         try next.store.uninstall(CandidateProbeFixture.pluginID)
         XCTAssertEqual(next.registry.refusedPlugins(), [])
         XCTAssertEqual(next.registry.availability(for: try action(in: source)), .unavailable(.pluginMissing))
         XCTAssertTrue(installedCopies().isEmpty)
-        XCTAssertTrue(grants.allGrants.allSatisfy { $0.pluginID != CandidateProbeFixture.pluginID })
+        XCTAssertTrue(grants.allConsents.allSatisfy { $0.pluginID != CandidateProbeFixture.pluginID })
         XCTAssertEqual(try next.storage.keys(of: CandidateProbeFixture.pluginID), [])
         let relaunched = try launch(); try relaunched.store.restore()
         XCTAssertNil(relaunched.registry.package(for: CandidateProbeFixture.pluginID))

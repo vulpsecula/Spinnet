@@ -12,11 +12,6 @@ extension WelcomeGuideStep {
         }
     }
 
-    /// Why Open Menu Editor is unavailable while installs are under way.
-    static var installsUnderWayNote: String {
-        localized("Open Menu Editor is available once the Official Plugins being installed are done.")
-    }
-
     static func failedInstallsNote(_ names: [String]) -> String {
         let list = names.formatted(.list(type: .and).locale(HostLocalization.locale))
         return localized("Couldn’t install \(list). Go back to try again.")
@@ -94,7 +89,6 @@ extension SettingsWindowModel {
             let parts = welcomeGuideMenu.practiceParts(accessibilityGranted: privacy.accessibilityPermissionGranted)
             names.append(contentsOf: parts.map(\.title))
             names.append(localized("Open Menu Editor"))
-            if !guide.canComplete { names.append(WelcomeGuideStep.installsUnderWayNote) }
         }
         if guide.canGoBack { names.append(localized("Back")) }
         if guide.step != .tryIt {

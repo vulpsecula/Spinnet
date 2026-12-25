@@ -1,13 +1,39 @@
 # Host Services
 
 A Host Service is a controlled operation the Host performs for any Plugin
-granted it, never shaped around one Plugin's feature. A script requests one
-through its `spinnet` wrapper or `requestHostService(name, input)`. For every
-request the Host reads the current manifest, grant and System Permission
-afresh; a helper message never carries a Plugin identity or a Capability claim.
-How a failure reaches the script is in [Scripts](scripts.md#failures); the
-[catalogue](sdk.md) lists each service with its
-wrapper, Capability and System Permission.
+the user allowed it, never shaped around one Plugin's feature. A script requests
+one through its `spinnet` wrapper or `requestHostService(name, input)`. For every
+request the Host reads the current manifest, the user's agreement and the System
+Permission afresh; a helper message never carries a Plugin identity or a
+Capability claim. How a failure reaches the script is in
+[Scripts](scripts.md#failures); the [catalogue](sdk.md) lists each service with
+its wrapper, Capability and System Permission.
+
+## Calls that wait for the user
+
+These calls work only while the script answers the user:
+
+- `selection.readText`, `clipboard.read`, `clipboard.write`,
+  `clipboardHistory.read`, `clipboardHistory.readContent` and
+  `clipboardHistory.show`;
+- `open.url`, `open.path`, `open.application`, `apps.runScript`,
+  `apps.openDeepLink` and `apps.frontmost`;
+- `window.read`, `window.setFrame`, `window.toggleFullScreen`,
+  `window.restore`, `window.goToFolder` and `screen.capture`.
+
+An invocation answers the user when it is the Action's start or answers a View
+Event the user caused: typing, submitting, choosing, selecting, changing a
+setting, or calling the Plugin again. `load_range`, `operation_finished`,
+`section_delivered` and `source_delivered` come from the Host by themselves, so
+in their answers these calls end the invocation with `host_service_failed` and
+do nothing. A page left open therefore never reads the selection or the
+clipboard, moves a window or controls an App while the user does something else.
+
+Read what a view needs when the user acts, and keep it in `state` for the events
+that follow. Every other call works in any answer, and `selection.replace` has a
+[stricter rule](host-operations.md#insertion) of its own.
+`catalogue.json` marks these operations `needs_user_action`, and each event
+`caused_by_user` or not.
 
 ## Text
 
@@ -28,10 +54,8 @@ string. Every Plugin and Host Command that reads a selection goes through this
 one reader.
 
 The Host first reads the focused selection through Accessibility. When an App
-exposes no readable selection, the Host may fall back to a targeted
-`Command-C`, but only when the same Command also declares and receives a
-text-scoped `read_current_clipboard` grant; without that separate grant the
-Host stays Accessibility-only. The Host waits briefly for the copy, restores
+exposes no readable selection, the Host falls back to a targeted
+`Command-C`. The Host waits briefly for the copy, restores
 the saved pasteboard only if the change stays stable while the target App is
 frontmost, and keeps these temporary contents out of Clipboard History. A
 completed copy with no clipboard change returns empty text, so a Plugin can
@@ -42,8 +66,7 @@ each further change while the target stays frontmost restarts the brief wait,
 up to a quarter of a second. Apps that forbid copying leave the pasteboard
 unchanged and read as empty. AppKit does not say which process wrote a
 pasteboard change, so this is best-effort: a single unrelated text write in the
-same moment may be taken for the copy. The separate Capability makes that
-possible read explicit to the user. The Host never returns its saved pre-copy
+same moment may be taken for the copy. The Host never returns its saved pre-copy
 snapshot.
 
 A failed Host Service ends the Action, so a Plugin with its own fallback sends
@@ -88,27 +111,26 @@ Clipboard History.
 
 ## Clipboard History
 
-`clipboardHistory.read`, `clipboardHistory.readContent` and
-`clipboardHistory.show` all require the `read_clipboard_history`
-Capability, including the manifest's exact data-type scope. None of them
+`clipboardHistory.read` and `clipboardHistory.readContent` require the
+`read_clipboard_history` Capability, including the manifest's exact data-type
+scope; `clipboardHistory.show` requires none. None of them
 enables or resumes collection: only the Host collects clipboard changes, and
 only while the user has turned collection on. Collection, retention (1, 7 or
 30 days), the Apps never collected from and clearing are the user's settings,
-independent of any grant.
+independent of any Plugin's access.
 
 The supported `data_types` are `text`, `url`, `image`, `rich_text`,
 `file_reference`, and `binary`. Known UTType families are normalized to their
 category, including UTF-16 plain-text aliases, which are decoded and returned
 as UTF-8; a known textual representation cannot fall back to `binary` to bypass
-its grant. One grant lists every requested type and discloses access to entries
-retained before it. Adding a type requires new consent.
+the scope. One scope lists every requested type and discloses access to entries
+retained before it. Adding a type asks the user again.
 
 ### clipboardHistory.show
 
 `clipboardHistory.show` accepts `null`, opens the Clipboard History window,
 and returns `null`. It is the one Host Surface: the user reads their own
-history there and the Plugin learns nothing, so the granted Capability is all
-it needs.
+history there and the Plugin learns nothing, so it needs no Capability.
 
 The window offers Pin as a Host preference for the requesting Plugin. A
 pinned history floats above other Apps and stays open after pasting; Paste
@@ -125,7 +147,7 @@ closes its details whether pinned or not.
 `{ "offset": 50 }` for a nonnegative integer offset. The result has `state`
 (`off`, `paused`, or `collecting`), `entries`, an optional `nextOffset`, and an
 optional `expiresAt`. Dates are seconds since 2001-01-01 UTC. Off and paused
-collections can still have retained entries; denied access is an error, not an
+collections can still have retained entries; missing access is an error, not an
 empty page.
 
 Pages contain at most 50 copies and at most 512 KiB of encoded representation
@@ -167,8 +189,8 @@ Additional type-scoped metadata:
   file promises are never fulfilled. An `imagePreview` may be kept for a
   regular, readable, non-symlink, non-cloud, local PNG/JPEG/TIFF/GIF/HEIC file
   of at most 20 MiB, at most 40 megapixels, and at most 20,000 pixels per
-  dimension. These previews require the `file_reference` grant, not an `image`
-  grant, and are hidden when the reference becomes unavailable or its
+  dimension. These previews require `file_reference` in the scope, not
+  `image`, and are hidden when the reference becomes unavailable or its
   modification date changes. File-reference representations take precedence
   over alternative representations of the same item, including `file:` URLs.
 
@@ -194,10 +216,9 @@ and excessive lengths are invalid input. Reassemble bytes before decoding UTF-8,
 because chunks can split a character. File references have no retained payload
 and reject content reads.
 
-Every chunk rechecks the grant and type scope and expires old entries first.
-Knowing another entry's UUID grants no access. Missing, cleared, expired, or
-out-of-scope entries return an unavailable error; revocation returns
-`capability_denied`. The 1 MiB message limit, the four-second deadline and the
+Every chunk rechecks the access and type scope and expires old entries first.
+Knowing another entry's UUID gives no access. Missing, cleared, expired, or
+out-of-scope entries return an unavailable error. The 1 MiB message limit, the four-second deadline and the
 helper's memory limit still apply, so process bounded chunks rather than
 accumulating a large payload in one invocation.
 
@@ -300,7 +321,15 @@ bytes, with no control characters or `//` prefix. The Host expands `~`, checks
 that the target exists, and opens it in Finder or its default App, launching an
 application if the path is one. It returns `null`, never file contents.
 `application`, an installed App's path or bundle identifier, opens the path in
-that App instead; no other App is tried when it is missing.
+that App instead; no other App is tried when it is missing. A file that one of
+the [Apps a Plugin cannot control](app-scripts.md#apps-a-plugin-cannot-control)
+would open is refused.
+
+### open.application
+
+`open.application` launches an App, or brings it to the front, under the same
+`open_local_path` Capability. It accepts the App's path or bundle identifier
+and returns `null`. A path to anything but an App fails, so it opens no file.
 
 ## Screen
 
@@ -343,7 +372,7 @@ must be absent or 443 and the URL carries no credentials. Authorization,
 Cookie, Host, framing, `proxy-*`, and `sec-*` headers are refused, and a
 request has at most 32 headers. Request and response bodies are at most
 128 KiB, so a response always fits one helper message. The Host follows at
-most 3 redirects, only to consented hosts, and applies Credential Uses only on
+most 3 redirects, only to the same hosts, and applies Credential Uses only on
 the original host: a redirect to another host drops every placed or signed
 value and sends the body as the Plugin wrote it. The Plugin never sees the
 secret. A request has a 3-second budget inside the Action deadline and uses an
@@ -406,7 +435,9 @@ TC3). OAuth is not covered.
 
 ## External Apps
 
-`apps.runScript` and `apps.openDeepLink` require the scoped `control_external_app` Capability.
+`apps.runScript` requires the scoped `control_external_app` Capability and
+`apps.openDeepLink` the scoped `open_app_links`. [Some Apps are
+refused](app-scripts.md#apps-a-plugin-cannot-control) to every Plugin.
 
 ### apps.runScript
 
@@ -415,17 +446,17 @@ Runs one declared App Script handler with typed positional arguments. See [App S
 ### apps.openDeepLink
 
 Its input is `{template, parameters?}`, and its result is `null`. A Plugin
-declares Deep Link Templates in its `control_external_app` scope, under an
+declares Deep Link Templates in its `open_app_links` scope, under an
 External App entry's `deep_link_templates`: each has an `id`, a `url` in the
 app's own scheme (not http, https, or file, which have their own services), and
 `parameters`, each a `choice` among URL-safe `choices` or `text` of at most
 `max_length` characters, percent-encoded. Every placeholder sits after the host
 and appears exactly once. The Host fills the template with exactly its
 parameters, checks that the declared application handles the scheme, and opens
-the link without bringing the application forward. Consent lists the
-templates; because they are part of the scope, changing one asks the user
-again. A Command may open a template declaratively with the `deep_link.open`
-Host Command instead, so it needs no script.
+the link without bringing the application forward. The user reads the
+templates with the rest of the Plugin's access; because they are part of the
+scope, changing one asks the user again. A Command may open a template
+declaratively with `apps.openDeepLink` as its Host Command, so it needs no script.
 
 ## Plugin Storage
 

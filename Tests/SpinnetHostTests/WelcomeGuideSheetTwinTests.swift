@@ -75,16 +75,15 @@ final class WelcomeGuideSheetTwinTests: XCTestCase {
                     || view.subviews.contains(where: hasSpinner))
             }
             XCTAssertTrue(hasSpinner(view))
-            XCTAssertTrue(accessibilityDump(of: view).contains("Install Plugins"))
+            XCTAssertTrue(accessibilityDump(of: view).contains("Install & Continue"))
         }
     }
 
     func testTryItStep() throws {
         for scale: CGFloat in [1, 1.5] {
-            for variant in ["practice", "without-accessibility", "empty-menu", "installing", "failed"] {
+            for variant in ["practice", "without-accessibility", "empty-menu", "failed"] {
                 let fixture = try WelcomeGuideTwinFixture(
                     accessibilityGranted: variant != "without-accessibility",
-                    downloadingPluginIDs: variant == "installing" ? [OfficialPlugin.all[1].id] : [],
                     failedPluginIDs: variant == "failed" ? [OfficialPlugin.all[1].id] : []
                 )
                 if variant == "empty-menu" { fixture.practiceMenu = WelcomeGuideMenu() }
@@ -100,7 +99,6 @@ final class WelcomeGuideSheetTwinTests: XCTestCase {
                 let spoken = accessibilityDump(of: view)
                 XCTAssertTrue(spoken.contains("Open the Menu"), variant)
                 XCTAssertEqual(spoken.contains("Choose Copy Selected Text"), !["without-accessibility", "empty-menu"].contains(variant), variant)
-                XCTAssertEqual(spoken.contains("Installing Plugins…"), variant == "installing", variant)
                 XCTAssertEqual(spoken.contains("Go back to try again."), variant == "failed", variant)
             }
         }
@@ -156,14 +154,18 @@ private final class WelcomeGuideTwinFixture {
         officialPlugins.runInBackground = { $0() }
         officialPlugins.deliver = { $0() }
         officialPlugins.lookUpRelease = { _ in PluginReleaseLookup(offer: nil, refusals: []) }
-        for id in failedPluginIDs {
-            officialPlugins.retry(id)
+        if !failedPluginIDs.isEmpty || !downloadingPluginIDs.isEmpty {
+            for plugin in officialPlugins.plugins {
+                officialPlugins.setSelected(failedPluginIDs.contains(plugin.id), for: plugin.id)
+            }
+            officialPlugins.installSelected()
+            officialPlugins.runInBackground = { _ in }
+            for plugin in officialPlugins.plugins {
+                officialPlugins.setSelected(selectedPluginIDs?.contains(plugin.id) == true || downloadingPluginIDs.contains(plugin.id),
+                                            for: plugin.id)
+            }
+            if !downloadingPluginIDs.isEmpty { officialPlugins.installSelected() }
         }
-        officialPlugins.runInBackground = { _ in }
-        for id in downloadingPluginIDs {
-            officialPlugins.retry(id)
-        }
-        guide.hasInstallsUnderWay = { [weak officialPlugins] in officialPlugins?.hasInstallsUnderWay ?? false }
 
         privacy = PrivacyPermissionsModel(
             grantStore: PluginCapabilityGrantStore(),

@@ -382,6 +382,7 @@ final class MenuEditorWorkflowTests: XCTestCase {
             id: PluginID("host.copy"),
             name: "Copy",
             version: "1.0.0",
+            capabilities: [.openURL],
             commands: [CommandDeclaration(
                 id: CommandID("host.copy.selection"),
                 title: "Copy Selected Text",
@@ -391,7 +392,7 @@ final class MenuEditorWorkflowTests: XCTestCase {
                 readiness: .readyToUse,
                 isConfigurable: false,
                 defaultPrimaryCommandID: CommandID("host.copy.selection"),
-                defaultInputs: [CommandID("host.copy.selection"): .string("spinnet://copy-selection")]
+                defaultInputs: [CommandID("host.copy.selection"): .string("https://example.com/copy")]
             )
         )
         let plugin = try PluginManifest(
@@ -571,6 +572,7 @@ final class MenuEditorWorkflowTests: XCTestCase {
             id: PluginID("com.spinnet.ready"),
             name: "Ready Plugin",
             version: "1.0.0",
+            capabilities: [.openURL],
             commands: [
                 CommandDeclaration(
                     id: CommandID("ready.primary"),

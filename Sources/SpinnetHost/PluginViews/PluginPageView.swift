@@ -61,8 +61,8 @@ final class PluginPageView: PageLayoutView {
         progress.isHidden = model.operationProgress == nil
         error.isHidden = model.error == nil
         if let message = model.error?.message {
-            error.update(message: message, guidance: model.repairRoute?.guidance,
-                         repairTitle: model.repairRoute?.title, repair: { [weak model] in model?.repair() })
+            error.update(message: message, guidance: model.repairRoute?.localizedGuidance,
+                         repairTitle: model.repairRoute?.localizedTitle, repair: { [weak model] in model?.repair() })
         }
         target.update(text: model.insertionTargetLine, app: model.insertionTargetApp)
         toast.update(model.toast, animated: updated && window != nil)

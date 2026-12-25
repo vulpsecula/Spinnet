@@ -7,9 +7,9 @@ input. It updates Homebrew itself and all configured tap/package catalogs; it
 does not install or upgrade installed packages or change source trust.
 
 Declare `run_reviewed_tool_tasks`, operation `refreshCatalog`, and both `formula`
-and `cask` kinds. The changed scope requires fresh user consent. That consent
-allows automatic catalog updates without a per-Task Host Confirmation. An old
-`update` grant does not authorize this operation. The legacy explicit `update`
+and `cask` kinds. Adding the operation asks the user again, and the access says
+that Homebrew itself is updated without asking: the Task has no Host
+Confirmation. An `update` scope does not authorize this operation. The legacy explicit `update`
 Task and every package mutation retain their confirmation rules for every Plugin.
 
 For this operation only, the page commits before Capability authorization.

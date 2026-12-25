@@ -13,11 +13,8 @@ final class WelcomeGuidePracticeView: WelcomeGuideColumnView {
     private var partRows: [WelcomeGuideRowView] = []
     private var shownParts: [WelcomeGuidePracticeModel.Part] = []
     private var shownMenu: WelcomeGuideMenu?
-    private let installing = WelcomeGuideRowView(.working, title: localized("Installing Plugins…"),
-                                                 detail: WelcomeGuideStep.installsUnderWayNote)
     private let failed = WelcomeGuideRowView(.attention, title: "")
     private let permission: PermissionRowView
-    private let installingCard: NSView
     private let failedCard: NSView
     private let permissionCard: NSView
 
@@ -35,13 +32,12 @@ final class WelcomeGuidePracticeView: WelcomeGuideColumnView {
             content.append(row)
             return PrivacyCardLayout(content: content)
         }
-        installingCard = card(installing)
         failedCard = card(failed)
         permissionCard = card(permission)
         super.init()
         appendText(localized("Now run Spinnet for real. Everything you do on the left works the same way in any App."))
         append(PrivacyCardLayout(content: content), bottom: HostStyle.Settings.Space.s3)
-        for card in [installingCard, failedCard, permissionCard] { append(card, bottom: HostStyle.Settings.Space.s3) }
+        for card in [failedCard, permissionCard] { append(card, bottom: HostStyle.Settings.Space.s3) }
         updatePractice()
     }
 
@@ -67,9 +63,8 @@ final class WelcomeGuidePracticeView: WelcomeGuideColumnView {
             partRows[index].update(done ? .done : .number(index + 1), title: part.title, detail: detail(part, granted: granted),
                                    isCurrent: practice.current == part)
         }
-        let installs = officialPlugins.hasInstallsUnderWay
         let failures = officialPlugins.failedNames
-        let visible = [(installingCard, installs), (failedCard, !installs && !failures.isEmpty), (permissionCard, !granted)]
+        let visible = [(failedCard, !failures.isEmpty), (permissionCard, !granted)]
         failed.update(.attention, title: WelcomeGuideStep.failedInstallsNote(failures))
         WelcomeGuidePermissionsView.update(permission, for: .accessibility, privacy: privacy)
         if visible.contains(where: { $0.0.isHidden == $0.1 }) {

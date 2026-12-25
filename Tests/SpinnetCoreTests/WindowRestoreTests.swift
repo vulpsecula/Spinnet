@@ -150,9 +150,7 @@ final class WindowRestoreTests: XCTestCase {
     // MARK: - Support
 
     private func grant(_ package: PluginPackage, in grants: PluginCapabilityGrantStore) {
-        grants.setDecision(.granted, for: package.manifest.id, pluginVersion: package.manifest.version,
-                           capability: .positionFocusedWindow,
-                           scope: package.manifest.scope(for: .positionFocusedWindow))
+        grants.agree(to: package.manifest)
     }
 
     private func restoreAction(in package: PluginPackage) throws -> ActionConfiguration {
@@ -168,7 +166,7 @@ final class WindowRestoreTests: XCTestCase {
         CapabilityCheckedHostServiceBroker(
             grantStore: grants,
             systemPermissionCheck: { _ in accessibility() },
-            clipboard: .init(selectedTextProvider: { _ in "" }, clipboardWriter: { _ in }),
+            clipboard: .init(selectedTextProvider: { "" }, clipboardWriter: { _ in }),
             windows: .init(
                 focusedWindowProvider: { XCTFail("Restoring should not read the window"); throw PluginHostServiceError.unavailable("") },
                 focusedWindowFrameSetter: { _ in XCTFail("Restoring should not set a Plugin frame") },

@@ -314,11 +314,11 @@ final class HostFetchedSectionsTests: XCTestCase {
         let grants = PluginCapabilityGrantStore()
         let registry = PluginRegistry()
         sessions.observe(registry: registry, grantStore: grants, on: { $0() })
-        grants.setDecision(.granted, for: Self.pluginID, pluginVersion: "1.0.0", capability: .contactHTTPS)
+        grants.restore(PluginConsent(pluginID: Self.pluginID, grants: [.init(.contactHTTPS)]), for: Self.pluginID)
         answers["https://api.example.com/translate"] = .success(Self.response("{}"))
         try start([Self.deliver("rate")])
         duringSend = {
-            grants.setDecision(.denied, for: Self.pluginID, pluginVersion: "1.0.0", capability: .contactHTTPS)
+            grants.removeConsent(for: Self.pluginID)
         }
 
         background.runAll()
@@ -566,10 +566,7 @@ final class HostFetchedRequestBrokerTests: XCTestCase {
         manifest = try NetworkPluginFixture.manifest(hosts: ["api.example.com"])
         package = PluginPackage(rootURL: URL(fileURLWithPath: "/tmp/network"), manifest: manifest)
         grants = PluginCapabilityGrantStore()
-        for capability in manifest.capabilities {
-            grants.setDecision(.granted, for: manifest.id, pluginVersion: manifest.version,
-                               capability: capability, scope: manifest.scope(for: capability))
-        }
+        grants.agree(to: manifest)
         registry = PluginRegistry()
         try registry.register(package)
         credentials = InMemoryPluginCredentialStore()
@@ -581,7 +578,7 @@ final class HostFetchedRequestBrokerTests: XCTestCase {
         CapabilityCheckedHostServiceBroker(
             grantStore: grants,
             systemPermissionCheck: { _ in true },
-            clipboard: .init(selectedTextProvider: { _ in "" }, clipboardWriter: { _ in }),
+            clipboard: .init(selectedTextProvider: { "" }, clipboardWriter: { _ in }),
             network: .init(httpsTransport: transport, credentialStore: credentials, responseCache: cache)
         )
     }
@@ -620,8 +617,7 @@ final class HostFetchedRequestBrokerTests: XCTestCase {
     func testRevokingContactHTTPSStopsSendsAndCachedAnswers() throws {
         let cacheable = HostFetchedSectionsTests.fetch(mode: "show", pointer: "/text", extra: ["cache": .bool(true)])
         _ = try send(cacheable)
-        grants.setDecision(.denied, for: manifest.id, pluginVersion: manifest.version,
-                           capability: .contactHTTPS, scope: manifest.scope(for: .contactHTTPS))
+        grants.removeConsent(for: manifest.id)
 
         for fetch in [cacheable, HostFetchedSectionsTests.fetch(mode: "deliver")] {
             XCTAssertThrowsError(try send(fetch)) {
@@ -633,14 +629,12 @@ final class HostFetchedRequestBrokerTests: XCTestCase {
 
     /// Acceptance: the consented hosts are read on every send too.
     func testRemovingAConsentedHostStopsSendsToIt() throws {
-        let scope = try XCTUnwrap(manifest.scope(for: .contactHTTPS))
-        grants.setConsentedHTTPSHosts(["self.example.com"], for: manifest.id, pluginVersion: manifest.version,
-                                      declaredScope: scope)
+        try grants.addHTTPSHosts(["self.example.com"], for: manifest)
         transport.answer("self.example.com", with: RoutedHTTPSTransport.json(#"{"text":"mine"}"#))
         let own = HostFetchedSectionsTests.fetch(mode: "show", pointer: "/text", host: "self.example.com")
         _ = try send(own)
 
-        grants.setConsentedHTTPSHosts([], for: manifest.id, pluginVersion: manifest.version, declaredScope: scope)
+        try grants.removeAddedHTTPSHosts(for: manifest.id)
 
         XCTAssertThrowsError(try send(own)) {
             XCTAssertEqual($0 as? PluginHostServiceError,
@@ -654,9 +648,7 @@ final class HostFetchedRequestBrokerTests: XCTestCase {
     /// the same cacheable request is refused rather than answered from the
     /// cache, even though nothing cleared it.
     func testRemovingAConsentedHostStopsCachedAnswersFromIt() throws {
-        let scope = try XCTUnwrap(manifest.scope(for: .contactHTTPS))
-        grants.setConsentedHTTPSHosts(["self.example.com"], for: manifest.id, pluginVersion: manifest.version,
-                                      declaredScope: scope)
+        try grants.addHTTPSHosts(["self.example.com"], for: manifest)
         transport.answer("self.example.com", with: RoutedHTTPSTransport.json(#"{"text":"mine"}"#))
         let own = HostFetchedSectionsTests.fetch(mode: "show", pointer: "/text", host: "self.example.com",
                                                  extra: ["cache": .bool(true)])
@@ -664,7 +656,7 @@ final class HostFetchedRequestBrokerTests: XCTestCase {
         _ = try send(own)
         XCTAssertEqual(transport.requests.count, 1, "The second answer came from the cache")
 
-        grants.setConsentedHTTPSHosts([], for: manifest.id, pluginVersion: manifest.version, declaredScope: scope)
+        try grants.removeAddedHTTPSHosts(for: manifest.id)
 
         XCTAssertThrowsError(try send(own)) {
             XCTAssertEqual($0 as? PluginHostServiceError,
@@ -758,7 +750,7 @@ final class HostFetchedRequestBrokerTests: XCTestCase {
         let broker = CapabilityCheckedHostServiceBroker(
             grantStore: grants,
             systemPermissionCheck: { _ in true },
-            clipboard: .init(selectedTextProvider: { _ in "" }, clipboardWriter: { _ in }),
+            clipboard: .init(selectedTextProvider: { "" }, clipboardWriter: { _ in }),
             network: .init(httpsTransport: redirecting, credentialStore: credentials)
         )
         XCTAssertThrowsError(try broker.sendHostFetchedRequest(

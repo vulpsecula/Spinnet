@@ -194,42 +194,26 @@ final class RegistryAndStoreTests: XCTestCase {
         )
     }
 
-    func testMissingExternalAppDoesNotBlockCommandWhenCapabilityIsOptional() throws {
-        let command = CommandDeclaration(
-            id: CommandID("selection.read"),
-            title: "Read Selection",
-            execution: .javascript,
-            scriptPath: "read.js"
-        )
-        let scope = PluginCapabilityScope(
-            capability: .controlExternalApp,
-            commandIDs: [command.id],
-            externalApps: [.init(bundleID: "com.example.helper", name: "Helper", scripting: true)]
-        )
-        let manifest = try PluginManifest(
-            appScripts: [.init(id: "read", file: "read.applescript", bundleID: "com.example.helper")],
-            id: PluginID("com.example.optional-app"),
-            name: "Optional App Access",
-            version: "1.0.0",
-            capabilities: [.controlExternalApp],
-            optionalCapabilities: [.controlExternalApp],
-            capabilityScopes: [scope],
-            commands: [command]
-        )
+    func testMissingOneCapabilityBlocksAllCommandsAndThePresetUntilAgreement() throws {
+        let manifest = try NetworkPluginFixture.manifest()
         let grants = PluginCapabilityGrantStore()
-        let registry = PluginRegistry(grantStore: grants, externalAppExists: { _ in false })
-        try registry.register(PluginPackage(
-            rootURL: URL(fileURLWithPath: "/tmp/optional-app.spinnetplugin"),
-            manifest: manifest
-        ))
-        let action = try ActionConfiguration(
-            id: ActionID("read-selection"),
-            pluginID: manifest.id,
-            command: command,
-            input: .null
-        )
+        let registry = PluginRegistry(grantStore: grants)
+        try registry.register(PluginPackage(rootURL: URL(fileURLWithPath: "/tmp/network"), manifest: manifest))
+        grants.agree(only: .writeClipboard, to: manifest)
+        let actions = try manifest.commands.map { command in
+            try ActionConfiguration(id: ActionID(command.id.rawValue), pluginID: manifest.id, command: command, input: .null)
+        }
+        XCTAssertEqual(grants.missing(in: manifest), [.contactHTTPS])
+        for action in actions {
+            XCTAssertEqual(registry.availability(for: action), .unavailable(.capabilityDenied))
+        }
+        XCTAssertEqual(registry.menuItemPreset(for: manifest.id)?.unavailableReason, .capabilityDenied)
 
-        XCTAssertEqual(registry.availability(for: action), .available)
+        grants.agree(to: manifest)
+        for action in actions {
+            XCTAssertEqual(registry.availability(for: action), .available)
+        }
+        XCTAssertEqual(registry.menuItemPreset(for: manifest.id)?.isAvailable, true)
     }
 
     func testRegistryMarksMissingFileResourceUnavailableWithoutDiscardingAction() throws {

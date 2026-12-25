@@ -81,71 +81,43 @@ final class PrivacySettingsPageBehaviorTests: XCTestCase {
         XCTAssertFalse(model.excludedApplications.contains("org.example.vault"))
     }
 
-    func testAReachGroupOpensToItsPluginsAndTheirSwitches() throws {
-        let fixture = try makePrivacyPageFixture()
-        let manifest = try makePrivacyPlugin(0)
+    func testRemovingAnAddedHostRevokesAndSavesAndUndoRestoresIt() throws {
+        let manifest = try PluginSheetFixtures.manifest(access: true)
+        let grants = PluginCapabilityGrantStore()
+        grants.agree(to: manifest)
+        let host = "self.example.org"
+        try grants.addHTTPSHosts([host], for: manifest)
+        let privacy = try PluginSheetFixtures.privacy([manifest], grants: grants)
+        var saved: [[PluginConsent]] = []
+        privacy.persistPluginConsents = { saved.append($0) }
+        var revoked: [PluginID] = []
+        let observer = grants.observeRevocation { revoked.append($0) }
+        defer { grants.removeRevocationObserver(observer) }
         let model = pluginData([manifest])
-        let card = PluginReachCardView(model: model, privacy: fixture.privacy) { _ in }
-        let window = mount(card)
-        defer { window.close() }
-        let decision = { (capability: PluginCapability) in
-            fixture.privacy.capabilityGrants(for: manifest).first { $0.capability == capability }?.decision
-        }
-        let header = try XCTUnwrap(card.row(of: .selection))
-        XCTAssertEqual(header.accessibilityRole(), .disclosureTriangle)
-        XCTAssertFalse(header.isAccessibilityExpanded())
-        XCTAssertEqual(header.detail, "Privacy Plugin 0 asks for more access")
-        XCTAssertNil(card.row(of: manifest.id, in: .selection))
+        let undo = HostUndoPresenter()
+        model.undo = undo
+        model.keptData = { _ in PluginKeptData(addedHosts: privacy.addedHTTPSHosts(for: manifest)) }
+        model.removeAddedHost = { try privacy.removeAddedHTTPSHosts([$0], for: $1) }
+        model.addHost = { try privacy.addHTTPSHosts([$0], for: $1) }
+        model.refresh()
+        let card = PluginDataCardView(model: model)
+        let row = try XCTUnwrap(card.row(ofHost: host, of: manifest.id))
+        XCTAssertNil(card.row(ofHost: "api.example.com", of: manifest.id))
+        try button("Stop Fixture from contacting self.example.org", in: row).performClick(nil)
+        card.applyModelState()
+        XCTAssertEqual(revoked, [manifest.id])
+        XCTAssertEqual(saved, [[PluginConsent(to: manifest)]])
+        XCTAssertEqual(manifest.contactableHTTPSHosts(in: grants), ["api.example.com"])
+        XCTAssertNil(card.row(ofHost: host, of: manifest.id))
+        XCTAssertTrue(card.isHidden)
+        XCTAssertTrue(undo.isOffering)
 
-        header.performClick(nil)
-        flush(window)
-        XCTAssertTrue(header.isAccessibilityExpanded())
-        let row = try XCTUnwrap(card.row(of: manifest.id, in: .selection))
-        XCTAssertEqual(row.detail, "Selected text, writes to the clipboard")
-        XCTAssertFalse(row.toggle.isOn)
-        change(row.toggle, to: true)
-        flush(window)
-        XCTAssertEqual(decision(.readSelectedText), .granted)
-        XCTAssertEqual(decision(.writeClipboard), .granted)
-        XCTAssertEqual(header.detail, "Privacy Plugin 0")
-        XCTAssertTrue(card.row(of: manifest.id, in: .selection) === row, "The switch keeps its place, and the keyboard focus")
-        change(row.toggle, to: false)
-        flush(window)
-        XCTAssertEqual(decision(.readSelectedText), .denied)
-        XCTAssertEqual(header.detail, "No Plugin")
-
-        header.performClick(nil)
-        flush(window)
-        XCTAssertFalse(header.isAccessibilityExpanded())
-        XCTAssertNil(card.row(of: manifest.id, in: .selection))
-    }
-
-    func testSearchingAPluginLeavesOnlyWhatItReaches() throws {
-        let fixture = try makePrivacyPageFixture()
-        let manifests = try (0..<3).map(makePrivacyPlugin)
-        let model = pluginData(manifests)
-        var removal: PluginID?
-        let card = PluginReachCardView(model: model, privacy: fixture.privacy) { removal = $0 }
-        let window = mount(card)
-        defer { window.close() }
-        let search = try XCTUnwrap(descendants(card, of: NSTextField.self).first { $0.placeholderString == "Search Plugins" })
-        func type(_ text: String) {
-            search.stringValue = text
-            search.delegate?.controlTextDidChange?(Notification(name: NSControl.textDidChangeNotification, object: search))
-            flush(window)
-        }
-        type("Privacy Plugin 1")
-        XCTAssertNotNil(card.row(of: manifests[1].id, in: .selection), "Its groups are open")
-        XCTAssertNil(card.row(of: manifests[0].id, in: .selection))
-        XCTAssertEqual(card.row(of: .selection)?.detail, "")
-        XCTAssertTrue(descendants(card, of: HostLabel.self).contains { $0.text == "1 Plugin" })
-        try button("Remove Plugin", in: card).performClick(nil)
-        XCTAssertEqual(removal, manifests[1].id)
-        type("nothing like it")
-        XCTAssertTrue(descendants(card, of: HostLabel.self).contains { $0.text == "No matching Plugins" })
-        type("")
-        XCTAssertNil(card.row(of: manifests[1].id, in: .selection), "Groups are closed again")
-        XCTAssertFalse(descendants(card, of: NSButton.self).contains { $0.accessibilityLabel() == "Remove Plugin" })
+        undo.undo()
+        card.applyModelState()
+        XCTAssertEqual(saved.last, [PluginConsent(to: manifest, addedHTTPSHosts: [host])])
+        XCTAssertEqual(manifest.contactableHTTPSHosts(in: grants), ["api.example.com", host])
+        XCTAssertNotNil(card.row(ofHost: host, of: manifest.id))
+        XCTAssertEqual(revoked, [manifest.id])
     }
 
     func testPluginDataRowsClearAndDelete() throws {

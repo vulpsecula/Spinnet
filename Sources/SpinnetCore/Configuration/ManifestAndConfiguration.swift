@@ -48,12 +48,10 @@ public enum HostCommand: String, Codable, CaseIterable, Equatable, Hashable, Sen
     /// the same authority checks as an equivalent Host Service request.
     public var requiredCapability: PluginCapability? {
         switch self {
-        case .copyText:
-            return .writeClipboard
         case .captureArea, .captureFullScreen, .captureWindow:
             return .captureScreen
         case .openDeepLink:
-            return .controlExternalApp
+            return .openAppLinks
         default:
             return nil
         }
@@ -464,9 +462,9 @@ public struct PluginManifest: Codable, Equatable, Sendable {
     /// kept; `vocabularyTags` holds those the Host knows.
     public let tags: [String]
     public let capabilities: [PluginCapability]
-    /// Declared access that may be used when granted but does not prevent a
-    /// JavaScript Command from running when it is denied or unreviewed.
-    public let optionalCapabilities: [PluginCapability]
+    /// What the Plugin uses a Capability for, written `capability_purposes`:
+    /// the line the user reads under it before installing.
+    public let capabilityPurposes: [PluginCapability: String]
     public let capabilityScopes: [PluginCapabilityScope]
     public let commands: [CommandDeclaration]
 
@@ -505,7 +503,7 @@ public struct PluginManifest: Codable, Equatable, Sendable {
         icon: IconDeclaration? = nil,
         tags: [String] = [],
         capabilities: [PluginCapability] = [],
-        optionalCapabilities: [PluginCapability] = [],
+        capabilityPurposes: [PluginCapability: String] = [:],
         capabilityScopes: [PluginCapabilityScope] = [],
         commands: [CommandDeclaration],
         preset: MenuItemPresetDeclaration = MenuItemPresetDeclaration(),
@@ -525,7 +523,7 @@ public struct PluginManifest: Codable, Equatable, Sendable {
         self.icon = icon
         self.tags = tags
         self.capabilities = capabilities
-        self.optionalCapabilities = optionalCapabilities
+        self.capabilityPurposes = capabilityPurposes
         self.capabilityScopes = capabilityScopes
         self.commands = commands
         self.preset = preset
@@ -550,7 +548,7 @@ public struct PluginManifest: Codable, Equatable, Sendable {
         case icon
         case tags
         case capabilities
-        case optionalCapabilities = "optional_capabilities"
+        case capabilityPurposes = "capability_purposes"
         case capabilityScopes = "capability_scopes"
         case commands
         case preset
@@ -573,7 +571,10 @@ public struct PluginManifest: Codable, Equatable, Sendable {
         try container.encodeIfPresent(icon, forKey: .icon)
         if !tags.isEmpty { try container.encode(tags, forKey: .tags) }
         try container.encode(capabilities, forKey: .capabilities)
-        if !optionalCapabilities.isEmpty { try container.encode(optionalCapabilities, forKey: .optionalCapabilities) }
+        if !capabilityPurposes.isEmpty {
+            try container.encode(Dictionary(uniqueKeysWithValues: capabilityPurposes.map { ($0.key.rawValue, $0.value) }),
+                                 forKey: .capabilityPurposes)
+        }
         try container.encode(capabilityScopes, forKey: .capabilityScopes)
         try container.encode(commands, forKey: .commands)
         try container.encode(preset, forKey: .preset)
@@ -615,10 +616,8 @@ public struct PluginManifest: Codable, Equatable, Sendable {
             [PluginCapability].self,
             forKey: .capabilities
         ) ?? []
-        self.optionalCapabilities = try container.decodeIfPresent(
-            [PluginCapability].self,
-            forKey: .optionalCapabilities
-        ) ?? []
+        self.capabilityPurposes = try container.contains(.capabilityPurposes)
+            ? Self.purposes(container.decode([String: String].self, forKey: .capabilityPurposes)) : [:]
         self.capabilityScopes = try container.decodeIfPresent([PluginCapabilityScope].self, forKey: .capabilityScopes) ?? []
         self.commands = try container.decode([CommandDeclaration].self, forKey: .commands)
         self.preset = try container.decodeIfPresent(
@@ -631,6 +630,19 @@ public struct PluginManifest: Codable, Equatable, Sendable {
         self.updateSource = try container.decodeIfPresent(PluginUpdateSource.self, forKey: .updateSource)
         try validate()
     }
+
+    private static func purposes(_ declared: [String: String]) throws -> [PluginCapability: String] {
+        try declared.reduce(into: [:]) { purposes, entry in
+            guard let capability = PluginCapability(rawValue: entry.key) else {
+                throw ConfigurationError.invalidManifest("capability_purposes names \(entry.key), which is not a Capability")
+            }
+            purposes[capability] = entry.value
+        }
+    }
+
+    /// The longest purpose, in characters: the lists the user reads give it
+    /// one or two lines.
+    public static let longestPurpose = 120
 
     /// The declared Plugin Tags the Host's vocabulary knows, in declared order.
     public var vocabularyTags: [PluginTag] { tags.compactMap(PluginTag.init(rawValue:)) }
@@ -657,9 +669,17 @@ public struct PluginManifest: Codable, Equatable, Sendable {
         guard Set(capabilities).count == capabilities.count else {
             throw ConfigurationError.invalidManifest("Plugin declares a Capability more than once")
         }
-        guard Set(optionalCapabilities).count == optionalCapabilities.count,
-              optionalCapabilities.allSatisfy(capabilities.contains) else {
-            throw ConfigurationError.invalidManifest("Optional Capabilities must be unique and declared")
+        for (capability, purpose) in capabilityPurposes {
+            guard capabilities.contains(capability) else {
+                throw ConfigurationError.invalidManifest(
+                    "capability_purposes names \(capability.rawValue), which the Plugin does not declare")
+            }
+            guard !purpose.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                  purpose.unicodeScalars.count <= Self.longestPurpose,
+                  !purpose.unicodeScalars.contains(where: CharacterSet.newlines.contains) else {
+                throw ConfigurationError.invalidManifest(
+                    "The purpose of \(capability.rawValue) must be one line of at most \(Self.longestPurpose) characters")
+            }
         }
         guard !commands.isEmpty else {
             throw ConfigurationError.invalidManifest("Plugin declares no Commands")
@@ -668,6 +688,7 @@ public struct PluginManifest: Codable, Equatable, Sendable {
             throw ConfigurationError.invalidManifest("Duplicate Capability scope")
         }
         for scope in capabilityScopes {
+            try validateExternalApps(in: scope)
             guard capabilities.contains(scope.capability), !scope.commandIDs.isEmpty,
                   Set(scope.commandIDs).count == scope.commandIDs.count,
                   scope.commandIDs.allSatisfy({ id in commands.contains { $0.id == id } }),
@@ -675,20 +696,9 @@ public struct PluginManifest: Codable, Equatable, Sendable {
                       guard let url = URL(string: "https://" + host) else { return false }
                       return !host.contains("*") && url.host == host && url.path.isEmpty && url.port == nil
                           && url.user == nil && url.query == nil && url.fragment == nil
-                  }),
-                  scope.externalApps.allSatisfy({
-                      AppScriptDeclaration.validBundleID($0.bundleID) && ($0.scripting || !$0.deepLinkTemplates.isEmpty)
-                          && (!$0.scripting || $0.name?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false)
                   }) else {
                 throw ConfigurationError.invalidManifest("Invalid Capability scope")
             }
-            guard scope.externalApps.isEmpty || scope.capability == .controlExternalApp else {
-                throw ConfigurationError.invalidManifest("Only control_external_app can declare External Apps")
-            }
-            guard Set(scope.externalApps.map(\.bundleID)).count == scope.externalApps.count else {
-                throw ConfigurationError.invalidManifest("Duplicate External App")
-            }
-            try validateDeepLinkTemplates(in: scope)
             if [.readReviewedTools, .runReviewedToolTasks].contains(scope.capability) {
                 guard !scope.reviewedTools.isEmpty, Set(scope.reviewedTools.map(\.tool)).count == scope.reviewedTools.count,
                       scope.dataTypes.isEmpty, !scope.includesExistingHostData, scope.httpsHosts.isEmpty, scope.externalApps.isEmpty,
@@ -702,8 +712,8 @@ public struct PluginManifest: Codable, Equatable, Sendable {
                 throw ConfigurationError.invalidManifest("Only reviewed tool Capabilities declare reviewed_tools")
             }
             if (scope.capability == .contactHTTPS && scope.httpsHosts.isEmpty)
-                || (scope.capability == .controlExternalApp && scope.externalApps.isEmpty)
-                || ([PluginCapability.readCurrentClipboard, .readClipboardHistory, .monitorClipboard].contains(scope.capability) && scope.dataTypes.isEmpty)
+                || ([PluginCapability.controlExternalApp, .openAppLinks].contains(scope.capability) && scope.externalApps.isEmpty)
+                || ([PluginCapability.readCurrentClipboard, .readClipboardHistory].contains(scope.capability) && scope.dataTypes.isEmpty)
                 || (scope.capability == .readClipboardHistory && !scope.includesExistingHostData) {
                 throw ConfigurationError.invalidManifest("Capability scope must name all affected data and targets")
             }
@@ -737,10 +747,6 @@ public struct PluginManifest: Codable, Equatable, Sendable {
                  !scope.dataTypes.isEmpty) {
                 throw ConfigurationError.invalidManifest("This Capability only starts a Host-run screen capture")
             }
-            // Only the user adds hosts beyond the declared ones.
-            if !scope.consentedHTTPSHosts.isEmpty {
-                throw ConfigurationError.invalidManifest("A manifest cannot declare user-consented hosts")
-            }
             if scope.capability == .insertIntoFocusedApp &&
                 (!scope.httpsHosts.isEmpty || !scope.externalApps.isEmpty || scope.includesExistingHostData ||
                  scope.dataTypes.contains(where: { $0 != "text" })) {
@@ -750,15 +756,6 @@ public struct PluginManifest: Codable, Equatable, Sendable {
         for capability in capabilities where ![.readSelectedText, .writeClipboard, .positionFocusedWindow, .openURL, .openLocalPath, .captureScreen, .readFrontmostApp, .quitFrontmostApp, .keepAwake, .readSystemStatus, .navigateFilePanels].contains(capability) {
             guard scope(for: capability) != nil else {
                 throw ConfigurationError.invalidManifest("\(capability.title) requires a concrete Capability scope")
-            }
-        }
-
-        for capability in optionalCapabilities {
-            let commandIDs = scope(for: capability)?.commandIDs ?? commands.map(\.id)
-            guard commandIDs.allSatisfy({ commandID in
-                commands.first(where: { $0.id == commandID })?.execution == .javascript
-            }) else {
-                throw ConfigurationError.invalidManifest("Optional Capabilities can only apply to JavaScript Commands")
             }
         }
 
@@ -853,16 +850,40 @@ public struct PluginManifest: Codable, Equatable, Sendable {
         }
     }
 
-    /// Templates are named for consent and repair, bounded, and uniquely
-    /// identified across the scope, since a Command or a script names one by
-    /// its ID alone.
-    private func validateDeepLinkTemplates(in scope: PluginCapabilityScope) throws {
+    /// `control_external_app` names the Apps that App Scripts control and
+    /// `open_app_links` those that Deep Link Templates open, each with the
+    /// name the user reads; no other Capability names any. Templates are
+    /// bounded, and unique across the scope, since a Command or a script
+    /// names one by its ID alone.
+    private func validateExternalApps(in scope: PluginCapabilityScope) throws {
+        guard !scope.externalApps.isEmpty else { return }
+        guard [.controlExternalApp, .openAppLinks].contains(scope.capability) else {
+            throw ConfigurationError.invalidManifest("Only control_external_app and open_app_links can declare External Apps")
+        }
+        guard Set(scope.externalApps.map(\.bundleID)).count == scope.externalApps.count else {
+            throw ConfigurationError.invalidManifest("Duplicate External App")
+        }
         var ids = Set<String>()
-        for app in scope.externalApps where !app.deepLinkTemplates.isEmpty {
-            guard let name = app.name else {
-                throw ConfigurationError.invalidManifest("\(app.bundleID) needs a name for its Deep Link Templates")
+        for app in scope.externalApps {
+            guard AppScriptDeclaration.validBundleID(app.bundleID) else {
+                throw ConfigurationError.invalidManifest("\(app.bundleID) is not a bundle ID")
             }
-            try validateText(name, name: "External App name")
+            guard !RefusedApps.contains(app.bundleID) else {
+                throw ConfigurationError.invalidManifest(
+                    "No Plugin may control or link into \(app.displayName), which runs whatever it is told to")
+            }
+            try validateText(app.name ?? "", name: "External App name")
+            if scope.capability == .controlExternalApp {
+                guard app.deepLinkTemplates.isEmpty else { throw DeepLinkTemplate.retiredScopeRefusal }
+                guard app.scripting else {
+                    throw ConfigurationError.invalidManifest("\(app.displayName) needs scripting in a control_external_app scope")
+                }
+            } else {
+                guard !app.scripting, !app.deepLinkTemplates.isEmpty else {
+                    throw ConfigurationError.invalidManifest(
+                        "\(app.displayName) needs deep_link_templates, and no scripting, in an open_app_links scope")
+                }
+            }
             for template in app.deepLinkTemplates {
                 try template.validate()
                 guard ids.insert(template.id).inserted else {
@@ -877,10 +898,10 @@ public struct PluginManifest: Codable, Equatable, Sendable {
     /// which offers nothing the parameter does not accept.
     private func validateDeepLinkCommand(_ command: CommandDeclaration) throws {
         guard let id = command.deepLinkTemplate,
-              let scope = scope(for: .controlExternalApp), scope.commandIDs.contains(command.id),
+              let scope = scope(for: .openAppLinks), scope.commandIDs.contains(command.id),
               let template = scope.externalApps.flatMap(\.deepLinkTemplates).first(where: { $0.id == id }) else {
             throw ConfigurationError.invalidManifest(
-                "Command \(command.id.rawValue) must name a Deep Link Template its control_external_app scope declares for it"
+                "Command \(command.id.rawValue) must name a Deep Link Template its open_app_links scope declares for it"
             )
         }
         for parameter in template.parameters {

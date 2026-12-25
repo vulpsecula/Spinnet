@@ -355,7 +355,7 @@ final class AppOverrideTests: XCTestCase {
             try registry.register(PluginPackage(
                 rootURL: URL(fileURLWithPath: "/tmp/\(name).spinnetplugin"),
                 manifest: PluginManifest(
-                    id: id, name: name, version: "1.0.0",
+                    id: id, name: name, version: "1.0.0", capabilities: [.openURL],
                     commands: [CommandDeclaration(id: CommandID(command), title: "Copy", hostServiceID: "open.url")],
                     preset: MenuItemPresetDeclaration(
                         readiness: .readyToUse,

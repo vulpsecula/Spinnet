@@ -18,7 +18,10 @@ final class ClipboardHistoryHeaderView: HostView, NSTextFieldDelegate {
     var onSubmit: () -> Void = {}
     var onRefresh: () -> Void = {}
     var onIgnoredApplications: () -> Void = {}
-    var onPluginSettings: () -> Void = {}
+    /// Nil leaves Plugin Settings out of the More menu.
+    var onPluginSettings: (() -> Void)? {
+        didSet { pluginSettings.isHidden = onPluginSettings == nil }
+    }
 
     private lazy var clear = ClipboardHistoryButton(image: PhosphorIcon.xCircle.weight(.fill).image(size: 15),
                                                     help: localized("Clear Search")) { [weak self] in
@@ -26,6 +29,9 @@ final class ClipboardHistoryHeaderView: HostView, NSTextFieldDelegate {
     }
     private lazy var reset = ClipboardHistoryButton(localized("Reset")) { [weak self] in self?.changeBrowsing { $0 = .init() } }
     private let more = ClipboardHistoryMoreMenu(frame: .zero, pullsDown: true)
+    private lazy var pluginSettings = HostMenuItem(localized("Plugin Settings"), icon: .gearSix) { [weak self] in
+        self?.onPluginSettings?()
+    }
 
     override init() {
         super.init()
@@ -60,7 +66,8 @@ final class ClipboardHistoryHeaderView: HostView, NSTextFieldDelegate {
         menu.items = [label, HostMenuItem(localized("Refresh"), icon: .arrowClockwise) { [weak self] in self?.onRefresh() },
                       .separator(),
                       HostMenuItem(localized("Never Collect From"), icon: .prohibit) { [weak self] in self?.onIgnoredApplications() },
-                      HostMenuItem(localized("Plugin Settings"), icon: .gearSix) { [weak self] in self?.onPluginSettings() }]
+                      pluginSettings]
+        pluginSettings.isHidden = true
         more.menu = menu
         more.synchronizeTitleAndSelectedItem()
         for (popup, label, action) in [(kinds, typeLabel, #selector(changeKind)),

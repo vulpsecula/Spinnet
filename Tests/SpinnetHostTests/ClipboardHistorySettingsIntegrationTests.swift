@@ -166,18 +166,15 @@ final class ClipboardHistorySettingsIntegrationTests: XCTestCase {
             let grants = h.grants
             let registry = PluginRegistry(grantStore: grants)
             let installer = PluginInstallationStore(directory: installedURL, registry: registry, grants: grants, persistGrants: {
-                try JSONEncoder().encode(grants.allGrants).write(to: grantsURL, options: .atomic)
+                try JSONEncoder().encode(grants.allConsents).write(to: grantsURL, options: .atomic)
             })
             try installer.restore()
             let model = SettingsWindowModel(editor: HostConfigurationEditor(registry: registry, configuration: configuration),
                 metadata: .current, capabilityGrantStore: grants, defaults: defaults, clipboardHistoryStore: h.store,
                 accessibilityPermissionCheck: { true }, mouseInputConflictCheck: { _ in [] })
             model.menuEditor.reviewPluginInstallation = { try installer.review($0) }
-            model.menuEditor.installPlugin = { try installer.install(from: $0) }
-            model.privacy.onGrantsChanged = { values in
-                do { try JSONEncoder().encode(values).write(to: grantsURL, options: .atomic) }
-                catch { XCTFail("Grant persistence failed: \(error)") }
-            }
+            model.menuEditor.installPlugin = { try installer.install($0) }
+            model.privacy.agreeToPlugin = { try installer.agree(to: $0) }
             return (model, registry)
         }
         func source(types: [String], version: String) throws -> URL {
@@ -188,7 +185,7 @@ final class ClipboardHistorySettingsIntegrationTests: XCTestCase {
             return url
         }
         func restart() throws {
-            h.grants = PluginCapabilityGrantStore(grants: try JSONDecoder().decode([PluginCapabilityGrant].self, from: Data(contentsOf: grantsURL)))
+            h.grants = PluginCapabilityGrantStore(consents: try JSONDecoder().decode([PluginConsent].self, from: Data(contentsOf: grantsURL)))
             try h.restart()
         }
         h.board.clearContents(); h.board.setString("pre-grant text", forType: .string)
@@ -199,33 +196,35 @@ final class ClipboardHistorySettingsIntegrationTests: XCTestCase {
         XCTAssertEqual(settings.menuEditor.pendingInstallation?.review.requestedAccess, [.readClipboardHistory])
         settings.menuEditor.confirmPendingInstallation()
         XCTAssertEqual(try h.query(XCTUnwrap(registry.package(for: PluginID("reader")))) .entries.map(\.text), ["pre-grant text"])
-        // An update that asks for more waits for the user; left off, its widened scope stays undecided.
+        // A wider scope waits for the user while the installed version still works.
         settings.menuEditor.installPluginPackage(at: try source(types: ["text", "image"], version: "2"))
         XCTAssertEqual(settings.menuEditor.pendingInstallation?.review.requestedAccess, [.readClipboardHistory])
         XCTAssertEqual(registry.package(for: PluginID("reader"))?.manifest.version, "1")
-        settings.menuEditor.confirmPendingInstallation(declining: [.readClipboardHistory])
+        settings.menuEditor.cancelPendingInstallation()
+        let original = try XCTUnwrap(registry.package(for: PluginID("reader")))
+        XCTAssertEqual(original.manifest.version, "1")
+        XCTAssertEqual(try h.query(original).entries.map(\.text), ["pre-grant text"])
+        settings.menuEditor.installPluginPackage(at: try source(types: ["text", "image"], version: "2"))
+        settings.menuEditor.confirmPendingInstallation()
         XCTAssertNil(settings.menuEditor.pendingInstallation)
         let updated = try XCTUnwrap(registry.package(for: PluginID("reader")))
         XCTAssertEqual(updated.manifest.version, "2")
-        XCTAssertThrowsError(try h.query(updated))
-        settings.privacy.setCapabilityDecision(.granted, for: updated.manifest.id, pluginVersion: "2",
-                                               capability: .readClipboardHistory)
         XCTAssertEqual(Set(try h.query(updated).entries.map(\.contentType)), [.text, .image])
-        settings.privacy.setCapabilityDecision(.denied, for: updated.manifest.id, pluginVersion: "2",
-                                               capability: .readClipboardHistory)
+        h.grants.removeConsent(for: updated.manifest.id)
+        try JSONEncoder().encode(h.grants.allConsents).write(to: grantsURL)
         XCTAssertThrowsError(try h.query(updated))
         try restart()
         let (deniedSettings, deniedRegistry) = try session()
         let denied = try XCTUnwrap(deniedRegistry.package(for: PluginID("reader")))
         XCTAssertEqual(denied.manifest.version, "2")
         XCTAssertThrowsError(try h.query(denied))
-        deniedSettings.privacy.showPluginSettings(denied.manifest.id)
-        deniedSettings.privacy.setCapabilityDecision(.granted, for: denied.manifest.id, pluginVersion: "2", capability: .readClipboardHistory)
+        deniedSettings.privacy.reviewAccess(of: denied.manifest.id)
+        deniedSettings.privacy.agree()
         XCTAssertEqual(Set(try h.query(denied).entries.map(\.contentType)), [.text, .image])
         try restart()
         let (restoredSettings, restoredRegistry) = try session()
         let restored = try XCTUnwrap(restoredRegistry.package(for: PluginID("reader")))
-        XCTAssertEqual(restoredSettings.privacy.pendingCapabilityRequests(for: restored.manifest), [])
+        XCTAssertEqual(restoredSettings.privacy.missingAccess(of: restored.manifest), [])
         let image = try XCTUnwrap(h.query(restored).entries.first { $0.contentType == .image })
         XCTAssertEqual(try h.chunk(restored, id: image.id).data, Data([1, 2, 3]))
     }
@@ -334,13 +333,15 @@ final class ClipboardHistorySettingsIntegrationTests: XCTestCase {
 
     func testClipboardPrivacyControlsTheHostStoreAndKeepsGrantIndependent() throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: directory) }
         let store = try ClipboardHistoryStore(fileURL: directory.appendingPathComponent("history.json"))
         let suite = "ClipboardSettings." + UUID().uuidString
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
         let grants = PluginCapabilityGrantStore()
-        grants.setDecision(.granted, for: PluginID("history"), pluginVersion: "1", capability: .readClipboardHistory)
+        let consent = PluginConsent(pluginID: PluginID("history"), grants: [.init(.readClipboardHistory)])
+        grants.restore(consent, for: consent.pluginID)
         let model = SettingsWindowModel(editor: try makeEditor(), metadata: .current, capabilityGrantStore: grants,
             defaults: defaults, clipboardHistoryStore: store, accessibilityPermissionCheck: { true }, mouseInputConflictCheck: { _ in [] })
         XCTAssertFalse(model.clipboardHistory.collectionEnabled)
@@ -356,7 +357,7 @@ final class ClipboardHistorySettingsIntegrationTests: XCTestCase {
         XCTAssertEqual(try store.query(dataTypes: ["text"]).entries.count, 1)
         model.clipboardHistory.clear()
         XCTAssertEqual(try store.query(dataTypes: ["text"]).entries, [])
-        XCTAssertEqual(grants.decision(for: PluginID("history"), pluginVersion: "1", capability: .readClipboardHistory), .granted)
+        XCTAssertEqual(grants.consent(for: consent.pluginID), consent)
     }
 
 }

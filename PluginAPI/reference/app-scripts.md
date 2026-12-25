@@ -17,7 +17,8 @@ Declare each script in the manifest:
 The corresponding `control_external_app` Capability scope must include
 `{"bundle_id":"com.google.Chrome","name":"Google Chrome","scripting":true}`
 and the affected Command IDs. Bundle IDs are case-insensitive ASCII letters,
-digits, dots, hyphens and underscores. System Events is refused. Each script
+digits, dots, hyphens and underscores. [Some Apps are
+refused](#apps-a-plugin-cannot-control). Each script
 has one target and a UTF-8 source file of at most 64 KiB in the package.
 Symbolic links in the path and compiled scripts are refused. The Host reads
 source during package admission.
@@ -58,21 +59,21 @@ levels.
 
 ## Permission and lifetime
 
-Before an initial Command starts, the Host checks its current grant, opens
+Before an initial Command starts, the Host checks its access, opens
 installed stopped Apps whose declarations request launching in the background
 (up to ten seconds), and checks Automation consent for running Apps. macOS may
 ask once. A changed Current App after launching or asking requires the user
 to run the Command again. Later View Events never launch Apps or ask for
 Automation. External App Connections must already be ready when a Command
-requires them. The Host rechecks the target, permission and grant on every
-call.
+requires them. The Host rechecks the target, permission and access on every
+call, and runs a script only while the Plugin [answers the
+user](host-services.md#calls-that-wait-for-the-user).
 
 An AppleScript error becomes an Error with `code: "app_script_failed"`,
 `number` and `message`. Scripts can catch it, as well as
-`external_app_not_running` and `automation_permission_needed`. A denied
-optional Capability is catchable under the usual rules. A required denial,
-`automation_permission_denied`, `external_app_missing` and `timed_out`
-end the invocation. Unreadable or uncompilable scripts and absent handlers
+`external_app_not_running` and `automation_permission_needed`.
+`capability_denied`, `automation_permission_denied`, `external_app_missing`
+and `timed_out` end the invocation. Unreadable or uncompilable scripts and absent handlers
 fail with `host_service_failed`.
 
 The separate runner can send Apple Events only to the declared App. It cannot
@@ -80,14 +81,54 @@ run shell commands, start other processes, access files, read the clipboard,
 use the network or display dialogs. Some Apps, Finder among them, hold the
 sender of an event to its own file access and refuse this runner: read an
 item's `URL` text rather than coercing it to an alias, and open what it names
-with `open.path`. The grant allows anything that the App
-lets scripts do, including reading and changing its content. An App may
+with `open.path`. `control_external_app` allows anything that the App
+lets scripts do, including reading, changing and deleting its content, so the
+user reads it first and marked High Risk. An App may
 itself perform work requested of it. A script may quit its target App and
 macOS can open it again when the next Apple Event is sent, irrespective of
 `launches_app`.
 
 The runner shares the invocation's four-second deadline and has a 64 MiB
-memory limit. Cancel, revocation, disabling, update, removal, helper loss and
+memory limit. Cancel, disabling, update, removal, helper loss and
 Host exit stop the runner. Work the App already performed remains done.
-Changing script source retains the decision; adding a target or enabling
-scripting changes the scope and asks for a new decision.
+Changing script source asks the user nothing; another target does.
+
+## Apps a Plugin cannot control
+
+Some Apps run whatever they are told to: a terminal, a script editor, or an App
+that presses keys and clicks in every other one. Controlling one would give a
+Plugin everything no permission covers, so the Host refuses these, for every
+Plugin:
+
+| App | Bundle ID |
+| --- | --- |
+| System Events | `com.apple.systemevents` |
+| VoiceOver | `com.apple.VoiceOver` |
+| Terminal | `com.apple.Terminal` |
+| Script Editor | `com.apple.ScriptEditor2` |
+| Automator | `com.apple.Automator` |
+| Shortcuts | `com.apple.shortcuts`, `com.apple.shortcuts.events` |
+| Folder Actions | `com.apple.FolderActionsSetup`, `com.apple.FolderActionsDispatcher` |
+| Apple Remote Desktop | `com.apple.RemoteDesktop` |
+| iTerm2 | `com.googlecode.iterm2` |
+| Ghostty | `com.mitchellh.ghostty` |
+| Script Debugger | `com.latenightsw.ScriptDebugger8` |
+| FastScripts | `com.red-sweater.fastscripts3` |
+| Keyboard Maestro | `com.stairways.keyboardmaestro.engine`, `com.stairways.keyboardmaestro.editor`, `com.stairways.keyboardmaestro.editor.engine` |
+| Hammerspoon | `org.hammerspoon.Hammerspoon` |
+| BetterTouchTool | `com.hegenberg.BetterTouchTool`, `com.hegenberg.bettertouchtool-setapp` |
+| Alfred | `com.runningwithcrayons.Alfred` |
+| LaunchBar | `at.obdev.LaunchBar` |
+| Spinnet | `com.vulpsecula.SpinnetHost`, `com.vulpsecula.SpinnetHost.dev` |
+
+- A package that names one is refused: in a `control_external_app` or
+  `open_app_links` scope, in `app_scripts`, or as the `bundle_id` of a
+  `keyboard.press` Command.
+- `open.path` refuses a file that one of them would open, named in
+  `application` or by default, when the Plugin chose the file: a script, a
+  page action, a request, or a Command whose manifest gives the path. A folder
+  still opens in a terminal, and so does a file the user configured.
+
+Every other App is the user's to allow. Several can still do a great deal when
+asked, such as a browser running JavaScript in its pages, which is why the user
+always reads which App it is. A later Host release may add to the list.

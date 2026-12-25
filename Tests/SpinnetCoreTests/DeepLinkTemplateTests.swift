@@ -3,7 +3,7 @@ import XCTest
 
 /// Deep Link Templates (ADR 0012): a Plugin declares the links it may open
 /// into an External App, with a fixed path and bounded parameters, in its
-/// `control_external_app` scope. The Host checks them when it loads the
+/// `open_app_links` scope. The Host checks them when it loads the
 /// manifest, lists them when it asks for consent, fills them in, and opens
 /// nothing else.
 final class DeepLinkTemplateTests: XCTestCase {
@@ -40,9 +40,9 @@ final class DeepLinkTemplateTests: XCTestCase {
           "id": "com.example.notes-links",
           "name": "Notes Links",
           "version": "1.0.0",
-          "capabilities": ["control_external_app"],
+          "capabilities": ["open_app_links"],
           "capability_scopes": [{
-            "capability": "control_external_app",
+            "capability": "open_app_links",
             "command_ids": \(commandIDs),
             "data_types": [],
             "includes_existing_host_data": false,
@@ -54,6 +54,17 @@ final class DeepLinkTemplateTests: XCTestCase {
           "commands": \(commands)
         }
         """.utf8))
+    }
+
+    /// Links were once part of controlling an App, so a package from then is
+    /// refused in words that say where they belong.
+    func testTemplatesDeclaredUnderControllingAnAppAreRefused() throws {
+        let current = String(decoding: try JSONEncoder().encode(Self.manifest()), as: UTF8.self)
+        let retired = current.replacingOccurrences(of: "open_app_links", with: "control_external_app")
+        XCTAssertNotEqual(retired, current)
+        XCTAssertThrowsError(try PluginManifestLoader.decode(Data(retired.utf8))) {
+            XCTAssertEqual($0 as? ConfigurationError, DeepLinkTemplate.retiredScopeRefusal)
+        }
     }
 
     private func assertRejected(_ externalApp: String, _ message: String, line: UInt = #line) {
@@ -68,7 +79,7 @@ final class DeepLinkTemplateTests: XCTestCase {
 
     func testTemplatesDecodeIntoTheExternalAppScope() throws {
         let manifest = try Self.manifest()
-        let app = try XCTUnwrap(manifest.scope(for: .controlExternalApp)?.externalApps.first)
+        let app = try XCTUnwrap(manifest.scope(for: .openAppLinks)?.externalApps.first)
 
         XCTAssertEqual(app.bundleID, "com.example.notes")
         XCTAssertEqual(app.name, "Notes Example")
@@ -81,7 +92,7 @@ final class DeepLinkTemplateTests: XCTestCase {
         let open = try XCTUnwrap(manifest.commands.first { $0.id == CommandID("notes.open") })
         XCTAssertEqual(open.hostServiceID, HostServiceCatalogue.deepLinkOperation)
         XCTAssertEqual(open.deepLinkTemplate, "open")
-        XCTAssertEqual(HostCommand.openDeepLink.requiredCapability, .controlExternalApp)
+        XCTAssertEqual(HostCommand.openDeepLink.requiredCapability, .openAppLinks)
         XCTAssertNil(HostCommand.openDeepLink.requiredSystemPermission)
     }
 
@@ -177,7 +188,7 @@ final class DeepLinkTemplateTests: XCTestCase {
     // MARK: Filling a template in
 
     func testATemplateIsFilledOnlyWithItsDeclaredBoundedValues() throws {
-        let app = try XCTUnwrap(Self.manifest().scope(for: .controlExternalApp)?.externalApps.first)
+        let app = try XCTUnwrap(Self.manifest().scope(for: .openAppLinks)?.externalApps.first)
         let new = app.deepLinkTemplates[0], search = app.deepLinkTemplates[1], open = app.deepLinkTemplates[2]
 
         XCTAssertEqual(try new.link(with: [:]).absoluteString, "notes-example://note/new")
@@ -202,7 +213,7 @@ final class DeepLinkTemplateTests: XCTestCase {
     }
 
     func testEveryLinkATemplateSetCanOpenIsKnownOnlyWithoutText() throws {
-        let app = try XCTUnwrap(Self.manifest().scope(for: .controlExternalApp)?.externalApps.first)
+        let app = try XCTUnwrap(Self.manifest().scope(for: .openAppLinks)?.externalApps.first)
 
         XCTAssertEqual(app.deepLinkTemplates[0].concreteLinks, ["notes-example://note/new"])
         XCTAssertEqual(app.deepLinkTemplates[2].concreteLinks,
@@ -215,17 +226,12 @@ final class DeepLinkTemplateTests: XCTestCase {
     func testChangingATemplateAsksForConsentAgain() throws {
         let manifest = try Self.manifest()
         let grants = PluginCapabilityGrantStore()
-        grants.setDecision(.granted, for: manifest.id, pluginVersion: manifest.version,
-                           capability: .controlExternalApp, scope: manifest.scope(for: .controlExternalApp))
+        grants.agree(to: manifest)
         let changed = try Self.manifest(externalApp: Self.notes.replacingOccurrences(of: "note/new", with: "note/delete"))
 
-        XCTAssertEqual(grants.decision(for: manifest.id, pluginVersion: manifest.version, capability: .controlExternalApp,
-                                       scope: manifest.scope(for: .controlExternalApp)), .granted)
-        XCTAssertEqual(grants.decision(for: changed.id, pluginVersion: changed.version, capability: .controlExternalApp,
-                                       scope: changed.scope(for: .controlExternalApp)), .notDetermined,
-                       "even with the version string reused")
-        grants.prepareInstallation(of: changed, replacing: manifest)
-        XCTAssertEqual(grants.requestsAfterInstallation(of: changed, replacing: manifest), [.controlExternalApp])
+        XCTAssertTrue(grants.allows(.openAppLinks, in: manifest))
+        XCTAssertFalse(grants.allows(.openAppLinks, in: changed), "Even with the version string reused")
+        XCTAssertEqual(grants.missing(in: changed), [.openAppLinks])
     }
 }
 
@@ -236,13 +242,12 @@ final class DeepLinkHostServiceTests: XCTestCase {
         let manifest = try DeepLinkTemplateTests.manifest()
         let package = PluginPackage(rootURL: URL(fileURLWithPath: "/tmp/notes-links"), manifest: manifest)
         let grants = PluginCapabilityGrantStore()
-        grants.setDecision(.granted, for: manifest.id, pluginVersion: manifest.version,
-                           capability: .controlExternalApp, scope: manifest.scope(for: .controlExternalApp))
+        grants.agree(to: manifest)
         var opened: [DeepLink] = []
         let broker = CapabilityCheckedHostServiceBroker(
             grantStore: grants,
             systemPermissionCheck: { _ in true },
-            clipboard: .init(selectedTextProvider: { _ in "" }, clipboardWriter: { _ in }),
+            clipboard: .init(selectedTextProvider: { "" }, clipboardWriter: { _ in }),
             externalApps: .init(deepLinkOpener: { opened.append($0) })
         )
         let search = try XCTUnwrap(manifest.commands.first { $0.id == CommandID("notes.search") })
@@ -264,7 +269,7 @@ final class DeepLinkHostServiceTests: XCTestCase {
         ])
 
         let refusals: [(JSONValue, PluginHostServiceError)] = [
-            (.object(["template": .string("delete-all")]), .capabilityScopeDenied(.controlExternalApp)),
+            (.object(["template": .string("delete-all")]), .capabilityScopeDenied(.openAppLinks)),
             (.string("notes-example://note/new"),
              .invalidInput("open_deep_link expects a template and optional parameters")),
             (.object(["template": .string("new"), "url": .string("notes-example://x")]),

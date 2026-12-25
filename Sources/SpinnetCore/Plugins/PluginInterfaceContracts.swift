@@ -98,27 +98,3 @@ public struct PluginInterfaceContracts: Equatable {
         { self.permits($0, declaredBy: manifest) }
     }
 }
-
-/// An installed Plugin that could not load. Its package, Menu Items, settings,
-/// storage and grants remain available for replacement or explicit removal.
-public struct RefusedPlugin: Equatable {
-    public let id: PluginID
-    /// Its manifest, when it could be read, so an install over it is an
-    /// update that carries its access decisions forward.
-    public let manifest: PluginManifest?
-    /// Identity metadata for preserving independent grants when replacing a refused package.
-    public let installedVersion: String?
-    /// Why the Host refused it, as the user reads it.
-    public let reason: String
-
-    /// Its name, when its declaration could be read.
-    public let name: String?
-
-    public init(id: PluginID, manifest: PluginManifest?, reason: String, installedVersion: String? = nil, name: String? = nil) {
-        self.id = id
-        self.manifest = manifest
-        self.installedVersion = installedVersion ?? manifest?.version
-        self.reason = reason
-        self.name = name ?? manifest?.name
-    }
-}

@@ -7,10 +7,10 @@ import SpinnetCore
 ///
 /// Every request goes through the Host's own broker, so it is held to the
 /// Host's rules: the Command must declare `contact_https`, the destination
-/// must be a host the manifest declares or the test consented to, the
+/// must be a host the manifest declares or one in `addedHosts`, the
 /// Plugin's Credential Uses are applied from the recorded secrets, and a
-/// section with `cache` is answered again from its last 2xx answer. Every
-/// Capability the Plugin declares counts as granted unless the test denies it.
+/// section with `cache` is answered again from its last 2xx answer. The user
+/// counts as having agreed to every Capability the Plugin declares.
 public final class RecordedHostFetchedSections {
     /// One fetched section once its request was sent and answered.
     public struct Section: Equatable {
@@ -30,10 +30,8 @@ public final class RecordedHostFetchedSections {
     public var responses: [String: HTTPSTransportResponse]
     /// Secrets by credential reference, as the user stored them.
     public var credentials: [String: String]
-    /// Hosts beyond the manifest's own that the user consented to contact.
-    public var consentedHosts: [String]
-    /// Declared Capabilities the user refused.
-    public var deniedCapabilities: Set<PluginCapability> = []
+    /// Hosts beyond the manifest's own that the user added in a setting.
+    public var addedHosts: [String]
     /// The answers kept for sections with `cache`, across `fetch` calls.
     public let cache: FetchedResponseCache
     /// What the Host under test offers; a Plugin it would refuse fetches
@@ -42,12 +40,12 @@ public final class RecordedHostFetchedSections {
     private let transport = RecordedTransport()
 
     public init(_ responses: [String: HTTPSTransportResponse] = [:], credentials: [String: String] = [:],
-                consentedHosts: [String] = [], cache: FetchedResponseCache = FetchedResponseCache(),
+                addedHosts: [String] = [], cache: FetchedResponseCache = FetchedResponseCache(),
                 contracts: PluginInterfaceContracts = .host) {
         self.responses = responses
         self.contracts = contracts
         self.credentials = credentials
-        self.consentedHosts = consentedHosts
+        self.addedHosts = addedHosts
         self.cache = cache
     }
 
@@ -69,15 +67,8 @@ public final class RecordedHostFetchedSections {
         let description = try PluginViewDescription(parsing: view, settingsFields: manifest.settingsFields)
         let action = try plugin.action(for: invocation)
         let grants = PluginCapabilityGrantStore()
-        for capability in manifest.capabilities {
-            grants.setDecision(deniedCapabilities.contains(capability) ? .denied : .granted, for: manifest.id,
-                               pluginVersion: manifest.version, capability: capability,
-                               scope: manifest.scope(for: capability))
-        }
-        if let declared = manifest.scope(for: .contactHTTPS) {
-            grants.setConsentedHTTPSHosts(consentedHosts, for: manifest.id, pluginVersion: manifest.version,
-                                          declaredScope: declared)
-        }
+        grants.agree(to: manifest)
+        try grants.addHTTPSHosts(addedHosts, for: manifest)
         let registry = PluginRegistry(contracts: contracts, grantStore: grants)
         try registry.register(plugin.package)
         let secrets = InMemoryPluginCredentialStore()
@@ -88,7 +79,7 @@ public final class RecordedHostFetchedSections {
         let broker = CapabilityCheckedHostServiceBroker(
             grantStore: grants,
             systemPermissionCheck: { _ in true },
-            clipboard: .init(selectedTextProvider: { _ in "" }, clipboardWriter: { _ in }),
+            clipboard: .init(selectedTextProvider: { "" }, clipboardWriter: { _ in }),
             network: .init(httpsTransport: transport, credentialStore: secrets, responseCache: cache)
         )
 

@@ -64,25 +64,22 @@ final class RefusedPluginLaunchTests: XCTestCase {
         model.removePlugin = { try store.uninstall($0, keepingData: $1); return nil }
         model.keptData = { _ in PluginKeptData(hasSettings: true) }
         model.reviewPluginInstallation = { try store.review($0) }
-        model.installPlugin = { try store.install(from: $0) }
+        model.installPlugin = { try store.install($0) }
         return model
     }
 
     func testDecisionsOfARefusedPluginSurviveTheLaunchAndThoseOfAGoneOneDoNot() throws {
         let gone = PluginID("com.example.gone")
         let registry = try launchRefusingTheProbe()
-        for pluginID in [Self.probeID, gone] {
-            grants.setDecision(.granted, for: pluginID, pluginVersion: "1.0.0", capability: .readSelectedText)
-        }
-
-        StoredDataMigration.reconcileCapabilityGrants(grants, with: registry.manifests(),
-                                                      keeping: registry.refusedPlugins().map(\.id))
+        let files = HostPluginFiles(dataDirectory: directory)
+        let saved = [Self.probeID, gone].map { PluginConsent(pluginID: $0, grants: [.init(.readSelectedText)]) }
+        try files.saveConsents(saved)
+        try files.restoreConsents(into: grants, for: registry)
+        try files.saveConsents(grants.allConsents)
 
         XCTAssertEqual(registry.refusedPlugins().map(\.id), [Self.probeID])
-        XCTAssertEqual(grants.decision(for: Self.probeID, pluginVersion: "1.0.0", capability: .readSelectedText),
-                       .granted)
-        XCTAssertEqual(grants.decision(for: gone, pluginVersion: "1.0.0", capability: .readSelectedText),
-                       .notDetermined)
+        XCTAssertEqual(grants.allConsents, [saved[0]])
+        XCTAssertNil(grants.consent(for: gone))
     }
 
     func testTheLibraryListsARefusedPluginWithItsReasonButNeverOffersItForTheMenu() throws {
@@ -107,7 +104,7 @@ final class RefusedPluginLaunchTests: XCTestCase {
         let registry = try launchRefusingTheProbe(storage: storage)
         _ = try storage.answer(.setStorageValue, input: .object(["key": .string("runs"), "value": .number(3)]),
                                for: Self.probeID)
-        grants.setDecision(.granted, for: Self.probeID, pluginVersion: "1.0.0", capability: .readSelectedText)
+        grants.restore(PluginConsent(pluginID: Self.probeID, grants: [.init(.readSelectedText)]), for: Self.probeID)
         let model = try library(over: registry, storage: storage)
         let undo = HostUndoPresenter()
         model.undo = undo
@@ -123,7 +120,7 @@ final class RefusedPluginLaunchTests: XCTestCase {
         XCTAssertNil(model.pluginPendingRemoval)
         XCTAssertTrue(model.libraryRefusedPlugins(matching: "").isEmpty)
         XCTAssertTrue(registry.refusedPlugins().isEmpty)
-        XCTAssertTrue(grants.allGrants.allSatisfy { $0.pluginID != Self.probeID })
+        XCTAssertTrue(grants.allConsents.allSatisfy { $0.pluginID != Self.probeID })
         XCTAssertEqual(try storage.answer(.listStorageKeys, input: .null, for: Self.probeID), .array([]))
         XCTAssertEqual(model.editor.configuration.menu, menuBefore)
         XCTAssertEqual(model.menuSlots[0].item?.primaryAction.availability, .unavailable(.pluginMissing))
@@ -134,7 +131,7 @@ final class RefusedPluginLaunchTests: XCTestCase {
     /// A package whose manifest cannot be read has only its ID to go by.
     func testARefusedPluginWithoutAReadableManifestIsNamedByItsID() throws {
         let registry = PluginRegistry()
-        registry.recordRefused(RefusedPlugin(id: Self.probeID, manifest: nil, reason: "The manifest is damaged."))
+        registry.recordRefused(RefusedPlugin(id: Self.probeID, installed: nil, reason: "The manifest is damaged."))
         let model = try library(over: registry)
         let refused = try XCTUnwrap(model.libraryRefusedPlugins(matching: "candidate-probe").first)
 
@@ -177,7 +174,7 @@ final class RefusedPluginLaunchTests: XCTestCase {
 }
 
 extension RefusedPluginLaunchTests {
-    func testRetiredAppInterfaceIsRefusedAndReplacementKeepsIndependentGrantsAndStorage() throws {
+    func testRetiredAppInterfaceIsRefusedAndReplacementAsksForAllAccessAndKeepsStorage() throws {
         let package = try OfficialPluginFixtures.named("Bob")
         let old = TestRepository.tests.appendingPathComponent("Fixtures/HostPlugins/retired-bob-manifest.json")
         let installed = directory.appendingPathComponent("Plugins")
@@ -187,18 +184,21 @@ extension RefusedPluginLaunchTests {
         try Data(contentsOf: old).write(to: oldPackage.appendingPathComponent("manifest.json"))
         try JSONEncoder().encode([package.manifest.id.rawValue: "old.spinnetplugin"])
             .write(to: installed.appendingPathComponent("installed.json"))
-        try StoredDataMigration.restoreCapabilityGrants(from: Data(contentsOf: TestRepository.tests
-            .appendingPathComponent("RegressionBaseline/capability-grants.json")), into: grants)
+        let files = HostPluginFiles(dataDirectory: directory)
+        try FileManager.default.copyItem(at: TestRepository.tests.appendingPathComponent("RegressionBaseline/capability-grants.json"),
+                                         to: files.capabilityDecisionsFile)
         let registry = PluginRegistry(grantStore: grants)
         let storage = PluginStorage(directory: directory.appendingPathComponent("Storage"))
         _ = try storage.answer(.setStorageValue, input: .object(["key": .string("fixture"), "value": .number(42)]), for: package.manifest.id)
         let store = installer(registry, storage: storage)
         try store.restore()
+        try files.restoreConsents(into: grants, for: registry)
+        XCTAssertNil(grants.consent(for: package.manifest.id))
         let refused = try XCTUnwrap(registry.refusedPlugin(package.manifest.id))
-        XCTAssertNil(refused.manifest)
-        XCTAssertEqual(refused.installedVersion, package.manifest.version)
+        XCTAssertEqual(refused.installed?.id, package.manifest.id)
+        XCTAssertEqual(refused.installed?.version, package.manifest.version)
         XCTAssertEqual(refused.reason, AppScriptDeclaration.retiredScopeReason)
-        XCTAssertEqual(refused.localizedReason, localized("This version no longer works with Spinnet. Install its current version from the Marketplace."))
+        XCTAssertEqual(refused.localizedReason, localized("This version no longer works with Spinnet. Update it, or install its current version from the Marketplace."))
         XCTAssertEqual(refused.libraryName, "Bob", "The old declaration still names it")
 
         // Without an update of its own, the Marketplace is where the user
@@ -210,16 +210,11 @@ extension RefusedPluginLaunchTests {
         XCTAssertEqual(settings.pluginRepositories.state(for: published), .available)
 
         let review = try store.review(package.rootURL)
-        XCTAssertEqual(review.requestedAccess, [.controlExternalApp])
-        try store.install(from: package.rootURL)
+        XCTAssertEqual(review.requestedAccess, package.manifest.capabilities)
+        try store.installAgreeing(from: package.rootURL)
         XCTAssertNil(registry.refusedPlugin(package.manifest.id))
         XCTAssertEqual(settings.pluginRepositories.state(for: published), .installed)
-        XCTAssertEqual(grants.decision(for: package.manifest.id, pluginVersion: package.manifest.version,
-                                       capability: .controlExternalApp, scope: package.manifest.scope(for: .controlExternalApp)), .notDetermined)
-        XCTAssertEqual(grants.decision(for: package.manifest.id, pluginVersion: package.manifest.version,
-                                       capability: .readSelectedText, scope: package.manifest.scope(for: .readSelectedText)), .granted)
-        XCTAssertEqual(grants.decision(for: package.manifest.id, pluginVersion: package.manifest.version,
-                                       capability: .readCurrentClipboard, scope: package.manifest.scope(for: .readCurrentClipboard)), .denied)
+        XCTAssertEqual(grants.consent(for: package.manifest.id), PluginConsent(to: package.manifest))
         XCTAssertEqual(try storage.answer(.getStorageValue, input: .string("fixture"), for: package.manifest.id), .number(42))
     }
 }

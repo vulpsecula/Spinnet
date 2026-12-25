@@ -49,7 +49,7 @@ final class TextLanguageTests: XCTestCase {
         let broker = CapabilityCheckedHostServiceBroker(
             grantStore: PluginCapabilityGrantStore(),
             systemPermissionCheck: { _ in false },
-            clipboard: .init(selectedTextProvider: { _ in "" }, clipboardWriter: { _ in }),
+            clipboard: .init(selectedTextProvider: { "" }, clipboardWriter: { _ in }),
             text: .init(languageDetector: TextLanguage.detect)
         )
 

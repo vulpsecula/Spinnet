@@ -307,8 +307,9 @@ public final class HostReviewedToolTasks {
             }
         }
     }
-    /// A revoked/disabled/removed owner is detached, never stopped or revived
-    /// by a regrant. Its confirmed Task remains controllable by the Host.
+    /// The Task of a disabled or removed owner is detached, never stopped, and
+    /// installing the Plugin again does not give it back. The Host still
+    /// controls it.
     public func invalidate(_ owner: PluginID) {
         ownerChanged(owner, scope: nil)
     }
@@ -324,9 +325,6 @@ public final class HostReviewedToolTasks {
             if let record = records[id] { publish(record) }
         }
         lock.unlock(); cancellation?.cancel()
-    }
-    public func revoke(_ revocation: PluginCapabilityRevocation) {
-        if revocation.capability == nil || revocation.capability == .runReviewedToolTasks { invalidate(revocation.pluginID) }
     }
     public func beginExit() { lock.lock(); exiting = true; lock.unlock(); cancelPending() }
     public func cancelExit() { lock.lock(); exiting = false; lock.unlock() }

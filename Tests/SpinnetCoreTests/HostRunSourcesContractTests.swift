@@ -43,9 +43,11 @@ final class HostRunSourcesContractTests: XCTestCase {
         let validator = try JSONSchemaSubsetValidator(definition: "source_delivered", inSchemaAt: api.appendingPathComponent("schemas/host-run-sources.schema.json"))
         XCTAssertEqual(validator.errors(for: try XCTUnwrap(missing.deliveries.first).json), [])
         missing.close()
-        let denied = try RecordedHostSources(of: plugin, for: invocation, deniedCapabilities: [.readReviewedTools],
+        let denied = try RecordedHostSources(of: plugin, for: invocation,
             operations: ["tools.read": .answer { _ in XCTFail("A denied source must not read tool data"); return packages }])
-        try denied.present(page); denied.setVisible(true)
+        try denied.present(page)
+        denied.grants.removeConsent(for: plugin.manifest.id)
+        denied.setVisible(true)
         XCTAssertEqual(denied.shown("name")?.text, "Capability read_reviewed_tools is not granted")
         guard case .sourceDelivered(_, _, _, nil, let refusal)? = denied.deliveries.first else { return XCTFail("Expected tool authority failure") }
         XCTAssertEqual(refusal?.category, .capabilityDenied)
@@ -147,12 +149,13 @@ final class HostRunSourcesContractTests: XCTestCase {
         let plugin = try PluginUnderTest(packageAt: fixture)
         let invocation = PluginTestInvocation("sources.show")
         let recording = try RecordedHostSources(of: plugin, for: invocation,
-            responses: ["example.com": RecordedHostFetchedSections.json(#"{"temperature":24.5}"#)], deniedCapabilities: [.contactHTTPS])
+            responses: ["example.com": RecordedHostFetchedSections.json(#"{"temperature":24.5}"#)])
         let value = try JSONDecoder().decode(JSONValue.self, from: Data(contentsOf: api.appendingPathComponent("fixtures/sources/bound-https.json")))
-        try recording.present(try XCTUnwrap(value.value(atPointer: "/page"))); recording.setVisible(true)
+        try recording.present(try XCTUnwrap(value.value(atPointer: "/page")))
+        recording.grants.removeConsent(for: plugin.manifest.id)
+        recording.setVisible(true)
         XCTAssertEqual(recording.requests.count, 0)
-        recording.grants.setDecision(.granted, for: plugin.manifest.id, pluginVersion: plugin.manifest.version,
-            capability: .contactHTTPS, scope: plugin.manifest.scope(for: .contactHTTPS))
+        recording.grants.agree(to: plugin.manifest)
         recording.authorityChanged(); recording.advance(by: 60)
         XCTAssertEqual(recording.requests.count, 1)
         recording.close(); recording.advance(by: 600)
@@ -193,8 +196,10 @@ final class HostRunSourcesContractTests: XCTestCase {
         let value: JSONValue = .object(["id": .string("denied"), "title": .string("Denied"), "sources": .array([
             .object(["id": .string("remote"), "perform": .string("http.request"), "input": .object(["method": .string("GET"), "url": .string("https://example.com/weather")]), "deliver": .object([:])])]),
             "content": .array([.object(["kind": .string("text"), "id": .string("t"), "text": .string("Waiting")])])])
-        let recording = try RecordedHostSources(of: plugin, for: PluginTestInvocation("sources.show"), deniedCapabilities: [.contactHTTPS])
-        try recording.present(value); recording.setVisible(true)
+        let recording = try RecordedHostSources(of: plugin, for: PluginTestInvocation("sources.show"))
+        try recording.present(value)
+        recording.grants.removeConsent(for: plugin.manifest.id)
+        recording.setVisible(true)
         XCTAssertTrue(recording.requests.isEmpty)
         guard case .sourceDelivered(_, _, _, let result, let failure)? = recording.deliveries.first else {
             return XCTFail("A source's authority failure must reach its declared delivery")

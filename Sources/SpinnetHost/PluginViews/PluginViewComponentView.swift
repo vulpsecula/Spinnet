@@ -47,8 +47,8 @@ final class PluginViewComponentView: PageLayoutView {
         progress.isHidden = model.operationProgress == nil
         error.isHidden = model.error == nil
         if let message = model.error?.message {
-            error.update(message: message, guidance: model.repairRoute?.guidance,
-                         repairTitle: model.repairRoute?.title, repair: { [weak model] in model?.repair() })
+            error.update(message: message, guidance: model.repairRoute?.localizedGuidance,
+                         repairTitle: model.repairRoute?.localizedTitle, repair: { [weak model] in model?.repair() })
         }
         settings.update()
         form.update()

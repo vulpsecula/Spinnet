@@ -445,7 +445,7 @@ final class MenuEditorAppOverrideTests: XCTestCase {
     private func makeEditor() throws -> HostConfigurationEditor {
         let registry = PluginRegistry()
         let manifest = try PluginManifest(
-            id: PluginID(fixture), name: "Fixture", version: "1.0.0",
+            id: PluginID(fixture), name: "Fixture", version: "1.0.0", capabilities: [.openURL],
             commands: [CommandDeclaration(id: CommandID("fixture.open"), title: "Open URL", hostServiceID: "open.url")],
             preset: MenuItemPresetDeclaration(
                 readiness: .readyToUse, isConfigurable: false,
@@ -458,7 +458,7 @@ final class MenuEditorAppOverrideTests: XCTestCase {
         try registry.register(PluginPackage(
             rootURL: URL(fileURLWithPath: "/tmp/other.spinnetplugin"),
             manifest: PluginManifest(
-                id: PluginID(other), name: "Other", version: "1.0.0",
+                id: PluginID(other), name: "Other", version: "1.0.0", capabilities: [.openURL],
                 commands: [CommandDeclaration(id: CommandID("other.open"), title: "Open Other", hostServiceID: "open.url")],
                 preset: MenuItemPresetDeclaration(
                     readiness: .readyToUse, isConfigurable: false,

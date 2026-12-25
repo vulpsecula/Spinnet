@@ -48,7 +48,7 @@ final class RegressionBaselineTests: XCTestCase {
     /// move onto them, keeping their IDs and inputs; and Smart Jump's engines,
     /// saved as text before the `list` kind (W6, #53), are written as rows.
     func testConfigurationLoadsThroughTheLaunchStepsWithOnlyShottrAndSmartJumpMoved() throws {
-        let grants = try restoredGrants()
+        let grants = PluginCapabilityGrantStore()
         let registry = try registry(grantStore: grants)
         let settings = try PluginSettingsStore(fileURL: directory.appendingPathComponent("PluginSettings.json"))
         let settingsBefore = Dictionary(uniqueKeysWithValues: registry.manifests().map {
@@ -92,7 +92,7 @@ final class RegressionBaselineTests: XCTestCase {
                                              to: directory.appendingPathComponent(name))
         }
         let translator = PluginID("com.spinnet.translator")
-        let registry = try registry(grantStore: try restoredGrants())
+        let registry = try registry(grantStore: PluginCapabilityGrantStore())
         let settings = try PluginSettingsStore(fileURL: directory.appendingPathComponent("PluginSettings.json"))
         let stored = try XCTUnwrap(HostConfigurationStore(
             fileURL: directory.appendingPathComponent("configuration.json")
@@ -114,7 +114,7 @@ final class RegressionBaselineTests: XCTestCase {
         for action in migrated.actions {
             let expected: ActionAvailability
             switch action.pluginID.rawValue {
-            case "com.spinnet.bob": expected = .unavailable(.capabilityDenied)
+            case "com.spinnet.bob", "com.spinnet.smart-jump", "com.spinnet.translator": expected = .unavailable(.capabilityDenied)
             case "com.spinnet.shottr": expected = .unavailable(.commandChanged)
             default: expected = .available
             }
@@ -127,8 +127,8 @@ final class RegressionBaselineTests: XCTestCase {
         XCTAssertEqual(try Data(contentsOf: settings.fileURL), settingsAfterOneLaunch)
     }
 
-    func testConfigurationHoldsAnActionForEveryCommandAndEveryOneIsAvailable() throws {
-        let grants = try restoredGrants()
+    func testConfigurationHoldsEveryCommandAndOnlyAgreedPluginsAreAvailable() throws {
+        let grants = PluginCapabilityGrantStore()
         let settings = try PluginSettingsStore(fileURL: directory.appendingPathComponent("PluginSettings.json"))
         let accounts = try keychainAccounts()
         let registry = try registry(grantStore: grants, pluginSettingsComplete: { manifest in
@@ -138,7 +138,6 @@ final class RegressionBaselineTests: XCTestCase {
         })
         // As a launch does: decisions line up with the Plugins, then the
         // stored Actions are brought up to date.
-        StoredDataMigration.reconcileCapabilityGrants(grants, with: registry.manifests())
         let configuration = try StoredDataMigration.migrate(
             XCTUnwrap(HostConfigurationStore(fileURL: directory.appendingPathComponent("configuration.json")).load()),
             registry: registry, pluginSettings: settings, defaults: XCTUnwrap(UserDefaults(suiteName: defaultsSuite))
@@ -151,7 +150,7 @@ final class RegressionBaselineTests: XCTestCase {
         for action in configuration.actions {
             let expected: ActionAvailability
             switch action.pluginID.rawValue {
-            case "com.spinnet.bob": expected = .unavailable(.capabilityDenied)
+            case "com.spinnet.bob", "com.spinnet.smart-jump", "com.spinnet.translator": expected = .unavailable(.capabilityDenied)
             case "com.spinnet.shottr": expected = .unavailable(.commandChanged)
             default: expected = .available
             }
@@ -195,48 +194,101 @@ final class RegressionBaselineTests: XCTestCase {
         ]))
     }
 
-    /// Every decision survives. Bob's scope is persisted as it was; Shottr's
-    /// grant on its reviewed capture routes carries over to its Deep Link
-    /// Templates, which open the same links, and is stored with them.
-    func testCapabilityGrantsReconcileWithTheRegisteredPluginsAndShottrsCarriesOver() throws {
-        let grants = try restoredGrants()
+    func testBaselineConsentIsMigratedOnceAndTheOldFileStaysByteForByte() throws {
+        let files = HostPluginFiles(dataDirectory: directory)
+        let legacy = try Data(contentsOf: Self.baseline.appendingPathComponent("capability-grants.json"))
+        let grants = PluginCapabilityGrantStore()
         let registry = try registry(grantStore: grants)
-
-        StoredDataMigration.reconcileCapabilityGrants(grants, with: registry.manifests())
-
-        let written = directory.appendingPathComponent("capability-grants.json")
-        try StoredDataMigration.encodeCapabilityGrants(grants).write(to: written)
-        let shottr = try XCTUnwrap(registry.package(for: PluginID("com.spinnet.shottr"))?.manifest)
-        let templates = try XCTUnwrap(shottr.scope(for: .controlExternalApp))
-        XCTAssertEqual(grants.decision(for: shottr.id, pluginVersion: shottr.version, capability: .controlExternalApp,
-                                       scope: templates), .notDetermined)
-        var expected = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(
-            contentsOf: Self.baseline.appendingPathComponent("capability-grants.json")
-        )) as? [[String: Any]])
-        expected.removeAll { $0["pluginID"] as? String == "com.spinnet.bob" && $0["pluginVersion"] as? String == "1.0.0" && $0["capability"] as? String == "control_external_app" }
-        let index = try XCTUnwrap(expected.firstIndex {
-            $0["pluginID"] as? String == shottr.id.rawValue && $0["capability"] as? String == "control_external_app"
-        })
-        expected[index]["scope"] = nil
-        expected[index]["decision"] = "not_determined"
-        let bob = try XCTUnwrap(registry.package(for: PluginID("com.spinnet.bob"))?.manifest)
-        let bobIndex = try XCTUnwrap(expected.firstIndex { $0["pluginID"] as? String == bob.id.rawValue && $0["capability"] as? String == "control_external_app" })
-        expected[bobIndex]["scope"] = nil
-        expected[bobIndex]["decision"] = "not_determined"
-        let actual = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: written)) as? [[String: Any]])
-        let historical = actual.filter { record in
-            guard let id = record["pluginID"] as? String else { return true }
-            return !Self.addedPluginIDs.contains(PluginID(id))
+        XCTAssertEqual(try Data(contentsOf: files.capabilityDecisionsFile), legacy)
+        XCTAssertEqual(Set(grants.allConsents.filter { !$0.grants.isEmpty }.map(\.pluginID)), [
+            PluginID("com.spinnet.builtin.copy-selected-text"), PluginID("com.spinnet.builtin.screenshot"),
+            PluginID("com.spinnet.clipboard-history"), PluginID("com.spinnet.window-position")
+        ])
+        for manifest in registry.manifests() where Self.addedPluginIDs.contains(manifest.id) {
+            XCTAssertNil(grants.consent(for: manifest.id))
         }
-        XCTAssertEqual(historical as NSArray, expected as NSArray,
-                       "historical capability grants did not write back as expected")
-        for grant in grants.allGrants where Self.addedPluginIDs.contains(grant.pluginID) {
-            XCTAssertEqual(grant.decision, .notDetermined, "a newly installed Plugin has no decisions yet")
+        for id in ["com.spinnet.bob", "com.spinnet.smart-jump", "com.spinnet.translator", "com.spinnet.shottr"] {
+            let manifest = try XCTUnwrap(registry.package(for: PluginID(id))?.manifest)
+            XCTAssertEqual(grants.missing(in: manifest), manifest.capabilities, id)
         }
-        let translator = try XCTUnwrap(registry.package(for: PluginID("com.spinnet.translator"))?.manifest)
-        let contact = try XCTUnwrap(translator.scope(for: .contactHTTPS))
-        XCTAssertEqual(grants.consentedHTTPSHosts(for: translator.id, pluginVersion: translator.version,
-                                                  declaredScope: contact), ["llm.example.org"])
+        let saved = try JSONDecoder().decode([PluginConsent].self, from: Data(contentsOf: files.consentsFile))
+        XCTAssertEqual(saved, grants.allConsents)
+        let copy = PluginID("com.spinnet.builtin.copy-selected-text")
+        grants.removeConsent(for: copy)
+        try files.saveConsents(grants.allConsents)
+        let restored = PluginCapabilityGrantStore()
+        _ = try self.registry(grantStore: restored)
+        XCTAssertNil(restored.consent(for: copy))
+        XCTAssertEqual(restored.allConsents, grants.allConsents)
+        XCTAssertEqual(try Data(contentsOf: files.capabilityDecisionsFile), legacy)
+    }
+
+    func testAnUndecidedCapabilityLeavesThePluginWaitingButKeepsTheUsersAddedHosts() throws {
+        let files = HostPluginFiles(dataDirectory: directory)
+        let data = try Data(contentsOf: files.capabilityDecisionsFile)
+        let translator = PluginID("com.spinnet.translator")
+        let consents = try StoredDataMigration.consents(fromDecisions: data) { $0 == translator ? "2.1.0" : nil }
+        let grants = PluginCapabilityGrantStore(consents: consents)
+        let manifest = try OfficialPluginFixtures.named("Translator").manifest
+        XCTAssertEqual(grants.missing(in: manifest), manifest.capabilities)
+        XCTAssertEqual(grants.addedHTTPSHosts(for: manifest), ["llm.example.org"])
+        grants.agree(to: manifest)
+        XCTAssertEqual(grants.addedHTTPSHosts(for: manifest), ["llm.example.org"])
+
+        let refused = try StoredDataMigration.consents(fromDecisions: Data("""
+        [{"pluginID":"example.app","pluginVersion":"1","capability":"contact_https","decision":"denied",
+          "scope":{"capability":"contact_https","command_ids":["run"],"data_types":[],"includes_existing_host_data":false,
+          "https_hosts":["api.example.org"],"consented_https_hosts":["self.example.org"],"external_apps":[]}}]
+        """.utf8)) { _ in "1" }
+        XCTAssertEqual(refused, [PluginConsent(pluginID: PluginID("example.app"))], "Refusing to contact anything refuses these too")
+    }
+
+    func testOnlyInstalledVersionsCountAndLinksAndAddedHostsSurviveMigration() throws {
+        let data = Data("""
+        [
+          {"pluginID":"example.app","pluginVersion":"1","capability":"read_selected_text","decision":"denied"},
+          {"pluginID":"example.app","pluginVersion":"2","capability":"control_external_app","decision":"granted",
+           "scope":{"capability":"control_external_app","command_ids":["run"],"data_types":[],
+           "includes_existing_host_data":false,"https_hosts":[],"external_apps":[{"bundle_id":"example.notes",
+           "name":"Notes","scripting":true,"deep_link_templates":[{"id":"new","url":"notes://new"}]}]}},
+          {"pluginID":"example.app","pluginVersion":"2","capability":"contact_https","decision":"granted",
+           "scope":{"capability":"contact_https","command_ids":["run"],"data_types":[],"includes_existing_host_data":false,
+           "https_hosts":["api.example.org"],"consented_https_hosts":["self.example.org"],"external_apps":[]}},
+          {"pluginID":"example.gone","pluginVersion":"2","capability":"write_clipboard","decision":"granted"}
+        ]
+        """.utf8)
+        let consents = try StoredDataMigration.consents(fromDecisions: data) { $0 == PluginID("example.app") ? "2" : nil }
+        XCTAssertEqual(consents.map(\.pluginID), [PluginID("example.app")])
+        let consent = try XCTUnwrap(consents.first)
+        XCTAssertEqual(consent.addedHTTPSHosts, ["self.example.org"])
+        XCTAssertEqual(Set(consent.grants.map(\.capability)), [.controlExternalApp, .openAppLinks, .contactHTTPS])
+        let script = try XCTUnwrap(consent.grants.first { $0.capability == .controlExternalApp }?.scope?.externalApps.first)
+        let links = try XCTUnwrap(consent.grants.first { $0.capability == .openAppLinks }?.scope?.externalApps.first)
+        XCTAssertTrue(script.scripting)
+        XCTAssertTrue(script.deepLinkTemplates.isEmpty)
+        XCTAssertFalse(links.scripting)
+        XCTAssertEqual(links.deepLinkTemplates.map(\.url), ["notes://new"])
+    }
+
+    func testUnreadableConsentFilesLeaveBothFilesAndTheStoreUntouched() throws {
+        let files = HostPluginFiles(dataDirectory: directory)
+        let registry = try registry()
+        let existing = PluginConsent(pluginID: PluginID("example.existing"), grants: [.init(.writeClipboard)])
+        let grants = PluginCapabilityGrantStore(consents: [existing])
+        let broken = Data("not JSON".utf8)
+        let legacy = try Data(contentsOf: files.capabilityDecisionsFile)
+        try broken.write(to: files.consentsFile)
+        XCTAssertThrowsError(try files.restoreConsents(into: grants, for: registry))
+        XCTAssertEqual(grants.allConsents, [existing])
+        XCTAssertEqual(try Data(contentsOf: files.consentsFile), broken)
+        XCTAssertEqual(try Data(contentsOf: files.capabilityDecisionsFile), legacy)
+
+        try FileManager.default.removeItem(at: files.consentsFile)
+        try broken.write(to: files.capabilityDecisionsFile)
+        XCTAssertThrowsError(try files.restoreConsents(into: grants, for: registry))
+        XCTAssertEqual(grants.allConsents, [existing])
+        XCTAssertEqual(try Data(contentsOf: files.capabilityDecisionsFile), broken)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: files.consentsFile.path))
     }
 
     func testCredentialReferencesNameTheRecordedKeychainItems() throws {
@@ -289,14 +341,6 @@ final class RegressionBaselineTests: XCTestCase {
         let accounts: [String]
     }
 
-    private func restoredGrants() throws -> PluginCapabilityGrantStore {
-        let grants = PluginCapabilityGrantStore()
-        try StoredDataMigration.restoreCapabilityGrants(
-            from: Data(contentsOf: directory.appendingPathComponent("capability-grants.json")), into: grants
-        )
-        return grants
-    }
-
     private func keychainAccounts() throws -> Set<String> {
         Set(try JSONDecoder().decode(KeychainItems.self, from: Data(
             contentsOf: Self.baseline.appendingPathComponent("keychain-items.json")
@@ -313,6 +357,11 @@ final class RegressionBaselineTests: XCTestCase {
                                       pluginSettingsComplete: pluginSettingsComplete)
         for package in try OfficialPluginFixtures.all() {
             try registry.register(package)
+        }
+        if let grantStore {
+            let files = HostPluginFiles(dataDirectory: directory)
+            try files.restoreConsents(into: grantStore, for: registry)
+            try files.saveConsents(grantStore.allConsents)
         }
         return registry
     }

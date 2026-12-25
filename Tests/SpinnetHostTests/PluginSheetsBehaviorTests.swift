@@ -9,7 +9,7 @@ final class PluginSheetsBehaviorTests: XCTestCase {
     func testInstallationFactoryUsesCancelAndInstallPaths() throws {
         let model = SettingsWindowModel(editor: try makeEditor(), metadata: .current, defaults: try PluginSheetFixtures.defaults())
         let manifest = try PluginSheetFixtures.manifest(access: true)
-        var installed: [URL] = []
+        var installed: [PendingPluginInstallation] = []
         model.menuEditor.reviewPluginInstallation = { _ in .init(manifest: manifest, requestedAccess: manifest.capabilities) }
         model.menuEditor.installPlugin = { installed.append($0); return manifest }
         let source = URL(fileURLWithPath: "/tmp/InstallationSheet.spinnetplugin")
@@ -24,41 +24,52 @@ final class PluginSheetsBehaviorTests: XCTestCase {
         let install = installSheet(model, pending)
         try button("Install", in: install.view).performClick(nil)
         XCTAssertNil(model.menuEditor.pendingInstallation)
-        XCTAssertEqual(installed, [source])
+        XCTAssertEqual(installed.map(\.source), [source])
+        XCTAssertEqual(installed.first?.isAgreed, true)
     }
 
     private func installSheet(_ model: SettingsWindowModel, _ pending: PendingPluginInstallation) -> PluginReviewSheetViewController {
-        PluginReviewSheetViewController(installation: pending, onCancel: model.menuEditor.cancelPendingInstallation,
-                                        onInstall: { model.menuEditor.confirmPendingInstallation(declining: $0) })
+        PluginReviewSheetViewController(installations: [pending], onCancel: model.menuEditor.cancelPendingInstallation,
+                                        onInstall: model.menuEditor.confirmPendingInstallation)
     }
 
-    /// Every switch starts on when installing. What is turned off is off in
-    /// the Plugin's own sheet too, and says so before it is installed.
-    func testAccessTurnedOffBeforeInstallingIsDenied() throws {
+    func testInstallationListsAllAccessAndAgreesOnce() throws {
         let manifest = try PluginSheetFixtures.manifest(access: true)
         let grants = PluginCapabilityGrantStore()
         let model = try settingsWindowModel(manifest, grants: grants)
         model.menuEditor.reviewPluginInstallation = { _ in .init(manifest: manifest, requestedAccess: manifest.capabilities) }
-        model.menuEditor.installPlugin = { _ in manifest }
+        model.menuEditor.installPlugin = { pending in
+            XCTAssertTrue(pending.isAgreed)
+            grants.agree(to: pending.review.manifest)
+            return manifest
+        }
         model.menuEditor.installPluginPackage(at: URL(fileURLWithPath: "/tmp/InstallationSheet.spinnetplugin"))
         let sheet = installSheet(model, try XCTUnwrap(model.menuEditor.pendingInstallation))
         _ = sheet.view
-        let rows = try XCTUnwrap(sheet.lists[manifest.id]).rows
-        XCTAssertEqual(rows.count, manifest.capabilities.count)
-        XCTAssertTrue(rows.allSatisfy(\.toggle.isOn))
-        let selected = try XCTUnwrap(rows.first { $0.access.capability == .readSelectedText })
-        selected.toggle.performClick(nil)
-        XCTAssertEqual(selected.text.detail, "Run will be unavailable")
-
+        let list = try XCTUnwrap(sheet.lists[manifest.id])
+        XCTAssertEqual(list.rows.map(\.access.capability), [.readSelectedText, .contactHTTPS, .writeClipboard])
+        XCTAssertTrue(descendants(list, of: NSSwitch.self).isEmpty)
+        XCTAssertTrue(grants.allConsents.isEmpty)
         sheet.confirm.performClick(nil)
+        XCTAssertEqual(grants.consent(for: manifest.id), PluginConsent(to: manifest))
+    }
 
-        func decision(_ capability: PluginCapability) -> PluginCapabilityGrantDecision {
-            grants.decision(for: manifest.id, pluginVersion: manifest.version, capability: capability,
-                            scope: manifest.scope(for: capability))
+    /// Agreeing lets the Plugin contact a host the user had added too, so
+    /// both lists that ask an installed Plugin's user again name it.
+    func testAskingAgainNamesTheHostsTheUserHadAdded() throws {
+        let manifest = try PluginSheetFixtures.manifest(access: true)
+        let review = PluginInstallationReview(manifest: manifest, requestedAccess: [.contactHTTPS], addedHTTPSHosts: ["self.example.org"])
+        let offer = PluginUpdatesModel.Confirmation.Item(installed: InstalledPlugin(manifest), offer: .init(
+            tag: "v", manifest: manifest, review: review, packageURL: URL(fileURLWithPath: "/tmp/Fixture")))
+        for sheet in [
+            PluginReviewSheetViewController(allowing: [.contactHTTPS], of: manifest, addedHosts: ["self.example.org"], icon: nil,
+                                            onCancel: {}, onAllow: {}),
+            PluginReviewSheetViewController(confirmation: .init(items: [offer]), onDecline: {}, onUpdate: {})
+        ] {
+            _ = sheet.view
+            let hosts = try XCTUnwrap(sheet.lists[manifest.id]?.access.first?.details.first { $0.label == "Hosts" })
+            XCTAssertEqual(hosts.lines, ["api.example.com", "self.example.org"])
         }
-        XCTAssertEqual(decision(.readSelectedText), .denied)
-        XCTAssertEqual(decision(.writeClipboard), .granted)
-        XCTAssertEqual(decision(.contactHTTPS), .granted)
     }
 
     func testAMissingAppIsSaidFirstAndThePluginStillInstalls() throws {
@@ -67,17 +78,15 @@ final class PluginSheetsBehaviorTests: XCTestCase {
             manifest: manifest, requestedAccess: [], prerequisites: [
                 .init(kind: .externalApp(bundleID: "com.example.target", displayName: "Target App"),
                       commandIDs: manifest.commands.map(\.id), isSatisfied: false)]))
-        var declined: Set<PluginCapability>?
-        let sheet = PluginReviewSheetViewController(installation: pending, onCancel: {}, onInstall: { declined = $0 })
+        var installed = false
+        let sheet = PluginReviewSheetViewController(installations: [pending], onCancel: {}, onInstall: { installed = true })
         let row = try XCTUnwrap(descendants(sheet.view, of: SettingsControlRow.self).first)
         XCTAssertEqual(row.text.title.text, "Target App")
         XCTAssertEqual(row.detail, "Not on this Mac, needed by Run")
         sheet.confirm.performClick(nil)
-        XCTAssertEqual(declined, [])
+        XCTAssertTrue(installed)
     }
 
-    /// Several updates are one sheet that lists those asking for more, with
-    /// every switch off.
     func testUpdatesAskOnlyForWhatIsNew() throws {
         let commands = [CommandDeclaration(id: CommandID("run"), title: "Run", execution: .javascript, script: "run.js")]
         func manifest(_ name: String, _ version: String, _ access: [PluginCapability]) throws -> PluginManifest {
@@ -85,32 +94,88 @@ final class PluginSheetsBehaviorTests: XCTestCase {
                                capabilities: access, commands: commands)
         }
         func item(_ from: PluginManifest, _ to: PluginManifest, asks: [PluginCapability]) -> PluginUpdatesModel.Confirmation.Item {
-            .init(installed: from, offer: .init(tag: "v", manifest: to, review: .init(manifest: to, requestedAccess: asks),
+            .init(installed: InstalledPlugin(from), offer: .init(tag: "v", manifest: to, review: .init(manifest: to, requestedAccess: asks),
                                                 packageURL: URL(fileURLWithPath: "/tmp/\(to.name)")))
         }
-        // Undecided since an earlier version: not new, so not asked here.
         let first = item(try manifest("First", "1.0.0", [.keepAwake]), try manifest("First", "1.1.0", [.keepAwake, .writeClipboard]),
-                         asks: [.keepAwake, .writeClipboard])
+                         asks: [.writeClipboard])
         let second = item(try manifest("Second", "1.0.0", []), try manifest("Second", "2.0.0", []), asks: [])
         XCTAssertEqual(first.newAccess, [.writeClipboard])
         XCTAssertEqual(second.newAccess, [])
 
-        var allowed: [PluginID: Set<PluginCapability>]?
-        let sheet = PluginReviewSheetViewController(confirmation: .init(items: [first, second]), onDecline: {}, onUpdate: { allowed = $0 })
+        var confirmed = false
+        let sheet = PluginReviewSheetViewController(confirmation: .init(items: [first, second]), onDecline: {}, onUpdate: { confirmed = true })
         _ = sheet.view
         XCTAssertEqual(sheet.confirm.title, "Update 2 Plugins")
         XCTAssertEqual(Set(sheet.lists.keys), [first.id])
         let row = try XCTUnwrap(sheet.lists[first.id]?.rows.first)
         XCTAssertEqual(sheet.lists[first.id]?.rows.count, 1)
-        XCTAssertFalse(row.toggle.isOn)
-        row.toggle.performClick(nil)
+        XCTAssertEqual(row.access.capability, .writeClipboard)
+        XCTAssertTrue(descendants(row, of: NSSwitch.self).isEmpty)
         sheet.confirm.performClick(nil)
-        XCTAssertEqual(allowed?[first.id], [.writeClipboard])
+        XCTAssertTrue(confirmed)
 
-        let single = PluginReviewSheetViewController(confirmation: .init(items: [first]), onDecline: {}, onUpdate: { _ in })
+        let single = PluginReviewSheetViewController(confirmation: .init(items: [first]), onDecline: {}, onUpdate: {})
         _ = single.view
         XCTAssertEqual(single.confirm.title, "Update")
-        XCTAssertEqual(single.lists[first.id]?.rows.first?.text.detail, "New in 1.1.0")
+        XCTAssertEqual(single.lists[first.id]?.rows.first?.access, row.access)
+    }
+
+    /// Many Plugins scroll, so the one that asks for the most serious access
+    /// is on top, whatever order they were chosen in.
+    func testThePluginWithTheMostSeriousAccessComesFirst() throws {
+        let sheet = PluginReviewSheetViewController(installations: try [
+            pendingInstallation("Awake", [.keepAwake]), pendingInstallation("Nothing", []),
+            pendingInstallation("Translator", [.readSelectedText, .openURL]), pendingInstallation("Reader", [.readSelectedText]),
+            pendingInstallation("Controller", [.controlExternalApp])
+        ], onCancel: {}, onInstall: {})
+        let window = mount(sheet)
+        defer { window.close() }
+        let shown = sheet.lists.sorted { $0.value.convert($0.value.bounds, to: nil).maxY > $1.value.convert($1.value.bounds, to: nil).maxY }
+        XCTAssertEqual(shown.map(\.key.rawValue), ["controller", "translator", "reader", "awake"].map { "com.example.\($0)" })
+    }
+
+    /// The scroller hides until the user scrolls. A list of eight Plugins was
+    /// cut off just below a card and looked complete (2026-12-25).
+    func testAListThatGoesOnFadesAtItsLowerEdgeUntilItsEnd() throws {
+        func list(of count: Int) throws -> (HostScrollView, NSWindow) {
+            let sheet = PluginReviewSheetViewController(installations: try (0..<count).map {
+                try pendingInstallation("Plugin\($0)", [.readSelectedText, .openURL])
+            }, onCancel: {}, onInstall: {})
+            let window = mount(sheet)
+            return (try XCTUnwrap(descendants(sheet.view, of: HostScrollView.self).first), window)
+        }
+        let (short, shortWindow) = try list(of: 2)
+        defer { shortWindow.close() }
+        XCTAssertFalse(short.continuesBelow)
+        XCTAssertEqual(lowerEdgeOpacity(of: short), 1)
+
+        let (long, longWindow) = try list(of: 8)
+        defer { longWindow.close() }
+        XCTAssertTrue(long.continuesBelow)
+        XCTAssertEqual(lowerEdgeOpacity(of: long), 0)
+        let document = try XCTUnwrap(long.documentView)
+        document.scroll(NSPoint(x: 0, y: document.frame.height - long.contentView.bounds.height))
+        XCTAssertFalse(long.continuesBelow)
+        XCTAssertEqual(lowerEdgeOpacity(of: long), 1)
+        document.scroll(.zero)
+        XCTAssertEqual(lowerEdgeOpacity(of: long), 0)
+    }
+
+    private func lowerEdgeOpacity(of scroll: HostScrollView) -> CGFloat? {
+        let colors = (scroll.layer?.mask as? CAGradientLayer)?.colors as? [CGColor]
+        return colors?.last?.alpha
+    }
+
+    private func pendingInstallation(_ name: String, _ access: [PluginCapability]) throws -> PendingPluginInstallation {
+        let command = CommandDeclaration(id: CommandID("run"), title: "Run", execution: .javascript, script: "run.js")
+        let manifest = try PluginManifest(id: PluginID("com.example.\(name.lowercased())"), name: name, version: "1.0.0", capabilities: access,
+                                          capabilityScopes: access == [.controlExternalApp] ? [.init(
+                                              capability: .controlExternalApp, commandIDs: [command.id],
+                                              externalApps: [.init(bundleID: "com.example.app", name: "App", scripting: true)])] : [],
+                                          commands: [command])
+        return PendingPluginInstallation(source: URL(fileURLWithPath: "/tmp/\(name)"),
+                                         review: .init(manifest: manifest, requestedAccess: access))
     }
 
     /// Changes apply as they are made; Done closes the sheet once everything
@@ -130,7 +195,8 @@ final class PluginSheetsBehaviorTests: XCTestCase {
         defer { window.close() }
         XCTAssertFalse(descendants(sheet.view, of: NSButton.self).contains { ($0.accessibilityLabel() ?? "").hasPrefix("Remove") },
                        "The Library removes a Plugin, not its settings")
-        try part("Settings", in: sheet.view).performClick(nil)
+        XCTAssertTrue(descendants(sheet.view, of: CapsuleSegmentedControl.self).isEmpty)
+        XCTAssertTrue(descendants(sheet.view, of: PluginAccessListView.self).isEmpty)
 
         let choice = try XCTUnwrap(descendants(sheet.view, of: SettingsCapsulePopUpButton.self).first)
         try choose(1, from: choice)
@@ -138,7 +204,6 @@ final class PluginSheetsBehaviorTests: XCTestCase {
 
         let endpoint = try textField("Address", in: sheet.view)
         write("http://api.example.com", into: endpoint)
-        try part("Access", in: sheet.view).performClick(nil)
         sheet.done.performClick(nil)
         XCTAssertEqual(host.privacy.pluginSettingsManifest, manifest)
         XCTAssertFalse(endpoint.isHiddenOrHasHiddenAncestor, "Done goes back to the setting that needs the user")
@@ -149,51 +214,30 @@ final class PluginSheetsBehaviorTests: XCTestCase {
         XCTAssertEqual(host.pluginSettingsStore?.values(for: manifest.id)["endpoint"], .string("https://api.example.com/v2"))
     }
 
-    /// One sheet holds the settings and the access. The Settings page keeps
-    /// what was typed while the other shows, and both are equally tall.
-    func testSettingsAndAccessShareOneSheet() throws {
-        let draft = try PluginSheetFixtures.settings()
-        let privacy = try PluginSheetFixtures.privacy([draft.manifest])
-        let controller = PluginSettingsSheetViewController(manifest: draft.manifest, privacy: privacy,
-                                                           contents: .init(settings: draft), onDone: {})
-        let window = mount(controller)
-        defer { window.close() }
-        let field = try textField("A name", in: controller.view)
-        write("Draft", into: field)
-        let size = controller.view.fittingSize
-        try part("Access", in: controller.view).performClick(nil)
-        XCTAssertTrue(field.isHiddenOrHasHiddenAncestor)
-        XCTAssertEqual(controller.view.fittingSize, size)
-
-        let row = try XCTUnwrap(controller.accessList?.rows.first { $0.access.capability == .readSelectedText })
-        XCTAssertFalse(row.toggle.isOn)
-        row.toggle.performClick(nil)
-        XCTAssertEqual(decision(.readSelectedText, draft.manifest, privacy), .granted)
-        XCTAssertTrue(controller.view.performKeyEquivalent(with: try key("z", code: 6, flags: .command, window: window)))
-        XCTAssertEqual(decision(.readSelectedText, draft.manifest, privacy), .notDetermined, "⌘Z takes the switch back")
-        XCTAssertFalse(row.toggle.isOn)
-        XCTAssertTrue(controller.view.performKeyEquivalent(with: try key("z", code: 6, flags: [.command, .shift], window: window)))
-        XCTAssertEqual(decision(.readSelectedText, draft.manifest, privacy), .granted)
-
-        try part("Settings", in: controller.view).performClick(nil)
-        XCTAssertIdentical(try textField("A name", in: controller.view), field)
-        XCTAssertEqual(field.stringValue, "Draft")
-    }
-
-    /// Without settings there is nothing to switch between, and a sheet that
-    /// opens to ask for access opens on it.
-    func testASheetWithoutSettingsShowsAccessAlone() throws {
-        let manifest = try PluginSheetFixtures.manifest(access: true)
-        let host = try settingsWindowModel(manifest)
-        host.privacy.showPluginSettings(manifest.id)
-        let sheet = PluginSettingsSheetViewController(model: host, manifest: manifest) { host.closePluginSettings() }
-        let window = mount(sheet)
-        defer { window.close() }
-        XCTAssertNil(sheet.settingsPage)
-        XCTAssertTrue(descendants(sheet.view, of: CapsuleSegmentedControl.self).isEmpty)
-        XCTAssertEqual(sheet.accessList?.rows.count, 3)
-        sheet.done.performClick(nil)
+    func testSettingsRouteForMissingAccessSettingsAndLibraryDetails() throws {
+        let manifest = try PluginSheetFixtures.manifest(access: true, fields: [
+            .init(kind: .text, title: "Name", key: "name")
+        ])
+        let grants = PluginCapabilityGrantStore()
+        let host = try settingsWindowModel(manifest, grants: grants)
+        host.showPluginSettings(manifest.id)
+        XCTAssertEqual(host.privacy.pluginAwaitingAgreement, manifest)
         XCTAssertNil(host.privacy.pluginSettingsManifest)
+        host.privacy.cancelAgreement()
+        grants.agree(to: manifest)
+        host.showPluginSettings(manifest.id)
+        XCTAssertEqual(host.privacy.pluginSettingsManifest, manifest)
+        XCTAssertNil(host.requestedPluginDetails)
+
+        let plain = try PluginSheetFixtures.manifest(access: true)
+        let other = try settingsWindowModel(plain, grants: grants)
+        grants.agree(to: plain)
+        other.showPluginSettings(plain.id)
+        XCTAssertEqual(other.requestedPluginDetails, plain.id)
+        XCTAssertEqual(other.page, .menu)
+        XCTAssertNil(other.privacy.pluginSettingsManifest)
+        other.pluginDetailsShown()
+        XCTAssertNil(other.requestedPluginDetails)
     }
 
     /// Clear Data is offered while something is kept. It clears at once, the
@@ -230,15 +274,6 @@ final class PluginSheetsBehaviorTests: XCTestCase {
         XCTAssertEqual(settings.values["language"], .string("French"))
     }
 
-    private func decision(_ capability: PluginCapability, _ manifest: PluginManifest,
-                          _ privacy: PrivacyPermissionsModel) -> PluginCapabilityGrantDecision? {
-        privacy.capabilityGrants(for: manifest).first { $0.capability == capability }?.decision
-    }
-
-    private func part(_ title: String, in view: NSView) throws -> NSButton {
-        try button(title, in: try XCTUnwrap(descendants(view, of: CapsuleSegmentedControl.self).first))
-    }
-
     private func link(_ title: String, in view: NSView) throws -> PrivacyFooterLink {
         guard let link = descendants(view, of: PrivacyFooterLink.self).first(where: {
             $0.accessibilityLabel() == title && !$0.isHiddenOrHasHiddenAncestor
@@ -256,8 +291,8 @@ final class PluginSheetsBehaviorTests: XCTestCase {
         let pending = PendingPluginInstallation(source: URL(fileURLWithPath: "/tmp/keys"),
             review: .init(manifest: manifest, requestedAccess: manifest.capabilities))
         var actions: [String] = []
-        let controller = PluginReviewSheetViewController(installation: pending,
-            onCancel: { actions.append("cancel") }, onInstall: { _ in actions.append("install") })
+        let controller = PluginReviewSheetViewController(installations: [pending],
+            onCancel: { actions.append("cancel") }, onInstall: { actions.append("install") })
         let window = mount(controller)
         defer { window.close() }
         XCTAssertTrue(try button("Cancel", in: controller.view)
@@ -375,7 +410,7 @@ final class PluginSheetsBehaviorTests: XCTestCase {
 
     func testRowsAreAddedChangedMovedAndRemovedAndCancelAddsNothing() throws {
         let model = try PluginSheetFixtures.settings()
-        let controller = PluginSettingsSheetViewController(manifest: model.manifest, privacy: try PluginSheetFixtures.privacy([model.manifest]),
+        let controller = PluginSettingsSheetViewController(manifest: model.manifest,
                                                            contents: .init(settings: model), onDone: {})
         let window = mount(controller)
         defer { window.close() }
@@ -419,8 +454,8 @@ final class PluginSheetsBehaviorTests: XCTestCase {
     func testConnectionsAreCheckedWhenShownAndWhenTheHostIsActiveAndEndWithTheSheet() throws {
         let state = ConnectionState()
         let fixture = try PluginSheetFixtures.connections { state.status }
-        let sheet = PluginSettingsSheetViewController(manifest: fixture.manifest, privacy: try PluginSheetFixtures.privacy([fixture.manifest]),
-                                                      contents: .init(connections: { fixture.model }), onDone: {})
+        let sheet = PluginSettingsSheetViewController(manifest: fixture.manifest,
+                                                      contents: .init(connections: fixture.model), onDone: {})
         let window = mount(sheet)
         defer { window.close() }
         sheet.viewDidAppear()
@@ -477,7 +512,7 @@ final class PluginSheetsBehaviorTests: XCTestCase {
 
     private func settingsWindowModel(_ manifest: PluginManifest,
                                      grants: PluginCapabilityGrantStore = PluginCapabilityGrantStore()) throws -> SettingsWindowModel {
-        let registry = PluginRegistry()
+        let registry = PluginRegistry(grantStore: grants)
         try registry.register(.init(rootURL: URL(fileURLWithPath: "/tmp/PluginSettings"), manifest: manifest))
         let configuration = try HostConfiguration(actions: [], menu: .init(slots: [.empty]))
         return SettingsWindowModel(editor: HostConfigurationEditor(registry: registry, configuration: configuration),

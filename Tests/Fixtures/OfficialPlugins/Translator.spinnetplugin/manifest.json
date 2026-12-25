@@ -5,7 +5,6 @@
   "name": "Translator",
   "version": "2.1.0",
   "capabilities": ["read_selected_text", "read_current_clipboard", "contact_https"],
-  "optional_capabilities": ["read_current_clipboard"],
   "capability_scopes": [{
     "capability": "read_selected_text",
     "command_ids": ["translator.selection"],

@@ -30,11 +30,13 @@ final class SavedDataRegressionFixture {
         try FileManager.default.removeItem(at: directory)
     }
 
-    func restoredGrants() throws -> PluginCapabilityGrantStore {
-        let grants = PluginCapabilityGrantStore()
-        try StoredDataMigration.restoreCapabilityGrants(
-            from: Data(contentsOf: directory.appendingPathComponent("capability-grants.json")), into: grants)
-        return grants
+    var files: HostPluginFiles { HostPluginFiles(dataDirectory: directory) }
+
+    func restoreConsents(into grants: PluginCapabilityGrantStore, for registry: PluginRegistry) throws {
+        let legacy = try Data(contentsOf: files.capabilityDecisionsFile)
+        try files.restoreConsents(into: grants, for: registry)
+        try files.saveConsents(grants.allConsents)
+        XCTAssertEqual(try Data(contentsOf: files.capabilityDecisionsFile), legacy)
     }
 
     func configuration() throws -> HostConfiguration {

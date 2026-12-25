@@ -53,12 +53,9 @@ final class PluginSettingsModelTests: XCTestCase {
         var saves = 0
         let model = PluginSettingsModel(
             manifest: manifest, store: store, credentialStore: credentials,
-            approveConsent: { consent, allowed in try consent.approve(allowedHosts: allowed, grantStore: grants) },
+            approveConsent: { consent, allowed in try consent.commit(allowedHosts: allowed, grantStore: grants) },
             forgetConsent: { hosts in
-                guard let scope = manifest.scope(for: .contactHTTPS) else { return }
-                let kept = grants.consentedHTTPSHosts(for: manifest.id, pluginVersion: manifest.version, declaredScope: scope)
-                grants.setConsentedHTTPSHosts(kept.filter { !hosts.contains($0) }, for: manifest.id,
-                                              pluginVersion: manifest.version, declaredScope: scope)
+                try grants.removeAddedHTTPSHosts(hosts, for: manifest.id)
             },
             consent: { HTTPSEndpointConsent(manifest: manifest, settings: $0, grantStore: grants) },
             onSaved: { saves += 1 }
@@ -180,8 +177,7 @@ final class PluginSettingsModelTests: XCTestCase {
 
     private func consentedHosts(_ fixture: Fixture) throws -> [String] {
         let manifest = fixture.model.manifest
-        return fixture.grants.consentedHTTPSHosts(for: manifest.id, pluginVersion: manifest.version,
-                                                  declaredScope: try XCTUnwrap(manifest.scope(for: .contactHTTPS)))
+        return fixture.grants.addedHTTPSHosts(for: manifest)
     }
 
     /// Clearing the Plugin's data while its sheet is open.
@@ -222,7 +218,7 @@ final class PluginSettingsModelTests: XCTestCase {
         let configuration = try HostConfiguration(actions: [], menu: MenuConfiguration(slots: [.empty]))
         let model = MenuEditorModel(editor: HostConfigurationEditor(registry: registry, configuration: configuration))
         model.reviewPluginInstallation = { try store.review($0) }
-        model.installPlugin = { try store.install(from: $0) }
+        model.installPlugin = { try store.install($0) }
 
         XCTAssertTrue(try store.review(source).prerequisites.isEmpty)
         model.installPluginPackage(at: source)
@@ -244,7 +240,7 @@ final class PluginSettingsModelTests: XCTestCase {
         let grants = PluginCapabilityGrantStore()
         let model = PluginSettingsModel(
             manifest: manifest, store: store, credentialStore: InMemoryPluginCredentialStore(),
-            approveConsent: { consent, allowed in try consent.approve(allowedHosts: allowed, grantStore: grants) },
+            approveConsent: { consent, allowed in try consent.commit(allowedHosts: allowed, grantStore: grants) },
             consent: { HTTPSEndpointConsent(manifest: manifest, settings: $0, grantStore: grants) },
             onSaved: {}
         )
@@ -323,7 +319,7 @@ final class PluginSettingsModelTests: XCTestCase {
         let grants = PluginCapabilityGrantStore()
         let model = PluginSettingsModel(
             manifest: manifest, store: store, credentialStore: nil,
-            approveConsent: { consent, allowed in try consent.approve(allowedHosts: allowed, grantStore: grants) },
+            approveConsent: { consent, allowed in try consent.commit(allowedHosts: allowed, grantStore: grants) },
             consent: { HTTPSEndpointConsent(manifest: manifest, settings: $0, grantStore: grants) },
             onSaved: {}
         )

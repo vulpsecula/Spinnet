@@ -12,10 +12,7 @@ final class WelcomeGuidePluginsView: WelcomeGuideColumnView {
             WelcomeGuidePluginRowView(plugin: $0, officialPlugins: officialPlugins, installedIcon: installedIcon)
         }
         super.init()
-        appendText(localized("Plugins give the Menu its Actions. The recommended ones are checked and take their places on the Menu."),
-                   bottom: HostStyle.Settings.Space.s2)
-        appendText(localized("Installing a Plugin allows the access it asks for. You can revoke access later in Plugin Settings."),
-                   color: HostStyle.Chrome.secondary)
+        appendText(localized("Plugins give the Menu its Actions. The recommended ones are checked and take their places on the Menu."))
         let groups = [(localized("Recommended"), rows.filter(\.plugin.isStarter)), (localized("More Plugins"), rows.filter { !$0.plugin.isStarter })]
         for (title, rows) in groups where !rows.isEmpty {
             append(PrivacySectionHeading(title), bottom: HostStyle.Settings.sectionHeadingGap)

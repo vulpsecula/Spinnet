@@ -63,7 +63,7 @@ final class PluginLibraryTwinTests: XCTestCase {
         let installed = try updateManifest(version: "1.0.0")
         let next = try updateManifest(version: "2.0.0")
         let defaults = UserDefaults(suiteName: UUID().uuidString)!
-        let updates = PluginUpdatesModel(manifests: { [installed] }, defaults: defaults)
+        let updates = PluginUpdatesModel(installed: { [installed].map(InstalledPlugin.init) }, defaults: defaults)
         updates.runInBackground = { _, work in work() }
         updates.deliver = { $0() }
         updates.checkPluginUpdate = { id in
@@ -77,11 +77,13 @@ final class PluginLibraryTwinTests: XCTestCase {
         let update = MenuItemPreset(pluginID: installed.id, name: "Update Available", commands: [], declaration: .init())
         let setup = MenuItemPreset(pluginID: PluginID("com.example.setup"), name: "Needs Setup", commands: [],
                                    declaration: .init())
+        let allow = MenuItemPreset(pluginID: PluginID("com.example.allow"), name: "Needs Access", commands: [],
+                                   declaration: .init(), unavailableReason: .capabilityDenied)
         let unavailable = MenuItemPreset(pluginID: PluginID("com.example.unavailable"), name: "Unavailable", commands: [],
                                          declaration: .init(), unavailableReason: .externalAppMissing("Fixture"))
         for scale: CGFloat in [1, 1.5] {
             try checkAppearance("library-card-grid/scale=\(scale)", width: 392, scale: scale) {
-                let row = [ready, update, setup, unavailable].enumerated().map { index, preset in
+                let row = [ready, update, setup, allow, unavailable].enumerated().map { index, preset in
                     PluginLibraryRowView(preset: preset, version: "1.0.0", place: index == 0 ? "Slots 2, 5" : "Not on the Menu",
                                          slots: index == 0 ? [2, 5] : [], source: "Local file", updates: updates, help: "Help",
                                          canFillSelectedSlot: preset.isAvailable, onFill: {}, onSettings: {}, onRemove: {})
@@ -102,7 +104,7 @@ final class PluginLibraryTwinTests: XCTestCase {
                                      onFill: {}, onSettings: {}, onRemove: {})
             }
         }
-        let refused = RefusedPlugin(id: PluginID("com.example.refused"), manifest: nil, reason: "This Plugin needs a newer Spinnet.")
+        let refused = RefusedPlugin(id: PluginID("com.example.refused"), installed: nil, reason: "This Plugin needs a newer Spinnet.")
         try checkAppearance("library-row/refused", width: 420) {
             RefusedPluginRowView(plugin: refused, source: PluginInstallationSource.unknown.localizedTitle, updates: nil, remove: {})
         }
@@ -166,7 +168,7 @@ final class PluginLibraryTwinTests: XCTestCase {
     func testUpdateControlsListAndBanner() throws {
         let installed = try updateManifest(version: "1.0.0")
         let next = try updateManifest(version: "2.0.0")
-        let updates = PluginUpdatesModel(manifests: { [installed] }, defaults: UserDefaults(suiteName: UUID().uuidString)!)
+        let updates = PluginUpdatesModel(installed: { [installed].map(InstalledPlugin.init) }, defaults: UserDefaults(suiteName: UUID().uuidString)!)
         updates.runInBackground = { _, work in work() }
         updates.deliver = { $0() }
         let checkDate = Date().addingTimeInterval(-2 * 24 * 60 * 60)
@@ -239,13 +241,13 @@ final class PluginLibraryTwinTests: XCTestCase {
 
         let installed = try updateManifest(version: "1.0.0")
         let next = try updateManifest(version: "2.0.0")
-        let item = PluginUpdatesModel.Confirmation.Item(installed: installed, offer: makeOffer(next))
+        let item = PluginUpdatesModel.Confirmation.Item(installed: InstalledPlugin(installed), offer: makeOffer(next))
         let installedOther = try updateManifest(version: "1.0.0", id: "com.example.other")
         let nextOther = try updateManifest(version: "2.0.0", id: "com.example.other")
-        let other = PluginUpdatesModel.Confirmation.Item(installed: installedOther, offer: makeOffer(nextOther))
+        let other = PluginUpdatesModel.Confirmation.Item(installed: InstalledPlugin(installedOther), offer: makeOffer(nextOther))
         let confirmation = PluginUpdatesModel.Confirmation(items: [item, other])
         try checkAppearance("review-plugin-updates", width: 600) {
-            PluginReviewSheetViewController(confirmation: confirmation, onDecline: {}, onUpdate: { _ in }).view
+            PluginReviewSheetViewController(confirmation: confirmation, onDecline: {}, onUpdate: {}).view
         }
     }
 
@@ -365,8 +367,9 @@ func fixturePanelInputs(editor: HostConfigurationEditor, tab: PluginLibraryPrese
     PluginLibraryPanelView.Inputs(editor: editor, app: nil, selectedMenuIndex: { 0 }, placementMessage: { placement }, libraryPresetsForQuery: presets,
                                   libraryFilters: filters, onPresetPlacement: { _, _ in true }, onInstallPlugin: install,
                                   pluginSource: { _ in .unknown }, usedSlots: { _ in nil }, onPluginSettings: { _ in },
-                                  allowedAccess: { _ in [] }, onPluginAccess: { _ in },
-                                  recentUpdates: .init(icon: { _ in .neutral }, asksForAccess: { _ in false }, open: { _ in }), onRemovePlugin: { _ in },
+                                  hasPluginSettings: { $0.hasSettings }, onAllowPlugin: { _ in }, addedHosts: { _ in [] },
+                                  requestedDetails: nil, requestedDetailsShown: {},
+                                  recentUpdates: .init(icon: { _ in .neutral }, open: { _ in }), onRemovePlugin: { _ in },
                                   refusedPluginsForQuery: { _ in [] }, onRemoveRefusedPlugin: { _ in }, onRemovePublishedPlugin: remove,
                                   pluginUpdates: updates,
                                   repositories: repositories, tab: tab, selectTab: selectTab)

@@ -2,8 +2,8 @@ import AppKit
 import SpinnetCore
 
 /// A Plugin card in the Library (DESIGN.md, Plugin card): 192 × 96 on the
-/// group-card fill, 12 in. The Plugin Icon at 28 with its state or Update
-/// button at the right; the name in 13 semibold; then the Slot locator,
+/// group-card fill, 12 in. The Plugin Icon at 28 with its state, or its
+/// Update or Allow button, at the right; the name in 13 semibold; then the Slot locator,
 /// where the Plugin sits, and its version. The ⋯ button shows on hover and
 /// opens the card's menu; the card rings in the accent while it is open. A
 /// double-click opens the Plugin's details.
@@ -11,7 +11,8 @@ final class PluginLibraryRowView: LibraryRowCardView, NSDraggingSource, NSGestur
     let preset: MenuItemPreset
     private let onFill: () -> Void
     private let onDetails: (() -> Void)?
-    private let onSettings: () -> Void
+    /// Nil when the Plugin has nothing to set.
+    private let onSettings: (() -> Void)?
     private let onRemove: () -> Void
     private let updates: PluginUpdatesModel?
     private var canFillSelectedSlot: Bool
@@ -40,7 +41,8 @@ final class PluginLibraryRowView: LibraryRowCardView, NSDraggingSource, NSGestur
     init(preset: MenuItemPreset, version: String, place: String, slots: [Int] = [], slotCount: Int = 8,
          source: String, updates: PluginUpdatesModel?,
          help: String, canFillSelectedSlot: Bool, draggable: Bool = true, onFill: @escaping () -> Void,
-         onDetails: (() -> Void)? = nil, onSettings: @escaping () -> Void, onRemove: @escaping () -> Void) {
+         onAllow: @escaping () -> Void = {}, onDetails: (() -> Void)? = nil, onSettings: (() -> Void)? = nil,
+         onRemove: @escaping () -> Void) {
         self.preset = preset
         installedVersion = version
         self.updates = updates
@@ -50,7 +52,8 @@ final class PluginLibraryRowView: LibraryRowCardView, NSDraggingSource, NSGestur
         self.onDetails = onDetails
         self.onSettings = onSettings
         self.onRemove = onRemove
-        unavailableOpacity = preset.isAvailable ? 1 : 0.45
+        let awaitsAgreement = preset.unavailableReason == .capabilityDenied
+        unavailableOpacity = preset.isAvailable || awaitsAgreement ? 1 : 0.45
         let icon = MenuItemIconImageView(icon: MenuItemIcon(preset: preset), side: HostStyle.Settings.Control.sm, symbolPointSize: 17, tint: .controlAccentColor)
         self.icon = icon
         let status = updates?.status(for: preset.pluginID)
@@ -74,6 +77,8 @@ final class PluginLibraryRowView: LibraryRowCardView, NSDraggingSource, NSGestur
             trailing = PluginLibraryFixedFrame(PluginLibraryProgressIndicator(), width: height, height: height)
         } else if warning != nil {
             trailing = SettingsStatusPill(text: localized("Update failed"), tone: .failed)
+        } else if awaitsAgreement {
+            trailing = Self.allowButton(preset, action: onAllow)
         } else if !preset.isAvailable {
             trailing = SettingsStatusPill(text: localized("Unavailable"), tone: .neutral)
         } else if preset.readiness != .readyToUse || preset.needsPluginSettings {
@@ -93,6 +98,12 @@ final class PluginLibraryRowView: LibraryRowCardView, NSDraggingSource, NSGestur
         trailingHelpTarget = trailing
         applyHelp(helpText)
         setAccessibilityHelp(nil)
+        let settings = onSettings.map { onSettings in
+            NSAccessibilityCustomAction(name: localized("Plugin Settings: \(preset.name)")) {
+                onSettings()
+                return true
+            }
+        }
         setAccessibilityCustomActions([
             NSAccessibilityCustomAction(name: localized("Add \(preset.name) to selected Slot")) {
                 onFill()
@@ -102,15 +113,12 @@ final class PluginLibraryRowView: LibraryRowCardView, NSDraggingSource, NSGestur
                 onDetails?()
                 return onDetails != nil
             },
-            NSAccessibilityCustomAction(name: localized("Plugin Settings: \(preset.name)")) {
-                onSettings()
-                return true
-            },
+            settings,
             NSAccessibilityCustomAction(name: localized("Remove Plugin: \(preset.name)")) {
                 onRemove()
                 return true
             }
-        ])
+        ].compactMap { $0 })
         if onDetails != nil {
             let click = NSClickGestureRecognizer(target: self, action: #selector(openDetails))
             click.numberOfClicksRequired = 2
@@ -227,11 +235,11 @@ final class PluginLibraryRowView: LibraryRowCardView, NSDraggingSource, NSGestur
 
     /// What an installed Plugin offers, on its card and in its details.
     static func menuItems(_ preset: MenuItemPreset, updates: PluginUpdatesModel?, onFill: (() -> Void)?, onDetails: (() -> Void)?,
-                          onSettings: @escaping () -> Void, onRemove: @escaping () -> Void) -> [NSMenuItem] {
+                          onSettings: (() -> Void)?, onRemove: @escaping () -> Void) -> [NSMenuItem] {
         var items: [NSMenuItem] = []
         if let onFill { items += [HostMenuItem(localized("Add to Selected Slot"), icon: .plus, action: onFill), .separator()] }
         if let onDetails { items.append(HostMenuItem(localized("Plugin Details"), icon: .info, action: onDetails)) }
-        items.append(HostMenuItem(localized("Plugin Settings"), icon: .gearSix, action: onSettings))
+        if let onSettings { items.append(HostMenuItem(localized("Plugin Settings"), icon: .gearSix, action: onSettings)) }
         if let updates, updates.offersUpdates(for: preset.pluginID) {
             items.append(HostMenuItem(localized("Check for Update"), icon: .arrowsClockwise) { updates.checkForUpdate(preset.pluginID) })
         }
@@ -239,15 +247,25 @@ final class PluginLibraryRowView: LibraryRowCardView, NSDraggingSource, NSGestur
     }
 
     static func updateButton(_ preset: MenuItemPreset, updates: PluginUpdatesModel) -> PluginLibraryButton {
-        let title = HostLabel(localized("Update"), style: HostStyle.Settings.Font.bodyStrong, color: .white)
+        accentButton(localized("Update"), label: localized("Update \(preset.name) to \(updates.availableVersion(for: preset.pluginID) ?? "")")) {
+            updates.update(preset.pluginID)
+        }
+    }
+
+    /// Lists what the Plugin asks for before it allows it.
+    static func allowButton(_ preset: MenuItemPreset, action: @escaping () -> Void) -> PluginLibraryButton {
+        accentButton(localized("Allow"), label: localized("Allow \(preset.name)"), action: action)
+    }
+
+    private static func accentButton(_ text: String, label: String, action: @escaping () -> Void) -> PluginLibraryButton {
+        let title = HostLabel(text, style: HostStyle.Settings.Font.bodyStrong, color: .white)
         let capsule = PluginLibraryCapsule([title], padding: HostStyle.Settings.Space.s3,
                                            height: HostStyle.Settings.Control.sm,
                                            width: max(70, title.intrinsicContentSize.width + 2 * HostStyle.Settings.Space.s3),
                                            cornerRadius: HostStyle.Settings.Radius.sm)
         capsule.fill = { (HostStyle.accentGradient.top, HostStyle.accentGradient.bottom) }
         capsule.border = { .clear }
-        return PluginLibraryButton(title: localized("Update \(preset.name) to \(updates.availableVersion(for: preset.pluginID) ?? "")"),
-                                   content: capsule) { updates.update(preset.pluginID) }
+        return PluginLibraryButton(title: label, content: capsule, action: action)
     }
 
     func gestureRecognizer(_ gestureRecognizer: NSGestureRecognizer, shouldAttemptToRecognizeWith event: NSEvent) -> Bool {

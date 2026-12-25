@@ -100,6 +100,30 @@ final class OperationsProbeRuntimeTests: XCTestCase {
         XCTAssertEqual(try gesture.answer().operation?.perform, "clipboard.write")
     }
 
+    func testOnlyUserCausedEventsMayCallClipboardWriteInTheRealHelper() throws {
+        let source = try OperationsProbeFixture.write(scripts: ["pick.js": """
+            spinnet.clipboard.write("chosen")
+            """])
+        let plugin = try PluginUnderTest(packageAt: source)
+        let helper = try helper()
+        let services = RecordedHostServices([.writeClipboard: .value(.null)])
+        for event: PluginViewEvent in [
+            .loadRange(page: "picker", collection: "results", start: 0, count: 1),
+            .sourceDelivered(page: "picker", source: "remote", sequence: 1, result: .null, failure: nil)
+        ] {
+            let run = helper.run(PluginTestInvocation("probe.pick", event: event), of: plugin, answering: services)
+            XCTAssertThrowsError(try run.result.get()) { error in
+                XCTAssertEqual(error as? PluginRuntimeError, .hostServiceFailed(
+                    "Host Service is unavailable: clipboard.write works only while the script answers the user, not \(event.typeName)"))
+            }
+            XCTAssertTrue(run.requests.isEmpty)
+        }
+        let gesture = helper.run(PluginTestInvocation("probe.pick", event: .actionChosen("go")),
+                                 of: plugin, answering: services)
+        XCTAssertEqual(try gesture.result.get(), .null)
+        XCTAssertEqual(gesture.inputs(to: "clipboard.write"), [.string("chosen")])
+    }
+
     /// A request without a view: copying commits with its toast; inserting
     /// was preceded by no target the Host showed, so it is refused.
     func testRequestsWithoutAView() throws {
@@ -137,8 +161,16 @@ final class OperationsProbeRuntimeTests: XCTestCase {
         let opened = try opened(helper)
         let invocation = submit("star", after: opened)
         let run = helper.run(invocation, of: plugin, answering: RecordedHostServices())
-        XCTAssertThrowsError(try RecordedHostOperations(deniedCapabilities: [.insertIntoFocusedApp])
-            .perform(run, of: plugin, for: invocation)) {
+        let operation = try XCTUnwrap(run.answer().operation)
+        let grants = PluginCapabilityGrantStore()
+        grants.agree(to: plugin.manifest)
+        let broker = CapabilityCheckedHostServiceBroker(grantStore: grants, systemPermissionCheck: { _ in true },
+            clipboard: .init(selectedTextProvider: { "" }, clipboardWriter: { _ in }))
+        let definition = try XCTUnwrap(operation.definition)
+        let action = try plugin.action(for: invocation)
+        try broker.authorize(definition, for: plugin.package, action: action)
+        grants.removeConsent(for: plugin.manifest.id)
+        XCTAssertThrowsError(try broker.authorize(definition, for: plugin.package, action: action)) {
             XCTAssertEqual($0 as? PluginHostServiceError, .capabilityDenied(.insertIntoFocusedApp))
         }
     }

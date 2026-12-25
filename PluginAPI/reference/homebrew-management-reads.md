@@ -66,7 +66,7 @@ routes: api.osv.dev/v1/querybatch and /v1/vulns/{id}, and
 formulae.brew.sh/api/{formula|cask}/{name}.json. OSV receives installed upstream
 repository identities and installed source versions/release tags; per-package
 analytics sends the selected public package name. These destinations/data flows
-are part of the reviewed scope the user grants. No implicit tap trust occurs.
+are part of the reviewed scope the user agrees to. No implicit tap trust occurs.
 
 Remote replies stop at 128 KiB each, at most 1 MiB raw network data per read;
 no redirect is followed. Final results retain the existing 512 KiB bound.

@@ -14,6 +14,7 @@ final class MenuEditorModelTests: XCTestCase {
             id: PluginID("com.spinnet.fixture"),
             name: "Fixture",
             version: "1.0.0",
+            capabilities: [.openURL],
             commands: [CommandDeclaration(id: CommandID("fixture.open"), title: "Open URL",
                                           hostServiceID: "open.url")],
             preset: MenuItemPresetDeclaration(
@@ -209,22 +210,19 @@ final class MenuEditorModelTests: XCTestCase {
         model.reviewPluginInstallation = { _ in
             PluginInstallationReview(manifest: manifest, requestedAccess: [.readSelectedText, .writeClipboard])
         }
-        var installed: [URL] = []
+        var installed: [PendingPluginInstallation] = []
         model.installPlugin = { installed.append($0); return manifest }
-        var decided: [(PluginID, Set<PluginCapability>, Set<PluginCapability>)] = []
-        model.decideRequestedAccess = { decided.append(($0.id, $1, $2)) }
 
         model.installPluginPackage(at: source)
 
         XCTAssertEqual(model.pendingInstallation?.review.manifest, manifest)
         XCTAssertTrue(installed.isEmpty, "Nothing is installed until the user allows it")
 
-        model.confirmPendingInstallation(declining: [.writeClipboard])
+        model.confirmPendingInstallation()
 
-        XCTAssertEqual(installed, [source])
-        XCTAssertEqual(decided.map(\.0), [manifest.id])
-        XCTAssertEqual(decided.first?.1, [.readSelectedText])
-        XCTAssertEqual(decided.first?.2, [.writeClipboard])
+        XCTAssertEqual(installed.map(\.source), [source])
+        XCTAssertEqual(installed.first?.isAgreed, true)
+        XCTAssertEqual(installed.first?.review.requestedAccess, [.readSelectedText, .writeClipboard])
         XCTAssertNil(model.pendingInstallation)
         XCTAssertNil(model.installationResult)
         XCTAssertEqual(undo.shown?.title, "Uppercase installed")
@@ -236,7 +234,7 @@ final class MenuEditorModelTests: XCTestCase {
         model.reviewPluginInstallation = { _ in
             PluginInstallationReview(manifest: manifest, requestedAccess: [.readSelectedText])
         }
-        var installed: [URL] = []
+        var installed: [PendingPluginInstallation] = []
         model.installPlugin = { installed.append($0); return manifest }
 
         model.installPluginPackage(at: URL(fileURLWithPath: "/tmp/Uppercase.spinnetplugin"))
@@ -253,7 +251,7 @@ final class MenuEditorModelTests: XCTestCase {
         model.undo = undo
         let manifest = try makeManifest("com.example.uppercase", name: "Uppercase")
         model.reviewPluginInstallation = { _ in PluginInstallationReview(manifest: manifest, requestedAccess: []) }
-        var installed: [URL] = []
+        var installed: [PendingPluginInstallation] = []
         model.installPlugin = { installed.append($0); return manifest }
 
         model.installPluginPackage(at: URL(fileURLWithPath: "/tmp/Uppercase.spinnetplugin"))
@@ -279,7 +277,7 @@ final class MenuEditorModelTests: XCTestCase {
         model.reviewPluginInstallation = { _ in PluginInstallationReview(manifest: update, requestedAccess: []) }
         model.installPlugin = { _ in update }
         var recorded: (String?, String, Error?)?
-        model.onPluginUpdate = { candidate, previous, _, error in recorded = (previous?.version, candidate.version, error) }
+        model.onPluginUpdate = { candidate, previous, error in recorded = (previous?.version, candidate.version, error) }
 
         model.installPluginPackage(at: URL(fileURLWithPath: "/tmp/Fixture.spinnetplugin"))
 
@@ -339,7 +337,7 @@ final class MenuEditorModelTests: XCTestCase {
             grants: PluginCapabilityGrantStore(), persistGrants: {}
         )
         model.reviewPluginInstallation = { try installer.review($0) }
-        model.installPlugin = { try installer.install(from: $0) }
+        model.installPlugin = { try installer.install($0) }
         let source = directory.appendingPathComponent("Newer.spinnetplugin")
         try FileManager.default.createDirectory(at: source, withIntermediateDirectories: true)
         // Require the next Host major version, independent of this release.

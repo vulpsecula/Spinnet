@@ -5,14 +5,6 @@ import Foundation
 import UniformTypeIdentifiers
 import SpinnetCore
 
-extension PluginManifest {
-    /// The Capabilities it declares that `previous` did not declare, or
-    /// declared with another scope.
-    func newCapabilities(since previous: PluginManifest?) -> [PluginCapability] {
-        capabilities.filter { previous?.capabilities.contains($0) != true || previous?.scope(for: $0) != scope(for: $0) }
-    }
-}
-
 extension PluginInstallationReview {
     var unmetPrerequisites: [PluginPrerequisite] { prerequisites.filter { !$0.isSatisfied } }
     var needsConfirmation: Bool { !requestedAccess.isEmpty || !unmetPrerequisites.isEmpty }
@@ -22,12 +14,6 @@ extension PluginInstallationReview {
     func matchesAccessReview(_ other: Self) -> Bool {
         manifest == other.manifest && requestedAccess == other.requestedAccess
     }
-
-    /// What this version asks for that `installed` did not, or not with the
-    /// same reach.
-    func newAccess(since installed: PluginManifest) -> [PluginCapability] {
-        requestedAccess.filter(manifest.newCapabilities(since: installed).contains)
-    }
 }
 
 /// A candidate package and its installation review.
@@ -36,19 +22,27 @@ struct PendingPluginInstallation: Identifiable, Equatable {
     let review: PluginInstallationReview
     var installationSource: PluginInstallationSource = .localFile
     /// What this package updates, nil for a first install.
-    var installed: PluginManifest?
-    /// The access the user turned off before installing.
-    var declined: Set<PluginCapability> = []
-
-    /// The access the user left on.
-    var allowed: Set<PluginCapability> { Set(review.requestedAccess).subtracting(declined) }
+    var installed: InstalledPlugin?
+    /// Whether the user saw what `review` lists and chose to install it. A
+    /// package that asks for access is not installed without this.
+    var isAgreed = false
 
     var id: URL { source }
 
-    func declining(_ access: Set<PluginCapability>) -> Self {
+    func agreed() -> Self {
         var pending = self
-        pending.declined = access
+        pending.isAgreed = true
         return pending
+    }
+}
+
+extension PluginInstallationStore {
+    /// Installs a package the user agreed to, or one that asks for nothing
+    /// they had not agreed to before.
+    @discardableResult
+    func install(_ pending: PendingPluginInstallation) throws -> PluginManifest {
+        try install(from: pending.source, source: pending.installationSource,
+                    agreedTo: pending.isAgreed ? pending.review : nil)
     }
 }
 
@@ -129,18 +123,13 @@ final class MenuEditorModel: ObservableObject {
     @Published private(set) var pendingInstallation: PendingPluginInstallation?
     @Published var installationResult: PluginInstallationResult?
     var reviewPluginInstallation: ((URL) throws -> PluginInstallationReview)?
-    var installPluginWithSource: ((URL, PluginInstallationSource) throws -> PluginManifest)?
-    var installPlugin: ((URL) throws -> PluginManifest)?
-    /// Applies a Plugin Update through the same install-and-replace path.
-    var applyPluginUpdate: ((PluginUpdateOffer) throws -> PluginManifest)?
+    var installPlugin: ((PendingPluginInstallation) throws -> PluginManifest)?
+    /// Applies a Plugin Update through the same install-and-replace path. The
+    /// flag says that the user agreed to what its review lists.
+    var applyPluginUpdate: ((PluginUpdateOffer, Bool) throws -> PluginManifest)?
     var onPluginInstalled: ((PluginManifest, ((Error) -> Void)?) -> Void)?
-    /// The version applied, the one it replaced, the new access the user
-    /// turned on, and why it failed.
-    var onPluginUpdate: ((PluginManifest, PluginManifest?, Set<PluginCapability>, Error?) -> Void)?
-    var refreshPluginAccess: (() -> Void)?
-    /// Records the access the user turned on, and off, in the sheet that
-    /// installed or updated the Plugin.
-    var decideRequestedAccess: ((PluginManifest, Set<PluginCapability>, Set<PluginCapability>) -> Void)?
+    /// The version applied, the one it replaced and why it failed.
+    var onPluginUpdate: ((PluginManifest, InstalledPlugin?, Error?) -> Void)?
     /// Removes a Plugin, keeping its data when the flag says so, and returns
     /// how to take that back.
     var removePlugin: ((PluginID, Bool) throws -> HostUndoSteps?)?
@@ -417,17 +406,17 @@ final class MenuEditorModel: ObservableObject {
         let installed = editor.installedPlugins
         do {
             let review = try reviewPluginInstallation(url)
-            try install(PendingPluginInstallation(source: url, review: review), presentReview: true)
+            try install(PendingPluginInstallation(source: url, review: review))
         } catch {
             // A readable declaration identifies a local update even when the
             // package fails the Host's install checks.
             let manifestURL = url.appendingPathComponent("manifest.json")
             if let data = try? Data(contentsOf: manifestURL), let candidate = try? PluginManifestLoader.decode(data),
                installed.isInstalled(candidate.id) {
-                let previous = installed.manifest(candidate.id) ?? installed.refusedPlugin(candidate.id)?.manifest
+                let previous = installed.installed(candidate.id)
                 if previous?.version != candidate.version, let onPluginUpdate {
                     // The update summary reports it.
-                    onPluginUpdate(candidate, previous, [], error)
+                    onPluginUpdate(candidate, previous, error)
                     return
                 }
             }
@@ -435,39 +424,32 @@ final class MenuEditorModel: ObservableObject {
         }
     }
 
-    /// Applies an accepted offer through the updater's validation and install
-    /// path, keeping the Capability decisions prepared by the install store
-    /// and granting the new access the user turned on.
-    func installPluginUpdate(_ update: PluginUpdateOffer, allowing allowed: Set<PluginCapability> = []) {
+    /// Applies an offer through the updater's validation and install path.
+    /// `agreed` says that the user agreed to what its review lists.
+    func installPluginUpdate(_ update: PluginUpdateOffer, agreed: Bool = false) {
         guard let applyPluginUpdate else { return }
-        let installed = editor.installedPlugins
-        let id = update.manifest.id
-        let previous = installed.manifest(id) ?? installed.refusedPlugin(id)?.manifest
-        performPluginUpdate(update.manifest, replacing: previous, allowing: allowed) { try applyPluginUpdate(update) }
+        let previous = editor.installedPlugins.installed(update.manifest.id)
+        performPluginUpdate(update.manifest, replacing: previous) { try applyPluginUpdate(update, agreed) }
     }
 
-    private func performPluginUpdate(_ candidate: PluginManifest, replacing previous: PluginManifest?,
-                                     allowing allowed: Set<PluginCapability>, install: () throws -> PluginManifest?) {
+    private func performPluginUpdate(_ candidate: PluginManifest, replacing previous: InstalledPlugin?,
+                                     install: () throws -> PluginManifest?) {
         do {
             guard let manifest = try install() else { return }
             var configurationFailure: Error?
             onPluginInstalled?(manifest, { configurationFailure = $0 })
-            refreshPluginAccess?()
-            // What the user left off stays undecided, so the Plugin sheet
-            // still shows it as new.
-            if !allowed.isEmpty { decideRequestedAccess?(manifest, allowed, []) }
             refreshAfterInstallation()
-            onPluginUpdate?(manifest, previous, allowed, configurationFailure)
+            onPluginUpdate?(manifest, previous, configurationFailure)
         } catch {
-            onPluginUpdate?(candidate, previous, [], error)
+            onPluginUpdate?(candidate, previous, error)
         }
     }
 
-    func confirmPendingInstallation(declining declined: Set<PluginCapability> = []) {
+    func confirmPendingInstallation() {
         guard let pending = pendingInstallation else { return }
         pendingInstallation = nil
         do {
-            try install(pending.declining(declined))
+            try install(pending.agreed())
         } catch {
             reportInstallationFailure(error)
         }
@@ -482,33 +464,31 @@ final class MenuEditorModel: ObservableObject {
         pendingInstallation = nil
     }
 
-    private func install(_ pending: PendingPluginInstallation, presentReview: Bool = false) throws {
+    private func install(_ pending: PendingPluginInstallation) throws {
         let installed = editor.installedPlugins
         let candidate = pending.review.manifest
-        let previous = installed.manifest(candidate.id) ?? installed.refusedPlugin(candidate.id)?.manifest
+        let previous = installed.installed(candidate.id)
         if installed.isInstalled(candidate.id), previous?.version != candidate.version {
-            if presentReview, let previous, !pending.review.newAccess(since: previous).isEmpty {
+            if !pending.isAgreed, !pending.review.requestedAccess.isEmpty {
                 var pending = pending
                 pending.installed = previous
                 pendingInstallation = pending
                 return
             }
-            // Without the question, new access stays off.
-            performPluginUpdate(candidate, replacing: previous, allowing: pending.installed == nil ? [] : pending.allowed) {
-                try installPackage(pending)
-            }
+            performPluginUpdate(candidate, replacing: previous) { try installPlugin?(pending) }
             return
         }
-        if presentReview, pending.review.needsConfirmation {
+        if !pending.isAgreed, pending.review.needsConfirmation {
             pendingInstallation = pending
             return
         }
         try installReviewed(pending, announcing: true)
     }
 
-    /// Installs a reviewed package, grants the access the user left on and
-    /// denies what they turned off. Nothing is placed into Slots. Returns nil when the Host cannot install. A
-    /// Plugin that finds data kept from before always says so.
+    /// Installs a package whose review the user answered, or that asked for
+    /// nothing. Nothing is placed into Slots. Returns nil when the Host
+    /// cannot install. A Plugin that finds data kept from before always says
+    /// so.
     @discardableResult
     func installReviewed(_ pending: PendingPluginInstallation, announcing: Bool = false) throws -> PluginManifest? {
         let id = pending.review.manifest.id
@@ -516,22 +496,14 @@ final class MenuEditorModel: ObservableObject {
         let returned = wasInstalled ? nil : keptData(id).returned
         // A removal is final once its Plugin may be back.
         undo?.end()
-        guard let manifest = try installPackage(pending) else { return nil }
+        guard let manifest = try installPlugin?(pending) else { return nil }
         onPluginInstalled?(manifest, nil)
-        decideRequestedAccess?(manifest, pending.allowed, pending.declined)
         refreshAfterInstallation()
         if announcing || returned != nil {
             undo?.tell(wasInstalled ? localized("\(manifest.name) installed again") : localized("\(manifest.name) installed"),
                        detail: returned)
         }
         return manifest
-    }
-
-    private func installPackage(_ pending: PendingPluginInstallation) throws -> PluginManifest? {
-        if let installPluginWithSource {
-            return try installPluginWithSource(pending.source, pending.installationSource)
-        }
-        return try installPlugin?(pending.source)
     }
 
     private func refreshAfterInstallation() {

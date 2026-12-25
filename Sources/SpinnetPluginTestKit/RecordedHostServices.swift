@@ -54,7 +54,7 @@ public final class RecordedHostServices: PluginHostServiceBroker {
 
     public func execute(request: PluginRuntimeHostServiceRequest, for package: PluginPackage,
                         action: ActionConfiguration) throws -> JSONValue {
-        // Every Capability the Command declares counts as granted; one it
+        // Every Capability the Command declares counts as agreed to; one it
         // does not declare is refused before any answer is looked up. A
         // service that needs no Capability, such as `detect_language`, is
         // never refused.

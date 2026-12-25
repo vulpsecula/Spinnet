@@ -28,7 +28,6 @@ struct PhosphorIcon: Hashable {
     static let caretDown = PhosphorIcon(codepoint: 0xE136, weight: .bold)
     static let caretLeft = PhosphorIcon(codepoint: 0xE138, weight: .bold)
     static let caretRight = PhosphorIcon(codepoint: 0xE13A, weight: .bold)
-    static let caretUp = PhosphorIcon(codepoint: 0xE13C, weight: .bold)
     static let caretUpDown = PhosphorIcon(codepoint: 0xE140)
     static let chartDonut = PhosphorIcon(codepoint: 0xEAA6)
     static let check = PhosphorIcon(codepoint: 0xE182, weight: .bold)

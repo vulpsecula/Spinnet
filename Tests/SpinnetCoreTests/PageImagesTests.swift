@@ -40,10 +40,7 @@ final class PageImageBrokerTests: XCTestCase {
         try FileManager.default.createDirectory(at: root.appendingPathComponent("art"), withIntermediateDirectories: true)
         try PageImageSamples.image(8, 8).write(to: root.appendingPathComponent("art/cover.png"))
         grants = PluginCapabilityGrantStore()
-        for capability in manifest.capabilities {
-            grants.setDecision(.granted, for: manifest.id, pluginVersion: manifest.version,
-                               capability: capability, scope: manifest.scope(for: capability))
-        }
+        grants.agree(to: manifest)
         registry = PluginRegistry()
         try registry.register(PluginPackage(rootURL: root, manifest: manifest))
         credentials = InMemoryPluginCredentialStore()
@@ -58,7 +55,7 @@ final class PageImageBrokerTests: XCTestCase {
         CapabilityCheckedHostServiceBroker(
             grantStore: grants,
             systemPermissionCheck: { _ in true },
-            clipboard: .init(selectedTextProvider: { _ in "" }, clipboardWriter: { _ in }),
+            clipboard: .init(selectedTextProvider: { "" }, clipboardWriter: { _ in }),
             network: .init(httpsTransport: transport, credentialStore: credentials, responseCache: FetchedResponseCache())
         )
     }
@@ -105,8 +102,7 @@ final class PageImageBrokerTests: XCTestCase {
         XCTAssertThrowsError(try load(url("https://api.example.com/a.png"))) {
             XCTAssertEqual($0 as? PluginHostServiceError, .failed("The image's server answered 404"))
         }
-        grants.setDecision(.denied, for: manifest.id, pluginVersion: manifest.version,
-                           capability: .contactHTTPS, scope: manifest.scope(for: .contactHTTPS))
+        grants.removeConsent(for: manifest.id)
         let sent = transport.requests.count
         XCTAssertThrowsError(try load(url("https://api.example.com/a.png"))) {
             XCTAssertEqual($0 as? PluginHostServiceError, .capabilityDenied(.contactHTTPS))
@@ -148,7 +144,7 @@ final class PageImageBrokerTests: XCTestCase {
         let broker = CapabilityCheckedHostServiceBroker(
             grantStore: grants,
             systemPermissionCheck: { _ in true },
-            clipboard: .init(selectedTextProvider: { _ in "" }, clipboardWriter: { _ in }),
+            clipboard: .init(selectedTextProvider: { "" }, clipboardWriter: { _ in }),
             network: .init(httpsTransport: slow, credentialStore: credentials, responseCache: FetchedResponseCache())
         )
         let registry = self.registry!

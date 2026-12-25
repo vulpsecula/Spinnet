@@ -95,13 +95,15 @@ extension OfficialPlugin {
 }
 
 /// The Welcome Guide's Official Plugins step: a checklist that installs each
-/// checked Plugin's newest acceptable version from its Update Source with the
-/// access it asks for, as allowing the Library's installation review would;
-/// the step says access can be revoked in Plugin Settings. Each Plugin shows
-/// its own progress and failure; placing the Starter Menu is the guide's.
+/// checked Plugin's newest acceptable version from its Update Source. It
+/// downloads them all first, then shows once what they ask for, as the
+/// Library does for one Plugin, and installs them when the user agrees. Each
+/// Plugin shows its own progress and failure; placing the Starter Menu is the
+/// guide's.
 final class OfficialPluginInstallModel: ObservableObject {
     enum State: Equatable {
         case notInstalled
+        /// Being downloaded, or waiting with the others for the user's answer.
         case downloading
         case installed
         case failed(String)
@@ -110,13 +112,16 @@ final class OfficialPluginInstallModel: ObservableObject {
     let plugins: [OfficialPlugin]
     @Published private var selection: Set<PluginID> = []
     @Published private var states: [PluginID: State] = [:]
-    @Published private var reviews: [PendingPluginInstallation] = []
-
-    var pendingReview: PendingPluginInstallation? { reviews.first }
-    /// Every Plugin the user chose to install since the guide opened.
-    private(set) var started: Set<PluginID> = []
-    /// Every started install has installed, failed or been cancelled.
-    var onInstallsDone: (() -> Void)?
+    /// The downloaded Plugins that wait for the user to agree to what they
+    /// ask for, in the order of the list. Empty until every download ended.
+    @Published private(set) var pendingReview: [PendingPluginInstallation] = []
+    private var downloaded: [PluginID: PendingPluginInstallation] = [:]
+    /// The guide goes on once what is under way is installed.
+    private var goesOn = false
+    /// What still comes in from before the guide closed is dropped.
+    private var generation = 0
+    /// What the user chose to go on with is installed.
+    var onInstalled: (() -> Void)?
 
     /// Finds the newest acceptable version at the Plugin's Update Source; it
     /// reaches the network.
@@ -128,7 +133,7 @@ final class OfficialPluginInstallModel: ObservableObject {
     private let isInstalled: (PluginID) -> Bool
     /// The Library's installation review of a package.
     private let review: (URL) throws -> PluginInstallationReview
-    /// The Library's install of a reviewed package, granting what it asked for.
+    /// The Library's install of a reviewed package.
     private let install: (PendingPluginInstallation) throws -> Void
 
     init(plugins: [OfficialPlugin] = OfficialPlugin.all, isInstalled: @escaping (PluginID) -> Bool,
@@ -143,10 +148,16 @@ final class OfficialPluginInstallModel: ObservableObject {
 
     /// As the guide opens: the starter set that is not installed is checked.
     func reset() {
-        guard !hasInstallsUnderWay else { return }
+        cancel()
         states = [:]
-        started = []
         selection = Set(plugins.filter { $0.isStarter && !isInstalled($0.id) }.map(\.id))
+    }
+
+    /// As the guide closes: what is still under way is not installed.
+    func cancel() {
+        generation += 1
+        endInstalls { _ in .notInstalled }
+        goesOn = false
     }
 
     func state(for pluginID: PluginID) -> State {
@@ -155,7 +166,7 @@ final class OfficialPluginInstallModel: ObservableObject {
         return state == .installed ? .notInstalled : state ?? .notInstalled
     }
 
-    /// Whether a started install is still preparing or awaiting review.
+    /// Whether a Plugin is being downloaded or waits for the user's answer.
     var hasInstallsUnderWay: Bool {
         states.values.contains { $0 == .downloading }
     }
@@ -166,101 +177,116 @@ final class OfficialPluginInstallModel: ObservableObject {
         if selected { selection.insert(pluginID) } else { selection.remove(pluginID) }
     }
 
-    /// Whether leaving the step has a checked Plugin to install.
-    var canInstallSelected: Bool { plugins.contains { isSelected($0.id) && canStart($0.id) } }
+    /// Whether leaving the step has a checked Plugin to install. One that
+    /// failed keeps its Retry and holds nobody up.
+    var canInstallSelected: Bool { !startable.isEmpty }
+
+    private var startable: [OfficialPlugin] {
+        plugins.filter { isSelected($0.id) && state(for: $0.id) == .notInstalled }
+    }
 
     /// The guide's Continue on this step, which installs what is checked.
     var continueTitle: String {
-        canInstallSelected ? localized("Install & Continue") : localized("Continue")
-    }
-
-    private func canStart(_ pluginID: PluginID) -> Bool {
-        switch state(for: pluginID) {
-        case .notInstalled, .failed: return true
-        case .downloading, .installed: return false
-        }
+        canInstallSelected || hasInstallsUnderWay ? localized("Install & Continue") : localized("Continue")
     }
 
     func installSelected() {
-        for plugin in plugins where isSelected(plugin.id) { start(plugin) }
+        goesOn = true
+        start(startable)
     }
 
     func retry(_ pluginID: PluginID) {
-        guard let plugin = plugins.first(where: { $0.id == pluginID }) else { return }
-        start(plugin)
+        guard case .failed = state(for: pluginID) else { return }
+        start(plugins.filter { $0.id == pluginID })
     }
 
-    private func start(_ plugin: OfficialPlugin) {
-        guard canStart(plugin.id), let lookUpRelease else { return }
-        started.insert(plugin.id)
-        states[plugin.id] = .downloading
-        runInBackground { [weak self] in
-            let result = Result { try lookUpRelease(plugin) }
-            self?.deliver { self?.finishLookup(of: plugin, result) }
+    private func start(_ chosen: [OfficialPlugin]) {
+        guard let lookUpRelease else { return }
+        let request = generation
+        // All of them are under way before the first can end.
+        for plugin in chosen { states[plugin.id] = .downloading }
+        for plugin in chosen {
+            runInBackground { [weak self] in
+                let result = Result { try lookUpRelease(plugin) }
+                self?.deliver {
+                    guard let self, self.generation == request else { return }
+                    self.finishLookup(of: plugin, result)
+                }
+            }
         }
     }
 
-    private func installEnded() {
-        if !hasInstallsUnderWay { onInstallsDone?() }
-    }
-
     private func finishLookup(of plugin: OfficialPlugin, _ result: Result<PluginReleaseLookup, Error>) {
-        defer { installEnded() }
         do {
             let lookup = try result.get()
-            guard let offer = lookup.offer else {
+            if let offer = lookup.offer {
+                let pending = PendingPluginInstallation(source: offer.packageURL, review: try review(offer.packageURL),
+                                                        installationSource: .github(plugin.updateSource))
+                guard pending.review.manifest.id == plugin.id else {
+                    throw PluginUpdateError.changedSinceCheck(HostText("The downloaded package changed.")) // Not localized: HostText is localized by localizedFailure
+                }
+                downloaded[plugin.id] = pending
+            } else {
                 let reason = lookup.refusals.first.map { localized("\($0.version) was refused: \($0.localizedReason)") }
                 states[plugin.id] = .failed(HostLocalization.joiningSentences(
                     [localized("SpinnetPlugins has no release of \(plugin.title) that Spinnet can install.")] + [reason].compactMap { $0 }))
-                return
-            }
-            let pending = PendingPluginInstallation(source: offer.packageURL, review: try review(offer.packageURL),
-                                                    installationSource: .github(plugin.updateSource))
-            guard pending.review.manifest.id == plugin.id else {
-                throw PluginUpdateError.changedSinceCheck(HostText("The downloaded package changed.")) // Not localized: HostText is localized by localizedFailure
-            }
-            if pending.review.unmetPrerequisites.isEmpty {
-                try finishInstall(pending)
-            } else {
-                reviews.append(pending)
             }
         } catch {
             states[plugin.id] = .failed(localizedFailure(error))
         }
+        reviewDownloads()
     }
 
-    func confirmReview(declining declined: Set<PluginCapability> = []) {
-        guard let pending = pendingReview?.declining(declined) else { return }
-        defer { installEnded() }
-        let id = pending.review.manifest.id
-        do {
-            if isInstalled(id) {
-                states[id] = .installed
-            } else {
-                guard try review(pending.source).matchesAccessReview(pending.review) else {
-                    throw PluginUpdateError.changedSinceCheck(HostText("The downloaded package changed.")) // Not localized: HostText is localized by localizedFailure
-                }
-                try finishInstall(pending)
-            }
-        } catch {
-            states[id] = .failed(localizedFailure(error))
+    /// Asks about all of them together once the last download ended.
+    private func reviewDownloads() {
+        guard plugins.allSatisfy({ states[$0.id] != .downloading || downloaded[$0.id] != nil }) else { return }
+        let pending = plugins.compactMap { downloaded[$0.id] }
+        guard !pending.isEmpty else {
+            goesOn = false
+            return
         }
-        reviews.removeFirst()
+        if pending.contains(where: \.review.needsConfirmation) { pendingReview = pending } else { install(pending) }
     }
 
-    private func finishInstall(_ pending: PendingPluginInstallation) throws {
-        try install(pending)
-        states[pending.review.manifest.id] = .installed
+    /// The user agreed to what the review lists.
+    func confirmReview() {
+        guard !pendingReview.isEmpty else { return }
+        install(pendingReview.map { $0.agreed() })
     }
 
+    /// Installs none of them. They stay checked.
     func cancelReview() {
-        guard let pending = pendingReview else { return }
-        let id = pending.review.manifest.id
-        states[id] = .notInstalled
-        selection.remove(id)
-        started.remove(id)
-        reviews.removeFirst()
-        installEnded()
+        guard !pendingReview.isEmpty else { return }
+        endInstalls { _ in .notInstalled }
+        goesOn = false
+    }
+
+    private func install(_ pending: [PendingPluginInstallation]) {
+        var results: [PluginID: State] = [:]
+        for candidate in pending {
+            let id = candidate.review.manifest.id
+            do {
+                if !isInstalled(id) {
+                    guard try review(candidate.source).matchesAccessReview(candidate.review) else {
+                        throw PluginUpdateError.changedSinceCheck(HostText("The downloaded package changed.")) // Not localized: HostText is localized by localizedFailure
+                    }
+                    try install(candidate)
+                }
+                results[id] = .installed
+            } catch {
+                results[id] = .failed(localizedFailure(error))
+            }
+        }
+        endInstalls { results[$0] ?? .notInstalled }
+        guard goesOn else { return }
+        goesOn = false
+        if results.values.contains(.installed) { onInstalled?() }
+    }
+
+    private func endInstalls(_ result: (PluginID) -> State) {
+        for (id, state) in states where state == .downloading { states[id] = result(id) }
+        downloaded = [:]
+        pendingReview = []
     }
 
     /// The Plugins whose install failed, by name.
@@ -283,7 +309,6 @@ final class OfficialPluginInstallModel: ObservableObject {
             names.append(plugin.title)
             if case .failed = state(for: plugin.id) { names.append(localized("Retry \(plugin.title)")) }
         }
-        names.append(localized("You can revoke access later in Plugin Settings."))
         return names
     }
 }

@@ -11,9 +11,6 @@
     "read_selected_text",
     "read_current_clipboard"
   ],
-  "optional_capabilities": [
-    "read_current_clipboard"
-  ],
   "capability_scopes": [
     {
       "capability": "control_external_app",

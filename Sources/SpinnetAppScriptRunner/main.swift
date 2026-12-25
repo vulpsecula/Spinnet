@@ -83,7 +83,8 @@ private func value(_ descriptor: NSAppleEventDescriptor, depth: Int = 0) throws 
 
 private func sandbox(_ header: AppScriptRunnerHeader) throws {
     // The sandbox compares real paths, so a link must be followed here.
-    guard AppScriptDeclaration.validBundleID(header.bundleID), header.appPath.hasPrefix("/"),
+    guard AppScriptDeclaration.validBundleID(header.bundleID), !RefusedApps.contains(header.bundleID),
+          header.appPath.hasPrefix("/"),
           let resolved = realpath(header.appPath, nil) else {
         throw RunnerError.invalid("Invalid App Script target")
     }

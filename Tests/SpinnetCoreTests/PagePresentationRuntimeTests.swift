@@ -121,7 +121,7 @@ final class PagePresentationRuntimeTests: XCTestCase {
         let elsewhere = PluginImageSource.url(URL(string: "https://images.example.com/a.png")!)
         XCTAssertEqual(manifest.refusal(toLoad: elsewhere, for: CommandID("media.track")),
                        "Media Pages may not contact images.example.com until it is allowed in its Plugin Settings")
-        XCTAssertNil(manifest.refusal(toLoad: elsewhere, for: CommandID("media.track"), consentedHosts: ["images.example.com"]))
+        XCTAssertNil(manifest.refusal(toLoad: elsewhere, for: CommandID("media.track"), addedHosts: ["images.example.com"]))
         XCTAssertNil(manifest.refusal(toLoad: .resource("artwork/offline.png"), for: CommandID("media.metrics")))
     }
 }

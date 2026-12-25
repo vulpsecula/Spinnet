@@ -9,7 +9,7 @@ final class ExternalAppConnectionTests: XCTestCase {
         {"engines":{"spinnet":"^1.0.0"},"protocol_version":"1.0","id":"test.connection","name":"Connection","version":"1.0",
         "external_app_connections":\(connections),
         "app_scripts":[{"id":"control","file":"control.applescript","bundle_id":"com.spotify.client","command_ids":["control"]}],
-        "capabilities":["control_external_app"],"optional_capabilities":["control_external_app"],
+        "capabilities":["control_external_app"],
         "capability_scopes":[{"capability":"control_external_app","command_ids":[\(scopeCommands)],"data_types":[],"includes_existing_host_data":false,"https_hosts":[],"external_apps":[{"bundle_id":"com.spotify.client","name":"Player","scripting":\(scripting)}]}],
         "commands":[{"id":"control","title":"Control","execution":"javascript","script":"control.js"}, {"id":"other","title":"Other","execution":"javascript","script":"other.js"}]}
         """.utf8)
@@ -20,7 +20,7 @@ final class ExternalAppConnectionTests: XCTestCase {
         XCTAssertEqual(manifest.externalAppConnections.map(\.bundleID), ["com.spotify.client"])
         XCTAssertEqual(manifest.hostCompatibility, .current)
     }
-    func testOptionalCapabilityBecomesRequiredOnlyForDependentCommandsAndRechecksOwner() throws {
+    func testMissingConsentBlocksAllCommandsAndConnectionRechecksOwner() throws {
         let manifest = try PluginManifestLoader.decode(data())
         let package = PluginPackage(rootURL: URL(fileURLWithPath: "/tmp/connection-test"), manifest: manifest)
         let grants = PluginCapabilityGrantStore()
@@ -35,9 +35,9 @@ final class ExternalAppConnectionTests: XCTestCase {
         XCTAssertEqual(registry.externalAppConnectionStatus(for: check), .capabilityDenied)
         XCTAssertEqual(reads, 0)
         XCTAssertEqual(registry.availability(for: action), .unavailable(.capabilityDenied))
+        XCTAssertEqual(registry.availability(for: other), .unavailable(.capabilityDenied))
+        grants.agree(to: manifest)
         XCTAssertEqual(registry.availability(for: other), .available)
-        grants.setDecision(.granted, for: manifest.id, pluginVersion: manifest.version,
-            capability: .controlExternalApp, scope: manifest.scope(for: .controlExternalApp))
         XCTAssertEqual(registry.externalAppConnectionStatus(for: check), .permissionNeeded)
         XCTAssertFalse(registry.availability(for: action).isAvailable)
         state = .notRunning
@@ -83,8 +83,7 @@ final class ExternalAppConnectionTests: XCTestCase {
                 primaryCommandID: CommandID("control")).actions.first)
         }
         XCTAssertEqual(registry.availability(for: try place()).reason, .capabilityDenied)
-        grants.setDecision(.granted, for: manifest.id, pluginVersion: manifest.version,
-            capability: .controlExternalApp, scope: manifest.scope(for: .controlExternalApp))
+        grants.agree(to: manifest)
         for (status, reason) in [(ExternalAppConnectionStatus.permissionNeeded, ActionUnavailableReason.externalAppConnectionRequired("Player")),
                                  (.permissionDenied, .externalAppConnectionRequired("Player")),
                                  (.notRunning, .externalAppNotRunning("Player"))] {
@@ -97,8 +96,7 @@ final class ExternalAppConnectionTests: XCTestCase {
         let manifest = try PluginManifestLoader.decode(data())
         let package = PluginPackage(rootURL: URL(fileURLWithPath: "/tmp/connection-test"), manifest: manifest)
         let grants = PluginCapabilityGrantStore()
-        grants.setDecision(.granted, for: manifest.id, pluginVersion: manifest.version,
-            capability: .controlExternalApp, scope: manifest.scope(for: .controlExternalApp))
+        grants.agree(to: manifest)
         var registry: PluginRegistry!
         registry = PluginRegistry(grantStore: grants, externalAppConnectionStatus: { _ in
             XCTAssertNotNil(registry.package(for: manifest.id))
@@ -142,7 +140,7 @@ final class ExternalAppConnectionTests: XCTestCase {
         let installation = PluginInstallationStore(directory: directory.appendingPathComponent("Installed"), registry: registry,
             grants: grants, persistGrants: {})
         XCTAssertNoThrow(try installation.review(source))
-        try installation.install(from: source)
+        try installation.installAgreeing(from: source)
         XCTAssertNotNil(registry.package(for: PluginID("test.connection")))
         let withoutConnection = PluginInterfaceContracts(members: PluginInterfaceContracts.currentMembers.subtracting([ExternalAppConnections.member]))
         let refusedRegistry = PluginRegistry(contracts: withoutConnection)

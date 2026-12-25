@@ -9,9 +9,7 @@ import SpinnetCore
 /// Menu Item's after-capture values seed them once.
 enum ScreenshotPluginMigration {
     static let retiredPluginID = PluginID("com.spinnet.screenshot")
-    static let retiredPluginVersion = "1.0.0"
     static let replacementPluginID = PluginID("com.spinnet.builtin.screenshot")
-    static let replacementPluginVersion = "1.0.0"
 
     /// The replacement Plugin's Commands, as its manifest declares them.
     private static let replacements: [CommandID: CommandDeclaration] = [
@@ -67,14 +65,4 @@ enum ScreenshotPluginMigration {
         seeded.save(to: defaults)
     }
 
-    /// Carries a screen capture grant the user gave the retired Plugin over
-    /// to the replacement Plugin, unless the user already decided for it. Run
-    /// before decisions for Plugins that are gone are discarded.
-    static func carryGrant(in grants: PluginCapabilityGrantStore) {
-        let target = replacementPluginID
-        let version = replacementPluginVersion
-        guard grants.decision(for: retiredPluginID, pluginVersion: retiredPluginVersion, capability: .captureScreen) == .granted,
-              grants.decision(for: target, pluginVersion: version, capability: .captureScreen) == .notDetermined else { return }
-        grants.setDecision(.granted, for: target, pluginVersion: version, capability: .captureScreen)
-    }
 }

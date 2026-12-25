@@ -39,9 +39,6 @@ final class PluginDataManagementTests: XCTestCase {
         XCTAssertEqual(model.entries.count, 4)
         XCTAssertEqual(Set(model.kept.map(\.id)), Set(kept.keys))
         XCTAssertEqual(model.keptBytes, 60_000)
-        model.search = "removed.plugin"
-        XCTAssertEqual(model.matching.map(\.id), [PluginID("removed.plugin")])
-        XCTAssertEqual(model.kept.count, 2, "Searching what Plugins reach leaves their data listed")
     }
 
     func testClearingActsAtOnceAndUndoBringsTheDataBack() throws {
@@ -69,7 +66,7 @@ final class PluginDataManagementTests: XCTestCase {
 
         model.clear(plugin.id)
         XCTAssertEqual(model.kept.map(\.id), [gone])
-        XCTAssertEqual(undo.shown?.detail, "Its settings and access start over")
+        XCTAssertEqual(undo.shown?.detail, "Its settings start over")
         XCTAssertTrue(model.entries.contains { $0.id == plugin.id }, "It stays installed")
     }
 
@@ -116,7 +113,7 @@ final class PluginDataManagementTests: XCTestCase {
                                               accessibilityPermissionCheck: { true }, defaults: defaults,
                                               backgroundOperationsCheck: { .notEnabled })
         XCTAssertEqual(reads, 0)
-        XCTAssertEqual(privacy.capabilityGrants(for: plugin).count, plugin.capabilities.count)
+        XCTAssertEqual(privacy.missingAccess(of: plugin).count, plugin.capabilities.count)
         XCTAssertEqual(reads, 0)
     }
 

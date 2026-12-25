@@ -271,7 +271,10 @@ the one its position falls in. Without `total` every item is given.
 - **`load_range`.** When a position within one screen of what is on screen
   is missing, the Host sends `{"type": "load_range", "page", "collection",
   "start", "count"}` for the missing positions within its window, at most
-  600. It is no gesture. At most one is outstanding per collection: a
+  600. It is no gesture and not the user's doing, since the Host also asks by
+  itself, so the answer cannot make the [calls that wait for the
+  user](host-services.md#calls-that-wait-for-the-user). At most one is
+  outstanding per collection: a
   newer one replaces one still waiting, so the Host asks only for what the
   user looks at now, and one already running is answered first. Answer
   with the page, the collection giving at least that slice and no reset;
@@ -379,16 +382,16 @@ Page events name their `page`. The Host dispatches one only while that page,
 and the component it came from, are still on screen with the same kind and
 not reset since; otherwise it is dropped without a run.
 
-| Event | Members | Gesture |
-| --- | --- | --- |
-| `field_changed` | `page`, `field`, `values` | No |
-| `submitted` | `page`, `field`, `values`, `selection` | Yes |
-| `action_chosen` | `page`, `action`, `values`, `selection` | Yes |
-| `item_action` | `page`, `collection`, `action`, `item` `{id, section?, text?, marks?}`, `items` (multiple collections), `values` | Yes |
-| `load_range` | `page`, `collection`, `start`, `count` | No |
-| `selection_changed` | `page`, `collection`, `items`, `values` ([Selection changes](#selection-changes)) | No |
-| `called` | none | Yes |
-| `operation_finished` | A requested operation's members, and `item` for an item action | No |
+| Event | Members | Gesture | The user's doing |
+| --- | --- | --- | --- |
+| `field_changed` | `page`, `field`, `values` | No | Yes |
+| `submitted` | `page`, `field`, `values`, `selection` | Yes | Yes |
+| `action_chosen` | `page`, `action`, `values`, `selection` | Yes | Yes |
+| `item_action` | `page`, `collection`, `action`, `item` `{id, section?, text?, marks?}`, `items` (multiple collections), `values` | Yes | Yes |
+| `load_range` | `page`, `collection`, `start`, `count` | No | No |
+| `selection_changed` | `page`, `collection`, `items`, `values` ([Selection changes](#selection-changes)) | No | Yes |
+| `called` | none | Yes | Yes |
+| `operation_finished` | A requested operation's members, and `item` for an item action | No | No |
 
 `values` holds every input of the page and `selection` the collection's
 selected item ID (or null), or a multiple collection's list of selected IDs,
@@ -399,7 +402,10 @@ no page and is never dropped for a page change; see below. Events
 from a form/detail view, `setting_changed`, `settings_swapped` and
 `section_delivered` are unchanged. A gesture's answer may request an
 operation; an answer to `field_changed`, `load_range`, `selection_changed`
-or `operation_finished` may not.
+or `operation_finished` may not. An answer to an event that is the user's doing
+may make the [calls that wait for the
+user](host-services.md#calls-that-wait-for-the-user); an answer to the others
+may not.
 
 ## Calling the Plugin again
 
@@ -459,7 +465,7 @@ if (event?.type === "called") {
   for it is delivered again rather than fetched again; a call of another
   Command sends the new view's sections afresh under that Command.
 - **Ending cancels.** Closing the view, the Plugin closing it, updating,
-  disabling or removing the Plugin, revoking a Capability it uses, or an
+  disabling or removing the Plugin, or an
   answer that breaks the interface cancels every call waiting or running.
   The Host tells the user of each ("Cancelled: the view was closed") and
   replays none; the next call starts the Action as usual. A call whose
@@ -520,12 +526,11 @@ the view closed, to a viewless run (`afterClose`). It applies
 each answer through the same page memory the Host uses, so a test sees what
 the Host keeps, and records what the Host performs for page and item actions.
 `click(_:)` also presses a `progress` component's cancel by its ID or
-title, only while the Host would draw it. `images(consentedHosts:)` tells,
+title, only while the Host would draw it. `images(addedHosts:)` tells,
 by component ID, what each `image` would show without the network: a
 package resource read and decoded within the Host's bounds, or for an HTTPS
-source `.loading` when the handler's Command could fetch it once
-`contact_https` is granted and `.failed` with the reason the Host would
-show when it could not.
+source `.loading` when the handler's Command could fetch it and `.failed` with
+the reason the Host would show when it could not.
 `call(_:input:)` calls an Action of the Plugin into the open session, by
 default the handler's own, as `called`, with the handler following the rules above.
 For a multiple collection, `commandClick(_:)`, `shiftClick(_:)`,
@@ -637,15 +642,15 @@ the picture loads and if it fails, so the page does not move; `fit` is
 | Source | Loaded from | Authority |
 | --- | --- | --- |
 | `{"resource": "artwork/cover.png"}` | A `.png`, `.jpg` or `.jpeg` file inside the package, by relative path without `.` or `..` parts; links are followed only while they stay inside the package | None needed |
-| `{"url": "https://..."}` | An `https` address without user, password, port or fragment | The session's handler's own `contact_https`: the Capability granted for its Command, and a host it declares or the user added, redirects included |
+| `{"url": "https://..."}` | An `https` address without user, password, port or fragment | The session's handler's own `contact_https`: the Capability declared for its Command, and a host it declares or the user added, redirects included |
 
-An Image Source grants nothing of its own: an HTTPS picture is fetched only
+An Image Source gives no access of its own: an HTTPS picture is fetched only
 as the handler's own `http.request` could reach it, read again for every
 picture, as a GET with no header of the Plugin's, no Credential Use and no
 cookie, and its bytes never reach the script. A picture loaded under one
 Command's authority is not shown for a handler of another Command without
 loading it again. An HTTPS picture needs exactly the authority of the
-handler Command's `contact_https`, and no other grant.
+handler Command's `contact_https`, and nothing else.
 
 The Host decodes only PNG and JPEG, of at most 1 MiB (1,048,576 bytes), at
 most 4,194,304 pixels and at most 4,096 pixels on a side, scaled down as it
@@ -663,7 +668,7 @@ While a picture loads its frame shows a placeholder. A failed one (refused,
 too large, not an image, unreachable) shows why and a **Try Again** button,
 and the page stays; an answer that names the same source does not retry it,
 another source loads afresh. An answer that names a picture already shown
-loads nothing. Closing the view, revoking a Capability, or updating,
+loads nothing. Closing the view, or updating,
 disabling or removing the Plugin ends the session, which cancels its loads,
 drops what arrives later and lets its pictures go.
 

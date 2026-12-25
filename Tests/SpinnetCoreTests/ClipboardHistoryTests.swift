@@ -256,7 +256,7 @@ final class ClipboardHistoryTests: XCTestCase {
             grantStore: grants,
             systemPermissionCheck: { _ in false },
             clipboard: .init(
-                selectedTextProvider: { _ in "" },
+                selectedTextProvider: { "" },
                 clipboardWriter: { _ in },
                 clipboardHistoryProvider: { try store.query(dataTypes: $0, offset: $1) }
             )
@@ -270,14 +270,14 @@ final class ClipboardHistoryTests: XCTestCase {
         try store.observe(changeCount: 1, content: .init(text: "retained before grant", type: .text), sourceName: "Notes", sourceBundleID: "notes")
         try store.observe(changeCount: 2, content: .init(text: "https://example.com", type: .url), sourceName: "Safari", sourceBundleID: "safari")
         XCTAssertThrowsError(try query())
-        grants.setDecision(.granted, for: manifest.id, pluginVersion: manifest.version, capability: .readClipboardHistory, scope: scope)
+        grants.agree(to: manifest)
         XCTAssertEqual(try query().entries.map(\.text), ["retained before grant"])
         try store.applyControl(.configure(enabled: false, paused: false, retentionDays: 1))
         XCTAssertEqual(try query().state, .off)
         XCTAssertEqual(try query().entries.count, 1)
-        grants.setDecision(.denied, for: manifest.id, pluginVersion: manifest.version, capability: .readClipboardHistory, scope: scope)
+        grants.removeConsent(for: manifest.id)
         XCTAssertThrowsError(try query())
-        grants.setDecision(.granted, for: manifest.id, pluginVersion: manifest.version, capability: .readClipboardHistory, scope: scope)
+        grants.agree(to: manifest)
         now = now.addingTimeInterval(86_400)
         XCTAssertEqual(try query().entries, [])
     }
@@ -364,7 +364,7 @@ final class ClipboardHistoryTests: XCTestCase {
             grantStore: grants,
             systemPermissionCheck: { _ in false },
             clipboard: .init(
-                selectedTextProvider: { _ in "" },
+                selectedTextProvider: { "" },
                 clipboardWriter: { _ in },
                 currentClipboardProvider: { reads += 1; return .init(text: "current", type: .text) }
             )
@@ -372,11 +372,10 @@ final class ClipboardHistoryTests: XCTestCase {
         func request(_ service: PluginHostService) throws -> JSONValue {
             try broker.execute(request: .init(invocationID: "i", actionID: action.id, requestID: "r", service: service, input: .null), for: package, action: action)
         }
-        grants.setDecision(.granted, for: manifest.id, pluginVersion: manifest.version, capability: .readCurrentClipboard, scope: currentScope)
+        grants.agree(only: .readCurrentClipboard, to: manifest)
         XCTAssertEqual(try request(.readCurrentClipboard), .object(["text": .string("current"), "type": .string("text")]))
         XCTAssertThrowsError(try request(.readClipboardHistory)) { XCTAssertEqual($0 as? PluginHostServiceError, .capabilityDenied(.readClipboardHistory)) }
-        grants.setDecision(.denied, for: manifest.id, pluginVersion: manifest.version, capability: .readCurrentClipboard, scope: currentScope)
-        grants.setDecision(.granted, for: manifest.id, pluginVersion: manifest.version, capability: .readClipboardHistory, scope: historyScope)
+        grants.agree(only: .readClipboardHistory, to: manifest)
         XCTAssertThrowsError(try request(.readCurrentClipboard)) { XCTAssertEqual($0 as? PluginHostServiceError, .capabilityDenied(.readCurrentClipboard)) }
         XCTAssertEqual(reads, 1)
     }

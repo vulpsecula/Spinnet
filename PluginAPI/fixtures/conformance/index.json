@@ -4521,6 +4521,917 @@
           "valid": true
         }
       ]
+    },
+    {
+      "name": "manifest-purpose",
+      "value": {
+        "protocol_version": "1.0",
+        "engines": {
+          "spinnet": "^1.0.0"
+        },
+        "id": "com.example.schema-composition",
+        "name": "Schema composition",
+        "version": "1.0",
+        "commands": [
+          {
+            "id": "show",
+            "title": "Show",
+            "execution": "javascript",
+            "script": "show.js"
+          }
+        ],
+        "capabilities": [
+          "open_url"
+        ],
+        "capability_purposes": {
+          "open_url": "Opens the page you choose."
+        }
+      },
+      "checks": [
+        {
+          "schema": "manifest.schema.json",
+          "valid": true
+        }
+      ]
+    },
+    {
+      "name": "manifest-purpose-longest",
+      "value": {
+        "protocol_version": "1.0",
+        "engines": {
+          "spinnet": "^1.0.0"
+        },
+        "id": "com.example.schema-composition",
+        "name": "Schema composition",
+        "version": "1.0",
+        "commands": [
+          {
+            "id": "show",
+            "title": "Show",
+            "execution": "javascript",
+            "script": "show.js"
+          }
+        ],
+        "capabilities": [
+          "open_url"
+        ],
+        "capability_purposes": {
+          "open_url": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        }
+      },
+      "checks": [
+        {
+          "schema": "manifest.schema.json",
+          "valid": true
+        }
+      ]
+    },
+    {
+      "name": "manifest-purpose-too-long",
+      "value": {
+        "protocol_version": "1.0",
+        "engines": {
+          "spinnet": "^1.0.0"
+        },
+        "id": "com.example.schema-composition",
+        "name": "Schema composition",
+        "version": "1.0",
+        "commands": [
+          {
+            "id": "show",
+            "title": "Show",
+            "execution": "javascript",
+            "script": "show.js"
+          }
+        ],
+        "capabilities": [
+          "open_url"
+        ],
+        "capability_purposes": {
+          "open_url": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        }
+      },
+      "checks": [
+        {
+          "schema": "manifest.schema.json",
+          "valid": false
+        }
+      ]
+    },
+    {
+      "name": "manifest-purpose-two-lines",
+      "value": {
+        "protocol_version": "1.0",
+        "engines": {
+          "spinnet": "^1.0.0"
+        },
+        "id": "com.example.schema-composition",
+        "name": "Schema composition",
+        "version": "1.0",
+        "commands": [
+          {
+            "id": "show",
+            "title": "Show",
+            "execution": "javascript",
+            "script": "show.js"
+          }
+        ],
+        "capabilities": [
+          "open_url"
+        ],
+        "capability_purposes": {
+          "open_url": "Opens the page\nyou choose."
+        }
+      },
+      "checks": [
+        {
+          "schema": "manifest.schema.json",
+          "valid": false
+        }
+      ]
+    },
+    {
+      "name": "manifest-purpose-blank",
+      "value": {
+        "protocol_version": "1.0",
+        "engines": {
+          "spinnet": "^1.0.0"
+        },
+        "id": "com.example.schema-composition",
+        "name": "Schema composition",
+        "version": "1.0",
+        "commands": [
+          {
+            "id": "show",
+            "title": "Show",
+            "execution": "javascript",
+            "script": "show.js"
+          }
+        ],
+        "capabilities": [
+          "open_url"
+        ],
+        "capability_purposes": {
+          "open_url": " "
+        }
+      },
+      "checks": [
+        {
+          "schema": "manifest.schema.json",
+          "valid": false
+        }
+      ]
+    },
+    {
+      "name": "manifest-purpose-unknown-capability",
+      "value": {
+        "protocol_version": "1.0",
+        "engines": {
+          "spinnet": "^1.0.0"
+        },
+        "id": "com.example.schema-composition",
+        "name": "Schema composition",
+        "version": "1.0",
+        "commands": [
+          {
+            "id": "show",
+            "title": "Show",
+            "execution": "javascript",
+            "script": "show.js"
+          }
+        ],
+        "capabilities": [
+          "open_url"
+        ],
+        "capability_purposes": {
+          "read_everything": "Opens the page you choose."
+        }
+      },
+      "checks": [
+        {
+          "schema": "manifest.schema.json",
+          "valid": false
+        }
+      ]
+    },
+    {
+      "name": "manifest-purposes-null",
+      "value": {
+        "protocol_version": "1.0",
+        "engines": {
+          "spinnet": "^1.0.0"
+        },
+        "id": "com.example.schema-composition",
+        "name": "Schema composition",
+        "version": "1.0",
+        "commands": [
+          {
+            "id": "show",
+            "title": "Show",
+            "execution": "javascript",
+            "script": "show.js"
+          }
+        ],
+        "capabilities": [
+          "open_url"
+        ],
+        "capability_purposes": null
+      },
+      "checks": [
+        {
+          "schema": "manifest.schema.json",
+          "valid": false
+        }
+      ]
+    },
+    {
+      "name": "manifest-capability-retired-monitor-clipboard",
+      "value": {
+        "protocol_version": "1.0",
+        "engines": {
+          "spinnet": "^1.0.0"
+        },
+        "id": "com.example.schema-composition",
+        "name": "Schema composition",
+        "version": "1.0",
+        "commands": [
+          {
+            "id": "show",
+            "title": "Show",
+            "execution": "javascript",
+            "script": "show.js"
+          }
+        ],
+        "capabilities": [
+          "monitor_clipboard"
+        ]
+      },
+      "checks": [
+        {
+          "schema": "manifest.schema.json",
+          "valid": false
+        }
+      ]
+    },
+    {
+      "name": "manifest-control-app",
+      "value": {
+        "protocol_version": "1.0",
+        "engines": {
+          "spinnet": "^1.0.0"
+        },
+        "id": "com.example.schema-composition",
+        "name": "Schema composition",
+        "version": "1.0",
+        "commands": [
+          {
+            "id": "show",
+            "title": "Show",
+            "execution": "javascript",
+            "script": "show.js"
+          }
+        ],
+        "capabilities": [
+          "control_external_app"
+        ],
+        "capability_scopes": [
+          {
+            "capability": "control_external_app",
+            "command_ids": [
+              "show"
+            ],
+            "data_types": [],
+            "includes_existing_host_data": false,
+            "https_hosts": [],
+            "external_apps": [
+              {
+                "bundle_id": "com.example.browser",
+                "name": "Browser",
+                "scripting": true
+              }
+            ]
+          }
+        ]
+      },
+      "checks": [
+        {
+          "schema": "manifest.schema.json",
+          "valid": true
+        }
+      ]
+    },
+    {
+      "name": "manifest-control-app-with-links",
+      "value": {
+        "protocol_version": "1.0",
+        "engines": {
+          "spinnet": "^1.0.0"
+        },
+        "id": "com.example.schema-composition",
+        "name": "Schema composition",
+        "version": "1.0",
+        "commands": [
+          {
+            "id": "show",
+            "title": "Show",
+            "execution": "javascript",
+            "script": "show.js"
+          }
+        ],
+        "capabilities": [
+          "control_external_app"
+        ],
+        "capability_scopes": [
+          {
+            "capability": "control_external_app",
+            "command_ids": [
+              "show"
+            ],
+            "data_types": [],
+            "includes_existing_host_data": false,
+            "https_hosts": [],
+            "external_apps": [
+              {
+                "bundle_id": "com.example.browser",
+                "name": "Browser",
+                "scripting": true,
+                "deep_link_templates": [
+                  {
+                    "id": "ocr",
+                    "url": "example://ocr"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "checks": [
+        {
+          "schema": "manifest.schema.json",
+          "valid": false
+        }
+      ]
+    },
+    {
+      "name": "manifest-app-links",
+      "value": {
+        "protocol_version": "1.0",
+        "engines": {
+          "spinnet": "^1.0.0"
+        },
+        "id": "com.example.schema-composition",
+        "name": "Schema composition",
+        "version": "1.0",
+        "commands": [
+          {
+            "id": "show",
+            "title": "Show",
+            "execution": "javascript",
+            "script": "show.js"
+          }
+        ],
+        "capabilities": [
+          "open_app_links"
+        ],
+        "capability_scopes": [
+          {
+            "capability": "open_app_links",
+            "command_ids": [
+              "show"
+            ],
+            "data_types": [],
+            "includes_existing_host_data": false,
+            "https_hosts": [],
+            "external_apps": [
+              {
+                "bundle_id": "com.example.browser",
+                "name": "Browser",
+                "deep_link_templates": [
+                  {
+                    "id": "ocr",
+                    "url": "example://ocr"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "checks": [
+        {
+          "schema": "manifest.schema.json",
+          "valid": true
+        }
+      ]
+    },
+    {
+      "name": "manifest-app-links-without-name",
+      "value": {
+        "protocol_version": "1.0",
+        "engines": {
+          "spinnet": "^1.0.0"
+        },
+        "id": "com.example.schema-composition",
+        "name": "Schema composition",
+        "version": "1.0",
+        "commands": [
+          {
+            "id": "show",
+            "title": "Show",
+            "execution": "javascript",
+            "script": "show.js"
+          }
+        ],
+        "capabilities": [
+          "open_app_links"
+        ],
+        "capability_scopes": [
+          {
+            "capability": "open_app_links",
+            "command_ids": [
+              "show"
+            ],
+            "data_types": [],
+            "includes_existing_host_data": false,
+            "https_hosts": [],
+            "external_apps": [
+              {
+                "bundle_id": "com.example.browser",
+                "deep_link_templates": [
+                  {
+                    "id": "ocr",
+                    "url": "example://ocr"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "checks": [
+        {
+          "schema": "manifest.schema.json",
+          "valid": false
+        }
+      ]
+    },
+    {
+      "name": "manifest-app-links-with-scripting",
+      "value": {
+        "protocol_version": "1.0",
+        "engines": {
+          "spinnet": "^1.0.0"
+        },
+        "id": "com.example.schema-composition",
+        "name": "Schema composition",
+        "version": "1.0",
+        "commands": [
+          {
+            "id": "show",
+            "title": "Show",
+            "execution": "javascript",
+            "script": "show.js"
+          }
+        ],
+        "capabilities": [
+          "open_app_links"
+        ],
+        "capability_scopes": [
+          {
+            "capability": "open_app_links",
+            "command_ids": [
+              "show"
+            ],
+            "data_types": [],
+            "includes_existing_host_data": false,
+            "https_hosts": [],
+            "external_apps": [
+              {
+                "bundle_id": "com.example.browser",
+                "name": "Browser",
+                "scripting": true,
+                "deep_link_templates": [
+                  {
+                    "id": "ocr",
+                    "url": "example://ocr"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "checks": [
+        {
+          "schema": "manifest.schema.json",
+          "valid": false
+        }
+      ]
+    },
+    {
+      "name": "manifest-app-links-without-app",
+      "value": {
+        "protocol_version": "1.0",
+        "engines": {
+          "spinnet": "^1.0.0"
+        },
+        "id": "com.example.schema-composition",
+        "name": "Schema composition",
+        "version": "1.0",
+        "commands": [
+          {
+            "id": "show",
+            "title": "Show",
+            "execution": "javascript",
+            "script": "show.js"
+          }
+        ],
+        "capabilities": [
+          "open_app_links"
+        ],
+        "capability_scopes": [
+          {
+            "capability": "open_app_links",
+            "command_ids": [
+              "show"
+            ],
+            "data_types": [],
+            "includes_existing_host_data": false,
+            "https_hosts": [],
+            "external_apps": []
+          }
+        ]
+      },
+      "checks": [
+        {
+          "schema": "manifest.schema.json",
+          "valid": false
+        }
+      ]
+    },
+    {
+      "name": "manifest-other-capability-with-app",
+      "value": {
+        "protocol_version": "1.0",
+        "engines": {
+          "spinnet": "^1.0.0"
+        },
+        "id": "com.example.schema-composition",
+        "name": "Schema composition",
+        "version": "1.0",
+        "commands": [
+          {
+            "id": "show",
+            "title": "Show",
+            "execution": "javascript",
+            "script": "show.js"
+          }
+        ],
+        "capabilities": [
+          "open_url"
+        ],
+        "capability_scopes": [
+          {
+            "capability": "open_url",
+            "command_ids": [
+              "show"
+            ],
+            "data_types": [],
+            "includes_existing_host_data": false,
+            "https_hosts": [],
+            "external_apps": [
+              {
+                "bundle_id": "com.example.browser",
+                "name": "Browser",
+                "scripting": true
+              }
+            ]
+          }
+        ]
+      },
+      "checks": [
+        {
+          "schema": "manifest.schema.json",
+          "valid": false
+        }
+      ]
+    },
+    {
+      "name": "manifest-control-refused-terminal",
+      "value": {
+        "protocol_version": "1.0",
+        "engines": {
+          "spinnet": "^1.0.0"
+        },
+        "id": "com.example.schema-composition",
+        "name": "Schema composition",
+        "version": "1.0",
+        "commands": [
+          {
+            "id": "show",
+            "title": "Show",
+            "execution": "javascript",
+            "script": "show.js"
+          }
+        ],
+        "capabilities": [
+          "control_external_app"
+        ],
+        "capability_scopes": [
+          {
+            "capability": "control_external_app",
+            "command_ids": [
+              "show"
+            ],
+            "data_types": [],
+            "includes_existing_host_data": false,
+            "https_hosts": [],
+            "external_apps": [
+              {
+                "bundle_id": "com.apple.Terminal",
+                "name": "Refused",
+                "scripting": true
+              }
+            ]
+          }
+        ]
+      },
+      "checks": [
+        {
+          "schema": "manifest.schema.json",
+          "valid": false
+        }
+      ]
+    },
+    {
+      "name": "manifest-app-links-refused-terminal",
+      "value": {
+        "protocol_version": "1.0",
+        "engines": {
+          "spinnet": "^1.0.0"
+        },
+        "id": "com.example.schema-composition",
+        "name": "Schema composition",
+        "version": "1.0",
+        "commands": [
+          {
+            "id": "show",
+            "title": "Show",
+            "execution": "javascript",
+            "script": "show.js"
+          }
+        ],
+        "capabilities": [
+          "open_app_links"
+        ],
+        "capability_scopes": [
+          {
+            "capability": "open_app_links",
+            "command_ids": [
+              "show"
+            ],
+            "data_types": [],
+            "includes_existing_host_data": false,
+            "https_hosts": [],
+            "external_apps": [
+              {
+                "bundle_id": "com.apple.Terminal",
+                "name": "Refused",
+                "deep_link_templates": [
+                  {
+                    "id": "ocr",
+                    "url": "example://ocr"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "checks": [
+        {
+          "schema": "manifest.schema.json",
+          "valid": false
+        }
+      ]
+    },
+    {
+      "name": "manifest-control-refused-shortcuts",
+      "value": {
+        "protocol_version": "1.0",
+        "engines": {
+          "spinnet": "^1.0.0"
+        },
+        "id": "com.example.schema-composition",
+        "name": "Schema composition",
+        "version": "1.0",
+        "commands": [
+          {
+            "id": "show",
+            "title": "Show",
+            "execution": "javascript",
+            "script": "show.js"
+          }
+        ],
+        "capabilities": [
+          "control_external_app"
+        ],
+        "capability_scopes": [
+          {
+            "capability": "control_external_app",
+            "command_ids": [
+              "show"
+            ],
+            "data_types": [],
+            "includes_existing_host_data": false,
+            "https_hosts": [],
+            "external_apps": [
+              {
+                "bundle_id": "com.apple.shortcuts",
+                "name": "Refused",
+                "scripting": true
+              }
+            ]
+          }
+        ]
+      },
+      "checks": [
+        {
+          "schema": "manifest.schema.json",
+          "valid": false
+        }
+      ]
+    },
+    {
+      "name": "manifest-app-links-refused-shortcuts",
+      "value": {
+        "protocol_version": "1.0",
+        "engines": {
+          "spinnet": "^1.0.0"
+        },
+        "id": "com.example.schema-composition",
+        "name": "Schema composition",
+        "version": "1.0",
+        "commands": [
+          {
+            "id": "show",
+            "title": "Show",
+            "execution": "javascript",
+            "script": "show.js"
+          }
+        ],
+        "capabilities": [
+          "open_app_links"
+        ],
+        "capability_scopes": [
+          {
+            "capability": "open_app_links",
+            "command_ids": [
+              "show"
+            ],
+            "data_types": [],
+            "includes_existing_host_data": false,
+            "https_hosts": [],
+            "external_apps": [
+              {
+                "bundle_id": "com.apple.shortcuts",
+                "name": "Refused",
+                "deep_link_templates": [
+                  {
+                    "id": "ocr",
+                    "url": "example://ocr"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "checks": [
+        {
+          "schema": "manifest.schema.json",
+          "valid": false
+        }
+      ]
+    },
+    {
+      "name": "manifest-command-fixes-shortcut",
+      "value": {
+        "protocol_version": "1.0",
+        "engines": {
+          "spinnet": "^1.0.0"
+        },
+        "id": "com.example.schema-composition",
+        "name": "Schema composition",
+        "version": "1.0",
+        "commands": [
+          {
+            "id": "show",
+            "title": "Show",
+            "execution": "host",
+            "host_command": "system.runShortcut",
+            "input": {
+              "name": "Turn off the lights"
+            }
+          }
+        ]
+      },
+      "checks": [
+        {
+          "schema": "manifest.schema.json",
+          "valid": false
+        }
+      ]
+    },
+    {
+      "name": "manifest-command-fixes-service",
+      "value": {
+        "protocol_version": "1.0",
+        "engines": {
+          "spinnet": "^1.0.0"
+        },
+        "id": "com.example.schema-composition",
+        "name": "Schema composition",
+        "version": "1.0",
+        "commands": [
+          {
+            "id": "show",
+            "title": "Show",
+            "execution": "host",
+            "host_command": "system.runService",
+            "input": {
+              "name": "Make New Note"
+            }
+          }
+        ]
+      },
+      "checks": [
+        {
+          "schema": "manifest.schema.json",
+          "valid": false
+        }
+      ]
+    },
+    {
+      "name": "manifest-command-keys-in-app",
+      "value": {
+        "protocol_version": "1.0",
+        "engines": {
+          "spinnet": "^1.0.0"
+        },
+        "id": "com.example.schema-composition",
+        "name": "Schema composition",
+        "version": "1.0",
+        "commands": [
+          {
+            "id": "show",
+            "title": "Show",
+            "execution": "host",
+            "host_command": "keyboard.press",
+            "input": {
+              "key": "P",
+              "bundle_id": "com.example.browser"
+            }
+          }
+        ]
+      },
+      "checks": [
+        {
+          "schema": "manifest.schema.json",
+          "valid": true
+        }
+      ]
+    },
+    {
+      "name": "manifest-command-keys-in-refused-app",
+      "value": {
+        "protocol_version": "1.0",
+        "engines": {
+          "spinnet": "^1.0.0"
+        },
+        "id": "com.example.schema-composition",
+        "name": "Schema composition",
+        "version": "1.0",
+        "commands": [
+          {
+            "id": "show",
+            "title": "Show",
+            "execution": "host",
+            "host_command": "keyboard.press",
+            "input": {
+              "key": "P",
+              "bundle_id": "com.apple.Terminal"
+            }
+          }
+        ]
+      },
+      "checks": [
+        {
+          "schema": "manifest.schema.json",
+          "valid": false
+        }
+      ]
     }
   ]
 }

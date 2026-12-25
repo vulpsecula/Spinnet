@@ -125,7 +125,6 @@ final class LocalizationCompletenessTests: XCTestCase {
     func testEverySpinnetCoreTextTheSettingsWindowShowsIsInTheCatalog() throws {
         let catalog = try LocalizedSurfaces.catalog()
         var english = PluginCapability.allCases.flatMap { [$0.title, $0.explanation] }
-            + PluginCapabilityGrantDecision.allCases.map(\.title)
             + PluginSystemPermission.allCases.flatMap { [$0.title, $0.explanation] }
             + [MenuItemPresetReadiness.readyToUse.label, MenuItemPresetReadiness.setupRequired.label]
             + CommandConfigurationFieldKind.allCases.map(\.title)
@@ -409,6 +408,13 @@ final class LocalizationCompletenessTests: XCTestCase {
         }
     }
 
+    func testPluginViewRepairButtonsUseSimplifiedChinese() {
+        HostLocalization.withLanguage(.simplifiedChinese) {
+            XCTAssertEqual(PluginViewRepairRoute.pluginSettings.localizedTitle, "打开插件设置")
+            XCTAssertEqual(PluginViewRepairRoute.privacyAndPermissions.localizedTitle, "打开隐私与权限")
+        }
+    }
+
     func testTheClipboardHistoryWindowOpensWithItsTitleInSimplifiedChinese() throws {
         _ = NSApplication.shared
         try HostLocalization.withLanguage(.simplifiedChinese) {
@@ -418,7 +424,7 @@ final class LocalizationCompletenessTests: XCTestCase {
             try store.applyControl(.configure(enabled: true, paused: true, retentionDays: 1))
             try store.observe(changeCount: 1, content: .init(text: "alpha", type: .text), sourceName: "Notes", sourceBundleID: "notes")
             let controller = ClipboardHistoryWindow(
-                pluginID: PluginID("com.example.history"), grants: PluginCapabilityGrantStore(),
+                pluginID: PluginID("com.example.history"),
                 query: { try store.query(dataTypes: ["text"], offset: $0) }, restoration: { _ in [] },
                 openPrivacy: {}, openPluginSettings: {}, openIgnoredApplications: {},
                 clearHistory: { $0(nil) }, deleteCopies: { $1(nil) }, notify: { _ in })
@@ -507,7 +513,6 @@ enum LocalizedSurfaces {
     /// such as the Command key or a network host.
     static let otherSenses: [String: Set<String>] = [
         "Command": ["Command"],
-        "Contact HTTPS Hosts": ["Host"],
         "Hosts": ["Host"],
         "Collection is off. Retained entries remain readable until they expire.": ["Collection"],
         "Left-click a Menu Slot to focus it. Use the in-slot Edit button to configure an occupied Slot, double-click an occupied Slot, or right-click for details and actions. Press Return, Space, or Command-E to edit the focused Slot. Actions do not execute in Editor Mode.": ["Command"]

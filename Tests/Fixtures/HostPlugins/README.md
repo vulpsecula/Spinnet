@@ -16,7 +16,7 @@ Historical `Tests/RegressionBaseline/` files are unchanged.
 | `SpinnetCoreTests/HistoricalPluginFixtures` | Window Position and Translator fixtures: historical registration, configuration and grant inputs. |
 | `SpinnetCoreTests/OpenTargetSetupTests` | Open File and Open URL fixtures: Host placement/input validation and update retention. |
 | `SpinnetHostTests/RichClipboardHistoryTests` | Clipboard History fixture: master collection consent and data disclosure belong to the Host. |
-| `SpinnetHostTests/DeepLinkMigrationTests` | Shottr fixture: a historical reviewed grant must migrate only onto equivalent templates. |
+| `SpinnetCoreTests/PluginLocalizationTests` | Shottr fixture: a manifest with Deep Link Templates is translated without changing what it runs. |
 | `SpinnetHostTests/PluginSettingsModelTests` | Translator and Smart Jump fixtures: ordered settings and editable rows belong to the Host. |
 | `Tests/Support/OfficialPluginFixtures` | `Tests/Fixtures/OfficialPlugins`: frozen copies of the official packages; see that directory's README. |
 | `SpinnetHostTests/ArchitectureGuardTests` | `OfficialPluginFixtures`: forbidden literals come from the official manifests. |

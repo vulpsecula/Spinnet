@@ -38,16 +38,15 @@ final class RichClipboardHistoryTests: XCTestCase {
             return PluginPackage(rootURL: directory, manifest: try PluginManifest(id: PluginID("reader"), name: "Reader", version: version,
                 capabilities: [.readClipboardHistory], capabilityScopes: [scope], commands: [command]))
         }
-        func grant(_ package: PluginPackage, decision: PluginCapabilityGrantDecision = .granted) {
-            grants.setDecision(decision, for: package.manifest.id, pluginVersion: package.manifest.version,
-                capability: .readClipboardHistory, scope: package.manifest.scope(for: .readClipboardHistory))
+        func grant(_ package: PluginPackage) {
+            grants.agree(to: package.manifest)
         }
         func request(_ package: PluginPackage, service: PluginHostService = .readClipboardHistory, input: JSONValue = .null) throws -> JSONValue {
             let broker = CapabilityCheckedHostServiceBroker(
                 grantStore: grants,
                 systemPermissionCheck: { _ in false },
                 clipboard: .init(
-                    selectedTextProvider: { _ in "" },
+                    selectedTextProvider: { "" },
                     clipboardWriter: { _ in },
                     clipboardHistoryProvider: { [self] in try store.query(dataTypes: $0, offset: $1) },
                     clipboardHistoryContentProvider: { [self] in try store.readContent(entryID: $0, dataTypes: $1, offset: $2, length: $3) }
@@ -1090,17 +1089,17 @@ final class RichClipboardHistoryTests: XCTestCase {
         let types = try XCTUnwrap(bundled.scope(for: .readClipboardHistory)?.dataTypes)
         XCTAssertEqual(Set(types), ["text", "url", "image", "rich_text", "file_reference", "binary"])
         let updated = try h.package(types: types, version: "2")
-        h.grants.prepareInstallation(of: updated.manifest, replacing: old.manifest)
+        XCTAssertEqual(h.grants.missing(in: updated.manifest), [.readClipboardHistory])
         XCTAssertThrowsError(try h.query(updated))
         let disclosed = try XCTUnwrap(PluginAccess.all(of: updated.manifest).first { $0.capability == .readClipboardHistory }).details
         XCTAssertEqual(disclosed.first { $0.label == "Types" }?.lines, ["Text, Links, Images, Rich text, Files, Other data"])
-        XCTAssertEqual(disclosed.first { $0.label == "Allows" }?.lines.first?.contains("collected before this grant"), true)
+        XCTAssertEqual(disclosed.first { $0.label == "Allows" }?.lines.first?.contains("before you installed the Plugin"), true)
         h.grant(updated)
         let entry = try XCTUnwrap(h.query(updated).entries.first)
         XCTAssertEqual(try h.chunk(updated, id: entry.id).data, Data([9, 8, 7]))
         // Reusing the version does not make a changed scope inherit consent.
         let expandedAgain = try h.package(types: types + ["future_type"], version: "2")
-        h.grants.prepareInstallation(of: expandedAgain.manifest, replacing: updated.manifest)
+        XCTAssertEqual(h.grants.missing(in: expandedAgain.manifest), [.readClipboardHistory])
         XCTAssertThrowsError(try h.query(expandedAgain))
         XCTAssertThrowsError(try h.chunk(expandedAgain, id: entry.id))
     }
@@ -1227,7 +1226,7 @@ final class RichClipboardHistoryTests: XCTestCase {
         XCTAssertThrowsError(try h.chunk(package, id: entry.id, length: 196_609))
         XCTAssertThrowsError(try h.chunk(package, id: entry.id, offset: -1))
         XCTAssertThrowsError(try h.chunk(package, id: entry.id, offset: payload.count + 1))
-        h.grant(package, decision: .denied)
+        h.grants.removeConsent(for: package.manifest.id)
         XCTAssertThrowsError(try h.chunk(package, id: entry.id, offset: offset))
         h.grant(package)
         try h.store.applyControl(.clear)

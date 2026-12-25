@@ -8,9 +8,6 @@
     "read_reviewed_tools",
     "run_reviewed_tool_tasks"
   ],
-  "optional_capabilities": [
-    "run_reviewed_tool_tasks"
-  ],
   "capability_scopes": [
     {
       "capability": "read_reviewed_tools",

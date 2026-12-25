@@ -3,8 +3,8 @@ import SpinnetWindowing
 import Combine
 import SpinnetCore
 
-/// Host-rendered browsing state. Refreshes call the same public broker as the
-/// Plugin invocation; the window never holds a store or a helper connection.
+/// Host-rendered browsing state. The window reads through `query` and never
+/// holds a store or a helper connection.
 /// Later pages are appended, so sorting and filtering see every loaded copy.
 final class ClipboardHistoryWindowModel: ObservableObject {
     /// Stops a filter from paging an unbounded history into memory.
@@ -12,7 +12,6 @@ final class ClipboardHistoryWindowModel: ObservableObject {
 
     @Published private(set) var snapshot: ClipboardHistorySnapshot?
     @Published private(set) var error: String?
-    @Published private(set) var accessDenied = false
     @Published private(set) var isLoading = false
     @Published private(set) var isLoadingMore = false
     @Published var isPinned = false
@@ -44,7 +43,6 @@ final class ClipboardHistoryWindowModel: ObservableObject {
     func refresh() {
         discardSnapshot()
         error = nil
-        accessDenied = false
         isLoading = true
         queuedQuery = (queryRevision, .reload)
         runNextQuery()
@@ -74,7 +72,7 @@ final class ClipboardHistoryWindowModel: ObservableObject {
     }
 
     /// The broker can wait behind disk writes. Never do that on the main thread;
-    /// coalesce refreshes and reject responses invalidated by close/revocation.
+    /// coalesce refreshes and reject responses invalidated by a close.
     private func runNextQuery() {
         guard !querying, let request = queuedQuery else { return }
         queuedQuery = nil
@@ -135,8 +133,7 @@ final class ClipboardHistoryWindowModel: ObservableObject {
         }
         catch {
             loadingEveryPage = false
-            accessDenied = (error as? PluginHostServiceError) == .capabilityDenied(.readClipboardHistory)
-            self.error = accessDenied ? localized("Clipboard History access is not granted to this Plugin.") : error.localizedDescription
+            self.error = error.localizedDescription
         }
     }
 
@@ -164,8 +161,6 @@ final class ClipboardHistoryWindow: NSWindowController, NSWindowDelegate {
     private var pinWatch: AnyCancellable?
     private var screenObserver: NSObjectProtocol?
     private var isPasting = false
-    private let grants: PluginCapabilityGrantStore
-    private var observer: UUID?
     private let restoration: (UUID) throws -> [ClipboardHistoryRestoredItem]
     private let saveText: (UUID, String, _ asNew: Bool, @escaping (String?) -> Void) -> Void
     private var details: [UUID: ClipboardHistoryDetailWindow] = [:]
@@ -182,9 +177,9 @@ final class ClipboardHistoryWindow: NSWindowController, NSWindowDelegate {
     private var activationObserver: NSObjectProtocol?
 
     init(pluginID: PluginID, pins: PluginViewPins = PluginViewPins(defaults: nil),
-         grants: PluginCapabilityGrantStore, query: @escaping (Int) throws -> ClipboardHistorySnapshot,
+         query: @escaping (Int) throws -> ClipboardHistorySnapshot,
          restoration: @escaping (UUID) throws -> [ClipboardHistoryRestoredItem],
-         openPrivacy: @escaping () -> Void, openPluginSettings: @escaping () -> Void,
+         openPrivacy: @escaping () -> Void, openPluginSettings: (() -> Void)? = nil,
          openIgnoredApplications: @escaping () -> Void,
          clearHistory: @escaping (@escaping (String?) -> Void) -> Void,
          deleteCopies: @escaping (Set<UUID>, @escaping (String?) -> Void) -> Void,
@@ -193,7 +188,6 @@ final class ClipboardHistoryWindow: NSWindowController, NSWindowDelegate {
          paster: ClipboardHistoryPaster = ClipboardHistoryPaster()) {
         self.pluginID = pluginID
         self.pins = pins
-        self.grants = grants
         self.restoration = restoration
         self.saveText = saveText
         self.notify = notify
@@ -254,10 +248,6 @@ final class ClipboardHistoryWindow: NSWindowController, NSWindowDelegate {
             guard let self, self.window?.isVisible == true else { return }
             self.constrainGeometry()
         }
-        observer = grants.observeChanges { [weak self] in
-            if Thread.isMainThread { self?.refreshIfVisible() }
-            else { DispatchQueue.main.async { [weak self] in self?.refreshIfVisible() } }
-        }
         activationObserver = NSWorkspace.shared.notificationCenter.addObserver(
             forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main) { [weak self] note in
             guard let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication,
@@ -288,7 +278,6 @@ final class ClipboardHistoryWindow: NSWindowController, NSWindowDelegate {
     }
 
     deinit {
-        if let observer { grants.removeChangeObserver(observer) }
         if let activationObserver { NSWorkspace.shared.notificationCenter.removeObserver(activationObserver) }
         if let screenObserver { NotificationCenter.default.removeObserver(screenObserver) }
     }
@@ -337,8 +326,8 @@ final class ClipboardHistoryWindow: NSWindowController, NSWindowDelegate {
         rememberGeometry()
     }
 
-    /// A row's image, read from the copy's payload through the same grant as
-    /// a restore and scaled to what the row shows on this display.
+    /// A row's image, read from the copy's payload as a restore reads it and
+    /// scaled to what the row shows on this display.
     private func preview(of copyID: UUID) async -> NSImage? {
         if let cached = previews.object(forKey: copyID as NSUUID) { return cached }
         let scale = window?.backingScaleFactor ?? 2
@@ -359,7 +348,7 @@ final class ClipboardHistoryWindow: NSWindowController, NSWindowDelegate {
     }
 
     /// Opens the copy's detail, or brings an open one forward. Its payloads
-    /// are read the way a restore reads them, so the same grant bounds both.
+    /// are read the way a restore reads them.
     private func open(_ copy: ClipboardHistoryCopy) {
         if let open = details[copy.id] { open.present(); return }
         guard opening.insert(copy.id).inserted else { return }

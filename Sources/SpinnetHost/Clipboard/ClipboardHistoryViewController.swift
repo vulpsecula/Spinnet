@@ -4,7 +4,8 @@ import SpinnetCore
 final class ClipboardHistoryViewController: HostViewController {
     struct Actions {
         let openPrivacy: () -> Void
-        let openPluginSettings: () -> Void
+        /// Nil when the Plugin that opened the window has nothing to set.
+        let openPluginSettings: (() -> Void)?
         let openIgnoredApplications: () -> Void
         let clearHistory: (@escaping (String?) -> Void) -> Void
         var restore: (UUID, Bool) -> Void = { _, _ in }
@@ -50,7 +51,6 @@ final class ClipboardHistoryViewController: HostViewController {
         super.viewDidLoad()
         content.titleBar.onClose = actions.close
         content.titleBar.onTogglePin = { [weak self] in self?.model.isPinned.toggle() }
-        content.onManageAccess = actions.openPluginSettings
         content.onPrivacy = actions.openPrivacy
         let header = content.header
         header.onBrowsingChange = { [weak self] in self?.changeBrowsing($0) }
@@ -117,7 +117,7 @@ final class ClipboardHistoryViewController: HostViewController {
         if model.isLoading {
             body = .loading
         } else if let error = model.error {
-            body = .message(error, manageAccess: model.accessDenied)
+            body = .message(error)
         } else if let snapshot {
             switch snapshot.state {
             case .off, .paused: banner = localized("Collection is off. Retained entries remain readable until they expire.")
@@ -126,8 +126,7 @@ final class ClipboardHistoryViewController: HostViewController {
             if snapshot.entries.isEmpty {
                 body = .message(snapshot.state == .collecting
                     ? localized("No retained entries. Copy text, an image, rich text, a file, or other content, then refresh.")
-                    : localized("No retained entries. Turn on collection in Privacy Settings to collect new copies."),
-                    manageAccess: false)
+                    : localized("No retained entries. Turn on collection in Privacy Settings to collect new copies."))
             } else {
                 body = .list
             }

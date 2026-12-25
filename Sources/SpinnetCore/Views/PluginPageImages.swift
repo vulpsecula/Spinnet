@@ -122,15 +122,15 @@ public enum PluginPackageResource {
 public extension PluginManifest {
     /// Why the Host could not load an HTTPS Image Source for `command`
     /// from what this manifest declares, or nil when it could once the
-    /// user grants `contact_https`: the Command must declare the
+    /// user agreed to `contact_https`: the Command must declare the
     /// Capability, and the host must be one it declares or the user
-    /// added (`consentedHosts`). A resource needs no Capability.
-    func refusal(toLoad source: PluginImageSource, for command: CommandID, consentedHosts: [String] = []) -> String? {
+    /// added (`addedHosts`). A resource needs no Capability.
+    func refusal(toLoad source: PluginImageSource, for command: CommandID, addedHosts: [String] = []) -> String? {
         guard let host = source.host else { return nil }
         guard declares(.contactHTTPS, for: command), scope(for: .contactHTTPS) != nil else {
             return "Network access is not granted to this Plugin"
         }
-        return contactableHTTPSHosts(consentedHosts: consentedHosts).contains(host) ? nil : refusalToContact(host)
+        return contactableHTTPSHosts(addedHosts: addedHosts).contains(host) ? nil : refusalToContact(host)
     }
 }
 

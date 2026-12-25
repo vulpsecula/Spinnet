@@ -1,8 +1,8 @@
 import Foundation
 import SpinnetCore
 
-/// One Capability a Plugin asks for, in the words its sheets show: which
-/// Commands use it, what exactly it reaches and what stops without it.
+/// One Capability a Plugin asks for, in the words its lists show: what the
+/// Plugin needs it for and exactly what it reaches.
 struct PluginAccess: Equatable {
     struct Detail: Equatable {
         let label: String
@@ -10,115 +10,77 @@ struct PluginAccess: Equatable {
     }
 
     let capability: PluginCapability
+    /// Names the App when it reaches only one: "Control Bob".
     let title: String
-    /// The titles of the Commands that do not work without it. None: optional.
-    let needingCommands: [String]
-    let needsEveryCommand: Bool
-    /// What it reaches in one line, for a sheet that lists nothing else.
-    let scope: String?
+    /// In the author's words, or else which Commands use it.
+    let purpose: String
     let details: [Detail]
-    /// Whether the details say more than the title and `scope` do.
-    let hasMoreToSay: Bool
 
-    var isOptional: Bool { needingCommands.isEmpty }
-
-    static func all(of manifest: PluginManifest, consentedHosts: [String] = [],
+    /// Everything `manifest` asks for, the most serious first. `addedHosts`
+    /// are the ones the user added to the hosts it declares.
+    static func all(of manifest: PluginManifest, addedHosts: [String] = [],
                     appName: (String) -> String? = NativeAppScripts.installedName) -> [PluginAccess] {
-        manifest.capabilities.map { PluginAccess($0, of: manifest, consentedHosts: consentedHosts, appName: appName) }
+        PluginCapability.allCases.filter(manifest.capabilities.contains).map {
+            PluginAccess($0, of: manifest, addedHosts: addedHosts, appName: appName)
+        }
     }
 
-    init(_ capability: PluginCapability, of manifest: PluginManifest, consentedHosts: [String] = [],
-         appName: (String) -> String? = NativeAppScripts.installedName) {
+    private init(_ capability: PluginCapability, of manifest: PluginManifest, addedHosts: [String],
+                 appName: (String) -> String?) {
         self.capability = capability
-        title = capability.localizedTitle
-        let needing = manifest.commands.filter { manifest.requiredCapabilities(for: $0).contains(capability) }
-        needingCommands = needing.map(\.title)
-        needsEveryCommand = needing.count == manifest.commands.count
-        let using = manifest.commands.filter {
-            needing.map(\.id).contains($0.id) || manifest.optionalCapabilities(forCommand: $0).contains(capability)
-        }
+        let scope = manifest.scope(for: capability)
+        let apps = (scope?.externalApps ?? []).map { (name: appName($0.bundleID) ?? $0.displayName, scope: $0) }
+        title = Self.title(of: capability, apps: apps.map(\.name))
+        let stated = manifest.capabilityPurposes[capability]
+        purpose = stated ?? Self.users(of: capability, in: manifest, all: localized("every Command")).map { localized("Used by \($0)") }
+            ?? capability.localizedExplanation
 
-        var details: [Detail] = []
-        // A Command that reads the selection takes the clipboard only when
-        // the App in front has no selection to give.
-        let fallback = capability == .readCurrentClipboard
-            ? using.filter { manifest.requiredCapabilities(for: $0).contains(.readSelectedText) } : []
-        let plain = using.filter { command in !fallback.contains { $0.id == command.id } }.map(\.title)
-        let usedBy = fallback.map { localized("\($0.title), when no text is selected") }
-            + (plain.isEmpty ? [] : [plain.joined(separator: localized(", "))])
-        if !usedBy.isEmpty { details.append(Detail(label: localized("Used by"), lines: usedBy)) }
-
-        let declared = manifest.scope(for: capability)
-        var scope: String?
-        var exact: [Detail] = []
+        var details = [Detail(label: localized("Allows"), lines: [capability.localizedExplanation])]
         switch capability {
         case .contactHTTPS:
-            let hosts = declared?.withConsentedHTTPSHosts(consentedHosts).contactableHTTPSHosts ?? consentedHosts
-            let lines = Self.grouped(hosts)
-            exact.append(Detail(label: localized("Hosts"), lines: lines.isEmpty ? [localized("No host yet")] : lines))
+            let hosts = Self.grouped(manifest.contactableHTTPSHosts(addedHosts: addedHosts))
+            details.append(Detail(label: localized("Hosts"), lines: hosts.isEmpty ? [localized("No host yet")] : hosts))
         case .controlExternalApp:
-            let apps = declared?.externalApps ?? []
-            func name(_ app: PluginCapabilityScope.ExternalAppScope) -> String { appName(app.bundleID) ?? app.displayName }
-            if apps.contains(where: \.scripting) {
-                exact.append(Detail(label: localized("Apps"), lines: apps.filter(\.scripting).map {
-                    localized("\(name($0)): anything \(name($0)) lets scripts do, such as reading and changing its content")
-                }))
-            }
+            details.append(Detail(label: apps.count == 1 ? localized("App") : localized("Apps"),
+                                  lines: apps.map { "\($0.name) (\($0.scope.bundleID))" }))
+        case .openAppLinks:
             // Every link the Plugin may open is listed, so a changed one is seen.
-            for app in apps where !app.deepLinkTemplates.isEmpty {
-                exact.append(Detail(label: localized("Links to \(name(app))"), lines: app.deepLinkTemplates.map { template in
-                    let values = template.parameters.map(\.disclosure).joined(separator: "; ")
-                    return values.isEmpty ? template.url : "\(template.url) (\(values))"
-                }))
+            for app in apps {
+                details.append(Detail(label: localized("Links to \(app.name)"), lines: app.scope.deepLinkTemplates.map(Self.link)))
             }
-            if apps.count == 1, apps[0].scripting { scope = localized("Anything \(name(apps[0])) lets scripts do") }
-            else if !apps.isEmpty { scope = MenuEditorModel.listed(apps.map(name)) }
-        case .readClipboardHistory:
-            exact.append(Detail(label: localized("Allows"), lines: [capability.localizedExplanation]))
-            let types = (declared?.dataTypes ?? []).map(Self.dataType)
-            if !types.isEmpty { exact.append(Detail(label: localized("Types"), lines: [types.joined(separator: localized(", "))])) }
-        case .readSelectedText, .readCurrentClipboard, .writeClipboard, .insertIntoFocusedApp:
-            break // The title says it all.
-        case .monitorClipboard, .positionFocusedWindow, .openURL, .openLocalPath, .captureScreen, .readFrontmostApp,
-             .quitFrontmostApp, .keepAwake, .readSystemStatus, .navigateFilePanels:
-            exact.append(Detail(label: localized("Allows"), lines: [capability.localizedExplanation]))
-        case .readReviewedTools, .runReviewedToolTasks:
-            exact.append(Detail(label: localized("Allows"), lines: [capability.localizedExplanation]))
-            let contacts = capability == .readReviewedTools ? Self.contacts(of: declared?.reviewedTools ?? []) : []
-            if !contacts.isEmpty { exact.append(Detail(label: localized("Contacts"), lines: contacts)) }
-            scope = "Homebrew" // Not localized: a product name
+        case .readCurrentClipboard, .readClipboardHistory:
+            let types = (scope?.dataTypes ?? []).map(Self.dataType)
+            if !types.isEmpty { details.append(Detail(label: localized("Types"), lines: [types.joined(separator: localized(", "))])) }
+        case .readReviewedTools:
+            let contacts = Self.contacts(of: scope?.reviewedTools ?? [])
+            if !contacts.isEmpty { details.append(Detail(label: localized("Contacts"), lines: contacts)) }
+        default: break
+        }
+        if stated != nil, let users = Self.users(of: capability, in: manifest, all: localized("Every Command")) {
+            details.append(Detail(label: localized("Used by"), lines: [users]))
         }
         if let permission = Self.systemPermission(for: capability) {
-            exact.append(Detail(label: localized("Needs"), lines: [localized("\(permission.localizedTitle) in System Settings")]))
+            details.append(Detail(label: localized("Needs"), lines: [localized("\(permission.localizedTitle) in System Settings")]))
         }
-        self.details = details + exact
-
-        if scope == nil, using.count < manifest.commands.count, !using.isEmpty {
-            scope = MenuEditorModel.listed(using.map(\.title))
-        }
-        self.scope = scope
-        let onlyScripts = capability == .controlExternalApp && declared?.externalApps.count == 1
-            && declared?.externalApps[0].deepLinkTemplates.isEmpty == true
-        hasMoreToSay = !fallback.isEmpty || (!exact.isEmpty && !onlyScripts)
+        self.details = details
     }
 
-    /// What it reaches in one line, where the details are not listed.
-    var summary: String? {
-        guard capability == .contactHTTPS else { return scope }
-        return details.first { $0.label == localized("Hosts") }?.lines.joined(separator: localized(", "))
+    private static func title(of capability: PluginCapability, apps: [String]) -> String {
+        guard apps.count == 1 else { return capability.localizedTitle }
+        switch capability {
+        case .controlExternalApp: return localized("Control \(apps[0])")
+        case .openAppLinks: return localized("Open \(apps[0]) Links")
+        default: return capability.localizedTitle
+        }
     }
 
-    /// What does not work while the access is off, or will not once the
-    /// Plugin is installed without it.
-    func consequence(pluginName: String, beforeInstall: Bool = false) -> String? {
-        guard !needingCommands.isEmpty else { return nil }
-        if needsEveryCommand, needingCommands.count > 1 {
-            return beforeInstall ? localized("Every Command of \(pluginName) will be unavailable")
-                : localized("Every Command of \(pluginName) is unavailable")
-        }
-        let commands = MenuEditorModel.listed(needingCommands)
-        if beforeInstall { return localized("\(commands) will be unavailable") }
-        return needingCommands.count == 1 ? localized("\(commands) is unavailable") : localized("\(commands) are unavailable")
+    /// The Commands that use it, or nil when none does. `all` stands for
+    /// every one of several.
+    private static func users(of capability: PluginCapability, in manifest: PluginManifest, all: String) -> String? {
+        let using = manifest.commands.filter { manifest.requiredCapabilities(for: $0).contains(capability) }
+        guard !using.isEmpty else { return nil }
+        return using.count > 1 && using.count == manifest.commands.count ? all
+            : MenuEditorModel.listed(using.map(\.title))
     }
 
     /// One line for the hosts of each site, in the order they are declared.
@@ -130,6 +92,11 @@ struct PluginAccess: Equatable {
             else { sites.append((name, [host])) }
         }
         return sites.map { $0.hosts.joined(separator: localized(", ")) }
+    }
+
+    private static func link(_ template: DeepLinkTemplate) -> String {
+        let values = template.parameters.map(\.localizedDisclosure).joined(separator: "; ")
+        return values.isEmpty ? template.url : "\(template.url) (\(values))"
     }
 
     /// Where the reads a Plugin declares send something, and what.
@@ -169,6 +136,21 @@ struct PluginAccess: Equatable {
         case "file_reference": localized("Files") // Not localized: a manifest value
         case "binary": localized("Other data") // Not localized: a manifest value
         default: name
+        }
+    }
+}
+
+extension PluginCapability {
+    /// The glyph before its title: what of the user's it reaches.
+    var glyph: PhosphorIcon {
+        switch self {
+        case .readSelectedText, .readCurrentClipboard, .readClipboardHistory, .writeClipboard: .cursorText
+        case .captureScreen: .monitor
+        case .controlExternalApp, .insertIntoFocusedApp, .quitFrontmostApp, .positionFocusedWindow, .navigateFilePanels,
+             .readFrontmostApp: .appWindow
+        case .contactHTTPS: .globe
+        case .openURL, .openAppLinks, .openLocalPath: .link
+        case .readReviewedTools, .runReviewedToolTasks, .readSystemStatus, .keepAwake: .gauge
         }
     }
 }

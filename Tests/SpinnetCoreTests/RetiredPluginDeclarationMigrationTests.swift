@@ -47,12 +47,9 @@ final class RetiredPluginDeclarationMigrationTests: XCTestCase {
         let source = try replacement()
         let manifest = try PluginManifestLoader.load(packageAt: source).manifest
         let (registry, storage, store) = host()
-        let other = try store.install(from: ScriptedPackageFixture.write())
+        let other = try store.installAgreeing(from: ScriptedPackageFixture.write())
         try storage.setValue(.number(4), forKey: "shouts", of: Self.pluginID)
-        for capability in [PluginCapability.readSelectedText, .writeClipboard] {
-            grants.setDecision(.granted, for: Self.pluginID, pluginVersion: "1.0.0", capability: capability,
-                scope: manifest.scope(for: capability))
-        }
+        grants.agree(only: .readSelectedText, .writeClipboard, to: manifest)
         let action = try ActionConfiguration(id: .init("saved-shout"), pluginID: Self.pluginID,
             command: manifest.commands[0], input: .null)
         let item = try MenuItemConfiguration(primaryActionID: action.id, alias: "My shout")
@@ -70,8 +67,7 @@ final class RetiredPluginDeclarationMigrationTests: XCTestCase {
         XCTAssertEqual(registry.availability(for: action), .available)
         XCTAssertEqual(try storage.value(forKey: "shouts", of: Self.pluginID), .number(4))
         XCTAssertEqual(try JSONDecoder().decode(HostConfiguration.self, from: saved), configuration)
-        XCTAssertEqual(grants.decision(for: Self.pluginID, pluginVersion: "2.0.0", capability: .writeClipboard,
-            scope: manifest.scope(for: .writeClipboard)), .granted)
+        XCTAssertTrue(grants.allows(.writeClipboard, in: manifest))
         let (relaunched, _, restored) = host(); try restored.restore()
         XCTAssertNotNil(relaunched.package(for: Self.pluginID))
         XCTAssertEqual(relaunched.refusedPlugins(), [])

@@ -1,13 +1,18 @@
 import Foundation
 
 /// A link into an External App's documented URL interface that a Plugin
-/// declares in its `control_external_app` scope (ADR 0012). The scheme, host
+/// declares in its `open_app_links` scope (ADR 0012). The scheme, host
 /// and every character outside a placeholder are fixed; each `{key}`
 /// placeholder is filled with one of a parameter's declared choices, or with
 /// bounded text that is percent-encoded so it cannot change the link's
 /// structure. The template is part of the scope, so changing it asks the user
 /// again.
 public struct DeepLinkTemplate: Codable, Equatable, Hashable, Sendable {
+    /// Why a manifest that still declares templates for `control_external_app`
+    /// is refused: controlling an App and opening its links are apart now.
+    public static let retiredScopeRefusal = ConfigurationError.invalidManifest(
+        "deep_link_templates belong in an open_app_links scope, not in control_external_app")
+
     public let id: String
     public let url: String
     public let parameters: [Parameter]
@@ -261,9 +266,9 @@ public extension PluginManifest {
     /// left out rather than refused.
     func deepLinkRequest(for action: ActionConfiguration) throws -> PluginRuntimeHostServiceRequest {
         guard let id = action.deepLinkTemplate,
-              let template = scope(for: .controlExternalApp)?.externalApps
+              let template = scope(for: .openAppLinks)?.externalApps
                   .flatMap(\.deepLinkTemplates).first(where: { $0.id == id }) else {
-            throw PluginHostServiceError.capabilityScopeDenied(.controlExternalApp)
+            throw PluginHostServiceError.capabilityScopeDenied(.openAppLinks)
         }
         var fields: [String: JSONValue] = ["template": .string(id)]
         if !template.parameters.isEmpty {

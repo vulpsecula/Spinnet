@@ -1,4 +1,5 @@
 import Foundation
+import SpinnetTestSupport
 import XCTest
 @testable import SpinnetCore
 
@@ -27,25 +28,80 @@ final class PluginInstallationReviewTests: XCTestCase {
     func testANewPluginAsksForEveryCapabilityItDeclaresAndNothingIsInstalledYet() throws {
         let (directory, registry, grants, store) = makeStore()
 
-        let review = try store.review(ScriptedPackageFixture.write())
+        let source = try ScriptedPackageFixture.write()
+        let review = try store.review(source)
+        XCTAssertThrowsError(try store.install(from: source))
 
         XCTAssertEqual(review.manifest.id, ScriptedPackageFixture.pluginID)
-        XCTAssertEqual(review.requestedAccess, [.readSelectedText, .writeClipboard])
+        XCTAssertEqual(review.requestedAccess, [.readSelectedText, .writeClipboard, .openURL])
         XCTAssertNil(registry.package(for: ScriptedPackageFixture.pluginID))
         XCTAssertTrue(try installedCopies(in: directory).isEmpty)
-        XCTAssertTrue(grants.allGrants.isEmpty, "Reviewing records no decision")
+        XCTAssertTrue(grants.allConsents.isEmpty, "Reviewing records no decision")
     }
 
     func testAnUpdateAsksOnlyForAccessItCannotInherit() throws {
         let (_, _, grants, store) = makeStore()
-        let manifest = try store.install(from: ScriptedPackageFixture.write())
-        grants.setDecision(.granted, for: manifest.id, pluginVersion: manifest.version,
-                           capability: .readSelectedText, scope: manifest.scope(for: .readSelectedText))
+        let manifest = try store.installAgreeing(from: ScriptedPackageFixture.write())
+        grants.agree(only: .readSelectedText, .openURL, to: manifest)
 
         let review = try store.review(ScriptedPackageFixture.write())
 
         XCTAssertEqual(review.requestedAccess, [.writeClipboard],
                        "An unchanged scope keeps its decision; an undecided one is asked for")
+    }
+
+    func testRefusalAndStaleReviewLeaveTheInstalledPackageAndConsentIntact() throws {
+        let (directory, registry, grants, store) = makeStore()
+        let source = try PluginReleaseFixture.package(PluginReleaseFixture.manifest(version: "1.0.0"), in: directory)
+        let original = try store.installAgreeing(from: source)
+        let root = try XCTUnwrap(registry.package(for: original.id)).rootURL
+        let files = try FileManager.default.contentsOfDirectory(atPath: root.path).sorted()
+        let bytes = try files.map { try Data(contentsOf: root.appendingPathComponent($0)) }
+        let saved = grants.allConsents
+        let candidate = PluginReleaseFixture.manifest(version: "2.0.0", capabilities: ["write_clipboard", "read_selected_text"])
+        let update = try PluginReleaseFixture.package(candidate, in: directory)
+        let review = try store.review(update)
+        XCTAssertEqual(review.requestedAccess, [.readSelectedText])
+        XCTAssertThrowsError(try store.install(from: update))
+        XCTAssertEqual(registry.package(for: original.id)?.manifest, original)
+        XCTAssertEqual(try installedCopies(in: directory).map(\.lastPathComponent), [root.lastPathComponent])
+        XCTAssertEqual(try files.map { try Data(contentsOf: root.appendingPathComponent($0)) }, bytes)
+        XCTAssertEqual(grants.allConsents, saved)
+        var changed = candidate
+        changed["version"] = "2.1.0"
+        try JSONSerialization.data(withJSONObject: changed).write(to: update.appendingPathComponent("manifest.json"))
+        XCTAssertThrowsError(try store.install(from: update, agreedTo: review))
+        XCTAssertEqual(registry.package(for: original.id)?.manifest, original)
+        XCTAssertEqual(try installedCopies(in: directory).map(\.lastPathComponent), [root.lastPathComponent])
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: root.path).sorted(), files)
+        XCTAssertEqual(try files.map { try Data(contentsOf: root.appendingPathComponent($0)) }, bytes)
+        XCTAssertEqual(grants.allConsents, saved)
+
+        let unchanged = try PluginReleaseFixture.package(PluginReleaseFixture.manifest(version: "3.0.0"), in: directory)
+        XCTAssertEqual(try store.review(unchanged).requestedAccess, [])
+        XCTAssertEqual(try store.install(from: unchanged).version, "3.0.0")
+        XCTAssertEqual(grants.allConsents, saved)
+    }
+
+    func testFailedPersistenceRestoresPreviousConsentAndPackage() throws {
+        let (directory, registry, grants, store) = makeStore()
+        let original = try store.installAgreeing(from: ScriptedPackageFixture.write())
+        let saved = grants.allConsents
+        let copies = try installedCopies(in: directory)
+        let failing = PluginInstallationStore(directory: directory, registry: registry, grants: grants, persistGrants: {
+            throw CocoaError(.fileWriteNoPermission)
+        })
+        let source = try ScriptedPackageFixture.write()
+        let file = source.appendingPathComponent("manifest.json")
+        let json = try String(contentsOf: file, encoding: .utf8)
+        try json.replacingOccurrences(of: "read_selected_text", with: "read_frontmost_app")
+            .write(to: file, atomically: true, encoding: .utf8)
+        let review = try failing.review(source)
+        XCTAssertEqual(review.requestedAccess, [.readFrontmostApp])
+        XCTAssertThrowsError(try failing.install(from: source, agreedTo: review))
+        XCTAssertEqual(grants.allConsents, saved)
+        XCTAssertEqual(try installedCopies(in: directory), copies)
+        XCTAssertEqual(registry.package(for: original.id)?.manifest, original)
     }
 
     func testAPluginThatNeedsANewerHostIsRefusedBeforeTheUserIsAsked() throws {
@@ -75,14 +131,13 @@ final class PluginInstallationReviewTests: XCTestCase {
     /// all of it again.
     func testAPluginInstalledAgainAfterRemovalAsksForEverythingAgain() throws {
         let (_, registry, grants, store) = makeStore()
-        let installed = try XCTUnwrap(registry.package(for: try store.install(from: ScriptedPackageFixture.write()).id))
-        grants.setDecision(.granted, for: installed.manifest.id, pluginVersion: installed.manifest.version,
-                           capability: .readSelectedText)
+        let installed = try XCTUnwrap(registry.package(for: try store.installAgreeing(from: ScriptedPackageFixture.write()).id))
+        XCTAssertTrue(grants.missing(in: installed.manifest).isEmpty)
         try store.uninstall(installed.manifest.id)
 
         let review = try store.review(ScriptedPackageFixture.write())
 
-        XCTAssertEqual(review.requestedAccess, [.readSelectedText, .writeClipboard])
+        XCTAssertEqual(review.requestedAccess, [.readSelectedText, .writeClipboard, .openURL])
         XCTAssertNil(registry.package(for: installed.manifest.id), "Reviewing changes nothing")
     }
 }

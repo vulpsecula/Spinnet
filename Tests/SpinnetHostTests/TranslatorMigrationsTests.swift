@@ -56,10 +56,7 @@ final class TranslatorMigrationsTests: XCTestCase {
         XCTAssertEqual(migrated.actions[3], url, "Another Plugin's Action is untouched")
 
         let grants = PluginCapabilityGrantStore()
-        for capability in manifest.capabilities {
-            grants.setDecision(.granted, for: manifest.id, pluginVersion: manifest.version,
-                               capability: capability, scope: manifest.scope(for: capability))
-        }
+        grants.agree(to: manifest)
         let registry = PluginRegistry(grantStore: grants, systemPermissionCheck: { _ in true })
         try registry.register(PluginPackage(rootURL: URL(fileURLWithPath: "/tmp/translator"), manifest: manifest))
         for action in migrated.actions.prefix(3) {

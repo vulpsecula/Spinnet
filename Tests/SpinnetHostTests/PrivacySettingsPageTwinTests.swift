@@ -53,30 +53,18 @@ final class PrivacySettingsPageTwinTests: XCTestCase {
 
     func testPluginCards() throws {
         for scale: CGFloat in [1, 1.5] {
-            for state in ["no-match", "closed", "open", "search"] {
-                let fixture = try makePrivacyPageFixture(scale: scale)
-                let manifests = try (0..<4).map(makePrivacyPlugin)
-                let model = PluginDataManagementModel(manifests: { manifests }, refused: { [] })
-                model.runInBackground = { $0() }
-                model.deliver = { $0() }
-                model.retainedPluginData = { [RetainedPluginData(id: PluginID("example.removed"), name: "Removed", source: .unknown)] }
-                model.keptData = { _ in PluginKeptData(credentialCount: 1, bytes: 48_000) }
-                model.refresh()
-                for manifest in manifests.dropLast() {
-                    fixture.privacy.setCapabilityDecision(.granted, for: manifest.id, pluginVersion: manifest.version,
-                                                          capability: .readSelectedText)
-                }
-                model.search = ["no-match": "Does not exist", "search": "Plugin 1"][state] ?? ""
-                try checkAppearance("privacy/reach/\(state)/\(scale)", width: 680, scale: scale) {
-                    let card = PluginReachCardView(model: model, privacy: fixture.privacy) { _ in }
-                    if state == "open" { card.toggle(.selection) }
-                    return PrivacyTwinStage(card)
-                }
-                if state == "closed" {
-                    try checkAppearance("privacy/data/\(scale)", width: 680, scale: scale) {
-                        PrivacyTwinStage(PluginDataCardView(model: model))
-                    }
-                }
+            let manifests = try (0..<4).map(makePrivacyPlugin)
+            let model = PluginDataManagementModel(manifests: { manifests }, refused: { [] })
+            model.runInBackground = { $0() }
+            model.deliver = { $0() }
+            model.retainedPluginData = { [RetainedPluginData(id: PluginID("example.removed"), name: "Removed", source: .unknown)] }
+            model.keptData = { id in
+                PluginKeptData(credentialCount: 1, bytes: 48_000,
+                               addedHosts: id == manifests[0].id ? ["self.example.org"] : [])
+            }
+            model.refresh()
+            try checkAppearance("privacy/data/\(scale)", width: 680, scale: scale) {
+                PrivacyTwinStage(PluginDataCardView(model: model))
             }
         }
     }
@@ -147,7 +135,7 @@ extension XCTestCase {
         return try PluginManifest(id: PluginID("com.example.privacy\(index)"), name: "Privacy Plugin \(index)",
                                   version: "1.0.0", icon: .symbol("camera.viewfinder"),
                                   capabilities: [.readSelectedText, .writeClipboard],
-                                  optionalCapabilities: [.writeClipboard], commands: [command])
+                                  commands: [command])
     }
 }
 

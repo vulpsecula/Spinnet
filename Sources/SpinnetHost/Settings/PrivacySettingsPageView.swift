@@ -47,9 +47,6 @@ final class PrivacySettingsPageView: HostView {
 
         clipboardCard = ClipboardHistoryCardView(model: clipboardHistory)
         column.append(clipboardCard, bottom: HostStyle.Settings.Space.s5)
-        column.append(PluginReachCardView(model: pluginData, privacy: privacy) { [weak menuEditor] in
-            menuEditor?.requestPluginRemoval($0)
-        }, bottom: HostStyle.Settings.Space.s5)
         column.append(PluginDataCardView(model: pluginData))
         scroll = SettingsPageScrollView(page: .privacyAndPermissions, column: column, width: HostStyle.Settings.columnWidth,
                                         top: HostStyle.Settings.Space.s5, bottom: HostStyle.Settings.Space.s8)

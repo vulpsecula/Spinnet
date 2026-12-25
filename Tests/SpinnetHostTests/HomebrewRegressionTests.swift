@@ -22,23 +22,17 @@ final class HomebrewRegressionTests: XCTestCase {
 
     func testSavedHomebrewMenuItemMigratesRetiredEntrypointsKeepingBindingsAndDecisions() throws {
         let package = try OfficialPluginFixtures.named("Homebrew")
-        let grants = try fixture.restoredGrants()
+        let grants = PluginCapabilityGrantStore()
         let registry = PluginRegistry(grantStore: grants)
         try registry.register(package)
         // The historical access fixture remains tied to its original version,
         // whose declaration never becomes an executable package.
         let previousData = try Data(contentsOf: Self.baseline.appendingPathComponent("historical-candidate-manifest.json"))
         XCTAssertThrowsError(try PluginManifestLoader.decode(previousData), "Historical metadata must never become an executable package")
-        let priorDecisions = grants.allGrants
-        for capability in package.manifest.capabilities {
-            XCTAssertEqual(grants.decision(for: package.manifest.id, pluginVersion: package.manifest.version,
-                capability: capability, scope: package.manifest.scope(for: capability)), .notDetermined,
-                "Changed command/output scopes need fresh consent")
-        }
-        // Simulate the user's explicit read approval before exercising saved
-        // Actions. The optional mutation grant remains undecided.
-        grants.setDecision(.granted, for: package.manifest.id, pluginVersion: package.manifest.version,
-            capability: .readReviewedTools, scope: package.manifest.scope(for: .readReviewedTools))
+        try fixture.restoreConsents(into: grants, for: registry)
+        XCTAssertTrue(grants.allConsents.isEmpty)
+        XCTAssertEqual(grants.missing(in: package.manifest), package.manifest.capabilities)
+        grants.agree(to: package.manifest)
         let stored = try fixture.configuration()
         let expected = try XCTUnwrap(package.manifest.migrate(stored))
         XCTAssertEqual(expected.actions.map(\.id), stored.actions.map(\.id))
@@ -55,11 +49,8 @@ final class HomebrewRegressionTests: XCTestCase {
         let settings = try PluginSettingsStore(fileURL: settingsURL)
         XCTAssertTrue(package.manifest.settingsFields.isEmpty)
         XCTAssertEqual(settings.values(for: package.manifest.id), [:])
-        StoredDataMigration.reconcileCapabilityGrants(grants, with: registry.manifests())
-        let decisions = Set(grants.allGrants)
-        XCTAssertTrue(Set(priorDecisions).isSubset(of: decisions))
-        XCTAssertEqual(grants.decision(for: package.manifest.id, pluginVersion: package.manifest.version,
-            capability: .runReviewedToolTasks, scope: package.manifest.scope(for: .runReviewedToolTasks)), .notDetermined)
+        XCTAssertTrue(grants.allows(.runReviewedToolTasks, in: package.manifest))
+        try fixture.files.saveConsents(grants.allConsents)
         let migrated = try StoredDataMigration.migrate(stored, registry: registry, pluginSettings: settings,
                                                       defaults: XCTUnwrap(UserDefaults(suiteName: defaultsSuite)))
         XCTAssertEqual(migrated, expected)
@@ -68,8 +59,8 @@ final class HomebrewRegressionTests: XCTestCase {
         try HostConfigurationStore(fileURL: directory.appendingPathComponent("configuration.json")).save(migrated)
         XCTAssertEqual(try fixture.configuration(), expected)
         let restored = PluginCapabilityGrantStore()
-        try StoredDataMigration.restoreCapabilityGrants(from: StoredDataMigration.encodeCapabilityGrants(grants), into: restored)
-        XCTAssertEqual(Set(restored.allGrants), decisions)
+        try fixture.restoreConsents(into: restored, for: registry)
+        XCTAssertEqual(restored.allConsents, grants.allConsents)
     }
 
     func testHistoricalCandidateActionsRetainIdentityWithoutRegisteringRetiredContracts() throws {
@@ -99,7 +90,7 @@ final class HomebrewRegressionTests: XCTestCase {
         let broker = CapabilityCheckedHostServiceBroker(
             grantStore: grants,
             systemPermissionCheck: { _ in false },
-            clipboard: .init(selectedTextProvider: { _ in "" }, clipboardWriter: { _ in }),
+            clipboard: .init(selectedTextProvider: { "" }, clipboardWriter: { _ in }),
             tools: .init(reader: profile)
         )
         let action = try XCTUnwrap(try fixture.configuration().actions.first)
@@ -110,8 +101,7 @@ final class HomebrewRegressionTests: XCTestCase {
         XCTAssertThrowsError(try broker.execute(request: request, for: package, action: action)) {
             XCTAssertEqual($0 as? PluginHostServiceError, .capabilityScopeDenied(.readReviewedTools))
         }
-        grants.setDecision(.granted, for: package.manifest.id, pluginVersion: package.manifest.version,
-            capability: .readReviewedTools, scope: package.manifest.scope(for: .readReviewedTools))
+        grants.agree(to: package.manifest)
         XCTAssertThrowsError(try broker.execute(request: request, for: package, action: action)) {
             XCTAssertEqual($0 as? PluginHostServiceError, .capabilityScopeDenied(.readReviewedTools))
         }

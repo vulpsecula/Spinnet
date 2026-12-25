@@ -6,10 +6,8 @@ import SpinnetCore
 /// has put right has Retry in its row.
 enum RecentPluginUpdates {
     struct Actions {
-        /// The icon that names an installed Plugin.
-        let icon: (PluginManifest) -> MenuItemIcon
-        /// Whether the Plugin still asks for access nobody has decided on.
-        let asksForAccess: (PluginManifest) -> Bool
+        /// The icon that names an installed Plugin, nil for a Refused one.
+        let icon: (PluginID) -> MenuItemIcon?
         let open: (PluginID) -> Void
     }
 
@@ -46,9 +44,9 @@ enum RecentPluginUpdates {
         return menu
     }
 
-    private static func row(_ record: PluginUpdatesModel.Record, plugin: PluginManifest?, updates: PluginUpdatesModel,
+    private static func row(_ record: PluginUpdatesModel.Record, plugin: InstalledPlugin?, updates: PluginUpdatesModel,
                             actions: Actions) -> HostMenuRow.Content {
-        var content = HostMenuRow.Content(icon: plugin.map(actions.icon), title: record.pluginName,
+        var content = HostMenuRow.Content(icon: plugin.flatMap { actions.icon($0.id) }, title: record.pluginName,
                                           news: record.toVersion ?? "")
         let time = record.date.formatted(.dateTime.hour().minute().locale(HostLocalization.locale))
         content.trailing = .text(time)
@@ -61,9 +59,6 @@ enum RecentPluginUpdates {
                     updates.checkForUpdate(plugin.id)
                 }
             }
-        } else if record.leftNewAccessUndecided, let plugin, plugin.version == record.toVersion, actions.asksForAccess(plugin) {
-            content.news = localized("\(plugin.version), asks for more access")
-            content.dot = HostStyle.Status.needsAttention
         }
         return content
     }

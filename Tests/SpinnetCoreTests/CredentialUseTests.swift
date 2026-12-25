@@ -64,8 +64,7 @@ final class CredentialUseTests: XCTestCase {
         """.utf8))
         package = PluginPackage(rootURL: URL(fileURLWithPath: "/tmp/signed"), manifest: manifest)
         grants = PluginCapabilityGrantStore()
-        grants.setDecision(.granted, for: manifest.id, pluginVersion: manifest.version,
-                           capability: .contactHTTPS, scope: manifest.scope(for: .contactHTTPS))
+        grants.agree(to: manifest)
         credentials = CountingCredentialStore()
         transport = RecordingTransport()
     }
@@ -75,7 +74,7 @@ final class CredentialUseTests: XCTestCase {
         let broker = CapabilityCheckedHostServiceBroker(
             grantStore: grants,
             systemPermissionCheck: { _ in true },
-            clipboard: .init(selectedTextProvider: { _ in "" }, clipboardWriter: { _ in }),
+            clipboard: .init(selectedTextProvider: { "" }, clipboardWriter: { _ in }),
             network: .init(httpsTransport: transport, credentialStore: credentials)
         )
         let command = try XCTUnwrap(manifest.commands.first)

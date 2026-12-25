@@ -455,6 +455,15 @@ public extension PluginInterfaceContracts {
         targeted.insertionTarget = delivery.insertionTarget
         return targeted
     }
+
+    /// Refuses an operation that needs a user action to a script answering
+    /// what the Host delivered by itself, whatever the user agreed to.
+    func checkUserAction(_ request: PluginRuntimeHostServiceRequest, answering delivery: ViewEventDelivery) throws {
+        guard !delivery.answersUser, let event = delivery.event,
+              let operation = request.operation.flatMap(HostServiceCatalogue.operation), operation.needsUserAction else { return }
+        throw PluginHostServiceError.unavailable(
+            "\(operation.id) works only while the script answers the user, not \(event.typeName)")
+    }
 }
 
 public extension ActionConfiguration {

@@ -293,7 +293,7 @@ public final class HostRunSources {
         onChange?(pluginID)
     }
 
-    /// A newly granted scope retries once sources which failed for authority.
+    /// Access the user agreed to since retries once sources which failed for it.
     public func authorityChanged(pluginID: PluginID) {
         guard let page = pages[pluginID], page.visible else { return }
         for record in page.records.values where record.failure?.category == .capabilityDenied && record.cancellation == nil {

@@ -32,6 +32,16 @@ public struct InstalledPlugins {
         packages[pluginID]?.manifest
     }
 
+    /// What names the Plugin and finds its updates, loaded or refused.
+    public func installed(_ pluginID: PluginID) -> InstalledPlugin? {
+        manifest(pluginID).map(InstalledPlugin.init) ?? refused[pluginID]?.installed
+    }
+
+    /// The same for every installed Plugin whose manifest says that much.
+    public var allInstalled: [InstalledPlugin] {
+        manifests.map(InstalledPlugin.init) + refusedPlugins.compactMap(\.installed)
+    }
+
     /// The installed package of a loaded Plugin, which its icon pictures
     /// are read from.
     public func packageRoot(_ pluginID: PluginID) -> URL? {

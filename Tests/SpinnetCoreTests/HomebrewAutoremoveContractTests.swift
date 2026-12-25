@@ -65,7 +65,7 @@ extension HomebrewAutoremoveContractTests {
         let broker = CapabilityCheckedHostServiceBroker(
             grantStore: .init(),
             systemPermissionCheck: { _ in true },
-            clipboard: .init(selectedTextProvider: { _ in "" }, clipboardWriter: { _ in }),
+            clipboard: .init(selectedTextProvider: { "" }, clipboardWriter: { _ in }),
             tools: .init(reader: profile)
         )
         let request = PluginRuntimeHostServiceRequest(invocationID: "run", actionID: action.id, service: .reviewedToolRead, input: preview)

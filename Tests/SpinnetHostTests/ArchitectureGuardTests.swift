@@ -25,7 +25,7 @@ final class ArchitectureGuardTests: XCTestCase {
         .init("Sources/SpinnetPluginTestKit/RecordedApps.swift", "com.apple.Safari", .testFixture),
         .init("Sources/SpinnetPluginTestKit/RecordedApps.swift", "com.apple.finder", .testFixture),
 
-        // The retired Screenshot Plugin's Menu Items and grant move onto
+        // The retired Screenshot Plugin's Menu Items move onto
         // another Plugin, which no manifest's `migrations` can declare.
         .init("Sources/SpinnetHost/Application/Migrations/ScreenshotPluginMigration.swift", "com.spinnet.builtin.screenshot", .retiredPluginMigration),
         .init("Sources/SpinnetHost/Application/Migrations/ScreenshotPluginMigration.swift", "builtin.capture_area", .retiredPluginMigration),
@@ -66,9 +66,10 @@ final class ArchitectureGuardTests: XCTestCase {
         let declared = scriptedApps.map {
             ArchitectureGuard.DeclaredLiteral(text: $0, kind: .externalAppBundleID, pluginID: $0)
         }
-        XCTAssertEqual(ArchitectureGuard.violations(declared: declared, sources: sources, exceptions: [
-            .init("Sources/SpinnetCore/Services/AppScripts.swift", "com.apple.systemevents", .refusedSystemEventsTarget)
-        ]), [])
+        let refusals = ["com.apple.systemevents", "com.apple.terminal"].map {
+            ArchitectureGuard.Exception("Sources/SpinnetCore/Services/RefusedApps.swift", $0, .refusedApp)
+        }
+        XCTAssertEqual(ArchitectureGuard.violations(declared: declared, sources: sources, exceptions: refusals), [])
     }
 
     /// Plugin behaviour lives outside the Host: every exception stays for a

@@ -83,21 +83,12 @@ public struct HTTPSEndpointConsent {
         }
     }
 
-    public func approve(allowedHosts: Set<String>, grantStore: PluginCapabilityGrantStore) throws {
-        try validate(allowedHosts: allowedHosts)
-        guard !newHosts.isEmpty, let declared = manifest.scope(for: .contactHTTPS) else { return }
-        let existing = grantStore.consentedHTTPSHosts(for: manifest.id, pluginVersion: manifest.version, declaredScope: declared)
-        grantStore.setConsentedHTTPSHosts(existing + newHosts, for: manifest.id,
-                                          pluginVersion: manifest.version, declaredScope: declared)
-    }
-
-    /// Persist an additive, Plugin-scoped decision before publishing authority.
-    /// The writer must use its supplied snapshot and must not reenter the store.
+    /// Adds the new hosts for this Plugin once `persisting` saved them. It
+    /// must use the consents it is given and must not reenter the store.
     public func commit(allowedHosts: Set<String>, grantStore: PluginCapabilityGrantStore,
-                       persisting: ([PluginCapabilityGrant]) throws -> Void) throws {
+                       persisting: ([PluginConsent]) throws -> Void = { _ in }) throws {
         try validate(allowedHosts: allowedHosts)
-        guard !newHosts.isEmpty, let declared = manifest.scope(for: .contactHTTPS) else { return }
-        try grantStore.addConsentedHTTPSHosts(newHosts, for: manifest.id, pluginVersion: manifest.version,
-                                             declaredScope: declared, persisting: persisting)
+        guard !newHosts.isEmpty else { return }
+        try grantStore.addHTTPSHosts(newHosts, for: manifest, persisting: persisting)
     }
 }

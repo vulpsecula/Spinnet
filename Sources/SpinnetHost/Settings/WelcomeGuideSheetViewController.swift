@@ -30,7 +30,7 @@ final class WelcomeGuideSheetViewController: HostViewController {
     private var permissionPoll: Timer?
     private var copyPoll: Timer?
     private var reviewPresenter: HostSheetPresenter?
-    private var presentedReview: PendingPluginInstallation?
+    private var presentedReview: [PendingPluginInstallation] = []
     private var closingReview = false
     private var isDisappearing = false
 
@@ -124,8 +124,8 @@ final class WelcomeGuideSheetViewController: HostViewController {
         case .officialPlugins: officialPlugins.continueTitle
         default: localized("Continue")
         }
-        content.updateControls(back: guide.canGoBack, skip: current != .tryIt,
-                               title: title, enabled: current != .tryIt || guide.canComplete)
+        content.updateControls(back: guide.canGoBack, skip: current != .tryIt, title: title,
+                               enabled: current != .officialPlugins || !officialPlugins.hasInstallsUnderWay)
         updatePermissionPoll()
         updateCopyPoll()
         updateReview()
@@ -231,21 +231,20 @@ final class WelcomeGuideSheetViewController: HostViewController {
     override func viewWillDisappear() {
         isDisappearing = true
         stopPolls()
-        if let presentedReview, officialPlugins.pendingReview == presentedReview {
-            officialPlugins.cancelReview()
-        }
+        if !presentedReview.isEmpty, officialPlugins.pendingReview == presentedReview { officialPlugins.cancelReview() }
         closeReview()
         super.viewWillDisappear()
     }
 
+    /// One sheet for all the Plugins that are to be installed.
     private func updateReview() {
-        let next = guide.isPresented && !isDisappearing ? officialPlugins.pendingReview : nil
+        let next = guide.isPresented && guide.step == .officialPlugins && !isDisappearing ? officialPlugins.pendingReview : []
         if presentedReview != next { closeReview() }
-        guard let next, let window = view.window, window.attachedSheet == nil, reviewPresenter == nil else { return }
+        guard !next.isEmpty, let window = view.window, window.attachedSheet == nil, reviewPresenter == nil else { return }
 
         let presenter = HostSheetPresenter(onDidDismiss: { [weak self] in
             guard let self else { return }
-            presentedReview = nil
+            presentedReview = []
             reviewPresenter = nil
             closingReview = false
             if officialPlugins.pendingReview == next { officialPlugins.cancelReview() }
@@ -254,16 +253,15 @@ final class WelcomeGuideSheetViewController: HostViewController {
         reviewPresenter = presenter
         presentedReview = next
         presenter.update(isPresented: true, over: self) {
-            PluginReviewSheetViewController(installation: next, appearance: appearance,
-                                            onCancel: { [weak self] in self?.resolveReview(next, declining: nil) },
-                                            onInstall: { [weak self] in self?.resolveReview(next, declining: $0) })
+            PluginReviewSheetViewController(installations: next, appearance: appearance,
+                                            onCancel: { [weak self] in self?.resolveReview(next, installs: false) },
+                                            onInstall: { [weak self] in self?.resolveReview(next, installs: true) })
         }
     }
 
-    /// Installs without the access the user turned off, or not at all.
-    private func resolveReview(_ review: PendingPluginInstallation, declining declined: Set<PluginCapability>?) {
+    private func resolveReview(_ review: [PendingPluginInstallation], installs: Bool) {
         guard !closingReview, officialPlugins.pendingReview == review else { return }
-        if let declined { officialPlugins.confirmReview(declining: declined) } else { officialPlugins.cancelReview() }
+        if installs { officialPlugins.confirmReview() } else { officialPlugins.cancelReview() }
     }
 
     private func closeReview() {

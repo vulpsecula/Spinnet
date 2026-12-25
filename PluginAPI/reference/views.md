@@ -38,7 +38,9 @@ for each View Event:
 One event runs at a time; the others wait in order. Each event is an ordinary
 invocation with the same four-second deadline, Host Services and Capability
 checks as the Action, so the helper may retire between events; nothing lives
-in the helper between them. Answers to an event the session has moved past are
+in the helper between them. `section_delivered` alone is not the user's doing, so
+its answer cannot make the [calls that wait for the
+user](host-services.md#calls-that-wait-for-the-user). Answers to an event the session has moved past are
 dropped.
 
 - A refused Capability keeps the view with an inline error, its way to repair,
@@ -46,9 +48,9 @@ dropped.
 - A timeout or crash keeps the view and state; the next event starts a new
   helper.
 - A protocol violation ends the session.
-- Closing the view, updating, disabling or removing the Plugin, or revoking a
-  Capability it uses ends the session, cancels its events and sections, and
-  drops answers that arrive later.
+- Closing the view, or updating, disabling or removing the Plugin ends the
+  session, cancels its events and sections, and drops answers that arrive
+  later.
 
 The limits are 64 KiB of state and 256 KiB of view description. A view shows
 the answer to a typing pause within 150 ms on a warm helper and 300 ms from
@@ -101,7 +103,7 @@ not declare, ends the View Session as a protocol violation.
 
 Standard actions are performed by the Host itself, without a View Event, under
 the Capability their Host Service needs. A refusal shows in the view with the
-way to repair it, such as opening the Plugin's Plugin Settings to grant access,
+way to repair it, such as opening the macOS setting a System Permission is in,
 and the view stays open. With `closes_view`, the view closes once the action
 succeeds, unless the user pinned it.
 
@@ -171,12 +173,12 @@ const deepl = {
 ```
 
 `fetch.request` is an [`http.request`](host-services.md#httprequest) input
-and is held to the same rules as it is sent: https to a host consented for the
-Plugin, the same headers, body and Credential Uses, redirects only within the
-consented hosts, and a 128 KiB response. The section is sent with the authority
-of the Command that presented the view, read afresh for every request: once
-`contact_https` is revoked or a host is removed, nothing more is sent, cached
-answers included.
+and is held to the same rules as it is sent: https to a host the Plugin
+declares or the user added, the same headers, body and Credential Uses,
+redirects only within those hosts, and a 128 KiB response. The section is sent
+with the authority of the Command that presented the view, read afresh for every
+request: once the user takes back a host they added, nothing more is sent to it,
+cached answers included.
 
 - **`mode: "show"`**: the Host reads the answer, a string, at the RFC 6901
   `pointer` in a 2xx JSON response and shows it as plain text. For a failed
@@ -204,7 +206,7 @@ Session, cancels its sections and drops answers that arrive later.
 
 With `cache: true` the Host may answer the same request from its last 2xx
 answer to it, for 10 minutes, among at most 50 answers across all Plugins,
-in memory only, and forgets them all whenever a grant changes.
+in memory only, and forgets them all whenever any Plugin's access changes.
 
 A malformed `fetch`, such as a `show` section without a `pointer` or a
 `deliver` section with one, fails that section with the reason and leaves

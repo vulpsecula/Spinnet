@@ -18,9 +18,15 @@ operators, wildcards, unions and other npm range syntax are refused.
 A caret whose upper bound would overflow UInt64 is refused. Schemas check the
 spelling; Host admission checks numeric bounds and the running version. A
 mismatch asks for a compatible Plugin revision or Host update and launches no
-helper. It does not remove saved Menu Items, settings, data or grants.
+helper. It does not remove saved Menu Items, settings, data or the user's
+agreement.
 
 ## Migrating development packages
+
+`optional_capabilities` is retired and ignored: a Plugin asks for everything in
+`capabilities`, and a script no longer catches `capability_denied`. A
+`deep_link_templates` entry moves from a `control_external_app` scope to an
+`open_app_links` one. `monitor_clipboard` is no longer a Capability.
 
 `api_level` and `candidate_contracts` are retired. Their presence is refused,
 even when null, empty or accompanied by `engines`. Remove both and declare the
@@ -44,5 +50,5 @@ API-Level field. The helper protocol rejects obsolete declaration fields.
 A saved Action moves to an equivalent catalogue Command only when the Host can
 prove the target and configured input are unchanged. Removed or changed
 Commands keep their Menu position and require repair; a migration cannot
-silently redirect execution or grant authority. Replacing a Refused Plugin
+silently redirect execution or add access. Replacing a Refused Plugin
 with a compatible package restores its identity and retained data.

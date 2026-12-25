@@ -54,7 +54,7 @@
           }
         },
         "cache": {
-          "description": "Whether the same request may be answered from the Host's last answer to it, kept in memory for 10 minutes among at most 50 answers and forgotten whenever a grant changes. Only a 2xx answer is kept.",
+          "description": "Whether the same request may be answered from the Host's last answer to it, kept in memory for 10 minutes among at most 50 answers and forgotten whenever any Plugin's access changes. Only a 2xx answer is kept.",
           "type": "boolean"
         }
       },

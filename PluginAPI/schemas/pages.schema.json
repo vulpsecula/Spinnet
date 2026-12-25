@@ -719,7 +719,7 @@
       ]
     },
     "image_source": {
-      "description": "Where an image comes from: a PNG or JPEG inside the package, by relative path, or an https address the session's handler may contact under its contact_https grant and hosts.",
+      "description": "Where an image comes from: a PNG or JPEG inside the package, by relative path, or an https address the session's handler may contact under its contact_https Capability and hosts.",
       "oneOf": [
         {
           "type": "object",

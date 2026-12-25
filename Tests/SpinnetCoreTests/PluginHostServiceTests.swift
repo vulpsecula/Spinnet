@@ -4,9 +4,9 @@ import XCTest
 final class PluginHostServiceTests: XCTestCase {
 
     /// The Clipboard History window is a Host Surface: the user reads their
-    /// own history in it and the Plugin learns nothing. Where a Plugin came
-    /// from does not decide who may present it; the granted Capability does.
-    func testAnInstalledPluginWithTheGrantPresentsTheClipboardHistoryWindow() throws {
+    /// own history in it and the Plugin learns nothing. Only reading it
+    /// requires the Capability.
+    func testPresentingClipboardHistoryNeedsNoConsentButReadingItDoes() throws {
         let manifest = try PluginManifestLoader.decode(Data("""
         {
           "protocol_version": "1.0", "engines": {"spinnet":"^1.0.0"},
@@ -40,10 +40,6 @@ final class PluginHostServiceTests: XCTestCase {
         )
 
         let grants = PluginCapabilityGrantStore()
-        grants.setDecision(.granted, for: manifest.id, pluginVersion: manifest.version,
-                           capability: .readClipboardHistory,
-                           scope: manifest.scope(for: .readClipboardHistory))
-
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }
         let store = try ClipboardHistoryStore(fileURL: directory.appendingPathComponent("history.json"))
@@ -54,7 +50,7 @@ final class PluginHostServiceTests: XCTestCase {
             grantStore: grants,
             systemPermissionCheck: { _ in false },
             clipboard: .init(
-                selectedTextProvider: { _ in "" },
+                selectedTextProvider: { "" },
                 clipboardWriter: { _ in },
                 clipboardHistoryProvider: { types, offset in try store.query(dataTypes: types, offset: offset) },
                 clipboardHistoryPresenter: { _, _ in presentations += 1 }
@@ -73,7 +69,10 @@ final class PluginHostServiceTests: XCTestCase {
         )
         XCTAssertEqual(presentations, 1)
 
-        // Reading is what the Capability bought, and it still works.
+        XCTAssertThrowsError(try broker.execute(request: request(.readClipboardHistory, .null), for: package, action: action)) {
+            XCTAssertEqual($0 as? PluginHostServiceError, .capabilityDenied(.readClipboardHistory))
+        }
+        grants.agree(to: manifest)
         XCTAssertNoThrow(
             try broker.execute(request: request(.readClipboardHistory, .null),
                                for: package, action: action)
@@ -86,14 +85,10 @@ final class PluginHostServiceTests: XCTestCase {
         )
         XCTAssertEqual(presentations, 1)
 
-        // Without the grant, nothing is presented.
-        grants.setDecision(.denied, for: manifest.id, pluginVersion: manifest.version,
-                           capability: .readClipboardHistory,
-                           scope: manifest.scope(for: .readClipboardHistory))
-        XCTAssertThrowsError(
-            try broker.execute(request: request(.presentClipboardHistory, .null), for: package, action: action)
-        )
-        XCTAssertEqual(presentations, 1)
+        grants.removeConsent(for: manifest.id)
+        XCTAssertThrowsError(try broker.execute(request: request(.readClipboardHistory, .null), for: package, action: action))
+        XCTAssertEqual(try broker.execute(request: request(.presentClipboardHistory, .null), for: package, action: action), .null)
+        XCTAssertEqual(presentations, 2)
     }
 
     /// `detect_language` looks only at text the Plugin already holds and
@@ -119,7 +114,7 @@ final class PluginHostServiceTests: XCTestCase {
         let broker = CapabilityCheckedHostServiceBroker(
             grantStore: PluginCapabilityGrantStore(),
             systemPermissionCheck: { _ in false },
-            clipboard: .init(selectedTextProvider: { _ in "" }, clipboardWriter: { _ in }),
+            clipboard: .init(selectedTextProvider: { "" }, clipboardWriter: { _ in }),
             text: .init(
                 languageDetector: { text in
                 detected.append(text)
@@ -150,118 +145,61 @@ final class PluginHostServiceTests: XCTestCase {
         XCTAssertEqual(detected.count, 2)
     }
 
-    func testCapabilityGrantStoreKeepsAnExplicitDecisionForEachDeclaredCapability() throws {
-        let pluginID = PluginID("com.example.fixture")
+    func testConsentCoversOnlyDeclaredCapabilitiesAndCanBeRestored() throws {
+        let manifest = try makePackage(pluginID: PluginID("com.example.fixture")).manifest
         let store = PluginCapabilityGrantStore()
+        XCTAssertEqual(store.missing(in: manifest), manifest.capabilities)
+        XCTAssertFalse(store.allows(.readSelectedText, in: manifest))
+        store.agree(only: .readSelectedText, to: manifest)
+        XCTAssertEqual(store.missing(in: manifest), [.writeClipboard])
+        XCTAssertTrue(store.allows(.readSelectedText, for: manifest.commands[0].id, in: manifest))
+        XCTAssertFalse(store.allows(.writeClipboard, in: manifest))
 
-        store.register(
-            pluginID: pluginID,
-            pluginVersion: "1.0.0",
-            capabilities: [.readSelectedText, .writeClipboard]
-        )
-
-        XCTAssertEqual(
-            store.decision(
-                for: pluginID,
-                pluginVersion: "1.0.0",
-                capability: .readSelectedText
-            ),
-            .notDetermined
-        )
-
-        store.setDecision(
-            .granted,
-            for: pluginID,
-            pluginVersion: "1.0.0",
-            capability: .readSelectedText
-        )
-        store.setDecision(
-            .denied,
-            for: pluginID,
-            pluginVersion: "1.0.0",
-            capability: .writeClipboard
-        )
-
-        XCTAssertEqual(
-            store.grants(
-                for: pluginID,
-                pluginVersion: "1.0.0",
-                capabilities: [.readSelectedText, .writeClipboard]
-            ),
-            [
-                PluginCapabilityGrant(
-                    pluginID: pluginID,
-                    pluginVersion: "1.0.0",
-                    capability: .readSelectedText,
-                    decision: .granted
-                ),
-                PluginCapabilityGrant(
-                    pluginID: pluginID,
-                    pluginVersion: "1.0.0",
-                    capability: .writeClipboard,
-                    decision: .denied
-                )
-            ]
-        )
-        XCTAssertEqual(
-            store.allGrants,
-            [
-                PluginCapabilityGrant(
-                    pluginID: pluginID,
-                    pluginVersion: "1.0.0",
-                    capability: .readSelectedText,
-                    decision: .granted
-                ),
-                PluginCapabilityGrant(
-                    pluginID: pluginID,
-                    pluginVersion: "1.0.0",
-                    capability: .writeClipboard,
-                    decision: .denied
-                )
-            ]
-        )
-
-        let restored = PluginCapabilityGrantStore(
-            grants: try JSONDecoder().decode(
-                [PluginCapabilityGrant].self,
-                from: JSONEncoder().encode(store.allGrants)
-            )
-        )
-        XCTAssertEqual(restored.allGrants, store.allGrants)
+        store.agree(to: manifest)
+        let saved = try XCTUnwrap(store.consent(for: manifest.id))
+        XCTAssertEqual(saved, PluginConsent(to: manifest))
+        XCTAssertEqual(store.missing(in: manifest), [])
+        XCTAssertTrue(store.allows(.writeClipboard, in: manifest))
+        XCTAssertFalse(store.allows(.contactHTTPS, in: manifest))
+        store.removeConsent(for: manifest.id)
+        XCTAssertEqual(store.missing(in: manifest), manifest.capabilities)
+        store.restore(saved, for: manifest.id)
+        XCTAssertEqual(store.allConsents, [saved])
+        XCTAssertEqual(store.missing(in: manifest), [])
+        store.restore(nil, for: manifest.id)
+        XCTAssertNil(store.consent(for: manifest.id))
     }
 
-    func testCapabilityGrantStoreRequiresNewConsentForANewPluginVersion() throws {
-        let pluginID = PluginID("com.example.fixture")
+    func testConsentsRoundTripWithPublicKeysAndSkipUnknownCapabilities() throws {
+        let manifest = try NetworkPluginFixture.manifest()
         let store = PluginCapabilityGrantStore()
+        store.agree(to: manifest)
+        try store.addHTTPSHosts(["self.example.com"], for: manifest)
+        let data = try JSONEncoder().encode(store.allConsents)
+        var rows = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [[String: Any]])
+        XCTAssertEqual(Set(rows[0].keys), ["plugin_id", "capabilities", "added_https_hosts"])
+        XCTAssertEqual(rows[0]["plugin_id"] as? String, manifest.id.rawValue)
+        XCTAssertEqual(rows[0]["added_https_hosts"] as? [String], ["self.example.com"])
+        let restored = try JSONDecoder().decode([PluginConsent].self, from: data)
+        XCTAssertEqual(restored, store.allConsents)
+        var capabilities = try XCTUnwrap(rows[0]["capabilities"] as? [[String: Any]])
+        capabilities.insert(["capability": "future_capability"], at: 1)
+        rows[0]["capabilities"] = capabilities
+        let future = try JSONSerialization.data(withJSONObject: rows)
+        XCTAssertEqual(try JSONDecoder().decode([PluginConsent].self, from: future), restored)
+    }
 
-        store.setDecision(
-            .granted,
-            for: pluginID,
-            pluginVersion: "1.0.0",
-            capability: .readSelectedText
-        )
-        store.register(
-            pluginID: pluginID,
-            pluginVersion: "2.0.0",
-            capabilities: [.readSelectedText]
-        )
-
-        XCTAssertEqual(
-            store.decision(
-                for: pluginID,
-                pluginVersion: "1.0.0",
-                capability: .readSelectedText
-            ),
-            .granted
-        )
-        XCTAssertEqual(
-            store.decision(
-                for: pluginID,
-                pluginVersion: "2.0.0",
-                capability: .readSelectedText
-            ),
-            .notDetermined
-        )
+    func testConsentFollowsThePluginAcrossVersionsOnlyWithinItsReach() throws {
+        let id = PluginID("com.example.fixture")
+        let original = try makePackage(pluginID: id).manifest
+        let next = try PluginManifest(id: id, name: original.name, version: "2.0.0",
+                                      capabilities: original.capabilities, commands: original.commands)
+        let store = PluginCapabilityGrantStore()
+        store.agree(to: original)
+        XCTAssertEqual(store.missing(in: next), [])
+        XCTAssertTrue(store.allows(.readSelectedText, in: next))
+        XCTAssertEqual(store.missing(in: try makePackage(pluginID: PluginID("com.example.other")).manifest),
+                       original.capabilities)
     }
 
     func testCapabilityCheckedBrokerUsesCurrentGrantAndSystemPermissionAtRequestTime() throws {
@@ -274,24 +212,13 @@ final class PluginHostServiceTests: XCTestCase {
             input: .null
         )
         let store = PluginCapabilityGrantStore()
-        store.setDecision(
-            .granted,
-            for: pluginID,
-            pluginVersion: package.manifest.version,
-            capability: .readSelectedText
-        )
-        store.setDecision(
-            .granted,
-            for: pluginID,
-            pluginVersion: package.manifest.version,
-            capability: .writeClipboard
-        )
+        store.agree(to: package.manifest)
         var accessibilityGranted = true
         var clipboardValue: String?
         let broker = CapabilityCheckedHostServiceBroker(
             grantStore: store,
             systemPermissionCheck: { _ in accessibilityGranted },
-            clipboard: .init(selectedTextProvider: { _ in "selected text" }, clipboardWriter: { clipboardValue = $0 })
+            clipboard: .init(selectedTextProvider: { "selected text" }, clipboardWriter: { clipboardValue = $0 })
         )
 
         let readRequest = PluginRuntimeHostServiceRequest(
@@ -316,24 +243,14 @@ final class PluginHostServiceTests: XCTestCase {
         _ = try broker.execute(request: writeRequest, for: package, action: action)
         XCTAssertEqual(clipboardValue, "transformed")
 
-        store.setDecision(
-            .denied,
-            for: pluginID,
-            pluginVersion: package.manifest.version,
-            capability: .writeClipboard
-        )
+        store.removeConsent(for: pluginID)
         XCTAssertThrowsError(
             try broker.execute(request: writeRequest, for: package, action: action)
         ) { error in
             XCTAssertEqual(error as? PluginHostServiceError, .capabilityDenied(.writeClipboard))
         }
 
-        store.setDecision(
-            .granted,
-            for: pluginID,
-            pluginVersion: package.manifest.version,
-            capability: .writeClipboard
-        )
+        store.agree(to: package.manifest)
         accessibilityGranted = false
         XCTAssertThrowsError(
             try broker.execute(request: readRequest, for: package, action: action)
@@ -345,7 +262,7 @@ final class PluginHostServiceTests: XCTestCase {
         }
     }
 
-    func testSelectedTextCopyFallbackNeedsItsOwnCurrentClipboardGrant() throws {
+    func testSelectedTextNeverReadsTheCurrentClipboard() throws {
         let manifest = try PluginManifestLoader.decode(Data("""
         {
           "protocol_version": "1.0", "engines": {"spinnet":"^1.0.0"},
@@ -353,7 +270,6 @@ final class PluginHostServiceTests: XCTestCase {
           "name": "Selection Reader",
           "version": "1.0.0",
           "capabilities": ["read_selected_text", "read_current_clipboard"],
-          "optional_capabilities": ["read_current_clipboard"],
           "capability_scopes": [{
             "capability": "read_current_clipboard",
             "command_ids": ["selection.read"],
@@ -374,19 +290,13 @@ final class PluginHostServiceTests: XCTestCase {
             command: manifest.commands[0], input: .null
         )
         let grants = PluginCapabilityGrantStore()
-        grants.setDecision(.granted, for: manifest.id, pluginVersion: manifest.version,
-                           capability: .readSelectedText)
-        var fallbackReads = 0
+        grants.agree(only: .readSelectedText, to: manifest)
         var clipboardReads = 0
         let broker = CapabilityCheckedHostServiceBroker(
             grantStore: grants,
             systemPermissionCheck: { _ in true },
             clipboard: .init(
-                selectedTextProvider: { allowingCopyFallback in
-                guard allowingCopyFallback else { return "AX selection" }
-                fallbackReads += 1
-                return "temporary clipboard text"
-            },
+                selectedTextProvider: { "AX selection" },
                 clipboardWriter: { _ in },
                 currentClipboardProvider: {
                 clipboardReads += 1
@@ -402,20 +312,19 @@ final class PluginHostServiceTests: XCTestCase {
         }
 
         XCTAssertEqual(try broker.execute(request: request(.readSelectedText), for: package, action: action), .string("AX selection"))
-        XCTAssertEqual(fallbackReads, 0)
+        XCTAssertEqual(clipboardReads, 0)
         XCTAssertThrowsError(try broker.execute(request: request(.readCurrentClipboard), for: package, action: action)) {
             XCTAssertEqual($0 as? PluginHostServiceError, .capabilityDenied(.readCurrentClipboard))
         }
         XCTAssertEqual(clipboardReads, 0)
 
-        grants.setDecision(.granted, for: manifest.id, pluginVersion: manifest.version,
-                           capability: .readCurrentClipboard, scope: manifest.scope(for: .readCurrentClipboard))
+        grants.agree(to: manifest)
         XCTAssertEqual(try broker.execute(request: request(.readCurrentClipboard), for: package, action: action),
                        .object(["text": .string("current clipboard text"), "type": .string("text")]))
         XCTAssertEqual(clipboardReads, 1)
         XCTAssertEqual(try broker.execute(request: request(.readSelectedText), for: package, action: action),
-                       .string("temporary clipboard text"))
-        XCTAssertEqual(fallbackReads, 1)
+                       .string("AX selection"))
+        XCTAssertEqual(clipboardReads, 1)
     }
 
     func testBestEffortSelectedTextReadReturnsNullOnlyForAnUnreadableSelection() throws {
@@ -436,7 +345,7 @@ final class PluginHostServiceTests: XCTestCase {
         let broker = CapabilityCheckedHostServiceBroker(
             grantStore: grants,
             systemPermissionCheck: { _ in accessibilityGranted },
-            clipboard: .init(selectedTextProvider: { _ in try selection() }, clipboardWriter: { _ in })
+            clipboard: .init(selectedTextProvider: { try selection() }, clipboardWriter: { _ in })
         )
         func read(_ input: JSONValue) throws -> JSONValue {
             try broker.execute(
@@ -451,7 +360,7 @@ final class PluginHostServiceTests: XCTestCase {
         XCTAssertThrowsError(try read(bestEffort)) {
             XCTAssertEqual($0 as? PluginHostServiceError, .capabilityDenied(.readSelectedText))
         }
-        grants.setDecision(.granted, for: manifest.id, pluginVersion: manifest.version, capability: .readSelectedText)
+        grants.agree(to: manifest)
         accessibilityGranted = false
         XCTAssertThrowsError(try read(bestEffort)) {
             XCTAssertEqual($0 as? PluginHostServiceError, .systemPermissionDenied(.accessibility))
@@ -496,16 +405,11 @@ final class PluginHostServiceTests: XCTestCase {
             input: .null
         )
         let store = PluginCapabilityGrantStore()
-        store.setDecision(
-            .granted,
-            for: pluginID,
-            pluginVersion: package.manifest.version,
-            capability: .readSelectedText
-        )
+        store.agree(to: package.manifest)
         let broker = CapabilityCheckedHostServiceBroker(
             grantStore: store,
             systemPermissionCheck: { _ in true },
-            clipboard: .init(selectedTextProvider: { _ in "selected text" }, clipboardWriter: { _ in })
+            clipboard: .init(selectedTextProvider: { "selected text" }, clipboardWriter: { _ in })
         )
         let request = PluginRuntimeHostServiceRequest(
             invocationID: "invocation-1",

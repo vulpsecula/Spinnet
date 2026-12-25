@@ -84,9 +84,9 @@ final class HomebrewCatalogRefreshTests: XCTestCase {
         XCTAssertNoThrow(try manifest(6, operation: "refreshCatalog"))
         let old = try manifest(6, operation: "update"), new = try manifest(7, operation: "refreshCatalog")
         let grants = PluginCapabilityGrantStore()
-        grants.setDecision(.granted, for: old.id, pluginVersion: old.version, capability: .runReviewedToolTasks, scope: old.scope(for: .runReviewedToolTasks))
-        grants.prepareInstallation(of: new, replacing: old)
-        XCTAssertEqual(grants.decision(for: new.id, pluginVersion: new.version, capability: .runReviewedToolTasks, scope: new.scope(for: .runReviewedToolTasks)), .notDetermined)
+        grants.agree(to: old)
+        XCTAssertEqual(grants.missing(in: new), [.runReviewedToolTasks])
+        XCTAssertTrue(grants.allows(.runReviewedToolTasks, in: old))
         XCTAssertTrue(PluginInterfaceContracts.host.permits(HomebrewCatalogRefresh.member, declaredBy: new))
         XCTAssertTrue(PluginInterfaceContracts.host.permits(HomebrewCatalogRefresh.member, declaredBy: old))
 

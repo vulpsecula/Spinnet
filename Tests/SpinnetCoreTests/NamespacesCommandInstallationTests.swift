@@ -42,7 +42,7 @@ final class NamespacesCommandInstallationTests: XCTestCase {
     func testTheProbeAndItsScriptlessCommandInstall() throws {
         let host = store()
 
-        try host.store.install(from: NamespacesProbeFixture.package)
+        try host.store.installAgreeing(from: NamespacesProbeFixture.package)
 
         let manifest = try XCTUnwrap(host.registry.package(for: NamespacesProbeFixture.pluginID)?.manifest)
         let command = try XCTUnwrap(manifest.commands.first { $0.id == CommandID("probe.copy_greeting") })
@@ -102,7 +102,7 @@ final class NamespacesCommandInstallationTests: XCTestCase {
     /// (decisions N7 and N8).
     func testScriptlessCatalogueCommandsKeepTheirEntryPoints() throws {
         let host = store()
-        try host.store.install(from: NamespacesProbeFixture.write { manifest in
+        try host.store.installAgreeing(from: NamespacesProbeFixture.write { manifest in
             NamespacesProbeFixture.hostCommand { command in
                 command["host_command"] = .string("selection.paste")
                 command["input"] = nil
@@ -147,6 +147,6 @@ final class NamespacesCommandInstallationTests: XCTestCase {
         try assertRefused(NamespacesProbeFixture.naming("screen.capture"), with:
             "Command probe.copy_greeting of Namespaces Probe: screen.capture needs source in the Command's input.")
         try assertRefused({ $0["capabilities"] = .array([.string("read_selected_text")]) }, with:
-            "Command probe.copy_greeting of Namespaces Probe: clipboard.write needs Capability write_clipboard.")
+            "Command probe.copy_greeting of Namespaces Probe: clipboard.write needs Capability write_clipboard for the input its manifest gives.")
     }
 }

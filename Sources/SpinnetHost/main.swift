@@ -37,7 +37,7 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
         registry: registry, grants: capabilityGrants,
         storage: pluginStorage,
         settings: pluginSettings, credentials: pluginCredentials,
-        persistGrants: { [unowned self] in try self.saveCapabilityGrants() },
+        persistGrants: { [unowned self] in try self.savePluginConsents() },
         forgetHostPreferences: { [unowned self] pluginID in
             if self.clipboardWindow?.pluginID == pluginID {
                 self.clipboardWindow?.close()
@@ -189,16 +189,11 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
                 fileURL: configurationFileURL().deletingLastPathComponent().appendingPathComponent("PluginSettings.json") // Not localized: a file name
             )
             clipboardStore = try ClipboardHistoryStore(fileURL: configurationFileURL().deletingLastPathComponent().appendingPathComponent("ClipboardHistory/history.json")) // Not localized: a file path
-            try loadCapabilityGrants()
+            // What the user agreed to is read for the Plugins that are
+            // installed, so those come first.
             try pluginInstallation.restore()
-            // Every Plugin is an installed one, so anything still holding a
-            // decision after the restore is a Plugin that is gone.
-            StoredDataMigration.reconcileCapabilityGrants(
-                capabilityGrants,
-                with: registry.manifests(),
-                keeping: registry.refusedPlugins().map(\.id)
-            )
-            try saveCapabilityGrants()
+            try loadPluginConsents()
+            try savePluginConsents()
             externalAppConnections.observeAuthority(registry: registry, grants: capabilityGrants)
             let scriptedExecutor = pluginHelperURL().map {
                 PluginRuntimeSupervisor(helperURL: $0, registry: registry, grantStore: capabilityGrants,
@@ -213,9 +208,7 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
                     pluginHostServiceProvider.isGranted(permission)
                 },
                 clipboard: .init(
-                    selectedTextProvider: { [selectedTextReader] allowingCopyFallback in
-                    try selectedTextReader.read(allowingCopyFallback: allowingCopyFallback)
-                },
+                    selectedTextProvider: { [selectedTextReader] in try selectedTextReader.read() },
                     clipboardWriter: { [pluginHostServiceProvider] text in
                     try pluginHostServiceProvider.writeClipboard(text)
                 },
@@ -314,16 +307,19 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
                         DispatchQueue.main.async {
                             reviewedServicesWindow.invalidate(owner)
                             self?.statusItemController?.invalidateServices(owner)
-                            let package = registry.isEnabled(for: owner) ? registry.package(for: owner) : nil
-                            let scope = package?.manifest.scope(for: .runReviewedToolTasks)
-                            let granted = package.map { capabilityGrants.decision(for: owner, pluginVersion: $0.manifest.version, capability: .runReviewedToolTasks, scope: scope) == .granted } ?? false
-                            reviewedTasks.ownerChanged(owner, scope: granted ? scope : nil)
+                            let manifest = registry.isEnabled(for: owner) ? registry.package(for: owner)?.manifest : nil
+                            reviewedTasks.ownerChanged(owner, scope: manifest.flatMap {
+                                capabilityGrants.allows(.runReviewedToolTasks, in: $0) ? $0.scope(for: .runReviewedToolTasks) : nil
+                            })
                         }
                     },
-                    capabilityGrants.observeCapabilityRevocation { [appTargets, keepAwake, reviewedTasks, reviewedServicesWindow, weak self] revocation in
-                        appTargets.forget(revocation.pluginID); keepAwake.revoke(revocation)
-                        reviewedTasks.revoke(revocation)
-                        DispatchQueue.main.async { reviewedServicesWindow.invalidate(revocation.pluginID); self?.statusItemController?.invalidateServices(revocation.pluginID) }
+                    // A Plugin that was removed gives up its Task at once: the
+                    // Plugin installed again a moment later is not its owner.
+                    capabilityGrants.observeRevocation { [reviewedTasks, capabilityGrants] owner in
+                        let consent = capabilityGrants.consent(for: owner)
+                        if consent?.grants.contains(where: { $0.capability == .runReviewedToolTasks }) != true {
+                            reviewedTasks.invalidate(owner)
+                        }
                     }
                 )
             }
@@ -333,9 +329,7 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
                     systemPermissionCheck: { [pluginHostServiceProvider] permission in
                         pluginHostServiceProvider.isGranted(permission)
                     },
-                    selectedTextProvider: { [selectedTextReader] allowingCopyFallback in
-                        try selectedTextReader.read(allowingCopyFallback: allowingCopyFallback)
-                    },
+                    selectedTextProvider: { [selectedTextReader] in try selectedTextReader.read() },
                     feedbackPresenter: { [weak self] message in
                         DispatchQueue.main.async { [weak self] in
                             self?.feedback?.showMessage(message)
@@ -458,7 +452,7 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
             }
             settings.persistConfiguration = { [configurationStore] in try configurationStore.save($0) }
             settings.onConfigurationSaved = { [weak self] in self?.applyConfiguration($0) }
-            settings.persistEndpointGrants = { [unowned self] in try self.saveCapabilityGrants($0) }
+            settings.persistPluginConsents = { [unowned self] in try self.savePluginConsents($0) }
             settings.onEndpointConsentSaved = { [weak self] in
                 self?.clipboardBroker?.responseCache.clear()
                 if let self, let configuration = self.currentConfiguration {
@@ -468,8 +462,8 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
             settings.reviewPluginInstallation = { [unowned self] url in
                 try self.pluginInstallation.review(url)
             }
-            settings.installPluginWithSource = { [unowned self] url, source in
-                try self.pluginInstallation.install(from: url, source: source)
+            settings.installPlugin = { [unowned self] pending in
+                try self.pluginInstallation.install(pending)
             }
             // Checks Update Sources and applies Plugin Updates through the
             // same install store. Made here, on the main thread, before any
@@ -480,7 +474,7 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
                 downloads: FileManager.default.temporaryDirectory
                     .appendingPathComponent("Spinnet Plugin Updates", isDirectory: true) // Not localized: a folder name
             )
-            settings.applyPluginUpdate = { update in try pluginUpdater.apply(update) }
+            settings.applyPluginUpdate = { update, agreed in try pluginUpdater.apply(update, agreed: agreed) }
             settings.onPluginInstalled = { [unowned self] manifest, onFailure in
                 self.finishInstallation(of: manifest, editor: editor, onFailure: onFailure ?? self.showConfigurationError)
             }
@@ -542,17 +536,9 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
                 defer { pluginAuthorityChanged() }
                 return undoSteps(try self.pluginInstallation.clearPluginDataKeepingUndo(pluginID))
             }
-            settings.onCapabilityGrantChanged = { [weak self] _ in
-                do {
-                    // Kept answers were fetched under the old decision.
-                    self?.clipboardBroker?.responseCache.clear()
-                    try self?.saveCapabilityGrants()
-                    if let self, let configuration = self.currentConfiguration {
-                        self.menu.reload(items: self.makeMenuSlots(from: configuration))
-                    }
-                } catch {
-                    self?.showConfigurationError(error)
-                }
+            settings.agreeToPlugin = { [unowned self] manifest in
+                try self.pluginInstallation.agree(to: manifest)
+                pluginAuthorityChanged()
             }
             settings.onPluginSettingsChanged = { [weak self] in
                 guard let self, let configuration = self.currentConfiguration else { return }
@@ -1099,35 +1085,23 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
         }
         clipboardWindow?.close()
         clipboardWindowAction = action
-        clipboardWindow = ClipboardHistoryWindow(pluginID: action.pluginID, pins: pluginViewPins,
-            grants: capabilityGrants, query: { [weak self] offset in
+        let showsPluginSettings = settings.hasPluginSettings(package.manifest)
+        clipboardWindow = ClipboardHistoryWindow(pluginID: action.pluginID, pins: pluginViewPins, query: { [weak self] offset in
             guard let self else { throw PluginHostServiceError.unavailable("Host closed") }
-            guard self.registry.availability(for: action).isAvailable,
-                  let currentPackage = self.registry.package(for: action.pluginID) else {
-                throw PluginHostServiceError.capabilityDenied(.readClipboardHistory)
-            }
-            let request = PluginRuntimeHostServiceRequest(invocationID: UUID().uuidString, actionID: action.id,
-                requestID: UUID().uuidString, service: .readClipboardHistory, input: .object(["offset": .number(Double(offset))]))
-            let value = try self.clipboardBroker.execute(request: request, for: currentPackage, action: action)
-            return try JSONDecoder().decode(ClipboardHistorySnapshot.self, from: JSONEncoder().encode(value))
+            // The window is Spinnet's own, so it lists what the history holds,
+            // whatever the Plugin that opened it may read.
+            do { return try self.clipboardStore.query(offset: offset) }
+            catch let error as PluginHostServiceError { throw error }
+            // A filesystem error names the private archive.
+            catch { throw PluginHostServiceError.failed("Clipboard History could not be read") }
         }, restoration: { [weak self] copyID in
-            // The user pastes what the window shows: the same grant and data
-            // types that authorized the listing bound what is restored.
             guard let self else { throw PluginHostServiceError.unavailable("Host closed") }
-            guard self.registry.availability(for: action).isAvailable,
-                  let currentPackage = self.registry.package(for: action.pluginID) else {
-                throw PluginHostServiceError.capabilityDenied(.readClipboardHistory)
-            }
-            let scope = currentPackage.manifest.scope(for: .readClipboardHistory)
-            guard self.capabilityGrants.decision(for: currentPackage.manifest.id, pluginVersion: currentPackage.manifest.version,
-                                                 capability: .readClipboardHistory, scope: scope) == .granted else {
-                throw PluginHostServiceError.capabilityDenied(.readClipboardHistory)
-            }
-            return try self.clipboardStore.restoration(copyID: copyID, dataTypes: scope?.dataTypes ?? [])
+            return try self.clipboardStore.restoration(copyID: copyID)
         }, openPrivacy: { [weak self] in
             self?.settings.select(page: .privacyAndPermissions)
             self?.settings.present()
-        }, openPluginSettings: { [weak self] in self?.settings.showPluginSettings(package.manifest.id) },
+        }, openPluginSettings: showsPluginSettings
+            ? { [weak self] in self?.settings.showPluginSettings(package.manifest.id) } : nil,
         openIgnoredApplications: { [weak self] in self?.settings.showClipboardIgnoredApplications() },
         clearHistory: { [weak self] completion in
             guard let self else { completion(localized("Host closed")); return }
@@ -1188,22 +1162,22 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
         HostDataDirectory.url.appendingPathComponent("configuration.json")
     }
 
-    private func loadCapabilityGrants() throws {
+    private func loadPluginConsents() throws {
         do {
-            try pluginFiles.restoreCapabilityGrants(into: capabilityGrants)
+            try pluginFiles.restoreConsents(into: capabilityGrants, for: registry)
         } catch {
             throw ConfigurationError.persistence(
-                localized("Capability grants could not be loaded: \(error.localizedDescription)")
+                localized("What you allowed Plugins to do could not be loaded: \(error.localizedDescription)")
             )
         }
     }
 
-    private func saveCapabilityGrants(_ proposed: [PluginCapabilityGrant]? = nil) throws {
+    private func savePluginConsents(_ proposed: [PluginConsent]? = nil) throws {
         do {
-            try pluginFiles.saveCapabilityGrants(proposed ?? capabilityGrants.allGrants)
+            try pluginFiles.saveConsents(proposed ?? capabilityGrants.allConsents)
         } catch {
             throw ConfigurationError.persistence(
-                localized("Capability grants could not be saved: \(error.localizedDescription)")
+                localized("What you allowed Plugins to do could not be saved: \(error.localizedDescription)")
             )
         }
     }

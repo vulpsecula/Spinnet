@@ -94,8 +94,9 @@ the same at every entry point, with one exception: a Command's input is what
 the user configured. A Command may open a link, path or application, press a
 shortcut, cut, paste, or run a Shortcut or Service without a Capability. A configured
 link may have any scheme. When the Plugin chooses the input, in a call, a
-page action or a request, the operation's Capability always applies, and a
-link must be http or https with a host.
+page action, a request, or a Command whose [manifest gives
+it](manifest.md#input-a-manifest-gives), the operation's Capability always
+applies, and a link must be http or https with a host.
 
 An operation fails with the same Host Service categories wherever it is named, including and `insertion_target_changed`
 ([Requested Host Operations](host-operations.md#failure-category)).
@@ -190,13 +191,14 @@ The current clipboard's content; no operation here targets an App.
 ### `clipboardHistory`
 
 The Clipboard History Store, which holds entries only while its Sensitive
-Data Collection setting is on, behind its own Capability.
+Data Collection setting is on. Reading it has its own Capability; showing it to
+the user needs none.
 
 | ID | Input | Result | Offered as | Needs |
 | --- | --- | --- | --- | --- |
 | `clipboardHistory.read` | none, or `{offset}` | a page | call | `read_clipboard_history` |
 | `clipboardHistory.readContent` | `{entry_id, offset, length}` | a chunk | call | `read_clipboard_history` |
-| `clipboardHistory.show` | none | null | call, Command, page action, request | `read_clipboard_history` |
+| `clipboardHistory.show` | none | null | call, Command, page action, request | nothing |
 
 ### `open`
 
@@ -204,9 +206,9 @@ Handing a link, path or application to the App that opens it.
 
 | ID | Input | Result | Offered as | Needs |
 | --- | --- | --- | --- | --- |
-| `open.url` | `url` | null | call, Command, page action, request | `open_url`; nothing as a Command |
-| `open.path` | `path`, `application?` | null | call, Command, page action, request | `open_local_path`; nothing as a Command |
-| `open.application` | `application` | null | call, Command, page action, request | `open_local_path`; nothing as a Command |
+| `open.url` | `url` | null | call, Command, page action, request | `open_url`; nothing for a link the user configured |
+| `open.path` | `path`, `application?` | null | call, Command, page action, request | `open_local_path`; nothing for a path the user configured |
+| `open.application` | `application` | null | call, Command, page action, request | `open_local_path`; nothing for an App the user configured |
 
 ### `apps`
 
@@ -215,7 +217,7 @@ External App integration through App Scripts and Deep Link Templates, and the Ap
 | ID | Input | Result | Offered as | Needs |
 | --- | --- | --- | --- | --- |
 | `apps.runScript` | `{script, handler, arguments?}` | JSON value | call | `control_external_app`, Automation |
-| `apps.openDeepLink` | `{template, parameters?}` | null | call, Command, page action, request | `control_external_app` |
+| `apps.openDeepLink` | `{template, parameters?}` | null | call, Command, page action, request | `open_app_links` |
 | `apps.frontmost` | none | `{target, name, bundle_id, exits}` or null | call | `read_frontmost_app` |
 | `apps.quit` | `{target?, force?}` or none | null | page action, request | `quit_frontmost_app`; Accessibility except for Force Quit; a Host Confirmation for Force Quit and for an App not in front |
 | `apps.close` | `{target?}` or none | null | page action, request | `quit_frontmost_app`, Accessibility; a Host Confirmation for an App not in front |
@@ -235,9 +237,10 @@ closure, and releases on its own lifetime or owner invalidation. See
 [effects and limitations](keep-awake.md).
 
 `selection.cut`, `selection.paste`, `keyboard.press`, `system.runShortcut`
-and `system.runService` are offered only as Commands, whose input the user
-configures. A script, a page action or a request cannot choose keys, a
-Shortcut or a Service in the current interface.
+and `system.runService` are offered only as Commands. A script, a page action
+or a request cannot choose keys, a Shortcut or a Service in the current
+interface, and a manifest may give a Command its keys but never its Shortcut or
+Service, which only the user names.
 
 ### `window`
 
@@ -314,7 +317,7 @@ Read calls have a three-second deadline; sources have a fifteen-second deadline 
 stop on hide or close. Neither refreshes a catalogue or installs a package.
 See [Reviewed Homebrew reads](tools.md) for each operation's input and bounds.
 Install and upgrade follow [Reviewed Tasks](reviewed-tasks.md); read authority
-does not grant mutations. [Catalog refresh](catalog-refresh.md) provides the separately granted
+does not cover mutations. [Catalog refresh](catalog-refresh.md) provides the separately declared
 catalog-refresh entry exception. System authentication belongs to native sudo/PAM,
 as [Homebrew authorization](homebrew-system-authorization.md) describes.
 
@@ -355,9 +358,9 @@ Sources have a one-second minimum and one-second deadline, one snapshot in
 flight per source, fixed delay and no catch-up. Omit `every` for a single read.
 Reads never launch a helper; bindings update without script deliveries. Adding
 `deliver` uses #82's 15-second latest-result delivery floor. Hide/close, inactive
-session, sleeping display, owner replacement and revocation cancel or discard
+session, sleeping display and owner replacement cancel or discard
 reads through the shared source engine. No background collection is retained.
 
-`tools.showServices` presents the controlled native Homebrew Services Surface or menu. It requires the scoped `read_reviewed_tools` grant; each mutation separately requires `run_reviewed_tool_tasks` and Host Confirmation. See [Reviewed Tasks](reviewed-tasks.md).
+`tools.showServices` presents the controlled native Homebrew Services Surface or menu. It requires the scoped `read_reviewed_tools` Capability; each mutation separately requires `run_reviewed_tool_tasks` and Host Confirmation. See [Reviewed Tasks](reviewed-tasks.md).
 
 `open.url` optionally takes `application` (an installed App path or bundle ID). Only HTTP and HTTPS links registered for that App are accepted with this member, and no fallback App is used. `keyboard.press` optionally takes `bundle_id`; the Host refuses to post keys unless that App is in front at the final check. Focus may change between the check and the posted keys.

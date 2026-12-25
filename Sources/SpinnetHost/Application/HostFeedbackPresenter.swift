@@ -185,6 +185,7 @@ enum HostFailureWording {
         case "The URL could not be opened": return localized("The link could not be opened.") // Not localized: the matched failure-record reason
         case "The application is not available": return localized("The App is not available.") // Not localized: the matched failure-record reason
         case "The file is not available": return localized("The file is not available.") // Not localized: the matched failure-record reason
+        case PluginFileOpening.refusal: return localized("Plugins cannot open files in Terminal and other Apps that run commands.")
         case "The folder is not available": return localized("The folder is not available.") // Not localized: the matched failure-record reason
         case "The keyboard shortcut could not be sent": return localized("The keyboard shortcut could not be sent.") // Not localized: the matched failure-record reason
         case "The macOS Service could not be invoked": return localized("The macOS Service could not be run.") // Not localized: the matched failure-record reason

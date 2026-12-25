@@ -3,7 +3,7 @@ import SpinnetCore
 
 final class HostServiceDomainTests: XCTestCase {
     func testTypedReadAdapterUsesCurrentGrantsAndInvalidatesItsOwnersTargets() throws {
-        let (package, action, scope) = try fixture()
+        let (package, action) = try fixture()
         let grants = PluginCapabilityGrantStore()
         let reads = RecordedReads()
         let broker = CapabilityCheckedHostServiceBroker(grantStore: grants, systemPermissionCheck: { _ in true },
@@ -12,21 +12,21 @@ final class HostServiceDomainTests: XCTestCase {
             XCTAssertEqual($0 as? PluginHostServiceError, .capabilityDenied(.readReviewedTools))
         }
         XCTAssertEqual(reads.calls, 0, "A domain adapter cannot run before the central authority gate")
-        grants.setDecision(.granted, for: package.manifest.id, pluginVersion: "1", capability: .readReviewedTools, scope: scope)
+        grants.agree(to: package.manifest)
         XCTAssertEqual(try broker.execute(request: request(action), for: package, action: action), reads.answer)
         XCTAssertEqual(reads.owners, [package.manifest.id])
-        grants.setDecision(.denied, for: package.manifest.id, pluginVersion: "1", capability: .readReviewedTools, scope: scope)
+        grants.removeConsent(for: package.manifest.id)
         XCTAssertEqual(reads.invalidations, [package.manifest.id])
     }
 
     func testRevocationDuringARecordedReadCannotBeUndoneByReturningAnAnswer() throws {
-        let (package, action, scope) = try fixture()
+        let (package, action) = try fixture()
         let grants = PluginCapabilityGrantStore()
-        grants.setDecision(.granted, for: package.manifest.id, pluginVersion: "1", capability: .readReviewedTools, scope: scope)
+        grants.agree(to: package.manifest)
         let reads = RecordedReads()
         reads.beforeAnswer = {
-            grants.setDecision(.denied, for: package.manifest.id, pluginVersion: "1", capability: .readReviewedTools, scope: scope)
-            grants.setDecision(.granted, for: package.manifest.id, pluginVersion: "1", capability: .readReviewedTools, scope: scope)
+            grants.removeConsent(for: package.manifest.id)
+            grants.agree(to: package.manifest)
         }
         let broker = CapabilityCheckedHostServiceBroker(grantStore: grants, systemPermissionCheck: { _ in true },
             tools: .init(reader: reads))
@@ -38,23 +38,23 @@ final class HostServiceDomainTests: XCTestCase {
     }
 
     func testMissingExecutionAdapterDoesNotImplicitlyDiscoverOrRunATool() throws {
-        let (package, action, scope) = try fixture()
+        let (package, action) = try fixture()
         let grants = PluginCapabilityGrantStore()
-        grants.setDecision(.granted, for: package.manifest.id, pluginVersion: "1", capability: .readReviewedTools, scope: scope)
+        grants.agree(to: package.manifest)
         let broker = CapabilityCheckedHostServiceBroker(grantStore: grants, systemPermissionCheck: { _ in true })
         XCTAssertThrowsError(try broker.execute(request: request(action), for: package, action: action)) {
             XCTAssertEqual($0 as? PluginHostServiceError, .unavailable("Reviewed tool reads"))
         }
     }
 
-    private func fixture() throws -> (PluginPackage, ActionConfiguration, PluginCapabilityScope) {
+    private func fixture() throws -> (PluginPackage, ActionConfiguration) {
         let command = CommandDeclaration(id: .init("read"), title: "Read", execution: .javascript, script: "read.js")
         let scope = PluginCapabilityScope(capability: .readReviewedTools, commandIDs: [command.id],
             reviewedTools: [.init(tool: "homebrew", operations: ["installed"], kinds: ["formula"])])
         let manifest = try PluginManifest(id: .init("example.domain"), name: "Domain", version: "1",
             capabilities: [.readReviewedTools], capabilityScopes: [scope], commands: [command])
         let package = PluginPackage(rootURL: FileManager.default.temporaryDirectory, manifest: manifest)
-        return (package, try ActionConfiguration(id: .init("read"), pluginID: manifest.id, command: command, input: .null), scope)
+        return (package, try ActionConfiguration(id: .init("read"), pluginID: manifest.id, command: command, input: .null))
     }
 
     private func request(_ action: ActionConfiguration) -> PluginRuntimeHostServiceRequest {

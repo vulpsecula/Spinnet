@@ -47,10 +47,9 @@ public struct HostNetworkServices {
     /// Performs an `https_request` input the Host sends for a view.
     /// Asking the same question twice, such as translating the same text
     /// again, is answered from the last answer when the Plugin allows it;
-    /// the caller has checked the Plugin's authority first, so a withdrawn
-    /// grant stops these too, and a kept answer is given only while the
-    /// request would still be sent, its host consented to now. Only a 2xx
-    /// answer is kept.
+    /// the caller has checked the Plugin's authority first, so losing access
+    /// stops these too, and a kept answer is given only while the request
+    /// would still be sent to its host. Only a 2xx answer is kept.
     private func sendAnsweringFromCache(_ input: JSONValue, for package: PluginPackage, mayAnswerFromCache: Bool,
                                         performer: PluginHTTPSRequestPerformer) throws -> JSONValue {
         let key = mayAnswerFromCache ? FetchedResponseCache.key(pluginID: package.manifest.id, request: input) : nil
@@ -66,9 +65,9 @@ public struct HostNetworkServices {
         return response
     }
 
-    /// Runs `send`; when its destination is outside the consented hosts,
-    /// though the grant stood a moment ago, it is a host the user never
-    /// allowed, such as a self-hosted endpoint, and the refusal names it.
+    /// Runs `send`; when its destination is outside the hosts the Plugin may
+    /// contact, though its access stood a moment ago, it is a host the user
+    /// never added, such as a self-hosted endpoint, and the refusal names it.
     private func namingTheRefusedHost<T>(of destination: URL?, for package: PluginPackage,
                                          _ send: () throws -> T) throws -> T {
         do {
@@ -82,7 +81,7 @@ public struct HostNetworkServices {
     }
 
     /// A performer for the Plugin's declared hosts plus those the user
-    /// consented to, read from the grant each time so a change applies at once.
+    /// added, read each time so a change applies at once.
     private func httpsPerformer(
         for package: PluginPackage, grantStore: PluginCapabilityGrantStore, timeout: TimeInterval = HTTPSRequestBudgets.timeout,
         cancellation: HostFetchedSections.Cancellation = .init()

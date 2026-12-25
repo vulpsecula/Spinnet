@@ -13,7 +13,12 @@ rules the Host checks when it loads the package.
   "name": "Example Plugin",
   "description": "Opens a page and tidies the selected text.",
   "version": "1.0.0",
-  "capabilities": ["read_selected_text", "write_clipboard"],
+  "capabilities": ["read_selected_text", "write_clipboard", "open_url"],
+  "capability_purposes": {
+    "read_selected_text": "Reads the text you select, to tidy it.",
+    "write_clipboard": "Copies the tidied text.",
+    "open_url": "Opens the page you choose."
+  },
   "preset": {
     "readiness": "ready_to_use",
     "is_configurable": true,
@@ -271,20 +276,20 @@ outcome.
 
 | Host Command ID | Action input | Authority |
 | --- | --- | --- |
-| `open.url` | URL string or `{ "url": "…" }` | User-configured destination; no Capability |
-| `open.application` | Application path or bundle identifier | User-configured destination; no Capability |
-| `open.path` | File/folder path or `{ "path": "…", "application": "…" }`; `application` is optional | User-configured destination; path must exist |
+| `open.url` | URL string or `{ "url": "…" }` | None for a link the user configures; `open_url` for one [the manifest gives](#input-a-manifest-gives) |
+| `open.application` | Application path or bundle identifier | None for an App the user configures; `open_local_path` for one the manifest gives |
+| `open.path` | File/folder path or `{ "path": "…", "application": "…" }`; `application` is optional | None for a path the user configures; `open_local_path` for one the manifest gives; path must exist |
 | `keyboard.press` | `{ "key": "P", "modifiers": ["command"] }` or `key_code` | Accessibility |
-| `system.runService` | Service name or `{ "name": "…", "input": "…" }` | User-configured Service, context must support it |
-| `system.runShortcut` | Shortcut name or `{ "name": "…", "input": "…" }` | User-configured Shortcut |
-| `selection.copy` | `null` | `write_clipboard`, `read_selected_text`, Accessibility |
+| `system.runService` | Service name or `{ "name": "…", "input": "…" }` | Always a Service the user configures; context must support it |
+| `system.runShortcut` | Shortcut name or `{ "name": "…", "input": "…" }` | Always a Shortcut the user configures |
+| `selection.copy` | `null` | Accessibility |
 | `clipboard.write` | Text string or `{ "text": "…" }` | `write_clipboard` |
 | `selection.paste`, `selection.cut` | `null` | Accessibility |
 | `host.toast` | Text string or `{ "text": "…" }` | None |
 | `screen.capture` | Fixed `input: {"source": "area"}`, `fullscreen` or `window` | `capture_screen`, Screen Recording; user screenshot preferences |
-| `apps.openDeepLink` | Declared template's configured parameters | `control_external_app` |
+| `apps.openDeepLink` | Declared template's configured parameters | `open_app_links` |
 | `host.showPluginSettings` | `null` | Opens the calling Plugin's settings |
-| `clipboardHistory.show` | `null` | Scoped `read_clipboard_history`; Host-rendered history |
+| `clipboardHistory.show` | `null` | None; the history is Host-rendered |
 | `system.keepAwake` | Typed keep-awake Effect input | `keep_awake` |
 | `window.toggleFullScreen` | `null` | `position_focused_window`, Accessibility |
 | `window.restore` | `null` | `position_focused_window`, Accessibility |
@@ -299,89 +304,150 @@ application's Services menu; nested paths use `/` separators. Services are
 context-sensitive and may require selected text.
 
 An `apps.openDeepLink` Command names `deep_link_template`, declared in its
-`control_external_app` scope. Configuration fields fill the template's named
+`open_app_links` scope. Configuration fields fill the template's named
 parameters. It needs no script.
 
 The Host checks an Action's input against its Host Command, and the Capability
 and System Permission it needs, before it performs it. An unavailable
 application, file, folder, Service, Shortcut, or system request produces a
-stable failure; a missing grant produces `capability_denied` and a missing
-System Permission `system_permission_denied`. The Host never falls back to a
-different Command.
+stable failure; access the user has not agreed to produces `capability_denied`
+and a missing System Permission `system_permission_denied`. The Host never
+falls back to a different Command.
+
+### Input a manifest gives
+
+A Command needs no Capability for a link, path or App the user configures. One
+the manifest gives, in the Command's `input`, in the Preset's `default_inputs`
+or among a configuration field's `choices`, is the Plugin's choice, so it
+follows the rules of a script's call: the Plugin declares `open_url` or
+`open_local_path` for the Command, and the link is http or https with a host. A
+link into another App is a Deep Link Template instead.
+
+A manifest never gives `system.runShortcut` or `system.runService` any input,
+since a Shortcut or Service can do anything: only the user names one. A package
+that does is refused.
 
 ## Capabilities and scopes
 
-`capabilities` declares which protected Host Services the Plugin may request.
-A declaration is not a grant: the Host stores an explicit per-Plugin-version,
-per-Capability decision (`not_determined`, `denied`, or `granted`) and treats
-every decision other than `granted` as denied. Updates inherit decisions only
-for unchanged Capability scopes. A changed scope starts with `not_determined`,
-even when an update reuses the version string.
+`capabilities` declares the access the Plugin asks for. The user agrees to all
+of it by installing the Plugin; there are no switches, and a Plugin never runs
+with part of its access. The Host stores what the user agreed to, each
+Capability with its scope, and refuses every call it does not cover, so declare
+what the Commands use and nothing for later: each entry is one more thing the
+user reads before installing.
 
-`optional_capabilities` is an optional list of declared Capabilities for
-JavaScript Commands. A missing or denied optional grant does not prevent the
-Command from starting. Every Host Service request still needs that
-Capability's grant; a script may handle a denied optional request and continue
-with another path. The scope, when present, limits which Commands may use it.
-Optional Capabilities are still disclosed and can be granted or denied in
-Plugin Settings.
+The user sees the access in this order, whatever the manifest's own. The first
+two are marked High Risk.
 
-The optional `capability_scopes` array adds concrete disclosure. Each entry has
+| Capability | What the user reads | Scope |
+| --- | --- | --- |
+| `control_external_app` | Control External Apps, or Control and the App's name | Required: `external_apps` with `scripting` |
+| `insert_into_focused_app` | Insert Text into the Current App | Required |
+| `read_clipboard_history` | Read Clipboard History | Required: `data_types`, `includes_existing_host_data` |
+| `read_selected_text` | Read Selected Text | Optional |
+| `read_current_clipboard` | Read Current Clipboard | Required: `data_types` |
+| `contact_https` | Exchange Data with Websites | Required: `https_hosts` |
+| `open_url` | Open Links | Optional |
+| `open_app_links` | Open External App Links, or with the App's name | Required: `external_apps` with `deep_link_templates` |
+| `open_local_path` | Open Files, Folders and Apps | Optional |
+| `run_reviewed_tool_tasks` | Manage Homebrew Packages and Services | Required: `reviewed_tools` |
+| `quit_frontmost_app` | Close Windows and Quit Apps | Optional |
+| `capture_screen` | Capture the Screen | Optional |
+| `write_clipboard` | Write to the Clipboard | Optional |
+| `position_focused_window` | Move and Resize the Focused Window | Optional |
+| `navigate_file_panels` | Choose the Folder in Open and Save Panels | Optional |
+| `read_frontmost_app` | Identify the Current App | Optional |
+| `read_reviewed_tools` | Read Homebrew Packages and Services | Required: `reviewed_tools` |
+| `read_system_status` | Read System Status | Optional |
+| `keep_awake` | Keep the Mac Awake | Optional |
+
+### What each access is for
+
+`capability_purposes` says what the Plugin uses each Capability for, one
+sentence per Capability ID:
+
+```json
+"capability_purposes": {
+  "control_external_app": "Opens Bob's windows and hands it text to translate."
+}
+```
+
+It is the line the user reads under the Capability when installing, when
+updating and in the Plugin's details, so say what it does for them, not which
+Host Service it calls. A purpose is one line of at most 120 characters, names a
+declared Capability, and is [translated](localization.md) like the Plugin's
+name. Without one, the Host names the Commands that use the Capability.
+Changing a purpose asks the user nothing.
+
+### Scopes
+
+A `capability_scopes` entry says how far a Capability reaches. Each entry has
 `capability`, `command_ids`, `data_types`, `includes_existing_host_data`,
-`https_hosts`, and `external_apps` (use empty arrays for unused fields). Each
-External App entry contains `bundle_id`, and optionally `name`,
-`scripting`, and `deep_link_templates`. It needs `scripting: true` or Deep Link Templates, and a name for either. Command IDs must belong to the
-manifest; HTTPS hosts are exact hostnames without schemes, paths, ports,
-credentials, or wildcards. A scope is persisted with its grant: any change
-requires a new decision, even if the version string is reused.
+`https_hosts`, and `external_apps` (use empty arrays for unused fields), and the
+two Homebrew Capabilities add `reviewed_tools` ([Reviewed Tool
+reads](tools.md)). Command IDs must belong to the manifest; HTTPS hosts are
+exact hostnames without schemes, paths, ports, credentials, or wildcards.
 
-`read_selected_text`, `write_clipboard`, `position_focused_window`,
-`open_url`, `open_local_path`, `capture_screen`, `navigate_file_panels`,
-`read_frontmost_app` and `quit_frontmost_app` need no scope; every other Capability does. A scope that
-is declared anyway for `read_selected_text` or `write_clipboard`, like the
-required one for `insert_into_focused_app`, may name Command IDs and the
-`text` data type only; for the other seven it may name Command IDs only.
-`read_frontmost_app` and `quit_frontmost_app` cover [the App in front](apps.md). `read_current_clipboard`, `read_clipboard_history` and
-`monitor_clipboard` scopes must name data types. History declarations must name data types and disclose access to
-retained Host data. Contact and External App declarations must name hosts and
-App Scripts or Deep Link Templates, respectively. None of these
-declarations enables background collection, network access, Automation, or
-general app control by itself, and `monitor_clipboard` stays unavailable even
-after consent.
+Each External App entry has a `bundle_id` and a `name`. In a
+`control_external_app` scope it has `scripting: true`, for its
+[App Scripts](app-scripts.md); in an `open_app_links` scope it has
+`deep_link_templates`, for its [Deep Link
+Templates](host-services.md#appsopendeeplink). A Plugin that uses both declares
+both Capabilities. [Some Apps are refused](app-scripts.md#apps-a-plugin-cannot-control)
+in either.
 
-Hosts a user adds through an `https_endpoint` field are persisted with the
-grant as `consented_https_hosts`, which only the Host writes; a manifest
-declaring it is rejected. They survive revoking and granting again, and updates
-that keep the declared scope; a changed declared scope drops them with the
-decision. Adding a host does not change the Capability's own decision.
+A scope declared for a Capability that needs none, like the required one for
+`insert_into_focused_app`, may name Command IDs, and for `read_selected_text`,
+`write_clipboard` and `insert_into_focused_app` also the `text` data type.
+`read_frontmost_app` and `quit_frontmost_app` cover [the App in front](apps.md).
+No declaration enables background collection, network access, Automation, or
+general App control by itself.
+
+An update asks the user again only when it reaches further than what they agreed
+to: another Capability, App, link template, host, data type, or Homebrew
+operation or package kind, or retained Host data. Reaching less, naming other
+Commands, reordering, or renaming an App asks nothing.
+
+Hosts a user adds through an `https_endpoint` field are kept with their
+agreement; a manifest declaring `consented_https_hosts` is rejected. They last
+until the user takes them back in Privacy & Permissions, clears the Plugin's
+data or removes it.
+
+### What waits for the user
+
+Reading or writing what the user is working on, opening something, and
+controlling an App work only while the Plugin answers the user, never on its
+own: see [Calls that wait for the
+user](host-services.md#calls-that-wait-for-the-user).
 
 ## Installing, updating and removing
 
 Installing a Plugin, from the Marketplace or from a file, first checks the
-package without copying it into Host-owned storage. A sheet then lists each
-undecided access with a switch, the needed before the optional, and names the
-Commands that use it. It also shows unmet environment prerequisites such as a
-missing External App or System Permission, which do not prevent the
-installation. Installing grants the access left on and denies the rest. A
-package with no requested access or unmet environment prerequisites installs
-at once.
+package without copying it into Host-owned storage. A sheet then lists the
+access it asks for with each purpose, and any unmet environment prerequisites,
+such as a missing External App or System Permission, which do not prevent the
+installation. Choosing Install agrees to everything listed. A package with no
+access and no unmet prerequisites installs at once.
 
-Replacing an installed Plugin with a different version keeps decisions for
-unchanged scopes and leaves new or changed scopes undecided; an update the user
-applies asks about those first ([Update Source](update-source.md)). Settings
-summarizes applied updates unless the user turned summaries off, and the
-Library's Recent Updates records updates and refusals. The Access part of the
-Plugin sheet shows the decisions for the installed version. Revoking access leaves the Plugin and its Menu Items in
-place, makes affected Commands unavailable with a Grant Access repair route,
-and retires any running helper at once.
+Replacing an installed Plugin with another version keeps the user's agreement
+when the new version reaches no further. Otherwise a sheet lists what it adds,
+and the installed version stays, working as before, until the user chooses
+Update ([Update Source](update-source.md)). Settings summarizes applied updates
+unless the user turned summaries off, and the Library's Recent Updates records
+updates and refusals.
 
-Removing a Plugin forgets its access decisions. The user can keep its Plugin
+The Plugin's details in the Library list its access. Taking it back means
+removing the Plugin, which stops its running work at once. Should an installed
+Plugin ever lack the user's agreement, all its Actions are unavailable until the
+user reviews the same list and chooses Allow.
+
+Removing a Plugin forgets the agreement. The user can keep its Plugin
 Settings, [Plugin Storage](host-services.md#plugin-storage) and credentials for
 a later installation, or delete them; for a few seconds the removal can be
-undone, which brings back the Plugin, its data and its decisions. Menu Items made from it stay in their
-Menu Slots, unavailable. Clearing a Plugin's data forgets its settings,
-storage, credentials and access decisions while leaving the installed package
-and Menu Items in place.
+undone, which brings back the Plugin, its data and the agreement. Menu Items
+made from it stay in their Menu Slots, unavailable. Clearing a Plugin's data
+forgets its settings, storage, credentials and the hosts the user added, while
+leaving the package, the agreement and Menu Items in place.
 Every Plugin follows the same rules, whoever publishes it; the app itself
 contains no Plugins.
 
@@ -492,7 +558,7 @@ overridable. A setting may declare `used_when` naming another `choice` or
 `ordered_choices` setting and some of its choices; it is in use while that
 setting holds (or, for `ordered_choices`, contains) one of them. The sheet
 shows only settings in use, each choice's settings under it, and a setting not
-in use is never missing, never checked, and never needs endpoint consent.
+in use is never missing, never checked, and never asks about its host.
 
 A setting may declare a `group`, the heading it sits under in the Plugin
 Settings sheet, so a Plugin with many settings reads as a few short groups;
@@ -513,8 +579,8 @@ settings key may not also be a key of a Command's `configuration_fields`.
 
 A script receives one input object: the settings, then the Menu Item's
 overrides, then the Command's own fields. An `https_endpoint` setting reaches
-every Command, so a host the Plugin did not declare needs consent in the Plugin
-Settings sheet before the address is used. A Plugin View may show some of its `choice` and
+every Command, so the user is asked in the Plugin Settings sheet about a host
+the Plugin did not declare before the address is used. A Plugin View may show some of its `choice` and
 `toggle` settings as [controls](views.md#components).
 
 ## Migrations
@@ -542,8 +608,8 @@ The schema checks the shape of each member: which members exist, their types,
 the allowed Capabilities, Host Commands, and field kinds, and the length limits.
 The Host checks the rest when it loads a package, such as that the Preset names
 declared Commands, that each Capability scope belongs to a declared Capability
-and names the data and targets it affects, that default inputs and settings
-suit their fields, and that each `migrations` step moves a retired Command or
+and names the data and targets it affects, that each purpose names a declared
+Capability, that default inputs and settings suit their fields, and that each `migrations` step moves a retired Command or
 settings key onto a declared one and drops only the input of a Command that is
 not configurable.
 
@@ -555,7 +621,6 @@ the schema rejects them: `script_path` and `javascript` for `script`,
 External App connection prerequisites use the [connection schema](../schemas/external-app-connections.schema.json).
 They name Apps and dependent Command IDs that have App Scripts. Connection setup belongs to
 Host-owned Plugin Settings and grants no operation by itself. A Preset can be
-placed before its App is connected or its access granted; the Host then names
-what is missing.
+placed before its App is connected; the Host then names what is missing.
 
 The optional `app_scripts` array declares package AppleScript source, targets, Command IDs and launch policy. See [App Scripts](app-scripts.md).

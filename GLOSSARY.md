@@ -23,11 +23,11 @@ An installed Plugin whose package or interface declaration the Host cannot load.
 _Avoid_: Unavailable Plugin, broken Plugin, disabled Plugin
 
 **Plugin Removal**:
-Removing a Plugin from the Library while retaining its Menu Items as unavailable. When it has Plugin Settings, Plugin Storage or credentials, the user chooses whether to keep them; Capability decisions are always forgotten. A removal can be undone for a few seconds, which brings all of it back.
+Removing a Plugin from the Library while retaining its Menu Items as unavailable. When it has Plugin Settings, Plugin Storage or credentials, the user chooses whether to keep them; what they agreed to is always forgotten. A removal can be undone for a few seconds, which brings all of it back.
 _Avoid_: Delete Plugin, uninstall preset, clear Plugin
 
 **Plugin Update**:
-Replacing an installed Plugin's package with a newer version of the same Plugin, keeping its Plugin Storage, Plugin Settings, Menu Items and Capability decisions; Capabilities the new version newly requests are left for the user to decide.
+Replacing an installed Plugin's package with a newer version of the same Plugin, keeping its Plugin Storage, Plugin Settings and Menu Items. When the newer version's Capabilities reach further, the installed version stays until the user agrees to them.
 _Avoid_: Reinstall, upgrade
 
 **Update Source**:
@@ -39,7 +39,7 @@ Where the installed Plugin package was obtained, such as a local package or a Gi
 _Avoid_: Plugin origin, publisher
 
 **Plugin Data Clearing**:
-Forgetting the Plugin Settings, Plugin Storage, credentials, Capability decisions and Host view preferences of a Plugin while keeping its Menu Items and any installed package.
+Forgetting the Plugin Settings, Plugin Storage, credentials, hosts the user added and Host view preferences of a Plugin while keeping its Menu Items, any installed package and what the user agreed to for it.
 _Avoid_: Plugin Removal, reset menu
 
 **Plugin Storage**:
@@ -253,7 +253,7 @@ A part of a Plugin View whose request the Host sends and whose answer the Host s
 _Avoid_: Result popup, remote section
 
 **Host Surface**:
-A window the Host owns and presents on behalf of a Plugin, because the public view vocabulary cannot express it. Any Plugin granted the Capability it shows data from may request it; where the Plugin came from grants nothing.
+A window the Host owns and presents on behalf of a Plugin, because the public view vocabulary cannot express it. Any Plugin may request it in answer to the user, and learns nothing of what it shows; where the Plugin came from grants nothing.
 _Avoid_: Plugin window, privileged UI
 
 **Insertion Target**:
@@ -279,11 +279,11 @@ Authority macOS grants to the Host, such as Accessibility, Input Monitoring, or 
 _Avoid_: Capability, plugin permission
 
 **Capability**:
-Authority a user grants to a Plugin to access a protected category of Host functionality or data.
-_Avoid_: System Permission, entitlement
+Authority over one protected category of Host functionality or data, which a Plugin declares together with what it uses it for. The user agrees to all of a Plugin's Capabilities as they install it, or to what an update adds, and takes them back by removing the Plugin.
+_Avoid_: System Permission, entitlement, optional permission
 
 **Privacy & Permissions**:
-The settings page where users manage Host System Permissions, Sensitive Data Collection, and the Capabilities granted to individual Plugins as separate layers of authority.
+The settings page where users manage Host System Permissions, Sensitive Data Collection and the data Plugins keep. A Plugin's Capabilities are shown as it is installed and in its details in the Library.
 _Avoid_: Plugin Settings, macOS System Settings
 
 **Sensitive Data Collection**:
@@ -291,7 +291,7 @@ An explicit Host-level opt-in that permits Spinnet to continuously collect and r
 _Avoid_: Capability, System Permission, background Plugin permission
 
 **Clipboard History Store**:
-The Host-owned collection of retained clipboard entries, populated only while its Sensitive Data Collection setting is enabled and exposed to a Plugin only through granted Capabilities and Host Services.
+The Host-owned collection of retained clipboard entries, populated only while its Sensitive Data Collection setting is enabled and exposed to a Plugin only through its Capabilities and Host Services.
 _Avoid_: Clipboard History Plugin database, pasteboard
 
 **Credential Use**:
@@ -317,7 +317,7 @@ AppleScript source supplied by a Plugin and run in a confined helper to control 
 _Avoid_: Host adapter, AppleScript bridge
 
 **Deep Link Template**:
-A link into an External App's documented URL interface, declared by a Plugin with bounded parameters and consented to by the user.
+A link into an External App's documented URL interface, declared by a Plugin with bounded parameters under a Capability of its own, apart from controlling the App.
 _Avoid_: URL action, custom scheme
 
 **Reviewed Tool Profile**:
@@ -335,7 +335,7 @@ The public manifest schemas, message protocols, Command interfaces, Host Service
 _Avoid_: Host internals, private API, ABI
 
 **Host Compatibility**:
-A Plugin's declared range of Host releases it can run on. The Host checks its own release against this range before registration; Capability grants remain separate.
+A Plugin's declared range of Host releases it can run on. The Host checks its own release against this range before registration; what the user agreed to remains separate.
 _Avoid_: Plugin API Level, SDK version, protocol version
 
 **Plugin API Namespace**:
