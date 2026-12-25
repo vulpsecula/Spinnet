@@ -83,6 +83,10 @@ To install local packages from a `SpinnetPlugins` checkout during development:
 
 **3 · Open the Menu.** Press **Mouse Side Button 1** (the default trigger) anywhere on screen, point at a Menu Item, and click, or enable **Click & Drag** to press, sweep, and release in one motion. You can also record another mouse button, set a keyboard shortcut, or turn on a three- or four-finger trackpad rest under **Settings → Menu**.
 
+<p align="center">
+  <img src="Resources/README/open-the-menu-en.webp" alt="Recording: the Menu opens at the pointer and one slide opens a selected link, pastes from Clipboard History, and moves a window to the left half of the screen" width="720" />
+</p>
+
 ## Official Plugins
 
 Spinnet ships empty by design. MIT-licensed Official Plugins live in **[SpinnetPlugins](https://github.com/vulpsecula/SpinnetPlugins)** and are installed, updated, and removed through the same public contract as any third-party package:
