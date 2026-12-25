@@ -94,9 +94,8 @@ it. There are no switches: a Plugin gets everything on the list and nothing
 else, and removing it takes that back. An already installed Plugin is
 marked Installed and is updated from its own Update Source instead; click
 Installed to remove it. Plugins chosen while another installs wait for their
-turn. Installing does not place a Menu Item in a Slot: the row then offers Add
-to Menu, which fills the first empty Slot, or adds a Slot when none is empty.
-With the pointer on that row, the Menu shows where the Plugin would go.
+turn. Installing does not place a Menu Item in a Slot: the row then offers Show
+in Library, which leads to the Plugin's card there, to drag onto the Menu.
 Install Plugin from File, in the Library's options, chooses a local package.
 
 Click a published Plugin, or double-click a Plugin in the Library, for its

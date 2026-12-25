@@ -4,7 +4,7 @@ import SpinnetCore
 @testable import SpinnetReviewedTools
 
 final class HomebrewNativeVendorOriginExecutionTests: XCTestCase {
-    func testOwnedFixedWorkerResidentMemoryCapStopsAndReaps() throws {
+    func testOwnedFixedWorkerMemoryFootprintCapStopsAndReaps() throws {
         try fixture("fixture-rss", timeout: 8) { request, tools in
             let result = try HomebrewNativeVendorOriginExecution.capture(request, toolsDirectory: tools)
             XCTAssertEqual(result.state, .completed); XCTAssertEqual(result.response?.failure, .outputTooLarge)

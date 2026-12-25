@@ -44,7 +44,7 @@ enum NativeWorkerSupervisor {
         let deadline = ProcessInfo.processInfo.systemUptime + timeout
         var stopGraceState = NativeStopGrace()
         while completion.done.wait(timeout: .now() + 0.01) == .timedOut {
-            let usage = residentUsage(of: process)
+            let usage = memoryUsage(of: process)
             completion.lock.lock()
             if usage.unknown, completion.failure == nil { completion.failure = .failed }
             if usage.bytes > 512 * 1024 * 1024 { completion.failure = .outputTooLarge }
@@ -59,19 +59,21 @@ enum NativeWorkerSupervisor {
         return .reaped(result: completion.result, bytes: completion.bytes, failure: completion.failure)
     }
 
-    private static func residentUsage(of process: HomebrewTaskProcess) -> (bytes: UInt64, unknown: Bool) {
-        var resident: UInt64 = 0, unknown = false
+    /// Memory by physical footprint: resident size leaves out what macOS has
+    /// compressed or swapped, so a busy Mac would hide a worker over the cap.
+    private static func memoryUsage(of process: HomebrewTaskProcess) -> (bytes: UInt64, unknown: Bool) {
+        var footprint: UInt64 = 0, unknown = false
         // Include owned descendants in escaped groups, bound to their original
-        // PID births. A recycled PID never acquires RSS or signal authority.
+        // PID births. A recycled PID is neither counted nor signalled.
         for (pid, identity) in process.ownedProcessIdentities where HomebrewTaskProcess.startIdentity(pid) == identity {
             var usage = rusage_info_v2()
             let status = withUnsafeMutablePointer(to: &usage) { pointer in
                 proc_pid_rusage(pid, RUSAGE_INFO_V2, UnsafeMutableRawPointer(pointer).assumingMemoryBound(to: rusage_info_t?.self))
             }
             if status == 0 {
-                resident = resident > UInt64.max - usage.ri_resident_size ? UInt64.max : resident + usage.ri_resident_size
+                footprint = footprint > UInt64.max - usage.ri_phys_footprint ? UInt64.max : footprint + usage.ri_phys_footprint
             } else if HomebrewTaskProcess.startIdentity(pid) == identity { unknown = true }
         }
-        return (resident, unknown)
+        return (footprint, unknown)
     }
 }
