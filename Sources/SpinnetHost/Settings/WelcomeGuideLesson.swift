@@ -39,7 +39,7 @@ enum WelcomeGuideLesson: Equatable {
             ]
         case .oneApp:
             [
-                Act(title: localized("Enclosing Folder"), detail: localized("In Finder, goes up one folder."),
+                Act(title: localized("Go Up One Folder"), detail: localized("In Finder, opens the folder that holds this one."),
                     front: .finder, slot: 0, before: .finder(.invoices), after: [.finder(.documents)]),
                 Act(title: localized("Show / Hide Hidden Files"),
                     detail: localized("In Finder, shows the files whose names start with a dot."),
@@ -59,7 +59,7 @@ extension WelcomeGuideLesson.FrontApp {
         let own: [(String, String)] = switch self {
         case .any: []
         case .finder: [
-            (localized("Enclosing Folder"), "arrow.turn.left.up"),
+            (localized("Go Up One Folder"), "arrow.turn.left.up"),
             (localized("Copy Path"), "point.topleft.down.curvedto.point.bottomright.up"),
             (localized("Show / Hide Hidden Files"), "eye.slash"),
             (localized("Open in Terminal"), "terminal")
