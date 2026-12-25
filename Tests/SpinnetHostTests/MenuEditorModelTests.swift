@@ -42,24 +42,6 @@ final class MenuEditorModelTests: XCTestCase {
         MenuEditorModel(editor: try makeEditor(slots: slots))
     }
 
-    /// Add to Menu fills the first Empty Slot, then adds Slots, and says so
-    /// when the Menu has no room.
-    func testAddToMenuFillsTheFirstEmptySlotThenAddsOne() throws {
-        let model = try makeModel(slots: 2)
-        let undo = HostUndoPresenter()
-        model.undo = undo
-        XCTAssertTrue(model.addPreset(pluginID: "com.spinnet.fixture"))
-        XCTAssertEqual(model.selectedMenuIndex, 1)
-        XCTAssertTrue(model.editedSlots.allSatisfy { $0.item != nil })
-        XCTAssertTrue(model.addPreset(pluginID: "com.spinnet.fixture"))
-        XCTAssertEqual(model.editedSlots.count, 3)
-        XCTAssertEqual(model.selectedMenuIndex, 2)
-        while model.editedSlots.count < 12 { XCTAssertTrue(model.addPreset(pluginID: "com.spinnet.fixture")) }
-        XCTAssertFalse(model.addPreset(pluginID: "com.spinnet.fixture"))
-        XCTAssertEqual(model.editedSlots.count, 12)
-        XCTAssertEqual(undo.shown?.title, "The Menu is full (12 / 12)")
-    }
-
     /// The Configuration Sheet comes first, so the report has what the user
     /// kept, and a Menu Item is reported once.
     func testAPlacedMenuItemIsReportedOnceItsConfigurationSheetCloses() throws {

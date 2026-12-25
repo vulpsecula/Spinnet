@@ -50,6 +50,8 @@ enum MenuPictures {
         let slots = try (0..<look.count).map { try slot($0, app: look.app) }
         let view = RadialMenuView(slots: slots, mode: look.mode, previewCanvasDiameter: look.mode == .editor ? 560 : nil,
                                   drawsAtMenuSize: look.mode == .editor)
+        // The Mac may show its desktop on an external display at 1x.
+        view.layers.pixelsPerPoint = scale
         view.usesLiquidGlass = look.liquid
         view.drawsOverGlass = look.liquid
         view.applyAppearance(MenuAppearanceConfiguration(theme: look.theme, menuItemNames: look.names))

@@ -826,19 +826,6 @@ final class MenuEditorModel: ObservableObject {
         return applyPreset(pluginID: pluginID, at: index, replacing: replacing)
     }
 
-    /// Adds the Plugin's Menu Item Preset to the edited Menu: in its first
-    /// empty Slot, or in a new one after the last.
-    @discardableResult
-    func addPreset(pluginID: String) -> Bool {
-        switch RadialMenuView.nextPlace(in: editorSlots, allowsArrangement: canArrangeSlots) {
-        case .fill(let index)?: return placePreset(pluginID: pluginID, at: index)
-        case .insert(let index)?: return insertPreset(pluginID: pluginID, at: index)
-        case .full?: undo?.tell(localized("The Menu is full (12 / 12)"))
-        case .replace?, nil: _ = requireDefaultMenuForArrangement()
-        }
-        return false
-    }
-
     /// Places each Plugin's Menu Item Preset, in order, into the next empty
     /// Slot of the default Menu: the Welcome Guide's Starter Menu. Only an
     /// installed, available Ready-to-Use Preset is placed, so no Configuration

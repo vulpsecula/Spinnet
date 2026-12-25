@@ -184,9 +184,17 @@ final class PluginLibraryRowView: LibraryRowCardView, NSDraggingSource, NSGestur
         body.showsMore = inside || isMenuOpen
     }
 
+    /// Rings the card its Plugin was looked for by, long enough to be seen.
+    func markForAMoment() {
+        isMarked = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in self?.isMarked = false }
+    }
+
+    private var isMarked = false { didSet { ringed = isMarked || isMenuOpen } }
+
     private var isMenuOpen = false {
         didSet {
-            ringed = isMenuOpen
+            ringed = isMarked || isMenuOpen
             body.showsMore = isMenuOpen || isUnderPointer
         }
     }

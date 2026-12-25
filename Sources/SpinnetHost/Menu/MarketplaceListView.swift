@@ -6,7 +6,6 @@ final class MarketplaceListView: PluginLibraryLayout {
     struct Description {
         var icon: MenuItemIcon?
         var explanation: String?
-        var canAdd = false
     }
 
     struct Actions {
@@ -66,7 +65,6 @@ final class MarketplaceListView: PluginLibraryLayout {
                     let description = describe(plugin), state = repositories.state(for: plugin)
                     let content = MarketplaceRowView.Content(
                         plugin: plugin, state: state, icon: description.icon, explanation: description.explanation,
-                        canAdd: state == .installed && description.canAdd,
                         isNew: repositories.installedThisVisit.contains(plugin.id), selected: selected == plugin.id)
                     let row = rows[plugin.id] ?? MarketplaceRowView(content, actions: actions.row)
                     row.update(content, actions: actions.row)
@@ -130,8 +128,8 @@ final class MarketplaceListView: PluginLibraryLayout {
         }
     }
 
-    /// One installed a moment ago keeps its place under Not Installed, where
-    /// it is added to the Menu.
+    /// One installed a moment ago keeps its place under Not Installed, with
+    /// its way to the Library.
     static func includes(_ plugin: PublishedPlugin, filter: PluginLibraryPresentation.MarketplaceFilter,
                          in repositories: PluginRepositoryModel) -> Bool {
         let installed = repositories.state(for: plugin) == .installed

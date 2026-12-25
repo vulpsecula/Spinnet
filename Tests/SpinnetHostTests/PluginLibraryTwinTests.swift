@@ -123,8 +123,8 @@ final class PluginLibraryTwinTests: XCTestCase {
                 MarketplaceRowView(.init(plugin: plugin, state: state, explanation: "Looks up the selected word."))
             }
         }
-        try checkAppearance("marketplace-row/add", width: 420) {
-            MarketplaceRowView(.init(plugin: plugin, state: .installed, canAdd: true, isNew: true))
+        try checkAppearance("marketplace-row/new", width: 420) {
+            MarketplaceRowView(.init(plugin: plugin, state: .installed, isNew: true), actions: .init(showInLibrary: { _ in }))
         }
     }
 
@@ -367,7 +367,6 @@ func fixturePanelInputs(editor: HostConfigurationEditor, tab: PluginLibraryPrese
                         presets: @escaping (String, LibraryFilter) -> [MenuItemPreset] = { _, _ in [] },
                         install: @escaping () -> Void = {}, remove: @escaping (PluginID) -> Void = { _ in },
                         openDetails: @escaping (PluginID) -> Void = { _ in },
-                        add: @escaping (PluginID) -> Void = { _ in }, preview: @escaping (PluginID?) -> Void = { _ in },
                         selectTab: @escaping (PluginLibraryPresentation.Tab) -> Void = { _ in }) -> PluginLibraryPanelView.Inputs {
     PluginLibraryPanelView.Inputs(editor: editor, app: nil, selectedMenuIndex: { 0 }, libraryPresetsForQuery: presets,
                                   libraryFilters: filters, onPresetPlacement: { _, _ in true }, onInstallPlugin: install,
@@ -375,7 +374,7 @@ func fixturePanelInputs(editor: HostConfigurationEditor, tab: PluginLibraryPrese
                                   hasPluginSettings: { $0.hasSettings }, onAllowPlugin: { _ in }, addedHosts: { _ in [] },
                                   requestedDetails: nil, requestedDetailsShown: {},
                                   recentUpdates: .init(icon: { _ in .neutral }, open: openDetails), onRemovePlugin: { _ in },
-                                  refusedPluginsForQuery: { _ in [] }, onRemoveRefusedPlugin: { _ in }, onRemovePublishedPlugin: remove, onAddToMenu: add, onPreviewPlacement: preview,
+                                  refusedPluginsForQuery: { _ in [] }, onRemoveRefusedPlugin: { _ in }, onRemovePublishedPlugin: remove,
                                   pluginUpdates: updates,
                                   repositories: repositories, tab: tab, selectTab: selectTab)
 }

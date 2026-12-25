@@ -179,12 +179,13 @@ final class SettingsEditorModeView: HostView {
         let isMenuPage = page == .menu
         let centre = CGPoint(x: pixelRounded(size.width / 2),
                              y: pixelRounded(size.height / 2 + (isMenuPage ? -12 : 18)))
-        // The Appearance page shows every Menu Size, so its canvas takes what
-        // the stage has around the Menu's centre; the Menu itself leaves room
-        // for its shadow and the hint under it.
-        let canvas = isMenuPage ? max(1, min(600, size.width - 128, size.height - 60))
-            : max(1, min(Self.largestCanvas, 2 * min(centre.x, size.width - centre.x, centre.y, size.height - centre.y)))
-        let menuRoom = isMenuPage ? canvas : max(1, min(canvas - 2 * RadialMenuLayout.defaultOverlayPadding, 2 * (size.height - centre.y - 52)))
+        // The canvas takes what the stage has around the Menu's centre. The
+        // Menu itself leaves room for its shadow and the hint under it: on the
+        // Menu page for the chip that names a raised Slot's action, on the
+        // Appearance page, which shows every Menu Size, for the stage's own.
+        let canvas = max(1, min(Self.largestCanvas, 2 * min(centre.x, size.width - centre.x, centre.y, size.height - centre.y)))
+        let menuRoom = isMenuPage ? RadialMenuView.roomForHint(in: canvas)
+            : max(1, min(canvas - 2 * RadialMenuLayout.defaultOverlayPadding, 2 * (size.height - centre.y - 52)))
         let backdrop = MenuEditorStageView.Backdrop(size: size,
             origin: CGPoint(x: canvas / 2 - centre.x, y: canvas / 2 - centre.y),
             dark: effectiveAppearance.isDark)
@@ -361,8 +362,6 @@ final class SettingsEditorModeView: HostView {
             refusedPluginsForQuery: editor.libraryRefusedPlugins(matching:),
             onRemoveRefusedPlugin: editor.requestPluginRemoval,
             onRemovePublishedPlugin: editor.requestPluginRemoval,
-            onAddToMenu: { [editor] in _ = editor.addPreset(pluginID: $0.rawValue) },
-            onPreviewPlacement: { [weak self] in self?.stage?.menuView.previewPlacement(of: $0?.rawValue) },
             pluginUpdates: model.pluginUpdates,
             repositories: model.pluginRepositories,
             tab: model.pluginsPanelTab,

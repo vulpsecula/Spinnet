@@ -310,6 +310,76 @@ final class SettingsEditorModeBehaviorTests: XCTestCase {
         }
     }
 
+    /// User report: the chip that names a raised Slot's action lay over the
+    /// Slot, with its shadow cut off.
+    func testARaisedSlotsHintClearsTheMenuAtEveryStageSize() throws {
+        let model = try makeEditorModeTestModel(), editor = model.menuEditor
+        let (window, page) = mount(model)
+        defer { window.close() }
+        while editor.menuSlots.count > 1 { XCTAssertTrue(editor.deleteSlot(at: 0)) }
+        while editor.menuSlots.count < 12 {
+            XCTAssertTrue(editor.insertPreset(pluginID: "com.spinnet.fixture", at: 0))
+            editor.editingMenuIndex = nil
+            // The stage in the smallest window, the default one, a large one
+            // and one smaller than any window's.
+            for size in [NSSize(width: 622, height: 658), NSSize(width: 622, height: 738), NSSize(width: 1_142, height: 1_038),
+                         NSSize(width: 520, height: 480)] {
+                page.frame.size = size
+                page.layoutSubtreeIfNeeded()
+                let stage = try XCTUnwrap(page.stage), menu = stage.menuView, layout = menu.geometryLayout
+                XCTAssertTrue(page.bounds.contains(page.convert(stage.bounds, from: stage)))
+                let centre = CGPoint(x: menu.bounds.midX, y: menu.bounds.midY)
+                for index in editor.menuSlots.indices {
+                    for width in [90, 200, 330] as [CGFloat] {
+                        let chip = menu.hintRect(size: NSSize(width: width, height: 32), at: index, using: layout, in: menu.bounds)
+                        let reach = RadialMenuView.hintShadowReach, name = "Slot \(index) of \(editor.menuSlots.count), \(width) in \(size)"
+                        XCTAssertTrue(menu.bounds.contains(chip.insetBy(dx: -reach, dy: -reach)), name)
+                        let gap = hypot(max(chip.minX - centre.x, 0, centre.x - chip.maxX), max(chip.minY - centre.y, 0, centre.y - chip.maxY))
+                        XCTAssertGreaterThan(gap, layout.outerRadius + menu.raise(for: layout), name)
+                    }
+                }
+            }
+        }
+    }
+
+    /// User report: names that take two lines on the Menu were cut to one on
+    /// the stage. Edit under them stays on its Slot, and with many Slots no
+    /// name takes a second line, which would lie on the next Slot.
+    func testALongNameTakesTwoLinesOnTheStageAsOnTheMenu() throws {
+        let model = try makeEditorModeTestModel()
+        let (window, page) = mount(model)
+        defer { window.close() }
+        let id = ActionID("fixture"), names = ["OCR", "Window Position", "Clipboard History", "Translate Selection"]
+        for count in 5...11 {
+            let slots = try (0..<count).map { index in
+                EditorMenuSlot(id: UUID(), presentation: .occupied(MenuItemPresentation(
+                    configuration: try MenuItemConfiguration(primaryActionID: id),
+                    primaryAction: MenuActionPresentation(actionID: id, title: names[index % 4], availability: .available),
+                    alternateActions: [], defaultTitle: names[index % 4], icon: MenuItemIcon(symbolName: "star"))))
+            }
+            for look in ["Regular", "Semibold"] {
+                let appearance = MenuAppearanceConfiguration(menuSize: "90", fontWeight: look).atMediumSize
+                let menu = try XCTUnwrap(page.stage).menuView
+                menu.updateEditorSlots(slots, appearance: appearance)
+                let runtime = RadialMenuView(slots: slots.map(\.presentation), mode: .runtime)
+                runtime.update(slots: slots.map(\.presentation), appearance: appearance)
+                for index in slots.indices {
+                    menu.selectEditorItem(at: index)
+                    let name = "\(names[index % 4]), Slot \(index) of \(count), \(look)"
+                    let height = menu.menuTitleRect(at: index).height
+                    XCTAssertEqual(height, runtime.menuTitleRect(at: index).height, name)
+                    if count >= 10 { XCTAssertEqual(height, menu.menuTitleRect(at: 0).height, name) }
+                    if count == 7 { XCTAssertEqual(height, menu.menuTitleRect(at: 0).height * (index % 4 == 0 ? 1 : 2), name) }
+                    let key = menu.at(.infinity) { menu.keyPath(at: index) }, edit = menu.editorEditButtonRect(at: index)
+                    XCTAssertFalse(edit.isEmpty, name)
+                    for corner in [CGPoint(x: edit.minX, y: edit.minY), CGPoint(x: edit.maxX, y: edit.minY)] {
+                        XCTAssertTrue(key.contains(corner), "Edit lies on \(name)")
+                    }
+                }
+            }
+        }
+    }
+
     func testStageActionsAndShortcuts() throws {
         let model = try makeEditorModeTestModel()
         let (window, page) = mount(model)

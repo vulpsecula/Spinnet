@@ -453,51 +453,6 @@ final class EditorModeMenuTests: XCTestCase {
         XCTAssertEqual(view.editorSlots.map(\.id), slots.map(\.id))
     }
 
-    /// Add to Menu shows where the Plugin goes before it does: the first
-    /// Empty Slot, else a new one after the last, and nothing in a full Menu.
-    func testThePointerOnAddToMenuShowsWhereItGoes() throws {
-        let item = MenuItemPresentation(
-            configuration: try MenuItemConfiguration(primaryActionID: ActionID("kept")),
-            primaryAction: MenuActionPresentation(actionID: ActionID("kept"), title: "Kept", availability: .available),
-            alternateActions: []
-        )
-        func menu(_ slots: [MenuSlotPresentation]) -> RadialMenuView {
-            let view = RadialMenuView(slots: slots, mode: .editor)
-            view.updateEditorSlots(slots.map { EditorMenuSlot(id: UUID(), presentation: $0) }, appearance: MenuAppearanceConfiguration())
-            view.presetPreview = { _ in ("Smart Jump", .neutral) }
-            return view
-        }
-        let view = menu([.occupied(item), .empty, .empty]), slots = view.editorSlots
-        view.selectEditorItem(at: 0)
-        XCTAssertEqual(view.raiseTarget(at: 0), 1)
-        view.previewPlacement(of: "com.example.preset")
-        XCTAssertEqual(view.raiseTarget(at: 0), 0, "The selected Slot rests, so the words above the Menu are not about it")
-        let words = view.hintRect(size: NSSize(width: 160, height: 28), at: 1, using: view.layout, in: view.bounds)
-        XCTAssertGreaterThan(words.midY, view.bounds.midY, "They stand above the Menu, wherever the Slot is")
-        XCTAssertEqual(view.presetDropTarget, .fill(1))
-        XCTAssertEqual(view.hintSlot, 1)
-        XCTAssertEqual(view.labelOpacity(at: 1), 0.55, accuracy: 0.001)
-        XCTAssertEqual(view.labelOpacity(at: 0), 1)
-        view.updateEditorSlots(slots, appearance: MenuAppearanceConfiguration())
-        XCTAssertEqual(view.presetDropTarget, .fill(1), "A refresh that changes nothing keeps it")
-        view.previewPlacement(of: nil)
-        XCTAssertNil(view.presetDropTarget)
-        XCTAssertEqual(view.raiseTarget(at: 0), 1)
-        XCTAssertEqual(view.editorSlots, slots)
-
-        let occupied = menu([.occupied(item), .occupied(item)])
-        occupied.previewPlacement(of: "com.example.preset")
-        XCTAssertEqual(occupied.presetDropTarget, .insert(2))
-        XCTAssertEqual(occupied.editorSlots.count, 3)
-        occupied.previewPlacement(of: nil)
-        XCTAssertEqual(occupied.editorSlots.count, 2)
-
-        let full = menu(Array(repeating: .occupied(item), count: 12))
-        full.previewPlacement(of: "com.example.preset")
-        XCTAssertNil(full.presetDropTarget)
-        XCTAssertEqual(full.editorSlots.count, 12)
-    }
-
     /// Dragged off the Menu, a Slot's ring closes over it and letting go
     /// removes it at once; back on the Menu its gap opens again.
     func testASlotDraggedOffTheMenuIsRemovedAtOnce() throws {

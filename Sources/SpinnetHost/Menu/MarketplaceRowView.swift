@@ -2,8 +2,8 @@ import AppKit
 import SpinnetCore
 
 /// A Plugin in the Marketplace's list (DESIGN.md, Marketplace row): its icon,
-/// its name over what it does, and its button. A click opens its details.
-/// While the pointer is on one that Add to Menu adds, the stage shows where.
+/// its name over what it does, and its button: Install, then the way to its
+/// card in the Library. A click opens its details.
 final class MarketplaceRowView: PluginLibraryLayout {
     struct Content: Equatable {
         let plugin: PublishedPlugin
@@ -11,9 +11,8 @@ final class MarketplaceRowView: PluginLibraryLayout {
         var icon: MenuItemIcon?
         /// One sentence; the version stands in until it is known.
         var explanation: String?
-        /// An installed Plugin the edited Menu does not have yet.
-        var canAdd = false
-        /// It was installed here a moment ago.
+        /// It was installed here a moment ago: its button leads to the
+        /// Library, where it is dragged onto the Menu.
         var isNew = false
         /// Its details were the last opened.
         var selected = false
@@ -22,10 +21,9 @@ final class MarketplaceRowView: PluginLibraryLayout {
     struct Actions {
         var openDetails: (PublishedPlugin) -> Void = { _ in }
         var install: (PublishedPlugin) -> Void = { _ in }
-        var add: (PluginID) -> Void = { _ in }
+        /// Shows an installed Plugin's card in the Library.
+        var showInLibrary: ((PluginID) -> Void)?
         var remove: ((PluginID) -> Void)?
-        /// Shows on the stage where Add to Menu would put it; nil ends that.
-        var preview: (PluginID?) -> Void = { _ in }
     }
 
     private(set) var content: Content
@@ -57,10 +55,8 @@ final class MarketplaceRowView: PluginLibraryLayout {
     func update(_ content: Content, actions: Actions) {
         self.actions = actions
         guard content != self.content else { return }
-        let couldAdd = self.content.canAdd
         self.content = content
         show()
-        if hovering, couldAdd != content.canAdd { actions.preview(content.canAdd ? content.plugin.id : nil) }
     }
 
     private func show() {
@@ -78,12 +74,15 @@ final class MarketplaceRowView: PluginLibraryLayout {
         badge.removeFromSuperview()
         badge = MarketplacePluginBadge(title: plugin.releaseTitle, icon: content.icon, side: HostStyle.Settings.Control.sm)
         trailing.removeFromSuperview()
-        trailing = content.canAdd
-            ? MarketplaceInstallControl.button(localized("Add to Menu"), label: localized("Add \(plugin.releaseTitle) to the Menu"),
-                                               prominent: content.isNew) { [weak self] in self?.actions.add(plugin.id) }
-            : MarketplaceInstallControl.make(plugin: plugin, state: content.state, remove: actions.remove.map { _ in
+        let showInLibrary = actions.showInLibrary.map { _ in { [weak self] in self?.actions.showInLibrary?(plugin.id) } as () -> Void }
+        if content.isNew, content.state == .installed, let showInLibrary {
+            trailing = MarketplaceInstallControl.showInLibrary(plugin, action: showInLibrary)
+        } else {
+            trailing = MarketplaceInstallControl.make(plugin: plugin, state: content.state, showInLibrary: showInLibrary,
+                                                      remove: actions.remove.map { _ in
                 { [weak self] in self?.actions.remove?(plugin.id) }
             }) { [weak self] in self?.actions.install(plugin) }
+        }
         addSubview(badge)
         addSubview(trailing)
         refreshLayerColors()
@@ -119,8 +118,7 @@ final class MarketplaceRowView: PluginLibraryLayout {
 
     override func updateLayerColors() {
         withoutLayerActions {
-            background.setFill(hovering && content.canAdd ? .controlAccentColor.withAlphaComponent(0.1)
-                : hovering || content.selected ? HostStyle.Settings.fill : .clear)
+            background.setFill(hovering || content.selected ? HostStyle.Settings.fill : .clear)
         }
     }
 
@@ -145,7 +143,6 @@ final class MarketplaceRowView: PluginLibraryLayout {
         guard hovering != inside else { return }
         hovering = inside
         refreshLayerColors()
-        if content.canAdd { actions.preview(inside ? content.plugin.id : nil) }
     }
 }
 
@@ -188,13 +185,16 @@ final class MarketplacePluginBadge: PluginLibraryLayout {
 
 enum MarketplaceInstallControl {
     static func make(plugin: PublishedPlugin, state: PluginRepositoryModel.InstallState,
-                     prominent: Bool = false, remove: (() -> Void)? = nil, install: @escaping () -> Void) -> NSView {
+                     prominent: Bool = false, showInLibrary: (() -> Void)? = nil, remove: (() -> Void)? = nil,
+                     install: @escaping () -> Void) -> NSView {
         switch state {
         case .installed:
-            let pill = SettingsStatusPill(text: localized("Installed"), tone: .good, opensMenu: remove != nil)
-            guard let remove else { return pill }
+            let items = [showInLibrary.map { HostMenuItem(localized("Show in Library"), icon: .squaresFour, action: $0) },
+                         remove.map { HostMenuItem(localized("Remove"), icon: .trash, action: $0) }].compactMap { $0 }
+            let pill = SettingsStatusPill(text: localized("Installed"), tone: .good, opensMenu: !items.isEmpty)
+            guard !items.isEmpty else { return pill }
             let button = PluginLibraryButton(title: localized("Installed"), content: pill)
-            button.menuItems = { [HostMenuItem(localized("Remove"), icon: .trash, action: remove)] }
+            button.menuItems = { items }
             button.setAccessibilityHelp(localized("More Actions for \(plugin.releaseTitle)"))
             return button
         case .waiting:
@@ -213,6 +213,10 @@ enum MarketplaceInstallControl {
             return button(state == .available ? localized("Install") : localized("Retry"),
                           label: localized("Install \(plugin.releaseTitle)"), prominent: prominent && state == .available, action: install)
         }
+    }
+
+    static func showInLibrary(_ plugin: PublishedPlugin, action: @escaping () -> Void) -> PluginLibraryButton {
+        button(localized("Show in Library"), label: localized("Show \(plugin.releaseTitle) in the Library"), action: action)
     }
 
     /// Filled with the accent when `prominent`; VoiceOver says `label`, else

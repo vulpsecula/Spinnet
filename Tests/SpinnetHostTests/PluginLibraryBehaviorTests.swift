@@ -344,9 +344,7 @@ final class PluginLibraryBehaviorTests: XCTestCase {
         panel.searchRow.field.stringValue = "Fixture"
         panel.searchRow.controlTextDidChange(Notification(name: NSControl.textDidChangeNotification))
         let filter = try XCTUnwrap(button("Filter Marketplace", in: panel) as? SettingsColumnPopUpButton)
-        XCTAssertEqual(filter.value, "Not Installed")
-        filter.makeMenu().performActionForItem(at: 0)
-        panel.layoutSubtreeIfNeeded()
+        XCTAssertEqual(filter.value, "All Plugins")
         let sort = try XCTUnwrap(button("Sort by: Newest", in: panel) as? SettingsColumnPopUpButton)
         sort.makeMenu().performActionForItem(at: 1)
         panel.layoutSubtreeIfNeeded()
@@ -402,6 +400,9 @@ final class PluginLibraryBehaviorTests: XCTestCase {
         XCTAssertEqual(descendants(MarketplaceRowView.self, in: panel).map(\.content.plugin.releaseTitle), ["Dictionary"])
 
         search("smart")
+        XCTAssertEqual(descendants(MarketplaceRowView.self, in: panel).map(\.content.plugin.releaseTitle), ["Smart Jump"])
+        try XCTUnwrap(button("Filter Marketplace", in: panel) as? SettingsColumnPopUpButton).makeMenu().performActionForItem(at: 1)
+        panel.layoutSubtreeIfNeeded()
         XCTAssertTrue(allLabels(in: panel).contains { $0.text == "Smart Jump is installed." }, "Not Installed hides it")
         try XCTUnwrap(button("Show in Library", in: panel)).performClick(nil)
         panel.layoutSubtreeIfNeeded()
@@ -409,41 +410,47 @@ final class PluginLibraryBehaviorTests: XCTestCase {
         XCTAssertEqual(descendants(PluginLibraryRowView.self, in: panel).map(\.preset.name), ["Smart Jump"])
     }
 
-    /// An installed Plugin that is not in the Menu offers to be added, and
-    /// the pointer on its row shows where it would go.
-    func testAnInstalledRowAddsToTheMenuAndShowsWhere() throws {
+    /// User request: the Marketplace lists every Plugin, and an installed
+    /// one leads to its card in the Library.
+    func testAnInstalledRowLeadsToItsCardInTheLibrary() throws {
         let editor = try makeEditor(), id = PluginID("com.spinnet.fixture")
         let preset = try XCTUnwrap(editor.installedPlugins.menuItemPreset(id))
-        let plugin = PublishedPlugin(id: id, releaseTitle: "Fixture", version: "1.0.0")
-        let model = PluginRepositoryModel(defaults: try XCTUnwrap(UserDefaults(suiteName: UUID().uuidString)), isInstalled: { $0 == id },
+        let plugins = [PublishedPlugin(id: id, releaseTitle: "Fixture", version: "1.0.0"),
+                       PublishedPlugin(id: PluginID("com.example.clock"), releaseTitle: "Clock", version: "1.0.0")]
+        var installed: Set<PluginID> = []
+        let model = PluginRepositoryModel(defaults: try XCTUnwrap(UserDefaults(suiteName: UUID().uuidString)), isInstalled: { installed.contains($0) },
                                           review: { _ in throw PluginUpdateError.offline }, install: { _ in })
         model.runListingInBackground = { $0() }
         model.deliver = { $0() }
-        model.listReleases = { _, _ in PluginRepositoryListing(plugins: [plugin], isTruncated: false) }
+        model.listReleases = { _, _ in PluginRepositoryListing(plugins: plugins, isTruncated: false) }
         model.open()
-        var added: [PluginID] = [], previews: [PluginID?] = []
+        installed = [id]
         let panel = PluginLibraryPanelView(inputs: fixturePanelInputs(editor: editor, tab: .marketplace, repositories: model,
-                                                                      presets: { _, _ in [preset] }, add: { added.append($0) },
-                                                                      preview: { previews.append($0) }))
+                                                                      presets: { query, _ in query.isEmpty ? [preset] : [] }))
         let window = mount(panel)
         defer { window.close() }
-        let filter = try XCTUnwrap(button("Filter Marketplace", in: panel) as? SettingsColumnPopUpButton)
-        filter.makeMenu().performActionForItem(at: 0)
-        panel.layoutSubtreeIfNeeded()
-        let row = try XCTUnwrap(descendant(MarketplaceRowView.self, in: panel))
-        XCTAssertFalse(row.content.canAdd, "The Menu has it")
-        XCTAssertNil(button("Add Fixture to the Menu", in: row))
+        XCTAssertEqual(try XCTUnwrap(button("Filter Marketplace", in: panel) as? SettingsColumnPopUpButton).value, "All Plugins")
+        let rows = descendants(MarketplaceRowView.self, in: panel)
+        XCTAssertEqual(Set(rows.map(\.content.plugin.id)), Set(plugins.map(\.id)))
 
-        try editor.insertSlot(.empty, at: 0); try editor.removeSlot(at: 1)
-        panel.applyModelState()
-        panel.layoutSubtreeIfNeeded()
-        XCTAssertTrue(descendant(MarketplaceRowView.self, in: panel) === row, "Rows are updated in place")
-        previews = []
-        row.pointerMoved(inside: true)
-        try XCTUnwrap(button("Add Fixture to the Menu", in: row)).performClick(nil)
-        XCTAssertEqual(added, [id])
-        row.pointerMoved(inside: false)
-        XCTAssertEqual(previews, [id, nil])
+        // The Installed pill's menu, for one installed before.
+        let row = try XCTUnwrap(rows.first { $0.content.plugin.id == id })
+        let menu = try XCTUnwrap(row.trailing as? PluginLibraryButton).menuItems?() ?? []
+        XCTAssertEqual(menu.map(\.title), ["Show in Library", "Remove"])
+
+        // A button of its own, for one installed a moment ago.
+        var new = row.content
+        new.isNew = true
+        row.update(new, actions: row.actions)
+        panel.searchRow.field.stringValue = "fix"
+        panel.searchRow.controlTextDidChange(Notification(name: NSControl.textDidChangeNotification))
+        try XCTUnwrap(button("Show Fixture in the Library", in: row)).performClick(nil)
+        XCTAssertEqual(panel.tab, .library)
+        XCTAssertEqual(panel.searchRow.field.stringValue, "", "Nothing hides the card")
+        let card = try XCTUnwrap(descendant(PluginLibraryRowView.self, in: panel))
+        XCTAssertEqual(card.preset.pluginID, id)
+        XCTAssertTrue(card.ringed)
+        XCTAssertTrue(card.visibleRect.height > 0)
     }
 
     /// User request: the details list what a Plugin does, from the Library by
@@ -568,16 +575,14 @@ final class PluginLibraryBehaviorTests: XCTestCase {
                                                                       remove: { removed.append($0) }))
         let window = mount(panel)
         defer { window.close() }
-        let filter = try XCTUnwrap(button("Filter Marketplace", in: panel) as? SettingsColumnPopUpButton)
-        filter.makeMenu().performActionForItem(at: 0)
-        panel.layoutSubtreeIfNeeded()
         for step in ["card", "details"] {
-            let installed = try XCTUnwrap(button("Installed", in: panel) as? PluginLibraryButton, step)
+            let shown: NSView = step == "card" ? panel : try XCTUnwrap(descendant(PluginDetailsView.self, in: panel))
+            let installed = try XCTUnwrap(button("Installed", in: shown) as? PluginLibraryButton, step)
             XCTAssertEqual(installed.accessibilityHelp(), "More Actions for Smart Jump")
             let menu = installed.makeMenu()
-            XCTAssertEqual(menu.items.map(\.title), ["Remove"])
+            XCTAssertEqual(menu.items.map(\.title), step == "card" ? ["Show in Library", "Remove"] : ["Remove"])
             assertFollowsTheIconRule(menu)
-            menu.performActionForItem(at: 0)
+            menu.performActionForItem(at: menu.numberOfItems - 1)
             if step == "card" { try XCTUnwrap(button("Smart Jump details", in: panel)).performClick(nil) }
         }
         let id = PluginID("com.spinnet.smart-jump")

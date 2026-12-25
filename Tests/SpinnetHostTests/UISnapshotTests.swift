@@ -523,7 +523,7 @@ final class UISnapshotTests: XCTestCase {
     }
 
     /// What Settings says in place: a Plugin waiting its turn in the
-    /// Marketplace, where Add to Menu puts one, a search without a match, a
+    /// Marketplace, the way to an installed one, a search without a match, a
     /// list that could not be refreshed, what was updated, and a Slot whose
     /// Menu Item misses access.
     func testSettingsNotices() throws {
@@ -566,10 +566,17 @@ final class UISnapshotTests: XCTestCase {
             let filter = try XCTUnwrap(find(SettingsColumnPopUpButton.self, in: view) { $0.title == "Filter Marketplace" })
             filter.makeMenu().performActionForItem(at: 0)
             view.layoutSubtreeIfNeeded()
-            let row = try XCTUnwrap(find(MarketplaceRowView.self, in: view) { $0.content.canAdd })
+            let row = try XCTUnwrap(find(MarketplaceRowView.self, in: view) { $0.content.state == .installed })
+            var new = row.content
+            new.isNew = true
+            row.update(new, actions: row.actions)
             row.pointerMoved(inside: true)
             try write(view, "notices-marketplace-\(appearance)")
             row.pointerMoved(inside: false)
+            row.actions.showInLibrary?(row.content.plugin.id)
+            try write(view, "notices-marketplace-to-library-\(appearance)")
+            model.pluginsPanelTab = .marketplace
+            view.layoutSubtreeIfNeeded()
             filter.makeMenu().performActionForItem(at: 1)
             try search("Translator")
             try write(view, "notices-marketplace-search-\(appearance)")

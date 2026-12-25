@@ -236,6 +236,14 @@ final class PluginLibraryScrollView: NSScrollView {
         reflectScrolledClipView(contentView)
         list.needsLayout = true
     }
+
+    /// Brings a view of the list to the middle, as far as the list goes.
+    func reveal(_ view: NSView) {
+        let rect = view.convert(view.bounds, to: list)
+        let origin = NSPoint(x: 0, y: rect.midY - contentSize.height / 2)
+        contentView.scroll(to: contentView.constrainBoundsRect(NSRect(origin: origin, size: contentSize)).origin)
+        reflectScrolledClipView(contentView)
+    }
 }
 
 /// A single group card for measured rows, with inset Settings hairlines.

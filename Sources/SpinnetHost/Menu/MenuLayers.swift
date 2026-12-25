@@ -137,7 +137,7 @@ final class MenuLayers {
             showGlass(paths, now: now)
             for index in slots { showSlot(index, path: paths[index]) }
             showGap()
-            showIncomingRing(now: now)
+            showIncomingRing(paths)
             _ = show(.hub, in: hub)
             showHint()
             showAlternateRing()
@@ -295,13 +295,11 @@ final class MenuLayers {
         if let index = view.slotDragPlaceholderIndex { _ = show(.gap(index), in: gap) } else { gap.isHidden = true }
     }
 
-    private func showIncomingRing(now: TimeInterval) {
-        guard let index = view.presetIncomingIndex, index != view.slotDragPlaceholderIndex else { return incomingRing.isHidden = true }
-        let path = track(view.isSlotMoving(at: index, after: now)) { self.view.keyPath(at: index, inset: self.view.incomingRingInset) }
+    private func showIncomingRing(_ paths: [Int: MenuTrack<CGPath>]) {
+        guard let index = view.presetIncomingIndex, let path = paths[index] else { return incomingRing.isHidden = true }
         incomingRing.isHidden = false
         incomingRing.fillRule = .evenOdd
-        incomingRing.lineWidth = view.incomingRingWidth
-        incomingRing.lineDashPattern = view.incomingRingDash?.map { NSNumber(value: Double($0)) }
+        incomingRing.lineWidth = RadialMenuView.incomingRingWidth
         view.effectiveAppearance.performAsCurrentDrawingAppearance {
             incomingRing.fillColor = view.incomingRingFill.cgColor
             incomingRing.strokeColor = view.editorAccentColor.cgColor
@@ -360,11 +358,14 @@ final class MenuLayers {
         layer.position = point ?? CGPoint(x: rect.midX, y: rect.midY)
     }
 
+    /// Set where the pictures must not depend on the display, as in tests.
+    var pixelsPerPoint: CGFloat?
+
     /// Forgets every picture when the Menu's look, its canvas or its display
     /// changed, and those of Slots that are gone.
     private func dropStalePictures() {
         let look = view.look, size = view.bounds.size
-        let scale = view.window?.backingScaleFactor ?? NSScreen.main?.backingScaleFactor ?? 2
+        let scale = pixelsPerPoint ?? view.window?.backingScaleFactor ?? NSScreen.main?.backingScaleFactor ?? 2
         let space = view.window?.colorSpace?.cgColorSpace ?? CGColorSpace(name: CGColorSpace.sRGB)
         if let drawn = drawnFor, drawn.look == look, drawn.size == size, drawn.scale == scale, drawn.space == space { return }
         drawnFor = (look, size, scale, space)

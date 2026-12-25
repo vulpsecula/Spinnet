@@ -80,7 +80,7 @@ setting of Spinnet's own. It marks exactly these things:
 - a view's one primary action, as a filled button;
 - links, the sidebar's page icons, soft badges, and Plugin Icons drawn as
   single-colour symbols;
-- the place a dragged Menu Item, or Add to Menu, would fill;
+- the place a dragged Menu Item would fill;
 - progress that is running.
 
 **Status colours report state** as a dot (in a status pill or beside a word)
@@ -169,12 +169,12 @@ one line at 13 pt (the spec's 180 is too narrow for it).
     Plugins, Updates, each tag in use), Check All for Updates, Library options
     → Plugin cards two to a row, On the Menu then Not on the Menu.
   - **The Marketplace**, top down: the repository pop-up, Refresh,
-    Repositories → search, the filter pop-up (Not Installed, Installed, All)
-    → Published Plugins as a list, one a row, under a sort pop-up. Installing
-    never blocks the list: what is chosen meanwhile waits for its turn. An
-    installed Plugin keeps its row, whose button becomes Add to Menu; with the
-    pointer on that row the stage shows where it goes, as a pale Menu Item in a
-    dashed accent outline, and says so above the Menu.
+    Repositories → search, the filter pop-up (All Plugins at first, Not
+    Installed, Installed) → Published Plugins as a list, one a row, under a
+    sort pop-up. Installing never blocks the list: what is chosen meanwhile
+    waits for its turn. A Plugin just installed keeps its row, whose button
+    becomes Show in Library: it leads to the Plugin's card, ringed for a
+    moment, which is dragged onto the Menu from there.
   - **Searching** goes over both panes: the words stay when the pane changes,
     and a search without a match says where the Plugin is and leads there.
     Refreshing never empties a list; when it fails, a line over the list says
@@ -371,7 +371,7 @@ unit keeps both ("128 entries", "23 days left").
 | Action feedback chip | 32 high, radius 12; 52 high, radius 14 with a reason line | the toast's inverse chip, text 12 in: status glyph or spinner, 13 pt title, optional 12 pt reason under it, one 24-high action of radius 8, 4 from the edge (6 on the two-line chip) |
 | Search field | 28 high, capsule | `fill`, 14 pt magnifying glass in Secondary |
 | Plugin card | 192 × 96 | radius 12 on `groupCard`, 28 pt icon, name, Slot locator with Slot and version, and Update or Allow at the top right when there is something to do. A double-click opens its Plugin details |
-| Marketplace row | min 60, 2 apart | radius 12, 12 in; 28 pt icon (initials until it has loaded), 13 semibold name over what the Plugin does, a `bodySm` Secondary line of up to two, and one button or state at the right: Install, Installing…, Waiting, Add to Menu, or Installed, which opens a menu with Remove. Under the pointer, accent at 10% while the stage shows its place, `fill` otherwise. A click off its button opens its Plugin details |
+| Marketplace row | min 60, 2 apart | radius 12, 12 in; 28 pt icon (initials until it has loaded), 13 semibold name over what the Plugin does, a `bodySm` Secondary line of up to two, and one button or state at the right: Install, Installing…, Waiting, Show in Library for one just installed, or Installed, which opens a menu with Show in Library and Remove. Under the pointer, `fill`. A click off its button opens its Plugin details |
 | Sidebar foot card | 200 × 52 | glass, radius 14; 28 badge with Spinnet's mark and an 8 pt status dot; 13 semibold title over an 11 pt line |
 | Spinnet's mark | 16–18 | the Status Item's drawing, `Resources/IconDesign/StatusItem.svg`, in one colour: the Menu page's sidebar icon and the sidebar foot card's badge. A drawing of the Menu itself (theme tiles, Slot locators) keeps the Menu's proportions |
 
@@ -387,7 +387,10 @@ between keys and around the Hub. Increase Contrast strokes keys and the Hub
 with 1 pt at 40% Label.
 
 A Menu Item's name takes up to two lines and breaks between words; only a name
-that needs a third is cut short, with `…`.
+that needs a third is cut short, with `…`. A Menu with so many Slots that a
+second line would lie on the next Slot keeps every name to one line. The
+Settings preview breaks names as the Menu does, and a selected Slot's icon and
+name make room for Edit, so that all three lie on the Slot.
 
 ## Plugin UI
 
