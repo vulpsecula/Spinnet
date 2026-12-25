@@ -19,7 +19,7 @@ final class PluginUpdatesBlockView: PluginLibraryLayout {
         data.toolTip = detail
         labels.setViews([HostLabel(title, style: HostStyle.Settings.Font.body), data], spacing: HostStyle.Settings.subtitleGap)
 
-        let glyph = PluginLibraryGlyphView(.arrowCircleUp.weight(.regular), size: 12, color: .controlAccentColor)
+        let glyph = PluginLibraryGlyphView(.circleArrowUp, size: 12, color: .controlAccentColor)
         let badge = PluginLibraryCapsule([glyph], padding: 0, height: HostStyle.Settings.badgeSize,
                                          width: HostStyle.Settings.badgeSize)
         badge.fill = { (NSColor.controlAccentColor.withAlphaComponent(HostStyle.Settings.badgeTint), nil) }

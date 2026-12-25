@@ -2,7 +2,7 @@ import AppKit
 import CoreText
 
 /// Text in a Host text style, with SwiftUI's frame, line height and glyph positions.
-final class HostLabel: NSView, HostEnvironmentReading {
+final class HostLabel: NSView, HostEnvironmentReading, NSLayoutManagerDelegate, NSTextLayoutManagerDelegate {
     /// Where the last line is cut when it does not fit.
     enum TruncationMode { case head, middle, tail }
     /// How VoiceOver reads the text.
@@ -25,10 +25,9 @@ final class HostLabel: NSView, HostEnvironmentReading {
     var alignment: NSTextAlignment = .left { didSet { updateText() } }
     /// VoiceOver also reads the uppercased string.
     var isUppercased = false { didSet { updateText() } }
-    /// Extra points between lines.
-    var lineSpacing: CGFloat = 0 { didSet { updateText() } }
-    /// Tracking in points.
-    var tracking: CGFloat = 0 { didSet { updateText() } }
+    /// Extra points between lines. The system font spaces its letters for
+    /// each size by itself, so a label takes no tracking.
+    var lineSpacing: CGFloat = HostStyle.TextStyle.wrappedLineSpacing { didSet { updateText() } }
     /// With a one-line limit, shrink to this factor before truncating.
     var minimumScaleFactor: CGFloat = 1 { didSet { updateText() } }
     /// Point-size increments used when fitting a line that can shrink.
@@ -176,7 +175,6 @@ final class HostLabel: NSView, HostEnvironmentReading {
         attributed.enumerateAttributes(in: range) { attributes, run, _ in
             if attributes[.font] == nil { attributed.addAttribute(.font, value: font, range: run) }
             if attributes[.foregroundColor] == nil { attributed.addAttribute(.foregroundColor, value: textColor, range: run) }
-            if tracking != 0 { attributed.addAttribute(.tracking, value: tracking, range: run) }
         }
         attributed.addAttribute(.paragraphStyle, value: paragraph, range: range)
         effectiveAppearance.performAsCurrentDrawingAppearance {
@@ -206,6 +204,37 @@ final class HostLabel: NSView, HostEnvironmentReading {
     /// most `width` wide: what SwiftUI aligns on `.firstTextBaseline`.
     func firstBaseline(forWidth width: CGFloat) -> CGFloat {
         textLayout(width: width > 0 ? width : .infinity).lines.first?.baseline ?? 0
+    }
+
+    /// The longest line's glyphs, without the space it breaks at.
+    var usedWidth: CGFloat { textLayout(width: bounds.width).lines.map(\.width).max() ?? 0 }
+
+    /// Where leading-aligned text draws `range`, a rectangle for each line
+    /// it is on, in the label's own coordinates.
+    func rects(for range: NSRange) -> [NSRect] {
+        guard bounds.width > 0 else { return [] }
+        return textLayout(width: bounds.width).lines.compactMap { line in
+            let part = NSIntersectionRange(line.range, range)
+            guard part.length > 0 else { return nil }
+            let start = CTLineGetOffsetForStringIndex(line.text, part.location, nil)
+            let end = CTLineGetOffsetForStringIndex(line.text, NSMaxRange(part), nil)
+            return NSRect(x: start, y: line.top, width: end - start, height: line.height)
+        }
+    }
+
+    // Selecting hands the text to the field editor, which lays it out
+    // again. It breaks lines only where the label does, so nothing moves.
+    fileprivate func breaksLine(before index: Int) -> Bool {
+        textLayout(width: bounds.width).lines.contains { $0.range.location == index }
+    }
+
+    func layoutManager(_ layoutManager: NSLayoutManager, shouldBreakLineByWordBeforeCharacterAt index: Int) -> Bool {
+        breaksLine(before: index)
+    }
+
+    func textLayoutManager(_ manager: NSTextLayoutManager, shouldBreakLineBefore location: any NSTextLocation,
+                           hyphenating: Bool) -> Bool {
+        !hyphenating && breaksLine(before: manager.offset(from: manager.documentRange.location, to: location))
     }
 
     fileprivate func drawText(in bounds: NSRect) {
@@ -248,14 +277,12 @@ final class HostLabel: NSView, HostEnvironmentReading {
             return TextLayout(size: .zero, lines: [])
         }
 
-        let characters = string.string as NSString
         let scale = pixelScale
         var lines: [TextLine] = []
-        var start = 0
         var bottom: CGFloat = 0
-        while start < string.length {
-            let suggested = CTTypesetterSuggestLineBreak(typesetter, start, width.isFinite ? width : .greatestFiniteMagnitude)
-            let count = suggested > 0 ? suggested : characters.rangeOfComposedCharacterSequence(at: start).length
+        for line in HostLineBreaks.lines(of: string.string as NSString, typesetter: typesetter, width: width,
+                                         limit: lineLimit) {
+            let start = line.location, count = line.length
             let isLast = lines.count + 1 == lineLimit
             let range = CFRange(location: start, length: count)
             let fullLine = CTTypesetterCreateLine(typesetter, range)
@@ -280,20 +307,17 @@ final class HostLabel: NSView, HostEnvironmentReading {
             let lineWidth = measureLine(line)
             let layoutWidth = start + count < string.length && !isLast
                 ? CTLineGetTypographicBounds(line, nil, nil, nil) : lineWidth
-            lines.append(TextLine(text: line, width: lineWidth, layoutWidth: layoutWidth, baseline: bottom + baseline))
+            lines.append(TextLine(text: line, range: NSRange(location: start, length: count), width: lineWidth,
+                                  layoutWidth: layoutWidth, baseline: bottom + baseline,
+                                  top: bottom, height: lineHeight))
             bottom += lineHeight
-            start += count
-            if isLast { break }
         }
         let textWidth = min(width, lines.map(\.layoutWidth).max() ?? 0)
         return TextLayout(size: NSSize(width: ceil(textWidth * scale) / scale, height: bottom), lines: lines)
     }
 
     private func measureLine(_ line: CTLine) -> CGFloat {
-        // Core Text counts positive end tracking as trailing whitespace.
-        // SwiftUI keeps that tracking when it measures a line.
-        let trailingWhitespace = max(0, CTLineGetTrailingWhitespaceWidth(line) - max(0, tracking))
-        return CTLineGetTypographicBounds(line, nil, nil, nil) - trailingWhitespace
+        CTLineGetTypographicBounds(line, nil, nil, nil) - CTLineGetTrailingWhitespaceWidth(line)
     }
 
     private func lastLine(in string: NSAttributedString, from start: Int, width: CGFloat) -> CTLine {
@@ -354,9 +378,12 @@ final class HostLabel: NSView, HostEnvironmentReading {
 
     private struct TextLine {
         let text: CTLine
+        let range: NSRange
         let width: CGFloat
         let layoutWidth: CGFloat
         let baseline: CGFloat
+        let top: CGFloat
+        let height: CGFloat
     }
 }
 
@@ -392,14 +419,29 @@ private final class LabelCell: NSTextFieldCell {
     // stays where HostLabel drew it and wraps at the same width.
     override func select(withFrame rect: NSRect, in controlView: NSView, editor textObj: NSText, delegate: Any?,
                          start selStart: Int, length selLength: Int) {
+        shareLineBreaks(with: textObj, in: controlView)
         super.select(withFrame: Self.editingFrame(rect, editor: textObj), in: controlView, editor: textObj,
                      delegate: delegate, start: selStart, length: selLength)
     }
 
     override func edit(withFrame rect: NSRect, in controlView: NSView, editor textObj: NSText, delegate: Any?,
                        event: NSEvent?) {
+        shareLineBreaks(with: textObj, in: controlView)
         super.edit(withFrame: Self.editingFrame(rect, editor: textObj), in: controlView, editor: textObj,
                    delegate: delegate, event: event)
+    }
+
+    // The window lends its one field editor to every field in turn.
+    override func endEditing(_ textObj: NSText) {
+        super.endEditing(textObj)
+        shareLineBreaks(with: textObj, in: nil)
+    }
+
+    private func shareLineBreaks(with editor: NSText, in controlView: NSView?) {
+        guard let editor = editor as? NSTextView else { return }
+        let owner = (controlView as? LabelField)?.owner
+        // Asking for `layoutManager` first would move the editor to TextKit 1.
+        if let manager = editor.textLayoutManager { manager.delegate = owner } else { editor.layoutManager?.delegate = owner }
     }
 
     private static func editingFrame(_ rect: NSRect, editor: NSText) -> NSRect {

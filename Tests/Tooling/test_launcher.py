@@ -26,6 +26,7 @@ HELPERS = {
     "SpinnetVendorOrigin": "vendor-origin",
     "SpinnetPathRemoval": "path-removal",
     "SpinnetLaunchServiceInventory": "launch-service-inventory",
+    "SpinnetAppScriptRunner": "app-script-runner",
 }
 STUB = r'''
 import json, os, shutil, sys
@@ -53,9 +54,8 @@ if name == "swift":
         (strings / "Localizable.strings").write_text("fixture")
         (strings.parent / "StatusItemTemplate.pdf").write_text("fixture template")
         for name in ["HubSpinnetSubject.png", "StageVideo.mp4", "StageVideoDark.mp4",
-                     "StagePoster.jpg", "StagePosterDark.jpg", "Phosphor.ttf",
-                     "Phosphor-Bold.ttf", "Phosphor-Fill.ttf", "Phosphor-LICENSE.txt",
-                     "Sparkle-LICENSE.txt"]:
+                     "StagePoster.jpg", "StagePosterDark.jpg",
+                     "Lucide-LICENSE.txt", "Sparkle-LICENSE.txt"]:
             (strings.parent / name).write_text("fixture")
         for part in ["Autoupdate", "Updater.app/Contents", "XPCServices/Installer.xpc"]:
             (build / "Sparkle.framework/Versions/B" / part).mkdir(parents=True, exist_ok=True)

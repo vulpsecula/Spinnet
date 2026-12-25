@@ -3,12 +3,12 @@ import AppKit
 /// The Welcome Guide's first step: what Spinnet is, and the three moments of
 /// a run, lit in turn as the stage beside them plays them.
 final class WelcomeGuideWelcomeView: WelcomeGuideColumnView {
-    private let rows: [(moment: WelcomeGuideDemonstration.Moment, view: WelcomeGuideRowView, icon: PhosphorIcon, title: String, detail: String)]
+    private let rows: [(moment: WelcomeGuideDemonstration.Moment, view: WelcomeGuideRowView, icon: LucideIcon, title: String, detail: String)]
 
     override init() {
-        let lines: [(WelcomeGuideDemonstration.Moment, PhosphorIcon, String, String)] = [
+        let lines: [(WelcomeGuideDemonstration.Moment, LucideIcon, String, String)] = [
             (.open, .mouse, localized("Open the Menu"), localized("With a mouse button, a keyboard shortcut or the trackpad, in any App.")),
-            (.point, .chartDonut, localized("Point at a Menu Item"), localized("The Slot under the pointer rises.")),
+            (.point, .chartPie, localized("Point at a Menu Item"), localized("The Slot under the pointer rises.")),
             (.run, .sparkle, localized("Click to run its Action"), localized("The Menu closes, and the Action works on the App you are in."))
         ]
         rows = lines.map { ($0.0, WelcomeGuideRowView(.icon($0.1), title: $0.2, detail: $0.3), $0.1, $0.2, $0.3) }
@@ -42,7 +42,6 @@ private final class WelcomeGuideHeaderView: PrivacyLayoutView {
         icon.imageScaling = .scaleAxesIndependently
         icon.setAccessibilityElement(false)
         title.accessibilityKind = .heading
-        title.tracking = -0.44
         addSubview(icon)
         addSubview(title)
     }

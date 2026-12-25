@@ -277,11 +277,8 @@ cp "$HOST_RESOURCES/HubSpinnetSubject.png" "$APP_RESOURCES/HubSpinnetSubject.png
 for picture in StageVideo.mp4 StageVideoDark.mp4 StagePoster.jpg StagePosterDark.jpg; do
     cp "$HOST_RESOURCES/$picture" "$APP_RESOURCES/$picture"
 done
-# Phosphor (MIT, @phosphor-icons/web 2.1.2): the Host's functional icons.
-for font in Phosphor Phosphor-Bold Phosphor-Fill; do
-    cp "$HOST_RESOURCES/$font.ttf" "$APP_RESOURCES/$font.ttf"
-done
-cp "$HOST_RESOURCES/Phosphor-LICENSE.txt" "$APP_RESOURCES/Phosphor-LICENSE.txt"
+# The Host's functional icons are Lucide's (LucideIcon.swift).
+cp "$HOST_RESOURCES/Lucide-LICENSE.txt" "$APP_RESOURCES/Lucide-LICENSE.txt"
 cp "$HOST_RESOURCES/Sparkle-LICENSE.txt" "$APP_RESOURCES/Sparkle-LICENSE.txt"
 # Compile the editable Icon Composer document for current macOS appearances
 # and the minimum supported macOS. actool emits Assets.car and AppIcon.icns.

@@ -7,7 +7,7 @@ final class OpenMenuMessageRowView: OpenMenuRowContent {
     private let spacing: CGFloat
     private let padding: CGFloat
 
-    init(_ text: String, icon: PhosphorIcon, size: CGFloat, color: NSColor, spacing: CGFloat,
+    init(_ text: String, icon: LucideIcon, size: CGFloat, color: NSColor, spacing: CGFloat,
          padding: CGFloat = 0, textColor: NSColor = HostStyle.Chrome.secondary) {
         note = Self.note(text, color: textColor)
         self.icon = HostIconView(icon, size: size, color: color)

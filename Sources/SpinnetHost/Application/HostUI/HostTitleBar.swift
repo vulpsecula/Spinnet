@@ -101,7 +101,7 @@ final class HostTitleBar: HostView {
             invalidateSize()
             return
         }
-        let icon = pin.isPinned ? PhosphorIcon.pushPin.weight(.fill) : PhosphorIcon.pushPin
+        let icon = pin.isPinned ? LucideIcon.pin.solid : LucideIcon.pin
         if let pinButton {
             pinButton.icon = icon
             pinButton.label = pin.label

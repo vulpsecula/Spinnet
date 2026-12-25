@@ -3,7 +3,7 @@ import SpinnetCore
 
 final class RefusedPluginRowView: LibraryRowCardView {
     init(plugin: RefusedPlugin, source: String, updates: PluginUpdatesModel?, remove: @escaping () -> Void) {
-        let warning = PluginLibraryGlyphView(.warning, size: 16, color: HostStyle.Chrome.refusedText)
+        let warning = PluginLibraryGlyphView(.triangleAlert, size: 16, color: HostStyle.Chrome.refusedText)
         let name = HostLabel(plugin.libraryName, style: HostStyle.Settings.Font.body)
         let reason = HostLabel(plugin.localizedReason, style: HostStyle.Settings.Font.bodySm, color: HostStyle.Chrome.refusedText)
         let labels = PluginLibraryStack()

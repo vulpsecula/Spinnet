@@ -32,7 +32,7 @@ final class PluginSettingsPageView: PrivacyVerticalLayout {
                 let heading = headings[key] ?? PrivacySectionHeading(title, trailing: trailing?())
                 headings[key] = heading
                 heading.count = count
-                rows.append(Row(view: heading, top: top, bottom: HostStyle.Settings.Space.s2))
+                rows.append(Row(view: heading, top: top, bottom: HostStyle.Settings.sectionHeadingGap))
             }
             rows.append(Row(view: card, top: title == nil ? top : 0))
         }
@@ -305,7 +305,7 @@ final class PluginListRowView: SettingsReorderBlock {
 
     private final class Line: PrivacyLayoutView {
         private let text = SettingsRowLines("", lineLimit: 1)
-        private let remove = PrivacyPlainButton(icon: HostIconView(.trash, size: 16, color: HostStyle.Chrome.secondary),
+        private let remove = PrivacyPlainButton(icon: HostIconView(.trash2, size: 16, color: HostStyle.Chrome.secondary),
                                                 side: HostStyle.Settings.Control.sm)
         private var button: SettingsReorderButton?
         private var handle: SettingsDragHandleView?

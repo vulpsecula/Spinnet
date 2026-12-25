@@ -23,7 +23,7 @@ final class SettingsStatusPill: HostView {
         self.text = text
         self.tone = tone
         label = HostLabel(text, style: HostStyle.Settings.Font.caption, color: HostStyle.Chrome.label)
-        caret = opensMenu ? PluginLibraryGlyphView(.caretDown, size: 10, color: HostStyle.Chrome.secondary) : nil
+        caret = opensMenu ? PluginLibraryGlyphView(.chevronDown, size: 10, color: HostStyle.Chrome.secondary) : nil
         super.init()
         label.lineLimit = 1
         setContentHuggingPriority(.defaultHigh, for: .horizontal)

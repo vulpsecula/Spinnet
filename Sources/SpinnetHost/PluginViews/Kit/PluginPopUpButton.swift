@@ -6,7 +6,7 @@ import AppKit
 class PluginPopUpButton: NSPopUpButton, HostEnvironmentReading {
     private let glass = HostControlGlass()
     let shownTitle = HostLabel(color: HostStyle.Chrome.label)
-    private let caret = HostIconView(.caretUpDown, size: 12, color: HostStyle.Chrome.secondary)
+    private let caret = HostIconView(.chevronsUpDown, size: 12, color: HostStyle.Chrome.secondary)
     private static let leading = HostStyle.Settings.Space.s3
     private static let trailing = HostStyle.Settings.Space.s2
     private var widest: (titles: [String], scale: CGFloat, width: CGFloat)?

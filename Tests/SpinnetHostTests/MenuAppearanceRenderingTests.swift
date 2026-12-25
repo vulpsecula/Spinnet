@@ -56,7 +56,6 @@ final class MenuAppearanceRenderingTests: XCTestCase {
 
     func testMenuFontOptionsIncludeEveryInstalledFontFamily() throws {
         let installedFamilies = Set(NSFontManager.shared.availableFontFamilies)
-            .subtracting(MenuAppearanceConfiguration.hostIconFontFamilies)
         let options = MenuAppearanceConfiguration.fontOptions
 
         XCTAssertEqual(options.first, MenuAppearanceConfiguration.MenuFont.system.rawValue)

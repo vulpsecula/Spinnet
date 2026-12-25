@@ -64,7 +64,6 @@ final class SettingsRootViewController: HostViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
         pageTitle.accessibilityKind = .heading
-        pageTitle.tracking = HostStyle.Settings.pageTitleTracking
         stage.wantsLayer = true
         stage.layer?.cornerCurve = .continuous
         stage.layer?.masksToBounds = true

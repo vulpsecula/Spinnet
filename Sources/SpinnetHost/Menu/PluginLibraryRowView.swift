@@ -85,7 +85,7 @@ final class PluginLibraryRowView: LibraryRowCardView, NSDraggingSource, NSGestur
             trailing = SettingsStatusPill(text: localized("Needs setup"), tone: .attention)
         }
         helpWarning = warning
-        more = PluginLibraryMoreButton(icon: .dotsThree, label: localized("More Actions for \(preset.name)"),
+        more = PluginLibraryMoreButton(icon: .ellipsis, label: localized("More Actions for \(preset.name)"),
                                        size: HostStyle.Settings.Control.sm, tracksHover: false)
         let well = PluginCardIconWell(icon)
         body = PluginCardBody(icon: well, trailing: trailing, more: more, name: name,
@@ -237,11 +237,11 @@ final class PluginLibraryRowView: LibraryRowCardView, NSDraggingSource, NSGestur
         var items: [NSMenuItem] = []
         if let onFill { items += [HostMenuItem(localized("Add to Selected Slot"), icon: .plus, action: onFill), .separator()] }
         if let onDetails { items.append(HostMenuItem(localized("Plugin Details"), icon: .info, action: onDetails)) }
-        if let onSettings { items.append(HostMenuItem(localized("Plugin Settings"), icon: .gearSix, action: onSettings)) }
+        if let onSettings { items.append(HostMenuItem(localized("Plugin Settings"), icon: .settings, action: onSettings)) }
         if let updates, updates.offersUpdates(for: preset.pluginID) {
-            items.append(HostMenuItem(localized("Check for Update"), icon: .arrowsClockwise) { updates.checkForUpdate(preset.pluginID) })
+            items.append(HostMenuItem(localized("Check for Update"), icon: .refreshCw) { updates.checkForUpdate(preset.pluginID) })
         }
-        return items + [.separator(), HostMenuItem(localized("Remove"), icon: .trash, action: onRemove)]
+        return items + [.separator(), HostMenuItem(localized("Remove"), icon: .trash2, action: onRemove)]
     }
 
     static func updateButton(_ preset: MenuItemPreset, updates: PluginUpdatesModel) -> PluginLibraryButton {

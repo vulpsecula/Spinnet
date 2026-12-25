@@ -1,7 +1,7 @@
 import AppKit
 
 final class PluginFrameErrorBannerView: PageLayoutView {
-    private let icon = HostIconView(.warning.weight(.fill), size: 18, color: HostStyle.warningGlyph)
+    private let icon = HostIconView(.triangleAlert.solid, size: 18, color: HostStyle.warningGlyph)
     private let message = HostLabel()
     private let repair = HostCapsuleButton(title: "", action: {})
     /// A surface's content sits 8 in; the banner's leading icon keeps the

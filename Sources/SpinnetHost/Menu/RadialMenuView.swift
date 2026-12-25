@@ -1386,7 +1386,7 @@ final class RadialMenuView: NSView {
             let allowItem = NSMenuItem(title: missing.allowTitle, action: #selector(allowContextMenuSlot(_:)), keyEquivalent: "")
             allowItem.target = self
             allowItem.toolTip = missing.localizedDescription
-            allowItem.showIcon(.warningCircle)
+            allowItem.showIcon(.circleAlert)
             menu.addItem(allowItem)
             menu.addItem(.separator())
         }
@@ -1399,7 +1399,7 @@ final class RadialMenuView: NSView {
             )
             editItem.target = self
             editItem.toolTip = localized("Choose the Slot's Actions or give the Slot a custom name")
-            editItem.showIcon(.pencilSimple)
+            editItem.showIcon(.pencil)
             menu.addItem(editItem)
             menu.addItem(.separator())
         }
@@ -1423,7 +1423,7 @@ final class RadialMenuView: NSView {
             resetItem.target = self
             resetItem.isEnabled = appOverride == .overridden
             resetItem.toolTip = localized("Use the default Menu's Menu Item in this Slot for this App")
-            resetItem.showIcon(.arrowCounterClockwise)
+            resetItem.showIcon(.rotateCcw)
             menu.addItem(resetItem)
             menu.addItem(.separator())
         }
@@ -1440,7 +1440,7 @@ final class RadialMenuView: NSView {
             : slotAction.isEnabled
             ? localized("Delete this Slot")
             : localized("A Menu must contain at least one Slot")
-        slotAction.showIcon(.trash)
+        slotAction.showIcon(.trash2)
         menu.addItem(slotAction)
         return menu
     }
@@ -3120,7 +3120,7 @@ final class RadialMenuView: NSView {
             NSColor.white.setFill()
             NSBezierPath(ovalIn: mark.insetBy(dx: mark.width * 0.2, dy: mark.height * 0.2)).fill()
             guard let context = NSGraphicsContext.current?.cgContext else { return }
-            PhosphorIcon.warningCircleFill.draw(at: CGPoint(x: mark.midX, y: mark.midY), size: mark.width,
+            LucideIcon.circleAlert.solid.draw(at: CGPoint(x: mark.midX, y: mark.midY), size: mark.width,
                                                 color: HostStyle.Status.needsAttention, in: context)
         }
     }
@@ -3171,8 +3171,7 @@ final class RadialMenuView: NSView {
         if index == presetIncomingIndex, let caption = incomingCaption {
             lines.append(line(caption, [
                 .font: NSFont.systemFont(ofSize: max(9, 10.5 * Self.unit(layout)), weight: .semibold),
-                .foregroundColor: editorAccentColor,
-                .kern: 0.2
+                .foregroundColor: editorAccentColor
             ], centredAt: metrics.rect.midX) { metrics.rect.minY - 2 - $0 })
             return lines
         }

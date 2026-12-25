@@ -2,13 +2,13 @@ import AppKit
 import SpinnetCore
 
 struct PermissionTile {
-    let icon: PhosphorIcon
+    let icon: LucideIcon
 }
 
 extension PermissionTile {
     init(permission: PluginSystemPermission) {
         switch permission {
-        case .accessibility: self.init(icon: .handPalm)
+        case .accessibility: self.init(icon: .hand)
         case .screenRecording: self.init(icon: .scan)
         }
     }
@@ -44,8 +44,8 @@ class PermissionRowView: PrivacyLayoutView {
     var actionColumn: PermissionActionColumn? {
         didSet { actionColumn?.add(self) }
     }
-    private let noteLabel = HostLabel(style: HostTextStyle(size: 11.5), color: .systemOrange)
-    private let errorLabel = HostLabel(style: HostTextStyle(size: 11.5), color: .systemRed)
+    private let noteLabel = HostLabel(style: HostStyle.Settings.Font.bodySm, color: .systemOrange)
+    private let errorLabel = HostLabel(style: HostStyle.Settings.Font.bodySm, color: .systemRed)
     private let restartButton = PermissionRestartLinkView()
 
     init(tile: PermissionTile, title: String, accessibilityName: String? = nil,

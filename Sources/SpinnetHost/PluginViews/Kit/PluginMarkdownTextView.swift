@@ -28,7 +28,9 @@ extension PluginViewMarkdown {
             case .link(let value, let url, let traits):
                 (text, style, link) = (value, traits, url)
             }
-            var runFont = style.contains(.code) ? NSFont.monospacedSystemFont(ofSize: font.pointSize, weight: .regular) : font
+            // Monospaced letters are wider and taller: a point smaller, they
+            // sit level with the words around them.
+            var runFont = style.contains(.code) ? NSFont.monospacedSystemFont(ofSize: font.pointSize - 1, weight: .regular) : font
             if style.contains(.bold) {
                 if let emphasisFont, !style.contains(.code) {
                     runFont = emphasisFont
@@ -150,9 +152,6 @@ final class PluginMarkdownTextView: HostView {
 final class MarkdownParagraph: HostView, NSGestureRecognizerDelegate {
     private let label = HostLabel()
     private let runs: [PluginViewMarkdown.Inline]
-    private let storage = NSTextStorage()
-    private let textLayout = NSLayoutManager()
-    private let textContainer = NSTextContainer()
     private var links: [MarkdownLink] = []
     private var codeRanges: [NSRange] = []
     private(set) var codeFills: [CALayer] = []
@@ -181,9 +180,6 @@ final class MarkdownParagraph: HostView, NSGestureRecognizerDelegate {
             label.bottomAnchor.constraint(equalTo: bottomAnchor)
         ])
 
-        textContainer.lineFragmentPadding = 0
-        textLayout.addTextContainer(textContainer)
-        storage.addLayoutManager(textLayout)
         let click = NSClickGestureRecognizer(target: self, action: #selector(openLink(_:)))
         click.delegate = self
         click.delaysPrimaryMouseButtonEvents = true
@@ -205,7 +201,6 @@ final class MarkdownParagraph: HostView, NSGestureRecognizerDelegate {
         }
         let text = PluginViewMarkdown.attributedString(runs, font: style.nsFont(scale: scale),
                                                        color: textStyle?.color ?? .labelColor, emphasisFont: emphasis)
-        storage.setAttributedString(text)
         let display = NSMutableAttributedString(attributedString: text)
         // Link activation goes through the Host's View Action, including
         // while AppKit's field editor owns the selection.
@@ -265,11 +260,10 @@ final class MarkdownParagraph: HostView, NSGestureRecognizerDelegate {
 
     override func accessibilityChildren() -> [Any]? {
         guard usesParagraphAccessibility, bounds.width > 0 else { return super.accessibilityChildren() }
-        prepareTextLayout()
         // The text's drawing frame preserves advances at line breaks. The
         // accessibility frame covers the used text, excluding those advances.
         var frame = label.accessibilityFrame()
-        frame.size.width = pixelRounded(textLayout.usedRect(for: textContainer).width, .up)
+        frame.size.width = pixelRounded(label.usedWidth, .up)
         paragraphAccessibility.setAccessibilityFrame(frame)
         return [paragraphAccessibility]
     }
@@ -292,22 +286,8 @@ final class MarkdownParagraph: HostView, NSGestureRecognizerDelegate {
     }
 
     fileprivate func rects(for range: NSRange) -> [NSRect] {
-        guard bounds.width > 0 else { return [] }
-        prepareTextLayout()
-        let glyphs = textLayout.glyphRange(forCharacterRange: range, actualCharacterRange: nil)
-        var rects: [NSRect] = []
-        textLayout.enumerateEnclosingRects(forGlyphRange: glyphs, withinSelectedGlyphRange: NSRange(location: NSNotFound, length: 0),
-                                           in: textContainer) { rect, _ in
-            rects.append(rect)
-        }
-        return rects
-    }
-
-    private func prepareTextLayout() {
-        if textContainer.containerSize.width != bounds.width {
-            textContainer.containerSize = NSSize(width: bounds.width, height: CGFloat(Float.greatestFiniteMagnitude))
-        }
-        textLayout.ensureLayout(for: textContainer)
+        label.layoutSubtreeIfNeeded()
+        return label.rects(for: range).map { convert($0, from: label) }
     }
 
     fileprivate func open(_ url: URL) {

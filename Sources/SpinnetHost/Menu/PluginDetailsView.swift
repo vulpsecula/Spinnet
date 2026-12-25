@@ -107,7 +107,6 @@ final class PluginDetailsView: PluginLibraryLayout {
         let badge = MarketplacePluginBadge(title: details.name, icon: details.icon, side: HostStyle.Settings.marketplaceDetailsBadge)
         let name = HostLabel(details.name, style: HostStyle.Settings.Font.pageTitle)
         name.lineLimit = 1
-        name.tracking = HostStyle.Settings.pageTitleTracking
         name.accessibilityKind = .heading
         let subtitle = HostLabel(details.subtitle, style: HostStyle.Settings.Font.bodySm, color: HostStyle.Chrome.secondary)
         subtitle.lineLimit = 2
@@ -233,7 +232,7 @@ final class PluginDetailsNavigationView: PluginLibraryLayout {
     private let listTitle = HostLabel(style: HostStyle.Settings.Font.body, color: HostStyle.Chrome.secondary)
 
     init(back: @escaping () -> Void) {
-        self.back = PluginLibraryToolButton(icon: .caretLeft, label: "", size: HostStyle.Settings.Control.sm, action: back)
+        self.back = PluginLibraryToolButton(icon: .chevronLeft, label: "", size: HostStyle.Settings.Control.sm, action: back)
         super.init()
         for view in [self.back, listTitle] as [NSView] { addSubview(view) }
     }

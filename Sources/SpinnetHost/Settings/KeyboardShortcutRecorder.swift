@@ -257,8 +257,7 @@ final class KeyboardShortcutCaptureView: NSView {
 
         let title = recordingDisplayValue
         let attributes: [NSAttributedString.Key: Any] = [
-            .font: NSFont.systemFont(ofSize: 13.5),
-            .kern: 0.54,
+            .font: NSFont.systemFont(ofSize: 13),
             .foregroundColor: shortcut == nil && !isRecording ? NSColor.secondaryLabelColor : NSColor.labelColor
         ]
         let string = NSAttributedString(string: title, attributes: attributes)

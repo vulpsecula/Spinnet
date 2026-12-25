@@ -123,15 +123,14 @@ final class PluginLibraryCardGrid: PluginLibraryLayout {
 
 /// A Library section (DESIGN.md, Layout): a 28-point header with the title
 /// in 13 semibold and a count in Secondary beside it, 4 in, then its
-/// content 6 below.
+/// content `sectionHeadingGap` below.
 final class PluginLibrarySectionView: PluginLibraryLayout {
     private let title: HostLabel
     private let count: HostLabel?
     let content: NSView
     private let action: NSView?
     private var headerHeight: CGFloat { max(HostStyle.Settings.Control.sm, title.intrinsicContentSize.height, action?.librarySize().height ?? 0) }
-    /// A section title sits 8 above its content.
-    private static let gap = HostStyle.Settings.Space.s2
+    private static let gap = HostStyle.Settings.sectionHeadingGap
 
     init(title: String, count: Int?, color: NSColor = HostStyle.Chrome.label, action: NSView? = nil, content: NSView) {
         self.title = HostLabel(title, style: HostStyle.Settings.Font.bodyStrong, color: color)
@@ -176,7 +175,7 @@ final class PluginLibrarySectionView: PluginLibraryLayout {
 }
 
 /// A secondary entry as underlined text (DESIGN.md, Footer strip and the
-/// Library's "Discover More Plugins"): 11.5 pt medium in the accent, read
+/// Library's "Discover More Plugins"): 11 pt medium in the accent, read
 /// by VoiceOver as a link. It shows the pointing-hand cursor.
 final class SettingsTextLinkButton: NSButton, HostEnvironmentReading {
     var actionHandler: () -> Void

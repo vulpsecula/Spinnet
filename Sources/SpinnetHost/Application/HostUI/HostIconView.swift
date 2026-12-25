@@ -1,15 +1,15 @@
 import AppKit
 
-/// A Phosphor icon in a square frame. Hidden from VoiceOver.
+/// A Lucide icon in a square frame. Hidden from VoiceOver.
 final class HostIconView: HostTurningView {
-    var icon: PhosphorIcon { didSet { needsDisplay = true } }
+    var icon: LucideIcon { didSet { needsDisplay = true } }
     var size: CGFloat { didSet { invalidateIntrinsicContentSize(); needsDisplay = true } }
     var color: NSColor { didSet { needsDisplay = true } }
-    /// A template image drawn in `color` in place of the Phosphor glyph,
+    /// A template image drawn in `color` in place of the Lucide icon,
     /// such as Spinnet's mark.
     var templateImage: NSImage? { didSet { needsDisplay = true } }
 
-    init(_ icon: PhosphorIcon, size: CGFloat = 16, color: NSColor = .labelColor) {
+    init(_ icon: LucideIcon, size: CGFloat = 16, color: NSColor = .labelColor) {
         self.icon = icon
         self.size = size
         self.color = color

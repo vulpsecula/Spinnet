@@ -102,13 +102,10 @@ struct MenuAppearanceConfiguration: Equatable {
     static let menuSizeSnapPoints = Size.allCases.map(\.percentage)
     static let fontOptions: [String] = {
         let families = NSFontManager.shared.availableFontFamilies
-            .filter { $0 != MenuFont.system.rawValue && !hostIconFontFamilies.contains($0) }
+            .filter { $0 != MenuFont.system.rawValue }
             .sorted { $0.localizedStandardCompare($1) == .orderedAscending }
         return [MenuFont.system.rawValue] + families
     }()
-    /// The icon fonts the Host registers for its own controls; no Menu
-    /// typeface.
-    static let hostIconFontFamilies: Set<String> = ["Phosphor", "Phosphor-Bold", "Phosphor-Fill"] // Not localized: font names
     static let fontWeightOptions = MenuFontWeight.allCases.map(\.rawValue)
 
     static let themeDefaultsKey = "appearance.theme"

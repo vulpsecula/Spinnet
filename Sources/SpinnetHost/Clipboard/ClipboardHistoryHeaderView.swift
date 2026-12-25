@@ -4,7 +4,7 @@ import SpinnetCore
 final class ClipboardHistoryHeaderView: HostView, NSTextFieldDelegate {
     private typealias Controls = ClipboardHistoryControls
     private let box = HostView()
-    private let magnifier = HostIconView(.magnifyingGlass, size: 14, color: .secondaryLabelColor)
+    private let magnifier = HostIconView(.search, size: 14, color: .secondaryLabelColor)
     let search = ClipboardHistorySearchField(string: "")
     private let spinner = ClipboardHistoryControls.smallProgress()
     private let typeLabel = Controls.label(localized("Type"), color: .labelColor)
@@ -23,16 +23,16 @@ final class ClipboardHistoryHeaderView: HostView, NSTextFieldDelegate {
         didSet { pluginSettings.isHidden = onPluginSettings == nil }
     }
 
-    private lazy var clear = ClipboardHistoryButton(image: PhosphorIcon.xCircle.weight(.fill).image(size: 15),
+    private lazy var clear = ClipboardHistoryButton(image: LucideIcon.circleX.solid.image(size: 15),
                                                     help: localized("Clear Search")) { [weak self] in
         self?.changeBrowsing { $0.text = "" }
     }
     private lazy var reset = ClipboardHistoryButton(localized("Reset")) { [weak self] in self?.changeBrowsing { $0 = .init() } }
     private let more = ClipboardHistoryMoreMenu(frame: .zero, pullsDown: true)
-    private lazy var neverCollect = HostMenuItem(localized("Never Collect From"), icon: .prohibit) { [weak self] in
+    private lazy var neverCollect = HostMenuItem(localized("Never Collect From"), icon: .ban) { [weak self] in
         self?.onIgnoredApplications()
     }
-    private lazy var pluginSettings = HostMenuItem(localized("Plugin Settings"), icon: .gearSix) { [weak self] in
+    private lazy var pluginSettings = HostMenuItem(localized("Plugin Settings"), icon: .settings) { [weak self] in
         self?.onPluginSettings?()
     }
 
@@ -65,8 +65,8 @@ final class ClipboardHistoryHeaderView: HostView, NSTextFieldDelegate {
         let label = NSMenuItem(title: "", action: nil, keyEquivalent: "")
         // SwiftUI draws the Menu's glyph as text in the opaque text colour,
         // rather than tinting a template image with the label colour.
-        label.image = PhosphorIcon.dotsThreeCircle.image(size: 17, color: .textColor)
-        menu.items = [label, HostMenuItem(localized("Refresh"), icon: .arrowClockwise) { [weak self] in self?.onRefresh() },
+        label.image = LucideIcon.circleEllipsis.image(size: 17, color: .textColor)
+        menu.items = [label, HostMenuItem(localized("Refresh"), icon: .rotateCw) { [weak self] in self?.onRefresh() },
                       .separator(), neverCollect, pluginSettings]
         pluginSettings.isHidden = true
         more.menu = menu
@@ -204,7 +204,7 @@ final class ClipboardHistorySearchField: HostPlainTextField {
 
 private final class ClipboardHistoryMoreMenu: NSPopUpButton {
     override func draw(_ dirtyRect: NSRect) {
-        let icon = PhosphorIcon.dotsThreeCircle.image(size: 17, color: .secondaryLabelColor)
+        let icon = LucideIcon.circleEllipsis.image(size: 17, color: .secondaryLabelColor)
         icon.draw(in: NSRect(x: (bounds.width - 17) / 2, y: (bounds.height - 17) / 2, width: 17, height: 17))
     }
     override func accessibilityFrame() -> NSRect { ClipboardHistoryControls.accessibilityFrame(of: self) }

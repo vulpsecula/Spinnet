@@ -8,7 +8,7 @@ import XCTest
 final class PluginLibraryBehaviorTests: XCTestCase {
     /// The options button opens a menu of actions, so it shows dotsThree.
     func testTheOptionsButtonShowsDotsThree() {
-        XCTAssertEqual(PluginLibrarySearchRowView().options.icon, .dotsThree)
+        XCTAssertEqual(PluginLibrarySearchRowView().options.icon, .ellipsis)
     }
 
     func testSearchAndTabFollowPanelAndModel() throws {

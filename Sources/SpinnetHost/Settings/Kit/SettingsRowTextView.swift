@@ -2,7 +2,7 @@ import AppKit
 
 /// A Settings row's text: the title (font.body, 13 pt medium, the label
 /// colour) over an optional detail (font.bodySm, 12 pt, the secondary
-/// label colour, line spacing 2.5, wrapping), 2 points apart, filling the
+/// label colour, wrapping), 2 points apart, filling the
 /// width at the leading edge.
 final class SettingsRowTextView: HostView {
     var title: String { didSet { titleLabel.text = title } }
@@ -26,7 +26,6 @@ final class SettingsRowTextView: HostView {
         }
         titleLabel.translatesAutoresizingMaskIntoConstraints = false
         detailLabel.translatesAutoresizingMaskIntoConstraints = false
-        detailLabel.lineSpacing = 2.5
         addSubview(titleLabel)
         NSLayoutConstraint.activate([
             titleLabel.topAnchor.constraint(equalTo: topAnchor),

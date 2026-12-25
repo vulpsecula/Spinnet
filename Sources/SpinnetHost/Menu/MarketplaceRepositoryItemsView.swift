@@ -11,7 +11,7 @@ enum MarketplaceRepositoryItemsView {
         }
         let add = HostMenuItem(localized("Add Repository"), icon: .plus, action: addRepository)
         add.isEnabled = !repositories.isInstalling
-        let remove = HostMenuItem(localized("Remove Repository"), icon: .trash, action: repositories.removeSelected)
+        let remove = HostMenuItem(localized("Remove Repository"), icon: .trash2, action: repositories.removeSelected)
         remove.isEnabled = repositories.canRemoveSelected
         items += [.separator(), add, remove]
         return items

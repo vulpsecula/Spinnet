@@ -105,6 +105,18 @@ final class PluginUIBoardTests: XCTestCase {
         XCTAssertNotNil(fill.backgroundColor)
     }
 
+    /// The fill was placed by a second layout of the same text, and slid off
+    /// the code when the label's line spacing changed (2026-12-25).
+    func testInlineCodeOnALaterLineSitsOnItsOwnLine() throws {
+        let view = PluginMarkdownTextView(blocks: [.paragraph([.text("Run\n\n", []), .text("brew", .code)])])
+        view.frame.size = NSSize(width: 300, height: 80)
+        host(view)
+        let paragraph = try XCTUnwrap(descendants(view).compactMap { $0 as? MarkdownParagraph }.first)
+        let fill = try XCTUnwrap(paragraph.codeFills.first)
+        XCTAssertEqual(fill.frame.maxY, paragraph.bounds.maxY, accuracy: 1)
+        XCTAssertEqual(paragraph.bounds.maxY - fill.frame.minY, 15, accuracy: 1.5)
+    }
+
     func testAPathFieldShowsTheShortenedPathAtRest() {
         let folder = ResourcePathFieldView(kind: .folder, value: NSHomeDirectory() + "/Documents", onChange: { _ in })
         XCTAssertEqual(folder.field.display?.text, "~/Documents")
@@ -281,7 +293,7 @@ final class PluginUIBoardTests: XCTestCase {
         let greeting = sections[0]
         XCTAssertEqual(greeting.titleLabel.textColor, PluginUIStyle.fieldLabel)
         let copy = try XCTUnwrap(greeting.copyButton)
-        XCTAssertNotNil(copy.glyph, "a round Phosphor button")
+        XCTAssertNotNil(copy.glyph, "a round Lucide button")
         XCTAssertEqual(copy.frame.size, NSSize(width: 24, height: 24))
         XCTAssertEqual(copy.layer?.cornerRadius, 12)
         // The code block's fill reaches the card's edge; its code stays on the lane.

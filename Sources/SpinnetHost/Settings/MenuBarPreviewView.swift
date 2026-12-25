@@ -19,9 +19,9 @@ final class MenuBarPreviewView: HostView {
 
     private let statusItem = HostView()
     private let template = NSImageView()
-    private let wifi = HostIconView(.wifiHigh, size: 15, color: HostStyle.Chrome.label)
+    private let wifi = HostIconView(.wifi, size: 15, color: HostStyle.Chrome.label)
     private let battery = HostIconView(.batteryFull, size: 17, color: HostStyle.Chrome.label)
-    private let search = HostIconView(.magnifyingGlass, size: 14, color: HostStyle.Chrome.label)
+    private let search = HostIconView(.search, size: 14, color: HostStyle.Chrome.label)
     private let clock = HostLabel(MenuBarPreviewView.clock,
                                   style: HostTextStyle(size: 12, weight: .medium, monospacedDigit: true),
                                   color: HostStyle.Chrome.label)

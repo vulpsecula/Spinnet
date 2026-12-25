@@ -106,7 +106,7 @@ final class MarketplaceListView: PluginLibraryLayout {
         let reason = HostLabel(message, style: HostStyle.Settings.Font.body)
         let button = MarketplaceInstallControl.button(localized("Retry"), action: retry)
         // A notice's glyph sits 8 from its reason, as in a banner.
-        return notice(PluginLibraryLine([PluginLibraryGlyphView(.warningCircleFill, size: 16, color: HostStyle.Status.needsAttention), reason, button],
+        return notice(PluginLibraryLine([PluginLibraryGlyphView(.circleAlert.solid, size: 16, color: HostStyle.Status.needsAttention), reason, button],
                                         spacing: HostStyle.Settings.Space.s2, flexible: 1))
     }
 

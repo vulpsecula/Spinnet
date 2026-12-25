@@ -2,7 +2,7 @@ import AppKit
 
 final class BackgroundOperationsPermissionRowView: PermissionRowView {
     init(manage: @escaping () -> Void) {
-        super.init(tile: .init(icon: .gearFine),
+        super.init(tile: .init(icon: .settings),
                    title: localized("Background Operations"),
                    accessibilityName: localized("Spinnet Background Operations"), action: manage)
     }

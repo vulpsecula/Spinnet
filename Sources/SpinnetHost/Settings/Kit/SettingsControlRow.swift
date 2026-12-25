@@ -5,7 +5,7 @@ import AppKit
 final class SettingsGlyphBadgeView: HostView {
     private let icon: HostIconView
 
-    init(_ glyph: PhosphorIcon) {
+    init(_ glyph: LucideIcon) {
         icon = HostIconView(glyph, size: 12, color: HostStyle.accent)
         super.init()
         setAccessibilityElement(false)
@@ -36,7 +36,7 @@ final class SettingsRowLines: PrivacyLayoutView {
     let title: HostLabel
     private let detailLabel = HostLabel(style: HostStyle.Settings.Font.bodySm, color: HostStyle.Chrome.secondary)
     private let dot = HostStatusDotView(color: HostStyle.Status.needsAttention)
-    private let warning = HostIconView(.warningCircle, size: 12, color: HostStyle.Status.warningGlyph)
+    private let warning = HostIconView(.circleAlert, size: 12, color: HostStyle.Status.warningGlyph)
 
     init(_ title: String, lineLimit: Int? = nil) {
         self.title = HostLabel(title, style: HostStyle.Settings.Font.body, color: HostStyle.Chrome.label)

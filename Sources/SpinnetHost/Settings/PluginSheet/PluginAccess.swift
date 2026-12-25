@@ -142,9 +142,9 @@ struct PluginAccess: Equatable {
 
 extension PluginCapability {
     /// The glyph before its title: what of the user's it reaches.
-    var glyph: PhosphorIcon {
+    var glyph: LucideIcon {
         switch self {
-        case .readSelectedText, .readCurrentClipboard, .readClipboardHistory, .writeClipboard: .cursorText
+        case .readSelectedText, .readCurrentClipboard, .readClipboardHistory, .writeClipboard: .textCursor
         case .captureScreen: .monitor
         case .controlExternalApp, .insertIntoFocusedApp, .quitFrontmostApp, .positionFocusedWindow, .navigateFilePanels,
              .readFrontmostApp: .appWindow

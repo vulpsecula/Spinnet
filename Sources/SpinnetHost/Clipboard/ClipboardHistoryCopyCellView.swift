@@ -3,7 +3,7 @@ import SpinnetCore
 
 final class ClipboardHistoryCopyCellView: NSTableCellView, NSViewToolTipOwner {
     private typealias Controls = ClipboardHistoryControls
-    private let kindIcon = HostIconView(.textAa, size: 20, color: .secondaryLabelColor)
+    private let kindIcon = HostIconView(.type, size: 20, color: .secondaryLabelColor)
     private let tile = ClipboardHistoryRowIconView()
     private let title = ClipboardHistoryControls.label(color: .labelColor, lines: 5)
     private let overview = ClipboardHistoryControls.label(style: ClipboardHistoryControls.callout, lines: 4)

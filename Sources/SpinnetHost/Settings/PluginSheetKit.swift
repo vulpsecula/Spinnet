@@ -3,19 +3,15 @@ import SpinnetCore
 
 /// System typography is independent of the Host text scale.
 enum PluginSheetTypography {
-    case title, headline, subheadline, subheadlineEmphasis, callout, caption, caption2
+    case subheadline, subheadlineEmphasis, caption
 
     @MainActor static let textLayout = NSLayoutManager()
 
     var font: NSFont {
         switch self {
-        case .title: .systemFont(ofSize: 17, weight: .semibold)
-        case .headline: .systemFont(ofSize: 13, weight: .bold)
         case .subheadline: .systemFont(ofSize: 11)
         case .subheadlineEmphasis: .systemFont(ofSize: 11, weight: .semibold)
-        case .callout: .systemFont(ofSize: 12)
         case .caption: .systemFont(ofSize: 10)
-        case .caption2: .systemFont(ofSize: 10)
         }
     }
 }
@@ -25,24 +21,19 @@ func pluginSheetLabel(_ text: String, _ typography: PluginSheetTypography? = nil
     let label = HostLabel(text, color: color)
     if let typography {
         label.attributedText = NSAttributedString(string: text, attributes: [.font: typography.font])
-        if typography == .caption2 { label.tracking = 0.11 }
     }
     return label
 }
 
-/// SwiftUI's wrapping text pushes a word onto a last line that would
-/// otherwise contain just the final word.
+/// A wrapping line of text in the sheets.
 final class PluginSheetParagraph: HostView, PluginSheetMeasuring {
     private let label: HostLabel
-    private let ruler: HostLabel
     private let typography: PluginSheetTypography
-    private var measured: (width: CGFloat, size: NSSize)?
 
     var text: String {
         didSet {
             guard oldValue != text else { return }
             label.attributedText = NSAttributedString(string: text, attributes: [.font: typography.font])
-            measured = nil
             needsLayout = true
         }
     }
@@ -51,35 +42,13 @@ final class PluginSheetParagraph: HostView, PluginSheetMeasuring {
         self.text = text
         self.typography = typography
         label = pluginSheetLabel(text, typography, color: color)
-        ruler = pluginSheetLabel("", typography)
         super.init()
-        ruler.isHidden = true
-        ruler.accessibilityKind = .hidden
-        addSubview(ruler)
         addSubview(label)
     }
 
     required init?(coder: NSCoder) { fatalError("Not supported") }
 
-    func size(forWidth width: CGFloat) -> NSSize {
-        if let measured, measured.width == width { return measured.size }
-        let size = label.size(forWidth: width)
-        let words = text.split(whereSeparator: \.isWhitespace)
-        guard width.isFinite, words.count >= 3, let last = words.last else { return size }
-        let prefix = text[..<last.startIndex].trimmingCharacters(in: .whitespaces)
-        guard !prefix.hasSuffix("\n") else { return size }
-        ruler.attributedText = NSAttributedString(string: prefix, attributes: [.font: typography.font])
-        guard ruler.size(forWidth: width).height < size.height else { return size }
-        let earlier = text[..<words[words.count - 2].startIndex].trimmingCharacters(in: .whitespaces)
-        ruler.attributedText = NSAttributedString(string: earlier, attributes: [.font: typography.font])
-        let prefixWidth = ruler.size(forWidth: width).width
-        // A wrapped Text frame includes the break space on its longest line.
-        let shortened = prefixWidth + pixelRounded(typography.font.pointSize * 0.27, .up)
-        let balanced = label.size(forWidth: min(width, shortened))
-        let accepted = balanced.height == size.height ? balanced : size
-        measured = (width, accepted)
-        return accepted
-    }
+    func size(forWidth width: CGFloat) -> NSSize { label.size(forWidth: width) }
 
     func firstBaseline(forWidth width: CGFloat) -> CGFloat { label.firstBaseline(forWidth: width) }
 
@@ -90,7 +59,6 @@ final class PluginSheetParagraph: HostView, PluginSheetMeasuring {
 
     override func viewDidChangeBackingProperties() {
         super.viewDidChangeBackingProperties()
-        measured = nil
         superview?.needsLayout = true
     }
 }
@@ -760,7 +728,7 @@ final class PluginSheetPopUp: NSPopUpButton, PluginSheetMeasuring {
         let color = HostStyle.faded(HostStyle.Chrome.secondary, isEnabled ? 1 : 0.5)
         let area = alignmentRect(forFrame: bounds)
         let origin = NSPoint(x: area.maxX - Self.caretInset - Self.caretSide, y: area.midY - Self.caretSide / 2)
-        PhosphorIcon.caretUpDown.image(size: Self.caretSide, color: color)
+        LucideIcon.chevronsUpDown.image(size: Self.caretSide, color: color)
             .draw(in: NSRect(origin: origin, size: NSSize(width: Self.caretSide, height: Self.caretSide)))
     }
 

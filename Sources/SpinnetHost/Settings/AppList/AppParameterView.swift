@@ -51,7 +51,7 @@ final class AppParameterView: PluginSheetRow {
             popUp.titles = [localized("Choose App")]
             popUp.icon = nil
         }
-        popUp.glyph = isMissing ? .warningCircle : nil
+        popUp.glyph = isMissing ? .circleAlert : nil
         invalidateIntrinsicContentSize()
         needsLayout = true
     }

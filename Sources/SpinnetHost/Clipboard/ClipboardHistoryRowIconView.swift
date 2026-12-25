@@ -11,7 +11,7 @@ final class ClipboardHistoryRowIconView: HostView {
     private let previewFrame = HostView()
     private let thumbnail = ClipboardHistoryDecorativeImage()
     private let icon = ClipboardHistoryDecorativeImage()
-    private(set) var kindIcon = PhosphorIcon.textAa
+    private(set) var kindIcon = LucideIcon.type
     private var hasImage: Bool { thumbnail.image != nil }
     var open: (() -> Void)?
 
@@ -37,11 +37,11 @@ final class ClipboardHistoryRowIconView: HostView {
 
     func show(_ entry: ClipboardHistoryEntry, multipleFiles: Bool) {
         kindIcon = switch entry.contentType {
-        case .text: .textAa
-        case .richText: PhosphorIcon(codepoint: 0xE0A8)
-        case .url: PhosphorIcon(codepoint: 0xE2E6)
-        case .image: PhosphorIcon(codepoint: 0xE2CA)
-        case .fileReference: PhosphorIcon(codepoint: 0xE710)
+        case .text: .type
+        case .richText: .fileText
+        case .url: .link
+        case .image: .image
+        case .fileReference: .files
         case .binary: .briefcase
         }
         let symbol: String

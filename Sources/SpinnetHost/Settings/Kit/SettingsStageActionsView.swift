@@ -14,8 +14,8 @@ final class SettingsStageActionsView: PluginLibraryLayout {
         let primaryContent = SettingsStageControlContent(content, padding: iconOnly ? 0 : HostStyle.Settings.Space.s3,
                                                      fixedWidth: iconOnly ? HostStyle.Settings.Control.sm : nil)
         primary = PluginLibraryButton(title: title, content: primaryContent, action: action)
-        self.undo = Self.historyButton(.arrowUUpLeft, title: undoLabel, action: undo)
-        self.redo = Self.historyButton(.arrowUUpRight, title: redoLabel, action: redo)
+        self.undo = Self.historyButton(.undo2, title: undoLabel, action: undo)
+        self.redo = Self.historyButton(.redo2, title: redoLabel, action: redo)
         super.init()
         group(label)
         [primary, history, self.undo, divider, self.redo].forEach(addSubview)
@@ -55,7 +55,7 @@ final class SettingsStageActionsView: PluginLibraryLayout {
         redo.frame = NSRect(x: divider.frame.maxX, y: 0, width: half, height: height)
     }
 
-    private static func historyButton(_ glyph: PhosphorIcon, title: String, action: @escaping () -> Void) -> PluginLibraryButton {
+    private static func historyButton(_ glyph: LucideIcon, title: String, action: @escaping () -> Void) -> PluginLibraryButton {
         let icon = PluginLibraryGlyphView(glyph, size: 14, color: HostStyle.Chrome.label)
         let content = PluginLibraryFixedFrame(icon, width: HostStyle.Settings.navigationButtonWidth,
                                              height: HostStyle.Settings.Control.sm)

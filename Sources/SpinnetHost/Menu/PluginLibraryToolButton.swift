@@ -7,9 +7,9 @@ class PluginLibraryToolButton: PluginLibraryButton {
     private let tracksHover: Bool
     var spins = false { didSet { refresh() } }
     private let quiet: Bool
-    let icon: PhosphorIcon
+    let icon: LucideIcon
 
-    init(icon: PhosphorIcon, label: String, size: CGFloat = 32, tracksHover: Bool = true, quiet: Bool = false, action: @escaping () -> Void = {}) {
+    init(icon: LucideIcon, label: String, size: CGFloat = 32, tracksHover: Bool = true, quiet: Bool = false, action: @escaping () -> Void = {}) {
         self.tracksHover = tracksHover
         self.quiet = quiet
         self.icon = icon

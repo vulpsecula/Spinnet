@@ -1,13 +1,13 @@
 import AppKit
 
 final class OpenMenuAccessibilityFootView: OpenMenuRowContent {
-    private let warning = HostIconView(.warning, size: 13, color: OpenMenuPanelView.orange)
-    private let check = HostIconView(.checkCircle, size: 14, color: HostStyle.rgb(0x1E9E4A))
+    private let warning = HostIconView(.triangleAlert, size: 13, color: OpenMenuPanelView.orange)
+    private let check = HostIconView(.circleCheck.solid, size: 14, color: HostStyle.rgb(0x1E9E4A))
     private let explanation = HostLabel(
         localized("Accessibility enables mouse and trackpad triggers and protected keyboard recording"),
-        style: HostTextStyle(size: 11.5), color: HostStyle.Chrome.label
+        style: HostStyle.Settings.Font.bodySm, color: HostStyle.Chrome.label
     )
-    private let granted = HostLabel(style: HostTextStyle(size: 11.5), color: HostStyle.Chrome.tertiary)
+    private let granted = HostLabel(style: HostStyle.Settings.Font.bodySm, color: HostStyle.Chrome.tertiary)
     private let enable: PanelPillButton
     private var permissionGranted = false
 

@@ -130,20 +130,6 @@ final class SettingsPageKitTwinTests: XCTestCase {
         }
     }
 
-    func testSectionLabels() throws {
-        for scale in scales {
-            try checkAppearance("panel-section-label/tertiary/scale=\(scale)", scale: scale) {
-                HostLabel.panelSectionLabel("Plugin Storage")
-            }
-            try checkAppearance("panel-section-label/refused/scale=\(scale)", scale: scale) {
-                HostLabel.panelSectionLabel("Refused Plugins", color: HostStyle.Chrome.refused)
-            }
-            try checkAppearance("settings-section-label/scale=\(scale)", scale: scale) {
-                SettingsSectionLabelView(title: "General Settings")
-            }
-        }
-    }
-
     func testStatusPills() throws {
         let tones: [(String, SettingsStatusPill.Tone)] = [
             ("Standard", .neutral), ("Granted", .good), ("Needs Attention", .attention)

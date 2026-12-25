@@ -84,7 +84,60 @@ enum HostLocalization {
         guard let bundle = languageBundles[locale.identifier] else {
             return String(localized: LocalizedStringResource(key, locale: locale, bundle: .atURL(bundleURL)))
         }
-        return String(localized: key, bundle: bundle, locale: locale)
+        let text = String(localized: key, bundle: bundle, locale: locale)
+        guard isChinese, hasSpacedHan(text) else { return text }
+        // Only the spaces beside a value are the catalog's; one inside a
+        // value, such as a file name, stays.
+        var options = AttributedString.LocalizationOptions()
+        options.applyReplacementIndexAttribute = true
+        let marked = AttributedString(localized: key, options: options, bundle: bundle, locale: locale)
+        guard String(marked.characters) == text else { return text }
+        let values = marked.runs[\.replacementIndex].compactMap { index, range in
+            index.map { _ in NSRange(range, in: marked) }
+        }
+        return closingSpaces(in: text, beside: values)
+    }
+
+    /// The same for a format whose values are at hand.
+    static func closingSpaces(in text: String, around values: [String]) -> String {
+        guard isChinese, hasSpacedHan(text) else { return text }
+        let characters = text as NSString
+        var found: [NSRange] = []
+        for value in values where !value.isEmpty {
+            var rest = NSRange(location: 0, length: characters.length)
+            while case let match = characters.range(of: value, range: rest), match.location != NSNotFound {
+                found.append(match)
+                rest = NSRange(location: NSMaxRange(match), length: characters.length - NSMaxRange(match))
+            }
+        }
+        return closingSpaces(in: text, beside: found)
+    }
+
+    private static var isChinese: Bool { locale.language.languageCode == .chinese }
+
+    private static func hasSpacedHan(_ text: String) -> Bool {
+        let units = Array(text.utf16)
+        return units.indices.dropFirst().dropLast().contains { index in
+            units[index] == 0x20 && isHan(units[index - 1]) && isHan(units[index + 1])
+        }
+    }
+
+    private static func isHan(_ unit: UInt16) -> Bool { UnicodeScalar(unit).map { Character($0).isHan } ?? false }
+
+    /// The Chinese catalog writes a space on each side of a value, as
+    /// Chinese is set apart from Latin letters and digits. Beside a value
+    /// that is itself Chinese there is none.
+    static func closingSpaces(in text: String, beside values: [NSRange]) -> String {
+        let units = Array(text.utf16)
+        var spaces: Set<Int> = []
+        for value in values {
+            for index in [value.location - 1, NSMaxRange(value)] where index > 0 && index < units.count - 1 {
+                if units[index] == 0x20, isHan(units[index - 1]), isHan(units[index + 1]) { spaces.insert(index) }
+            }
+        }
+        let result = NSMutableString(string: text)
+        for space in spaces.sorted(by: >) { result.deleteCharacters(in: NSRange(location: space, length: 1)) }
+        return result as String
     }
 }
 
@@ -101,8 +154,9 @@ func localized(_ text: HostText) -> String {
     guard !text.isVerbatim else { return text.key }
     let format = localized(key: text.key)
     guard !text.arguments.isEmpty else { return format }
-    return String(format: format, locale: HostLocalization.locale,
-                  arguments: text.arguments.map { localized($0) as NSString as CVarArg })
+    let arguments = text.arguments.map { localized($0) }
+    let result = String(format: format, locale: HostLocalization.locale, arguments: arguments.map { $0 as NSString as CVarArg })
+    return HostLocalization.closingSpaces(in: result, around: arguments)
 }
 
 /// Whole sentences built outside the Host, each localized on its own.

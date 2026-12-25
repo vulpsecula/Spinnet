@@ -58,11 +58,38 @@ final class HostStyleTests: XCTestCase {
         XCTAssertEqual(HostGlass.selectedKey.shadows(dark: true).count, 2)
     }
 
-    /// The functional icons are glyphs of the bundled Phosphor fonts; a
-    /// missing font would draw every one of them as a blank box.
-    func testPhosphorFontsLoad() {
-        for weight in [PhosphorIcon.Weight.regular, .bold, .fill] {
-            XCTAssertNotNil(PhosphorIcon.gearSix.weight(weight).outline(size: 16), weight.rawValue)
+    /// A path the reader cannot follow would leave its icon blank, and one it
+    /// misreads would leave the 24-unit grid.
+    func testEveryIconIsDrawnInsideItsSquare() throws {
+        for icon in try everyIcon() {
+            for icon in [icon, icon.solid] {
+                let box = try XCTUnwrap(icon.outline(size: 24), icon.name).boundingBoxOfPath
+                XCTAssertTrue(CGRect(x: 0, y: 0, width: 24, height: 24).contains(box), "\(icon.name): \(box)")
+                XCTAssertGreaterThan(max(box.width, box.height), 7, icon.name)
+            }
+        }
+    }
+
+    /// Arcs, mirrored curves, and numbers that run into each other.
+    func testSVGPathsAreRead() throws {
+        let circle = try XCTUnwrap(SVGPath.path("M2 12a10 10 0 1 0 20 0a10 10 0 1 0-20 0Z")).boundingBoxOfPath
+        for (edge, expected) in zip([circle.minX, circle.minY, circle.maxX, circle.maxY], [2, 2, 22, 22] as [CGFloat]) {
+            XCTAssertEqual(edge, expected, accuracy: 0.01)
+        }
+        XCTAssertEqual(SVGPath.path("M1.5.5-2 3"), SVGPath.path("M 1.5 0.5 L -2 3"))
+        XCTAssertEqual(SVGPath.path("m1 1h2v2l1 1"), SVGPath.path("M1 1H3V3L4 4"))
+        XCTAssertEqual(SVGPath.path("M0 0C0 1 1 2 2 2s2 1 2 2"), SVGPath.path("M0 0C0 1 1 2 2 2C3 2 4 3 4 4"))
+        XCTAssertNil(SVGPath.path("M1"))
+        XCTAssertNil(SVGPath.path("M0 0Q1 1 2 2"))
+    }
+
+    /// Read from the source, so a new icon is checked as well.
+    private func everyIcon() throws -> [LucideIcon] {
+        let lines = try hostSource("Application/LucideIcon.swift").split(separator: "\n").filter { $0.contains(" = LucideIcon(\"") }
+        XCTAssertGreaterThan(lines.count, 60)
+        return lines.map { line in
+            let texts = line.split(separator: "\"", omittingEmptySubsequences: false).enumerated().filter { $0.offset % 2 == 1 }.map { String($0.element) }
+            return LucideIcon(name: texts[0], paths: Array(texts.dropFirst()))
         }
     }
 
@@ -73,20 +100,20 @@ final class HostStyleTests: XCTestCase {
             for size in stride(from: CGFloat(11), through: 20, by: 1) {
                 for asImage in [false, true] {
                     let id = "\(size) at \(scale)x, image: \(asImage)"
-                    let dots = try ink(.dotsThree, size: size, scale: scale, asImage: asImage)
+                    let dots = try ink(.ellipsis, size: size, scale: scale, asImage: asImage)
                     let columns = (0..<dots[0].count).map { x in dots.reduce(0) { $0 + $1[x] } }
                     // Small dots' soft edges touch, so split by the dots' distance.
-                    let pitch = Int((size * CGFloat(scale) * 272 / 1024).rounded())
+                    let pitch = Int((size * CGFloat(scale) * 7 / 24).rounded())
                     let first = try XCTUnwrap(columns.firstIndex { $0 > 0 }, id)
                     let runs = (0..<3).map { columns[(first + $0 * pitch)..<(first + ($0 + 1) * pitch)].reduce(0, +) }
                     XCTAssertEqual(runs.reduce(0, +), columns.reduce(0, +), id)
                     XCTAssertLessThanOrEqual((runs.max() ?? 0) - (runs.min() ?? 0), 12, "\(id): \(runs)")
 
-                    let rows = try ink(.caretUpDown, size: size, scale: scale, asImage: asImage).map { $0.reduce(0, +) }
-                    let chevrons = rows.split(separator: 0).map(Array.init)
-                    XCTAssertEqual(chevrons.count, 2, id)
-                    for (up, down) in zip(chevrons.first ?? [], (chevrons.last ?? []).reversed()) {
-                        XCTAssertLessThanOrEqual(abs(up - down), 24, "\(id): \(chevrons)")
+                    let rows = try ink(.chevronsUpDown, size: size, scale: scale, asImage: asImage).map { $0.reduce(0, +) }
+                    let drawn = Array(rows.drop { $0 == 0 }.reversed().drop { $0 == 0 })
+                    XCTAssertLessThan(drawn[drawn.count / 2], drawn.max().map { $0 / 2 } ?? 0, "\(id): \(drawn)")
+                    for (up, down) in zip(drawn, drawn.reversed()) {
+                        XCTAssertLessThanOrEqual(abs(up - down), 24, "\(id): \(drawn)")
                     }
                 }
             }
@@ -94,25 +121,17 @@ final class HostStyleTests: XCTestCase {
     }
 
     /// An icon whose outline is symmetric is drawn symmetric: neither half,
-    /// nor one arrow of a pair, looks bolder than the other. The icons are
-    /// read from the source, so a new one is checked as well.
+    /// nor one arrow of a pair, looks bolder than the other.
     func testSymmetricIconsAreDrawnSymmetric() throws {
-        let source = try hostSource("Application/PhosphorIcon.swift")
-        let pattern = try NSRegularExpression(pattern: #"static let (\w+) = PhosphorIcon\(codepoint: 0x(\w+)(?:, weight: \.(\w+))?\)"#)
-        let icons: [(name: String, icon: PhosphorIcon)] = try pattern.matches(in: source, range: NSRange(source.startIndex..., in: source)).map { match in
-            func group(_ index: Int) -> String? { Range(match.range(at: index), in: source).map { String(source[$0]) } }
-            let weight: PhosphorIcon.Weight = group(3) == "bold" ? .bold : group(3) == "fill" ? .fill : .regular
-            return (try XCTUnwrap(group(1)), PhosphorIcon(codepoint: try XCTUnwrap(UInt32(group(2) ?? "", radix: 16)), weight: weight))
-        }
-        XCTAssertGreaterThan(icons.count, 70)
+        let icons = try everyIcon().flatMap { [(name: $0.name, icon: $0), (name: "\($0.name), solid", icon: $0.solid)] }
         let turns = [(name: "left and right", x: true, y: false), (name: "top and bottom", x: false, y: true),
                      (name: "half a turn", x: true, y: true)]
         var checked: Set<String> = []
         for (name, icon) in icons {
-            // What the font draws, rather than what the Host makes of it.
+            // What Lucide draws, before its middle falls on a pixel.
             let large = try ink(side: 256, scale: 1) { context in
                 context.translateBy(x: 8, y: 40)
-                context.addPath(try XCTUnwrap(icon.outline(size: 240), name).path)
+                context.addPath(try XCTUnwrap(icon.outline(size: 240), name))
                 context.fillPath()
             }
             let even = turns.filter { unevenness(large, x: $0.x, y: $0.y) < 0.02 }
@@ -127,27 +146,15 @@ final class HostStyleTests: XCTestCase {
                 }
             }
         }
-        XCTAssertTrue(checked.isSuperset(of: ["arrowsClockwise", "arrowCircleUp", "gearSix", "plus", "trash", "x"]), "\(checked.sorted())")
-    }
-
-    /// Drawing an icon as text brings the uneven strokes back, so nothing but
-    /// `PhosphorIcon` reaches the icon fonts.
-    func testOnlyPhosphorIconReachesTheIconFonts() throws {
-        // The second keeps the fonts out of the Menu's typefaces.
-        let allowed: Set<String> = ["PhosphorIcon.swift", "MenuAppearanceConfiguration.swift"]
-        let files = try XCTUnwrap(FileManager.default.enumerator(at: hostSources, includingPropertiesForKeys: nil))
-        for case let file as URL in files where file.pathExtension == "swift" && !allowed.contains(file.lastPathComponent) {
-            XCTAssertFalse(try String(contentsOf: file, encoding: .utf8).contains("\"Phosphor"),
-                           "\(file.lastPathComponent): draw the icon with HostIconView or PhosphorIcon.image(size:color:)")
-        }
+        XCTAssertTrue(checked.isSuperset(of: ["ellipsis", "circle-arrow-up, solid", "settings", "plus", "trash-2", "x"]), "\(checked.sorted())")
     }
 
     /// Every stroke of a translucent icon has the one tint, where its fill
     /// and its edge overlap as well.
     func testATranslucentIconHasOneTint() throws {
         for asImage in [false, true] {
-            let solid = try ink(.checkCircle, size: 20, scale: 2, asImage: asImage)
-            let faded = try ink(.checkCircle, size: 20, scale: 2, color: .black.withAlphaComponent(0.4), asImage: asImage)
+            let solid = try ink(.circleCheck.solid, size: 20, scale: 2, asImage: asImage)
+            let faded = try ink(.circleCheck.solid, size: 20, scale: 2, color: .black.withAlphaComponent(0.4), asImage: asImage)
             XCTAssertEqual(solid.joined().max(), 255)
             for (full, part) in zip(solid.joined(), faded.joined()) {
                 XCTAssertEqual(Double(part), Double(full) * 0.4, accuracy: 4)
@@ -186,7 +193,7 @@ final class HostStyleTests: XCTestCase {
 
     /// The icon's alpha, row by row, drawn in a square as a view or as an
     /// image.
-    private func ink(_ icon: PhosphorIcon, size: CGFloat, scale: Int, side: Int = 24, color: NSColor = .black,
+    private func ink(_ icon: LucideIcon, size: CGFloat, scale: Int, side: Int = 24, color: NSColor = .black,
                      asImage: Bool) throws -> [[Int]] {
         try ink(side: side, scale: scale) { _ in
             if asImage {

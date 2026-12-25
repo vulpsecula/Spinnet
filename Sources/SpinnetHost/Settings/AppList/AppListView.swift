@@ -32,7 +32,7 @@ final class AppListView: HostView, NSTextFieldDelegate {
         self.model = model
         self.listHeight = listHeight
         finder = AppListRowView(title: localized("Choose in Finder"), glyph: .folder, shortcut: "⌘O")
-        removal = AppListRowView(title: model.content.removal?.title ?? "", glyph: .trash, isDestructive: true)
+        removal = AppListRowView(title: model.content.removal?.title ?? "", glyph: .trash2, isDestructive: true)
         super.init()
         search.field.delegate = self
         search.field.setAccessibilityLabel(localized("Search Apps"))
@@ -249,7 +249,7 @@ final class AppListRowView: HostView {
         switch row.mark {
         case .none: break
         case .chosen: setMark(.check, color: HostStyle.accent)
-        case .locked: setMark(.lockSimple, color: HostStyle.Chrome.secondary)
+        case .locked: setMark(.lock, color: HostStyle.Chrome.secondary)
         }
         setAccessibilityLabel([app.name, row.detail].compactMap { $0 }.joined(separator: ", "))
         setAccessibilitySelected(row.mark != .none)
@@ -257,7 +257,7 @@ final class AppListRowView: HostView {
         toolTip = app.url == nil ? app.bundleID : nil
     }
 
-    init(title: String, detail: String? = nil, glyph: PhosphorIcon? = nil, shortcut: String? = nil, isDestructive: Bool = false) {
+    init(title: String, detail: String? = nil, glyph: LucideIcon? = nil, shortcut: String? = nil, isDestructive: Bool = false) {
         self.title = HostLabel(title, style: HostStyle.Settings.Font.body,
                                color: isDestructive ? HostStyle.Chrome.refusedText : .labelColor)
         self.isDestructive = isDestructive
@@ -284,7 +284,7 @@ final class AppListRowView: HostView {
 
     required init?(coder: NSCoder) { fatalError("Not supported") }
 
-    private func setMark(_ icon: PhosphorIcon, color: NSColor) {
+    private func setMark(_ icon: LucideIcon, color: NSColor) {
         let view = HostIconView(icon, size: 12, color: color)
         addSubview(view)
         mark = view

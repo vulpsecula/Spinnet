@@ -182,7 +182,7 @@ final class ReviewedServicesRow: HostView {
     private let name: HostLabel
     private let status: HostLabel
     private let dot = HostView()
-    private let lock = HostIconView(.lockSimple, size: 12, color: HostStyle.Chrome.secondary)
+    private let lock = HostIconView(.lock, size: 12, color: HostStyle.Chrome.secondary)
 
     init(_ content: Content, choose: @escaping (ReviewedServicesSurface.Operation) -> Void) {
         self.content = content

@@ -231,16 +231,16 @@ final class ClipboardHistoryViewController: HostViewController {
             if let copy = shown.first(where: { $0.id == id }), ClipboardHistoryDetail.opens(copy) {
                 // The row's own button, by the same name.
                 let isImage = ClipboardHistoryDetail.opensImage(copy)
-                menu.addItem(HostMenuItem(isImage ? localized("View") : localized("Edit"), icon: isImage ? .eye : .pencilSimple) {
+                menu.addItem(HostMenuItem(isImage ? localized("View") : localized("Edit"), icon: isImage ? .eye : .pencil) {
                     [weak self] in self?.actions.open(copy)
                 })
                 menu.addItem(.separator())
             }
-            menu.addItem(HostMenuItem(localized("Paste"), icon: .clipboardText) { [weak self] in self?.actions.restore(id, true) })
+            menu.addItem(HostMenuItem(localized("Paste"), icon: .clipboardList) { [weak self] in self?.actions.restore(id, true) })
             menu.addItem(HostMenuItem(localized("Copy to Clipboard"), icon: .copy) { [weak self] in self?.actions.restore(id, false) })
             menu.addItem(.separator())
         }
-        let delete = HostMenuItem(ids.count == 1 ? localized("Delete") : localized("Delete \(ids.count) Entries"), icon: .trash) {
+        let delete = HostMenuItem(ids.count == 1 ? localized("Delete") : localized("Delete \(ids.count) Entries"), icon: .trash2) {
             [weak self] in self?.delete(ids)
         }
         menu.addItem(delete)

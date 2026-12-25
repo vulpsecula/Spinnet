@@ -3,16 +3,16 @@ import AppKit
 final class PluginLibrarySearchRowView: PluginLibraryLayout, NSTextFieldDelegate {
     let field = PluginLibrarySearchField()
     /// It opens a menu of actions, so it shows dotsThree; faders would open settings.
-    let options = PluginLibraryToolButton(icon: .dotsThree, label: "", size: HostStyle.Settings.Control.sm, tracksHover: false)
+    let options = PluginLibraryToolButton(icon: .ellipsis, label: "", size: HostStyle.Settings.Control.sm, tracksHover: false)
     private let search = HostView()
     private var repository: NSView?
     private var filter: NSView?
-    private let magnifier = PluginLibraryGlyphView(.magnifyingGlass, size: 14, color: HostStyle.Chrome.secondary)
+    private let magnifier = PluginLibraryGlyphView(.search, size: 14, color: HostStyle.Chrome.secondary)
     private(set) var refresh: PluginLibraryToolButton?
     var onSearch: (String) -> Void = { _ in }
     private lazy var clear: PluginLibraryButton = {
         let button = PluginLibraryButton(title: localized("Clear Search"),
-                                         content: PluginLibraryGlyphView(.xCircle.weight(.fill), size: 15, color: HostStyle.Chrome.tertiary)) { [weak self] in
+                                         content: PluginLibraryGlyphView(.circleX.solid, size: 15, color: HostStyle.Chrome.tertiary)) { [weak self] in
             self?.clearSearch()
         }
         button.toolTip = button.title

@@ -14,7 +14,7 @@ enum RecentPluginUpdates {
     static func item(_ updates: PluginUpdatesModel, besides siblings: [String], actions: Actions) -> NSMenuItem {
         let title = localized("Recent Updates")
         let item = NSMenuItem(title: title, action: nil, keyEquivalent: "")
-        item.showIcon(.clockCounterClockwise)
+        item.showIcon(.history)
         guard !updates.history.isEmpty else {
             item.isEnabled = false
             item.setTrailing(localized("None yet"), of: title, besides: siblings)

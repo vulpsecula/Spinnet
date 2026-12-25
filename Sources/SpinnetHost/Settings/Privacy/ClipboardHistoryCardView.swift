@@ -13,7 +13,7 @@ final class ClipboardHistoryCardView: PrivacyVerticalLayout {
         selectedIndex: 0) { [weak self] index in self?.model.retention = ClipboardRetention.allCases[index] }
     let picker: NeverCollectPicker
     private(set) lazy var clear = PrivacyFooterLink(localized("Clear History"), destructive: true) { [weak self] in self?.model.clear() }
-    private lazy var collectRow = SettingsControlRow(badge: SettingsGlyphBadgeView(.clipboardText),
+    private lazy var collectRow = SettingsControlRow(badge: SettingsGlyphBadgeView(.clipboardList),
                                                      title: localized("Collect what you copy"), controls: [collect])
     private lazy var footer = PrivacyFooterStrip([clear])
     private(set) lazy var retentionRow = SettingsControlRow(
@@ -23,7 +23,7 @@ final class ClipboardHistoryCardView: PrivacyVerticalLayout {
     private let neverCollectDivider = SettingsRowDividerView(inset: HostStyle.Settings.Space.s2_5)
     /// Where the Clipboard History window's Never Collect From leads.
     private(set) lazy var neverCollectRow = SettingsControlRow(
-        badge: SettingsGlyphBadgeView(.prohibit), title: localized("Never collect from"),
+        badge: SettingsGlyphBadgeView(.ban), title: localized("Never collect from"),
         controls: [picker.icons, picker.popUp], controlWidth: SettingsControlRow.controlColumn)
 
     init(model: ClipboardHistorySettingsModel) {

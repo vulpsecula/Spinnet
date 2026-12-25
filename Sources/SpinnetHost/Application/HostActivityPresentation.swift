@@ -74,7 +74,7 @@ final class HostActivityMenuRow: HostView {
     private let title = HostLabel(style: HostStyle.Settings.Font.bodyStrong)
     private let status = HostLabel(style: HostStyle.Settings.Font.bodySm, color: .secondaryLabelColor)
     private let dot = HostView()
-    private let disclosure = HostIconView(.caretRight, size: 14, color: .secondaryLabelColor)
+    private let disclosure = HostIconView(.chevronRight, size: 14, color: .secondaryLabelColor)
     private let stop: HostCapsuleButton
     private let open: (() -> Void)?
     var displayedStatus: String { status.text }
@@ -85,7 +85,7 @@ final class HostActivityMenuRow: HostView {
                                  action: onStop)
         super.init()
         frame.size = NSSize(width: 340, height: 52)
-        icon.image = pluginIcon ?? PhosphorIcon.puzzlePiece.image(size: 18)
+        icon.image = pluginIcon ?? LucideIcon.puzzle.image(size: 18)
         icon.contentTintColor = icon.image?.isTemplate == true ? HostStyle.accent : nil
         icon.setAccessibilityElement(false)
         icon.wantsLayer = true

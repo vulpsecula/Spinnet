@@ -147,7 +147,7 @@ private final class TaskDetailView: HostView {
         titleBar.onClose = close
         titleBar.setAccessibilityElement(true)
         titleBar.setAccessibilityRole(.group)
-        self.pluginIcon.image = pluginIcon ?? PhosphorIcon.puzzlePiece.image(size: 24)
+        self.pluginIcon.image = pluginIcon ?? LucideIcon.puzzle.image(size: 24)
         self.pluginIcon.contentTintColor = self.pluginIcon.image?.isTemplate == true ? HostStyle.accent : nil
         self.pluginIcon.setAccessibilityElement(false)
         self.stop.setAccessibilityHelp(localized("Stop this activity."))
@@ -303,13 +303,13 @@ private final class TaskDetailStages: HostView {
         setAccessibilityLabel(localized("Stage") + " " + stage)
         for (index, icon) in icons.enumerated() {
             if index == 2 && awaitingRestart {
-                icon.icon = .warning.weight(.fill)
+                icon.icon = .triangleAlert.solid
                 icon.color = HostStyle.warningGlyph
             } else if index < step || (step == 2 && outcome == "succeeded") {
-                icon.icon = .checkCircle
+                icon.icon = .circleCheck.solid
                 icon.color = HostStyle.Status.done
             } else if index == step {
-                icon.icon = step == 2 ? .warning.weight(.fill) : .circleDashed
+                icon.icon = step == 2 ? .triangleAlert.solid : .circleDashed
                 icon.color = step == 2 ? HostStyle.Status.failed : HostStyle.accent
             } else {
                 icon.icon = .circle

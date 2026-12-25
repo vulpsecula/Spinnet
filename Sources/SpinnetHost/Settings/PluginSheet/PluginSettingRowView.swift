@@ -204,7 +204,7 @@ final class PluginSettingRowView: PrivacyLayoutView {
 /// A 16-point check box: the accent with a tick when it is on.
 final class SettingsCheckView: HostView {
     static let side: CGFloat = 16
-    private let tick = HostIconView(.check, size: 10, color: .white)
+    private let tick = HostIconView(.check, size: 14, color: .white)
     var isOn = false {
         didSet {
             tick.isHidden = !isOn

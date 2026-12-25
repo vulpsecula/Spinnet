@@ -27,13 +27,13 @@ final class CapsuleSegmentedControl: HostView {
     private static let inset: CGFloat = 2
     private static let gap: CGFloat = 2
     private let height: CGFloat
-    private let icons: [PhosphorIcon?]
+    private let icons: [LucideIcon?]
     private let well = SettingsCapsuleLayer()
     private let selection = SettingsCapsuleLayer()
     private var buttons: [SegmentButton] = []
 
     init(titles: [String], selectedIndex: Int, height: CGFloat = HostStyle.Settings.Control.sm,
-         icons: [PhosphorIcon?] = [], onSelect: @escaping (Int) -> Void) {
+         icons: [LucideIcon?] = [], onSelect: @escaping (Int) -> Void) {
         self.titles = titles
         self.selectedIndex = selectedIndex
         self.height = height
@@ -172,7 +172,7 @@ private final class SegmentButton: NSButton, HostEnvironmentReading {
         }
     }
 
-    init(title: String, icon: PhosphorIcon?, index: Int, target: AnyObject, action: Selector) {
+    init(title: String, icon: LucideIcon?, index: Int, target: AnyObject, action: Selector) {
         self.icon = icon.map { HostIconView($0, size: 14, color: HostStyle.Chrome.secondary) }
         label = HostLabel(title, style: Self.chosenStyle)
         super.init(frame: .zero)

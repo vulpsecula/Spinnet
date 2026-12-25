@@ -30,7 +30,7 @@ final class OpenMenuColumnView: HostView {
     private var fraction: CGFloat = 0
     private var spokenChildren: [NSView] = []
 
-    init(kind: OpenMenuPanel.Column, title: String, icon: PhosphorIcon?, gesture: OpenMenuGesture,
+    init(kind: OpenMenuPanel.Column, title: String, icon: LucideIcon?, gesture: OpenMenuGesture,
          rows: [OpenMenuRowContent], castsPanelShadows: Bool, onOpen: @escaping (OpenMenuPanel.Column) -> Void) {
         self.kind = kind
         self.title = HostLabel(title, style: HostStyle.Settings.Font.bodyStrong, color: HostStyle.Chrome.label)
@@ -110,7 +110,7 @@ final class OpenMenuColumnView: HostView {
             warningTexts = texts
             warnings.forEach { $0.removeFromSuperview() }
             warnings = texts.map {
-                OpenMenuMessageRowView($0, icon: .warning, size: 13, color: OpenMenuPanelView.orange,
+                OpenMenuMessageRowView($0, icon: .triangleAlert, size: 13, color: OpenMenuPanelView.orange,
                                        spacing: HostStyle.Settings.Space.s2, padding: HostStyle.Settings.Space.s2, textColor: OpenMenuPanelView.orange)
             }
             warnings.forEach { content.addSubview($0) }

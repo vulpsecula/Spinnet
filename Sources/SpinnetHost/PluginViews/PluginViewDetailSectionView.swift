@@ -193,7 +193,7 @@ final class PluginViewDetailSectionView: PageLayoutView {
 /// the failed colour beside a filled warning circle, on a faint red box
 /// that reaches the detail card's edges while the text keeps the lane.
 final class PluginViewFailureBox: HostView {
-    let glyph = HostIconView(.warningCircleFill, size: 16, color: PluginUIStyle.Progress.failedText)
+    let glyph = HostIconView(.circleAlert.solid, size: 16, color: PluginUIStyle.Progress.failedText)
     let label: HostLabel
     static let padding: CGFloat = 8
     static let gap: CGFloat = 8

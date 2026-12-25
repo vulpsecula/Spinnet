@@ -134,7 +134,7 @@ final class HostComponentBehaviorTests: XCTestCase {
     }
 
     func testCircleHoverFillAndDisabledAppearance() throws {
-        let button = HostCircleButton(icon: .pushPin, label: "Pin", action: {})
+        let button = HostCircleButton(icon: .pin, label: "Pin", action: {})
         let window = mount(button)
         defer { window.close() }
         let layer = try XCTUnwrap(button.layer)
@@ -233,15 +233,15 @@ final class HostComponentBehaviorTests: XCTestCase {
             label.bottomAnchor.constraint(equalTo: column.bottomAnchor)
         ])
         XCTAssertEqual(label.frame, .zero)
-        XCTAssertEqual(column.fittingSize, NSSize(width: 160, height: 64))
+        XCTAssertEqual(column.fittingSize, NSSize(width: 160, height: 70))
         column.frame.size = column.fittingSize
         column.layoutSubtreeIfNeeded()
-        XCTAssertEqual(label.frame.size, NSSize(width: 160, height: 64))
+        XCTAssertEqual(label.frame.size, NSSize(width: 160, height: 70))
     }
 
     private var buttonFactories: [(@escaping () -> Void) -> NSButton] {
         [
-            { HostCircleButton(icon: .pushPin, label: "Pin", action: $0) },
+            { HostCircleButton(icon: .pin, label: "Pin", action: $0) },
             { HostCapsuleButton(title: "Continue", action: $0) }
         ]
     }

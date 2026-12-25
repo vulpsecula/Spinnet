@@ -1,11 +1,11 @@
 import AppKit
 
-/// SwiftUI's SettingsPaletteButtonStyle around a Phosphor icon: the icon at
+/// SwiftUI's SettingsPaletteButtonStyle around a Lucide icon: the icon at
 /// `iconSize` in Chrome.body, centred in a circle `diameter` across, with a
 /// Chrome.well fill of 0.07 under the pointer and 0.12 while pressed.
 /// Disabled: 0.32 opacity. VoiceOver reads a button named `label`.
 final class SettingsPaletteButton: NSButton {
-    var icon: PhosphorIcon { didSet { glyph.icon = icon } }
+    var icon: LucideIcon { didSet { glyph.icon = icon } }
     var label: String { didSet { toolTip = label } }
     var actionHandler: () -> Void
 
@@ -14,7 +14,7 @@ final class SettingsPaletteButton: NSButton {
     private let glyph: HostIconView
     private var isHovered = false
 
-    init(icon: PhosphorIcon, iconSize: CGFloat, diameter: CGFloat, label: String, glass: Bool = false,
+    init(icon: LucideIcon, iconSize: CGFloat, diameter: CGFloat, label: String, glass: Bool = false,
          action: @escaping () -> Void) {
         self.icon = icon
         self.label = label

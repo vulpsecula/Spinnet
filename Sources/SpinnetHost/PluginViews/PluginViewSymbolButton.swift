@@ -1,7 +1,7 @@
 import AppKit
 
 /// A small icon button in a Plugin View: a borderless SF Symbol, or a
-/// Phosphor glyph in a circle, on glass beside other glass controls (the
+/// Lucide icon in a circle, on glass beside other glass controls (the
 /// Fields board's setting swap) and on a quiet fill inside a card (the
 /// Detail board's section Copy).
 final class PluginViewSymbolButton: NSButton {
@@ -42,8 +42,8 @@ final class PluginViewSymbolButton: NSButton {
         setAccessibilityHelp(help)
     }
 
-    /// A Phosphor glyph centred in a `side`-point circle.
-    convenience init(icon: PhosphorIcon, side: CGFloat, glyphSize: CGFloat, onGlass: Bool = false, help: String?,
+    /// A Lucide glyph centred in a `side`-point circle.
+    convenience init(icon: LucideIcon, side: CGFloat, glyphSize: CGFloat, onGlass: Bool = false, help: String?,
                      accessibilityLabel: String, onPress: @escaping () -> Void) {
         let size = NSSize(width: side, height: side)
         self.init(symbolName: "", pointSize: glyphSize, controlSize: .regular, layoutSize: size,

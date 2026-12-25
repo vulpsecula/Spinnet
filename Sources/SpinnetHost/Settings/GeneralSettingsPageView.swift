@@ -65,7 +65,7 @@ final class GeneralSettingsPageView: HostView {
         loginFailureFooter.addSpace(HostStyle.Settings.Space.s3)
         startup.addRow(loginFailureFooter)
 
-        let menuBar = Self.addSection(to: column, title: localized("Menu bar"))
+        let menuBar = Self.addSection(to: column, title: localized("Menu Bar"))
         statusSwitch.setAccessibilityHelp(localized("When off, it still appears for ongoing Tasks and Effects, and while ended Tasks are kept."))
         menuBar.addRow(SettingsCardRowView(title: statusTitle, control: statusSwitch, verticalPadding: HostStyle.Settings.Space.s2))
         menuBar.addRow(GeneralSettingsHairline(precedingHairlines: 0))
@@ -73,7 +73,7 @@ final class GeneralSettingsPageView: HostView {
         retention.linkSettingsTitle(in: retentionRow)
         menuBar.addRow(retentionRow)
 
-        let languageHelp = Self.addSection(to: column, title: localized("Language and help"))
+        let languageHelp = Self.addSection(to: column, title: localized("Language and Help"))
         languageHelp.addRow(InterfaceLanguageRowView(language: model.interfaceLanguage))
         languageHelp.addRow(GeneralSettingsHairline(precedingHairlines: 1))
         let welcome = PanelPillButton(title: localized("Open"), prominent: false, action: model.openWelcomeGuide)

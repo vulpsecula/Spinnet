@@ -14,6 +14,7 @@ final class UISnapshotTests: XCTestCase {
     private var directory: URL!
     private var originalAppearance: NSAppearance?
     private var wasHeadless = HostScreenPresence.isHeadless
+    private let launchLocale = HostLocalization.locale
 
     override func setUp() async throws {
         guard let path = ProcessInfo.processInfo.environment["SPINNET_UI_SNAPSHOT_DIR"], !path.isEmpty else {
@@ -23,6 +24,10 @@ final class UISnapshotTests: XCTestCase {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         _ = NSApplication.shared
         originalAppearance = NSApp.appearance
+        // SPINNET_UI_LANGUAGE=zh-Hans draws the surfaces in Simplified Chinese.
+        if let language = ProcessInfo.processInfo.environment["SPINNET_UI_LANGUAGE"] {
+            HostLocalization.locale = Locale(identifier: language)
+        }
         // The flowing stage at time zero is the boards' stage.
         FlowingStageLayerView.isFrozen = true
         // Spinnet's own Reduce Motion: drawings that loop (the Open Menu
@@ -46,6 +51,7 @@ final class UISnapshotTests: XCTestCase {
         UserDefaults.standard.removeObject(forKey: HostStyle.reduceMotionDefaultsKey)
         FlowingStageLayerView.isFrozen = false
         HostScreenPresence.isHeadless = wasHeadless
+        HostLocalization.locale = launchLocale
         NSApp?.appearance = originalAppearance
     }
 
@@ -1692,7 +1698,7 @@ extension UISnapshotTests {
         }
         let published = PublishedPlugin(id: PluginID("com.spinnet.bob"), releaseTitle: "Bob", version: "1.1.0")
         try eachAppearance { appearance in
-            let more = { PluginLibraryToolButton(icon: .dotsThree, label: "More", size: HostStyle.Settings.Control.sm) }
+            let more = { PluginLibraryToolButton(icon: .ellipsis, label: "More", size: HostStyle.Settings.Control.sm) }
             try writeInWindow(page(column(try details("Homebrew", installed: true), more()), from: .library), "details-installed-\(appearance)")
             try writeInWindow(page(column(try details("Bob", installed: false),
                              MarketplaceInstallControl.make(plugin: published, state: .available, prominent: true) {}), from: .marketplace),

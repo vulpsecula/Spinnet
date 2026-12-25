@@ -32,10 +32,13 @@ enum MenuTitleLayoutEngine {
     /// two words of a script written without spaces.
     private static func breaks(in title: String) -> [String.Index] {
         var starts: [String.Index] = []
+        let words = HostWordStarts(title as NSString)
         title.enumerateSubstrings(in: title.startIndex..., options: [.byWords, .substringNotRequired]) { _, word, _, _ in
             guard word.lowerBound > title.startIndex else { return }
             let before = title[title.index(before: word.lowerBound)]
-            if before == " " || (before.isWrittenWithoutSpaces && title[word.lowerBound].isWrittenWithoutSpaces) {
+            let offset = title.utf16.distance(from: title.startIndex, to: word.lowerBound)
+            if words.start(at: offset) == offset,
+               before == " " || (before.isWrittenWithoutSpaces && title[word.lowerBound].isWrittenWithoutSpaces) {
                 starts.append(word.lowerBound)
             }
         }

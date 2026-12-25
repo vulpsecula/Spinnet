@@ -20,7 +20,6 @@ final class SettingsNavigationView: HostView {
         setAccessibilityRole(.group)
         setAccessibilityLabel(localized("Settings Navigation"))
         setAccessibilityChildren([title] + buttons.map { $0 as NSView } + [statusBar])
-        title.tracking = -0.2
         title.accessibilityKind = .heading
         addSubview(title)
         buttons.forEach(addSubview)
@@ -69,7 +68,7 @@ final class SettingsNavigationButton: NSButton, HostEnvironmentReading {
         self.onSelect = onSelect
         selected = isSelected
         label = HostLabel(page.title, style: isSelected ? HostStyle.Settings.Font.bodyStrong : HostStyle.Settings.Font.body)
-        icon = HostIconView(page.phosphorIcon, size: 17)
+        icon = HostIconView(page.lucideIcon, size: 17)
         if page.showsSpinnetMark { icon.templateImage = SpinnetMark.templateImage(side: 17) }
         super.init(frame: .zero)
         installSettingsCell(title: "", action: #selector(activate)) { [weak self] in self?.refreshColors() }

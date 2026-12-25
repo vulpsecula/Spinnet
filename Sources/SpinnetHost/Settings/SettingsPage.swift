@@ -156,16 +156,16 @@ extension SettingsPage {
     var title: String { descriptor.title }
 
     /// The Menu page shows Spinnet's mark, the Status Item's drawing, in the
-    /// sidebar (DESIGN.md); `phosphorIcon` stands in if it cannot load.
+    /// sidebar (DESIGN.md); `lucideIcon` stands in if it cannot load.
     var showsSpinnetMark: Bool { self == .menu }
 
     /// The page's icon in the sidebar, as the Settings boards draw it.
-    var phosphorIcon: PhosphorIcon {
+    var lucideIcon: LucideIcon {
         switch self {
-        case .general: return .gearSix
-        case .menu: return .chartDonut
-        case .appearance: return .paintBrush
-        case .privacyAndPermissions: return .handPalm
+        case .general: return .settings
+        case .menu: return .chartPie
+        case .appearance: return .paintbrush
+        case .privacyAndPermissions: return .hand
         case .about: return .info
         }
     }

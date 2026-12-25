@@ -226,7 +226,7 @@ struct HostAlertContent: Equatable {
 final class HostMenuItem: NSMenuItem {
     private let run: () -> Void
 
-    init(_ title: String, icon: PhosphorIcon? = nil, keyEquivalent: String = "", action: @escaping () -> Void) {
+    init(_ title: String, icon: LucideIcon? = nil, keyEquivalent: String = "", action: @escaping () -> Void) {
         run = action
         super.init(title: title, action: #selector(performHostAction), keyEquivalent: keyEquivalent)
         target = self
@@ -245,7 +245,7 @@ extension NSMenuItem {
     static let iconSide: CGFloat = 16
 
     /// Shows `icon` before the title, tinted by the menu.
-    func showIcon(_ icon: PhosphorIcon) { showIcon(icon.image(size: Self.iconSide)) }
+    func showIcon(_ icon: LucideIcon) { showIcon(icon.image(size: Self.iconSide)) }
 
     /// Shows a system symbol before the title, or nothing where macOS has no
     /// symbol of that name.

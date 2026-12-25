@@ -255,7 +255,7 @@ final class OfficialPluginInstallTests: XCTestCase {
             + "next was refused: The release tag does not name a SemVer version."))
 
         try HostLocalization.withLanguage(.simplifiedChinese) { official.retry(cut) }
-        XCTAssertEqual(official.state(for: cut), .failed("SpinnetPlugins 中没有 Spinnet 可以安装的 剪切 版本。"
+        XCTAssertEqual(official.state(for: cut), .failed("SpinnetPlugins 中没有 Spinnet 可以安装的剪切版本。"
             + "next 被拒：发布标签未指明 SemVer 版本。"))
     }
 

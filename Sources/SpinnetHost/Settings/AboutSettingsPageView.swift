@@ -15,12 +15,12 @@ final class AboutSettingsPageView: HostView {
         let updateRows = GeneralSettingsStack(horizontalInset: HostStyle.Settings.Space.s4)
         updateRows.addRow(SpinnetUpdatesSectionView(updates: updates))
         updatesCard.contentView.pinGeneralContent(updateRows)
-        column.addRow(Self.section(localized("Spinnet updates"), card: updatesCard))
+        column.addRow(Self.section(localized("Spinnet Updates"), card: updatesCard))
 
         let credits = SettingsCardView()
         credits.contentView.pinGeneralContent(AboutCreditsView(metadata: metadata))
         let source = AboutSourceButton { _ = openURL(metadata.sourceURL) }
-        column.addRow(Self.section(localized("Licence and credits"), card: credits, action: source))
+        column.addRow(Self.section(localized("Licence and Credits"), card: credits, action: source))
         pinGeneralContent(SettingsPageScrollView(page: .about, column: column, width: HostStyle.Settings.columnWidth,
                                                  top: HostStyle.Settings.Space.s5, bottom: HostStyle.Settings.Space.s8))
     }
@@ -50,7 +50,6 @@ private final class AboutIdentityView: HostView {
                             style: HostStyle.Settings.Font.caption, color: HostStyle.Chrome.secondary)
         descriptionLabel = HostLabel(metadata.description, style: HostStyle.Settings.Font.bodySm, color: HostStyle.Chrome.secondary)
         super.init()
-        name.tracking = -0.48
         for view in [icon, name, descriptionLabel, version] { addSubview(view) }
     }
 
@@ -166,7 +165,7 @@ private final class AboutIconGlowView: HostView {
 private final class AboutSourceButton: NSButton, HostEnvironmentReading {
     private let label = HostLabel(localized("Source on GitHub"), style: HostStyle.Settings.Font.bodyStrong,
                                   color: HostStyle.Chrome.label)
-    private let github = HostIconView(.githubLogo, size: 14, color: HostStyle.Chrome.label)
+    private let github = HostIconView(.github, size: 14, color: HostStyle.Chrome.label)
     private let chrome = SettingsCapsuleLayer()
     private let onPress: () -> Void
     private let padding = HostStyle.Settings.Space.s3

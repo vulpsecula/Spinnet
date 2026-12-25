@@ -24,6 +24,26 @@ final class LocalizationCompletenessTests: XCTestCase {
         }
     }
 
+    /// "Translate Selection和Translate Clipboard": the catalog left no space
+    /// beside a value that may be Latin (typography review, 2026-12-25).
+    func testChineseIsSetApartFromLatinValuesOnly() throws {
+        let tight = try NSRegularExpression(pattern: #"\p{Han}%(?:\d\$)?(?:@|lld)|%(?:\d\$)?(?:@|lld)\p{Han}"#)
+        for (key, translation) in try LocalizedSurfaces.catalog() {
+            // A whole sentence stands there, ending in its own full stop.
+            guard let translation, key != "The update no longer applies: %@ Check again." else { continue }
+            XCTAssertNil(tight.firstMatch(in: translation, range: NSRange(translation.startIndex..., in: translation)),
+                         "\"\(translation)\" needs a space between Chinese and its value")
+        }
+        HostLocalization.withLanguage(.simplifiedChinese) {
+            XCTAssertEqual(localized("\("Bob") and \("Raycast")"), "Bob 和 Raycast")
+            XCTAssertEqual(localized("\("微信") and \("Bob")"), "微信和 Bob")
+            // A value's own spaces are not the catalog's.
+            XCTAssertEqual(localized("\("年度 报告") and \("终稿")"), "年度 报告和终稿")
+            XCTAssertEqual(localized(HostText("%@ required", .verbatim("辅助功能"))), "需要辅助功能")
+            XCTAssertEqual(localized(HostText("%@ required", .verbatim("Bob"))), "需要 Bob")
+        }
+    }
+
     /// Every text reads as Foundation resolves it for the locale, whatever its
     /// arguments, and a lookup costs microseconds: reading the whole Chinese
     /// table for every text made the Menu lag (user report, 2026-12-23).

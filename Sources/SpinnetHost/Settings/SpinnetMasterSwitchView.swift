@@ -21,7 +21,6 @@ final class SpinnetMasterSwitchView: HostView {
         icon.setAccessibilityElement(false)
         icon.wantsLayer = true
         title.accessibilityKind = .hidden
-        title.tracking = -0.44
         title.wantsLayer = true
         for view in [icon, title, stateSwitch] { addSubview(view) }
         observe(trigger)

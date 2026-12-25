@@ -48,7 +48,7 @@ enum HostStyle {
 
     static let panelButtonFill = dynamic(light: 0x000000, dark: 0xFFFFFF, lightAlpha: 0.047, darkAlpha: 0.12)
     static let warningFill = dynamic(light: 0xD96A00, dark: 0xFF9500, lightAlpha: 0.13, darkAlpha: 0.16)
-    static let taskOutputFont = NSFont.monospacedSystemFont(ofSize: 11.5, weight: .regular)
+    static let taskOutputFont = NSFont.monospacedSystemFont(ofSize: 11, weight: .regular)
     static let warningGlyph = dynamic(light: 0xB85800, dark: 0xFFB454)
 
     // MARK: Type
@@ -73,6 +73,8 @@ enum HostStyle {
         static let sectionLabel = HostTextStyle(size: 11, weight: .semibold)
         static let mono = HostTextStyle(size: 12, design: .monospaced)
         static let sheetTitle = Settings.Font.pageTitle
+        /// Between the lines of text that wraps: 12/17 and 13/18.
+        static let wrappedLineSpacing: CGFloat = 2
     }
 
     // MARK: Colour
@@ -205,13 +207,13 @@ enum HostStyle {
 
         /// The eight-step type scale, scaled by Text Size.
         enum Font {
-            static let footer = HostTextStyle(size: 11.5, weight: .medium)
+            static let footer = HostTextStyle(size: 11, weight: .medium)
             static let micro = HostTextStyle(size: 10, weight: .semibold)
             static let caption = HostTextStyle(size: 11, weight: .medium, monospacedDigit: true)
             static let bodySm = HostTextStyle(size: 12)
             static let bodySmMedium = HostTextStyle(size: 12, weight: .medium)
             static let bodySmStrong = HostTextStyle(size: 12, weight: .semibold)
-            static let footerLink = HostTextStyle(size: 11.5, weight: .medium)
+            static let footerLink = HostTextStyle(size: 11, weight: .medium)
             static let bodyRegular = HostTextStyle(size: 13)
             static let body = HostTextStyle(size: 13, weight: .medium)
             static let bodyStrong = HostTextStyle(size: 13, weight: .semibold)
@@ -230,7 +232,8 @@ enum HostStyle {
 
         static let badgeSize: CGFloat = 22
         static let badgeTint: Double = 0.14
-        static let sectionHeadingGap = Space.s2
+        /// Under a section label, less than half of what separates two groups.
+        static let sectionHeadingGap = Space.s1
         /// DESIGN.md, Footer strip: 36 high.
         static let footerHeight = Control.md
         static let sidebarFootHeight: CGFloat = 52
@@ -285,7 +288,6 @@ enum HostStyle {
         static let themeTileSelectionOpacity: CGFloat = 0.72
         static let libraryUpdateButtonWidth: CGFloat = 90
         static let libraryUpdateBlockHeight: CGFloat = 52
-        static let pageTitleTracking: CGFloat = -0.2
         static let disabledStageControlOpacity: CGFloat = 0.35
         static let draggedPluginCardOpacity: CGFloat = 0.4
         /// A Plugin in the Marketplace's list: its name over two lines.

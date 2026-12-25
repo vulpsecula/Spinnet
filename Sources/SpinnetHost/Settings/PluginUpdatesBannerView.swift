@@ -18,7 +18,7 @@ final class PluginUpdatesBannerView: PluginLibraryLayout {
     override func applyModelState() {
         let caption = localized("Check All for Updates")
         let capsule = PluginLibraryCapsule([
-            PluginLibraryGlyphView(.arrowsClockwise, size: 13, color: HostStyle.Chrome.body),
+            PluginLibraryGlyphView(.refreshCw, size: 13, color: HostStyle.Chrome.body),
             HostLabel.library(caption, size: 12, weight: .semibold, lines: 1)
         ], spacing: HostStyle.Settings.glyphGap, padding: HostStyle.Settings.Space.s3, height: HostStyle.Settings.Control.sm)
         capsule.fill = { (HostStyle.Chrome.well(0.08), nil) }
@@ -43,13 +43,13 @@ final class PluginUpdatesBannerView: PluginLibraryLayout {
             let text = PluginUpdatesBlockView.availableTitle(updates.availableUpdateCount)
             let checked = PluginUpdatesBlockView.lastChecked(updates)
             var labels = [HostLabel.library(text, weight: .semibold)]
-            if let checked { labels.append(.library(checked, size: 11.5, color: HostStyle.Chrome.secondary)) }
-            views.append(banner(tint: .controlAccentColor, icon: PluginLibraryGlyphView(.arrowCircleUp, size: 22, color: .controlAccentColor),
+            if let checked { labels.append(.library(checked, size: 11, color: HostStyle.Chrome.secondary)) }
+            views.append(banner(tint: .controlAccentColor, icon: PluginLibraryGlyphView(.circleArrowUp.solid, size: 22, color: .controlAccentColor),
                                 labels: labels, spoken: [text, checked].compactMap { $0 }.joined(separator: ", "),
                                 trailing: PanelPillButton(title: localized("Update All"), prominent: true, action: updates.updateAll)))
         } else if let failure = updates.runFailure {
-            views.append(banner(tint: .systemOrange, icon: PluginLibraryGlyphView(.warning, size: 20, color: .systemOrange),
-                                labels: [HostLabel.library(failure, size: 11.5)], spoken: failure))
+            views.append(banner(tint: .systemOrange, icon: PluginLibraryGlyphView(.triangleAlert, size: 20, color: .systemOrange),
+                                labels: [HostLabel.library(failure, size: 11)], spoken: failure))
         }
         stack.setViews(views + [controls], spacing: 0)
         invalidateIntrinsicContentSize()

@@ -16,7 +16,7 @@ final class PluginBadgeView: HostView {
         self.side = side
         let glyph = (side * 0.58).rounded()
         self.icon = MenuItemIconImageView(icon: .neutral, side: side, symbolPointSize: glyph, tint: HostStyle.accent)
-        fallback = HostIconView(.puzzlePiece, size: glyph, color: HostStyle.Chrome.secondary)
+        fallback = HostIconView(.puzzle, size: glyph, color: HostStyle.Chrome.secondary)
         super.init()
         setAccessibilityElement(false)
         setAccessibilityChildren([])

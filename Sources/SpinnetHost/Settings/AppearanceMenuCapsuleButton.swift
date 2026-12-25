@@ -17,7 +17,7 @@ final class AppearanceMenuCapsuleButton: NSButton, HostEnvironmentReading {
     private let titles: [String]
     private let onSelect: (Int) -> Void
     private let titleLabel = HostLabel(style: HostStyle.Settings.Font.bodyRegular)
-    private let caret = HostIconView(.caretUpDown, size: 12)
+    private let caret = HostIconView(.chevronsUpDown, size: 12)
 
     init(label: String, titles: [String], selectedIndex: Int, onSelect: @escaping (Int) -> Void) {
         self.titles = titles

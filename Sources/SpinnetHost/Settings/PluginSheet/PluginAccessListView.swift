@@ -122,7 +122,7 @@ final class PluginAccessRowView: PrivacyLayoutView {
 
 /// "High Risk", at the end of a row's title.
 final class PluginHighRiskMarkView: PrivacyLayoutView {
-    private let glyph = HostIconView(.warning.weight(.fill), size: 12, color: HostStyle.Status.warningGlyph)
+    private let glyph = HostIconView(.triangleAlert.solid, size: 12, color: HostStyle.Status.warningGlyph)
     private let label = HostLabel(localized("High Risk"), style: HostStyle.Settings.Font.bodySm, color: HostStyle.Chrome.secondary)
 
     override init() {
@@ -154,7 +154,7 @@ final class PluginHighRiskMarkView: PrivacyLayoutView {
 /// The part of a row that opens it, with its caret at the leading edge.
 final class PluginAccessCaretButton: PrivacyPlainButton {
     static let side: CGFloat = 12
-    private let caret = HostIconView(.caretRight, size: PluginAccessCaretButton.side, color: HostStyle.Chrome.secondary)
+    private let caret = HostIconView(.chevronRight, size: PluginAccessCaretButton.side, color: HostStyle.Chrome.secondary)
     private(set) var isExpanded = false
 
     init(_ name: String) {
@@ -170,7 +170,7 @@ final class PluginAccessCaretButton: PrivacyPlainButton {
         guard expanded != isExpanded else { return }
         isExpanded = expanded
         let from = caret.layer?.presentation()?.value(forKeyPath: "transform.rotation.z") as? CGFloat ?? 0
-        caret.icon = expanded ? .caretDown : .caretRight
+        caret.icon = expanded ? .chevronDown : .chevronRight
         caret.stopTurning(forKey: "disclosure")
         if animated && !HostStyle.reduceMotion && window != nil {
             caret.turn(from: from + (expanded ? -.pi / 2 : .pi / 2), to: 0, duration: HostStyle.Settings.Disclosure.duration,
@@ -223,7 +223,8 @@ final class PluginAccessDetailsView: PrivacyLayoutView {
         let x = isStacked ? 0 : Self.labelColumn + HostStyle.Settings.Space.s3
         var y: CGFloat = 0
         for (index, row) in rows.enumerated() {
-            if isStacked, index > 0 { y += HostStyle.Settings.Space.s1 }
+            // What it allows and whom it reaches read as two groups.
+            if index > 0 { y += HostStyle.Settings.Space.s2 }
             let label = row.label.size(forWidth: labelWidth).height
             place(row.label, y: y + leading / 2, width: labelWidth, height: label, placing: placing)
             var bottom = isStacked ? y + label + leading : y

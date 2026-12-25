@@ -3,7 +3,7 @@ import QuartzCore
 
 /// A 28-point circle with a 15-point glyph and an accent fill when selected.
 final class HostCircleButton: NSButton {
-    var icon: PhosphorIcon { didSet { glyph.icon = icon } }
+    var icon: LucideIcon { didSet { glyph.icon = icon } }
     /// What VoiceOver calls it.
     var label: String { didSet { toolTip = help ?? label } }
     /// The tooltip and VoiceOver help; the label when nil.
@@ -21,7 +21,7 @@ final class HostCircleButton: NSButton {
     private let glyph: HostIconView
     private var isHovered = false
 
-    init(icon: PhosphorIcon, label: String, help: String? = nil, action: @escaping () -> Void) {
+    init(icon: LucideIcon, label: String, help: String? = nil, action: @escaping () -> Void) {
         self.icon = icon
         self.label = label
         self.help = help

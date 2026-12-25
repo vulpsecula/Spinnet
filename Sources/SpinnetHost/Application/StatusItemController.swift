@@ -122,7 +122,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         if let update = updates?.available {
             let updateItem = NSMenuItem(title: localized("Spinnet \(update.version) Is Available"),
                                          action: #selector(StatusItemActionTarget.openUpdate(_:)), keyEquivalent: "")
-            updateItem.showIcon(PhosphorIcon.arrowCircleUp.image(size: 17, color: HostStyle.accent))
+            updateItem.showIcon(LucideIcon.circleArrowUp.solid.image(size: 17, color: HostStyle.accent))
             updateItem.attributedTitle = NSAttributedString(string: updateItem.title, attributes: [
                 .font: HostStyle.Settings.Font.bodyStrong.nsFont(scale: 1), .foregroundColor: HostStyle.accent
             ])
@@ -138,7 +138,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
             keyEquivalent: ","
         )
         settingsItem.target = actionTarget
-        settingsItem.showIcon(.gearSix)
+        settingsItem.showIcon(.settings)
         settingsItem.setAccessibilityLabel(localized("Settings"))
         settingsItem.setAccessibilityHelp(localized("Open Spinnet Settings."))
         menu.addItem(settingsItem)
@@ -178,7 +178,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         if listedActivities.contains(where: \.taskIsEnded) {
             let clear = NSMenuItem(title: localized("Clear Ended Tasks"), action: #selector(StatusItemActionTarget.clearEndedTasks(_:)), keyEquivalent: "")
             clear.target = actionTarget
-            clear.showIcon(.broom)
+            clear.showIcon(.brushCleaning)
             clear.setAccessibilityHelp(localized("Clear all ended Tasks."))
             menu.addItem(clear)
         }

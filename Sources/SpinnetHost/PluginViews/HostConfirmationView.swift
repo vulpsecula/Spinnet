@@ -151,7 +151,7 @@ private final class ConfirmationProvenanceView: HostView {
     private let value: String
 
     init(requester: HostConfirmationRequester?, hostName: String?) {
-        let shield = HostIconView(.shieldCheck.weight(.fill), size: 16, color: .secondaryLabelColor)
+        let shield = HostIconView(.shieldCheck.solid, size: 16, color: .secondaryLabelColor)
         let asks = localized("Spinnet asks")
         let name = HostLabel(asks, style: HostStyle.Settings.Font.bodySmStrong)
         if let requester {

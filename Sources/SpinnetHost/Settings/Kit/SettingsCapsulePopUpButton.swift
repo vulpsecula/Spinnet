@@ -27,7 +27,7 @@ final class SettingsCapsulePopUpButton: NSButton, HostEnvironmentReading {
         }
     }
     /// A status glyph before the title, such as a warning.
-    var glyph: PhosphorIcon? {
+    var glyph: LucideIcon? {
         didSet {
             warning?.removeFromSuperview()
             warning = glyph.map { HostIconView($0, size: 14, color: HostStyle.Status.needsAttention) }
@@ -42,7 +42,7 @@ final class SettingsCapsulePopUpButton: NSButton, HostEnvironmentReading {
     private static let iconSide: CGFloat = 18
     private let titleLabel = HostLabel(color: HostStyle.Chrome.label)
     private var glass: NSView?
-    private let caret = HostIconView(.caretUpDown, size: 12, color: HostStyle.Chrome.secondary)
+    private let caret = HostIconView(.chevronsUpDown, size: 12, color: HostStyle.Chrome.secondary)
 
     init(label: String, titles: [String], selectedIndex: Int, onSelect: @escaping (Int) -> Void) {
         self.titles = titles

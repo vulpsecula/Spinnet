@@ -126,7 +126,7 @@ final class MenuDragGhost {
             layoutChip()
         }
         if let text {
-            let font = NSFont.systemFont(ofSize: 11.5, weight: .semibold)
+            let font = NSFont.systemFont(ofSize: 11, weight: .semibold)
             labelText.string = NSAttributedString(string: text, attributes: [.font: font, .foregroundColor: NSColor.white])
             let size = (text as NSString).size(withAttributes: [.font: font])
             let width = ceil(size.width), height = Self.labelHeight

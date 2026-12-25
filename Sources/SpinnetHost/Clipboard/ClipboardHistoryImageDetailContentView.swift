@@ -24,8 +24,8 @@ final class ClipboardHistoryImageDetailContentView: HostView {
     private let stepper: Stepper?
     private var magnificationObserver: NSObjectProtocol?
     private let restore: (Bool) -> Void
-    private lazy var previous = circleButton(.caretLeft, help: localized("Previous Image")) { $0.stepper?.step(-1) }
-    private lazy var next = circleButton(.caretRight, help: localized("Next Image")) { $0.stepper?.step(1) }
+    private lazy var previous = circleButton(.chevronLeft, help: localized("Previous Image")) { $0.stepper?.step(-1) }
+    private lazy var next = circleButton(.chevronRight, help: localized("Next Image")) { $0.stepper?.step(1) }
     private lazy var zoomOut = circleButton(.minus, help: localized("Zoom Out"), key: "-") { $0.scroll?.zoomOut() }
     private lazy var zoomIn = circleButton(.plus, help: localized("Zoom In"), key: "=") { $0.scroll?.zoomIn() }
     private lazy var fit = ClipboardHistoryButton(localized("Fit"), small: true, key: "9") { [weak self] in self?.scroll?.show(.whole) }
@@ -123,12 +123,12 @@ final class ClipboardHistoryImageDetailContentView: HostView {
         let menu = NSMenu()
         menu.autoenablesItems = false
         // The history's own items for a copy, by the same names.
-        menu.addItem(HostMenuItem(localized("Paste"), icon: .clipboardText) { [weak self] in self?.restore(true) })
+        menu.addItem(HostMenuItem(localized("Paste"), icon: .clipboardList) { [weak self] in self?.restore(true) })
         menu.addItem(HostMenuItem(localized("Copy to Clipboard"), icon: .copy) { [weak self] in self?.restore(false) })
         return menu
     }
 
-    private func circleButton(_ icon: PhosphorIcon, help: String, key: String = "",
+    private func circleButton(_ icon: LucideIcon, help: String, key: String = "",
                               action: @escaping (ClipboardHistoryImageDetailContentView) -> Void) -> ClipboardHistoryButton {
         let button = ClipboardHistoryButton(small: true, image: icon.image(size: 13), help: help, key: key) { [weak self] in
             if let self { action(self) }

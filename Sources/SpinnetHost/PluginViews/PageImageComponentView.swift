@@ -10,7 +10,7 @@ final class PageImageComponentView: PageLayoutView {
     let spinner = HostIconView(.circleDashed, size: 20, color: PluginUIStyle.List.secondary)
     let loadingLabel = HostLabel(localized("Loading"), style: HostTextStyle(size: 12), color: PluginUIStyle.List.secondary)
     private let placeholder = PhotoMark()
-    private let photo = HostIconView(.imageBroken, size: 18, color: PluginUIStyle.Progress.failedText)
+    private let photo = HostIconView(.imageOff, size: 18, color: PluginUIStyle.Progress.failedText)
     let reason = HostLabel(style: HostTextStyle(size: 12), color: PluginUIStyle.Progress.failedText)
     let retry = PluginActionButton(title: localized("Try Again"), compact: true)
     private var failed = false

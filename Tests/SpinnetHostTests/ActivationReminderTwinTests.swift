@@ -46,9 +46,9 @@ final class ActivationReminderTwinTests: XCTestCase {
         }
         let buttons = buttons(in: try XCTUnwrap(window.contentView))
         XCTAssertEqual(buttons.map(\.title), [localized("Later"), localized("Enter Activation Code"), localized("Buy Spinnet")])
-        // AppKit draws the default button in the accent colour, as SwiftUI
-        // draws a .defaultAction button.
-        XCTAssertEqual(window.defaultButtonCell?.title, localized("Buy Spinnet"))
+        let buy = try XCTUnwrap(buttons.last as? HostCapsuleButton)
+        XCTAssertEqual(buy.role, .accent)
+        XCTAssertEqual(buy.keyEquivalent, "\r")
         XCTAssertEqual(buttons.first { $0.title == localized("Later") }?.keyEquivalent, "\u{1b}")
     }
 

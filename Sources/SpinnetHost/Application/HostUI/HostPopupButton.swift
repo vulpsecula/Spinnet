@@ -29,7 +29,7 @@ final class HostPopupButton: NSPopUpButton {
         let textHeight = title.size().height
         title.draw(in: NSRect(x: 12, y: (bounds.height - textHeight) / 2,
                               width: max(0, bounds.width - 36), height: textHeight))
-        PhosphorIcon.caretUpDown.image(size: 12, color: .secondaryLabelColor)
+        LucideIcon.chevronsUpDown.image(size: 12, color: .secondaryLabelColor)
             .draw(in: NSRect(x: bounds.width - 20, y: (bounds.height - 12) / 2, width: 12, height: 12))
     }
 

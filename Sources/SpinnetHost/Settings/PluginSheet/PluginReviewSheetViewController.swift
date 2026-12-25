@@ -183,7 +183,7 @@ final class PluginReviewSheetViewController: HostViewController {
             case .hostComponent(.backgroundOperations):
                 title = localized("Background Operations")
                 problem = localized("Off in Privacy & Permissions, needed by \(commands)")
-                badge = SettingsGlyphBadgeView(.gearFine)
+                badge = SettingsGlyphBadgeView(.settings)
             }
             let row = SettingsControlRow(badge: badge, title: title, leading: leading)
             row.update(detail: problem, dot: HostStyle.Status.needsAttention)

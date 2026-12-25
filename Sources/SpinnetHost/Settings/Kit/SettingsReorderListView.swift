@@ -151,7 +151,7 @@ final class SettingsReorderListView: PrivacyLayoutView {
 /// The grip at the end of an entry that can be moved.
 final class SettingsDragHandleView: HostView {
     static let side: CGFloat = 14
-    private let icon = HostIconView(.dotsSixVertical, size: SettingsDragHandleView.side, color: HostStyle.Chrome.secondary)
+    private let icon = HostIconView(.gripVertical, size: SettingsDragHandleView.side, color: HostStyle.Chrome.secondary)
     private weak var block: SettingsReorderBlock?
 
     init(_ block: SettingsReorderBlock) {

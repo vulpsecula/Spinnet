@@ -72,7 +72,7 @@ final class PluginLibraryPanelView: PluginLibraryLayout {
     private let marketplaceRefresh: MarketplaceRefreshToolButton?
     private lazy var repositoryPicker = SettingsColumnPopUpButton(label: "", width: HostStyle.Settings.sideColumnWidth
                                                                   - 2 * (HostStyle.Settings.Control.sm + HostStyle.Settings.Space.s2),
-                                                                  icon: .githubLogo)
+                                                                  icon: .github)
     private lazy var sortPicker = SettingsColumnPopUpButton(label: localized("Sort by: Newest"),
                                                             width: HostStyle.Settings.marketplaceSortWidth)
     private let sheetAnchor = NSViewController()
@@ -518,7 +518,7 @@ final class PluginLibraryPanelView: PluginLibraryLayout {
             return withAllowButton(for: preset, PluginLibraryLine([show, install], spacing: HostStyle.Settings.Space.s2))
         case .installed(let id):
             guard let preset = preset(id) else { return NSView() }
-            let more = PluginLibraryToolButton(icon: .dotsThree, label: localized("More Actions for \(preset.name)"),
+            let more = PluginLibraryToolButton(icon: .ellipsis, label: localized("More Actions for \(preset.name)"),
                                                size: HostStyle.Settings.Control.sm)
             more.menuItems = { [weak self] in
                 guard let self else { return [] }
@@ -813,7 +813,6 @@ private final class PluginLibraryPaneTitleButton: PluginLibraryButton {
 
     init(title: String, action: @escaping () -> Void) {
         label = HostLabel(title, style: HostStyle.Settings.Font.pageTitle)
-        label.tracking = HostStyle.Settings.pageTitleTracking
         label.accessibilityKind = .hidden
         super.init(title: title, content: label, action: action)
     }

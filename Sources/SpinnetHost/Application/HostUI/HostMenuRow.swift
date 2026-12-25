@@ -93,7 +93,7 @@ final class HostMenuRow: HostView {
     private let news: HostLabel
     private let dot = HostView()
     private let time = HostLabel(style: HostStyle.Settings.Font.caption, color: HostStyle.Chrome.secondary)
-    private let lock = HostIconView(.lockSimple, size: 12, color: HostStyle.Chrome.secondary)
+    private let lock = HostIconView(.lock, size: 12, color: HostStyle.Chrome.secondary)
     private(set) var button: HostCapsuleButton?
 
     init(_ content: Content) {

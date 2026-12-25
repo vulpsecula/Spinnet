@@ -23,7 +23,7 @@ final class SlotRemoveWellView: HostView {
     private let tintOverlay = HostView()
     private let capsule = CAShapeLayer()
     private let outline = CAShapeLayer()
-    private let icon = HostIconView(.trash, size: 18)
+    private let icon = HostIconView(.trash2, size: 18)
     private let label = HostLabel(localized("Release to remove"), style: .init(size: 13, weight: .semibold))
 
     override init() {

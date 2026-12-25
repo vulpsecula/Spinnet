@@ -9,11 +9,11 @@ final class SettingsColumnPopUpButton: PluginLibraryButton {
         set { valueLabel.text = newValue }
     }
 
-    init(label: String, width: CGFloat, icon: PhosphorIcon? = nil, value: String = "") {
+    init(label: String, width: CGFloat, icon: LucideIcon? = nil, value: String = "") {
         valueLabel = HostLabel(value, style: icon == nil ? HostStyle.Settings.Font.bodyRegular : HostStyle.Settings.Font.body)
         valueLabel.lineLimit = 1
         valueLabel.accessibilityKind = .hidden
-        let caret = PluginLibraryGlyphView(.caretUpDown, size: 12, color: HostStyle.Chrome.secondary)
+        let caret = PluginLibraryGlyphView(.chevronsUpDown, size: 12, color: HostStyle.Chrome.secondary)
         let leading: [NSView] = icon.map { [PluginLibraryGlyphView($0, size: 15, color: HostStyle.Chrome.label)] } ?? []
         let capsule = PluginLibraryCapsule(leading + [valueLabel, caret], spacing: HostStyle.Settings.popUpGap,
                                            padding: HostStyle.Settings.popUpPadding, height: HostStyle.Settings.Control.sm,

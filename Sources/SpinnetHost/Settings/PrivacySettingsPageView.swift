@@ -269,7 +269,7 @@ class PrivacyCardLayout: PrivacyLayoutView {
 }
 
 /// Plain AppKit buttons in the Privacy cards use the same Host labels and
-/// Phosphor glyphs as the surrounding rows.
+/// Lucide icons as the surrounding rows.
 class PrivacyPlainButton: NSButton, HostEnvironmentReading {
     let label: HostLabel
     var onPress: () -> Void = {}

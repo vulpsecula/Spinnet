@@ -10,6 +10,23 @@ import XCTest
 /// swings the glyph around a corner (the Library refresh spin did).
 @MainActor
 final class HostLayerTurnTests: XCTestCase {
+    /// Test processes running at the same time share the saved Reduce Motion
+    /// setting, and nothing spins while another class has it on. An argument
+    /// default outranks it in this process only.
+    private var arguments: [String: Any] = [:]
+
+    override func setUp() {
+        super.setUp()
+        arguments = UserDefaults.standard.volatileDomain(forName: UserDefaults.argumentDomain)
+        UserDefaults.standard.setVolatileDomain(arguments.merging([HostStyle.reduceMotionDefaultsKey: false]) { $1 },
+                                                forName: UserDefaults.argumentDomain)
+    }
+
+    override func tearDown() {
+        UserDefaults.standard.setVolatileDomain(arguments, forName: UserDefaults.argumentDomain)
+        super.tearDown()
+    }
+
     func testEveryTurnKeepsTheLayersCentreInPlace() throws {
         let view = HostTurningView(frame: NSRect(x: 0, y: 0, width: 16, height: 12))
         let window = mount(view)
@@ -49,7 +66,7 @@ final class HostLayerTurnTests: XCTestCase {
     }
 
     func testTheLibraryRefreshSpinsAboutItsCentre() throws {
-        let button = PluginLibraryToolButton(icon: .arrowClockwise, label: "Refresh", size: 28)
+        let button = PluginLibraryToolButton(icon: .rotateCw, label: "Refresh", size: 28)
         button.spins = true
         let window = mount(button, size: NSSize(width: 28, height: 28))
         defer { window.close() }

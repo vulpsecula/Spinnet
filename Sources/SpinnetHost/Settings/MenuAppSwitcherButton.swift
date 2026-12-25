@@ -12,7 +12,7 @@ final class MenuAppSwitcherButton: NSButton {
     init(editor: MenuEditorModel) {
         self.editor = editor
         let appIcon = PluginLibraryFixedFrame(icon, width: 18, height: 18)
-        let caret = PluginLibraryGlyphView(.caretUpDown, size: 12, color: HostStyle.Chrome.secondary)
+        let caret = PluginLibraryGlyphView(.chevronsUpDown, size: 12, color: HostStyle.Chrome.secondary)
         let line = PluginLibraryLine([appIcon, label, caret], spacing: HostStyle.Settings.popUpGap)
         line.compressedChild = 1
         content = SettingsStageControlContent(line, padding: HostStyle.Settings.popUpPadding)

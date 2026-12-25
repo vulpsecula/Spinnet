@@ -187,8 +187,8 @@ enum MarketplaceInstallControl {
                      install: @escaping () -> Void) -> NSView {
         switch state {
         case .installed:
-            let items = [showInLibrary.map { HostMenuItem(localized("Show in Library"), icon: .squaresFour, action: $0) },
-                         remove.map { HostMenuItem(localized("Remove"), icon: .trash, action: $0) }].compactMap { $0 }
+            let items = [showInLibrary.map { HostMenuItem(localized("Show in Library"), icon: .layoutGrid, action: $0) },
+                         remove.map { HostMenuItem(localized("Remove"), icon: .trash2, action: $0) }].compactMap { $0 }
             let pill = SettingsStatusPill(text: localized("Installed"), tone: .good, opensMenu: !items.isEmpty)
             guard !items.isEmpty else { return pill }
             let button = PluginLibraryButton(title: localized("Installed"), content: pill)

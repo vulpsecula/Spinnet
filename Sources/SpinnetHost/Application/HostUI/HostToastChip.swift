@@ -220,10 +220,10 @@ final class HostToastChip: HostView {
         let configuration = NSImage.SymbolConfiguration(pointSize: pointSize, weight: .regular)
         symbol.image = symbolName.flatMap { name in
             switch name {
-            case "checkmark.circle.fill": PhosphorIcon.checkCircle.image(size: pointSize)
+            case "checkmark.circle.fill": LucideIcon.circleCheck.solid.image(size: pointSize)
             // The mark a Slot carries for the same reason.
-            case "exclamationmark.circle": PhosphorIcon.warningCircleFill.image(size: pointSize)
-            case "exclamationmark.triangle": PhosphorIcon.warning.weight(.fill).image(size: pointSize)
+            case "exclamationmark.circle": LucideIcon.circleAlert.solid.image(size: pointSize)
+            case "exclamationmark.triangle": LucideIcon.triangleAlert.solid.image(size: pointSize)
             default: NSImage(systemSymbolName: name, accessibilityDescription: nil)?.withSymbolConfiguration(configuration)
             }
         }

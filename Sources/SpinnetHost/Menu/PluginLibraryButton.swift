@@ -76,7 +76,7 @@ class PluginLibraryButton: NSButton, HostEnvironmentReading {
     }
 }
 
-/// A capsule whose label can include a Phosphor glyph.
+/// A capsule whose label can include a Lucide icon.
 final class PluginLibraryCapsule: PluginLibraryLayout {
     let parts: PluginLibraryLine
     var fill: () -> (NSColor, NSColor?) = { (HostStyle.Chrome.glass(1), nil) }

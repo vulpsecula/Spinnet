@@ -32,7 +32,7 @@ typography:                          # SF Pro, the system font, scaled by Text S
   body: { fontSize: 13px, fontWeight: 500 }
   bodyStrong: { fontSize: 13px, fontWeight: 600 }
   cta: { fontSize: 14px, fontWeight: 600 }
-  pageTitle: { fontSize: 16px, fontWeight: 600, letterSpacing: -0.2px }
+  pageTitle: { fontSize: 16px, fontWeight: 600 }
   titleSm: { fontSize: 20px, fontWeight: 600 }
 # rounded: xs for sidebar selection and thumbnails; x2l for the stage, Host
 # panels and sheets; x3l for the Settings window; the rest as Components says.
@@ -116,6 +116,13 @@ What another choice switches off is left out, not greyed, and comes back with
 that choice. A list of one is no choice: a Plugin with one Action has no
 Actions to pick in the Configuration Sheet.
 
+The system font spaces its letters for each size, so nothing sets letter
+spacing. Every size is on the scale; 10 pt, `micro`, is macOS's smallest.
+Text that wraps gets 2 more points between its lines, never ends in a lone
+short word, and keeps a Chinese word, or a number and its measure word, on one
+line. Chinese is set apart by a space from Latin letters and digits, not from
+other Chinese. Inline code is a point smaller than the text around it.
+
 `…` marks work in progress (Loading…) and nothing else: buttons, menu items,
 prompts and placeholders end without it, where it reads as text cut short.
 
@@ -136,9 +143,9 @@ one line at 13 pt (the spec's 180 is too narrow for it).
 
 - **Form pages** (General, Privacy & Permissions, About) put the page title in
   a `window.header` band and centre a `window.column` column 20 below it. Each
-  group is a **section label** (13 semibold, a count in Secondary beside it,
-  the section's actions at the right of the same line) above a group card;
-  groups sit 20 apart.
+  group is a **section label** (13 semibold, title case, a count in Secondary beside
+  it, the section's actions at the right of the same line) 4 above its group
+  card; groups sit 20 apart, so a label always reads with its own card.
 - **Privacy & Permissions** rows put the status under the name as a status
   dot and a `bodySm` Secondary line. A permission that is missing names what
   needs it, and only such ones are counted, coloured and offer an
@@ -281,7 +288,7 @@ one line at 13 pt (the spec's 180 is too narrow for it).
   Within one separated group either every item has an icon or none has. An
   action keeps its icon and its name wherever it appears, and what removes
   something comes last, after a separator, with the trash. The Host's icons are
-  Phosphor's, a Plugin's are system symbols, and an item that stands for a
+  Lucide's, a Plugin's are system symbols, and an item that stands for a
   Plugin shows that Plugin's icon. A menu opened on a thing lists what can be
   done with it, never its name or its settings: the thing is selected behind it.
 - **Choosing an App** uses the App list, a panel under its pop-up with the
@@ -366,7 +373,7 @@ unit keeps both ("128 entries", "23 days left").
 | Status pill | 28 high | radius 10, Label at 4.5%, 6 pt glowing status dot, 11 pt medium Label |
 | Soft badge | 22 circle | accent at 14%, 11–12 pt accent glyph |
 | Collapsible group | header 44 | badge or icon, 13 semibold title, Secondary count, chevron turning 180° |
-| Footer strip | 36 high | under a hairline; secondary entries as underlined 11.5 pt text, never buttons |
+| Footer strip | 36 high | under a hairline; secondary entries as underlined 11 pt text, never buttons |
 | App chip | 28 high, capsule | `fill`, 18 App icon of radius 5, 12 pt title; chosen: accent at 14% with accent semibold text |
 | Action feedback chip | 32 high, radius 12; 52 high, radius 14 with a reason line | the toast's inverse chip, text 12 in: status glyph or spinner, 13 pt title, optional 12 pt reason under it, one 24-high action of radius 8, 4 from the edge (6 on the two-line chip) |
 | Search field | 28 high, capsule | `fill`, 14 pt magnifying glass in Secondary |

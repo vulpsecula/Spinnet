@@ -4,7 +4,7 @@ import AppKit
 /// under it, and an optional picture at the end.
 final class WelcomeGuideRowView: PrivacyLayoutView {
     enum Badge: Equatable {
-        case icon(PhosphorIcon)
+        case icon(LucideIcon)
         case number(Int)
         case done
         case attention
@@ -101,11 +101,11 @@ private final class WelcomeGuideBadgeView: HostView {
             icon.icon = glyph
         case .done:
             icon.isHidden = false
-            icon.icon = .checkCircle
+            icon.icon = .circleCheck.solid
             icon.size = HostStyle.Settings.badgeSize
         case .attention:
             icon.isHidden = false
-            icon.icon = .warning
+            icon.icon = .triangleAlert
         }
         refreshLayerColors()
         needsLayout = true

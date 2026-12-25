@@ -41,10 +41,10 @@ final class PluginLibraryTwinTests: XCTestCase {
     func testIconButtons() throws {
         let label = localized("Remove Plugin")
         try checkAppearance("library-tool-button") {
-            PluginLibraryToolButton(icon: .trash, label: label, size: 30, action: {})
+            PluginLibraryToolButton(icon: .trash2, label: label, size: 30, action: {})
         }
         try checkAppearance("library-icon-button") {
-            PluginLibraryIconButton(icon: .trash, label: label, action: {})
+            PluginLibraryIconButton(icon: .trash2, label: label, action: {})
         }
     }
 

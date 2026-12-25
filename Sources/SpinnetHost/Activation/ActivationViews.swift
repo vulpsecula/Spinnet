@@ -61,31 +61,29 @@ final class ActivationReminderWindowController: NSWindowController {
 
 final class ActivationReminderContent: HostView {
     private let heading = HostLabel(localized("Your Spinnet Trial has ended"),
-                                    style: HostTextStyle(size: 15, weight: .semibold))
+                                    style: HostStyle.TextStyle.sheetTitle)
     private let explanation = HostLabel(
-        localized("Every feature keeps working. If Spinnet is useful to you, an Activation Code supports its development and removes this reminder."),
-        color: .secondaryLabelColor)
-    private let laterButton: ActivationReminderButton
-    private let codeButton: ActivationReminderButton
-    private let buyButton: ActivationReminderButton?
+        localized("Every feature keeps working. If Spinnet is useful to you, an Activation Code supports its development and removes this reminder."))
+    private let laterButton: HostCapsuleButton
+    private let codeButton: HostCapsuleButton
+    private let buyButton: HostCapsuleButton?
 
     private let width: CGFloat = 420
     private let inset: CGFloat = 20
-    private let spacing: CGFloat = 14
-    private let buttonSpacing: CGFloat = 8
+    private let textGap = HostStyle.Settings.Space.s2
+    private let buttonGap = HostStyle.Settings.Space.s5
+    private let buttonSpacing = HostStyle.Settings.Space.s2
 
     init(purchaseURL: URL?, buy: @escaping (URL) -> Void, enterCode: @escaping () -> Void,
          later: @escaping () -> Void) {
-        laterButton = ActivationReminderButton(title: localized("Later"), action: later)
-        codeButton = ActivationReminderButton(title: localized("Enter Activation Code"), action: enterCode)
+        laterButton = HostCapsuleButton(title: localized("Later"), action: later)
+        codeButton = HostCapsuleButton(title: localized("Enter Activation Code"), action: enterCode)
         buyButton = purchaseURL.map { url in
-            ActivationReminderButton(title: localized("Buy Spinnet")) { buy(url) }
+            HostCapsuleButton(title: localized("Buy Spinnet"), role: .accent) { buy(url) }
         }
         super.init()
-        // As .keyboardShortcut(.cancelAction) and (.defaultAction) set them:
-        // Buy is the window's default button, drawn in the accent colour.
-        laterButton.keyEquivalent = "\u{1b}"
-        buyButton?.keyEquivalent = "\r"
+        laterButton.shortcut = .cancelAction
+        buyButton?.shortcut = .defaultAction
         heading.accessibilityKind = .heading
         for label in [heading, explanation] {
             label.updateHostEnvironment { $0.textScale = 1 }
@@ -96,22 +94,22 @@ final class ActivationReminderContent: HostView {
 
     required init?(coder: NSCoder) { fatalError("Not supported") }
 
-    private var buttons: [ActivationReminderButton] { [laterButton, codeButton] + [buyButton].compactMap { $0 } }
+    private var buttons: [HostCapsuleButton] { [laterButton, codeButton] + [buyButton].compactMap { $0 } }
     private var contentWidth: CGFloat { width - 2 * inset }
     private var buttonHeight: CGFloat { buttons.map(\.intrinsicContentSize.height).max() ?? 0 }
 
     override var fittingSize: NSSize {
-        NSSize(width: width, height: 2 * inset + 2 * spacing + buttonHeight
+        NSSize(width: width, height: 2 * inset + textGap + buttonGap + buttonHeight
                + heading.size(forWidth: contentWidth).height + explanation.size(forWidth: contentWidth).height)
     }
 
     override func layout() {
         super.layout()
         var y = inset
-        for label in [heading, explanation] {
+        for (label, gap) in [(heading, textGap), (explanation, buttonGap)] {
             let size = label.size(forWidth: contentWidth)
             label.frame = NSRect(x: inset, y: pixelRounded(y), width: contentWidth, height: size.height)
-            y += size.height + spacing
+            y += size.height + gap
         }
         var trailing = width - inset
         for button in buttons.reversed() {
@@ -120,91 +118,5 @@ final class ActivationReminderContent: HostView {
                                   width: size.width, height: size.height)
             trailing -= size.width + buttonSpacing
         }
-    }
-}
-
-private final class ActivationReminderButton: NSButton {
-    private let label: HostLabel
-    private let invoke: () -> Void
-
-    init(title: String, action: @escaping () -> Void) {
-        label = HostLabel(title)
-        invoke = action
-        super.init(frame: .zero)
-        cell = ActivationReminderButtonCell(textCell: title)
-        self.title = title
-        bezelStyle = .push
-        setButtonType(.momentaryPushIn)
-        target = self
-        self.action = #selector(press)
-        setAccessibilityElement(true)
-        setAccessibilityRole(.button)
-        setAccessibilityChildren([])
-        setAccessibilityLabel(title)
-        label.updateHostEnvironment { $0.textScale = 1 }
-        label.accessibilityKind = .hidden
-        label.quantizesGlyphs = false
-        label.lineLimit = 1
-        addSubview(label)
-    }
-
-    required init?(coder: NSCoder) { fatalError("Not supported") }
-
-    override var alignmentRectInsets: NSEdgeInsets { NSEdgeInsets() }
-
-    override var keyEquivalent: String { didSet { refreshLabelColor() } }
-
-    override func viewDidMoveToWindow() {
-        super.viewDidMoveToWindow()
-        NotificationCenter.default.removeObserver(self)
-        if let window {
-            for name in [NSWindow.didBecomeKeyNotification, NSWindow.didResignKeyNotification] {
-                NotificationCenter.default.addObserver(self, selector: #selector(windowKeyChanged), name: name, object: window)
-            }
-        }
-        refreshLabelColor()
-    }
-
-    @objc private func windowKeyChanged() { refreshLabelColor() }
-
-    /// The default button's title is white on the accent while its window
-    /// is key, as AppKit draws it.
-    private func refreshLabelColor() {
-        let drawnAsDefault = keyEquivalent == "\r" && window?.isKeyWindow == true
-        label.textColor = drawnAsDefault ? .alternateSelectedControlTextColor : .labelColor
-    }
-
-    override var intrinsicContentSize: NSSize {
-        NSSize(width: label.size(forWidth: .infinity).width + 24, height: 24)
-    }
-
-    override func layout() {
-        super.layout()
-        placeSettingsLabel(label, inside: bounds)
-    }
-
-    override func hitTest(_ point: NSPoint) -> NSView? { super.hitTest(point) == nil ? nil : self }
-
-    @available(macOS, deprecated: 10.10)
-    override func accessibilityAttributeValue(_ attribute: NSAccessibility.Attribute) -> Any? {
-        switch attribute {
-        case .role: return NSAccessibility.Role.button.rawValue
-        case .children: return []
-        case .description: return title
-        case .title, .value: return nil
-        default: return super.accessibilityAttributeValue(attribute)
-        }
-    }
-
-    override func accessibilityTitle() -> String? { nil }
-    override func accessibilityValue() -> Any? { nil }
-    override func accessibilityFrame() -> NSRect { settingsAccessibilityFrame }
-
-    @objc private func press() { invoke() }
-}
-
-private final class ActivationReminderButtonCell: NSButtonCell {
-    override func drawTitle(_ title: NSAttributedString, withFrame frame: NSRect, in controlView: NSView) -> NSRect {
-        frame
     }
 }

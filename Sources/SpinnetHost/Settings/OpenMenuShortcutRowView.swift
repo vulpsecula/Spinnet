@@ -6,7 +6,7 @@ final class OpenMenuShortcutRowView: OpenMenuRowContent {
 
     init(onClear: @escaping () -> Void) {
         clear = OpenMenuPlainButton(title: localized("Clear keyboard shortcut"),
-                                    artwork: HostIconView(.xCircle, size: 15, color: HostStyle.Chrome.tertiary),
+                                    artwork: HostIconView(.circleX, size: 15, color: HostStyle.Chrome.tertiary),
                                     size: NSSize(width: 20, height: 32), onPress: onClear)
         super.init()
         clear.toolTip = localized("Clear optional keyboard shortcut")

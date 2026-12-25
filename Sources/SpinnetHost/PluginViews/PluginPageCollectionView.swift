@@ -891,17 +891,8 @@ final class PageItemToggleButton: NSButton {
         (checked ? HostStyle.accent : PluginUIStyle.List.markFill).setFill()
         NSBezierPath(roundedRect: box, xRadius: PluginUIStyle.List.markRadius, yRadius: PluginUIStyle.List.markRadius).fill()
         guard checked else { return }
-        // Phosphor's bold check at 11 points: a 1.8-point stroke, round ends.
-        let check = NSBezierPath()
-        let flip: (CGFloat) -> CGFloat = { [isFlipped] y in isFlipped ? box.minY + y : box.maxY - y }
-        check.move(to: NSPoint(x: box.minX + 4.2, y: flip(8.3)))
-        check.line(to: NSPoint(x: box.minX + 6.9, y: flip(11)))
-        check.line(to: NSPoint(x: box.minX + 11.8, y: flip(5.4)))
-        check.lineWidth = 1.8
-        check.lineCapStyle = .round
-        check.lineJoinStyle = .round
-        PluginUIStyle.List.markCheck.setStroke()
-        check.stroke()
+        LucideIcon.check.image(size: 14, color: PluginUIStyle.List.markCheck)
+            .draw(in: box.insetBy(dx: 1, dy: 1), from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
     }
 }
 
@@ -983,7 +974,7 @@ final class PageListCell: PageCell {
         titleField.font = .systemFont(ofSize: 13)
         subtitle.font = .systemFont(ofSize: 12)
         accessory.font = .monospacedDigitSystemFont(ofSize: 12, weight: .regular)
-        symbol.font = .systemFont(ofSize: 15)
+        symbol.font = .systemFont(ofSize: 14)
         symbol.alignment = .center
         for field in [titleField, subtitle] {
             field.lineBreakMode = .byTruncatingTail

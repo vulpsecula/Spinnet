@@ -4,7 +4,7 @@ import AppKit
 /// text (DESIGN.md, the grid).
 final class SettingsSearchRow: PrivacyLayoutView {
     let field: SettingsSearchField
-    private let icon = HostIconView(.magnifyingGlass, size: 14, color: HostStyle.Chrome.secondary)
+    private let icon = HostIconView(.search, size: 14, color: HostStyle.Chrome.secondary)
 
     init(prompt: String) {
         field = SettingsSearchField(prompt: prompt)

@@ -2,7 +2,7 @@ import AppKit
 
 final class LibraryRefreshToolButton: PluginLibraryToolButton {
     init(updates: PluginUpdatesModel) {
-        super.init(icon: .arrowClockwise, label: localized("Check All for Updates"), size: HostStyle.Settings.Control.sm, action: updates.checkNow)
+        super.init(icon: .rotateCw, label: localized("Check All for Updates"), size: HostStyle.Settings.Control.sm, action: updates.checkNow)
         update(updates)
     }
 

@@ -17,8 +17,8 @@ final class PluginUpdateSummaryView: PluginLibraryLayout {
         title.lineLimit = 1
         labels.setViews([title, detail], spacing: HostStyle.Settings.subtitleGap)
         let glyph = summary.hasFailure
-            ? PluginLibraryGlyphView(.warningCircleFill, size: 22, color: HostStyle.Status.needsAttention)
-            : PluginLibraryGlyphView(.checkCircle, size: 22, color: .controlAccentColor)
+            ? PluginLibraryGlyphView(.circleAlert.solid, size: 22, color: HostStyle.Status.needsAttention)
+            : PluginLibraryGlyphView(.circleCheck.solid, size: 22, color: .controlAccentColor)
         let button = MarketplaceInstallControl.button(summary.hasFailure ? localized("Details") : localized("What’s New")) {}
         self.show = button
         button.actionHandler = { [weak button] in button.map { show($0) } }

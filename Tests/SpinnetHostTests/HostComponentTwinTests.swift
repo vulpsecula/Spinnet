@@ -63,11 +63,7 @@ final class HostComponentTwinTests: XCTestCase {
             return label
         }
         let title = HostTextStyle(size: 24, weight: .bold)
-        try checkAppearance("label/tracking") {
-            let label = HostLabel("Spinnet Settings", style: title)
-            label.tracking = -0.48
-            return label
-        }
+        try checkAppearance("label/title") { HostLabel("Spinnet Settings", style: title) }
         try checkAppearance("label/runs") {
             let string = NSMutableAttributedString(string: "a", attributes: [.font: NSFont.systemFont(ofSize: 13, weight: .bold)])
             string.append(NSAttributedString(string: "b"))
@@ -78,11 +74,11 @@ final class HostComponentTwinTests: XCTestCase {
     }
 
     func testIcon() throws {
-        for weight: PhosphorIcon.Weight in [.regular, .bold, .fill] {
-            for (size, icon): (CGFloat, PhosphorIcon) in [(12, .pushPin), (15, .x), (16, .checkCircle), (20, .gearSix)] {
+        for isSolid in [false, true] {
+            for (size, icon): (CGFloat, LucideIcon) in [(12, .pin), (15, .x), (16, .circleCheck), (20, .settings)] {
                 for secondary in [false, true] {
-                    let icon = icon.weight(weight)
-                    try checkAppearance("icon/\(weight)/\(size)/secondary=\(secondary)") {
+                    let icon = isSolid ? icon.solid : icon
+                    try checkAppearance("icon/solid=\(isSolid)/\(size)/secondary=\(secondary)") {
                         HostIconView(icon, size: size, color: secondary ? .secondaryLabelColor : .labelColor)
                     }
                 }
@@ -93,7 +89,7 @@ final class HostComponentTwinTests: XCTestCase {
     func testCircleButton() throws {
         for isOn in [false, true] {
             try checkAppearance("circle/on=\(isOn)") {
-                let button = HostCircleButton(icon: .pushPin, label: "Pin", action: {})
+                let button = HostCircleButton(icon: .pin, label: "Pin", action: {})
                 button.isOn = isOn
                 return button
             }

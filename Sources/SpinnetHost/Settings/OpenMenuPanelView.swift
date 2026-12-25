@@ -126,7 +126,7 @@ final class OpenMenuPanelView: HostView {
 
     required init?(coder: NSCoder) { fatalError("Not supported") }
 
-    private func makeColumn(_ kind: OpenMenuPanel.Column, title: String, icon: PhosphorIcon?,
+    private func makeColumn(_ kind: OpenMenuPanel.Column, title: String, icon: LucideIcon?,
                             rows: [OpenMenuRowContent]) -> OpenMenuColumnView {
         OpenMenuColumnView(kind: kind, title: title, icon: icon, gesture: gesture, rows: rows,
                            castsPanelShadows: castsShadows) { [weak self] in

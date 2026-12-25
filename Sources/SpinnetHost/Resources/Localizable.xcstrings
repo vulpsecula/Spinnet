@@ -306,7 +306,7 @@
     "Details": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "详细信息"}}}},
     "Dismiss": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "关闭"}}}},
     "%@ is not connected": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "%@ 未连接"}}}},
-    "%@ needs %@": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "%1$@ 需要%2$@"}}}},
+    "%@ needs %@": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "%1$@ 需要 %2$@"}}}},
     "macOS does not let Spinnet control %@": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "macOS 不允许 Spinnet 控制 %@"}}}},
     "Allow Access": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "允许访问"}}}},
     "The mouse trigger needs it": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "鼠标触发键需要它"}}}},
@@ -718,7 +718,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@页面内容"
+            "value": "%@ 页面内容"
           }
         }
       }
@@ -738,7 +738,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@和%2$@"
+            "value": "%1$@ 和 %2$@"
           }
         }
       }
@@ -808,7 +808,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@配置输入"
+            "value": "%@ 配置输入"
           }
         }
       }
@@ -868,7 +868,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已授予%@"
+            "value": "已授予 %@"
           }
         }
       }
@@ -969,7 +969,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ 也可能在处理%2$@。设置菜单打开延迟即可共用短按操作。如果菜单无法打开，请在另一工具启动后重新启动 Spinnet，或移除重叠的按键设置。"
+            "value": "%1$@ 也可能在处理 %2$@。设置菜单打开延迟即可共用短按操作。如果菜单无法打开，请在另一工具启动后重新启动 Spinnet，或移除重叠的按键设置。"
           }
         }
       }
@@ -989,7 +989,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "需要%@"
+            "value": "需要 %@"
           }
         }
       }
@@ -999,7 +999,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@结果"
+            "value": "%@ 结果"
           }
         }
       }
@@ -2219,7 +2219,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "选择%@"
+            "value": "选择 %@"
           }
         }
       }
@@ -2329,7 +2329,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "清除%@"
+            "value": "清除 %@"
           }
         }
       }
@@ -2799,7 +2799,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "拷贝%@"
+            "value": "拷贝 %@"
           }
         }
       }
@@ -4399,7 +4399,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "缺少%@"
+            "value": "缺少 %@"
           }
         }
       }
@@ -4829,7 +4829,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "打开%@设置"
+            "value": "打开 %@ 设置"
           }
         }
       }
@@ -4909,7 +4909,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "打开%@的任务详情"
+            "value": "打开 %@ 的任务详情"
           }
         }
       }
@@ -6449,7 +6449,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "显示%@设置。"
+            "value": "显示 %@ 设置。"
           }
         }
       }
@@ -7159,7 +7159,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@的任务详情"
+            "value": "%@ 的任务详情"
           }
         }
       }
@@ -7349,7 +7349,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "之前选择的%@不可用。请选择替代项。"
+            "value": "之前选择的 %@ 不可用。请选择替代项。"
           }
         }
       }
@@ -8852,7 +8852,7 @@
         }
       }
     },
-    "Language and help": {
+    "Language and Help": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -8872,7 +8872,7 @@
         }
       }
     },
-    "Licence and credits": {
+    "Licence and Credits": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -8902,7 +8902,7 @@
         }
       }
     },
-    "Menu bar": {
+    "Menu Bar": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -9162,7 +9162,7 @@
         }
       }
     },
-    "Spinnet updates": {
+    "Spinnet Updates": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -9377,7 +9377,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "Mac Mouse Fix 将 %@ 用于%@。将此按键设为 Spinnet 的菜单触发键后，这些按键设置将失效。"
+            "value": "Mac Mouse Fix 将 %@ 用于 %@。将此按键设为 Spinnet 的菜单触发键后，这些按键设置将失效。"
           }
         }
       }
@@ -9387,7 +9387,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "Mac Mouse Fix 将 %@ 用于%@。将此按键设为 Spinnet 的菜单触发键后，这些按键设置将失效。快速点按仍然有效。"
+            "value": "Mac Mouse Fix 将 %@ 用于 %@。将此按键设为 Spinnet 的菜单触发键后，这些按键设置将失效。快速点按仍然有效。"
           }
         }
       }
@@ -9461,9 +9461,9 @@
     "The Menu opened": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "菜单已打开"}}}},
     "Try it now": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "现在试一下"}}}},
     "Try It": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "试一试"}}}},
-    "Couldn’t install %@. Go back to try again.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "无法安装%@。返回上一步重试。"}}}},
-    "Hold %@": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "按住%@"}}}},
-    "Press %@": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "按下%@"}}}},
+    "Couldn’t install %@. Go back to try again.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "无法安装 %@。返回上一步重试。"}}}},
+    "Hold %@": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "按住 %@"}}}},
+    "Press %@": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "按下 %@"}}}},
     "Rest %lld fingers on the trackpad": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "将 %lld 指静置在触控板上"}}}},
     "Allow Accessibility, or record a keyboard shortcut": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "允许辅助功能，或录制键盘快捷键"}}}},
     "Choose %@": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "选择“%@”"}}}},
@@ -9503,7 +9503,7 @@
     "Update Plugins Automatically": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "自动更新插件"}}}},
     "Show Summary After Updates": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "更新后显示摘要"}}}},
     "%@ to %@": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "%@ 至 %@"}}}},
-    "%@, used in %@": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "%@，用于%@"}}}},
+    "%@, used in %@": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "%@，用于 %@"}}}},
     "Newest Version": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "最新版本"}}}},
     "Source": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "来源"}}}},
     "Identifier": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "标识符"}}}},

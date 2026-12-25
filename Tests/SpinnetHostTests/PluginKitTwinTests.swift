@@ -24,7 +24,7 @@ final class PluginKitTwinTests: XCTestCase {
             search.drawsBackground = false
             search.focusRingType = .none
             search.font = .systemFont(ofSize: 13)
-            let icon = HostIconView(.magnifyingGlass, size: 14, color: .secondaryLabelColor)
+            let icon = HostIconView(.search, size: 14, color: .secondaryLabelColor)
             for view in [icon, search] as [NSView] {
                 view.translatesAutoresizingMaskIntoConstraints = false
                 container.addSubview(view)
