@@ -25,6 +25,8 @@ final class PrivacySettingsPageBehaviorTests: XCTestCase {
         waitForClipboard(model)
         flush(window)
         XCTAssertTrue(card.collect.isOn)
+        XCTAssertFalse(card.retentionRow.isHidden)
+        XCTAssertFalse(card.neverCollectRow.isHidden)
         XCTAssertTrue(card.clear.isHiddenOrHasHiddenAncestor, "Nothing to clear yet")
 
         try store.observe(changeCount: 1, content: ClipboardContent(text: "Retained", type: .text),
@@ -35,6 +37,8 @@ final class PrivacySettingsPageBehaviorTests: XCTestCase {
         XCTAssertFalse(card.collect.isOn)
         XCTAssertEqual(store.copyCount, 1, "Turning it off keeps the entries")
         XCTAssertFalse(card.clear.isHiddenOrHasHiddenAncestor)
+        XCTAssertFalse(card.retentionRow.isHidden, "What is kept still expires")
+        XCTAssertTrue(card.neverCollectRow.isHidden, "Nothing is collected from any App")
         XCTAssertTrue(descendants(card, of: HostLabel.self).contains { $0.text == "1 entry" })
 
         card.clear.performClick(nil)
@@ -42,15 +46,16 @@ final class PrivacySettingsPageBehaviorTests: XCTestCase {
         flush(window)
         XCTAssertEqual(store.copyCount, 0)
         XCTAssertTrue(card.clear.isHiddenOrHasHiddenAncestor)
+        XCTAssertTrue(card.retentionRow.isHidden, "Off and empty, the switch is all there is to set")
         XCTAssertEqual(undo.shown?.title, "Cleared 1 entry")
     }
 
     func testRetentionKeepsItsViewAcrossModelUpdates() throws {
         let fixture = try makePrivacyPageFixture()
+        fixture.clipboard.collectionEnabled = true
         let card = ClipboardHistoryCardView(model: fixture.clipboard)
         let window = mount(card)
         defer { window.close() }
-        XCTAssertTrue(card.retention.isEnabled, "How long entries stay is set before collecting too")
         let menu = try XCTUnwrap(card.retention.selectionMenu())
         invoke(try XCTUnwrap(menu.item(withTitle: "1 week")))
         XCTAssertEqual(fixture.clipboard.retention, .oneWeek)
@@ -142,6 +147,53 @@ final class PrivacySettingsPageBehaviorTests: XCTestCase {
         model.refresh()
         flush(window)
         XCTAssertTrue(card.isHidden, "Nothing kept, nothing shown")
+    }
+
+    /// Orange means that something the user has cannot work, so a permission
+    /// nothing needs is quiet and not counted.
+    func testOnlyPermissionsSomethingNeedsAreCountedAndMarked() throws {
+        let fixture = try makePrivacyPageFixture()
+        let suite = "PrivacySettingsPageTests.needs"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        func plugin(_ name: String, _ capability: PluginCapability) throws -> PluginManifest {
+            try PluginManifest(id: PluginID("com.example.\(name.lowercased())"), name: name, version: "1.0.0", capabilities: [capability],
+                               commands: [.init(id: CommandID("run"), title: "Run", execution: .javascript, script: "run.js")])
+        }
+        var manifests: [PluginManifest] = []
+        var recording = false, background = HostBackgroundOperationsStatus.notEnabled
+        let privacy = PrivacyPermissionsModel(grantStore: PluginCapabilityGrantStore(), manifests: { manifests },
+                                              accessibilityPermissionCheck: { true }, defaults: defaults,
+                                              screenRecordingPermissionCheck: { recording }, backgroundOperationsCheck: { background })
+        let page = PrivacySettingsPageView(model: fixture.model, privacy: privacy, clipboardHistory: fixture.clipboard, openURL: { _ in false })
+        let window = mount(page)
+        defer { window.close() }
+        func texts() -> [String] {
+            privacy.refreshSystemPermissionStatus()
+            page.applyModelState()
+            flush(window)
+            return descendants(page, of: HostLabel.self).map(\.text)
+        }
+        func enabledButtons() -> [Bool] {
+            descendants(page, of: PanelPillButton.self).filter { $0.title == "Enable" }.map(\.prominent)
+        }
+        XCTAssertEqual(texts().filter { $0 == "Not needed" }.count, 2)
+        XCTAssertTrue(texts().contains("1 of 1 granted"))
+        XCTAssertEqual(enabledButtons(), [false, false])
+
+        manifests = [try plugin("Screenshot", .captureScreen)]
+        XCTAssertTrue(texts().contains("Screenshot needs it"))
+        XCTAssertTrue(texts().contains("1 of 2 granted"))
+        XCTAssertEqual(enabledButtons(), [true, false])
+        manifests.append(try plugin("Annotate", .captureScreen))
+        XCTAssertTrue(texts().contains("Annotate and Screenshot need it"))
+        manifests.append(try plugin("Record", .captureScreen))
+        XCTAssertTrue(texts().contains("Annotate and 2 more need it"))
+
+        recording = true
+        background = .enabled
+        XCTAssertFalse(texts().contains { $0.hasSuffix(" granted") }, "Nothing is left to count")
+        XCTAssertEqual(texts().filter { $0 == "Granted" }.count, 3)
     }
 
     private func pluginData(_ manifests: [PluginManifest]) -> PluginDataManagementModel {

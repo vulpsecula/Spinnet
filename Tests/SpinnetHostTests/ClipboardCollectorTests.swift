@@ -57,6 +57,29 @@ final class ClipboardCollectorTests: XCTestCase {
         XCTAssertEqual(try store.query(dataTypes: ["text"]).entries.map(\.text), ["stable replacement"])
     }
 
+    /// The open Clipboard History hears only of what was really collected.
+    func testCollectingSaysSoOncePerCopy() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let board = NSPasteboard.withUniqueName()
+        defer { board.releaseGlobally() }
+        let store = try ClipboardHistoryStore(fileURL: directory.appendingPathComponent("history.json"))
+        try store.applyControl(.configure(enabled: true, paused: false, retentionDays: 1))
+        let collector = ClipboardCollector(store: store, changeCount: { board.changeCount },
+                                           readContent: { ClipboardCollector.readCurrent(from: board) },
+                                           sourceApplication: { ("Notes", "com.apple.Notes") })
+        try collector.resetBaseline()
+        XCTAssertFalse(try collector.poll(), "Nothing new")
+        board.clearContents()
+        board.setString("copied", forType: .string)
+        XCTAssertTrue(try collector.poll())
+        XCTAssertFalse(try collector.poll(), "The same copy again")
+        board.clearContents()
+        board.setString("password", forType: .string)
+        board.setString("", forType: NSPasteboard.PasteboardType("org.nspasteboard.ConcealedType"))
+        XCTAssertFalse(try collector.poll(), "A concealed copy is not collected")
+    }
+
     /// An image is named from what came with it on the pasteboard: a browser's
     /// `<img>` alt text or file name, or the item's URL name.
     func testImagesAreNamedFromWhatCameWithThemOnThePasteboard() throws {
@@ -134,53 +157,43 @@ final class ClipboardCollectorTests: XCTestCase {
         XCTAssertNil(model.snapshot)
     }
 
-    func testClipboardHistoryWindowDiscardsSnapshotWhenClosedOrExpired() throws {
+    func testClipboardHistoryWindowDropsWhatExpiresAndDiscardsTheListWhenClosed() throws {
         _ = NSApplication.shared
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }
-        let store = try ClipboardHistoryStore(fileURL: directory.appendingPathComponent("history.json"), now: { Date().addingTimeInterval(-86_398.5) })
+        var copiedAgo: TimeInterval = 86_398.5
+        let store = try ClipboardHistoryStore(fileURL: directory.appendingPathComponent("history.json"), now: { Date().addingTimeInterval(-copiedAgo) })
         try store.applyControl(.configure(enabled: true, paused: false, retentionDays: 1))
-        let window = ClipboardHistoryWindow(pluginID: PluginID("com.example.history"), query: { try store.query(dataTypes: ["text"], offset: $0) }, restoration: { try store.restoration(copyID: $0, dataTypes: ["text"]) }, openPrivacy: {}, openPluginSettings: {}, openIgnoredApplications: {}, clearHistory: { $0(nil) }, deleteCopies: { $1(nil) }, notify: { _ in })
+        let window = ClipboardHistoryWindow(pluginID: PluginID("com.example.history"), query: { try store.query(dataTypes: ["text"], offset: $0) }, restoration: { try store.restoration(copyID: $0, dataTypes: ["text"]) }, turnOnCollection: {}, openPluginSettings: {}, openIgnoredApplications: {}, clearHistory: { $0(nil) }, deleteCopies: { $1(nil) }, notify: { _ in })
         // Finish the actual window's first SwiftUI draw before starting the
         // short visible lifetime; cold framework startup is not expiration.
         window.present()
         try XCTUnwrap(window.window).displayIfNeeded()
         XCTAssertTrue(window.window?.isVisible == true)
         try store.observe(changeCount: 1, content: .init(text: "expires soon", type: .text), sourceName: "Notes", sourceBundleID: "notes")
+        copiedAgo = 0
+        try store.observe(changeCount: 2, content: .init(text: "stays", type: .text), sourceName: "Notes", sourceBundleID: "notes")
         let loaded = expectation(description: "history snapshot loaded")
         var delivered = false
         let subscription = window.model.$snapshot.sink { snapshot in
-            if snapshot?.entries.count == 1, !delivered { delivered = true; loaded.fulfill() }
+            if snapshot?.entries.count == 2, !delivered { delivered = true; loaded.fulfill() }
         }
         defer { subscription.cancel() }
         window.model.refresh()
         wait(for: [loaded], timeout: 2)
-        XCTAssertEqual(window.model.snapshot?.entries.count, 1)
+        XCTAssertEqual(window.model.snapshot?.entries.count, 2)
         let expiry = try XCTUnwrap(window.model.snapshot?.expiresAt)
         XCTAssertGreaterThan(expiry, Date(), "The test observes live data before its visible deadline")
         let expired = expectation(description: "Visible clipboard data expires without a Plugin query")
         var expiryDelivered = false
-        let expiration = window.model.$error.sink { error in
-            if error == "Entries expired. Refresh to see retained history.", !expiryDelivered { expiryDelivered = true; expired.fulfill() }
+        let expiration = window.model.$snapshot.sink { snapshot in
+            if snapshot?.entries.map(\.text) == ["stays"], !expiryDelivered { expiryDelivered = true; expired.fulfill() }
         }
         defer { expiration.cancel() }
         wait(for: [expired], timeout: 3)
         XCTAssertGreaterThanOrEqual(Date(), expiry)
         XCTAssertTrue(window.window?.isVisible == true, "Expiry is observed in the visible window")
-        XCTAssertNil(window.model.snapshot)
-
-        // A fresh recopy makes close test a live snapshot too, rather than
-        // merely checking the already-empty expired snapshot a second time.
-        try store.observe(changeCount: 2, content: .init(text: "expires soon", type: .text), sourceName: "Notes", sourceBundleID: "notes")
-        let reloaded = expectation(description: "fresh snapshot before close")
-        var closingDelivered = false
-        let closing = window.model.$snapshot.sink { snapshot in
-            if snapshot?.entries.count == 1, !closingDelivered { closingDelivered = true; reloaded.fulfill() }
-        }
-        defer { closing.cancel() }
-        window.present()
-        wait(for: [reloaded], timeout: 2)
-        XCTAssertEqual(window.model.snapshot?.entries.count, 1)
+        XCTAssertNil(window.model.error, "The list goes on without the expired entry")
         window.close()
         XCTAssertNil(window.model.snapshot)
     }

@@ -288,6 +288,11 @@ enum HostStyle {
         static let pageTitleTracking: CGFloat = -0.2
         static let disabledStageControlOpacity: CGFloat = 0.35
         static let draggedPluginCardOpacity: CGFloat = 0.4
+        /// A Plugin in the Marketplace's list: its name over two lines.
+        static let marketplaceRowHeight: CGFloat = 60
+        static let marketplaceRowGap: CGFloat = 2
+        /// Over the line that says a search found nothing.
+        static let emptySearchTop: CGFloat = 84
         static let librarySearchWidth: CGFloat = 200
         static let marketplaceSearchWidth: CGFloat = 260
         static let marketplaceSortWidth: CGFloat = 96

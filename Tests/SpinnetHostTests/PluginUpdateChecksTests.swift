@@ -131,7 +131,7 @@ final class PluginUpdateChecksTests: XCTestCase {
         XCTAssertEqual(updates.lastCheck, now)
         XCTAssertEqual(liveTimers.map(\.interval), [day], "The next check is a day later")
         XCTAssertEqual(registry.package(for: pluginID)?.manifest.version, "1.1.0")
-        XCTAssertEqual(updates.updateSummary?.title, "Plugin Updated")
+        XCTAssertEqual(updates.updateSummary?.title, "Updatable updated")
     }
 
     func testAutomaticUpdateAskingForMoreStaysAvailableUntilConfirmed() throws {
@@ -391,7 +391,7 @@ final class PluginUpdateChecksTests: XCTestCase {
         XCTAssertEqual(updates.availableUpdateCount, 0)
         XCTAssertNil(updates.updateAllLabel)
         XCTAssertEqual(updates.unshownUpdates.compactMap(\.toVersion).sorted(), ["1.1.0", "1.2.0"])
-        XCTAssertEqual(updates.updateSummary?.title, "Plugins Updated")
+        XCTAssertEqual(updates.updateSummary?.title, "2 Plugins updated")
     }
 
     func testNotNowKeepsTheOfferAndAFailureIsSummarized() throws {
@@ -422,7 +422,7 @@ final class PluginUpdateChecksTests: XCTestCase {
         XCTAssertNil(updates.pendingConfirmation)
         XCTAssertEqual(updates.availableUpdateCount, 0)
         XCTAssertEqual(registry.package(for: pluginID)?.manifest.version, "1.0.0")
-        XCTAssertEqual(updates.updateSummary?.title, "Plugin Update Failed")
+        XCTAssertEqual(updates.updateSummary?.title, "Updatable was not updated")
         XCTAssertNotNil(updates.unshownUpdates.first?.failure)
 
         settings.menuEditor.applyPluginUpdate = apply

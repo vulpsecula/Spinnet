@@ -152,7 +152,7 @@ final class ExternalAppConnectionsTests: XCTestCase {
     }
 
     /// Spotify could not be added until it was connected. It is added at once
-    /// now, and the reminder leads to Connect.
+    /// now, and the toast leads to Connect.
     func testAnUnconnectedAppIsAddedAndThenReminded() throws {
         for (status, reminded) in [(OSStatus(-1744), true), (OSStatus(-1743), true), (noErr, false)] {
             let f = try fixture(native: .init(installed: { _ in true }, running: { _ in true }, permission: { _, _ in status }))
@@ -163,22 +163,21 @@ final class ExternalAppConnectionsTests: XCTestCase {
             settings.privacy.connectionSettings = { id in
                 ExternalAppConnectionsModel(pluginID: id, registry: f.registry, grants: f.grants, service: f.service)
             }
-            let reviewed = expectation(description: "Access reviewed: \(status)")
-            let subscription = settings.$accessReminder.dropFirst(2).first().sink { _ in reviewed.fulfill() }
             XCTAssertTrue(settings.menuEditor.placePreset(pluginID: f.manifest.id.rawValue, at: 0))
             XCTAssertNotNil(settings.menuEditor.editedSlots[0].item, "Adding does not wait for the connection")
             settings.menuEditor.editingMenuIndex = nil
-            wait(for: [reviewed], timeout: 2)
-            XCTAssertEqual(settings.accessReminder?.connections, reminded ? ["Spotify"] : nil)
+            let deadline = Date().addingTimeInterval(5)
+            while settings.accessReview != nil, Date() < deadline { RunLoop.main.run(until: Date().addingTimeInterval(0.01)) }
+            XCTAssertEqual(settings.undo.shown?.title, reminded ? "Spotify is not connected" : nil)
             XCTAssertNil(settings.privacy.pluginSettingsManifest)
             if reminded {
-                XCTAssertEqual(settings.accessReminder?.destination, .pluginSettings)
-                settings.resolveAccessReminder { _ in XCTFail("Connect is in Plugin Settings"); return false }
+                settings.openURL = { _ in XCTFail("Connect is in Plugin Settings"); return false }
+                XCTAssertEqual(settings.undo.shownAction?.title, "Connect")
+                settings.undo.shownAction?.performClick(nil)
                 XCTAssertEqual(settings.privacy.pluginSettingsManifest?.id, f.manifest.id)
                 XCTAssertNil(settings.privacy.pluginAwaitingAgreement)
-                XCTAssertNil(settings.accessReminder)
+                XCTAssertNil(settings.undo.shown)
             }
-            withExtendedLifetime(subscription) {}
         }
     }
 }

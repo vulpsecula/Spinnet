@@ -93,6 +93,8 @@ struct MenuAppearanceConfiguration: Equatable {
     /// The Menu's geometry is defined at an outer radius of 142 points; at
     /// Medium (100%) it is drawn one and a half times that, 213 points.
     static let mediumGeometryScale: CGFloat = 1.5
+    static let mediumOuterRadius = 142 * mediumGeometryScale
+    static let largestOuterRadius = mediumOuterRadius * menuSizeMaximumPercentage / 100
     /// Set once saved sizes use the 50–150% scale; before #136 the same
     /// value meant 1.5 times as much.
     static let menuSizeScaleDefaultsKey = "appearance.menu-size-scale"

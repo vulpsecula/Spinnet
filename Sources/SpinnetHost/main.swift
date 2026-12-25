@@ -384,19 +384,24 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
             menu.onPrimaryAction = { [weak self] actionID in self?.invoke(actionID: actionID) }
             menu.onActionMenuSelection = { [weak self] actionID in self?.invoke(actionID: actionID) }
             menu.onEmptySlotActivated = { [weak self] index in
-                self?.feedback.showMessage(localized("Slot \(index + 1) is empty"))
+                guard let self else { return }
+                let app = self.menu.currentApp?.appBundleIdentifier
+                self.feedback.showMessage(localized("Slot \(index + 1) is empty"), button: localized("Add Menu Item")) { [weak self] in
+                    self?.settings.showMenuSlot(at: index, for: app)
+                }
             }
             menu.onDismiss = { [weak self] in self?.triggers?.unregisterEscape() }
             let placement = feedbackPlacement
-            feedback = HostFeedbackPresenter(placement: placement, actionTitle: registry.title(of:))
+            let repair: (ActionRepair, PluginID) -> Void = { [weak self] in self?.repair($0, for: $1) }
+            feedback = HostFeedbackPresenter(placement: placement, repair: repair, actionTitle: registry.title(of:))
             actionDispatcher = HostActionDispatcher(
                 runner: actionRunner, registry: registry, sessions: viewSessions, feedback: feedback,
                 makeFeedback: { [registry] in
                     #if DEBUG
                     HostFeedbackPresenter(displayDuration: CommandLine.arguments.contains("--lifecycle-check") ? 10 : 3,
-                                          placement: placement, actionTitle: registry.title(of:))
+                                          placement: placement, repair: repair, actionTitle: registry.title(of:))
                     #else
-                    HostFeedbackPresenter(placement: placement, actionTitle: registry.title(of:))
+                    HostFeedbackPresenter(placement: placement, repair: repair, actionTitle: registry.title(of:))
                     #endif
                 },
                 willStart: { [weak self] in
@@ -444,7 +449,8 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
             )
             collector.onError = { [weak self] error in self?.showConfigurationError(error) }
             settings.onClipboardSettingsWillChange = { [weak collector] in try collector?.resetBaseline() }
-            settings.onClipboardHistoryChanged = { [weak self] in self?.clipboardWindow?.refreshIfVisible() }
+            collector.onCollect = { [weak self] in self?.clipboardWindow?.historyDidChange() }
+            settings.onClipboardHistoryChanged = { [weak self] in self?.clipboardWindow?.historyDidChange() }
             try collector.start()
             clipboardCollector = collector
             settings.onConfigurationChanged = { [weak self] configuration in
@@ -588,8 +594,8 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
         if reviewedTasks.hasRunningTasks {
             reviewedTasks.beginExit()
             let alert = HostDialogs.makeAlert()
-            alert.messageText = localized("Homebrew Work Is Still Running")
-            alert.informativeText = localized("Read-only inspections are cancelled before mutation admission. Wait for Tasks and owned workers to finish, or attempt to stop them before quitting. Stopping does not undo package changes.")
+            alert.messageText = localized("Homebrew Is Still Working")
+            alert.informativeText = localized("Spinnet can quit when its Homebrew Tasks finish, or stop them now. Stopping does not undo what they already changed.")
             alert.addButton(withTitle: localized("Wait and Quit"))
             alert.addButton(withTitle: localized("Stop and Quit"))
             alert.addButton(withTitle: localized("Don't Quit"))
@@ -609,8 +615,8 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
                         self.reviewedTasks.cancelExit(); NSApp.reply(toApplicationShouldTerminate: false)
                         HostQuit.shared.terminationCancelled(); return
                     }
-                    if answer == .alertSecondButtonReturn { self.reviewedTasks.stopAll(); alert.informativeText = localized("Attempting to stop running Homebrew Tasks. Stopping does not undo package changes.") }
-                    else { alert.informativeText = localized("Waiting for running Homebrew Tasks to finish. You can still choose Stop and Quit.") }
+                    if answer == .alertSecondButtonReturn { self.reviewedTasks.stopAll(); alert.informativeText = localized("Stopping the Homebrew Tasks. Spinnet quits as soon as they have stopped.") }
+                    else { alert.informativeText = localized("Spinnet quits as soon as its Homebrew Tasks finish. You can still stop them.") }
                 }
                 timer.invalidate(); self.taskQuitTimer = nil; self.taskQuitAlert = nil
                 self.triggers?.stop(); NSApp.reply(toApplicationShouldTerminate: true)
@@ -982,11 +988,8 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
             pluginName: { registry.package(for: $0)?.manifest.name ?? $0.rawValue },
             repair: { [weak self] route, pluginID in
                 switch route {
-                case .pluginSettings:
-                    self?.settings?.showPluginSettings(pluginID)
-                case .privacyAndPermissions:
-                    self?.settings?.select(page: .privacyAndPermissions)
-                    self?.settings?.present()
+                case .pluginSettings: self?.repair(.pluginSettings, for: pluginID)
+                case .privacyAndPermissions: self?.repair(.privacyAndPermissions, for: pluginID)
                 }
             },
             // The user copying what they read needs no Capability.
@@ -1077,6 +1080,23 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
         } catch { feedback?.showMessage(error.localizedDescription) }
     }
 
+    /// Takes the user to what a failed Action or Plugin View needs.
+    private func repair(_ route: ActionRepair, for pluginID: PluginID) {
+        switch route {
+        case .pluginSettings:
+            settings?.showPluginSettings(pluginID)
+        case .privacyAndPermissions:
+            settings?.select(page: .privacyAndPermissions)
+            settings?.present()
+        case .automationSettings:
+            if let url = MenuItemAccessReminder.automationSettingsURL { NSWorkspace.shared.open(url) }
+        case .openApp(let name):
+            guard let app = registry.externalAppConnectionChecks(for: pluginID).first(where: { $0.app.displayName == name })?.app,
+                  let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: app.bundleID) else { return }
+            NSWorkspace.shared.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration())
+        }
+    }
+
     private func presentClipboardHistory(package: PluginPackage, action: ActionConfiguration) {
         if clipboardWindowAction == action, let clipboardWindow,
            clipboardWindow.model.isPinned, clipboardWindow.window?.isVisible == true {
@@ -1097,9 +1117,7 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
         }, restoration: { [weak self] copyID in
             guard let self else { throw PluginHostServiceError.unavailable("Host closed") }
             return try self.clipboardStore.restoration(copyID: copyID)
-        }, openPrivacy: { [weak self] in
-            self?.settings.select(page: .privacyAndPermissions)
-            self?.settings.present()
+        }, turnOnCollection: { [weak self] in self?.settings.turnOnClipboardCollection()
         }, openPluginSettings: showsPluginSettings
             ? { [weak self] in self?.settings.showPluginSettings(package.manifest.id) } : nil,
         openIgnoredApplications: { [weak self] in self?.settings.showClipboardIgnoredApplications() },

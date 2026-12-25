@@ -114,7 +114,7 @@ final class SettingsShellBehaviorTests: XCTestCase {
         }
     }
 
-    func testStageResetRequiresConfirmationAndKeepsHistory() throws {
+    func testStageResetActsAtOnceAndKeepsHistory() throws {
         let controller = try makeSettingsController()
         defer { controller.close() }
         controller.select(page: .appearance)
@@ -123,17 +123,8 @@ final class SettingsShellBehaviorTests: XCTestCase {
         model.appearance.theme = "Dark"
         root.layoutSubtreeIfNeeded()
         let actions = try XCTUnwrap(descendants(of: root).compactMap { $0 as? SettingsStageActionsView }.first)
-        let presentations = SettingsPresentations(model: model, openURL: { _ in false }, openAccessibilitySettings: {})
         XCTAssertEqual(actions.primary.accessibilityLabel(), "Reset Appearance")
         actions.primary.performClick(nil)
-        XCTAssertEqual(model.appearance.theme, "Dark")
-        XCTAssertEqual(presentations.nextAlert?.title, "Reset Appearance?")
-        presentations.performAlertAction("cancel-appearance-reset")
-        XCTAssertEqual(model.appearance.theme, "Dark")
-        XCTAssertNil(presentations.nextAlert)
-
-        actions.primary.performClick(nil)
-        presentations.performAlertAction("reset-appearance")
         XCTAssertEqual(model.appearance.configuration, .defaultConfiguration)
         root.layoutSubtreeIfNeeded()
         actions.undo.performClick(nil)

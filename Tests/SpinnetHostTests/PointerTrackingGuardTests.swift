@@ -68,7 +68,6 @@ final class PointerTrackingGuardTests: XCTestCase {
     func testEveryViewThatFollowsThePointerHasOneAreaForEachStayInAWindow() throws {
         let fixture = OpenMenuFixture()
         let openMenu = fixture.panel()
-        let toast = SlotRemovalToastView(undo: {})
         let views: [(view: NSView, alsoAsksFor: NSTrackingArea.Options)] = [
             (HostScroller(), []),
             (HostCapsuleButton(title: "Save", action: {}), []),
@@ -81,7 +80,6 @@ final class PointerTrackingGuardTests: XCTestCase {
             (try XCTUnwrap(descendant(OpenMenuColumnView.self, in: openMenu)), []),
             (openMenu, .enabledDuringMouseDrag),
             (SettingsNavigationButton(page: .general, onSelect: {}), []),
-            (try XCTUnwrap(descendant(NSButton.self, in: toast)), []),
             (AppListRowView(title: "Finder"), .mouseMoved)
         ]
         let window = HostWindow(contentRect: NSRect(x: 0, y: 0, width: 600, height: 600), styleMask: [.titled],

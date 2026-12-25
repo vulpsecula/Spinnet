@@ -11,12 +11,13 @@ final class HostFeedbackPresenterTests: XCTestCase {
     private let screen = FocusedWindowScreen(frame: CGRect(x: 0, y: 0, width: 1440, height: 900),
                                              visibleFrame: CGRect(x: 0, y: 70, width: 1440, height: 805))
 
-    private func makePresenter() -> HostFeedbackPresenter {
+    private func makePresenter(repair: ((ActionRepair, PluginID) -> Void)? = nil) -> HostFeedbackPresenter {
         _ = NSApplication.shared
         timers = []
         return HostFeedbackPresenter(schedule: { [unowned self] delay, work in timers.append((delay, work)) },
                                      placement: HostFeedbackPlacement(screens: { [screen] in [screen] },
-                                                                      pointer: { NSPoint(x: 500, y: 500) }))
+                                                                      pointer: { NSPoint(x: 500, y: 500) }),
+                                     repair: repair)
     }
 
     private func action(_ title: String = "Run", plugin: String = "test.plugin") throws -> ActionConfiguration {
@@ -165,6 +166,59 @@ final class HostFeedbackPresenterTests: XCTestCase {
                                                        .externalAppOperationUnsupported].contains(category), "\(category)")
             XCTAssertTrue(reason.hasSuffix("."), "\(category): \(reason)")
         }
+    }
+
+    /// A failure that running again would repeat offers the way to what must
+    /// be put right in place of Retry.
+    func testAFailureTheUserCanPutRightOffersTheWayThereInPlaceOfRetry() throws {
+        var opened: [(ActionRepair, PluginID)] = []
+        let presenter = makePresenter { opened.append(($0, $1)) }
+        defer { presenter.dismiss() }
+        let run = try action("Translate", plugin: "com.spinnet.bob")
+        var retries = 0
+
+        presenter.showOutcome(failed(run, .automationPermissionDenied, "Allow Spinnet to control Bob"), retry: { retries += 1 })
+        let button = try XCTUnwrap(presenter.presentedChip.actionControl)
+        XCTAssertEqual(button.accessibilityLabel(), "Open Automation Settings")
+        XCTAssertEqual(timers.map(\.0), [6])
+        button.performClick(nil)
+        XCTAssertEqual(opened.map(\.0), [.automationSettings])
+        XCTAssertEqual(opened.map(\.1), [run.pluginID])
+        XCTAssertEqual(retries, 0)
+        XCTAssertFalse(presenter.presentationSnapshot.isVisible, "The toast goes once its button is used")
+
+        presenter.showOutcome(failed(run, .scriptedActionFailed), retry: { retries += 1 })
+        XCTAssertEqual(presenter.presentedChip.actionControl?.accessibilityLabel(), "Retry Action")
+    }
+
+    func testEachUnavailableReasonLeadsToWhereItIsPutRight() {
+        func repair(_ reason: ActionUnavailableReason?, _ category: ActionFailureCategory = .commandUnavailable) -> ActionRepair? {
+            ActionRepair(ActionFailure(pluginID: PluginID("test.plugin"), actionID: ActionID("a"), category: category,
+                                       message: "", unavailable: reason))
+        }
+        XCTAssertEqual(repair(.pluginSettingsIncomplete), .pluginSettings)
+        XCTAssertEqual(repair(.systemPermissionDenied), .privacyAndPermissions)
+        XCTAssertEqual(repair(.externalAppNotRunning("Bob")), .openApp("Bob"))
+        XCTAssertEqual(ActionRepair.openApp("Bob").title, "Open Bob")
+        XCTAssertNil(repair(.pluginMissing))
+        XCTAssertEqual(repair(nil, .capabilityDenied), .pluginSettings)
+        XCTAssertEqual(repair(nil, .systemPermissionDenied), .privacyAndPermissions)
+        XCTAssertEqual(repair(nil, .automationPermissionDenied), .automationSettings)
+        XCTAssertNil(repair(nil, .hostServiceFailed), "Nothing to put right: Retry stays")
+    }
+
+    /// The toast of an empty Slot says what to do about it.
+    func testAMessageCanOfferWhatToDoAboutIt() throws {
+        let presenter = makePresenter()
+        defer { presenter.dismiss() }
+        var added = 0
+        presenter.showMessage("Slot 3 is empty", button: "Add Menu Item") { added += 1 }
+        XCTAssertEqual(presenter.presentationSnapshot.message, "Slot 3 is empty")
+        XCTAssertEqual(timers.map(\.0), [6])
+        XCTAssertFalse(presenter.presentation.canTakeFocus)
+        try XCTUnwrap(presenter.presentedChip.actionControl).performClick(nil)
+        XCTAssertEqual(added, 1)
+        XCTAssertFalse(presenter.presentationSnapshot.isVisible)
     }
 
     func testAMessageIsOneLineInTheSameChip() throws {

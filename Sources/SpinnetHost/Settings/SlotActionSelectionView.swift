@@ -1,6 +1,8 @@
 import AppKit
 import SpinnetCore
 
+/// Which Action runs first and which ones follow it. A Plugin with one Action
+/// leaves nothing to choose, so its sheet has no such section.
 final class SlotActionSelectionView: PluginSheetStack {
     private let draft: MenuItemConfigurationDraft
     private let plugin: PluginManifest
@@ -13,7 +15,8 @@ final class SlotActionSelectionView: PluginSheetStack {
     private let alternateCount = HostLabel(style: HostStyle.Settings.Font.bodyRegular, color: HostStyle.Chrome.secondary)
     private var alternateRows: [CommandID: AlternateRow] = [:]
 
-    init(draft: MenuItemConfigurationDraft, plugin: PluginManifest) {
+    init?(draft: MenuItemConfigurationDraft, plugin: PluginManifest) {
+        guard plugin.commands.count > 1 else { return nil }
         self.draft = draft
         self.plugin = plugin
         primaryPopUp = PluginSheetPopUp(titles: plugin.commands.map(\.title), label: primaryLabel)
@@ -45,7 +48,8 @@ final class SlotActionSelectionView: PluginSheetStack {
         }
         primaryPopUp.toolTip = draft.command(draft.primaryCommandID)?.explanation
         let alternates = draft.alternateCommands
-        alternateCount.text = String(alternates.filter { draft.isAlternateEnabled($0.id) }.count)
+        let enabled = alternates.filter { draft.isAlternateEnabled($0.id) }.count
+        alternateCount.text = enabled == 0 ? "" : String(enabled)
         let rows = alternates.map { command in
             let row = alternateRows[command.id] ?? AlternateRow(command: command, draft: draft)
             alternateRows[command.id] = row
@@ -151,7 +155,8 @@ final class SlotActionSelectionView: PluginSheetStack {
     private final class AlternateCheckBox: HostView, PluginSheetMeasuring {
         private let button = NSButton(checkboxWithTitle: "", target: nil, action: nil)
         private let titleLabel: HostLabel
-        private let parameterLabel: HostLabel
+        /// Says that the Action has something to set once it is on.
+        private let parameterLabel: HostLabel?
         private let onChange: (Bool) -> Void
         private let labelText: String
         private let checkboxGap = HostStyle.Settings.Space.s3
@@ -169,19 +174,20 @@ final class SlotActionSelectionView: PluginSheetStack {
             self.onChange = onChange
             labelText = localized("Alternate Action \(command.title)")
             titleLabel = HostLabel(command.title, style: HostStyle.Settings.Font.body)
-            parameterLabel = HostLabel(command.isConfigurable ? localized("Supports parameters") : localized("No parameters"),
-                                       style: HostStyle.Settings.Font.bodySm, color: HostStyle.Chrome.secondary)
+            parameterLabel = command.isConfigurable
+                ? HostLabel(localized("Supports parameters"), style: HostStyle.Settings.Font.bodySm, color: HostStyle.Chrome.secondary)
+                : nil
             super.init()
             button.target = self
             button.action = #selector(toggled)
             button.setAccessibilityElement(false)
             button.cell?.setAccessibilityElement(false)
             titleLabel.accessibilityKind = .hidden
-            parameterLabel.accessibilityKind = .hidden
+            parameterLabel?.accessibilityKind = .hidden
             button.focusRingType = .none
             toolTip = command.explanation
             setAccessibilityHelp(command.explanation)
-            for child in [button, titleLabel, parameterLabel] { addSubview(child) }
+            for child in [button, titleLabel, parameterLabel].compactMap({ $0 }) { addSubview(child) }
             setAccessibilityElement(true)
             setAccessibilityRole(.checkBox)
             setAccessibilityLabel(labelText)
@@ -221,13 +227,15 @@ final class SlotActionSelectionView: PluginSheetStack {
             let contentX = boxSize.width + checkboxGap
             let contentWidth = max(1, width - contentX)
             let titleSize = titleLabel.size(forWidth: contentWidth)
-            let parameterSize = parameterLabel.size(forWidth: contentWidth)
-            let height = max(boxSize.height, titleSize.height + 1 + parameterSize.height)
+            let parameterSize = parameterLabel?.size(forWidth: contentWidth) ?? .zero
+            let textHeight = titleSize.height + (parameterLabel == nil ? 0 : 1 + parameterSize.height)
+            let height = max(boxSize.height, textHeight)
             if place {
                 button.frame = NSRect(x: 0, y: (height - boxSize.height) / 2, width: boxSize.width, height: boxSize.height)
-                titleLabel.frame = NSRect(x: contentX, y: 0, width: titleSize.width, height: titleSize.height)
-                parameterLabel.frame = NSRect(x: contentX, y: titleSize.height + 1,
-                                              width: parameterSize.width, height: parameterSize.height)
+                titleLabel.frame = NSRect(x: contentX, y: pixelRounded((height - textHeight) / 2),
+                                          width: titleSize.width, height: titleSize.height)
+                parameterLabel?.frame = NSRect(x: contentX, y: titleLabel.frame.maxY + 1,
+                                               width: parameterSize.width, height: parameterSize.height)
             }
             return NSSize(width: min(width, contentX + max(titleSize.width, parameterSize.width)), height: height)
         }

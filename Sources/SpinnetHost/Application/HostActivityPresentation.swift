@@ -96,7 +96,7 @@ final class HostActivityMenuRow: HostView {
         status.lineLimit = 1
         stop.textStyle = HostStyle.Settings.Font.bodySmStrong
         stop.accessibleName = localized("Stop \(activity.localizedName)")
-        stop.setAccessibilityHelp(localized("Stop this Host-owned activity."))
+        stop.setAccessibilityHelp(localized("Stop this activity."))
         stop.isHidden = !activity.canStop
         dot.isHidden = !activity.taskAwaitsRestart
         dot.layer?.cornerRadius = 3

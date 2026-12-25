@@ -106,7 +106,6 @@ final class MenuEditorWorkflowTests: XCTestCase {
         XCTAssertNotNil(slots[1].item)
         XCTAssertEqual(model.menuEditor.slotIDs.count, idsBefore.count + 1)
         XCTAssertEqual(model.menuEditor.selectedMenuIndex, 1)
-        XCTAssertEqual(model.menuEditor.placementMessage, "Menu Item added in a new Slot 2.")
 
         model.menuEditor.editingMenuIndex = nil
         model.menuEditor.undoSlotEdit()
@@ -449,7 +448,7 @@ final class MenuEditorWorkflowTests: XCTestCase {
         let emptyConfiguration = model.editor.configuration
         XCTAssertFalse(model.menuEditor.placePreset(pluginID: plugin.id.rawValue, at: 0))
         XCTAssertEqual(model.editor.configuration, emptyConfiguration)
-        XCTAssertNil(model.menuEditor.placementMessage, "the sheet says what is missing")
+        XCTAssertNil(model.undo.shown, "the sheet says what is missing")
         for accessibleName in [
             "Copy, Ready to Use, No Configuration, Commands: Copy Selected Text",
             "Search Tools, Setup Required, Configurable, Commands: Search the Web, Search Documentation"
@@ -465,26 +464,24 @@ final class MenuEditorWorkflowTests: XCTestCase {
         XCTAssertTrue(unavailablePreset.accessibilityLabel.contains("Plugin is disabled"))
     }
 
-    func testOccupiedSlotRequiresExplicitPresetReplacementAndUndoRestoresIt() throws {
+    /// Replacing asks nothing: the toast names what went and its Undo brings
+    /// it back.
+    func testAPresetReplacesAnOccupiedSlotAtOnceAndUndoRestoresIt() throws {
         let model = SettingsWindowModel(editor: try makeEditor(), metadata: .current)
         let originalConfiguration = model.editor.configuration
 
-        XCTAssertFalse(model.menuEditor.placePreset(pluginID: "com.spinnet.fixture", at: 0))
-        XCTAssertEqual(model.editor.configuration, originalConfiguration)
-        XCTAssertEqual(
-            model.menuEditor.presetPendingReplacement,
-            PendingPresetReplacement(pluginID: PluginID("com.spinnet.fixture"), slotIndex: 0)
-        )
-
-        model.menuEditor.confirmPresetReplacement()
+        XCTAssertTrue(model.menuEditor.placePreset(pluginID: "com.spinnet.fixture", at: 0))
 
         XCTAssertNotEqual(model.editor.configuration, originalConfiguration)
-        XCTAssertNil(model.menuEditor.presetPendingReplacement)
         XCTAssertTrue(model.menuEditor.canUndoSlotEdit)
+        XCTAssertNil(model.undo.shown, "It waits while the new Menu Item's sheet is open")
+        model.menuEditor.editingMenuIndex = nil
+        XCTAssertEqual(model.undo.shown?.title, "Replaced Fixture in Slot 1")
 
-        model.menuEditor.undoSlotEdit()
+        model.undo.shownAction?.performClick(nil)
 
         XCTAssertEqual(model.editor.configuration, originalConfiguration)
+        XCTAssertNil(model.undo.shown)
     }
 
     func testOccupiedAndEmptySlotsReorderAlongShortestArcAndUndoRestoresIdentity() throws {
@@ -517,25 +514,6 @@ final class MenuEditorWorkflowTests: XCTestCase {
         XCTAssertEqual(model.editor.configuration.menu.slots[1].item?.alias, "Pinned")
         XCTAssertEqual(model.menuEditor.menuSlots[1].title, "Pinned")
     }
-
-    func testDeletionRequiresConfirmationAndRemovesTheWholeOccupiedSlot() throws {
-        let model = SettingsWindowModel(editor: try makeEditor(), metadata: .current)
-        model.menuEditor.addEmptySlot()
-        model.menuEditor.selectMenuItem(at: 0)
-        let original = model.editor.configuration
-        model.menuEditor.requestSelectedSlotDeletion()
-        XCTAssertEqual(model.editor.configuration, original)
-        XCTAssertNotNil(model.menuEditor.slotPendingDeletion)
-        model.menuEditor.cancelSlotDeletion()
-        XCTAssertEqual(model.editor.configuration, original)
-        model.menuEditor.requestSelectedSlotDeletion()
-        model.menuEditor.confirmSlotDeletion()
-        XCTAssertEqual(model.editor.configuration.menu.slots.count, 1)
-        XCTAssertNil(model.editor.configuration.menu.slots[0].item)
-        model.menuEditor.undoSlotEdit()
-        XCTAssertEqual(model.editor.configuration, original)
-    }
-
 
     func testRadialMenuAcceptsPresetTextPasteboardType() throws {
         let pasteboard = NSPasteboard(name: .init(UUID().uuidString))
@@ -723,53 +701,56 @@ final class MenuEditorWorkflowTests: XCTestCase {
         var savedConfiguration: HostConfiguration?
         model.menuEditor.onConfigurationChanged = { savedConfiguration = $0 }
 
-        model.menuEditor.requestSelectedSlotDeletion()
-        XCTAssertNil(savedConfiguration)
-        model.menuEditor.confirmSlotDeletion()
+        XCTAssertTrue(model.menuEditor.deleteSlot(at: 1))
 
         XCTAssertEqual(model.editor.configuration.menu.slots.count, 1)
         XCTAssertEqual(savedConfiguration, model.editor.configuration)
     }
 
-    /// A Slot dragged off the Menu goes without a question; a notice names
-    /// it with Undo, until Undo or the next edit.
-    func testASlotDraggedOffIsRemovedAtOnceWithAnUndoNotice() throws {
+    /// A Slot goes without a question; the toast names it with Undo, until
+    /// Undo or the next edit.
+    func testASlotIsDeletedAtOnceAndTheToastOffersUndo() throws {
         let model = SettingsWindowModel(editor: try makeEditor(), metadata: .current)
         model.menuEditor.addEmptySlot()
         let editor = model.menuEditor
         let occupiedID = editor.slotIDs[0]
         let before = model.editor.configuration
 
-        XCTAssertTrue(editor.removeSlotNow(at: 0))
-        XCTAssertNil(editor.slotPendingDeletion, "Nothing asks first")
+        XCTAssertTrue(editor.deleteSlot(at: 0))
         XCTAssertEqual(model.editor.configuration.menu.slots.count, 1)
-        XCTAssertEqual(editor.removalNotice?.message, "Removed Slot 1 · Fixture")
-        XCTAssertFalse(editor.removeSlotNow(at: 0), "The last Slot stays")
-
-        editor.undoSlotEdit()
-        XCTAssertNil(editor.removalNotice)
+        XCTAssertEqual(model.undo.shown?.title, "Removed Slot 1, Fixture")
+        model.undo.shownAction?.performClick(nil)
+        XCTAssertNil(model.undo.shown)
         XCTAssertEqual(model.editor.configuration, before)
         XCTAssertEqual(editor.slotIDs[0], occupiedID)
 
-        XCTAssertTrue(editor.removeSlotNow(at: 1))
-        XCTAssertEqual(editor.removalNotice?.message, "Removed Slot 2")
+        XCTAssertTrue(editor.deleteSlot(at: 1))
+        XCTAssertEqual(model.undo.shown?.title, "Removed Slot 2")
         editor.addEmptySlot()
-        XCTAssertNil(editor.removalNotice, "Another edit takes the notice away")
+        XCTAssertNil(model.undo.shown, "Another edit takes the offer away")
+
+        // An edit ends its own offer, not the one for a removed Plugin.
+        model.undo.offer("Fixture removed", HostUndoSteps(undo: {}))
+        editor.addEmptySlot()
+        XCTAssertEqual(model.undo.shown?.title, "Fixture removed")
+        model.undo.end()
+
+        // Undo would move the Slots under an open sheet.
+        XCTAssertTrue(editor.deleteSlot(at: 2))
+        editor.requestEdit(at: 0)
+        XCTAssertNil(model.undo.shown)
     }
 
-    func testPendingDeletionTracksSlotIdentityAcrossReorderAndRejectsStaleDrags() throws {
+    func testDeletionAfterAReorderRemovesTheMovedSlotAndRejectsStaleDrags() throws {
         let model = SettingsWindowModel(editor: try makeEditor(), metadata: .current)
         model.menuEditor.addEmptySlot()
         let occupiedID = model.menuEditor.slotIDs[0]
-        XCTAssertTrue(model.menuEditor.requestSlotDeletion(at: 0))
         XCTAssertTrue(model.menuEditor.moveSlot(from: 0, to: 1))
-        model.menuEditor.confirmSlotDeletion()
+        XCTAssertTrue(model.menuEditor.deleteSlot(at: 1))
         XCTAssertEqual(model.editor.configuration.menu.slots.count, 1)
         XCTAssertNil(model.editor.configuration.menu.slots[0].item)
         XCTAssertFalse(model.menuEditor.moveSlot(id: occupiedID, to: 0))
-        XCTAssertFalse(model.menuEditor.requestSlotDeletion(id: occupiedID))
-        XCTAssertFalse(model.menuEditor.requestSlotDeletion(at: 0))
-        XCTAssertNil(model.menuEditor.slotPendingDeletion)
+        XCTAssertFalse(model.menuEditor.deleteSlot(at: 0))
         model.menuEditor.undoSlotEdit()
         XCTAssertEqual(model.menuEditor.slotIDs[1], occupiedID)
         model.menuEditor.undoSlotEdit()
@@ -802,12 +783,10 @@ final class MenuEditorWorkflowTests: XCTestCase {
         XCTAssertEqual(try store.load(), model.editor.configuration)
     }
 
-    func testUndoRestoresTheExactOccupiedSlotAfterConfirmedDeletion() throws {
+    func testUndoRestoresTheExactOccupiedSlotAfterDeletion() throws {
         let model = SettingsWindowModel(editor: try makeEditor(), metadata: .current)
         model.menuEditor.addEmptySlot()
-        model.menuEditor.selectMenuItem(at: 0)
-        model.menuEditor.requestSelectedSlotDeletion()
-        model.menuEditor.confirmSlotDeletion()
+        XCTAssertTrue(model.menuEditor.deleteSlot(at: 0))
 
         XCTAssertEqual(model.editor.configuration.menu.slots.count, 1)
         XCTAssertNil(model.editor.configuration.menu.slots[0].item)

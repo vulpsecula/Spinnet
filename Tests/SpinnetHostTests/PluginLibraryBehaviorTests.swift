@@ -40,8 +40,14 @@ final class PluginLibraryBehaviorTests: XCTestCase {
         marketplace.performClick(nil)
         XCTAssertEqual(tab, .marketplace)
         XCTAssertEqual(panel.tab, .marketplace)
+        XCTAssertEqual(panel.searchText, "clip", "What one tab does not have is often in the other")
+        XCTAssertEqual(panel.searchRow.field.stringValue, "clip")
+        let clear = try XCTUnwrap(button("Clear Search", in: panel))
+        XCTAssertFalse(clear.isHidden)
+        clear.performClick(nil)
         XCTAssertEqual(panel.searchText, "")
         XCTAssertEqual(panel.searchRow.field.stringValue, "")
+        XCTAssertTrue(clear.isHidden)
         tab = .library
         panel.update(inputs())
         XCTAssertEqual(panel.tab, .library)
@@ -286,6 +292,45 @@ final class PluginLibraryBehaviorTests: XCTestCase {
         XCTAssertNil(updates.pendingConfirmation, "Neither asks for more access")
     }
 
+    /// What was updated stands over the list, not in an alert, until it is
+    /// read or dismissed.
+    func testWhatWasUpdatedStandsOnTopUntilReadOrDismissed() throws {
+        let editor = try makeEditor()
+        let manifest = try XCTUnwrap(editor.installedPlugins.manifests.first)
+        let preset = try XCTUnwrap(editor.installedPlugins.menuItemPreset(manifest.id))
+        let suite = "test-library-summary.\(UUID())"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let updates = PluginUpdatesModel(installed: { [InstalledPlugin(manifest)] }, defaults: defaults)
+        var opened: [PluginID] = []
+        let panel = PluginLibraryPanelView(inputs: fixturePanelInputs(editor: editor, tab: .library, updates: updates,
+                                                                      presets: { _, _ in [preset] }, openDetails: { opened.append($0) }))
+        let window = mount(panel)
+        defer { window.close() }
+        XCTAssertNil(panel.updateSummary)
+        let search = panel.searchRow.frame.minY
+
+        updates.recordApplication(of: manifest, replacing: nil, error: nil)
+        panel.applyModelState()
+        panel.layoutSubtreeIfNeeded()
+        let card = try XCTUnwrap(panel.updateSummary)
+        XCTAssertTrue(allLabels(in: card).contains { $0.text == "\(manifest.name) updated" })
+        XCTAssertLessThanOrEqual(card.frame.maxY, panel.searchRow.frame.minY)
+        card.show.performClick(nil)
+        XCTAssertEqual(opened, [manifest.id])
+        XCTAssertTrue(updates.unshownUpdates.isEmpty)
+
+        updates.recordApplication(of: manifest, replacing: nil, error: CocoaError(.fileWriteNoPermission))
+        panel.applyModelState()
+        let failure = try XCTUnwrap(panel.updateSummary)
+        XCTAssertEqual(failure.show.title, "Details")
+        failure.dismiss.performClick(nil)
+        panel.applyModelState()
+        panel.layoutSubtreeIfNeeded()
+        XCTAssertNil(panel.updateSummary)
+        XCTAssertEqual(panel.searchRow.frame.minY, search)
+    }
+
     func testMarketplaceCardClickAndBackPreserveListingState() throws {
         let repositories = fixtureRepositories()
         let plugins = (0..<25).map {
@@ -310,7 +355,7 @@ final class PluginLibraryBehaviorTests: XCTestCase {
         scroll.contentView.scroll(to: NSPoint(x: 0, y: 25))
         let before = scroll.contentView.bounds.origin
         XCTAssertGreaterThan(before.y, 0)
-        let row = try XCTUnwrap(descendant(MarketplaceCardView.self, in: list))
+        let row = try XCTUnwrap(descendant(MarketplaceRowView.self, in: list))
         XCTAssertEqual(row.accessibilityLabel(), "Fixture 0")
         let point = row.convert(NSPoint(x: 24, y: row.bounds.midY), to: nil)
         let hit = row.hitTest(row.superview?.convert(point, from: nil) ?? .zero)
@@ -329,6 +374,76 @@ final class PluginLibraryBehaviorTests: XCTestCase {
         XCTAssertEqual(scroll.contentView.bounds.origin, before)
         try XCTUnwrap(button("Forward", in: panel)).performClick(nil)
         XCTAssertNotNil(descendant(PluginDetailsView.self, in: panel))
+    }
+
+    /// A search that finds nothing says where the Plugin is and leads there
+    /// with the same words.
+    func testASearchWithoutAMatchLeadsToTheOtherTab() throws {
+        let installed = MenuItemPreset(pluginID: PluginID("com.spinnet.smart-jump"), name: "Smart Jump", commands: [], declaration: .init())
+        let repositories = fixtureRepositories()
+        repositories.open()
+        let panel = PluginLibraryPanelView(inputs: fixturePanelInputs(editor: try makeEditor(), tab: .library, repositories: repositories,
+                                                                      presets: { query, _ in
+            query.isEmpty || installed.name.localizedCaseInsensitiveContains(query) ? [installed] : []
+        }))
+        let window = mount(panel)
+        defer { window.close() }
+        func search(_ text: String) {
+            panel.searchRow.field.stringValue = text
+            panel.searchRow.controlTextDidChange(Notification(name: NSControl.textDidChangeNotification))
+            panel.layoutSubtreeIfNeeded()
+        }
+        search("Dictionary")
+        XCTAssertTrue(allLabels(in: panel).contains { $0.text == "No installed Plugin matches “Dictionary”." })
+        try XCTUnwrap(button("Search Marketplace", in: panel)).performClick(nil)
+        panel.layoutSubtreeIfNeeded()
+        XCTAssertEqual(panel.tab, .marketplace)
+        XCTAssertEqual(panel.searchRow.field.stringValue, "Dictionary")
+        XCTAssertEqual(descendants(MarketplaceRowView.self, in: panel).map(\.content.plugin.releaseTitle), ["Dictionary"])
+
+        search("smart")
+        XCTAssertTrue(allLabels(in: panel).contains { $0.text == "Smart Jump is installed." }, "Not Installed hides it")
+        try XCTUnwrap(button("Show in Library", in: panel)).performClick(nil)
+        panel.layoutSubtreeIfNeeded()
+        XCTAssertEqual(panel.tab, .library)
+        XCTAssertEqual(descendants(PluginLibraryRowView.self, in: panel).map(\.preset.name), ["Smart Jump"])
+    }
+
+    /// An installed Plugin that is not in the Menu offers to be added, and
+    /// the pointer on its row shows where it would go.
+    func testAnInstalledRowAddsToTheMenuAndShowsWhere() throws {
+        let editor = try makeEditor(), id = PluginID("com.spinnet.fixture")
+        let preset = try XCTUnwrap(editor.installedPlugins.menuItemPreset(id))
+        let plugin = PublishedPlugin(id: id, releaseTitle: "Fixture", version: "1.0.0")
+        let model = PluginRepositoryModel(defaults: try XCTUnwrap(UserDefaults(suiteName: UUID().uuidString)), isInstalled: { $0 == id },
+                                          review: { _ in throw PluginUpdateError.offline }, install: { _ in })
+        model.runListingInBackground = { $0() }
+        model.deliver = { $0() }
+        model.listReleases = { _, _ in PluginRepositoryListing(plugins: [plugin], isTruncated: false) }
+        model.open()
+        var added: [PluginID] = [], previews: [PluginID?] = []
+        let panel = PluginLibraryPanelView(inputs: fixturePanelInputs(editor: editor, tab: .marketplace, repositories: model,
+                                                                      presets: { _, _ in [preset] }, add: { added.append($0) },
+                                                                      preview: { previews.append($0) }))
+        let window = mount(panel)
+        defer { window.close() }
+        let filter = try XCTUnwrap(button("Filter Marketplace", in: panel) as? SettingsColumnPopUpButton)
+        filter.makeMenu().performActionForItem(at: 0)
+        panel.layoutSubtreeIfNeeded()
+        let row = try XCTUnwrap(descendant(MarketplaceRowView.self, in: panel))
+        XCTAssertFalse(row.content.canAdd, "The Menu has it")
+        XCTAssertNil(button("Add Fixture to the Menu", in: row))
+
+        try editor.insertSlot(.empty, at: 0); try editor.removeSlot(at: 1)
+        panel.applyModelState()
+        panel.layoutSubtreeIfNeeded()
+        XCTAssertTrue(descendant(MarketplaceRowView.self, in: panel) === row, "Rows are updated in place")
+        previews = []
+        row.pointerMoved(inside: true)
+        try XCTUnwrap(button("Add Fixture to the Menu", in: row)).performClick(nil)
+        XCTAssertEqual(added, [id])
+        row.pointerMoved(inside: false)
+        XCTAssertEqual(previews, [id, nil])
     }
 
     /// User request: the details list what a Plugin does, from the Library by

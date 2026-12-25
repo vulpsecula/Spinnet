@@ -262,6 +262,33 @@ final class PrivacyPermissionsModel: ObservableObject {
         return true
     }
 
+    // MARK: What needs a permission
+
+    /// What cannot work without it, as its row says; nil when nothing the
+    /// user has needs it. The mouse trigger is always on.
+    func need(for permission: PluginSystemPermission) -> String? {
+        if permission == .accessibility { return localized("The mouse trigger needs it") }
+        return Self.need(of: manifests().filter { manifest in
+            manifest.commands.contains { manifest.requiredSystemPermissions(for: $0).contains(permission) }
+        })
+    }
+
+    var backgroundOperationsNeed: String? {
+        Self.need(of: manifests().filter { manifest in
+            manifest.commands.contains { manifest.declares(.runReviewedToolTasks, for: $0.id) }
+        })
+    }
+
+    private static func need(of plugins: [PluginManifest]) -> String? {
+        let names = plugins.map(\.name).sorted { $0.localizedStandardCompare($1) == .orderedAscending }
+        switch names.count {
+        case 0: return nil
+        case 1: return localized("\(names[0]) needs it")
+        case 2: return localized("\(names[0]) and \(names[1]) need it")
+        default: return localized("\(names[0]) and \(names.count - 1) more need it")
+        }
+    }
+
     // MARK: What the user agreed to
 
     /// What an installed Plugin declares that the user has not agreed to. All

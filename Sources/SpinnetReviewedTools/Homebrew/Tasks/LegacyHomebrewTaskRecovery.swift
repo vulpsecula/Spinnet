@@ -83,8 +83,8 @@ final class LegacyHomebrewTaskRecovery {
                 try? FileManager.default.removeItem(at: self.inspectionURL)
             } else if let activityID = held.activityID {
                 let text = status.map {
-                    $0.workerUnreaped ? "Stopping inspection; waiting for owned worker to reap" : "Native inspection: \($0.state.rawValue)"
-                } ?? "Inspection status unavailable; shared lane retained; no replay"
+                    $0.workerUnreaped ? "Stopping" : "Native inspection: \($0.state.rawValue)"
+                } ?? "Status unavailable"
                 self.activities.updateStatus(activityID, status: text)
             }
         }
@@ -105,7 +105,7 @@ final class LegacyHomebrewTaskRecovery {
               case .string(let owner)? = metadata.value(atPointer: "/owner"), owner.utf8.count <= 128,
               case .string(let name)? = metadata.value(atPointer: "/name"), name.utf8.count <= 256 else { return }
         let activity = try? activities.register(owner: PluginID(owner), pluginName: name, kind: "inspection",
-            status: "Recovering inspection status; never replaying work", visibleToOwner: false, removesOnStop: false) { [weak self] in
+            status: "Checking what is still running", visibleToOwner: false, removesOnStop: false) { [weak self] in
                 self?.refreshInspection()
             }
         inspection = (id, activity?.id)

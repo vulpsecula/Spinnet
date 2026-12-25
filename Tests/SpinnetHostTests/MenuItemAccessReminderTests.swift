@@ -10,11 +10,16 @@ final class MenuItemAccessReminderTests: XCTestCase {
 
     private func settings(grants: PluginCapabilityGrantStore = .init()) throws -> SettingsWindowModel {
         grants.agree(to: manifest)
-        let registry = PluginRegistry(grantStore: grants, externalAppExists: { _ in true })
+        let registry = PluginRegistry(grantStore: grants, systemPermissionCheck: { [unowned self] _ in accessibility }, externalAppExists: { _ in true })
         try registry.register(PluginPackage(rootURL: URL(fileURLWithPath: "/tmp/access"), manifest: manifest))
         let empty = try HostConfiguration(actions: [], menu: MenuConfiguration(slots: [.empty, .empty]))
+        // macOS was asked before, so Allow opens System Settings.
+        let suite = "MenuItemAccessReminderTests"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        addTeardownBlock { defaults.removePersistentDomain(forName: suite) }
+        PrivacyPermissionsModel.systemPermissionRequestKeys.forEach { defaults.set(true, forKey: $0) }
         let model = SettingsWindowModel(editor: HostConfigurationEditor(registry: registry, configuration: empty), metadata: .current,
-            capabilityGrantStore: grants, accessibilityPermissionCheck: { [unowned self] in accessibility },
+            capabilityGrantStore: grants, defaults: defaults, accessibilityPermissionCheck: { [unowned self] in accessibility },
             mouseInputConflictCheck: { _ in [] })
         let denied = denied
         model.automationDenied = { denied.contains($0) }
@@ -33,66 +38,64 @@ final class MenuItemAccessReminderTests: XCTestCase {
      "commands":[{"id":"copy","title":"Copy","execution":"javascript","script":"main.js","is_configurable":false}]}
     """.utf8))
 
-    private func add(to model: SettingsWindowModel) -> MenuItemAccessReminder? {
-        let reviewed = expectation(description: "Access reviewed")
-        let subscription = model.$accessReminder.dropFirst(2).first().sink { _ in reviewed.fulfill() }
+    /// Places the Menu Item and waits until what it misses is known.
+    private func add(to model: SettingsWindowModel) {
         XCTAssertTrue(model.menuEditor.placePreset(pluginID: manifest.id.rawValue, at: 0))
         XCTAssertNotNil(model.menuEditor.editedSlots[0].item)
-        wait(for: [reviewed], timeout: 2)
-        withExtendedLifetime(subscription) {}
-        return model.accessReminder
+        let deadline = Date().addingTimeInterval(5)
+        while model.accessReview != nil, Date() < deadline { RunLoop.main.run(until: Date().addingTimeInterval(0.01)) }
     }
 
-    func testMissingSystemPermissionsAndAutomationLeadToPrivacy() throws {
-        denied = ["com.example.notes"]
-        let model = try settings()
-        let reminder = try XCTUnwrap(add(to: model))
-        XCTAssertEqual(reminder.systemPermissions, [.accessibility])
-        XCTAssertEqual(reminder.automation, ["Notes App"])
-
-        let presentations = SettingsPresentations(model: model, openURL: { _ in false }, openAccessibilitySettings: {})
-        let alert = try XCTUnwrap(presentations.nextAlert)
-        XCTAssertEqual(alert.title, "Notes Needs Permission")
-        XCTAssertEqual(alert.message, """
-        It is in the Menu, but some of its Actions cannot run until you allow:
-
-        Accessibility
-        Control Notes App (macOS Automation)
-        """)
-        XCTAssertEqual(alert.buttons.map(\.title), ["Not Now", "Open Privacy & Permissions"])
-        model.menuEditor.editingMenuIndex = 0
-        XCTAssertNil(presentations.nextAlert, "The Configuration Sheet comes first")
-        model.menuEditor.editingMenuIndex = nil
-        presentations.performAlertAction("resolve-access")
-        XCTAssertEqual(model.page, .privacyAndPermissions)
-        XCTAssertNil(model.privacy.pluginSettingsManifest)
-        XCTAssertNil(presentations.nextAlert)
-    }
-
-    func testTheButtonFollowsWhatIsStillMissing() throws {
+    func testAToastNamesTheFirstThingMissingAndAllowsIt() throws {
         let grants = PluginCapabilityGrantStore()
         denied = ["com.example.notes"]
-        let page = try settings(grants: grants)
-        XCTAssertEqual(try XCTUnwrap(add(to: page)).alert.buttons.last?.title, "Open Privacy & Permissions")
-        page.resolveAccessReminder { _ in XCTFail("Settings has this page"); return false }
-        XCTAssertEqual(page.page, .privacyAndPermissions)
+        let model = try settings(grants: grants)
+        var opened: [URL?] = []
+        model.openURL = { opened.append($0); return true }
+        add(to: model)
+        XCTAssertEqual(model.undo.shown?.title, "Notes needs Accessibility")
+        XCTAssertNil(SettingsPresentations(model: model, openURL: { _ in false }, openAccessibilitySettings: {}).nextAlert,
+                     "No alert opens over Settings")
+        model.undo.shownAction?.performClick(nil)
+        XCTAssertEqual(opened, [PluginSystemPermission.accessibility.systemSettingsURL])
+        XCTAssertNil(model.undo.shown)
 
         accessibility = true
         let automation = try settings(grants: grants)
-        XCTAssertEqual(try XCTUnwrap(add(to: automation)).alert.buttons.last?.title, "Open Automation Settings")
-        var opened: URL?
-        automation.resolveAccessReminder { opened = $0; return true }
-        XCTAssertEqual(opened, MenuItemAccessReminder.automationSettingsURL)
+        automation.openURL = { opened.append($0); return true }
+        add(to: automation)
+        XCTAssertEqual(automation.undo.shown?.title, "macOS does not let Spinnet control Notes App")
+        automation.undo.shownAction?.performClick(nil)
+        XCTAssertEqual(opened.last, MenuItemAccessReminder.automationSettingsURL)
 
         denied = []
-        XCTAssertNil(add(to: try settings(grants: grants)), "Nothing is missing")
+        let ready = try settings(grants: grants)
+        add(to: ready)
+        XCTAssertNil(ready.undo.shown, "Nothing is missing")
     }
 
-    func testNotNowKeepsTheMenuItem() throws {
+    /// The toast goes; the Slot keeps its mark, with the same way out in its
+    /// menu, until the access is there.
+    func testTheSlotIsMarkedUntilTheAccessIsAllowed() throws {
         let model = try settings()
-        XCTAssertNotNil(add(to: model))
-        SettingsPresentations(model: model, openURL: { _ in false }, openAccessibilitySettings: {}).performAlertAction("dismiss-access")
-        XCTAssertNil(model.accessReminder)
-        XCTAssertNotNil(model.menuEditor.editedSlots[0].item)
+        var opened: [URL] = []
+        model.openURL = { opened.append($0); return true }
+        add(to: model)
+        XCTAssertEqual(model.menuEditor.menuSlots[0].item?.missingAccess?.reason, .systemPermissionDenied)
+
+        let stage = RadialMenuView(slots: model.menuEditor.menuSlots, mode: .editor)
+        XCTAssertNotNil(stage.accessMarkRect(at: 0))
+        XCTAssertNil(stage.accessMarkRect(at: 1))
+        XCTAssertNil(RadialMenuView(slots: model.menuEditor.menuSlots, mode: .editor, allowsEditing: false).accessMarkRect(at: 0),
+                     "A preview has nothing to put right")
+        XCTAssertNil(RadialMenuView(slots: model.menuEditor.menuSlots, mode: .runtime).accessMarkRect(at: 0))
+        stage.selectEditorItem(at: 0)
+        XCTAssertEqual(stage.accessibilityValue() as? String, "Notes\nEnable Accessibility in Privacy & Permissions")
+
+        model.allowAccess(forSlotAt: 0)
+        XCTAssertEqual(opened, [PluginSystemPermission.accessibility.systemSettingsURL])
+        accessibility = true
+        model.privacy.refreshSystemPermissionStatus()
+        XCTAssertNil(model.menuEditor.menuSlots[0].item?.missingAccess)
     }
 }

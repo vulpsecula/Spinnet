@@ -12,7 +12,6 @@ final class SlotConfigurationSheetViewController: HostViewController {
     private var target: SheetTarget?
     private var contentView: SlotConfigurationSheetContentView?
     private var pluginSettingsPresenter: HostSheetPresenter?
-    private let sheetSize = HostStyle.Settings.configurationSheetSize
 
     init(model: SettingsWindowModel) {
         self.model = model
@@ -57,11 +56,19 @@ final class SlotConfigurationSheetViewController: HostViewController {
 
     override func loadView() {
         let root = SlotSheetContainerView()
-        root.frame.size = sheetSize
+        root.frame.size = HostStyle.Settings.configurationSheetSize
         view = root
-        preferredContentSize = sheetSize
         applyModelState()
         if let contentView, contentView.superview == nil { embed(contentView) }
+    }
+
+    /// The sheet is as tall as what it holds. While it is open it only grows,
+    /// so turning an Action off moves nothing under the pointer.
+    private func fit(_ content: SlotConfigurationSheetContentView, opening: Bool = false) {
+        let size = content.fittingSheetSize
+        guard opening || size.height > preferredContentSize.height else { return }
+        preferredContentSize = size
+        if view.window == nil { view.setFrameSize(size) }
     }
 
     override func applyModelState() {
@@ -106,10 +113,14 @@ final class SlotConfigurationSheetViewController: HostViewController {
         }
     }
 
-    private func embed(_ child: NSView) {
+    private func embed(_ child: SlotConfigurationSheetContentView) {
+        view.addSubview(child)
+        fit(child, opening: true)
         child.frame = view.bounds
         child.autoresizingMask = [.width, .height]
-        view.addSubview(child)
+        child.onContentChange = { [weak self, weak child] in
+            if let self, let child { self.fit(child) }
+        }
     }
 
     private func dismissSlotSheet() {
@@ -150,9 +161,7 @@ final class SlotConfigurationSheetViewController: HostViewController {
         }
     }
 
-    private final class SlotSheetContainerView: HostView {
-        override var intrinsicContentSize: NSSize { HostStyle.Settings.configurationSheetSize }
-    }
+    private final class SlotSheetContainerView: HostView {}
 }
 
 final class SlotConfigurationSheetContentView: HostView {
@@ -176,6 +185,8 @@ final class SlotConfigurationSheetContentView: HostView {
     let draft: MenuItemConfigurationDraft
     private let onSaved: (MenuItemSaveDraft) throws -> Void
     private let onDismiss: () -> Void
+    /// What the sheet holds changed, and with it the height it needs.
+    var onContentChange: (() -> Void)?
     private let permissionModel: PrivacyPermissionsModel?
     private let credentials: CredentialSecretsBox
     private var allowedEndpointHosts: Set<String> = []
@@ -294,6 +305,7 @@ final class SlotConfigurationSheetContentView: HostView {
     func updatePluginSettings(_ settings: [String: JSONValue]) {
         actionParameters?.update(pluginSettings: settings)
         needsLayout = true
+        onContentChange?()
     }
 
     private var endpointConsent: HTTPSEndpointConsent? {
@@ -310,9 +322,9 @@ final class SlotConfigurationSheetContentView: HostView {
         saveButton.isEnabled = draft.canSave
 
         var items: [NSView] = [header]
-        if let actionSelection {
-            items.append(actionSelection)
-            if let actionParameters { items.append(actionParameters) }
+        if let actionParameters {
+            if let actionSelection { items.append(actionSelection) }
+            if !actionParameters.isEmpty { items.append(actionParameters) }
             if let consent = endpointConsent {
                 let allowed = Set(consent.newHosts).isSubset(of: allowedEndpointHosts)
                 let box = endpointConsentView ?? EndpointConsentBoxView(consent: consent, allowed: allowed) { [weak self] allow in
@@ -341,6 +353,16 @@ final class SlotConfigurationSheetContentView: HostView {
 
         document.replaceItems(items)
         needsLayout = true
+        onContentChange?()
+    }
+
+    /// As tall as the sheet's contents, up to the size where they scroll.
+    var fittingSheetSize: NSSize {
+        let largest = HostStyle.Settings.configurationSheetSize
+        let inset = HostStyle.Settings.Space.s5
+        let content = document.size(forWidth: largest.width).height
+        let footer = footerRow.size(forWidth: largest.width - 2 * inset).height
+        return NSSize(width: largest.width, height: min(largest.height, ceil(content + footer + inset)))
     }
 
     override func layout() {

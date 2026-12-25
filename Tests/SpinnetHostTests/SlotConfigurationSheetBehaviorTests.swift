@@ -60,6 +60,48 @@ final class SlotConfigurationSheetBehaviorTests: XCTestCase {
         }
     }
 
+    /// With one Action and nothing to set there is nothing to choose: the
+    /// sheet has no Actions and no Action Parameters.
+    func testAPluginWithOneActionShowsNoActionsToChoose() throws {
+        func sections(_ editor: HostConfigurationEditor, _ privacy: PrivacyPermissionsModel) -> (actions: Bool, parameters: Bool) {
+            let controller = SlotConfigurationSheetViewController(editor: editor, slotIndex: 0, permissionModel: privacy, onSaved: { _ in })
+            let views = descendants(of: controller.view)
+            return (views.contains { $0 is SlotActionSelectionView }, views.contains { $0 is SlotActionParametersView })
+        }
+        let one = try SlotSheetFixtures.simpleSheet()
+        XCTAssertFalse(sections(one.editor, one.privacy).actions)
+        XCTAssertFalse(sections(one.editor, one.privacy).parameters)
+        let overriding = try SlotSheetFixtures.settingsOverrideSheet()
+        XCTAssertTrue(sections(overriding.editor, overriding.privacy).parameters, "Its Plugin Settings can be overridden")
+    }
+
+    /// The sheet is as tall as what it holds, not a full-size sheet with
+    /// empty space, and grows when something is added.
+    func testTheSheetIsAsTallAsItsContents() throws {
+        struct Refusal: LocalizedError { var errorDescription: String? { "Not saved" } }
+        let fixture = try SlotSheetFixtures.simpleSheet()
+        let controller = SlotConfigurationSheetViewController(editor: fixture.editor, slotIndex: 0, onSaved: { _ in throw Refusal() })
+        let window = HostWindow(contentViewController: controller)
+        window.isReleasedWhenClosed = false
+        defer { window.close() }
+        let content = try find(SlotConfigurationSheetContentView.self, in: controller.view)
+        func isWhole(line: UInt = #line) throws {
+            controller.view.layoutSubtreeIfNeeded()
+            let scroll = try find(HostScrollView.self, in: content)
+            let document = try XCTUnwrap(scroll.documentView)
+            XCTAssertEqual(controller.view.frame.height, content.fittingSheetSize.height, accuracy: 0.5, line: line)
+            XCTAssertEqual(scroll.frame.height, document.frame.height, accuracy: 1, "No empty space and nothing to scroll", line: line)
+        }
+        try isWhole()
+        let opened = controller.view.frame.height
+        XCTAssertLessThan(opened, HostStyle.Settings.configurationSheetSize.height / 2)
+
+        try findButton("Save", in: content).performClick(nil)
+        waitForWindowState { controller.view.frame.height > opened }
+        XCTAssertGreaterThan(controller.view.frame.height, opened, "The reason stands in a taller sheet")
+        try isWhole()
+    }
+
     func testMenuEditorPresentsSlotSheetAndOnlySavePersists() throws {
         let fixture = try SlotSheetFixtures.simpleSheet()
         let before = fixture.editor.configuration

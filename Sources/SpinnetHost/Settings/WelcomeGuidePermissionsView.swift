@@ -35,13 +35,7 @@ final class WelcomeGuidePermissionsView: WelcomeGuideColumnView {
     }
 
     static func update(_ row: PermissionRowView, for permission: PluginSystemPermission, privacy: PrivacyPermissionsModel) {
-        let granted = privacy.isGranted(permission)
         // Continue is the step's one filled button.
-        let status = privacy.statusTitle(for: permission)
-        row.update(status: granted ? localized("Granted") : localized("Not granted"), tone: granted ? .good : .attention,
-                   note: !granted && status != localized("\(permission.localizedTitle) required") ? status : nil,
-                   actionTitle: privacy.actionTitle(for: permission),
-                   buttonTitle: granted ? localized("Open Settings") : localized("Enable"),
-                   restart: privacy.offersRestart(for: permission) ? privacy.restart : nil)
+        row.update(permission, in: privacy, prominent: false)
     }
 }

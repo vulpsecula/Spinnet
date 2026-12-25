@@ -2,11 +2,6 @@ import AppKit
 import Combine
 import SpinnetCore
 
-struct PendingPresetReplacement: Equatable {
-    let pluginID: PluginID
-    let slotIndex: Int
-}
-
 struct PendingPresetSetup: Equatable {
     let pluginID: PluginID
     let slotIndex: Int
@@ -31,7 +26,6 @@ final class SettingsWindowModel: ObservableObject {
     let activation: ActivationModel
 
     @Published var page: SettingsPage = .menu
-    @Published var confirmsAppearanceReset = false
     /// Whether the Open Menu panel is open over the stage.
     @Published var isOpenMenuPanelOpen = false
     /// The Plugins panel's tab on the Menu page.
@@ -113,9 +107,10 @@ final class SettingsWindowModel: ObservableObject {
     /// The settings of the open Plugin Settings sheet.
     private var openPluginSettings: PluginSettingsModel?
     private var openConnections: ExternalAppConnectionsModel?
-    private var accessReview: UUID?
-    /// What the Menu Item just added still needs before it can run.
-    @Published private(set) var accessReminder: MenuItemAccessReminder?
+    /// Finding out what the Menu Item just added still needs.
+    private(set) var accessReview: UUID?
+    /// Opens a System Settings pane.
+    var openURL: (URL) -> Bool = { NSWorkspace.shared.open($0) }
     /// Whether macOS was told not to let Spinnet control the App. It may wait
     /// for the App, so it is never asked on the main thread.
     var automationDenied: (String) -> Bool = { _ in false }
@@ -171,6 +166,7 @@ final class SettingsWindowModel: ObservableObject {
                                                refused: { [editor] in editor.installedPlugins.refusedPlugins })
         pluginData.undo = undo
         menuEditor.undo = undo
+        appearance.undoPresenter = undo
         clipboardHistory.undo = undo
         pluginData.packageRoot = { [editor] in editor.installedPlugins.packageRoot($0) }
         // A refused Plugin can be updated too, to a version this Host runs.
@@ -443,7 +439,7 @@ final class SettingsWindowModel: ObservableObject {
     }
 
     /// Adding a Menu Item never waits for access; what is missing is said
-    /// afterwards, once, with the way to allow it.
+    /// afterwards, once, with the way to allow it. The Slot stays marked.
     private func remindOfMissingAccess(for actions: [ActionConfiguration], of pluginID: PluginID) {
         guard let manifest = editor.installedPlugins.manifest(pluginID) else { return }
         let missing = MenuItemAccessReminder(manifest: manifest, actions: actions, privacy: privacy)
@@ -452,11 +448,11 @@ final class SettingsWindowModel: ObservableObject {
         let connected = Set(manifest.externalAppConnections.filter { !used.isDisjoint(with: $0.commandIDs) }.map(\.bundleID))
         let scripted = Set(used.flatMap { manifest.scripts(for: $0) }.map(\.bundleID)).subtracting(connected)
         guard !scripted.isEmpty || !connected.isEmpty else {
-            accessReminder = missing.isEmpty ? nil : missing
+            accessReview = nil
+            remind(missing)
             return
         }
         let revision = UUID()
-        accessReminder = nil
         accessReview = revision
         let finish = { [weak self, automationDenied] (unconnected: [String]) in
             DispatchQueue.global(qos: .userInitiated).async {
@@ -468,7 +464,7 @@ final class SettingsWindowModel: ObservableObject {
                     missing.connections = unconnected
                     missing.automation = (manifest.scope(for: .controlExternalApp)?.externalApps ?? [])
                         .filter { denied.contains($0.bundleID) }.map(\.displayName)
-                    self.accessReminder = missing.isEmpty ? nil : missing
+                    self.remind(missing)
                 }
             }
         }
@@ -480,16 +476,26 @@ final class SettingsWindowModel: ObservableObject {
         }
     }
 
-    func dismissAccessReminder() { accessReminder = nil }
+    private func remind(_ missing: MenuItemAccessReminder) {
+        guard let next = missing.next else { return }
+        undo.suggest(next.title(pluginName: missing.pluginName), action: next.action) { [weak self] in
+            guard let self else { return }
+            switch next {
+            case .connect: showPluginSettings(missing.pluginID)
+            case .allow(let permission): privacy.performAction(for: permission, openURL: openURL)
+            case .control: if let url = MenuItemAccessReminder.automationSettingsURL { _ = openURL(url) }
+            }
+        }
+    }
 
-    /// Goes where the first missing access can be allowed.
-    func resolveAccessReminder(openURL: (URL) -> Bool) {
-        guard let reminder = accessReminder else { return }
-        accessReminder = nil
-        switch reminder.destination {
-        case .pluginSettings: showPluginSettings(reminder.pluginID)
-        case .privacyPage: selectPage(.privacyAndPermissions)
-        case .automationSettings: if let url = MenuItemAccessReminder.automationSettingsURL { _ = openURL(url) }
+    /// Goes where what the marked Slot misses can be allowed.
+    func allowAccess(forSlotAt index: Int) {
+        guard menuEditor.menuSlots.indices.contains(index), let missing = menuEditor.menuSlots[index].item?.missingAccess,
+              let action = editor.configuration.actions.first(where: { $0.id == missing.action }) else { return }
+        switch missing.reason {
+        case .systemPermissionDenied: privacy.performAction(for: .accessibility, openURL: openURL)
+        case .screenRecordingDenied: privacy.performAction(for: .screenRecording, openURL: openURL)
+        default: showPluginSettings(action.pluginID)
         }
     }
 
@@ -553,11 +559,9 @@ final class SettingsWindowModel: ObservableObject {
             if developerTools != nil { names.append(contentsOf: DeveloperSettingsSection.accessibleNames) }
             #endif
         } else if page == .privacyAndPermissions {
-            names.append(contentsOf: [
-                localized("Collect what you copy"),
-                localized("Keep entries for"),
-                localized("Never collect from")
-            ])
+            names.append(localized("Collect what you copy"))
+            if clipboardHistory.collectionEnabled || clipboardHistory.entryCount > 0 { names.append(localized("Keep entries for")) }
+            if clipboardHistory.collectionEnabled { names.append(localized("Never collect from")) }
         } else if page == .about {
             names.append(contentsOf: activation.accessibleNames)
         }

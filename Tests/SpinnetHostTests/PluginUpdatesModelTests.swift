@@ -173,8 +173,7 @@ final class PluginUpdatesModelTests: XCTestCase {
 
         XCTAssertNil(settings.menuEditor.pendingInstallation)
         XCTAssertNil(settings.menuEditor.installationResult)
-        XCTAssertEqual(updates.updateSummary, PluginInstallationResult(
-            title: "Plugin Updated", message: "Updatable · 1.0.0 → 2.0.0"))
+        XCTAssertEqual(updates.updateSummary, .init(title: "Updatable updated", detail: "1.0.0 to 2.0.0", pluginID: pluginID))
         XCTAssertEqual(installedVersion, "2.0.0")
         let manifest = try XCTUnwrap(registry.package(for: pluginID)?.manifest)
         XCTAssertTrue(grants.allows(.writeClipboard, in: manifest))
@@ -204,8 +203,7 @@ final class PluginUpdatesModelTests: XCTestCase {
         XCTAssertNil(settings.menuEditor.pendingInstallation)
         XCTAssertEqual(installedVersion, "1.0.1")
         XCTAssertNil(settings.menuEditor.installationResult)
-        XCTAssertEqual(updates.updateSummary, PluginInstallationResult(
-            title: "Plugin Updated", message: "Updatable · 1.0.0 → 1.0.1"))
+        XCTAssertEqual(updates.updateSummary, .init(title: "Updatable updated", detail: "1.0.0 to 1.0.1", pluginID: pluginID))
     }
 
     func testAnOfferThatChangedAfterTheCheckIsRefusedRecordedAndSummarized() throws {
@@ -223,9 +221,10 @@ final class PluginUpdatesModelTests: XCTestCase {
         XCTAssertEqual(installedVersion, "1.0.0")
         XCTAssertNil(settings.menuEditor.pendingInstallation)
         XCTAssertNil(settings.menuEditor.installationResult)
-        XCTAssertEqual(updates.updateSummary, PluginInstallationResult(
-            title: "Plugin Update Failed",
-            message: "Updatable · 1.0.0 → 2.0.0\nThe update no longer applies: The downloaded package changed. Check again."))
+        XCTAssertEqual(updates.updateSummary, .init(
+            title: "Updatable was not updated",
+            detail: "The update no longer applies: The downloaded package changed. Check again.",
+            pluginID: pluginID, hasFailure: true))
         let refusal = try XCTUnwrap(updates.history.first)
         XCTAssertEqual(refusal.fromVersion, "1.0.0")
         XCTAssertEqual(refusal.toVersion, "2.0.0")
@@ -245,7 +244,7 @@ final class PluginUpdatesModelTests: XCTestCase {
         XCTAssertNil(settings.menuEditor.pendingInstallation)
         // The update summary reports the refusal, once.
         XCTAssertNil(settings.menuEditor.installationResult)
-        XCTAssertEqual(updates.updateSummary?.title, "Plugin Update Failed")
+        XCTAssertEqual(updates.updateSummary?.title, "Updatable was not updated")
         let refusal = try XCTUnwrap(updates.history.first)
         XCTAssertEqual(refusal.toVersion, "2.0.0")
         XCTAssertTrue(try XCTUnwrap(refusal.failure).contains(requirement))
@@ -270,15 +269,34 @@ final class PluginUpdatesModelTests: XCTestCase {
         XCTAssertEqual(restored.last?.date, start + 1)
     }
 
-    func testUnshownUpdatesWaitAcrossLaunchesUntilSettingsShowsThem() throws {
+    func testTheSummaryCountsEachPluginOnceAndNamesFailures() throws {
+        try install(version: "1.0.0")
+        func record(_ name: String, _ version: String, error: Error? = nil) throws {
+            var source = PluginReleaseFixture.manifest(version: version)
+            source["id"] = "test." + name.lowercased()
+            source["name"] = name
+            let manifest = try PluginManifestLoader.decode(JSONSerialization.data(withJSONObject: source))
+            updates.recordApplication(of: manifest, replacing: nil, error: error)
+        }
+        try record("Spotify", "1.0.3", error: CocoaError(.fileWriteNoPermission))
+        updates.updateSummaryShown()
+        try record("Keep", "1.0.1")
+        XCTAssertEqual(updates.updateSummary?.detail, "1.0.1", "The version it had is not always known")
+        try record("Spotify", "1.0.3", error: CocoaError(.fileWriteNoPermission))
+        try record("Spotify", "1.0.4")
+        XCTAssertEqual(updates.updateSummary, .init(title: "2 Plugins updated", detail: "Keep 1.0.1, Spotify 1.0.4"))
+        try record("Translator", "2.0.0", error: CocoaError(.fileWriteNoPermission))
+        XCTAssertEqual(updates.updateSummary, .init(title: "Translator was not updated", detail: "Updated: Keep 1.0.1, Spotify 1.0.4", hasFailure: true))
+    }
+
+    func testUnshownUpdatesWaitAcrossLaunchesUntilTheUserReadsOrDismissesThem() throws {
         try install(version: "1.0.0")
         try publish(version: "1.0.1")
         updates.checkForUpdate(pluginID)
         updates.update(pluginID)
 
         let relaunched = PluginUpdatesModel(installed: { [] }, defaults: defaults)
-        XCTAssertEqual(relaunched.updateSummary, PluginInstallationResult(
-            title: "Plugin Updated", message: "Updatable · 1.0.0 → 1.0.1"))
+        XCTAssertEqual(relaunched.updateSummary, .init(title: "Updatable updated", detail: "1.0.0 to 1.0.1", pluginID: pluginID))
 
         relaunched.updateSummaryShown()
 

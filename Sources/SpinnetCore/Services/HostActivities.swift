@@ -19,7 +19,7 @@ public struct HostActivity: Equatable {
     public var canStop: Bool { kind != "native_lane" && (kind != "task" || detail?.value(atPointer: "/status") == .string("running")) }
 
     public var name: String {
-        if kind == "inspection" { return "\(pluginName.prefix(128)) — Native Inspection" }
+        if kind == "inspection" { return "\(pluginName.prefix(128)) — Package Check" }
         if kind == "task", case .string(let task)? = detail?.value(atPointer: "/name") { return "\(pluginName.prefix(128)) — \(task.prefix(128))" }
         return "\(pluginName) — \(kind == "keep_awake" ? "Keep Awake" : "Activity")"
     }

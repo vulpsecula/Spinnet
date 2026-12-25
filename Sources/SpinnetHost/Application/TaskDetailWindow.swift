@@ -150,7 +150,7 @@ private final class TaskDetailView: HostView {
         self.pluginIcon.image = pluginIcon ?? PhosphorIcon.puzzlePiece.image(size: 24)
         self.pluginIcon.contentTintColor = self.pluginIcon.image?.isTemplate == true ? HostStyle.accent : nil
         self.pluginIcon.setAccessibilityElement(false)
-        self.stop.setAccessibilityHelp(localized("Stop this Host-owned activity."))
+        self.stop.setAccessibilityHelp(localized("Stop this activity."))
         self.clear.setAccessibilityHelp(localized("Clear this ended Task."))
         name.isSelectable = true
         time.isSelectable = true

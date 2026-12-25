@@ -20,6 +20,10 @@ final class AppearanceSettingsPanelView: HostView {
     private let alternateActions: AppearanceSegmentGroup
     private let textSize: AppearanceSegmentGroup
     private let motion = AppearanceMotionSwitch()
+    private var sections: [NSView] = []
+    /// Only while the Menu shows names, which is all it changes.
+    private var fontSection: NSView?
+    private var showsFontSection: Bool?
     private static let alternateModes: [AlternateActionMode] = [.rightClick, .alternateRing]
 
     init(appearance: MenuAppearanceModel, trigger: MenuTriggerModel) {
@@ -86,12 +90,14 @@ final class AppearanceSettingsPanelView: HostView {
             AppearanceControlRow(localized("Text Size"), control: textSize, preferredWidth: 268),
             AppearanceControlRow(localized("Reduce Motion"), control: motion, preferredWidth: HostStyle.Settings.switchSize.width)
         ])
-        document.setViews([
+        let fontSection = PluginLibrarySectionView(title: localized("Menu Font"), count: nil, content: font)
+        self.fontSection = fontSection
+        sections = [
             PluginLibrarySectionView(title: localized("Menu Theme"), count: nil, content: theme),
             PluginLibrarySectionView(title: localized("Menu"), count: nil, content: menu),
-            PluginLibrarySectionView(title: localized("Menu Font"), count: nil, content: font),
+            fontSection,
             PluginLibrarySectionView(title: localized("Settings Window"), count: nil, content: settings)
-        ], spacing: HostStyle.Settings.appearanceSectionGap)
+        ]
 
         observe(appearance)
         observe(trigger)
@@ -110,8 +116,11 @@ final class AppearanceSettingsPanelView: HostView {
         fontSize.selectedIndex = MenuAppearanceConfiguration.fontSizeOptions.firstIndex(
             of: MenuAppearanceConfiguration.normalizedFontSize(appearanceModel.fontSize)
         ) ?? -1
-        let namesHidden = appearanceModel.menuItemNames == MenuAppearanceConfiguration.MenuItemNames.iconOnly.rawValue
-        for chooser in [typeface, weight, fontSize] { chooser.isEnabled = !namesHidden }
+        let showsNames = appearanceModel.menuItemNames != MenuAppearanceConfiguration.MenuItemNames.iconOnly.rawValue
+        if showsFontSection != showsNames {
+            showsFontSection = showsNames
+            document.setViews(sections.filter { showsNames || $0 !== fontSection }, spacing: HostStyle.Settings.appearanceSectionGap)
+        }
         motion.state = appearanceModel.reducesMotion ? .on : .off
         needsLayout = true
     }

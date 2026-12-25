@@ -1,5 +1,5 @@
 import Foundation
-import SpinnetCore
+@testable import SpinnetCore
 import SpinnetTestSupport
 import XCTest
 @testable import SpinnetHost
@@ -131,6 +131,92 @@ final class PluginRepositoryInstallTests: XCTestCase {
         let count = transport.requests.count
         model.install(plugin)
         XCTAssertEqual(transport.requests.count, count)
+    }
+
+    /// A repository of Plugins named by `names` whose lookups and listings
+    /// wait in `work` until the test runs them.
+    private func queueingModel(_ names: [String], access: [PluginCapability] = [])
+        throws -> (model: PluginRepositoryModel, plugins: [PublishedPlugin], work: () -> [() -> Void]) {
+        let source = PluginRepositoryModel.official
+        func manifest(_ id: PluginID) throws -> PluginManifest {
+            try PluginManifest(id: id, name: id.rawValue, version: "1.0.0", capabilities: access,
+                               commands: [.init(id: CommandID("go"), title: "Go", hostServiceID: "open.url")], updateSource: source)
+        }
+        var installed: Set<PluginID> = [], work: [() -> Void] = []
+        let model = PluginRepositoryModel(defaults: defaults, isInstalled: { installed.contains($0) }, review: {
+            PluginInstallationReview(manifest: try manifest(PluginID($0.lastPathComponent)), requestedAccess: access)
+        }, install: { installed.insert($0.review.manifest.id) })
+        let plugins = names.map { PublishedPlugin(id: PluginID("com.example.\($0)"), releaseTitle: $0, version: "1.0.0") }
+        model.listReleases = { _, _ in PluginRepositoryListing(plugins: plugins, isTruncated: false) }
+        model.lookUpRelease = { plugin, _, _ in
+            guard !plugin.releaseTitle.hasPrefix("bad") else { throw PluginUpdateError.offline }
+            let manifest = try manifest(plugin.id)
+            return PluginReleaseLookup(offer: PluginUpdateOffer(
+                tag: "v1", manifest: manifest, review: PluginInstallationReview(manifest: manifest, requestedAccess: access),
+                packageURL: URL(fileURLWithPath: "/tmp/\(plugin.id.rawValue)")), refusals: [])
+        }
+        model.runInBackground = { work.append($0) }
+        model.runListingInBackground = { $0() }
+        model.deliver = { $0() }
+        model.open()
+        return (model, plugins, { defer { work = [] }; return work })
+    }
+
+    /// Install stays usable while another Plugin installs: each waits for its
+    /// turn, whether the one before it installed, failed or was declined.
+    func testPluginsChosenDuringAnInstallTakeTheirTurns() throws {
+        let (model, plugins, work) = try queueingModel(["one", "bad", "three"])
+        plugins.forEach(model.install)
+        model.install(plugins[2])
+        XCTAssertEqual(plugins.map(model.state), [.downloading, .waiting, .waiting])
+        work().forEach { $0() }
+        XCTAssertEqual(plugins.map(model.state), [.installed, .downloading, .waiting])
+        work().forEach { $0() }
+        guard case .failed = model.state(for: plugins[1]) else { return XCTFail("\(model.state(for: plugins[1]))") }
+        XCTAssertEqual(model.state(for: plugins[2]), .downloading)
+        work().forEach { $0() }
+        XCTAssertEqual(model.state(for: plugins[2]), .installed)
+        XCTAssertFalse(model.isInstalling)
+        XCTAssertEqual(work().count, 0)
+        XCTAssertEqual(model.installedThisVisit, [plugins[0].id, plugins[2].id])
+        model.endVisit()
+        XCTAssertEqual(model.installedThisVisit, [])
+    }
+
+    func testDecliningAReviewStartsTheNextInLineAndClosingEmptiesIt() throws {
+        let (model, plugins, work) = try queueingModel(["one", "two", "three"], access: [.writeClipboard])
+        plugins.forEach(model.install)
+        work().forEach { $0() }
+        XCTAssertEqual(plugins.map(model.state), [.awaitingReview, .waiting, .waiting])
+        model.cancelReview()
+        XCTAssertEqual(plugins.map(model.state), [.available, .downloading, .waiting])
+        model.close()
+        work().forEach { $0() }
+        XCTAssertEqual(plugins.map(model.state), [.available, .available, .available])
+        XCTAssertFalse(model.isInstalling)
+    }
+
+    /// Refreshing never empties a list that is there, even without a connection.
+    func testRefreshingKeepsTheListAndSaysWhyItCouldNot() throws {
+        let (model, plugins, _) = try queueingModel(["one"])
+        var pending: [() -> Void] = []
+        model.runListingInBackground = { pending.append($0) }
+        model.refresh()
+        XCTAssertTrue(model.isRefreshing)
+        XCTAssertEqual(model.listing, .loaded(.init(plugins: plugins, isTruncated: false)))
+        model.listReleases = { _, _ in throw PluginUpdateError.offline }
+        pending.removeFirst()()
+        XCTAssertFalse(model.isRefreshing)
+        XCTAssertNil(model.refreshFailure)
+
+        model.refresh()
+        pending.removeFirst()()
+        XCTAssertEqual(model.listing, .loaded(.init(plugins: plugins, isTruncated: false)))
+        XCTAssertEqual(model.refreshFailure, localizedFailure(PluginUpdateError.offline))
+        let list = MarketplaceListView(repositories: model, search: "", filter: .all, sort: .name)
+        XCTAssertEqual(list.rows.count, 1)
+        model.refresh()
+        XCTAssertNil(model.refreshFailure, "Trying again")
     }
 
     private func contents() throws -> PluginPackage {

@@ -118,10 +118,13 @@ final class PluginLibraryTwinTests: XCTestCase {
 
     func testMarketplaceRows() throws {
         let plugin = PublishedPlugin(id: PluginID("com.spinnet.dictionary"), releaseTitle: "Dictionary", version: "0.4.1")
-        for state: PluginRepositoryModel.InstallState in [.available, .installed, .awaitingReview, .failed("Could not connect.")] {
+        for state: PluginRepositoryModel.InstallState in [.available, .waiting, .installed, .awaitingReview, .failed("Could not connect.")] {
             try checkAppearance("marketplace-row/\(state)", width: 420) {
-                MarketplaceCardView(plugin: plugin, state: state, isBusy: false, install: {})
+                MarketplaceRowView(.init(plugin: plugin, state: state, explanation: "Looks up the selected word."))
             }
+        }
+        try checkAppearance("marketplace-row/add", width: 420) {
+            MarketplaceRowView(.init(plugin: plugin, state: .installed, canAdd: true, isNew: true))
         }
     }
 
@@ -157,7 +160,7 @@ final class PluginLibraryTwinTests: XCTestCase {
         for filter in PluginLibraryPresentation.MarketplaceFilter.allCases {
             for sort: PluginLibraryPresentation.MarketplaceSort in [.newest, .name] {
                 try checkAppearance("marketplace/\(filter)/\(sort)", width: 420) {
-                    let view = MarketplaceListView(repositories: repositories, search: "", filter: filter, sort: sort, openDetails: { _ in })
+                    let view = MarketplaceListView(repositories: repositories, search: "", filter: filter, sort: sort)
                     view.heightAnchor.constraint(equalToConstant: 360).isActive = true
                     return view
                 }
@@ -363,14 +366,16 @@ func fixturePanelInputs(editor: HostConfigurationEditor, tab: PluginLibraryPrese
                         updates: PluginUpdatesModel? = nil, filters: [LibraryFilter] = [.all],
                         presets: @escaping (String, LibraryFilter) -> [MenuItemPreset] = { _, _ in [] },
                         install: @escaping () -> Void = {}, remove: @escaping (PluginID) -> Void = { _ in },
-                        placement: String? = nil, selectTab: @escaping (PluginLibraryPresentation.Tab) -> Void = { _ in }) -> PluginLibraryPanelView.Inputs {
-    PluginLibraryPanelView.Inputs(editor: editor, app: nil, selectedMenuIndex: { 0 }, placementMessage: { placement }, libraryPresetsForQuery: presets,
+                        openDetails: @escaping (PluginID) -> Void = { _ in },
+                        add: @escaping (PluginID) -> Void = { _ in }, preview: @escaping (PluginID?) -> Void = { _ in },
+                        selectTab: @escaping (PluginLibraryPresentation.Tab) -> Void = { _ in }) -> PluginLibraryPanelView.Inputs {
+    PluginLibraryPanelView.Inputs(editor: editor, app: nil, selectedMenuIndex: { 0 }, libraryPresetsForQuery: presets,
                                   libraryFilters: filters, onPresetPlacement: { _, _ in true }, onInstallPlugin: install,
                                   pluginSource: { _ in .unknown }, usedSlots: { _ in nil }, onPluginSettings: { _ in },
                                   hasPluginSettings: { $0.hasSettings }, onAllowPlugin: { _ in }, addedHosts: { _ in [] },
                                   requestedDetails: nil, requestedDetailsShown: {},
-                                  recentUpdates: .init(icon: { _ in .neutral }, open: { _ in }), onRemovePlugin: { _ in },
-                                  refusedPluginsForQuery: { _ in [] }, onRemoveRefusedPlugin: { _ in }, onRemovePublishedPlugin: remove,
+                                  recentUpdates: .init(icon: { _ in .neutral }, open: openDetails), onRemovePlugin: { _ in },
+                                  refusedPluginsForQuery: { _ in [] }, onRemoveRefusedPlugin: { _ in }, onRemovePublishedPlugin: remove, onAddToMenu: add, onPreviewPlacement: preview,
                                   pluginUpdates: updates,
                                   repositories: repositories, tab: tab, selectTab: selectTab)
 }

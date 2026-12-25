@@ -19,7 +19,7 @@ final class ClipboardHistoryWindowTests: XCTestCase {
         let controller = ClipboardHistoryWindow(
             pluginID: PluginID("com.example.history"),
             query: { offset in try store.query(dataTypes: ["text"], offset: offset) },
-            restoration: { _ in [] }, openPrivacy: {}, openPluginSettings: {}, openIgnoredApplications: {},
+            restoration: { _ in [] }, turnOnCollection: {}, openPluginSettings: {}, openIgnoredApplications: {},
             clearHistory: { $0(nil) }, deleteCopies: { $1(nil) }, notify: { _ in }
         )
         let window = try XCTUnwrap(controller.window)
@@ -66,6 +66,26 @@ final class ClipboardHistoryWindowTests: XCTestCase {
         pump { model.snapshot?.copies.count == 3 }
         XCTAssertEqual(published, [3], "A new copy appears without emptying the list first")
         XCTAssertEqual(loads, 0, "The list never gives way to the loading state")
+    }
+
+    /// The open window follows what is copied, also when it was copied while
+    /// the list was still being read.
+    func testTheOpenListFollowsWhatIsCopied() throws {
+        let (controller, store) = try makeWindow(texts: ["alpha"])
+        defer { controller.close() }
+        let model = controller.model
+        model.refresh()
+        XCTAssertTrue(model.isLoading)
+        try store.observe(changeCount: 100, content: .init(text: "beta", type: .text), sourceName: "Notes", sourceBundleID: "notes")
+        controller.historyDidChange()
+        pump { model.snapshot?.copies.count == 2 }
+        XCTAssertEqual(model.snapshot?.copies.count, 2)
+
+        try store.observe(changeCount: 101, content: .init(text: "gamma", type: .text), sourceName: "Notes", sourceBundleID: "notes")
+        controller.historyDidChange()
+        pump { model.snapshot?.copies.count == 3 }
+        XCTAssertEqual(model.snapshot?.copies.count, 3)
+        XCTAssertFalse(model.isLoading)
     }
 
     /// A recheck covers every loaded page, and drops what it may no longer read.
@@ -249,7 +269,7 @@ final class ClipboardHistoryWindowTests: XCTestCase {
                 return try store.query(dataTypes: ["text"], offset: offset)
             },
             restoration: { try store.restoration(copyID: $0, dataTypes: ["text"]) },
-            openPrivacy: {}, openPluginSettings: {}, openIgnoredApplications: {},
+            turnOnCollection: {}, openPluginSettings: {}, openIgnoredApplications: {},
             clearHistory: { $0(nil) }, deleteCopies: { $1(nil) }, notify: { _ in }
         )
         defer { controller.close() }
@@ -305,7 +325,7 @@ final class ClipboardHistoryWindowTests: XCTestCase {
             pluginID: PluginID("com.example.history"), pins: pins,
             query: { offset in try store.query(dataTypes: ["text"], offset: offset) },
             restoration: { try store.restoration(copyID: $0, dataTypes: ["text"]) },
-            openPrivacy: {}, openPluginSettings: {}, openIgnoredApplications: {},
+            turnOnCollection: {}, openPluginSettings: {}, openIgnoredApplications: {},
             clearHistory: { $0(nil) }, deleteCopies: deleteCopies, notify: { _ in }, paster: paster
         )
         controller.present()

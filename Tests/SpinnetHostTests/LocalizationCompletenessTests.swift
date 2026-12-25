@@ -426,7 +426,7 @@ final class LocalizationCompletenessTests: XCTestCase {
             let controller = ClipboardHistoryWindow(
                 pluginID: PluginID("com.example.history"),
                 query: { try store.query(dataTypes: ["text"], offset: $0) }, restoration: { _ in [] },
-                openPrivacy: {}, openPluginSettings: {}, openIgnoredApplications: {},
+                turnOnCollection: {}, openPluginSettings: {}, openIgnoredApplications: {},
                 clearHistory: { $0(nil) }, deleteCopies: { $1(nil) }, notify: { _ in })
             defer { controller.close() }
             controller.present()
@@ -514,7 +514,8 @@ enum LocalizedSurfaces {
     static let otherSenses: [String: Set<String>] = [
         "Command": ["Command"],
         "Hosts": ["Host"],
-        "Collection is off. Retained entries remain readable until they expire.": ["Collection"],
+        "Collection is off. Entries stay here until they expire.": ["Collection"],
+        "Collection is off, so nothing you copy shows here.": ["Collection"],
         "Left-click a Menu Slot to focus it. Use the in-slot Edit button to configure an occupied Slot, double-click an occupied Slot, or right-click for details and actions. Press Return, Space, or Command-E to edit the focused Slot. Actions do not execute in Editor Mode.": ["Command"]
     ]
 
@@ -522,9 +523,7 @@ enum LocalizedSurfaces {
     /// Reviewed Tools set as they are; the Host shows each from the catalog.
     static let fixedCoreTexts = [
         "Reading Homebrew Services…", "No Homebrew services for this account",
-        "Until stopped", "Starting — prevents idle system sleep", "Recovering inspection status; never replaying work",
-        "Inspection status unavailable; shared lane retained; no replay",
-        "Stopping inspection; waiting for owned worker to reap"
+        "Until stopped", "Starting — prevents idle system sleep", "Checking what is still running", "Status unavailable", "Stopping"
     ]
 
     /// The catalog keys `HostText("…")` literals in `source` name.

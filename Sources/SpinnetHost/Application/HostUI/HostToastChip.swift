@@ -60,7 +60,7 @@ final class HostToastChip: HostView {
         }
     }
 
-    private var isWarning: Bool { symbolName == "exclamationmark.triangle" }
+    private var isWarning: Bool { symbolName?.hasPrefix("exclamationmark.") == true }
 
     init(text: String, symbolName: String? = "checkmark.circle.fill") {
         self.text = text
@@ -221,6 +221,8 @@ final class HostToastChip: HostView {
         symbol.image = symbolName.flatMap { name in
             switch name {
             case "checkmark.circle.fill": PhosphorIcon.checkCircle.image(size: pointSize)
+            // The mark a Slot carries for the same reason.
+            case "exclamationmark.circle": PhosphorIcon.warningCircleFill.image(size: pointSize)
             case "exclamationmark.triangle": PhosphorIcon.warning.weight(.fill).image(size: pointSize)
             default: NSImage(systemSymbolName: name, accessibilityDescription: nil)?.withSymbolConfiguration(configuration)
             }

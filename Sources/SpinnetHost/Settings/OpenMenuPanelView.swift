@@ -174,8 +174,10 @@ final class OpenMenuPanelView: HostView {
         fingers.selectedIndex = TrackpadTrigger.allCases.firstIndex(of: trigger.trackpadTrigger) ?? 0
         fingers.setAccessibilityLabel(localized("Trackpad: \(trigger.trackpadTrigger.displayName)"))
         trackpadDrag.toggle.state = trigger.trackpadClickDragEnabled ? .on : .off
-        trackpadDrag.toggle.isEnabled = configuredTrackpad
-        trackpadDelay.update(value: trigger.trackpadOpeningDelay, enabled: configuredTrackpad)
+        trackpadDelay.update(value: trigger.trackpadOpeningDelay)
+        // How a trigger opens the Menu matters once there is a trigger.
+        for row in [trackpadDrag, trackpadDelay] { row.isHidden = !configuredTrackpad }
+        keyboardHold.isHidden = trigger.keyboardShortcut == nil
 
         let shortcut = shortcutRow.shortcut
         shortcut.configure(modifiers: liveModifiers ?? shortcutModifiers, keyLabel: shortcutKey?.label,

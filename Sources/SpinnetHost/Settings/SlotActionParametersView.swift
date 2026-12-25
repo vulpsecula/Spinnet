@@ -1,6 +1,8 @@
 import AppKit
 import SpinnetCore
 
+/// The fields of the chosen Actions. An Action without any has no place here,
+/// and while none has any the sheet leaves this section out.
 final class SlotActionParametersView: PluginSheetStack {
     private let draft: MenuItemConfigurationDraft
     private let plugin: PluginManifest
@@ -8,8 +10,6 @@ final class SlotActionParametersView: PluginSheetStack {
     private let storedSecret: (String) -> String
     private let onSecretChange: (String, String) -> Void
     private let group = SlotConfigurationSectionView(title: localized("Action Parameters"))
-    private let emptyNote = HostLabel(localized("No parameters"), style: HostStyle.Settings.Font.bodyRegular,
-                                      color: HostStyle.Chrome.secondary)
     private var sections: [CommandID: CommandSection] = [:]
 
     init(draft: MenuItemConfigurationDraft, plugin: PluginManifest, pluginSettings: [String: JSONValue],
@@ -30,14 +30,8 @@ final class SlotActionParametersView: PluginSheetStack {
         if let pluginSettings { self.pluginSettings = pluginSettings }
         if settingsChanged { sections.removeAll() }
 
-        let configurable = draft.configurableCommands
-        if configurable.isEmpty {
-            group.setRows([emptyNote])
-            invalidateSheetLayout()
-            return
-        }
         var items: [NSView] = []
-        for command in configurable {
+        for command in configurableCommands {
             let section = sections[command.id] ?? CommandSection(
                 command: command, draft: draft, plugin: plugin, pluginSettings: self.pluginSettings,
                 storedSecret: storedSecret, onSecretChange: onSecretChange
@@ -48,6 +42,20 @@ final class SlotActionParametersView: PluginSheetStack {
         }
         group.setRows(items)
         invalidateSheetLayout()
+    }
+
+    var isEmpty: Bool { configurableCommands.isEmpty }
+
+    /// The chosen Actions with a field of their own, or a Plugin Setting they
+    /// may set differently.
+    private var configurableCommands: [CommandDeclaration] {
+        draft.configurableCommands.filter { command in
+            !plugin.hasSettings || !command.configurationFields.isEmpty || !overridableFields.isEmpty
+        }
+    }
+
+    private var overridableFields: [CommandConfigurationField] {
+        plugin.overridableSettingsFields.filter { $0.isUsed(by: pluginSettings) }
     }
 
     private static func displayText(_ value: JSONValue?) -> String {
@@ -91,10 +99,6 @@ final class SlotActionParametersView: PluginSheetStack {
                     )
                     rows.append(row)
                     updates.append(updateRow)
-                }
-                if command.configurationFields.isEmpty && overridable.isEmpty {
-                    rows.append(pluginSheetLabel(localized("Uses the Plugin Settings."), .caption,
-                                                 color: .secondaryLabelColor))
                 }
                 content.append(PluginSheetStack(rows, spacing: 8, fillsWidth: true))
             } else if command.configurationFields.isEmpty {

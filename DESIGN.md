@@ -80,6 +80,7 @@ setting of Spinnet's own. It marks exactly these things:
 - a view's one primary action, as a filled button;
 - links, the sidebar's page icons, soft badges, and Plugin Icons drawn as
   single-colour symbols;
+- the place a dragged Menu Item, or Add to Menu, would fill;
 - progress that is running.
 
 **Status colours report state** as a dot (in a status pill or beside a word)
@@ -111,6 +112,9 @@ in a status pill, a number beside its label, in tabular digits.
 
 Text is Label or Secondary. A secondary line under a row title carries data (a
 count, a time, a size); Settings controls get a title and the control only.
+What another choice switches off is left out, not greyed, and comes back with
+that choice. A list of one is no choice: a Plugin with one Action has no
+Actions to pick in the Configuration Sheet.
 
 `…` marks work in progress (Loading…) and nothing else: buttons, menu items,
 prompts and placeholders end without it, where it reads as text cut short.
@@ -136,11 +140,13 @@ one line at 13 pt (the spec's 180 is too narrow for it).
   the section's actions at the right of the same line) above a group card;
   groups sit 20 apart.
 - **Privacy & Permissions** rows put the status under the name as a status
-  dot and a `bodySm` Secondary line. Their buttons share one 128 wide column
-  and say only the action: Open Settings when granted, an accent-filled
-  Enable when not; VoiceOver hears the full title. Below them the page answers
+  dot and a `bodySm` Secondary line. A permission that is missing names what
+  needs it, and only such ones are counted, coloured and offer an
+  accent-filled Enable; one nothing needs says Not needed, without a dot. Their
+  buttons share one 128 wide column and say only the action; VoiceOver hears
+  the full title. Below them the page answers
   two questions in order: what Spinnet collects (one switch; its choices show
-  only while it is on) and what Plugins keep. What a Plugin can reach is not
+  only while they do something) and what Plugins keep. What a Plugin can reach is not
   here: it is read where the Plugin is, in its details.
 - **General** keeps its master switch centred above the groups: Spinnet's icon
   at 68 and its name in `titleSm`, then a 44 pt Inactive | Active control 264
@@ -157,13 +163,22 @@ one line at 13 pt (the spec's 180 is too narrow for it).
     title stays for VoiceOver only. The Menu to edit sits at the stage's top
     left, a pop-up naming the default Menu or the App being edited that opens
     the App Override menu under it. Add empty Slot sits beside Undo | Redo.
-  - **The Library**, top down: an updates row while any Plugin has one (soft
+  - **The Library**, top down: what was updated, until it is read or
+    dismissed → an updates row while any Plugin has one (soft
     badge, count, Plugins, Update All) → search, the Plugin Tags pop-up (All
     Plugins, Updates, each tag in use), Check All for Updates, Library options
     → Plugin cards two to a row, On the Menu then Not on the Menu.
   - **The Marketplace**, top down: the repository pop-up, Refresh,
     Repositories → search, the filter pop-up (Not Installed, Installed, All)
-    → Published Plugins as Plugin cards under a sort pop-up.
+    → Published Plugins as a list, one a row, under a sort pop-up. Installing
+    never blocks the list: what is chosen meanwhile waits for its turn. An
+    installed Plugin keeps its row, whose button becomes Add to Menu; with the
+    pointer on that row the stage shows where it goes, as a pale Menu Item in a
+    dashed accent outline, and says so above the Menu.
+  - **Searching** goes over both panes: the words stay when the pane changes,
+    and a search without a match says where the Plugin is and leads there.
+    Refreshing never empties a list; when it fails, a line over the list says
+    why.
   - **Plugin details** are one page for both panes and take the place of the
     list under a Back | Forward capsule; the list keeps its search, filter and
     scroll. Top down: the header with the one thing to do (Install, Update,
@@ -174,7 +189,9 @@ one line at 13 pt (the spec's 180 is too narrow for it).
     package; while that runs or when it fails, the Actions section says so.
   - **Appearance**: the page title is the column's title, and Reset sits
     beside Undo | Redo. The column holds Menu Theme as Visual Choice Tiles,
-    then Menu, Menu Font and Settings Window as group cards.
+    then Menu, Menu Font and Settings Window as group cards. The Menu on the
+    stage is whole at every Menu Size: as large as it opens up to Medium, and
+    above that growing towards the stage's edges.
 - **The Welcome Guide** is a sheet laid out as a stage page: stage left,
   column right, at the same insets. The stage and the footer stay while the
   column's content and what stands on the stage change with the step. The stage
@@ -208,8 +225,10 @@ one line at 13 pt (the spec's 180 is too narrow for it).
   the search, All Apps first, scrolling sideways with a fade at the right
   edge; an empty history has no such row. An image row is 160 high around a
   216 × 144 picture, fitted whole and never cropped. The foot counts the
-  entries, or the selected ones. Collecting is the normal state and goes
-  unsaid; a banner says when it is off.
+  entries, or the selected ones. The open list follows what is copied and
+  what expires. Collecting is the normal state and goes unsaid; when it is off
+  that is said once, with Turn On: in a banner over the entries still kept, or
+  in the middle when there are none.
 - **A copied image** opens at its actual size, or as large as three quarters
   of the screen's width and height hold, in a window that is all image but for
   the title bar and one 44 pt control row: previous and next, zoom, the two
@@ -227,12 +246,19 @@ one line at 13 pt (the spec's 180 is too narrow for it).
   on, 48 above the visible frame and over every app: spinner, Menu Item title,
   Cancel. A Plugin toast outside a visible View uses the same chip. A quick
   success shows nothing; after a spinner, a check for 1.5 s. A failure says
-  what failed and why in Host words for 3 s, or 6 s with Retry.
+  what failed and why in Host words for 3 s, or 6 s with a button: the way to
+  what must be put right (the page in Settings, System Settings, the App to
+  open), and Retry only when running it again can help. An empty Slot offers
+  Add Menu Item, which opens Settings with that Slot selected.
 - **Undo before asking.** What can be put back happens at once, and a toast
   at the bottom centre of the screen says what happened and offers Undo for 8 s;
-  a new one ends the one before. A question comes first only when nothing can
-  put it back, or when there is a real choice, such as keeping a Plugin's data;
+  a new one ends the one before. That place holds for every page, the stage
+  pages included. A question comes first only when nothing can put it back, or when there is a real choice, such as keeping a Plugin's data;
   a Plugin that keeps nothing is removed without one.
+- **Notices stand where they are settled**, never in an alert: a Menu Item
+  whose access is missing carries a warning mark on its icon, with the way to
+  allow it first in its menu, and placing one says so once in a toast with that
+  button.
 - **The Plugin sheet** holds a Plugin's settings and what it keeps; a Plugin
   with neither has none. Every change applies at once, so its only button is
   Done; ⌘Z takes a change back. A field that cannot be used says why under
@@ -268,9 +294,9 @@ one line at 13 pt (the spec's 180 is too narrow for it).
 - **Sheets** (Host Confirmation, the Configuration Sheet): 20 in, a
   `pageTitle` title, then two buttons 8 apart with Cancel on the left. The confirming button is filled: the accent, or
   `refused` when the action cannot be undone. Return presses the filled
-  button unless the action cannot be undone; Esc always cancels. What does not
-  fit scrolls between the title and the buttons, and fades at its lower edge
-  while more follows.
+  button unless the action cannot be undone; Esc always cancels. A sheet is as
+  tall as what it holds; what does not fit scrolls between the title and the
+  buttons, and fades at its lower edge while more follows.
 
 ## Elevation & Depth
 
@@ -344,7 +370,8 @@ unit keeps both ("128 entries", "23 days left").
 | App chip | 28 high, capsule | `fill`, 18 App icon of radius 5, 12 pt title; chosen: accent at 14% with accent semibold text |
 | Action feedback chip | 32 high, radius 12; 52 high, radius 14 with a reason line | the toast's inverse chip, text 12 in: status glyph or spinner, 13 pt title, optional 12 pt reason under it, one 24-high action of radius 8, 4 from the edge (6 on the two-line chip) |
 | Search field | 28 high, capsule | `fill`, 14 pt magnifying glass in Secondary |
-| Plugin card | 192 × 96 | radius 12 on `groupCard`, 28 pt icon, name, Slot locator with Slot and version, and Update or Allow at the top right when there is something to do; in the Marketplace, the icon (initials until it has loaded), the name, the version and identifier, and one state at the top right, where Installed opens a menu with Remove. A double-click in the Library, or a click off its button in the Marketplace, opens its Plugin details |
+| Plugin card | 192 × 96 | radius 12 on `groupCard`, 28 pt icon, name, Slot locator with Slot and version, and Update or Allow at the top right when there is something to do. A double-click opens its Plugin details |
+| Marketplace row | min 60, 2 apart | radius 12, 12 in; 28 pt icon (initials until it has loaded), 13 semibold name over what the Plugin does, a `bodySm` Secondary line of up to two, and one button or state at the right: Install, Installing…, Waiting, Add to Menu, or Installed, which opens a menu with Remove. Under the pointer, accent at 10% while the stage shows its place, `fill` otherwise. A click off its button opens its Plugin details |
 | Sidebar foot card | 200 × 52 | glass, radius 14; 28 badge with Spinnet's mark and an 8 pt status dot; 13 semibold title over an 11 pt line |
 | Spinnet's mark | 16–18 | the Status Item's drawing, `Resources/IconDesign/StatusItem.svg`, in one colour: the Menu page's sidebar icon and the sidebar foot card's badge. A drawing of the Menu itself (theme tiles, Slot locators) keeps the Menu's proportions |
 
@@ -358,6 +385,9 @@ accent tints single-colour glyphs only; full-colour icons show in full. Key
 corners are 10 outside and 6 inside, 16 on the selected key, with a 3 pt gutter
 between keys and around the Hub. Increase Contrast strokes keys and the Hub
 with 1 pt at 40% Label.
+
+A Menu Item's name takes up to two lines and breaks between words; only a name
+that needs a third is cut short, with `…`.
 
 ## Plugin UI
 

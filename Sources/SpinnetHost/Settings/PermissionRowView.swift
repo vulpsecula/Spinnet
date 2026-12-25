@@ -88,6 +88,20 @@ class PermissionRowView: PrivacyLayoutView {
         invalidatePrivacyLayout()
     }
 
+    /// Orange is for what cannot work: a permission nothing needs is quiet,
+    /// one that is needed says what for.
+    func update(_ permission: PluginSystemPermission, in privacy: PrivacyPermissionsModel, prominent: Bool = true) {
+        let granted = privacy.isGranted(permission), need = privacy.need(for: permission)
+        let status = privacy.statusTitle(for: permission)
+        update(status: granted ? localized("Granted") : need ?? localized("Not needed"),
+               tone: granted ? .good : need == nil ? .neutral : .attention,
+               note: !granted && status != localized("\(permission.localizedTitle) required") ? status : nil,
+               actionTitle: privacy.actionTitle(for: permission),
+               buttonTitle: granted ? localized("Open Settings") : localized("Enable"),
+               prominent: prominent && !granted && need != nil,
+               restart: privacy.offersRestart(for: permission) ? privacy.restart : nil)
+    }
+
     var naturalActionWidth: CGFloat { actionButton.intrinsicContentSize.width }
 
     override func arrange(width: CGFloat, placing: Bool) -> CGFloat {
@@ -126,7 +140,7 @@ class PermissionRowView: PrivacyLayoutView {
 
 /// The status under a permission's name: the status pill's semantic dot
 /// and its words in the secondary small body, as a Capability shows its
-/// status, without the pill's fill.
+/// status, without the pill's fill. A neutral one has no dot.
 private final class PermissionStatusView: PrivacyLayoutView {
     private let label = HostLabel(style: HostStyle.Settings.Font.bodySm, color: HostStyle.Chrome.secondary)
     private let dot = CALayer()
@@ -148,9 +162,11 @@ private final class PermissionStatusView: PrivacyLayoutView {
 
     required init?(coder: NSCoder) { fatalError("Not supported") }
 
+    private var labelLeading: CGFloat { tone == .neutral ? 0 : Self.dotSize + Self.gap }
+
     func size(forWidth width: CGFloat) -> NSSize {
-        let text = label.size(forWidth: max(1, width - Self.dotSize - Self.gap))
-        return NSSize(width: Self.dotSize + Self.gap + text.width, height: text.height)
+        let text = label.size(forWidth: max(1, width - labelLeading))
+        return NSSize(width: labelLeading + text.width, height: text.height)
     }
 
     override func accessibilityChildren() -> [Any]? { [] }
@@ -164,7 +180,7 @@ private final class PermissionStatusView: PrivacyLayoutView {
 
     override func layout() {
         super.layout()
-        let x = Self.dotSize + Self.gap
+        let x = labelLeading
         label.frame = NSRect(x: x, y: 0, width: max(0, bounds.width - x), height: bounds.height)
         let lineHeight = label.size(forWidth: .infinity).height
         withoutLayerActions {
@@ -182,6 +198,7 @@ private final class PermissionStatusView: PrivacyLayoutView {
         case .ongoing: .controlAccentColor
         }
         withoutLayerActions {
+            dot.isHidden = tone == .neutral
             dot.backgroundColor = tint.cgColor
             dot.shadowColor = tint.cgColor
             dot.shadowOffset = .zero

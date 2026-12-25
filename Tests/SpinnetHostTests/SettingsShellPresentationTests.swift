@@ -102,113 +102,65 @@ final class SettingsShellPresentationTests: XCTestCase {
 
     func testAlertContentAndActionsFollowTheModel() throws {
         _ = NSApplication.shared
-        let editor = try makeEditor()
-        try editor.addEmptySlot()
-        let model = SettingsWindowModel(editor: editor, metadata: .current, defaults: try makeDefaults())
+        let model = SettingsWindowModel(editor: try makeEditor(), metadata: .current, defaults: try makeDefaults())
         let presentations = SettingsPresentations(model: model, openURL: { _ in false }, openAccessibilitySettings: {})
         let menu = model.menuEditor
 
         menu.installationResult = PluginInstallationResult(title: "Installed", message: "Ready")
-        XCTAssertTrue(menu.requestSlotDeletion(at: 1))
-        XCTAssertFalse(menu.placePreset(pluginID: "com.spinnet.fixture", at: 0))
-
-        func check(_ title: String, _ message: String, _ titles: [String]) throws -> [HostAlertContent.Button] {
-            let content = try XCTUnwrap(presentations.nextAlert)
-            XCTAssertEqual(content.title, title)
-            XCTAssertEqual(content.message, message)
-            XCTAssertEqual(content.buttons.map(\.title), titles)
-            return content.buttons
-        }
-
-        let ok = try XCTUnwrap(check("Installed", "Ready", ["OK"]).first)
+        let content = try XCTUnwrap(presentations.nextAlert)
+        XCTAssertEqual(content.title, "Installed")
+        XCTAssertEqual(content.message, "Ready")
+        XCTAssertEqual(content.buttons.map(\.title), ["OK"])
+        let ok = try XCTUnwrap(content.buttons.first)
         XCTAssertEqual(ok.role, .cancel)
         presentations.performAlertAction(ok.id)
         XCTAssertNil(menu.installationResult)
-
-        let deletion = try check(menu.deletionTitle, menu.deletionMessage, ["Cancel", "Delete Slot"])
-        XCTAssertEqual(deletion.map(\.role), [.cancel, .destructive])
-        presentations.performAlertAction(deletion[1].id)
-        XCTAssertEqual(menu.editedSlots.count, 1)
-
-        let replacement = try check("Replace Menu Item in Slot 1?", menu.replacementMessage, ["Cancel", "Replace"])
-        XCTAssertEqual(replacement.map(\.role), [.cancel, .destructive])
-        XCTAssertEqual(replacement.map(\.isDefault), [false, true])
-        presentations.performAlertAction(replacement[1].id)
-        XCTAssertNil(menu.presetPendingReplacement)
         XCTAssertNil(presentations.nextAlert)
     }
 
-    func testAlertOrderAndEscape() throws {
-        try requireAlertWindowServer()
-        let controller = try makeSettings()
-        defer { controller.prepareToQuit(relaunching: false); controller.close() }
-        let window = try XCTUnwrap(controller.window)
-        let model = controller.model.menuEditor
-        model.installationResult = PluginInstallationResult(title: "Plugin Installed", message: "The Plugin is ready.")
-        XCTAssertTrue(model.requestSlotDeletion(at: 1))
-        XCTAssertFalse(model.placePreset(pluginID: "com.spinnet.fixture", at: 0))
+    /// What Undo brings back happens at once: no edit of the Menu or its
+    /// appearance puts a question in front of the window.
+    func testUndoableEditsAskNothing() throws {
+        _ = NSApplication.shared
+        let editor = try makeEditor()
+        try editor.addEmptySlot()
+        let model = SettingsWindowModel(editor: editor, metadata: .current, defaults: try makeDefaults())
+        let presentations = SettingsPresentations(model: model, openURL: { _ in false }, openAccessibilitySettings: {})
 
-        for (title, message, cancel, otherButtons) in [
-            ("Plugin Installed", "The Plugin is ready.", "OK", []),
-            (model.deletionTitle, model.deletionMessage, "Cancel", ["Delete Slot"]),
-            ("Replace Menu Item in Slot 1?", model.replacementMessage, "Cancel", ["Replace"])
-        ] {
-            let alert = try XCTUnwrap(attachedSheet(in: window))
-            let buttons = try checkAlert(alert, title: title, message: message, titles: [cancel] + otherButtons)
-            XCTAssertEqual(buttons[cancel]?.keyEquivalent, "\u{1B}")
-            alert.sendEvent(try keyEvent("\u{1B}", code: 53, in: alert))
-            settle(window)
-        }
-        XCTAssertNil(model.installationResult)
-        XCTAssertNil(model.slotPendingDeletion)
-        XCTAssertNil(model.presetPendingReplacement)
-        XCTAssertNil(attachedSheet(in: window, waiting: false))
+        XCTAssertTrue(model.menuEditor.deleteSlot(at: 1))
+        XCTAssertNil(presentations.nextAlert)
+        XCTAssertTrue(model.menuEditor.placePreset(pluginID: "com.spinnet.fixture", at: 0))
+        XCTAssertNil(presentations.nextAlert)
+        model.appearance.menuSize = "Large"
+        model.appearance.reset()
+        XCTAssertNil(presentations.nextAlert)
     }
 
-    func testAlertButtonsAndProgrammaticDismissal() throws {
+    func testAlertsAnswerToEscapeTheirButtonAndTheModel() throws {
         try requireAlertWindowServer()
         let controller = try makeSettings()
         defer { controller.prepareToQuit(relaunching: false); controller.close() }
         let window = try XCTUnwrap(controller.window)
         let model = controller.model.menuEditor
+        let result = PluginInstallationResult(title: "Plugin Installed", message: "The Plugin is ready.")
 
-        model.installationResult = PluginInstallationResult(title: "Installed", message: "Ready")
-        try click("OK", in: window)
-        XCTAssertNil(model.installationResult)
-        XCTAssertTrue(model.requestSlotDeletion(at: 1))
-        try click("Cancel", in: window)
-        XCTAssertEqual(model.editedSlots.count, 2)
-        XCTAssertTrue(model.requestSlotDeletion(at: 1))
-        try click("Delete Slot", in: window, destructive: true)
-        XCTAssertEqual(model.editedSlots.count, 1)
-
-        XCTAssertFalse(model.placePreset(pluginID: "com.spinnet.fixture", at: 0))
-        try click("Cancel", in: window)
-        XCTAssertNil(model.presetPendingReplacement)
-        XCTAssertFalse(model.placePreset(pluginID: "com.spinnet.fixture", at: 0))
-        let replacement = try XCTUnwrap(attachedSheet(in: window))
-        let replace = try XCTUnwrap(buttons(in: replacement)["Replace"])
-        XCTAssertTrue(replace.hasDestructiveAction)
-        XCTAssertEqual(replace.keyEquivalent, "\r")
-        replace.performClick(nil)
+        model.installationResult = result
+        let alert = try XCTUnwrap(attachedSheet(in: window))
+        let buttons = try checkAlert(alert, title: result.title, message: result.message, titles: ["OK"])
+        XCTAssertEqual(buttons["OK"]?.keyEquivalent, "\u{1B}")
+        alert.sendEvent(try keyEvent("\u{1B}", code: 53, in: alert))
         settle(window)
-        XCTAssertNil(model.presetPendingReplacement)
-        // The fixture's Preset has settings, so placing it opens its Slot.
-        XCTAssertEqual(model.editingMenuIndex, 0)
-        model.editingMenuIndex = nil
+        XCTAssertNil(model.installationResult)
         XCTAssertNil(attachedSheet(in: window, waiting: false))
 
-        for (open, clear) in [
-            ({ model.installationResult = PluginInstallationResult(title: "Installed", message: "Ready") },
-             { model.installationResult = nil }),
-            ({ model.addEmptySlot(); _ = model.requestSlotDeletion(at: 1) }, model.cancelSlotDeletion),
-            ({ _ = model.placePreset(pluginID: "com.spinnet.fixture", at: 0) }, model.cancelPresetReplacement)
-        ] {
-            open()
-            XCTAssertNotNil(attachedSheet(in: window))
-            clear()
-            XCTAssertNil(attachedSheet(in: window, waiting: false))
-        }
+        model.installationResult = result
+        try click("OK", in: window)
+        XCTAssertNil(model.installationResult)
+
+        model.installationResult = result
+        XCTAssertNotNil(attachedSheet(in: window))
+        model.installationResult = nil
+        XCTAssertNil(attachedSheet(in: window, waiting: false))
     }
 
     func testQuittingTakesDownAndRestoresAnAlert() throws {

@@ -60,8 +60,7 @@ final class MenuItemConfigurationDraftTests: XCTestCase {
     /// Preset edits the new Plugin, so its icons are the new Plugin's.
     func testReplacingAMenuItemWithAnotherPluginsPresetOffersThatPluginsIcons() throws {
         let model = try makeModel()
-        XCTAssertFalse(model.placePreset(pluginID: speech.rawValue, at: 0))
-        model.confirmPresetReplacement()
+        XCTAssertFalse(model.placePreset(pluginID: speech.rawValue, at: 0), "Its sheet comes first")
         let setup = try XCTUnwrap(model.pendingPresetSetup)
         XCTAssertTrue(setup.replacing)
 
@@ -87,8 +86,7 @@ final class MenuItemConfigurationDraftTests: XCTestCase {
         model.editor.restore(try HostConfiguration(
             actions: model.editor.configuration.actions,
             menu: MenuConfiguration(slots: [.occupied(item.withAlias("Tile").withIcon("star")), .empty])))
-        XCTAssertFalse(model.placePreset(pluginID: speech.rawValue, at: 0))
-        model.confirmPresetReplacement()
+        XCTAssertFalse(model.placePreset(pluginID: speech.rawValue, at: 0), "Its sheet comes first")
         let setup = try XCTUnwrap(model.pendingPresetSetup)
 
         let draft = MenuItemConfigurationDraft(editor: model.editor, slotIndex: setup.slotIndex,
@@ -115,8 +113,7 @@ final class MenuItemConfigurationDraftTests: XCTestCase {
         model.editor.restore(try HostConfiguration(actions: [speak], menu: MenuConfiguration(slots: [
             .occupied(MenuItemConfiguration(primaryActionID: speak.id).withAlias("Talk")), .empty
         ])))
-        XCTAssertFalse(model.placePreset(pluginID: speech.rawValue, at: 0))
-        model.confirmPresetReplacement()
+        XCTAssertFalse(model.placePreset(pluginID: speech.rawValue, at: 0), "Its sheet comes first")
         let setup = try XCTUnwrap(model.pendingPresetSetup)
 
         let draft = MenuItemConfigurationDraft(editor: model.editor, slotIndex: setup.slotIndex,

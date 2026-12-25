@@ -19,9 +19,10 @@ final class SettingsEditorModeBehaviorTests: XCTestCase {
         menu.onEditorEditRequested?(0)
         XCTAssertEqual(editor.editingMenuIndex, 0)
         editor.editingMenuIndex = nil
+        let count = editor.menuSlots.count
         menu.onEditorSlotDeleteRequested?(2)
-        XCTAssertEqual(editor.slotPendingDeletion, editor.slotIDs[2])
-        editor.cancelSlotDeletion()
+        XCTAssertEqual(editor.menuSlots.count, count - 1)
+        editor.undoSlotEdit()
 
         XCTAssertEqual(menu.presetPreview?("com.spinnet.fixture")?.title, "Fixture")
         XCTAssertTrue(menu.onPresetDrop?("com.spinnet.fixture", 1) == true)
@@ -55,8 +56,7 @@ final class SettingsEditorModeBehaviorTests: XCTestCase {
         menu.onSlotDragPhase?(nil)
         page.layoutSubtreeIfNeeded()
         XCTAssertTrue(well.isHidden)
-        XCTAssertNotNil(editor.removalNotice)
-        XCTAssertFalse(try XCTUnwrap(find(SlotRemovalToastView.self, in: page)).isHidden)
+        XCTAssertTrue(model.undo.isOffering)
 
         model.selectPage(.appearance)
         page.layoutSubtreeIfNeeded()
@@ -84,11 +84,16 @@ final class SettingsEditorModeBehaviorTests: XCTestCase {
         let field = try XCTUnwrap(find(MenuSizeControlView.self, in: page.column)?.subviews.compactMap { $0 as? NSTextField }.first { $0.isEditable })
         let radius = menu.geometryLayout.outerRadius
 
+        // The stage fits the largest size, and the sizes above Medium share
+        // the room up to it.
+        let largest = try XCTUnwrap(menu.previewRoom) / 2
+        func shown(_ percentage: CGFloat) -> CGFloat { radius + (largest - radius) * (percentage - 100) / 50 }
+
         slider.onEditingChanged?(true)
-        for (size, factor) in [(120.0, 1.2), (140, 1.4)] {
+        for size in [120.0, 140] {
             slider.nativeSlider.doubleValue = size
             slider.nativeSlider.sendAction(slider.nativeSlider.action, to: slider.nativeSlider.target)
-            XCTAssertEqual(menu.geometryLayout.outerRadius, radius * factor, accuracy: 0.01)
+            XCTAssertEqual(menu.geometryLayout.outerRadius, shown(size), accuracy: 0.01)
             XCTAssertEqual(field.stringValue, "\(Int(size))")
             XCTAssertFalse(page.needsLayout || page.column.needsLayout, "The page waits for the end of the drag")
             XCTAssertEqual(model.appearance.menuSize, "Medium")
@@ -96,7 +101,7 @@ final class SettingsEditorModeBehaviorTests: XCTestCase {
         slider.onEditingChanged?(false)
         page.layoutSubtreeIfNeeded()
         XCTAssertEqual(model.appearance.menuSize, "140")
-        XCTAssertEqual(menu.geometryLayout.outerRadius, radius * 1.4, accuracy: 0.01)
+        XCTAssertEqual(menu.geometryLayout.outerRadius, shown(140), accuracy: 0.01)
         XCTAssertTrue(page.stage?.menuView === menu)
         model.appearance.undo()
         page.layoutSubtreeIfNeeded()
@@ -172,19 +177,13 @@ final class SettingsEditorModeBehaviorTests: XCTestCase {
         settle()
         let cards = all(PluginLibraryRowView.self, page.column)
         XCTAssertFalse(cards.isEmpty)
-        let message = try XCTUnwrap(editor.placementMessage, "an edit leaves its message")
-        func messageRow() -> HostLabel? { all(HostLabel.self, page.column).first { $0.text == message && !$0.isHidden } }
-        XCTAssertNotNil(messageRow())
-
         var announced = 0
         let observation = editor.objectWillChange.sink { announced += 1 }
         defer { observation.cancel() }
         func outOfDate() -> [NSView] { window.contentView.map { all(NSView.self, $0) }?.filter(\.needsLayout) ?? [] }
 
-        // The first hover after an edit clears its message and keeps the cards.
+        // A hover keeps the cards.
         menu.onEditorSelection?(slots[0])
-        XCTAssertNil(editor.placementMessage)
-        XCTAssertNil(messageRow())
         settle()
         XCTAssertEqual(all(PluginLibraryRowView.self, page.column).map(ObjectIdentifier.init), cards.map(ObjectIdentifier.init))
 
@@ -258,36 +257,57 @@ final class SettingsEditorModeBehaviorTests: XCTestCase {
         XCTAssertEqual(model.editor.configuration.menu.slots.filter { $0.item != nil }.count, filled + 1)
     }
 
-    func testRemovalNoticeUndoAndTimeoutRestart() async throws {
+    /// Reset on the Appearance page asks nothing; the toast offers Undo.
+    func testAppearanceResetsAtOnceWithUndo() throws {
         let model = try makeEditorModeTestModel()
+        model.selectPage(.appearance)
         let (window, page) = mount(model)
         defer { window.close() }
-        let editor = model.menuEditor
-        let toast = try XCTUnwrap(find(SlotRemovalToastView.self, in: page))
-        let undo = try XCTUnwrap(find(NSButton.self, in: toast))
-        let count = editor.menuSlots.count
+        func reset() throws -> SettingsStageActionsView {
+            page.layoutSubtreeIfNeeded()
+            return try XCTUnwrap(find(SettingsStageActionsView.self, in: page))
+        }
+        XCTAssertFalse(try reset().primary.isEnabled, "Nothing to put back")
 
-        XCTAssertTrue(editor.removeSlotNow(at: 1))
+        model.appearance.menuSize = "Large"
+        XCTAssertTrue(try reset().primary.isEnabled)
+        try reset().primary.performClick(nil)
         page.layoutSubtreeIfNeeded()
-        XCTAssertFalse(toast.isHidden)
-        undo.performClick(nil)
+        XCTAssertEqual(model.appearance.configuration, .defaultConfiguration)
+        XCTAssertEqual(model.undo.shown?.title, "Appearance reset")
+        model.undo.shownAction?.performClick(nil)
         page.layoutSubtreeIfNeeded()
-        XCTAssertEqual(editor.menuSlots.count, count)
-        XCTAssertTrue(toast.isHidden)
+        XCTAssertEqual(model.appearance.menuSize, "Large")
+        XCTAssertNil(model.undo.shown)
 
-        XCTAssertTrue(editor.removeSlotNow(at: 1))
+        try reset().primary.performClick(nil)
+        model.appearance.theme = MenuAppearanceConfiguration.themeOptions[1]
         page.layoutSubtreeIfNeeded()
-        try await Task.sleep(for: .milliseconds(1_500))
-        XCTAssertTrue(editor.removeSlotNow(at: 1))
-        page.layoutSubtreeIfNeeded()
-        let newer = try XCTUnwrap(editor.removalNotice?.id)
-        try await Task.sleep(for: .milliseconds(1_900))
-        XCTAssertEqual(editor.removalNotice?.id, newer)
-        XCTAssertFalse(toast.isHidden)
-        try await Task.sleep(for: .milliseconds(1_600))
-        page.layoutSubtreeIfNeeded()
-        XCTAssertNil(editor.removalNotice)
-        XCTAssertTrue(toast.isHidden)
+        XCTAssertNil(model.undo.shown, "Another change takes the offer away")
+    }
+
+    /// Every Menu Size shows whole on the Appearance page, in the smallest
+    /// window and a large one, and a larger one never looks smaller.
+    func testTheAppearancePreviewShowsTheWholeMenuAtEverySize() throws {
+        let model = try makeEditorModeTestModel()
+        model.selectPage(.appearance)
+        let (window, page) = mount(model)
+        defer { window.close() }
+        // The stage in the smallest window, the default one and a large one.
+        for size in [NSSize(width: 622, height: 658), NSSize(width: 622, height: 738), NSSize(width: 1_142, height: 1_038)] {
+            page.frame.size = size
+            var previous: CGFloat = 0
+            for percentage in stride(from: 50, through: 150, by: 10) {
+                model.appearance.menuSize = "\(percentage)"
+                page.layoutSubtreeIfNeeded()
+                let stage = try XCTUnwrap(page.stage)
+                let radius = stage.menuView.geometryLayout.outerRadius
+                XCTAssertGreaterThan(radius, previous, "\(percentage)% in \(size)")
+                XCTAssertLessThanOrEqual(radius, stage.bounds.width / 2, "\(percentage)% in \(size)")
+                XCTAssertTrue(page.bounds.contains(stage.frame), "\(percentage)% in \(size): \(stage.frame) in \(page.bounds)")
+                previous = radius
+            }
+        }
     }
 
     func testStageActionsAndShortcuts() throws {

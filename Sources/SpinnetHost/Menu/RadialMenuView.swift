@@ -84,10 +84,8 @@ final class RadialMenuView: NSView {
 
     private struct MenuTitleLayoutCacheKey: Hashable {
         let title: String
-        let widthBucket: Int
-        let baseSize: Int
-        let font: MenuAppearanceConfiguration.MenuFont
-        let weight: MenuAppearanceConfiguration.MenuFontWeight
+        let width: CGFloat
+        let font: NSFont
     }
 
     private struct MenuTitleDrawingMetrics {
@@ -141,7 +139,7 @@ final class RadialMenuView: NSView {
     private(set) var layout: RadialMenuLayout
     private(set) var slots: [MenuSlotPresentation]
     private var menuFontCache: [MenuFontCacheKey: NSFont] = [:]
-    private var menuTitleLayoutCache: [MenuTitleLayoutCacheKey: MenuTitleLayout] = [:]
+    private var menuTitleLinesCache: [MenuTitleLayoutCacheKey: [String]] = [:]
     let presentationMode: RadialMenuPresentationMode
     private var currentApp: CurrentApp?
     private var currentAppIcon: NSImage?
@@ -154,6 +152,17 @@ final class RadialMenuView: NSView {
     /// Whether an Editor Mode canvas draws the Menu at its own size instead
     /// of fitting it to the canvas: Settings shows it as the boards do.
     private let drawsAtMenuSize: Bool
+    /// How wide a Menu drawn at its own size may get here, nil for any width.
+    var previewRoom: CGFloat? {
+        didSet {
+            guard previewRoom != oldValue else { return }
+            let fitted = previewLayout(for: appearanceConfiguration)
+            guard fitted != layout else { return }
+            layout = fitted
+            layoutEditButtons()
+            needsDisplay = true
+        }
+    }
     private var appearanceConfiguration = MenuAppearanceConfiguration()
     private var editorMouseDownIndex: Int?
     private var editorMouseDownIsEdit = false
@@ -215,6 +224,8 @@ final class RadialMenuView: NSView {
     /// Returns a Slot to the default Menu's Menu Item for the App being
     /// edited.
     var onEditorSlotResetRequested: ((Int) -> Void)?
+    /// The user chose to allow what a marked Slot's Menu Item waits for.
+    var onEditorSlotAllowRequested: ((Int) -> Void)?
     /// Fills an Empty Slot with a Library Preset dropped on it.
     var onPresetDrop: ((String, Int) -> Bool)?
     /// Adds a new Slot at the index for a Library Preset dropped on an
@@ -242,6 +253,9 @@ final class RadialMenuView: NSView {
         case full
     }
     private(set) var presetDropTarget: PresetDropTarget?
+    /// The Preset shows where a button in the Marketplace would put it,
+    /// lying in its Slot, rather than dragged there.
+    private(set) var previewsPlacement = false
     /// The Preset shown on the Menu while it is over a target.
     private var incomingPreset: (id: String, title: String, icon: MenuItemIcon)?
     /// The target Slot's own presentation while the Preset shows in it.
@@ -759,7 +773,7 @@ final class RadialMenuView: NSView {
         baseLayout: RadialMenuLayout
     ) -> CGFloat {
         guard let previewCanvasDiameter else { return previewScale }
-        if drawsAtMenuSize { return 1 }
+        if drawsAtMenuSize { return scaleToPreviewRoom(baseLayout.outerRadius) }
 
         let minimumScale = MenuAppearanceConfiguration.menuSizeMinimumPercentage / 100
         let maximumScale = MenuAppearanceConfiguration.menuSizeMaximumPercentage / 100
@@ -777,6 +791,17 @@ final class RadialMenuView: NSView {
             1
         )
         return min(previewScale, targetOuterRadius / baseLayout.outerRadius)
+    }
+
+    /// Medium and smaller Menus show at their own size. Where the largest
+    /// would not fit, the sizes above Medium share the room that is left, so
+    /// each still looks larger than the one before.
+    private func scaleToPreviewRoom(_ radius: CGFloat) -> CGFloat {
+        let largest = MenuAppearanceConfiguration.largestOuterRadius, medium = MenuAppearanceConfiguration.mediumOuterRadius
+        guard let room = previewRoom.map({ $0 / 2 }), room < largest else { return 1 }
+        guard room > medium else { return min(1, room / radius) }
+        guard radius > medium else { return 1 }
+        return (medium + (radius - medium) * (room - medium) / (largest - medium)) / radius
     }
 
     private func previewFrameSize(for layout: RadialMenuLayout) -> NSSize {
@@ -1102,11 +1127,7 @@ final class RadialMenuView: NSView {
         let count = base.count
         let centre = CGPoint(x: bounds.midX, y: bounds.midY)
         let distance = hypot(point.x - centre.x, point.y - centre.y)
-        if distance <= Self.hubRadius(layout) + 4 {
-            if let empty = base.firstIndex(where: { $0.presentation.isEmpty }) { return .fill(empty) }
-            guard allowsSlotArrangement else { return nil }
-            return count < 12 ? .insert(count) : .full
-        }
+        if distance <= Self.hubRadius(layout) + 4 { return Self.nextPlace(in: base, allowsArrangement: allowsSlotArrangement) }
         guard distance <= layout.outerRadius + raise(for: layout) + 30 * Self.unit(layout) else { return nil }
         var turns = (CGFloat.pi / 2 - atan2(point.y - centre.y, point.x - centre.x)) / (2 * .pi)
         turns -= floor(turns)
@@ -1128,6 +1149,33 @@ final class RadialMenuView: NSView {
         return base[index].presentation.isEmpty ? .fill(index) : .replace(index)
     }
 
+    /// Where a Preset goes that is not aimed at a Slot: the first Empty
+    /// Slot, or a new one after the last. Nil in a full App Menu, which has
+    /// no Slots of its own to add.
+    static func nextPlace(in slots: [EditorMenuSlot], allowsArrangement: Bool) -> PresetDropTarget? {
+        if let empty = slots.firstIndex(where: { $0.presentation.isEmpty }) { return .fill(empty) }
+        guard allowsArrangement else { return nil }
+        return slots.count < 12 ? .insert(slots.count) : .full
+    }
+
+    /// Shows the Preset where Add to Menu would put it, until nil is asked for.
+    func previewPlacement(of presetID: String?) {
+        guard presentationMode == .editor, allowsEditing, dragOriginalSlots == nil, !awaitsInsertedSlot,
+              incomingBaseSlots == nil || previewsPlacement else { return }
+        guard let presetID else {
+            if previewsPlacement { withdrawIncoming() }
+            return
+        }
+        let target = Self.nextPlace(in: incomingBaseSlots ?? editorSlots, allowsArrangement: allowsSlotArrangement)
+        showPresetTarget(target == .full ? nil : target, presetID: presetID, asPreview: true)
+    }
+
+    /// "Smart Jump goes to Slot 5".
+    private var placementCaption: String? {
+        guard previewsPlacement, let index = presetIncomingIndex, let incomingPreset else { return nil }
+        return localized("\(incomingPreset.title) goes to Slot \(index + 1)")
+    }
+
     /// What letting the Preset go does, as the label under it says.
     private func presetLabel(for target: PresetDropTarget) -> (text: String, tone: MenuDragGhost.Tone) {
         switch target {
@@ -1143,10 +1191,11 @@ final class RadialMenuView: NSView {
 
     /// Shows the dragged Preset where it would land: in its target Slot,
     /// raised with the accent, or in a new Slot opened for it.
-    private func showPresetTarget(_ target: PresetDropTarget?, presetID: String) {
-        guard target != presetDropTarget || incomingPreset?.id != presetID else { return }
+    private func showPresetTarget(_ target: PresetDropTarget?, presetID: String, asPreview: Bool = false) {
+        guard target != presetDropTarget || incomingPreset?.id != presetID || previewsPlacement != asPreview else { return }
         withdrawIncoming()
         guard let target else { return }
+        previewsPlacement = asPreview
         let base = editorSlots
         incomingBaseSlots = base
         presetDropTarget = target
@@ -1191,6 +1240,7 @@ final class RadialMenuView: NSView {
 
     /// The words under a dragged Preset where it would land.
     private var incomingCaption: String? {
+        guard !previewsPlacement else { return nil }
         switch presetDropTarget {
         case .insert?: return localized("New Slot")
         case .replace?: return editorCentre.appName != nil ? localized("Override") : localized("Replace")
@@ -1206,6 +1256,7 @@ final class RadialMenuView: NSView {
             return
         }
         presetDropTarget = nil
+        previewsPlacement = false
         incomingPreset = nil
         incomingOriginal = nil
         incomingBaseSlots = nil
@@ -1360,6 +1411,15 @@ final class RadialMenuView: NSView {
         let slot = slots[index]
         let menu = NSMenu(title: localized("Slot \(index + 1)"))
 
+        if let missing = missingAccess(at: index) {
+            let allowItem = NSMenuItem(title: missing.allowTitle, action: #selector(allowContextMenuSlot(_:)), keyEquivalent: "")
+            allowItem.target = self
+            allowItem.toolTip = missing.localizedDescription
+            allowItem.showIcon(.warningCircle)
+            menu.addItem(allowItem)
+            menu.addItem(.separator())
+        }
+
         if slot.item != nil {
             let editItem = NSMenuItem(
                 title: localized("Edit Slot"),
@@ -1407,7 +1467,7 @@ final class RadialMenuView: NSView {
         slotAction.toolTip = !allowsSlotArrangement
             ? localized("Slots are deleted in the default Menu")
             : slotAction.isEnabled
-            ? localized("Delete this Slot after confirmation")
+            ? localized("Delete this Slot")
             : localized("A Menu must contain at least one Slot")
         slotAction.showIcon(.trash)
         menu.addItem(slotAction)
@@ -1547,6 +1607,11 @@ final class RadialMenuView: NSView {
         onEditorSlotResetRequested?(contextMenuIndex)
     }
 
+    @objc private func allowContextMenuSlot(_ sender: Any?) {
+        guard let contextMenuIndex, slots.indices.contains(contextMenuIndex) else { return }
+        onEditorSlotAllowRequested?(contextMenuIndex)
+    }
+
     private func updateSelection(at point: CGPoint) {
         let center = CGPoint(x: bounds.midX, y: bounds.midY)
         if alternateActionMode == .alternateRing,
@@ -1627,6 +1692,9 @@ final class RadialMenuView: NSView {
         guard hoveredIndex != nextIndex else { return }
         hoveredIndex = nextIndex
         needsDisplay = true
+        if presentationMode == .editor {
+            toolTip = nextIndex.flatMap(missingAccess(at:))?.localizedDescription
+        }
         // A preview, as Appearance shows, raises the Slot under the pointer
         // and nothing else: there is nothing to edit.
         if isPreview {
@@ -1690,13 +1758,14 @@ final class RadialMenuView: NSView {
             setAccessibilityValue(actions[actionIndex].accessibilityLabel)
         } else if let selectedIndex, slots.indices.contains(selectedIndex) {
             let slot = slots[selectedIndex]
+            var value = slot.title
             if slot.isInherited {
-                setAccessibilityValue(localized("\(slot.title), from the default Menu"))
+                value = localized("\(slot.title), from the default Menu")
             } else if slot.appOverride == .overridden, let app = editorCentre.appName {
-                setAccessibilityValue(localized("\(slot.title), only in \(app)"))
-            } else {
-                setAccessibilityValue(slot.title)
+                value = localized("\(slot.title), only in \(app)")
             }
+            if let missing = missingAccess(at: selectedIndex) { value += "\n" + missing.localizedDescription }
+            setAccessibilityValue(value)
         } else {
             setAccessibilityValue(noSelectionAccessibilityValue)
         }
@@ -1787,8 +1856,9 @@ final class RadialMenuView: NSView {
         case .text(let index, let raise):
             return .init(slot: slots[index], offersDrop: at(moment, raise: raise) { offersDrop(at: index) },
                          caption: index == presetIncomingIndex ? incomingCaption : nil)
-        case .icon(let index, _), .badge(let index, _), .hint(let index), .alternate(let index, _, _),
-             .alternateGlassShadow(let index, _):
+        case .hint(let index):
+            return .init(slot: slots[index], caption: placementCaption)
+        case .icon(let index, _), .badge(let index, _), .alternate(let index, _, _), .alternateGlassShadow(let index, _):
             return .init(slot: slots[index])
         case .hub:
             return .init(cap: hubCap.map { ObjectIdentifier($0.subject) }, caption: hubLabel)
@@ -1815,7 +1885,8 @@ final class RadialMenuView: NSView {
         case .icon(let index, _):
             return menuIcon(at: index).map { grown($0.rect, 2) } ?? .null
         case .badge(let index, _):
-            return showsAppBadge(at: index) ? appBadgeRect(at: index).map { grown($0, 4) } ?? .null : .null
+            return [showsAppBadge(at: index) ? appBadgeRect(at: index) : nil, accessMarkRect(at: index)]
+                .compactMap { $0 }.map { grown($0, 4) }.reduce(.null) { $0.union($1) }
         case .hub:
             let circle = Self.hubCircle(using: layout, in: bounds)
             return grown(circle, 38 * s)
@@ -2185,7 +2256,7 @@ final class RadialMenuView: NSView {
     }
 
     func raiseTarget(at index: Int) -> CGFloat {
-        if index == presetIncomingIndex { return 1 }
+        if index == presetIncomingIndex { return previewsPlacement ? 0 : 1 }
         if index == pressedIndex { return 0.5 }
         return isRaised(index) ? 1 : 0
     }
@@ -2343,21 +2414,28 @@ final class RadialMenuView: NSView {
 
     /// The Slot a dragged Preset would land in, ringed in the accent.
     private func drawIncomingRing(at index: Int) {
-        let path = NSBezierPath(menuPath: keyPath(at: index))
+        let path = NSBezierPath(menuPath: keyPath(at: index, inset: incomingRingInset))
         incomingRingFill.setFill()
         path.fill()
         editorAccentColor.setStroke()
-        path.lineWidth = Self.incomingRingWidth
+        path.lineWidth = incomingRingWidth
+        if let dash = incomingRingDash { path.setLineDash(dash, count: dash.count, phase: 0) }
         path.stroke()
     }
 
-    static let incomingRingWidth: CGFloat = 2
-    var incomingRingFill: NSColor { editorAccentColor.withAlphaComponent(palette.isDark ? 0.24 : 0.06) }
+    /// A preview is dashed where an Empty Slot is.
+    var incomingRingInset: CGFloat { previewsPlacement ? emptySlotInset : 0 }
+    var incomingRingWidth: CGFloat { previewsPlacement ? 1.5 : 2 }
+    var incomingRingDash: [CGFloat]? { previewsPlacement ? Self.emptySlotDash : nil }
+    var incomingRingFill: NSColor {
+        editorAccentColor.withAlphaComponent(palette.isDark ? 0.24 : previewsPlacement ? 0.16 : 0.06)
+    }
 
     /// The focused Slot rises out of the ring: the Slot under the pointer in
-    /// Runtime Mode, the focused one in Editor Mode.
+    /// Runtime Mode, the focused one in Editor Mode. It rests while the stage
+    /// shows where a Preset would go: the words above the Menu are not its own.
     private func isRaised(_ index: Int) -> Bool {
-        guard selectedIndex == index else { return false }
+        guard selectedIndex == index, !previewsPlacement else { return false }
         return presentationMode != .editor || !allowsEditing || editorShowsSelection
     }
 
@@ -2853,8 +2931,10 @@ final class RadialMenuView: NSView {
     // MARK: Action hint
 
     /// The Slot whose Primary Action is named in a chip beyond its key: the
-    /// raised one, in Runtime Mode while no Alternate Ring is open.
+    /// raised one, in Runtime Mode while no Alternate Ring is open. The one
+    /// a Preset would go to says so there.
     var hintSlot: Int? {
+        if previewsPlacement { return presetIncomingIndex }
         guard presentationMode == .runtime || allowsEditing, alternateRingItemIndex == nil, !isDragUnderWay,
               let index = selectedIndex, slots.indices.contains(index), slots[index].item != nil else { return nil }
         return index
@@ -2863,6 +2943,7 @@ final class RadialMenuView: NSView {
     /// How far the hint of the Slot at `index` has come up. It rises with
     /// its key; at runtime it waits until the pointer rests on the Slot.
     func hintLift(at index: Int) -> CGFloat {
+        if previewsPlacement { return 1 }
         let raise = min(max(raiseValue(at: index), 0), 1)
         guard presentationMode == .runtime else { return raise }
         guard hintIndex == index, let hintShown else { return 0 }
@@ -2878,12 +2959,12 @@ final class RadialMenuView: NSView {
         let s = max(0.75, Self.unit(layout))
         // In Editor Mode the chip also counts the Alternate Actions, as the
         // Menu Editor board shows it: "Capture Area · 2 Alternate Actions".
-        let text = NSMutableAttributedString(string: item.primaryAction.title, attributes: [
+        let text = NSMutableAttributedString(string: placementCaption ?? item.primaryAction.title, attributes: [
             .font: NSFont.systemFont(ofSize: (isEditor ? 13 : 14) * s, weight: isEditor ? .semibold : .medium),
             .foregroundColor: palette.label
         ])
         let alternates = item.alternateActions.count
-        if isEditor, alternates > 0 {
+        if isEditor, alternates > 0, !previewsPlacement {
             let count = alternates == 1 ? localized("1 Alternate Action") : localized("\(alternates) Alternate Actions")
             text.append(NSAttributedString(string: "  · " + count, attributes: [
                 .font: NSFont.systemFont(ofSize: 12 * s, weight: .medium),
@@ -2937,7 +3018,8 @@ final class RadialMenuView: NSView {
             let dy = max(rect.minY - centre.y, 0, centre.y - rect.maxY)
             return area.contains(rect) && (dx * dx + dy * dy).squareRoot() >= keepOut
         }
-        var angle = slotArc(at: index).centre * 2 * .pi
+        // Where a Preset would go is said above the Menu, wherever that is.
+        var angle = previewsPlacement ? 0 : slotArc(at: index).centre * 2 * .pi
         angle = atan2(sin(angle), cos(angle))
         let pole: CGFloat = cos(angle) >= 0 ? 0 : (angle >= 0 ? .pi : -.pi)
         let step = (pole >= angle ? 1 : -1) * CGFloat.pi / 90
@@ -3014,7 +3096,8 @@ final class RadialMenuView: NSView {
     /// or closing, which shows its label as it gets room.
     func labelOpacity(at index: Int) -> CGFloat {
         let room = min(1, slotArc(at: index).width * CGFloat(max(slots.count, 1)))
-        return room > 0.3 ? pow((room - 0.3) / 0.7, 2) : 0
+        let ghost: CGFloat = previewsPlacement && index == presetIncomingIndex ? 0.55 : 1
+        return room > 0.3 ? pow((room - 0.3) / 0.7, 2) * ghost : 0
     }
 
     private func drawSlotLabel(at index: Int) {
@@ -3041,9 +3124,33 @@ final class RadialMenuView: NSView {
             && slots[index].appOverride == .overridden && !slots[index].isEmpty && index != presetIncomingIndex
     }
 
+    func showsBadge(at index: Int) -> Bool { showsAppBadge(at: index) || missingAccess(at: index) != nil }
+
+    /// What the Slot's Menu Item waits for the user to allow, marked where
+    /// Slots are edited.
+    func missingAccess(at index: Int) -> ActionUnavailableReason? {
+        guard presentationMode == .editor, allowsEditing, slots.indices.contains(index), index != presetIncomingIndex else { return nil }
+        return slots[index].item?.missingAccess?.reason
+    }
+
+    /// Where the App's icon goes; across the icon from it when that shows too.
+    func accessMarkRect(at index: Int) -> NSRect? {
+        guard missingAccess(at: index) != nil, let icon = titleDrawingMetrics(at: index).iconRect else { return nil }
+        let side = 14 * Self.unit(layout)
+        return NSRect(x: showsAppBadge(at: index) ? icon.minX - side * 0.45 : icon.maxX - side * 0.55,
+                      y: icon.maxY - side * 0.6, width: side, height: side)
+    }
+
     private func drawSlotBadge(at index: Int) {
-        guard showsAppBadge(at: index), let badge = appBadgeRect(at: index) else { return }
-        drawAppBadge(in: badge)
+        if showsAppBadge(at: index), let badge = appBadgeRect(at: index) { drawAppBadge(in: badge) }
+        if let mark = accessMarkRect(at: index) {
+            // White under the glyph: its mark is cut out of the disc.
+            NSColor.white.setFill()
+            NSBezierPath(ovalIn: mark.insetBy(dx: mark.width * 0.2, dy: mark.height * 0.2)).fill()
+            guard let context = NSGraphicsContext.current?.cgContext else { return }
+            PhosphorIcon.warningCircleFill.draw(at: CGPoint(x: mark.midX, y: mark.midY), size: mark.width,
+                                                color: HostStyle.Status.needsAttention, in: context)
+        }
     }
 
     /// A line of a Slot's label: its name, what a dragged Preset would do
@@ -3076,8 +3183,11 @@ final class RadialMenuView: NSView {
                 .foregroundColor: palette.label.withAlphaComponent(palette.label.alphaComponent * opacity)
             ]
             attributes[.shadow] = HostStyle.glassTextShadow(dark: palette.isDark)
-            lines.append(LabelLine(text: metrics.layout.text as NSString, attributes: attributes, rect: metrics.rect,
-                                   truncates: true))
+            for (row, text) in metrics.layout.lines.enumerated() {
+                let rect = NSRect(x: metrics.rect.minX, y: metrics.rect.maxY - metrics.layout.lineHeight * CGFloat(row + 1),
+                                  width: metrics.rect.width, height: metrics.layout.lineHeight)
+                lines.append(LabelLine(text: text as NSString, attributes: attributes, rect: rect, truncates: true))
+            }
         }
         func line(_ text: String, _ attributes: [NSAttributedString.Key: Any], centredAt x: CGFloat,
                   bottom: (CGFloat) -> CGFloat) -> LabelLine {
@@ -3460,10 +3570,10 @@ final class RadialMenuView: NSView {
         let titleWidth = Self.menuTitleWidth(for: menuLayout)
         let font = menuTitleFont(size: Self.menuTitleFontSize(for: menuLayout) * appearanceConfiguration.fontScale)
         let lineHeight = ceil(font.ascender - font.descender + font.leading)
-        let layout = MenuTitleLayout(text: slots[index].title, font: font,
-                                     size: CGSize(width: titleWidth, height: lineHeight))
+        let layout = MenuTitleLayout(lines: titleLines(slots[index].title, maxWidth: titleWidth, font: font),
+                                     font: font, lineHeight: lineHeight)
         let showsTitle = appearanceConfiguration.showsMenuItemNames
-        let titleHeight = showsTitle ? lineHeight : 0
+        let titleHeight = showsTitle ? layout.height : 0
         // An occupied Slot draws its icon above its title, the two one block.
         let iconSide = slots[index].item == nil ? 0 : Self.menuIconSide(for: menuLayout)
         let iconGap = iconSide > 0 && showsTitle ? 5 * s : 0
@@ -3509,7 +3619,7 @@ final class RadialMenuView: NSView {
 
     /// A Slot's title may use 80% of the chord at its own radius, the
     /// title's centre about 22 points inside the pair's centre at Medium;
-    /// beyond that it ends in an ellipsis. One Slot spans the ring, so its
+    /// beyond that it takes a second line, then ends in an ellipsis. One Slot spans the ring, so its
     /// half-sector angle counts as 90° for the chord.
     static func menuTitleWidth(for menuLayout: RadialMenuLayout) -> CGFloat {
         let halfSectorAngle = min(.pi / CGFloat(menuLayout.itemCount), .pi / 2)
@@ -3517,46 +3627,15 @@ final class RadialMenuView: NSView {
         return max(36, 0.8 * 2 * radius * sin(halfSectorAngle))
     }
 
-    private func titleLayout(
-        for title: String,
-        maxWidth: CGFloat,
-        baseSize: CGFloat
-    ) -> MenuTitleLayout {
-        // Width changes by fractions of a point while the size Slider moves.
-        // Reusing a conservative four-point bucket avoids remeasuring every
-        // title on every sample without allowing text to exceed its sector.
-        let widthBucket = max(1, Int(maxWidth / 4) * 4)
-        let key = MenuTitleLayoutCacheKey(
-            title: title,
-            widthBucket: widthBucket,
-            baseSize: Int(baseSize.rounded()),
-            font: appearanceConfiguration.menuFont,
-            weight: appearanceConfiguration.menuFontWeight
-        )
-        if let cached = menuTitleLayoutCache[key] {
-            return cached
-        }
-
-        let fontKey = MenuFontCacheKey(
-            font: appearanceConfiguration.menuFont,
-            weight: appearanceConfiguration.menuFontWeight,
-            baseSize: Int(baseSize.rounded())
-        )
-        let baseFont = menuFontCache[fontKey] ?? {
-            let font = appearanceConfiguration.menuFont.makeFont(
-                ofSize: baseSize,
-                weight: appearanceConfiguration.menuFontWeight
-            )
-            menuFontCache[fontKey] = font
-            return font
-        }()
-        let layout = MenuTitleLayoutEngine.layout(
-            title: title,
-            maxWidth: CGFloat(widthBucket),
-            baseFont: baseFont
-        )
-        menuTitleLayoutCache[key] = layout
-        return layout
+    /// Measured once per width: the title is asked for many times a frame.
+    private func titleLines(_ title: String, maxWidth: CGFloat, font: NSFont) -> [String] {
+        let key = MenuTitleLayoutCacheKey(title: title, width: maxWidth, font: font)
+        if let lines = menuTitleLinesCache[key] { return lines }
+        // Every step of the Menu Size slider is a width of its own.
+        if menuTitleLinesCache.count > 256 { menuTitleLinesCache.removeAll(keepingCapacity: true) }
+        let lines = MenuTitleLayoutEngine.lines(of: title, maxWidth: maxWidth, font: font)
+        menuTitleLinesCache[key] = lines
+        return lines
     }
 }
 

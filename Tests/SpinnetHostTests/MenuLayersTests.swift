@@ -138,12 +138,15 @@ final class MenuLayersTests: XCTestCase {
 
     /// A label on its way lies between pixels, which the drawing code cannot
     /// do with text; everything else is where the drawing code has it.
+    /// The first moment counts the most: icons are still on their way to a new
+    /// tint, and how far depends on how busy the Mac is.
     private func checkMotion(_ view: RadialMenuView, _ look: MenuPictures.Look, _ state: String,
                              file: StaticString = #filePath, line: UInt = #line) throws {
         view.updateLayer()
         let start = CACurrentMediaTime()
         for elapsed in [0.0, 0.04, 0.09, 0.15] {
-            try check(view, look, "\(state) \(elapsed)", largest: 255, pixels: 24_000, mean: 0.6, at: start + elapsed, file: file, line: line)
+            try check(view, look, "\(state) \(elapsed)", largest: 255, pixels: elapsed == 0 ? 30_000 : 24_000,
+                      mean: elapsed == 0 ? 0.7 : 0.6, at: start + elapsed, file: file, line: line)
         }
     }
 

@@ -24,7 +24,7 @@ final class SettingsEditorModeTwinTests: XCTestCase {
         try compare("slot-limit") {
             for _ in $0.menuEditor.menuSlots.count..<12 { $0.menuEditor.addEmptySlot() }
         }
-        try compare("removal-notice") { XCTAssertTrue($0.menuEditor.removeSlotNow(at: 1)) }
+        try compare("removal-notice") { XCTAssertTrue($0.menuEditor.deleteSlot(at: 1)) }
     }
 
     func testAppearanceSizes() throws {

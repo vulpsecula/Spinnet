@@ -6,6 +6,8 @@ final class ClipboardHistoryContentView: HostView {
         case none
         case loading
         case message(String)
+        /// Nothing to list, and nothing will come until collection is on.
+        case off(String)
         case list
     }
 
@@ -21,16 +23,16 @@ final class ClipboardHistoryContentView: HostView {
     private let message = Controls.label(lines: nil)
     private let banner = ClipboardHistoryStatusLabel(symbol: "pause.circle")
     private let managementError = ClipboardHistoryStatusLabel(symbol: "exclamationmark.triangle", color: .systemRed)
-    private lazy var privacy = ClipboardHistoryButton(localized("Open Privacy Settings")) { [weak self] in
-        self?.onPrivacy()
-    }
-    var onPrivacy: () -> Void = {}
+    /// Beside the banner over a list, else under the message.
+    private lazy var turnOn = ClipboardHistoryButton(localized("Turn On")) { [weak self] in self?.onTurnOn() }
+    var onTurnOn: () -> Void = {}
 
     override init() {
         super.init()
+        turnOn.accessibleName = localized("Turn On Clipboard History")
         addSubview(glass)
         message.alignment = .center
-        for view in [titleBar, header, headerDivider, managementError, banner, privacy,
+        for view in [titleBar, header, headerDivider, managementError, banner, turnOn,
                      bannerDivider, footerDivider, footer, loading, message] {
             addSubview(view)
         }
@@ -44,7 +46,7 @@ final class ClipboardHistoryContentView: HostView {
     func update(body: Body, banner: String?, managementError: String?) {
         self.banner.text = banner ?? ""
         self.banner.isHidden = banner == nil
-        privacy.isHidden = banner == nil
+        turnOn.isHidden = banner == nil
         bannerDivider.isHidden = banner == nil
         self.managementError.text = managementError ?? ""
         self.managementError.isHidden = managementError == nil
@@ -62,6 +64,11 @@ final class ClipboardHistoryContentView: HostView {
             list.removeFromSuperview()
             message.text = value
             message.isHidden = false
+        case .off(let value):
+            list.removeFromSuperview()
+            message.text = value
+            message.isHidden = false
+            turnOn.isHidden = false
         case .list:
             if list.superview == nil { addSubview(list, positioned: .below, relativeTo: footerDivider) }
             footer.isHidden = false
@@ -87,13 +94,13 @@ final class ClipboardHistoryContentView: HostView {
             y += height + 16
         }
         if !banner.isHidden {
-            let buttonSize = privacy.intrinsicContentSize
+            let buttonSize = turnOn.intrinsicContentSize
             let buttonX = width - 16 - buttonSize.width
             let width = max(0, min(banner.intrinsicContentSize.width, buttonX - 24))
             let labelHeight = banner.height(at: width)
             let height = max(buttonSize.height, labelHeight) + 16
             let center = y + height / 2
-            Controls.place(privacy, x: buttonX, centerY: center, size: buttonSize)
+            Controls.place(turnOn, x: buttonX, centerY: center, size: buttonSize)
             Controls.place(banner, x: 16, centerY: center, size: NSSize(width: width, height: labelHeight))
             bannerDivider.frame = NSRect(x: 0, y: y + height, width: bounds.width, height: 1)
             y += height + 1
@@ -106,7 +113,14 @@ final class ClipboardHistoryContentView: HostView {
         if !message.isHidden {
             let width = min(max(0, width - 32), message.intrinsicContentSize.width)
             let size = NSSize(width: width, height: message.size(forWidth: width).height)
-            Controls.place(message, x: (bounds.width - width) / 2, centerY: center, size: size)
+            let button = turnOn.isHidden || !banner.isHidden ? .zero : turnOn.intrinsicContentSize
+            let gap = button.height > 0 ? HostStyle.Settings.Space.s3 : 0
+            let top = center - (size.height + gap + button.height) / 2
+            Controls.place(message, x: (bounds.width - width) / 2, centerY: top + size.height / 2, size: size)
+            if button.height > 0 {
+                Controls.place(turnOn, x: (bounds.width - button.width) / 2,
+                               centerY: top + size.height + gap + button.height / 2, size: button)
+            }
         }
         if list.superview != nil {
             let height = footer.intrinsicContentSize.height

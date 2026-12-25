@@ -216,6 +216,30 @@ final class ClipboardHistoryAppKitBehaviorTests: XCTestCase {
         XCTAssertEqual(harness.calls.opened, [snapshot.copies[1].id])
     }
 
+    /// With collection off and nothing kept, the window says so once, with
+    /// the button that turns it on; with entries kept, the banner does.
+    func testCollectionOffIsSaidOnceWithTurnOn() throws {
+        func shown(_ harness: History) -> [String] {
+            Fixture.descendants(of: harness.controller.view).compactMap { $0 as? HostLabel }
+                .filter { !$0.isHiddenOrHasHiddenAncestor && $0.text.contains("Collection is off") }.map(\.text)
+        }
+        let empty = makeHistory(query: { _ in ClipboardHistorySnapshot(state: .off, entries: [], nextOffset: nil, expiresAt: nil) })
+        defer { empty.window.close() }
+        XCTAssertEqual(shown(empty), ["Collection is off, so nothing you copy shows here."])
+        try XCTUnwrap(button("Turn On", in: empty.controller.view)).performClick(nil)
+        XCTAssertEqual(empty.calls.more, ["turn on"])
+
+        let kept = try Fixture.snapshot(kinds: [.text])
+        let entries = makeHistory(query: { _ in ClipboardHistorySnapshot(state: .paused, entries: kept.entries, nextOffset: nil, expiresAt: nil) })
+        defer { entries.window.close() }
+        XCTAssertEqual(shown(entries), ["Collection is off. Entries stay here until they expire."])
+        XCTAssertNotNil(button("Turn On", in: entries.controller.view))
+
+        let collecting = makeHistory(query: { _ in ClipboardHistorySnapshot(state: .collecting, entries: [], nextOffset: nil, expiresAt: nil) })
+        defer { collecting.window.close() }
+        XCTAssertNil(button("Turn On", in: collecting.controller.view))
+    }
+
     func testDeleteSelectsTheCopyThatTakesItsPlace() throws {
         let first = try Fixture.snapshot(kinds: [.text, .text, .text])
         let retained = ClipboardHistorySnapshot(state: first.state, entries: first.entries.filter { $0.id != Fixture.id(1) }, nextOffset: nil, expiresAt: nil)
@@ -319,7 +343,7 @@ final class ClipboardHistoryAppKitBehaviorTests: XCTestCase {
                              delayClear: Bool = false) -> History {
         let model = ClipboardHistoryWindowModel(query: query)
         let controller = ClipboardHistoryViewController(model: model, actions: .init(
-            openPrivacy: { calls.more.append("privacy") }, openPluginSettings: { calls.more.append("plugin") },
+            turnOnCollection: { calls.more.append("turn on") }, openPluginSettings: { calls.more.append("plugin") },
             openIgnoredApplications: { calls.more.append("ignored") }, clearHistory: { completion in
                 calls.more.append("clear")
                 if delayClear { calls.clearCompletion = completion } else { completion(nil) }

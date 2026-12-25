@@ -88,7 +88,10 @@ serious first and each with what the Plugin uses it for, and Install agrees to
 it. There are no switches: a Plugin gets everything on the list and nothing
 else, and removing it takes that back. An already installed Plugin is
 marked Installed and is updated from its own Update Source instead; click
-Installed to remove it. Installing does not place a Menu Item in a Slot.
+Installed to remove it. Plugins chosen while another installs wait for their
+turn. Installing does not place a Menu Item in a Slot: the row then offers Add
+to Menu, which fills the first empty Slot, or adds a Slot when none is empty.
+With the pointer on that row, the Menu shows where the Plugin would go.
 Install Plugin from File, in the Library's options, chooses a local package.
 
 Click a published Plugin, or double-click a Plugin in the Library, for its
@@ -97,8 +100,8 @@ its version, size, source and identifier. Before a Plugin is installed, its
 Actions and access are read from its downloaded package, which is neither
 installed nor run.
 The browser reads published releases on request, shows failures and lets the
-user retry. Its list is limited to the first 1,000 releases, with a notice when
-more may exist.
+user retry; a list that is already there stays meanwhile. The list is limited
+to the first 1,000 releases, with a notice when more may exist.
 
 Each Library entry shows where its installed package was obtained: a local
 package, a GitHub repository, or an unknown source for older installs that did
@@ -164,12 +167,11 @@ refused to load it. The check asks GitHub's public API for that repository's
 tags starting `<plugin-id>/v`, looks up their releases newest first, and
 offers the highest newer version it accepts: same Plugin identity and Update
 Source, a strictly greater SemVer version, a compatible Host range, and a
-package downloaded over HTTPS from the repository's release asset. After
-applying updates, Settings shows a summary of the versions applied and any
-failures. If Settings is closed, the summary waits until the user opens it.
-Show Summary After Updates in the Library's options, or the alert's own
-checkbox, turns the summary off. Plugin Storage, Plugin Settings, Menu Items
-and what the user agreed to are kept.
+package downloaded over HTTPS from the repository's release asset. The
+top of the Library then says which versions were applied and what failed,
+until you open it or dismiss it, also across launches. Show Summary After
+Updates in the Library's options turns that off. Plugin Storage, Plugin
+Settings, Menu Items and what the user agreed to are kept.
 A refused version, being offline or GitHub's rate limit is shown on the
 Library entry, and the installed version keeps working. A Plugin without an
 Update Source shows no update controls. A Plugin refused for a retired App interface is replaced with its current version from the Marketplace.

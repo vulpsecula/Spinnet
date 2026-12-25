@@ -9,23 +9,25 @@ final class BackgroundOperationsPermissionRowView: PermissionRowView {
 
     required init?(coder: NSCoder) { fatalError("Not supported") }
 
-    func update(status: HostBackgroundOperationsStatus, error: String?, working: Bool) {
-        update(status: status.permissionStatusTitle,
-               tone: status == .enabled ? .good : status == .approvalRequired ? .attention : .neutral,
-               note: status == .approvalRequired ? localized("Allow Spinnet in macOS Login Items & Extensions, then return here.") : nil,
+    /// `need` says what it is needed for, nil when nothing needs it.
+    func update(status: HostBackgroundOperationsStatus, need: String?, error: String?, working: Bool) {
+        update(status: status.permissionStatusTitle(need: need),
+               tone: status == .enabled ? .good : need == nil ? .neutral : .attention,
+               note: need != nil && status == .approvalRequired
+                   ? localized("Allow Spinnet in macOS Login Items & Extensions, then return here.") : nil,
                error: error, actionTitle: status.permissionActionTitle,
-               buttonTitle: status.permissionButtonTitle, prominent: status.asksToEnable,
+               buttonTitle: status.permissionButtonTitle, prominent: need != nil && status.asksToEnable,
                actionDisabled: working)
     }
 }
 
 extension HostBackgroundOperationsStatus {
-    var permissionStatusTitle: String {
+    func permissionStatusTitle(need: String?) -> String {
         switch self {
-        case .notEnabled: return localized("Not enabled")
-        case .approvalRequired: return localized("Approval required")
-        case .enabled: return localized("Enabled for Spinnet")
-        case .unavailable: return localized("macOS background activity status is unavailable")
+        case .notEnabled: return need ?? localized("Not needed")
+        case .approvalRequired: return need == nil ? localized("Not needed") : localized("Approval required")
+        case .enabled: return localized("Granted")
+        case .unavailable: return need == nil ? localized("Not needed") : localized("macOS background activity status is unavailable")
         }
     }
     /// The button says only the action; `permissionActionTitle` stays its

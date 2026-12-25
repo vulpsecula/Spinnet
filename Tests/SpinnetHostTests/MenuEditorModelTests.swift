@@ -42,6 +42,24 @@ final class MenuEditorModelTests: XCTestCase {
         MenuEditorModel(editor: try makeEditor(slots: slots))
     }
 
+    /// Add to Menu fills the first Empty Slot, then adds Slots, and says so
+    /// when the Menu has no room.
+    func testAddToMenuFillsTheFirstEmptySlotThenAddsOne() throws {
+        let model = try makeModel(slots: 2)
+        let undo = HostUndoPresenter()
+        model.undo = undo
+        XCTAssertTrue(model.addPreset(pluginID: "com.spinnet.fixture"))
+        XCTAssertEqual(model.selectedMenuIndex, 1)
+        XCTAssertTrue(model.editedSlots.allSatisfy { $0.item != nil })
+        XCTAssertTrue(model.addPreset(pluginID: "com.spinnet.fixture"))
+        XCTAssertEqual(model.editedSlots.count, 3)
+        XCTAssertEqual(model.selectedMenuIndex, 2)
+        while model.editedSlots.count < 12 { XCTAssertTrue(model.addPreset(pluginID: "com.spinnet.fixture")) }
+        XCTAssertFalse(model.addPreset(pluginID: "com.spinnet.fixture"))
+        XCTAssertEqual(model.editedSlots.count, 12)
+        XCTAssertEqual(undo.shown?.title, "The Menu is full (12 / 12)")
+    }
+
     /// The Configuration Sheet comes first, so the report has what the user
     /// kept, and a Menu Item is reported once.
     func testAPlacedMenuItemIsReportedOnceItsConfigurationSheetCloses() throws {
@@ -59,9 +77,7 @@ final class MenuEditorModelTests: XCTestCase {
 
         XCTAssertTrue(model.insertPreset(pluginID: "com.spinnet.fixture", at: 0))
         model.editingMenuIndex = nil
-        XCTAssertFalse(model.placePreset(pluginID: "com.spinnet.fixture", at: 0))
-        XCTAssertEqual(placed.count, 2, "Asking to replace places nothing yet")
-        model.confirmPresetReplacement()
+        XCTAssertTrue(model.placePreset(pluginID: "com.spinnet.fixture", at: 0))
         model.editingMenuIndex = nil
         XCTAssertEqual(placed.count, 3)
 
@@ -108,42 +124,13 @@ final class MenuEditorModelTests: XCTestCase {
         XCTAssertEqual(model.slotIDs.firstIndex(of: before[0]), 2)
     }
 
-    /// Deletion is confirmed in two steps, and the first step captures an
-    /// identity. If it captured an index, a reorder in between would delete
-    /// whichever Slot had since moved into that position.
-    func testAPendingDeletionTargetsTheSlotItCapturedNotThePosition() throws {
-        let model = try makeModel(slots: 3)
-        let ids = model.slotIDs
-        let doomed = ids[0]
-
-        XCTAssertTrue(model.requestSlotDeletion(id: doomed))
-        XCTAssertEqual(model.slotPendingDeletion, doomed)
-
-        // The Slot moves while the confirmation is still on screen.
-        XCTAssertTrue(model.moveSlot(id: doomed, to: 2))
-        model.confirmSlotDeletion()
-
-        XCTAssertFalse(model.slotIDs.contains(doomed), "The captured Slot is the one that goes")
-        XCTAssertEqual(model.slotIDs.count, 2)
-    }
-
-    func testCancellingADeletionLeavesEverySlotInPlace() throws {
-        let model = try makeModel(slots: 3)
-        let ids = model.slotIDs
-        XCTAssertTrue(model.requestSlotDeletion(at: 1))
-
-        model.cancelSlotDeletion()
-
-        XCTAssertNil(model.slotPendingDeletion)
-        XCTAssertEqual(model.slotIDs, ids)
-    }
-
     /// A Menu must keep at least one Slot, so the last one cannot be deleted.
     func testTheLastSlotCannotBeDeleted() throws {
         let model = try makeModel(slots: 1)
-        XCTAssertFalse(model.requestSlotDeletion(at: 0))
-        XCTAssertNil(model.slotPendingDeletion)
-        XCTAssertEqual(model.placementMessage, "A Menu must contain at least one Slot.")
+        let toast = HostUndoPresenter()
+        model.undo = toast
+        XCTAssertFalse(model.deleteSlot(at: 0))
+        XCTAssertEqual(toast.shown?.title, "A Menu must contain at least one Slot.")
     }
 
     /// Edits are refused while another page is showing, so a stale view cannot
@@ -153,7 +140,7 @@ final class MenuEditorModelTests: XCTestCase {
         let ids = model.slotIDs
         model.acceptsEdits = false
 
-        XCTAssertFalse(model.requestSlotDeletion(at: 0))
+        XCTAssertFalse(model.deleteSlot(at: 0))
         XCTAssertFalse(model.moveSlot(id: ids[0], to: 2))
         XCTAssertFalse(model.reorderSlots(ids: ids.reversed()))
         XCTAssertEqual(model.slotIDs, ids)

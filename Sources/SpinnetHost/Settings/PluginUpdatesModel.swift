@@ -55,7 +55,7 @@ final class PluginUpdatesModel: ObservableObject {
     @Published private(set) var history: [Record]
     static let showsUpdateSummaryKey = "plugin-updates.show-summary"
     private static let unshownUpdatesKey = "plugin-updates.unshown-summary"
-    /// Whether Settings summarizes applied updates in an alert.
+    /// Whether the Library says what was updated.
     @Published var showsUpdateSummary: Bool {
         didSet {
             guard showsUpdateSummary != oldValue else { return }
@@ -63,8 +63,8 @@ final class PluginUpdatesModel: ObservableObject {
             if !showsUpdateSummary { updateSummaryShown() }
         }
     }
-    /// Applied updates Settings has not summarized yet. An update applied
-    /// while Settings is closed waits, across launches, until the user opens it.
+    /// Applied updates the user has neither read about nor dismissed, kept
+    /// across launches.
     @Published private(set) var unshownUpdates: [Record]
     /// Applications recorded synchronously during a group of Plugin Updates.
     private var appliedInRun: [Record]?
@@ -318,7 +318,7 @@ final class PluginUpdatesModel: ObservableObject {
         saveUnshownUpdates()
     }
 
-    /// Called once Settings has shown `updateSummary`.
+    /// The user read `updateSummary` or dismissed it.
     func updateSummaryShown() {
         guard !unshownUpdates.isEmpty else { return }
         unshownUpdates = []
@@ -333,25 +333,35 @@ final class PluginUpdatesModel: ObservableObject {
         }
     }
 
-    /// The alert summarizing every update applied since Settings last showed one.
-    var updateSummary: PluginInstallationResult? {
-        let applied = unshownUpdates
-        guard !applied.isEmpty else { return nil }
-        let failed = applied.contains { $0.failure != nil }
-        let updated = applied.filter { $0.failure == nil }
+    /// What the Library says of the updates applied since the user last read
+    /// about them.
+    struct Summary: Equatable {
         let title: String
-        if failed {
-            title = updated.isEmpty ? localized("Plugin Update Failed") : localized("Some Plugin Updates Failed")
-        } else {
-            title = updated.count == 1 ? localized("Plugin Updated") : localized("Plugins Updated")
+        let detail: String
+        /// The one Plugin it is about.
+        var pluginID: PluginID?
+        var hasFailure = false
+    }
+
+    var updateSummary: Summary? {
+        // A Plugin updated twice, or again after a failure, counts once.
+        var latest: [Record] = []
+        for record in unshownUpdates {
+            latest.removeAll { $0.pluginID == record.pluginID && $0.pluginName == record.pluginName }
+            latest.append(record)
         }
-        let lines = applied.map { record -> String in
-            let from = record.fromVersion ?? localized("Unknown version")
-            var line = localized("\(record.pluginName) · \(from) → \(record.toVersion ?? "")")
-            if let failure = record.failure { line += "\n" + failure }
-            return line
+        guard let first = latest.first else { return nil }
+        let failed = latest.filter { $0.failure != nil }, updated = latest.filter { $0.failure == nil }
+        let list = { (records: [Record]) in records.map { "\($0.pluginName) \($0.toVersion ?? "")" }
+            .formatted(.list(type: .and, width: .narrow).locale(HostLocalization.locale)) }
+        guard latest.count > 1 else {
+            return Summary(title: first.failure == nil ? localized("\(first.pluginName) updated") : localized("\(first.pluginName) was not updated"),
+                           detail: first.failure ?? first.fromVersion.map { localized("\($0) to \(first.toVersion ?? "")") } ?? first.toVersion ?? "",
+                           pluginID: first.pluginID, hasFailure: first.failure != nil)
         }
-        return PluginInstallationResult(title: title, message: lines.joined(separator: "\n\n"))
+        guard !failed.isEmpty else { return Summary(title: localized("\(updated.count) Plugins updated"), detail: list(updated)) }
+        return Summary(title: failed.count == 1 ? localized("\(failed[0].pluginName) was not updated") : localized("\(failed.count) Plugins were not updated"),
+                       detail: updated.isEmpty ? list(failed) : localized("Updated: \(list(updated))"), hasFailure: true)
     }
 
     private func recordCheck(_ result: Result<PluginUpdateCheck, Error>, for installed: InstalledPlugin) {

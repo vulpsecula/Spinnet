@@ -508,6 +508,33 @@ final class SettingsWindowControllerTests: XCTestCase {
         XCTAssertEqual(selectedIndex, 0)
     }
 
+    /// Turning collection on from the Clipboard History window asks the first
+    /// time, on the page with the switch; afterwards it needs no window.
+    func testTurningCollectionOnFromItsWindowAsksTheFirstTimeOnly() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let suiteName = "SpinnetHostTests.TurnOn.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName); try? FileManager.default.removeItem(at: directory) }
+        let store = try ClipboardHistoryStore(fileURL: directory.appendingPathComponent("history.json"))
+        let controller = SettingsWindowController(editor: try makeEditor(), defaults: defaults, clipboardHistoryStore: store)
+        defer { controller.close() }
+
+        controller.turnOnClipboardCollection()
+        XCTAssertTrue(controller.model.clipboardHistory.asksBeforeCollecting)
+        XCTAssertEqual(controller.currentPage, .privacyAndPermissions)
+        XCTAssertTrue(controller.window?.isVisible == true)
+        XCTAssertFalse(store.settings.enabled)
+        controller.model.clipboardHistory.confirmCollecting()
+        XCTAssertTrue(controller.model.clipboardHistory.collectionEnabled)
+
+        controller.model.clipboardHistory.setCollecting(false)
+        controller.close()
+        controller.turnOnClipboardCollection()
+        XCTAssertFalse(controller.model.clipboardHistory.asksBeforeCollecting)
+        XCTAssertTrue(controller.model.clipboardHistory.collectionEnabled)
+        XCTAssertFalse(controller.window?.isVisible == true)
+    }
+
     func testAllEmptyRuntimeMenuOpensAndEmptySlotActivationOnlyGivesFeedback() throws {
         let runtimeMenu = MenuPresentationController(items: [.empty, .empty, .empty])
         var emptySlotIndex: Int?

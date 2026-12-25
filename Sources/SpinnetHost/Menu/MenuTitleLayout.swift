@@ -1,182 +1,55 @@
 import AppKit
 
+/// A Slot's title as the Menu draws it: one line, or two when one is too
+/// short for it.
 struct MenuTitleLayout {
-    let text: String
+    let lines: [String]
     let font: NSFont
-    let size: CGSize
+    let lineHeight: CGFloat
 
-    var lineCount: Int {
-        text.split(separator: "\n", omittingEmptySubsequences: false).count
-    }
+    var height: CGFloat { lineHeight * CGFloat(lines.count) }
 }
 
+/// Breaks a Slot's title between words into at most two lines of like
+/// length. A line that is still too wide ends in an ellipsis when drawn; a
+/// word is never broken.
 enum MenuTitleLayoutEngine {
-    static func layout(
-        title: String,
-        maxWidth: CGFloat,
-        baseSize: CGFloat,
-        font: MenuAppearanceConfiguration.MenuFont,
-        weight: MenuAppearanceConfiguration.MenuFontWeight = .semibold
-    ) -> MenuTitleLayout {
-        layout(
-            title: title,
-            maxWidth: maxWidth,
-            baseFont: font.makeFont(ofSize: baseSize, weight: weight)
-        )
+    static func lines(of title: String, maxWidth: CGFloat, font: NSFont) -> [String] {
+        let title = title.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        guard width(of: title, font: font) > maxWidth else { return [title] }
+        var best: (lines: [String], score: CGFloat)?
+        for index in breaks(in: title) {
+            let lines = [String(title[..<index]).trimmingCharacters(in: .whitespaces), String(title[index...])]
+            let widths = lines.map { width(of: $0, font: font) }
+            let cut = widths.reduce(0) { $0 + max(0, $1 - maxWidth) }
+            let score = cut * 1_000 + abs(widths[0] - widths[1])
+            if score < best?.score ?? .infinity { best = (lines, score) }
+        }
+        return best?.lines ?? [title]
     }
 
-    static func layout(
-        title: String,
-        maxWidth: CGFloat,
-        baseFont: NSFont
-    ) -> MenuTitleLayout {
-        let normalizedTitle = title
-            .replacingOccurrences(of: "\n", with: " ")
-            .split(whereSeparator: { $0.isWhitespace })
-            .joined(separator: " ")
-        let safeTitle = normalizedTitle.isEmpty ? " " : normalizedTitle
-
-        guard maxWidth > 0 else {
-            return makeLayout(text: safeTitle, font: baseFont, maxWidth: maxWidth)
-        }
-
-        let singleLineWidth = width(of: safeTitle, font: baseFont)
-        guard singleLineWidth > maxWidth else {
-            return makeLayout(text: safeTitle, font: baseFont, maxWidth: maxWidth)
-        }
-
-        let wrappedLines = balancedLines(
-            for: safeTitle,
-            font: baseFont,
-            maxWidth: maxWidth
-        )
-        let fullyWrappedLines = wrappedLines.flatMap {
-            wrapLine($0, font: baseFont, maxWidth: maxWidth)
-        }
-        return makeLayout(
-            text: fullyWrappedLines.joined(separator: "\n"),
-            font: baseFont,
-            maxWidth: maxWidth
-        )
-    }
-
-    private static func balancedLines(
-        for title: String,
-        font: NSFont,
-        maxWidth: CGFloat
-    ) -> [String] {
-        let words = title.split(separator: " ").map(String.init)
-        guard words.count > 1 else {
-            return [title]
-        }
-
-        var bestLines: [String]?
-        var bestScore = CGFloat.greatestFiniteMagnitude
-        for splitIndex in 1..<words.count {
-            let first = words[..<splitIndex].joined(separator: " ")
-            let second = words[splitIndex...].joined(separator: " ")
-            let firstWidth = width(of: first, font: font)
-            let secondWidth = width(of: second, font: font)
-            let minimumOverflow = max(
-                0,
-                max(
-                    firstWidth,
-                    secondWidth
-                ) - maxWidth
-            )
-            let balance = abs(firstWidth - secondWidth)
-            let score = minimumOverflow * 1_000 + balance
-            if score < bestScore {
-                bestScore = score
-                bestLines = [first, second]
+    /// Where a second line may start: at a word after a space, and between
+    /// two words of a script written without spaces.
+    private static func breaks(in title: String) -> [String.Index] {
+        var starts: [String.Index] = []
+        title.enumerateSubstrings(in: title.startIndex..., options: [.byWords, .substringNotRequired]) { _, word, _, _ in
+            guard word.lowerBound > title.startIndex else { return }
+            let before = title[title.index(before: word.lowerBound)]
+            if before == " " || (before.isWrittenWithoutSpaces && title[word.lowerBound].isWrittenWithoutSpaces) {
+                starts.append(word.lowerBound)
             }
         }
-        return bestLines ?? [title]
-    }
-
-    private static func wrapLine(
-        _ line: String,
-        font: NSFont,
-        maxWidth: CGFloat
-    ) -> [String] {
-        guard width(of: line, font: font) > maxWidth else { return [line] }
-
-        var result: [String] = []
-        var currentLine = ""
-        for word in line.split(separator: " ").map(String.init) {
-            let wordLines = wrapWord(word, font: font, maxWidth: maxWidth)
-            guard wordLines.count > 1 else {
-                let candidate = currentLine.isEmpty ? word : "\(currentLine) \(word)"
-                if currentLine.isEmpty || width(of: candidate, font: font) <= maxWidth {
-                    currentLine = candidate
-                } else {
-                    result.append(currentLine)
-                    currentLine = word
-                }
-                continue
-            }
-
-            if !currentLine.isEmpty {
-                result.append(currentLine)
-                currentLine = ""
-            }
-            result.append(contentsOf: wordLines.dropLast())
-            currentLine = wordLines.last ?? ""
-        }
-
-        if !currentLine.isEmpty {
-            result.append(currentLine)
-        }
-        return result.isEmpty ? [line] : result
-    }
-
-    private static func wrapWord(
-        _ word: String,
-        font: NSFont,
-        maxWidth: CGFloat
-    ) -> [String] {
-        guard width(of: word, font: font) > maxWidth else { return [word] }
-
-        var result: [String] = []
-        var current = ""
-        for character in word {
-            let candidate = current + String(character)
-            if current.isEmpty || width(of: candidate, font: font) <= maxWidth {
-                current = candidate
-            } else {
-                result.append(current)
-                current = String(character)
-            }
-        }
-        if !current.isEmpty {
-            result.append(current)
-        }
-        return result.isEmpty ? [word] : result
+        return starts
     }
 
     private static func width(of text: String, font: NSFont) -> CGFloat {
         (text as NSString).size(withAttributes: [.font: font]).width
     }
+}
 
-    private static func makeLayout(
-        text: String,
-        font: NSFont,
-        maxWidth: CGFloat
-    ) -> MenuTitleLayout {
-        let paragraphStyle = NSMutableParagraphStyle()
-        paragraphStyle.alignment = .center
-        paragraphStyle.lineBreakMode = .byWordWrapping
-        paragraphStyle.lineSpacing = 1
-        let attributes: [NSAttributedString.Key: Any] = [
-            .font: font,
-            .paragraphStyle: paragraphStyle
-        ]
-        let measuredSize = (text as NSString).boundingRect(
-            with: CGSize(width: max(maxWidth, 1), height: .greatestFiniteMagnitude),
-            options: [.usesLineFragmentOrigin, .usesFontLeading],
-            attributes: attributes,
-            context: nil
-        ).size
-        return MenuTitleLayout(text: text, font: font, size: measuredSize)
+private extension Character {
+    /// Han and kana.
+    var isWrittenWithoutSpaces: Bool {
+        unicodeScalars.first.map { $0.properties.isIdeographic || (0x3040...0x30FF).contains($0.value) } ?? false
     }
 }

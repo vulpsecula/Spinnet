@@ -137,7 +137,7 @@ final class MenuLayers {
             showGlass(paths, now: now)
             for index in slots { showSlot(index, path: paths[index]) }
             showGap()
-            showIncomingRing(paths)
+            showIncomingRing(now: now)
             _ = show(.hub, in: hub)
             showHint()
             showAlternateRing()
@@ -295,11 +295,13 @@ final class MenuLayers {
         if let index = view.slotDragPlaceholderIndex { _ = show(.gap(index), in: gap) } else { gap.isHidden = true }
     }
 
-    private func showIncomingRing(_ paths: [Int: MenuTrack<CGPath>]) {
-        guard let index = view.presetIncomingIndex, let path = paths[index] else { return incomingRing.isHidden = true }
+    private func showIncomingRing(now: TimeInterval) {
+        guard let index = view.presetIncomingIndex, index != view.slotDragPlaceholderIndex else { return incomingRing.isHidden = true }
+        let path = track(view.isSlotMoving(at: index, after: now)) { self.view.keyPath(at: index, inset: self.view.incomingRingInset) }
         incomingRing.isHidden = false
         incomingRing.fillRule = .evenOdd
-        incomingRing.lineWidth = RadialMenuView.incomingRingWidth
+        incomingRing.lineWidth = view.incomingRingWidth
+        incomingRing.lineDashPattern = view.incomingRingDash?.map { NSNumber(value: Double($0)) }
         view.effectiveAppearance.performAsCurrentDrawingAppearance {
             incomingRing.fillColor = view.incomingRingFill.cgColor
             incomingRing.strokeColor = view.editorAccentColor.cgColor
@@ -488,7 +490,7 @@ final class MenuLayers {
         for index in view.slots.indices where index != view.slotDragPlaceholderIndex {
             parts += [.icon(index, raise: 1), .text(index, raise: 1), .keyShadow(index), .key(index)]
             if view.hubIsGlass { parts.append(.glassShadowReach(index)) }
-            if view.showsAppBadge(at: index) { parts.append(.badge(index, raise: 1)) }
+            if view.showsBadge(at: index) { parts.append(.badge(index, raise: 1)) }
         }
         if let item = view.alternateRingItemIndex {
             for action in (view.slots[item].item?.alternateActions ?? []).indices {

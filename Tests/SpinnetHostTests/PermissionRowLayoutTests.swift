@@ -9,7 +9,7 @@ final class PermissionRowLayoutTests: XCTestCase {
     func testStatusSitsUnderTheNameAndButtonsShareOneWidth() throws {
         let column = PermissionActionColumn()
         let rows = [("Accessibility", "Granted", "Open Accessibility Settings"),
-                    ("Background Operations", "Not enabled", "Enable for Spinnet")].map { title, status, action in
+                    ("Background Operations", "Homebrew needs it", "Enable for Spinnet")].map { title, status, action in
             let row = PermissionRowView(tile: .init(icon: .handPalm), title: title) {}
             row.actionColumn = column
             row.update(status: status, tone: .good, actionTitle: action)
@@ -38,7 +38,7 @@ final class PermissionRowLayoutTests: XCTestCase {
         let rows = [(true, "Open Accessibility Settings"), (false, "Enable Screen Recording")].map { granted, full in
             let row = PermissionRowView(tile: .init(icon: .handPalm), title: "Permission") {}
             row.actionColumn = column
-            row.update(status: granted ? "Granted" : "Not granted", tone: granted ? .good : .attention,
+            row.update(status: granted ? "Granted" : "Screenshot needs it", tone: granted ? .good : .attention,
                        actionTitle: full, buttonTitle: granted ? "Open Settings" : "Enable", prominent: !granted)
             row.frame = NSRect(x: 0, y: 0, width: 560, height: row.contentHeight(forWidth: 560))
             row.layoutSubtreeIfNeeded()

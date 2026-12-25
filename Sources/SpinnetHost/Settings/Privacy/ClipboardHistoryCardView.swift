@@ -16,6 +16,11 @@ final class ClipboardHistoryCardView: PrivacyVerticalLayout {
     private lazy var collectRow = SettingsControlRow(badge: SettingsGlyphBadgeView(.clipboardText),
                                                      title: localized("Collect what you copy"), controls: [collect])
     private lazy var footer = PrivacyFooterStrip([clear])
+    private(set) lazy var retentionRow = SettingsControlRow(
+        badge: SettingsGlyphBadgeView(.clock), title: localized("Keep entries for"),
+        controls: [retention], controlWidth: SettingsControlRow.controlColumn)
+    private let retentionDivider = SettingsRowDividerView(inset: HostStyle.Settings.Space.s2_5)
+    private let neverCollectDivider = SettingsRowDividerView(inset: HostStyle.Settings.Space.s2_5)
     /// Where the Clipboard History window's Never Collect From leads.
     private(set) lazy var neverCollectRow = SettingsControlRow(
         badge: SettingsGlyphBadgeView(.prohibit), title: localized("Never collect from"),
@@ -30,10 +35,9 @@ final class ClipboardHistoryCardView: PrivacyVerticalLayout {
         rows.spokenRole = .group
         rows.setAccessibilityLabel(localized("Clipboard History"))
         rows.append(collectRow)
-        rows.append(SettingsRowDividerView(inset: HostStyle.Settings.Space.s2_5))
-        rows.append(SettingsControlRow(badge: SettingsGlyphBadgeView(.clock), title: localized("Keep entries for"),
-                                       controls: [retention], controlWidth: SettingsControlRow.controlColumn))
-        rows.append(SettingsRowDividerView(inset: HostStyle.Settings.Space.s2_5))
+        rows.append(retentionDivider)
+        rows.append(retentionRow)
+        rows.append(neverCollectDivider)
         rows.append(neverCollectRow)
         rows.append(footer)
         observe(model)
@@ -57,6 +61,9 @@ final class ClipboardHistoryCardView: PrivacyVerticalLayout {
         if retention.selectedIndex != index { retention.selectedIndex = index }
         picker.update()
         neverCollectRow.invalidatePrivacyLayout()
+        // With collection off, only what is still kept has a period.
+        for view in [retentionDivider, retentionRow] { view.isHidden = !model.collectionEnabled && count == 0 }
+        for view in [neverCollectDivider, neverCollectRow] { view.isHidden = !model.collectionEnabled }
         footer.isHidden = count == 0
         rows.invalidatePrivacyLayout()
     }

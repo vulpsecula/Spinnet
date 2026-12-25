@@ -420,7 +420,7 @@ final class UISnapshotTests: XCTestCase {
             let states: [PluginRepositoryModel.InstallState] = [.available, .downloading, .awaitingReview, .installed,
                                                                  .failed("No compatible release")]
             let cards = PluginLibraryCardGrid(states.map { state in
-                MarketplaceCardView(plugin: sample, state: state, isBusy: false, icon: MenuItemIcon(symbolName: "link"), remove: {}, install: {})
+                MarketplaceRowView(.init(plugin: sample, state: state, icon: MenuItemIcon(symbolName: "link")), actions: .init(remove: { _ in }))
             })
             let cardSize = cards.measure(width: HostStyle.Settings.sideColumnWidth)
             let cardWindow = HostWindow(contentRect: NSRect(origin: .zero, size: cardSize), styleMask: [.borderless],
@@ -496,6 +496,112 @@ final class UISnapshotTests: XCTestCase {
 
     /// The small sheets of Settings: Plugin Removal with and without its
     /// data, and the first question of Clipboard History.
+    /// What an edit leaves on the stage, the largest Menu Size, and the
+    /// Configuration Sheet of a Plugin with one Action.
+    func testStageEdits() throws {
+        try eachAppearance { appearance in
+            let controller = try makeBoardController()
+            defer { controller.close() }
+            let model = controller.model
+            let view = try XCTUnwrap(controller.window?.contentView)
+            controller.select(page: .menu)
+            XCTAssertTrue(model.menuEditor.deleteSlot(at: 1))
+            try write(view, "stage-slot-deleted-\(appearance)")
+            model.menuEditor.undoSlotEdit()
+
+            controller.select(page: .appearance)
+            model.appearance.menuSize = "150"
+            model.appearance.menuItemNames = "Icon Only"
+            try write(view, "stage-appearance-largest-\(appearance)")
+            model.appearance.reset()
+            try write(view, "stage-appearance-reset-\(appearance)")
+
+            let sheet = SlotConfigurationSheetViewController(editor: model.editor, slotIndex: 1, onSaved: { _ in },
+                                                             onOpenPluginSettings: { _ in })
+            try writeSheet(sheet, "sheet-one-action-\(appearance)")
+        }
+    }
+
+    /// What Settings says in place: a Plugin waiting its turn in the
+    /// Marketplace, where Add to Menu puts one, a search without a match, a
+    /// list that could not be refreshed, what was updated, and a Slot whose
+    /// Menu Item misses access.
+    func testSettingsNotices() throws {
+        try eachAppearance { appearance in
+            let controller = try makeBoardController()
+            defer { controller.close() }
+            let model = controller.model, repositories = model.pluginRepositories
+            let view = try XCTUnwrap(controller.window?.contentView)
+            controller.select(page: .menu)
+            @MainActor func find<View: NSView>(_ type: View.Type, in content: NSView, where fits: @escaping (View) -> Bool = { _ in true }) -> View? {
+                if let found = content as? View, fits(found) { return found }
+                return content.subviews.lazy.compactMap { find(type, in: $0, where: fits) }.first
+            }
+            @MainActor func search(_ text: String) throws {
+                let row = try XCTUnwrap(find(PluginLibraryPanelView.self, in: view)).searchRow
+                row.field.stringValue = text
+                row.controlTextDidChange(Notification(name: NSControl.textDidChangeNotification))
+            }
+            var fails = false
+            let plugins = [("bob", "Bob"), ("shottr", "Shottr"), ("open-url", "Open URL"), ("cut", "Cut"), ("smart-jump", "Smart Jump"),
+                           ("translator", "Translator")]
+                .map { PublishedPlugin(id: PluginID("com.spinnet.\($0.0)"), releaseTitle: $0.1, version: "1.0.0") }
+            repositories.listReleases = { _, _ in
+                guard !fails else { throw PluginUpdateError.offline }
+                return PluginRepositoryListing(plugins: plugins, isTruncated: false)
+            }
+            repositories.lookUpRelease = { _, _, _ in throw PluginUpdateError.offline }
+            repositories.runListingInBackground = { $0() }
+            repositories.runInBackground = { _ in }
+            repositories.deliver = { $0() }
+            model.pluginsPanelTab = .marketplace
+            view.layoutSubtreeIfNeeded()
+            fails = true
+            repositories.refresh()
+            try write(view, "notices-marketplace-refresh-\(appearance)")
+            fails = false
+            repositories.refresh()
+            repositories.install(plugins[0])
+            repositories.install(plugins[1])
+            let filter = try XCTUnwrap(find(SettingsColumnPopUpButton.self, in: view) { $0.title == "Filter Marketplace" })
+            filter.makeMenu().performActionForItem(at: 0)
+            view.layoutSubtreeIfNeeded()
+            let row = try XCTUnwrap(find(MarketplaceRowView.self, in: view) { $0.content.canAdd })
+            row.pointerMoved(inside: true)
+            try write(view, "notices-marketplace-\(appearance)")
+            row.pointerMoved(inside: false)
+            filter.makeMenu().performActionForItem(at: 1)
+            try search("Translator")
+            try write(view, "notices-marketplace-search-\(appearance)")
+            model.pluginsPanelTab = .library
+            view.layoutSubtreeIfNeeded()
+            try search("chrome")
+            try write(view, "notices-library-search-\(appearance)")
+            try search("")
+            let updated = try XCTUnwrap(model.editor.installedPlugins.manifest(PluginID("com.spinnet.coffee")))
+            model.pluginUpdates.recordApplication(of: updated, replacing: nil, error: nil)
+            try write(view, "notices-library-updated-\(appearance)")
+            model.pluginUpdates.recordApplication(of: updated, replacing: nil, error: PluginUpdateError.offline)
+            try write(view, "notices-library-not-updated-\(appearance)")
+            let toast = HostToastPresenter(schedule: { _, _ in })
+            for (name, title, detail, symbol, action) in [
+                ("undo", "Removed Slot 3, Window Position", nil, nil, "Undo"),
+                ("access", "Spotify is not connected", nil, "exclamationmark.circle", "Connect"),
+                ("failed", "The Menu was not changed", "Slot 3 has no Menu Item.", nil, nil)
+            ] as [(String, String, String?, String?, String?)] {
+                toast.present(for: 8) { chip in
+                    chip.text = title
+                    chip.reason = detail
+                    chip.symbolName = symbol
+                    if let action { chip.setAction(action, accessibilityLabel: action) {} }
+                }
+                let panel = try XCTUnwrap(NSApp.windows.first { $0.isVisible && $0.accessibilityLabel() == "Spinnet toast" })
+                try write(try XCTUnwrap(panel.contentView), "notices-toast-\(name)-\(appearance)")
+            }
+            toast.dismiss()
+        }
+    }
+
     func testSettingsSheets() throws {
         try eachAppearance { appearance in
             for keeps in [true, false] {
@@ -1089,7 +1195,7 @@ final class UISnapshotTests: XCTestCase {
             let controller = ClipboardHistoryWindow(
                 pluginID: PluginID("com.example.history"), pins: PluginViewPins(defaults: nil),
                 query: { _ in snapshot }, restoration: { _ in [] },
-                openPrivacy: {}, openPluginSettings: {}, openIgnoredApplications: {},
+                turnOnCollection: {}, openPluginSettings: {}, openIgnoredApplications: {},
                 clearHistory: { $0(nil) }, deleteCopies: { $1(nil) }, notify: { _ in }, paster: ClipboardHistoryPaster())
             controller.present()
             let deadline = Date().addingTimeInterval(2)
@@ -1124,7 +1230,7 @@ final class UISnapshotTests: XCTestCase {
                 let controller = ClipboardHistoryWindow(
                     pluginID: PluginID("com.example.history"), pins: PluginViewPins(defaults: nil),
                     query: state.query, restoration: { _ in [] },
-                    openPrivacy: {}, openPluginSettings: {}, openIgnoredApplications: {},
+                    turnOnCollection: {}, openPluginSettings: {}, openIgnoredApplications: {},
                     clearHistory: { $0(nil) }, deleteCopies: { $1(nil) }, notify: { _ in }, paster: ClipboardHistoryPaster())
                 controller.present()
                 defer { controller.close() }
@@ -1571,13 +1677,13 @@ extension UISnapshotTests {
             let more = { PluginLibraryToolButton(icon: .dotsThree, label: "More", size: HostStyle.Settings.Control.sm) }
             try writeInWindow(column(try details("Homebrew", installed: true), more()), "details-installed-\(appearance)")
             try writeInWindow(column(try details("Bob", installed: false),
-                             MarketplaceInstallControl.make(plugin: published, state: .available, isBusy: false, prominent: true) {}),
+                             MarketplaceInstallControl.make(plugin: published, state: .available, prominent: true) {}),
                       "details-published-\(appearance)")
             for (name, contents) in [("reading", PluginDetails.Contents.reading), ("failed", .failed), ("unavailable", .unavailable)] {
                 let bob = try details("Bob", installed: false)
                 try writeInWindow(column(PluginDetails(name: bob.name, subtitle: bob.subtitle, explanation: bob.explanation, icon: nil,
                                                        contents: contents, facts: bob.facts),
-                                 MarketplaceInstallControl.make(plugin: published, state: .available, isBusy: false, prominent: true) {}),
+                                 MarketplaceInstallControl.make(plugin: published, state: .available, prominent: true) {}),
                           "details-\(name)-\(appearance)")
             }
         }

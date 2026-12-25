@@ -11,7 +11,7 @@ final class MarketplaceRefreshToolButton: PluginLibraryToolButton {
     required init?(coder: NSCoder) { fatalError("Not supported") }
 
     func update(_ repositories: PluginRepositoryModel) {
-        spins = repositories.listing == .loading
-        isEnabled = !repositories.isInstalling && repositories.listing != .loading
+        spins = repositories.isRefreshing
+        isEnabled = !repositories.isInstalling && !repositories.isRefreshing
     }
 }

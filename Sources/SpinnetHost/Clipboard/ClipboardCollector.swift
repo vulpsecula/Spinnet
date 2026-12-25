@@ -19,6 +19,8 @@ final class ClipboardCollector {
     private let sourceApplication: () -> (name: String, bundleID: String)
     private let observationGate: ClipboardObservationGate
     var onError: ((Error) -> Void)?
+    /// Something was collected.
+    var onCollect: (() -> Void)?
 
     init(store: ClipboardHistoryStore,
          changeCount: @escaping () -> Int = { NSPasteboard.general.changeCount },
@@ -66,11 +68,13 @@ final class ClipboardCollector {
             stateLock.unlock()
             DispatchQueue.main.async { [self] in
                 switch result {
-                case .success: reportedFailure = false
+                case .success(let collected):
+                    reportedFailure = false
+                    if collected { onCollect?() }
                 case .failure(let error):
                     if !reportedFailure { reportedFailure = true; onError?(error) }
                 }
-                completion?(result)
+                completion?(result.map { _ in })
             }
             if resample { schedulePoll() }
         }
@@ -89,7 +93,9 @@ final class ClipboardCollector {
         return DispatchQueue.main.sync(execute: sourceApplication)
     }
 
-    func poll() throws {
+    /// Whether it collected something.
+    @discardableResult
+    func poll() throws -> Bool {
         let session = store.observationSession
         let pasteboardSample = observationGate.beginSample()
         stateLock.lock()
@@ -99,10 +105,10 @@ final class ClipboardCollector {
         let count = changeCount()
         switch observationGate.disposition(for: pasteboardSample, changeCount: count) {
         case .discard:
-            return
+            return false
         case .suppressed:
             recordSuppressedChangeCount(count, generation: generation)
-            return
+            return false
         case .accept:
             break
         }
@@ -110,13 +116,13 @@ final class ClipboardCollector {
         let app = sampleSourceApplication()
         let shouldRead = settings.enabled && !settings.paused && count != previousCount && !store.isApplicationExcluded(app.bundleID)
         let contents = shouldRead ? readContents() : []
-        guard changeCount() == count else { return }
+        guard changeCount() == count else { return false }
         switch observationGate.disposition(for: pasteboardSample, changeCount: count) {
         case .discard:
-            return
+            return false
         case .suppressed:
             recordSuppressedChangeCount(count, generation: generation)
-            return
+            return false
         case .accept:
             break
         }
@@ -124,7 +130,7 @@ final class ClipboardCollector {
         stateLock.lock()
         let baselineIsStable = generation == baselineGeneration
         stateLock.unlock()
-        guard baselineIsStable else { return }
+        guard baselineIsStable else { return false }
         try store.observe(changeCount: count,
             contents: sourceIsStable ? contents : [],
             sourceName: app.name,
@@ -132,6 +138,7 @@ final class ClipboardCollector {
         stateLock.lock()
         if generation == baselineGeneration { lastChangeCount = count }
         stateLock.unlock()
+        return sourceIsStable && !contents.isEmpty
     }
 
     private func recordSuppressedChangeCount(_ count: Int, generation: Int) {

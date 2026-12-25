@@ -141,27 +141,6 @@ final class SettingsPresentations {
                 .init(title: localized("OK"), role: .cancel, id: "installation")
             ])
         }
-        if editor.slotPendingDeletion != nil {
-            return HostAlertContent(title: editor.deletionTitle, message: editor.deletionMessage, buttons: [
-                .init(title: localized("Cancel"), role: .cancel, id: "cancel-deletion"),
-                .init(title: localized("Delete Slot"), role: .destructive, id: "delete")
-            ])
-        }
-        if let replacement = editor.presetPendingReplacement {
-            return HostAlertContent(title: localized("Replace Menu Item in Slot \(replacement.slotIndex + 1)?"),
-                                    message: editor.replacementMessage, buttons: [
-                .init(title: localized("Cancel"), role: .cancel, id: "cancel-replacement"),
-                .init(title: localized("Replace"), role: .destructive, isDefault: true, id: "replace")
-            ])
-        }
-        if model.confirmsAppearanceReset {
-            return HostAlertContent(title: localized("Reset Appearance?"), message: "", buttons: [
-                .init(title: localized("Cancel"), role: .cancel, id: "cancel-appearance-reset"),
-                .init(title: localized("Reset"), isDefault: true, id: "reset-appearance")
-            ])
-        }
-        // The Configuration Sheet of the added Menu Item comes first.
-        if editor.editingMenuIndex == nil, let reminder = model.accessReminder { return reminder.alert }
         return nil
     }
 
@@ -169,16 +148,6 @@ final class SettingsPresentations {
         let editor = model.menuEditor
         switch id {
         case "installation": editor.installationResult = nil
-        case "cancel-deletion": editor.cancelSlotDeletion()
-        case "delete": editor.confirmSlotDeletion()
-        case "cancel-replacement": editor.cancelPresetReplacement()
-        case "replace": editor.confirmPresetReplacement()
-        case "cancel-appearance-reset": model.confirmsAppearanceReset = false
-        case "reset-appearance":
-            model.confirmsAppearanceReset = false
-            model.appearance.reset()
-        case "dismiss-access": model.dismissAccessReminder()
-        case "resolve-access": model.resolveAccessReminder(openURL: openURL)
         default: preconditionFailure("Unknown Settings alert action") // Not localized: an internal invariant
         }
     }

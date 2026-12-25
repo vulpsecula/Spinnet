@@ -156,7 +156,7 @@ extension HostActivity {
     var localizedName: String {
         let plugin = String(pluginName.prefix(128))
         switch kind {
-        case "inspection": return localized("\(plugin) — Native Inspection")
+        case "inspection": return localized("\(plugin) — Package Check")
         case "task":
             // A Task is named by its operation, then its package.
             guard case .string(let task)? = detail?.value(atPointer: "/name") else { return name }

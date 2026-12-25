@@ -19,27 +19,21 @@ final class SettingsEditorModeView: HostView {
     let column = PluginLibraryLayout()
     private let hint = StageHintChipView()
     private let removeWell = SlotRemoveWellView()
-    private let toast: SlotRemovalToastView
 
     private var slotDragPhase: RadialMenuView.SlotDragPhase?
-    private var removalNoticeID: UUID?
-    private var removalTask: Task<Void, Never>?
     private var shortcutMonitor: Any?
     private var librarySelection: AnyCancellable?
     private var menuSizeDrags: AnyCancellable?
     private var hintVisible = true
     private var wellVisible = false
-    private var toastVisible = false
 
     init(model: SettingsWindowModel) {
         self.model = model
-        toast = SlotRemovalToastView(undo: model.menuEditor.undoSlotEdit)
         super.init()
         setAccessibilityElement(false)
         stageGroup.group(localized("Editor Mode"))
-        for view in [stageGroup, hint, removeWell, toast] { addSubview(view) }
+        for view in [stageGroup, hint, removeWell] { addSubview(view) }
         removeWell.isHidden = true
-        toast.isHidden = true
 
         observe(model)
         observe(model.appearance)
@@ -119,14 +113,14 @@ final class SettingsEditorModeView: HostView {
             if tools == nil {
                 let reset = SettingsStageControlContent.label(localized("Reset"), style: HostStyle.Settings.Font.bodyStrong)
                 let actions = SettingsStageActionsView(label: localized("Appearance tools"), title: localized("Reset Appearance"),
-                                                       content: reset, action: { [weak model] in model?.confirmsAppearanceReset = true },
+                                                       content: reset, action: model.appearance.reset,
                                                        undoLabel: localized("Undo Appearance change"),
                                                        redoLabel: localized("Redo Appearance change"),
                                                        undo: model.appearance.undo, redo: model.appearance.redo)
                 addSubview(actions)
                 tools = actions
             }
-            tools?.update(canUndo: model.appearance.canUndo, canRedo: model.appearance.canRedo)
+            tools?.update(primaryEnabled: model.appearance.canReset, canUndo: model.appearance.canUndo, canRedo: model.appearance.canRedo)
         }
 
         hint.isAppearancePreview = page == .appearance
@@ -151,16 +145,11 @@ final class SettingsEditorModeView: HostView {
             }
             if page == .menu { refreshLibraryPermissions() }
             updateDragViews(animated: false)
-        } else {
-            removalTask?.cancel()
-            removalTask = nil
-            removalNoticeID = nil
         }
     }
 
     deinit {
         if let shortcutMonitor { NSEvent.removeMonitor(shortcutMonitor) }
-        removalTask?.cancel()
     }
 
     private func refreshLibraryPermissions() {
@@ -190,17 +179,22 @@ final class SettingsEditorModeView: HostView {
         let isMenuPage = page == .menu
         let centre = CGPoint(x: pixelRounded(size.width / 2),
                              y: pixelRounded(size.height / 2 + (isMenuPage ? -12 : 18)))
-        let canvas = max(1, min(600, size.width - 128, size.height - 60))
+        // The Appearance page shows every Menu Size, so its canvas takes what
+        // the stage has around the Menu's centre; the Menu itself leaves room
+        // for its shadow and the hint under it.
+        let canvas = isMenuPage ? max(1, min(600, size.width - 128, size.height - 60))
+            : max(1, min(Self.largestCanvas, 2 * min(centre.x, size.width - centre.x, centre.y, size.height - centre.y)))
+        let menuRoom = isMenuPage ? canvas : max(1, min(canvas - 2 * RadialMenuLayout.defaultOverlayPadding, 2 * (size.height - centre.y - 52)))
         let backdrop = MenuEditorStageView.Backdrop(size: size,
             origin: CGPoint(x: canvas / 2 - centre.x, y: canvas / 2 - centre.y),
             dark: effectiveAppearance.isDark)
         updateStage(canvas: canvas, backdrop: backdrop, editing: isMenuPage)
+        stage?.menuView.previewRoom = menuRoom
         stageGroup.frame = centred(NSSize(width: canvas, height: canvas), at: centre)
         stage?.frame = stageGroup.bounds
 
         hint.frame = centred(hint.intrinsicContentSize, at: CGPoint(x: centre.x, y: size.height - (isMenuPage ? 33.5 : 30)))
         removeWell.frame = centred(removeWell.intrinsicContentSize, at: CGPoint(x: centre.x, y: size.height - 14 - 22))
-        toast.frame = centred(toast.intrinsicContentSize, at: CGPoint(x: centre.x, y: size.height - 22 - 18))
         let inset = HostStyle.Settings.Space.s2
         if let tools {
             let fitting = tools.intrinsicContentSize
@@ -212,6 +206,9 @@ final class SettingsEditorModeView: HostView {
             appSwitcher.frame = NSRect(x: inset, y: inset, width: min(maximum, fitting.width), height: fitting.height)
         }
     }
+
+    /// The Menu at its largest with the room its raised keys take.
+    private static let largestCanvas = 2 * (MenuAppearanceConfiguration.largestOuterRadius + RadialMenuLayout.defaultOverlayPadding)
 
     private func centred(_ size: NSSize, at point: CGPoint) -> NSRect {
         NSRect(x: pixelRounded(point.x - size.width / 2), y: pixelRounded(point.y - size.height / 2),
@@ -235,13 +232,14 @@ final class SettingsEditorModeView: HostView {
             backdrop: backdrop,
             onSelection: editor.menuDidSelect,
             onEdit: editor.requestEdit,
-            onSlotDelete: { [editor] in _ = editor.requestSlotDeletion(at: $0) },
+            onSlotDelete: { [editor] in _ = editor.deleteSlot(at: $0) },
             onSlotEmpty: editor.emptySlot,
             onSlotReset: editor.resetSlotToDefault,
+            onSlotAllow: { [weak model] in model?.allowAccess(forSlotAt: $0) },
             onPresetDrop: editor.placePreset,
             onPresetInsert: editor.insertPreset,
             onSlotDrop: { [editor] in editor.reorderSlots(ids: $0, selectedID: $1) },
-            onSlotRemove: { [editor] in editor.removeSlotNow(at: $0) },
+            onSlotRemove: { [editor] in editor.deleteSlot(at: $0) },
             onSlotDragPhase: { [weak self] in self?.setSlotDragPhase($0) },
             presetPreview: { [editor] in editor.presetPreview(pluginID: $0) }
         )
@@ -273,9 +271,8 @@ final class SettingsEditorModeView: HostView {
 
     private func updateDragViews(animated: Bool) {
         let phase = slotDragPhase
-        let notice = page == .menu && phase == nil ? editor.removalNotice : nil
         let showsWell = page == .menu && phase != nil
-        let showsHint = phase == nil && editor.removalNotice == nil
+        let showsHint = phase == nil
         if showsHint != hintVisible {
             hintVisible = showsHint
             transition(hint, shown: showsHint, offset: 0, animated: animated)
@@ -284,23 +281,6 @@ final class SettingsEditorModeView: HostView {
         if showsWell != wellVisible {
             wellVisible = showsWell
             transition(removeWell, shown: showsWell, offset: 30, animated: animated)
-        }
-        if let notice { toast.message = notice.message }
-        if (notice != nil) != toastVisible {
-            toastVisible = notice != nil
-            transition(toast, shown: toastVisible, offset: 14, animated: animated)
-        }
-        guard removalNoticeID != notice?.id, window != nil else { return }
-        removalTask?.cancel()
-        removalNoticeID = notice?.id
-        removalTask = notice.map { notice in
-            let deadline = ContinuousClock.now + .milliseconds(3_200)
-            return Task { [weak self] in
-                do { try await Task.sleep(until: deadline, clock: .continuous) }
-                catch { return }
-                guard let self, editor.removalNotice?.id == notice.id else { return }
-                editor.dismissRemovalNotice()
-            }
         }
     }
 
@@ -358,7 +338,6 @@ final class SettingsEditorModeView: HostView {
             editor: model.editor,
             app: editor.editedAppID,
             selectedMenuIndex: { [editor] in editor.selectedMenuIndex },
-            placementMessage: { [editor] in editor.placementMessage },
             libraryPresetsForQuery: editor.libraryPresets(matching:filter:),
             libraryFilters: editor.libraryFilters,
             onPresetPlacement: editor.placePreset,
@@ -382,6 +361,8 @@ final class SettingsEditorModeView: HostView {
             refusedPluginsForQuery: editor.libraryRefusedPlugins(matching:),
             onRemoveRefusedPlugin: editor.requestPluginRemoval,
             onRemovePublishedPlugin: editor.requestPluginRemoval,
+            onAddToMenu: { [editor] in _ = editor.addPreset(pluginID: $0.rawValue) },
+            onPreviewPlacement: { [weak self] in self?.stage?.menuView.previewPlacement(of: $0?.rawValue) },
             pluginUpdates: model.pluginUpdates,
             repositories: model.pluginRepositories,
             tab: model.pluginsPanelTab,
@@ -422,6 +403,7 @@ struct MenuEditorStageInputs {
     let onSlotDelete: (Int) -> Void
     let onSlotEmpty: (Int) -> Void
     let onSlotReset: (Int) -> Void
+    var onSlotAllow: (Int) -> Void = { _ in }
     let onPresetDrop: (String, Int) -> Bool
     let onPresetInsert: (String, Int) -> Bool
     let onSlotDrop: ([UUID], UUID) -> Bool
@@ -463,6 +445,7 @@ struct MenuEditorStageInputs {
             view.onEditorSlotDeleteRequested = nil
             view.onEditorSlotEmptyRequested = nil
             view.onEditorSlotResetRequested = nil
+            view.onEditorSlotAllowRequested = nil
             view.onPresetDrop = nil
             view.onPresetInsert = nil
             view.onSlotDrop = nil
@@ -476,6 +459,7 @@ struct MenuEditorStageInputs {
         view.onEditorSlotDeleteRequested = onSlotDelete
         view.onEditorSlotEmptyRequested = onSlotEmpty
         view.onEditorSlotResetRequested = onSlotReset
+        view.onEditorSlotAllowRequested = onSlotAllow
         view.onPresetDrop = onPresetDrop
         view.onPresetInsert = onPresetInsert
         view.onSlotDrop = onSlotDrop

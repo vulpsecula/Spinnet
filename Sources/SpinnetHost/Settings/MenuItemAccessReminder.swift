@@ -1,12 +1,10 @@
 import Foundation
 import SpinnetCore
 
-/// What macOS and the user's Apps must still allow before a newly added Menu
-/// Item's Actions can run, shown as an alert. What is unknown, as for an App
-/// that is not running, is not listed.
+/// The first thing macOS or the user's Apps must still allow before a newly
+/// added Menu Item's Actions can run, said in a toast with the button that
+/// allows it. What is unknown, as for an App that is not running, is not said.
 struct MenuItemAccessReminder: Equatable {
-    enum Destination { case pluginSettings, privacyPage, automationSettings }
-
     static let automationSettingsURL = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Automation")
 
     let pluginID: PluginID
@@ -24,28 +22,54 @@ struct MenuItemAccessReminder: Equatable {
         systemPermissions = PluginSystemPermission.allCases.filter { permissions.contains($0) && !privacy.isGranted($0) }
     }
 
-    var isEmpty: Bool { connections.isEmpty && systemPermissions.isEmpty && automation.isEmpty }
-
-    var destination: Destination {
-        if !connections.isEmpty { return .pluginSettings }
-        return systemPermissions.isEmpty ? .automationSettings : .privacyPage
+    enum Next: Equatable {
+        case connect(String), allow(PluginSystemPermission), control(String)
     }
 
-    var alert: HostAlertContent {
-        let missing = connections.map { localized("Connect \($0)") }
-            + systemPermissions.map(\.localizedTitle) + automation.map { localized("Control \($0) (macOS Automation)") }
-        let action: String
-        switch destination {
-        case .pluginSettings: action = localized("Open Plugin Settings")
-        case .privacyPage: action = localized("Open Privacy & Permissions")
-        case .automationSettings: action = localized("Open Automation Settings")
+    /// Nil when nothing is missing.
+    var next: Next? {
+        connections.first.map(Next.connect) ?? systemPermissions.first.map(Next.allow) ?? automation.first.map(Next.control)
+    }
+}
+
+extension MenuItemAccessReminder.Next {
+    func title(pluginName: String) -> String {
+        switch self {
+        case .connect(let app): return localized("\(app) is not connected")
+        case .allow(let permission): return localized("\(pluginName) needs \(permission.localizedTitle)")
+        case .control(let app): return localized("macOS does not let Spinnet control \(app)")
         }
-        return HostAlertContent(
-            title: localized("\(pluginName) Needs Permission"),
-            message: localized("It is in the Menu, but some of its Actions cannot run until you allow:")
-                + "\n\n" + missing.joined(separator: "\n"),
-            buttons: [.init(title: localized("Not Now"), role: .cancel, id: "dismiss-access"),
-                      .init(title: action, isDefault: true, id: "resolve-access")]
-        )
+    }
+
+    var action: String {
+        if case .connect = self { return localized("Connect") }
+        return localized("Allow")
+    }
+}
+
+extension MenuItemPresentation {
+    /// Why one of its Actions waits for the user to allow something, first the
+    /// Primary Action's.
+    var missingAccess: (action: ActionID, reason: ActionUnavailableReason)? {
+        for action in [primaryAction] + alternateActions {
+            switch action.availability.reason {
+            case .capabilityDenied?, .systemPermissionDenied?, .screenRecordingDenied?, .externalAppConnectionRequired?:
+                return action.availability.reason.map { (action.actionID, $0) }
+            default: continue
+            }
+        }
+        return nil
+    }
+}
+
+extension ActionUnavailableReason {
+    /// What the Slot's menu offers to put it right.
+    var allowTitle: String {
+        switch self {
+        case .systemPermissionDenied: return localized("Allow \(PluginSystemPermission.accessibility.localizedTitle)")
+        case .screenRecordingDenied: return localized("Allow \(PluginSystemPermission.screenRecording.localizedTitle)")
+        case .externalAppConnectionRequired(let app): return localized("Connect \(app)")
+        default: return localized("Allow Access")
+        }
     }
 }

@@ -222,7 +222,6 @@
     "Appearance tools": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "外观工具"}}}},
     "Library options": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "资源库选项"}}}},
     "Published Plugins": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "已发布的插件"}}}},
-    "Reset Appearance?": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "重置外观？"}}}},
     "1 update": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "1 个更新"}}}},
     "Plugin Updates": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "插件更新"}}}},
     "Preview in Editor Mode": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "在编辑模式中预览"}}}},
@@ -261,8 +260,62 @@
     "Hold any of ⌃ ⌥ ⇧ ⌘ and press a key. Esc stops.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "按住 ⌃ ⌥ ⇧ ⌘ 中的任意键，再按一个键。按 Esc 停止。"}}}},
     "Remove Slot": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "移除槽位"}}}},
     "Move to Slot %lld": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "移到槽位 %lld"}}}},
-    "Removed Slot %lld · %@": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "已移除槽位 %lld · %@"}}}},
+    "Removed Slot %lld and its App Overrides for %@": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "已移除槽位 %1$lld 及其在 %2$@ 中的 App 覆盖"}}}},
+    "Removed Slot %lld, %@": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "已移除槽位 %1$lld：%2$@"}}}},
+    "Removed %@ and its App Overrides": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "已移除 %@ 及其 App 覆盖"}}}},
+    "Replaced %@ in Slot %lld for %@": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "已替换 %3$@ 中槽位 %2$lld 的 %1$@"}}}},
+    "Replaced %@ in Slot %lld": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "已替换槽位 %2$lld 的 %1$@"}}}},
+    "Appearance reset": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "外观已重置"}}}},
+    "Delete this Slot": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "删除此槽位"}}}},
+    "Open System Settings": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "打开系统设置"}}}},
+    "Open %@": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "打开 %@"}}}},
+    "Add Menu Item": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "添加菜单项"}}}},
+    "Homebrew Is Still Working": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "Homebrew 仍在运行"}}}},
+    "Spinnet can quit when its Homebrew Tasks finish, or stop them now. Stopping does not undo what they already changed.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "Spinnet 可以等 Homebrew 任务完成后再退出，也可以现在停止它们。停止不会撤销它们已做的更改。"}}}},
+    "Stopping the Homebrew Tasks. Spinnet quits as soon as they have stopped.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "正在停止 Homebrew 任务。它们停止后，Spinnet 会立即退出。"}}}},
+    "Spinnet quits as soon as its Homebrew Tasks finish. You can still stop them.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "Homebrew 任务完成后，Spinnet 会立即退出。你仍可以停止它们。"}}}},
+    "Collection is off. Entries stay here until they expire.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "收集已关闭。条目会保留在这里，直到过期。"}}}},
+    "Nothing copied yet. What you copy shows here.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "还没有拷贝任何内容。你拷贝的内容会显示在这里。"}}}},
+    "Collection is off, so nothing you copy shows here.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "收集已关闭，所以你拷贝的内容不会显示在这里。"}}}},
+    "Turn On Clipboard History": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "打开剪贴板历史"}}}},
+    "Stop this activity.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "停止此活动。"}}}},
+    "%@ — Package Check": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "%@ — 软件包检查"}}}},
+    "Status unavailable": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "状态不可用"}}}},
+    "Checking what is still running": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "正在检查仍在运行的内容"}}}},
     "Removed Slot %lld": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "已移除槽位 %lld"}}}},
+    "Add to Menu": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "添加到菜单"}}}},
+    "Add %@ to the Menu": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "把 %@ 添加到菜单"}}}},
+    "Waiting": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "等待中"}}}},
+    "%@ installs next": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "接下来安装 %@"}}}},
+    "%@ goes to Slot %lld": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "%1$@ 将放入槽位 %2$lld"}}}},
+    "Show All Plugins": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "显示全部插件"}}}},
+    "No published Plugin matches “%@”.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "没有与“%@”匹配的已发布插件。"}}}},
+    "No installed Plugin matches “%@”.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "没有与“%@”匹配的已安装插件。"}}}},
+    "%@ is installed.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "%@ 已安装。"}}}},
+    "%lld matching Plugins are installed.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "%lld 个匹配的插件已安装。"}}}},
+    "%lld matching Plugins are not installed.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "%lld 个匹配的插件未安装。"}}}},
+    "All published Plugins are installed.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "已发布的插件都已安装。"}}}},
+    "None of the published Plugins is installed.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "已发布的插件都未安装。"}}}},
+    "Matches for “%@” are not under %@.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "“%2$@”中没有与“%1$@”匹配的插件。"}}}},
+    "The Menu was not changed": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "菜单未更改"}}}},
+    "Emptied Slot %lld for %@": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "已清空 %2$@ 中的槽位 %1$lld"}}}},
+    "Reset Slot %lld for %@": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "已重置 %2$@ 中的槽位 %1$lld"}}}},
+    "%@ updated": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "%@ 已更新"}}}},
+    "%@ was not updated": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "%@ 未更新"}}}},
+    "%lld Plugins updated": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "%lld 个插件已更新"}}}},
+    "%lld Plugins were not updated": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "%lld 个插件未更新"}}}},
+    "Updated: %@": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "已更新：%@"}}}},
+    "What’s New": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "新内容"}}}},
+    "Details": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "详细信息"}}}},
+    "Dismiss": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "关闭"}}}},
+    "%@ is not connected": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "%@ 未连接"}}}},
+    "%@ needs %@": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "%1$@ 需要%2$@"}}}},
+    "macOS does not let Spinnet control %@": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "macOS 不允许 Spinnet 控制 %@"}}}},
+    "Allow Access": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "允许访问"}}}},
+    "The mouse trigger needs it": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "鼠标触发键需要它"}}}},
+    "%@ needs it": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "%@ 需要它"}}}},
+    "%@ and %@ need it": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "%1$@ 和 %2$@ 需要它"}}}},
+    "%@ and %lld more need it": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "%1$@ 和另外 %2$lld 个插件需要它"}}}},
     "The Menu is full (12 / 12)": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "菜单已满（12 / 12）"}}}},
     "Override": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "覆盖"}}}},
     "New Slot": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "新槽位"}}}},
@@ -302,16 +355,6 @@
     "Turn %@ on or off": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "打开或关闭 %@"}}}},
     "Choose at least one of ⌃ ⌥ ⇧ ⌘ to finish the shortcut.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "至少选择 ⌃ ⌥ ⇧ ⌘ 中的一个以完成快捷键。"}}}},
     "Press a key": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "请按一个键"}}}},
-    "%@ · %@ → %@": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ · %@ → %@"
-          }
-        }
-      }
-    },
     "Activation": {
       "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "激活" } } }
     },
@@ -415,16 +458,6 @@
     },
     "This Activation Code is not valid. Check that it was copied completely and unchanged.": {
       "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "此激活码无效。请确认它被完整、原样地复制。" } } }
-    },
-    "Unknown version": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "未知版本"
-          }
-        }
-      }
     },
     "Waiting for macOS…": {
       "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "正在等待 macOS…" } } }
@@ -554,9 +587,6 @@
     },
     "No published Plugins found in this repository.": {
       "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "此仓库中没有找到已发布的插件。" } } }
-    },
-    "No matching Plugins.": {
-      "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "没有匹配的插件。" } } }
     },
     "Install %@": {
       "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "安装 %@" } } }
@@ -957,16 +987,6 @@
         }
       }
     },
-    "%@ removed. Its Slots use the default Menu.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "已移除 %@。它的槽位使用默认菜单。"
-          }
-        }
-      }
-    },
     "%@ required": {
       "localizations": {
         "zh-Hans": {
@@ -1053,16 +1073,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@ — 保持唤醒"
-          }
-        }
-      }
-    },
-    "%@ — Native Inspection": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ — 原生检查"
           }
         }
       }
@@ -1827,16 +1837,6 @@
         }
       }
     },
-    "Attempting to stop running Homebrew Tasks. Stopping does not undo package changes.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "正在尝试停止运行中的 Homebrew 任务。停止不会撤销软件包更改。"
-          }
-        }
-      }
-    },
     "Auto-saved": {
       "localizations": {
         "zh-Hans": {
@@ -2557,16 +2557,6 @@
         }
       }
     },
-    "Collection is off. Retained entries remain readable until they expire.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "收集已关闭。保留的条目在过期前仍可读取。"
-          }
-        }
-      }
-    },
     "Command": {
       "localizations": {
         "zh-Hans": {
@@ -2997,42 +2987,12 @@
         }
       }
     },
-    "Delete Slot %lld — %@?": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "删除槽位 %1$lld — %2$@？"
-          }
-        }
-      }
-    },
-    "Delete Slot?": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "删除槽位？"
-          }
-        }
-      }
-    },
     "Delete selected Slot": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
             "value": "删除所选槽位"
-          }
-        }
-      }
-    },
-    "Delete this Slot after confirmation": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "确认后删除此槽位"
           }
         }
       }
@@ -3297,16 +3257,6 @@
         }
       }
     },
-    "Empty Slot %lld added. Drag a Menu Item Preset onto it.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "已添加空槽位 %lld。把菜单项预设拖到上面。"
-          }
-        }
-      }
-    },
     "Empty Slot for This App": {
       "localizations": {
         "zh-Hans": {
@@ -3377,16 +3327,6 @@
         }
       }
     },
-    "Enabled for Spinnet": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "已为 Spinnet 启用"
-          }
-        }
-      }
-    },
     "Enable": {
       "localizations": {
         "zh-Hans": {
@@ -3413,16 +3353,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "已结束：%@"
-          }
-        }
-      }
-    },
-    "Entries expired. Refresh to see retained history.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "条目已过期。刷新即可查看保留的历史。"
           }
         }
       }
@@ -3827,16 +3757,6 @@
         }
       }
     },
-    "Homebrew Work Is Still Running": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Homebrew 工作仍在运行"
-          }
-        }
-      }
-    },
     "Homebrew may quit the affected App first.": {
       "localizations": {
         "zh-Hans": {
@@ -3957,16 +3877,6 @@
         }
       }
     },
-    "Inspection status unavailable; shared lane retained; no replay": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "检查状态不可用；共享通道已保留；不重放"
-          }
-        }
-      }
-    },
     "Install": {
       "localizations": {
         "zh-Hans": {
@@ -4053,16 +3963,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "正在安装 %@"
-          }
-        }
-      }
-    },
-    "Its App Overrides for %@ are removed with it.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "它在 %@ 中的 App 覆盖也会一并移除。"
           }
         }
       }
@@ -4437,46 +4337,6 @@
         }
       }
     },
-    "Menu Item added in a new Slot %lld.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "已在新槽位 %lld 中添加菜单项。"
-          }
-        }
-      }
-    },
-    "Menu Item added to Slot %lld.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "已将菜单项添加到槽位 %lld。"
-          }
-        }
-      }
-    },
-    "Menu Item in Slot %lld replaced.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "已替换槽位 %lld 中的菜单项。"
-          }
-        }
-      }
-    },
-    "Menu Item in Slot %lld updated.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "已更新槽位 %lld 中的菜单项。"
-          }
-        }
-      }
-    },
     "Menu Opening Delay": {
       "localizations": {
         "zh-Hans": {
@@ -4523,26 +4383,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "菜单触发方式"
-          }
-        }
-      }
-    },
-    "Menu edit redone.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "已重做菜单编辑。"
-          }
-        }
-      }
-    },
-    "Menu edit undone.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "已撤销菜单编辑。"
           }
         }
       }
@@ -4797,16 +4637,6 @@
         }
       }
     },
-    "No Presets Found": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "未找到预设"
-          }
-        }
-      }
-    },
     "No Shortcuts found": {
       "localizations": {
         "zh-Hans": {
@@ -4867,26 +4697,6 @@
         }
       }
     },
-    "No parameters": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "无参数"
-          }
-        }
-      }
-    },
-    "No retained entries. Copy text, an image, rich text, a file, or other content, then refresh.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "没有保留的条目。请拷贝文本、图像、富文本、文件或其他内容，然后刷新。"
-          }
-        }
-      }
-    },
     "No Homebrew services for this account": {
       "localizations": {
         "zh-Hans": {
@@ -4923,26 +4733,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "未下载：每次检查最多下载 %@ 个软件包。"
-          }
-        }
-      }
-    },
-    "Not enabled": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "未启用"
-          }
-        }
-      }
-    },
-    "Not granted": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "未授予"
           }
         }
       }
@@ -5013,16 +4803,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "开"
-          }
-        }
-      }
-    },
-    "Only %@'s Menu Item in this Slot is replaced. The default Menu stays unchanged.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "只替换 %@ 在此槽位中的菜单项。默认菜单保持不变。"
           }
         }
       }
@@ -5123,16 +4903,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "打开菜单编辑器"
-          }
-        }
-      }
-    },
-    "Open Privacy Settings": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "打开隐私设置"
           }
         }
       }
@@ -5507,56 +5277,6 @@
         }
       }
     },
-    "Plugin Update Failed": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "插件更新失败"
-          }
-        }
-      }
-    },
-    "Plugin Updated": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "插件已更新"
-          }
-        }
-      }
-    },
-    "Plugins Updated": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "插件已更新"
-          }
-        }
-      }
-    },
-    "Some Plugin Updates Failed": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "部分插件更新失败"
-          }
-        }
-      }
-    },
-    "Don’t show update summaries": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "不再显示更新摘要"
-          }
-        }
-      }
-    },
     "Plugin Setting (%@)": {
       "localizations": {
         "zh-Hans": {
@@ -5867,16 +5587,6 @@
         }
       }
     },
-    "Read-only inspections are cancelled before mutation admission. Wait for Tasks and owned workers to finish, or attempt to stop them before quitting. Stopping does not undo package changes.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "只读检查会在接受更改操作之前取消。请等待任务和所属工作进程完成，或在退出前尝试停止它们。停止不会撤销软件包更改。"
-          }
-        }
-      }
-    },
     "Reading Homebrew Services…": {
       "localizations": {
         "zh-Hans": {
@@ -5913,16 +5623,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "录制键盘快捷键"
-          }
-        }
-      }
-    },
-    "Recovering inspection status; never replaying work": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "正在恢复检查状态；绝不重放工作"
           }
         }
       }
@@ -6183,26 +5883,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "替换"
-          }
-        }
-      }
-    },
-    "Replace Menu Item in Slot %lld?": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "替换槽位 %lld 中的菜单项？"
-          }
-        }
-      }
-    },
-    "Replace the Menu Item in Slot %lld?": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "替换槽位 %lld 中的菜单项？"
           }
         }
       }
@@ -6907,16 +6587,6 @@
         }
       }
     },
-    "Slot %lld emptied for %@.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "已为 %2$@ 清空槽位 %1$lld。"
-          }
-        }
-      }
-    },
     "Slot %lld is empty": {
       "localizations": {
         "zh-Hans": {
@@ -6927,52 +6597,12 @@
         }
       }
     },
-    "Slot %lld removed.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "已移除槽位 %lld。"
-          }
-        }
-      }
-    },
-    "Slot %lld reset to the default.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "已将槽位 %lld 还原为默认。"
-          }
-        }
-      }
-    },
-    "Slot %lld restored.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "已恢复槽位 %lld。"
-          }
-        }
-      }
-    },
     "Slot Configuration": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
             "value": "槽位配置"
-          }
-        }
-      }
-    },
-    "Slot moved.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "已移动槽位。"
           }
         }
       }
@@ -7447,36 +7077,6 @@
         }
       }
     },
-    "Stop this Host-owned activity": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "停止此宿主拥有的活动"
-          }
-        }
-      }
-    },
-    "Stop this Host-owned activity.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "停止此宿主拥有的活动。"
-          }
-        }
-      }
-    },
-    "Stopping inspection; waiting for owned worker to reap": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "正在停止检查；正在等待所属工作进程被回收"
-          }
-        }
-      }
-    },
     "Stopping: %@": {
       "localizations": {
         "zh-Hans": {
@@ -7663,16 +7263,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "无法将此凭据存储到钥匙串"
-          }
-        }
-      }
-    },
-    "The current Menu Item and its Actions will be replaced by the selected Preset.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "当前菜单项及其动作将被所选预设替换。"
           }
         }
       }
@@ -7947,16 +7537,6 @@
         }
       }
     },
-    "This removes the whole Slot from the Menu. You can undo the deletion.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "这会从菜单中移除整个槽位。你可以撤销删除。"
-          }
-        }
-      }
-    },
     "Translates the selection, typed text or the clipboard.": {
       "localizations": {
         "zh-Hans": {
@@ -7993,16 +7573,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "重试"
-          }
-        }
-      }
-    },
-    "Try a different search.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "请尝试其他搜索词。"
           }
         }
       }
@@ -8304,16 +7874,6 @@
         }
       }
     },
-    "Uses the Plugin Settings.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "使用插件设置。"
-          }
-        }
-      }
-    },
     "Verification Details (%lld)": {
       "localizations": {
         "zh-Hans": {
@@ -8400,16 +7960,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "等待审查"
-          }
-        }
-      }
-    },
-    "Waiting for running Homebrew Tasks to finish. You can still choose Stop and Quit.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "正在等待运行中的 Homebrew 任务完成。你仍可以选择“停止并退出”。"
           }
         }
       }
@@ -8790,16 +8340,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "前台 App"
-          }
-        }
-      }
-    },
-    "this App": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "此 App"
           }
         }
       }
@@ -9946,7 +9486,6 @@
     "Undo failed": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "撤销失败"}}}},
     "Cleared 1 entry": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "已清除 1 个条目"}}}},
     "Cleared %lld entries": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "已清除 %lld 个条目"}}}},
-    "No retained entries. Turn on collection in Privacy Settings to collect new copies.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "没有保留的条目。在“隐私设置”中开启收集，以记录新拷贝的内容。"}}}},
     "%@ becomes unavailable": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "%@ 将变为不可用"}}}},
     "%@ become unavailable": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "%@ 将变为不可用"}}}},
     "%@ is unavailable": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "%@ 不可用"}}}},
@@ -10065,9 +9604,6 @@
     "Opens": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "打开的 App"}}}},
     "Read Homebrew Packages and Services": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "查看 Homebrew 信息"}}}},
     "Read Homebrew packages, taps, services, brew doctor results, and installed Apps that Homebrew can adopt. Reading data never installs or upgrades packages or changes trusted sources.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "读取 Homebrew 软件包、tap、服务、brew doctor 结果，以及 Homebrew 可接管的已安装 App。读取数据不会安装或升级软件包，也不会更改受信任的来源。"}}}},
-    "%@ Needs Permission": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "%@ 需要权限"}}}},
-    "It is in the Menu, but some of its Actions cannot run until you allow:": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "它已在菜单中，但要先允许以下权限，部分动作才能运行："}}}},
-    "Control %@ (macOS Automation)": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "控制 %@（macOS 自动化）"}}}},
     "Open Privacy & Permissions": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "打开隐私与权限"}}}},
     "Choose the Folder in Open and Save Panels": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "切换“打开”和“存储”窗口的文件夹"}}}},
     "Take the Open or Save panel in front, in any App, to a folder. Spinnet never opens, saves or chooses a file there, and the Plugin learns only whether such a panel was in front.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "让任意 App 中最前面的“打开”或“存储”窗口跳转到某个文件夹。Spinnet 不会在其中打开、存储或选择文件，插件只知道当时是否有这类窗口。"}}}},

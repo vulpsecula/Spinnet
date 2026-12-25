@@ -10,15 +10,17 @@ final class AppearanceSettingsPanelBehaviorTests: XCTestCase {
             let panel = makePanel(appearance, trigger)
             try segment("Dark", in: "Menu Theme", panel: panel).performClick(nil)
             XCTAssertEqual(appearance.theme, "Dark")
-            try segment("Icon Only", in: "Menu Item Names", panel: panel).performClick(nil)
-            panel.layoutSubtreeIfNeeded()
             let typeface = try control(AppearanceMenuCapsuleButton.self, label: "Menu Font", in: panel)
             let weight = try control(AppearanceMenuCapsuleButton.self, label: "Menu Font Weight", in: panel)
             let size = try control(AppearanceMenuCapsuleButton.self, label: "Menu Font Size", in: panel)
-            for chooser in [typeface, weight, size] { XCTAssertFalse(chooser.isEnabled) }
+            try segment("Icon Only", in: "Menu Item Names", panel: panel).performClick(nil)
+            panel.layoutSubtreeIfNeeded()
+            for chooser in [typeface, weight, size] {
+                XCTAssertFalse(chooser.isDescendant(of: panel), "The Menu Font shows only while the Menu shows names")
+            }
             try segment("Icon and Name", in: "Menu Item Names", panel: panel).performClick(nil)
             panel.layoutSubtreeIfNeeded()
-            for chooser in [typeface, weight, size] { XCTAssertTrue(chooser.isEnabled) }
+            for chooser in [typeface, weight, size] { XCTAssertTrue(chooser.isDescendant(of: panel)) }
 
             try choose(testMenuFontFamily, from: typeface)
             XCTAssertEqual(appearance.font, testMenuFontFamily)

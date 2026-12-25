@@ -100,7 +100,7 @@ final class PluginPageActivityListComponentView: PageLayoutView {
             super.init()
             stop.titleColor = PluginUIStyle.Progress.failedText
             stop.refusesFirstResponder = true
-            stop.setAccessibilityHelp(localized("Stop this Host-owned activity"))
+            stop.setAccessibilityHelp(localized("Stop this activity."))
             for view in [name, status, stop] as [NSView] { addSubview(view) }
             setAccessibilityElement(true)
             setAccessibilityRole(.group)

@@ -186,8 +186,8 @@ final class OpenMenuPanelBehaviorTests: XCTestCase {
         let trackpadViews = allViews(in: panel.columns[2])
         let trackpadSwitch = try XCTUnwrap(trackpadViews.compactMap { $0 as? NSSwitch }.first)
         let trackpadSlider = try XCTUnwrap(trackpadViews.compactMap { $0 as? HostCapsuleSlider }.first)
-        XCTAssertFalse(trackpadSwitch.isEnabled)
-        XCTAssertFalse(trackpadSlider.accessibilityPerformIncrement())
+        XCTAssertTrue(trackpadSwitch.isHiddenOrHasHiddenAncestor, "How it opens shows once it is set")
+        XCTAssertTrue(trackpadSlider.isHiddenOrHasHiddenAncestor)
         let fingers = try XCTUnwrap(trackpadViews.compactMap { $0 as? CapsuleSegmentedControl }.first)
         let segments = fingers.subviews.compactMap { $0 as? NSButton }
         XCTAssertEqual(segments.count, TrackpadTrigger.allCases.count)
@@ -197,7 +197,8 @@ final class OpenMenuPanelBehaviorTests: XCTestCase {
         }
         panel.layoutSubtreeIfNeeded()
         wait(0.02)
-        XCTAssertTrue(trackpadSwitch.isEnabled)
+        XCTAssertFalse(trackpadSwitch.isHiddenOrHasHiddenAncestor)
+        XCTAssertFalse(trackpadSlider.isHiddenOrHasHiddenAncestor)
         flip(trackpadSwitch)
         XCTAssertEqual(fixture.trigger.trackpadClickDragEnabled, trackpadSwitch.state == .on)
         let initialTrackpadDelay = fixture.trigger.trackpadOpeningDelay

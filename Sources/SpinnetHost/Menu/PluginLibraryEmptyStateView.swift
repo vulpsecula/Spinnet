@@ -1,7 +1,22 @@
 import AppKit
 
 final class PluginLibraryEmptyStateView: PluginLibraryLayout {
-    private let card: SettingsGroupedRowsView
+    private let card: PluginLibraryLayout
+
+    /// A search or a filter that shows nothing: one line, and the way to
+    /// what was looked for, without a card.
+    init(line: String, action: NSView? = nil) {
+        let stack = PluginLibraryStack()
+        stack.alignment = .center
+        stack.insets = NSEdgeInsets(top: HostStyle.Settings.emptySearchTop, left: HostStyle.Settings.Space.s5,
+                                    bottom: HostStyle.Settings.Space.s6, right: HostStyle.Settings.Space.s5)
+        let label = HostLabel(line, style: HostStyle.Settings.Font.bodyRegular)
+        label.alignment = .center
+        stack.setViews([label, action].compactMap { $0 }, spacing: HostStyle.Settings.Space.s3)
+        card = stack
+        super.init()
+        addSubview(card)
+    }
 
     init(title: String, detail: String, actions: [NSView] = []) {
         let stack = PluginLibraryStack()

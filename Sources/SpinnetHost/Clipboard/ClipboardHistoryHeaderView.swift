@@ -29,6 +29,9 @@ final class ClipboardHistoryHeaderView: HostView, NSTextFieldDelegate {
     }
     private lazy var reset = ClipboardHistoryButton(localized("Reset")) { [weak self] in self?.changeBrowsing { $0 = .init() } }
     private let more = ClipboardHistoryMoreMenu(frame: .zero, pullsDown: true)
+    private lazy var neverCollect = HostMenuItem(localized("Never Collect From"), icon: .prohibit) { [weak self] in
+        self?.onIgnoredApplications()
+    }
     private lazy var pluginSettings = HostMenuItem(localized("Plugin Settings"), icon: .gearSix) { [weak self] in
         self?.onPluginSettings?()
     }
@@ -64,9 +67,7 @@ final class ClipboardHistoryHeaderView: HostView, NSTextFieldDelegate {
         // rather than tinting a template image with the label colour.
         label.image = PhosphorIcon.dotsThreeCircle.image(size: 17, color: .textColor)
         menu.items = [label, HostMenuItem(localized("Refresh"), icon: .arrowClockwise) { [weak self] in self?.onRefresh() },
-                      .separator(),
-                      HostMenuItem(localized("Never Collect From"), icon: .prohibit) { [weak self] in self?.onIgnoredApplications() },
-                      pluginSettings]
+                      .separator(), neverCollect, pluginSettings]
         pluginSettings.isHidden = true
         more.menu = menu
         more.synchronizeTitleAndSelectedItem()
@@ -103,8 +104,10 @@ final class ClipboardHistoryHeaderView: HostView, NSTextFieldDelegate {
 
     /// `applications` is nil until the history is read; the row keeps its room.
     func update(browsing: ClipboardHistoryBrowsing, applications names: [String]?,
-                bundleIDs: [String: String] = [:], busy: Bool) {
+                bundleIDs: [String: String] = [:], busy: Bool, collects: Bool = true) {
         self.browsing = browsing
+        // Off, nothing is collected from any App.
+        neverCollect.isHidden = !collects
         if search.stringValue != browsing.text {
             search.stringValue = browsing.text
             (search.currentEditor() as? NSTextView)?.string = browsing.text

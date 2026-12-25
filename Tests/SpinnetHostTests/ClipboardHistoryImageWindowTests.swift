@@ -136,7 +136,7 @@ final class ClipboardHistoryImageWindowTests: XCTestCase {
         let controller = ClipboardHistoryWindow(
             pluginID: PluginID("com.example.history"), query: { _ in snapshot },
             restoration: { id in [.init(representations: [.init(format: "public.png", data: payloads[ids.firstIndex(of: id)!])])] },
-            openPrivacy: {}, openPluginSettings: {}, openIgnoredApplications: {},
+            turnOnCollection: {}, openPluginSettings: {}, openIgnoredApplications: {},
             clearHistory: { $0(nil) }, deleteCopies: { $1(nil) }, notify: { XCTFail($0) })
         let history = try XCTUnwrap(controller.window)
         defer { controller.close() }

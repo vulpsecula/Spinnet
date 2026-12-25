@@ -14,12 +14,14 @@ final class MenuEditorAppOverrideTests: XCTestCase {
 
     func testTheSwitcherStartsAtTheDefaultMenuAndAddsOnlyAppsWithABundleIdentifier() throws {
         let model = try makeModel()
+        let toast = HostUndoPresenter()
+        model.undo = toast
 
         XCTAssertNil(model.editedApp)
         XCTAssertEqual(model.switcherApps, [])
         XCTAssertFalse(model.addApp(bundleIdentifier: nil, name: "Unbundled"))
         XCTAssertNil(model.editedApp)
-        XCTAssertEqual(model.placementMessage, "Apps without a bundle identifier cannot be added.")
+        XCTAssertEqual(toast.shown?.title, "Apps without a bundle identifier cannot be added.")
 
         XCTAssertTrue(model.addApp(bundleIdentifier: "com.apple.Safari", name: "Safari"))
 
@@ -59,14 +61,17 @@ final class MenuEditorAppOverrideTests: XCTestCase {
         XCTAssertEqual(saved.last?.menu.overriddenApps, [])
     }
 
-    func testReplacingAnInheritedMenuItemForAnAppAsksFirstAndKeepsTheDefault() throws {
+    func testReplacingAnInheritedMenuItemForAnAppNamesTheAppAndKeepsTheDefault() throws {
         let model = try makeModel()
+        let toast = HostUndoPresenter()
+        model.undo = toast
         model.addApp(bundleIdentifier: "com.apple.Safari", name: "Safari")
         let defaultItem = model.editor.configuration.menu.slots(for: nil)[0].item
 
-        XCTAssertFalse(model.placePreset(pluginID: fixture, at: 0))
-        model.confirmPresetReplacement()
+        XCTAssertTrue(model.placePreset(pluginID: fixture, at: 0))
 
+        model.editingMenuIndex = nil
+        XCTAssertEqual(toast.shown?.title, "Replaced Fixture in Slot 1 for Safari")
         XCTAssertEqual(model.menuSlots[0].appOverride, .overridden)
         XCTAssertEqual(model.editor.configuration.menu.slots(for: nil)[0].item, defaultItem)
         XCTAssertNotEqual(model.editor.configuration.menu.slots(for: safari)[0].item, defaultItem)
@@ -74,9 +79,12 @@ final class MenuEditorAppOverrideTests: XCTestCase {
 
     func testAnAppCanEmptyASlotAndResetItToTheDefault() throws {
         let model = try makeModel()
+        let toast = HostUndoPresenter()
+        model.undo = toast
         model.addApp(bundleIdentifier: "com.apple.Safari", name: "Safari")
 
         model.emptySlot(at: 0)
+        XCTAssertEqual(toast.shown?.title, "Emptied Slot 1 for Safari")
         XCTAssertTrue(model.menuSlots[0].isEmpty)
         XCTAssertEqual(model.menuSlots[0].appOverride, .overridden)
         XCTAssertEqual(model.editor.configuration.menu.slots(for: safari)[0].item, nil)
@@ -85,12 +93,17 @@ final class MenuEditorAppOverrideTests: XCTestCase {
         XCTAssertFalse(model.menuSlots[0].isEmpty)
         XCTAssertEqual(model.menuSlots[0].appOverride, .inherited)
         XCTAssertEqual(model.editor.configuration.menu.overriddenApps, [])
+        XCTAssertEqual(toast.shown?.title, "Reset Slot 1 for Safari")
+        toast.shownAction?.performClick(nil)
+        XCTAssertEqual(model.menuSlots[0].appOverride, .overridden)
     }
 
     func testRemovingAnAppRemovesItsOverridesAndReturnsToTheDefaultMenu() throws {
         let model = try makeModel()
         var saved: [HostConfiguration] = []
         model.onConfigurationChanged = { saved.append($0) }
+        let toast = HostUndoPresenter()
+        model.undo = toast
         model.addApp(bundleIdentifier: "com.apple.finder", name: "Finder")
         model.emptySlot(at: 0)
         model.addApp(bundleIdentifier: "com.apple.Safari", name: "Safari")
@@ -101,6 +114,7 @@ final class MenuEditorAppOverrideTests: XCTestCase {
         XCTAssertNil(model.editedApp)
         XCTAssertEqual(model.switcherApps.map(\.name), ["Finder"])
         XCTAssertEqual(saved.last?.menu.overriddenApps, [finder])
+        XCTAssertEqual(toast.shown?.title, "Removed Safari and its App Overrides")
         model.undoSlotEdit()
         XCTAssertEqual(Set(model.editor.configuration.menu.overriddenApps), [finder, safari])
     }
@@ -121,7 +135,7 @@ final class MenuEditorAppOverrideTests: XCTestCase {
         let before = model.editor.configuration
 
         model.addEmptySlot()
-        XCTAssertFalse(model.requestSlotDeletion(at: 1))
+        XCTAssertFalse(model.deleteSlot(at: 1))
         XCTAssertFalse(model.insertPreset(pluginID: fixture, at: 1))
         XCTAssertFalse(model.moveSlot(from: 0, to: 1))
 
@@ -143,17 +157,6 @@ final class MenuEditorAppOverrideTests: XCTestCase {
         XCTAssertEqual(model.editor.configuration, before)
         XCTAssertEqual(model.menuSlots[0].appOverride, .inherited)
         XCTAssertFalse(model.canUndoSlotEdit)
-    }
-
-    func testAPendingReplacementIsDroppedWhenAnotherAppIsChosen() throws {
-        let model = try makeModel()
-        model.addApp(bundleIdentifier: "com.apple.Safari", name: "Safari")
-        XCTAssertFalse(model.placePreset(pluginID: fixture, at: 0))
-        XCTAssertNotNil(model.presetPendingReplacement)
-
-        model.editApp(nil)
-
-        XCTAssertNil(model.presetPendingReplacement)
     }
 
     func testPluginRemovalNamesTheAppOverridesThatUseThePlugin() throws {
@@ -197,7 +200,6 @@ final class MenuEditorAppOverrideTests: XCTestCase {
 
         XCTAssertEqual(model.editedAppID, safari)
         XCTAssertEqual(model.menuSlots[0].appOverride, .inherited)
-        XCTAssertEqual(model.placementMessage, "Menu edit undone.")
 
         model.editApp(nil)
         model.redoSlotEdit()
@@ -230,18 +232,19 @@ final class MenuEditorAppOverrideTests: XCTestCase {
         XCTAssertEqual(model.switcherApps, [MenuEditorApp(bundleIdentifier: safari, name: "Safari")])
     }
 
-    func testReplacingAnAppsInheritedMenuItemSaysTheDefaultMenuStaysUnchanged() throws {
-        let model = try makeModel()
-        XCTAssertFalse(model.placePreset(pluginID: fixture, at: 0))
-        XCTAssertEqual(model.replacementMessage,
-                       "The current Menu Item and its Actions will be replaced by the selected Preset.")
-        model.cancelPresetReplacement()
+    /// The Slot an empty Slot's toast opens is the one the Menu showed.
+    func testShowingASlotOpensTheAppsMenuOnlyWhereTheAppHasItsOwn() throws {
+        let editor = try makeEditor()
+        try editor.emptySlot(at: 0, for: safari)
+        let model = MenuEditorModel(editor: editor, appName: { _ in "Safari" })
 
-        model.addApp(bundleIdentifier: "com.apple.Safari", name: "Safari")
-        XCTAssertFalse(model.placePreset(pluginID: fixture, at: 0))
+        model.showSlot(at: 0, for: safari)
+        XCTAssertEqual(model.editedAppID, safari)
+        XCTAssertEqual(model.selectedMenuIndex, 0)
 
-        XCTAssertEqual(model.replacementMessage,
-                       "Only Safari's Menu Item in this Slot is replaced. The default Menu stays unchanged.")
+        model.showSlot(at: 1, for: safari)
+        XCTAssertNil(model.editedAppID)
+        XCTAssertEqual(model.selectedMenuIndex, 1)
     }
 
     func testAppNamesAreLookedUpOncePerApp() throws {
@@ -258,7 +261,7 @@ final class MenuEditorAppOverrideTests: XCTestCase {
 
     // MARK: - Keeping App Overrides in step with Slot changes (#122)
 
-    func testDeletingADefaultSlotWithAppOverridesAsksFirstNamingTheApps() throws {
+    func testDeletingADefaultSlotWithAppOverridesNamesTheApps() throws {
         let editor = try makeEditor()
         try editor.emptySlot(at: 0, for: safari)
         try editor.emptySlot(at: 0, for: finder)
@@ -266,17 +269,12 @@ final class MenuEditorAppOverrideTests: XCTestCase {
         let model = MenuEditorModel(editor: editor, appName: { $0 == self.safari ? "Safari" : "Finder" })
         var saved: [HostConfiguration] = []
         model.onConfigurationChanged = { saved.append($0) }
+        let toast = HostUndoPresenter()
+        model.undo = toast
 
-        XCTAssertTrue(model.requestSlotDeletion(at: 0))
+        XCTAssertTrue(model.deleteSlot(at: 0))
 
-        XCTAssertEqual(model.deletionMessage,
-                       "This removes the whole Slot from the Menu. You can undo the deletion."
-                           + " Its App Overrides for Finder and Safari are removed with it.")
-        XCTAssertEqual(model.editor.configuration.menu.slots.count, 3)
-        XCTAssertTrue(saved.isEmpty)
-
-        model.confirmSlotDeletion()
-
+        XCTAssertEqual(toast.shown?.title, "Removed Slot 1 and its App Overrides for Finder and Safari")
         XCTAssertEqual(saved.last?.menu.slots.count, 2)
         XCTAssertEqual(saved.last?.menu.overriddenApps, [finder])
         model.undoSlotEdit()
@@ -289,11 +287,11 @@ final class MenuEditorAppOverrideTests: XCTestCase {
         try editor.emptySlot(at: 2, for: safari)
         let model = MenuEditorModel(editor: editor, appName: { _ in "Safari" })
 
-        XCTAssertTrue(model.requestSlotDeletion(at: 1))
+        let toast = HostUndoPresenter()
+        model.undo = toast
+        XCTAssertTrue(model.deleteSlot(at: 1))
 
-        XCTAssertEqual(model.deletionMessage,
-                       "This removes the whole Slot from the Menu. You can undo the deletion.")
-        model.confirmSlotDeletion()
+        XCTAssertEqual(toast.shown?.title, "Removed Slot 2")
         XCTAssertEqual(model.editor.configuration.menu.overriddenApps, [safari])
     }
 

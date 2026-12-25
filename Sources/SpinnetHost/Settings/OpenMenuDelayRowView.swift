@@ -20,9 +20,8 @@ final class OpenMenuDelayRowView: OpenMenuRowContent {
 
     required init?(coder: NSCoder) { fatalError("Not supported") }
 
-    func update(value: TimeInterval, enabled: Bool = true) {
+    func update(value: TimeInterval) {
         slider.value = value
-        slider.isEnabled = enabled
         slider.setAccessibilityValueDescription(MenuOpeningDelayRow.valueText(for: value))
         valueLabel.text = value <= 0 ? localized("None") : localized("\(Int((value * 1000).rounded())) ms")
     }

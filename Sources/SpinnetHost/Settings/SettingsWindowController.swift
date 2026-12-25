@@ -74,16 +74,10 @@ final class SettingsWindowController: NSWindowController {
         set { model.pluginRepositories.readPackage = newValue }
     }
     /// Schedules General's daily check of every Plugin; asks nothing until due.
-    /// From then on Settings summarizes applied updates whenever it is open.
+    /// The Library says what was updated.
     func startAutomaticPluginUpdateChecks() {
-        updateSummaryObservation = model.pluginUpdates.$unshownUpdates
-            .filter { !$0.isEmpty }
-            .receive(on: DispatchQueue.main)
-            .sink { [weak self] _ in self?.presentUpdateSummary() }
         model.pluginUpdates.startAutomaticChecks()
     }
-    private var updateSummaryObservation: AnyCancellable?
-    private var updateSummaryAlert: NSAlert?
     private var updateReviewObservations: Set<AnyCancellable> = []
     private var shownUpdateReview: UUID?
     private lazy var updateReviewPresenter = HostSheetPresenter(onUserDismiss: { [weak self] in
@@ -132,29 +126,6 @@ final class SettingsWindowController: NSWindowController {
         updateReviewPresenter.update(isPresented: false, over: parent) { parent }
     }
 
-    /// Shows the update summary as a sheet on open Settings. Updates applied
-    /// while Settings is closed wait until the user opens it; nothing comes
-    /// forward on its own.
-    private func presentUpdateSummary() {
-        guard !model.isQuitting, updateSummaryObservation != nil, updateSummaryAlert == nil,
-              let window, window.isVisible, let summary = model.pluginUpdates.updateSummary else { return }
-        model.pluginUpdates.updateSummaryShown()
-        let alert = HostDialogs.makeAlert()
-        alert.messageText = summary.title
-        alert.informativeText = summary.message
-        alert.addButton(withTitle: localized("OK"))
-        alert.showsSuppressionButton = true
-        alert.suppressionButton?.title = localized("Don’t show update summaries")
-        updateSummaryAlert = alert
-        HostScreenPresence.beginSheet(alert, for: window) { [weak self, weak alert] response in
-            guard let self, let alert, updateSummaryAlert === alert else { return }
-            updateSummaryAlert = nil
-            if response != .abort, alert.suppressionButton?.state == .on {
-                model.pluginUpdates.showsUpdateSummary = false
-            }
-            presentUpdateSummary()
-        }
-    }
     /// About's Spinnet updates, also shown in the Status Item.
     var spinnetUpdates: SpinnetUpdatesModel { model.spinnetUpdates }
     var undo: HostUndoPresenter { model.undo }
@@ -211,10 +182,26 @@ final class SettingsWindowController: NSWindowController {
         present()
     }
 
+    /// The Menu page with the Slot selected, as `app` sees it when that App
+    /// has its own Menu Item, or none, in the Slot.
+    func showMenuSlot(at index: Int, for app: AppBundleIdentifier?) {
+        model.selectPage(.menu)
+        model.menuEditor.showSlot(at: index, for: app)
+        present()
+    }
+
     var clipboardExclusionsFocus: UUID? { model.clipboardHistory.exclusionsFocus }
     func showClipboardIgnoredApplications() {
         model.clipboardHistory.exclusionsFocus = UUID()
         model.selectPage(.privacyAndPermissions)
+        present()
+    }
+    /// Turns collection on. The first time, the question before it shows on
+    /// the page with the switch.
+    func turnOnClipboardCollection() {
+        model.clipboardHistory.setCollecting(true)
+        guard model.clipboardHistory.asksBeforeCollecting else { return }
+        select(page: .privacyAndPermissions)
         present()
     }
     func clearClipboardHistory(completion: @escaping (String?) -> Void) {
@@ -273,7 +260,6 @@ final class SettingsWindowController: NSWindowController {
     var pendingPresetSetup: PendingPresetSetup? { model.menuEditor.pendingPresetSetup }
     var editingMenuIndex: Int? { model.menuEditor.editingMenuIndex }
     var selectedMenuIndex: Int { model.menuEditor.selectedMenuIndex }
-    var placementMessage: String? { model.menuEditor.placementMessage }
 
     init(
         editor: HostConfigurationEditor,
@@ -317,6 +303,7 @@ final class SettingsWindowController: NSWindowController {
         let header = HostStyle.Settings.headerHeight
         windowButtons = InsetWindowButtons(window: window, firstCenter: CGPoint(x: HostStyle.Settings.Space.s5 + 7, y: header / 2))
 
+        model.openURL = openURL
         settingsRoot = SettingsRootViewController(model: model, openURL: openURL)
         window.title = localized("Spinnet Settings")
         window.isReleasedWhenClosed = false
@@ -387,7 +374,6 @@ final class SettingsWindowController: NSWindowController {
         settingsRoot.applyModelState()
         settingsRoot.focusNavigation()
         HostScreenPresence.activateSpinnet()
-        presentUpdateSummary()
     }
 
     func refreshMenuSlots() { model.menuEditor.refreshMenuSlots() }
@@ -397,10 +383,6 @@ final class SettingsWindowController: NSWindowController {
     func prepareToQuit(relaunching: Bool) {
         model.prepareToQuit(reopeningSettings: relaunching && window?.isVisible == true)
         endUpdateReview()
-        if let alert = updateSummaryAlert {
-            updateSummaryAlert = nil
-            window?.endSheet(alert.window, returnCode: .abort)
-        }
         settingsRoot.applyModelState()
     }
     /// Brings them back when the quit was cancelled.

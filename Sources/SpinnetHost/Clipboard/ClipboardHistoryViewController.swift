@@ -3,7 +3,8 @@ import SpinnetCore
 
 final class ClipboardHistoryViewController: HostViewController {
     struct Actions {
-        let openPrivacy: () -> Void
+        /// Asks first the first time, in Settings.
+        let turnOnCollection: () -> Void
         /// Nil when the Plugin that opened the window has nothing to set.
         let openPluginSettings: (() -> Void)?
         let openIgnoredApplications: () -> Void
@@ -51,7 +52,7 @@ final class ClipboardHistoryViewController: HostViewController {
         super.viewDidLoad()
         content.titleBar.onClose = actions.close
         content.titleBar.onTogglePin = { [weak self] in self?.model.isPinned.toggle() }
-        content.onPrivacy = actions.openPrivacy
+        content.onTurnOn = actions.turnOnCollection
         let header = content.header
         header.onBrowsingChange = { [weak self] in self?.changeBrowsing($0) }
         header.onSubmit = { [weak self] in self?.pasteSelection() }
@@ -111,7 +112,8 @@ final class ClipboardHistoryViewController: HostViewController {
             }
         }
         content.header.update(browsing: browsing, applications: snapshot.map { _ in ClipboardHistoryBrowsing.applications(in: copies) },
-                              bundleIDs: ClipboardHistoryBrowsing.applicationBundleIDs(in: copies), busy: busy)
+                              bundleIDs: ClipboardHistoryBrowsing.applicationBundleIDs(in: copies), busy: busy,
+                              collects: snapshot.map { $0.state == .collecting } ?? true)
         var banner: String?
         let body: ClipboardHistoryContentView.Body
         if model.isLoading {
@@ -119,16 +121,14 @@ final class ClipboardHistoryViewController: HostViewController {
         } else if let error = model.error {
             body = .message(error)
         } else if let snapshot {
-            switch snapshot.state {
-            case .off, .paused: banner = localized("Collection is off. Retained entries remain readable until they expire.")
-            case .collecting: break
-            }
-            if snapshot.entries.isEmpty {
-                body = .message(snapshot.state == .collecting
-                    ? localized("No retained entries. Copy text, an image, rich text, a file, or other content, then refresh.")
-                    : localized("No retained entries. Turn on collection in Privacy Settings to collect new copies."))
-            } else {
+            let collects = snapshot.state == .collecting
+            if !snapshot.entries.isEmpty {
                 body = .list
+                if !collects { banner = localized("Collection is off. Entries stay here until they expire.") }
+            } else if collects {
+                body = .message(localized("Nothing copied yet. What you copy shows here."))
+            } else {
+                body = .off(localized("Collection is off, so nothing you copy shows here."))
             }
         } else {
             body = .none

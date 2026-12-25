@@ -13,94 +13,45 @@ final class MenuAppearanceRenderingTests: XCTestCase {
         _ = NSApplication.shared
     }
 
-    func testMenuTitleLayoutUsesReadableWrappingAndConfiguredFont() {
-        let wrapped = MenuTitleLayoutEngine.layout(
-            title: "A Very Long Menu Item Name",
-            maxWidth: 120,
-            baseSize: 13,
-            font: .system
-        )
-        XCTAssertEqual(wrapped.lineCount, 2)
-        XCTAssertFalse(wrapped.text.contains("…"))
-        XCTAssertEqual(wrapped.font.pointSize, 13)
+    func testATitleTakesASecondLineBetweenWordsAndNeverBreaksOne() throws {
+        let font = NSFont.systemFont(ofSize: 13, weight: .semibold)
+        func lines(_ title: String, _ width: CGFloat = 77.1) -> [String] {
+            MenuTitleLayoutEngine.lines(of: title, maxWidth: width, font: font)
+        }
+        XCTAssertEqual(lines("Screenshot"), ["Screenshot"], "What fits stays on one line")
+        XCTAssertEqual(lines("Clipboard History"), ["Clipboard", "History"])
+        XCTAssertEqual(lines("Copy  Selected\nText"), ["Copy", "Selected Text"], "Of two lines the less is cut the better")
+        XCTAssertEqual(lines("Homebrew", 40), ["Homebrew"], "A single word is cut at its end, not broken")
+        XCTAssertEqual(lines("A Very Long Menu Item Name", 40).count, 2, "Never a third line")
+        // Chinese has no spaces: it breaks between words, not characters.
+        XCTAssertEqual(lines("剪贴板历史"), ["剪贴板历史"])
+        XCTAssertEqual(lines("运行键盘快捷键"), ["运行键盘", "快捷键"])
+        XCTAssertEqual(lines("运行 macOS 服务", 60), ["运行", "macOS 服务"])
+    }
 
-        let short = MenuTitleLayoutEngine.layout(
-            title: "Open",
-            maxWidth: 120,
-            baseSize: 13,
-            font: .system
-        )
-        XCTAssertEqual(wrapped.font.fontDescriptor, short.font.fontDescriptor)
+    func testAMenuShowsALongNameInTwoLinesUnderItsIcon() throws {
+        func item(_ title: String) throws -> MenuSlotPresentation {
+            let id = ActionID("fixture")
+            return .occupied(MenuItemPresentation(
+                configuration: try MenuItemConfiguration(primaryActionID: id),
+                primaryAction: MenuActionPresentation(actionID: id, title: title, availability: .available),
+                alternateActions: [], defaultTitle: title, icon: MenuItemIcon(symbolName: "star")))
+        }
+        let view = RadialMenuView(slots: try [item("Screenshot"), item("Clipboard History")]
+            + Array(repeating: MenuSlotPresentation.empty, count: 6), mode: .runtime)
+        let one = view.menuTitleRect(at: 0), two = view.menuTitleRect(at: 1)
+        XCTAssertEqual(two.height, 2 * one.height)
+        let icon = try XCTUnwrap(view.menuIcon(at: 1)).rect
+        XCTAssertGreaterThanOrEqual(icon.minY, two.maxY)
+        XCTAssertEqual((icon.maxY + two.minY) / 2, view.labelCentre(at: 1).y, accuracy: 0.5, "Icon and name stay one centred block")
+    }
 
-        let oneSlotLayout = RadialMenuLayout(
-            itemCount: 1,
-            innerRadius: 38,
-            outerRadius: 142,
-            itemCenterRadius: 90
-        )
-        let oneSlotTitle = MenuTitleLayoutEngine.layout(
-            title: "Fixture",
-            maxWidth: RadialMenuView.menuTitleWidth(for: oneSlotLayout),
-            baseSize: 13,
-            font: .system
-        )
-        XCTAssertEqual(
-            oneSlotTitle.lineCount,
-            1,
-            "A one-slot Menu should not split an ordinary title into a vertical stack"
-        )
-
-        let singleWord = MenuTitleLayoutEngine.layout(
-            title: "Fixture",
-            maxWidth: 36,
-            baseSize: 10,
-            font: .system
-        )
-        XCTAssertFalse(singleWord.text.contains("\n"))
-
-        let wrappedWord = MenuTitleLayoutEngine.layout(
-            title: "ExtremelyLongSlotName",
-            maxWidth: 36,
-            baseSize: 10,
-            font: .system
-        )
-        XCTAssertEqual(wrappedWord.font.pointSize, 10)
-        XCTAssertFalse(wrappedWord.text.contains("…"))
-        XCTAssertGreaterThan(wrappedWord.lineCount, 1)
-        XCTAssertEqual(
-            wrappedWord.text.replacingOccurrences(of: "\n", with: ""),
-            "ExtremelyLongSlotName"
-        )
-
-        let system = MenuTitleLayoutEngine.layout(
-            title: "Open",
-            maxWidth: 80,
-            baseSize: 13,
-            font: .system
-        )
-        let customFamily = MenuTitleLayoutEngine.layout(
-            title: "Open",
-            maxWidth: 80,
-            baseSize: 13,
-            font: MenuAppearanceConfiguration.MenuFont(rawValue: testMenuFontFamily)
-        )
-        XCTAssertNotEqual(system.font.fontName, customFamily.font.fontName)
-
-        let regular = MenuTitleLayoutEngine.layout(
-            title: "Open",
-            maxWidth: 80,
-            baseSize: 13,
-            font: .system,
-            weight: .regular
-        )
-        let bold = MenuTitleLayoutEngine.layout(
-            title: "Open",
-            maxWidth: 80,
-            baseSize: 13,
-            font: .system,
-            weight: .bold
-        )
-        XCTAssertNotEqual(regular.font.fontDescriptor, bold.font.fontDescriptor)
+    func testTheMenuFontAndItsWeightReachTheTitles() {
+        let system = MenuAppearanceConfiguration.MenuFont.system
+        XCTAssertNotEqual(system.makeFont(ofSize: 13, weight: .semibold).fontName,
+                          MenuAppearanceConfiguration.MenuFont(rawValue: testMenuFontFamily).makeFont(ofSize: 13, weight: .semibold).fontName)
+        XCTAssertNotEqual(system.makeFont(ofSize: 13, weight: .regular).fontDescriptor,
+                          system.makeFont(ofSize: 13, weight: .bold).fontDescriptor)
     }
 
     func testMenuFontOptionsIncludeEveryInstalledFontFamily() throws {

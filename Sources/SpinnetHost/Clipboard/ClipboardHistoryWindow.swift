@@ -9,6 +9,8 @@ import SpinnetCore
 final class ClipboardHistoryWindowModel: ObservableObject {
     /// Stops a filter from paging an unbounded history into memory.
     static let maximumLoadedCopies = 1_000
+    /// Reading at the very moment an entry expires could still find it.
+    private static let expiryMargin: TimeInterval = 0.25
 
     @Published private(set) var snapshot: ClipboardHistorySnapshot?
     @Published private(set) var error: String?
@@ -31,6 +33,7 @@ final class ClipboardHistoryWindowModel: ObservableObject {
     private var queuedQuery: (id: UUID, query: Query)?
     private var querying = false
     private var loadingEveryPage = false
+    private var rechecksAfterLoading = false
     private var expiration: DispatchWorkItem?
     private let query: (Int) throws -> ClipboardHistorySnapshot
 
@@ -56,6 +59,12 @@ final class ClipboardHistoryWindowModel: ObservableObject {
         guard let snapshot, !isLoadingMore else { return refresh() }
         queuedQuery = (queryRevision, .recheck(entries: snapshot.entries.count))
         runNextQuery()
+    }
+
+    /// Something was copied, removed or expired. A list still loading may
+    /// have read the history before that.
+    func historyDidChange() {
+        if isLoading || isLoadingMore { rechecksAfterLoading = true } else { recheck() }
     }
 
     func loadMore() {
@@ -115,24 +124,23 @@ final class ClipboardHistoryWindowModel: ObservableObject {
             var result = try response.get()
             if case .append = request, let snapshot { result = snapshot.appending(result) }
             if let expiry = result.expiresAt {
-                guard expiry > Date() else {
-                    discardSnapshot()
-                    error = localized("Entries expired. Refresh to see retained history.")
-                    return
-                }
+                // The list leaves out what expired by reading again: the
+                // history drops an expired entry before it answers.
                 expiration?.cancel()
-                let task = DispatchWorkItem { [weak self] in
-                    self?.discardSnapshot()
-                    self?.error = localized("Entries expired. Refresh to see retained history.")
-                }
+                let task = DispatchWorkItem { [weak self] in self?.historyDidChange() }
                 expiration = task
-                DispatchQueue.main.asyncAfter(deadline: .now() + expiry.timeIntervalSinceNow, execute: task)
+                DispatchQueue.main.asyncAfter(deadline: .now() + max(expiry.timeIntervalSinceNow, 0) + Self.expiryMargin, execute: task)
             }
             snapshot = result
             if loadingEveryPage { canLoadMore ? loadMore() : (loadingEveryPage = false) }
+            if rechecksAfterLoading, !isLoadingMore {
+                rechecksAfterLoading = false
+                recheck()
+            }
         }
         catch {
             loadingEveryPage = false
+            rechecksAfterLoading = false
             self.error = error.localizedDescription
         }
     }
@@ -148,6 +156,7 @@ final class ClipboardHistoryWindowModel: ObservableObject {
         isLoading = false
         isLoadingMore = false
         loadingEveryPage = false
+        rechecksAfterLoading = false
         expiration?.cancel()
         expiration = nil
     }
@@ -179,7 +188,7 @@ final class ClipboardHistoryWindow: NSWindowController, NSWindowDelegate {
     init(pluginID: PluginID, pins: PluginViewPins = PluginViewPins(defaults: nil),
          query: @escaping (Int) throws -> ClipboardHistorySnapshot,
          restoration: @escaping (UUID) throws -> [ClipboardHistoryRestoredItem],
-         openPrivacy: @escaping () -> Void, openPluginSettings: (() -> Void)? = nil,
+         turnOnCollection: @escaping () -> Void, openPluginSettings: (() -> Void)? = nil,
          openIgnoredApplications: @escaping () -> Void,
          clearHistory: @escaping (@escaping (String?) -> Void) -> Void,
          deleteCopies: @escaping (Set<UUID>, @escaping (String?) -> Void) -> Void,
@@ -214,7 +223,7 @@ final class ClipboardHistoryWindow: NSWindowController, NSWindowDelegate {
         window.becomesKeyOnlyIfNeeded = false
         window.delegate = self
         let controller = ClipboardHistoryViewController(model: model, actions: .init(
-            openPrivacy: openPrivacy, openPluginSettings: openPluginSettings,
+            turnOnCollection: turnOnCollection, openPluginSettings: openPluginSettings,
             openIgnoredApplications: openIgnoredApplications, clearHistory: clearHistory,
             restore: { [weak self] id, paste in self?.restore(id, paste: paste) },
             open: { [weak self] copy in self?.open(copy) },
@@ -281,9 +290,9 @@ final class ClipboardHistoryWindow: NSWindowController, NSWindowDelegate {
         if let activationObserver { NSWorkspace.shared.notificationCenter.removeObserver(activationObserver) }
         if let screenObserver { NotificationCenter.default.removeObserver(screenObserver) }
     }
-    func refreshIfVisible() {
-        model.discardSnapshot()
-        if window?.isVisible == true { model.refresh() }
+    /// The list follows the history while it shows.
+    func historyDidChange() {
+        if window?.isVisible == true { model.historyDidChange() } else { model.discardSnapshot() }
     }
     func windowWillClose(_ notification: Notification) {
         rememberGeometry()

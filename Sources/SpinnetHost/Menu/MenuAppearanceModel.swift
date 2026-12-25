@@ -65,6 +65,11 @@ final class MenuAppearanceModel: ObservableObject {
 
     @Published private(set) var canUndo = false
     @Published private(set) var canRedo = false
+    /// Offers Undo after Reset, until the next change.
+    var undoPresenter: HostUndoPresenter?
+    private var resetOffer: HostUndoPresenter.Offer?
+    /// Whether Reset has anything to put back.
+    var canReset: Bool { configuration != MenuAppearanceConfiguration.defaultConfiguration }
 
     var onChange: ((MenuAppearanceConfiguration) -> Void)?
 
@@ -162,6 +167,7 @@ final class MenuAppearanceModel: ObservableObject {
         guard before != after else { return }
         apply(after)
         appendHistory(before: before, after: after)
+        resetOffer = undoPresenter?.offer(localized("Appearance reset"), HostUndoSteps(undo: { [weak self] in self?.undo() }))
     }
 
     // MARK: Internals
@@ -197,6 +203,8 @@ final class MenuAppearanceModel: ObservableObject {
     }
 
     private func refreshHistoryState() {
+        undoPresenter?.end(resetOffer)
+        resetOffer = nil
         canUndo = !undoHistory.isEmpty
         canRedo = !redoHistory.isEmpty
     }

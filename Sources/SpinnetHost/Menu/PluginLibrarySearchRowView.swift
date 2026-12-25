@@ -10,7 +10,14 @@ final class PluginLibrarySearchRowView: PluginLibraryLayout, NSTextFieldDelegate
     private let magnifier = PluginLibraryGlyphView(.magnifyingGlass, size: 14, color: HostStyle.Chrome.secondary)
     private(set) var refresh: PluginLibraryToolButton?
     var onSearch: (String) -> Void = { _ in }
-    private var pendingReset = false
+    private lazy var clear: PluginLibraryButton = {
+        let button = PluginLibraryButton(title: localized("Clear Search"),
+                                         content: PluginLibraryGlyphView(.xCircle.weight(.fill), size: 15, color: HostStyle.Chrome.tertiary)) { [weak self] in
+            self?.clearSearch()
+        }
+        button.toolTip = button.title
+        return button
+    }()
     private var shownTab: PluginLibraryPresentation.Tab?
     private var placeholder = ""
     private let textLayout = NSLayoutManager()
@@ -31,7 +38,8 @@ final class PluginLibrarySearchRowView: PluginLibraryLayout, NSTextFieldDelegate
         field.setAccessibilityRole(.textField)
         search.layer?.cornerRadius = HostStyle.Settings.Radius.lg
         search.layer?.backgroundColor = HostStyle.Settings.fill.cgColor
-        for view in [search, magnifier, field, options] as [NSView] { addSubview(view) }
+        for view in [search, magnifier, field, clear, options] as [NSView] { addSubview(view) }
+        clear.isHidden = true
         update(tab: .library)
     }
 
@@ -58,32 +66,20 @@ final class PluginLibrarySearchRowView: PluginLibraryLayout, NSTextFieldDelegate
         needsLayout = true
     }
 
-    func reset() {
-        guard let editor = field.currentEditor() as? NSTextView else {
-            field.stringValue = ""
-            return
-        }
-        if !editor.hasMarkedText(), window?.makeFirstResponder(nil) == true {
-            field.stringValue = ""
-            _ = focus()
-        } else {
-            pendingReset = true
-        }
+    private func clearSearch() {
+        field.stringValue = ""
+        if field.currentEditor() == nil { _ = focus() }
+        clear.isHidden = true
+        needsLayout = true
+        onSearch("")
     }
 
     func focus() -> Bool { window?.makeFirstResponder(field) ?? false }
 
     func controlTextDidChange(_ notification: Notification) {
-        if (field.currentEditor() as? NSTextView)?.hasMarkedText() != true {
-            pendingReset = false
-            onSearch(field.stringValue)
-        }
-    }
-
-    func controlTextDidEndEditing(_ notification: Notification) {
-        guard pendingReset else { return }
-        pendingReset = false
-        field.stringValue = ""
+        clear.isHidden = field.stringValue.isEmpty
+        needsLayout = true
+        if (field.currentEditor() as? NSTextView)?.hasMarkedText() != true { onSearch(field.stringValue) }
     }
 
     private func updatePlaceholder() {
@@ -139,7 +135,10 @@ final class PluginLibrarySearchRowView: PluginLibraryLayout, NSTextFieldDelegate
         let height = textLayout.defaultLineHeight(for: field.font ?? font)
         // DESIGN.md, the grid: the glyph sits 4 from the placeholder.
         let fieldX = Self.fieldX
-        place(field, x: fieldX, y: y + (control - height) / 2, width: max(0, searchWidth - fieldX - inset), height: height)
+        let clearSide: CGFloat = 15, clearX = searchWidth - HostStyle.Settings.Space.s2 - clearSide
+        place(field, x: fieldX, y: y + (control - height) / 2,
+              width: max(0, (clear.isHidden ? searchWidth - inset : clearX - HostStyle.Settings.Space.s1) - fieldX), height: height)
+        place(clear, x: clearX, y: y + (control - clearSide) / 2, width: clearSide, height: clearSide)
         if let refresh { place(refresh, x: leadingWidth + gap, y: 0, width: control, height: control) }
         place(options, x: bounds.width - control, y: 0, width: control, height: control)
     }

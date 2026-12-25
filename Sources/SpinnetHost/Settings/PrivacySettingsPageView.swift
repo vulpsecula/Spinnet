@@ -82,22 +82,16 @@ final class PrivacySettingsPageView: HostView {
             pluginRefreshToken = menuEditor.refreshToken
             pluginData.refresh()
         }
-        let grantedCount = permissions.keys.filter { privacy.isGranted($0) }.count
-            + (privacy.backgroundOperationsStatus == .enabled ? 1 : 0)
-        let total = permissions.count + 1
-        systemHeading.count = localized("\(grantedCount) of \(total) granted")
-        for (permission, row) in permissions {
-            let granted = privacy.isGranted(permission)
-            let status = privacy.statusTitle(for: permission)
-            row.update(status: granted ? localized("Granted") : localized("Not granted"),
-                       tone: granted ? .good : .attention,
-                       note: !granted && status != localized("\(permission.localizedTitle) required") ? status : nil,
-                       actionTitle: privacy.actionTitle(for: permission),
-                       buttonTitle: granted ? localized("Open Settings") : localized("Enable"),
-                       prominent: !granted,
-                       restart: privacy.offersRestart(for: permission) ? privacy.restart : nil)
-        }
-        backgroundOperations.update(status: privacy.backgroundOperationsStatus,
+        // Only what something needs counts; with all of it allowed there is
+        // nothing to count.
+        let backgroundGranted = privacy.backgroundOperationsStatus == .enabled
+        let states = permissions.keys.map { (needed: privacy.need(for: $0) != nil, granted: privacy.isGranted($0)) }
+            + [(needed: privacy.backgroundOperationsNeed != nil, granted: backgroundGranted)]
+        let needed = states.filter(\.needed)
+        systemHeading.count = states.allSatisfy(\.granted) ? ""
+            : localized("\(needed.filter(\.granted).count) of \(needed.count) granted")
+        for (permission, row) in permissions { row.update(permission, in: privacy) }
+        backgroundOperations.update(status: privacy.backgroundOperationsStatus, need: privacy.backgroundOperationsNeed,
                                     error: privacy.backgroundOperationsError, working: privacy.backgroundOperationsEnabling)
         if window != nil, exclusionsFocus != clipboardHistory.exclusionsFocus {
             exclusionsFocus = clipboardHistory.exclusionsFocus
@@ -114,7 +108,7 @@ final class PrivacySettingsPageView: HostView {
             self.scroll.scroll(toTop: self.clipboardCard)
             self.layoutSubtreeIfNeeded()
             let picker = self.clipboardCard.picker
-            if self.window?.attachedSheet == nil { picker.list.present(under: picker.popUp) }
+            if self.window?.attachedSheet == nil, !picker.popUp.isHiddenOrHasHiddenAncestor { picker.list.present(under: picker.popUp) }
         }
     }
 }

@@ -8,26 +8,30 @@ import SpinnetCore
 /// spinner, its Menu Item title and Cancel once it has run half a second; a
 /// quick success shows nothing, and one that showed the spinner ends with a
 /// check for 1.5 s. A failure says what failed and why in Host words and
-/// stays 3 s, or 6 s when it offers Retry.
+/// stays 3 s, or 6 s with a button: the way to what must be put right, else
+/// Retry.
 final class HostFeedbackPresenter: HostActionFeedback {
     /// How long a finished Action that showed a spinner keeps its check.
     static let successDuration: TimeInterval = 1.5
 
     var onDismiss: (() -> Void)?
     private let actionTitle: (ActionConfiguration) -> String
+    private let repair: ((ActionRepair, PluginID) -> Void)?
     private let chip: HostToastPresenter
     private let displayDuration: TimeInterval
     private var showedProgress = false
 
-    /// `displayDuration` is how long a failure or a message stays; a failure
-    /// that offers Retry stays twice as long.
+    /// `displayDuration` is how long a failure or a message stays; one with a
+    /// button stays twice as long.
     init(displayDuration: TimeInterval = 3,
          schedule: @escaping HostToastPresenter.Schedule = { delay, operation in
              DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: operation)
          },
          placement: HostFeedbackPlacement = HostFeedbackPlacement(),
+         repair: ((ActionRepair, PluginID) -> Void)? = nil,
          actionTitle: @escaping (ActionConfiguration) -> String = { $0.title }) {
         self.displayDuration = displayDuration
+        self.repair = repair
         self.actionTitle = actionTitle
         chip = HostToastPresenter(displayDuration: displayDuration, accessibilityLabel: localized("Spinnet feedback"),
                                   placement: placement, schedule: schedule)
@@ -57,23 +61,42 @@ final class HostFeedbackPresenter: HostActionFeedback {
         case .failed(let failure):
             // The user asked for it: nothing failed.
             guard failure.category != .cancelled else { return dismiss() }
-            chip.present(for: retry == nil ? displayDuration : 2 * displayDuration) { chip in
+            let route = repair == nil ? nil : ActionRepair(failure)
+            chip.present(for: route == nil && retry == nil ? displayDuration : 2 * displayDuration) { chip in
                 chip.isActionFeedback = true
                 chip.text = localized("\(outcome.title) failed")
                 chip.reason = HostFailureWording.reason(for: failure)
                 chip.symbolName = "exclamationmark.triangle"
-                if let retry {
+                if let route {
+                    chip.setAction(route.title, accessibilityLabel: route.accessibilityLabel) { [weak self] in
+                        self?.dismiss()
+                        self?.repair?(route, failure.pluginID)
+                    }
+                } else if let retry {
                     chip.setAction(localized("Retry"), accessibilityLabel: localized("Retry Action"), perform: retry)
                 }
             }
         }
     }
 
-    /// One line of Host feedback, such as "Slot 3 is empty".
+    /// One line of Host feedback.
     func showMessage(_ message: String) {
         chip.present(for: displayDuration) { chip in
             chip.text = message
             chip.symbolName = HostToastChip.symbol(for: message)
+        }
+    }
+
+    /// One line of Host feedback with what the user can do about it, such as
+    /// "Slot 3 is empty" with Add Menu Item.
+    func showMessage(_ message: String, button: String, perform: @escaping () -> Void) {
+        chip.present(for: 2 * displayDuration) { chip in
+            chip.text = message
+            chip.symbolName = HostToastChip.symbol(for: message)
+            chip.setAction(button) { [weak self] in
+                self?.dismiss()
+                perform()
+            }
         }
     }
 
