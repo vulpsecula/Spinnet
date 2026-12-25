@@ -103,7 +103,7 @@ An arc outside one Menu Item's wedge that presents its Alternate Actions in Runt
 _Avoid_: Secondary Menu, submenu, sub-ring
 
 **Menu Item Alias**:
-A user-defined display name for one Menu Item, independent of its Preset, Plugin, and Action names and not required to be unique.
+A user-defined display name for one Menu Item, independent of its Preset, Plugin, and Action names and not required to be unique. Without one, the Menu Item goes by the name of the website, file, folder or App the user has its Primary Action open, else by its Plugin's name.
 _Avoid_: Action title, Plugin name
 
 **Menu Item Icon**:

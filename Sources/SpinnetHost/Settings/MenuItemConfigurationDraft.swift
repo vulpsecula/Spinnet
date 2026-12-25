@@ -273,6 +273,12 @@ final class MenuItemConfigurationDraft: ObservableObject {
         return values
     }
 
+    /// What the Menu Item is called without an Alias.
+    var defaultName: String {
+        pluginID.flatMap { plugins.targetName(primaryCommandID, input: inputValue(for: primaryCommandID), of: $0) }
+            ?? selectedCommands.first?.title ?? localized("Follow Primary Action")
+    }
+
     // MARK: Menu Item Icon
 
     /// What the Menu Item shows without the user's own icon.

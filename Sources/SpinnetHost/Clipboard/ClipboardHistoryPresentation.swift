@@ -52,10 +52,16 @@ struct ClipboardHistoryCopyPresentation {
 /// Names for copied images, which the pasteboard rarely names itself.
 enum ClipboardHistoryImageName {
     /// Whether `name` is the number the store gave an image nothing named.
-    static func isNumbered(_ name: String) -> Bool {
+    static func isNumbered(_ name: String) -> Bool { localizedNumber(name) != nil }
+
+    /// The store's "Image 3" in the interface's language, nil for any other
+    /// name. The history itself keeps the English.
+    static func localizedNumber(_ name: String) -> String? {
+        if name == ClipboardContent.unnamedImageText { return localized("Image") }
         let prefix = ClipboardContent.unnamedImageText + " "
-        return name == ClipboardContent.unnamedImageText
-            || (name.hasPrefix(prefix) && !name.dropFirst(prefix.count).isEmpty && name.dropFirst(prefix.count).allSatisfy(\.isNumber))
+        guard name.hasPrefix(prefix) else { return nil }
+        let number = String(name.dropFirst(prefix.count))
+        return !number.isEmpty && number.allSatisfy(\.isNumber) ? localized("Image \(number)") : nil
     }
 
     /// The decoded last path component of a web or file link.
@@ -93,6 +99,7 @@ struct ClipboardHistoryTextPresentation {
         if entry.contentType == .richText, entry.format == "public.rtf", entry.text.hasPrefix("{\\rtf") {
             return OfflineClipboardPreview.text(Data(entry.text.utf8), format: "public.rtf") ?? localized("Rich text")
         }
+        if entry.contentType == .image, let name = ClipboardHistoryImageName.localizedNumber(entry.text) { return name }
         return entry.text
     }
     var typeLabel: String {

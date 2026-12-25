@@ -3834,6 +3834,16 @@
         }
       }
     },
+    "Image %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "图像 %@"
+          }
+        }
+      }
+    },
     "Images": {
       "localizations": {
         "zh-Hans": {

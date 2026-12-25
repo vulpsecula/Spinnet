@@ -18,14 +18,29 @@ enum MenuTitleLayoutEngine {
         let title = title.split(whereSeparator: \.isWhitespace).joined(separator: " ")
         guard width(of: title, font: font) > maxWidth else { return [title] }
         var best: (lines: [String], score: CGFloat)?
-        for index in breaks(in: title) {
-            let lines = [String(title[..<index]).trimmingCharacters(in: .whitespaces), String(title[index...])]
+        for lines in twoLineBreaks(of: title) {
             let widths = lines.map { width(of: $0, font: font) }
             let cut = widths.reduce(0) { $0 + max(0, $1 - maxWidth) }
             let score = cut * 1_000 + abs(widths[0] - widths[1])
             if score < best?.score ?? .infinity { best = (lines, score) }
         }
         return best?.lines ?? [title]
+    }
+
+    /// Every way to set `title` in at most two lines with the lines' widths:
+    /// whole first, then in two lines, those of like length before others.
+    static func candidates(for title: String, font: NSFont) -> [(lines: [String], widths: [CGFloat])] {
+        let title = title.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        func measured(_ lines: [String]) -> (lines: [String], widths: [CGFloat]) {
+            (lines, lines.map { width(of: $0, font: font) })
+        }
+        return [measured([title])] + twoLineBreaks(of: title).map(measured).sorted {
+            abs($0.widths[0] - $0.widths[1]) < abs($1.widths[0] - $1.widths[1])
+        }
+    }
+
+    private static func twoLineBreaks(of title: String) -> [[String]] {
+        breaks(in: title).map { [String(title[..<$0]).trimmingCharacters(in: .whitespaces), String(title[$0...])] }
     }
 
     /// Where a second line may start: at a word after a space, and between

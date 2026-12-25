@@ -82,7 +82,9 @@ final class PluginLibraryRowView: LibraryRowCardView, NSDraggingSource, NSGestur
             trailing = Self.allowButton(preset, action: onAllow)
         } else if !preset.isAvailable {
             trailing = SettingsStatusPill(text: localized("Unavailable"), tone: .neutral)
-        } else if preset.readiness != .readyToUse || preset.needsPluginSettings {
+        } else if preset.needsPluginSettings || (preset.readiness != .readyToUse && slots.isEmpty) {
+            // A Preset on the Menu was set up as it was placed; what is left
+            // to do there is only the Plugin's own settings.
             trailing = SettingsStatusPill(text: localized("Needs setup"), tone: .attention)
         }
         helpWarning = warning

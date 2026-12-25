@@ -20,7 +20,7 @@ final class SlotConfigurationHeaderView: PluginSheetRow {
     required init?(coder: NSCoder) { fatalError("Not supported") }
 
     func update(_ draft: MenuItemConfigurationDraft) {
-        alias.placeholderString = draft.selectedCommands.first?.title ?? localized("Follow Primary Action")
+        alias.placeholderString = draft.defaultName
         if alias.currentEditor() == nil { alias.updateText(draft.alias) }
     }
 

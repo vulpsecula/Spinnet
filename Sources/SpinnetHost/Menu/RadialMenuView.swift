@@ -140,6 +140,7 @@ final class RadialMenuView: NSView {
     private(set) var slots: [MenuSlotPresentation]
     private var menuFontCache: [MenuFontCacheKey: NSFont] = [:]
     private var menuTitleLinesCache: [MenuTitleLayoutCacheKey: [String]] = [:]
+    private var alternateRingLabelCache: [AlternateRingLabelKey: AlternateRingLabel] = [:]
     let presentationMode: RadialMenuPresentationMode
     private var currentApp: CurrentApp?
     private var currentAppIcon: NSImage?
@@ -1934,19 +1935,11 @@ final class RadialMenuView: NSView {
 
     /// One Action of the Alternate Ring: its key, its icon and its title.
     private func drawAlternateAction(_ index: Int, of item: Int, isRaised hovered: Bool) {
-        guard let ring = alternateRing(of: item), let action = slots[item].item?.alternateActions[index] else { return }
-        let center = CGPoint(x: bounds.midX, y: bounds.midY)
-        let s = Self.unit(layout)
+        guard let action = slots[item].item?.alternateActions[index] else { return }
         let palette = self.palette
         let key = alternateKeyPath(at: index, of: item, isRaised: hovered)
         drawKey(key, raise: hovered ? 1 : 0, palette: palette)
 
-        let range = ring.angleRange(for: index)
-        let mid = (range.lowerBound + range.upperBound) / 2
-        let labelRadius = (Self.alternateRingVisibleInnerRadius(layout) + ring.outerRadius) / 2 + (hovered ? 7 * s : 0)
-        let location = CGPoint(x: center.x + sin(mid) * labelRadius, y: center.y + cos(mid) * labelRadius)
-        let arcWidth = labelRadius * (range.upperBound - range.lowerBound)
-        let width = max(12, min(arcWidth * 0.86, 150 * s))
         let opacity: CGFloat = action.isAvailable ? 1 : 0.4
         let icon = alternateRingIcon(at: index, of: item, isRaised: hovered)
         NSGraphicsContext.saveGraphicsState()
@@ -1956,16 +1949,14 @@ final class RadialMenuView: NSView {
             let paragraph = NSMutableParagraphStyle()
             paragraph.alignment = .center
             paragraph.lineBreakMode = .byTruncatingTail
-            let attributes: [NSAttributedString.Key: Any] = [
-                .font: appearanceConfiguration.titleFont(ofSize: max(9, 12 * s), weight: .semibold),
-                .foregroundColor: palette.label.withAlphaComponent(palette.label.alphaComponent * opacity),
-                .paragraphStyle: paragraph
-            ]
-            let text = NSAttributedString(string: action.title, attributes: attributes)
-            let height = ceil(text.size().height)
-            let top = icon == nil ? location.y + height / 2 : location.y - Self.alternateRingIconGap / 2
-            text.draw(with: NSRect(x: location.x - width / 2, y: top - height, width: width, height: height),
-                      options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine])
+            let font = alternateRingFont()
+            for line in alternateRingTitle(at: index, of: item, isRaised: hovered) {
+                (line.text as NSString).draw(with: line.rect, options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine], attributes: [
+                    .font: font,
+                    .foregroundColor: palette.label.withAlphaComponent(palette.label.alphaComponent * opacity),
+                    .paragraphStyle: paragraph
+                ])
+            }
         }
         if let icon, let image = menuIconImage(for: icon) {
             let rect = appearanceConfiguration.showsMenuItemNames ? icon.rect
@@ -3448,18 +3439,148 @@ final class RadialMenuView: NSView {
     private func alternateRingIcon(at actionIndex: Int, of item: Int, isRaised hovered: Bool) -> MenuIconDrawing? {
         guard let actions = slots[item].item?.alternateActions, let ring = alternateRing(of: item) else { return nil }
         let action = actions[actionIndex]
-        let center = CGPoint(x: bounds.midX, y: bounds.midY)
-        let range = ring.angleRange(for: actionIndex)
-        let mid = (range.lowerBound + range.upperBound) / 2
-        let radius = (Self.alternateRingVisibleInnerRadius(layout) + ring.outerRadius) / 2
-            + (hovered ? 7 * Self.unit(layout) : 0)
-        let location = CGPoint(x: center.x + sin(mid) * radius, y: center.y + cos(mid) * radius)
+        var location = alternateRingLabelCentre(at: actionIndex, in: ring, isRaised: hovered)
+        if appearanceConfiguration.showsMenuItemNames, let offset = alternateRingLabel(at: actionIndex, of: item)?.offset {
+            location.x += offset.dx
+            location.y += offset.dy
+        }
         let side = Self.alternateRingIconSide(for: layout)
         let rect = NSRect(x: location.x - side / 2, y: location.y + Self.alternateRingIconGap / 2,
                           width: side, height: side)
         return iconDrawing(action.icon, in: rect, colour: glyphColour(dimmed: !action.isAvailable),
                            isDimmed: !action.isAvailable)
     }
+
+    /// Between an Alternate Action's icon, above, and its title, below, in
+    /// the middle of its key. A raised key carries both outward.
+    private func alternateRingLabelCentre(at action: Int, in ring: AlternateRingLayout, isRaised: Bool) -> CGPoint {
+        let range = ring.angleRange(for: action), mid = (range.lowerBound + range.upperBound) / 2
+        let radius = (Self.alternateRingVisibleInnerRadius(layout) + ring.outerRadius) / 2 + (isRaised ? 7 * Self.unit(layout) : 0)
+        return CGPoint(x: bounds.midX + sin(mid) * radius, y: bounds.midY + cos(mid) * radius)
+    }
+
+    /// An Alternate Action's icon and title on its key, about the point
+    /// `alternateRingLabelCentre` gives.
+    struct AlternateRingLabel {
+        struct Line {
+            let text: String
+            /// The room it has; a line wider than that ends in an ellipsis.
+            let rect: NSRect
+        }
+        /// How far icon and title move together for the title to fit.
+        var offset = CGVector.zero
+        var lines: [Line] = []
+    }
+
+    struct AlternateRingLabelKey: Hashable {
+        let title: String, font: NSFont, slot: Int, slotCount: Int, action: Int, actionCount: Int, outerRadius: CGFloat
+    }
+
+    private func alternateRingFont() -> NSFont {
+        appearanceConfiguration.titleFont(ofSize: max(9, 12 * Self.unit(layout)), weight: .semibold)
+    }
+
+    /// The lines drawn for the title of the Alternate Action at `action` of
+    /// `item`'s Alternate Ring, in this view's coordinates.
+    func alternateRingTitle(at action: Int, of item: Int, isRaised: Bool) -> [AlternateRingLabel.Line] {
+        guard let ring = alternateRing(of: item), let label = alternateRingLabel(at: action, of: item) else { return [] }
+        let centre = alternateRingLabelCentre(at: action, in: ring, isRaised: isRaised)
+        return label.lines.map { .init(text: $0.text, rect: $0.rect.offsetBy(dx: centre.x, dy: centre.y)) }
+    }
+
+    /// Fits an Alternate Action's icon and title on its key. A key beside the
+    /// Menu is only as wide as the ring is deep, and its sides slant, so a
+    /// title is tried where it would lie: in one line, then in two, and then
+    /// again with icon and title moved together, the shortest way first. Only
+    /// a title that fits nowhere is cut short. A raised key keeps the label
+    /// it has at rest.
+    private func alternateRingLabel(at action: Int, of item: Int) -> AlternateRingLabel? {
+        guard let ring = alternateRing(of: item), let actions = slots[item].item?.alternateActions,
+              actions.indices.contains(action) else { return nil }
+        let font = alternateRingFont()
+        let cacheKey = AlternateRingLabelKey(title: actions[action].title, font: font, slot: item, slotCount: slots.count,
+                                             action: action, actionCount: actions.count, outerRadius: layout.outerRadius)
+        if let label = alternateRingLabelCache[cacheKey] { return label }
+        if alternateRingLabelCache.count > 256 { alternateRingLabelCache.removeAll(keepingCapacity: true) }
+
+        let unit = Self.unit(layout), gap = Self.alternateRingIconGap / 2, side = Self.alternateRingIconSide(for: layout)
+        let height = ceil(font.ascender - font.descender + font.leading)
+        let centre = alternateRingLabelCentre(at: action, in: ring, isRaised: false)
+        let key = alternateKeyPath(at: action, of: item, isRaised: false)
+        func row(_ index: Int, width: CGFloat, at offset: CGVector) -> NSRect {
+            NSRect(x: offset.dx - width / 2, y: offset.dy - gap - height * CGFloat(index + 1), width: width, height: height)
+        }
+        /// Whether `rect`, about the label's centre, lies on the key with
+        /// `margin` to spare at both ends.
+        func fits(_ rect: NSRect, margin: CGFloat) -> Bool {
+            [rect.minY, rect.maxY].allSatisfy { y in
+                [rect.minX - margin, rect.midX, rect.maxX + margin].allSatisfy { x in
+                    key.contains(CGPoint(x: centre.x + x, y: centre.y + y))
+                }
+            }
+        }
+        /// The same for a line of text, whose letters leave the top and foot
+        /// of their line empty.
+        func fitsLine(_ line: NSRect, margin: CGFloat) -> Bool {
+            fits(line.insetBy(dx: 0, dy: (font.ascender - font.capHeight) / 2), margin: margin)
+        }
+        func fitsIcon(at offset: CGVector) -> Bool {
+            fits(NSRect(x: offset.dx - side / 2, y: offset.dy + gap, width: side, height: side), margin: 2 * unit)
+        }
+        func label(_ lines: [String], widths: [CGFloat], at offset: CGVector) -> AlternateRingLabel {
+            AlternateRingLabel(offset: offset, lines: lines.indices.map { .init(text: lines[$0], rect: row($0, width: widths[$0], at: offset)) })
+        }
+
+        let candidates = MenuTitleLayoutEngine.candidates(for: actions[action].title, font: font)
+        let offsets = Self.alternateRingLabelOffsets.map { CGVector(dx: $0.dx * unit, dy: $0.dy * unit) }
+            .filter { $0 == .zero || fitsIcon(at: $0) }
+        let tight = 2 * unit
+        var found: AlternateRingLabel?
+        search: for margin in [5 * unit, tight] {
+            for offset in offsets {
+                for candidate in candidates {
+                    // A point more than each line needs, so that rounding
+                    // never cuts it.
+                    let widths = candidate.widths.map { ceil($0) + 1 }
+                    guard widths.indices.allSatisfy({ fitsLine(row($0, width: widths[$0], at: offset), margin: margin) }) else { continue }
+                    found = label(candidate.lines, widths: widths, at: offset)
+                    break search
+                }
+            }
+        }
+        if found == nil {
+            // Nowhere whole: where the least of it is lost.
+            var least = CGFloat.infinity
+            for offset in offsets {
+                let rooms = (0..<2).map { index -> CGFloat in
+                    var low: CGFloat = 0, high = key.boundingBoxOfPath.width
+                    while high - low > 1 {
+                        let middle = (low + high) / 2
+                        if fitsLine(row(index, width: middle, at: offset), margin: tight) { low = middle } else { high = middle }
+                    }
+                    return low
+                }
+                for candidate in candidates {
+                    // A line with room for no more than an ellipsis says nothing.
+                    guard zip(candidate.widths, rooms).allSatisfy({ $1 >= min($0, 2 * font.pointSize) }) || candidate.lines.count == 1
+                    else { continue }
+                    let lost = zip(candidate.widths, rooms).reduce(0) { $0 + max(0, $1.0 - $1.1) }
+                    if lost < least { (least, found) = (lost, label(candidate.lines, widths: rooms, at: offset)) }
+                }
+            }
+        }
+        alternateRingLabelCache[cacheKey] = found
+        return found
+    }
+
+    /// Where an Alternate Action's icon and title may move to, in points at
+    /// Medium, the nearest first.
+    private static let alternateRingLabelOffsets: [CGVector] = {
+        let steps = stride(from: CGFloat(-18), through: 18, by: 3)
+        return steps.flatMap { dx in steps.map { CGVector(dx: dx, dy: $0) } }
+            .filter { hypot($0.dx, $0.dy) <= 18 }
+            .sorted { hypot($0.dx, $0.dy) < hypot($1.dx, $1.dy) }
+    }()
 
     private static let alternateRingIconGap: CGFloat = 4
 

@@ -199,4 +199,72 @@ final class AlternateRingTests: XCTestCase {
             XCTAssertEqual(chosen, alternate, "Menu Size \(size)")
         }
     }
+
+    /// A key beside the Menu is narrower than its arc is long: "Restore
+    /// Window" and "Recognize Text/QR" once ran past theirs. Wherever a key
+    /// lies, its title and icon stay on it.
+    func testTitlesAndIconsStayOnTheirKeyAllRoundTheMenu() throws {
+        let titles = ["Restore Window", "Recognize Text/QR", "Replace Selection", "Show Translation History", "Maximize",
+                      "识别文字与二维码", "重新打开关闭的标签页"]
+        for size in ["50", "Medium", "Large"] {
+            for slotCount in [1, 4, 7, 8, 12] {
+                for actionCount in [1, 2, 3, 5] {
+                    for slot in 0..<slotCount {
+                        let shown = (0..<actionCount).map { titles[(slot + $0) % titles.count] }
+                        let view = try openRing(titles: shown, slot: slot, slotCount: slotCount, size: size)
+                        for (action, key) in view.alternateKeyPaths.enumerated() {
+                            let place = "\(shown[action]), \(action + 1) of \(actionCount) on Slot \(slot + 1) of \(slotCount), Menu Size \(size)"
+                            let isRaised = view.isAlternateRaised(action, of: slot)
+                            let lines = view.alternateRingTitle(at: action, of: slot, isRaised: isRaised)
+                            XCTAssertTrue((1...2).contains(lines.count), place)
+                            // The letters: a line's top and foot are empty.
+                            for rect in lines.map({ $0.rect.insetBy(dx: 0, dy: 1.5) }) + [try XCTUnwrap(view.alternateRingIcon(at: action)).rect] {
+                                for corner in [CGPoint(x: rect.minX, y: rect.minY), CGPoint(x: rect.maxX, y: rect.minY),
+                                               CGPoint(x: rect.minX, y: rect.maxY), CGPoint(x: rect.maxX, y: rect.maxY)]
+                                where !key.contains(corner) {
+                                    XCTFail("\(corner) is off the key: \(place)")
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /// The places seen while recording the App, at the usual Menu Size.
+    func testTitlesTooLongForTheirKeyTakeTwoLines() throws {
+        func lines(_ titles: [String], action: Int, slot: Int) throws -> [String] {
+            let view = try openRing(titles: titles, slot: slot, slotCount: 7, size: "Medium")
+            let font = MenuAppearanceConfiguration.defaultConfiguration.titleFont(ofSize: 12, weight: .semibold)
+            return view.alternateRingTitle(at: action, of: slot, isRaised: false).map { line in
+                XCTAssertGreaterThanOrEqual(line.rect.width, (line.text as NSString).size(withAttributes: [.font: font]).width, line.text)
+                return line.text
+            }
+        }
+        XCTAssertEqual(try lines(["Maximize", "Center", "Restore Window"], action: 2, slot: 5), ["Restore", "Window"])
+        XCTAssertEqual(try lines(["Capture Area", "Recognize Text/QR"], action: 1, slot: 1), ["Recognize", "Text/QR"])
+        XCTAssertEqual(try lines(["Translate", "History", "Replace Selection"], action: 2, slot: 4), ["Replace", "Selection"])
+        XCTAssertEqual(try lines(["Open Selection as URL"], action: 0, slot: 0), ["Open Selection as URL"], "room for one line")
+    }
+
+    private func openRing(titles: [String], slot: Int, slotCount: Int, size: String) throws -> RadialMenuView {
+        _ = NSApplication.shared
+        let primary = MenuActionPresentation(actionID: ActionID("primary"), title: "Primary", availability: .available)
+        let alternates = titles.enumerated().map {
+            MenuActionPresentation(actionID: ActionID("alternate-\($0.offset)"), title: $0.element, availability: .available)
+        }
+        let item = MenuItemPresentation(
+            configuration: try MenuItemConfiguration(primaryActionID: primary.actionID, alternateActionIDs: alternates.map(\.actionID)),
+            primaryAction: primary, alternateActions: alternates)
+        let view = RadialMenuView(slots: Array(repeating: .occupied(item), count: slotCount))
+        view.applyAppearance(MenuAppearanceConfiguration(menuSize: size))
+        view.alternateActionMode = .alternateRing
+        let center = CGPoint(x: view.bounds.midX, y: view.bounds.midY)
+        view.updateRuntimeSelection(at: view.geometryLayout.itemCenter(index: slot, center: center))
+        let ring = try XCTUnwrap(view.geometryLayout.alternateRing(itemIndex: slot, actionCount: titles.count))
+        view.updateRuntimeSelection(at: ring.actionCenter(index: 0, center: center))
+        XCTAssertEqual(view.alternateRingItemIndex, slot)
+        return view
+    }
 }

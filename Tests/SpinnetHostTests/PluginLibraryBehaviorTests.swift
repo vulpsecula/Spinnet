@@ -130,6 +130,22 @@ final class PluginLibraryBehaviorTests: XCTestCase {
         XCTAssertNil(MenuDragGhost.current, "Clicking a row action does not begin a drag")
     }
 
+    /// Go to Directory kept "Needs setup" after its directory was chosen and
+    /// it was on the Menu.
+    func testNeedsSetupLeavesOnceThePresetIsOnTheMenu() {
+        func pill(slots: [Int], needsPluginSettings: Bool = false, readiness: MenuItemPresetReadiness = .setupRequired) -> String? {
+            let preset = MenuItemPreset(pluginID: PluginID("com.example.fixture"), name: "Fixture", commands: [],
+                                        declaration: .init(readiness: readiness), needsPluginSettings: needsPluginSettings)
+            let row = PluginLibraryRowView(preset: preset, version: "1", place: "", slots: slots, source: "Local file", updates: nil,
+                                           help: "", canFillSelectedSlot: true, onFill: {}, onRemove: nil)
+            return descendant(SettingsStatusPill.self, in: row).flatMap { descendant(HostLabel.self, in: $0)?.text }
+        }
+        XCTAssertEqual(pill(slots: []), "Needs setup")
+        XCTAssertNil(pill(slots: [4]))
+        XCTAssertNil(pill(slots: [], readiness: .readyToUse))
+        XCTAssertEqual(pill(slots: [4], needsPluginSettings: true), "Needs setup", "the Plugin's own settings are still empty")
+    }
+
     func testMoreButtonPresentsTheContextMenuAndRingsTheCard() throws {
         let row = PluginLibraryRowView(preset: fixturePreset(), version: "1", place: "Not on the Menu",
                                        source: "Local file", updates: nil, help: "Help", canFillSelectedSlot: true,

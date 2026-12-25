@@ -216,12 +216,41 @@ struct MenuItemIcon: Equatable, Hashable {
     }
 }
 
+extension ActionTarget {
+    /// What the user calls it: a file, folder or App as Finder names it, a
+    /// website by its title, or by its domain until that is known. Nil for an
+    /// App that is not installed and a link without a domain.
+    var displayName: String? {
+        switch self {
+        case .path(let url):
+            return ListedApp(at: url).name
+        case .app(let bundleID):
+            return NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID).map { ListedApp(at: $0).name }
+        case .website(let url):
+            if let title = WebsiteIcons.current?.title(for: url) { return title }
+            guard let host = url.host, !host.isEmpty else { return nil }
+            return host.lowercased().hasPrefix("www.") ? String(host.dropFirst(4)) : host
+        }
+    }
+}
+
+extension InstalledPlugins {
+    /// The name of what an Action opens, which it goes by when the user chose
+    /// what that is: two Actions of one Command read the same otherwise. Nil
+    /// for what the Plugin chose itself, which its own titles name.
+    func targetName(_ commandID: CommandID, input: JSONValue, of pluginID: PluginID) -> String? {
+        guard let manifest = manifest(pluginID), manifest.preset.defaultInputs[commandID] != input,
+              let command = manifest.command(commandID) else { return nil }
+        return ActionTarget(command: command, input: input)?.displayName
+    }
+}
+
 struct MenuItemPresentation: Equatable {
     let configuration: MenuItemConfiguration
     let primaryAction: MenuActionPresentation
     let alternateActions: [MenuActionPresentation]
-    /// The Menu Item Preset name used when the item has not supplied an
-    /// explicit Alias. This stays separate from an Action's availability
+    /// The name used when the item has not supplied an explicit Alias: that
+    /// of what the Primary Action opens, else the Menu Item Preset's. This stays separate from an Action's availability
     /// annotation so a missing resource cannot replace the Menu Item title.
     let defaultTitle: String?
     /// The Menu Item Icon drawn with the title. VoiceOver reads the title.
@@ -263,8 +292,8 @@ struct MenuSlotPresentation: Equatable {
     var isInherited: Bool { appOverride == .inherited }
 
     var isEmpty: Bool { item == nil }
-    /// Uses the Menu Item's Alias when present; otherwise it uses its Preset
-    /// name and falls back to the Primary Action title or the empty-state
+    /// Uses the Menu Item's Alias when present; otherwise it uses its default
+    /// title and falls back to the Primary Action title or the empty-state
     /// label.
     var title: String {
         item?.title ?? localized("Empty Slot")

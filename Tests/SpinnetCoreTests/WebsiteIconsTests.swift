@@ -130,4 +130,91 @@ final class WebsiteIconsTests: XCTestCase {
         XCTAssertNil(WebsiteIcons.tile(from: Data("<svg/>".utf8)))
         XCTAssertNil(WebsiteIcons.tile(from: try png(64, .clear)), "Nothing to see")
     }
+
+    // MARK: Titles
+
+    func testKeepsTheFrontPagesTitleWithoutAskingForTheConfiguredAddress() throws {
+        let page = Data(#"<head><title>Example Inc. | Home</title></head>"#.utf8)
+        transport.answer("https://example.com/", status: 301, headers: ["Location": "https://www.example.com/"])
+        transport.answer("https://www.example.com/", body: page)
+        let icons = makeIcons()
+        var changes = 0
+        icons.onChange = { changes += 1 }
+        XCTAssertNil(icons.title(for: link))
+        icons.prepare(for: [link])
+        XCTAssertEqual(icons.title(for: link), "Example Inc.")
+        XCTAssertNil(icons.icon(for: link), "A title needs no icon")
+        XCTAssertEqual(changes, 1)
+        XCTAssertFalse(transport.requestedURLs.contains { $0.contains("secret") || $0.contains("run") || $0.contains("user") })
+        XCTAssertEqual(transport.requestedURLs.filter { $0.hasSuffix(".com/") }.count, 2, "One request serves both")
+        XCTAssertEqual(makeIcons().title(for: link), "Example Inc.", "Kept between launches")
+
+        clock += WebsiteIconBudgets.retryInterval + 1
+        transport.answer("https://www.example.com/", status: 503)
+        icons.prepare(for: [link])
+        XCTAssertEqual(icons.title(for: link), "Example Inc.", "A page that does not answer changes nothing")
+        XCTAssertEqual(changes, 1)
+
+        icons.prepare(for: [])
+        XCTAssertNil(icons.title(for: link))
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: directory.path), [])
+    }
+
+    /// Icons kept by a Host that kept no titles.
+    func testAKeptIconWithoutATitleIsAskedForAgain() throws {
+        transport.answer("https://example.com/favicon.ico", body: try png(32, .black))
+        makeIcons().prepare(for: [link])
+        for file in try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
+        where file.pathExtension == "txt" { try FileManager.default.removeItem(at: file) }
+        let icons = makeIcons()
+        XCTAssertNotNil(icons.icon(for: link))
+        XCTAssertNil(icons.title(for: link))
+        transport.answer("https://example.com/", body: Data("<title>Example</title>".utf8))
+        icons.prepare(for: [link])
+        XCTAssertEqual(icons.title(for: link), "Example")
+
+        // A page without a title is not asked again before its icon is due.
+        transport.answer("https://example.com/", body: Data("<p>".utf8))
+        clock += WebsiteIconBudgets.refreshInterval + 1
+        icons.prepare(for: [link])
+        XCTAssertNil(icons.title(for: link))
+        let sent = transport.requests.count
+        makeIcons().prepare(for: [link])
+        XCTAssertEqual(transport.requests.count, sent)
+    }
+
+    func testAFrontPageThatLeadsToAnotherSiteGivesNoTitle() {
+        transport.answer("https://example.com/", status: 302, headers: ["Location": "https://accounts.example.org/"])
+        transport.answer("https://accounts.example.org/", body: Data("<title>Sign In</title>".utf8))
+        let icons = makeIcons()
+        icons.prepare(for: [link])
+        XCTAssertNil(icons.title(for: link))
+
+        // Another subdomain may be a gate of the site too, unless it says otherwise.
+        let site = URL(string: "https://example.com/")!, gate = URL(string: "https://passport.example.com/visitor")!
+        XCTAssertNil(WebsiteIcons.title(in: "<title>Visitor System</title>", at: gate, of: site))
+        XCTAssertEqual(WebsiteIcons.title(in: #"<meta property="og:site_name" content="Example">"#, at: gate, of: site), "Example")
+    }
+
+    func testASiteGoesByTheNameItDeclaresElseThePartOfItsTitleThatNamesIt() {
+        let site = URL(string: "https://www.example.com/")!
+        for (html, title) in [
+            (#"<title>Austrian Economics | Example</title><meta content='Mises Institute' property="og:site_name">"#, "Mises Institute"),
+            (#"<meta name="application-name" content="Tom &amp; Jerry&#39;s &#x4F60;"><title>x</title>"#, "Tom & Jerry's 你"),
+            (#"<meta name="description" content="a > b"><meta property="og:site_name" content="A > B">"#, "A > B"),
+            ("<TITLE lang=en>\n  Home -\n Example News </TITLE>", "Example News"),
+            ("<title>Breaking News, World News - Example</title>", "Example"),
+            ("<title>首页 | 示例网</title>", "示例网"),
+            ("<title>Half-hour well-being</title>", "Half-hour well-being"),
+            ("<title>Example: The canvas</title>", "Example"), ("<title>Mission: Impossible</title>", "Mission: Impossible"),
+            ("<title>Example Home | Breaking News</title>", "Example"), ("<title>Sweet Home</title>", "Sweet Home"),
+            ("<title>示例(EX.COM)-正品低价</title>", "示例(EX.COM)"), ("<title>验证码_示例网</title>", "示例网"),
+            (#"<meta property="og:site_name" content="示例 - 高品质指南">"#, "示例"),
+            ("<title>A\u{202E}B\u{0007}</title>", "AB"),
+            ("<title>\(String(repeating: "a", count: 90))</title>", String(repeating: "a", count: 59) + "…"),
+            ("<title>Home</title>", nil), ("<title> </title>", nil), ("<title>\u{FFFD}\u{FFFD}</title>", nil), ("<p>None</p>", nil)
+        ] as [(String, String?)] {
+            XCTAssertEqual(WebsiteIcons.title(in: html, at: site, of: site), title, html)
+        }
+    }
 }

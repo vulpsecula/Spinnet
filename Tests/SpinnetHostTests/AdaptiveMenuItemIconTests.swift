@@ -105,21 +105,29 @@ final class AdaptiveMenuItemIconTests: XCTestCase {
         XCTAssertEqual(slotIcon(missing), MenuItemIcon(symbolName: "link"))
     }
 
-    func testAWebsiteShowsItsIconOnceFetched() throws {
+    func testAWebsiteShowsItsIconAndTitleOnceFetched() throws {
         let transport = RecordedGitHubTransport()
         let bitmap = CurrentAppIcons.bitmap(of: NSWorkspace.shared.icon(forFile: finder.path), pixelSide: 128)
         let png = try XCTUnwrap((bitmap?.representations.first as? NSBitmapImageRep)?.representation(using: .png, properties: [:]))
+        transport.answer("https://example.com/", body: Data("<title>Example Site</title>".utf8))
         transport.answer("https://example.com/favicon.ico", body: png)
         let icons = WebsiteIcons(transport: transport, directory: root.appendingPathComponent("Icons"), runInBackground: { $0() })
         WebsiteIcons.current = icons
         let model = try makeModel(opener("open.url", .url), input: .string("https://example.com/page"))
         XCTAssertEqual(slotIcon(model), MenuItemIcon(symbolName: "link"))
+        XCTAssertEqual(model.menuSlots[0].title, "example.com")
         XCTAssertEqual(transport.requests.count, 0, "Showing a Menu asks nothing")
 
         icons.prepare(for: model.editor.installedPlugins.websites(of: model.editor.configuration.actions))
         model.refreshMenuSlots()
         let picture = try XCTUnwrap(slotIcon(model)?.picture)
         XCTAssertFalse(picture.isFinderIcon)
+        XCTAssertEqual(model.menuSlots[0].title, "Example Site")
+        let draft = MenuItemConfigurationDraft(editor: model.editor, slotIndex: 0)
+        XCTAssertEqual(draft.defaultName, "Example Site", "The Alias field shows it while empty")
+        XCTAssertEqual(draft.alias, "")
+        draft.setInputText("https://other.example.org/x", for: draft.primaryCommandID)
+        XCTAssertEqual(draft.defaultName, "other.example.org")
         XCTAssertNotNil(PackagePictures.image(of: picture, isDark: false))
     }
 

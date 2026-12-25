@@ -157,6 +157,21 @@ the icons that page names, `/favicon.ico` and `/apple-touch-icon.png`, over
 HTTPS and without cookies, and never for the configured address. It leaves
 out SVG icons, and does not contact hosts on the local network.
 
+### Names of what an Action opens
+
+An Action of a Command that runs `open.path`, `open.application` or `open.url`
+goes by the name of what the user configured: the file's, folder's or App's as
+Finder shows it, or the website's title. A Menu Item shows it unless the user
+gave it an Alias, and an Alternate Action shows it in the Menu. An input that
+equals the Preset's `default_inputs` keeps the usual names, since the Plugin
+chose it.
+
+A website's title comes from the same front page as its icon, under the same
+rules, so every page of one site has the same one: the `og:site_name` or
+`application-name` the page declares, else the part of its `<title>` that names
+the site. Until it is known, and for a Command with a Command Icon, the name is
+the domain.
+
 ### Plugins that stand for an App
 
 A Plugin whose Plugin Icon is a full-colour picture, and whose Capability

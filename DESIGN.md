@@ -380,7 +380,7 @@ unit keeps both ("128 entries", "23 days left").
 | App chip | 28 high, capsule | `fill`, 18 App icon of radius 5, 12 pt title; chosen: accent at 14% with accent semibold text |
 | Action feedback chip | 32 high, radius 12; 52 high, radius 14 with a reason line | the toast's inverse chip, text 12 in: status glyph or spinner, 13 pt title, optional 12 pt reason under it, one 24-high action of radius 8, 4 from the edge (6 on the two-line chip) |
 | Search field | 28 high, capsule | `fill`, 14 pt magnifying glass in Secondary |
-| Plugin card | 192 × 96 | radius 12 on `groupCard`, 28 pt icon, name, Slot locator with Slot and version, and Update or Allow at the top right when there is something to do. A double-click opens its Plugin details |
+| Plugin card | 192 × 96 | radius 12 on `groupCard`, 28 pt icon, name, Slot locator with Slot and version, and Update, Allow or a Needs setup pill at the top right when there is something to do; a Preset set up as it was placed on the Menu needs none. A double-click opens its Plugin details |
 | Marketplace row | min 60, 2 apart | radius 12, 12 in; 28 pt icon (initials until it has loaded), 13 semibold name over what the Plugin does, a `bodySm` Secondary line of up to two, and one button or state at the right: Install, Installing…, Waiting, Show in Library for one just installed, or Installed, which opens a menu with Show in Library and Remove. Under the pointer, `fill`. A click off its button opens its Plugin details |
 | Sidebar foot card | 200 × 52 | glass, radius 14; 28 badge with Spinnet's mark and an 8 pt status dot; 13 semibold title over an 11 pt line |
 | Spinnet's mark | 16–18 | the Status Item's drawing, `Resources/IconDesign/StatusItem.svg`, in one colour: the Menu page's sidebar icon and the sidebar foot card's badge. A drawing of the Menu itself (theme tiles, Slot locators) keeps the Menu's proportions |
@@ -401,6 +401,14 @@ that needs a third is cut short, with `…`. A Menu with so many Slots that a
 second line would lie on the next Slot keeps every name to one line. The
 Settings preview breaks names as the Menu does, and a selected Slot's icon and
 name make room for Edit, so that all three lie on the Slot.
+
+A name on the Alternate Ring follows the same rule within its own key, measured
+where each line lies; icon and name move together when that lets it fit.
+
+A Menu Item without an Alias, and an Alternate Action, that opens a file, folder,
+website or App the user chose goes by the name of what it opens: as Finder shows
+it, or the website's title, its domain until that is known. The Alias field shows
+that name while it is empty.
 
 ## Plugin UI
 

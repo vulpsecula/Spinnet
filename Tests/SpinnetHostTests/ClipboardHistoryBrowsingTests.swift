@@ -48,6 +48,31 @@ final class ClipboardHistoryBrowsingTests: XCTestCase {
         XCTAssertEqual(ClipboardHistoryCopyPresentation(copy: text).title(for: text.representations[0]), "hello")
     }
 
+    /// The store keeps "Image 3" in English; the interface says it in its own
+    /// language, and searches what it says.
+    func testNumberedImageNamesFollowTheInterfaceLanguage() {
+        func image(_ text: String) -> ClipboardHistoryCopy {
+            ClipboardHistoryCopy(id: UUID(), representations: [
+                ClipboardHistoryEntry(id: UUID(), text: text, contentType: .image, sourceApplicationName: "Notes",
+                                      sourceBundleIdentifier: "notes", copiedAt: Date())
+            ])
+        }
+        func title(_ copy: ClipboardHistoryCopy) -> String {
+            ClipboardHistoryCopyPresentation(copy: copy).title(for: copy.representations[0])
+        }
+        HostLocalization.withLanguage(.simplifiedChinese) {
+            XCTAssertEqual(title(image("Image 3")), "图像 3")
+            XCTAssertEqual(title(image("Image 1234")), "图像 1234", "a name, not an amount")
+            XCTAssertEqual(title(image("Image")), "图像")
+            XCTAssertEqual(title(image("Image 12 of the tour")), "Image 12 of the tour", "a name of its own")
+            XCTAssertEqual(title(copy("Image 3", .text, app: "Notes")), "Image 3", "copied text stays as it is")
+            var browsing = ClipboardHistoryBrowsing()
+            browsing.text = "图像 3"
+            XCTAssertEqual(browsing.apply(to: [image("Image 3"), image("Image 4")]).map(title), ["图像 3"])
+        }
+        HostLocalization.withLanguage(.english) { XCTAssertEqual(title(image("Image 1234")), "Image 1234") }
+    }
+
     func testSortsKeepNewestFirstWithinEachGroup() {
         let copies = [copy("a", .url, app: "Safari"), copy("b", .text, app: "Notes"),
                       copy("c", .url, app: "Notes"), copy("d", .text, app: "Safari")]
