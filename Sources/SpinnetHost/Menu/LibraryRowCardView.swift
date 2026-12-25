@@ -3,9 +3,9 @@ import AppKit
 class LibraryRowCardView: PluginLibraryLayout {
     let content: PluginLibraryLine
     var ringed = false { didSet { refreshLayerColors() } }
-    private var hoverArea: NSTrackingArea?
     private var hovering = false { didSet { refreshLayerColors() } }
     private let tracksHover: Bool
+    private var awaitsPlace = false
     private let artwork = SettingsRoundedChrome(radius: HostStyle.Settings.Radius.md)
 
     init(content: PluginLibraryLine, label: String, tracksHover: Bool = true) {
@@ -44,16 +44,29 @@ class LibraryRowCardView: PluginLibraryLayout {
         }
     }
 
-    override func updateTrackingAreas() {
-        super.updateTrackingAreas()
+    /// A list that is rebuilt takes its cards out of the window and puts them
+    /// back. A hovered card keeps its look if the place it then gets is under
+    /// the pointer too.
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
         guard tracksHover else { return }
-        if let hoverArea { removeTrackingArea(hoverArea) }
-        let area = NSTrackingArea(rect: .zero, options: [.inVisibleRect, .mouseEnteredAndExited, .activeAlways],
-                                  owner: self, userInfo: nil)
-        addTrackingArea(area)
-        hoverArea = area
+        trackPointer()
+        guard hovering else { return }
+        awaitsPlace = true
+        needsLayout = true
     }
 
-    override func mouseEntered(with event: NSEvent) { hovering = true }
-    override func mouseExited(with event: NSEvent) { hovering = false }
+    override func layout() {
+        if awaitsPlace, window != nil {
+            awaitsPlace = false
+            pointerMoved(inside: isUnderPointer)
+        }
+        super.layout()
+    }
+
+    override func mouseEntered(with event: NSEvent) { pointerMoved(inside: true) }
+    override func mouseExited(with event: NSEvent) { pointerMoved(inside: false) }
+
+    /// Override to show more of a hovered card.
+    func pointerMoved(inside: Bool) { hovering = inside }
 }

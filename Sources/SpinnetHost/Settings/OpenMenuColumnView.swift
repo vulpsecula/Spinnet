@@ -28,7 +28,6 @@ final class OpenMenuColumnView: HostView {
     private var isSet = false
     private var isOpen = false
     private var fraction: CGFloat = 0
-    private var tracking: NSTrackingArea?
     private var spokenChildren: [NSView] = []
 
     init(kind: OpenMenuPanel.Column, title: String, icon: PhosphorIcon?, gesture: OpenMenuGesture,
@@ -196,13 +195,9 @@ final class OpenMenuColumnView: HostView {
         }
     }
 
-    override func updateTrackingAreas() {
-        super.updateTrackingAreas()
-        if let tracking { removeTrackingArea(tracking) }
-        let area = NSTrackingArea(rect: .zero, options: [.activeAlways, .inVisibleRect, .mouseEnteredAndExited],
-                                  owner: self, userInfo: nil)
-        addTrackingArea(area)
-        tracking = area
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        trackPointer()
     }
 
     override func mouseEntered(with event: NSEvent) { onOpen(kind) }

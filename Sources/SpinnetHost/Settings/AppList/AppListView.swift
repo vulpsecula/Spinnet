@@ -280,8 +280,6 @@ final class AppListRowView: HostView {
         setAccessibilityElement(true)
         setAccessibilityRole(.button)
         setAccessibilityLabel(title)
-        addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseMoved, .mouseEnteredAndExited, .activeAlways, .inVisibleRect],
-                                       owner: self))
     }
 
     required init?(coder: NSCoder) { fatalError("Not supported") }
@@ -330,6 +328,11 @@ final class AppListRowView: HostView {
         let x = icon.frame.maxX + gap
         let height = title.intrinsicContentSize.height
         title.frame = NSRect(x: x, y: pixelRounded((bounds.height - height) / 2), width: max(0, end - x), height: height)
+    }
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        trackPointer(.mouseMoved)
     }
 
     override func mouseEntered(with event: NSEvent) {}

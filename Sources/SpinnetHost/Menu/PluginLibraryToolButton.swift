@@ -3,8 +3,7 @@ import AppKit
 class PluginLibraryToolButton: PluginLibraryButton {
     private let glyph: PluginLibraryGlyphView
     private let capsule: PluginLibraryCapsule
-    private var tracking: NSTrackingArea?
-    private var hovering = false
+    private var hovering = false { didSet { if hovering != oldValue { refresh() } } }
     private let tracksHover: Bool
     var spins = false { didSet { refresh() } }
     private let quiet: Bool
@@ -23,18 +22,16 @@ class PluginLibraryToolButton: PluginLibraryButton {
     required init?(coder: NSCoder) { fatalError("Not supported") }
     override var isEnabled: Bool { didSet { refresh() } }
 
-    override func updateTrackingAreas() {
-        super.updateTrackingAreas()
-        guard tracksHover else { return }
-        if let tracking { removeTrackingArea(tracking) }
-        let area = NSTrackingArea(rect: .zero, options: [.inVisibleRect, .mouseEnteredAndExited, .activeAlways],
-                                  owner: self, userInfo: nil)
-        addTrackingArea(area)
-        tracking = area
+    /// The search row takes a refresh button out and puts it back as the tab
+    /// changes.
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        hovering = false
+        if tracksHover { trackPointer() }
     }
 
-    override func mouseEntered(with event: NSEvent) { hovering = true; refresh() }
-    override func mouseExited(with event: NSEvent) { hovering = false; refresh() }
+    override func mouseEntered(with event: NSEvent) { hovering = true }
+    override func mouseExited(with event: NSEvent) { hovering = false }
 
     private func refresh() {
         capsule.fill = { [quiet, hovering] in

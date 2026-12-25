@@ -27,14 +27,11 @@ final class HostScroller: NSScroller {
     }
 
     private var isHovered = false
-    private var area: NSTrackingArea?
 
-    override func updateTrackingAreas() {
-        if let area { removeTrackingArea(area) }
-        let area = NSTrackingArea(rect: bounds, options: [.activeAlways, .mouseEnteredAndExited, .inVisibleRect], owner: self)
-        addTrackingArea(area)
-        self.area = area
-        super.updateTrackingAreas()
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        isHovered = false
+        trackPointer()
     }
 
     override func mouseEntered(with event: NSEvent) { isHovered = true; needsDisplay = true; super.mouseEntered(with: event) }

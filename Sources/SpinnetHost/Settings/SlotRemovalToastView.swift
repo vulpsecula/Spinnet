@@ -54,7 +54,6 @@ final class SlotRemovalToastView: HostView {
         private let label = HostLabel(localized("Undo"), style: .init(size: 12.5, weight: .semibold),
                                       color: HostStyle.rgb(0x73B8FF))
         private let undo: () -> Void
-        private var hoverArea: NSTrackingArea?
 
         init(undo: @escaping () -> Void) {
             self.undo = undo
@@ -86,13 +85,9 @@ final class SlotRemovalToastView: HostView {
         override var focusRingMaskBounds: NSRect { bounds }
         override func drawFocusRingMask() { settingsCapsule(bounds).fill() }
 
-        override func updateTrackingAreas() {
-            super.updateTrackingAreas()
-            if let hoverArea { removeTrackingArea(hoverArea) }
-            let area = NSTrackingArea(rect: .zero, options: [.inVisibleRect, .mouseEnteredAndExited, .activeAlways],
-                                      owner: self, userInfo: nil)
-            addTrackingArea(area)
-            hoverArea = area
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            trackPointer()
         }
 
         override func mouseEntered(with event: NSEvent) {

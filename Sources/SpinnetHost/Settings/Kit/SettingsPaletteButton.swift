@@ -12,7 +12,6 @@ final class SettingsPaletteButton: NSButton {
     private let diameter: CGFloat
     private let glass: Bool
     private let glyph: HostIconView
-    private var hoverArea: NSTrackingArea?
     private var isHovered = false
 
     init(icon: PhosphorIcon, iconSize: CGFloat, diameter: CGFloat, label: String, glass: Bool = false,
@@ -61,13 +60,9 @@ final class SettingsPaletteButton: NSButton {
         return super.hitTest(point) == nil ? nil : self
     }
 
-    override func updateTrackingAreas() {
-        super.updateTrackingAreas()
-        if let hoverArea { removeTrackingArea(hoverArea) }
-        let area = NSTrackingArea(rect: .zero, options: [.inVisibleRect, .mouseEnteredAndExited, .activeAlways],
-                                  owner: self, userInfo: nil)
-        addTrackingArea(area)
-        hoverArea = area
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        trackPointer()
     }
 
     override func mouseEntered(with event: NSEvent) {
