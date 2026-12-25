@@ -13,10 +13,6 @@ import AppKit
 /// the same layout. Thumbnails are consulted only for the side the strip is on
 /// and for a strip wider than the reserved width.
 struct StageManagerStrip: Equatable {
-    enum DockSide: Equatable {
-        case left, bottom, right
-    }
-
     /// Wide enough for the widest thumbnails Stage Manager draws on a
     /// 1920-point display, with a margin beside them.
     static let reservedWidth: CGFloat = 190
@@ -78,15 +74,6 @@ struct StageManagerStrip: Equatable {
             autoHide: CFPreferencesCopyAppValue("AutoHide" as CFString, windowManager) as? Bool
         ) else { return nil }
 
-        let dock = "com.apple.dock" as CFString
-        CFPreferencesAppSynchronize(dock)
-        let dockSide: DockSide
-        switch CFPreferencesCopyAppValue("orientation" as CFString, dock) as? String {
-        case "left": dockSide = .left
-        case "right": dockSide = .right
-        default: dockSide = .bottom
-        }
-
         // Stage Manager draws each thumbnail as an ordinary-level window of
         // its own process. Reading their bounds needs no Screen Recording.
         let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []
@@ -98,6 +85,6 @@ struct StageManagerStrip: Equatable {
                   !rect.isEmpty else { return nil }
             return appKitRect(fromWindowServer: rect, primaryHeight: primaryHeight)
         }
-        return StageManagerStrip(dockSide: dockSide, thumbnails: thumbnails)
+        return StageManagerStrip(dockSide: DockSettings.current().side, thumbnails: thumbnails)
     }
 }

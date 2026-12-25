@@ -8,7 +8,7 @@ struct PluginPanelScreen: Equatable {
     var visible: NSRect
 
     static func current() -> [PluginPanelScreen] {
-        NSScreen.screens.map { PluginPanelScreen(frame: $0.frame, visible: $0.visibleFrame) }
+        NSScreen.screens.map { PluginPanelScreen(frame: $0.frame, visible: $0.usableFrame) }
     }
 }
 

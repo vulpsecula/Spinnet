@@ -253,16 +253,17 @@ final class MenuPresentationController {
         let screen = NSScreen.screens.first(where: { $0.frame.contains(pointer) }) ?? NSScreen.main
         showCurrentApp(currentApp, backingScale: screen?.backingScaleFactor ?? 2)
         guard let screen else { return }
+        let usable = screen.usableFrame
         layout = appearanceConfiguration.layout(slotCount: slots.count)
         if alternateActionMode == .alternateRing {
-            layout = layout.fittingAlternateRing(in: screen.visibleFrame)
+            layout = layout.fittingAlternateRing(in: usable)
         }
         menuView.setRuntimeLayout(layout)
         // The Menu keeps to the screen by its own padding; the panel always
         // has room for the raised Slot, its hint and the Alternate Ring, and
         // may reach past the screen's edge where they are not drawn.
         let padding = alternateActionMode == .alternateRing ? layout.alternateRingPadding : RadialMenuLayout.defaultOverlayPadding
-        let center = layout.constrainedCenter(for: pointer, in: screen.visibleFrame, padding: padding)
+        let center = layout.constrainedCenter(for: pointer, in: usable, padding: padding)
         let radius = layout.outerRadius + layout.alternateRingPadding
         let frame = CGRect(x: center.x - radius, y: center.y - radius, width: radius * 2, height: radius * 2)
         menuView.clearSelection()

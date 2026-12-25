@@ -121,7 +121,7 @@ final class AppListPresenter: NSObject, NSWindowDelegate {
         let gap = NSView.menuBelowGap
         var frame = NSRect(x: alignment == .leading ? control.minX : control.maxX - size.width,
                            y: control.minY - gap - size.height, width: size.width, height: size.height)
-        if let screen = parent.screen?.visibleFrame {
+        if let screen = parent.screen?.usableFrame {
             if frame.minY < screen.minY, control.maxY + gap + size.height <= screen.maxY { frame.origin.y = control.maxY + gap }
             frame.origin.y = min(max(frame.minY, screen.minY), screen.maxY - size.height)
             frame.origin.x = min(max(frame.minX, screen.minX), screen.maxX - size.width)

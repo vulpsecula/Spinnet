@@ -420,7 +420,7 @@ final class HostConfirmationPanel: HostConfirming {
             answer(response)
         }
         let screen = NSScreen.screens.first { $0.frame.contains(NSEvent.mouseLocation) } ?? NSScreen.main
-        let visible = screen?.visibleFrame.size ?? NSSize(width: 800, height: 600)
+        let visible = screen?.usableFrame.size ?? NSSize(width: 800, height: 600)
         let width = min(preferredWidth, max(240, visible.width - 32))
         let height = min(640, max(240, visible.height - 32))
         let sheet = HostConfirmationSheetView(confirmation: confirmation, requester: requester,
@@ -474,7 +474,7 @@ final class HostConfirmationPanel: HostConfirming {
         } else {
             NSPoint(x: pointer.x - size.width / 2, y: pointer.y - size.height - 12)
         }
-        if let visible = screen?.visibleFrame {
+        if let visible = screen?.usableFrame {
             origin.x = min(max(origin.x, visible.minX + 8), visible.maxX - size.width - 8)
             origin.y = min(max(origin.y, visible.minY + 8), visible.maxY - size.height - 8)
         }

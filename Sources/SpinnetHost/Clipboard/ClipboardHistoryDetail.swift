@@ -166,7 +166,7 @@ final class ClipboardHistoryDetailWindow: NSWindowController, NSWindowDelegate {
             view = imageView
             let smallest = ClipboardHistoryImageDetailContentView.smallestSize
             window.minSize = NSSize(width: smallest.width, height: smallest.height + HostStyle.titleBarHeight)
-            if !isUserSized, let visible = screen?.visibleFrame { frame = Self.frame(for: size ?? .zero, center: center, in: visible) }
+            if !isUserSized, let visible = screen?.usableFrame { frame = Self.frame(for: size ?? .zero, center: center, in: visible) }
             if let rep = image?.representations.first {
                 heading = localized("Image, \(rep.pixelsWide) × \(rep.pixelsHigh)")
             } else {

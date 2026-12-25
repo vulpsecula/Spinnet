@@ -43,7 +43,7 @@ final class AppKitPluginHostServiceProvider {
         let screens = onMain {
             let strip = StageManagerStrip.current(primaryHeight: NSScreen.screens.first?.frame.maxY ?? 0)
             return NSScreen.screens.map { screen in
-                let described = FocusedWindowScreen(frame: screen.frame, visibleFrame: screen.visibleFrame)
+                let described = FocusedWindowScreen(frame: screen.frame, visibleFrame: screen.usableFrame)
                 return strip?.excluded(from: described) ?? described
             }
         }

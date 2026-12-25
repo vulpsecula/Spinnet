@@ -20,7 +20,7 @@ final class HostFeedbackPlacement {
     private var actedOn: (screen: FocusedWindowScreen, at: TimeInterval)?
 
     init(screens: @escaping () -> [FocusedWindowScreen] = {
-             NSScreen.screens.map { FocusedWindowScreen(frame: $0.frame, visibleFrame: $0.visibleFrame) }
+             NSScreen.screens.map { FocusedWindowScreen(frame: $0.frame, visibleFrame: $0.usableFrame) }
          },
          pointer: @escaping () -> NSPoint = { NSEvent.mouseLocation },
          now: @escaping () -> TimeInterval = { ProcessInfo.processInfo.systemUptime }) {
