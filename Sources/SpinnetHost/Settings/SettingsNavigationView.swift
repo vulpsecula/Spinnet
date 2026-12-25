@@ -62,7 +62,6 @@ final class SettingsNavigationButton: NSButton, HostEnvironmentReading {
     private let chrome = SettingsRoundedChrome(radius: HostStyle.Settings.Radius.xs)
     private let selection = SettingsRoundedChrome(radius: HostStyle.Settings.Radius.xs)
     private var hover = false
-    private var tracking: NSTrackingArea?
     private var selected: Bool
 
     init(page: SettingsPage, isSelected: Bool = false, onSelect: @escaping () -> Void) {
@@ -133,15 +132,11 @@ final class SettingsNavigationButton: NSButton, HostEnvironmentReading {
     }
     func hostEnvironmentDidChange() { needsLayout = true }
 
-    override func updateTrackingAreas() {
-        super.updateTrackingAreas()
-        if let tracking { removeTrackingArea(tracking) }
-        let area = NSTrackingArea(rect: .zero, options: [.inVisibleRect, .activeAlways, .mouseEnteredAndExited],
-                                  owner: self)
-        addTrackingArea(area)
-        tracking = area
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        trackPointer()
     }
-    // SwiftUI's onHover follows the pointer whichever window is key.
+
     override func mouseEntered(with event: NSEvent) { hover = true; refreshColors() }
     override func mouseExited(with event: NSEvent) { hover = false; refreshColors() }
     override func hitTest(_ point: NSPoint) -> NSView? { super.hitTest(point) == nil ? nil : self }

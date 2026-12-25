@@ -14,7 +14,6 @@ final class ClipboardHistoryCopyCellView: NSTableCellView, NSViewToolTipOwner {
     private var applicationTooltipTag: NSView.ToolTipTag?
     private var copy: ClipboardHistoryCopy?
     private var previewTask: Task<Void, Never>?
-    private var tracking: NSTrackingArea?
     private var hovering = false
     private var selected = false
     private var loadPreview: ((UUID) async -> NSImage?)?
@@ -110,6 +109,7 @@ final class ClipboardHistoryCopyCellView: NSTableCellView, NSViewToolTipOwner {
 
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
+        trackPointer()
         if window == nil {
             previewTask?.cancel()
             previewTask = nil
@@ -133,15 +133,6 @@ final class ClipboardHistoryCopyCellView: NSTableCellView, NSViewToolTipOwner {
                 self.previewDidLoad?()
             }
         }
-    }
-
-    override func updateTrackingAreas() {
-        super.updateTrackingAreas()
-        if let tracking { removeTrackingArea(tracking) }
-        let area = NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect],
-                                  owner: self, userInfo: nil)
-        addTrackingArea(area)
-        tracking = area
     }
 
     override func mouseEntered(with event: NSEvent) {

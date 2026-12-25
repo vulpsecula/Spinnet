@@ -155,7 +155,6 @@ final class RadialMenuView: NSView {
     /// of fitting it to the canvas: Settings shows it as the boards do.
     private let drawsAtMenuSize: Bool
     private var appearanceConfiguration = MenuAppearanceConfiguration()
-    private var trackingArea: NSTrackingArea?
     private var editorMouseDownIndex: Int?
     private var editorMouseDownIsEdit = false
     private var editorDragStarted = false
@@ -836,18 +835,6 @@ final class RadialMenuView: NSView {
         guard pasteboard.data(forType: Self.slotPasteboardType) == nil else { return nil }
         return pasteboard.string(forType: Self.libraryPresetPasteboardType)
             ?? pasteboard.string(forType: Self.textPasteboardType)
-    }
-
-    override func updateTrackingAreas() {
-        if let trackingArea { removeTrackingArea(trackingArea) }
-        let area = NSTrackingArea(
-            rect: bounds,
-            options: [.activeAlways, .mouseMoved, .mouseEnteredAndExited, .inVisibleRect],
-            owner: self
-        )
-        addTrackingArea(area)
-        trackingArea = area
-        super.updateTrackingAreas()
     }
 
     override func mouseMoved(with event: NSEvent) {
@@ -1680,6 +1667,7 @@ final class RadialMenuView: NSView {
 
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
+        trackPointer(.mouseMoved)
         guard window != nil else { return }
         // Every key has a place to rise from, the first one too.
         updateRaiseTargets()

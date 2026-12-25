@@ -63,7 +63,6 @@ final class OpenMenuPanelView: HostView {
     private var columnSprings: [HostSpring] = []
     private var springTimer: Timer?
     private var lastTick: TimeInterval = 0
-    private var panelTracking: NSTrackingArea?
     private var leaveCheck: DispatchWorkItem?
     private var isPointerInside = false
     private var measuredHeight: CGFloat = 0
@@ -333,13 +332,9 @@ final class OpenMenuPanelView: HostView {
         }
     }
 
-    override func updateTrackingAreas() {
-        super.updateTrackingAreas()
-        if let panelTracking { removeTrackingArea(panelTracking) }
-        let area = NSTrackingArea(rect: .zero, options: [.activeAlways, .inVisibleRect, .mouseEnteredAndExited, .enabledDuringMouseDrag],
-                                  owner: self, userInfo: nil)
-        addTrackingArea(area)
-        panelTracking = area
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        trackPointer(.enabledDuringMouseDrag)
     }
 
     override func mouseEntered(with event: NSEvent) { pointerMoved(inside: true) }

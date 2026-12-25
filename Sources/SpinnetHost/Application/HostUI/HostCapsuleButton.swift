@@ -32,7 +32,6 @@ class HostCapsuleButton: NSButton, HostEnvironmentReading {
 
     private let height: CGFloat
     private let surface = HostView()
-    private var hoverArea: NSTrackingArea?
     private(set) var isHovered = false
     private let titleLabel = HostLabel()
 
@@ -108,6 +107,7 @@ class HostCapsuleButton: NSButton, HostEnvironmentReading {
 
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
+        trackPointer()
         if window != nil { hostEnvironmentDidChange() }
     }
 
@@ -175,15 +175,6 @@ class HostCapsuleButton: NSButton, HostEnvironmentReading {
             }
             surface.layer?.backgroundColor = HostStyle.faded(fill, opacity).cgColor
         }
-    }
-
-    override func updateTrackingAreas() {
-        super.updateTrackingAreas()
-        if let hoverArea { removeTrackingArea(hoverArea) }
-        let area = NSTrackingArea(rect: .zero, options: [.inVisibleRect, .mouseEnteredAndExited, .activeAlways],
-                                  owner: self, userInfo: nil)
-        addTrackingArea(area)
-        hoverArea = area
     }
 
     override func mouseEntered(with event: NSEvent) {

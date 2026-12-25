@@ -19,7 +19,6 @@ final class HostCircleButton: NSButton {
     var actionHandler: () -> Void
 
     private let glyph: HostIconView
-    private var hoverArea: NSTrackingArea?
     private var isHovered = false
 
     init(icon: PhosphorIcon, label: String, help: String? = nil, action: @escaping () -> Void) {
@@ -82,14 +81,9 @@ final class HostCircleButton: NSButton {
         return super.hitTest(point) == nil ? nil : self
     }
 
-    override func updateTrackingAreas() {
-        super.updateTrackingAreas()
-        if let hoverArea { removeTrackingArea(hoverArea) }
-        // As SwiftUI's onHover: under the pointer whichever window is key.
-        let area = NSTrackingArea(rect: .zero, options: [.inVisibleRect, .mouseEnteredAndExited, .activeAlways],
-                                  owner: self, userInfo: nil)
-        addTrackingArea(area)
-        hoverArea = area
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        trackPointer()
     }
 
     override func mouseEntered(with event: NSEvent) {

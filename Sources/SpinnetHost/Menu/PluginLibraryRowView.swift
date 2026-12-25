@@ -171,26 +171,16 @@ final class PluginLibraryRowView: LibraryRowCardView, NSDraggingSource, NSGestur
         return true
     }
 
-    override func mouseEntered(with event: NSEvent) {
-        super.mouseEntered(with: event)
-        body.showsMore = true
-    }
-
-    override func mouseExited(with event: NSEvent) {
-        super.mouseExited(with: event)
-        if !isMenuOpen { body.showsMore = false }
+    override func pointerMoved(inside: Bool) {
+        super.pointerMoved(inside: inside)
+        body.showsMore = inside || isMenuOpen
     }
 
     private var isMenuOpen = false {
         didSet {
             ringed = isMenuOpen
-            body.showsMore = isMenuOpen || isHovering
+            body.showsMore = isMenuOpen || isUnderPointer
         }
-    }
-
-    private var isHovering: Bool {
-        guard let window else { return false }
-        return bounds.contains(convert(window.mouseLocationOutsideOfEventStream, from: nil))
     }
 
     /// Opens the card's menu under the ⋯ button.

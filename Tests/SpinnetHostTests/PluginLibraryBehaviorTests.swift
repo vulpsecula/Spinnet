@@ -140,6 +140,85 @@ final class PluginLibraryBehaviorTests: XCTestCase {
         XCTAssertFalse(row.ringed)
     }
 
+    /// AppKit has the cards bring their tracking areas up to date at every
+    /// step of a scroll. Cards that put a new area in place of the old one
+    /// never heard that the pointer left, so each kept its hover look as it
+    /// scrolled by.
+    func testOnlyTheCardUnderAStillPointerHoversWhileTheLibraryScrolls() throws {
+        let panel = try libraryPanel(cards: 24)
+        let window = mount(panel)
+        defer { window.close() }
+        let list = try XCTUnwrap(descendant(PluginLibraryScrollView.self, in: panel)).contentView
+        let pointer = try RestingPointer(over: XCTUnwrap(descendant(PluginLibraryRowView.self, in: panel)))
+        var hovered: Set<String> = []
+        for offset in stride(from: CGFloat(0), through: 520, by: 40) {
+            list.scroll(to: NSPoint(x: 0, y: offset))
+            try pointer.follow()
+            XCTAssertEqual(list.bounds.minY, offset, "The list is too short to scroll this far")
+            hovered.formUnion(try assertOnlyTheCardUnder(pointer, hoversIn: panel, "scrolled by \(offset)"))
+        }
+        XCTAssertGreaterThan(hovered.count, 4, "Too few cards scrolled by under the pointer")
+    }
+
+    /// A list that is rebuilt takes its cards out of the window and puts them
+    /// back, in place or elsewhere. AppKit tells a card that left nothing, and
+    /// the tracking area it left with stays silent when it is back in place.
+    func testOnlyTheCardUnderAStillPointerHoversOnceTheLibraryIsRebuilt() throws {
+        let panel = try libraryPanel(cards: 24)
+        let window = mount(panel)
+        defer { window.close() }
+        let list = try XCTUnwrap(descendant(PluginLibraryScrollView.self, in: panel)).contentView
+        let pointer = try RestingPointer(over: XCTUnwrap(descendant(PluginLibraryRowView.self, in: panel)))
+        let steps: [(what: String, offset: CGFloat, query: String, card: String)] = [
+            ("at first", 0, "", "Card 1"),
+            ("back in place", 0, "1", "Card 1"),
+            ("back in place again", 0, "", "Card 1"),
+            ("then scrolled", 104, "", "Card 3"),
+            ("then scrolled back", 0, "", "Card 1"),
+            ("put in the first place", 0, "2", "Card 2"),
+            ("put back from there", 0, "", "Card 1"),
+            ("then scrolled again", 104, "", "Card 3")
+        ]
+        for step in steps {
+            if panel.searchRow.field.stringValue != step.query {
+                panel.searchRow.field.stringValue = step.query
+                panel.searchRow.controlTextDidChange(Notification(name: NSControl.textDidChangeNotification))
+            }
+            if list.bounds.minY != step.offset { list.scroll(to: NSPoint(x: 0, y: step.offset)) }
+            try pointer.follow()
+            XCTAssertEqual(try assertOnlyTheCardUnder(pointer, hoversIn: panel, step.what), [step.card], step.what)
+        }
+    }
+
+    /// A Library of cards named "Card 1" and so on, searched by name.
+    private func libraryPanel(cards: Int) throws -> PluginLibraryPanelView {
+        let presets = (1...cards).map {
+            MenuItemPreset(pluginID: PluginID("com.example.card\($0)"), name: "Card \($0)", commands: [], declaration: .init())
+        }
+        return PluginLibraryPanelView(inputs: fixturePanelInputs(editor: try makeEditor(), tab: .library, presets: { query, _ in
+            query.isEmpty ? presets : presets.filter { $0.name.contains(query) }
+        }))
+    }
+
+    /// Checks the fill and the ⋯ button of every card, and names the card the
+    /// pointer is over, if any.
+    private func assertOnlyTheCardUnder(_ pointer: RestingPointer, hoversIn panel: NSView, _ when: String,
+                                        line: UInt = #line) throws -> [String] {
+        let cards = descendants(PluginLibraryRowView.self, in: panel)
+        let under = cards.filter(pointer.isOver).map(\.preset.name)
+        let deepened = try cards.filter { card in
+            let chrome = try XCTUnwrap(card.layer?.sublayers?.first { $0 is SettingsRoundedChrome })
+            let fill = try XCTUnwrap((chrome.sublayers?.first as? CAGradientLayer)?.colors?.first)
+            var hover: CGColor?
+            card.effectiveAppearance.performAsCurrentDrawingAppearance { hover = HostStyle.Chrome.well(0.07).cgColor }
+            return fill as! CGColor == hover
+        }
+        let showingMore = cards.filter { descendant(PluginLibraryMoreButton.self, in: $0)?.content.alphaValue == 1 }
+        XCTAssertEqual(deepened.map(\.preset.name), under, "The deeper fill, \(when)", line: line)
+        XCTAssertEqual(showingMore.map(\.preset.name), under, "The ⋯ button, \(when)", line: line)
+        return under
+    }
+
     func testTagPopUpFiltersCardsAndKeepsDiscoverLink() throws {
         let fixture = fixturePreset()
         let media = LibraryFilter.tag(.media)
