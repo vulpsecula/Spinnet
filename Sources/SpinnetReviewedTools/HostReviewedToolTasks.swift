@@ -2,21 +2,31 @@ import SpinnetCore
 import Foundation
 import Darwin
 
+/// What one evaluation of a requested change established: the package metadata
+/// read from Homebrew, the canonical targets and the commands that would run.
+/// Two equal evaluations describe the same change.
+struct HomebrewTaskEvaluation: Equatable {
+    let package: JSONValue
+    let resolvedInput: HomebrewTaskInput
+    let steps: [HomebrewTaskInput]
+}
+
 public struct HomebrewTaskPlan {
     public let id: UUID
     public let owner: PluginID
     public let pluginName: String
     public let input: HomebrewTaskInput
-    public let resolvedInput: HomebrewTaskInput
-    public let package: JSONValue
+    public let scope: PluginCapabilityScope?
     public let executable: URL
-    public var confirmation: HostConfirmation
-    public var scope: PluginCapabilityScope? = nil
-    public var steps: [HomebrewTaskInput] = []
+    public let confirmation: HostConfirmation
+    /// What the confirmation describes, and the only change that may start.
+    let evaluation: HomebrewTaskEvaluation
+    let generation: Int
     /// Immutable discriminator written into a newly admitted runner journal.
     public let executionModel = "native-cli-v1"
+    public var resolvedInput: HomebrewTaskInput { evaluation.resolvedInput }
+    public var steps: [HomebrewTaskInput] { evaluation.steps }
     public var activityID: String { "activity_" + id.uuidString.replacingOccurrences(of: "-", with: "").lowercased() }
-    let generation: Int
 }
 
 /// Host-owned mutation admission, journals and activity projection. Closing
@@ -36,7 +46,9 @@ public final class HostReviewedToolTasks {
     private let targetResolver: TargetResolver
     private let hostIsCurrent: () throws -> Void
     private let lock = NSRecursiveLock()
-    private var pending: HomebrewTaskPlan?
+    /// The one Host-wide slot, held from before the first read until the Task
+    /// starts or is given up.
+    private var pending: (id: UUID, owner: PluginID)?
     private var preparationID: UUID?
     private var pendingCancellation: HostFetchedSections.Cancellation?
     private let recoveryPower: PowerAssertions?
@@ -91,126 +103,64 @@ public final class HostReviewedToolTasks {
         // the user confirms a Task that cannot start.
         try hostIsCurrent()
         lock.lock()
-        let locallyBusy = exiting || pending != nil || taskRecoveryUnavailable || records.values.contains { executionHeld($0) }
-        lock.unlock()
-        guard !locallyBusy else { throw PluginHostServiceError.tool(.busy) }
-        lock.lock()
         guard !exiting, pending == nil, !taskRecoveryUnavailable, !records.values.contains(where: { executionHeld($0) }) else {
             lock.unlock(); throw PluginHostServiceError.tool(.busy)
         }
         let generation = generations[owner, default: 0]
         // Reserve before any potentially slow preflight or confirmation.
         let id = UUID()
-        let reservation = HomebrewTaskPlan(id: id, owner: owner, pluginName: pluginName, input: input, resolvedInput: input,
-            package: .null, executable: URL(fileURLWithPath: "/"), confirmation: .init(title: "", message: "", confirmTitle: "", isDestructive: true), generation: generation)
         let cancellation = HostFetchedSections.Cancellation()
-        pending = reservation; preparationID = id; pendingCancellation = cancellation; lock.unlock()
+        pending = (id, owner); preparationID = id; pendingCancellation = cancellation; lock.unlock()
         var preparation = ReviewedTaskPreparationDiagnostics(progress: progress)
         do {
             let executable = try self.executable()
-            preparation.advance("reading selected package metadata")
-            let (resolvedTarget, package) = try review(input, owner: owner, cancellation: cancellation)
-            if let scope {
-                let concreteSteps = try steps(resolvedTarget, package: package)
-                for kind in concreteSteps.isEmpty ? [resolvedTarget.kind] : concreteSteps.map(\.kind) { try input.authorizeResolvedKind(kind, in: scope) }
+            let evaluation = try evaluate(input, owner: owner, scope: scope, executable: executable,
+                                          cancellation: cancellation) { preparation.advance($0) }
+            // What is true but not worth or not safe to offer. A start needs no
+            // such check: it accepts only what was offered.
+            if evaluation.package.value(atPointer: "/no_op") == .bool(true), input.operation == "autoremove" {
+                throw PluginHostServiceError.toolReadFailed("No unused Homebrew dependencies to remove. No Task was started.")
             }
-            guard try JSONEncoder().encode(package).count <= 1024 * 1024 else { throw PluginHostServiceError.tool(.outputTooLarge) }
-            preparation.advance("checking package source trust")
-            try checkSource(package)
-            try Self.checkOptions(input, package: package, prefix: HomebrewManagementReads.prefix(of: executable), preparing: true)
-            if package.value(atPointer: "/privileged_repair") == .bool(true) {
+            if evaluation.package.value(atPointer: "/privileged_repair") == .bool(true) {
                 throw PluginHostServiceError.unavailable("This Doctor repair requires a manual command in Terminal; Spinnet does not run arbitrary elevated repair commands")
             }
-            let resolved = try resolvedInput(resolvedTarget, package: package)
             guard !cancellation.isCancelled else { throw PluginHostServiceError.unavailable("The Task preparation was cancelled") }
             try authorize()
-            // The Host shows these words in the interface language; names,
-            // versions and sources stay as Homebrew reports them.
-            let from = Self.text(package, "installed_version"), to = Self.text(package, "version"), tap = Self.text(package, "tap")
-            let action = HostText(key: input.displayOperation.lowercased(), arguments: [])
-            var disclosure = [resolved.name.isEmpty ? HostText("Homebrew will %@.", action)
-                : HostText("Homebrew will %@ %@.", action, .verbatim(resolved.name))]
-            if ["link", "unlink"].contains(input.operation) {
-                if !from.isEmpty { disclosure.append(HostText("Installed version: %@.", .verbatim(from))) }
-            } else if !from.isEmpty || !to.isEmpty {
-                disclosure.append(HostText("Version: %@ → %@.", from.isEmpty ? HostText("not installed") : .verbatim(from),
-                                           to.isEmpty ? HostText("current") : .verbatim(to)))
-            }
-            if !tap.isEmpty { disclosure.append(HostText("Source: %@.", .verbatim(tap))) }
-            if ["update", "refreshCatalog"].contains(input.operation) { disclosure = [HostText("Homebrew will update itself, all taps, and formula and cask definitions. This updates all of Homebrew, even when started from one package. Later package actions use the updated definitions and recheck tap sources. Stopping does not undo changes already made.")] }
-            if ["trust", "tap"].contains(input.operation) { disclosure.append(HostText("This enables third-party code to run with your account's rights. Trust is your explicit choice.")) }
-            if input.operation == "untap" || input.operation == "untrust" { disclosure.append(HostText("Existing packages may become unavailable to Homebrew.")) }
-            if case .string(let language)? = input.fields["language"] { disclosure.append(HostText("Reinstalls the App with language %@.", .verbatim(language))) }
-            if input.fields["zap"] == .bool(true) { disclosure.append(HostText("Zap deletes related settings and files and may delete files shared by Apps.")) }
-            if input.operation == "autoremove", case .array(let packages)? = package.value(atPointer: "/packages") {
-                let names = packages.compactMap { item -> String? in if case .string(let name)? = item.value(atPointer: "/name") { return name }; return nil }
-                disclosure = [HostText("Homebrew will uninstall formulae installed only as dependencies that are no longer needed."),
-                              names.count <= 100 ? HostText("Chosen formulae: %@.", .verbatim(names.joined(separator: ", ")))
-                                  : HostText("Every chosen formula is listed in the complete review below."),
-                              HostText("Cask Apps and packages installed on request are retained. This differs from cleaning old versions and cached downloads.")]
-            }
-            if input.operation == "cleanup" { disclosure.append(input.fields["pruneAll"] == .bool(true) ? HostText("All cached Homebrew downloads and old package versions may be deleted.") : HostText("Cached Homebrew files older than the selected age and old package versions may be deleted.")) }
-            if input.operation.hasPrefix("service") { disclosure.append(HostText("Changes the selected service for your account, including launch at login. It may continue running after Spinnet exits.")) }
-            let reviewedPackages: [JSONValue] = { if case .array(let values)? = package.value(atPointer: "/packages") { return values }; return [package] }()
-            if case .string(let summary)? = package.value(atPointer: "/repair_summary") { disclosure.append(.verbatim(summary)) }
-            disclosure.append(HostText("Homebrew runs with your account and manages its own installers and scripts. Cask changes first try system Touch ID when available and configured for sudo. If sudo still needs your login password, Spinnet will ask for it in a separate password window. It is passed to sudo and is never shared with the Plugin or saved by Spinnet."))
-            if ["upgrade", "upgradeAll", "upgradeSelected", "uninstall", "changeLanguage"].contains(input.operation), reviewedPackages.contains(where: { $0.value(atPointer: "/quits_app") == .bool(true) }) { disclosure.append(HostText("Homebrew may quit the affected App first.")) }
-            disclosure.append(HostText("Dependencies and dependents may also change. Stopping does not undo changes. This Task prevents idle system sleep until it ends."))
-            let removesData = ["uninstall", "autoremove", "cleanup"].contains(input.operation)
-            var plan = HomebrewTaskPlan(id: id, owner: owner, pluginName: String(pluginName.prefix(256)), input: input,
-                resolvedInput: resolved, package: package, executable: executable,
-                confirmation: .init(title: HostText("Confirm Homebrew: %@", HostText(key: input.displayOperation, arguments: [])), message: disclosure,
-                                    confirmTitle: HostText("Continue"), isDestructive: true, usesRefusedFill: removesData), generation: generation)
-            plan.scope = scope
-            plan.steps = try steps(resolved, package: package)
-            if (!plan.steps.isEmpty || input.operation == "upgradeSelected"), input.operation != "doctorFix" {
-                let targets = try HomebrewTaskNativeConfirmation.selectedPackages(plan).map(\.name)
-                let concrete = targets.count <= 100 ? HostText.verbatim(targets.joined(separator: ", ")) : HostText("Every selected package is listed in the complete review below.")
-                plan = HomebrewTaskPlan(id: plan.id, owner: plan.owner, pluginName: plan.pluginName, input: plan.input,
-                    resolvedInput: plan.resolvedInput, package: plan.package, executable: plan.executable,
-                    confirmation: .init(title: plan.confirmation.titleText, message: [HostText("Chosen packages: %@.", concrete)] + plan.confirmation.messageText,
-                        confirmTitle: plan.confirmation.confirmTitleText, isDestructive: true, usesRefusedFill: removesData), scope: plan.scope, steps: plan.steps, generation: plan.generation)
-            }
-            if (!plan.steps.isEmpty || ["upgradeSelected", "autoremove"].contains(input.operation)), plan.confirmation.details == nil {
-                let details = try HomebrewTaskNativeConfirmation.details(plan, cancellation: cancellation)
-                if ["upgrade", "upgradeAll", "upgradeSelected"].contains(input.operation) {
-                    let targets = details.actionRows.compactMap(\.packageName)
-                    let title = targets.count == 1 ? HostText("Upgrade %@?", .verbatim(targets[0]))
-                        : HostText("Upgrade %@ packages?", .verbatim(String(targets.count)))
-                    plan.confirmation = HostConfirmation(title: title, message: plan.confirmation.messageText,
-                        confirmTitle: HostText("Upgrade"), isDestructive: true, details: details, usesRefusedFill: false)
-                } else {
-                    plan.confirmation = plan.confirmation.with(details: details)
-                }
-            }
+            let plan = HomebrewTaskPlan(id: id, owner: owner, pluginName: String(pluginName.prefix(256)), input: input, scope: scope,
+                executable: executable,
+                confirmation: try HomebrewTaskNativeConfirmation.confirmation(of: input, evaluation, cancellation: cancellation),
+                evaluation: evaluation, generation: generation)
             lock.lock(); defer { lock.unlock() }
             guard pending?.id == id, generations[owner, default: 0] == generation, !exiting else { throw PluginHostServiceError.unavailable("The admitted Task owner changed") }
             guard !cancellation.isCancelled else { throw PluginHostServiceError.unavailable("The Task preparation was cancelled") }
-            pending = plan; preparationID = nil; preparation.finish(succeeded: true); return plan
+            preparationID = nil; preparation.finish(succeeded: true); return plan
         } catch {
             preparation.finish(succeeded: false)
-            lock.lock(); let held = pending?.id == id ? pending : nil; preparationID = nil; lock.unlock()
-            if let held { decline(held) } else { cancellation.cancel() }
+            lock.lock(); preparationID = nil; lock.unlock()
+            release(id); cancellation.cancel()
             if error as? PluginHostServiceError == .tool(.failed) {
                 throw PluginHostServiceError.toolReadFailed("Homebrew failed while \(preparation.stage). No Task was started.")
             }
             throw error
         }
     }
-    public func decline(_ plan: HomebrewTaskPlan) {
-        lock.lock(); let cancellation = pending?.id == plan.id ? pendingCancellation : nil
-        if pending?.id == plan.id, preparationID != plan.id { pending = nil; pendingCancellation = nil }
+    public func decline(_ plan: HomebrewTaskPlan) { release(plan.id) }
+    private func release(_ id: UUID) {
+        lock.lock(); let cancellation = pending?.id == id ? pendingCancellation : nil
+        if pending?.id == id, preparationID != id { pending = nil; pendingCancellation = nil }
         lock.unlock(); cancellation?.cancel()
     }
     /// Stop pre-admission work, including a prepare call that has not returned
     /// a plan yet. Its reservation remains until the owned operation exits.
     public func cancelPending(for owner: PluginID? = nil) {
         lock.lock()
-        guard let plan = pending, owner == nil || plan.owner == owner else { lock.unlock(); return }
+        guard let held = pending, owner == nil || held.owner == owner else { lock.unlock(); return }
         let cancellation = pendingCancellation
-        if preparationID != plan.id { pending = nil; pendingCancellation = nil }
+        if preparationID != held.id { pending = nil; pendingCancellation = nil }
         lock.unlock(); cancellation?.cancel()
     }
+    /// Starts exactly what the user confirmed: the change is evaluated again
+    /// as `prepare` did, and any difference refuses it.
     @discardableResult
     public func launch(_ plan: HomebrewTaskPlan, authorize: () throws -> Void = {}) throws -> String {
         lock.lock()
@@ -222,15 +172,8 @@ public final class HostReviewedToolTasks {
         do {
             try authorize()
             guard try executable() == plan.executable else { throw PluginHostServiceError.tool(.missing) }
-            let (resolved, currentPackage) = try review(plan.input, owner: plan.owner, cancellation: cancellation)
-            if let scope = plan.scope {
-                let concreteSteps = try steps(resolved, package: currentPackage)
-                for kind in concreteSteps.isEmpty ? [resolved.kind] : concreteSteps.map(\.kind) { try plan.input.authorizeResolvedKind(kind, in: scope) }
-            }
-            try checkSource(currentPackage)
-            try Self.checkOptions(plan.input, package: currentPackage, prefix: HomebrewManagementReads.prefix(of: plan.executable))
-            guard currentPackage == plan.package, try resolvedInput(resolved, package: currentPackage) == plan.resolvedInput else { throw PluginHostServiceError.tool(.planChanged) }
-            guard try steps(resolved, package: currentPackage) == plan.steps else { throw PluginHostServiceError.tool(.planChanged) }
+            guard try evaluate(plan.input, owner: plan.owner, scope: plan.scope, executable: plan.executable,
+                               cancellation: cancellation) == plan.evaluation else { throw PluginHostServiceError.tool(.planChanged) }
             try authorize()
             guard !cancellation.isCancelled else { throw PluginHostServiceError.unavailable("The Task preparation was cancelled") }
             try hostIsCurrent()
@@ -244,7 +187,7 @@ public final class HostReviewedToolTasks {
             let directory = root.appendingPathComponent(id, isDirectory: true)
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
             var record = HomebrewTaskJournal(id: id, owner: plan.owner.rawValue, pluginName: plan.pluginName,
-                input: plan.resolvedInput.json, package: plan.package, executable: plan.executable.path, started: Date(),
+                input: plan.resolvedInput.json, package: plan.evaluation.package, executable: plan.executable.path, started: Date(),
                 detached: false, runnerPID: nil, runnerIdentity: nil, processGroup: nil, processIdentity: nil,
                 stage: "starting", log: [], result: nil, ended: nil)
             lock.lock(); defer { lock.unlock() }
@@ -252,7 +195,7 @@ public final class HostReviewedToolTasks {
             record.executionModel = plan.executionModel
             record.scope = plan.scope
             record.steps = plan.steps.isEmpty ? nil : plan.steps.map(\.json)
-            if case .array(let values)? = plan.package.value(atPointer: "/doctor_steps") { record.stepMetadata = values.compactMap { $0.value(atPointer: "/metadata") } }
+            if case .array(let values)? = plan.evaluation.package.value(atPointer: "/doctor_steps") { record.stepMetadata = values.compactMap { $0.value(atPointer: "/metadata") } }
             try record.save(to: directory)
             // The independent runner replaces this with its own birth-bound
             // identity before reserving any command spawn. A Host crash in the
@@ -493,6 +436,23 @@ public final class HostReviewedToolTasks {
         // authority over a numeric process group or an unrelated process.
         lease.stopVerifiedMembers(signal: signal)
     }
+    /// Every condition a change must meet, checked in one place for `prepare`
+    /// and `launch` alike, so the two cannot come to disagree.
+    private func evaluate(_ input: HomebrewTaskInput, owner: PluginID, scope: PluginCapabilityScope?, executable: URL,
+                          cancellation: HostFetchedSections.Cancellation,
+                          stage: (String) -> Void = { _ in }) throws -> HomebrewTaskEvaluation {
+        stage("reading selected package metadata")
+        let (target, package) = try review(input, owner: owner, cancellation: cancellation)
+        let steps = try steps(target, package: package)
+        if let scope {
+            for kind in steps.isEmpty ? [target.kind] : steps.map(\.kind) { try input.authorizeResolvedKind(kind, in: scope) }
+        }
+        guard try JSONEncoder().encode(package).count <= 1024 * 1024 else { throw PluginHostServiceError.tool(.outputTooLarge) }
+        stage("checking package source trust")
+        try checkSource(package)
+        try Self.checkOptions(input, package: package)
+        return HomebrewTaskEvaluation(package: package, resolvedInput: try resolvedInput(target, package: package), steps: steps)
+    }
     private func checkSource(_ package: JSONValue) throws {
         if case .array(let packages)? = package.value(atPointer: "/packages") {
             for package in packages { try checkSource(package) }
@@ -588,15 +548,13 @@ public final class HostReviewedToolTasks {
         guard !result.isEmpty else { throw PluginHostServiceError.tool(.notOutdated) }
         return result
     }
-    private static func text(_ value: JSONValue, _ key: String) -> String { if case .string(let text)? = value.value(atPointer: "/" + key) { return text }; return "" }
-    private static func checkOptions(_ input: HomebrewTaskInput, package: JSONValue, prefix: URL, preparing: Bool = false) throws {
+    static func text(_ value: JSONValue, _ key: String) -> String { if case .string(let text)? = value.value(atPointer: "/" + key) { return text }; return "" }
+    private static func checkOptions(_ input: HomebrewTaskInput, package: JSONValue) throws {
         if input.operation == "autoremove" {
             guard package.value(atPointer: "/available") == .bool(true), package.value(atPointer: "/succeeded") == .bool(true),
                   package.value(atPointer: "/complete") == .bool(true),
                   case .array(let packages)? = package.value(atPointer: "/packages") else { throw PluginHostServiceError.tool(.planChanged) }
-            if preparing, packages.isEmpty, package.value(atPointer: "/no_op") == .bool(true) {
-                throw PluginHostServiceError.toolReadFailed("No unused Homebrew dependencies to remove. No Task was started.")
-            }
+            if packages.isEmpty, package.value(atPointer: "/no_op") == .bool(true) { return }
             guard package.value(atPointer: "/no_op") == .bool(false), (1...2000).contains(packages.count),
                   packages.allSatisfy({ record in
                       guard record.value(atPointer: "/kind") == .string("formula"), case .string(let name)? = record.value(atPointer: "/name") else { return false }

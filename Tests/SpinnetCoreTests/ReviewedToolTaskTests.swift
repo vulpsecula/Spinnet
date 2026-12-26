@@ -166,6 +166,37 @@ final class ReviewedToolTaskTests: XCTestCase {
         installedVersion = "2"
         XCTAssertThrowsError(try host.launch(plan)) { XCTAssertEqual($0 as? PluginHostServiceError, .tool(.planChanged)) }
     }
+    /// One evaluation serves both ends, so a condition that stops an offer
+    /// stops a start too when it changes while the user is being asked.
+    func testEveryConditionOfAnOfferIsCheckedAgainWhenItStarts() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let offered: [String: JSONValue] = ["name": .string("tool"), "kind": .string("cask"), "tap": .string("acme/tools"),
+            "installed_version": .string("1"), "languages": .array([.string("de")])]
+        let input = try HomebrewTaskInput(.object(["tool": .string("homebrew"), "operation": .string("changeLanguage"), "kind": .string("cask"),
+            "name": .string("tool"), "language": .string("de")]))
+        let changes: [(String, PluginHostServiceError, (inout [String: JSONValue], inout [String]) -> Void)] = [
+            ("the source is no longer trusted", .tool(.sourceNotAllowed), { _, taps in taps = [] }),
+            ("the language is gone", .tool(.planChanged), { package, _ in package["languages"] = .array([]) }),
+            ("another version is installed", .tool(.planChanged), { package, _ in package["installed_version"] = .string("2") }),
+            ("the metadata is too large", .tool(.outputTooLarge), { package, _ in package["notes"] = .string(String(repeating: "x", count: 1024 * 1024)) })
+        ]
+        for (name, refusal, change) in changes {
+            var package = offered, taps = ["acme/tools"]
+            let host = HostReviewedToolTasks(activities: .init(), journal: root, runnerURL: URL(fileURLWithPath: "/must-not-launch"),
+                executable: { URL(fileURLWithPath: "/opt/homebrew/bin/brew") }, preflight: { _ in .object(package) }, trustedTaps: { taps },
+                trustedItems: { _ in [] }, hostIsCurrent: {})
+            let plan = try host.prepare(input, owner: .init("conditions"), pluginName: "Homebrew")
+            change(&package, &taps)
+            XCTAssertThrowsError(try host.launch(plan), name) { XCTAssertEqual($0 as? PluginHostServiceError, refusal, name) }
+            XCTAssertFalse(host.hasRunningTasks, name)
+            guard name != "another version is installed" else { continue } // may be offered anew
+            XCTAssertThrowsError(try host.prepare(input, owner: .init("conditions"), pluginName: "Homebrew"), name) {
+                XCTAssertEqual($0 as? PluginHostServiceError, refusal, name)
+            }
+        }
+        XCTAssertFalse(FileManager.default.fileExists(atPath: root.path), "Nothing was started")
+    }
     func testAHostReplacedOnDiskSaysToReopenInsteadOfStartingARunnerThatRefuses() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }

@@ -238,14 +238,11 @@ final class PluginInstaller: ObservableObject {
     /// An update's Migrations move the data its earlier version left, as they
     /// would at the next launch. The Plugin is installed either way.
     private func migrate(for manifest: PluginManifest) -> Error? {
-        let editor = menuEditor.editor
         do {
-            let migrated = try StoredDataMigration.applyMigrations(declaredBy: manifest, to: editor.configuration,
-                                                                   pluginSettings: pluginSettings)
-            guard migrated != editor.configuration else { return nil }
-            editor.restore(migrated)
-            menuEditor.configurationDidChange(migrated, alreadyPersisted: true)
-            try menuEditor.persistConfiguration?(migrated)
+            let menuChanged = try menuEditor.migrateActions {
+                try StoredDataMigration.applyMigrations(declaredBy: manifest, to: $0, pluginSettings: pluginSettings)
+            }
+            if menuChanged { try menuEditor.persistConfiguration?(menuEditor.editor.configuration) }
             return nil
         } catch {
             return error

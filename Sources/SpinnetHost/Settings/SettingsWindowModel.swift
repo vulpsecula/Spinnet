@@ -6,16 +6,9 @@ struct PendingPresetSetup: Equatable {
     let pluginID: PluginID
     let slotIndex: Int
     let replacing: Bool
-    /// Set when the setup is for a Slot the drop added, which goes again if
-    /// the setup is cancelled.
-    var insertion: PendingSlotInsertion? = nil
-}
-
-/// The Menu as it was before a drop added a Slot.
-struct PendingSlotInsertion: Equatable {
-    let configurationBefore: HostConfiguration
-    let slotIDsBefore: [UUID]
-    let selectedIndexBefore: Int
+    /// The Menu before the drop, set when the drop added the Slot, which goes
+    /// again if the setup is cancelled.
+    var menuBefore: MenuEditorState? = nil
 }
 
 final class SettingsWindowModel: ObservableObject {

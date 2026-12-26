@@ -138,6 +138,37 @@ final class MenuEditorModelTests: XCTestCase {
         XCTAssertEqual(model.slotIDs.count, 2)
     }
 
+    /// However many Slots an edit adds, moves or removes, each keeps its
+    /// identity through Undo and Redo, and the Slot it touched is selected.
+    func testUndoAndRedoReturnToTheSameSlotsAndSelection() throws {
+        let model = try makeModel(slots: 3)
+        let start = model.slotIDs
+        model.addEmptySlot()
+        let added = model.slotIDs
+        XCTAssertTrue(model.moveSlot(from: 0, to: 2))
+        let moved = model.slotIDs
+        XCTAssertTrue(model.deleteSlot(at: 1))
+        let deleted = model.slotIDs
+        model.selectMenuItem(at: 0)
+
+        model.undoSlotEdit()
+        XCTAssertEqual(model.slotIDs, moved)
+        XCTAssertEqual(model.selectedMenuIndex, 1, "The Slot that came back")
+        model.undoSlotEdit()
+        XCTAssertEqual(model.slotIDs, added)
+        XCTAssertEqual(model.selectedMenuIndex, 0, "The Slot that moved back")
+        model.undoSlotEdit()
+        XCTAssertEqual(model.slotIDs, start)
+        XCTAssertFalse(model.canUndoSlotEdit)
+
+        for expected in [added, moved, deleted] {
+            model.redoSlotEdit()
+            XCTAssertEqual(model.slotIDs, expected)
+            XCTAssertEqual(model.menuSlots.count, expected.count)
+        }
+        XCTAssertFalse(model.canRedoSlotEdit)
+    }
+
     func testSelectionIgnoresAnIndexOutsideTheMenu() throws {
         let model = try makeModel(slots: 2)
         model.selectMenuItem(at: 1)
@@ -152,9 +183,12 @@ final class MenuEditorModelTests: XCTestCase {
         var reported: [HostConfiguration] = []
         model.onConfigurationChanged = { reported.append($0) }
 
-        model.configurationDidChange(model.editor.configuration)
+        model.addEmptySlot()
+        XCTAssertEqual(reported, [model.editor.configuration])
 
-        XCTAssertEqual(reported.count, 1)
+        model.undoSlotEdit()
+        XCTAssertEqual(reported.count, 2)
+        XCTAssertEqual(reported.last, model.editor.configuration)
     }
 
     func testLibrarySearchMatchesPresetAndCommandTitles() throws {

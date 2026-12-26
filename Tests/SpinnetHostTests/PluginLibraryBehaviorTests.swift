@@ -92,7 +92,7 @@ final class PluginLibraryBehaviorTests: XCTestCase {
         root.layoutSubtreeIfNeeded()
         let panel = try XCTUnwrap(descendant(PluginLibraryPanelView.self, in: root))
         try XCTUnwrap(button("Fixture Plugin details", in: panel)).performClick(nil)
-        controller.model.menuEditor.configurationDidChange(editor.configuration, alreadyPersisted: true)
+        controller.model.menuEditor.addEmptySlot()
         root.layoutSubtreeIfNeeded()
         XCTAssertTrue(descendant(PluginLibraryPanelView.self, in: root) === panel)
         XCTAssertNotNil(descendant(PluginDetailsView.self, in: panel))

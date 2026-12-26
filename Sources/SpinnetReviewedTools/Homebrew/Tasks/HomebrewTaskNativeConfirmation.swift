@@ -6,15 +6,15 @@ import Foundation
 enum HomebrewTaskNativeConfirmation {
     /// The same frozen inputs drive execution, summary and paged target rows.
     /// Batch steps take precedence; a selected batch uses resolvedInput.names.
-    static func selectedPackages(_ plan: HomebrewTaskPlan) throws -> [(kind: String, name: String)] {
-        if plan.input.operation == "autoremove", case .array(let packages)? = plan.package.value(atPointer: "/packages") {
+    static func selectedPackages(_ input: HomebrewTaskInput, _ evaluation: HomebrewTaskEvaluation) throws -> [(kind: String, name: String)] {
+        if input.operation == "autoremove", case .array(let packages)? = evaluation.package.value(atPointer: "/packages") {
             return try packages.map { record in
                 guard record.value(atPointer: "/kind") == .string("formula"), case .string(let name)? = record.value(atPointer: "/name"), HomebrewTaskInput.validPackageName(name) else { throw PluginHostServiceError.tool(.planChanged) }
                 return ("formula", name)
             }
         }
         var targets: [(kind: String, name: String)] = []
-        for input in plan.steps.isEmpty ? [plan.resolvedInput] : plan.steps {
+        for input in evaluation.steps.isEmpty ? [evaluation.resolvedInput] : evaluation.steps {
             guard ["formula", "cask"].contains(input.kind) else { continue }
             if case .array(let names)? = input.fields["names"] {
                 for name in names {
@@ -26,10 +26,66 @@ enum HomebrewTaskNativeConfirmation {
         return targets
     }
 
-    static func details(_ plan: HomebrewTaskPlan,
+    /// What the user is asked, from the evaluation the Task is held to.
+    static func confirmation(of input: HomebrewTaskInput, _ evaluation: HomebrewTaskEvaluation,
+                             cancellation: HostFetchedSections.Cancellation) throws -> HostConfirmation {
+        let package = evaluation.package, resolved = evaluation.resolvedInput, steps = evaluation.steps
+        // The Host shows these words in the interface language; names,
+        // versions and sources stay as Homebrew reports them.
+        let from = HostReviewedToolTasks.text(package, "installed_version"), to = HostReviewedToolTasks.text(package, "version"), tap = HostReviewedToolTasks.text(package, "tap")
+        let action = HostText(key: input.displayOperation.lowercased(), arguments: [])
+        var disclosure = [resolved.name.isEmpty ? HostText("Homebrew will %@.", action)
+            : HostText("Homebrew will %@ %@.", action, .verbatim(resolved.name))]
+        if ["link", "unlink"].contains(input.operation) {
+            if !from.isEmpty { disclosure.append(HostText("Installed version: %@.", .verbatim(from))) }
+        } else if !from.isEmpty || !to.isEmpty {
+            disclosure.append(HostText("Version: %@ → %@.", from.isEmpty ? HostText("not installed") : .verbatim(from),
+                                       to.isEmpty ? HostText("current") : .verbatim(to)))
+        }
+        if !tap.isEmpty { disclosure.append(HostText("Source: %@.", .verbatim(tap))) }
+        if ["update", "refreshCatalog"].contains(input.operation) { disclosure = [HostText("Homebrew will update itself, all taps, and formula and cask definitions. This updates all of Homebrew, even when started from one package. Later package actions use the updated definitions and recheck tap sources. Stopping does not undo changes already made.")] }
+        if ["trust", "tap"].contains(input.operation) { disclosure.append(HostText("This enables third-party code to run with your account's rights. Trust is your explicit choice.")) }
+        if input.operation == "untap" || input.operation == "untrust" { disclosure.append(HostText("Existing packages may become unavailable to Homebrew.")) }
+        if case .string(let language)? = input.fields["language"] { disclosure.append(HostText("Reinstalls the App with language %@.", .verbatim(language))) }
+        if input.fields["zap"] == .bool(true) { disclosure.append(HostText("Zap deletes related settings and files and may delete files shared by Apps.")) }
+        if input.operation == "autoremove", case .array(let packages)? = package.value(atPointer: "/packages") {
+            let names = packages.compactMap { item -> String? in if case .string(let name)? = item.value(atPointer: "/name") { return name }; return nil }
+            disclosure = [HostText("Homebrew will uninstall formulae installed only as dependencies that are no longer needed."),
+                          names.count <= 100 ? HostText("Chosen formulae: %@.", .verbatim(names.joined(separator: ", ")))
+                              : HostText("Every chosen formula is listed in the complete review below."),
+                          HostText("Cask Apps and packages installed on request are retained. This differs from cleaning old versions and cached downloads.")]
+        }
+        if input.operation == "cleanup" { disclosure.append(input.fields["pruneAll"] == .bool(true) ? HostText("All cached Homebrew downloads and old package versions may be deleted.") : HostText("Cached Homebrew files older than the selected age and old package versions may be deleted.")) }
+        if input.operation.hasPrefix("service") { disclosure.append(HostText("Changes the selected service for your account, including launch at login. It may continue running after Spinnet exits.")) }
+        let reviewedPackages: [JSONValue] = { if case .array(let values)? = package.value(atPointer: "/packages") { return values }; return [package] }()
+        if case .string(let summary)? = package.value(atPointer: "/repair_summary") { disclosure.append(.verbatim(summary)) }
+        disclosure.append(HostText("Homebrew runs with your account and manages its own installers and scripts. Cask changes first try system Touch ID when available and configured for sudo. If sudo still needs your login password, Spinnet will ask for it in a separate password window. It is passed to sudo and is never shared with the Plugin or saved by Spinnet."))
+        if ["upgrade", "upgradeAll", "upgradeSelected", "uninstall", "changeLanguage"].contains(input.operation), reviewedPackages.contains(where: { $0.value(atPointer: "/quits_app") == .bool(true) }) { disclosure.append(HostText("Homebrew may quit the affected App first.")) }
+        disclosure.append(HostText("Dependencies and dependents may also change. Stopping does not undo changes. This Task prevents idle system sleep until it ends."))
+        let isUpgrade = ["upgrade", "upgradeAll", "upgradeSelected"].contains(input.operation)
+        if !steps.isEmpty || input.operation == "upgradeSelected", input.operation != "doctorFix" {
+            let targets = try selectedPackages(input, evaluation).map(\.name)
+            disclosure.insert(HostText("Chosen packages: %@.", targets.count <= 100 ? .verbatim(targets.joined(separator: ", "))
+                : HostText("Every selected package is listed in the complete review below.")), at: 0)
+        }
+        let details = !steps.isEmpty || ["upgradeSelected", "autoremove"].contains(input.operation)
+            ? try details(input, evaluation, cancellation: cancellation) : nil
+        if let details, isUpgrade {
+            let targets = details.actionRows.compactMap(\.packageName)
+            return HostConfirmation(title: targets.count == 1 ? HostText("Upgrade %@?", .verbatim(targets[0]))
+                                        : HostText("Upgrade %@ packages?", .verbatim(String(targets.count))),
+                message: disclosure, confirmTitle: HostText("Upgrade"), isDestructive: true, details: details, usesRefusedFill: false)
+        }
+        let confirmation = HostConfirmation(title: HostText("Confirm Homebrew: %@", HostText(key: input.displayOperation, arguments: [])),
+            message: disclosure, confirmTitle: HostText("Continue"), isDestructive: true,
+            usesRefusedFill: ["uninstall", "autoremove", "cleanup"].contains(input.operation))
+        return details.map(confirmation.with(details:)) ?? confirmation
+    }
+
+    static func details(_ input: HomebrewTaskInput, _ evaluation: HomebrewTaskEvaluation,
                         cancellation: HostFetchedSections.Cancellation) throws -> HostConfirmationDetails {
-        if plan.input.operation == "autoremove" {
-            let targets = try selectedPackages(plan)
+        if input.operation == "autoremove" {
+            let targets = try selectedPackages(input, evaluation)
             let rows = targets.map { target in
                 HostConfirmationDetails.Row(id: "autoremove/" + target.name, title: HostText("Remove %@", .verbatim(target.name)),
                     detail: [HostText("Installed formula dependency that Homebrew considers unused. No cask App is removed.")])
@@ -51,9 +107,9 @@ enum HomebrewTaskNativeConfirmation {
             totalBytes += size
             rows.append(row)
         }
-        let metadata: [JSONValue] = { if case .array(let values)? = plan.package.value(atPointer: "/packages") { return values }; return [plan.package] }()
-        let selectedPackages = try selectedPackages(plan)
-        let operation = ["upgrade", "upgradeAll", "upgradeSelected"].contains(plan.input.operation) ? "Upgrade" : plan.input.displayOperation
+        let metadata: [JSONValue] = { if case .array(let values)? = evaluation.package.value(atPointer: "/packages") { return values }; return [evaluation.package] }()
+        let selectedPackages = try selectedPackages(input, evaluation)
+        let operation = ["upgrade", "upgradeAll", "upgradeSelected"].contains(input.operation) ? "Upgrade" : input.displayOperation
         // The Host shows these words in the interface language; versions,
         // sources, dependencies and warnings stay as Homebrew reports them.
         for target in selectedPackages {
@@ -74,7 +130,7 @@ enum HomebrewTaskNativeConfirmation {
                     HostText("%@ %@", HostText(key: operation, arguments: []), .verbatim(target.name)), description,
                     packageName: target.name, versions: HostText("%@ → %@", from, to))
         }
-        if case .array(let paths)? = plan.package.value(atPointer: "/repair_directories") {
+        if case .array(let paths)? = evaluation.package.value(atPointer: "/repair_directories") {
             for (index, path) in paths.enumerated() {
                 guard case .string(let text) = path else { throw PluginHostServiceError.tool(.planChanged) }
                 try add("repair/\(index)", HostText("Restore Homebrew folder ownership"),

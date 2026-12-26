@@ -70,6 +70,16 @@ struct MenuEditorApp: Identifiable, Equatable {
     var id: String { bundleIdentifier.rawValue }
 }
 
+/// Everything about the Menu that Undo puts back together: what it holds, the
+/// identity of each Slot, the selected one, and whose Menu was being edited.
+struct MenuEditorState: Equatable {
+    var configuration: HostConfiguration
+    var slotIDs: [UUID]
+    var selectedIndex: Int
+    /// The App whose App Overrides were edited, nil for the default Menu.
+    var app: AppBundleIdentifier?
+}
+
 /// Drives the Menu Editor: which Menu Slot is selected, what each one presents,
 /// and every edit that can be made to the Menu from Settings.
 ///
@@ -80,8 +90,8 @@ struct MenuEditorApp: Identifiable, Equatable {
 ///
 /// Edits go through HostConfigurationEditor, which owns the configuration
 /// itself. This model owns what the editor does not: selection, the undo
-/// history over composition changes, what is said about an edit, and the
-/// Library's setup sheet.
+/// history, what is said about an edit, and the Library's setup sheet. Every
+/// change to the Menu is one `edit`, so none can leave a part of that behind.
 final class MenuEditorModel: ObservableObject {
     /// The Slot the next edit acts on. Setting it announces itself; the Menu
     /// moves it through `menuDidSelect(_:)`.
@@ -149,8 +159,8 @@ final class MenuEditorModel: ObservableObject {
     }
 
     private(set) var slotIDs: [UUID]
-    private var undoHistory: [MenuHistoryEntry] = []
-    private var redoHistory: [MenuHistoryEntry] = []
+    private var undoHistory: [MenuEdit] = []
+    private var redoHistory: [MenuEdit] = []
 
     let editor: HostConfigurationEditor
     var onConfigurationChanged: ((HostConfiguration) -> Void)?
@@ -178,41 +188,93 @@ final class MenuEditorModel: ObservableObject {
         menuSlots = makeMenuSlots()
     }
 
-    private struct SlotHistoryEntry {
-        enum Kind: Equatable {
-            case addition
-            case removal
+    /// One edit in the Undo history: the Menu it found and the Menu it left.
+    private struct MenuEdit {
+        var before: MenuEditorState
+        var after: MenuEditorState
+    }
+
+    private var state: MenuEditorState {
+        MenuEditorState(configuration: editor.configuration, slotIDs: slotIDs, selectedIndex: selectedMenuIndex, app: editedAppID)
+    }
+
+    /// Makes one edit: `change` alters the configuration, the Slot identities
+    /// and the selection, and the rest follows here. An edit that fails
+    /// leaves everything as it was and says so; one that succeeds is shown,
+    /// saved and can be undone. One that changes nothing is no step of Undo.
+    /// Returns whether the Menu changed.
+    ///
+    /// `start` is the Menu before the edit when it began earlier, at the drop
+    /// that opened a setup. `touching` is the Slot Undo selects, when that is
+    /// not the one selected before.
+    @discardableResult
+    private func edit(from start: MenuEditorState? = nil, touching: Int? = nil, alreadyPersisted: Bool = false,
+                      _ change: () throws -> Void) -> Bool {
+        var before = start ?? state
+        do {
+            try change()
+        } catch {
+            putBack(before)
+            undo?.tell(localized("The Menu was not changed"), detail: localizedFailure(error))
+            return false
         }
-
-        let kind: Kind
-        let slotID: UUID
-        let slot: MenuSlotConfiguration
-        let index: Int
+        guard editor.configuration != before.configuration || slotIDs != before.slotIDs else { return false }
+        configurationDidChange(alreadyPersisted: alreadyPersisted)
+        if let touching { before.selectedIndex = touching }
+        endUndoOffer()
+        undoHistory.append(MenuEdit(before: before, after: state))
+        redoHistory.removeAll()
+        refreshUndoState()
+        return true
     }
 
-    private enum SlotHistoryDirection {
-        case undo
-        case redo
+    private func putBack(_ state: MenuEditorState) {
+        editor.restore(state.configuration)
+        slotIDs = state.slotIDs
+        selectedMenuIndex = state.selectedIndex
+        switchEditedApp(to: state.app)
     }
 
-    private struct CompositionHistoryEntry {
-        let before: HostConfiguration
-        let after: HostConfiguration
-        let selectedIndexBefore: Int
-        let selectedIndexAfter: Int
-        /// The App whose App Overrides the edit changed, nil for the default
-        /// Menu. Undo and redo show it again.
-        var app: AppBundleIdentifier? = nil
-        /// Set when the edit also added or removed Slots, whose identities
-        /// have to follow the configuration.
-        var slotIDsBefore: [UUID]? = nil
-        var slotIDsAfter: [UUID]? = nil
+    private func configurationDidChange(alreadyPersisted: Bool = false) {
+        let configuration = editor.configuration
+        // Every Slot has one identity.
+        assert(slotIDs.count == configuration.menu.slots.count)
+        selectedMenuIndex = min(selectedMenuIndex, max(configuration.menu.slots.count - 1, 0))
+        refreshMenuSlots()
+        if alreadyPersisted, let onConfigurationSaved { onConfigurationSaved(configuration) }
+        else { onConfigurationChanged?(configuration) }
     }
 
-    private enum MenuHistoryEntry {
-        case slot(SlotHistoryEntry)
-        case composition(CompositionHistoryEntry)
-        case reorder(before: [UUID], after: [UUID], source: Int, target: Int)
+    /// Moves saved Actions on as an updated Plugin declares, in the Menu and
+    /// in every step Undo and Redo can return to, so neither brings back an
+    /// Action the update retired. Returns whether the Menu itself changed.
+    func migrateActions(_ migrate: (HostConfiguration) throws -> HostConfiguration) throws -> Bool {
+        let migrated = try migrate(editor.configuration)
+        func moved(_ edits: [MenuEdit]) throws -> [MenuEdit] {
+            try edits.map { edit in
+                var edit = edit
+                edit.before.configuration = try migrate(edit.before.configuration)
+                edit.after.configuration = try migrate(edit.after.configuration)
+                return edit
+            }
+        }
+        if let before = pendingPresetSetup?.menuBefore {
+            // Cancelling the setup returns to this Menu.
+            let moved = try migrate(before.configuration)
+            if moved != before.configuration { pendingPresetSetup?.menuBefore?.configuration = moved }
+        }
+        do {
+            (undoHistory, redoHistory) = (try moved(undoHistory), try moved(redoHistory))
+        } catch {
+            // Steps that cannot be moved are not offered.
+            (undoHistory, redoHistory) = ([], [])
+            endUndoOffer()
+            refreshUndoState()
+        }
+        guard migrated != editor.configuration else { return false }
+        editor.restore(migrated)
+        configurationDidChange(alreadyPersisted: true)
+        return true
     }
 
     /// The Slots that use the Plugin, "Slots 3 and 6" or "Slot 2 for
@@ -333,13 +395,6 @@ final class MenuEditorModel: ObservableObject {
         }
     }
 
-    func configurationDidChange(_ configuration: HostConfiguration, alreadyPersisted: Bool = false) {
-        selectedMenuIndex = min(selectedMenuIndex, max(configuration.menu.slots.count - 1, 0))
-        refreshMenuSlots()
-        if alreadyPersisted, let onConfigurationSaved { onConfigurationSaved(configuration) }
-        else { onConfigurationChanged?(configuration) }
-    }
-
     func selectMenuItem(at index: Int) {
         guard editor.configuration.menu.slots.indices.contains(index) else { return }
         selectedMenuIndex = index
@@ -378,55 +433,35 @@ final class MenuEditorModel: ObservableObject {
     func addEmptySlot() {
         guard requireDefaultMenuForArrangement() else { return }
         let index = editor.configuration.menu.slots.endIndex
-        let slotID = UUID()
-        if insertSlot(.empty, at: index, slotID: slotID) {
-            record(.slot(SlotHistoryEntry(
-                kind: .addition,
-                slotID: slotID,
-                slot: .empty,
-                index: index
-            )))
-        }
+        edit(touching: index - 1) { try insertSlot(at: index) }
+    }
+
+    private func insertSlot(at index: Int) throws {
+        try editor.insertSlot(.empty, at: index)
+        slotIDs.insert(UUID(), at: index)
+        selectedMenuIndex = index
     }
 
     func undoSlotEdit() {
         endUndoOffer()
-        guard let entry = undoHistory.popLast(), apply(entry, direction: .undo) else {
-            refreshUndoState()
-            return
-        }
-        showApp(of: entry)
-        redoHistory.append(entry)
-        refreshUndoState()
+        guard let edit = undoHistory.popLast() else { return }
+        redoHistory.append(edit)
+        show(edit.before)
     }
 
     func redoSlotEdit() {
         endUndoOffer()
-        guard let entry = redoHistory.popLast(), apply(entry, direction: .redo) else {
-            refreshUndoState()
-            return
-        }
-        showApp(of: entry)
-        undoHistory.append(entry)
-        refreshUndoState()
+        guard let edit = redoHistory.popLast() else { return }
+        undoHistory.append(edit)
+        show(edit.after)
     }
 
-    @discardableResult
-    private func insertSlot(
-        _ slot: MenuSlotConfiguration,
-        at index: Int,
-        slotID: UUID
-    ) -> Bool {
-        do {
-            try editor.insertSlot(slot, at: index)
-            slotIDs.insert(slotID, at: index)
-            selectedMenuIndex = index
-            configurationDidChange(editor.configuration)
-            return true
-        } catch {
-            editFailed(error)
-            return false
-        }
+    /// Shows the Menu an Undo or Redo returns to, where its edit was made:
+    /// the App whose App Overrides it changed, or the default Menu.
+    private func show(_ state: MenuEditorState) {
+        putBack(state)
+        configurationDidChange()
+        refreshUndoState()
     }
 
     /// Deletes a Slot at once, whether its menu, the Delete key or a drag off
@@ -440,7 +475,11 @@ final class MenuEditorModel: ObservableObject {
             return false
         }
         let message = deletionMessage(at: index)
-        guard removeSlot(at: index, recordHistory: true) else { return false }
+        guard edit(touching: index, {
+            try editor.removeSlot(at: index)
+            slotIDs.remove(at: index)
+            selectedMenuIndex = min(index, slotIDs.count - 1)
+        }) else { return false }
         offerUndo(message)
         return true
     }
@@ -468,10 +507,6 @@ final class MenuEditorModel: ObservableObject {
         editOffer = nil
     }
 
-    private func editFailed(_ error: Error) {
-        undo?.tell(localized("The Menu was not changed"), detail: localizedFailure(error))
-    }
-
     /// A Library Preset's name and icon, for showing it on the Menu while
     /// it is dragged there.
     func presetPreview(pluginID: String) -> (title: String, icon: MenuItemIcon)? {
@@ -484,95 +519,9 @@ final class MenuEditorModel: ObservableObject {
         return moveSlot(from: source, to: target)
     }
 
-    @discardableResult
-    private func removeSlot(at index: Int, recordHistory: Bool) -> Bool {
-        guard editor.configuration.menu.slots.indices.contains(index) else { return false }
-        let removedSlot = editor.configuration.menu.slots[index]
-        let removedSlotID = slotIDs[index]
-        do {
-            try editor.removeSlot(at: index)
-            slotIDs.remove(at: index)
-            selectedMenuIndex = min(index, editor.configuration.menu.slots.count - 1)
-            configurationDidChange(editor.configuration)
-            if recordHistory {
-                record(.slot(SlotHistoryEntry(
-                    kind: .removal,
-                    slotID: removedSlotID,
-                    slot: removedSlot,
-                    index: index
-                )))
-            }
-            return true
-        } catch {
-            editFailed(error)
-            return false
-        }
-    }
-
     private func refreshUndoState() {
         canUndoSlotEdit = !undoHistory.isEmpty
         canRedoSlotEdit = !redoHistory.isEmpty
-    }
-
-    private func record(_ entry: MenuHistoryEntry) {
-        endUndoOffer()
-        undoHistory.append(entry)
-        redoHistory.removeAll()
-        refreshUndoState()
-    }
-
-    private func apply(
-        _ entry: MenuHistoryEntry,
-        direction: SlotHistoryDirection
-    ) -> Bool {
-        switch entry {
-        case .reorder(let before, let after, let source, let target):
-            do {
-                let restoredIDs = direction == .undo ? before : after
-                let order = restoredIDs.compactMap { slotIDs.firstIndex(of: $0) }
-                try editor.reorderSlots(order: order)
-                slotIDs = restoredIDs
-                selectedMenuIndex = direction == .undo ? source : target
-                configurationDidChange(editor.configuration)
-                return true
-            } catch {
-                editFailed(error)
-                return false
-            }
-        case .slot(let entry):
-            return applySlot(entry, direction: direction)
-        case .composition(let entry):
-            let configuration = direction == .undo ? entry.before : entry.after
-            editor.restore(configuration)
-            if let ids = direction == .undo ? entry.slotIDsBefore : entry.slotIDsAfter { slotIDs = ids }
-            selectedMenuIndex = direction == .undo
-                ? entry.selectedIndexBefore
-                : entry.selectedIndexAfter
-            configurationDidChange(configuration)
-            return true
-        }
-    }
-
-    private func applySlot(
-        _ entry: SlotHistoryEntry,
-        direction: SlotHistoryDirection
-    ) -> Bool {
-        switch (entry.kind, direction) {
-        case (.addition, .undo):
-            guard let index = slotIDs.firstIndex(of: entry.slotID),
-                  editor.configuration.menu.slots[index].item == entry.slot.item else { return false }
-            return removeSlot(at: index, recordHistory: false)
-        case (.removal, .undo), (.addition, .redo):
-            let index = min(entry.index, editor.configuration.menu.slots.endIndex)
-            return insertSlot(
-                entry.slot,
-                at: index,
-                slotID: entry.slotID
-            )
-        case (.removal, .redo):
-            guard let index = slotIDs.firstIndex(of: entry.slotID) else { return false }
-            return removeSlot(at: index, recordHistory: false)
-        }
     }
 
     /// Puts a Plugin's Preset into a Slot. One that holds a Menu Item gives it
@@ -613,24 +562,19 @@ final class MenuEditorModel: ObservableObject {
     @discardableResult
     func fillEmptySlots(withPresetsOf pluginIDs: [PluginID]) -> Int {
         switchEditedApp(to: nil)
-        let before = editor.configuration
-        let selectedIndexBefore = selectedMenuIndex
-        var placed: [Int] = []
-        for pluginID in pluginIDs {
-            guard let preset = editor.installedPlugins.menuItemPreset(pluginID),
-                  preset.isAvailable, preset.readiness == .readyToUse,
-                  let index = editor.configuration.menu.slots.firstIndex(where: { $0.item == nil }) else { continue }
-            do {
-                _ = try editor.placePreset(pluginID: pluginID, inSlotAt: index)
-                placed.append(index)
-            } catch {
-                continue
-            }
+        let presets = pluginIDs.filter {
+            guard let preset = editor.installedPlugins.menuItemPreset($0) else { return false }
+            return preset.isAvailable && preset.readiness == .readyToUse
         }
-        guard let first = placed.first else { return 0 }
-        selectedMenuIndex = first
-        configurationDidChange(editor.configuration)
-        recordComposition(before: before, selectedIndexBefore: selectedIndexBefore)
+        var placed: [Int] = []
+        edit {
+            for pluginID in presets {
+                guard let index = editor.configuration.menu.slots.firstIndex(where: { $0.item == nil }) else { break }
+                // One that cannot be placed does not keep out the others.
+                if (try? editor.placePreset(pluginID: pluginID, inSlotAt: index)) != nil { placed.append(index) }
+            }
+            selectedMenuIndex = placed.first ?? selectedMenuIndex
+        }
         return placed.count
     }
 
@@ -649,40 +593,19 @@ final class MenuEditorModel: ObservableObject {
             undo?.tell(localized("The selected Preset is unavailable."), detail: preset.unavailableReason?.localizedDescription)
             return false
         }
-        let insertion = PendingSlotInsertion(
-            configurationBefore: editor.configuration,
-            slotIDsBefore: slotIDs,
-            selectedIndexBefore: selectedMenuIndex
-        )
-        do {
-            try editor.insertSlot(.empty, at: index)
-            slotIDs.insert(UUID(), at: index)
-            selectedMenuIndex = index
-            if preset.readiness == .setupRequired {
-                pendingPresetSetup = PendingPresetSetup(
-                    pluginID: pluginID, slotIndex: index, replacing: false, insertion: insertion
-                )
-                editingMenuIndex = index
-                configurationDidChange(editor.configuration)
-                return false
-            }
-            _ = try editor.placePreset(pluginID: pluginID, inSlotAt: index, replacing: false)
-        } catch {
-            editor.restore(insertion.configurationBefore)
-            slotIDs = insertion.slotIDsBefore
-            selectedMenuIndex = insertion.selectedIndexBefore
-            editFailed(error)
+        if preset.readiness == .setupRequired {
+            // Shown while the setup is open; the edit is made when it is saved.
+            let before = state
+            do { try insertSlot(at: index) } catch { return false }
+            pendingPresetSetup = PendingPresetSetup(pluginID: pluginID, slotIndex: index, replacing: false, menuBefore: before)
+            editingMenuIndex = index
+            configurationDidChange()
             return false
         }
-        configurationDidChange(editor.configuration)
-        record(.composition(CompositionHistoryEntry(
-            before: insertion.configurationBefore,
-            after: editor.configuration,
-            selectedIndexBefore: insertion.selectedIndexBefore,
-            selectedIndexAfter: index,
-            slotIDsBefore: insertion.slotIDsBefore,
-            slotIDsAfter: slotIDs
-        )))
+        guard edit({
+            try insertSlot(at: index)
+            _ = try editor.placePreset(pluginID: pluginID, inSlotAt: index, replacing: false)
+        }) else { return false }
         if preset.isConfigurable { editingMenuIndex = index }
         menuItemPlaced(pluginID, at: index)
         return true
@@ -712,56 +635,42 @@ final class MenuEditorModel: ObservableObject {
     }
 
     func cancelPresetSetup() {
-        let insertion = pendingPresetSetup?.insertion
+        let before = pendingPresetSetup?.menuBefore
         pendingPresetSetup = nil
         editingMenuIndex = nil
         // A Slot added for the drop goes with the cancelled setup.
-        if let insertion {
-            editor.restore(insertion.configurationBefore)
-            slotIDs = insertion.slotIDsBefore
-            selectedMenuIndex = insertion.selectedIndexBefore
-            configurationDidChange(editor.configuration)
+        if let before {
+            putBack(before)
+            configurationDidChange()
         }
     }
 
     func savePresetSetup(_ configuration: HostConfiguration, for setup: PendingPresetSetup) {
-        let before = setup.insertion?.configurationBefore ?? editor.configuration
-        let selectedIndexBefore = setup.insertion?.selectedIndexBefore ?? selectedMenuIndex
         let replaced = setup.replacing ? replacementMessage(of: menuSlots[setup.slotIndex].title, at: setup.slotIndex) : nil
-        editor.restore(configuration)
-        pendingPresetSetup = nil
-        editingMenuIndex = nil
-        selectedMenuIndex = setup.slotIndex
-        configurationDidChange(configuration, alreadyPersisted: true)
-        record(.composition(CompositionHistoryEntry(
-            before: before,
-            after: editor.configuration,
-            selectedIndexBefore: selectedIndexBefore,
-            selectedIndexAfter: selectedMenuIndex,
-            app: editedAppID,
-            slotIDsBefore: setup.insertion?.slotIDsBefore,
-            slotIDsAfter: setup.insertion == nil ? nil : slotIDs
-        )))
+        edit(from: setup.menuBefore, alreadyPersisted: true) {
+            editor.restore(configuration)
+            pendingPresetSetup = nil
+            editingMenuIndex = nil
+            selectedMenuIndex = setup.slotIndex
+        }
         if let replaced { offerUndo(replaced) }
         menuItemPlaced(setup.pluginID, at: setup.slotIndex)
     }
 
     func saveMenuItemConfiguration(_ configuration: HostConfiguration) {
-        let before = editor.configuration
-        let selectedIndexBefore = selectedMenuIndex
-        guard configuration != before else {
+        guard configuration != editor.configuration else {
             editingMenuIndex = nil
             // A credential-only save can restore availability without changing
             // an Action's reference. Publish it without inventing an Undo edit.
-            configurationDidChange(configuration, alreadyPersisted: true)
+            configurationDidChange(alreadyPersisted: true)
             return
         }
-        editor.restore(configuration)
-        // Undo would take back this change, not the one the offer names.
-        waitingOffer = nil
-        editingMenuIndex = nil
-        configurationDidChange(configuration, alreadyPersisted: true)
-        recordComposition(before: before, selectedIndexBefore: selectedIndexBefore)
+        edit(alreadyPersisted: true) {
+            editor.restore(configuration)
+            // Undo would take back this change, not the one the offer names.
+            waitingOffer = nil
+            editingMenuIndex = nil
+        }
     }
 
     @discardableResult
@@ -776,21 +685,14 @@ final class MenuEditorModel: ObservableObject {
         guard ids == slotIDs || requireDefaultMenuForArrangement() else { return false }
         guard ids.count == slotIDs.count, Set(ids) == Set(slotIDs) else { return false }
         if let selectedID, !slotIDs.contains(selectedID) { return false }
-        let previousIDs = slotIDs
         let sourceIndex = selectedID.flatMap { slotIDs.firstIndex(of: $0) } ?? selectedMenuIndex
         guard slotIDs.indices.contains(sourceIndex) else { return false }
         let targetIndex = ids.firstIndex(of: slotIDs[sourceIndex]) ?? sourceIndex
-        do {
-            guard ids != slotIDs else { return true }
+        guard ids != slotIDs else { return true }
+        return edit(touching: sourceIndex) {
             try editor.reorderSlots(order: ids.compactMap { slotIDs.firstIndex(of: $0) })
             slotIDs = ids
             selectedMenuIndex = targetIndex
-            configurationDidChange(editor.configuration)
-            record(.reorder(before: previousIDs, after: slotIDs, source: sourceIndex, target: targetIndex))
-            return true
-        } catch {
-            editFailed(error)
-            return false
         }
     }
 
@@ -925,47 +827,23 @@ final class MenuEditorModel: ObservableObject {
     /// default Menu. One undo brings them back.
     func removeEditedApp() {
         guard acceptsEdits, editingMenuIndex == nil, let app = editedApp else { return }
-        let before = editor.configuration
         let hadOverrides = overriddenSlotCount(of: app.bundleIdentifier) > 0
-        do {
+        edit {
             try editor.removeApp(app.bundleIdentifier)
-        } catch {
-            editFailed(error)
-            return
+            addedApps.removeAll { $0.bundleIdentifier == app.bundleIdentifier }
+            editApp(nil)
         }
-        addedApps.removeAll { $0.bundleIdentifier == app.bundleIdentifier }
-        editApp(nil)
-        configurationDidChange(editor.configuration)
-        recordComposition(before: before, selectedIndexBefore: selectedMenuIndex, app: app.bundleIdentifier)
         if hadOverrides { offerUndo(localized("Removed \(app.name) and its App Overrides")) }
     }
 
-    private func editOverride(at index: Int, message: (String) -> String, _ edit: (AppBundleIdentifier) throws -> Void) {
+    private func editOverride(at index: Int, message: (String) -> String, _ change: (AppBundleIdentifier) throws -> Void) {
         guard acceptsEdits, editingMenuIndex == nil, let app = editedApp,
               slotIDs.indices.contains(index) else { return }
-        let before = editor.configuration
-        let selectedIndexBefore = selectedMenuIndex
-        do {
-            try edit(app.bundleIdentifier)
-        } catch {
-            editFailed(error)
-            return
-        }
-        selectedMenuIndex = index
-        configurationDidChange(editor.configuration)
-        recordComposition(before: before, selectedIndexBefore: selectedIndexBefore)
+        guard edit({
+            try change(app.bundleIdentifier)
+            selectedMenuIndex = index
+        }) else { return }
         offerUndo(message(app.name))
-    }
-
-    /// After an undo or redo, shows where the edit was made: the App whose
-    /// App Overrides it changed, or the default Menu, where Slots are
-    /// arranged and every other edit is made.
-    private func showApp(of entry: MenuHistoryEntry) {
-        guard case .composition(let composition) = entry else {
-            switchEditedApp(to: nil)
-            return
-        }
-        switchEditedApp(to: composition.app)
     }
 
     private func requireDefaultMenuForArrangement() -> Bool {
@@ -1002,44 +880,16 @@ final class MenuEditorModel: ObservableObject {
         return name.hasSuffix(".app") ? String(name.dropLast(4)) : name
     }
 
-    private func recordComposition(
-        before: HostConfiguration,
-        selectedIndexBefore: Int,
-        app: AppBundleIdentifier? = nil
-    ) {
-        record(.composition(CompositionHistoryEntry(
-            before: before,
-            after: editor.configuration,
-            selectedIndexBefore: selectedIndexBefore,
-            selectedIndexAfter: selectedMenuIndex,
-            app: app ?? editedAppID
-        )))
-    }
-
     private func applyPreset(pluginID: PluginID, at index: Int, replacing: Bool) -> Bool {
-        let before = editor.configuration
-        let selectedIndexBefore = selectedMenuIndex
         let replaced = replacing ? replacementMessage(of: menuSlots[index].title, at: index) : nil
-        do {
-            _ = try editor.placePreset(
-                pluginID: pluginID,
-                inSlotAt: index,
-                replacing: replacing,
-                for: editedAppID
-            )
+        guard edit({
+            _ = try editor.placePreset(pluginID: pluginID, inSlotAt: index, replacing: replacing, for: editedAppID)
             selectedMenuIndex = index
-            configurationDidChange(editor.configuration)
-            recordComposition(before: before, selectedIndexBefore: selectedIndexBefore)
-            if editor.installedPlugins.menuItemPreset(pluginID)?.isConfigurable == true {
-                editingMenuIndex = index
-            }
-            if let replaced { offerUndo(replaced) }
-            menuItemPlaced(pluginID, at: index)
-            return true
-        } catch {
-            editFailed(error)
-            return false
-        }
+        }) else { return false }
+        if editor.installedPlugins.menuItemPreset(pluginID)?.isConfigurable == true { editingMenuIndex = index }
+        if let replaced { offerUndo(replaced) }
+        menuItemPlaced(pluginID, at: index)
+        return true
     }
 }
 

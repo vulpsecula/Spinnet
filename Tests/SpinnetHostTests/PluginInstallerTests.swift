@@ -323,6 +323,25 @@ final class PluginInstallerTests: XCTestCase {
         XCTAssertEqual(saved.count, 1, "Nothing is left to move")
     }
 
+    /// Undo and Redo return to whole Menus; an update moves the Actions in
+    /// those too, or either would bring back a Command that is gone.
+    func testUndoAndRedoAfterAnUpdateKeepTheMovedActions() throws {
+        let (update, moved) = try migratingUpdate()
+        let index = editor.configuration.menu.slots.count
+        menuEditor.addEmptySlot()
+        XCTAssertTrue(menuEditor.placePreset(pluginID: "com.spinnet.fixture", at: index))
+        menuEditor.editingMenuIndex = nil
+        XCTAssertEqual(editor.configuration.actions.count, 2)
+
+        installer.installUpdate(update)
+        menuEditor.undoSlotEdit()
+
+        XCTAssertNil(editor.configuration.menu.slots[index].item)
+        XCTAssertEqual(editor.configuration.actions.map(\.commandID), [moved], "Undo")
+        menuEditor.redoSlotEdit()
+        XCTAssertEqual(editor.configuration.actions.map(\.commandID), [moved, moved], "Redo")
+    }
+
     func testAnUpdateWhoseMovedActionsCannotBeSavedSaysSo() throws {
         let (update, moved) = try migratingUpdate()
         menuEditor.persistConfiguration = { _ in throw CocoaError(.fileWriteNoPermission) }
