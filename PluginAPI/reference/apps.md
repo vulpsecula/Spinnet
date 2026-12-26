@@ -166,10 +166,10 @@ The confirmation is drawn with the Host's own words: "Close TextEdit's Front
 Window?", "Quit TextEdit?" or "Force Quit TextEdit?", the Plugin that asks,
 and for Force Quit that unsaved changes will be lost. No Plugin text appears
 in it. It is drawn near the
-pointer without activating Spinnet; Cancel is its default button, so Return
-and Escape decline. Closing the view, updating, disabling or removing the
-Plugin, or quitting Spinnet cancels it; unanswered for
-60 seconds, it expires. One is on screen at a time: a confirmation another
+pointer without activating Spinnet; Escape declines, and Return confirms a
+close or a quit but never a Force Quit. Closing the view, updating,
+disabling or removing the Plugin, or quitting Spinnet cancels it; unanswered
+for 60 seconds, it expires. One is on screen at a time: a confirmation another
 Plugin asks for meanwhile waits its turn, and its 60 seconds start when it
 is shown. See [Host Confirmation](host-operations.md#host-confirmation).
 

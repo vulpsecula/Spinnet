@@ -155,6 +155,9 @@ final class ClipboardHistoryAppChip: NSButton {
         addSubview(label)
         setAccessibilityRole(.radioButton)
         setAccessibilityLabel(label.text)
+        // VoiceOver reads the cell, which has no title of its own.
+        cell?.setAccessibilityRole(.radioButton)
+        cell?.setAccessibilityLabel(label.text)
         updateLook()
     }
 
@@ -194,6 +197,7 @@ final class ClipboardHistoryAppChip: NSButton {
     @objc private func choose() { handler() }
 
     private func updateLook() {
+        cell?.setAccessibilityValue(isChosen ? 1 : 0)
         effectiveAppearance.performAsCurrentDrawingAppearance {
             layer?.backgroundColor = (isChosen ? HostStyle.faded(HostStyle.accent, 0.14) : HostStyle.Settings.fill).cgColor
         }

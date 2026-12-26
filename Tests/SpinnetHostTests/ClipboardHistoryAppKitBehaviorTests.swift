@@ -95,6 +95,12 @@ final class ClipboardHistoryAppKitBehaviorTests: XCTestCase {
         chips.chipViews[1].performClick(nil)
         Fixture.wait { chips.chosen == "Notes" }
         XCTAssertEqual(chips.chipViews.filter(\.isChosen).count, 1)
+        // VoiceOver hears each App's name and which one is chosen.
+        assertControlsAreNamed(in: chips, "App filter")
+        let spoken = chips.chipViews.compactMap(\.cell)
+        XCTAssertEqual(spoken.map { $0.accessibilityLabel() }, ["All Apps", "Notes"])
+        XCTAssertEqual(spoken.map { $0.accessibilityRole() }, [.radioButton, .radioButton])
+        XCTAssertEqual(spoken.map { $0.accessibilityValue() as? Int }, [0, 1])
 
         XCTAssertEqual(ClipboardHistoryRowIconView.imageSize, NSSize(width: 216, height: 144))
         XCTAssertEqual(ClipboardHistoryCopyCellView.height(for: snapshot.copies[1], width: 600, hasPreview: true), 160)

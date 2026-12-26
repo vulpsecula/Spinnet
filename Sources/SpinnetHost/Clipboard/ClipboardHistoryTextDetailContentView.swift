@@ -45,6 +45,7 @@ final class ClipboardHistoryTextDetailContentView: HostView, NSTextViewDelegate 
         editor.textContainerInset = NSSize(width: 8 - (editor.textContainer?.lineFragmentPadding ?? 5), height: 8)
         editor.string = original
         editor.delegate = self
+        editor.setAccessibilityLabel(localized("Text"))
         addSubview(editorBackground)
         // A surface 8 in from the panel: radius 14 (DESIGN.md, Shapes).
         editorBackground.layer?.cornerRadius = HostStyle.panelSurfaceRadius

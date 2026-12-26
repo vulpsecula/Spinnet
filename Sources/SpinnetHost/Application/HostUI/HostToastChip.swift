@@ -300,7 +300,7 @@ final class HostToastSpinner: HostTurningView {
 /// chip's text colour. It never takes focus, so the chip takes none either.
 final class HostToastActionButton: NSButton {
     var handler: (() -> Void)?
-    var accessibleName: String?
+    var accessibleName: String? { didSet { updateLook() } }
     var isOnLightChip = false { didSet { updateLook() } }
     var text = "" { didSet { updateLook() } }
 
@@ -343,6 +343,8 @@ final class HostToastActionButton: NSButton {
             .foregroundColor: color,
             .paragraphStyle: paragraph
         ])
+        // VoiceOver reads the cell, not the button around it.
+        cell?.setAccessibilityLabel(accessibilityLabel())
         invalidateIntrinsicContentSize()
     }
 }

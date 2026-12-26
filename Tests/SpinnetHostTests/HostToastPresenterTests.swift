@@ -26,6 +26,15 @@ final class HostToastPresenterTests: XCTestCase {
         XCTAssertEqual(other.minY, 248)
     }
 
+    /// Undo and Retry are only offered here, so VoiceOver must say them.
+    @MainActor
+    func testTheChipsButtonIsReadByItsName() {
+        let chip = HostToastChip(text: "Slot deleted")
+        chip.setAction("Undo", accessibilityLabel: "Undo deleting the Slot") {}
+        assertControlsAreNamed(in: chip, "Toast")
+        XCTAssertEqual(chip.actionControl?.cell?.accessibilityLabel(), "Undo deleting the Slot")
+    }
+
     func testAWideChipKeepsTheSideMargins() {
         let narrow = CGRect(x: 100, y: 0, width: 300, height: 600)
         let frame = HostFeedbackPlacement.frame(of: NSSize(width: 290, height: 32), in: narrow)

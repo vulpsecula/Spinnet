@@ -37,6 +37,7 @@ final class PluginWholePageTwinTests: XCTestCase {
         window.setContentSize(size)
         controller.view.layoutSubtreeIfNeeded()
         let dump = accessibilityDump(of: controller.view)
+        assertControlsAreNamed(in: controller.view, name)
         XCTAssertTrue(dump.contains(fixture.model.title), name)
         for indicator in animatedIndicators(in: controller.view) {
             XCTAssertTrue(controller.view.bounds.contains(indicator.frame), name)

@@ -290,6 +290,23 @@ final class MenuItemIconTests: XCTestCase {
         XCTAssertFalse(try drawn(theme: "Dark", picture).isTemplate)
     }
 
+    /// In an App's Menu the Slots from the default Menu work, so they never
+    /// look unavailable: a full-colour picture once faded there (#115).
+    func testASlotFromTheDefaultMenuIsNotDimmedLikeAnUnavailableOne() throws {
+        let root = try writePictures(["app.png": IconPictureFixtures.bitmap(width: 64, height: 64)])
+        let picture = MenuItemIcon.Picture(url: root.appendingPathComponent("app.png"), darkURL: nil, isTemplate: false)
+        func drawn(_ slot: MenuSlotPresentation, _ appOverride: SlotAppOverrideState?) throws -> RadialMenuView.MenuIconDrawing {
+            var slot = slot
+            slot.appOverride = appOverride
+            return try XCTUnwrap(RadialMenuView(slots: [slot], mode: .editor).menuIcon(at: 0))
+        }
+        for appOverride in [nil, .inherited, .overridden] as [SlotAppOverrideState?] {
+            XCTAssertEqual(try drawn(pictureItem(picture), appOverride).opacity, 1, "\(String(describing: appOverride))")
+            XCTAssertEqual(try drawn(pictureItem(picture, available: false), appOverride).opacity, 0.4)
+            XCTAssertEqual(try drawn(iconicItem(), appOverride).color, try drawn(iconicItem(), nil).color)
+        }
+    }
+
     /// A template picture is tinted the way the Menu tints a system symbol:
     /// its shape takes the accent, whatever colours the file holds.
     func testATemplatePictureIsTintedLikeASymbol() throws {

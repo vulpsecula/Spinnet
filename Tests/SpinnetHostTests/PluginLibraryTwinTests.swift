@@ -298,6 +298,7 @@ final class PluginLibraryTwinTests: XCTestCase {
         panel.frame = NSRect(origin: .zero, size: size)
         panel.layoutSubtreeIfNeeded()
         let dump = accessibilityDump(of: panel)
+        assertControlsAreNamed(in: panel, "Library")
         for description in expected {
             XCTAssertTrue(dump.contains(description), "No \(description) in \(dump)", file: file, line: line)
         }

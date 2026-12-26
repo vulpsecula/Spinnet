@@ -214,6 +214,7 @@ final class LocalizationCompletenessTests: XCTestCase {
 
     // MARK: The rendered Settings window
 
+    @MainActor
     func testEverySettingsPageInSimplifiedChineseShowsNoHostOwnedEnglish() throws {
         try HostLocalization.withLanguage(.simplifiedChinese) {
             let controller = try makeController(emptySlotCount: 1)
@@ -223,6 +224,7 @@ final class LocalizationCompletenessTests: XCTestCase {
                 controller.select(page: page)
                 RunLoop.main.run(until: Date().addingTimeInterval(0.08))
                 contentView.layoutSubtreeIfNeeded()
+                assertControlsAreNamed(in: contentView, page.rawValue)
                 let shown = renderedAccessibilityLabels(in: contentView)
                 let english = shown.filter(LocalizedSurfaces.containsUntranslatedEnglish).sorted()
                 XCTAssertEqual(english, [], "\(page.rawValue) shows English in 简体中文")
@@ -460,6 +462,7 @@ final class LocalizationCompletenessTests: XCTestCase {
         }
     }
 
+    @MainActor
     func testEveryWelcomeGuideStepInSimplifiedChineseShowsNoHostOwnedEnglish() throws {
         let suite = "SpinnetHostTests.Localization.\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
@@ -480,6 +483,7 @@ final class LocalizationCompletenessTests: XCTestCase {
                     .map { LocalizedSurfaces.removing(pluginNames, from: $0) }
                     .filter(LocalizedSurfaces.containsUntranslatedEnglish)
                 XCTAssertEqual(english, [], "\(model.welcomeGuide.step)")
+                assertControlsAreNamed(in: view, "\(model.welcomeGuide.step)")
                 guard !model.welcomeGuide.step.isLast else { break }
                 model.welcomeGuide.next()
             }

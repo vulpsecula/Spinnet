@@ -69,6 +69,7 @@ final class UISnapshotTests: XCTestCase {
         // Long enough for the Host's springs to settle.
         RunLoop.main.run(until: Date().addingTimeInterval(0.5))
         view.layoutSubtreeIfNeeded()
+        assertControlsAreNamed(in: view, name)
         if Self.dumpsAccessibility {
             try accessibilityDump(of: view).write(to: directory.appendingPathComponent("\(name).ax.txt"),
                                                        atomically: true, encoding: .utf8)

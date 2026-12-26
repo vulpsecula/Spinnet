@@ -60,6 +60,7 @@ final class TaskDetailTwinTests: XCTestCase {
             assertUnambiguous(candidate)
 
             let dump = accessibilityDump(of: backdrop)
+            assertControlsAreNamed(in: backdrop, "Task window")
             let name = "\(title)/\(theme)"
             XCTAssertTrue(dump.contains("label=\"Plugin Homebrew\""), name)
             XCTAssertTrue(dump.contains("label=\"Status \(model.activity.localizedStatus)\""), name)

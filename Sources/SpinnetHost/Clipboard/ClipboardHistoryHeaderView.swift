@@ -59,6 +59,7 @@ final class ClipboardHistoryHeaderView: HostView, NSTextFieldDelegate {
         more.bezelStyle = .rounded
         (more.cell as? NSPopUpButtonCell)?.arrowPosition = .noArrow
         more.setAccessibilityLabel(localized("More"))
+        more.cell?.setAccessibilityLabel(localized("More"))
         more.toolTip = localized("More")
         let menu = NSMenu()
         menu.autoenablesItems = false

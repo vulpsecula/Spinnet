@@ -124,7 +124,8 @@ final class ClipboardHistoryButton: NSButton {
     init(_ title: String = "", small: Bool = false, image: NSImage? = nil, help: String? = nil,
          key: String = "", modifiers: NSEvent.ModifierFlags = .command, action: @escaping () -> Void) {
         onPress = action
-        accessibleName = title
+        // A button that is only an icon goes by what its help says.
+        accessibleName = title.isEmpty ? help : title
         accessibleHelp = help
         shortcut = key
         shortcutModifiers = modifiers

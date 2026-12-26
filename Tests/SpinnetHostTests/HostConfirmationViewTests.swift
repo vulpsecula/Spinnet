@@ -317,6 +317,7 @@ final class HostConfirmationViewTests: XCTestCase {
 
     private func assertConfirmation(_ confirmation: HostConfirmation, in view: NSView, id: String) throws {
         let dump = accessibilityDump(of: view)
+        assertControlsAreNamed(in: view, "Host Confirmation")
         XCTAssertTrue(dump.contains(confirmation.localizedTitle), id)
         XCTAssertTrue(dump.contains(String(confirmation.localizedMessage.prefix(90))), id)
         XCTAssertTrue(views(HostLabel.self, in: view).contains { $0.text == confirmation.localizedMessage }, id)

@@ -214,8 +214,9 @@ or quit of an App that was not in front when the Host accepted the request;
 closing or gracefully quitting the App that was in front then asks nothing
 ([the App in front](apps.md#host-confirmation)).
 The Host draws it near the pointer without activating Spinnet, so the App it
-names stays in front; Cancel is its default button, so Return and Escape
-decline, and only a click on the Host's own button confirms. An
+names stays in front. Escape always declines. Return presses the Host's own
+confirming button, except a red one, on an action that cannot be undone such
+as Force Quit: there Return does nothing. An
 operation waiting on it holds the Plugin's operation slot, so gestures
 wait behind it; closing the view, updating, disabling or removing the
 Plugin, or quitting Spinnet cancels it. Unanswered

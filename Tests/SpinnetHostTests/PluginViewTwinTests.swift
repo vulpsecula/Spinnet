@@ -221,6 +221,7 @@ final class PluginViewTwinTests: XCTestCase {
             XCTAssertTrue(ambiguous.isEmpty, "\(id): ambiguous layout in \(ambiguous)")
 
             let candidateAX = accessibilityDump(of: controller.view)
+            assertControlsAreNamed(in: controller.view, "Plugin View")
             XCTAssertTrue(candidateAX.contains(appKitModel.title), id)
             if showsInsertionTarget, let target = appKitModel.insertionTargetLine {
                 XCTAssertTrue(candidateAX.contains(target), id)

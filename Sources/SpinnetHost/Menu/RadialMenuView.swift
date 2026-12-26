@@ -3374,9 +3374,10 @@ final class RadialMenuView: NSView {
     private func menuIcon(at index: Int, metrics: MenuTitleDrawingMetrics) -> MenuIconDrawing? {
         let slot = slots[index]
         guard let item = slot.item, let rect = metrics.iconRect else { return nil }
-        // An unavailable Menu Item keeps its icon, dimmed to 40%.
-        return iconDrawing(item.icon, in: rect, colour: glyphColour(dimmed: !item.primaryAction.isAvailable),
-                           isDimmed: slot.isInherited || !item.primaryAction.isAvailable)
+        // Only an unavailable Menu Item's icon is dimmed, to 40%: one from the
+        // default Menu says so with its Default tag.
+        let isDimmed = !item.primaryAction.isAvailable
+        return iconDrawing(item.icon, in: rect, colour: glyphColour(dimmed: isDimmed), isDimmed: isDimmed)
     }
 
     /// The colour of the Menu's single-colour glyphs: the accent at the

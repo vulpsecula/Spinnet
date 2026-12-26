@@ -118,6 +118,7 @@ final class MenuSizeSliderView: NSView {
         slider.target = self
         slider.action = #selector(sliderValueChanged(_:))
         slider.setAccessibilityLabel(localized("Menu Size"))
+        slider.cell?.setAccessibilityLabel(localized("Menu Size"))
         slider.setAccessibilityValue(
             localized("\(MenuAppearanceConfiguration.menuSizePercentageText(forPercentage: value)) percent")
         )

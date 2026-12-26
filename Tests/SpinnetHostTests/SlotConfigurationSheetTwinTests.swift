@@ -252,6 +252,7 @@ final class SlotConfigurationSheetTwinTests: XCTestCase {
             XCTAssertGreaterThan(measured.width, 0, id)
             XCTAssertGreaterThan(measured.height, 0, id)
             XCTAssertFalse(accessibilityDump(of: nativeView).isEmpty, id)
+            assertControlsAreNamed(in: nativeView, id)
         }
     }
 

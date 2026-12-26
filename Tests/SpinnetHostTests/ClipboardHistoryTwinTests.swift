@@ -161,6 +161,7 @@ final class ClipboardHistoryTwinTests: XCTestCase {
             }
 
             let dump = accessibilityDump(of: candidate.content)
+            assertControlsAreNamed(in: candidate.content, id)
             if maskLoadingSpinner {
                 XCTAssertTrue(ClipboardHistoryTestFixture.descendants(of: candidate.content)
                     .contains { $0 is NSProgressIndicator && !$0.isHiddenOrHasHiddenAncestor }, id)

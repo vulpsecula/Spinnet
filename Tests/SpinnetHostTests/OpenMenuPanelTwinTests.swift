@@ -191,6 +191,7 @@ extension OpenMenuPanelTwinTests {
                         settleTwins()
                         native.layoutSubtreeIfNeeded()
                         let appKit = accessibilityDump(of: native)
+                        assertControlsAreNamed(in: native, "Open Menu panel")
                         let id = "\(column)-\(scale)/\(mode == .aqua ? "light" : "dark")"
                         XCTAssertTrue(appKit.contains("Open Menu"), id)
                         XCTAssertEqual(native.accessibilityHelp(), "Point at a trigger to set it up", id)
