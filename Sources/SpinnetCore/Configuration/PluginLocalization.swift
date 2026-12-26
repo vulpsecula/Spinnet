@@ -1,7 +1,6 @@
 import Foundation
 
 public enum PluginLanguage {
-    /// The Host sets this once at launch. Tests and other clients default to English.
     public static var preferences: [String] = ["en"]
 
     public static func best(among tags: [String], for preferences: [String]) -> String {

@@ -4,14 +4,11 @@ import XCTest
 @testable import SpinnetCore
 @testable import SpinnetHost
 
-/// A copied image in its own window: how large it opens, and how it zooms,
-/// moves and goes on to the next image.
 @MainActor
 final class ClipboardHistoryImageWindowTests: XCTestCase {
     private typealias Fixture = ClipboardHistoryTestFixture
     private let screen = NSRect(x: 0, y: 0, width: 1512, height: 944)
 
-    /// The window was 492 × 340 for every image, 170 of it image.
     func testAnImageOpensAtItsActualSizeOrInThreeQuartersOfTheScreen() {
         let chrome = ClipboardHistoryImageDetailContentView.chrome
         func shown(_ image: NSSize) -> (window: NSRect, scale: CGFloat) {
@@ -28,7 +25,6 @@ final class ClipboardHistoryImageWindowTests: XCTestCase {
         XCTAssertEqual(small.window.size, NSSize(width: 480, height: 320))
 
         let large = shown(NSSize(width: 6000, height: 4000))
-        // It first filled the screen, which was too much (user, 2026-12-24).
         XCTAssertEqual(large.window.height, screen.height * 0.75, accuracy: 1)
         XCTAssertLessThanOrEqual(large.window.width, screen.width * 0.75)
         XCTAssertGreaterThan(large.scale * 4000, 610)
@@ -43,7 +39,6 @@ final class ClipboardHistoryImageWindowTests: XCTestCase {
         XCTAssertTrue(screen.contains(corner), "going on to a larger image keeps the window on the screen")
     }
 
-    /// A Retina screenshot shows as large as what it was taken of.
     func testActualSizeIsOneImagePixelPerPointOrPerScreenPixelOfARetinaImage() throws {
         let retina = try image(600, 400, pointWidth: 300), plain = try image(600, 400), print = try image(600, 400, pointWidth: 60)
         XCTAssertEqual(ClipboardHistoryImageFit.actualSize(of: retina, backingScale: 2), NSSize(width: 300, height: 200))
@@ -76,7 +71,6 @@ final class ClipboardHistoryImageWindowTests: XCTestCase {
     func testDoubleClickZoomsInAtThePointerAndBack() throws {
         let (fixture, scroll) = try open(image(1200, 800), size: NSSize(width: 616, height: 444))
         defer { fixture.close() }
-        // A quarter in from the image's left and top.
         let place = NSPoint(x: 300, y: 200)
         let pointer = scroll.contentView.convert(place, to: nil)
         scroll.mouseDown(with: try mouse(.leftMouseDown, at: pointer, clicks: 2, in: fixture.window))
@@ -105,7 +99,6 @@ final class ClipboardHistoryImageWindowTests: XCTestCase {
         let start = scroll.contentView.bounds.origin
         let press = scroll.convert(NSPoint(x: 300, y: 200), to: nil)
         scroll.mouseDown(with: try mouse(.leftMouseDown, at: press, in: fixture.window))
-        // Left and up, in the window's own coordinates.
         scroll.mouseDragged(with: try mouse(.leftMouseDragged, at: NSPoint(x: press.x - 40, y: press.y + 30), in: fixture.window))
         XCTAssertEqual(scroll.contentView.bounds.minX, start.x + 40, accuracy: 1, "the image moves with the pointer")
         XCTAssertEqual(scroll.contentView.bounds.minY, start.y + 30, accuracy: 1)
@@ -114,8 +107,6 @@ final class ClipboardHistoryImageWindowTests: XCTestCase {
         scroll.mouseUp(with: try mouse(.leftMouseUp, at: press, in: fixture.window))
     }
 
-    /// Clicks on the image never gave its window the keyboard, so its zoom
-    /// keys did nothing.
     func testAClickOnTheImageMayTakeTheKeyboard() throws {
         let (fixture, scroll) = try open(image(1200, 800), size: NSSize(width: 616, height: 444))
         defer { fixture.close() }
@@ -126,8 +117,6 @@ final class ClipboardHistoryImageWindowTests: XCTestCase {
         XCTAssertFalse(hit.mouseDownCanMoveWindow, "a drag moves the image, not the window")
     }
 
-    /// Arrows and a new selection in the list go through the images in one
-    /// window, passing over everything else.
     func testArrowsAndTheListGoThroughTheImagesInOneWindow() throws {
         let snapshot = try Fixture.snapshot(kinds: [.image, .text, .image, .image])
         let ids = snapshot.copies.map(\.id)
@@ -154,14 +143,11 @@ final class ClipboardHistoryImageWindowTests: XCTestCase {
         Fixture.wait { shows(0) }
         let viewer = try XCTUnwrap(viewers().first)
 
-        // The list keeps the keyboard, and passes ← → and the zoom keys on.
         history.sendEvent(try key(kVK_RightArrow, "\u{F703}", in: history))
         Fixture.wait { shows(2) }
         XCTAssertTrue(history.performKeyEquivalent(with: try key(kVK_ANSI_Equal, "=", [.command], in: history)))
         XCTAssertEqual(try XCTUnwrap(scroll()).magnification, 1.25, accuracy: 0.01)
 
-        // The same arrows once the image window has the keyboard, stopping at
-        // the last image. Two at once end on the second.
         viewer.sendEvent(try key(kVK_LeftArrow, "\u{F702}", in: viewer))
         Fixture.wait { shows(0) }
         viewer.sendEvent(try key(kVK_RightArrow, "\u{F703}", in: viewer))
@@ -172,13 +158,11 @@ final class ClipboardHistoryImageWindowTests: XCTestCase {
         XCTAssertEqual(buttons.first { $0.accessibleName == "Next Image" }?.isEnabled, false)
         XCTAssertEqual(buttons.first { $0.accessibleName == "Previous Image" }?.isEnabled, true)
 
-        // Moving the selection shows that image; a text leaves the last one.
         table.selectRowIndexes([1], byExtendingSelection: false)
         table.selectRowIndexes([2], byExtendingSelection: false)
         Fixture.wait { shows(2) }
         XCTAssertEqual(viewers(), [viewer], "every image was shown in the one window")
 
-        // A window the user has sized stays so for the next image.
         let sized = NSRect(x: viewer.frame.minX, y: viewer.frame.minY, width: 820, height: 610)
         viewer.setFrame(sized, display: false)
         NotificationCenter.default.post(name: NSWindow.didEndLiveResizeNotification, object: viewer)
@@ -189,8 +173,6 @@ final class ClipboardHistoryImageWindowTests: XCTestCase {
         history.sendEvent(try key(kVK_Space, " ", in: history))
         Fixture.wait { viewers().isEmpty }
     }
-
-    // MARK: Helpers
 
     private func open(_ image: NSImage, size: NSSize) throws -> (ClipboardHistoryTestWindow, ClipboardHistoryImageScrollView) {
         let detail = ClipboardHistoryImageDetailContentView(image: image, source: "Notes") { _ in }

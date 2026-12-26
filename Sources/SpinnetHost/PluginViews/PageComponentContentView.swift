@@ -137,9 +137,6 @@ final class PageComponentContentView: PageLayoutView {
         invalidatePageLayout()
     }
 
-    /// A top-level progress becomes a progress card: a surface on the
-    /// panel's 8 lane with radius 14, its content 8 in (DESIGN.md, Host
-    /// panels). A picture is a surface by itself and takes no card.
     var showsSurface = false {
         didSet {
             guard showsSurface != oldValue else { return }
@@ -148,8 +145,6 @@ final class PageComponentContentView: PageLayoutView {
         }
     }
 
-    /// A component placed straight on the page, not inside a row, column
-    /// or card: its code block reaches out to the surface lane.
     var isTopLevel = false {
         didSet { (content as? PageTextComponentView)?.codeOutset = isTopLevel ? PluginUIStyle.surfaceLane : 0 }
     }

@@ -74,8 +74,6 @@ public final class PluginTestPage {
         permits = helper.contracts.permitting(plugin.manifest)
     }
 
-    // MARK: What the Host shows
-
     public var page: PluginPage? { memory.page }
     /// The collection as the last answer described it; its items are that
     /// answer's slice. `window` holds what the Host keeps.
@@ -151,8 +149,6 @@ public final class PluginTestPage {
         }
         return states
     }
-
-    // MARK: Gestures
 
     /// Starts the Action, as a Menu Item does.
     @discardableResult
@@ -235,7 +231,6 @@ public final class PluginTestPage {
         try handle(memory.click(at: position, modifier: modifier))
     }
 
-    /// Where `item` is; the Host must hold it.
     private func position(of item: String) throws -> Int {
         guard let position = window?.position(of: item), window?.item(at: position) != nil else {
             throw PluginTestPageError.noItem(item)
@@ -327,7 +322,6 @@ public final class PluginTestPage {
     public func doubleClick(_ item: String) throws -> PluginScriptAnswer? {
         let position = try position(of: item)
         memory.reveal(position)
-        // The selection does not settle between the two clicks.
         try handle(memory.click(at: position), settles: false)
         return try handle(memory.doubleClick(at: position))
     }
@@ -374,8 +368,6 @@ public final class PluginTestPage {
         guard let page else { return nil }
         // A button acts after the selection still settling.
         try settle()
-        // A progress component's cancel, which the Host draws only while
-        // its task runs (#81).
         for case .progress(let progress) in page.components {
             guard let cancel = progress.cancel, cancel.id == button || cancel.title == button else { continue }
             guard progress.offersCancel else { throw PluginTestPageError.noAction(button) }
@@ -389,7 +381,6 @@ public final class PluginTestPage {
                     return try run(.pageActionChosen(page: page.id, action: id, values: memory.values,
                                                      selection: memory.selection))
                 case .perform(let operation) where action.title == button || operation.id == button:
-                    // An insert button names its App itself.
                     try hostPerforms(operation, targetShown: true)
                     return nil
                 default:
@@ -400,13 +391,6 @@ public final class PluginTestPage {
         throw PluginTestPageError.noAction(button)
     }
 
-    // MARK: Running
-
-    /// What a gesture did, adapted to the recorded runner: the keyboard and
-    /// screen follow it, what the screen lacks is asked for, and its events
-    /// run in the Host's order. Each gesture stands for a settled selection
-    /// unless `settles` is false, as between the clicks of a double-click.
-    /// Returns the answer to the gesture's own event, if any.
     @discardableResult
     private func handle(_ handled: PluginPageMemory.Handled, settles: Bool = true) throws -> PluginScriptAnswer? {
         if let focus = handled.focus { memory.state.focus = focus }
@@ -427,18 +411,11 @@ public final class PluginTestPage {
         return answer
     }
 
-    /// The selection settled where the user left it: a Collection declaring
-    /// `selection_events` hears of it when it is somewhere the Plugin has not
-    /// heard of. A selection waiting for its item is heard of once it comes.
     private func settle() throws {
         guard !isClosed, let event = memory.settleSelection() else { return }
         try run(event)
     }
 
-    /// The Host performs `operation`, reaching its recorded outcome, closes
-    /// the view on success when asked and the user did not pin it, and
-    /// tells the Plugin when it asked: in the session, or after the view
-    /// closed.
     private func hostPerforms(_ operation: RequestedHostOperation, targetShown: Bool) throws {
         if operation.perform == ReviewedServicesAddition.id {
             guard plugin.manifest.declares(.readReviewedTools, for: CommandID(handler.commandID)) else { throw PluginHostServiceError.capabilityDenied(.readReviewedTools) }
@@ -460,9 +437,6 @@ public final class PluginTestPage {
         }
     }
 
-    /// The viewless invocation that hears an outcome after the view closed:
-    /// the handler, from the last good state; its answer may show a toast
-    /// and nothing else.
     private func runAfterClose(_ event: PluginViewEvent) throws {
         afterClose.append(event)
         let invocation = PluginTestInvocation(handler.commandID, input: handler.input, event: event, state: state)
@@ -476,8 +450,6 @@ public final class PluginTestPage {
         if let toast = answer.toast { toasts.append(toast) }
     }
 
-    /// Asks for what the screen lacks, one range at a time, until nothing
-    /// is missing or what is missing was asked for and did not come.
     private func loadRanges() throws {
         var asked = 0
         while !isClosed, let page, let collection, let range = memory.missingRange {
@@ -489,8 +461,6 @@ public final class PluginTestPage {
             } catch let error as PluginRuntimeError where error.failureCategory == .runtimeProtocolFailed {
                 throw error
             } catch {
-                // A failed range is shown inline; the Host asks again only
-                // when the user moves onto it.
                 if memory.window?.layoutRevision == revision { memory.settleRange(range) }
                 throw error
             }
@@ -498,9 +468,6 @@ public final class PluginTestPage {
         }
     }
 
-    /// Runs the handler, or for a call the Action called, once for `event`
-    /// from the last good state, and applies its answer. An answer the Host
-    /// would end the session for closes it.
     @discardableResult
     private func run(_ event: PluginViewEvent?, as action: (commandID: String, input: JSONValue)? = nil,
                      state: JSONValue? = nil) throws -> PluginScriptAnswer {
@@ -532,9 +499,6 @@ public final class PluginTestPage {
             return
         }
         if let page = answer.page {
-            // What an answer does to the selection is the Plugin's own and is
-            // never sent back; a selection the user made that waited for its
-            // item is the user's, and the gesture settles it.
             memory.show(page, composing: composing, answersRange: answersRange)
             pageJSON = answer.pageJSON
             viewJSON = nil

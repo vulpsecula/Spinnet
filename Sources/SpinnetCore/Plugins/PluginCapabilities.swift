@@ -1,15 +1,7 @@
 import Foundation
 
-/// What a Plugin may ask for, one protected thing the Host does for it at a
-/// time. The cases are in the order the user reads them: what can change or
-/// destroy their work first, then what sees it, what leaves the Mac or opens
-/// something, and what is visible or minor.
 public enum PluginCapability: String, Codable, CaseIterable, Equatable, Hashable, Sendable {
-    /// Anything one named App lets scripts do. Never an App that runs
-    /// whatever it is told to (`RefusedApps`).
     case controlExternalApp = "control_external_app"
-    /// Typing text into the App in front in place of its selection. Separate
-    /// from `write_clipboard`: inserting changes a document, copying does not.
     case insertIntoFocusedApp = "insert_into_focused_app"
 
     case readClipboardHistory = "read_clipboard_history"
@@ -18,34 +10,20 @@ public enum PluginCapability: String, Codable, CaseIterable, Equatable, Hashable
 
     case contactHTTPS = "contact_https"
     case openURL = "open_url"
-    /// The declared Deep Link Templates of a named App. Separate from
-    /// controlling it: a link is fixed, listed for the user, and answers with
-    /// nothing.
     case openAppLinks = "open_app_links"
     case openLocalPath = "open_local_path"
 
     case runReviewedToolTasks = "run_reviewed_tool_tasks"
-    /// Asking the Host to close the front window of, quit or force quit the
-    /// App in front, or one an App Target names: Close and Quit exactly as
-    /// the App's own ⌘W and ⌘Q do; Force Quit, and a close or quit of an App
-    /// not in front, after a Host Confirmation. It tells the Plugin nothing
-    /// about the App.
     case quitFrontmostApp = "quit_frontmost_app"
     case captureScreen = "capture_screen"
     case writeClipboard = "write_clipboard"
     case positionFocusedWindow = "position_focused_window"
-    /// Takes the Open or Save panel in front to a folder.
     case navigateFilePanels = "navigate_file_panels"
-    /// Identifying the App in front, by its name, bundle identifier and an
-    /// App Target. Separate from quitting it.
     case readFrontmostApp = "read_frontmost_app"
     case readReviewedTools = "read_reviewed_tools"
     case readSystemStatus = "read_system_status"
-    /// Host-owned prevention of idle system and display sleep.
     case keepAwake = "keep_awake"
 
-    /// Marked for the user: it can change or destroy their work, in Apps that
-    /// Spinnet knows nothing about.
     public var isHighRisk: Bool { self == .controlExternalApp || self == .insertIntoFocusedApp }
 
     public var title: String {
@@ -72,7 +50,6 @@ public enum PluginCapability: String, Codable, CaseIterable, Equatable, Hashable
         }
     }
 
-    /// What it covers, whichever Plugin asks for it.
     public var explanation: String {
         switch self {
         case .controlExternalApp: return "Do anything the App lets scripts do, such as reading, changing and deleting its content."
@@ -98,8 +75,6 @@ public enum PluginCapability: String, Codable, CaseIterable, Equatable, Hashable
     }
 }
 
-/// System authority that may be required in addition to a user-granted
-/// Plugin Capability.
 public enum PluginSystemPermission: String, Codable, CaseIterable, Equatable, Hashable, Sendable {
     case accessibility
     case screenRecording = "screen_recording"
@@ -114,66 +89,31 @@ public enum PluginSystemPermission: String, Codable, CaseIterable, Equatable, Ha
     }
 }
 
-/// A narrow operation exposed by the Host to a Plugin helper.
 public enum PluginHostService: String, Codable, CaseIterable, Equatable, Hashable {
     case readClipboardHistoryContent = "read_clipboard_history_content"
     case readSelectedText = "read_selected_text"
     case writeClipboard = "write_clipboard"
     case readCurrentClipboard = "read_current_clipboard"
     case readClipboardHistory = "read_clipboard_history"
-    /// Opens the Clipboard History window, the one Host Surface (ADR 0002).
-    /// The user reads their own history there and the Plugin learns nothing,
-    /// so it needs no Capability.
     case presentClipboardHistory = "present_clipboard_history"
-    /// The focused window's frame and its screen's visible frame, and nothing
-    /// else from the accessibility tree.
     case readFocusedWindow = "read_focused_window"
-    /// Moves and resizes whichever window is focused when the request arrives.
-    /// The Plugin supplies bounds, never a window or an accessibility action.
     case setFocusedWindowFrame = "set_focused_window_frame"
-    /// Moves whichever window is focused into or out of macOS full screen.
-    /// Full screen is not a frame, so it is not a `set_focused_window_frame`
-    /// input; the Plugin supplies nothing and learns nothing.
     case toggleFocusedWindowFullScreen = "toggle_focused_window_full_screen"
     case goToFolderInFilePanel = "go_to_folder_in_file_panel"
-    /// Returns the focused window to the frame it had before Spinnet last
-    /// moved it. The Host remembers that frame; the Plugin supplies nothing.
     case restoreFocusedWindowFrame = "restore_focused_window_frame"
-    /// Hands one validated http or https link to a browser. The
-    /// Plugin learns nothing back, so opening a page is not fetching it.
     case openURL = "open_url"
-    /// Starts one native screen capture with the options the Plugin names,
-    /// saving only to a folder configured on its Action. The Host captures,
-    /// copies and saves; the Plugin learns nothing about the image.
     case captureScreen = "capture_screen"
-    /// One HTTPS request to a host in the Plugin's consented contact scope.
-    /// The Host owns the transport, redirects, and Credential Uses.
     case httpsRequest = "https_request"
-    /// Invokes one declared App Script handler.
     case runAppScript = "run_app_script"
-    /// Opens one of the Plugin's Deep Link Templates, filled in with bounded
-    /// values, in the application that handles its scheme, without bringing
-    /// it forward.
     case openDeepLink = "open_deep_link"
     case openLocalPath = "open_local_path"
-    /// Replaces the focused App's selection with the supplied text.
     case insertText = "insert_text"
-    /// The BCP 47 code of text the Plugin supplies, decided on this Mac. The
-    /// Plugin already holds the text and nothing leaves the machine, so it
-    /// needs no Capability.
     case detectLanguage = "detect_language"
-    /// Plugin Storage (ADR 0015): the value the Plugin keeps under a key, or
-    /// null. Each Plugin reaches only its own store, and keeps there only
-    /// what it already held, so none of these needs a Capability.
     case getStorageValue = "get_storage_value"
-    /// Keeps a JSON value under a key, within the Plugin Storage limits.
     case setStorageValue = "set_storage_value"
     case removeStorageValue = "remove_storage_value"
-    /// The names of the Plugin's keys, without their values.
     case listStorageKeys = "list_storage_keys"
     case clearStorage = "clear_storage"
-    /// The `apps.frontmost` (#83), which has no separate internal adapter
-    /// name: the App in front and its App Target.
     case identifyFrontmostApp = "apps.frontmost"
     case systemMetrics = "system.metrics"
     case showReviewedServices = "tools.showServices"
@@ -182,17 +122,12 @@ public enum PluginHostService: String, Codable, CaseIterable, Equatable, Hashabl
     case listActivities = "activities.list"
     case stopActivity = "activities.stop"
 
-    /// Raw execution names that are not public catalogue IDs.
     public var usesInternalName: Bool { !rawValue.contains(".") }
 
-    /// The Plugin Storage services, answered by `PluginStorage`.
     public var isPluginStorage: Bool {
         [.getStorageValue, .setStorageValue, .removeStorageValue, .listStorageKeys, .clearStorage].contains(self)
     }
 
-    /// The Capability the user must have agreed to for a Plugin to request
-    /// the service, or nil when the service gives it nothing it does not
-    /// already hold.
     public var requiredCapability: PluginCapability? {
         switch self {
         case .readSelectedText:
@@ -262,21 +197,15 @@ public enum PluginHostServiceError: Error, Equatable, CustomStringConvertible, L
     /// It has the same wire category as a denied grant, but is never recoverable.
     case capabilityScopeDenied(PluginCapability)
     case systemPermissionDenied(PluginSystemPermission)
-    /// macOS refused Spinnet's Apple Events to the named application.
     case automationPermissionDenied(String)
     case externalAppMissing(String)
     case externalAppOperationUnsupported(String)
     case invalidInput(String)
     case unavailable(String)
     case failed(String)
-    /// A Plugin Storage write over a limit. It stored nothing, and unlike
-    /// every other failure the script may catch it and carry on.
     case storageLimitExceeded(String)
-    /// An insertion under `host_operations` refused or
-    /// failed because of its target.
     case insertion(InsertionFailure)
     case tool(ReviewedToolFailure)
-    /// Native reviewed-read failure detail, already bounded and sanitized.
     case toolReadFailed(String)
     case appScriptAvailability(AppScriptAvailabilityFailure)
     case appScriptFailed(number: Int, message: String)
@@ -361,8 +290,6 @@ public enum PluginHostServiceError: Error, Equatable, CustomStringConvertible, L
 }
 
 public enum ExternalAppBudgets {
-    /// Maximum user text the Host copies into one External App request.
-    /// Structured JSON and AppleScript string encoding add bounded overhead.
     public static let maximumRequestTextBytes = 512 * 1024
 }
 
@@ -376,9 +303,6 @@ public protocol PluginHostServiceBroker {
     ) throws -> JSONValue
 }
 
-/// Broker for public Host Services. Every request checks the
-/// current manifest declaration, what the user agreed to, and the current
-/// System Permission before touching a protected Host provider.
 public final class CapabilityCheckedHostServiceBroker: PluginHostServiceBroker {
     private let grantStore: PluginCapabilityGrantStore
     private let systemPermissionCheck: (PluginSystemPermission) -> Bool
@@ -423,19 +347,12 @@ public final class CapabilityCheckedHostServiceBroker: PluginHostServiceBroker {
         if let token = managementRevocationObserver { grantStore.removeRevocationObserver(token) }
     }
 
-    /// Checks what a request for `service` needs before anything is touched:
-    /// that the Action is the Plugin's own, that the Command declares the
-    /// Capability and the user agreed to it, and that macOS grants the System
-    /// Permission. A Plugin View's standard actions are checked the same way.
     public func authorize(_ service: PluginHostService, for package: PluginPackage,
                           action: ActionConfiguration) throws {
         try authorize(service.requiredCapability.map { [$0] } ?? [], permission: service.requiredSystemPermission,
                       for: package, action: action)
     }
 
-    /// The same check for an operation of the catalogue that no direct
-    /// Host Service adapter performs, such as `apps.quit`: the Capabilities and
-    /// System Permission the catalogue gives it.
     public func authorize(_ operation: HostServiceDefinition, for package: PluginPackage,
                           action: ActionConfiguration) throws {
         try authorize(operation.capabilities, permission: operation.systemPermission?.checked, for: package, action: action)
@@ -539,7 +456,6 @@ public final class CapabilityCheckedHostServiceBroker: PluginHostServiceBroker {
         }
     }
 
-    /// An App that is not installed can only be named by the manifest.
     private func namingMissingApp<Value>(_ bundleID: String, in manifest: PluginManifest, _ body: () throws -> Value) throws -> Value {
         do {
             return try body()
@@ -577,8 +493,6 @@ public final class CapabilityCheckedHostServiceBroker: PluginHostServiceBroker {
                 throw PluginHostServiceError.unavailable("The accepted effect owner is no longer current")
             }
         }
-        // What a request may name is set by the manifest, so an invalid one
-        // fails as that, whatever the user agreed to.
         switch service {
         case .showReviewedServices:
             try ReviewedServicesAddition.validate(request.input)
@@ -676,14 +590,8 @@ public final class CapabilityCheckedHostServiceBroker: PluginHostServiceBroker {
         }
     }
 
-    /// Sends the request of a Host-Fetched Section for `action`, the
-    /// Plugin's Command that presented the view, and answers with the
-    /// `https_request` result. Like every Host Service request it reads the
-    /// Plugin's authority afresh: the Plugin must still be active, the
-    /// Command must declare `contact_https`, the user must have agreed to it
-    /// and the destination must be among the hosts allowed now, so taking a
-    /// host back stops the next send, cached answers included. The request has the
-    /// section's own budget and leaves with its Credential Uses applied.
+    /// Reads the Plugin's authority afresh, so taking a host back stops the
+    /// next send, cached answers included.
     public func sendHostFetchedRequest(_ request: HostFetchedRequest, for action: ActionConfiguration,
                                        using registry: PluginRegistry,
                                        cancellation: HostFetchedSections.Cancellation) throws -> JSONValue {
@@ -698,8 +606,6 @@ public final class CapabilityCheckedHostServiceBroker: PluginHostServiceBroker {
         try network.validate(input, for: package, grantStore: grantStore)
     }
 
-    /// A visible-page read has no helper and the source's fifteen-second
-    /// deadline; it shares the call's scope, admission and result checks.
     public func reviewedToolSourceAdapter(using registry: PluginRegistry) -> HostSourceAdapter {
         HostSourceAdapter(deadline: ReviewedToolReads.sourceDeadline,
             ownerIdentity: { registry.ownerAdmission(for: $0.pluginID).map(AnyHashable.init) },
@@ -761,11 +667,6 @@ public final class CapabilityCheckedHostServiceBroker: PluginHostServiceBroker {
         }
     }
 
-    /// Reads the picture of an `image` component (#81) with the authority of
-    /// `action`, the session's handler, read now: a resource from the
-    /// Plugin's own package, or an HTTPS address its Command may contact,
-    /// under the same `contact_https` agreement and hosts as its own requests.
-    /// An Image Source grants nothing of its own.
     public func loadPageImage(_ source: PluginImageSource, for action: ActionConfiguration, using registry: PluginRegistry,
                               cancellation: HostFetchedSections.Cancellation) throws -> Data {
         guard let package = registry.package(for: action.pluginID), registry.isEnabled(for: action.pluginID) else {

@@ -3,10 +3,6 @@ import XCTest
 @testable import SpinnetCore
 import SpinnetPluginTestKit
 
-/// The Clips fixture, a Collection with multiple selection, runs through the
-/// public test kit's `PluginTestPage` and the real helper (ADR 0025): the
-/// user extends and toggles the selection, and each Item Action runs once
-/// for the whole selection.
 final class MultipleSelectionRuntimeTests: XCTestCase {
     private static let clips = NamespacesProbeFixture.fixtures.appendingPathComponent("ClipsPages.spinnetplugin",
                                                                                        isDirectory: true)
@@ -32,8 +28,6 @@ final class MultipleSelectionRuntimeTests: XCTestCase {
 
     private func selected(_ page: PluginTestPage) -> [String] { page.selectedItems.map(\.id) }
 
-    /// The page opens with its `selected` list; ⌘-click, Shift-click,
-    /// Shift-arrows and ⌘A change the selection without running the script.
     func testTheUserExtendsAndTogglesTheSelection() throws {
         let page = try clips()
         XCTAssertEqual(selected(page), ["bravo", "delta"])
@@ -51,9 +45,6 @@ final class MultipleSelectionRuntimeTests: XCTestCase {
         XCTAssertEqual(page.events, [], "Selecting runs nothing")
     }
 
-    /// Return, double-click and the context menu each deliver one
-    /// `item_action` with every selected item in Collection order and the
-    /// item the gesture started on.
     func testAnItemActionRunsOnceForTheWholeSelection() throws {
         let page = try clips()
         try page.pressReturn()
@@ -70,9 +61,6 @@ final class MultipleSelectionRuntimeTests: XCTestCase {
         XCTAssertEqual(last(page), "open alpha from alpha", "A double-click elsewhere selects that item first")
     }
 
-    /// A single item action is unavailable while several items are
-    /// selected; a toggle is checked only when every selected item carries
-    /// the mark, and the Plugin sets it on all unless all carry it.
     func testSingleItemActionsAndBulkToggles() throws {
         let page = try clips()
         XCTAssertEqual(try page.menu(of: "bravo"), ["Open", "Pin", "Remove", "Rename (unavailable)", "Copy", "Insert"])
@@ -94,8 +82,6 @@ final class MultipleSelectionRuntimeTests: XCTestCase {
         XCTAssertEqual(last(page), "rename charlie from charlie")
     }
 
-    /// Copy (⌘C) and Insert on several items use their texts, one per line in
-    /// Collection order; Copy's outcome carries the items.
     func testCopyAndInsertJoinTheSelectedTexts() throws {
         let page = try clips()
         try page.commandClick("alpha")
@@ -109,8 +95,6 @@ final class MultipleSelectionRuntimeTests: XCTestCase {
         XCTAssertEqual(page.performed.last?.perform, "selection.replace")
     }
 
-    /// `submitted` and `action_chosen` report a multiple Collection's
-    /// selection as a list of IDs.
     func testPageEventsReportTheSelectionAsAList() throws {
         let page = try clips()
         try page.type("tag", into: "note")

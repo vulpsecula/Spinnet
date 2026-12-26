@@ -120,8 +120,6 @@ final class HostActivityMenuRow: HostView {
 
     override func layout() {
         super.layout()
-        // The Status Item board: padding 0 10, the 28 icon 10 from the text,
-        // a status dot 4 from its own line (DESIGN.md, the grid).
         let inset = Self.inset
         icon.frame = NSRect(x: inset, y: 12, width: 28, height: 28)
         let size = stop.intrinsicContentSize

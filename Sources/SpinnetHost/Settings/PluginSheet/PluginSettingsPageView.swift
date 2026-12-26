@@ -1,8 +1,6 @@
 import AppKit
 import SpinnetCore
 
-/// The Settings part of a Plugin's sheet: a card per group of settings, then
-/// the lists the user orders, each choice with the settings only it uses.
 final class PluginSettingsPageView: PrivacyVerticalLayout {
     private let model: PluginSettingsModel?
     private weak var parent: NSViewController?
@@ -80,7 +78,6 @@ final class PluginSettingsPageView: PrivacyVerticalLayout {
         return row
     }
 
-    /// Shows the setting that still needs the user, with the keyboard in it.
     func focus(_ key: String) {
         guard let row = fields[key] else { return }
         row.scrollToVisible(row.bounds)
@@ -104,7 +101,6 @@ final class PluginSettingsPageView: PrivacyVerticalLayout {
     }
 }
 
-/// A card of entries the user puts in order.
 class PluginOrderedView {
     let list = SettingsReorderListView()
     let card: PrivacyCardLayout
@@ -116,8 +112,6 @@ class PluginOrderedView {
     }
 }
 
-/// The choices of an `ordered_choices` setting: the ones in use first, in
-/// their order, each with its own settings under it.
 final class PluginChoicesView: PluginOrderedView {
     private let model: PluginSettingsModel
     private let field: CommandConfigurationField
@@ -159,7 +153,6 @@ final class PluginChoicesView: PluginOrderedView {
     }
 }
 
-/// One choice: a check box, its name, and the grip while it has an order.
 final class PluginChoiceRowView: PrivacyLayoutView {
     private let check = SettingsCheckView()
     private let title: HostLabel
@@ -209,8 +202,6 @@ final class PluginChoiceRowView: PrivacyLayoutView {
     }
 }
 
-/// The rows of a `list` setting. A click opens one; Undo brings back one
-/// that was removed.
 final class PluginListRowsView: PluginOrderedView {
     private let model: PluginSettingsModel
     private let field: CommandConfigurationField
@@ -284,8 +275,6 @@ final class PluginListRowsView: PluginOrderedView {
     }
 }
 
-/// One row of a `list` setting: what it is called and the rest of it, a
-/// button that removes it, and its grip.
 final class PluginListRowView: SettingsReorderBlock {
     private let line: Line
 

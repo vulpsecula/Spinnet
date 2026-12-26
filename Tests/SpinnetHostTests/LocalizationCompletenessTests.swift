@@ -4,13 +4,7 @@ import SpinnetTestSupport
 import XCTest
 @testable import SpinnetHost
 
-/// Host-owned interface text comes from `Localizable.xcstrings` with a
-/// Simplified Chinese translation, and Plugin-supplied text is shown as the
-/// Plugin provides it: every Host source, the Host text SpinnetCore and the
-/// Reviewed Tools build, and the rendered Host surfaces.
 final class LocalizationCompletenessTests: XCTestCase {
-    // MARK: The String Catalog
-
     func testEveryCatalogKeyHasASimplifiedChineseTranslationWithTheSameArguments() throws {
         let catalog = try LocalizedSurfaces.catalog()
         XCTAssertFalse(catalog.isEmpty)
@@ -24,12 +18,9 @@ final class LocalizationCompletenessTests: XCTestCase {
         }
     }
 
-    /// "Translate Selection和Translate Clipboard": the catalog left no space
-    /// beside a value that may be Latin (typography review, 2026-12-25).
     func testChineseIsSetApartFromLatinValuesOnly() throws {
         let tight = try NSRegularExpression(pattern: #"\p{Han}%(?:\d\$)?(?:@|lld)|%(?:\d\$)?(?:@|lld)\p{Han}"#)
         for (key, translation) in try LocalizedSurfaces.catalog() {
-            // A whole sentence stands there, ending in its own full stop.
             guard let translation, key != "The update no longer applies: %@ Check again." else { continue }
             XCTAssertNil(tight.firstMatch(in: translation, range: NSRange(translation.startIndex..., in: translation)),
                          "\"\(translation)\" needs a space between Chinese and its value")
@@ -37,7 +28,6 @@ final class LocalizationCompletenessTests: XCTestCase {
         HostLocalization.withLanguage(.simplifiedChinese) {
             XCTAssertEqual(localized("\("Bob") and \("Raycast")"), "Bob 和 Raycast")
             XCTAssertEqual(localized("\("微信") and \("Bob")"), "微信和 Bob")
-            // A value's own spaces are not the catalog's.
             XCTAssertEqual(localized("\("年度 报告") and \("终稿")"), "年度 报告和终稿")
             XCTAssertEqual(localized(HostText("%@ required", .verbatim("辅助功能"))), "需要辅助功能")
             XCTAssertEqual(localized(HostText("%@ required", .verbatim("Bob"))), "需要 Bob")
@@ -55,7 +45,6 @@ final class LocalizationCompletenessTests: XCTestCase {
         }
         for language in InterfaceLanguage.localizations {
             let locale = Locale(identifier: language)
-            // The slow lookup is compared on every seventh text.
             for text in stride(from: 0, to: texts.count, by: SlowTests.skipped ? 37 : 7).map({ texts[$0] }) {
                 let expected = String(localized: LocalizedStringResource(text, locale: locale, bundle: .atURL(HostLocalization.bundleURL)))
                 XCTAssertEqual(HostLocalization.withLanguage(try XCTUnwrap(InterfaceLanguage(rawValue: language))) { HostLocalization.string(text) },
@@ -70,7 +59,6 @@ final class LocalizationCompletenessTests: XCTestCase {
         }
     }
 
-    /// `key` with sample arguments in place, as a call site writes it.
     private func value(of key: String, number: Int) -> String.LocalizationValue {
         var parts = String.LocalizationValue.StringInterpolation(literalCapacity: 0, interpolationCount: 0), rest = Substring(key)
         while let found = rest.range(of: #"%(\d+\$)?(@|lld|ld|d|lf|f)"#, options: .regularExpression) {
@@ -86,8 +74,6 @@ final class LocalizationCompletenessTests: XCTestCase {
         return String.LocalizationValue(stringInterpolation: parts)
     }
 
-    /// On a button, menu item, prompt or placeholder "…" reads as text cut
-    /// short, so it only marks work in progress, in the words of DESIGN.md.
     func testOnlyWorkInProgressEndsInAnEllipsis() throws {
         let progress = try NSRegularExpression(pattern: #"^\w+ing\b[^.!?]*…$"#)
         for (key, translation) in try LocalizedSurfaces.catalog() {
@@ -97,8 +83,6 @@ final class LocalizationCompletenessTests: XCTestCase {
             }
         }
     }
-
-    // MARK: Sources
 
     func testHostStringsGoThroughTheCatalog() throws {
         try XCTSkipIf(SlowTests.skipped, SlowTests.reason)
@@ -140,8 +124,6 @@ final class LocalizationCompletenessTests: XCTestCase {
         XCTAssertTrue(literals.localized[1].catalogKeys.contains("Slot %lld — %@"))
     }
 
-    /// SpinnetCore has no resources, so the Host looks its English up as the
-    /// catalog key.
     func testEverySpinnetCoreTextTheSettingsWindowShowsIsInTheCatalog() throws {
         let catalog = try LocalizedSurfaces.catalog()
         var english = PluginCapability.allCases.flatMap { [$0.title, $0.explanation] }
@@ -161,7 +143,6 @@ final class LocalizationCompletenessTests: XCTestCase {
         }
     }
 
-    /// PluginAPI publishes each Plugin Tag's titles; the Library shows them.
     func testPluginTagTitlesAreTheOnesPluginAPIPublishes() throws {
         struct Published: Decodable {
             struct Tag: Decodable { let id: String; let title: [String: String] }
@@ -190,10 +171,6 @@ final class LocalizationCompletenessTests: XCTestCase {
         }
     }
 
-    // MARK: Glossary
-
-    /// The Chinese of each GLOSSARY term is chosen once, in GLOSSARY.md, and
-    /// every catalog entry that names the term uses it.
     func testCatalogTranslationsUseTheGlossarysChineseTerms() throws {
         try XCTSkipIf(SlowTests.skipped, SlowTests.reason)
         let terms = try LocalizedSurfaces.glossaryTerms()
@@ -211,8 +188,6 @@ final class LocalizationCompletenessTests: XCTestCase {
             }
         }
     }
-
-    // MARK: The rendered Settings window
 
     @MainActor
     func testEverySettingsPageInSimplifiedChineseShowsNoHostOwnedEnglish() throws {
@@ -244,10 +219,6 @@ final class LocalizationCompletenessTests: XCTestCase {
         }
     }
 
-    // MARK: Host text built outside the Host
-
-    /// Host Confirmations and Task text that SpinnetCore and the Reviewed
-    /// Tools build: every `HostText` key, and every Homebrew operation title.
     func testEveryHostTextBuiltOutsideTheHostIsInTheCatalog() throws {
         let catalog = try LocalizedSurfaces.catalog()
         var keys = Set<String>()
@@ -287,10 +258,6 @@ final class LocalizationCompletenessTests: XCTestCase {
         XCTAssertEqual(LocalizedSurfaces.hostTextKeys(in: source), ["Quit %@?", "Source: %@."])
     }
 
-    /// Every failure of a Plugin Update check, and
-    /// every refusal reason the Plugin updater gives itself, is shown from
-    /// the catalog rather than as SpinnetCore's English, and reads in English
-    /// as SpinnetCore describes it.
     func testEveryUpdateCheckFailureAndRefusalIsShownInTheInterfaceLanguage() throws {
         let source = try PluginUpdateSource(github: "vulpsecula/SpinnetPlugins")
         let pluginFailures: [PluginUpdateError] = [
@@ -325,8 +292,6 @@ final class LocalizationCompletenessTests: XCTestCase {
         for key in refusals { XCTAssertNotNil(catalog[key] ?? nil, "\"\(key)\" has no zh-Hans translation") }
     }
 
-    /// The time GitHub's limit resets is written as the interface language
-    /// writes times, not as the system's region does.
     func testARateLimitSaysWhenItResetsInTheInterfaceLanguage() throws {
         let reset = Date(timeIntervalSince1970: 1_700_000_000)
         for language in [InterfaceLanguage.english, .simplifiedChinese] {
@@ -346,8 +311,6 @@ final class LocalizationCompletenessTests: XCTestCase {
         }
     }
 
-    /// A Host Confirmation names the Plugin and the App as they are and loses
-    /// no disclosed effect: each English sentence has its own translation.
     func testHostConfirmationsInSimplifiedChineseKeepEverySentenceAndName() throws {
         try HostLocalization.withLanguage(.simplifiedChinese) {
             let quit = HostConfirmation.exit(.quit, of: "TextEdit", requestedBy: "Fixture")
@@ -377,8 +340,6 @@ final class LocalizationCompletenessTests: XCTestCase {
         XCTAssertEqual(english.message, "Fixture asks Spinnet to close the front window of TextEdit, as its Close menu item (⌘W) does. "
             + "TextEdit may ask you to save your changes first.")
     }
-
-    // MARK: The other rendered Host surfaces
 
     func testTheStatusItemMenuInSimplifiedChineseShowsNoHostOwnedEnglish() throws {
         _ = NSApplication.shared
@@ -456,8 +417,6 @@ final class LocalizationCompletenessTests: XCTestCase {
             RunLoop.main.run(until: Date().addingTimeInterval(0.1))
             let window = try XCTUnwrap(controller.window)
             XCTAssertEqual(window.title, "剪贴板历史")
-            // SwiftUI builds no accessibility tree without an assistive
-            // client, so the source scan covers the window's text.
             XCTAssertEqual(controller.model.snapshot?.state, .paused)
         }
     }
@@ -474,7 +433,6 @@ final class LocalizationCompletenessTests: XCTestCase {
                 metadata: .current, defaults: defaults, accessibilityPermissionCheck: { false },
                 mouseInputConflictCheck: { _ in [] })
             model.openAtLaunch()
-            // Brands, and the URL of 打开 URL, are the same in both languages.
             let pluginNames = ["Bob", "Shottr", "Spotify", "Homebrew", "Google Chrome", "Safari", "SpinnetPlugins", "URL"]
             let (window, view) = mountWelcomeGuide(model)
             defer { window.close() }
@@ -496,13 +454,9 @@ final class LocalizationCompletenessTests: XCTestCase {
     }
 }
 
-/// The Host surfaces whose text must come from the String Catalog, and what
-/// may stay as it is there.
 enum LocalizedSurfaces {
     static let hostSources = TestRepository.root.appendingPathComponent("Sources/SpinnetHost")
 
-    /// Every Host source, relative to `Sources/SpinnetHost`, except those
-    /// that show no interface text.
     static var sourceFiles: [String] {
         let enumerator = FileManager.default.enumerator(at: hostSources, includingPropertiesForKeys: nil)
         let prefix = hostSources.standardizedFileURL.path + "/"
@@ -513,7 +467,6 @@ enum LocalizedSurfaces {
             .sorted()
     }
 
-    /// Host sources that show no interface text, and why.
     static let nonInterfaceFiles: [String: String] = [
         "Application/DeveloperTools.swift": "developer diagnostics, copied into bug reports in English",
         "Application/DevelopmentPluginInstall.swift": "the launcher's --install-plugins terminal output",
@@ -526,16 +479,12 @@ enum LocalizedSurfaces {
         "Services/URLSessionHTTPSTransport.swift": "an HTTP header"
     ]
 
-    /// Names that stay as they are in every language, and the Plugin-supplied
-    /// text of the Settings test fixtures.
     static let untranslatedNames: [String] = [
         "Spinnet", "GitHub", "macOS", "Mac", "App", "GPL-3.0-only", "Swift", "AppKit", "Sparkle", "vulpsecula", "Vulpsecula Software",
         "English", "Fixture", "Open URL", "Transform Text", "https://example.com",
         "Command", "Option", "Shift", "Control", "Return", "Esc", "Home", "End", "Page Up", "Page Down", "Help"
     ]
 
-    /// Catalog entries where a GLOSSARY term's English means something else,
-    /// such as the Command key or a network host.
     static let otherSenses: [String: Set<String>] = [
         "Command": ["Command"],
         "Hosts": ["Host"],
@@ -544,21 +493,17 @@ enum LocalizedSurfaces {
         "Left-click a Menu Slot to focus it. Use the in-slot Edit button to configure an occupied Slot, double-click an occupied Slot, or right-click for details and actions. Press Return, Space, or Command-E to edit the focused Slot. Actions do not execute in Editor Mode.": ["Command"]
     ]
 
-    /// Host Activity statuses and Homebrew Services lines SpinnetCore and the
-    /// Reviewed Tools set as they are; the Host shows each from the catalog.
     static let fixedCoreTexts = [
         "Reading Homebrew Services…", "No Homebrew services for this account",
         "Stopping"
     ]
 
-    /// The catalog keys `HostText("…")` literals in `source` name.
     static func hostTextKeys(in source: String) -> Set<String> {
         let pattern = try! NSRegularExpression(pattern: #"HostText\("((?:[^"\\]|\\.)*)""#)
         let matches = pattern.matches(in: source, range: NSRange(source.startIndex..., in: source))
         return Set(matches.map { String(source[Range($0.range(at: 1), in: source)!]).replacingOccurrences(of: "\\\"", with: "\"") })
     }
 
-    /// `text` without the given Plugin-supplied or tool-reported names.
     static func removing(_ names: [String], from text: String) -> String {
         names.sorted { $0.count > $1.count }.reduce(text) { $0.replacingOccurrences(of: $1, with: " ") }
     }
@@ -571,7 +516,6 @@ enum LocalizedSurfaces {
         return remaining.range(of: "[A-Za-z]{2,}", options: .regularExpression) != nil
     }
 
-    /// Each key and its translated zh-Hans value, nil when it has none.
     static func catalog() throws -> [String: String?] {
         let url = hostSources.appendingPathComponent("Resources/Localizable.xcstrings")
         let object = try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any]
@@ -585,7 +529,6 @@ enum LocalizedSurfaces {
         }
     }
 
-    /// A format string's arguments in order, ignoring positions.
     static func arguments(in format: String) -> [String] {
         let pattern = try! NSRegularExpression(pattern: "%(?:[0-9]+\\$)?(@|lld|ld|d|lf|f|%)")
         let matches = pattern.matches(in: format, range: NSRange(format.startIndex..., in: format))
@@ -599,7 +542,6 @@ enum LocalizedSurfaces {
         return arguments.sorted { $0.0 < $1.0 }.map(\.1)
     }
 
-    /// The GLOSSARY.md table of Simplified Chinese terms.
     static func glossaryTerms() throws -> [String: String] {
         let text = try String(contentsOf: TestRepository.root.appendingPathComponent("GLOSSARY.md"), encoding: .utf8)
         guard let start = text.range(of: "## Simplified Chinese") else { return [:] }
@@ -613,7 +555,6 @@ enum LocalizedSurfaces {
         return terms
     }
 
-    /// Whether `text` names `term`, capitalised as a term and maybe plural.
     static func names(_ term: String, in text: String) -> Bool {
         text.range(of: termPattern(term), options: .regularExpression) != nil
     }
@@ -630,19 +571,13 @@ enum LocalizedSurfaces {
     }
 }
 
-/// The single-line string literals of a Swift source, as the catalog sees
-/// them: literals passed to `localized(...)`, and interface-looking literals
-/// that bypass it.
 struct SwiftStringLiterals {
     struct Literal {
         let raw: String
         let line: Int
-        /// The literal's text outside interpolations.
         let outside: String
         let interpolations: [String]
 
-        /// The catalog keys it can produce: String interpolations become `%@`
-        /// and integer ones `%lld`.
         var catalogKeys: [String] {
             var pieces = [""]
             var index = raw.startIndex
@@ -674,7 +609,6 @@ struct SwiftStringLiterals {
     private(set) var localized: [Literal] = []
     private(set) var bypassingTheCatalog: [Literal] = []
 
-    /// Names that stay as they are in every language.
     static let names = ["Spinnet", "GitHub", "macOS", "English", "Homebrew"]
 
     /// Calls whose text is not interface text: the log, and the failures a
@@ -766,8 +700,6 @@ struct SwiftStringLiterals {
         }
     }
 
-    /// Prose-looking text: a word of two letters or more, starting with a
-    /// capital or holding a space, once the untranslated names are removed.
     static func isInterfaceText(_ outside: String) -> Bool {
         var text = outside.replacingOccurrences(of: "\u{0}", with: "")
         for name in names { text = text.replacingOccurrences(of: name, with: "") }

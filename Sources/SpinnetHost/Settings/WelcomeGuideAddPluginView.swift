@@ -1,22 +1,17 @@
 import AppKit
 import SpinnetCore
 
-/// The Add a Plugin step's column: a Marketplace row that installs Smart
-/// Jump, then its Library card, which is dragged into a Slot of the user's
-/// own Menu on the stage. Both are the ones the Menu page has.
 final class WelcomeGuideAddPluginView: WelcomeGuideColumnView {
     private let officialPlugins: OfficialPluginInstallModel
     private let menuSource: WelcomeGuideMenuSource
     private let plugin: OfficialPlugin
     private let steps = [WelcomeGuideRowView(.number(1), title: ""), WelcomeGuideRowView(.number(2), title: "")]
     private let place = PrivacyVerticalLayout()
-    /// What the step before could not install, and that Back tries again.
     private let failed = WelcomeGuideRowView(.attention, title: "")
     private let failedCard: PrivacyCardLayout
     private var marketplaceRow: MarketplaceRowView?
     private var shownCard: CardState?
 
-    /// What the Library card shows; it is made again when this changes.
     private struct CardState: Equatable {
         let preset: MenuItemPreset
         let slot: Int?
@@ -51,7 +46,6 @@ final class WelcomeGuideAddPluginView: WelcomeGuideColumnView {
                         detail: slot.map { localized("It is in Slot \($0 + 1).") }
                             ?? localized("Let it go on an empty Slot, or between two Slots for a new one."),
                         isCurrent: installed && slot == nil)
-        // This step's own Plugin says so in its row.
         let failures = officialPlugins.failedNames.filter { $0 != plugin.title }
         failed.update(.attention, title: WelcomeGuideStep.failedInstallsNote(failures))
         if failedCard.isHidden != failures.isEmpty {
@@ -107,7 +101,6 @@ final class WelcomeGuideAddPluginView: WelcomeGuideColumnView {
     }
 }
 
-/// Holds a piece of the Library or the Marketplace among the guide's rows.
 private final class WelcomeGuideLibraryPiece: PrivacyLayoutView {
     private let piece: PluginLibraryLayout
     private let width: CGFloat?

@@ -1,9 +1,6 @@
 import AppKit
 import QuartzCore
 
-/// The App filter on view: one chip per App that copied something, under
-/// the search, with All Apps first. One chip is chosen at a time. The strip
-/// scrolls sideways and fades at its right edge while more chips follow.
 final class ClipboardHistoryAppChips: HostView {
     static let height: CGFloat = 28
     static let gap = HostStyle.Settings.Space.s2
@@ -62,7 +59,6 @@ final class ClipboardHistoryAppChips: HostView {
         needsLayout = true
     }
 
-    /// The chips, All Apps first, for tests.
     var chipViews: [ClipboardHistoryAppChip] { chips }
 
     private func choose(_ name: String?) {
@@ -85,8 +81,6 @@ final class ClipboardHistoryAppChips: HostView {
         updateFade()
     }
 
-    /// The strip scrolls sideways with a vertical wheel too, as a mouse has
-    /// no horizontal wheel.
     override func scrollWheel(with event: NSEvent) {
         guard event.scrollingDeltaX == 0, event.scrollingDeltaY != 0, strip.frame.width > bounds.width else {
             return super.scrollWheel(with: event)
@@ -100,7 +94,6 @@ final class ClipboardHistoryAppChips: HostView {
 
     @objc private func scrolled() { updateFade() }
 
-    /// Fades the right edge while chips continue past it.
     private func updateFade() {
         withoutLayerActions {
             fade.frame = bounds
@@ -119,9 +112,6 @@ final class ClipboardHistoryAppChips: HostView {
     }
 }
 
-/// One App chip: a 28 high capsule on `fill` with the App's 18 pt icon of
-/// radius 5 and its 12 pt name; chosen, accent at 14% with accent semibold
-/// text. All Apps has no icon.
 final class ClipboardHistoryAppChip: NSButton {
     let name: String?
     var handler: () -> Void = {}
@@ -165,11 +155,8 @@ final class ClipboardHistoryAppChip: NSButton {
 
     override var acceptsFirstResponder: Bool { false }
 
-    /// The 18 App icon 6 in, as a well inside the capsule, and 4 from its
-    /// title (DESIGN.md, the grid).
     static let iconLeading = 6 + 18 + HostStyle.Settings.glyphGap
 
-    /// A title with no icon sits 12 in; the title ends 12 before the edge.
     static let textInset = HostStyle.Settings.Space.s3
 
     override var intrinsicContentSize: NSSize {

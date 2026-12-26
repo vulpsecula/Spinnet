@@ -2,8 +2,6 @@ import AppKit
 import Combine
 import SpinnetCore
 
-/// The Menu and Appearance pages share their stage and replace its contents
-/// when the selected page changes.
 final class SettingsEditorModeView: HostView {
     private let model: SettingsWindowModel
     private var editor: MenuEditorModel { model.menuEditor }
@@ -45,7 +43,6 @@ final class SettingsEditorModeView: HostView {
         librarySelection = model.menuEditor.libraryFollowsSelection.sink { [weak self] in
             (self?.panel as? PluginLibraryPanelView)?.followSelection()
         }
-        // The one thing on the page a drag on Menu Size changes on its way.
         menuSizeDrags = model.appearance.menuSizeDrags.sink { [weak self] appearance in
             guard let self, page == .appearance else { return }
             stage?.menuView.showMenuSize(of: appearance)
@@ -180,10 +177,6 @@ final class SettingsEditorModeView: HostView {
         let isMenuPage = page == .menu
         let centre = CGPoint(x: pixelRounded(size.width / 2),
                              y: pixelRounded(size.height / 2 + (isMenuPage ? -12 : 18)))
-        // The canvas takes what the stage has around the Menu's centre. The
-        // Menu itself leaves room for its shadow and the hint under it: on the
-        // Menu page for the chip that names a raised Slot's action, on the
-        // Appearance page, which shows every Menu Size, for the stage's own.
         let canvas = max(1, min(Self.largestCanvas, 2 * min(centre.x, size.width - centre.x, centre.y, size.height - centre.y)))
         let menuRoom = isMenuPage ? RadialMenuView.roomForHint(in: canvas)
             : max(1, min(canvas - 2 * RadialMenuLayout.defaultOverlayPadding, 2 * (size.height - centre.y - 52)))
@@ -209,7 +202,6 @@ final class SettingsEditorModeView: HostView {
         }
     }
 
-    /// The Menu at its largest with the room its raised keys take.
     private static let largestCanvas = 2 * (MenuAppearanceConfiguration.largestOuterRadius + RadialMenuLayout.defaultOverlayPadding)
 
     private func centred(_ size: NSSize, at point: CGPoint) -> NSRect {
@@ -358,25 +350,18 @@ extension StageGlassView {
     }
 }
 
-/// The common inputs and callbacks for the original wrapper and the native page.
 struct MenuEditorStageInputs {
     let slots: [EditorMenuSlot]
     let selectedIndex: Int
     let appearance: MenuAppearanceConfiguration
     let mode: RadialMenuPresentationMode
     let allowsEditing: Bool
-    /// Whether Slots may be added, moved and deleted: only in the default
-    /// Menu.
     let allowsArrangement: Bool
-    /// What the centre shows: the edited App, or Spinnet for the default
-    /// Menu.
     let centre: MenuEditorCentre
     let previewScale: CGFloat
     let previewCanvasDiameter: CGFloat
     var drawsAtMenuSize = false
-    /// A preview that only takes Plugins from the Library.
     var takesPresetsOnly = false
-    /// The stage behind the Menu, which its keys are glass over.
     var backdrop: MenuEditorStageView.Backdrop?
     let onSelection: (Int) -> Void
     let onEdit: (Int) -> Void

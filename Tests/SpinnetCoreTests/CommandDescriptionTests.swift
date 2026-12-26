@@ -1,8 +1,6 @@
 import XCTest
 @testable import SpinnetCore
 
-/// A Command may carry an optional one-sentence `description` that the Host
-/// shows wherever the user chooses between Commands.
 final class CommandDescriptionTests: XCTestCase {
 
     private func manifest(description: String?) -> Data {
@@ -37,8 +35,6 @@ final class CommandDescriptionTests: XCTestCase {
         XCTAssertNoThrow(try PluginManifestLoader.decode(manifest(description: String(repeating: "a", count: 256))))
     }
 
-    /// A description is shown to the user, not executed, so rewording it must
-    /// not turn a configured Action into a changed Command.
     func testRewordingADescriptionKeepsConfiguredActionsExecutable() {
         let before = CommandDeclaration(id: CommandID("run"), title: "Run", execution: .javascript,
                                         isConfigurable: false, script: "run.js", explanation: "Runs it.")

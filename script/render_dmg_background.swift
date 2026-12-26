@@ -22,8 +22,6 @@ let outputURL: URL = CommandLine.arguments.count > 1
     ? URL(fileURLWithPath: CommandLine.arguments[1]).standardizedFileURL
     : repoRoot.appendingPathComponent("Resources/DMGBackground.tiff")
 
-// MARK: - Drawing Primitives
-
 func rgba(_ r: CGFloat, _ g: CGFloat, _ b: CGFloat, _ a: CGFloat = 1.0) -> CGColor {
     CGColor(srgbRed: r / 255.0, green: g / 255.0, blue: b / 255.0, alpha: a)
 }
@@ -79,7 +77,6 @@ func drawRadialGradient(
     )
 }
 
-/// Exact StatusItem.svg mark (Resources/IconDesign/StatusItem.svg, viewBox -24 -24 432 432).
 func drawStatusItemMark(_ ctx: CGContext, in rect: CGRect, fill: CGColor) {
     ctx.saveGState()
     let s = min(rect.width, rect.height) / 432.0
@@ -133,7 +130,6 @@ func drawStatusItemMark(_ ctx: CGContext, in rect: CGRect, fill: CGColor) {
     ctx.restoreGState()
 }
 
-/// Applies a 3-pass box blur (accurate Gaussian approximation) in sRGB via Accelerate.
 func gaussianBlurRGBA(data: UnsafeMutablePointer<UInt8>, width: Int, height: Int, kernelSize: UInt32) {
     let k = (kernelSize % 2 == 0) ? kernelSize + 1 : kernelSize
     let rowBytes = width * 4
@@ -148,8 +144,6 @@ func gaussianBlurRGBA(data: UnsafeMutablePointer<UInt8>, width: Int, height: Int
     memcpy(data, temp, height * rowBytes)
 }
 
-/// Synthesizes Spinnet's soft Pearl mist silk field procedurally in sRGB so the
-/// DMG background stays 100% self-contained with zero external image assets.
 func makePearlMistImage(scale: Int) -> CGImage {
     let cs = CGColorSpace(name: CGColorSpace.sRGB)!
     let pw = width * scale
@@ -168,11 +162,9 @@ func makePearlMistImage(scale: Int) -> CGImage {
     ctx.scaleBy(x: 1, y: -1)
     ctx.interpolationQuality = .high
 
-    // Base luminous porcelain
     ctx.setFillColor(hexColor(0xFAFBFE))
     ctx.fill(CGRect(x: 0, y: 0, width: width, height: height))
 
-    // Upper-left warm pearl-cream air
     drawRadialGradient(
         ctx,
         colors: [rgba(255, 244, 224, 0.50), rgba(255, 244, 224, 0.0)],
@@ -182,7 +174,6 @@ func makePearlMistImage(scale: Int) -> CGImage {
         endRadius: 270
     )
 
-    // Upper-right cool sky-cyan breath
     drawRadialGradient(
         ctx,
         colors: [rgba(146, 212, 255, 0.48), rgba(146, 212, 255, 0.0)],
@@ -192,7 +183,6 @@ func makePearlMistImage(scale: Int) -> CGImage {
         endRadius: 310
     )
 
-    // Sweeping diagonal Pearl silk wave (bottom-left -> top-right)
     ctx.saveGState()
     let wave = CGMutablePath()
     wave.move(to: CGPoint(x: -50, y: 315))
@@ -223,7 +213,6 @@ func makePearlMistImage(scale: Int) -> CGImage {
     )
     ctx.restoreGState()
 
-    // Soft periwinkle-lavender depth fold at lower-right
     drawRadialGradient(
         ctx,
         colors: [rgba(166, 184, 248, 0.34), rgba(166, 184, 248, 0.0)],
@@ -233,7 +222,6 @@ func makePearlMistImage(scale: Int) -> CGImage {
         endRadius: 270
     )
 
-    // Bright pearl highlight crest along the diagonal fold
     ctx.saveGState()
     let crest = CGMutablePath()
     crest.move(to: CGPoint(x: -30, y: 300))
@@ -249,14 +237,11 @@ func makePearlMistImage(scale: Int) -> CGImage {
     ctx.strokePath()
     ctx.restoreGState()
 
-    // Full-resolution optical Gaussian blur (zero blockiness at 1x and 2x)
     if let ptr = ctx.data?.assumingMemoryBound(to: UInt8.self) {
         gaussianBlurRGBA(data: ptr, width: pw, height: ph, kernelSize: UInt32(51 * scale))
     }
     return ctx.makeImage()!
 }
-
-// MARK: - Render 1x / 2x Opaque sRGB PNG
 
 func renderBackground(scale: Int, to url: URL) {
     let pw = width * scale
@@ -276,7 +261,6 @@ func renderBackground(scale: Int, to url: URL) {
     // Rep size in points encodes DPI: 660x400 points @ 660x400 px = 72 DPI, @ 1320x800 px = 144 DPI.
     rep.size = NSSize(width: width, height: height)
 
-    // Render into an explicit sRGB CGContext, then write an opaque sRGB PNG with DPI metadata.
     let srgb = CGColorSpace(name: CGColorSpace.sRGB)!
     let cg = CGContext(
         data: nil,
@@ -296,7 +280,6 @@ func renderBackground(scale: Int, to url: URL) {
 
     NSGraphicsContext.current = NSGraphicsContext(cgContext: cg, flipped: true)
 
-    // 1. Porcelain white base + delicate Pearl mist veil
     cg.setFillColor(hexColor(0xFAFBFE))
     cg.fill(CGRect(x: 0, y: 0, width: width, height: height))
 
@@ -308,7 +291,6 @@ func renderBackground(scale: Int, to url: URL) {
     cg.draw(mist, in: CGRect(x: 0, y: 0, width: width, height: height))
     cg.restoreGState()
 
-    // Calm porcelain radial cushion across center/lower label zone
     drawRadialGradient(
         cg,
         colors: [rgba(255, 255, 255, 0.70), rgba(255, 255, 255, 0.08)],
@@ -318,7 +300,6 @@ func renderBackground(scale: Int, to url: URL) {
         endRadius: 360
     )
 
-    // 2. Quiet top-left bookplate watermark (StatusItem.svg mark + Spinnet)
     drawStatusItemMark(
         cg,
         in: CGRect(x: 24, y: 20, width: 15, height: 15),
@@ -334,7 +315,6 @@ func renderBackground(scale: Int, to url: URL) {
     )
     wordmark.draw(at: NSPoint(x: 45, y: 19.5))
 
-    // 3. Center Liquid Glass circle arrow (42pt diameter, matching DESIGN.md Light glass hairline + shadow)
     let r: CGFloat = 21
     let circleRect = CGRect(x: arrowCenter.x - r, y: arrowCenter.y - r, width: r * 2, height: r * 2)
 
@@ -344,7 +324,6 @@ func renderBackground(scale: Int, to url: URL) {
     cg.fillEllipse(in: circleRect)
     cg.restoreGState()
 
-    // Subtle top-to-bottom glass sheen inside circle
     cg.saveGState()
     cg.addEllipse(in: circleRect)
     cg.clip()
@@ -357,7 +336,6 @@ func renderBackground(scale: Int, to url: URL) {
     )
     cg.restoreGState()
 
-    // Inner specular highlight + 0.5pt outer hairline (DESIGN.md Elevation & Depth)
     cg.setStrokeColor(rgba(255, 255, 255, 0.96))
     cg.setLineWidth(1.0)
     cg.strokeEllipse(in: circleRect.insetBy(dx: 0.5, dy: 0.5))
@@ -366,7 +344,6 @@ func renderBackground(scale: Int, to url: URL) {
     cg.setLineWidth(0.5)
     cg.strokeEllipse(in: circleRect)
 
-    // Minimalist cobalt right arrow
     cg.saveGState()
     cg.setStrokeColor(hexColor(0x0A6CF0, alpha: 0.80))
     cg.setLineWidth(1.75)
@@ -382,7 +359,6 @@ func renderBackground(scale: Int, to url: URL) {
     cg.strokePath()
     cg.restoreGState()
 
-    // Encode opaque 3-channel sRGB PNG with explicit DPI via ImageIO
     let image = cg.makeImage()!
     let dest = CGImageDestinationCreateWithURL(url as CFURL, "public.png" as CFString, 1, nil)!
     let dpi = 72 * scale
@@ -397,8 +373,6 @@ func renderBackground(scale: Int, to url: URL) {
     }
     _ = rep
 }
-
-// MARK: - Pack Multi-Resolution TIFF
 
 let tempDir = FileManager.default.temporaryDirectory
     .appendingPathComponent("spinnet-dmg-bg-\(UUID().uuidString)", isDirectory: true)

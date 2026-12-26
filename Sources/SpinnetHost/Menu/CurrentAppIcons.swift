@@ -1,33 +1,18 @@
 import AppKit
 import SpinnetCore
 
-/// The Current App's icon for the Menu's centre (#111). A cold invocation
-/// never waits for it (ADR 0004): the first invocation over an App shows the
-/// "Spinnet" label while its icon is read on a background queue, already
-/// drawn into a bitmap at the size the centre needs, and the icon joins the
-/// Menu when it arrives. Only the `capacity` most recently shown icons stay
-/// in memory, and an App found to have no icon is remembered as such, so it
-/// is not read at every invocation.
-///
-/// An icon is kept for one launch of an App at one bundle path and size: an
-/// update reaches a running App only when it is launched again, and then its
-/// icon is read again. Used on the main thread.
+/// Used on the main thread. Opening the Menu never waits for an icon: one not
+/// yet read is read on a background queue, already drawn at the size the centre
+/// needs, and joins the Menu when it arrives. An icon is kept for one launch of
+/// an App at one bundle path and size.
 final class CurrentAppIcons {
     struct Environment {
-        /// Reads `app`'s icon drawn into a bitmap `pixelSide` pixels square;
-        /// nil when it has none. Called on a background queue.
         var load: (_ app: CurrentApp, _ pixelSide: Int) -> NSImage?
-        /// Reads the icon of the App bundle at `bundleURL`, which need not
-        /// be running, drawn into a bitmap `pixelSide` pixels square; nil
-        /// when it has none. Called on a background queue.
         var loadBundle: (_ bundleURL: URL, _ pixelSide: Int) -> NSImage? = CurrentAppIcons.bundleIcon
         var background: (@escaping () -> Void) -> Void
         var main: (@escaping () -> Void) -> Void
     }
 
-    /// How many Apps' icons the Menu keeps: enough for the Apps a user
-    /// moves between, small enough to cost little memory at the largest
-    /// Menu Size.
     static let capacity = 16
 
     private struct Key: Hashable {
@@ -37,11 +22,8 @@ final class CurrentAppIcons {
     }
 
     private let environment: Environment
-    /// How many Apps' icons this store keeps.
     private let capacity: Int
-    /// What was read for each kept key; nil when the App has no icon.
     private var entries: [Key: NSImage?] = [:]
-    /// The kept keys, least recently shown first.
     private var recency: [Key] = []
     private var waiting: [Key: [(NSImage) -> Void]] = [:]
 
@@ -50,27 +32,18 @@ final class CurrentAppIcons {
         self.capacity = max(capacity, 1)
     }
 
-    /// `app`'s icon at `pixelSide` when it has been read; otherwise nil. An
-    /// icon not yet read is read now, and `loaded` is called with it on the
-    /// main thread when it arrives; an App known to have none is not read.
     func icon(for app: CurrentApp, pixelSide: Int, loaded: @escaping (NSImage) -> Void) -> NSImage? {
         let environment = environment
         return icon(for: Self.key(of: app, pixelSide: pixelSide), read: { environment.load(app, pixelSide) },
                     loaded: loaded)
     }
 
-    /// The icon of the App bundle at `bundleURL`, which need not be running,
-    /// as the Menu Editor's centre shows for the App being edited; read and
-    /// kept like a Current App's, by bundle path. It is kept for as long as
-    /// this store keeps it, so an App updated on disk meanwhile keeps its
-    /// old icon here until Spinnet is launched again.
     func icon(forAppAt bundleURL: URL, pixelSide: Int, loaded: @escaping (NSImage) -> Void) -> NSImage? {
         let key = Key(app: Self.pathKey(of: bundleURL), launchDate: nil, pixelSide: pixelSide)
         let environment = environment
         return icon(for: key, read: { environment.loadBundle(bundleURL, pixelSide) }, loaded: loaded)
     }
 
-    /// Page icons use a separate store keyed by Launch Services identity and size.
     func icon(forBundleIdentifier bundleIdentifier: String, pixelSide: Int,
               loaded: @escaping (NSImage) -> Void) -> NSImage? {
         let key = Key(app: "bundle:" + bundleIdentifier, launchDate: nil, pixelSide: pixelSide)
@@ -160,9 +133,6 @@ extension CurrentAppIcons {
         bitmap(of: NSWorkspace.shared.icon(forFile: bundleURL.path), pixelSide: pixelSide)
     }
 
-    /// `icon` drawn into a bitmap `pixelSide` pixels square, so drawing it in
-    /// the Menu copies pixels instead of rendering the icon file's
-    /// representations on the main thread.
     static func bitmap(of icon: NSImage, pixelSide: Int) -> NSImage? {
         guard pixelSide > 0, let bitmap = NSBitmapImageRep(
             bitmapDataPlanes: nil, pixelsWide: pixelSide, pixelsHigh: pixelSide, bitsPerSample: 8,

@@ -3,9 +3,6 @@ import Foundation
 import XCTest
 @testable import SpinnetCore
 
-/// Public schemas and the Host read the same current payloads. Composition
-/// matters inside nested containers and at each operation/source seam,
-/// beyond an isolated component or input definition.
 final class PluginSchemaCompositionTests: XCTestCase {
     private static let api = TestRepository.root
         .appendingPathComponent("PluginAPI")
@@ -23,9 +20,6 @@ final class PluginSchemaCompositionTests: XCTestCase {
         let host_versions: [Admission]?
         let package: Package?
     }
-    /// Files written beside the manifest, described as
-    /// `IconPictureFixtures.file(described:)` reads them, and whether the
-    /// Host then admits the package.
     private struct Package: Decodable { let files: [String: JSONValue]; let admitted: Bool }
     private struct Admission: Decodable { let version: String; let compatible: Bool }
     private struct Index: Decodable { let cases: [Fixture] }
@@ -93,8 +87,6 @@ final class PluginSchemaCompositionTests: XCTestCase {
         }
     }
 
-    /// The manifest, loaded as a package with its described files, is
-    /// admitted or refused as the fixture says; a refusal names `icon`.
     private func checkPackage(_ package: Package, manifest: JSONValue, name: String) throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
             .appendingPathComponent("Conformance.spinnetplugin")

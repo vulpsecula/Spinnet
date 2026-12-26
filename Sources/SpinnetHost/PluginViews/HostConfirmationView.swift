@@ -2,14 +2,11 @@ import AppKit
 import SpinnetCore
 
 extension HostStyle {
-    /// A Host Confirmation is 372 wide, 480 with details.
     static func confirmationWidth(for confirmation: HostConfirmation) -> CGFloat {
         confirmation.details == nil ? confirmationWidth : confirmationDetailsWidth
     }
 }
 
-/// A Host Confirmation over a dimmed Plugin View page. The sheet follows
-/// the panel's size and keeps the buttons reachable in short panels.
 final class HostConfirmationOverlayView: HostView {
     private let glass = HostGlassContainer(glass: .sheet)
     private let sheet: HostConfirmationSheetView
@@ -41,7 +38,6 @@ final class HostConfirmationOverlayView: HostView {
     }
 }
 
-/// The embedded and floating forms of the Host's confirmation sheet.
 final class HostConfirmationSheetView: HostView {
     var width: CGFloat { didSet { if width != oldValue { invalidateSize() } } }
     var maximumHeight: CGFloat { didSet { if maximumHeight != oldValue { invalidateSize() } } }
@@ -341,7 +337,6 @@ private final class ConfirmationAppTargetView: HostView {
     }
 }
 
-/// The validated targets, with independent pages for actions and verification.
 final class HostConfirmationDetailsView: HostView, NSOutlineViewDataSource, NSOutlineViewDelegate {
     private static let callout = HostTextStyle(size: 12)
     private let title: HostLabel
@@ -621,8 +616,7 @@ private final class ConfirmationPagingView: HostView {
         popUp.selectItem(at: index)
         popUp.target = self
         popUp.action = #selector(selectPage)
-        // VoiceOver names the pop-up by its label, as SwiftUI's Picker links
-        // it. Accessibility clients read a pop-up through its cell.
+        // Accessibility clients read a pop-up through its cell.
         popUp.setAccessibilityTitleUIElement(pageLabel)
         popUp.cell?.setAccessibilityTitleUIElement(pageLabel)
         for view in [previous, pageLabel, popUp, next, entryCount] { addSubview(view) }
@@ -662,7 +656,6 @@ private final class ConfirmationPagingView: HostView {
     @objc private func selectPage() { change(popUp.indexOfSelectedItem) }
 }
 
-/// Fits the floating confirmation and its glass to the same rounded bounds.
 final class HostConfirmationPanelContentView: HostView {
     private let sheet: HostConfirmationSheetView
     private let glass = HostGlassView(glass: .sheet, cornerRadius: HostStyle.Radius.sheet)

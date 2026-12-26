@@ -1,8 +1,6 @@
 import Foundation
 @testable import SpinnetCore
 
-/// Explicit changed copies of fixture manifests; frozen refusal bytes are
-/// never admitted implicitly by the production loader.
 enum ManifestVariant {
     static let current: (inout [String: JSONValue]) -> Void = { manifest in
         manifest["api_level"] = nil

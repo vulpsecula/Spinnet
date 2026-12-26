@@ -3,12 +3,9 @@ import SpinnetCore
 import SpinnetWindowing
 
 extension ActivationModel {
-    /// Asks a visible Activation card to focus its code field.
     static let focusCodeField = Notification.Name("com.vulpsecula.Spinnet.activation.focus-code") // Not localized: a notification name
 }
 
-/// The reminder an Official Build shows at launch after its Trial, at most
-/// once a day. It never blocks: every choice, or closing it, dismisses it.
 final class ActivationReminderWindowController: NSWindowController {
     private let activation: ActivationModel
     private let enterCode: () -> Void
@@ -42,7 +39,6 @@ final class ActivationReminderWindowController: NSWindowController {
         fatalError("ActivationReminderWindowController is not decoded from a nib")
     }
 
-    /// Shows the reminder if one is due and records it.
     @discardableResult
     func presentIfDue() -> Bool {
         guard activation.isReminderDue else { return false }

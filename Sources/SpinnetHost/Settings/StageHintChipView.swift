@@ -1,6 +1,5 @@
 import AppKit
 
-/// The one-line Editor Mode hint over the stage.
 final class StageHintChipView: HostView {
     var text: String {
         get { label.text }
@@ -42,7 +41,6 @@ final class StageHintChipView: HostView {
 
     override var intrinsicContentSize: NSSize {
         let text = label.size(forWidth: .infinity)
-        // The hint capsule: padding 4 12 (the Menu board, option C).
         return NSSize(width: text.width + 2 * HostStyle.Settings.Space.s3,
                       height: isAppearancePreview ? HostStyle.Settings.Control.sm : text.height + 2 * Self.verticalPadding)
     }

@@ -1,7 +1,6 @@
 import AppKit
 import SpinnetCore
 
-/// The Appearance page's scrolling controls in Editor Mode.
 final class AppearanceSettingsPanelView: HostView {
     private let appearanceModel: MenuAppearanceModel
     private let trigger: MenuTriggerModel
@@ -21,7 +20,6 @@ final class AppearanceSettingsPanelView: HostView {
     private let textSize: AppearanceSegmentGroup
     private let motion = AppearanceMotionSwitch()
     private var sections: [NSView] = []
-    /// Only while the Menu shows names, which is all it changes.
     private var fontSection: NSView?
     private var showsFontSection: Bool?
     private static let alternateModes: [AlternateActionMode] = [.rightClick, .alternateRing]
@@ -36,7 +34,6 @@ final class AppearanceSettingsPanelView: HostView {
         let nameOptions = MenuAppearanceConfiguration.menuItemNamesOptions
         names = Self.segments(localized("Menu Item Names"), options: nameOptions, value: appearance.menuItemNames,
                               title: { localized(key: $0) }) { appearance.menuItemNames = $0 }
-        // A saved typeface that is no longer installed stays in the list.
         let options = MenuAppearanceConfiguration.fontOptions
         let typefaces = options.contains(appearance.font) ? options : options + [appearance.font]
         self.typefaces = typefaces
@@ -205,10 +202,6 @@ private final class AppearanceSegmentGroup: NSView {
         super.layout()
         var frame = bounds
         if control.titles.count == 3, frame.width > 0 {
-            // Dividing the usable width into thirds can put the middle
-            // title's origin just below a half pixel through round-off.
-            // Preserve SwiftUI's tie at that origin without widening the
-            // control by a measurable amount.
             frame.size.width = frame.width.nextUp
         }
         control.frame = frame
@@ -255,7 +248,6 @@ private final class AppearanceControlRow: PluginLibraryLayout {
         let contentWidth = max(1, width - 2 * inset)
         let minimumLabel = min(label.intrinsicContentSize.width, contentWidth * 0.4)
         let size = control.intrinsicContentSize
-        // A switcher grows past its usual width rather than crowd its titles.
         let wanted = control is AppearanceSegmentGroup ? max(preferredWidth ?? 0, size.width) : preferredWidth ?? size.width
         let width = min(wanted, max(1, contentWidth - minimumLabel - HostStyle.Settings.Space.s2))
         let height = control is AppearanceMotionSwitch ? HostStyle.Settings.switchSize.height : max(HostStyle.Settings.Control.sm, size.height)

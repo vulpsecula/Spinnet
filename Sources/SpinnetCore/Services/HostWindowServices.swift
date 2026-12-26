@@ -1,6 +1,5 @@
 import Foundation
 
-/// Focused-window grammar and effects, supplied by native or recorded adapters.
 public struct HostWindowServices {
     private let focusedWindowProvider: () throws -> FocusedWindow
     private let focusedWindowFrameSetter: (WindowRect) throws -> Void

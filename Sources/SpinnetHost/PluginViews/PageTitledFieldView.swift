@@ -1,10 +1,6 @@
 import AppKit
 import SpinnetCore
 
-/// A page field under its title, after the Fields and Pages-Dark boards:
-/// the title 12-point semibold in the field label's colour, 4 above the
-/// field, which fills the width. VoiceOver reads the title as the field's
-/// own, so the visible label is hidden from it.
 final class PageTitledFieldView: PageLayoutView {
     let title = HostLabel(style: HostTextStyle(size: 12, weight: .semibold), color: PluginUIStyle.fieldLabel)
     let field: NSView
@@ -41,8 +37,6 @@ final class PageTitledFieldView: PageLayoutView {
         NSSize(width: width, height: titleHeight + fieldHeight(width: width))
     }
 
-    /// The middle of the field itself, below its title: the line a row
-    /// aligns its components on.
     override func controlCentre(forWidth width: CGFloat) -> CGFloat {
         titleHeight + fieldHeight(width: width) / 2
     }
@@ -56,7 +50,6 @@ final class PageTitledFieldView: PageLayoutView {
         }
         let height = fieldHeight(width: bounds.width)
         if let control = field as? NSControl, !(field is NSTextField) {
-            // A pop-up is placed by its alignment rect, as wide as the page.
             let rect = NSRect(x: 0, y: pixelRounded(top), width: bounds.width, height: height)
             control.frame = control.frame(forAlignmentRect: rect)
         } else {

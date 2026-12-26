@@ -4,9 +4,6 @@ import SpinnetCore
 import XCTest
 @testable import SpinnetHost
 
-/// How a Menu is opened: the mouse button and keyboard shortcut that trigger
-/// it, the event tap that consumes those events before the foreground app sees
-/// them, and detection of other utilities claiming the same button.
 final class MenuTriggerInputTests: XCTestCase {
     override class func setUp() {
         super.setUp()

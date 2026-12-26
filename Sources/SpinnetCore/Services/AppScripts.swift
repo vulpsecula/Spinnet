@@ -3,7 +3,6 @@ import Darwin
 
 public struct AppScriptDeclaration: Codable, Equatable, Sendable {
     public static let retiredScopeRefusal = ConfigurationError.invalidManifest("operation_families has been retired; declare app_scripts")
-    /// What the user reads about an installed Plugin that still declares it.
     public static let retiredScopeReason = "This version no longer works with Spinnet. Update it, or install its current version from the Marketplace."
     public let id: String
     public let file: String
@@ -152,7 +151,6 @@ public struct AppScriptServices {
     public var prepare: (String, Bool, ActionExecutionControl, () throws -> Void) throws -> Bool
     public var frontApp: () -> String?
     public var run: (AppScriptCall, String, ActionExecutionControl) throws -> JSONValue
-    /// The repair shown when the named App is not installed.
     public var missingApp: (String) -> String
 
     public init(prepare: @escaping (String, Bool, ActionExecutionControl, () throws -> Void) throws -> Bool = { _, _, _, _ in false },

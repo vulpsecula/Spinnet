@@ -5,13 +5,8 @@ import SpinnetTestSupport
 import XCTest
 @testable import SpinnetHost
 
-/// Regressions found comparing the Plugin UI canvas's boards with the Host's
-/// on-screen drawing (Tests/Fixtures/PluginUIBoards holds the boards'
-/// example pages and views).
 @MainActor
 final class PluginUIBoardTests: XCTestCase {
-    // MARK: - List and Grid
-
     func testListRowsTakeTheirOwnHeights() throws {
         let model = try openPage("list-single")
         let collection = try XCTUnwrap(model.collection)
@@ -19,8 +14,6 @@ final class PluginUIBoardTests: XCTestCase {
         let items = collection.items
         XCTAssertEqual(PageCollectionMetrics.listRowHeight(of: items[0]), 48, "a row with a subtitle")
         XCTAssertEqual(PageCollectionMetrics.listRowHeight(of: items[3]), 36, "a one-line row")
-        // Three rows with subtitles, three without, and a seventh position
-        // with no item, under one header row and inside the card's padding.
         let expected: CGFloat = 3 * 48 + 4 * 36 + PageCollectionMetrics.headerHeight + 2 * PluginUIStyle.List.cardPadding
         XCTAssertEqual(PageCollectionMetrics.height(of: collection), expected)
     }
@@ -32,8 +25,6 @@ final class PluginUIBoardTests: XCTestCase {
         model.didFocus("plugins")
         XCTAssertTrue(model.collectionIsFocused)
     }
-
-    // MARK: - Fields
 
     func testPageFieldsShowTheirTitles() throws {
         let fields = try pageView("fields-text")
@@ -51,8 +42,6 @@ final class PluginUIBoardTests: XCTestCase {
                        "The Fields board: a choice field is as wide as the page")
     }
 
-    /// Titles moved above their fields, and rows centred a button on the
-    /// title and field together, so Homebrew's Refresh sat above its pop-up.
     func testARowAlignsItsControlsOnOneLineBelowTheTitles() throws {
         for name in ["homebrew-installed", "homebrew-outdated", "homebrew-taps"] {
             let page = try pageView(name)
@@ -105,8 +94,6 @@ final class PluginUIBoardTests: XCTestCase {
         XCTAssertNotNil(fill.backgroundColor)
     }
 
-    /// The fill was placed by a second layout of the same text, and slid off
-    /// the code when the label's line spacing changed (2026-12-25).
     func testInlineCodeOnALaterLineSitsOnItsOwnLine() throws {
         let view = PluginMarkdownTextView(blocks: [.paragraph([.text("Run\n\n", []), .text("brew", .code)])])
         view.frame.size = NSSize(width: 300, height: 80)
@@ -178,8 +165,6 @@ final class PluginUIBoardTests: XCTestCase {
         XCTAssertFalse(box.showsRing, "the view's only field")
     }
 
-    /// DESIGN.md, Fields: the ring tells several fields apart, so a search
-    /// field and a view's only field show just the caret.
     func testOnlyOneOfSeveralFieldsIsRinged() throws {
         func box(_ page: (view: NSView, model: PluginPageModel), focusing id: String, at index: Int = 0) throws -> PluginFieldBoxView {
             page.model.didFocus(id)
@@ -264,8 +249,6 @@ final class PluginUIBoardTests: XCTestCase {
                        "Increase Contrast takes the system colour, which resolves to its high-contrast shade")
     }
 
-    // MARK: - Text
-
     func testATextTitleSitsAboveItsMarkdown() throws {
         let page = try pageView("text-markdown")
         let text = try XCTUnwrap(descendants(page.view).compactMap { $0 as? PageTextComponentView }.first)
@@ -284,8 +267,6 @@ final class PluginUIBoardTests: XCTestCase {
         XCTAssertEqual(text?.textContainer?.lineFragmentPadding, 0, "the text sits 8 inside the fill")
     }
 
-    // MARK: - Detail and Actions
-
     func testDetailSectionsFollowTheDetailBoard() throws {
         let view = try viewController("detail-sections")
         let sections = descendants(view.view).compactMap { $0 as? PluginViewDetailSectionView }
@@ -296,15 +277,12 @@ final class PluginUIBoardTests: XCTestCase {
         XCTAssertNotNil(copy.glyph, "a round Lucide button")
         XCTAssertEqual(copy.frame.size, NSSize(width: 24, height: 24))
         XCTAssertEqual(copy.layer?.cornerRadius, 12)
-        // The code block's fill reaches the card's edge; its code stays on the lane.
         let code = try XCTUnwrap(descendants(greeting).compactMap { $0 as? MarkdownCodeBlock }.first)
         XCTAssertEqual(code.fill.frame.minX, -PluginViewDetailSectionView.sideInset)
         XCTAssertEqual(code.fill.cornerRadius, PluginUIStyle.surfaceRadius)
-        // Loading is a skeleton, not a spinner.
         let loading = try XCTUnwrap(sections[1].bodyView as? PluginViewLoadingView)
         XCTAssertEqual(loading.lines.count, 2)
         XCTAssertTrue(descendants(sections[1]).compactMap { $0 as? NSProgressIndicator }.isEmpty)
-        // A failure is a red box from edge to edge.
         let failure = try XCTUnwrap(sections[3].bodyView as? PluginViewFailureBox)
         XCTAssertEqual(failure.frame.minX, 0)
         XCTAssertEqual(failure.frame.width, sections[3].bounds.width)
@@ -315,10 +293,6 @@ final class PluginUIBoardTests: XCTestCase {
         XCTAssertEqual(PluginActionButton.labelSpacing, 4)
     }
 
-    // MARK: - Controls
-
-    /// Buttons and pop-ups are Settings' own: 28 high on glass of radius 10,
-    /// not the system's grey capsule.
     func testButtonsAndPopUpsLieOnTheHostsGlass() throws {
         let progress = try XCTUnwrap(descendants(pageView("progress-bars").view).compactMap { $0 as? PageProgressComponentView }.first)
         let form = try viewController("view-whole").view
@@ -336,7 +310,6 @@ final class PluginUIBoardTests: XCTestCase {
         }
     }
 
-    /// White glass on a white panel left buttons as bare words in Light.
     func testAGlassControlHasAnEdgeInLight() throws {
         let glass = HostControlGlass()
         glass.frame.size = NSSize(width: 80, height: 28)
@@ -376,8 +349,6 @@ final class PluginUIBoardTests: XCTestCase {
         XCTAssertEqual(PluginUIStyle.Progress.cancelled, .tertiaryLabelColor)
     }
 
-    // MARK: - Plugin Settings and Configuration Sheets
-
     func testSheetTextFieldsAreQuietFillBoxes() {
         let field = ConfigurationTextFieldView(text: "https://api-free.deepl.com", placeholder: "", onChange: { _ in })
         XCTAssertTrue(field.cell is ConfigurationFieldBoxCell)
@@ -386,8 +357,6 @@ final class PluginUIBoardTests: XCTestCase {
         XCTAssertEqual(field.intrinsicContentSize.height, PluginUIStyle.fieldHeight)
         let cell = field.cell as! ConfigurationFieldBoxCell
         let box = NSRect(x: 0, y: 0, width: 300, height: 28)
-        // The cell sets its glyphs 2 inside its drawing rect (the line
-        // fragment padding), so they start 10 in.
         XCTAssertEqual(cell.drawingRect(forBounds: box).minX + 2, ConfigurationFieldBox.textInset, accuracy: 0.5)
         XCTAssertEqual(cell.focusRingMaskBounds(forFrame: box, in: field), box)
     }
@@ -395,7 +364,6 @@ final class PluginUIBoardTests: XCTestCase {
     func testPluginSettingsFollowTheBoard() throws {
         let page = try settingsPage()
         let views = descendants(page)
-        // The credential's Show sits inside its box.
         let credential = try XCTUnwrap(views.compactMap { $0 as? CredentialFieldView }.first)
         let secure = try XCTUnwrap(descendants(credential).compactMap { $0 as? NSSecureTextField }.first)
         XCTAssertTrue(secure.cell is ConfigurationSecureFieldBoxCell)
@@ -403,9 +371,7 @@ final class PluginUIBoardTests: XCTestCase {
         let reveal = try XCTUnwrap(descendants(credential).compactMap { $0 as? PluginSheetButton }.first)
         XCTAssertLessThan(reveal.frame.maxX, secure.frame.maxX)
         XCTAssertEqual((secure.cell as? ConfigurationSecureFieldBoxCell)?.trailingInset, CredentialFieldView.revealRoom)
-        // A key that is still needed says for what, in its own field.
         XCTAssertEqual(credential.hint, "Needed to use DeepL")
-        // A choice's fields start in one column, its names in another.
         let translator = try settingsPage(TestRepository.root.appendingPathComponent("Tests/Fixtures/HostPlugins/Translator.spinnetplugin"))
         let nested = descendants(translator).compactMap { $0 as? PluginSettingRowView }.filter { $0.superview is SettingsReorderBlock }
         XCTAssertFalse(nested.isEmpty)
@@ -426,12 +392,9 @@ final class PluginUIBoardTests: XCTestCase {
         XCTAssertFalse(view.isShowingMissing)
     }
 
-    // MARK: - Icons
-
     func testADrawnTemplateIconWeighsTheSameAsTheSymbolsBesideIt() {
         let homebrew = MenuItemIcon(picture: MenuItemIcon.Picture(url: URL(fileURLWithPath: "/mug.pdf"), darkURL: nil, isTemplate: true))
         let tile = MenuItemIcon(picture: MenuItemIcon.Picture(url: URL(fileURLWithPath: "/app.png"), darkURL: nil, isTemplate: false))
-        // The Library's well: 28 points, symbols at 17.
         let drawn = MenuItemIconImageView(icon: homebrew, side: 28, symbolPointSize: 17)
         XCTAssertEqual(drawn.pictureSide, 17 * (32.0 / 38) / 0.72, accuracy: 0.01,
                        "the Menu's proportions: a template picture 32 of 38 where a symbol is 72%")
@@ -439,8 +402,6 @@ final class PluginUIBoardTests: XCTestCase {
         XCTAssertEqual(MenuItemIconImageView(icon: tile, side: 28, symbolPointSize: 17).pictureSide, 28,
                        "a full-colour App icon is its own tile")
     }
-
-    // MARK: - Helpers
 
     private var harnesses: [AnyObject] = []
     private var windows: [NSWindow] = []

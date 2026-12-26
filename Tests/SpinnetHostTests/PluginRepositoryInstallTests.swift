@@ -130,8 +130,6 @@ final class PluginRepositoryInstallTests: XCTestCase {
         XCTAssertEqual(transport.requests.count, count)
     }
 
-    /// A repository of Plugins named by `names` whose lookups and listings
-    /// wait in `work` until the test runs them.
     private func queueingModel(_ names: [String], access: [PluginCapability] = [])
         throws -> (model: PluginRepositoryModel, plugins: [PublishedPlugin], work: () -> [() -> Void]) {
         let source = PluginRepositoryModel.official
@@ -160,8 +158,6 @@ final class PluginRepositoryInstallTests: XCTestCase {
         return (model, plugins, { defer { work = [] }; return work })
     }
 
-    /// Install stays usable while another Plugin installs: each waits for its
-    /// turn, whether the one before it installed, failed or was declined.
     func testPluginsChosenDuringAnInstallTakeTheirTurns() throws {
         let (model, plugins, work) = try queueingModel(["one", "bad", "three"])
         plugins.forEach(model.install)
@@ -190,7 +186,6 @@ final class PluginRepositoryInstallTests: XCTestCase {
         XCTAssertEqual(plugins.map(model.state), [.available, .downloading, .waiting])
     }
 
-    /// Refreshing never empties a list that is there, even without a connection.
     func testRefreshingKeepsTheListAndSaysWhyItCouldNot() throws {
         let (model, plugins, _) = try queueingModel(["one"])
         var pending: [() -> Void] = []
@@ -238,7 +233,6 @@ final class PluginRepositoryInstallTests: XCTestCase {
         XCTAssertEqual(read, [pluginID], "An installed Plugin has its own package")
     }
 
-    /// The listing asks once; the details may ask again after a failure.
     func testContentsThatCouldNotBeReadAreReadAgainWhenAskedFor() throws {
         var answer: Result<PluginPackage?, Error> = .failure(PluginUpdateError.offline)
         var reads = 0
@@ -339,7 +333,6 @@ final class PluginRepositoryInstallTests: XCTestCase {
         XCTAssertEqual(defaults.stringArray(forKey: PluginRepositoryModel.repositoriesKey), [])
     }
 
-    /// Leaving the Marketplace does not take back a chosen install.
     func testAnInstallContinuesAfterTheUserLeavesTheMarketplace() throws {
         let plugin = try openPublishedPlugin()
         var queued: [() -> Void] = []

@@ -1,8 +1,6 @@
 import SpinnetCore
 import Foundation
 
-/// Host-owned review target. None of its executable fields are parsed from a
-/// Plugin's input; Plugins can name only the opaque key issued with a read.
 public struct HomebrewManagementTarget {
     public let operation: String
     public let kind: String
@@ -48,8 +46,6 @@ public final class HomebrewManagementTargets {
     public func isCurrent(target: String, owner: PluginID) -> Bool { (try? resolve(target: target, owner: owner)) != nil }
     public func resolveTask(target: String, owner: PluginID) throws -> (HomebrewTaskInput, JSONValue) {
         let resolved = try resolve(target: target, owner: owner)
-        // doctorBatch is private Host review vocabulary. Its actual fixed
-        // cleanup/link steps stay in Host metadata, never Plugin Task input.
         let operation = resolved.operation == "doctorBatch" ? "cleanup" : resolved.operation
         var input: [String: JSONValue] = ["tool": .string("homebrew"), "operation": .string(operation)]
         if operation == "cleanup" { input["days"] = resolved.metadata.value(atPointer: "/days") ?? .number(120) }
@@ -58,8 +54,6 @@ public final class HomebrewManagementTargets {
     }
 }
 
-/// A native App snapshot for adoption; paths remain Host-only. The fixed roots
-/// and bounded Bundle metadata discovery run in the Host, never in a helper.
 public struct HomebrewAdoptionApplication: Equatable {
     public let url: URL
     public let name: String

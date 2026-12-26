@@ -67,11 +67,7 @@ final class SettingsPerformanceProbeTests: XCTestCase {
         })
     }
 
-    /// The Menu under a moving pointer, on both pages and in both languages:
-    /// what one event costs up to its commit, and how much of the time the
-    /// main thread is busy.
     func testMenuFollowsThePointer() throws {
-        // As the app in front is run, which a test in the background is not.
         let activity = ProcessInfo.processInfo.beginActivity(options: [.userInitiated, .latencyCritical], reason: "Measuring")
         defer { ProcessInfo.processInfo.endActivity(activity) }
         for language in [InterfaceLanguage.english, .simplifiedChinese] {
@@ -87,7 +83,6 @@ final class SettingsPerformanceProbeTests: XCTestCase {
                     var hovered = -1
                     let name = "\(language.rawValue) \(page)"
                     try atDisplayRate("\(name) sweep", seconds: 2.5) { time in
-                        // Round the ring in 1.6 s, five Slots and more a second.
                         let angle = CGFloat(time) / 1.6 * 2 * .pi
                         let point = menu.convert(NSPoint(x: menu.bounds.midX + sin(angle) * radius,
                                                          y: menu.bounds.midY + cos(angle) * radius), to: nil)
@@ -123,8 +118,6 @@ final class SettingsPerformanceProbeTests: XCTestCase {
         }
     }
 
-    /// A Slot carried back and forth between the Menu and the Remove button,
-    /// with its ghost: the ring closes over it and opens again every time.
     func testSlotCrossesTheMenusEdge() throws {
         let activity = ProcessInfo.processInfo.beginActivity(options: [.userInitiated, .latencyCritical], reason: "Measuring")
         defer { ProcessInfo.processInfo.endActivity(activity) }
@@ -137,7 +130,6 @@ final class SettingsPerformanceProbeTests: XCTestCase {
                 settle(content)
                 let menu = try XCTUnwrap(views(RadialMenuView.self, in: content).first { !$0.isHiddenOrHasHiddenAncestor })
                 let window = try XCTUnwrap(content.window), id = try XCTUnwrap(menu.editorSlots.first?.id)
-                // From the Slot at the foot of the ring straight down.
                 let source = menu.editorSlots.count / 2, radius = menu.geometryLayout.outerRadius
                 func point(_ distance: CGFloat) -> NSPoint {
                     window.convertPoint(toScreen: menu.convert(NSPoint(x: menu.bounds.midX, y: menu.bounds.midY - distance), to: nil))
@@ -161,10 +153,6 @@ final class SettingsPerformanceProbeTests: XCTestCase {
         }
     }
 
-    /// A whole drag as the user makes it, several times over: the pointer
-    /// rests on a Slot, carries it across the Menu to the Remove button, and
-    /// goes back and forth without letting go. For each crossing the longest
-    /// the main thread was busy at a stretch, whatever it was busy with.
     func testDragToTheRemoveButton() throws {
         let activity = ProcessInfo.processInfo.beginActivity(options: [.userInitiated, .latencyCritical], reason: "Measuring")
         defer { ProcessInfo.processInfo.endActivity(activity) }
@@ -204,7 +192,6 @@ final class SettingsPerformanceProbeTests: XCTestCase {
             let sender = SlotDraggingInfo(source: menu, pasteboard: pasteboard, location: start)
             var inside = true, crossings: [TimeInterval] = [], armed = false
             stretches = []
-            // To the button in 0.35 s, a moment there, and back halfway.
             let began = CACurrentMediaTime(), legs = [0.35, 0.3, 0.2, 0.2, 0.2, 0.3, 0.2, 0.2]
             var next = began, legStart = began
             for (leg, time) in legs.enumerated() {
@@ -241,7 +228,6 @@ final class SettingsPerformanceProbeTests: XCTestCase {
         }
     }
 
-    /// The Menu in Runtime Mode: what opening it costs, and a sweep.
     func testRuntimeModeMenu() throws {
         let activity = ProcessInfo.processInfo.beginActivity(options: [.userInitiated, .latencyCritical], reason: "Measuring")
         defer { ProcessInfo.processInfo.endActivity(activity) }
@@ -279,13 +265,7 @@ final class SettingsPerformanceProbeTests: XCTestCase {
         report("Runtime Mode opening", Array(openings.dropFirst()))
     }
 
-    /// Runs `body` 120 times a second; it says whether it changed anything.
-    /// Twice: once idling in between, for the share of its time the main
-    /// thread is busy, and once awake, for what an event costs. An idle test
-    /// is run on the efficiency cores, two to three times as slow as the
-    /// ones the app in front gets.
     private func atDisplayRate(_ name: String, seconds: TimeInterval, _ body: @escaping (TimeInterval) throws -> Bool) throws {
-        // Only one of these, and longer, to look at it with a profiler.
         let environment = ProcessInfo.processInfo.environment
         if let only = environment["SPINNET_PERF_ONLY"], !name.contains(only) { return }
         let seconds = environment["SPINNET_PERF_ONLY"] == nil ? seconds : 10
@@ -338,8 +318,6 @@ final class SettingsPerformanceProbeTests: XCTestCase {
         return content
     }
 
-    // MARK: - Support
-
     private func makeController() throws -> SettingsWindowController {
         let home = FileManager.default.homeDirectoryForCurrentUser
         let folders = [
@@ -373,7 +351,6 @@ final class SettingsPerformanceProbeTests: XCTestCase {
         return controller
     }
 
-    /// Milliseconds for `body` plus the layout, display and commit it causes.
     private func measure(_ content: NSView, _ body: () -> Void) -> Double {
         let start = CACurrentMediaTime()
         body()

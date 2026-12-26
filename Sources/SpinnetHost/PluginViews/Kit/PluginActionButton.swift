@@ -1,14 +1,7 @@
 import AppKit
 
-/// A button in a Plugin View, as Settings draws one (DESIGN.md, Components):
-/// 28 high on glass of radius 10, 12 in at each side, the primary one in the
-/// accent. Its label is the title, then the insertion target in the
-/// secondary colour, then the shortcut chip, 4 points apart (the Detail and
-/// Actions board). `compact` is the 20-high one inside a small surface.
 final class PluginActionButton: NSButton, HostEnvironmentReading {
     var prominent: Bool { didSet { updateStyle() } }
-    /// SwiftUI's keyboardShortcut: a key with modifiers, or Return for the
-    /// default action. nil for none.
     var shortcut: (key: String, modifiers: NSEvent.ModifierFlags)? {
         didSet {
             keyEquivalent = shortcut?.key == "return" ? "\r" : shortcut?.key ?? ""
@@ -16,7 +9,6 @@ final class PluginActionButton: NSButton, HostEnvironmentReading {
         }
     }
     var actionHandler: () -> Void
-    /// Red for one that stops something.
     var titleColor = HostStyle.Chrome.label { didSet { updateStyle() } }
 
     private let glass: HostControlGlass
@@ -101,7 +93,6 @@ final class PluginActionButton: NSButton, HostEnvironmentReading {
         }
     }
 
-    /// Its layout follows the pixel grid of the screen it is on.
     override func viewDidChangeBackingProperties() {
         super.viewDidChangeBackingProperties()
         needsLayout = true
@@ -182,7 +173,6 @@ final class PluginActionButton: NSButton, HostEnvironmentReading {
         chip?.isOnAccent = onAccent
     }
 
-    /// A press dims the button, as a Host button's does.
     fileprivate func updatePress() {
         let opacity: CGFloat = isEnabled && isHighlighted ? 0.8 : 1
         for view in [glass] + labelViews { view.alphaValue = opacity }

@@ -3,10 +3,6 @@ import SpinnetCore
 import XCTest
 @testable import SpinnetHost
 
-/// Resizable pages and adaptive Grid columns (#80) in the Host: a page's
-/// declaration, not Pin, decides whether its panel may be resized, and an
-/// adaptive Grid takes the columns the panel's width holds without asking
-/// the Plugin.
 final class PageSizingHostTests: XCTestCase {
     private var window: PluginViewPanelWindow?
 
@@ -35,8 +31,6 @@ final class PageSizingHostTests: XCTestCase {
         RunLoop.main.run(until: Date().addingTimeInterval(seconds))
     }
 
-    /// The page window carries the page's declaration, and a later page
-    /// without it takes it away; a form/detail view never has it.
     func testThePanelIsResizableAsThePageDeclares() throws {
         let harness = try PageHarness()
         try harness.open(Self.page(resizable: .object(["min_height": .number(300)])))
@@ -54,8 +48,6 @@ final class PageSizingHostTests: XCTestCase {
         XCTAssertNil(try XCTUnwrap(form.window()).resizing)
     }
 
-    /// Widened by the user, an adaptive Grid takes more columns, so moving
-    /// down a row moves by them; a fixed Grid keeps its own.
     func testAnAdaptiveGridTakesTheColumnsTheWidthHolds() throws {
         _ = NSApplication.shared
         let harness = try PageHarness()
@@ -95,8 +87,6 @@ final class PageSizingHostTests: XCTestCase {
         XCTAssertEqual(model.window?.columns, 8)
     }
 
-    /// A page asking for a larger minimum grows a panel the user had made
-    /// smaller than it.
     func testALargerMinimumGrowsTheUsersSize() throws {
         _ = NSApplication.shared
         let harness = try PageHarness()
@@ -114,9 +104,6 @@ final class PageSizingHostTests: XCTestCase {
         XCTAssertTrue(panel.geometry.isUserSized)
     }
 
-    /// The Host's panel and the published defaults agree: the default width
-    /// is the smallest a resizable page may ask for, and its items' width is
-    /// what an adaptive Grid's first answer is laid out in.
     func testThePanelMatchesThePublishedDefaults() {
         XCTAssertEqual(Double(PluginViewPanelWindow.width), PageSizing.minimumWidths.lowerBound)
         XCTAssertEqual(Double(PluginPanelLayout.minimumSize.width), PageSizing.minimumWidths.lowerBound)
@@ -124,9 +111,6 @@ final class PageSizingHostTests: XCTestCase {
         XCTAssertEqual(Double(PageCollectionMetrics.contentWidth), PageSizing.defaultItemsWidth)
     }
 
-    /// However small the user drags it, a resizable panel keeps everything
-    /// outside its scrolling region and at least one row of its grid: the
-    /// minimum follows the page, above the declared one.
     func testThePanelCannotBeMadeSmallerThanItsPageNeeds() throws {
         _ = NSApplication.shared
         let harness = try PageHarness()
@@ -142,8 +126,6 @@ final class PageSizingHostTests: XCTestCase {
         XCTAssertGreaterThan(minimum, 120, "The header, the field and a row need more than the declared minimum")
         XCTAssertLessThan(minimum, followed, "Less than the six rows it opens with")
 
-        // While dragging, AppKit is never let below the minimum, so the
-        // panel does not shrink further and spring back on release.
         XCTAssertEqual(panel.liveResizeProposal(NSSize(width: 300, height: 60)),
                        NSSize(width: 440, height: minimum))
         XCTAssertEqual(panel.liveResizeProposal(NSSize(width: 700, height: 500)), NSSize(width: 700, height: 500))
@@ -153,7 +135,6 @@ final class PageSizingHostTests: XCTestCase {
         XCTAssertEqual(panel.presentationSnapshot.frame.height, minimum, accuracy: 1)
         XCTAssertEqual(model.window?.rows, 1, "One row of the grid still shows")
 
-        // A larger declared minimum wins.
         panel.resizing = PluginPageResizing(minimumHeight: 500)
         XCTAssertEqual(panel.panelSnapshot.minimumSize.height, 500)
     }

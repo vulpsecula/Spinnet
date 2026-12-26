@@ -7,8 +7,6 @@ import SpinnetWindowing
     private var sheet: HostSheetWindow?
     private var hasPresented = false
 
-    /// onUserDismiss runs when the user closes the sheet (Esc, or a button
-    /// inside calling dismissFromSheet()); onDidDismiss runs after any close.
     init(onUserDismiss: @escaping () -> Void = {}, onDidDismiss: @escaping () -> Void = {}) {
         self.onUserDismiss = onUserDismiss
         self.onDidDismiss = onDidDismiss
@@ -16,9 +14,6 @@ import SpinnetWindowing
 
     var isPresented: Bool { sheet != nil }
 
-    /// Presents make()'s controller as a sheet on parent's window when
-    /// isPresented turns true (make runs once per presentation) and closes
-    /// it, without onUserDismiss, when it turns false.
     func update(isPresented: Bool, over parent: NSViewController, make: () -> NSViewController) {
         guard isPresented else {
             hasPresented = false
@@ -39,7 +34,6 @@ import SpinnetWindowing
         }
     }
 
-    /// For the sheet's own Cancel/Done buttons: closes it as the user would.
     func dismissFromSheet() {
         endSheet(returnCode: .cancel)
     }
@@ -85,9 +79,8 @@ struct HostAlertContent: Equatable {
         enum Role { case plain, cancel, destructive }
         var title: String
         var role: Role = .plain
-        /// Return chooses it (SwiftUI's .keyboardShortcut(.defaultAction)).
         var isDefault = false
-        var id: String               // for Equatable; actions are separate
+        var id: String
     }
 }
 
@@ -96,10 +89,6 @@ struct HostAlertContent: Equatable {
     private var alert: NSAlert?
     private var action: ((String) -> Void)?
 
-    /// Shows `content` as a sheet-modal NSAlert on `window` (app-modal when
-    /// nil) while it is non-nil; the same content does not show twice.
-    /// Clicking a button calls action(button.id). A cancel-role button
-    /// answers Esc; destructive buttons use hasDestructiveAction.
     func update(_ content: HostAlertContent?, over window: NSWindow?, action: @escaping (String) -> Void) {
         if self.content == content {
             if alert != nil { self.action = action }
@@ -193,8 +182,6 @@ struct HostAlertContent: Equatable {
         self.onUserClose = onUserClose
     }
 
-    /// Shows make()'s controller in a transient NSPopover anchored to view
-    /// while isShown is true; a close by the user calls onUserClose.
     func update(isShown: Bool, relativeTo view: NSView, preferredEdge: NSRectEdge, make: () -> NSViewController) {
         guard isShown else {
             hasShown = false
@@ -221,8 +208,6 @@ struct HostAlertContent: Equatable {
     }
 }
 
-/// An NSMenuItem that runs a closure. An item that does something has an
-/// `icon` (DESIGN.md, Menus); one that chooses or switches has none.
 final class HostMenuItem: NSMenuItem {
     private let run: () -> Void
 
@@ -241,14 +226,10 @@ final class HostMenuItem: NSMenuItem {
 }
 
 extension NSMenuItem {
-    /// The side of an icon before a menu item's title.
     static let iconSide: CGFloat = 16
 
-    /// Shows `icon` before the title, tinted by the menu.
     func showIcon(_ icon: LucideIcon) { showIcon(icon.image(size: Self.iconSide)) }
 
-    /// Shows a system symbol before the title, or nothing where macOS has no
-    /// symbol of that name.
     func showIcon(symbol name: String) {
         showIcon(NSImage(systemSymbolName: name, accessibilityDescription: nil)?
             .withSymbolConfiguration(.init(pointSize: Self.iconSide * 0.8, weight: .regular)))

@@ -337,8 +337,6 @@ private final class SmallModifierCheckBox: NSButton, PluginSheetMeasuring, HostE
 
     required init?(coder: NSCoder) { fatalError("Not supported") }
 
-    /// A small checkbox measures what SwiftUI's small checkbox Toggle does at
-    /// every backing scale (16 pt for 13 pt text, 24 pt at 150%).
     func size(forWidth width: CGFloat) -> NSSize {
         let size = intrinsicContentSize
         return NSSize(width: min(width, size.width), height: size.height)

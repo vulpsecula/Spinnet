@@ -3,8 +3,6 @@ import XCTest
 @testable import SpinnetCore
 @testable import SpinnetHost
 
-/// Installing, updating and removing a Plugin, and what follows each: Slot 1
-/// opens a URL with the installed Fixture 1.0.0, and nothing is on disk.
 final class PluginInstallerTests: XCTestCase {
     private var registry: PluginRegistry!
     private var editor: HostConfigurationEditor!
@@ -110,8 +108,6 @@ final class PluginInstallerTests: XCTestCase {
         guard case .installed = recorded?.2 else { return XCTFail("The update is installed") }
     }
 
-    /// Installing the same version again changes nothing a user can see, so
-    /// the result is the only sign it happened, and it shows every time.
     func testInstallingTheSameVersionAgainIsReportedEveryTime() throws {
         let same = try fixture(version: "1.0.0")
         store.onReview = { _ in PluginInstallationReview(manifest: same, requestedAccess: []) }
@@ -125,7 +121,6 @@ final class PluginInstallerTests: XCTestCase {
         XCTAssertNil(undo.shown?.detail, "Nothing was away, so nothing is back")
     }
 
-    /// Data kept through Plugin Removal is there again, and the toast says so.
     func testInstallingARemovedPluginAgainSaysItsDataIsBack() throws {
         let manifest = try makeManifest("com.example.uppercase", name: "Uppercase")
         installer.keptData = { _ in PluginKeptData(hasSettings: true, credentialCount: 1, bytes: 48_000) }
@@ -137,10 +132,6 @@ final class PluginInstallerTests: XCTestCase {
         XCTAssertEqual(undo.shown?.detail, "Its settings and API key are back")
     }
 
-    /// Installing from the Library goes through the real installation store,
-    /// so the message is the one a user sees for a Plugin written against a
-    /// newer Documented Plugin Interface. Every result is an alert, because
-    /// the Library's own message sits below the fold.
     func testInstallingAPluginThatNeedsANewerHostTellsTheUserToUpdateSpinnet() throws {
         let directory = FileManager.default.temporaryDirectory
             .appendingPathComponent(UUID().uuidString, isDirectory: true)
@@ -152,7 +143,6 @@ final class PluginInstallerTests: XCTestCase {
         ), registry: registry)
         let source = directory.appendingPathComponent("Newer.spinnetplugin")
         try FileManager.default.createDirectory(at: source, withIntermediateDirectories: true)
-        // Require the next Host major version, independent of this release.
         let nextMajor = HostVersion.current.major + 1
         let required = "^\(nextMajor).0.0"
         try Data("""
@@ -195,8 +185,6 @@ final class PluginInstallerTests: XCTestCase {
         XCTAssertNil(installer.removalConsequence)
     }
 
-    /// With nothing kept there is nothing to ask: the Plugin goes at once and
-    /// Undo takes it back.
     func testRemovingAPluginThatKeepsNothingGoesStraightThroughAndCanBeUndone() throws {
         var undone = 0, discarded = 0
         store.onRemove = { _, _ in HostUndoSteps(undo: { undone += 1 }, discard: { discarded += 1 }) }
@@ -243,7 +231,6 @@ final class PluginInstallerTests: XCTestCase {
         XCTAssertEqual(store.keptData, [true, false])
     }
 
-    /// A removal that fails says so, and never looks like one that worked.
     func testAFailedRemovalIsToldAndOffersNoUndo() throws {
         struct Refused: LocalizedError { var errorDescription: String? { "The package is in use." } }
         store.onRemove = { _, _ in throw Refused() }
@@ -256,7 +243,6 @@ final class PluginInstallerTests: XCTestCase {
         XCTAssertEqual(undo.shown?.detail, "The package is in use.")
     }
 
-    /// Open URL runs a Host Command, and is still a Plugin the user may remove.
     func testThePluginsThatRunHostCommandsCanBeRemovedLikeAnyOther() throws {
         for package in try OfficialPluginFixtures.hostCommandPlugins() { try registry.register(package) }
         let openURL = try XCTUnwrap(editor.installedPlugins.menuItemPresets.first { $0.name == "Open URL" })
@@ -266,10 +252,6 @@ final class PluginInstallerTests: XCTestCase {
         XCTAssertEqual(store.removed, [PluginID("com.spinnet.builtin.open-url")])
     }
 
-    // MARK: What follows a change
-
-    /// The Menu and every page that shows Plugins hear of each change, of one
-    /// that failed halfway and of one taken back too.
     func testEveryChangeIsFollowedUp() throws {
         var menu = 0, pages = 0
         installer.onChange = { menu += 1 }
@@ -304,8 +286,6 @@ final class PluginInstallerTests: XCTestCase {
         assertFollowed("removal taken back") { undo.undo() }
     }
 
-    /// The saved Actions of the version before move at once, as they would at
-    /// the next launch, and the Menu saves them.
     func testAnUpdateMovesAndSavesWhatItsEarlierVersionLeft() throws {
         let (update, moved) = try migratingUpdate()
         var saved: [HostConfiguration] = [], shown: [HostConfiguration] = [], outcome: PluginUpdateOutcome?
@@ -323,8 +303,6 @@ final class PluginInstallerTests: XCTestCase {
         XCTAssertEqual(saved.count, 1, "Nothing is left to move")
     }
 
-    /// Undo and Redo return to whole Menus; an update moves the Actions in
-    /// those too, or either would bring back a Command that is gone.
     func testUndoAndRedoAfterAnUpdateKeepTheMovedActions() throws {
         let (update, moved) = try migratingUpdate()
         let index = editor.configuration.menu.slots.count
@@ -354,7 +332,6 @@ final class PluginInstallerTests: XCTestCase {
         XCTAssertEqual(editor.configuration.actions.map(\.commandID), [moved], "The new version runs its own Command until then")
     }
 
-    /// Fixture 2.0.0, whose `migrations` move Slot 1's Action to a new Command.
     private func migratingUpdate() throws -> (PluginUpdateOffer, CommandID) {
         let manifest = try PluginManifest(
             id: PluginID("com.spinnet.fixture"), name: "Fixture", version: "2.0.0", capabilities: [.openURL],

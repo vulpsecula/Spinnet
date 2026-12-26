@@ -2,8 +2,6 @@ import Security
 import XCTest
 @testable import SpinnetHost
 
-/// Each build has its own code hash, so reading or changing an item another
-/// build wrote asks for the login Keychain password. Only attributes are free.
 final class KeychainActivationStoreTests: XCTestCase {
     private var defaults: UserDefaults!
     private let suite = "KeychainActivationStoreTests"

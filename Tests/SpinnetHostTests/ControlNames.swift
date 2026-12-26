@@ -22,7 +22,6 @@ func unnamedControls(in root: NSView) -> [String] {
         if role == .scrollBar { return }
         let isNamed = isText(spoken.accessibilityLabel()) || isText(spoken.accessibilityTitle())
             || spoken.accessibilityTitleUIElement() != nil || isText(spoken.accessibilityPlaceholderValue())
-        // A text view is read with the name of the scroll view around it.
         if let role, controls.contains(role), !isNamed, !(role == .textArea && isText(container)) {
             let view = (object as? NSCell)?.controlView ?? object as? NSView
             found.append("\(role.rawValue) \(view.map { String(describing: type(of: $0)) } ?? String(describing: type(of: object)))"

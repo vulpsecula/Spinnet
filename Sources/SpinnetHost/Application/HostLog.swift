@@ -1,8 +1,7 @@
 import OSLog
 
-/// The Host's unified-logging channels, all under one subsystem, which
-/// `build_and_run.sh --telemetry` streams. Interpolated values are private
-/// unless marked public, so mark only values that cannot carry user data.
+/// Interpolated values are private unless marked public, so mark only values
+/// that cannot carry user data.
 enum HostLog {
     static let subsystem = "com.vulpsecula.Spinnet"
     static let trigger = Logger(subsystem: subsystem, category: "trigger")

@@ -5,9 +5,6 @@ import XCTest
 @testable import SpinnetCore
 @testable import SpinnetHost
 
-/// Spins and disclosure carets turn about the glyph's centre: AppKit anchors
-/// a layer-backed view's layer at its origin, where `transform.rotation.z`
-/// swings the glyph around a corner (the Library refresh spin did).
 @MainActor
 final class HostLayerTurnTests: XCTestCase {
     /// Test processes running at the same time share the saved Reduce Motion
@@ -43,8 +40,6 @@ final class HostLayerTurnTests: XCTestCase {
         try assertSpinsClockwiseAboutItsCentre(view)
     }
 
-    /// A turn asked for before the view has a size or a window waits for
-    /// them, and a later resize rebuilds it about the new centre in phase.
     func testATurnFollowsTheViewsGeometry() throws {
         let view = HostTurningView(frame: .zero)
         view.spin(period: 1, forKey: "spin")
@@ -76,7 +71,6 @@ final class HostLayerTurnTests: XCTestCase {
         XCTAssertNil(glyph.layer?.animation(forKey: "spin"))
     }
 
-    /// The toast spinner starts before the chip lays it out.
     func testTheToastSpinnerSpinsAboutItsCentre() throws {
         let spinner = HostToastSpinner()
         spinner.isAnimating = true
@@ -85,9 +79,6 @@ final class HostLayerTurnTests: XCTestCase {
         try assertSpinsClockwiseAboutItsCentre(spinner)
     }
 
-    /// The first Marketplace refresh spin starts while the Marketplace is
-    /// being shown, before its refresh button was ever laid out. It still
-    /// turns about the glyph's centre and clockwise on screen once laid out.
     func testTheFirstSpinAfterSwitchingToMarketplaceTurnsAboutTheGlyphsCentre() throws {
         let name = "test-marketplace-spin.\(UUID())"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
@@ -110,8 +101,6 @@ final class HostLayerTurnTests: XCTestCase {
         try assertSpinsClockwiseAboutItsCentre(glyph)
     }
 
-    /// The user's path: switch to Marketplace, let it load, then press
-    /// Refresh. Its first spin turns about the glyph's centre, clockwise.
     func testTheFirstRefreshPressAfterSwitchingToMarketplaceSpinsAboutTheGlyphsCentre() throws {
         let name = "test-marketplace-refresh.\(UUID())"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
@@ -139,8 +128,6 @@ final class HostLayerTurnTests: XCTestCase {
         try assertSpinsClockwiseAboutItsCentre(glyph)
     }
 
-    /// The spin follows the glyph's geometry and on-screen orientation as
-    /// they are now, whenever it started.
     private func assertKeepsCentre(_ view: NSView, key: String) throws {
         view.window?.displayIfNeeded()
         let layer = try XCTUnwrap(view.layer)
@@ -178,8 +165,6 @@ final class HostLayerTurnTests: XCTestCase {
             XCTAssertEqual(moved.x, centre.x, accuracy: 0.001, "Turns about the glyph's centre", file: file, line: line)
             XCTAssertEqual(moved.y, centre.y, accuracy: 0.001, "Turns about the glyph's centre", file: file, line: line)
         }
-        // Clockwise on screen: a negative angle where y points up, positive
-        // where the layer tree flips it.
         let step = CATransform3DGetAffineTransform(values[1].caTransform3DValue)
         let angle = atan2(step.b, step.a)
         let flipped = layer.superlayer?.contentsAreFlipped() ?? false

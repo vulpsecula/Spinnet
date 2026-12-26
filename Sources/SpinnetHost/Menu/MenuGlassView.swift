@@ -1,8 +1,6 @@
 import AppKit
 
 extension NSBezierPath {
-    /// A key's path, for AppKit's own drawing. The full ring, two circles,
-    /// is filled between them.
     convenience init(menuPath: CGPath) {
         self.init()
         windingRule = .evenOdd
@@ -23,13 +21,6 @@ extension NSBezierPath {
     }
 }
 
-/// The system's Liquid Glass cut to the Menu's glass shape, laid under the
-/// Menu view: one pane of Regular glass under the keys, the gutters between
-/// them and the Hub, reaching out under a raised key and the open Alternate
-/// Ring. The glass itself is the system's; its rim and shadow, which would
-/// follow the pane's own edge, are cut away with everything outside the
-/// shape, and the Menu draws them along the shape instead. It never takes the
-/// pointer.
 @available(macOS 26.0, *)
 final class MenuLiquidGlassView: NSView {
     private let pane = NSGlassEffectView()
@@ -38,9 +29,6 @@ final class MenuLiquidGlassView: NSView {
     /// the system lights lies outside any shape the Menu can take.
     private static let overreach: CGFloat = 48
 
-    /// `cut` is the Menu's glass shape (`RadialMenuView.glassCut`), in the
-    /// coordinates of a view with this view's frame. The Menu keeps it as it
-    /// draws, so the glass rises with the keys in the same frames.
     init(frame frameRect: NSRect, cut: CALayer) {
         super.init(frame: frameRect)
         wantsLayer = true
@@ -57,7 +45,6 @@ final class MenuLiquidGlassView: NSView {
         fit()
     }
 
-    /// Takes the Menu's own theme, which may differ from the window's.
     func show(appearance menuAppearance: NSAppearance?) {
         if appearance?.name != menuAppearance?.name { appearance = menuAppearance }
     }

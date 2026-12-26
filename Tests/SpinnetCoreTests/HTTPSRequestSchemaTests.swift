@@ -3,12 +3,6 @@ import Foundation
 import XCTest
 @testable import SpinnetCore
 
-/// `PluginAPI/schemas/https-request.schema.json` publishes the shape of an
-/// `https_request` input, its Credential Uses included, and of its result.
-/// The schema states shapes; the Host also checks what a shape cannot say,
-/// such as a consented host or a Credential Use's place in the request. So
-/// every input the Host accepts must be of the published shape, and every
-/// input of the wrong shape must be refused by both.
 final class HTTPSRequestSchemaTests: XCTestCase {
     private static let schemaURL = TestRepository.root
         .appendingPathComponent("PluginAPI/schemas/https-request.schema.json")
@@ -139,7 +133,6 @@ final class HTTPSRequestSchemaTests: XCTestCase {
         XCTAssertEqual(schema.errors(for: result), [])
     }
 
-    /// The published limits are the ones the Host enforces.
     func testTheSchemasLimitsAreTheHostsBudgets() throws {
         let schema = try JSONDecoder().decode(JSONValue.self, from: Data(contentsOf: Self.schemaURL))
         guard case .object(let document) = schema, case .object(let definitions)? = document["$defs"],

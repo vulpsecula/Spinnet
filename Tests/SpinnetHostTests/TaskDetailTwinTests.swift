@@ -23,8 +23,6 @@ final class TaskDetailTwinTests: XCTestCase {
         try compare("task-detail-running", state: .running, stage: "fetching", output: "==> Fetching wget")
     }
 
-    // This twin uses the same pixel and accessibility rules as the shared
-    // twin, with a mask for the indeterminate bar and its own frame check.
     private func compare(_ title: String, state: HostTask.State, stage: String,
                          output: String? = nil, truncated: Bool = false) throws {
         let activities = HostActivities()
@@ -109,8 +107,6 @@ final class TaskDetailTwinTests: XCTestCase {
         }
     }
 
-    /// The runner reports a success as `completed` and a needed restart as the
-    /// stage `awaiting restart`; the window once looked for other words.
     func testTheLastStageShowsHowTheTaskEnded() throws {
         for (state, stage, icon, note) in [(HostTask.State.ended(.completed), "finishing", LucideIcon.circleCheck.solid, false),
                                           (.ended(.failed), "finishing", .triangleAlert.solid, false),

@@ -8,8 +8,6 @@ private final class ReviewedServicesPanel: HostConfirmingPanel {
     override func cancelWithoutConfirmation() { performClose(nil) }
 }
 
-/// Controlled Host Surface: names/status come from a reviewed profile and
-/// every native control enters the existing confirmed Task admission path.
 final class ReviewedServicesWindowController: NSObject, NSWindowDelegate {
     private var panel: HostConfirmingPanel?
     private let content = ReviewedServicesView()
@@ -28,8 +26,6 @@ final class ReviewedServicesWindowController: NSObject, NSWindowDelegate {
         model.setVisible(true); update()
     }
     func invalidate(_ owner: PluginID) { if self.owner == owner { close() } }
-    /// The open Homebrew Services window of `pluginID`, which shows its
-    /// Host Confirmations over its own content.
     func confirmationHost(for pluginID: PluginID) -> HostConfirmingPanel? {
         owner == pluginID && model != nil && panel?.isVisible == true ? panel : nil
     }
@@ -74,8 +70,6 @@ final class ReviewedServicesWindowController: NSObject, NSWindowDelegate {
         model?.setVisible(sessionActive && displaysAwake && panel?.isVisible == true && panel?.occlusionState.contains(.visible) == true)
     }
     private func update() {
-        // Nothing can be chosen while a confirmation covers the rows; they
-        // stay as they were for when it goes.
         guard let model, !model.isControlling else { return }
         content.update(model)
     }
@@ -85,8 +79,6 @@ final class ReviewedServicesWindowController: NSObject, NSWindowDelegate {
     }
 }
 
-/// DESIGN.md, Host panels: the title bar, then one card with a row for each
-/// service, its status and what can be done to it now.
 final class ReviewedServicesView: HostView {
     static let boardSize = NSSize(width: 440, height: 320)
     private static let inset = PluginUIStyle.surfacePadding
@@ -129,7 +121,6 @@ final class ReviewedServicesView: HostView {
             ReviewedServicesRow.Content(service: service, operations: (service.isLoaded ? [.restart, .stop] : [.start])
                 .filter { service.userOwned && model.canChoose($0, name: service.name) })
         }
-        // A read that finds nothing new leaves the button in use alone.
         if contents != rows.map(\.content) {
             rows.forEach { $0.removeFromSuperview() }
             rows = contents.map { content in
@@ -191,7 +182,6 @@ final class ReviewedServicesRow: HostView {
         buttons = content.operations.map { operation in
             let button = HostCapsuleButton(title: operation.title, height: 24) { choose(operation) }
             button.textStyle = HostStyle.Settings.Font.bodySmStrong
-            // Concentric with the card: 14 less its 8 inset.
             button.cornerRadius = PluginUIStyle.surfaceRadius - PluginUIStyle.surfacePadding
             button.accessibleName = localized("\(operation.title) \(content.service.name)")
             return button

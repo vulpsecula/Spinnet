@@ -1,11 +1,7 @@
 import AppKit
 
-/// Changes already made in one sheet. ⌘Z takes the last one back and ⇧⌘Z
-/// makes it again.
 final class SettingsUndoHistory {
     private struct Step {
-        /// Changes in a row with one tag, such as a drag through several
-        /// places, are taken back together.
         let tag: String?
         let undo: () -> Void
         var redo: () -> Void
@@ -28,7 +24,6 @@ final class SettingsUndoHistory {
         isOpen = true
     }
 
-    /// The next change starts a step of its own.
     func seal() { isOpen = false }
 
     func clear() {
@@ -55,8 +50,6 @@ final class SettingsUndoHistory {
             && event.modifierFlags.intersection([.command, .option, .control, .shift]) == .command
     }
 
-    /// Answers ⌘Z and ⇧⌘Z. A field that has typing of its own to take back
-    /// goes first.
     func handle(_ event: NSEvent, in window: NSWindow?) -> Bool {
         guard event.type == .keyDown, event.charactersIgnoringModifiers?.lowercased() == "z" else { return false }
         let editor = window?.firstResponder as? NSTextView

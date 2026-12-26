@@ -7,8 +7,6 @@ final class PageFieldBoxComponentView: PageLayoutView {
     private let field: NSView
     private let coordinator: NSObject
     private let multiline: Bool
-    /// The magnifying glass before a collection's search field, as the
-    /// Fields and Grid boards draw it.
     let searchGlyph = NSImageView()
     private var searches = false
 
@@ -30,7 +28,6 @@ final class PageFieldBoxComponentView: PageLayoutView {
 
     required init?(coder: NSCoder) { fatalError("Not supported") }
 
-    /// `amongSeveral`: the page has other fields to type in.
     func update(status: String?, accent: PluginViewAccent?, focused: Bool, amongSeveral: Bool, searches: Bool = false) {
         if self.searches != searches {
             self.searches = searches
@@ -46,14 +43,9 @@ final class PageFieldBoxComponentView: PageLayoutView {
         invalidatePageLayout()
     }
 
-    /// Room for the search glyph and the 4 points after it (DESIGN.md,
-    /// the grid: a glyph sits 4 from its own label).
     static let glyphGap = HostStyle.Settings.Space.s1
     private var leadingGlyph: CGFloat { searches ? 15 + Self.glyphGap : 0 }
 
-    /// A multi-line field's text view keeps its own line padding and a
-    /// 4-point text inset; the scroll view sits that much closer to the box's
-    /// edges, so its text is 10 in and 6 down like a one-line field's.
     static var multilineOutset: NSSize {
         NSSize(width: NSTextContainer().lineFragmentPadding,
                height: FocusMovingTextEditor.inset.height)
@@ -67,8 +59,6 @@ final class PageFieldBoxComponentView: PageLayoutView {
         { [status] width in status.isHidden ? 0 : 1 + status.size(forWidth: width).height }
     }
 
-    /// The box, status included, is at least the multi-line minimum tall,
-    /// as on the Fields and Pages-Dark boards.
     private func fieldHeight(width: CGFloat) -> CGFloat {
         guard multiline, let scroll = field as? NSScrollView, let text = scroll.documentView as? NSTextView else {
             return field.intrinsicContentSize.height
@@ -91,8 +81,6 @@ final class PageFieldBoxComponentView: PageLayoutView {
         let inner = max(120, bounds.width - 20 - leadingGlyph)
         let height = fieldHeight(width: inner)
         box.frame = bounds
-        // The representable's plain field draws with its cell two points
-        // beyond the alignment rect. The multi-line scroll view has no inset.
         let inset: CGFloat = multiline ? Self.multilineOutset.width : 2
         place(field, x: 10 + leadingGlyph - inset, y: verticalInset, size: .init(width: inner + 2 * inset, height: height))
         if searches { place(searchGlyph, x: 10, y: verticalInset + (height - 15) / 2, size: .init(width: 15, height: 15)) }

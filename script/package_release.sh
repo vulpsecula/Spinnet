@@ -38,7 +38,6 @@ if [[ ! "$LABEL" =~ ^${APP_VERSION//./\\.}(-[0-9A-Za-z]+(\.[0-9A-Za-z]+)*)?$ ]];
     exit 2
 fi
 
-# A release is reproducible from its tag: nothing uncommitted may go in.
 if ! git -C "$ROOT_DIR" diff --quiet HEAD --; then
     echo "error: commit or stash tracked changes first; a release builds exactly HEAD" >&2
     exit 1
@@ -54,11 +53,9 @@ if [[ -z "$IDENTITY" ]]; then
     exit 1
 fi
 
-# The DMG window layout is written by dmgbuild, run through uv.
 DMGBUILD_VERSION="1.6.5"
 command -v uvx >/dev/null || { echo "error: uv is needed to run dmgbuild (brew install uv)" >&2; exit 1; }
 
-# Sparkle's signing tools come with the package's own Sparkle version.
 swift package --package-path "$ROOT_DIR" resolve
 SPARKLE_BIN="$ROOT_DIR/.build/artifacts/sparkle/Sparkle/bin"
 SIGN_ARGUMENTS=(--account spinnet)

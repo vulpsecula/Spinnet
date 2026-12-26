@@ -1,9 +1,6 @@
 import AppKit
 import SpinnetCore
 
-/// The Plugin View's detail: a vertical scroll view of sections on one
-/// detail card, parted by 0.5-point hairlines. The card is a surface
-/// (DESIGN.md, Host panels): 8 in from the panel with radius 14.
 final class PluginViewDetailView: PageLayoutView {
     static let minimumViewportHeight: CGFloat = 64
     static let maximumNaturalHeight: CGFloat = 380

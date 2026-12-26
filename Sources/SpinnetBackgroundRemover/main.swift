@@ -2,22 +2,12 @@ import Darwin
 import Foundation
 import Security
 
-// Removes the background component that Spinnet 1.0.0-beta.6.1 and earlier
-// installed as root, without asking for a password.
-//
-// That component takes updates from a Host signed like itself: it verifies
-// nine files by name and signing identifier, puts them in its own directory
-// and exits, so that launchd starts the new copy. The launcher signs nine
-// copies of this program under those identifiers. Its two roles:
-//
-// - Run by the Host as the user, it offers the copies as an update.
-// - Started by launchd as root in the component's place, it deletes the
-//   component's launchd definition and files, itself included.
-//
-// It links nothing of Spinnet and can go once no supported update starts from
-// a version that installed the component.
+// Replaces the root component that Spinnet 1.0.0-beta.6.1 and earlier
+// installed. It takes nine files, verified by signing identifier, as an update
+// and exits; launchd then starts this program as root, which deletes the
+// component and itself. It can go once no supported update starts from those
+// versions.
 
-/// The nine files the component accepts as one update.
 let componentFiles = ["SpinnetPrivilegedToolHelper", "SpinnetToolAuthorizationClient", "SpinnetReceiptInventory",
                       "SpinnetArchiveBootstrap", "SpinnetArchiveDecoder", "SpinnetPathInventory", "SpinnetVendorOrigin",
                       "SpinnetPathRemoval", "SpinnetLaunchServiceInventory"]
@@ -34,8 +24,6 @@ func definitionPath(_ label: String) -> String { "/Library/LaunchDaemons/\(label
 func isComponentLabel(_ label: String) -> Bool {
     label.range(of: "^com\\.vulpsecula\\.[A-Za-z0-9.]+\\.privileged-tools$", options: .regularExpression) != nil
 }
-
-// MARK: Started by launchd as root
 
 func removeComponent() -> Never {
     // Only the installed copy may act as root: the label comes from where
@@ -58,9 +46,6 @@ func removeComponent() -> Never {
     exit(1)
 }
 
-// MARK: Run by the Host
-
-/// How the component names a version of itself: its helper's code hash.
 func revision(of url: URL) -> String? {
     var code: SecStaticCode?, information: CFDictionary?
     guard SecStaticCodeCreateWithPath(url as CFURL, [], &code) == errSecSuccess, let code,
@@ -98,8 +83,6 @@ func ask(_ label: String, revision: String, staging: String, until isRemoved: ()
     return reply
 }
 
-/// Offers the update, then keeps asking so that launchd starts the copy it
-/// installed. True once the component's definition is gone.
 func handOver(_ label: String, from source: URL) throws -> Bool {
     let isRemoved = { !FileManager.default.fileExists(atPath: definitionPath(label)) }
     if isRemoved() { return true }

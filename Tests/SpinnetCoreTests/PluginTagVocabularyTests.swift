@@ -3,8 +3,6 @@ import SpinnetTestSupport
 import XCTest
 @testable import SpinnetCore
 
-/// The Plugin Tag vocabulary the Host knows is the one PluginAPI publishes,
-/// with the same English titles, and declared tags survive a round trip.
 final class PluginTagVocabularyTests: XCTestCase {
     private struct Published: Decodable {
         struct Tag: Decodable { let id: String; let title: [String: String] }

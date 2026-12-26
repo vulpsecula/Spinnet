@@ -54,10 +54,6 @@ public final class RecordedHostServices: PluginHostServiceBroker {
 
     public func execute(request: PluginRuntimeHostServiceRequest, for package: PluginPackage,
                         action: ActionConfiguration) throws -> JSONValue {
-        // Every Capability the Command declares counts as agreed to; one it
-        // does not declare is refused before any answer is looked up. A
-        // service that needs no Capability, such as `detect_language`, is
-        // never refused.
         if let capability = request.service.requiredCapability,
            !package.manifest.declares(capability, for: action.commandID) {
             throw PluginHostServiceError.capabilityDenied(capability)
@@ -114,9 +110,6 @@ public final class RecordedHostServices: PluginHostServiceBroker {
     }
 }
 
-/// A scriptless Command naming a catalogue ID is answered by that ID from
-/// `operations`, as a call is, whether the Host would perform it as a Host
-/// Command or show its own UI.
 extension RecordedHostServices: HostCommandExecutor {
     public func perform(_ command: HostCommand, input: JSONValue, for action: ActionConfiguration,
                         in package: PluginPackage) throws -> JSONValue {

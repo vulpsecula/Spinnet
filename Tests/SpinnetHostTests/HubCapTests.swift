@@ -19,7 +19,6 @@ final class HubCapTests: XCTestCase {
         let cap = HubCapExtractor.cap(for: icon)
         XCTAssertTrue(cap.isFallback)
         let original = try raster(icon, size: size)
-        // The bright top lip at the middle of the squircle.
         let rim = lab(rgb(original, at: 51 * size + size / 2))
         let radius = CGFloat(size) / 2
         let square = CGRect(x: 0, y: 0, width: size, height: size)
@@ -27,8 +26,6 @@ final class HubCapTests: XCTestCase {
         XCTAssertEqual(cap.subjectBounds, CGRect(x: 0, y: 0, width: 1, height: 1))
         let side = CGFloat(size) * HubCap.wholeBodyScale
         let subjectRect = square.insetBy(dx: (CGFloat(size) - side) / 2, dy: (CGFloat(size) - side) / 2)
-        // Drawn unclipped: whatever lands outside the circle is what the
-        // cap would cut off.
         let drawn = try raster(cap.subject, size: size, clip: square, in: subjectRect)
         var cutPixels = 0
         var bodyPixels = 0
@@ -229,7 +226,6 @@ final class HubCapTests: XCTestCase {
         }
         for diagonal in [Array(0..<512), Array((0..<512).reversed())] {
             let edge = try XCTUnwrap(diagonal.firstIndex(where: { original[($0 * 512 + $0) * 4 + 3] == 255 }))
-            // Sample just inside the decorative rim along the corner diagonal.
             let xy = diagonal[edge + 24]
             let point = CGPoint(x: (Double(xy) + 0.5) / 512, y: (Double(xy) + 0.5) / 512)
             let sourceRGB = rgb(original, at: xy * 512 + xy)
@@ -239,8 +235,6 @@ final class HubCapTests: XCTestCase {
     }
 
     private func assertTransparentRim(of subject: [UInt8], original: [UInt8], size: Int, name: String) {
-        // Each fixture has a contiguous body in every row. Intersect those row spans with a
-        // disk around each pixel to measure the inner band in source pixels.
         let bodyRows = (0..<size).map { y -> ClosedRange<Int>? in
             let row = (0..<size).filter { original[(y * size + $0) * 4 + 3] > 127 }
             guard let left = row.first, let right = row.last else { return nil }

@@ -30,14 +30,11 @@ public final class RecordedGitHubTransport: HTTPSTransport {
     }
 }
 
-/// Packages and GitHub answers as SpinnetPlugins would publish them.
 public enum PluginReleaseFixture {
     public static let pluginID = PluginID("com.example.updatable")
     public static let repository = "example-org/plugins"
-    /// The Plugin's release tags, matched by prefix.
     public static let tagsURL = "https://api.github.com/repos/example-org/plugins/git/matching-refs/tags/com.example.updatable/v"
 
-    /// The release published under `tag`.
     public static func releaseURL(tag: String) -> String {
         "https://api.github.com/repos/example-org/plugins/releases/tags/\(tag)"
     }
@@ -55,7 +52,6 @@ public enum PluginReleaseFixture {
         return manifest
     }
 
-    /// A package directory on disk.
     public static func package(_ manifest: [String: Any], in directory: URL, strings: [String: String] = [:]) throws -> URL {
         let url = directory.appendingPathComponent(UUID().uuidString)
             .appendingPathComponent("Updatable.spinnetplugin")
@@ -70,7 +66,6 @@ public enum PluginReleaseFixture {
         return url
     }
 
-    /// The package zipped the way Finder or `ditto` zips a folder.
     public static func zipped(_ manifest: [String: Any], in directory: URL, strings: [String: String] = [:],
                               files: [String: Data] = [:]) throws -> Data {
         let package = try package(manifest, in: directory, strings: strings)
@@ -99,7 +94,6 @@ public enum PluginReleaseFixture {
         public var tag: String
         public var assets: [(name: String, url: String)]
         public var prerelease = false
-        /// GitHub answers a draft, or a tag with no release, as not found.
         public var draft = false
 
         public init(tag: String, assets: [(name: String, url: String)]? = nil, prerelease: Bool = false, draft: Bool = false) {
@@ -110,8 +104,6 @@ public enum PluginReleaseFixture {
         }
     }
 
-    /// Records the repository's answers for `releases`: the tags under the
-    /// Plugin's prefix, as GitHub matches them, and each release.
     public static func publish(_ releases: [Release], on transport: RecordedGitHubTransport) throws {
         let prefix = "\(pluginID.rawValue)/v"
         transport.answer(tagsURL, body: try tagList(releases.map(\.tag).filter { $0.hasPrefix(prefix) }))
@@ -131,7 +123,6 @@ public enum PluginReleaseFixture {
         }
     }
 
-    /// GitHub's matching-refs answer listing `tags`.
     public static func tagList(_ tags: [String]) throws -> Data {
         try JSONSerialization.data(withJSONObject: tags.map { tag in
             [

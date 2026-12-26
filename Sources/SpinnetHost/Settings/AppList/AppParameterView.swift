@@ -1,8 +1,6 @@
 import AppKit
 import SpinnetCore
 
-/// The App a parameter holds, as a pop-up that opens the App list. While
-/// that App is gone the row says so and the pop-up asks for another.
 final class AppParameterView: PluginSheetRow {
     static let popUpWidth: CGFloat = 176
 
@@ -57,7 +55,6 @@ final class AppParameterView: PluginSheetRow {
     }
 }
 
-/// A status dot and what it means, in one quiet line.
 final class PluginStatusLineView: PluginSheetRow {
     private let dot: HostStatusDotView
     private let label: HostLabel
@@ -82,7 +79,6 @@ final class PluginStatusLineView: PluginSheetRow {
     required init?(coder: NSCoder) { fatalError("Not supported") }
 }
 
-/// DESIGN.md's 6-point status dot.
 final class HostStatusDotView: HostView {
     var color: NSColor { didSet { refreshLayerColors() } }
 

@@ -2,14 +2,10 @@ import AppKit
 import SpinnetCore
 
 extension PluginViewAccent {
-    /// The same shade as the page's named colour of that name (the
-    /// Foundations board).
     var nsColor: NSColor {
         PluginPageColor.Name(rawValue: rawValue).flatMap { PluginUIStyle.namedColor($0) } ?? .systemGray
     }
 
-    /// The status line's shade, after the Fields board: deeper than
-    /// `nsColor` in Light, so 12-point text keeps 4.5:1 on the tinted box.
     var statusColor: NSColor {
         guard let light = Self.lightStatusShades[self] else { return nsColor }
         let base = nsColor, shade = HostStyle.rgb(light)

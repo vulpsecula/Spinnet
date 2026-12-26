@@ -1,25 +1,19 @@
 import AppKit
 import SpinnetCore
 
-/// The two kinds of Plugin the Welcome Guide's stage plays: the ones for
-/// every App, on the default Menu, and the ones for one App, in its App
-/// Override. Everything is drawn: nothing runs, and nothing is saved.
 enum WelcomeGuideLesson: Equatable {
     case everyApp
     case oneApp
 
-    /// One run of an Action on the stage.
     struct Act: Equatable {
         let title: String
         let detail: String
         let front: FrontApp
         let slot: Int
         let before: WelcomeGuideScene
-        /// What the Action does, one after another.
         let after: [WelcomeGuideScene]
     }
 
-    /// The App in front on the stage, whose Menu opens.
     enum FrontApp: Equatable { case any, finder, codeEditor }
 
     var acts: [Act] {
@@ -53,8 +47,6 @@ enum WelcomeGuideLesson: Equatable {
 }
 
 extension WelcomeGuideLesson.FrontApp {
-    /// The Menu that opens in this App. An App Override replaces some Slots;
-    /// the others keep the default Menu's Menu Items.
     var slots: [EditorMenuSlot] {
         let own: [(String, String)] = switch self {
         case .any: []
@@ -85,7 +77,6 @@ extension WelcomeGuideLesson.FrontApp {
 
     private static let slotIDs = (0..<8).map { _ in UUID() }
 
-    /// The App's name, as the menu bar on the stage and the centre show it.
     var name: String {
         switch self {
         case .any: localized("Notes")
@@ -104,7 +95,6 @@ extension WelcomeGuideLesson.FrontApp {
 
     private static let finderIcon = NSWorkspace.shared.icon(forFile: "/System/Library/CoreServices/Finder.app") // Not localized: a path
 
-    /// No App in particular: an App icon's shape around Lucide's code glyph.
     private static let codeEditorIcon = NSImage(size: NSSize(width: 64, height: 64), flipped: false) { rect in
         let tile = NSBezierPath(roundedRect: rect.insetBy(dx: 5, dy: 5), xRadius: 13, yRadius: 13)
         let accent = HostStyle.accentGradient
@@ -115,8 +105,6 @@ extension WelcomeGuideLesson.FrontApp {
     }
 }
 
-/// The step's column: what the lesson says, and one line for each run on the
-/// stage, lit while it plays. A click plays it again.
 final class WelcomeGuideLessonView: WelcomeGuideColumnView {
     private let rows: [WelcomeGuideRowView]
     private let acts: [WelcomeGuideLesson.Act]

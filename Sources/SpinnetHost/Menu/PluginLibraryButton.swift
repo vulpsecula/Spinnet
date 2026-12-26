@@ -1,6 +1,5 @@
 import AppKit
 
-/// A plain Settings button with visible content supplied by its caller.
 class PluginLibraryButton: NSButton, HostEnvironmentReading {
     let content: NSView
     var actionHandler: () -> Void
@@ -76,7 +75,6 @@ class PluginLibraryButton: NSButton, HostEnvironmentReading {
     }
 }
 
-/// A capsule whose label can include a Lucide icon.
 final class PluginLibraryCapsule: PluginLibraryLayout {
     let parts: PluginLibraryLine
     var fill: () -> (NSColor, NSColor?) = { (HostStyle.Chrome.glass(1), nil) }
@@ -85,8 +83,6 @@ final class PluginLibraryCapsule: PluginLibraryLayout {
     var radius: CGFloat = 2
     var gloss = false
     var stretchesContent = false
-    /// These HStacks resolve a half-pixel toward their top edge when
-    /// the Host text grows and they keep their fixed capsule height.
     var roundsScaledContentDown = false
     private let artwork = SettingsCapsuleLayer()
     private let backing = NSView()

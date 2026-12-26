@@ -114,7 +114,6 @@ final class PluginKitBehaviorTests: XCTestCase {
         let linkFrame = window.convertFromScreen(link.accessibilityFrame())
         XCTAssertGreaterThan(linkFrame.width, 0)
 
-        // "Read" is plain text: a click there selects, it opens nothing.
         try press([NSPoint(x: markdown.frame.minX + 6, y: linkFrame.midY)], in: window)
         XCTAssertEqual(opened, [])
         try press([NSPoint(x: linkFrame.midX, y: linkFrame.midY)], in: window)

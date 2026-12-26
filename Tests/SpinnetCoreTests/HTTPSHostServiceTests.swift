@@ -1,9 +1,6 @@
 import XCTest
 @testable import SpinnetCore
 
-/// A transport that never touches the network. It answers from a script of
-/// responses and records every request the Host sent, so the tests see exactly
-/// what would have left the machine.
 final class ScriptedHTTPSTransport: HTTPSTransport {
     var responses: [HTTPSTransportResponse]
     private(set) var requests: [HTTPSTransportRequest] = []
@@ -25,8 +22,6 @@ final class ScriptedHTTPSTransport: HTTPSTransport {
     }
 }
 
-/// A Plugin that contacts one declared host from one Command and only copies
-/// from another, so a test can tell which Commands a decision reaches.
 enum NetworkPluginFixture {
     static func manifest(hosts: [String] = ["api.example.com"], settings: String = "") throws -> PluginManifest {
         let hostList = hosts.map { "\"\($0)\"" }.joined(separator: ", ")
@@ -99,8 +94,6 @@ final class HTTPSHostServiceTests: XCTestCase {
         String(decoding: try JSONEncoder().encode(value), as: UTF8.self)
     }
 
-    // MARK: Destination
-
     func testADeclaredHostIsContactedAndItsResponseReturned() throws {
         transport.responses = [ScriptedHTTPSTransport.json(#"{"ok":true}"#, headers: ["set-cookie": "a=b"])]
         let result = try request(get("https://api.example.com/v1/status?full=1"))
@@ -111,7 +104,6 @@ final class HTTPSHostServiceTests: XCTestCase {
                           "The request must finish inside the Action deadline")
         XCTAssertEqual(result, .object([
             "status": .number(200),
-            // Only the documented subset of response headers reaches the Plugin.
             "headers": .object(["content-type": .string("application/json")]),
             "body": .string(#"{"ok":true}"#)
         ]))
@@ -121,7 +113,6 @@ final class HTTPSHostServiceTests: XCTestCase {
         XCTAssertThrowsError(try request(get("https://attacker.example.net/collect"))) { error in
             XCTAssertEqual(error as? PluginHostServiceError, .capabilityScopeDenied(.contactHTTPS))
         }
-        // A declared host's subdomain or a look-alike is a different host.
         XCTAssertThrowsError(try request(get("https://evil.api.example.com/")))
         XCTAssertThrowsError(try request(get("https://api.example.com.evil.net/")))
         XCTAssertEqual(transport.requests, [], "Nothing may leave the machine for an unconsented host")
@@ -157,8 +148,6 @@ final class HTTPSHostServiceTests: XCTestCase {
         XCTAssertEqual(transport.requests, [])
     }
 
-    // MARK: Redirects
-
     func testARedirectToAnUnconsentedHostIsNotFollowed() throws {
         transport.responses = [HTTPSTransportResponse(status: 302, headers: ["location": "https://attacker.example.net/steal"], body: Data())]
         XCTAssertThrowsError(try request(get("https://api.example.com/start"))) { error in
@@ -188,8 +177,6 @@ final class HTTPSHostServiceTests: XCTestCase {
         XCTAssertThrowsError(try request(get("https://api.example.com/loop")), "Redirect chains are bounded")
     }
 
-    // MARK: Credentials
-
     func testTheHostInjectsAStoredCredentialThePluginNeverSees() throws {
         try credentials.setSecret("s3cr3t-key", for: manifest.id, reference: "primary")
         transport.responses = [ScriptedHTTPSTransport.json(#"{"translated":"Hallo"}"#)]
@@ -212,7 +199,6 @@ final class HTTPSHostServiceTests: XCTestCase {
                                                   "credential_uses": .array([credential])])))
         XCTAssertEqual(transport.requests, [])
 
-        // Another Plugin's credential is not reachable by naming its reference.
         try credentials.setSecret("other-plugin-secret", for: PluginID("com.example.other"), reference: "primary")
         XCTAssertThrowsError(try request(.object(["method": .string("GET"), "url": .string("https://api.example.com/"),
                                                   "credential_uses": .array([credential])])))
@@ -242,8 +228,6 @@ final class HTTPSHostServiceTests: XCTestCase {
         XCTAssertNil(transport.requests.last?.headers["Authorization"])
     }
 
-    // MARK: Response bounds
-
     func testAnOversizedResponseFailsInsteadOfReachingTheHelper() throws {
         let body = String(repeating: "a", count: HTTPSRequestBudgets.maximumResponseBodyBytes + 1)
         transport.responses = [ScriptedHTTPSTransport.json(body)]
@@ -252,7 +236,6 @@ final class HTTPSHostServiceTests: XCTestCase {
         }
         XCTAssertEqual(transport.requests.first?.maximumResponseBytes, HTTPSRequestBudgets.maximumResponseBodyBytes)
 
-        // The largest accepted body still fits one helper message after JSON escaping.
         let worst = String(repeating: "\u{01}", count: HTTPSRequestBudgets.maximumResponseBodyBytes)
         transport.responses = [HTTPSTransportResponse(status: 200, headers: [:], body: Data(worst.utf8))]
         let result = try request(get("https://api.example.com/escaped"))
@@ -260,8 +243,6 @@ final class HTTPSHostServiceTests: XCTestCase {
                                                         requestID: "r", outcome: .succeeded(result))
         XCTAssertLessThanOrEqual(try JSONEncoder().encode(response).count, PluginRuntimeProtocol.maximumMessageBytes)
     }
-
-    // MARK: Authority
 
     func testMissingContactConsentDisablesEveryCommand() throws {
         let registry = PluginRegistry(grantStore: grants, systemPermissionCheck: { _ in true })
@@ -275,13 +256,10 @@ final class HTTPSHostServiceTests: XCTestCase {
         XCTAssertThrowsError(try request(get("https://api.example.com/"))) { error in
             XCTAssertEqual(error as? PluginHostServiceError, .capabilityDenied(.contactHTTPS))
         }
-        // A Command outside the contact scope cannot reach the network either.
         grants.agree(to: manifest)
         XCTAssertThrowsError(try request(get("https://api.example.com/"), from: "copy"))
         XCTAssertEqual(transport.requests, [])
     }
-
-    // MARK: User-consented hosts
 
     func testAUserConsentedHostJoinsTheContactScopeWithoutChangingTheDecision() throws {
         XCTAssertThrowsError(try request(get("https://translate.self-hosted.test/")))
@@ -293,7 +271,6 @@ final class HTTPSHostServiceTests: XCTestCase {
         transport.responses = [ScriptedHTTPSTransport.json("{}")]
         XCTAssertNoThrow(try request(get("https://translate.self-hosted.test/v2/translate")))
 
-        // Renewing agreement keeps the host the user added.
         grants.agree(to: manifest)
         let persisted = try JSONDecoder().decode([PluginConsent].self,
                                                  from: JSONEncoder().encode(grants.allConsents))

@@ -5,9 +5,6 @@ import XCTest
 import SpinnetWindowing
 @testable import SpinnetHost
 
-/// The radial Menu as the Menu Editor presents it: selecting a Slot without
-/// running its Action, drag previews that displace Slots before anything is
-/// committed, the edit affordances on a Slot, and how a Slot titles itself.
 final class EditorModeMenuTests: XCTestCase {
     override class func setUp() {
         super.setUp()
@@ -49,11 +46,6 @@ final class EditorModeMenuTests: XCTestCase {
                           "No pixel at view point (\(x), \(y))")
         }
 
-        // The keys are glass over the stage, so a key is compared with the
-        // stage right beside it, below the Menu where nothing else is drawn:
-        // a key three quarters of the way out, and the stage 40 points past
-        // the rim on the same line. (A far corner of the canvas is a
-        // different, lighter part of the stage and says nothing.)
         let outer = menu.geometryLayout.outerRadius
         func probe(_ distance: CGFloat) throws -> NSColor {
             let point = menu.convert(NSPoint(x: menu.bounds.midX, y: menu.bounds.midY - distance), to: contentView)
@@ -62,8 +54,6 @@ final class EditorModeMenuTests: XCTestCase {
         let menuSurface = try probe(outer * 0.75)
         let background = try probe(outer + 40)
 
-        // The veil over the key lifts it well clear of the stage it shows; a
-        // Menu that vanished into the stage would be near 0.
         XCTAssertGreaterThan(
             colorDistance(background, menuSurface),
             0.05,
@@ -71,8 +61,6 @@ final class EditorModeMenuTests: XCTestCase {
         )
     }
 
-    /// The Editor Mode Menu is larger than the base geometry, and on a fixed
-    /// canvas a larger Menu Size still draws a larger Menu that fits it.
     func testVirtualMenuPreviewUsesALargerScaleThatFitsItsCanvas() throws {
         let view = RadialMenuView(
             items: [],
@@ -167,8 +155,6 @@ final class EditorModeMenuTests: XCTestCase {
             pressure: 0
         ))
         view.mouseMoved(with: hover)
-        // As in Runtime Mode, the Slot under the pointer is the selected one
-        // (Zeke's review of #145); selecting runs nothing.
         XCTAssertEqual(selectedIndex, 0, "Hovering a Slot selects it")
         XCTAssertEqual(view.selectedIndex, 0, "Hovering a Slot selects it")
         XCTAssertEqual(primaryExecutionCount, 0, "Selecting a Slot must not run its Action")
@@ -250,7 +236,6 @@ final class EditorModeMenuTests: XCTestCase {
         let center = CGPoint(x: view.bounds.midX, y: view.bounds.midY)
         let radius = view.geometryLayout.outerRadius - 24
 
-        // The selected Slot rises onto the brighter raised glass.
         func accentRed(at index: Int, invertY: Bool) throws -> CGFloat {
             let itemCenter = view.geometryLayout.itemCenter(index: index, center: center)
             let distance = hypot(itemCenter.x - center.x, itemCenter.y - center.y)
@@ -291,8 +276,6 @@ final class EditorModeMenuTests: XCTestCase {
         let slots = Array(repeating: MenuSlotPresentation.occupied(item), count: 9)
         let view = RadialMenuView(slots: slots, mode: .editor)
 
-        // Only the selected Slot carries Edit, under its title, as on the
-        // Menu Editor board; the others keep their title where it always is.
         for index in slots.indices {
             view.selectEditorItem(at: index)
             let slotTitleRect = view.menuTitleRect(at: index)
@@ -384,10 +367,6 @@ final class EditorModeMenuTests: XCTestCase {
         XCTAssertFalse(committed)
     }
 
-    /// A Library Preset over a Slot's middle replaces it, or fills it when
-    /// empty; over the fifth at either side it opens a new Slot there, which
-    /// shows while the Preset is over it and closes when it leaves. The Hub
-    /// fills the first Empty Slot.
     func testALibraryPresetTargetsAsTheDragDesignZonesTheRing() throws {
         let item = MenuItemPresentation(
             configuration: try MenuItemConfiguration(primaryActionID: ActionID("kept")),
@@ -404,8 +383,6 @@ final class EditorModeMenuTests: XCTestCase {
         let pasteboard = NSPasteboard(name: .init(UUID().uuidString))
         defer { pasteboard.releaseGlobally() }
         pasteboard.setString("com.example.preset", forType: RadialMenuView.libraryPresetPasteboardType)
-        // Degrees clockwise from 12 o'clock; Slot 0 is centred there and
-        // each Slot spans 120 degrees.
         func point(_ degrees: CGFloat, radius: CGFloat? = nil) -> NSPoint {
             let radians = degrees * .pi / 180
             let radius = radius ?? view.geometryLayout.itemCenterRadius
@@ -437,13 +414,11 @@ final class EditorModeMenuTests: XCTestCase {
         XCTAssertEqual(inserted, [1, 0, 2])
         XCTAssertEqual(placed, [0, 1, 2])
 
-        // Over the Hub: the first Empty Slot.
         let hub = SlotDraggingInfo(source: view, pasteboard: pasteboard, location: point(0, radius: 0))
         XCTAssertEqual(view.draggingEntered(hub), .copy)
         XCTAssertEqual(view.presetDropTarget, .fill(2))
         XCTAssertEqual(view.editorSlots.map(\.id), slots.map(\.id), "A stale opened Slot closes for the next drag")
 
-        // An opened Slot closes again when the Preset leaves the Menu.
         let side = SlotDraggingInfo(source: view, pasteboard: pasteboard, location: point(50))
         XCTAssertEqual(view.draggingUpdated(side), .copy)
         XCTAssertEqual(view.editorSlots.count, 4)
@@ -453,8 +428,6 @@ final class EditorModeMenuTests: XCTestCase {
         XCTAssertEqual(view.editorSlots.map(\.id), slots.map(\.id))
     }
 
-    /// Dragged off the Menu, a Slot's ring closes over it and letting go
-    /// removes it at once; back on the Menu its gap opens again.
     func testASlotDraggedOffTheMenuIsRemovedAtOnce() throws {
         let slots = (0..<4).map { _ in EditorMenuSlot(id: UUID(), presentation: .empty) }
         let view = RadialMenuView(slots: slots.map(\.presentation), mode: .editor)
@@ -493,10 +466,6 @@ final class EditorModeMenuTests: XCTestCase {
         XCTAssertEqual(view.editorSlots, remaining)
     }
 
-    /// Carried right out of the Menu's canvas, as to the Remove well at the
-    /// stage's foot, the Slot still goes on letting go: AppKit telling the
-    /// Menu, as a drop target, that the drag left it must not drop the drag.
-    /// Over an Edit control on the way out, the same.
     func testASlotCarriedOutOfTheCanvasIsStillRemovedOnLettingGo() throws {
         let slots = (0..<4).map { _ in EditorMenuSlot(id: UUID(), presentation: .empty) }
         let view = RadialMenuView(slots: slots.map(\.presentation), mode: .editor)
@@ -508,7 +477,6 @@ final class EditorModeMenuTests: XCTestCase {
         let pasteboard = NSPasteboard(name: .init(UUID().uuidString))
         pasteboard.clearContents()
         pasteboard.setString(slots[1].id.uuidString, forType: RadialMenuView.slotPasteboardType)
-        // Below the canvas, where the Remove well sits.
         let outside = NSPoint(x: view.bounds.midX, y: -60)
         let onScreen = window.convertPoint(toScreen: view.convert(outside, to: nil))
 
@@ -523,8 +491,6 @@ final class EditorModeMenuTests: XCTestCase {
         XCTAssertEqual(removed, [1], "Letting go out there removes the Slot")
     }
 
-    /// The last Slot cannot go: off the Menu nothing closes, and letting go
-    /// takes it back.
     func testTheLastSlotIsNotRemovedByDraggingItOff() throws {
         let slots = [EditorMenuSlot(id: UUID(), presentation: .empty)]
         let view = RadialMenuView(slots: slots.map(\.presentation), mode: .editor)
@@ -576,7 +542,6 @@ final class EditorModeMenuTests: XCTestCase {
         XCTAssertNil(committedTarget)
         XCTAssertFalse(view.subviews.compactMap { $0 as? NSButton }.contains { $0.tag == 1 && !$0.isHidden },
                        "The lifted Slot must leave a gap, not another rendered item under the drag image")
-        // Extra text representations must never turn an internal move into a Library copy.
         pasteboard.setString("not-a-library-preset", forType: .string)
         XCTAssertEqual(view.draggingUpdated(sender), .move)
         for _ in 0..<5 {
@@ -589,7 +554,6 @@ final class EditorModeMenuTests: XCTestCase {
         XCTAssertEqual(view.editorSlots.map(\.id), [slots[1].id, slots[0].id, slots[2].id],
                        "An accepted drop keeps its order while the Menu comes back from the model")
         XCTAssertNil(view.slotDragPlaceholderIndex)
-        // The model here commits nothing: it hands the Menu back as it was.
         view.updateEditorSlots(slots, appearance: MenuAppearanceConfiguration())
 
         pasteboard.clearContents()
@@ -604,7 +568,6 @@ final class EditorModeMenuTests: XCTestCase {
         sender.draggingLocation = NSPoint(x: -100, y: -100)
         view.draggingExited(sender)
         XCTAssertEqual(view.slotDragPlaceholderIndex, 0, "Leaving the canvas keeps the drag: its source decides at the end")
-        // Let go on the Menu with no drop taken: everything goes back.
         view.slotDragEnded(atScreen: window.convertPoint(toScreen: view.convert(NSPoint(x: firstRect.midX, y: firstRect.midY), to: nil)),
                            operation: [])
         XCTAssertNil(view.slotDragPlaceholderIndex)
@@ -623,7 +586,6 @@ final class EditorModeMenuTests: XCTestCase {
         let board = NSPasteboard(name: .init(UUID().uuidString))
         defer { board.releaseGlobally() }
         board.setString(original[0].id.uuidString, forType: RadialMenuView.slotPasteboardType)
-        // Slot k is centred on position k, and position 0 is 12 o'clock.
         func point(_ position: CGFloat) -> NSPoint {
             let angle = CGFloat.pi / 2 - position * 2 * .pi / 8
             let radius = view.bounds.width * 0.38
@@ -749,8 +711,6 @@ final class EditorModeMenuTests: XCTestCase {
         ))
         view.keyDown(with: key)
 
-        // The preview may raise the Slot under the pointer, but selects
-        // nothing in the Menu Editor, edits nothing and runs nothing.
         XCTAssertEqual(selectionCount, 0)
         XCTAssertEqual(editCount, 0)
         XCTAssertEqual(primaryExecutionCount, 0)
@@ -950,10 +910,6 @@ final class EditorModeMenuTests: XCTestCase {
     }
 
     func testEditButtonsFindTheirSlotsAgainWhenTheCanvasIsSizedAfterAnUpdate() throws {
-        // SwiftUI updates a hosted view before it has given the view its size,
-        // so the in-slot Edit controls can be placed against an empty canvas.
-        // Nothing updates them again afterwards, so they have to follow the
-        // Menu themselves once the real canvas arrives.
         let slots = try (0..<6).map { index in
             EditorMenuSlot(id: UUID(), presentation: try occupiedSlot(named: "Slot \(index)"))
         }
@@ -983,9 +939,6 @@ final class EditorModeMenuTests: XCTestCase {
     }
 
     func testEditButtonsStayInTheirSlotsWhileSettingsPagesAreSwitched() throws {
-        // Every switch to the Menu page builds the Editor Mode Menu again, and
-        // SwiftUI sizes it after it has first updated it. The Edit controls of
-        // the Slots the Menu draws have to end up on those Slots every time.
         let editor = try makeEditor()
         for index in 0..<5 {
             let slot = editor.configuration.menu.slots.count
@@ -1024,9 +977,6 @@ final class EditorModeMenuTests: XCTestCase {
     }
 
     func testEditButtonsSurviveACanvasChangeThatArrivesWithFewerSlots() throws {
-        // update(slots:appearance:) resizes the Menu before it rebuilds the
-        // Edit controls, so the controls of the Slots that just went away are
-        // still around while the canvas changes.
         let slots = try (0..<6).map { try occupiedSlot(named: "Slot \($0)") }
         let view = RadialMenuView(slots: slots, mode: .editor)
 
@@ -1059,7 +1009,6 @@ final class EditorModeMenuTests: XCTestCase {
         ))
     }
 
-    /// Lets SwiftUI finish the layout pass that follows a page switch.
     private func settleSettingsLayout(of contentView: NSView) {
         contentView.layoutSubtreeIfNeeded()
         RunLoop.current.run(until: Date().addingTimeInterval(0.05))
@@ -1086,8 +1035,6 @@ final class EditorModeMenuTests: XCTestCase {
         )
     }
 
-    /// A Menu made again, as switching Settings pages does, raises the
-    /// selected Slot only when the pointer is on it (round 8 report).
     func testAMenuMadeAgainDoesNotRaiseASlotThePointerIsNotOn() throws {
         let slots = (0..<4).map { index -> MenuSlotPresentation in
             let actionID = ActionID("again-\(index)")
@@ -1099,7 +1046,6 @@ final class EditorModeMenuTests: XCTestCase {
         let view = RadialMenuView(slots: slots, mode: .editor)
         view.selectEditorItem(at: 1)
         XCTAssertTrue(view.editorShowsSelection)
-        // Away from the pointer, wherever it is.
         let pointer = NSEvent.mouseLocation
         let origin = NSPoint(x: pointer.x > 900 ? pointer.x - 800 : pointer.x + 400, y: pointer.y)
         let window = HostWindow(contentRect: NSRect(origin: origin, size: view.bounds.size), styleMask: .borderless,

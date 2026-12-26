@@ -1,7 +1,5 @@
 import AppKit
 
-/// Resolves only a focused window. Keeping the native reads at this boundary
-/// lets tests replay applications that omit the system-wide AX focus value.
 enum FocusedWindowLookup {
     static func read(
         systemFocusedApplication: () -> AXUIElement?,

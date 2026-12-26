@@ -2,8 +2,6 @@ import XCTest
 import SpinnetCore
 @testable import SpinnetHost
 
-/// The Welcome Guide's show, skip and complete rules, driven through the
-/// Settings window model the Host builds at launch.
 final class WelcomeGuideTests: XCTestCase {
     private var suiteName = ""
     private var defaults = UserDefaults.standard
@@ -26,7 +24,6 @@ final class WelcomeGuideTests: XCTestCase {
         )
     }
 
-    /// A launch of the Host with this saved data.
     private func launch(withPlugins: Bool = false,
                         accessibilityGranted: @escaping () -> Bool = { false }) throws -> SettingsWindowModel {
         let launched = try model(withPlugins: withPlugins, accessibilityGranted: accessibilityGranted)
@@ -34,7 +31,6 @@ final class WelcomeGuideTests: XCTestCase {
         return launched
     }
 
-    /// The Settings model a launch builds, before it decides what to show.
     private func model(withPlugins: Bool = false,
                        accessibilityGranted: @escaping () -> Bool = { false }) throws -> SettingsWindowModel {
         SettingsWindowModel(
@@ -88,9 +84,6 @@ final class WelcomeGuideTests: XCTestCase {
         XCTAssertTrue(try launch().welcomeGuide.isPresented)
     }
 
-    /// Spinnet reopens itself, for System Settings' Quit & Reopen or its own
-    /// restart, while the guide is on its permission step; Settings shows
-    /// again with the guide there, even once a Plugin is installed.
     func testARelaunchMidGuideReopensSettingsWithTheGuideAtTheSameStep() throws {
         let first = try launch()
         first.welcomeGuide.next()
@@ -105,8 +98,6 @@ final class WelcomeGuideTests: XCTestCase {
         XCTAssertTrue(second.welcomeGuide.isPresented)
         XCTAssertEqual(second.welcomeGuide.step, .systemPermissions)
 
-        // Only that one launch continues; the guide is still owed until
-        // completed or skipped, from Welcome as before.
         XCTAssertEqual(try launch().welcomeGuide.step, .welcome)
     }
 
@@ -211,8 +202,6 @@ final class WelcomeGuideTests: XCTestCase {
         XCTAssertEqual(status(), "Accessibility: Granted")
     }
 
-    /// The path the Host takes at launch: the controller decides, then
-    /// presents Settings with the guide on top.
     func testTheSettingsWindowOpensWithTheGuideAtAFirstLaunch() throws {
         let controller = SettingsWindowController(editor: try emptyEditor(), defaults: defaults)
 

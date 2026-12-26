@@ -6,9 +6,6 @@ import UniformTypeIdentifiers
 import XCTest
 @testable import SpinnetHost
 
-/// Composing a Menu from Settings: placing Presets from the Library, the
-/// Configuration Sheet for Setup-Required ones, replacement and deletion
-/// confirmation, reordering, and the undo history over all of it.
 final class MenuEditorWorkflowTests: XCTestCase {
     override class func setUp() {
         super.setUp()
@@ -92,8 +89,6 @@ final class MenuEditorWorkflowTests: XCTestCase {
         XCTAssertTrue(model.editor.configuration.actions.isEmpty)
     }
 
-    /// Dropping a Preset from the Library between Slots adds a Slot for it
-    /// there, and one undo takes the whole drop back.
     func testDroppingAPresetAddsASlotForItThatOneUndoRemoves() throws {
         let model = SettingsWindowModel(editor: try makeEditor(), metadata: .current)
         let before = model.editor.configuration
@@ -118,9 +113,6 @@ final class MenuEditorWorkflowTests: XCTestCase {
         XCTAssertEqual(model.menuEditor.slotIDs.count, idsBefore.count + 1)
     }
 
-    /// Slot 1 runs the Fixture, the rest are empty, and Open Application's
-    /// Setup-Required Preset is dropped at `index`. `saved` gets every
-    /// configuration written to disk.
     private func dropPresetNeedingSetup(at index: Int, saved: @escaping (HostConfiguration) -> Void = { _ in })
         throws -> (model: SettingsWindowModel, draft: () throws -> MenuItemSaveDraft) {
         let registry = PluginRegistry()
@@ -143,8 +135,6 @@ final class MenuEditorWorkflowTests: XCTestCase {
         })
     }
 
-    /// A Setup-Required Preset gets its Slot only once its setup is saved:
-    /// until then the Menu Editor shows it, but nothing else has it.
     func testDroppingASetupRequiredPresetKeepsItsNewSlotOnlyIfTheSetupIsSaved() throws {
         for index in 0...2 {
             var saved: [HostConfiguration] = []
@@ -194,8 +184,6 @@ final class MenuEditorWorkflowTests: XCTestCase {
         }
     }
 
-    /// An automatic update can move a saved Action while the sheet is open.
-    /// It saves the Menu, which does not have the new Slot yet.
     func testAnUpdateDuringTheSetupSavesTheMovedActionsWithoutTheNewSlot() throws {
         let moved = CommandID("fixture.visit")
         let update = try PluginManifest(
@@ -224,8 +212,6 @@ final class MenuEditorWorkflowTests: XCTestCase {
         }
     }
 
-    /// The Menu Item is written before the host it contacts is allowed. When
-    /// that fails the Menu without the new Slot is put back.
     func testASetupThatCannotBeSavedPutsBackTheMenuWithoutTheNewSlot() throws {
         struct Failure: Error {}
         var saved: [HostConfiguration] = []
@@ -469,8 +455,6 @@ final class MenuEditorWorkflowTests: XCTestCase {
         XCTAssertTrue(unavailablePreset.accessibilityLabel.contains("Plugin is disabled"))
     }
 
-    /// Replacing asks nothing: the toast names what went and its Undo brings
-    /// it back.
     func testAPresetReplacesAnOccupiedSlotAtOnceAndUndoRestoresIt() throws {
         let model = SettingsWindowModel(editor: try makeEditor(), metadata: .current)
         let originalConfiguration = model.editor.configuration
@@ -507,7 +491,6 @@ final class MenuEditorWorkflowTests: XCTestCase {
         model.menuEditor.redoSlotEdit()
         XCTAssertEqual(model.menuEditor.slotIDs, [ids[2], ids[1], ids[0]])
     }
-
 
     func testMenuItemAliasMovesWithTheMenuItem() throws {
         let model = SettingsWindowModel(editor: try makeEditor(), metadata: .current)
@@ -690,8 +673,6 @@ final class MenuEditorWorkflowTests: XCTestCase {
         XCTAssertEqual(savedConfiguration, model.editor.configuration)
     }
 
-    /// A Slot goes without a question; the toast names it with Undo, until
-    /// Undo or the next edit.
     func testASlotIsDeletedAtOnceAndTheToastOffersUndo() throws {
         let model = SettingsWindowModel(editor: try makeEditor(), metadata: .current)
         model.menuEditor.addEmptySlot()
@@ -712,13 +693,11 @@ final class MenuEditorWorkflowTests: XCTestCase {
         editor.addEmptySlot()
         XCTAssertNil(model.undo.shown, "Another edit takes the offer away")
 
-        // An edit ends its own offer, not the one for a removed Plugin.
         model.undo.offer("Fixture removed", HostUndoSteps(undo: {}))
         editor.addEmptySlot()
         XCTAssertEqual(model.undo.shown?.title, "Fixture removed")
         model.undo.end()
 
-        // Undo would move the Slots under an open sheet.
         XCTAssertTrue(editor.deleteSlot(at: 2))
         editor.requestEdit(at: 0)
         XCTAssertNil(model.undo.shown)
@@ -739,7 +718,6 @@ final class MenuEditorWorkflowTests: XCTestCase {
         model.menuEditor.undoSlotEdit()
         XCTAssertEqual(model.menuEditor.slotIDs[0], occupiedID)
     }
-
 
     func testSlotEditsUndoRedoAndPersistThroughTheSettingsWorkflowSeam() throws {
         let directory = FileManager.default.temporaryDirectory

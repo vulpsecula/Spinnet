@@ -75,8 +75,6 @@ final class ReviewedServicesMenuTests: XCTestCase {
         XCTAssertEqual(again.submenu?.items.map(\.title), ["redis"])
     }
 
-    /// The window's rows offer what can be done to each service now, and a
-    /// read that finds nothing new leaves them, and the button in use, alone.
     func testEachServiceInTheWindowHasItsOwnControls() throws {
         _ = NSApplication.shared
         var answer: [(String, String, Bool)] = [("mysql", "started", true), ("redis", "none", true), ("unbound", "started", false)]

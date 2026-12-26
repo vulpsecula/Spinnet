@@ -4,8 +4,6 @@ import SpinnetCore
 /// only the credential reference; the secret goes to the Host's credential
 /// store on Save and is never part of the Action.
 enum CredentialFieldSecrets {
-    /// The typed secrets the selected Commands' credential fields name, keyed
-    /// by credential reference. An empty entry means "keep the stored secret".
     static func typed(for commands: [CommandDeclaration], inputs: [CommandID: JSONValue],
                       secrets: [String: String]) -> [String: String] {
         var result: [String: String] = [:]

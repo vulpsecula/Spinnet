@@ -1,9 +1,5 @@
 import AppKit
 
-/// A Settings row's text: the title (font.body, 13 pt medium, the label
-/// colour) over an optional detail (font.bodySm, 12 pt, the secondary
-/// label colour, wrapping), 2 points apart, filling the
-/// width at the leading edge.
 final class SettingsRowTextView: HostView {
     var title: String { didSet { titleLabel.text = title } }
     var detail: String? { didSet { updateDetail() } }
@@ -19,8 +15,6 @@ final class SettingsRowTextView: HostView {
         titleLabel = HostLabel(title, style: HostStyle.Settings.Font.body, color: HostStyle.Chrome.label)
         super.init()
         setContentHuggingPriority(.defaultLow, for: .horizontal)
-        // Prefer the natural width of either line when no width is imposed.
-        // Both labels still wrap at the width the row gives them.
         for label in [titleLabel, detailLabel] {
             label.setContentCompressionResistancePriority(NSLayoutConstraint.Priority(251), for: .horizontal)
         }

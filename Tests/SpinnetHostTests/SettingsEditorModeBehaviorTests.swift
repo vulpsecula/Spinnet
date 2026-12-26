@@ -72,8 +72,6 @@ final class SettingsEditorModeBehaviorTests: XCTestCase {
         XCTAssertFalse(page.stage?.menuView === preview)
     }
 
-    /// While Menu Size is dragged only the Menu and the slider's own control
-    /// follow; the page is laid out once, at the end.
     func testADragOnMenuSizeLaysOutNothingButTheMenu() throws {
         let model = try makeEditorModeTestModel()
         model.selectPage(.appearance)
@@ -84,8 +82,6 @@ final class SettingsEditorModeBehaviorTests: XCTestCase {
         let field = try XCTUnwrap(find(MenuSizeControlView.self, in: page.column)?.subviews.compactMap { $0 as? NSTextField }.first { $0.isEditable })
         let radius = menu.geometryLayout.outerRadius
 
-        // The stage fits the largest size, and the sizes above Medium share
-        // the room up to it.
         let largest = try XCTUnwrap(menu.previewRoom) / 2
         func shown(_ percentage: CGFloat) -> CGFloat { radius + (largest - radius) * (percentage - 100) / 50 }
 
@@ -108,8 +104,6 @@ final class SettingsEditorModeBehaviorTests: XCTestCase {
         XCTAssertEqual(menu.geometryLayout.outerRadius, radius, accuracy: 0.01)
     }
 
-    /// Moving the selection over the Menu changes only each card's help and
-    /// Add: the Library keeps its cards rather than building them again.
     func testSelectingAnotherSlotKeepsTheLibraryCardsAndUpdatesTheirHelp() throws {
         let model = try makeEditorModeTestModel()
         let (window, page) = mount(model)
@@ -135,7 +129,6 @@ final class SettingsEditorModeBehaviorTests: XCTestCase {
         editor.selectedMenuIndex = occupied
         RunLoop.main.run(until: Date().addingTimeInterval(0.05))
         page.column.layoutSubtreeIfNeeded()
-        // Filling a Slot changes where its Plugin sits, so that card is new.
         let filled = cards()
 
         let other = try XCTUnwrap(editor.menuSlots.firstIndex { $0.isEmpty })
@@ -152,9 +145,6 @@ final class SettingsEditorModeBehaviorTests: XCTestCase {
                        "Drag this Preset to an empty Slot to add it")
     }
 
-    /// The pointer crossing the Menu updates no page: only an empty Slot
-    /// after a filled one, or the last edit's message, reaches the Library,
-    /// and there only the cards' help and the message row.
     func testAHoverOverTheMenuStaysInTheMenu() throws {
         let model = try makeEditorModeTestModel()
         let (window, page) = mount(model)
@@ -182,7 +172,6 @@ final class SettingsEditorModeBehaviorTests: XCTestCase {
         defer { observation.cancel() }
         func outOfDate() -> [NSView] { window.contentView.map { all(NSView.self, $0) }?.filter(\.needsLayout) ?? [] }
 
-        // A hover keeps the cards.
         menu.onEditorSelection?(slots[0])
         settle()
         XCTAssertEqual(all(PluginLibraryRowView.self, page.column).map(ObjectIdentifier.init), cards.map(ObjectIdentifier.init))
@@ -197,7 +186,6 @@ final class SettingsEditorModeBehaviorTests: XCTestCase {
         XCTAssertTrue(cards.contains { $0.toolTip == "Add to selected empty Slot or drag it to a Slot" })
         XCTAssertEqual(announced, 0, "a hover is no change of the editor's model")
 
-        // Add fills the Slot the pointer chose last.
         let card = try XCTUnwrap(cards.first { $0.toolTip == "Add to selected empty Slot or drag it to a Slot" })
         let add = try XCTUnwrap(card.contextMenu().items.first { $0.isEnabled && $0.title.hasPrefix("Add") })
         XCTAssertTrue(NSApp.sendAction(try XCTUnwrap(add.action), to: add.target, from: add))
@@ -205,7 +193,6 @@ final class SettingsEditorModeBehaviorTests: XCTestCase {
         XCTAssertGreaterThan(announced, 0)
     }
 
-    /// Only what the shell shows lays the whole window out again.
     func testTheSettingsWindowDoesNotFollowEveryModel() throws {
         let model = try makeEditorModeTestModel()
         model.selectPage(.general)
@@ -241,7 +228,6 @@ final class SettingsEditorModeBehaviorTests: XCTestCase {
         let menu = try XCTUnwrap(page.stage?.menuView)
         let board = NSPasteboard(name: .init(UUID().uuidString))
         defer { board.releaseGlobally() }
-        // Probe the service independently of the Library writer and the Menu drop.
         let probe = UUID().uuidString
         guard board.setString(probe, forType: .string), board.string(forType: .string) == probe else {
             throw XCTSkip("The sandbox cannot write to the pasteboard.")
@@ -253,11 +239,9 @@ final class SettingsEditorModeBehaviorTests: XCTestCase {
         let drag = SlotDraggingInfo(source: row, pasteboard: board, location: hub)
         XCTAssertEqual(menu.draggingEntered(drag), .copy)
         XCTAssertTrue(menu.performDragOperation(drag))
-        // The hub drop fills the first empty Slot.
         XCTAssertEqual(model.editor.configuration.menu.slots.filter { $0.item != nil }.count, filled + 1)
     }
 
-    /// Reset on the Appearance page asks nothing; the toast offers Undo.
     func testAppearanceResetsAtOnceWithUndo() throws {
         let model = try makeEditorModeTestModel()
         model.selectPage(.appearance)
@@ -286,14 +270,11 @@ final class SettingsEditorModeBehaviorTests: XCTestCase {
         XCTAssertNil(model.undo.shown, "Another change takes the offer away")
     }
 
-    /// Every Menu Size shows whole on the Appearance page, in the smallest
-    /// window and a large one, and a larger one never looks smaller.
     func testTheAppearancePreviewShowsTheWholeMenuAtEverySize() throws {
         let model = try makeEditorModeTestModel()
         model.selectPage(.appearance)
         let (window, page) = mount(model)
         defer { window.close() }
-        // The stage in the smallest window, the default one and a large one.
         for size in [NSSize(width: 622, height: 658), NSSize(width: 622, height: 738), NSSize(width: 1_142, height: 1_038)] {
             page.frame.size = size
             var previous: CGFloat = 0
@@ -310,8 +291,6 @@ final class SettingsEditorModeBehaviorTests: XCTestCase {
         }
     }
 
-    /// User report: the chip that names a raised Slot's action lay over the
-    /// Slot, with its shadow cut off.
     func testARaisedSlotsHintClearsTheMenuAtEveryStageSize() throws {
         let model = try makeEditorModeTestModel(), editor = model.menuEditor
         let (window, page) = mount(model)
@@ -320,8 +299,6 @@ final class SettingsEditorModeBehaviorTests: XCTestCase {
         while editor.menuSlots.count < 12 {
             XCTAssertTrue(editor.insertPreset(pluginID: "com.spinnet.fixture", at: 0))
             editor.editingMenuIndex = nil
-            // The stage in the smallest window, the default one, a large one
-            // and one smaller than any window's.
             for size in [NSSize(width: 622, height: 658), NSSize(width: 622, height: 738), NSSize(width: 1_142, height: 1_038),
                          NSSize(width: 520, height: 480)] {
                 page.frame.size = size
@@ -342,9 +319,6 @@ final class SettingsEditorModeBehaviorTests: XCTestCase {
         }
     }
 
-    /// User report: names that take two lines on the Menu were cut to one on
-    /// the stage. Edit under them stays on its Slot, and with many Slots no
-    /// name takes a second line, which would lie on the next Slot.
     func testALongNameTakesTwoLinesOnTheStageAsOnTheMenu() throws {
         let model = try makeEditorModeTestModel()
         let (window, page) = mount(model)
@@ -417,9 +391,6 @@ final class SettingsEditorModeBehaviorTests: XCTestCase {
         XCTAssertFalse(actions.primary.isEnabled)
     }
 
-    /// The controls at the top of the stage are a translucent neutral veil
-    /// with a visible edge, on both stage pages: not a pale blue fill, and
-    /// not bare text either.
     func testStageControlsAreTranslucentWithAnEdge() throws {
         let model = try makeEditorModeTestModel()
         let (window, page) = mount(model)

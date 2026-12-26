@@ -3,11 +3,6 @@ import SpinnetCore
 import XCTest
 @testable import SpinnetHost
 
-/// The regression baseline for six official Plugins (#48). The fixtures in
-/// `Tests/RegressionBaseline` are user data in the formats the Host writes;
-/// they go through the steps a launch takes and must come out as they went
-/// in, and the checklist beside them must name every Command and Plugin
-/// Setting the Plugins declare.
 final class RegressionBaselineTests: XCTestCase {
     private static let repository = TestRepository.root
     private static let baseline = repository.appendingPathComponent("Tests/RegressionBaseline")
@@ -41,12 +36,6 @@ final class RegressionBaselineTests: XCTestCase {
         try FileManager.default.removeItem(at: directory)
     }
 
-    // MARK: Fixtures
-
-    /// The only changes a launch makes: Shottr's Commands open Deep Link
-    /// Templates now instead of running a script (W8, #55), so its Actions
-    /// move onto them, keeping their IDs and inputs; and Smart Jump's engines,
-    /// saved as text before the `list` kind (W6, #53), are written as rows.
     func testConfigurationLoadsThroughTheLaunchStepsWithOnlyShottrAndSmartJumpMoved() throws {
         let grants = PluginCapabilityGrantStore()
         let registry = try registry(grantStore: grants)
@@ -78,10 +67,6 @@ final class RegressionBaselineTests: XCTestCase {
         XCTAssertEqual(try store.load(), expected)
     }
 
-    /// `TranslatorVersion1/` holds the baseline's Translator Menu Item and
-    /// Plugin Settings as Translator 1 wrote them. The launch steps apply the
-    /// Translator manifest's `migrations` and must turn them into exactly the
-    /// baseline's Translator Actions, and a second launch must change nothing.
     func testTranslatorVersionOneDataMigratesToTheBaselineAndStaysThere() throws {
         let version1 = Self.baseline.appendingPathComponent("TranslatorVersion1")
         for name in ["configuration.json", "PluginSettings.json"] {
@@ -132,8 +117,6 @@ final class RegressionBaselineTests: XCTestCase {
                 accounts.contains(KeychainPluginCredentialStore.account(for: manifest.id, reference: $0))
             }).isEmpty
         })
-        // As a launch does: decisions line up with the Plugins, then the
-        // stored Actions are brought up to date.
         let configuration = try StoredDataMigration.migrate(
             XCTUnwrap(HostConfigurationStore(fileURL: directory.appendingPathComponent("configuration.json")).load()),
             registry: registry, pluginSettings: settings
@@ -159,9 +142,6 @@ final class RegressionBaselineTests: XCTestCase {
         let settings = try PluginSettingsStore(fileURL: directory.appendingPathComponent("PluginSettings.json"))
         for manifest in historicalManifests(in: registry) where manifest.hasSettings {
             let stored = settings.values(for: manifest.id)
-            // A stored value a field no longer accepts would be silently
-            // replaced by its default. A `list` saved as text before that
-            // kind existed migrates to its rows first (#53).
             var expected = stored
             for field in manifest.settingsFields where field.kind == .list {
                 guard let key = field.key, case .string(let text)? = stored[key] else { continue }
@@ -174,8 +154,6 @@ final class RegressionBaselineTests: XCTestCase {
         try assertSameJSON(settings.fileURL, "PluginSettings.json")
     }
 
-    /// Smart Jump's engines were stored as text before the `list` kind (#53).
-    /// They migrate to rows in their order, so the first is still the default.
     func testStoredSearchEnginesLoadInTheirOrder() throws {
         let registry = try registry()
         let settings = try PluginSettingsStore(fileURL: directory.appendingPathComponent("PluginSettings.json"))
@@ -301,15 +279,11 @@ final class RegressionBaselineTests: XCTestCase {
                 accounts.append(KeychainPluginCredentialStore.account(for: manifest.id, reference: reference))
             }
         }
-        // Recorded under the betas' service; each build identity now keeps its own
-        // items under the same name, and accounts are unchanged.
         XCTAssertEqual(recorded.service, "com.vulpsecula.Spinnet.plugin-credential")
         XCTAssertEqual(KeychainPluginCredentialStore.defaultService,
                        SpinnetBuildIdentity.current.keychainService("plugin-credential"))
         XCTAssertEqual(accounts.sorted(), recorded.accounts.sorted())
     }
-
-    // MARK: Checklist
 
     func testChecklistNamesEveryCommandAndPluginSetting() throws {
         let additions = ["CurrentApp", "KeepAwake", "Spotify", "SystemMonitor", "Homebrew", "AppScripts"]
@@ -330,8 +304,6 @@ final class RegressionBaselineTests: XCTestCase {
         }
     }
 
-    // MARK: Helpers
-
     private struct KeychainItems: Decodable {
         let service: String
         let accounts: [String]
@@ -343,8 +315,6 @@ final class RegressionBaselineTests: XCTestCase {
         )).accounts)
     }
 
-    /// What a launch registers once the user has installed every official
-    /// Plugin fixture.
     private func registry(
         grantStore: PluginCapabilityGrantStore? = nil,
         pluginSettingsComplete: @escaping (PluginManifest) -> Bool = { _ in true }
@@ -378,8 +348,6 @@ final class RegressionBaselineTests: XCTestCase {
         registry.manifests().filter { Self.pluginIDs.contains($0.id) }
     }
 
-    /// Compares as JSON, so the fixture may be laid out for reading while the
-    /// Host writes its own layout.
     private func assertSameJSON(_ written: URL, _ fixture: String, file: StaticString = #filePath, line: UInt = #line) throws {
         let actual = try JSONSerialization.jsonObject(with: Data(contentsOf: written), options: [.fragmentsAllowed])
         let expected = try JSONSerialization.jsonObject(

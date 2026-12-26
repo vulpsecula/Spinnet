@@ -16,8 +16,6 @@ final class ClipboardHistoryDetailTests: XCTestCase {
         XCTAssertEqual(detail, .image(png))
     }
 
-    /// Text opens as plain text to edit. Saving it back drops any other
-    /// format, so the detail says when there is one.
     func testTextOpensAsPlainTextAndSaysWhenSavingDropsOtherFormats() throws {
         XCTAssertEqual(ClipboardHistoryDetail(restoring: [item([("public.utf8-plain-text", Data("hello".utf8))])]),
                        .text("hello", dropsOtherFormats: false))
@@ -31,14 +29,11 @@ final class ClipboardHistoryDetailTests: XCTestCase {
                                                           item([("public.utf8-plain-text", Data("two".utf8))])]),
                        .text("one\ntwo", dropsOtherFormats: true))
 
-        // Rich text alone is read out as its text.
         guard case .text(let text, true)? = ClipboardHistoryDetail(restoring: [item([("public.rtf", Data(#"{\rtf1 Only \b rich}"#.utf8))])])
         else { return XCTFail("rich text did not open as text") }
         XCTAssertEqual(text.trimmingCharacters(in: .whitespacesAndNewlines), "Only rich")
     }
 
-    /// A row shows an image from its own payload, scaled down to what the
-    /// row can show, rather than from the small stored thumbnail.
     func testARowPreviewIsTheImageScaledToItsLongestEdge() throws {
         let bitmap = try XCTUnwrap(NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 1200, pixelsHigh: 800, bitsPerSample: 8,
             samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0))
@@ -50,8 +45,6 @@ final class ClipboardHistoryDetailTests: XCTestCase {
         XCTAssertNil(ClipboardHistoryDetail.preview(restoring: [item([("public.utf8-plain-text", Data("x".utf8))])], longestEdge: 400))
     }
 
-    /// Space closes a detail as it opened it, as Quick Look does, until the
-    /// user clicks into text to edit it; Escape always closes.
     func testSpaceClosesADetailUntilItsTextIsBeingEdited() throws {
         _ = NSApplication.shared
         let actions = ClipboardHistoryDetailActions(restoreOriginal: { _ in }, restoreText: { _, _ in }, save: { $2(nil) })

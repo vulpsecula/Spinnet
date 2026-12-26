@@ -3,10 +3,6 @@ import SpinnetCore
 import XCTest
 @testable import SpinnetHost
 
-/// The production transport against a stubbed network. Host-Fetched
-/// Sections send a view's requests at once, often as the transport's very
-/// first requests, so each must get its own response and none may wait out
-/// its timeout.
 final class URLSessionHTTPSTransportTests: XCTestCase {
     func testConcurrentFirstRequestsEachGetTheirOwnResponse() throws {
         for _ in 0..<20 {
@@ -32,8 +28,6 @@ final class URLSessionHTTPSTransportTests: XCTestCase {
         }
     }
 
-    /// Cancelling stops the transfer itself: the send returns at once
-    /// instead of waiting out its timeout.
     func testCancellingStopsTheTransferAtOnce() throws {
         let transport = URLSessionHTTPSTransport(protocolClasses: [SilentURLProtocol.self])
         let cancellation = HostFetchedSections.Cancellation()
@@ -47,7 +41,6 @@ final class URLSessionHTTPSTransportTests: XCTestCase {
         }
         XCTAssertLessThan(Date().timeIntervalSince(started), 2)
 
-        // Already cancelled: nothing is sent.
         XCTAssertThrowsError(try transport.send(HTTPSTransportRequest(
             method: "GET", url: URL(string: "https://images.example.com/slow.png")!, headers: [:], body: nil,
             timeout: 10, maximumResponseBytes: 1024
@@ -57,7 +50,6 @@ final class URLSessionHTTPSTransportTests: XCTestCase {
     }
 }
 
-/// Never answers.
 final class SilentURLProtocol: URLProtocol {
     override class func canInit(with request: URLRequest) -> Bool { true }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
@@ -65,7 +57,6 @@ final class SilentURLProtocol: URLProtocol {
     override func stopLoading() {}
 }
 
-/// Answers every request with its own path as JSON.
 final class PathEchoingURLProtocol: URLProtocol {
     override class func canInit(with request: URLRequest) -> Bool { true }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }

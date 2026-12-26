@@ -4,12 +4,6 @@ import XCTest
 import SpinnetTestSupport
 @testable import SpinnetHost
 
-/// A page in the Host's real panel, driven by key events sent through
-/// AppKit as the keyboard would send them: the search field types and keeps
-/// its caret, Up/Down and Return reach the page's keyboard roles, Tab moves
-/// between the fields and the collection, the collection's arrows move the
-/// selection, a typed key goes back to the search field, and Escape closes.
-/// Input-method composition needs a real input method and is checked by hand.
 final class PluginPagePanelTests: XCTestCase {
     private var harness: PageHarness!
     private var window: PluginViewPanelWindow!
@@ -265,14 +259,11 @@ final class PluginPagePanelTests: XCTestCase {
         XCTAssertTrue(harness.sessions.session(for: PageHarness.pluginID) == nil, "Escape closes the view")
     }
 
-    /// ⌘C in the collection performs the Copy item action, through the Edit
-    /// menu's Copy as the Host's menu sends it.
     func testCommandCInTheCollectionCopiesTheSelectedItem() throws {
         try show(PageHarness.search())
         try key(48, "\t")
         try key(48, "\t")
         XCTAssertEqual(firstResponderComponent(), "results")
-        // The Edit menu's Copy reaches the first responder of the key panel.
         XCTAssertTrue(try XCTUnwrap(panel.firstResponder).tryToPerform(#selector(PageNSCollectionView.copy(_:)), with: nil))
         XCTAssertEqual(harness.performer.performed.map(\.operation.perform), ["clipboard.write"])
     }
@@ -311,10 +302,6 @@ final class PluginPagePanelTests: XCTestCase {
         XCTAssertEqual(harness.events.count, eventCount)
     }
 
-    /// A Collection with multiple selection in the real panel (ADR 0025):
-    /// ⌘-click, Shift-Down and ⌘A select through AppKit's events, every
-    /// selected cell reads as selected to VoiceOver, the collection says how
-    /// many, and the context menu disables a single item action.
     func testMultipleSelectionInTheRealPanel() throws {
         let items: [JSONValue] = (0..<5).map { .object(["id": .string("i\($0)"), "title": .string("item \($0)")]) }
         try show(PageHarness.page("clips", [.object([
@@ -356,7 +343,6 @@ final class PluginPagePanelTests: XCTestCase {
         get throws { try XCTUnwrap(model.focusTarget("results") as? PageNSCollectionView) }
     }
 
-    /// The cell drawn at `position`, if it is on screen.
     private func cell(at position: Int) throws -> NSView? {
         let view = try collectionView
         guard let indexPath = view.indexPath(of: position) else { return nil }
@@ -373,9 +359,6 @@ final class PluginPagePanelTests: XCTestCase {
                                                 clickCount: clicks, pressure: 1))
     }
 
-    /// A windowed grid in the real panel: End in the collection scrolls to
-    /// the last row, whose cells are placeholders until the range the Host
-    /// asks for comes; then they show their items, the last one selected.
     func testEndInAWindowedGridScrollsAsksAndFillsTheCells() throws {
         try show(PageHarness.windowed())
         try settleInitialRanges()
@@ -399,11 +382,6 @@ final class PluginPagePanelTests: XCTestCase {
         XCTAssertEqual(model.selectedItem, "i1905")
     }
 
-    /// A click selects, a double-click performs the default item action, and
-    /// the context menu lists the item actions, a toggle checked for an
-    /// item carrying its mark, and nothing else.
-    /// An item action's icon stands before its title; one macOS has no
-    /// symbol for leaves the title alone.
     func testItemActionsShowTheirIconsInTheMenu() throws {
         func action(_ id: String, _ icon: [String: JSONValue]?) -> JSONValue {
             var members: [String: JSONValue] = ["id": .string(id), "title": .string(id)]
@@ -429,8 +407,6 @@ final class PluginPagePanelTests: XCTestCase {
         try show(PageHarness.windowed(marked: [3]))
         try settleInitialRanges(marked: [3])
         let view = try collectionView
-        // To the view the pointer hits, as the window sends a click: the
-        // cell under it leaves the click to the collection.
         let click = try mouse(.leftMouseDown, at: 2)
         let hit = try XCTUnwrap(panel.contentView?.superview?.hitTest(click.locationInWindow)
                                 ?? panel.contentView?.hitTest(click.locationInWindow))
@@ -511,9 +487,6 @@ final class PluginPagePanelTests: XCTestCase {
         XCTAssertTrue(checkboxes(in: reused.view).isEmpty, "Reused pinned rows must not retain an old checkbox")
     }
 
-    /// The List board: rows on a card 4 points in, 36 or 48 points high,
-    /// 16-point marks, section headers as written, placeholders, and
-    /// contiguous selected rows joined into one shape.
     func testListFollowsTheListBoard() throws {
         XCTAssertEqual(PageCollectionMetrics.listRowHeight, 36)
         XCTAssertEqual(PageCollectionMetrics.listRowWithSubtitleHeight, 48)
@@ -525,7 +498,6 @@ final class PluginPagePanelTests: XCTestCase {
         XCTAssertEqual(card.layer?.cornerRadius, 14, "The List card is a surface: radius 14")
         XCTAssertEqual(scroll.frame.minX, 2); XCTAssertEqual(scroll.frame.minY, 2)
         XCTAssertEqual(scroll.frame.maxX, card.bounds.width - 2)
-        // DESIGN.md, Host panels: the card sits 8 in from the panel.
         XCTAssertEqual(card.convert(card.bounds, to: nil).minX, 8)
         let toggle = try XCTUnwrap(checkboxes(in: XCTUnwrap(cell(at: 0))).first)
         XCTAssertEqual(toggle.frame.size, NSSize(width: 16, height: 16))
@@ -552,9 +524,6 @@ final class PluginPagePanelTests: XCTestCase {
         XCTAssertEqual(row.background.layer?.cornerRadius, 12, "List card 14, 2 in → selection 12")
     }
 
-    /// The Grid and Fields boards: a collection's search field leads with a
-    /// magnifying glass, grid tiles sit 6 points apart (4 when small), and a
-    /// marked item shows a small star.
     func testSearchGlyphGridGapsAndMarkStar() throws {
         try show(PageHarness.search())
         let box = try XCTUnwrap(descendants(PageFieldBoxComponentView.self, in: panel.contentView!).first)
@@ -632,8 +601,6 @@ final class PluginPagePanelTests: XCTestCase {
         }
     }
 
-    /// The panel takes the height the collection asks for, and a reset
-    /// answer writes the field while an answer to typing does not.
     func testTheFieldIsWrittenOnlyWhenReset() throws {
         try show(PageHarness.search())
         try type("dog")
@@ -652,16 +619,6 @@ final class PluginPagePanelTests: XCTestCase {
     }
 }
 
-
-/// What drawing a full collection costs the Host: a grid of 2,000 items in
-/// nine sections in the real panel, selection moves by key, scrolling to the
-/// end, and the Host's memory with it open, after closing it and in a
-/// second session. Once whole, every item in one answer as revisions 1 and 2
-/// give it, and once windowed (revision 3), the Host asking for ranges as
-/// the selection moves. The figures are printed for the record
-/// (`PAGE-MEASURE`); the assertions hold selection moves under the typing
-/// budget, which every key's redraw must leave room for, and the windowed
-/// grid's memory within what the whole one costs.
 final class PluginPageRenderingMeasurementTests: XCTestCase {
     struct Figures {
         var firstDrawMs = 0.0, endMs = 0.0, shown = 0.0, after = 0.0, closed = 0.0, relieved = 0.0, again = 0.0
@@ -684,8 +641,6 @@ final class PluginPageRenderingMeasurementTests: XCTestCase {
                                           ? "★" : String(UnicodeScalar(0x1F300 + position)!))])
     }
 
-    /// The search page whose grid is every item in sections, or with
-    /// `window` the slice `window` of a total of 2,000 with section headers.
     private static func page(window: Range<Int>? = nil) throws -> JSONValue {
         guard case .object(var page) = PageHarness.search(), case .array(var content) = page["content"],
               case .object(var grid) = content[1] else { throw CocoaError(.featureUnsupported) }
@@ -710,8 +665,6 @@ final class PluginPageRenderingMeasurementTests: XCTestCase {
         return .object(page)
     }
 
-    /// With PAGE_MEASURE_VMMAP set, the process's memory regions, for
-    /// telling what the Host keeps after closing a page.
     private func vmmap(_ label: String) {
         guard let path = ProcessInfo.processInfo.environment["PAGE_MEASURE_VMMAP"] else { return }
         let process = Process()
@@ -740,12 +693,11 @@ final class PluginPageRenderingMeasurementTests: XCTestCase {
         let harness = try PageHarness()
         let opening = try Self.page(window: windowed ? 0..<200 : nil)
         XCTAssertLessThan(try JSONEncoder().encode(opening).count, ScriptedActionBudgets.viewDescriptionBytes)
-        // Answers every load_range as a Plugin with 2,000 items would.
         let answerRanges = { () throws -> Int in
             try harness.answerRanges(page: { start, count in try? Self.page(window: start..<min(start + count, 2_000)) })
         }
 
-        // A small page first, so the window, SwiftUI and the emoji font are
+        // A small page first, so the window, AppKit and the emoji font are
         // loaded before the baseline is read.
         let warm = try PageHarness()
         try warm.open(PageHarness.search())
@@ -785,7 +737,6 @@ final class PluginPageRenderingMeasurementTests: XCTestCase {
             figures.ranges += try answerRanges()
             panel.displayIfNeeded()
             figures.endMs = Date().timeIntervalSince(end) * 1000
-            // Then through every row from the end back to the top.
             for _ in 0..<45 {
                 model.moveSelection(.pageUp)
                 RunLoop.main.run(until: Date().addingTimeInterval(0.01))
@@ -803,12 +754,9 @@ final class PluginPageRenderingMeasurementTests: XCTestCase {
         RunLoop.main.run(until: Date().addingTimeInterval(0.5))
         XCTAssertNil(released, "Closing the page releases its model")
         figures.closed = footprint() - before
-        // What of that the allocator holds as free pages, rather than
-        // anything still in use.
         malloc_zone_pressure_relief(nil, 0)
         figures.relieved = footprint() - before
         vmmap("closed")
-        // A second session over the same items reuses what the first left.
         try autoreleasepool {
             try harness.open(opening)
             let model = try XCTUnwrap(harness.windows.pageModel(for: PageHarness.pluginID))
@@ -859,8 +807,6 @@ final class PluginPageRenderingMeasurementTests: XCTestCase {
 }
 
 private extension NSEvent {
-    /// The same event over another position's cell, here one far off
-    /// screen, which no cell is drawn for.
     func withLocation(of position: Int, in view: PageNSCollectionView) -> NSEvent {
         NSEvent.mouseEvent(with: type, location: NSPoint(x: -100, y: -100), modifierFlags: [], timestamp: 0,
                            windowNumber: windowNumber, context: nil, eventNumber: 0, clickCount: clickCount,

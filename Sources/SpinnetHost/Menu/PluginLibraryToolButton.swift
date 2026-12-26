@@ -22,8 +22,6 @@ class PluginLibraryToolButton: PluginLibraryButton {
     required init?(coder: NSCoder) { fatalError("Not supported") }
     override var isEnabled: Bool { didSet { refresh() } }
 
-    /// The search row takes a refresh button out and puts it back as the tab
-    /// changes.
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
         hovering = false

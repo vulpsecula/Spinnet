@@ -1,9 +1,6 @@
 import AppKit
 import QuartzCore
 
-// What the Settings controls share: the pill content and its capsule
-// artwork, the cell that reports presses, and the label placement.
-
 @MainActor
 final class SettingsPillContent: NSView {
     let label: HostLabel
@@ -99,8 +96,6 @@ func settingsLabelHeight(_ label: HostLabel, width: CGFloat) -> CGFloat {
     guard width > 0, width < natural.width, label.minimumScaleFactor < 1, label.window != nil else {
         return natural.height
     }
-    // The label's accessibility frame reports the height of the actual
-    // line, including any shrink caused by the width of the label.
     label.setFrameSize(NSSize(width: width, height: natural.height))
     return label.accessibilityFrame().height
 }
@@ -112,7 +107,6 @@ func withoutLayerActions(_ updates: () -> Void) {
     CATransaction.commit()
 }
 
-/// A capsule, or a rounded rectangle when `radius` is given.
 func settingsCapsule(_ rect: NSRect, radius: CGFloat? = nil) -> NSBezierPath {
     let radius = max(0, min(radius ?? .greatestFiniteMagnitude, rect.width / 2, rect.height / 2))
     return NSBezierPath(roundedRect: rect, xRadius: radius, yRadius: radius)
@@ -138,7 +132,6 @@ final class SettingsCapsuleLayer: CALayer {
     private var glossInset: CGFloat = 0
     private var glossHeight: CGFloat = 0
     private var shadowFollowsFill = false
-    /// The corner radius; nil draws a capsule.
     var shapeRadius: CGFloat?
 
     override init() {

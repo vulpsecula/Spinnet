@@ -1,10 +1,6 @@
 import XCTest
 @testable import SpinnetCore
 
-/// A request names a stored credential in a Credential Use, and the Host
-/// places it, or a signature made with it, as the request is sent (ADR 0011).
-/// Everything here goes through the `https_request` Host Service with a
-/// transport that records what would have left the machine.
 final class CredentialUseTests: XCTestCase {
     private final class RecordingTransport: HTTPSTransport {
         var responses: [HTTPSTransportResponse] = []
@@ -19,7 +15,6 @@ final class CredentialUseTests: XCTestCase {
         }
     }
 
-    /// Keeps secrets in memory and counts how often one is read.
     private final class CountingCredentialStore: PluginCredentialStore {
         private let stored = InMemoryPluginCredentialStore()
         private(set) var reads = 0
@@ -84,7 +79,6 @@ final class CredentialUseTests: XCTestCase {
         return try broker.execute(request: request, for: package, action: action)
     }
 
-    /// Reads a JSON literal written the way a script would write it.
     private func json(_ text: String) throws -> JSONValue {
         try JSONDecoder().decode(JSONValue.self, from: Data(text.utf8))
     }
@@ -92,8 +86,6 @@ final class CredentialUseTests: XCTestCase {
     private func store(_ secret: String, as reference: String) throws {
         try credentials.setSecret(secret, for: manifest.id, reference: reference)
     }
-
-    // MARK: Placement
 
     func testAHeaderPlacementFillsItsTemplateWithTheCredential() throws {
         try store("s3cr3t-key", as: "primary")
@@ -149,11 +141,6 @@ final class CredentialUseTests: XCTestCase {
         XCTAssertEqual(sent.headers, ["X-Signature": "5bdcc146bf60754e6a042426089575c75a003f089d2739839dec58b964ec3843"])
     }
 
-    // MARK: Refusals
-
-    /// Anything outside the fixed set, or a use that does not fit its
-    /// request, is refused while the request is checked: no secret is read
-    /// and nothing leaves the machine.
     func testAnUnsupportedShapeIsRefusedBeforeAnythingIsSent() throws {
         try store("s3cr3t-key", as: "primary")
         let request = #""method": "POST", "url": "https://api.example.com/v1/x/y?a=1", "body": "{\"n\": 1, \"s\": \"\"}""#
@@ -206,11 +193,6 @@ final class CredentialUseTests: XCTestCase {
         XCTAssertEqual(credentials.reads, 0, "No secret is read for a refused Credential Use")
     }
 
-    // MARK: Redirects
-
-    /// A 307 keeps the method and body. To the same host they keep their
-    /// credentials; to another consented host they go as the Plugin wrote
-    /// them, with no placed header, field, or signature.
     func testARedirectToAnotherHostDropsTheCredential() throws {
         try store("s3cr3t-key", as: "primary")
         let input = try json("""
@@ -238,8 +220,6 @@ final class CredentialUseTests: XCTestCase {
         XCTAssertEqual(elsewhere.headers, [:], "No credential header reaches another host")
         XCTAssertEqual(elsewhere.body, Data("a=1".utf8), "The body goes as the Plugin wrote it")
     }
-
-    // MARK: Worked examples from the services' own documentation
 
     /// Baidu Translate's general text API, "接入举例" in
     /// https://fanyi-api.baidu.com/doc/21: appid 2015063000000001, q apple,

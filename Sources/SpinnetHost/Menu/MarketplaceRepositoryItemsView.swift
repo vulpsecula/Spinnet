@@ -1,6 +1,5 @@
 import AppKit
 
-/// The repository picker's menu: the repositories, and adding or removing one.
 enum MarketplaceRepositoryItemsView {
     static func items(repositories: PluginRepositoryModel, addRepository: @escaping () -> Void) -> [NSMenuItem] {
         var items: [NSMenuItem] = repositories.repositories.map { source in

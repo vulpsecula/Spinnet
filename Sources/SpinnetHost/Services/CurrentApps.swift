@@ -3,15 +3,10 @@ import SpinnetWindowing
 import ApplicationServices
 import SpinnetCore
 
-/// A running application as the Host reads and ends it: `NSRunningApplication`
-/// on the desktop, a fake in tests. Close and Quit are not here: the Host
-/// presses the App's own menu items for them, through Accessibility.
 protocol RunningApplication: AnyObject {
     var processIdentifier: pid_t { get }
     var bundleIdentifier: String? { get }
     var launchDate: Date? { get }
-    /// When the kernel started the process: what identifies an application
-    /// that Launch Services did not launch, such as Finder.
     var processStartDate: Date? { get }
     var localizedName: String? { get }
     var bundleURL: URL? { get }
@@ -25,8 +20,6 @@ extension NSRunningApplication: RunningApplication {
 }
 
 extension DesktopRunningApps {
-    /// When the kernel started process `processIdentifier`, or nil when no
-    /// such process runs.
     static func processStartDate(of processIdentifier: pid_t) -> Date? {
         guard processIdentifier > 0 else { return nil }
         var info = kinfo_proc()
@@ -38,21 +31,13 @@ extension DesktopRunningApps {
         return Date(timeIntervalSince1970: TimeInterval(start.tv_sec) + TimeInterval(start.tv_usec) / 1_000_000)
     }
 
-    /// One item of the menus of an App's menu bar, as Accessibility reads
-    /// it.
     struct MenuItem {
-        /// Its shortcut's key (`AXMenuItemCmdChar`), such as "Q"; nil when
-        /// it has none.
         var commandCharacter: String?
-        /// Its shortcut's modifiers (`AXMenuItemCmdModifiers`): 0 is Command
-        /// alone; nil when it has no shortcut.
         var commandModifiers: Int?
         var isEnabled: Bool
-        /// Presses it (`AXPress`), as a click on it does.
         var press: () -> MenuPress
     }
 
-    /// What pressing a menu item came to.
     enum MenuPress {
         case pressed
         /// The App took the message but did not answer within its bound, as
@@ -62,58 +47,29 @@ extension DesktopRunningApps {
     }
 }
 
-/// The Current App: the App in front when the user invokes a Menu, which
-/// stays in front behind the non-activating Menu panel. It is resolved once
-/// per invocation, from the desktop at that moment; the Menu's centre shows
-/// it, and App Overrides select by its bundle identifier.
 struct CurrentApp: Equatable {
     let identity: RunningAppIdentity
-    /// Where its bundle is, from which its icon is read; nil for an App
-    /// without one.
     let bundleURL: URL?
 
     var bundleIdentifier: String? { identity.bundleIdentifier }
     var name: String { identity.name }
-    /// What selects its App Overrides; nil for an App without a bundle
-    /// identifier, which gets the default Menu.
     var appBundleIdentifier: AppBundleIdentifier? { AppBundleIdentifier(validating: bundleIdentifier) }
 }
 
-/// The Apps running on this Mac, for `apps.frontmost`, `apps.quit` and
-/// `apps.close` (#83): the App in front, never a list of Apps, and an exit
-/// performed on exactly the App the Host resolved, checked by process ID,
-/// bundle identifier and launch date (or, for an App Launch Services did
-/// not launch, such as Finder, its process's start time) so a reused process
-/// ID never matches.
-///
-/// Close and Quit are the App's own: the Host reads the menus of the App's
-/// menu bar through Accessibility and offers Close or Quit only when one of
-/// them has an enabled item whose shortcut is ⌘W or ⌘Q, Command alone, and
-/// performs it by pressing that item, exactly as the shortcut does. An App
-/// without such an item, as Finder has no ⌘Q, is not closed or quit; no
-/// rule names an App. Force Quit ends the process, for any regular App.
-///
-/// The main thread keeps which App is in front current from the desktop's
-/// activation notifications, so a Host Service reads it from any thread
-/// without waiting on the main thread. The menus are read on the calling
-/// thread, never hopping to the main thread. Each App that quits is told to
-/// the observers of terminations.
+/// An App is matched by process ID, bundle identifier and launch date (or its
+/// process's start time when Launch Services did not launch it, as for Finder),
+/// so a reused process ID never matches. The main thread keeps the App in front
+/// current from activation notifications, so a Host Service reads it from any
+/// thread without waiting; menus are read on the calling thread and must never
+/// hop to the main thread.
 final class DesktopRunningApps: RunningApps {
     struct Environment {
-        /// The App in front, read on the main thread.
         var frontmost: () -> RunningApplication?
         var application: (pid_t) -> RunningApplication?
         var ownProcessIdentifier: pid_t
-        /// Calls `activated` on the main thread whenever another App comes to
-        /// the front, and `terminated` with each application that quits,
-        /// until the returned token is released.
         var observe: (_ activated: @escaping () -> Void,
                       _ terminated: @escaping (RunningApplication) -> Void) -> AnyObject
-        /// Whether macOS lets Spinnet use Accessibility.
         var isAccessibilityTrusted: () -> Bool
-        /// The items of the menus of process's menu bar, in order, read on
-        /// the calling thread within a bound; nil when its menu bar does not
-        /// answer.
         var menuItems: (pid_t) -> [DesktopRunningApps.MenuItem]?
     }
 
@@ -144,12 +100,8 @@ final class DesktopRunningApps: RunningApps {
         running(app).flatMap(Self.facts)
     }
 
-    /// The Current App: the App in front now, read from the desktop when
-    /// the Menu is invoked rather than from the last activation notice, which
-    /// may still be on its way; never the App under the pointer. Nil when
-    /// Spinnet itself or no App is in front, by the same rule `apps.frontmost`
-    /// identifies the App in front. Called on the main thread, where it also
-    /// brings the App in front that Host Services read up to date.
+    /// Called on the main thread. Read from the desktop when the Menu is
+    /// invoked: the last activation notice may still be on its way.
     func currentApp() -> CurrentApp? {
         refreshFront()
         guard let facts = appInFront() else { return nil }
@@ -182,8 +134,6 @@ final class DesktopRunningApps: RunningApps {
         lock.unlock()
     }
 
-    /// The first enabled item of `items` whose shortcut is `exit`'s key with
-    /// Command alone.
     static func item(for exit: AppExit, in items: [MenuItem]) -> MenuItem? {
         guard let key = exit.menuKey else { return nil }
         return items.first { $0.isEnabled && $0.commandModifiers == 0 && $0.commandCharacter?.uppercased() == key }
@@ -211,8 +161,6 @@ final class DesktopRunningApps: RunningApps {
         observers.forEach { $0(identity) }
     }
 
-    /// The application running as `app` now, or nil when it quit or its
-    /// process ID belongs to another application.
     private func running(_ app: RunningAppIdentity) -> RunningApplication? {
         guard let running = environment.application(app.processIdentifier), !running.isTerminated,
               Self.identity(of: running).isSameApp(as: app) else { return nil }
@@ -232,24 +180,12 @@ final class DesktopRunningApps: RunningApps {
 }
 
 extension DesktopRunningApps {
-    /// Reads an App's menus through Accessibility: each menu of its menu
-    /// bar, and each item of those menus with its shortcut and whether it is
-    /// enabled, never their submenus. Every message waits at most
-    /// `messagingTimeout` for the App's answer, and the whole reading stops
-    /// at `readingBound`, keeping what it read, so an App that is slow or
-    /// hung bounds `apps.frontmost` and every Close and Quit; the first
-    /// message the App does not answer ends the reading.
-    ///
-    /// Measured 2026-10-09 on an Apple M1 Pro with nine regular Apps
-    /// running: a whole reading took 28 to 219 ms (Outlook, 219 items;
-    /// Mail 182 ms; the rest under 70 ms), so the bounds leave over four
-    /// times the slowest. An App that is not active often reports its ⌘W
-    /// item disabled, having no key window; the App in front, which Close
-    /// acts on, does not.
+    /// Each message and the whole reading are bounded, because a slow or hung
+    /// App would otherwise hold up `apps.frontmost` and every Close and Quit.
+    /// An App that is not active often reports its ⌘W item disabled, having no
+    /// key window.
     enum AccessibilityMenus {
-        /// The longest wait for one answer of the App.
         static let messagingTimeout: Float = 0.25
-        /// The longest whole reading of one App's menus.
         static let readingBound: TimeInterval = 1
         private static let accessibility = HostAccessibility()
 
@@ -260,7 +196,6 @@ extension DesktopRunningApps {
                   case .value(let menus) = elements(of: bar, kAXChildrenAttribute) else { return nil }
             var items: [MenuItem] = []
             for barItem in menus {
-                // A menu bar item's one child is its menu.
                 guard Date() < deadline else { return items }
                 let menu: AXUIElement
                 switch elements(of: barItem, kAXChildrenAttribute) {
@@ -285,9 +220,7 @@ extension DesktopRunningApps {
 
         private enum Reading<Value> {
             case value(Value)
-            /// The attribute is absent, or not of the kind expected.
             case missing
-            /// The App did not answer in time, or Accessibility refused.
             case unanswered
         }
 
@@ -321,8 +254,6 @@ extension DesktopRunningApps {
             }
         }
 
-        /// One menu item's shortcut and whether it is enabled, in one
-        /// message; nil when the App does not answer.
         private static func item(_ entry: AXUIElement) -> MenuItem? {
             _ = accessibility.timeout(entry, messagingTimeout)
             let attributes = [kAXMenuItemCmdCharAttribute, kAXMenuItemCmdModifiersAttribute, kAXEnabledAttribute]
@@ -379,20 +310,10 @@ extension DesktopRunningApps.Environment {
     }
 }
 
-// MARK: - Host Confirmation
-
-/// Draws a Host Confirmation inside a Plugin View, or in a non-activating
-/// panel so the App it names stays in front. Cancel is the default button
-/// and every confirmation has its own answer and dismissal.
 final class HostConfirmationPanel: HostConfirming {
     private var shown: [UUID: ConfirmationNSPanel] = [:]
     private let keyWindow: () -> NSWindow?
-    /// Names the Plugin that asked, with its Plugin Icon; the Plugin
-    /// supplies neither the wording nor the look of the sheet.
     private let requester: (PluginID) -> HostConfirmationRequester?
-    /// The requesting Plugin's open window (its Plugin View, or Homebrew
-    /// Services), where the confirmation appears over the content instead
-    /// of in a window of its own.
     private let ownWindow: (PluginID) -> HostConfirmingPanel?
 
     init(keyWindow: @escaping () -> NSWindow? = { NSApp.keyWindow },
@@ -444,15 +365,12 @@ final class HostConfirmationPanel: HostConfirming {
         panel.setAccessibilityLabel(confirmation.localizedTitle)
         panel.onCancel = { respond(.declined) }
         shown[token] = panel
-        // The window it takes the keyboard from, usually the view whose
-        // operation it confirms, has it back when the confirmation goes.
         place(panel, over: origin)
         panel.returnsKeyTo = origin
         panel.makeKeyAndOrderFront(nil)
         return { [weak self] in _ = self?.close(token) }
     }
 
-    /// Closes the confirmation `token`; false when it already went.
     private func close(_ token: UUID) -> Bool {
         guard let panel = shown.removeValue(forKey: token) else { return false }
         let previous = panel.returnsKeyTo
@@ -463,8 +381,6 @@ final class HostConfirmationPanel: HostConfirming {
         return true
     }
 
-    /// Centres the panel across the top of `window`, where a sheet would
-    /// drop, and below the pointer without one.
     private func place(_ panel: NSPanel, over window: NSWindow?) {
         let size = panel.contentViewController?.view.fittingSize ?? panel.frame.size
         let pointer = NSEvent.mouseLocation
@@ -482,7 +398,6 @@ final class HostConfirmationPanel: HostConfirming {
     }
 }
 
-/// The floating presentation of a Host Confirmation.
 final class ConfirmationNSPanel: HostPanel {
     var onCancel: (() -> Void)?
     weak var returnsKeyTo: NSWindow?
@@ -514,7 +429,6 @@ final class ConfirmationNSPanel: HostPanel {
     }
 }
 
-/// Who asked for a Host Confirmation, as the Host names it.
 struct HostConfirmationRequester: Equatable {
     let name: String
     let icon: MenuItemIcon

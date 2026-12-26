@@ -1,6 +1,5 @@
 import Foundation
 
-/// Visible-page observation, appended to the current interface (#82).
 public enum HostRunSourceAddition {
     public static let pageSources = PluginInterfaceMember.behaviour("page_sources")
     public static let bindings = PluginInterfaceMember.behaviour("source_bindings")
@@ -13,15 +12,12 @@ public enum HostRunSourceAddition {
     public static let maximumFailureMessage = 512
 }
 
-/// Local activity delivery has a one-second floor and wakes scripts only
-/// when the delivered activity data changes.
 public enum LiveActivityDelivery {
     public static let minimumInterval: TimeInterval = 1
     public static let member = PluginInterfaceMember.behaviour("live_activity_delivery")
     public static let members = [member]
 }
 
-/// All result and authority inputs are retained as the complete JSON definition.
 public struct PluginPageSource: Equatable {
     public let id: String
     public let perform: String
@@ -89,7 +85,6 @@ public struct PluginPageSource: Equatable {
     static func pointer(_ value: JSONValue) throws -> String {
         guard case .string(let text) = value, text.count <= HostFetchedSectionBudgets.maximumPointerLength,
               text.isEmpty || text.hasPrefix("/") else { throw PluginPage.violation("A source pointer must be an RFC 6901 pointer") }
-        // RFC 6901 permits only ~0 and ~1 escapes.
         let bytes = Array(text.utf8)
         for index in bytes.indices where bytes[index] == 126 {
             guard index + 1 < bytes.count, bytes[index + 1] == 48 || bytes[index + 1] == 49 else {
@@ -152,7 +147,6 @@ public struct HostSourceAdapter {
     /// Opaque current owner registration, rotated even for equal-version updates.
     public let ownerIdentity: (ActionConfiguration) -> AnyHashable?
     public let authorize: (ActionConfiguration, PluginPageSource) throws -> Void
-    /// Idempotent visibility-lifetime setup, before even a delayed first sample.
     public let activate: (ActionConfiguration, PluginPageSource) -> Void
     public let retire: (ActionConfiguration, PluginPageSource) -> Void
     public let sample: (ActionConfiguration, PluginPageSource, HostFetchedSections.Cancellation) throws -> JSONValue
@@ -293,7 +287,6 @@ public final class HostRunSources {
         onChange?(pluginID)
     }
 
-    /// Access the user agreed to since retries once sources which failed for it.
     public func authorityChanged(pluginID: PluginID) {
         guard let page = pages[pluginID], page.visible else { return }
         for record in page.records.values where record.failure?.category == .capabilityDenied && record.cancellation == nil {
@@ -444,7 +437,6 @@ private struct SourceShapeTransport: HTTPSTransport {
 }
 
 public extension CapabilityCheckedHostServiceBroker {
-    /// A reusable source adapter: no cached section answer, no prompt and no helper.
     func httpSourceAdapter(using registry: PluginRegistry) -> HostSourceAdapter {
         HostSourceAdapter(minimumInterval: 60, deadline: ScriptedActionBudgets.hostFetchedSectionDeadline,
             ownerIdentity: { registry.ownerAdmission(for: $0.pluginID).map(AnyHashable.init) },

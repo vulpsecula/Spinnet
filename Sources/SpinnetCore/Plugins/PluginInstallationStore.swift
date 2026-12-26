@@ -1,14 +1,8 @@
 import Foundation
 
-/// What installing a package would do, worked out before anything is copied
-/// so the user can agree to it first.
 public struct PluginInstallationReview: Equatable, Sendable {
-    /// The Plugin the install registers.
     public let manifest: PluginManifest
-    /// The Capabilities it declares that the user has not agreed to, or not
-    /// with this reach. It is installed only with their agreement to these.
     public let requestedAccess: [PluginCapability]
-    /// Hosts the user had added, which it may contact with those it declares.
     public let addedHTTPSHosts: [String]
     public let prerequisites: [PluginPrerequisite]
 
@@ -21,15 +15,10 @@ public struct PluginInstallationReview: Equatable, Sendable {
     }
 }
 
-/// What a Plugin was before it was removed or its data was cleared, kept
-/// aside while Undo is on offer. The copies live in the Plugins folder until
-/// `discard` or the next launch.
 public struct PluginUndo {
     public let pluginID: PluginID
     fileprivate let folder: URL
-    /// The installed copy's name, for a removal.
     fileprivate let packageName: String?
-    /// Whether that copy was there to keep. A Refused Plugin's may be gone.
     fileprivate let hadPackage: Bool
     fileprivate let record: Data?
     fileprivate let consent: PluginConsent?
@@ -39,13 +28,7 @@ public struct PluginUndo {
     fileprivate let restoreHostPreferences: () -> Void
 }
 
-/// Owns installed package copies and an atomic index. Every Plugin, whoever
-/// publishes it, is installed, updated and removed here the same way: only
-/// with the user's agreement to everything it declares, and without starting
-/// a helper. Old copies remain available if writing fails.
-///
-/// It also records installation sources and retained data, while preserving
-/// the original installed index format for older Hosts.
+/// Keep the installed index in its original format so older Hosts can read it.
 public final class PluginInstallationStore {
     private let directory: URL
     private let registry: PluginRegistry
@@ -57,9 +40,6 @@ public final class PluginInstallationStore {
     private let forgetHostPreferences: (PluginID) -> Void
     private let rememberHostPreferences: (PluginID) -> () -> Void
 
-    /// `forgetHostPreferences` forgets what the Host remembers of a Plugin
-    /// outside its Plugin Storage and what the user agreed to, such as its Pin.
-    /// `rememberHostPreferences` returns what puts them back.
     public init(directory: URL, registry: PluginRegistry, grants: PluginCapabilityGrantStore,
                 persistGrants: @escaping () throws -> Void, storage: PluginStorage? = nil,
                 settings: PluginSettingsStore? = nil, credentials: PluginCredentialStore? = nil,
@@ -81,9 +61,7 @@ public final class PluginInstallationStore {
     private struct Record: Codable {
         var name: String
         var source: PluginInstallationSource
-        /// Source is valid only for this indexed package copy.
         var packageName: String?
-        /// Data was deliberately kept for a subsequent install.
         var retainedData: Bool
     }
     private var cachedIndex: [String: String]?
@@ -149,18 +127,10 @@ public final class PluginInstallationStore {
         return retained.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
     }
 
-    /// Removes a Plugin the user no longer wants. Menu Items that referenced it
-    /// are left alone: they report the same unavailability as a disabled
-    /// Plugin, so nothing the user arranged is discarded by a removal. The
-    /// user can retain Plugin Settings, Plugin Storage and credentials; what
-    /// they agreed to and Host preferences such as its Pin are always forgotten.
-    ///
     /// The durable record is written before the Plugin leaves the registry, so
     /// a crash in between leaves the removal done rather than half done.
     public func uninstall(_ pluginID: PluginID, keepingData: Bool = false) throws {
         let package = registry.package(for: pluginID)
-        // A Refused Plugin has no package registered, but is removed the same
-        // way, from what is on disk.
         let refused = registry.refusedPlugin(pluginID)
         guard package != nil || refused != nil else { return }
         let previousRecords = try readRecords()
@@ -181,14 +151,9 @@ public final class PluginInstallationStore {
         storage?.invalidatePendingRequests(for: pluginID)
         grants.removeConsent(for: pluginID)
         try persistGrants()
-        // Clearing the data forgets the Host's preferences for it too.
         if keepingData { forgetHostPreferences(pluginID) } else { try clearPluginData(pluginID) }
     }
 
-    /// Clears the Plugin's own data, settings and credentials, and the hosts
-    /// the user added in those settings. Its package and Menu Items stay, and
-    /// so does what the user agreed to: an installed Plugin has all of it.
-    /// Running work ends, so a helper cannot keep using what was cleared.
     public func clearPluginData(_ pluginID: PluginID) throws {
         let enabled = registry.package(for: pluginID) != nil && registry.isEnabled(for: pluginID)
         if enabled { try registry.setEnabled(false, for: pluginID) }
@@ -207,16 +172,12 @@ public final class PluginInstallationStore {
         }
     }
 
-    // MARK: Undo
-
     private var undoDirectory: URL { directory.appendingPathComponent("Undo", isDirectory: true) }
 
-    /// `uninstall` with everything it takes away kept aside for `undo`.
     public func uninstallKeepingUndo(_ pluginID: PluginID, keepingData: Bool) throws -> PluginUndo {
         try keepingUndo(pluginID, withPackage: true) { try uninstall(pluginID, keepingData: keepingData) }
     }
 
-    /// `clearPluginData` with everything it clears kept aside for `undo`.
     public func clearPluginDataKeepingUndo(_ pluginID: PluginID) throws -> PluginUndo {
         try keepingUndo(pluginID, withPackage: false) { try clearPluginData(pluginID) }
     }
@@ -232,7 +193,6 @@ public final class PluginInstallationStore {
             }
             let hadPackage = package.map { FileManager.default.fileExists(atPath: $0.path) } ?? false
             if let package, hadPackage {
-                // Copies on APFS share their blocks, so this costs no space.
                 try FileManager.default.copyItem(at: package, to: folder.appendingPathComponent("package"))
             }
             let kept = storage?.directory(of: pluginID)
@@ -256,9 +216,6 @@ public final class PluginInstallationStore {
         }
     }
 
-    /// Puts back the package, data, credentials, what the user agreed to and
-    /// Host preferences as they were. Refuses once the Plugin was installed
-    /// again.
     public func undo(_ undo: PluginUndo) throws {
         let id = undo.pluginID
         defer { discard(undo) }
@@ -296,7 +253,6 @@ public final class PluginInstallationStore {
         }
     }
 
-    /// Deletes what was kept aside; the change can no longer be undone.
     public func discard(_ undo: PluginUndo) {
         try? FileManager.default.removeItem(at: undo.folder)
     }
@@ -313,19 +269,11 @@ public final class PluginInstallationStore {
         }
     }
 
-    /// Registers every installed Plugin at launch.
     public func restore() throws {
-        // Undo is never offered across launches.
         try? FileManager.default.removeItem(at: undoDirectory)
         try registerInstalledPlugins()
     }
 
-    /// Registers every installed Plugin. One this Host cannot register, such
-    /// as a broken package, incompatible Host range or obsolete declaration,
-    /// is recorded as a Refused Plugin with the reason
-    /// and left installed, and the others register regardless. Unreadable
-    /// indexes stop it. It only reads, so a report can use it beside the
-    /// running Host that owns these files.
     public func registerInstalledPlugins() throws {
         cachedIndex = nil
         cachedRecords = nil
@@ -348,7 +296,6 @@ public final class PluginInstallationStore {
             guard package.manifest.id == pluginID else {
                 throw ConfigurationError.invalidManifest("Installed Plugin identity changed")
             }
-            // Named in the user's language.
             installed = InstalledPlugin(package.manifest)
             try registry.register(package)
         } catch {
@@ -382,8 +329,6 @@ public final class PluginInstallationStore {
         }
     }
 
-    /// What an install from `source` would do, found by the same checks the
-    /// install makes, without copying, registering, or deciding anything.
     public func review(_ source: URL, includingPrerequisites: Bool = true) throws -> PluginInstallationReview {
         let candidate = try check(source.resolvingSymlinksInPath())
         return PluginInstallationReview(
@@ -400,8 +345,6 @@ public final class PluginInstallationStore {
         return candidate
     }
 
-    /// Whether the user agreed to everything `manifest` declares, before or
-    /// in `review`, the list of this same package they were shown.
     private func checkAgreement(to manifest: PluginManifest, in review: PluginInstallationReview?) throws {
         let missing = grants.missing(in: manifest)
         guard !missing.isEmpty else { return }
@@ -410,8 +353,6 @@ public final class PluginInstallationStore {
         }
     }
 
-    /// The user agreed to everything the installed Plugin declares, shown to
-    /// them from `manifest`.
     public func agree(to manifest: PluginManifest) throws {
         guard registry.package(for: manifest.id)?.manifest == manifest else {
             throw ConfigurationError.invalidAction("\(manifest.name) changed since you reviewed it. Review it again.")
@@ -426,12 +367,6 @@ public final class PluginInstallationStore {
         }
     }
 
-    /// Installs the package the user chose, whatever its identity: a new
-    /// Plugin, a Plugin Update, or a Plugin the user removed earlier.
-    ///
-    /// `review` is the list the user agreed to. Without one, a package that
-    /// asks for anything they have not agreed to is refused, and the installed
-    /// version stays as it is.
     @discardableResult
     public func install(from package: URL, source installationSource: PluginInstallationSource = .localFile,
                         agreedTo review: PluginInstallationReview? = nil) throws -> PluginManifest {

@@ -4,9 +4,6 @@ import Combine
 import SpinnetCore
 import SpinnetReviewedTools
 
-/// What Copy Diagnostics reports about the running Host: enough to tell which
-/// build is running, from where, and with which Plugins, before reporting a
-/// manual acceptance.
 struct DeveloperDiagnostics: Equatable {
     struct Plugin: Equatable {
         let id: String
@@ -63,11 +60,7 @@ struct DeveloperDiagnostics: Equatable {
     }
 }
 
-/// What the Developer page of Settings runs. Only a DEBUG Host builds one,
-/// so a release build never offers these shortcuts.
 final class DeveloperTools: ObservableObject {
-    /// Streams the Host's own output and that of its helpers, which run as
-    /// separate processes.
     static let logStreamCommand =
         #"/usr/bin/log stream --info --style compact --predicate 'process BEGINSWITH "Spinnet" OR subsystem BEGINSWITH "com.vulpsecula.Spinnet"'"#
 

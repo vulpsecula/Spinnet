@@ -37,7 +37,6 @@ final class ActivationReminderTwinTests: XCTestCase {
     }
 
     func testBuyIsTheDefaultButtonAndLaterCancels() throws {
-        // The reminder's own factory, not the Settings window's.
         let controller = makeController(enterCode: {})
         defer { controller.close() }
         let window = try XCTUnwrap(controller.window)

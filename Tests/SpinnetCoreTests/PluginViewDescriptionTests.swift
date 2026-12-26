@@ -2,9 +2,6 @@ import Foundation
 import XCTest
 import SpinnetCore
 
-/// A Plugin View description, read as the Host reads it before drawing it
-/// (ADR 0010, W11 #58). Anything the Host would not draw is a protocol
-/// violation, which ends the View Session.
 final class PluginViewDescriptionTests: XCTestCase {
     private let settings = [
         CommandConfigurationField(kind: .choice, title: "Tone", choices: ["plain", "warm"],
@@ -92,7 +89,6 @@ final class PluginViewDescriptionTests: XCTestCase {
         ])
     }
 
-    /// A text or url field may name any colour of the palette, and only those.
     func testAOneLineFieldMayBeTintedWithEveryColourOfThePalette() throws {
         XCTAssertEqual(PluginViewAccent.allCases.map(\.rawValue),
                        ["blue", "indigo", "purple", "pink", "red", "orange", "green", "teal", "gray"])
@@ -126,8 +122,6 @@ final class PluginViewDescriptionTests: XCTestCase {
         ])])))
     }
 
-    /// A form may submit on Return from any field, a multiline one included,
-    /// and then draws no submit button, so it takes no submit_title.
     func testAFormMaySubmitOnReturn() throws {
         let notes = JSONValue.object(["key": .string("notes"), "kind": .string("multiline_text"), "title": .string("Notes")])
         let form = try XCTUnwrap(parse(.object(["title": .string("T"), "form": .object([
@@ -142,8 +136,6 @@ final class PluginViewDescriptionTests: XCTestCase {
         ])])))
     }
 
-    /// Two neighbouring choice controls may be swapped: the first names the
-    /// second, and the Host draws a swap button between them.
     func testAChoiceControlMaySwapWithTheChoiceControlAfterIt() throws {
         let view = try parse(.object([
             "title": .string("Convert"),
@@ -154,7 +146,6 @@ final class PluginViewDescriptionTests: XCTestCase {
         XCTAssertEqual(view.settings.map(\.swapWith), ["into", nil, nil])
     }
 
-    /// Only the components the Host draws, with the members it reads.
     func testAnythingTheHostWouldNotDrawIsAProtocolViolation() {
         let field = JSONValue.object(["key": .string("q"), "kind": .string("text"), "title": .string("Q")])
         func form(_ fields: [JSONValue]) -> JSONValue {

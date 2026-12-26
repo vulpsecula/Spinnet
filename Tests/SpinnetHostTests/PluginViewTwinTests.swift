@@ -6,8 +6,6 @@ import SpinnetWindowing
 
 @MainActor
 final class PluginViewTwinTests: XCTestCase {
-    // MARK: - Settings row
-
     func testSettingsRowTwin() throws {
         let view: JSONValue = .object([
             "title": .string("Translate"),
@@ -21,8 +19,6 @@ final class PluginViewTwinTests: XCTestCase {
         ])
         try compareWholeView("plugin-view/settings-row", view: view)
     }
-
-    // MARK: - Form
 
     func testFormAllFieldKindsWithSubmitButtonTwin() throws {
         let view: JSONValue = .object([
@@ -82,8 +78,6 @@ final class PluginViewTwinTests: XCTestCase {
         }
     }
 
-    // MARK: - Detail
-
     func testDetailMarkdownAndOneSectionTwin() throws {
         let markdown = "Read **bold**, *italic*, and `code` at [the docs](https://example.com).\n```\nlet answer = 42\n```"
         let view = PluginViewHarness.detail(sections: [
@@ -118,8 +112,6 @@ final class PluginViewTwinTests: XCTestCase {
                              detailHeight: 380)
     }
 
-    // MARK: - Actions
-
     func testActionsRowWrappingProminentTargetAndShortcutTwin() throws {
         let view: JSONValue = .object([
             "title": .string("Reply"),
@@ -131,8 +123,6 @@ final class PluginViewTwinTests: XCTestCase {
         ])
         try compareWholeView("plugin-view/actions-row", view: view, showsInsertionTarget: true)
     }
-
-    // MARK: - Frame states (error + repair, operation progress, target line, toast)
 
     func testFrameErrorProgressTargetAndToastTwin() throws {
         let view: JSONValue = .object([
@@ -149,15 +139,13 @@ final class PluginViewTwinTests: XCTestCase {
         try compareWholeView("plugin-view/frame-states", view: view, showsInsertionTarget: true,
                              reduceMotion: true) { harness, model in
             harness.grants = []
-            model.choose(model.description.actions[0]) // Triggers capabilityDenied error with repair route.
+            model.choose(model.description.actions[0])
             let presentation = PluginViewPresentation(view: view, isBusy: false, error: nil,
                                                       isPerformingOperation: true, operationProgress: "Exporting to Notes…")
             model.update(presentation, description: model.description, newView: false, answersTyping: false, presentedAnew: false)
             model.showToast("Copied to the clipboard")
         }
     }
-
-    // MARK: - Whole views (including plugin-view-form board)
 
     func testPluginViewFormBoardTwin() throws {
         let view = PluginViewHarness.form(
@@ -170,8 +158,6 @@ final class PluginViewTwinTests: XCTestCase {
         )
         try compareWholeView("plugin-view/board-form", view: view)
     }
-
-    // MARK: - Helpers
 
     private func compareWholeView(_ name: String, view: JSONValue, showsInsertionTarget: Bool = false,
                                   hasSpinner: Bool = false, reduceMotion: Bool = false,
@@ -299,7 +285,6 @@ final class PluginViewTwinTests: XCTestCase {
         return result
     }
 
-    /// What turns: a system indicator, or a loading section's dashed circle.
     private static func animatedIndicators(in root: NSView) -> [(frame: NSRect, view: NSView)] {
         func walk(_ view: NSView) -> [NSView] {
             guard !view.isHidden else { return [] }

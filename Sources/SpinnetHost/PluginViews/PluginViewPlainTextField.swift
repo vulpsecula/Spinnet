@@ -27,8 +27,7 @@ final class PluginViewPlainTextField: HostPlainTextField {
     override func becomeFirstResponder() -> Bool {
         guard super.becomeFirstResponder() else { return false }
         if let editor = currentEditor(), editor.selectedRange.length == stringValue.utf16.count {
-            // SwiftUI enters the field with an insertion caret. AppKit
-            // selects the entire value on keyboard focus by default.
+            // AppKit selects the entire value on keyboard focus by default.
             editor.selectedRange = NSRange(location: stringValue.utf16.count, length: 0)
         }
         onFocusChange?(true)

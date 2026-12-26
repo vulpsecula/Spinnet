@@ -4,9 +4,6 @@ import SpinnetTestSupport
 import XCTest
 @testable import SpinnetHost
 
-/// The Library filters its Menu Item Presets by Plugin Tag: All, then each
-/// vocabulary tag an installed Plugin declares; a Plugin with none is listed
-/// under All only. Refused Plugins stay listed whatever the filter.
 final class LibraryTagFilterTests: XCTestCase {
     override class func setUp() {
         super.setUp()
@@ -55,8 +52,6 @@ final class LibraryTagFilterTests: XCTestCase {
         XCTAssertEqual(names(model, .tag(.media)), ["Player"])
     }
 
-    /// No installed Plugin is hidden: All lists every Preset, including
-    /// those without a vocabulary tag, which no tag filter lists.
     func testAllListsEveryPresetAndUntaggedPresetsOnlyThere() throws {
         try installMixedLibrary()
         let model = try model()
@@ -81,7 +76,6 @@ final class LibraryTagFilterTests: XCTestCase {
         XCTAssertEqual(names(model, .tag(.media), matching: "tiler"), [])
     }
 
-    /// The filter row is always there, with All at least.
     func testALibraryWithoutVocabularyTagsOffersAllAlone() throws {
         try install("Scratch", tags: [])
         try install("Future", tags: ["spatial-audio"])
@@ -89,8 +83,6 @@ final class LibraryTagFilterTests: XCTestCase {
         XCTAssertEqual(names(try model(), .all), ["Future", "Scratch"])
     }
 
-    /// A filter no longer offered, such as one whose only Plugin was
-    /// removed, shows every Preset rather than an empty Library.
     func testAFilterNoLongerOfferedListsEveryPreset() throws {
         try install("Tiler", tags: ["window"])
         try install("Scratch", tags: [])

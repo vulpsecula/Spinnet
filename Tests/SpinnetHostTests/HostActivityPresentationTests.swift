@@ -333,7 +333,6 @@ final class HostActivityPresentationTests: XCTestCase {
         XCTAssertEqual(model.activityList.rows.first?.status, "59s remaining")
         let center = NSWorkspace.shared.notificationCenter
         center.post(name: NSWorkspace.screensDidSleepNotification, object: nil)
-        // While hidden there is neither countdown nor registry delivery.
         let hiddenRows = model.activityList.rows
         recorded.advance(by: 1)
         let waited = expectation(description: "Allow an actual one-second timer opportunity")

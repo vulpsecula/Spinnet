@@ -3,48 +3,35 @@ import CryptoKit
 import Foundation
 import ImageIO
 
-/// The bounds of fetching a website's icon.
 public enum WebsiteIconBudgets {
     public static let maximumPageBytes = 4 * 1_024 * 1_024
     public static let maximumImageBytes = 1_024 * 1_024
     public static let maximumImageEdge = 4_096
-    /// The longest title kept, in characters.
     public static let maximumTitleLength = 60
     public static let maximumRedirects = 5
-    /// The most pictures tried for one site.
     public static let maximumCandidates = 6
     public static let requestTimeout: TimeInterval = 10
-    /// How long a kept icon is shown before it is asked for again.
     public static let refreshInterval: TimeInterval = 7 * 24 * 60 * 60
-    /// How long a site without an answer is left alone.
     public static let retryInterval: TimeInterval = 60 * 60
 }
 
-/// The icons and titles of the websites configured Actions open, fetched from
-/// the sites themselves. An icon is kept as a PNG tile, a title as text.
-///
-/// Only a site's front page and icon files are asked for, over HTTPS and
-/// without cookies: never the configured address, which may carry a secret
-/// or do something when it is opened. Hosts on the local network are left
-/// alone, since reaching them would ask the user for access.
+/// Asks only for a site's front page and icon files, never the configured
+/// address, which may carry a secret or do something when opened. Local network
+/// hosts are left alone, since reaching them would ask the user for access.
 public final class WebsiteIcons {
     private let transport: HTTPSTransport
     private let directory: URL
     private let now: () -> Date
     private let runInBackground: (@escaping () -> Void) -> Void
     private let lock = NSLock()
-    /// The kept file of each site, by the site's name in `directory`.
     private var kept: [String: URL] = [:]
-    /// The title of each site whose front page answered, "" when it named none.
     private var titles: [String: String] = [:]
     private var wanted: Set<String> = []
     private var attempts: [String: Date] = [:]
     private var inFlight: Set<String> = []
 
-    /// Called, on the thread that fetched it, when a site's icon or title changes.
     public var onChange: () -> Void = {}
 
-    /// `directory` holds what is kept and may be emptied at any time.
     public init(transport: HTTPSTransport, directory: URL, now: @escaping () -> Date = Date.init,
                 runInBackground: ((@escaping () -> Void) -> Void)? = nil) {
         self.transport = transport
@@ -58,9 +45,6 @@ public final class WebsiteIcons {
             queue.qualityOfService = .utility
             self.runInBackground = { queue.addOperation($0) }
         }
-        // A file is "<site>.<content>.png", so a changed icon is a new file
-        // and nothing drawn from the old one is mistaken for it.
-        // Its title is "<site>.txt".
         for file in (try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)) ?? [] {
             let name = String(file.lastPathComponent.prefix { $0 != "." })
             switch file.pathExtension {
@@ -71,7 +55,6 @@ public final class WebsiteIcons {
         }
     }
 
-    /// The kept icon of the site `url` is on. Reads no network.
     public func icon(for url: URL) -> URL? {
         guard let site = Self.frontPage(of: url) else { return nil }
         guard let file = lock.withLock({ kept[Self.name(of: site)] }),
@@ -79,16 +62,12 @@ public final class WebsiteIcons {
         return file
     }
 
-    /// What the site `url` is on calls itself; nil until its front page has
-    /// answered, and for one that says nothing. Reads no network.
     public func title(for url: URL) -> String? {
         guard let site = Self.frontPage(of: url),
               let title = lock.withLock({ titles[Self.name(of: site)] }), !title.isEmpty else { return nil }
         return title
     }
 
-    /// Fetches the icons and titles of the sites `urls` are on that are
-    /// missing or due, and forgets those of every other site.
     public func prepare(for urls: [URL]) {
         let sites = Dictionary(urls.compactMap(Self.frontPage).map { (Self.name(of: $0), $0) }) { first, _ in first }
         let (forgotten, due) = lock.withLock { () -> ([URL], [(String, URL)]) in
@@ -119,8 +98,6 @@ public final class WebsiteIcons {
         }
     }
 
-    /// Keeps what was found; what is nil stays as it was. A site that gave an
-    /// icon but no page counts as untitled until its icon is due again.
     private func keep(_ tile: Data?, _ title: String?, _ name: String) {
         let changed = lock.withLock { () -> Bool in
             inFlight.remove(name)
@@ -155,10 +132,6 @@ public final class WebsiteIcons {
         return true
     }
 
-    // MARK: Sites
-
-    /// The HTTPS front page of the site `url` is on, without its path, query
-    /// or account; nil for a host on the local network.
     static func frontPage(of url: URL) -> URL? {
         guard let parts = URLComponents(url: url, resolvingAgainstBaseURL: true), isPublicHost(parts.host) else { return nil }
         var page = URLComponents()
@@ -182,10 +155,6 @@ public final class WebsiteIcons {
         SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
     }
 
-    // MARK: Fetching
-
-    /// The site's icon, and its title: nil when the front page did not
-    /// answer, "" when it did without a usable one.
     private func fetch(_ site: URL) -> (tile: Data?, title: String?) {
         var page = site
         var title: String?
@@ -197,8 +166,6 @@ public final class WebsiteIcons {
             title = Self.title(in: html, at: page, of: site) ?? ""
         }
         let wellKnown = { (path: String) in URL(string: path, relativeTo: page)?.absoluteURL }
-        // The icon a browser's tab shows is the one the user knows the site
-        // by; a touch icon may be another drawing, so it only fills in.
         let half = WebsiteIconBudgets.maximumCandidates / 2 - 1
         var candidates = Array(declared.filter { !$0.isTouch }.map(\.url).prefix(half))
         candidates += [wellKnown("/favicon.ico")].compactMap { $0 }
@@ -228,15 +195,10 @@ public final class WebsiteIcons {
         return nil
     }
 
-    // MARK: The page's icons
-
     private static let linkTag = try! NSRegularExpression(pattern: "<link\\b[^>]*>", options: .caseInsensitive)
     private static let attribute = try! NSRegularExpression(
         pattern: "([a-z-]+)\\s*=\\s*(?:\"([^\"]*)\"|'([^']*)'|([^\\s\"'>]+))", options: .caseInsensitive)
 
-    /// The icons `html` links to, the largest first: those for a browser's
-    /// tab, and the touch icons made for a phone's Home Screen. One for a
-    /// Dark browser is left out, since the tile under it is white.
     static func icons(in html: String, at page: URL) -> [(url: URL, isTouch: Bool)] {
         let text = html as NSString
         var found: [(url: URL, side: Int, isTouch: Bool)] = []
@@ -270,24 +232,17 @@ public final class WebsiteIcons {
         return values
     }
 
-    // MARK: The page's title
-
     private static let metaTag = try! NSRegularExpression(
         pattern: "<meta\\b(?:[^>\"']|\"[^\"]*\"|'[^']*')*+>", options: .caseInsensitive)
     private static let titleTag = try! NSRegularExpression(
         pattern: "<title\\b[^>]*>(.*?)</title", options: [.caseInsensitive, .dotMatchesLineSeparators])
     private static let titleSeparator = try! NSRegularExpression(pattern:
         "\\s+[-–—·•:]\\s+|\\s*[|｜]\\s*|(?<=[\\p{Han})）])\\s*[-–—_]\\s*|\\s*[-–—_]\\s*(?=\\p{Han})")
-    /// Parts of a page's title that name the page, not the site.
     private static let pageNames: Set<String> = [
         "home", "homepage", "home page", "index", "welcome", "official site", "official website", "首页", "主页", "官网", "官方网站",
         "验证码", "安全验证"
     ]
 
-    /// What `html` calls `site`, whose front page led to `page`: the name it
-    /// declares, else the part of its title that names the site. Nil without a
-    /// usable one. A page of another site, often its sign-in, says nothing,
-    /// and one of another subdomain only what it declares.
     static func title(in html: String, at page: URL, of site: URL) -> String? {
         guard let host = page.host.map(bare), let asked = site.host.map(bare),
               host == asked || host.hasSuffix("." + asked) || asked.hasSuffix("." + host) else { return nil }
@@ -309,8 +264,6 @@ public final class WebsiteIcons {
         return host.hasPrefix("www.") ? String(host.dropFirst(4)) : host
     }
 
-    /// The part of `html`'s text that names the site at `host`, without the
-    /// page's own name or what the site says about itself.
     private static func siteName(in html: String, of host: String) -> String? {
         guard let text = plainText(html) else { return nil }
         var parts: [String] = [], start = 0
@@ -321,8 +274,6 @@ public final class WebsiteIcons {
         }
         parts.append(line.substring(from: start))
         parts.removeAll { $0.isEmpty || pageNames.contains($0.lowercased()) }
-        // "Breaking News - CNN" names cnn.com by its second part, and
-        // "Figma: The canvas" and "BBC Home" by their beginnings.
         let domain = host.split(separator: ".").dropLast().max { $0.count < $1.count } ?? ""
         let names = { (part: String) in part.lowercased().filter { $0.isLetter || $0.isNumber }.contains(domain) }
         guard domain.count >= 3, var name = parts.first(where: names) else { return parts.first.map(shortened) }
@@ -346,8 +297,6 @@ public final class WebsiteIcons {
         "copy": "©", "reg": "®", "trade": "™"
     ]
 
-    /// `html`'s text on one line, without the characters that would hide or
-    /// reorder others; nil when empty or in another encoding than UTF-8.
     private static func plainText(_ html: String) -> String? {
         var text = "", end = 0
         let source = html as NSString
@@ -370,17 +319,10 @@ public final class WebsiteIcons {
         return shown.isEmpty ? nil : shown
     }
 
-    // MARK: The tile
-
     private static let tileSide = 256
 
-    /// `data`'s picture as a rounded tile the size of an App icon's body. A
-    /// picture that fills its square is cut to the tile's shape. A small or
-    /// transparent one lies on a white tile, so a dark mark stays visible in
-    /// a Dark Menu and a few pixels are not blown up.
     static func tile(from data: Data) -> Data? {
         guard let source = CGImageSourceCreateWithData(data as CFData, [kCGImageSourceShouldCache: false] as CFDictionary) else { return nil }
-        // An .ico holds several sizes.
         let sizes = (0..<min(CGImageSourceGetCount(source), 32)).compactMap { index -> (index: Int, side: Int)? in
             guard let properties = CGImageSourceCopyPropertiesAtIndex(source, index, nil) as? [CFString: Any],
                   let width = properties[kCGImagePropertyPixelWidth] as? Int,
@@ -435,7 +377,6 @@ public final class WebsiteIcons {
         return context
     }
 
-    /// The share of the square `context` drew solidly.
     private static func coverage(of context: CGContext) -> Double {
         guard let data = context.data else { return 0 }
         let bytes = data.assumingMemoryBound(to: UInt8.self)

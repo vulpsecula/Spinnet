@@ -6,8 +6,6 @@ import SpinnetWindowing
 
 @MainActor
 final class PluginViewBehaviorTests: XCTestCase {
-    // MARK: - Sizing, filling, minimum height, and no SwiftUI hosting
-
     func testTargetLineIncludesDividerWithinTheBoardHeight() throws {
         let window = HostWindow(contentRect: NSRect(x: 0, y: 0, width: 440, height: 100), styleMask: [.borderless],
                               backing: .buffered, defer: false)
@@ -103,7 +101,6 @@ final class PluginViewBehaviorTests: XCTestCase {
         XCTAssertTrue(window.panelSnapshot.fills)
         XCTAssertEqual(window.geometry.frame, resized)
         XCTAssertGreaterThan(detail.frame.height, 250)
-        // The content region sits 6 in from the panel, 16 around its parts.
         XCTAssertEqual(detail.frame.width, resized.width - 16, accuracy: 0.5, "The detail card sits in the 8 lane")
 
         try harness.present(short)
@@ -111,7 +108,6 @@ final class PluginViewBehaviorTests: XCTestCase {
         XCTAssertTrue(descendants(content).contains { $0 === detail })
         XCTAssertEqual(window.geometry.frame, resized)
 
-        // Presenting a taller form must not override the user's chosen height.
         let tallForm = PluginViewHarness.form(title: "Tall", fields: (0..<8).map {
             .object(["key": .string("f\($0)"), "kind": .string("text"), "title": .string("Field \($0)")])
         })
@@ -137,8 +133,6 @@ final class PluginViewBehaviorTests: XCTestCase {
         popUp.sendAction(popUp.action, to: popUp.target)
         XCTAssertEqual(model.values["format"], .string("second"))
     }
-
-    // MARK: - Focus and Tab
 
     func testInitialFocusAndTabNavigationThroughTextAndMultilineFields() throws {
         let harness = try PluginViewHarness()
@@ -171,13 +165,10 @@ final class PluginViewBehaviorTests: XCTestCase {
         XCTAssertTrue(textBoxes[0].control(textBoxes[0].textField, textView: firstEditor, doCommandBy: #selector(NSResponder.insertTab(_:))))
         XCTAssertTrue(host.firstResponder === multiline.textView, "Tab moves to the multi-line editor, got \(String(describing: host.firstResponder))")
 
-        // Tab inside the multi-line editor moves focus instead of inserting a tab.
         multiline.textView.doCommand(by: #selector(NSResponder.insertTab(_:)))
         XCTAssertEqual(multiline.textView.string, "")
         XCTAssertTrue(isFocused(textBoxes[1].textField, in: host), "Tab in multi-line editor moves to next field, got \(String(describing: host.firstResponder))")
     }
-
-    // MARK: - Return and Command-Return submission
 
     func testReturnAndCommandReturnSubmitAndSubmitButtonIsNotDefault() throws {
         let harness = try PluginViewHarness()
@@ -193,7 +184,6 @@ final class PluginViewBehaviorTests: XCTestCase {
             return .object(["title": .string("Form"), "form": .object(form)])
         }
 
-        // Case 1: submits_on_return = false (has submit button)
         try harness.present(formView(submitsOnReturn: false))
         let model = try XCTUnwrap(harness.windows.model(for: harness.pluginID))
         let fill = PluginPanelFill()
@@ -213,27 +203,24 @@ final class PluginViewBehaviorTests: XCTestCase {
         guard case .submitted = harness.events.last?.event else { return XCTFail("Expected submitted") }
         harness.finishEvent(with: .null)
 
-        // Multi-line Return inserts a newline when submitsOnReturn is false.
         let multiline = try XCTUnwrap(descendants(controller.view).compactMap { $0 as? ConfigurationTextEditorView }.first)
         XCTAssertTrue(host.makeFirstResponder(multiline.textView))
         multiline.textView.insertNewline(nil)
         XCTAssertEqual(multiline.textView.string, "\n")
 
-        // ⌘↩ submits even when submitsOnReturn is false.
         let submittedBefore = harness.events.filter {
             if case .submitted = $0.event { return true }
             return false
         }.count
         let cmdReturn = try keyEvent("\r", modifiers: .command, in: host)
         XCTAssertTrue(controller.view.performKeyEquivalent(with: cmdReturn))
-        harness.finishEvent(with: .null) // finish coalesced fieldChanged if any
+        harness.finishEvent(with: .null)
         let submittedAfter = harness.events.filter {
             if case .submitted = $0.event { return true }
             return false
         }.count
         XCTAssertEqual(submittedAfter, submittedBefore + 1)
 
-        // Case 2: submits_on_return = true (no submit button, multi-line Return submits, ⌘↩ submits)
         let harness2 = try PluginViewHarness()
         try harness2.present(formView(submitsOnReturn: true))
         let model2 = try XCTUnwrap(harness2.windows.model(for: harness2.pluginID))
@@ -254,8 +241,6 @@ final class PluginViewBehaviorTests: XCTestCase {
         XCTAssertEqual(harness2.events.count, 2)
         guard case .submitted = harness2.events.last?.event else { return XCTFail("Expected submitted from ⌘↩") }
     }
-
-    // MARK: - Actions, settings, swap, copy, link
 
     func testActionsShortcutsSettingsSwapCopyAndLinksReachModel() throws {
         let harness = try PluginViewHarness()
@@ -281,7 +266,6 @@ final class PluginViewBehaviorTests: XCTestCase {
         defer { host.close() }
         controller.view.layoutSubtreeIfNeeded()
 
-        // First action without a form is the default button (Return).
         let buttons = descendants(controller.view).compactMap { $0 as? PluginActionButton }
         XCTAssertEqual(buttons.count, 2)
         XCTAssertEqual(buttons[0].keyEquivalent, "\r")
@@ -295,22 +279,19 @@ final class PluginViewBehaviorTests: XCTestCase {
         XCTAssertEqual(harness.events.last?.event, .actionChosen("secondary"))
         harness.finishEvent(with: .null)
 
-        // Setting toggle change.
         let toggle = try XCTUnwrap(descendants(controller.view).compactMap { $0 as? NSButton }
             .first { $0.title == "Shout" })
         toggle.performClick(nil)
         XCTAssertEqual(harness.stored["shout"], .bool(true))
         harness.finishEvent(with: .null)
 
-        // Setting choice change.
         let popUps = descendants(controller.view).compactMap { $0 as? PluginViewPopUpButton }
         XCTAssertEqual(popUps.count, 2)
-        popUps[0].selectItem(at: 2) // French ("fr")
+        popUps[0].selectItem(at: 2)
         popUps[0].sendAction(popUps[0].action, to: popUps[0].target)
         XCTAssertEqual(harness.stored["from"], .string("fr"))
         harness.finishEvent(with: .null)
 
-        // Swap button.
         let swap = try XCTUnwrap(descendants(controller.view).compactMap { $0 as? PluginViewSymbolButton }
             .first { $0.accessibilityLabel() == "Swap From and Into" })
         swap.performClick(nil)
@@ -318,20 +299,16 @@ final class PluginViewBehaviorTests: XCTestCase {
         XCTAssertEqual(harness.stored["into"], .string("fr"))
         harness.finishEvent(with: .null)
 
-        // Section copy button.
         let copy = try XCTUnwrap(descendants(controller.view).compactMap { $0 as? PluginViewSymbolButton }
             .first { $0.accessibilityLabel() == "Copy Guide" })
         copy.performClick(nil)
         XCTAssertEqual(harness.copied, ["Open docs"])
 
-        // Markdown link opens through model.open(_:).
         let link = try XCTUnwrap(descendants(controller.view).flatMap { $0.accessibilityChildren() ?? [] }
             .compactMap { $0 as? NSAccessibilityElement }.first { $0.accessibilityRole() == .link })
         XCTAssertTrue(link.accessibilityPerformPress())
         XCTAssertEqual(harness.opened, [URL(string: "https://example.com/docs")])
     }
-
-    // MARK: - Accent preservation and editing / marked text protection
 
     func testAccentChangeKeepsFieldFocusCaretAndProtectsTypedOrMarkedText() throws {
         let harness = try PluginViewHarness()
@@ -358,7 +335,6 @@ final class PluginViewBehaviorTests: XCTestCase {
         editor.string = "hello world"
         editor.selectedRange = NSRange(location: 5, length: 0)
 
-        // Accent change + model update with different text while editing keeps identity, text, focus, and caret.
         try harness.present(view(value: "server-reset", accent: "green", status: "Looks good"))
         settle()
         let boxAfter = try XCTUnwrap(descendants(controller.view).compactMap { $0 as? PluginViewTextFieldBoxView }.first)
@@ -369,7 +345,6 @@ final class PluginViewBehaviorTests: XCTestCase {
         XCTAssertEqual(editor.selectedRange, NSRange(location: 5, length: 0), "Caret position is preserved")
         XCTAssertEqual(box.box.accent, .green)
 
-        // Marked text (IME composition) is also never overwritten.
         editor.setMarkedText("nihao", selectedRange: NSRange(location: 5, length: 0), replacementRange: NSRange(location: 5, length: 0))
         XCTAssertTrue(editor.hasMarkedText())
         try harness.present(view(value: "another", accent: "orange", status: "Composing"))
@@ -377,7 +352,6 @@ final class PluginViewBehaviorTests: XCTestCase {
         XCTAssertTrue(editor.hasMarkedText())
         XCTAssertEqual(editor.string, "hellonihao world")
 
-        // Clicking the status line focuses the field.
         controller.view.layoutSubtreeIfNeeded()
         XCTAssertTrue(host.makeFirstResponder(nil))
         XCTAssertFalse(isFocused(field, in: host))
@@ -393,8 +367,6 @@ final class PluginViewBehaviorTests: XCTestCase {
         hit.mouseDown(with: down)
         XCTAssertTrue(isFocused(field, in: host), "Clicking the status line focuses the text field")
     }
-
-    // MARK: - Announcements and toast settle motion
 
     func testToastAndInsertionErrorsAreAnnouncedAndToastUsesSettleMotion() throws {
         let tracker = InsertionTargetTracker(environment: .init(
@@ -429,21 +401,17 @@ final class PluginViewBehaviorTests: XCTestCase {
         XCTAssertEqual(toastView.text, "Saved")
         XCTAssertNotNil(chip.layer?.animation(forKey: "visibility"))
 
-        // Dismiss toast with settle motion.
         harness.scheduled.last?.1()
         view.layoutSubtreeIfNeeded()
         XCTAssertNil(toastView.text)
         XCTAssertEqual(announcements, ["Saved"])
         XCTAssertNotNil(chip.layer?.animation(forKey: "visibility"))
 
-        // Error while showing insertion targets is announced.
         model.choose(model.description.actions[0])
         settle()
         XCTAssertEqual(announcements.count, 2)
         XCTAssertEqual(announcements.last, model.error?.message)
     }
-
-    // MARK: - Helpers
 
     private func isFocused(_ field: NSTextField, in window: NSWindow) -> Bool {
         if window.firstResponder === field { return true }

@@ -11,11 +11,7 @@ import Darwin
 final class HostQuit: NSObject {
     static let shared = HostQuit()
 
-    /// Takes down Settings' sheets and alerts. Each keeps its state, so
-    /// `restorePresentations` can bring it back. True when Spinnet reopens
-    /// itself, so Settings can show again as it was.
     var dismissPresentations: (_ relaunching: Bool) -> Void = { _ in }
-    /// Brings Settings' sheets back after a quit was cancelled.
     var restorePresentations: () -> Void = {}
 
     private var quitting = false
@@ -23,15 +19,12 @@ final class HostQuit: NSObject {
     private var cancellationHandlers: [() -> Void] = []
     private var suspendedQuitEvent: NSAppleEventManager.SuspensionID?
 
-    /// Quits once no sheet blocks it. `onCancel` runs if the quit does not
-    /// happen, such as when the user keeps Spinnet open for a running Task.
     func quit(relaunching: Bool = false, onCancel: (() -> Void)? = nil) {
         if let onCancel { cancellationHandlers.append(onCancel) }
         guard !quitting else { return }
         quitting = true
         terminationAsked = false
         dismissPresentations(relaunching)
-        // AppKit sheets end here; SwiftUI ones went with their state above.
         for window in NSApp.windows {
             if let sheet = window.attachedSheet { window.endSheet(sheet) }
         }
@@ -49,11 +42,8 @@ final class HostQuit: NSObject {
         if !terminationAsked { terminationCancelled() }
     }
 
-    /// The delegate was asked whether to terminate.
     func terminationRequested() { terminationAsked = true }
 
-    /// The quit did not happen: Settings shows what it showed before, and a
-    /// waiting relaunch or quit Apple Event hears so.
     func terminationCancelled() {
         guard quitting else { return }
         quitting = false
@@ -64,12 +54,9 @@ final class HostQuit: NSObject {
         resumeQuitEvent(cancelled: true)
     }
 
-    /// Spinnet is about to exit: answer a waiting quit Apple Event.
     func terminationProceeds() {
         resumeQuitEvent(cancelled: false)
     }
-
-    // MARK: Quit Apple Event
 
     /// Replaces AppKit's quit Apple Event handler, which calls
     /// `terminate(_:)` and so is refused while a sheet is attached.
@@ -120,8 +107,6 @@ final class HostQuit: NSObject {
         return Bundle(path: bundle)?.bundleIdentifier
     }
 
-    /// The innermost App or extension bundle holding an executable, for a
-    /// sender that is not a running App, such as a System Settings pane.
     static func bundlePath(containing executablePath: String) -> String? {
         var components = (executablePath as NSString).pathComponents
         while let last = components.last {

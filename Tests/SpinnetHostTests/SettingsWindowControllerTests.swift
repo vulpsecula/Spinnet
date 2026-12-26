@@ -357,7 +357,6 @@ final class SettingsWindowControllerTests: XCTestCase {
             }
         }
 
-        // SPINNET_UI_LANGUAGE=zh-Hans renders the pages in Simplified Chinese.
         let launchLocale = HostLocalization.locale
         defer { HostLocalization.locale = launchLocale }
         if let language = ProcessInfo.processInfo.environment["SPINNET_UI_LANGUAGE"] {
@@ -454,8 +453,6 @@ final class SettingsWindowControllerTests: XCTestCase {
         XCTAssertEqual(selectedIndex, 0)
     }
 
-    /// Turning collection on from the Clipboard History window asks the first
-    /// time, on the page with the switch; afterwards it needs no window.
     func testTurningCollectionOnFromItsWindowAsksTheFirstTimeOnly() throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         let suiteName = "SpinnetHostTests.TurnOn.\(UUID().uuidString)"

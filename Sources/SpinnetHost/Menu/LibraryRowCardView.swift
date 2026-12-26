@@ -36,8 +36,6 @@ class LibraryRowCardView: PluginLibraryLayout {
 
     override func updateLayerColors() {
         withoutLayerActions {
-            // A single-layer card (Liquid Glass Design Spec): a quiet fill and
-            // a half-point hairline, no shadow; hover deepens the fill.
             artwork.setFill(hovering ? HostStyle.Chrome.well(0.07) : HostStyle.Settings.cardFill)
             artwork.setBorder(ringed ? .controlAccentColor : HostStyle.Settings.cardLine,
                               width: ringed ? 1.5 : HostStyle.Settings.hairline)
@@ -67,6 +65,5 @@ class LibraryRowCardView: PluginLibraryLayout {
     override func mouseEntered(with event: NSEvent) { pointerMoved(inside: true) }
     override func mouseExited(with event: NSEvent) { pointerMoved(inside: false) }
 
-    /// Override to show more of a hovered card.
     func pointerMoved(inside: Bool) { hovering = inside }
 }

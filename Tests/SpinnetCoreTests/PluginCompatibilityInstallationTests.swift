@@ -2,8 +2,6 @@ import Foundation
 import XCTest
 @testable import SpinnetCore
 
-/// A Host update can refuse one package without losing its installed identity,
-/// data or the other packages; a compatible replacement recovers the same data.
 final class PluginCompatibilityInstallationTests: XCTestCase {
     private struct Launch {
         let registry: PluginRegistry

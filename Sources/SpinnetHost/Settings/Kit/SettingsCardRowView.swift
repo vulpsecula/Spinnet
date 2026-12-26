@@ -1,8 +1,5 @@
 import AppKit
 
-/// A Settings row: the row text at the left, its control at the right, 16
-/// apart, centred vertically, 12 points above and below, and never shorter
-/// than size.control.lg (44).
 final class SettingsCardRowView: HostView {
     let textView: SettingsRowTextView
     private let verticalPadding: CGFloat
@@ -21,9 +18,6 @@ final class SettingsCardRowView: HostView {
         super.init()
         textView.translatesAutoresizingMaskIntoConstraints = false
         addSubview(textView)
-        // As tall as the taller of the text and the control, as SwiftUI's
-        // padded HStack is, rather than whatever the container leaves. Below
-        // the default compression resistance, so it never squeezes either.
         let hug = heightAnchor.constraint(equalToConstant: 0)
         hug.priority = NSLayoutConstraint.Priority(749)
         let floor = heightAnchor.constraint(greaterThanOrEqualToConstant: HostStyle.Settings.Control.lg)

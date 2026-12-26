@@ -1,10 +1,6 @@
 import AppKit
 import QuartzCore
 
-/// Settings Navigation: the page list on the window's native sidebar
-/// (system Liquid Glass on macOS 26 and later, the sidebar material
-/// before), under the 52-point header that holds the window buttons, with
-/// the trigger summary card at its foot.
 final class SettingsNavigationView: HostView {
     let buttons: [SettingsNavigationButton]
     let statusBar: SettingsTriggerStatusBarView
@@ -179,7 +175,6 @@ final class SettingsNavigationButton: NSButton, HostEnvironmentReading {
     }
 }
 
-/// A continuous rounded fill, with an inset top highlight and inner hairline.
 final class SettingsRoundedChrome: CALayer {
     private let radius: CGFloat
     private let fill = CAGradientLayer()

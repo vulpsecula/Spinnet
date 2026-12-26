@@ -20,7 +20,6 @@ final class ProbePanel {
         var isKey: Bool
         var isNonActivating: Bool
         var fieldIsFirstResponder: Bool
-        /// Whether the probe itself became the active App.
         var probeIsActive: Bool
     }
 
@@ -45,15 +44,12 @@ final class ProbePanel {
         panel.hidesOnDeactivate = false
         panel.becomesKeyOnlyIfNeeded = false
         panel.isReleasedWhenClosed = false
-        // The Host's `.singleDesktop` (SingleDesktopBehavior.swift).
         panel.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary]
         for button in [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton] {
             panel.standardWindowButton(button)?.isHidden = true
         }
     }
 
-    /// Shows the panel at the top right of the main screen, key without
-    /// activating the probe, with its field focused.
     static func show(title: String) -> ProbePanel {
         DispatchQueue.main.sync {
             if NSApp.activationPolicy() != .accessory { NSApp.setActivationPolicy(.accessory) }
@@ -77,7 +73,6 @@ final class ProbePanel {
         }
     }
 
-    /// Closes the panel as the Host's `PluginViewPanelWindow.close()` does.
     func close() {
         DispatchQueue.main.sync { panel.close() }
     }

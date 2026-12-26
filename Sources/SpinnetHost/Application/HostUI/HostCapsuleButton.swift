@@ -1,16 +1,11 @@
 import AppKit
 import QuartzCore
 
-/// A Host button with a neutral fill, or a filled primary action.
 class HostCapsuleButton: NSButton, HostEnvironmentReading {
-    /// `destructiveLink` is red text alone, with no fill and no inset (a
-    /// window foot's Clear History).
     enum Role { case quiet, accent, destructive, destructiveText, destructiveLink }
-    /// Return or Esc presses the button while its window is key.
     enum Shortcut { case defaultAction, cancelAction }
 
     var role: Role { didSet { updateTitle(); refreshColors() } }
-    /// Stretches to the width it is given; otherwise it hugs its title.
     var fillsWidth: Bool { didSet { updateHugging() } }
     var shortcut: Shortcut? {
         didSet {
@@ -23,7 +18,6 @@ class HostCapsuleButton: NSButton, HostEnvironmentReading {
     }
     var actionHandler: () -> Void
     var textStyle = HostStyle.Settings.Font.bodyStrong { didSet { updateTitle() } }
-    /// 10, or concentric with the surface the button sits in.
     var cornerRadius = HostStyle.Settings.Radius.sm {
         didSet { surface.layer?.cornerRadius = cornerRadius; needsDisplay = true }
     }
@@ -55,7 +49,6 @@ class HostCapsuleButton: NSButton, HostEnvironmentReading {
         keyEquivalentModifierMask = []
         wantsLayer = true
         surface.layer?.cornerRadius = cornerRadius
-        // SwiftUI's opacity fades each layer on its own (no compositingGroup).
         surface.layer?.allowsGroupOpacity = false
         titleLabel.accessibilityKind = .hidden
         titleLabel.lineLimit = 1
@@ -85,7 +78,6 @@ class HostCapsuleButton: NSButton, HostEnvironmentReading {
                                  width: width, height: size.height)
     }
 
-    /// Its layout follows the pixel grid of the screen it is on.
     override func viewDidChangeBackingProperties() {
         super.viewDidChangeBackingProperties()
         needsLayout = true
@@ -187,8 +179,6 @@ class HostCapsuleButton: NSButton, HostEnvironmentReading {
         updatePress(animated: true)
     }
 
-    /// Hover and press scale the button (the Glass layers board); a press
-    /// also dims it to 80%.
     fileprivate func updatePress(animated: Bool) {
         guard let layer = surface.layer else { return }
         let pressed = isEnabled && isHighlighted

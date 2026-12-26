@@ -1,45 +1,24 @@
 import Foundation
 
-/// The Collection Selection of one Collection, part of its Immediate State:
-/// the focused item, where it is and the item as last held, and for a
-/// multiple Collection (ADR 0025) every selected item and where a Shift range
-/// starts.
-/// Its rules hold inside it: the focused item is one of the selected items,
-/// and so is the anchor.
-///
-/// A selection is on nothing (no items), waits at a position whose item the
-/// Host does not hold yet, or is on an item, which a windowed Collection
-/// keeps by ID while its window lets the item go.
+/// The focused item and the anchor are always among the selected items.
 public struct PluginCollectionSelection: Equatable {
-    /// The Collection declares `selection: "multiple"`.
     public let isMultiple: Bool
-    /// Where the focused item is, or where a selection waiting for its item
-    /// is; nil when there is nothing to select.
     public private(set) var position: Int?
-    /// The focused item as last held, so it can be acted on after the window
-    /// let it go; nil while the selection waits for its item.
     public private(set) var item: PluginPageItem?
-    /// A multiple Collection's selected items by ID; empty for a single one.
     private var group: Set<String> = []
-    /// Where a multiple Collection's Shift range starts: one of its selected
-    /// items.
     public private(set) var anchor: String?
 
     public init(multiple: Bool = false) {
         isMultiple = multiple
     }
 
-    /// The focused item's ID.
     public var focus: String? { item?.id }
 
-    /// Every selected item `window` holds, in Collection order.
     public func items(in window: PluginCollectionWindow) -> [PluginPageItem] {
         guard isMultiple else { return item.map { [$0] } ?? [] }
         return group.compactMap(window.position(of:)).sorted().compactMap(window.item(at:))
     }
 
-    /// Whether the item at `position` is selected: a single Collection's
-    /// selection, held or not, or any selected item of a multiple one.
     public func contains(_ position: Int, in window: PluginCollectionWindow) -> Bool {
         guard isMultiple else { return self.position == position }
         return window.item(at: position).map { group.contains($0.id) } ?? false
@@ -56,11 +35,6 @@ public struct PluginCollectionSelection: Equatable {
         focus(item, at: position)
     }
 
-    // MARK: Answers
-
-    /// A new or reset Collection's selection: its `selected` item, or the
-    /// first in Collection order of a multiple one's `selected` items,
-    /// focused among them; else its first item.
     init(starting collection: PluginPageCollection, in window: PluginCollectionWindow) {
         self.init(multiple: collection.selection == .multiple)
         if let selected = collection.selected, let position = collection.positions[selected],
@@ -78,15 +52,6 @@ public struct PluginCollectionSelection: Equatable {
         }
     }
 
-    /// The selection carried into an answer for a kept Collection, now
-    /// `collection` with its items held in `window`.
-    ///
-    /// The focused item stays focused wherever it moved; else the item now at
-    /// its place, clamped to the last; else the first. A windowed Collection
-    /// keeps the focused item by ID while it is not held, until an answer
-    /// shows what is at its place. A multiple Collection keeps the selected
-    /// items still in it, the focused one among them; with none left, the
-    /// item a single selection falls back to.
     func carried(into window: PluginCollectionWindow, of collection: PluginPageCollection) -> PluginCollectionSelection {
         var kept = PluginCollectionSelection(multiple: collection.selection == .multiple)
         if window.total > 0 {
@@ -117,11 +82,6 @@ public struct PluginCollectionSelection: Equatable {
         return kept
     }
 
-    // MARK: The user's input
-
-    /// Selects whatever is at `position`, held or not: a selection waiting
-    /// for its item takes it when it comes. Of a multiple Collection, that
-    /// item alone. Returns whether the selection now waits.
     @discardableResult
     mutating func select(_ position: Int, in window: PluginCollectionWindow) -> Bool {
         group = []
@@ -136,8 +96,6 @@ public struct PluginCollectionSelection: Equatable {
         return true
     }
 
-    /// ⌘-click: adds `id` to a multiple selection and focuses it, or removes
-    /// it; the last selected item stays selected.
     mutating func toggle(_ id: String, in window: PluginCollectionWindow) {
         guard isMultiple, let position = window.position(of: id) else { return }
         if group.contains(id) {
@@ -153,7 +111,6 @@ public struct PluginCollectionSelection: Equatable {
         }
     }
 
-    /// Shift-click: selects the items from the anchor to `id`, focused.
     mutating func extend(to id: String, in window: PluginCollectionWindow) {
         guard isMultiple, let target = window.position(of: id) else { return }
         let start = anchor.flatMap(window.position(of:)) ?? position ?? target
@@ -162,7 +119,6 @@ public struct PluginCollectionSelection: Equatable {
         focus(target, in: window)
     }
 
-    /// ⌘A: selects every item, keeping the focus.
     mutating func selectAll(in window: PluginCollectionWindow) {
         guard isMultiple, window.total > 0 else { return }
         group = Set(window.heldPositions.compactMap { window.item(at: $0)?.id })
@@ -170,8 +126,6 @@ public struct PluginCollectionSelection: Equatable {
         if anchor == nil { anchor = focus }
     }
 
-    /// Focuses `id` within a multiple selection, which stays as it is; an
-    /// item outside it is selected alone.
     mutating func focus(within id: String, in window: PluginCollectionWindow) {
         guard let position = window.position(of: id) else { return }
         if isMultiple, group.contains(id) {

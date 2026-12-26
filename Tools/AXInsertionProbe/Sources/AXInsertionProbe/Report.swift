@@ -1,25 +1,14 @@
 import Foundation
 
-/// Which step of the Host A2 insertion sequence an attempt ended at. The
-/// sequence is `AXIsProcessTrusted` → the App's `kAXFocusedUIElement` →
-/// `kAXSelectedText` settable? → set it; the probe adds the read-back.
 enum InsertionStep: String, Codable, CaseIterable {
-    /// The Host reported success and the focused element's `kAXValue` holds
-    /// the inserted text.
     case inserted
-    /// The Host reported success, but the value read back lacks the text.
     case setOKTextNotFound = "set_ok_text_not_found"
-    /// The Host reported success and the value could not be read back.
     case setOKUnverified = "set_ok_unverified"
     case noFocusedElement = "no_focused_element"
     case selectedTextNotSettable = "selected_text_not_settable"
     case setSelectedTextError = "set_selected_text_error"
     case accessibilityNotGranted = "accessibility_not_granted"
-    /// A Host error the probe does not recognise, which means the pinned
-    /// insertion code is not the one this probe was written against.
     case otherError = "other_error"
-    // The current Host's keyboard-event inserter (--host current).
-    /// Delivered, and the focused element's `kAXValue` holds the text.
     case delivered
     case deliveredTextNotFound = "delivered_text_not_found"
     case deliveredUnverified = "delivered_unverified"
@@ -56,21 +45,15 @@ enum InsertionStep: String, Codable, CaseIterable {
     }
 }
 
-/// What one Host call did.
 struct Attempt: Codable, Equatable {
     var step: InsertionStep
-    /// Exactly what the Host shows for this failure
-    /// (`PluginHostServiceError.description`), nil on success.
     var hostError: String?
     var readBack: ReadBack?
     var elapsedMilliseconds: Double
-    /// The current Host only: the stand-in Plugin View panel around the
-    /// call, and how the Host was asked to insert.
     var hostNotes: [String]? = nil
 }
 
 struct ReadBack: Codable, Equatable {
-    /// Where the value came from, such as "kAXValue of the focused element".
     var source: String
     var readable: Bool
     var axError: String?
@@ -78,11 +61,9 @@ struct ReadBack: Codable, Equatable {
     var containsInsertedText: Bool
     var containsMarker: Bool
     var containsEmoji: Bool
-    /// Up to 40 characters either side of the marker, only when found.
     var excerpt: String?
 }
 
-/// The focused element as Accessibility describes it.
 struct ElementInfo: Codable, Equatable {
     var present: Bool
     var focusedElementError: String?
@@ -96,33 +77,22 @@ struct ElementInfo: Codable, Equatable {
 }
 
 struct SelectionResult: Codable, Equatable {
-    /// replaced_selection, inserted_beside_selection, selection_not_set,
-    /// host_failed or not_verifiable.
     var result: String
     var hostError: String?
     var detail: String?
 }
 
-/// An insertion checked without Accessibility: what the page, the saved
-/// file or the fixture itself holds.
 struct IndependentCheck: Codable, Equatable {
-    /// page, file on disk, note file on disk or fixture.
     var label: String
     var source: String
-    /// Whether the source reported a value at all.
     var observed: Bool
     var valueLength: Int?
     var containsInsertedText = false
     var containsMarker = false
     var containsEmoji = false
-    /// Up to 40 characters either side of the marker, or the start of the
-    /// value when the marker is not in it.
     var excerpt: String?
-    /// Pages only: whether the field had the page's focus, and the page the
-    /// window's, before the insertion and when the value was read.
     var targetFocusedBefore: Bool?
     var targetFocusedAfter: Bool?
-    /// Pages only: the last DOM events on the field.
     var events: [String]?
     var detail: String?
 
@@ -153,9 +123,6 @@ struct IndependentCheck: Codable, Equatable {
     }
 }
 
-/// The Unicode keystroke experiment: no Host call, the text posted as
-/// keyboard events carrying it as a Unicode string, one key down and up per
-/// character. No clipboard is involved.
 struct KeystrokeExperiment: Codable, Equatable {
     var channels: [KeystrokeChannel]
 
@@ -171,41 +138,26 @@ struct KeystrokeChannel: Codable, Equatable {
     /// only while the App is frontmost).
     var channel: String
     var eventsPosted: Int
-    /// What the independent check saw after this channel; nil when it could
-    /// not tell.
     var received: Bool?
     var check: IndependentCheck?
     var skipped: String?
 }
 
-/// The panel variants: what held the keyboard and what the target App's
-/// Accessibility reported while a non-activating panel like the Host's
-/// Plugin View panel was key, and what happened once it was gone.
 struct PanelObservation: Codable, Equatable {
-    /// The App frontmost just before the panel was shown, captured as the
-    /// Host captures a Plugin View's origin
-    /// (`NSWorkspace.shared.frontmostApplication`).
     var origin: String?
     var originIsTarget: Bool
-    /// The target's focused element, read by the probe before the panel.
     var targetFocusBeforePanel: ElementInfo?
     var panelState: ProbePanel.State?
     var frontmostWhilePanelKey: String?
     var targetStillFrontmost: Bool?
-    /// The target's focused element and focused window while the panel is
-    /// key: what the Host's `kAXFocusedUIElement` query of the origin sees.
     var targetFocusWhilePanelKey: ElementInfo?
     var targetFocusedWindowWhilePanelKey: String?
-    /// The same Host call made on the main thread while the panel is still
-    /// key, with a text of its own.
     var hostCallOnMainWhilePanelKey: Attempt?
     var onMainCheck: IndependentCheck?
     var frontmostAfterClose: String?
     var targetFocusAfterClose: ElementInfo?
-    /// The same Host call once the panel is closed, with a text of its own.
     var hostCallAfterClose: Attempt?
     var afterCloseCheck: IndependentCheck?
-    /// Panel then keystrokes (P3 flow): how activating the target went.
     var activation: String?
     var notes: [String] = []
 }
@@ -223,11 +175,8 @@ struct ProbeRow: Codable, Equatable {
     var appVersion: String?
     var toolkit: String
     var control: String
-    /// "Host A2 as-is" or "current Host …", or the experiment that changed
-    /// the App first.
     var variant: String
     var expected: String
-    /// ran, skipped, planned (dry run)
     var status: String
     var skipReason: String?
     var focusAction: String?
@@ -235,13 +184,9 @@ struct ProbeRow: Codable, Equatable {
     var frontmostAtInsertion: String?
     var focusedBefore: ElementInfo?
     var attempt: Attempt?
-    /// A second Host call 1 s after a failed first one, as a user pressing
-    /// Insert again would make.
     var retry: Attempt?
     var focusedAfter: ElementInfo?
     var fixtureValue: String?
-    /// The insertion checked without Accessibility, after the Host's last
-    /// call (or after the keystrokes).
     var independentCheck: IndependentCheck?
     var keystrokes: KeystrokeExperiment?
     var selection: SelectionResult?
@@ -255,7 +200,6 @@ struct ProbeRow: Codable, Equatable {
 }
 
 struct HostBuild: Codable, Equatable {
-    /// "Host A2" or "current Host".
     var label = HostProvenance.label
     var commit: String
     var spinnetCoreTree: String
@@ -322,8 +266,6 @@ enum ReportWriter {
             } else {
                 role = ""
             }
-            // Chromium and Electron as-is rows are described only after the
-            // Host's call.
             if row.focusedBefore == nil, row.focusedAfter != nil { role += " (read after)" }
             let result: String
             let error: String

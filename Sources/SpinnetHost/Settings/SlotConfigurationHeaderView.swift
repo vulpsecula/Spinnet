@@ -132,8 +132,6 @@ final class SlotIconWell: HostView {
             image.frame = bounds
         } else {
             let size = image.intrinsicContentSize
-            // Round the trailing edge to center a symbol whose frame can
-            // protrude past the well at larger Text Sizes.
             image.frame = NSRect(x: pixelRounded(bounds.midX + size.width / 2) - size.width,
                                  y: pixelRounded(bounds.midY + size.height / 2) - size.height,
                                  width: size.width, height: size.height)

@@ -1,12 +1,7 @@
 import AppKit
 
-/// A small icon button in a Plugin View: a borderless SF Symbol, or a
-/// Lucide icon in a circle, on glass beside other glass controls (the
-/// Fields board's setting swap) and on a quiet fill inside a card (the
-/// Detail board's section Copy).
 final class PluginViewSymbolButton: NSButton {
     private let onPress: () -> Void
-    /// The round form's glyph, centred; nil for an SF Symbol.
     private(set) var glyph: HostIconView?
     private var glass: HostControlGlass?
     private let layoutSize: NSSize
@@ -42,7 +37,6 @@ final class PluginViewSymbolButton: NSButton {
         setAccessibilityHelp(help)
     }
 
-    /// A Lucide glyph centred in a `side`-point circle.
     convenience init(icon: LucideIcon, side: CGFloat, glyphSize: CGFloat, onGlass: Bool = false, help: String?,
                      accessibilityLabel: String, onPress: @escaping () -> Void) {
         let size = NSSize(width: side, height: side)

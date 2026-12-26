@@ -3,10 +3,6 @@ import XCTest
 import SpinnetWindowing
 @testable import SpinnetHost
 
-/// A press on the Menu that lands on no Menu Item closes it. Ordered out while
-/// it handles that press, the panel stays on screen as far as the window
-/// server is concerned, with no monitors left to close it, so a closed Menu
-/// is also made invisible and click-through until it opens again.
 final class MenuDismissalTests: XCTestCase {
     func testAPressInTheCenterLeavesNothingToSeeOrClickUntilTheMenuOpensAgain() throws {
         _ = NSApplication.shared

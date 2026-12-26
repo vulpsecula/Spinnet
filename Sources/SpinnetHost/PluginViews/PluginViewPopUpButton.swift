@@ -1,6 +1,5 @@
 import AppKit
 
-/// Shared menu pop-up for Plugin View settings and form choice fields.
 final class PluginViewPopUpButton: PluginPopUpButton {
     private let onChange: (Int) -> Void
     private var spokenTitle: String

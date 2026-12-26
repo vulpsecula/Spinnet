@@ -2,17 +2,12 @@ import AppKit
 import SpinnetCore
 
 extension PluginManifest {
-    /// Whether it takes screenshots, whose settings are the Host's.
     var capturesScreen: Bool { commands.contains { $0.hostServiceID == "screen.capture" } }
 }
 
-/// The settings of a Plugin and the Apps it connects to. Every change applies
-/// at once and ⌘Z takes it back, so there is only Done.
 final class PluginSettingsSheetViewController: HostViewController {
-    /// What the sheet shows, and what its foot does.
     struct Contents {
         var icon: MenuItemIcon?
-        /// "Slots 3 and 6".
         var usedSlots: String?
         var settings: PluginSettingsModel?
         var screenshots: ScreenshotSettingsModel?
@@ -41,7 +36,6 @@ final class PluginSettingsSheetViewController: HostViewController {
 
     required init?(coder: NSCoder) { fatalError("Not supported") }
 
-    /// The sheet over the Settings window, or over the sheet of a Menu Item.
     convenience init(model: SettingsWindowModel, manifest: PluginManifest, onDone: @escaping () -> Void) {
         let contents = Contents(
             icon: MenuItemIcon(manifest: manifest, packageRoot: model.editor.installedPlugins.packageRoot(manifest.id)),
@@ -59,8 +53,6 @@ final class PluginSettingsSheetViewController: HostViewController {
 
     private var textScale: () -> CGFloat? = { nil }
 
-    // MARK: Building
-
     override func loadView() {
         let content = PrivacyVerticalLayout()
         let connections = (contents.connections?.rows ?? []).map(connectionRow)
@@ -71,7 +63,6 @@ final class PluginSettingsSheetViewController: HostViewController {
             content.append(page, top: connections.isEmpty ? 0 : HostStyle.Settings.Space.s5)
         }
         let header = SettingsSheetHeaderView(badge: SettingsSheetHeaderView.badge(contents.icon), title: manifest.name,
-                                             // "2.2.0, used in Slots 3 and 6".
                                              subtitle: contents.usedSlots.map { localized("\(manifest.version), used in \($0)") } ?? manifest.version)
         done.shortcut = .defaultAction
         let sheet = SettingsSheetView(width: settingsPage == nil ? SettingsSheetView.width : HostStyle.Settings.pluginSheetWidth,
@@ -100,8 +91,6 @@ final class PluginSettingsSheetViewController: HostViewController {
         foot.invalidatePrivacyLayout()
     }
 
-    // MARK: Connections
-
     private func connectionRow(_ row: ExternalAppConnectionsModel.Row) -> PluginConnectionRowView {
         let view = PluginConnectionRowView(name: row.check.app.displayName) { [weak self] in self?.contents.connections?.connect(row.id) }
         view.update(row.status)
@@ -123,15 +112,11 @@ final class PluginSettingsSheetViewController: HostViewController {
 
     @objc private func refreshConnections() { contents.connections?.refresh() }
 
-    // MARK: Foot and keys
-
     private func clearData() {
         view.window?.makeFirstResponder(nil)
         contents.data?.clear(manifest.id)
     }
 
-    /// Everything shown is in use before the sheet closes. One that is not
-    /// keeps it open, with the keyboard in its field.
     private func finish() {
         if view.window?.firstResponder is NSTextView { view.window?.makeFirstResponder(nil) }
         if let unresolved = contents.settings?.finish() {

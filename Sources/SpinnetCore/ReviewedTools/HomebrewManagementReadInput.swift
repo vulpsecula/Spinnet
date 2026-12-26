@@ -1,6 +1,5 @@
 import Foundation
 
-/// Pure request grammar shared by the broker and the native reviewed executor.
 package enum HomebrewManagementReadInput {
     package static let operations = ["version", "taps", "services", "vulnerabilities", "vulnerabilityDetail", "doctor", "previewInstall", "previewUpgrade", "previewUpgradeAll", "previewAutoremove", "previewLink", "previewUnlink", "adoptionCandidates", "adoptionPreview", "packageAnalytics"]
     package static func validate(_ input: JSONValue) throws {

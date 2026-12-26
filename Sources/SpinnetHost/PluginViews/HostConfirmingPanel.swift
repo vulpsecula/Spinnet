@@ -2,9 +2,6 @@ import AppKit
 import SpinnetWindowing
 import SpinnetCore
 
-/// A Host panel that shows a Host Confirmation over its own content, in the
-/// same window as the operation it confirms: Plugin Views and Homebrew
-/// Services. Requests queue; closing the panel declines the ones left.
 class HostConfirmingPanel: HostPanel {
     private struct Confirmation {
         let id = UUID()
@@ -17,10 +14,8 @@ class HostConfirmingPanel: HostPanel {
     private var confirmations: [Confirmation] = []
     private weak var contentResponder: NSResponder?
 
-    /// Whether a confirmation covers the content.
     var showsConfirmation: Bool { container.overlay != nil }
 
-    /// Puts `view` under any confirmation the panel shows.
     func setConfirmableContent(_ view: NSView) {
         container.frame = view.frame
         view.autoresizingMask = [.width, .height]
@@ -29,7 +24,6 @@ class HostConfirmingPanel: HostPanel {
         contentView = container
     }
 
-    /// What Escape does when no confirmation is shown.
     func cancelWithoutConfirmation() {}
 
     func presentConfirmation(_ confirmation: HostConfirmation, requester: HostConfirmationRequester? = nil,
@@ -175,7 +169,6 @@ private final class HostConfirmationContainer: NSView {
 }
 
 extension NSView {
-    /// The enabled button Return presses in this view, if any.
     var hostDefaultButton: NSButton? {
         if let button = self as? NSButton, button.keyEquivalent == "\r", button.isEnabled { return button }
         for subview in subviews {

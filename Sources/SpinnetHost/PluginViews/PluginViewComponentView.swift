@@ -83,14 +83,10 @@ final class PluginViewComponentView: PageLayoutView {
         let width = fills && bounds.width > 0 ? bounds.width : preferredWidth
         let natural = arrange(width: width, availableHeight: fills ? bounds.height : nil, placing: true)
         let size = NSSize(width: width, height: pixelRounded(natural, .up))
-        // SwiftUI's PluginViewContent does not emit PluginPanelMinimumHeightKey,
-        // so PluginPanelRoot never calls fill.onMinimumHeight (default 0).
+        // Zero reports no minimum height, so the panel keeps its own.
         fill.reportLayout(contentSize: size, minimumHeight: 0)
     }
 
-    /// DESIGN.md, Host panels: no box around the content. The error banner
-    /// and the detail card are surfaces 8 in; the busy text, setting
-    /// controls, form and actions sit 16 in.
     private func arrange(width: CGFloat, availableHeight: CGFloat?, placing: Bool) -> CGFloat {
         let textLane = PluginUIStyle.textLane
         let surfaceLane = PluginUIStyle.surfaceLane
@@ -111,7 +107,6 @@ final class PluginViewComponentView: PageLayoutView {
         add(actions, surface: false, actions.size(forWidth:))
 
         let detailNatural = parts.first { $0.view === detail }?.size.height ?? 0
-        // Surfaces sit 8 above the foot, text and controls 16.
         let footInset = target.isHidden ? (parts.last.map { $0.x } ?? 0) : 0
         let natural = headerSize.height + parts.map(\.size.height).reduce(0, +)
             + 12 * CGFloat(max(0, parts.count - 1)) + targetSize.height + footInset

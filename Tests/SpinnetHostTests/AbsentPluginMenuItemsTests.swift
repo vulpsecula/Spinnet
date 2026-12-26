@@ -3,10 +3,6 @@ import SpinnetCore
 import SpinnetTestSupport
 @testable import SpinnetHost
 
-/// Saved data from a Host that carried official Plugins inside the app meets
-/// a Host that carries none. Nothing is migrated: the Menu Items stay in
-/// their Slots as unavailable, and installing a Plugin with the same identity
-/// restores them like any other absent Plugin.
 final class AbsentPluginMenuItemsTests: XCTestCase {
     private static let baseline = TestRepository.tests
         .appendingPathComponent("RegressionBaseline/SystemMonitor")
@@ -31,7 +27,6 @@ final class AbsentPluginMenuItemsTests: XCTestCase {
         XCTAssertFalse(stored.actions.isEmpty)
         XCTAssertTrue(stored.actions.allSatisfy { $0.pluginID == package.manifest.id })
 
-        // A launch: nothing is installed, so the Plugin is simply absent.
         try store.restore()
         try fixture.files.saveConsents([PluginConsent(to: package.manifest)])
         try fixture.restoreConsents(into: grants, for: registry)
@@ -47,7 +42,6 @@ final class AbsentPluginMenuItemsTests: XCTestCase {
         XCTAssertTrue(grants.allConsents.allSatisfy { $0.pluginID != package.manifest.id },
                       "An absent Plugin's decisions are forgotten like a removed one's")
 
-        // Installing the same identity restores them, asking for access again.
         XCTAssertEqual(Set(try store.review(package.rootURL).requestedAccess), [.readSystemStatus])
         XCTAssertThrowsError(try store.install(from: package.rootURL))
         for action in launched.actions {

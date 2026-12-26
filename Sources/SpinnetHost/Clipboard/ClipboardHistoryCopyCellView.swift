@@ -214,16 +214,11 @@ final class ClipboardHistoryCopyCellView: NSTableCellView, NSViewToolTipOwner {
         let text = rowText(presentation, entry: entry)
         let title = height(text.title, style: text.style, width: textWidth, limit: text.lines)
         let overview = text.overview.map { 4 + height($0, style: Controls.callout, width: textWidth, limit: 4) } ?? 0
-        // An image row is 160 high around its 144 high picture.
         if hasPreview { return max(Self.imageRowHeight, 20 + title + overview + 4 + captionHeight) }
         return max(58, 20 + max(tileHeight, title + overview + 4 + captionHeight))
     }
 
     static let imageRowHeight: CGFloat = 160
-    /// The cell starts at the row's 8 padding inside its highlight. The kind
-    /// glyph (20) is centred in a 28 well, so it sits 4 in; the text starts
-    /// 12 after the well, and Edit or View ends at the cell's edge, 12 after
-    /// the text (Clipboard-History board).
     static let glyphLeading: CGFloat = (28 - 20) / 2
     static let buttonGap = HostStyle.Settings.Space.s3
 
@@ -238,8 +233,6 @@ final class ClipboardHistoryCopyCellView: NSTableCellView, NSViewToolTipOwner {
         return width
     }
 
-    /// Measures a row's text as its labels draw it, for the table's row
-    /// heights, which it asks before any cell exists.
     private static let measuring = HostLabel("", style: ClipboardHistoryControls.body)
 
     private static func height(_ text: String, style: HostTextStyle, width: CGFloat, limit: Int) -> CGFloat {

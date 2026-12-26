@@ -1,12 +1,6 @@
 import Foundation
 
-/// The bounds of one `https_request`. They are part of the Documented Plugin
-/// Interface, like `ScriptedActionBudgets`.
-/// The one definition of an address Spinnet may contact: https, a host, no
-/// user name or password, and the default port. The Configuration Sheet and
-/// the request broker both ask it, so they cannot disagree.
 enum HTTPSDestination {
-    /// The lower-cased host of `url` when it is such an address.
     static func host(of url: URL) -> String? {
         guard url.scheme?.lowercased() == "https", let host = url.host?.lowercased(), !host.isEmpty,
               url.user == nil, url.password == nil, url.port == nil || url.port == 443 else { return nil }
@@ -20,7 +14,6 @@ public enum HTTPSRequestBudgets {
     /// time to use the response.
     public static let timeout: TimeInterval = 3
 
-    /// Largest request body a Plugin may send, in UTF-8 bytes.
     public static let maximumRequestBodyBytes = 128 * 1024
 
     /// Largest response body returned to a Plugin, in bytes. Even if every
@@ -28,39 +21,27 @@ public enum HTTPSRequestBudgets {
     /// helper message.
     public static let maximumResponseBodyBytes = 128 * 1024
 
-    /// Redirects the Host follows before failing the request.
     public static let maximumRedirects = 3
 
-    /// Request headers a Plugin may set.
     public static let maximumHeaders = 32
 
-    /// Credential Uses one request may name.
     public static let maximumCredentialUses = 4
 
-    /// Longest Credential Use placement template, HMAC key template, or HMAC
-    /// chain step, in characters.
     public static let maximumCredentialTemplateLength = 1024
 
-    /// Steps an HMAC chain may sign before its message.
     public static let maximumHMACChainSteps = 8
 
-    /// Methods a Plugin may use.
     public static let methods: Set<String> = ["GET", "POST"]
 
-    /// Response headers passed back to the Plugin; every other header, such
-    /// as `set-cookie`, stays with the Host.
     public static let returnedResponseHeaders = ["content-type", "content-language", "retry-after"]
 }
 
-/// One request as the Host hands it to a transport.
 public struct HTTPSTransportRequest: Equatable {
     public let method: String
     public let url: URL
     public let headers: [String: String]
     public let body: Data?
-    /// Time left for this hop.
     public let timeout: TimeInterval
-    /// The transport may stop reading and fail once a body passes this.
     public let maximumResponseBytes: Int
 
     public init(method: String, url: URL, headers: [String: String], body: Data?,
@@ -76,7 +57,6 @@ public struct HTTPSTransportRequest: Equatable {
 
 public struct HTTPSTransportResponse: Equatable {
     public let status: Int
-    /// Header names in lower case.
     public let headers: [String: String]
     public let body: Data
 
@@ -91,7 +71,6 @@ public enum HTTPSTransportError: Error, Equatable {
     case connectionFailed
     case timedOut
     case responseTooLarge
-    /// The request was cancelled before it finished.
     case cancelled
 }
 
@@ -101,11 +80,6 @@ public enum HTTPSTransportError: Error, Equatable {
 /// credentials between requests. Tests use a deterministic transport.
 public protocol HTTPSTransport {
     func send(_ request: HTTPSTransportRequest) throws -> HTTPSTransportResponse
-    /// Sends `request` and, once `cancellation` is cancelled, stops the
-    /// transfer and throws `HTTPSTransportError.cancelled` instead of
-    /// waiting for it, so a request no one wants holds nothing. A transport
-    /// that answers at once may leave this to the default, which only
-    /// refuses to start a cancelled request.
     func send(_ request: HTTPSTransportRequest,
               cancellation: HostFetchedSections.Cancellation) throws -> HTTPSTransportResponse
 }
@@ -118,26 +92,14 @@ public extension HTTPSTransport {
     }
 }
 
-/// Validates one `https_request` input and performs it within the consented
-/// hosts. The Plugin's input never carries a secret; it names one in its
-/// Credential Uses, and the Host looks it up by reference and applies it to
-/// the request itself.
 struct PluginHTTPSRequestPerformer {
     let transport: HTTPSTransport
     let consentedHosts: [String]
     let credential: (String) throws -> String?
     var now: () -> TimeInterval = { ProcessInfo.processInfo.systemUptime }
-    /// Wall-clock budget for the whole request, redirects included: a
-    /// script's own request keeps `HTTPSRequestBudgets.timeout`, a
-    /// Host-Fetched Section has its own.
     var timeout: TimeInterval = HTTPSRequestBudgets.timeout
-    /// Whether whoever asked for the request still wants it. Checked before
-    /// each hop, so a cancelled request follows no further redirect, and
-    /// handed to the transport, which stops the hop under way.
     var cancellation = HostFetchedSections.Cancellation()
 
-    /// A request whose shape, destination, headers, and Credential Uses have
-    /// been checked, before any secret is looked up or anything is sent.
     private struct Prepared {
         let request: CredentialUse.Request
         let credentialUses: [CredentialUse]
@@ -147,8 +109,6 @@ struct PluginHTTPSRequestPerformer {
         try send(prepare(input))
     }
 
-    /// Checks everything `perform` checks before it sends, without sending
-    /// or reading a secret.
     func validate(_ input: JSONValue) throws {
         _ = try prepare(input)
     }
@@ -216,11 +176,6 @@ struct PluginHTTPSRequestPerformer {
         return try result(for: response)
     }
 
-    /// Fetches the picture of an `image` component (#81): a GET of `url`,
-    /// within the consented hosts as every request is, redirects included,
-    /// with no header of the Plugin's, no Credential Use and no cookie, and
-    /// at most `maximumBytes` of response. Only a 2xx response's bytes come
-    /// back; they are binary, so they never reach the script.
     func fetchImage(_ url: URL, maximumBytes: Int) throws -> Data {
         try requireConsented(url, isRedirect: false)
         let response = try sendFollowingRedirects(url, method: "GET", maximumResponseBytes: maximumBytes,
@@ -234,8 +189,6 @@ struct PluginHTTPSRequestPerformer {
         return response.body
     }
 
-    /// How a failed hop is put, in terms of a script's request or of a
-    /// picture.
     private struct Wording {
         let cancelled: PluginHostServiceError
         let timedOut: PluginHostServiceError
@@ -256,14 +209,6 @@ struct PluginHTTPSRequestPerformer {
         }
     }
 
-    /// Sends a request to `url`, whose destination the caller checked, and
-    /// follows its redirects, each to a consented https host, at most
-    /// `HTTPSRequestBudgets.maximumRedirects`, all within `timeout`. Before
-    /// each hop it stops if the request was cancelled, and a cancellation
-    /// stops the hop under way. `hop` gives each hop's headers and body for
-    /// its address and whether a body is still sent: a 303, or a 301 or 302
-    /// after a POST, turns the request into a GET without one. It returns
-    /// the first response that is not a redirect.
     private func sendFollowingRedirects(
         _ url: URL, method: String, maximumResponseBytes: Int, wording: Wording,
         hop: (_ url: URL, _ keepsBody: Bool) -> (headers: [String: String], body: Data?)
@@ -363,7 +308,6 @@ struct PluginHTTPSRequestPerformer {
         return headers
     }
 
-    /// `credential_uses`, each checked against the request it applies to.
     private func parseCredentialUses(_ value: JSONValue?,
                                      for request: CredentialUse.Request) throws -> [CredentialUse] {
         var uses: [CredentialUse] = []

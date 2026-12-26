@@ -1,8 +1,6 @@
 import AppKit
 import SpinnetCore
 
-/// The Try It step's column: what to do, ticked off as the user really does
-/// it, and what still stands in the way.
 final class WelcomeGuidePracticeView: WelcomeGuideColumnView {
     private let practice: WelcomeGuidePracticeModel
     private let privacy: PrivacyPermissionsModel
@@ -42,7 +40,6 @@ final class WelcomeGuidePracticeView: WelcomeGuideColumnView {
             shownMenu = menu
             partRows = shownParts.enumerated().map { index, part in
                 let row = WelcomeGuideRowView(.number(index + 1), title: part.title)
-                // Where on the ring to look.
                 if let slot = menu.slot(for: part) { row.setTrailing(PluginSlotLocatorView(slotCount: menu.slotCount, litSlots: [slot + 1], side: 20)) }
                 return row
             }
@@ -76,9 +73,6 @@ final class WelcomeGuidePracticeView: WelcomeGuideColumnView {
     }
 }
 
-/// The Try It step's stage: a text to copy and a box to paste it into, with
-/// then a text with a link in it, and a line at the foot saying what to do
-/// next. The real Menu opens over it.
 final class WelcomeGuidePracticeStageView: HostView, NSTextViewDelegate {
     private let practice: WelcomeGuidePracticeModel
     private let trigger: MenuTriggerModel
@@ -89,7 +83,6 @@ final class WelcomeGuidePracticeStageView: HostView, NSTextViewDelegate {
     private let link = WelcomeGuidePracticeTextCard(
         title: localized("Text with a link"),
         text: localized("Spinnet’s website has more ideas for your Menu. Have a look at \(WelcomeGuidePracticeStageView.website) when you have a minute."))
-    /// Spinnet's own website, which Smart Jump opens.
     static let website = "https://spinnet.vulpsecula.com" // Not localized: a web address
     private let hint = StageHintChipView()
     private var focused: WelcomeGuidePracticeModel.Part??
@@ -120,8 +113,6 @@ final class WelcomeGuidePracticeStageView: HostView, NSTextViewDelegate {
             trigger.openingInstructions(accessibilityGranted: privacy.accessibilityPermissionGranted).first
                 ?? trigger.openingInstruction(accessibilityGranted: privacy.accessibilityPermissionGranted)
         case let part?: part.title
-        // Without Accessibility, or before the Plugins are in, there is
-        // nothing to run yet.
         case nil: practice.ranAction ? localized("That’s it. The same works in every App.") : localized("The Menu opened")
         }
         if hint.text != text {
@@ -131,8 +122,6 @@ final class WelcomeGuidePracticeStageView: HostView, NSTextViewDelegate {
         focusForPractice()
     }
 
-    /// The cards the part under way works on; the last ones stay once it is
-    /// all done. Empty where nothing on the Menu works on text.
     private var shownCards: [WelcomeGuidePracticeTextCard] {
         let parts = practice.parts
         guard parts.contains(.openLink) else { return parts.contains(.copy) ? [source, box] : [] }
@@ -141,8 +130,6 @@ final class WelcomeGuidePracticeStageView: HostView, NSTextViewDelegate {
     }
     private var cards: [WelcomeGuidePracticeTextCard]?
 
-    /// The Menu acts on what has the keyboard: the highlighted text to copy,
-    /// then the box to paste into, then the text with the link.
     private func focusForPractice() {
         guard let window, focused != .some(practice.current) else { return }
         focused = .some(practice.current)
@@ -189,7 +176,6 @@ final class WelcomeGuidePracticeStageView: HostView, NSTextViewDelegate {
     }
 }
 
-/// A solid card in the practice's glass panel: a label over a text view.
 private final class WelcomeGuidePracticeTextCard: HostView {
     let textView: NSTextView
     private let title: HostLabel
@@ -231,8 +217,6 @@ private final class WelcomeGuidePracticeTextCard: HostView {
 
     private func textHeight(forWidth width: CGFloat) -> CGFloat {
         let font = textView.font ?? HostStyle.Font.sheetTitle
-        // At least two lines, so the paste has room in the same card at
-        // every size.
         let two = 2 * ceil(font.boundingRectForFont.height)
         guard !textView.isEditable else { return two }
         let text = NSAttributedString(string: textView.string, attributes: [.font: font])
@@ -254,8 +238,6 @@ private final class WelcomeGuidePracticeTextCard: HostView {
     }
 }
 
-/// The text to work on: a click anywhere highlights all of it again, so there
-/// is always something for the Menu to work on.
 private final class WelcomeGuidePracticeSourceView: NSTextView {
     override func mouseDown(with event: NSEvent) {
         window?.makeFirstResponder(self)

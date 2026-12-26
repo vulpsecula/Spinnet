@@ -25,8 +25,6 @@ public final class DeveloperTaskLogs {
         }
     }
 
-    /// Writes only the already-sanitized summary, never raw command output or
-    /// Task metadata. A disabled switch leaves earlier snapshots untouched.
     public func record(_ log: HomebrewTaskLog, taskID: String) throws {
         guard Self.validTaskID(taskID) else { throw CocoaError(.fileWriteInvalidFileName) }
         try withControl(create: false) { fd in

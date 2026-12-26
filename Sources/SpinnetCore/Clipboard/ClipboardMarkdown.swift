@@ -1,9 +1,7 @@
 import Foundation
 
-/// Version 1 history classification: only the first 16 KiB of UTF-8 source is
-/// examined, identically for new observations and retained payloads. Deliberately
-/// conservative: a heading, closed fenced block, or paired strong emphasis.
-/// Ordinary lists, URLs, code operators and single emphasis remain Text.
+/// New observations and retained payloads must classify identically, so both
+/// examine only the first 16 KiB.
 public enum ClipboardMarkdown {
     public static let prefixBytes = 16_384
     public static let format = "net.daringfireball.markdown"

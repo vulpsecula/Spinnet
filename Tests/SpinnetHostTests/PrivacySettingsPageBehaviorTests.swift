@@ -66,7 +66,6 @@ final class PrivacySettingsPageBehaviorTests: XCTestCase {
         XCTAssertEqual(card.picker.popUp.frame.width, SettingsControlRow.controlColumn)
     }
 
-    /// The Apps nothing is ever collected from come first and stay ticked.
     func testNeverCollectFromTogglesAppsAndKeepsTheLockedOnes() throws {
         let model = try makePrivacyPageFixture().clipboard
         let picker = NeverCollectPicker(model: model)
@@ -149,8 +148,6 @@ final class PrivacySettingsPageBehaviorTests: XCTestCase {
         XCTAssertTrue(card.isHidden, "Nothing kept, nothing shown")
     }
 
-    /// Orange means that something the user has cannot work, so a permission
-    /// nothing needs is quiet and not counted.
     func testOnlyPermissionsSomethingNeedsAreCountedAndMarked() throws {
         let fixture = try makePrivacyPageFixture()
         let suite = "PrivacySettingsPageTests.needs"
@@ -216,7 +213,6 @@ final class PrivacySettingsPageBehaviorTests: XCTestCase {
         let scroll = try XCTUnwrap(descendants(page, of: NSScrollView.self).first)
         let card = try XCTUnwrap(descendants(page, of: ClipboardHistoryCardView.self).first)
         let document = try XCTUnwrap(scroll.documentView)
-        // The page scrolls on the main queue after the column settles.
         let headingTop = { min(card.convert(card.bounds, to: document).minY, max(0, document.bounds.height - scroll.contentView.bounds.height)) }
         ClipboardHistoryTestFixture.wait { abs(scroll.contentView.bounds.minY - headingTop()) <= 0.5 }
         XCTAssertEqual(scroll.contentView.bounds.minY, headingTop(), accuracy: 0.5)

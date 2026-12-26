@@ -23,7 +23,6 @@ final class CommandDescriptionPresentationTests: XCTestCase {
         let items = menu.items.filter { !$0.isSeparatorItem }
 
         XCTAssertEqual(items[0].toolTip, "Fills the screen, leaving the menu bar and Dock visible.")
-        // An unavailable Action still says why before what it does.
         XCTAssertEqual(
             items[1].toolTip,
             "Unavailable: \(ActionUnavailableReason.systemPermissionDenied.description)\nFills the left half of the screen."
@@ -35,8 +34,6 @@ final class CommandDescriptionPresentationTests: XCTestCase {
         XCTAssertEqual(action.toolTip, "Open URL")
     }
 
-    /// The description comes from the Command registered now, so Actions
-    /// configured before a Plugin described its Commands still show one.
     func testSlotsTakeDescriptionsFromTheRegisteredCommand() throws {
         let saved = CommandDeclaration(id: CommandID("run"), title: "Run", execution: .javascript,
                                        isConfigurable: false, script: "run.js")
@@ -59,8 +56,6 @@ final class CommandDescriptionPresentationTests: XCTestCase {
                       "A description is display-only, so the saved Action still matches its Command")
     }
 
-    /// Two Actions that open different folders both read "Open Folder"; a
-    /// Menu Item and an Alternate Action go by what they open.
     func testMenuItemsAndAlternateActionsGoByTheNameOfWhatTheyOpen() throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         for name in ["Website", "照片"] {
@@ -89,7 +84,6 @@ final class CommandDescriptionPresentationTests: XCTestCase {
         let actions = try inputs.enumerated().map {
             try ActionConfiguration(id: ActionID("\($0.offset)"), pluginID: pluginID, command: $0.element.0, input: .string($0.element.1))
         }
-        // The same Actions again, each the Primary Action of its own Menu Item.
         let primaries = try inputs.enumerated().map {
             try ActionConfiguration(id: ActionID("primary-\($0.offset)"), pluginID: pluginID, command: $0.element.0,
                                     input: .string($0.element.1))

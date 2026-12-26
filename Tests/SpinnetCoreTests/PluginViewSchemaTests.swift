@@ -3,10 +3,6 @@ import Foundation
 import XCTest
 import SpinnetCore
 
-/// `PluginAPI/schemas/plugin-view.schema.json` publishes the shape of a
-/// Plugin View. The Host must draw exactly the views of that shape; the few
-/// rules a schema cannot state, such as distinct IDs or the Plugin's own
-/// settings, are named in its description and tested with the parser.
 final class PluginViewSchemaTests: XCTestCase {
     private static let schemaURL = TestRepository.root
         .appendingPathComponent("PluginAPI/schemas/plugin-view.schema.json")
@@ -27,7 +23,6 @@ final class PluginViewSchemaTests: XCTestCase {
             view(["detail": .object(["sections": .array(sections)])])
         }
         let candidates: [JSONValue] = [
-            // Views
             actions([go]), form([field]), sections([.object(["id": .string("a"), "text": .string("A")])]),
             view([:]), .object(["actions": .array([go])]), view(["title": .string(" "), "actions": .array([go])]),
             view(["subtitle": .string(""), "actions": .array([go])]), view(["subtitle": .number(1), "actions": .array([go])]),
@@ -41,7 +36,6 @@ final class PluginViewSchemaTests: XCTestCase {
                                       .object(["key": .string("pitch")])]), "actions": .array([go])]),
             view(["settings": .array([.object(["key": .string("tone"), "swap_with": .string(" ")]),
                                       .object(["key": .string("pitch")])]), "actions": .array([go])]),
-            // Forms
             form([]), form(Array(repeating: field, count: 21)).removingDuplicateKeysForSchema(),
             view(["form": .object(["fields": .array([field]), "submit_title": .string("Send")])]),
             view(["form": .object(["fields": .array([field]), "submit_title": .string("")])]),
@@ -83,7 +77,6 @@ final class PluginViewSchemaTests: XCTestCase {
             form([.object(["key": .string(String(repeating: "k", count: 65)), "kind": .string("text"), "title": .string("Q")])]),
             form([.object(["kind": .string("text"), "title": .string("Q")])]),
             form([.object(["key": .string("q"), "kind": .string("text")])]),
-            // Details
             sections([]),
             sections([.object(["id": .string("a"), "fetch": .object(["mode": .string("show")])])]),
             sections([.object(["id": .string("a"), "fetch": .string("x")])]),
@@ -93,7 +86,6 @@ final class PluginViewSchemaTests: XCTestCase {
             sections([.object(["text": .string("A")])]),
             sections([.object(["id": .string("a"), "text": .string("A"), "copy": .bool(true)])]),
             sections([.object(["id": .string("a"), "text": .string("A"), "accent": .string("indigo")])]),
-            // Actions
             actions([]), actions(Array(repeating: go, count: 13)).removingDuplicateKeysForSchema(),
             actions([.object(["title": .string("Go")])]),
             actions([.object(["id": .string("go")])]),
@@ -128,7 +120,6 @@ final class PluginViewSchemaTests: XCTestCase {
         }
     }
 
-    /// A view with every component and member is of the published shape.
     func testTheSchemaAcceptsAViewBuiltFromEveryComponent() throws {
         let schema = try JSONSchemaSubsetValidator(schemaAt: Self.schemaURL)
         let everything = JSONValue.object([
@@ -149,9 +140,6 @@ final class PluginViewSchemaTests: XCTestCase {
 }
 
 private extension JSONValue {
-    /// The same view with each repeated field or action given its own key
-    /// or ID, so a list over its length limit is refused for its length
-    /// alone, which is what the schema can state.
     func removingDuplicateKeysForSchema() -> JSONValue {
         guard case .object(var view) = self else { return self }
         func renumbered(_ items: [JSONValue], member: String) -> [JSONValue] {

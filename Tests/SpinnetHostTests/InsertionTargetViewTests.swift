@@ -3,11 +3,6 @@ import SpinnetCore
 import XCTest
 @testable import SpinnetHost
 
-/// How a Plugin View of a Plugin declaring `host_operations` shows where
-/// text goes and captures it with each gesture (ADR 0018, P1): the Host
-/// names the App on each insert action and in a target line the view asks
-/// for, keeps it current, and hands the session what was shown when the
-/// user acted. A view without target membership keeps its origin.
 final class InsertionTargetViewTests: XCTestCase {
     private var desktop: FakeDesktop!
     private var apps: FakeApps!
@@ -68,9 +63,6 @@ final class InsertionTargetViewTests: XCTestCase {
                        "An insert action names its App anyway")
     }
 
-    /// A gesture in a view that names the target carries what was shown,
-    /// focused element included; one in a view that does not carries
-    /// nothing, and typing never does.
     func testGesturesCarryWhatTheViewShowed() throws {
         let harness = try harness()
         try harness.present(Self.picker())
@@ -87,8 +79,6 @@ final class InsertionTargetViewTests: XCTestCase {
         XCTAssertEqual(harness.events.last?.delivery.insertionTarget, .notShown)
     }
 
-    /// The standard insert action of a target-aware view inserts into the App
-    /// its button named, not the App the view came from.
     func testTheStandardInsertActionInsertsIntoTheAppItNamed() throws {
         let harness = try harness()
         try harness.present(Self.picker())
@@ -103,7 +93,6 @@ final class InsertionTargetViewTests: XCTestCase {
                        "Notes is named now; the view came from TextEdit")
     }
 
-    /// A refusal from the targeted path shows the Host's own words inline.
     func testARefusedInsertShowsWhyInTheView() throws {
         let harness = try harness()
         harness.insertionFinishesAtOnce = .some(.insertion(InsertionFailure(
@@ -115,7 +104,6 @@ final class InsertionTargetViewTests: XCTestCase {
         XCTAssertEqual(model.error?.category, .insertionTargetChanged)
     }
 
-    /// A view without target membership keeps its origin and draws no target.
     func testAViewWithoutTargetMembershipKeepsItsOrigin() throws {
         let harness = try harness(declaring: false)
         try harness.present(Self.picker(showsTarget: false))
@@ -130,7 +118,6 @@ final class InsertionTargetViewTests: XCTestCase {
         XCTAssertThrowsError(try harness.present(Self.picker()), "shows_insertion_target is not a Level 1 member")
     }
 
-    /// The operation's own busy state, distinct from an event's.
     func testTheOperationBusyStateIsReadToVoiceOver() throws {
         let harness = try harness()
         try harness.present(Self.picker())

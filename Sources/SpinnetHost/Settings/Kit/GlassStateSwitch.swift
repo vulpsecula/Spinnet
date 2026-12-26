@@ -1,17 +1,6 @@
 import AppKit
 import QuartzCore
 
-/// GlassStateSwitch: Off | On as a glass groove, 264 × 44 points (size.control.lg)
-/// at the Text Size, radius 14 (radius.lg), with a glossy thumb of radius 10
-/// (radius.sm), 4 in, that slides to the chosen side (DESIGN.md, General).
-/// - On: the thumb takes the accent and glows, and a band of light
-///   (LightSweep) crosses it once as it arrives: 0.7 s ease-out after a
-///   0.12 s delay, brightest midway. There is no sweep under Reduce Motion.
-/// - The slide uses HostMotion.settle.
-/// - Each half is a click target; the titles are 14 pt semibold (font.cta),
-///   Secondary when not chosen, and shrink to 0.7 before they are cut.
-/// VoiceOver reads one switch named `label` with the value 0 or 1, as the
-/// SwiftUI original's Toggle representation does.
 final class GlassStateSwitch: NSControl, HostEnvironmentReading {
     /// Setting it from code moves the thumb without calling onChange.
     var isOn: Bool {
@@ -75,8 +64,6 @@ final class GlassStateSwitch: NSControl, HostEnvironmentReading {
 
     required init?(coder: NSCoder) { fatalError("Not supported") }
 
-    /// The state by the name it shows: on and off say nothing where the two
-    /// sides are two choices.
     override func accessibilityValueDescription() -> String? { (isOn ? onLabel : offLabel).text }
 
     override var intrinsicContentSize: NSSize {
@@ -165,8 +152,6 @@ final class GlassStateSwitch: NSControl, HostEnvironmentReading {
     override func accessibilityValue() -> Any? { NSNumber(value: isOn ? 1 : 0) }
     override func isAccessibilityEnabled() -> Bool { isEnabled }
     override func accessibilityFrame() -> NSRect {
-        // The SwiftUI Toggle's frame includes the groove's edge and, when
-        // on, the end of the accent thumb's sweep.
         let right = isOn ? max(bounds.maxX + 1, ceil(thumbFrame.minX + thumbFrame.width * 1.6)) : bounds.maxX + 1
         let rect = NSRect(x: bounds.minX - 1, y: bounds.minY - 2,
                           width: right - bounds.minX + 1, height: bounds.height + 2)
@@ -248,7 +233,6 @@ final class GlassStateSwitch: NSControl, HostEnvironmentReading {
         let width = thumb.bounds.width
         guard width > 0 else { return }
         let slide = CABasicAnimation(keyPath: "position.x")
-        // Position is at the centre of the 0.4-width gradient.
         slide.fromValue = -width * 0.4
         slide.toValue = width * 1.4
         slide.duration = 0.7

@@ -23,7 +23,6 @@ final class PageComponentStackView: PageBoxStyleView {
 
     private var spacing: CGFloat { horizontal ? 8 : 4 }
 
-    /// A horizontal stack offers the least flexible children their shares first.
     private func measurements(width: CGFloat) -> [NSSize] {
         let views = children.views
         guard horizontal else { return views.map { $0.size(forWidth: width) } }
@@ -39,9 +38,6 @@ final class PageComponentStackView: PageBoxStyleView {
         return sizes
     }
 
-    /// Where each child of a row starts and how tall the row is. Children
-    /// share one control line: a button beside a titled field sits level
-    /// with the field's box, not with the title and box together.
     private func rowMetrics(_ sizes: [NSSize]) -> (tops: [CGFloat], height: CGFloat) {
         let centres = zip(children.views, sizes).map { $0.controlCentre(forWidth: $1.width) }
         let line = centres.max() ?? 0

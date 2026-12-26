@@ -1,6 +1,5 @@
 import Foundation
 
-/// Declarative prerequisites. This grants no authority and adds no executable Plugin hook.
 public struct ExternalAppConnectionDeclaration: Codable, Equatable, Sendable {
     public let bundleID: String
     public let commandIDs: [CommandID]
@@ -54,9 +53,7 @@ public enum ExternalAppConnections {
 public enum ExternalAppConnectionStatus: Equatable, Hashable {
     case ready
     case notInstalled
-    /// Automation is authorized but the target App is stopped. Configuration remains connected.
     case notRunning
-    /// The App is stopped and macOS cannot preflight its Automation permission.
     case notRunningUnchecked
     case permissionNeeded
     case permissionDenied

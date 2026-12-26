@@ -1,6 +1,5 @@
 import Foundation
 
-/// Additive the current interface effect and activity controls (#84).
 public enum KeepAwakeAddition {
     public static let id = "system.keepAwake"
     public static let listID = "activities.list"
@@ -65,8 +64,6 @@ public struct KeepAwakeRequest: Equatable {
 /// system and display sleep together, never explicit Sleep or lid closure.
 public enum KeepAwakeAssertion: Hashable { case idleSystem, idleDisplay }
 public protocol PowerAssertions: AnyObject {
-    /// Creates one assertion and returns its release operation. Throws on
-    /// failure; the caller releases an earlier assertion if the pair fails.
     func acquire(_ assertion: KeepAwakeAssertion, reason: String) throws -> () -> Void
 }
 
@@ -82,8 +79,6 @@ public struct EffectOwnerAdmission: Hashable {
     let generation: Int
 }
 
-/// Effects owned by the Host, independent of helper and View Session life.
-/// Time, power and running App identity are the only system boundaries.
 public final class HostKeepAwake {
     public typealias Schedule = (TimeInterval, @escaping () -> Void) -> (() -> Void)
     private let activities: HostActivities
@@ -189,7 +184,6 @@ public final class HostKeepAwake {
         return activity
     }
 
-    /// Ends the effects of a Plugin that was updated, removed or disabled.
     public func invalidate(_ owner: PluginID) {
         lock.lock(); defer { lock.unlock() }
         generations[owner, default: 0] += 1

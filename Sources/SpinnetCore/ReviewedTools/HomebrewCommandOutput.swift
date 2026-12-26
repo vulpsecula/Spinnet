@@ -1,7 +1,5 @@
 import Foundation
 
-/// Native command text for a once-only reviewed read and a bounded Task transcript.
-/// This grants neither shell input nor access to another Plugin's Task.
 public enum HomebrewCommandOutput {
     public static let member = PluginInterfaceMember.behaviour("homebrew_command_output")
     public static let members = [member]

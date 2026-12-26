@@ -39,8 +39,6 @@ final class PluginConsentTests: XCTestCase {
         store.agree(to: expanded)
         XCTAssertEqual(store.missing(in: original), [])
 
-        // A history declaration always includes retained data. An earlier
-        // consent without that reach cannot cover the current declaration.
         let prior = PluginCapabilityScope(capability: .readClipboardHistory, commandIDs: [first], dataTypes: ["text"])
         store.restore(PluginConsent(pluginID: original.id, grants: [.init(.writeClipboard), .init(.readClipboardHistory, scope: prior)]),
                       for: original.id)

@@ -3,9 +3,6 @@ import SpinnetWindowing
 import Combine
 import SpinnetCore
 
-/// Drives the Screenshot entry's Plugin Settings: what the Host does after a
-/// capture from the Screenshot Host Commands. Each change is written at once
-/// and reported, so the Menu can recheck availability.
 final class ScreenshotSettingsModel: ObservableObject {
     @Published var afterCapture: ScreenshotSettings.AfterCapture { didSet { commit() } }
     @Published var format: ScreenshotSettings.FileFormat { didSet { commit() } }
@@ -27,8 +24,6 @@ final class ScreenshotSettingsModel: ObservableObject {
         ScreenshotSettings(afterCapture: afterCapture, format: format, saveFolder: saveFolder)
     }
 
-    /// Set only while the settings save and the folder cannot be used; a
-    /// capture that only copies never looks at it.
     var folderProblem: String? {
         settings.unavailableReason == nil ? nil : localized("This folder is missing or cannot be written. Choose another to save screenshots.")
     }

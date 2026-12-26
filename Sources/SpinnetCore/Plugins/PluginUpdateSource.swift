@@ -1,14 +1,9 @@
 import Foundation
 
-/// The GitHub repository a Plugin declares as where newer versions of it are
-/// published, written `"update_source": {"github": "owner/repo"}`. It grants
-/// no authority: the Host accepts a Plugin Update from it only for the same
-/// Plugin identity, after the user applies it.
 public struct PluginUpdateSource: Codable, Hashable, Sendable, CustomStringConvertible {
     public let owner: String
     public let repository: String
 
-    /// `owner/repo`, as written in the manifest.
     public var github: String { owner + "/" + repository }
     public var description: String { github }
 
@@ -22,7 +17,6 @@ public struct PluginUpdateSource: Codable, Hashable, Sendable, CustomStringConve
         repository = parts[1]
     }
 
-    /// Whether `other` names the same repository. GitHub ignores case in both.
     public func isSame(as other: PluginUpdateSource) -> Bool {
         owner.lowercased() == other.owner.lowercased() && repository.lowercased() == other.repository.lowercased()
     }
@@ -56,19 +50,14 @@ public struct PluginUpdateSource: Codable, Hashable, Sendable, CustomStringConve
         try container.encode(github, forKey: .github)
     }
 
-    /// The release tag that publishes `version` of `pluginID`.
     public static func releaseTag(for pluginID: PluginID, version: String) -> String {
         "\(pluginID.rawValue)/v\(version)"
     }
 
-    /// The release asset holding the zipped package of `pluginID`.
     public static func assetName(for pluginID: PluginID) -> String {
         "\(pluginID.rawValue).spinnetplugin.zip"
     }
 
-    /// Whether `pluginID` can appear in a release tag and an asset name: ASCII
-    /// letters, digits, `.`, `_` and `-`, starting with a letter or digit,
-    /// without `..`, a trailing `.` or a trailing `.lock`.
     static func isTagSafe(_ pluginID: PluginID) -> Bool {
         let text = pluginID.rawValue
         guard let first = text.unicodeScalars.first, isAlphanumeric(first), text.last != ".",
@@ -77,8 +66,6 @@ public struct PluginUpdateSource: Codable, Hashable, Sendable, CustomStringConve
     }
 }
 
-/// A Plugin version a Plugin Update compares: SemVer 2.0.0 without build
-/// metadata. A prerelease sorts below its release, by SemVer precedence.
 public struct PluginVersion: Comparable, Hashable, Sendable, CustomStringConvertible {
     public let major: UInt64
     public let minor: UInt64
@@ -134,7 +121,6 @@ public struct PluginVersion: Comparable, Hashable, Sendable, CustomStringConvert
         if lhs.major != rhs.major { return lhs.major < rhs.major }
         if lhs.minor != rhs.minor { return lhs.minor < rhs.minor }
         if lhs.patch != rhs.patch { return lhs.patch < rhs.patch }
-        // A release has precedence over any of its prereleases.
         switch (lhs.prerelease.isEmpty, rhs.prerelease.isEmpty) {
         case (true, true), (true, false): return false
         case (false, true): return true

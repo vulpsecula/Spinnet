@@ -3,8 +3,6 @@ import Foundation
 import XCTest
 import SpinnetCore
 
-/// Current answer parsing: cards are identified components, not
-/// Collection items, so their fields and source bindings remain ordinary.
 final class AdaptivePageContractTests: XCTestCase {
     static let fixture = TestRepository.tests
         .appendingPathComponent("Fixtures/AdaptiveCards.spinnetplugin")

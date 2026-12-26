@@ -4,8 +4,6 @@ import XCTest
 import SpinnetCore
 import SpinnetPluginTestKit
 
-/// Public examples pass through the same SDK composition and helper used by
-/// Plugins. The shared matrix then checks their actual wire shapes and parser.
 final class SDKCompositionTests: XCTestCase {
     private static let api = TestRepository.root
         .appendingPathComponent("PluginAPI")

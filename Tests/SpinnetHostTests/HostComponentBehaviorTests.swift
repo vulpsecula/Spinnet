@@ -91,8 +91,6 @@ final class HostComponentBehaviorTests: XCTestCase {
         XCTAssertEqual(surface.transform.m11, 1, accuracy: 0.001)
     }
 
-    /// The Glass layers board: hover 1.01 in 0.14 s, press 0.985 in 0.09 s,
-    /// a round icon button 1.04 and 0.96, all held at 1 under Reduce Motion.
     func testHoverAndPressScales() throws {
         let defaults = UserDefaults.standard
         let previous = defaults.object(forKey: HostStyle.reduceMotionDefaultsKey)
@@ -118,9 +116,6 @@ final class HostComponentBehaviorTests: XCTestCase {
         XCTAssertEqual(HostPointerMotion.scale(hovered: true, pressed: true, round: true), 1)
     }
 
-    /// The Glass layers board: text on glass gets a 2-point shadow 0.5
-    /// below, black 32% on dark and white 45% on light, gone under Reduce
-    /// Transparency.
     func testTextOnGlassShadow() throws {
         let dark = try XCTUnwrap(HostStyle.glassTextShadow(dark: true, reduceTransparency: false))
         let light = try XCTUnwrap(HostStyle.glassTextShadow(dark: false, reduceTransparency: false))
@@ -209,8 +204,6 @@ final class HostComponentBehaviorTests: XCTestCase {
         let before = label.frame.size
         root.updateHostEnvironment { $0.textScale = 1.5 }
         root.layoutSubtreeIfNeeded()
-        // SwiftUI rounds a text's width up to the pixel grid: 97 points at
-        // 1x, 96.5 at 2x.
         let width = label.pixelRounded(96.5, .up)
         XCTAssertEqual(before, NSSize(width: width, height: 16))
         XCTAssertGreaterThan(label.frame.width, before.width)

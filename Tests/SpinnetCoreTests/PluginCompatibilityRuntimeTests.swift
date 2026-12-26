@@ -3,8 +3,6 @@ import XCTest
 @testable import SpinnetCore
 import SpinnetPluginTestKit
 
-/// Current compatibility, member availability and real-helper results remain
-/// separate checks after removing declaration-based historical modes.
 final class PluginCompatibilityRuntimeTests: XCTestCase {
     private var helpers: [PluginTestHelper] = []
     private var copies: [URL] = []

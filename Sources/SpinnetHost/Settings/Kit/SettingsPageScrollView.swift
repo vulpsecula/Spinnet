@@ -1,10 +1,5 @@
 import AppKit
 
-/// A Settings page on the stage, as the SwiftUI pages lay themselves out:
-/// a vertical scroll view with the Host's overlay scroller, its column a
-/// fixed width centred on the stage, inset above and below, and the whole
-/// read to VoiceOver as the "<page title> Page Content" container the
-/// shell's page host gives a SwiftUI page.
 final class SettingsPageScrollView: HostView {
     private let scrollView: PageScrollView
     private let document = HostView()
@@ -57,7 +52,6 @@ final class SettingsPageScrollView: HostView {
         sizeDocument()
     }
 
-    /// Scrolls so that `view`, inside the column, is at the top.
     func scroll(toTop view: NSView) {
         guard view === column || view.isDescendant(of: column) else { return }
         layoutSubtreeIfNeeded()
@@ -84,8 +78,6 @@ final class SettingsPageScrollView: HostView {
     }
 }
 
-/// A vertical SwiftUI ScrollView clips the document vertically and lets an
-/// oversized column bleed past the sides of its frame.
 private final class PageScrollView: NSScrollView {
     private let minimumContentWidth: CGFloat
 

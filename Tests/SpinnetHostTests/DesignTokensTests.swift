@@ -2,8 +2,6 @@ import AppKit
 import XCTest
 @testable import SpinnetHost
 
-/// DESIGN.md's front matter and `HostStyle.Settings` state the same tokens; a
-/// difference between them is a bug in one, so change both together.
 final class DesignTokensTests: XCTestCase {
     func testRadiiMatchDesign() throws {
         let radius = try points(try map(at: ["rounded"]))
@@ -73,7 +71,6 @@ final class DesignTokensTests: XCTestCase {
         XCTAssertEqual(HostStyle.Settings.Disclosure.controlPoints, points)
     }
 
-    /// Spinnet's mark is the Status Item's own drawing wherever it appears.
     func testTheMenuPageShowsTheStatusItemDrawing() throws {
         XCTAssertNotNil(SpinnetMark.templateImage(side: 17), "StatusItemTemplate.pdf is in the bundle")
         func icons(_ page: SettingsPage) -> [HostIconView] {
@@ -85,10 +82,6 @@ final class DesignTokensTests: XCTestCase {
         XCTAssertTrue(icons(.general).allSatisfy { $0.templateImage == nil })
     }
 
-    // MARK: - DESIGN.md
-
-    /// The front matter's lines, without comments (a `#` after white space;
-    /// colours such as `"#0A6CF0"` stay).
     private func frontMatter() throws -> [String] {
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
             .deletingLastPathComponent()
@@ -102,8 +95,6 @@ final class DesignTokensTests: XCTestCase {
         }.filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }
     }
 
-    /// The flat map at `path`: a block of `key: value` lines indented under
-    /// it, or an inline `{ key: value, … }`. Nested entries are left out.
     private func map(at path: [String]) throws -> [String: String] {
         var lines = try frontMatter()[...]
         var indent = -1
@@ -134,7 +125,6 @@ final class DesignTokensTests: XCTestCase {
         return result
     }
 
-    /// `{ a: 1px, b: "x, y" }` as a dictionary.
     private func inline(_ text: String) -> [String: String] {
         var body = text.trimmingCharacters(in: .whitespaces)
         body = String(body.dropFirst().dropLast())
@@ -154,7 +144,6 @@ final class DesignTokensTests: XCTestCase {
         return result
     }
 
-    /// Point values such as `8px` as numbers.
     private func points(_ map: [String: String]) throws -> [String: CGFloat] {
         try map.mapValues { value in
             let number = try XCTUnwrap(Double(value.replacingOccurrences(of: "px", with: "")), "\(value) is not a dimension")

@@ -1,10 +1,7 @@
 import Foundation
 
 public extension CommandConfigurationField {
-    /// The host of an `https_endpoint` value: an absolute https URL without a
-    /// user name, query, fragment, or port other than 443.
     static func httpsEndpointHost(_ value: JSONValue) -> String? {
-        // An endpoint is a base address, so it also carries no query or fragment.
         guard case .string(let text) = value, let url = URL(string: text.trimmingCharacters(in: .whitespaces)),
               url.query == nil, url.fragment == nil else { return nil }
         return HTTPSDestination.host(of: url)
@@ -12,7 +9,6 @@ public extension CommandConfigurationField {
 }
 
 public extension CommandDeclaration {
-    /// Hosts named by this Command's `https_endpoint` fields in a configured input.
     func configuredEndpointHosts(in input: JSONValue) -> [String] {
         guard case .object(let members) = input else { return [] }
         return configurationFields.filter { $0.kind == .httpsEndpoint }.compactMap { field in
@@ -22,9 +18,6 @@ public extension CommandDeclaration {
 }
 
 public extension PluginManifest {
-    /// Hosts named by a Command's input: its own `https_endpoint` fields and
-    /// the Plugin's `https_endpoint` settings in use, which reach every
-    /// Command. An endpoint whose `used_when` is not met is never contacted.
     func configuredEndpointHosts(for command: CommandDeclaration, in input: JSONValue) -> [String] {
         guard case .object(let members) = input else { return [] }
         let settings = settingsFields.filter { $0.kind == .httpsEndpoint && $0.isUsed(by: members) }.compactMap { field in
@@ -34,17 +27,8 @@ public extension PluginManifest {
     }
 }
 
-/// The consent a Configuration Sheet needs before it saves an endpoint whose
-/// host the Plugin did not declare, such as a self-hosted server.
-///
-/// Only Commands in the `contact_https` scope count: their configured
-/// `https_endpoint` fields are endpoints. A host outside the declared hosts
-/// and outside the hosts the user already added must be disclosed and
-/// explicitly allowed, and the allowance joins the Plugin's contact scope
-/// (ADR 0008).
 public struct HTTPSEndpointConsent {
     public let manifest: PluginManifest
-    /// Hosts that need the user's consent, in the order they were configured.
     public let newHosts: [String]
 
     public init(manifest: PluginManifest, inputs: [CommandID: JSONValue], grantStore: PluginCapabilityGrantStore) {
@@ -65,7 +49,6 @@ public struct HTTPSEndpointConsent {
         newHosts = hosts
     }
 
-    /// The sentence the Configuration Sheet shows beside the consent control.
     public var disclosure: String {
         "\(manifest.name) will send its requests, including the text its Commands work on and any credential you entered, to "
             + newHosts.joined(separator: ", ") + ", which the Plugin did not declare."

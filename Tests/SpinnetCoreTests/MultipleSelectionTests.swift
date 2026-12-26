@@ -2,9 +2,6 @@ import Foundation
 import XCTest
 @testable import SpinnetCore
 
-/// A Collection may declare `selection: "multiple"` (ADR 0025): the user
-/// selects several items, and an Item Action runs once for the whole
-/// selection. Single-selection Collections keep their events unchanged.
 final class MultipleSelectionTests: XCTestCase {
     private static func item(_ id: String, marks: [String] = [], actions: [String]? = nil) -> JSONValue {
         var item: [String: JSONValue] = ["id": .string(id), "title": .string("Item \(id)"), "text": .string("text \(id)")]
@@ -21,7 +18,6 @@ final class MultipleSelectionTests: XCTestCase {
                  "notify": .bool(true)])
     ]
 
-    /// A page with one List of `ids`, `multiple` unless told otherwise.
     static func page(_ ids: [String] = ["a", "b", "c", "d", "e"], id: String = "clips",
                      list extra: [String: JSONValue] = ["selection": .string("multiple")],
                      items: [JSONValue]? = nil, sections: [(String, [String])]? = nil,
@@ -64,8 +60,6 @@ final class MultipleSelectionTests: XCTestCase {
 
     private func ids(_ memory: PluginPageMemory) -> [String] { memory.selectedItems.map(\.id) }
 
-    // MARK: Declarations
-
     func testSelectionIsSingleByDefaultOrMultiple() throws {
         XCTAssertEqual(try parse(Self.page(list: [:], actions: [])).collection?.selection, .single)
         XCTAssertEqual(try parse(Self.page(list: ["selection": .string("single")], actions: [])).collection?.selection, .single)
@@ -102,8 +96,6 @@ final class MultipleSelectionTests: XCTestCase {
                        "The item action x's single is not true or false")
     }
 
-    // MARK: The published contract
-
     private static let fixtures = PagesContractTests.pluginAPI.appendingPathComponent("fixtures/pages")
     private static let schema = PagesContractTests.pluginAPI.appendingPathComponent("schemas/pages.schema.json")
 
@@ -116,8 +108,6 @@ final class MultipleSelectionTests: XCTestCase {
         return refusal(page)
     }
 
-    /// The published fixtures read as the Host reads them, and the schema
-    /// refuses what the Host refuses.
     func testThePublishedFixturesAgree() throws {
         let accepted = try XCTUnwrap(try PluginScriptAnswer(parsing: fixture("answers/clips-multiple.json"),
                                                             permits: CollectionsFixtures.permits).page?.collection)
@@ -137,7 +127,6 @@ final class MultipleSelectionTests: XCTestCase {
         }
     }
 
-    /// The SDK builders, TypeScript surface and reference name the new members.
     func testTheSDKTypesAndReferenceNameMultipleSelection() throws {
         let api = PagesContractTests.pluginAPI
         let sdk = try String(contentsOf: api.appendingPathComponent("sdk/spinnet.js"), encoding: .utf8)
@@ -154,7 +143,6 @@ final class MultipleSelectionTests: XCTestCase {
         }
     }
 
-    /// What the Host sends for a multiple collection follows the schema.
     func testTheEventsTheHostSendsFollowTheSchema() throws {
         var memory = try memory(Self.page(items: [Self.item("a"), Self.item("b", marks: ["pinned"])]))
         memory.selectAll()
@@ -174,10 +162,6 @@ final class MultipleSelectionTests: XCTestCase {
         }
     }
 
-    // MARK: The selection the user makes
-
-    /// A new collection selects `selected` (or its first item); the focused
-    /// item is the first selected in Collection order.
     func testANewCollectionSelectsItsSelectedList() throws {
         let memory = try memory(Self.page(list: ["selection": .string("multiple"),
                                                  "selected": .array([.string("d"), .string("b")])]))
@@ -187,7 +171,6 @@ final class MultipleSelectionTests: XCTestCase {
         XCTAssertEqual(ids(try self.memory(Self.page())), ["a"])
     }
 
-    /// A single Collection ignores the multiple-selection gestures.
     func testASingleCollectionKeepsOneItem() throws {
         var memory = try memory(Self.page(list: [:], actions: []))
         memory.click(at: 2, modifier: .command)
@@ -197,8 +180,6 @@ final class MultipleSelectionTests: XCTestCase {
         XCTAssertEqual(memory.selection, .object(["results": .string("e")]))
     }
 
-    /// Selection is kept by item ID across answers; IDs that leave are
-    /// dropped; an empty selection falls back as a single selection does.
     func testTheSelectionIsKeptByIDAcrossAnswers() throws {
         var memory = try memory(Self.page())
         memory.select("b")
@@ -216,8 +197,6 @@ final class MultipleSelectionTests: XCTestCase {
         XCTAssertEqual(memory.selection, .object(["results": .array([])]))
     }
 
-    /// The group carries every selected item as shown, in Collection order,
-    /// sections included.
     func testSnapshotsFollowCollectionOrder() throws {
         var memory = try memory(Self.page(sections: [("one", ["a", "b"]), ("two", ["c"])]))
         memory.select("c")
@@ -229,14 +208,10 @@ final class MultipleSelectionTests: XCTestCase {
         XCTAssertEqual(memory.selectedSnapshot?.id, "a", "The ⌘-clicked item is focused")
     }
 
-    // MARK: Item Actions on the selection
-
     private func action(_ id: String, in memory: PluginPageMemory) throws -> PluginPageItemAction {
         try XCTUnwrap(memory.page?.collection?.actions.first { $0.id == id })
     }
 
-    /// One `item_action` carries every selected item in Collection order and
-    /// the item the gesture started on.
     func testAnItemActionRunsOnceForTheWholeSelection() throws {
         var memory = try memory(Self.page(items: [Self.item("a"), Self.item("b", marks: ["pinned"]), Self.item("c")]))
         memory.select("c")
@@ -252,7 +227,6 @@ final class MultipleSelectionTests: XCTestCase {
         XCTAssertEqual(json.value(atPointer: "/item/id"), .string("c"))
     }
 
-    /// A single Collection's events carry no `items`, as before.
     func testASingleCollectionsItemActionIsUnchanged() throws {
         let memory = try memory(Self.page(list: [:], actions: [Self.actions[0]]))
         let json = try XCTUnwrap(memory.gesture(try action("open", in: memory))?.event?.json)
@@ -260,9 +234,6 @@ final class MultipleSelectionTests: XCTestCase {
         XCTAssertEqual(memory.selection, .object(["results": .string("a")]))
     }
 
-    /// A `single` Item Action is unavailable while several items are
-    /// selected; a toggle is checked only when every selected item carries
-    /// its mark; an action is offered when every selected item offers it.
     func testSingleItemActionsTogglesAndOfferedActions() throws {
         var memory = try memory(Self.page(items: [Self.item("a", marks: ["pinned"]), Self.item("b", marks: ["pinned"]),
                                                   Self.item("c", actions: ["open", "pin"])]))
@@ -277,8 +248,6 @@ final class MultipleSelectionTests: XCTestCase {
         XCTAssertEqual(memory.selectionActions.map(\.id), ["open", "pin"], "Only what c offers too")
     }
 
-    /// Host-performed copy and insert on several items use their texts
-    /// joined by newlines in Collection order; the outcome carries them.
     func testPerformedActionsJoinTheTextsByNewlines() throws {
         var memory = try memory(Self.page())
         memory.select("d")

@@ -1,7 +1,5 @@
 import AppKit
 
-/// Close at the left, the title centred with an optional subtitle
-/// beneath, and Pin at the right. Close stays out of the key view loop.
 final class HostTitleBar: HostView {
     struct Pin: Equatable {
         var isPinned: Bool
@@ -17,7 +15,6 @@ final class HostTitleBar: HostView {
             invalidateSize()
         }
     }
-    /// Nil removes the Pin button.
     var pin: Pin? { didSet { updatePin() } }
     var onClose: () -> Void = {}
     var onTogglePin: () -> Void = {}

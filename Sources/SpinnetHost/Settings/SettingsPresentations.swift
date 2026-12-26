@@ -1,9 +1,8 @@
 import AppKit
 import SpinnetCore
 
-/// The one owner of what is attached to the Settings window: every sheet and
-/// alert, one at a time, whichever page is open. A sheet that opens another
-/// over itself, as the Slot's and the Welcome Guide do, owns that one.
+/// The one owner of what is attached to the Settings window, one sheet or alert
+/// at a time.
 @MainActor
 final class SettingsPresentations {
     private enum Sheet: Equatable {
@@ -65,8 +64,6 @@ final class SettingsPresentations {
         }
     }
 
-    /// A review of downloaded Plugins may become ready with Settings closed;
-    /// it waits for the window.
     private func nextSheet(isVisible: Bool) -> Sheet? {
         if let manifest = model.privacy.pluginAwaitingAgreement { return .agreement(manifest) }
         if let manifest = model.privacy.pluginSettingsManifest { return .pluginSettings(manifest) }

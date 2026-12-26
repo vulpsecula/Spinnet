@@ -1,12 +1,9 @@
 import AppKit
 import XCTest
 
-/// DESIGN.md, Menu items: what does something starts with its icon, all the
-/// items of one separated group or none of them.
 extension XCTestCase {
     func assertFollowsTheIconRule(_ menu: NSMenu, file: StaticString = #filePath, line: UInt = #line) {
         let groups = menu.items.split { $0.isSeparatorItem }.map { group in
-            // A row that draws itself brings its own icon; a header has none.
             group.filter { item in
                 if #available(macOS 14.0, *), item.isSectionHeader { return false }
                 return item.view == nil

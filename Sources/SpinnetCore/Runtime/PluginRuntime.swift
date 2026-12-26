@@ -1,9 +1,6 @@
 import Foundation
 import Darwin
 
-/// The public wire format between the Host and a scripted Plugin helper.
-/// Messages are newline-delimited JSON with an explicit top-level variant.
-/// The message limit applies to the JSON body, excluding its newline frame.
 public enum PluginRuntimeProtocol {
     public enum MessageType: String, Codable, Equatable, Hashable {
         case invocation
@@ -14,8 +11,6 @@ public enum PluginRuntimeProtocol {
     }
 
     public static let version = "1.0"
-    /// Declared by `ScriptedActionBudgets`; exposed here because the codec is
-    /// where callers and tests already look for the wire limit.
     public static let maximumMessageBytes = ScriptedActionBudgets.maximumMessageBytes
 
     public static func encodeInvocation(_ invocation: PluginRuntimeInvocation) throws -> Data {
@@ -134,9 +129,6 @@ public enum PluginRuntimeProtocol {
         }
     }
 
-    /// Reads one newline-delimited message body without buffering more than
-    /// the protocol limit. A nil result means the stream reached EOF before
-    /// any bytes were received.
     public static func readFrame(
         from handle: FileHandle,
         label: String,
@@ -299,16 +291,9 @@ public enum PluginRuntimeProtocol {
     }
 }
 
-/// What the Host tells every script about itself, which the helper hands on
-/// as `spinnet.environment`. The Host decides it, not the helper, so a script
-/// sees the Host it runs under.
 public struct PluginRuntimeEnvironment: Codable, Equatable, Hashable {
-    /// The Host's version, from its bundle.
     public let hostVersion: String
-    /// The BCP 47 code of the user's first preferred language, such as
-    /// `en-US` or `zh-Hans-CN`.
     public let preferredLanguage: String
-    /// The language selected for this Plugin's text.
     public let language: String
 
     public init(hostVersion: String, preferredLanguage: String, language: String = "en") {
@@ -317,14 +302,10 @@ public struct PluginRuntimeEnvironment: Codable, Equatable, Hashable {
         self.language = language
     }
 
-    /// The running Host's environment, read afresh so a change to the user's
-    /// languages reaches the next script.
     public static var current: PluginRuntimeEnvironment {
         current(bundle: .main, preferredLanguages: Locale.preferredLanguages)
     }
 
-    /// An unbundled build reports the current release baseline; a user
-    /// without preferred languages gets `en`.
     public static func current(bundle: Bundle, preferredLanguages: [String]) -> PluginRuntimeEnvironment {
         PluginRuntimeEnvironment(
             hostVersion: bundle.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? HostVersion.currentString,
@@ -361,10 +342,7 @@ public struct PluginRuntimeInvocation: Codable, Equatable, Hashable {
     public let input: JSONValue
     public let environment: PluginRuntimeEnvironment
     public let strings: [String: String]
-    /// The View Event this invocation answers, as JSON, or null when the
-    /// Action starts (ADR 0010).
     public let event: JSONValue
-    /// The state the script returned with its last view, or null.
     public let state: JSONValue
 
     public init(
@@ -466,9 +444,7 @@ public struct PluginRuntimeHostServiceRequest: Codable, Equatable, Hashable {
     public let invocationID: String
     public let actionID: ActionID
     public let requestID: String
-    /// The Host Service that performs the request.
     public let service: PluginHostService
-    /// Its input, as `service` takes it.
     public let input: JSONValue
     /// The public catalogue ID resolved to the internal service adapter.
     /// The Host sets this provenance; it never reads it from a message.
@@ -541,10 +517,6 @@ public struct PluginRuntimeHostServiceRequest: Codable, Equatable, Hashable {
     }
 }
 
-/// A Host Service request as the helper sends it, before the Host resolves
-/// the catalogue ID the script gave. It is the same message as
-/// `PluginRuntimeHostServiceRequest`, with `service` read as any name, so the
-/// Host can refuse a name with a reason rather than as a broken message.
 public struct PluginRuntimeHostServiceCall: Codable, Equatable, Hashable {
     public let protocolVersion: String
     public let invocationID: String
@@ -622,17 +594,11 @@ public enum PluginRuntimeFailureCategory: String, Codable, Equatable, Hashable {
     case externalAppMissing = "external_app_missing"
     case externalAppOperationUnsupported = "external_app_operation_unsupported"
     case hostServiceFailed = "host_service_failed"
-    /// A Plugin Storage write over a limit, which stored nothing.
     case storageLimitExceeded = "storage_limit_exceeded"
-    /// A synchronous `selection.replace` in a View Session of a Plugin
-    /// using insertion targeting found another App in front than the one
-    /// the Host showed (ADR 0018).
     case insertionTargetChanged = "insertion_target_changed"
 
-    /// Whether the helper hands this Host Service failure to the script as
-    /// an error it may catch. Every other failure ends the invocation, so a
-    /// refusal can never fall through to a later protected operation; a
-    /// write that did not fit harms nothing and the script may recover.
+    /// Every other failure must end the invocation, so a refusal can never fall
+    /// through to a later protected operation.
     public var isCatchableByScript: Bool {
         [.appScriptFailed, .externalAppNotRunning, .automationPermissionNeeded, .storageLimitExceeded, .toolBusy, .packageNotFound, .sourceNotAllowed, .alreadyInstalled, .notOutdated, .taskNotFound, .taskFinished, .planChanged, .toolMissing, .toolTimedOut, .toolFailed, .outputTooLarge].contains(self)
     }
@@ -884,7 +850,6 @@ public enum PluginRuntimeError: Error, Equatable, CustomStringConvertible, Local
     case externalAppMissing(String)
     case externalAppOperationUnsupported(String)
     case hostServiceFailed(String)
-    /// `host_operations`' synchronous insertion found its target changed.
     case insertionTargetChanged(String)
 
     public var description: String {
@@ -959,9 +924,6 @@ public enum PluginRuntimeError: Error, Equatable, CustomStringConvertible, Local
     }
 }
 
-/// Validates the ordered messages on one Host-selected Plugin connection.
-/// Identity is supplied by the Host when this object is created; no value
-/// received from a helper can change it or grant a Capability.
 public final class PluginRuntimeConnection {
     public enum State: Equatable {
         case ready
@@ -985,8 +947,6 @@ public final class PluginRuntimeConnection {
         self.pluginID = pluginID
     }
 
-    /// Encodes a Host-owned request and moves the connection into its waiting
-    /// state. A connection cannot have a second request in flight.
     public func prepareInvocation(_ invocation: PluginRuntimeInvocation) throws -> Data {
         guard state == .ready else {
             return try fail("Invocation is out of order")
@@ -1046,8 +1006,6 @@ public final class PluginRuntimeConnection {
         }
     }
 
-    /// Accepts one helper Host Service request for the current Action. Only
-    /// one request may be waiting for a Host response at a time.
     @discardableResult
     public func acceptHostServiceRequest(
         _ request: PluginRuntimeHostServiceRequest
@@ -1058,8 +1016,6 @@ public final class PluginRuntimeConnection {
         return request
     }
 
-    /// Accepts one helper Host Service request for the current Action, before
-    /// the Host resolves the name it gives.
     @discardableResult
     public func acceptHostServiceCall(_ call: PluginRuntimeHostServiceCall) throws -> PluginRuntimeHostServiceCall {
         try accept(invocationID: call.invocationID, actionID: call.actionID, requestID: call.requestID) {
@@ -1148,13 +1104,7 @@ public final class PluginRuntimeConnection {
     }
 }
 
-/// The Host-level seam for an Action whose Command is implemented by a
-/// Plugin-owned script. Production uses `PluginRuntimeSupervisor`; tests can
-/// inject a deterministic executor without reaching through the supervisor.
 public protocol ScriptedActionExecutor {
-    /// Runs the script once to answer `delivery`: the Action's own start, or
-    /// one View Event of its View Session. Every invocation goes through the
-    /// same helper, broker and deadline, whichever it answers.
     func execute(
         _ action: ActionConfiguration,
         in package: PluginPackage,
@@ -1180,8 +1130,6 @@ public protocol ScriptedActionExecutor {
 }
 
 public extension ScriptedActionExecutor {
-    /// An executor that knows nothing of View Sessions runs only an Action's
-    /// start, and refuses a View Event rather than answer it without one.
     func execute(
         _ action: ActionConfiguration,
         in package: PluginPackage,
@@ -1216,7 +1164,6 @@ public extension ScriptedActionExecutor {
     }
 }
 
-/// Lazily owns one serialized, reusable helper per Plugin.
 public final class PluginRuntimeSupervisor: ScriptedActionExecutor {
     public let helperURL: URL
 
@@ -1228,9 +1175,6 @@ public final class PluginRuntimeSupervisor: ScriptedActionExecutor {
     private let resourceSchedule: PluginHelperResourceScheduler
     private let resourceLimitBytes: UInt64
     private let environment: () -> PluginRuntimeEnvironment
-    /// What the Host offers: every run is checked against it, and each Host
-    /// Service request against the members the Plugin declared. With a
-    /// registry, it is the registry's, which admitted the package.
     private let contracts: PluginInterfaceContracts
 
     private let registry: PluginRegistry?
@@ -1246,7 +1190,6 @@ public final class PluginRuntimeSupervisor: ScriptedActionExecutor {
         return launches
     }
 
-    /// Internal observation point for serialized work admission.
     func queuedActionCount(for pluginID: PluginID) -> Int {
         helpers.waitingActionCount(for: pluginID)
     }
@@ -1584,8 +1527,6 @@ public final class PluginRuntimeSupervisor: ScriptedActionExecutor {
                 try control.check()
                 let request = try PluginRuntimeProtocol.decodeHostServiceCall(frame)
                 _ = try connection.acceptHostServiceCall(request)
-                // Unknown, internal or unavailable IDs are refused with the
-                // Host Service failure naming the operation.
                 let resolved = try contracts.resolve(request, declaredBy: package.manifest)
                 let response: PluginRuntimeHostServiceResponse
                 do {
@@ -1663,6 +1604,5 @@ public final class PluginRuntimeSupervisor: ScriptedActionExecutor {
         }
         return candidate
     }
-
 
 }

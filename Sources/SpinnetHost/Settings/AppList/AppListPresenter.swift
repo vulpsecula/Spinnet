@@ -2,19 +2,15 @@ import AppKit
 import SpinnetWindowing
 import UniformTypeIdentifiers
 
-/// Opens the App list 4 under the control it belongs to and closes it as a
-/// menu closes: on a click outside, on Esc, or once an App is chosen.
 final class AppListPresenter: NSObject, NSWindowDelegate {
     enum Alignment { case leading, trailing }
 
     private let alignment: Alignment
     private let listHeight: CGFloat
-    /// Whether the list stays open for more than one choice.
     private let staysOpen: Bool
     private let content: () -> AppListContent
     private let onChoose: (ListedApp) -> Void
     private let catalog: AppCatalog
-    /// Lets the user pick an App bundle in Finder; nil when they cancel.
     var chooseInFinder: () -> URL? = AppListPresenter.runOpenPanel
 
     private var panel: AppListPanel?
@@ -36,7 +32,6 @@ final class AppListPresenter: NSObject, NSWindowDelegate {
 
     var isPresented: Bool { panel != nil }
 
-    /// Opens the list, or closes it when it is open.
     func toggle(under anchor: NSView) {
         if isPresented { close() } else { present(under: anchor) }
     }
@@ -70,7 +65,6 @@ final class AppListPresenter: NSObject, NSWindowDelegate {
             let isOnAnchor = self.anchor.map { $0.window === event.window
                 && $0.bounds.contains($0.convert(event.locationInWindow, from: nil)) } ?? false
             self.close()
-            // The control that opened the list closes it, as a pop-up does.
             return isOnAnchor ? nil : event
         }
         model.refreshCatalog { [weak self, weak view] in
@@ -140,8 +134,6 @@ final class AppListPresenter: NSObject, NSWindowDelegate {
     }
 }
 
-/// The App list's window: a menu's glass and corner, which takes the
-/// keyboard without taking Settings' place as the main window.
 private final class AppListPanel: HostPanel {
     var onFinder: () -> Void = {}
     var onClose: () -> Void = {}

@@ -1,13 +1,9 @@
 import AppKit
 import QuartzCore
 
-/// The Open Menu panel floating in system glass beside the sidebar foot,
-/// and the surface that dismisses it.
 final class SettingsOpenMenuPanelLayer: HostView {
     private let panel = NSView()
     private let glass = SettingsGlassView(cornerRadius: HostStyle.Settings.Radius.x2l)
-    /// The near-white frost over the glass, so the stage behind reads as a
-    /// blur rather than through the panel and its folded columns.
     let tint = HostView()
     private let content: NSView
     private let onOutsideClick: () -> Void
@@ -82,8 +78,6 @@ final class SettingsOpenMenuPanelLayer: HostView {
         setAccessibilityChildren([])
         if let window, let responder = window.firstResponder as? NSView, responder.isDescendant(of: panel),
            !window.makeFirstResponder(window.initialFirstResponder) {
-            // Closed by a click, which moves no focus: the keys still leave
-            // the closing panel.
             window.makeFirstResponder(nil)
         }
         animate(visible: false, scale: 0.97, motion: motion, fromPresentation: true, completion: completion)

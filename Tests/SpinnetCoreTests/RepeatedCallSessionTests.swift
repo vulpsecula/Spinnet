@@ -2,15 +2,6 @@ import Foundation
 import XCTest
 @testable import SpinnetCore
 
-/// Explicit Calls into an open View Session, driven through the sessions'
-/// seams: a renderer
-/// that records, runs the test answers by hand, a clock it advances, and a
-/// performer that records what it authorizes.
-///
-/// Calling a Plugin whose session is open queues the complete Action as
-/// `called`, brings the panel forward at once and runs the Action's own
-/// Command and input from the session's last good state. Only an answer with
-/// a view or page makes the calling Action the session's handler.
 final class RepeatedCallSessionTests: XCTestCase {
     private typealias B = PageBuilder
     private var clock: ManualClock!
@@ -40,11 +31,6 @@ final class RepeatedCallSessionTests: XCTestCase {
                                       })
     }
 
-    // MARK: - Queueing
-
-    /// The called Action runs as `called` with its own Command and input,
-    /// from the last good state, with no insertion target shown; the panel
-    /// comes forward when the call is accepted, before it runs.
     func testACallRunsTheCalledActionFromTheLastGoodState() throws {
         let session = try start()
         let call = try Self.action(input: ["scope": "outdated"])
@@ -68,8 +54,6 @@ final class RepeatedCallSessionTests: XCTestCase {
         XCTAssertTrue(sessions.session(for: Self.pluginID) === session)
     }
 
-    /// Calls queue behind whatever is running, in order, never merged; each
-    /// starts from the state the one before it committed.
     func testSuccessiveCallsQueueInOrderWithoutMerging() throws {
         let session = try start()
         session.send(itemAction("A"))
@@ -92,8 +76,6 @@ final class RepeatedCallSessionTests: XCTestCase {
         XCTAssertTrue(session.action.isSameConfiguration(as: second))
     }
 
-    /// The four-second deadline starts when the call's script does, not
-    /// while it waits its turn.
     func testACallsDeadlineStartsWhenItsScriptDoes() throws {
         let session = try start()
         runner.startsAtOnce = false
@@ -109,10 +91,6 @@ final class RepeatedCallSessionTests: XCTestCase {
         XCTAssertEqual(session.state, .number(0))
     }
 
-    // MARK: - Commit
-
-    /// No view, a refusal, a crash or a timeout keep the previous handler,
-    /// view and state; the next call still runs, from the same state.
     func testWithoutAValidViewTheHandlerViewAndStateStay() throws {
         let session = try start()
         let shown = session.view
@@ -136,8 +114,6 @@ final class RepeatedCallSessionTests: XCTestCase {
         XCTAssertEqual(renderer.toasts, ["Nothing new"])
         XCTAssertEqual(session.error?.category, .helperCrashed, "A failure shows inline")
 
-        // The first call failed; the one after it continues from the last
-        // good state and commits.
         XCTAssertTrue(sessions.call(other))
         XCTAssertEqual(runner.runs[4].delivery.state, .number(0))
         answer(4, page: Self.searchPage(), state: .number(5))
@@ -147,7 +123,6 @@ final class RepeatedCallSessionTests: XCTestCase {
         XCTAssertEqual(runner.runs[5].action.commandID, other.commandID, "Later events run under the new handler")
     }
 
-    /// An answer to a call that breaks the interface ends the session.
     func testAProtocolViolationInACallsAnswerEndsTheSession() throws {
         let session = try start()
         XCTAssertTrue(sessions.call(try Self.action()))
@@ -157,10 +132,6 @@ final class RepeatedCallSessionTests: XCTestCase {
         XCTAssertEqual(failure.category, .runtimeProtocolFailed)
     }
 
-    /// The answer is read under the Action that generated it: its operation
-    /// is authorized for the calling Action, with no target shown. Page
-    /// actions use the committed handler's authority, so Commands never
-    /// combine theirs through the shared session.
     func testAnAnswerIsValidatedUnderItsCallAndPageActionsUnderTheHandler() throws {
         let session = try start()
         let other = try Self.action(command: "emoji.recent")
@@ -182,12 +153,6 @@ final class RepeatedCallSessionTests: XCTestCase {
         XCTAssertEqual(performer.authorized.last?.action.commandID, other.commandID)
     }
 
-    // MARK: - Provenance
-
-    /// Ordinary events keep their page provenance across a change of
-    /// handler: typing made in the page still runs when the call's answer
-    /// keeps the page, under the new handler, and is dropped when it changes
-    /// page. Settings notifications and calls are never page-bound.
     func testOrdinaryEventsFollowTheirPageNotTheHandler() throws {
         let session = try start()
         let other = try Self.action(command: "emoji.recent")
@@ -212,9 +177,6 @@ final class RepeatedCallSessionTests: XCTestCase {
         XCTAssertEqual(runner.runs[4].delivery.state, .number(3))
     }
 
-    /// In a form/detail view, which has no page provenance, a call's view
-    /// counts as a page change: events made in the old view are dropped,
-    /// while calls and Settings notifications stay.
     func testACallsViewReplacesAFormViewsQueuedEvents() throws {
         let session = try start(view: Self.form("first"))
         XCTAssertTrue(sessions.call(try Self.action(command: "emoji.recent")))
@@ -232,10 +194,6 @@ final class RepeatedCallSessionTests: XCTestCase {
         XCTAssertEqual(runner.runs[3].delivery.event, .actionChosen("next"))
     }
 
-    // MARK: - Ending
-
-    /// Closing the view cancels the call running and the calls waiting,
-    /// says so for each, and replays none of them.
     func testClosingCancelsAndReportsPendingCallsWithoutReplay() throws {
         let session = try start()
         let first = try Self.action(input: ["scope": "installed"])
@@ -255,8 +213,6 @@ final class RepeatedCallSessionTests: XCTestCase {
         XCTAssertFalse(sessions.call(second), "With no session open the call starts the Action as usual")
     }
 
-    /// A second call may close the view: the first one's commit stands
-    /// until then, and the toast is the Host's to show.
     func testASecondCallMayCloseTheView() throws {
         let session = try start()
         XCTAssertTrue(sessions.call(try Self.action(input: ["scope": "installed"])))
@@ -271,8 +227,6 @@ final class RepeatedCallSessionTests: XCTestCase {
         XCTAssertNil(sessions.session(for: Self.pluginID))
     }
 
-    /// The second call is cancelled when the first one's answer closes the
-    /// view; updating the Plugin or revoking a Capability cancels them too.
     func testEveryEndCancelsTheCallsStillWaiting() throws {
         var session = try start()
         XCTAssertTrue(sessions.call(try Self.action()))
@@ -294,10 +248,6 @@ final class RepeatedCallSessionTests: XCTestCase {
         }
     }
 
-    // MARK: - Who gets calls
-
-    /// A session without repeated-call membership declines the call. Host
-    /// Commands retain their native path and never enter a scripted session.
     func testRepeatedCallsRequireMembershipAndAScriptedAction() throws {
         for permits in [CollectionsFixtures.denied, { _ in false }] {
             makeSessions(permits: permits)
@@ -317,8 +267,6 @@ final class RepeatedCallSessionTests: XCTestCase {
         XCTAssertFalse(sessions.call(try Self.action(pluginID: PluginID("com.example.other"))), "No session of that Plugin")
         XCTAssertEqual(runner.runs.count, 0)
     }
-
-    // MARK: - Support
 
     @discardableResult
     private func start(view: JSONValue? = nil) throws -> PluginViewSession {

@@ -1,29 +1,15 @@
 import Foundation
 
-/// Identified pages and collections whose immediate state the Host retains
-/// across answers. Their public actions use catalogue IDs.
 public enum CollectionsContract {
-    /// An answer may carry `page` in place of a form/detail `view`.
     public static let answerPage = PluginInterfaceMember.behaviour("answer_page")
 
-    /// An explicit call of one of the Plugin's Actions while its View
-    /// Session is open is queued into the session as `called`.
     public static let repeatedCallsIntoSession = PluginInterfaceMember.behaviour("repeated_calls_into_session")
 
-    /// A collection may give its `total` and a slice of its items; the Host
-    /// keeps only a window of them around what the user sees and asks for
-    /// the rest with `load_range`.
     public static let collectionWindow = PluginInterfaceMember.behaviour("collection_window")
-    /// An item action may toggle a mark items carry, which its context menu
-    /// entry shows checked.
     public static let toggleItemActions = PluginInterfaceMember.behaviour("toggle_item_actions")
-    /// A page or item action the Host performs may ask to `notify`, and its
-    /// outcome reaches the Plugin as `operation_finished`.
     public static let performedActionOutcomes = PluginInterfaceMember.behaviour("performed_action_outcomes")
-    /// The range request.
     public static let loadRange = PluginInterfaceMember.viewEvent("load_range")
 
-    /// The rules a compatible Plugin's pages get.
     public static let behaviours = [
         "answer_page", "page_identity", "page_memory", "component_identity", "immediate_state_kept",
         "explicit_reset", "composition_priority", "page_event_provenance", "gesture_snapshots",
@@ -31,18 +17,14 @@ public enum CollectionsContract {
         "repeated_calls_into_session", "collection_window", "toggle_item_actions", "performed_action_outcomes"
     ]
 
-    /// Core page component kinds; presentation types have their own metadata.
     public static let componentKinds = ["row", "text_field", "choice_field", "text", "actions", "list", "grid",
                                          "multiline_text_field", "toggle_field"]
-    /// The View Events pages add.
     public static let events = ["item_action", "load_range", "called", "selection_changed"]
 
-    /// Catalogue IDs offered to page actions, in catalogue order.
     public static var viewActionIDs: [String] {
         HostServiceCatalogue.operations.filter { $0.isOffered(at: .viewAction) }.map(\.id)
     }
 
-    /// The catalogue IDs an item action may perform on the item's text.
     public static let itemActionIDs = ["selection.replace", "clipboard.write"]
 
     public static let members: [PluginInterfaceMember] =
@@ -50,8 +32,6 @@ public enum CollectionsContract {
         + viewActionIDs.map(PluginInterfaceMember.standardAction)
         + componentKinds.map(PluginInterfaceMember.viewComponent)
         + events.map(PluginInterfaceMember.viewEvent)
-
-    // MARK: Limits
 
     public static let maximumComponents = 40
     public static let maximumRowChildren = 4
@@ -64,28 +44,18 @@ public enum CollectionsContract {
     public static let visibleRows = 1...12
     public static let defaultGridRows = 6
     public static let defaultListRows = 8
-    /// Pages remembered besides the one on screen.
     public static let pageMemory = 4
     public static let maximumTitleLength = 256
     public static let maximumSymbolLength = 32
     public static let maximumAccessoryLength = 64
     public static let maximumItemTextLength = 4_096
     public static let maximumChoices = 100
-    /// The longest text a `multiline_text_field` holds, in UTF-8 bytes: its
-    /// `value`, and what the user may type. Well within the state and
-    /// message budgets, so `values` carrying it always fits an event.
     public static let maximumMultilineTextBytes = 16_384
-    /// Revision 3: the most items the Host holds of one collection's window.
     public static let maximumWindowItems = 600
-    /// Revision 3: the Host keeps the items within this many screens of
-    /// what is on screen, and asks for missing ones within one screen.
     public static let windowScreens = 2
     public static let prefetchScreens = 1
-    /// Revision 3: the longest mark a toggle item action names.
     public static let maximumMarkLength = 32
 
-    /// The title a page action without one shows: the catalogue's
-    /// `default_title` for its ID.
     public static func defaultTitle(of id: String) -> String {
         switch id {
         case "host.showPluginSettings": return "Plugin Settings"
@@ -103,19 +73,9 @@ public enum CollectionsContract {
     }
 }
 
-// MARK: - The page
-
-/// A View Page as a declaring Plugin describes it in an answer's `page`:
-/// its ID, title and components, and the one-shot `reset` and initial
-/// `focus` the Host applies. Reading it throws the protocol violation that
-/// ends the View Session for anything the Host would not draw: an unknown
-/// member or kind, a `shortcut` anywhere, duplicate IDs, two collections, a
-/// reference naming nothing, or a bound exceeded.
 public struct PluginPage: Equatable {
     public enum Reset: Equatable {
-        /// Every component and the page's memory start again.
         case page
-        /// These components start again from their description.
         case components([String])
 
         public func resets(_ id: String) -> Bool {
@@ -129,16 +89,12 @@ public struct PluginPage: Equatable {
     public let id: String
     public let title: String
     public let subtitle: String?
-    /// The page asks for the Host's insertion target line.
     public let showsInsertionTarget: Bool
     public let focus: String?
     public let reset: Reset?
-    /// The page lets the user resize its panel (#80); nil keeps the Host's
-    /// default layout.
     public let resizing: PluginPageResizing?
     public let sources: [PluginPageSource]
     public let content: [PluginPageComponent]
-    /// Every component, row children included, in order.
     public let components: [PluginPageComponent]
 
     public init(parsing value: JSONValue, permits: (PluginInterfaceMember) -> Bool,
@@ -221,37 +177,28 @@ public struct PluginPage: Equatable {
         }
     }
 
-    /// The page's one List or Grid, if it has one.
     public var collection: PluginPageCollection? { components.lazy.compactMap(\.collection).first }
 
     public func component(_ id: String) -> PluginPageComponent? { components.first { $0.id == id } }
 
-    /// The fields whose values events carry, in order.
     public var inputs: [PluginPageComponent] {
         components.filter { $0.kind.isInput }
     }
 
-    /// The Host draws its insertion target line: the page asks for it, or
-    /// its collection offers an item action that inserts.
     public var drawsInsertionTarget: Bool {
         showsInsertionTarget || collection?.actions.contains { $0.perform == "selection.replace" } == true
     }
 
-    /// The component holding the event View Action `action`: an `actions`
-    /// component's button, or a `progress` component's cancel.
     public func actionsComponent(holding action: String) -> String? {
         components.first { $0.eventActionIDs.contains(action) }?.id
     }
 
-    /// What the Host loads for the page's `image` components, in page order.
     public var imageRequests: [PageImageRequest] {
         components.compactMap { component in
             if case .image(let image) = component { return image.request }
             return nil
         }
     }
-
-    // MARK: Reading members
 
     static func violation(_ problem: String) -> PluginRuntimeError { .protocolViolation(problem) }
 
@@ -298,9 +245,6 @@ public struct PluginPage: Equatable {
     }
 }
 
-// MARK: - Components
-
-/// One View Component of a page.
 public enum PluginPageComponent: Equatable {
     public enum Kind: String, CaseIterable, Equatable {
         case row
@@ -310,21 +254,16 @@ public enum PluginPageComponent: Equatable {
         case actions
         case list
         case grid
-        // Appended to the current interface by `PagePresentation` (#81).
         case column
         case icon
         case image
         case progress
         case activityList = "activity_list"
-        // Adaptive card container.
         case adaptive
-        // The inputs form views already have (#127).
         case multilineTextField = "multiline_text_field"
         case toggleField = "toggle_field"
 
-        /// A field whose value `values` carries.
         public var isInput: Bool { [.textField, .multilineTextField, .choiceField, .toggleField].contains(self) }
-        /// A field whose text, caret and composition the Host keeps.
         public var holdsText: Bool { self == .textField || self == .multilineTextField }
     }
 
@@ -385,7 +324,6 @@ public enum PluginPageComponent: Equatable {
         return nil
     }
 
-    /// The identified components a layout container holds.
     public var children: [PluginPageComponent] {
         switch self {
         case .row(let stack), .column(let stack): return stack.content
@@ -394,11 +332,8 @@ public enum PluginPageComponent: Equatable {
         }
     }
 
-    /// This component, then everything inside it, in order.
     var flattened: [PluginPageComponent] { [self] + children.flatMap(\.flattened) }
 
-    /// The IDs of the event View Actions it offers: an `actions` component's
-    /// buttons, a `progress` component's cancel.
     public var eventActionIDs: [String] {
         switch self {
         case .actions(_, let actions):
@@ -410,8 +345,6 @@ public enum PluginPageComponent: Equatable {
         }
     }
 
-    /// Reads one component; `container` is the row or column holding it, at
-    /// `depth` containers deep.
     init(parsing value: JSONValue, in container: Kind?, depth: Int, permits: (PluginInterfaceMember) -> Bool) throws {
         guard case .object(let members) = value else { throw PluginPage.violation("A page component is not an object") }
         guard case .string(let kindName)? = members["kind"], let kind = Kind(rawValue: kindName) else {
@@ -506,8 +439,6 @@ public enum PluginPageComponent: Equatable {
     }
 }
 
-/// A one-line text field. Its `value` is the text it starts with when new or
-/// reset; afterwards what the user typed is the Host's.
 public struct PluginPageTextField: Equatable {
     public let id: String
     public let title: String
@@ -515,7 +446,6 @@ public struct PluginPageTextField: Equatable {
     public let value: String
     public let status: String?
     public let accent: PluginViewAccent?
-    /// The page's collection this field searches.
     public let collection: String?
 
     init(parsing value: JSONValue) throws {
@@ -541,10 +471,6 @@ public struct PluginPageTextField: Equatable {
     }
 }
 
-/// A text field of several lines (#127): Return starts a new line, and Tab
-/// and Shift-Tab move focus. Its `value` is the text it starts with when new
-/// or reset; afterwards what the user typed is the Host's, as for a
-/// `text_field`.
 public struct PluginPageMultilineTextField: Equatable {
     public let id: String
     public let title: String
@@ -580,15 +506,12 @@ public struct PluginPageMultilineTextField: Equatable {
     }
 }
 
-/// An on/off switch (#127). Its `value` is where it starts when new or
-/// reset; a click or Space delivers `field_changed` at once.
 public struct PluginPageToggleField: Equatable {
     public let id: String
     public let title: String
     public let value: Bool
 }
 
-/// A pop-up of choices. Its `value` is the choice it starts with.
 public struct PluginPageChoiceField: Equatable {
     public let id: String
     public let title: String
@@ -619,9 +542,6 @@ public struct PluginPageChoiceField: Equatable {
     }
 }
 
-/// A button of an `actions` component: an event action delivering
-/// `action_chosen`, or a page action the Host performs itself by catalogue
-/// ID without a View Event. Neither has a shortcut.
 public struct PluginPageAction: Equatable {
     public enum Kind: Equatable {
         case event(String, title: String)
@@ -642,12 +562,9 @@ public struct PluginPageAction: Equatable {
             return
         }
         let declaredTitle = members.removeValue(forKey: "title")
-        // Revision 3 lets a performed action ask for its outcome.
         guard members["notify"] == nil || permits(CollectionsContract.performedActionOutcomes) else {
             throw PluginPage.violation("A page action has unknown member notify")
         }
-        // A page action takes what a request takes, by the IDs this
-        // catalogue offers as page actions.
         let operation: RequestedHostOperation
         do {
             operation = try RequestedHostOperation(parsing: .object(members), permits: { member in
@@ -665,56 +582,26 @@ public struct PluginPageAction: Equatable {
     }
 }
 
-// MARK: - Collections
-
-/// A List or Grid: items the Host draws, selects, scrolls and asks for more
-/// of, whose data, search, order and batches are the Plugin's.
-///
-/// A collection is whole, every item given at once, or windowed, when it
-/// gives `total`: the answer gives `total` positions and the items of one slice of them from
-/// `start`, and sections only as headers with their `count`. Positions are
-/// always counted from the collection's first item.
 public struct PluginPageCollection: Equatable {
     public enum Style: Equatable { case list, grid }
-    /// How many items the user may select (ADR 0025): one, or several, when
-    /// an Item Action runs once for the whole selection.
     public enum Selection: String, Equatable { case single, multiple }
 
     public let id: String
     public let style: Style
-    /// The collection's sections in order; a collection with plain `items`
-    /// has one untitled section whose `id` is nil. Each section's `items`
-    /// are those of the answer's slice that fall within it.
     public let sections: [PluginPageSection]
     public let selected: String?
     public let selection: Selection
-    /// A multiple collection's initial selection, as declared; empty for a
-    /// single one, whose `selected` names its item.
     public let selectedIDs: [String]
-    /// The Collection opted into `selection_changed` (ADR 0025): the Host
-    /// tells the Plugin where the user's selection settled.
     public let selectionEvents: Bool
     public let emptyText: String
     public let actions: [PluginPageItemAction]
-    /// Cells across; 1 for a list. For an adaptive Grid, the columns its
-    /// items' width in the panel's default width holds, until the Host has
-    /// measured the width it has.
     public let columns: Int
-    /// An adaptive Grid's smallest cell side (`columns: "auto"`); nil when
-    /// the Plugin fixed the columns.
     public let minimumCellSize: Double?
-    /// Rows visible initially.
     public let rows: Int
-    /// How many items the collection has, given or not.
     public let total: Int
-    /// The position of the first given item.
     public let start: Int
-    /// The answer gave `total` and one slice of the items.
     public let isWindowed: Bool
-    /// The given items, in order, sections included: positions `start`
-    /// onwards.
     public let items: [PluginPageItem]
-    /// Each given item's position.
     public let positions: [String: Int]
 
     init(parsing value: JSONValue, style: Style, permits: (PluginInterfaceMember) -> Bool) throws {
@@ -872,61 +759,46 @@ public struct PluginPageCollection: Equatable {
                                       default: style == .grid ? CollectionsContract.defaultGridRows : CollectionsContract.defaultListRows)
     }
 
-    /// The given item at position `position`.
     public func item(at position: Int) -> PluginPageItem? {
         items.indices.contains(position - start) ? items[position - start] : nil
     }
 
-    /// The positions the answer gave items for.
     public var slice: Range<Int> { start..<(start + items.count) }
 
-    /// The index in `sections` of the section holding `position`.
     public func sectionIndex(at position: Int) -> Int? {
         sections.firstIndex { ($0.start..<($0.start + $0.count)).contains(position) }
     }
 
-    /// The section of the item with `id`: its ID, or nil for a collection of
-    /// plain items.
     public func section(of id: String) -> String? {
         positions[id].flatMap(sectionIndex(at:)).flatMap { sections[$0].id }
     }
 
     public var defaultAction: PluginPageItemAction? { actions.first(where: \.isDefault) }
 
-    /// The item actions `item` offers: the default first, then the others in
-    /// the order declared, as its context menu lists them.
     public func actions(of item: PluginPageItem) -> [PluginPageItemAction] {
         let offered = actions.filter { item.actions?.contains($0.id) ?? true }
         return offered.filter(\.isDefault) + offered.filter { !$0.isDefault }
     }
 
-    /// The item actions every one of `items` offers, as the first one's
-    /// context menu lists them; nothing for no items.
     public func actions(of items: [PluginPageItem]) -> [PluginPageItemAction] {
         guard let first = items.first else { return [] }
         return actions(of: first).filter { action in items.allSatisfy { $0.actions?.contains(action.id) ?? true } }
     }
 
-    /// The `clipboard.write` item action ⌘C performs: only when the
-    /// collection has exactly one.
     public var copyAction: PluginPageItemAction? {
         let copies = actions.filter { $0.perform == "clipboard.write" }
         return copies.count == 1 ? copies[0] : nil
     }
 
-    /// What the gesture on `item` carries.
     public func snapshot(of item: PluginPageItem) -> PluginPageItemSnapshot {
         PluginPageItemSnapshot(id: item.id, section: section(of: item.id), text: item.resolvedText, marks: item.marks)
     }
 }
 
 public struct PluginPageSection: Equatable {
-    /// Nil for the one section of a collection with plain `items`.
     public let id: String?
     public let title: String?
-    /// The given items within it.
     public let items: [PluginPageItem]
-    /// The position of its first item, and how many it holds, given or not.
     public let start: Int
     public let count: Int
 
@@ -938,7 +810,6 @@ public struct PluginPageSection: Equatable {
         self.count = count
     }
 
-    /// A section of a whole collection, its items given.
     init(parsing value: JSONValue, offering: PluginPageItem.Offering, at start: Int) throws {
         let members = try PluginPage.object(value, "A section", allowed: ["id", "title", "items"])
         let id = try PluginPage.identifier(members["id"], "A section's id")
@@ -951,8 +822,6 @@ public struct PluginPageSection: Equatable {
         count = items.count
     }
 
-    /// A section header of a windowed collection: its `count` of items,
-    /// which come in the collection's slice.
     init(parsingHeader value: JSONValue, at start: Int) throws {
         let members = try PluginPage.object(value, "A section of a collection with a total", allowed: ["id", "title", "count"])
         let id = try PluginPage.identifier(members["id"], "A section's id")
@@ -969,8 +838,6 @@ public struct PluginPageSection: Equatable {
 }
 
 public struct PluginPageItem: Equatable, Identifiable {
-    /// What an item may name: its collection's item actions and the marks
-    /// its toggle actions declare.
     struct Offering {
         let actions: Set<String>
         let marks: Set<String>
@@ -983,14 +850,9 @@ public struct PluginPageItem: Equatable, Identifiable {
     public let subtitle: String?
     public let symbol: String?
     public let accessory: String?
-    /// The leading icon of a list row, or a grid cell's content;
-    /// an item has a `symbol` or an `icon`, not both.
     public let icon: PluginPageIconSource?
     public let text: String?
-    /// The item actions it offers by ID; all of the collection's when nil.
     public let actions: [String]?
-    /// Revision 3: the marks it carries, each one a toggle item action of its
-    /// collection names; such an action shows checked for it.
     public let marks: [String]
 
     public init(id: String, title: String, subtitle: String? = nil, symbol: String? = nil, accessory: String? = nil,
@@ -1054,31 +916,19 @@ public struct PluginPageItem: Equatable, Identifiable {
         }
     }
 
-    /// The text item actions use: `text`, else `symbol`, else `title`.
     public var resolvedText: String { text ?? symbol ?? title }
 }
 
-/// An action offered on items: one delivering `item_action`, one toggling a
-/// mark, which delivers `item_action` too and shows checked
-/// for an item carrying its mark, or one the Host performs on the item's
-/// text by catalogue ID.
 public struct PluginPageItemAction: Equatable {
     public let id: String
     public let title: String
-    /// Drawn before the title in the item's context menu.
     public let icon: PluginPageIconSource?
     public let isDefault: Bool
-    /// `selection.replace` or `clipboard.write`, performed by the Host.
     public let perform: String?
     public let closesView: Bool
-    /// Revision 3: the mark this action toggles.
     public let toggle: String?
-    /// Revision 3: a performed action's outcome reaches the Plugin.
     public let notify: Bool
-    /// The action acts on one item only, so a multiple collection disables
-    /// it while several items are selected (ADR 0025).
     public let isSingleItem: Bool
-    /// The action names `single` at all, which only a multiple collection's may.
     let declaresSingle: Bool
 
     init(parsing value: JSONValue, permits: (PluginInterfaceMember) -> Bool) throws {
@@ -1132,16 +982,10 @@ public struct PluginPageItemAction: Equatable {
         }
     }
 
-    /// The operation the Host performs for `item`, for one that performs;
-    /// `snapshot` is the item as shown, which its outcome carries.
     public func operation(on item: PluginPageItem, snapshot: PluginPageItemSnapshot? = nil) -> RequestedHostOperation? {
         operation(on: [item], snapshot: snapshot, group: nil)
     }
 
-    /// The operation the Host performs for a multiple collection's
-    /// selection, `items` in Collection order: their resolved texts joined
-    /// by newlines (ADR 0025). `group` is their snapshots, which its outcome
-    /// carries with `snapshot`, the item the gesture started on.
     public func operation(on items: [PluginPageItem], snapshot: PluginPageItemSnapshot?,
                           group: [PluginPageItemSnapshot]?) -> RequestedHostOperation? {
         perform.map {
@@ -1151,29 +995,21 @@ public struct PluginPageItemAction: Equatable {
         }
     }
 
-    /// Whether this action shows checked for `item`: it toggles a mark the
-    /// item carries.
     public func isChecked(for item: PluginPageItem) -> Bool {
         toggle.map(item.marks.contains) ?? false
     }
 
-    /// Whether it shows checked for a selection: every item carries its mark.
     public func isChecked(for items: [PluginPageItem]) -> Bool {
         !items.isEmpty && items.allSatisfy(isChecked(for:))
     }
 
-    /// Whether the user can choose it with `count` items selected: a single
-    /// item action is not offered for several.
     public func isAvailable(forSelectionOf count: Int) -> Bool { !isSingleItem || count <= 1 }
 }
 
-/// The item as shown when the user acted, as `item_action` carries it.
 public struct PluginPageItemSnapshot: Equatable, Hashable {
     public let id: String
     public let section: String?
-    /// The item's resolved text.
     public let text: String
-    /// Revision 3: the marks it carried.
     public let marks: [String]
 
     public init(id: String, section: String?, text: String, marks: [String] = []) {
@@ -1183,8 +1019,6 @@ public struct PluginPageItemSnapshot: Equatable, Hashable {
         self.marks = marks
     }
 
-    /// Its JSON: the resolved text only where it differs from the ID, and
-    /// marks only when it carried any.
     public var json: JSONValue {
         var members: [String: JSONValue] = ["id": .string(id)]
         if let section { members["section"] = .string(section) }
@@ -1194,7 +1028,6 @@ public struct PluginPageItemSnapshot: Equatable, Hashable {
     }
 }
 
-/// A Host resource control. No Plugin-supplied owner, rows or Stop actions.
 public struct PluginPageActivityList: Equatable {
     public let id: String
     public let emptyText: String

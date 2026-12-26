@@ -1,8 +1,6 @@
 @testable import SpinnetCore
 import XCTest
 
-/// How a Command input reads as its configuration field's text and how
-/// edited text goes back into it.
 final class CommandInputValueTests: XCTestCase {
     func testAFieldEditKeepsAnObjectInputsOtherMembers() {
         let field = CommandConfigurationField(kind: .shortcut)
@@ -22,8 +20,6 @@ final class CommandInputValueTests: XCTestCase {
                        .object(["path": .string("/tmp/renamed.txt"), "bookmark": .string("retained")]))
     }
 
-    /// The member an operation takes its value from is shown by its field,
-    /// written back by it, and accepted as valid input.
     func testEachOperationsPrimaryMemberIsReadByItsFieldAndAccepted() throws {
         let fields: [(String, CommandConfigurationFieldKind, String)] = [
             ("open.url", .url, "https://example.com"), ("open.path", .file, "/tmp/a"), ("open.path", .folder, "/tmp"),

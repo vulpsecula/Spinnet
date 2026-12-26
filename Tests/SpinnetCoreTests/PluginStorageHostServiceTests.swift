@@ -2,8 +2,6 @@ import Foundation
 import XCTest
 @testable import SpinnetCore
 
-/// The Plugin Storage Host Services, through the broker every invocation's
-/// requests go through, View Events' included.
 final class PluginStorageHostServiceTests: XCTestCase {
     private var storage: PluginStorage!
     private var broker: CapabilityCheckedHostServiceBroker!
@@ -21,7 +19,6 @@ final class PluginStorageHostServiceTests: XCTestCase {
         )
     }
 
-    /// A Plugin that declares no Capability at all.
     private func makePackage(_ id: String) throws -> PluginPackage {
         let manifest = try PluginManifestLoader.decode(Data("""
         {
@@ -72,8 +69,6 @@ final class PluginStorageHostServiceTests: XCTestCase {
         XCTAssertEqual(try request(.listStorageKeys, of: keeper), .array([]))
     }
 
-    /// The store is chosen by the Plugin bound to the connection; a request
-    /// names no Plugin, so there is nothing to name another's store with.
     func testOnePluginCannotReadOrChangeAnothersStorage() throws {
         let keeper = try makePackage("com.example.keeper")
         let snoop = try makePackage("com.example.snoop")
@@ -85,7 +80,6 @@ final class PluginStorageHostServiceTests: XCTestCase {
         try request(.clearStorage, of: snoop)
 
         XCTAssertEqual(try request(.getStorageValue, .string("secret-ish"), of: keeper), .string("mine"))
-        // Nor may a Plugin run the request for an Action that is not its own.
         let foreign = try action(of: snoop, pluginID: keeper.manifest.id)
         XCTAssertThrowsError(try request(.getStorageValue, .string("secret-ish"), of: snoop, action: foreign))
         XCTAssertThrowsError(try request(.clearStorage, of: snoop, action: foreign))
@@ -116,7 +110,6 @@ final class PluginStorageHostServiceTests: XCTestCase {
         XCTAssertEqual(try storage.keys(of: keeper.manifest.id), [])
     }
 
-    /// A write over a limit fails with the one failure a script may catch.
     func testAWriteOverALimitFailsWithACatchableFailure() throws {
         let keeper = try makePackage("com.example.keeper")
         let tooLarge = JSONValue.string(String(repeating: "x", count: 512 * 1024))

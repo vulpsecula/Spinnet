@@ -2,8 +2,6 @@ import SpinnetCore
 import Foundation
 import LocalAuthentication
 
-/// Opportunistic system authentication before a native cask command. This
-/// validates sudo credentials only; no installer or password runs through it.
 public enum HomebrewSystemAuthentication {
     public static func applies(to input: HomebrewTaskInput) -> Bool {
         input.kind == "cask" && ["install", "upgrade", "upgradeSelected", "upgradeAll", "uninstall", "changeLanguage"].contains(input.operation)

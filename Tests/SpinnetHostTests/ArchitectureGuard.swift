@@ -1,7 +1,5 @@
 import Foundation
 
-/// Finds the Plugin IDs, Command IDs and External App bundle IDs the Plugin
-/// manifests declare where they appear in the Host's sources.
 enum ArchitectureGuard {
     struct DeclaredLiteral: Hashable {
         enum Kind: String {
@@ -15,8 +13,6 @@ enum ArchitectureGuard {
         let pluginID: String
     }
 
-    /// Reads only the IDs, so a manifest that gains fields keeps its
-    /// literals guarded.
     static func declaredLiterals(inManifest data: Data) throws -> [DeclaredLiteral] {
         struct Manifest: Decodable {
             struct Scope: Decodable {
@@ -47,17 +43,11 @@ enum ArchitectureGuard {
         }
     }
 
-    /// Why the Host may still name a Plugin-specific literal.
     enum Reason: CustomStringConvertible {
         case refusedApp
         case testFixture
-        /// A Plugin API catalogue ID that a Plugin also happens to use as a
-        /// Command ID; the Host names the operation, not the Plugin.
         case catalogueID
-        /// The Host's fixed list of Official Plugins the Welcome Guide offers:
-        /// identity only, with no Plugin behaviour.
         case officialPluginList
-        /// The W ticket under the plugin architecture map, #47, that removes it.
         case removedBy(String)
 
         var description: String {
@@ -71,7 +61,6 @@ enum ArchitectureGuard {
         }
     }
 
-    /// Occurrences of one literal in one file that the Host may keep for now.
     struct Exception {
         let file: String
         let literal: String
@@ -86,8 +75,6 @@ enum ArchitectureGuard {
         }
     }
 
-    /// One message per file and literal whose occurrences the exceptions do
-    /// not account for, and one per exception that no longer matches them.
     static func violations(declared: [DeclaredLiteral], sources: [String: String], exceptions: [Exception]) -> [String] {
         var found: [Location: (literal: DeclaredLiteral, count: Int)] = [:]
         for (file, source) in sources {
@@ -134,9 +121,6 @@ enum ArchitectureGuard {
         }
     }
 
-    /// How often `text` stands on its own in `literal`: `window.center` is
-    /// not found in `window.center_third` or in a queue label that extends it,
-    /// and an ID that differs only in case still counts.
     private static func occurrences(of text: String, in literal: String) -> Int {
         let haystack = Array(literal.lowercased()), needle = Array(text.lowercased())
         guard !needle.isEmpty, haystack.count >= needle.count else { return 0 }
@@ -155,9 +139,6 @@ enum ArchitectureGuard {
         return count
     }
 
-    /// The text of every string literal in Swift source, leaving out comments
-    /// and code. An interpolation ends one piece of text and starts the next;
-    /// string literals inside it are pieces of their own.
     private static func stringLiterals(in source: String) -> [String] {
         var lexer = SwiftLiteralLexer(characters: Array(source))
         lexer.readCode(closingInterpolation: false)
@@ -170,7 +151,6 @@ private struct SwiftLiteralLexer {
     var index = 0
     var literals: [String] = []
 
-    /// Reads code up to the `)` that closes an interpolation, or to the end.
     mutating func readCode(closingInterpolation: Bool) {
         var depth = 0
         while index < characters.count {
@@ -196,8 +176,6 @@ private struct SwiftLiteralLexer {
         }
     }
 
-    /// Reads a literal's text from just after its opening quotes to just
-    /// after its closing ones.
     private mutating func readString(hashes: Int, multiline: Bool) {
         let delimiter = String(repeating: "#", count: hashes)
         let closing = (multiline ? #"""""# : #"""#) + delimiter
@@ -244,8 +222,6 @@ private struct SwiftLiteralLexer {
         }
     }
 
-    /// The number of `#` before a string literal's opening quote, or nil when
-    /// no literal starts here.
     private func rawDelimiter() -> Int? {
         var hashes = 0
         while index + hashes < characters.count, characters[index + hashes] == "#" { hashes += 1 }

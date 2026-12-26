@@ -1,16 +1,11 @@
 import Foundation
 import SpinnetCore
 
-/// Where a Host's saved data keeps its Plugins: the installed packages, each
-/// Plugin's Plugin Storage and what the user agreed to. The running Host and
-/// the launcher's development install both open Plugin installation through
-/// it, so they read and write the same files the same way.
 struct HostPluginFiles {
     let dataDirectory: URL
 
     var pluginsDirectory: URL { dataDirectory.appendingPathComponent("Plugins") }
     var pluginStorageDirectory: URL { dataDirectory.appendingPathComponent("PluginStorage") }
-    /// What the user agreed to, for each Plugin.
     var consentsFile: URL { dataDirectory.appendingPathComponent("plugin-access.json") }
     /// A decision for each Capability, as Spinnet saved them before the user
     /// agreed to a Plugin as a whole. Read once, while there is no
@@ -43,8 +38,6 @@ struct HostPluginFiles {
         try data.write(to: consentsFile, options: .atomic)
     }
 
-    /// The installation store over these files. By default it keeps Plugin
-    /// Storage in its own directory and saves `grants` here after each change.
     func installationStore(
         registry: PluginRegistry,
         grants: PluginCapabilityGrantStore,

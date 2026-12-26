@@ -1,12 +1,9 @@
 import AppKit
 
-/// A Lucide icon in a square frame. Hidden from VoiceOver.
 final class HostIconView: HostTurningView {
     var icon: LucideIcon { didSet { needsDisplay = true } }
     var size: CGFloat { didSet { invalidateIntrinsicContentSize(); needsDisplay = true } }
     var color: NSColor { didSet { needsDisplay = true } }
-    /// A template image drawn in `color` in place of the Lucide icon,
-    /// such as Spinnet's mark.
     var templateImage: NSImage? { didSet { needsDisplay = true } }
 
     init(_ icon: LucideIcon, size: CGFloat = 16, color: NSColor = .labelColor) {

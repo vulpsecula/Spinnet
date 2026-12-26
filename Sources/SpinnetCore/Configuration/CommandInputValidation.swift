@@ -1,8 +1,7 @@
 import Foundation
 
-/// One pure input check for Ready-to-Use Presets and Configuration Sheets.
-/// Registration, current authority and resource availability are checked again
-/// at execution; a value passing this check does not acquire any authority.
+/// A value passing this check acquires no authority: registration, authority
+/// and resources are checked again at execution.
 enum CommandInputValidation {
     static func problem(with input: JSONValue, for command: CommandDeclaration,
                         in manifest: PluginManifest?) -> String? {
@@ -10,8 +9,6 @@ enum CommandInputValidation {
             let valid: Bool
             if let operation = command.hostServiceID.flatMap(HostServiceCatalogue.operation),
                       operation.isOffered(at: .command) {
-                // Deep Link parameters are checked by their declared fields;
-                // execution resolves the template rather than a native step.
                 valid = operation.id == HostServiceCatalogue.deepLinkOperation
                     || operation.acceptsConfiguredInput(input, for: command)
             } else {

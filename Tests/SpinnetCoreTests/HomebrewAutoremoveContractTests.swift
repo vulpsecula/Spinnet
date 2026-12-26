@@ -36,7 +36,6 @@ extension HomebrewAutoremoveContractTests {
         _ = try RequestedHostOperation(parsing: .object(["perform": .string("tools.startTask"), "input": task]), permits: permits)
         let call = PluginRuntimeHostServiceCall(invocationID: "run", actionID: ActionID("open"), name: "tools.read", input: preview)
         if case .failure(let error) = try contracts.resolve(call, declaredBy: exact) { XCTFail("Current feature refused: \(error)") }
-        // Existing typed reads retain their entry points alongside autoremove.
         _ = try PluginPageSource(parsing: .object(["id": .string("installed"), "perform": .string("tools.read"), "input": .object(["tool": .string("homebrew"), "operation": .string("installed")])]), permits: contracts.permitting(manifest()))
     }
 
@@ -71,7 +70,6 @@ extension HomebrewAutoremoveContractTests {
         let request = PluginRuntimeHostServiceRequest(invocationID: "run", actionID: action.id, service: .reviewedToolRead, input: preview)
         func scopeRefusal(_ error: Error) { XCTAssertEqual(error as? PluginHostServiceError, .capabilityScopeDenied(.readReviewedTools)) }
         XCTAssertThrowsError(try broker.execute(request: request, for: package, action: action)) { scopeRefusal($0) }
-        // Parse against a permissive presentation context, then recheck the current owner at execution.
         let source = try PluginPageSource(parsing: .object(["id": .string("preview"), "perform": .string("tools.read"), "input": preview]), permits: { _ in true })
         let adapter = broker.reviewedToolSourceAdapter(using: registry)
         XCTAssertThrowsError(try adapter.authorize(action, source)) { scopeRefusal($0) }

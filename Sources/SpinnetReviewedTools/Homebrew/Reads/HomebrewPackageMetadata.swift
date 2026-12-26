@@ -32,8 +32,6 @@ enum HomebrewPackageMetadata {
                 let symlinks = artifacts.filter { artifact in symlinkTypes.contains(where: { artifact[$0] != nil }) }
                 result["linkable"] = .bool(installed != nil && !symlinks.isEmpty)
                 if let directory, let prefix, !symlinks.isEmpty {
-                    // Only report a link state when every declared destination is
-                    // a reviewed prefix location and every source is resolvable.
                     let states = symlinks.map { linkState($0, directory: directory, prefix: prefix) }
                     if states.allSatisfy({ $0 != nil }) { result["linked"] = .bool(states.allSatisfy { $0 == true }) }
                 }

@@ -3,10 +3,6 @@ import Foundation
 import XCTest
 import SpinnetCore
 
-/// `PluginAPI/schemas/view-session.schema.json` publishes the View Events a
-/// script receives as `event` and the answers it may give (ADR 0010). Every
-/// event the Host delivers must be of the published shape, and the Host must
-/// accept exactly the answers the schema accepts.
 final class ViewSessionSchemaTests: XCTestCase {
     private static let schemaURL = TestRepository.root
         .appendingPathComponent("PluginAPI/schemas/view-session.schema.json")
@@ -62,7 +58,6 @@ final class ViewSessionSchemaTests: XCTestCase {
             .object(["toast": .string("Copied")]),
             .object(["close": .bool(true)]),
             .object(["close": .bool(true), "toast": .string("Done")]),
-            // Refused:
             .object(["toast": .string(" ")]),
             .object(["toast": .number(1)]),
             .object(["close": .bool(false)]),
@@ -81,8 +76,6 @@ final class ViewSessionSchemaTests: XCTestCase {
         }
     }
 
-    /// The answer's view is the published Plugin View, so a view the Host
-    /// would not draw is not a published answer either.
     func testAnAnswersViewIsAPluginView() throws {
         let schema = try JSONSchemaSubsetValidator(definition: "answer", inSchemaAt: Self.schemaURL)
 

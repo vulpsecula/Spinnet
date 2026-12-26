@@ -101,8 +101,6 @@ public final class RecordedApps: RunningApps {
 
     public func isRunning(_ app: App) -> Bool { running[app] != nil }
 
-    // MARK: RunningApps
-
     public func frontmost() -> RunningAppFacts? {
         guard let front, let identity = running[front] else { return nil }
         return RunningAppFacts(identity: identity, isRegular: front.isRegular)
@@ -125,7 +123,6 @@ public final class RecordedApps: RunningApps {
         guard let recorded = recorded(app) else { return .failed }
         guard !exit.isMenuItem || (menus[recorded] ?? recorded.menu).contains(exit) else { return .notOffered }
         exits.append(Exit(app: recorded, exit: exit))
-        // A recorded App quits at once; a real one may ask to save first.
         if exit != .close { quit(recorded) }
         return .delivered
     }

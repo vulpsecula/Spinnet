@@ -1,24 +1,15 @@
 import AppKit
 
-/// One optical size across the kinds of icon (the Icons-Harmony board): in
-/// an icon box, a system symbol's point size is 72% of the box (its ink
-/// about 30 of 38), a full-colour tile's body takes 31 of the 38 points and
-/// a template (drawn) picture 32, so they weigh the same.
 enum MenuIconProportion {
     static let symbol: CGFloat = 0.72
     static let colourPicture: CGFloat = 31 / 38
     static let templatePicture: CGFloat = 32 / 38
 
-    /// The side a template picture takes beside symbols of `pointSize`.
     static func templateSide(besideSymbolsOf pointSize: CGFloat) -> CGFloat {
         pointSize * templatePicture / symbol
     }
 }
 
-/// SwiftUI's MenuItemIconImage: the icon's package picture fitted into a
-/// `side`-point square (its dark picture in Dark; a template picture
-/// tinted with `tint`), or its system symbol at `symbolPointSize`. Hidden
-/// from VoiceOver.
 final class MenuItemIconImageView: HostView {
     var icon: MenuItemIcon { didSet { if icon != oldValue { updateImage() } } }
     var side: CGFloat { didSet { if side != oldValue { updateImage() } } }
@@ -54,9 +45,6 @@ final class MenuItemIconImageView: HostView {
                                  width: imageSize.width, height: imageSize.height)
     }
 
-    /// The side a package picture is drawn at: a full-colour picture is its
-    /// own tile and fills `side`; a template picture is a drawn glyph and
-    /// takes the size of the symbols beside it.
     var pictureSide: CGFloat {
         icon.picture?.isTemplate == true
             ? min(side, MenuIconProportion.templateSide(besideSymbolsOf: symbolPointSize))
@@ -72,7 +60,6 @@ final class MenuItemIconImageView: HostView {
                           width: size.width, height: size.height)
         graphics.imageInterpolation = .high
         if icon.picture?.isTemplate == true {
-            // Replace the picture's colour while keeping its alpha mask.
             let context = graphics.cgContext
             context.saveGState()
             context.beginTransparencyLayer(auxiliaryInfo: nil)
@@ -88,7 +75,6 @@ final class MenuItemIconImageView: HostView {
 
     override func updateLayerColors() { updateImage() }
 
-    /// The symbol's size follows the pixel grid of the screen it is on.
     override func viewDidChangeBackingProperties() {
         super.viewDidChangeBackingProperties()
         updateImage()
@@ -108,9 +94,6 @@ final class MenuItemIconImageView: HostView {
                 imageView.image = NSImage(systemSymbolName: icon.drawable.symbolName, accessibilityDescription: nil)?
                     .withSymbolConfiguration(configuration)
                 imageView.contentTintColor = tint
-                // `NSImage.size` rounds a symbol's width up to whole points;
-                // SwiftUI lays it out at its exact width (the alignment
-                // width), which a 2x screen keeps at half points.
                 let size = imageView.image?.size ?? .zero
                 let width = imageView.image.map { $0.alignmentRect.width } ?? 0
                 imageSize = NSSize(width: pixelRounded(width, .up), height: pixelRounded(size.height, .up))

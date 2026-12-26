@@ -1,11 +1,6 @@
 import AppKit
 import Combine
 
-/// The Settings window's content (#143): a native sidebar split view with
-/// Settings Navigation beside the page (its 52-point header with the page
-/// title on form pages, and a full-height stage on the Menu and Appearance pages), and
-/// the Open Menu panel above both. Presents the window's sheets and alerts
-/// from the models' state.
 final class SettingsRootViewController: HostViewController {
     private let model: SettingsWindowModel
     private let openURL: (URL) -> Bool
@@ -45,7 +40,6 @@ final class SettingsRootViewController: HostViewController {
         observe(model.menuEditor) { [weak self] in self?.schedulePresentationUpdate() }
         observe(model.pluginInstaller) { [weak self] in self?.schedulePresentationUpdate() }
         observe(model.clipboardHistory) { [weak self] in self?.schedulePresentationUpdate() }
-        // Their other changes, such as a listed icon, show no sheet.
         reviews = Publishers.Merge3(model.pluginRepositories.$asksForRepository.map { _ in },
                                     model.pluginRepositories.$pendingReview.map { _ in },
                                     model.pluginUpdates.$pendingConfirmation.map { _ in })
@@ -57,7 +51,6 @@ final class SettingsRootViewController: HostViewController {
 
     required init?(coder: NSCoder) { fatalError("Not supported") }
 
-    /// The initial first responder and the focus target for page selection.
     var selectedNavigationButton: NSView {
         navigation.buttons.first { $0.page == model.page } ?? navigation.buttons[0]
     }
@@ -172,7 +165,6 @@ final class SettingsRootViewController: HostViewController {
         }
     }
 
-    /// Also used by the window controller after selection and presentation.
     func focusNavigation() {
         guard !model.isQuitting, let window = view.window else { return }
         let button = selectedNavigationButton
@@ -201,7 +193,6 @@ final class SettingsRootViewController: HostViewController {
         let size = view.bounds.size
         split.view.frame = view.bounds
         split.view.layoutSubtreeIfNeeded()
-        // Form pages keep the header band. Stage pages start at the window inset.
         let header = HostStyle.Settings.headerHeight
         let bounds = detail.bounds
         if let editor = pageView as? SettingsEditorModeView {

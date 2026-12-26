@@ -880,7 +880,7 @@ export interface TextNamespace {
   readonly detectLanguage: Callable<"text.detectLanguage">;
 }
 
-/** Plugin Storage, as current `StorageArea` describes it. */
+/** Plugin Storage. */
 export interface StorageNamespace {
   /** @id storage.get @entry call */
   readonly get: Callable<"storage.get">;

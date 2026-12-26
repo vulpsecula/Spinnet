@@ -3,8 +3,6 @@ import SpinnetCore
 import XCTest
 @testable import SpinnetHost
 
-/// An isolated copy of an official Plugin's saved user data for one test.
-/// Each suite keeps its own semantic assertions about migration and removal.
 final class SavedDataRegressionFixture {
     let directory: URL
     let defaultsSuite: String

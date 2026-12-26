@@ -1,19 +1,12 @@
 import Foundation
 import SpinnetCore
 
-/// A scripted Plugin package written to a temporary directory, owned by the
-/// tests rather than shipped in the Host. Loader and runtime tests need a real
-/// package on disk — a real manifest file and real script files — so they build
-/// one here instead of reading a copy that also has to be kept in the app.
 enum ScriptedPackageFixture {
     static let pluginID = PluginID("com.spinnet.fixture")
 
     static let transformTextCommandID = CommandID("fixture.transform_text")
     static let transformDataCommandID = CommandID("fixture.transform_data")
 
-    /// Declares every Host Command variant plus the two JavaScript Commands, so
-    /// a single package covers the declarative path, the scripted path, and the
-    /// Capability boundary between them.
     private static let manifest = """
     {
       "protocol_version": "1.0", "engines": {"spinnet":"^1.0.0"},
@@ -46,8 +39,6 @@ enum ScriptedPackageFixture {
     }
     """
 
-    /// Reads the selection through a Host Service and writes the result back to
-    /// the clipboard, so revoking either Capability changes the outcome.
     private static let transformText = """
     (() => {
       const selectedText = String(requestHostService("selection.readText"));
@@ -65,8 +56,6 @@ enum ScriptedPackageFixture {
     })()
     """
 
-    /// Pure transform over its input, with no Host Service use, so scripted
-    /// execution can be measured without the Capability boundary in the way.
     private static let structuredData = """
     (() => {
       const document = typeof input === "string" ? JSON.parse(input) : input;

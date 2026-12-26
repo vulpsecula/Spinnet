@@ -1,9 +1,6 @@
 import AppKit
 
-/// Content inset by padding, leading-aligned in a full-width card with
-/// a rounded corner and a half-point hairline.
 final class HostCard: HostView {
-    /// Add and constrain the card's content here.
     let contentView = HostView()
 
     private let increaseContrast: () -> Bool

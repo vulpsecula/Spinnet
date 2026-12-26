@@ -3,18 +3,12 @@ import Foundation
 import SpinnetCore
 import SpinnetPluginTestKit
 
-// Fixed historical packages exercise Host mechanics. Current Plugin
-// behaviour is tested in the independent SpinnetPlugins repository.
-
-/// The historical Window Position package, registered as the Host registers
-/// an installed Plugin.
 enum WindowPositionFixture {
     static func load() throws -> PluginPackage {
         try legacyPlugin("WindowPosition")
     }
 }
 
-/// The historical Translator package, registered the same way.
 enum TranslatorFixture {
     static func load() throws -> PluginPackage {
         try legacyPlugin("Translator")

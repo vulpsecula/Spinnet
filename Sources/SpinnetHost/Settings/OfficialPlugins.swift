@@ -2,46 +2,29 @@ import Combine
 import Foundation
 import SpinnetCore
 
-/// An Official Plugin the Welcome Guide offers: maintained in SpinnetPlugins
-/// and, once installed, updated and removed like any other Plugin.
 struct OfficialPlugin: Identifiable, Equatable {
     let id: PluginID
     let name: String
-    /// One line saying what it does, in English: its catalog key.
     let summaryKey: String
     let updateSource: PluginUpdateSource
-    /// Checked when the Welcome Guide offers it.
     let isStarter: Bool
-    /// Part of the Starter Menu, which only a Ready-to-Use Preset can be.
     let inStarterMenu: Bool
 
-    /// The icon the Plugin declares, until it is installed and shows its own;
-    /// nil when that is a picture from its package.
     let symbolName: String?
-    /// The System Permission its Menu Item waits for, where the guide's
-    /// stage shows it.
     let systemPermission: PluginSystemPermission?
-    /// What it does in the Welcome Guide's practice, if it takes part.
     let practice: Practice?
 
     enum Practice { case copy, paste, openLink }
 
-    /// It serves one App, so it belongs in that App's App Override rather
-    /// than on the default Menu.
     let isForOneApp: Bool
 
-    /// Its name as the installed Plugin gives it in the interface language.
     var title: String { localized(key: name) }
-    /// One line saying what it does, in the interface language.
     var summary: String { localized(key: summaryKey) }
 }
 
 extension OfficialPlugin {
-    /// The repository that publishes every Official Plugin.
     static let repository = "vulpsecula/SpinnetPlugins"
 
-    /// The fixed list the Host offers. Adding one is a Host release. Names
-    /// are the Plugins' own.
     static let all: [OfficialPlugin] = {
         let source = try! PluginUpdateSource(github: repository)
         func plugin(_ id: String, _ name: String, _ summary: String, symbol: String? = nil,
@@ -83,13 +66,10 @@ extension OfficialPlugin {
 }
 
 extension OfficialPlugin {
-    /// The Starter Menu's Plugins, in Slot order.
     static var starterMenu: [PluginID] { all.filter(\.inStarterMenu).map(\.id) }
 
-    /// The three the Welcome Guide's practice runs.
     static let copySelectedText = plugin(for: .copy)
     static let paste = plugin(for: .paste)
-    /// The one the guide also installs from the Marketplace.
     static let smartJump = plugin(for: .openLink)
 
     private static func plugin(for practice: Practice) -> PluginID {
@@ -100,16 +80,9 @@ extension OfficialPlugin {
     }
 }
 
-/// The Welcome Guide's Official Plugins step: a checklist that installs each
-/// checked Plugin's newest acceptable version from its Update Source. It
-/// downloads them all first, then shows once what they ask for, as the
-/// Library does for one Plugin, and installs them when the user agrees. Each
-/// Plugin shows its own progress and failure; placing the Starter Menu is the
-/// guide's.
 final class OfficialPluginInstallModel: ObservableObject {
     enum State: Equatable {
         case notInstalled
-        /// Being downloaded, or waiting with the others for the user's answer.
         case downloading
         case installed
         case failed(String)
@@ -118,21 +91,13 @@ final class OfficialPluginInstallModel: ObservableObject {
     let plugins: [OfficialPlugin]
     @Published private var selection: Set<PluginID> = []
     @Published private var states: [PluginID: State] = [:]
-    /// The downloaded Plugins that wait for the user to agree to what they
-    /// ask for, in the order of the list. Empty until every download ended.
     @Published private(set) var pendingReview: [PendingPluginInstallation] = []
     private var downloaded: [PluginID: PendingPluginInstallation] = [:]
-    /// The guide goes on once what is under way is installed.
     private var goesOn = false
-    /// What still comes in from before the guide closed is dropped.
     private var generation = 0
-    /// What the user chose to go on with is installed.
     var onInstalled: (() -> Void)?
 
-    /// Finds the newest acceptable version at the Plugin's Update Source; it
-    /// reaches the network.
     var lookUpRelease: ((OfficialPlugin) throws -> PluginReleaseLookup)?
-    /// Where a lookup runs, off the main thread, and where its result lands.
     var runInBackground: (@escaping () -> Void) -> Void = { DispatchQueue.global(qos: .userInitiated).async(execute: $0) }
     var deliver: (@escaping () -> Void) -> Void = { DispatchQueue.main.async(execute: $0) }
 
@@ -144,14 +109,12 @@ final class OfficialPluginInstallModel: ObservableObject {
         reset()
     }
 
-    /// As the guide opens: the starter set that is not installed is checked.
     func reset() {
         cancel()
         states = [:]
         selection = Set(plugins.filter { $0.isStarter && !installer.isInstalled($0.id) }.map(\.id))
     }
 
-    /// As the guide closes: what is still under way is not installed.
     func cancel() {
         generation += 1
         endInstalls { _ in .notInstalled }
@@ -164,7 +127,6 @@ final class OfficialPluginInstallModel: ObservableObject {
         return state == .installed ? .notInstalled : state ?? .notInstalled
     }
 
-    /// Whether a Plugin is being downloaded or waits for the user's answer.
     var hasInstallsUnderWay: Bool {
         states.values.contains { $0 == .downloading }
     }
@@ -175,15 +137,12 @@ final class OfficialPluginInstallModel: ObservableObject {
         if selected { selection.insert(pluginID) } else { selection.remove(pluginID) }
     }
 
-    /// Whether leaving the step has a checked Plugin to install. One that
-    /// failed keeps its Retry and holds nobody up.
     var canInstallSelected: Bool { !startable.isEmpty }
 
     private var startable: [OfficialPlugin] {
         plugins.filter { isSelected($0.id) && state(for: $0.id) == .notInstalled }
     }
 
-    /// The guide's Continue on this step, which installs what is checked.
     var continueTitle: String {
         canInstallSelected || hasInstallsUnderWay ? localized("Install & Continue") : localized("Continue")
     }
@@ -198,7 +157,6 @@ final class OfficialPluginInstallModel: ObservableObject {
         start(plugins.filter { $0.id == pluginID })
     }
 
-    /// Installs one Plugin by itself, checked or not, as the Marketplace does.
     func install(_ pluginID: PluginID) {
         switch state(for: pluginID) {
         case .notInstalled, .failed: start(plugins.filter { $0.id == pluginID })
@@ -243,7 +201,6 @@ final class OfficialPluginInstallModel: ObservableObject {
         reviewDownloads()
     }
 
-    /// Asks about all of them together once the last download ended.
     private func reviewDownloads() {
         guard plugins.allSatisfy({ states[$0.id] != .downloading || downloaded[$0.id] != nil }) else { return }
         let pending = plugins.compactMap { downloaded[$0.id] }
@@ -254,13 +211,11 @@ final class OfficialPluginInstallModel: ObservableObject {
         if pending.contains(where: \.review.needsConfirmation) { pendingReview = pending } else { install(pending) }
     }
 
-    /// The user agreed to what the review lists.
     func confirmReview() {
         guard !pendingReview.isEmpty else { return }
         install(pendingReview.map { $0.agreed() })
     }
 
-    /// Installs none of them. They stay checked.
     func cancelReview() {
         guard !pendingReview.isEmpty else { return }
         endInstalls { _ in .notInstalled }
@@ -290,12 +245,10 @@ final class OfficialPluginInstallModel: ObservableObject {
         pendingReview = []
     }
 
-    /// The Plugins whose install failed, by name.
     var failedNames: [String] {
         plugins.filter { if case .failed = state(for: $0.id) { return true } else { return false } }.map(\.title)
     }
 
-    /// Whether the Plugin is, or is about to be, there for the Menu.
     func isWanted(_ pluginID: PluginID) -> Bool {
         switch state(for: pluginID) {
         case .installed, .downloading: return true

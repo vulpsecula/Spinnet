@@ -3,9 +3,6 @@ import XCTest
 @testable import SpinnetCore
 import SpinnetPluginTestKit
 
-/// The Emoji-shaped and Brew-shaped fixtures run through the public test
-/// kit's `PluginTestPage` and the real helper, against the current Host.
-/// They exercise Collection Windows, navigation, selection and item actions.
 final class CollectionsFixturesRuntimeTests: XCTestCase {
     private var helpers: [PluginTestHelper] = []
     private var directories: [URL] = []
@@ -38,12 +35,6 @@ final class CollectionsFixturesRuntimeTests: XCTestCase {
         PluginTestPage("brew.packages", of: try PluginUnderTest(packageAt: CollectionsFixtures.brew), helper: try helper())
     }
 
-    // MARK: Emoji
-
-    /// Opening shows a sectioned grid of all 1,906 emoji as positions, of
-    /// which the answer gives the first 200 and the Host keeps the window
-    /// around the first screen; the search field is focused, the first item
-    /// selected and the target line drawn.
     func testEmojiOpensAsAWindowOfTheGrid() throws {
         let emoji = try emoji()
         let opened = try emoji.open()
@@ -65,12 +56,6 @@ final class CollectionsFixturesRuntimeTests: XCTestCase {
                           "About 200 items keep an answer near the typing budget's 20 KB")
     }
 
-    /// Scenarios 01 and 04: typing searches; the answer resets the results
-    /// to their first item and never touches what was typed.
-    /// The Emoji fixture declares a resizable page with an adaptive grid
-    /// (#80): widened, the grid takes more columns, moving down a row moves
-    /// by them, and the Plugin is asked for the wider screen's items with
-    /// load_range, as the Host does.
     func testAWiderPanelGivesTheAdaptiveGridMoreColumns() throws {
         let emoji = try emoji()
         try emoji.open()
@@ -109,9 +94,6 @@ final class CollectionsFixturesRuntimeTests: XCTestCase {
         XCTAssertEqual(emoji.choice(of: "category"), "animals-nature")
     }
 
-    /// Return and double-click insert the selection: the Host performs the
-    /// insertion with the item's text, closes the unpinned view on success,
-    /// and the outcome reaches a viewless run that records Recent.
     func testReturnAndDoubleClickInsertAndRecentFollowsTheOutcome() throws {
         let store = storage()
         var emoji = try self.emoji(storage: store)
@@ -147,8 +129,6 @@ final class CollectionsFixturesRuntimeTests: XCTestCase {
         XCTAssertEqual(emoji.item(at: 0)?.id, "recent:\(other.id)")
     }
 
-    /// A refused insertion records nothing: Recent follows the outcome, not
-    /// the gesture.
     func testARefusedInsertionIsNotRecent() throws {
         let store = storage()
         let emoji = try self.emoji(storage: store)
@@ -164,9 +144,6 @@ final class CollectionsFixturesRuntimeTests: XCTestCase {
         XCTAssertEqual(emoji.collection?.sections.first?.id, "smileys-emotion")
     }
 
-    /// Copy is in the context menu after the default; ⌘C performs it too.
-    /// Neither runs the script for the gesture; with notify, its outcome
-    /// does, naming the item, which records it in Recent.
     func testCopyIsTheHostsAndItsOutcomeIsHeard() throws {
         let emoji = try emoji()
         try emoji.open()
@@ -184,9 +161,6 @@ final class CollectionsFixturesRuntimeTests: XCTestCase {
         XCTAssertEqual(emoji.item(at: 0)?.id, "recent:\(item.id)")
     }
 
-    /// Favourites is one toggle item action: the context menu shows it
-    /// checked for a favourite, the event carries the marks as shown, and
-    /// the 33rd is refused with a toast.
     func testFavouritesToggleThroughMarks() throws {
         let store = storage()
         let emoji = try emoji(storage: store)
@@ -213,10 +187,6 @@ final class CollectionsFixturesRuntimeTests: XCTestCase {
         XCTAssertEqual(emoji.toasts.last, "Favourites holds 32 emoji")
     }
 
-    /// The Host keeps a window: End selects the last position, asks for its
-    /// range and selects the item that comes; scrolling far asks for that
-    /// range; the window never holds more than 600 items, and each answer
-    /// to a range is small.
     func testTheWindowFollowsTheUserThroughEveryItem() throws {
         let emoji = try emoji()
         try emoji.open()
@@ -244,8 +214,6 @@ final class CollectionsFixturesRuntimeTests: XCTestCase {
         XCTAssertEqual(emoji.performed.first?.item?.id, emoji.selectedItem?.id, "Return acts on it")
     }
 
-    /// Scenario 10, the part that is protocol: Down from the search field
-    /// moves a grid row, and arrows cross sections by position.
     func testArrowsMoveTheSelectionByGridRows() throws {
         let emoji = try emoji()
         try emoji.open()
@@ -253,8 +221,6 @@ final class CollectionsFixturesRuntimeTests: XCTestCase {
         XCTAssertEqual(emoji.selectedPosition, 8)
         try emoji.press(.right)
         XCTAssertEqual(emoji.selectedPosition, 9)
-        // Smileys has 168 items: 21 full rows of 8, so Down from the last
-        // row goes to People & Body's first row, same column.
         try emoji.select(at: 161)
         try emoji.press(.down)
         XCTAssertEqual(emoji.selectedPosition, 169)
@@ -263,11 +229,6 @@ final class CollectionsFixturesRuntimeTests: XCTestCase {
         XCTAssertEqual(emoji.selectedItem?.id, emoji.item(at: 169)?.id)
     }
 
-    // MARK: Brew
-
-    /// Scenario 13 and section 9: a list with per-item actions, a detail
-    /// page with its own ID, and Back restoring the list as the user left it
-    /// through page memory.
     func testBrewListDetailAndBackKeepTheUsersPlace() throws {
         let brew = try brew()
         try brew.open()
@@ -276,8 +237,6 @@ final class CollectionsFixturesRuntimeTests: XCTestCase {
         XCTAssertFalse(try XCTUnwrap(brew.page).drawsInsertionTarget)
         try brew.choose("all", in: "scope")
         try brew.type("py", into: "query")
-        // The Host holds the items around what is on screen: scroll to one
-        // before using it.
         let searched = try XCTUnwrap(brew.collection)
         func reveal(_ matches: (PluginPageItem) -> Bool) throws -> PluginPageItem {
             let collection = searched
@@ -310,11 +269,6 @@ final class CollectionsFixturesRuntimeTests: XCTestCase {
         XCTAssertEqual(brew.focus, "packages")
     }
 
-    /// Upgrade shows the task's page (#81): its stages with the first under
-    /// way, indeterminate since nothing knows how far along a step is, and
-    /// a cancel the Host draws while it runs, which asks the Plugin to
-    /// attempt cancelling and then is gone. Back returns to the list as the
-    /// user left it.
     func testBrewUpgradeShowsItsTasksStagesAndCancel() throws {
         let brew = try brew()
         try brew.open()
@@ -346,9 +300,6 @@ final class CollectionsFixturesRuntimeTests: XCTestCase {
         XCTAssertEqual(brew.selectedItem?.id, outdated.id)
     }
 
-    /// Bounded data: Brew gives its search's total and 150 at a time, the
-    /// Host asks for the end when the user scrolls there, and an empty
-    /// search shows its empty text.
     func testBrewGivesItsTotalAndTheHostAsksForRanges() throws {
         let brew = try brew()
         try brew.open()
@@ -365,11 +316,6 @@ final class CollectionsFixturesRuntimeTests: XCTestCase {
         XCTAssertEqual(brew.collection?.emptyText, "No packages match")
     }
 
-    // MARK: Repeated calls (collections r2 and r3)
-
-    /// Calling Emoji again while it is open runs `called` from the last good
-    /// state: the answer keeps the page, so what was typed and the selection
-    /// stay, and Recent shows what was inserted meanwhile.
     func testCallingEmojiAgainKeepsTheSearchAndReadsRecent() throws {
         let store = storage()
         let emoji = try emoji(storage: store)
@@ -388,8 +334,6 @@ final class CollectionsFixturesRuntimeTests: XCTestCase {
         XCTAssertEqual(emoji.runs.count, 2, "One run for the call, no restart, nothing more to ask for")
     }
 
-    /// A call that fails keeps the page, the state and the handler; the next
-    /// call continues from the last good state.
     func testAFailedCallKeepsThePageAndTheNextOneContinues() throws {
         let store = storage()
         var failing = false
@@ -417,10 +361,6 @@ final class CollectionsFixturesRuntimeTests: XCTestCase {
         XCTAssertTrue(emoji.collection?.items.allSatisfy { $0.title.contains("cat") } ?? false)
     }
 
-    /// One Command, two Menu Items: calling "Outdated" while "Installed" is
-    /// open shows the outdated scope in the same page and keeps the query;
-    /// calling it again from a detail page returns to the list as the user
-    /// left it, under the same handler.
     func testCallingBrewWithAnotherOverrideChangesScopeAndKeepsTheQuery() throws {
         let brew = try brew()
         try brew.open()
@@ -445,10 +385,6 @@ final class CollectionsFixturesRuntimeTests: XCTestCase {
         XCTAssertEqual(brew.selectedItem?.id, package.id, "Page memory restores the selection")
     }
 
-    /// Calls run through the Host's own Action runner over the real helper,
-    /// queued in the open session: each reads Plugin Settings and its Menu
-    /// Item's overrides when it runs, and closing the view cancels the one
-    /// still waiting and says so.
     func testBrewCallsQueueReadSettingsWhenTheyRunAndCloseCancelsTheRest() throws {
         let plugin = try PluginUnderTest(packageAt: CollectionsFixtures.brew)
         let registry = PluginRegistry()
@@ -504,11 +440,6 @@ final class CollectionsFixturesRuntimeTests: XCTestCase {
         return scope
     }
 
-    // MARK: The SDK
-
-    /// The helper supplies the current page builders; they
-    /// map camel case to the members the Host reads, windows, toggles, marks
-    /// and notify included, and have no `hasMore`.
     func testThePageBuildersProduceCurrentWireShapes() throws {
         let probe = """
         (() => [spinnet.ui.components.grid({ id: "g", total: 3, start: 1, items: [], hasMore: true, columns: 4,
@@ -534,7 +465,6 @@ final class CollectionsFixturesRuntimeTests: XCTestCase {
             .object(["perform": .string("open.url"), "input": .string("https://brew.sh"), "title": .string("Home"),
                      "closes_view": .bool(true)])
         ]))
-
 
     }
 }

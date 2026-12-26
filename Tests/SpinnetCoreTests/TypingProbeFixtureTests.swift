@@ -4,11 +4,6 @@ import XCTest
 import SpinnetCore
 import SpinnetPluginTestKit
 
-/// The Typing Probe fixture (W13 #60) is the Smart Jump-like form the View
-/// Session measurement types into: each pause answers with what the text
-/// would open as a status line. It runs here in the real helper so the
-/// measurement never times a broken script; the manual check installs it
-/// from Tests/Fixtures and types into it.
 final class TypingProbeFixtureTests: XCTestCase {
     private static let fixture = TestRepository.tests
         .appendingPathComponent("Fixtures/TypingProbe.spinnetplugin", isDirectory: true)
@@ -49,7 +44,6 @@ final class TypingProbeFixtureTests: XCTestCase {
         XCTAssertEqual(opened.answer.state, .object(["query": .string(""), "answered": .number(0)]))
     }
 
-    /// Every query the measurement types is recognized as Smart Jump would.
     func testEachPauseRecognizesWhatWasTyped() throws {
         let expected = [
             "github.com/vulpsecula": "Link: `https://github.com/vulpsecula`",

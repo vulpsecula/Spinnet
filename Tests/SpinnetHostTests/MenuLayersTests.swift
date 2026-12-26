@@ -6,10 +6,6 @@ import SpinnetWindowing
 import XCTest
 @testable import SpinnetHost
 
-/// The Menu on screen is made of parts drawn once and moved by Core
-/// Animation (`MenuLayers`). It must look exactly as the Menu's drawing code
-/// draws it, at rest, on the way and once settled, and a motion must draw
-/// nothing.
 final class MenuLayersTests: XCTestCase {
     private static let device = MTLCreateSystemDefaultDevice()
     private var window: NSWindow?
@@ -45,8 +41,6 @@ final class MenuLayersTests: XCTestCase {
         look.theme == "Dark" ? .init(srgbRed: 0.2, green: 0.25, blue: 0.4, alpha: 1) : .init(srgbRed: 0.7, green: 0.8, blue: 0.95, alpha: 1)
     }
 
-    /// `layer`, the size of `size`, as the window server composites it at
-    /// `time`.
     private func composited(_ layer: CALayer, size: CGSize, on background: NSColor, at time: TimeInterval) throws -> CGContext {
         let device = try XCTUnwrap(Self.device), result = MenuPictures.context(size)
         let descriptor = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .bgra8Unorm, width: result.width, height: result.height, mipmapped: false)
@@ -76,7 +70,6 @@ final class MenuLayersTests: XCTestCase {
         renderer.addUpdate(renderer.bounds)
         renderer.render()
         renderer.endFrame()
-        // Everything queued before this has been drawn once it completes.
         let fence = try XCTUnwrap(queue.makeCommandBuffer())
         fence.commit()
         fence.waitUntilCompleted()
@@ -103,7 +96,6 @@ final class MenuLayersTests: XCTestCase {
         return own + below.flatMap { animations(in: $0) }
     }
 
-    /// The Menu `view` shows, composited at `time`.
     private func shown(_ view: RadialMenuView, look: MenuPictures.Look, at time: TimeInterval = CACurrentMediaTime()) throws -> CGContext {
         CATransaction.flush()
         let root = view.layers.root, parent = root.superlayer
@@ -136,10 +128,6 @@ final class MenuLayersTests: XCTestCase {
         XCTAssertLessThanOrEqual(difference.mean, mean, "\(look) \(state): \(difference)", file: file, line: line)
     }
 
-    /// A label on its way lies between pixels, which the drawing code cannot
-    /// do with text; everything else is where the drawing code has it.
-    /// The first moment counts the most: icons are still on their way to a new
-    /// tint, and how far depends on how busy the Mac is.
     private func checkMotion(_ view: RadialMenuView, _ look: MenuPictures.Look, _ state: String,
                              file: StaticString = #filePath, line: UInt = #line) throws {
         view.updateLayer()
@@ -157,13 +145,8 @@ final class MenuLayersTests: XCTestCase {
             index: index, center: CGPoint(x: view.bounds.midX, y: view.bounds.midY)))
     }
 
-    /// What two ways of smoothing the same edge may differ by: single
-    /// pixels along an outline, which no one sees.
     private let edges = (largest: 90, pixels: 1200)
 
-    /// Every look, at rest and with a Slot raised. At rest every part is a
-    /// picture the drawing code made, so nothing may differ; a raised key's
-    /// own outline is Core Animation's.
     private func compare(_ looks: [MenuPictures.Look]) throws {
         for look in looks {
             for selected in [nil, 0, 1, 5] as [Int?] where selected ?? 0 < look.count {
@@ -197,8 +180,6 @@ final class MenuLayersTests: XCTestCase {
         try compare(MenuPictures.looks.filter { $0.mode == .runtime })
     }
 
-    // MARK: Motion
-
     /// `view` in a window that is on screen but shows nothing and never
     /// takes the pointer, so that its keys rise instead of jumping.
     private func display(_ view: RadialMenuView) {
@@ -213,15 +194,12 @@ final class MenuLayersTests: XCTestCase {
         view.updateLayer()
     }
 
-    /// Lets the pictures a hover needs be drawn between events.
     private func settle(_ view: RadialMenuView) {
         let deadline = Date().addingTimeInterval(3)
         repeat { RunLoop.main.run(until: Date().addingTimeInterval(0.02)) } while !view.layers.isReady && Date() < deadline
         view.updateLayer()
     }
 
-    /// A key on its way up, and another on its way down from where it had
-    /// got to, look as the drawing code draws them at each moment.
     func testARiseLooksLikeTheMenuDrawnAtEachMoment() throws {
         for look in [MenuPictures.Look(), .init(theme: "Dark"), .init(theme: "Dark", liquid: false), .init(count: 3)] {
             let view = try MenuPictures.view(look)
@@ -237,10 +215,6 @@ final class MenuLayersTests: XCTestCase {
         }
     }
 
-    /// The Menu's glass keeps its whole shape in every frame of a motion, not
-    /// just at the moments the motion is worked out at. Core Animation makes
-    /// up the frames between them, and dropped a key's corner in some while
-    /// the outline had segments of no length: a selected Slot flickered.
     func testKeysKeepTheirCornersInEveryFrame() throws {
         for (look, reduced) in [(MenuPictures.Look(mode: .runtime), false), (.init(count: 5), false), (.init(count: 12), true)] {
             reduceMotion(reduced)
@@ -279,8 +253,6 @@ final class MenuLayersTests: XCTestCase {
         }
     }
 
-    /// A key brightens steadily as it rises: no tint comes on under the
-    /// pointer only to go again halfway up.
     func testAKeyRisingUnderThePointerIsNotTinted() throws {
         let view = try MenuPictures.view(.init())
         display(view)
@@ -297,8 +269,6 @@ final class MenuLayersTests: XCTestCase {
         }
     }
 
-    /// The first Slot selected in a Menu that has just opened rises like any
-    /// other.
     func testTheFirstSelectedKeyRises() throws {
         let view = try MenuPictures.view(.init(mode: .runtime))
         display(view)
@@ -307,8 +277,6 @@ final class MenuLayersTests: XCTestCase {
         XCTAssertTrue(view.isSlotMoving(at: 1, after: CACurrentMediaTime()))
     }
 
-    /// The Menu in Settings casts the shadows of the Menu in use: beside the
-    /// disc, both are as dark at the same distance.
     func testTheMenuInSettingsCastsTheShadowsOfTheMenuInUse() throws {
         func shadow(_ mode: RadialMenuPresentationMode) throws -> [Int] {
             let view = try MenuPictures.view(.init(count: 8, mode: mode))
@@ -329,7 +297,6 @@ final class MenuLayersTests: XCTestCase {
         try (0..<count).map { EditorMenuSlot(id: UUID(), presentation: try MenuPictures.slot($0, app: false)) }
     }
 
-    /// The Slots a dragged one passes move over, around its gap.
     func testSlotsMakingRoomLookLikeTheMenuDrawnAtEachMoment() throws {
         for look in [MenuPictures.Look(), .init(theme: "Dark")] {
             let view = try MenuPictures.view(look), slots = try editorSlots(8)
@@ -344,8 +311,6 @@ final class MenuLayersTests: XCTestCase {
         }
     }
 
-    /// A Slot opens for a dragged Preset, the others giving up some of
-    /// theirs, and closes when the Preset leaves.
     func testASlotOpeningForAPresetLooksLikeTheMenuDrawnAtEachMoment() throws {
         for look in [MenuPictures.Look(), .init(theme: "Dark", liquid: false)] {
             let view = try MenuPictures.view(look)
@@ -371,9 +336,6 @@ final class MenuLayersTests: XCTestCase {
         }
     }
 
-    /// A Slot carried off the Menu and back changes how many Slots the ring
-    /// has every time. Drawing the Menu's parts again for each stalled the
-    /// drag: only the first time off the Menu draws the labels that moved.
     func testASlotCarriedOffTheMenuAndBackDrawsNothingAgain() throws {
         let look = MenuPictures.Look(), view = try MenuPictures.view(look), slots = try editorSlots(8)
         view.updateEditorSlots(slots, appearance: MenuAppearanceConfiguration())
@@ -412,21 +374,16 @@ final class MenuLayersTests: XCTestCase {
         XCTAssertEqual(buttons(), edits, "And so was every Edit button")
         try check(view, look, "back on the Menu", largest: edges.largest, pixels: edges.pixels)
 
-        // Let go off the Menu, nothing of the Slot stays behind.
         carry(1.4)
         view.updateEditorSlots(slots.filter { $0.id != slots[4].id }, appearance: MenuAppearanceConfiguration())
         XCTAssertEqual(buttons().count, 7)
     }
 
-    /// A selected Slot is raised, and stays so while it is dragged. The Slots
-    /// that move into its place took its rise over and sank from it, which
-    /// drew two shadows for each: the first way off the Menu stalled.
     func testSlotsTakingTheDraggedOnesPlaceStayAtRest() throws {
         let look = MenuPictures.Look(), view = try MenuPictures.view(look), slots = try editorSlots(8)
         view.updateEditorSlots(slots, appearance: MenuAppearanceConfiguration())
         display(view)
         settle(view)
-        // Slots that were raised before and have long come to rest, too.
         for index in [6, 5, 2] {
             view.selectEditorItem(at: index)
             settle(view)
@@ -454,8 +411,6 @@ final class MenuLayersTests: XCTestCase {
         othersRest("back in place")
     }
 
-    /// The same for a Preset from the Library, which opens a Slot and closes
-    /// it again on the way over the Menu.
     @MainActor
     func testAPresetCarriedOverTheMenuAgainDrawsOnlyWhatShowsIt() throws {
         let look = MenuPictures.Look(), view = try MenuPictures.view(look)
@@ -489,9 +444,6 @@ final class MenuLayersTests: XCTestCase {
         XCTAssertEqual(view.layers.drawnPictures, drawn, "Every picture was there already")
     }
 
-    /// The Alternate Ring, its Actions raised or not.
-    /// A drag on Menu Size stretches what is drawn and sharpens it on the
-    /// way; let go, the Menu is the one drawn at that size.
     func testADragOnMenuSizeEndsWithTheMenuDrawnAtThatSize() throws {
         for look in [MenuPictures.Look(), .init(theme: "Dark")] {
             let view = try MenuPictures.view(look), slots = try editorSlots(8)
@@ -503,7 +455,6 @@ final class MenuLayersTests: XCTestCase {
                 view.showMenuSize(of: MenuAppearanceConfiguration(theme: look.theme, menuSize: "\(size)"))
                 view.updateLayer()
                 XCTAssertEqual(view.layers.drawnPictures, drawn, "A step itself draws nothing")
-                // Only edges give away that a picture is stretched.
                 try check(view, look, "on the way to \(size)", largest: 255, pixels: 60_000, mean: 1.5)
                 RunLoop.main.run(until: Date().addingTimeInterval(0.01))
             }
@@ -528,10 +479,6 @@ final class MenuLayersTests: XCTestCase {
         }
     }
 
-    // MARK: Cost
-
-    /// How long the main thread takes to show each change; a frame at
-    /// 144 Hz is 6.9 ms.
     func testWhatEachChangeCosts() throws {
         guard ProcessInfo.processInfo.environment["SPINNET_PERF_PROBE"] == "1" else { throw XCTSkip("Set SPINNET_PERF_PROBE=1") }
         for look in [MenuPictures.Look(), .init(theme: "Dark", mode: .runtime)] {

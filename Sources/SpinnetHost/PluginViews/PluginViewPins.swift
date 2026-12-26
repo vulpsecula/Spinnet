@@ -1,13 +1,6 @@
 import Foundation
 import SpinnetCore
 
-/// The Host's memory of each Plugin's Pin (ADR 0016): whether the user left
-/// its view pinned, and, separately, where the pinned panel last was.
-/// Unpinning forgets only the preference, so pinning again later starts
-/// from the remembered geometry. It is a Host preference, not Plugin
-/// Storage, and outlives the Host process; nothing reopens from it at
-/// launch, it applies only when the Plugin's view next opens. Updating the
-/// Plugin keeps it; removing the Plugin forgets it (#73).
 final class PluginViewPins {
     private struct Entry: Codable {
         var isPinned = false
@@ -18,7 +11,6 @@ final class PluginViewPins {
     private let defaults: UserDefaults?
     private var entries: [String: Entry]
 
-    /// `defaults` nil keeps the memory in this process only.
     init(defaults: UserDefaults?) {
         self.defaults = defaults
         entries = defaults?.data(forKey: Self.defaultsKey)
@@ -54,13 +46,11 @@ final class PluginViewPins {
                                         isUserSized: true), for: pluginID)
     }
 
-    /// Forgets `pluginID`'s Pin and geometry, as when the Plugin is removed.
     func forget(_ pluginID: PluginID) {
         guard entries.removeValue(forKey: pluginID.rawValue) != nil else { return }
         save()
     }
 
-    /// Returns what puts back `pluginID`'s Pin and geometry as they are now.
     func remembering(_ pluginID: PluginID) -> () -> Void {
         guard let entry = entries[pluginID.rawValue] else { return {} }
         return { [weak self] in

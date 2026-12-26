@@ -1,9 +1,6 @@
 import Foundation
 import SpinnetCore
 
-/// Where the Host keeps the user's saved data: a folder in Application
-/// Support named by this build's identity. Reading it changes nothing; a
-/// launch prepares it first with `HostIdentityMigration.prepareAtLaunch()`.
 enum HostDataDirectory {
     static var support: URL {
         FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
@@ -13,7 +10,6 @@ enum HostDataDirectory {
     static var url: URL { support.appendingPathComponent(SpinnetBuildIdentity.current.dataFolderName, isDirectory: true) }
 }
 
-/// Moves what the user had into this build's identity the first time it runs.
 enum HostIdentityMigration {
     /// Run by a launch, app or command line, before anything reads saved
     /// data or settings; tests never run it, so they never touch the user's.
@@ -28,9 +24,6 @@ enum HostIdentityMigration {
         arguments.dropFirst().contains { $0.hasPrefix("--verify-") }
     }
 
-    /// The data folder for `identity`. Every build used to share the release
-    /// folder, so a development build that has no folder of its own starts
-    /// from a copy of it, keeping its installed Plugins and configuration.
     static func prepareDataDirectory(in support: URL, for identity: SpinnetBuildIdentity,
                                      fileManager: FileManager = .default) -> URL {
         let folder = support.appendingPathComponent(identity.dataFolderName, isDirectory: true)
@@ -44,10 +37,9 @@ enum HostIdentityMigration {
         return folder
     }
 
-    /// A build that replaced 1.0.0-beta.1 or beta.2, or a development build
-    /// that used their identifier, adopts their settings once: only while its
-    /// own settings are still empty. System Permissions are keyed by the
-    /// bundle identifier and cannot follow.
+    /// Adopts the settings of 1.0.0-beta.1 and beta.2 once, only while this
+    /// build's own are still empty. System Permissions are keyed by the bundle
+    /// identifier and cannot follow.
     static func adoptBetaSettingsIfNeeded(bundleIdentifier: String? = Bundle.main.bundleIdentifier,
                                           identity: SpinnetBuildIdentity = .current,
                                           defaults: UserDefaults = .standard) {

@@ -2,8 +2,6 @@ import AppKit
 import QuartzCore
 import SpinnetCore
 
-/// One-line text field inside `PluginFieldBoxView`, with an optional status
-/// line below it that focuses the field on click and animates accent changes.
 final class PluginViewTextFieldBoxView: PageLayoutView, NSTextFieldDelegate {
     let textField: PluginViewPlainTextField
     let box = PluginFieldBoxView()
@@ -13,7 +11,6 @@ final class PluginViewTextFieldBoxView: PageLayoutView, NSTextFieldDelegate {
     private var currentAccent: PluginViewAccent?
     private var isFirstResponder = false
 
-    /// Allows twin tests to draw the focused ring offscreen.
     var overrideFocused: Bool? { didSet { updateFocusState() } }
 
     init(text: String, onChange: @escaping (String) -> Void, onSubmit: @escaping () -> Void) {
@@ -76,7 +73,6 @@ final class PluginViewTextFieldBoxView: PageLayoutView, NSTextFieldDelegate {
         let inner = max(1, bounds.width - 20)
         let fieldHeight = textField.intrinsicContentSize.height
         box.frame = bounds
-        // Plain NSTextField draws its cell 2 points inside its frame.
         place(textField, x: 10 - 2, y: PluginUIStyle.fieldVerticalInset, size: NSSize(width: inner + 4, height: fieldHeight))
         if !status.isHidden {
             place(status, x: 10, y: PluginUIStyle.fieldVerticalInset + 1 + fieldHeight, size: NSSize(width: inner, height: status.size(forWidth: inner).height))
@@ -130,8 +126,6 @@ final class PluginViewTextFieldBoxView: PageLayoutView, NSTextFieldDelegate {
     private func updateFocusState() {
         box.focused = overrideFocused ?? (isFirstResponder && (window?.isKeyWindow == true || window?.isVisible == false))
     }
-
-    // MARK: - NSTextFieldDelegate
 
     func controlTextDidChange(_ notification: Notification) {
         if let editor = textField.currentEditor() as? NSTextView, editor.hasMarkedText() { return }

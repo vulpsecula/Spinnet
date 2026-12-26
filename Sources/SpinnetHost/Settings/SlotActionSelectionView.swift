@@ -1,8 +1,6 @@
 import AppKit
 import SpinnetCore
 
-/// Which Action runs first and which ones follow it. A Plugin with one Action
-/// leaves nothing to choose, so its sheet has no such section.
 final class SlotActionSelectionView: PluginSheetStack {
     private let draft: MenuItemConfigurationDraft
     private let plugin: PluginManifest
@@ -155,7 +153,6 @@ final class SlotActionSelectionView: PluginSheetStack {
     private final class AlternateCheckBox: HostView, PluginSheetMeasuring {
         private let button = NSButton(checkboxWithTitle: "", target: nil, action: nil)
         private let titleLabel: HostLabel
-        /// Says that the Action has something to set once it is on.
         private let parameterLabel: HostLabel?
         private let onChange: (Bool) -> Void
         private let labelText: String

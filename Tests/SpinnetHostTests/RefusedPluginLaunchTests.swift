@@ -3,10 +3,6 @@ import SpinnetCore
 import XCTest
 @testable import SpinnetHost
 
-/// A Refused Plugin is still the user's. A launch keeps its access decisions
-/// for the Host that can run it, unlike those of a Plugin that is gone, and
-/// the Library lists it with the reason, removes it as it removes any Plugin,
-/// and never offers it for the Menu.
 final class RefusedPluginLaunchTests: XCTestCase {
     private static let probe = TestRepository.tests
         .appendingPathComponent("Fixtures/CandidateProbe.spinnetplugin", isDirectory: true)
@@ -42,8 +38,6 @@ final class RefusedPluginLaunchTests: XCTestCase {
         return registry
     }
 
-    /// Decode only the executable Command for a saved Action. The historical
-    /// package itself is never passed off as a current runnable manifest.
     private func savedCommand() throws -> CommandDeclaration {
         let raw = try XCTUnwrap(JSONSerialization.jsonObject(with:
             Data(contentsOf: Self.probe.appendingPathComponent("manifest.json"))) as? [String: Any])
@@ -51,8 +45,6 @@ final class RefusedPluginLaunchTests: XCTestCase {
         return try JSONDecoder().decode(CommandDeclaration.self, from: JSONSerialization.data(withJSONObject: commands[0]))
     }
 
-    /// The Library over `registry`, with the probe's Command in Slot 1 and an
-    /// empty Slot 2, removing and installing through the real store.
     private func library(over registry: PluginRegistry, storage: PluginStorage? = nil) throws -> (MenuEditorModel, PluginInstaller) {
         let action = try ActionConfiguration(id: ActionID("probe-action"), pluginID: Self.probeID,
                                              command: savedCommand(), input: .null)
@@ -94,9 +86,6 @@ final class RefusedPluginLaunchTests: XCTestCase {
         XCTAssertNil(model.editor.configuration.menu.slots[1].item, "Nothing reaches the Menu")
     }
 
-    /// Removing it is Plugin Removal: decisions forgotten, Plugin Storage
-    /// deleted, the installed copy gone, and its Menu Item kept, unavailable
-    /// now as a removed Plugin's is.
     func testRemovingARefusedPluginFromTheLibraryIsPluginRemoval() throws {
         let storage = PluginStorage(directory: directory.appendingPathComponent("Storage"))
         let registry = try launchRefusingTheProbe(storage: storage)
@@ -126,7 +115,6 @@ final class RefusedPluginLaunchTests: XCTestCase {
         XCTAssertEqual(undo.shown?.detail, "Slot 1 is unavailable")
     }
 
-    /// A package whose manifest cannot be read has only its ID to go by.
     func testARefusedPluginWithoutAReadableManifestIsNamedByItsID() throws {
         let registry = PluginRegistry()
         registry.recordRefused(RefusedPlugin(id: Self.probeID, installed: nil, reason: "The manifest is damaged."))
@@ -148,7 +136,6 @@ final class RefusedPluginLaunchTests: XCTestCase {
         XCTAssertEqual(refused.libraryAccessibilityLabel, "Candidate Probe, refused: \(Self.reason)")
     }
 
-    /// Installing a copy the Host accepts over a Refused Plugin is silent.
     func testInstallingAFixedCopyOverARefusedPluginIsSilent() throws {
         let (model, plugins) = try library(over: try launchRefusingTheProbe())
         let fixed = directory.appendingPathComponent("Fixed/CandidateProbe.spinnetplugin")
@@ -199,8 +186,6 @@ extension RefusedPluginLaunchTests {
         XCTAssertEqual(refused.localizedReason, localized("This version no longer works with Spinnet. Update it, or install its current version from the Marketplace."))
         XCTAssertEqual(refused.libraryName, "Bob", "The old declaration still names it")
 
-        // Without an update of its own, the Marketplace is where the user
-        // gets the current version, so it offers Install there.
         let defaults = try XCTUnwrap(UserDefaults(suiteName: "SpinnetHostTests.Refused.\(UUID().uuidString)"))
         let settings = try SettingsWindowModel(editor: HostConfigurationEditor(registry: registry, configuration: try HostConfiguration(actions: [], menu: MenuConfiguration(slots: [.empty]))),
                                            metadata: .current, defaults: defaults)

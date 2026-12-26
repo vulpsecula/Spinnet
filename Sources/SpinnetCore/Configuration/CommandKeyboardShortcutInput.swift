@@ -1,8 +1,5 @@
 import Foundation
 
-/// The Command's keyboard grammar, shared by configuration and execution.
-/// Named keys/modifiers are resolved to platform constants only by the Host.
-/// The numeric forms retain their original virtual code and modifier bits.
 public struct CommandKeyboardShortcutInput: Equatable {
     public enum Key: Equatable {
         case virtualCode(UInt16)

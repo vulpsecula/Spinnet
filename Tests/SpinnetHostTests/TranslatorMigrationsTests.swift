@@ -3,12 +3,6 @@ import SpinnetCore
 import XCTest
 @testable import SpinnetHost
 
-/// Translator 2 replaced Translate Selection and Copy, and Translate
-/// Selection in Place, with Translate Selection and Translate Input, and its
-/// manifest's `migrations` block says so. Their Actions move onto the new
-/// Commands with their IDs, so every Slot and alias stays as the user arranged
-/// it, and a Menu Item made from the old default Preset becomes the new
-/// default one. No Host code names the Translator to do it.
 final class TranslatorMigrationsTests: XCTestCase {
     private static let pluginID = PluginID("com.spinnet.translator")
 
@@ -80,8 +74,6 @@ final class TranslatorMigrationsTests: XCTestCase {
                        "A removed Translator leaves its Menu Items unavailable, as any removed Plugin does")
     }
 
-    /// Installing Translator 2 over version 1 while Spinnet runs moves the
-    /// same data a launch would, and installing it again moves nothing.
     func testAnUpdateAppliesTheMigrationsOfThePluginItInstalls() throws {
         let manifest = try manifest()
         let configuration = try HostConfiguration(
@@ -105,8 +97,6 @@ final class TranslatorMigrationsTests: XCTestCase {
         XCTAssertEqual(settings.values(for: manifest.id), ["deepl_endpoint": .string("https://api.deepl.com")])
     }
 
-    /// Version 1 kept DeepL's endpoint and key reference as `endpoint` and
-    /// `credential`; they carry over, so a Pro or self-hosted endpoint is kept.
     func testVersionOneDeepLSettingsCarryOver() throws {
         let manifest = try manifest()
         let stored: [String: JSONValue] = ["endpoint": .string("https://api.deepl.com"), "credential": .string("deepl"),
@@ -121,9 +111,6 @@ final class TranslatorMigrationsTests: XCTestCase {
                        ["deepl_endpoint": .string("https://new.example")], "A value saved by version 2 wins")
     }
 
-    /// Version 2 let a Menu Item override the target language; version 2.1
-    /// keeps every value in Plugin Settings, so those Actions drop what they
-    /// carried and stay bound to their Commands.
     func testAnOverrideLeftOnAnActionIsDropped() throws {
         let manifest = try manifest()
         let command = try XCTUnwrap(manifest.commands.first { $0.id.rawValue == "translator.selection" })

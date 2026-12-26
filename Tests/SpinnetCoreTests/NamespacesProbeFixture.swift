@@ -2,21 +2,14 @@ import SpinnetTestSupport
 import Foundation
 @testable import SpinnetCore
 
-/// `Tests/Fixtures/NamespacesProbe.spinnetplugin` calls Host Services by
-/// catalogue ID and runs one directly as a scriptless Command. Its negative
-/// variants name internal adapter names and reserved IDs, which the Host refuses.
 enum NamespacesProbeFixture {
     static let fixtures = TestRepository.tests
         .appendingPathComponent("Fixtures", isDirectory: true)
     static let package = fixtures.appendingPathComponent("NamespacesProbe.spinnetplugin", isDirectory: true)
     static let pluginID = PluginID("com.example.namespaces-probe")
 
-    /// The current interface of the Host this repository builds.
     static var host: PluginInterfaceContracts { .host }
 
-    /// A copy of the probe in a temporary directory, its manifest changed by
-    /// `change` and its scripts replaced by `scripts`, as the author's next
-    /// revision of it would be.
     static func write(scripts: [String: String] = [:],
                       _ change: (inout [String: JSONValue]) -> Void = { _ in }) throws -> URL {
         let root = FileManager.default.temporaryDirectory
@@ -35,7 +28,6 @@ enum NamespacesProbeFixture {
         return root
     }
 
-    /// Changes the probe's scriptless Command, `probe.copy_greeting`.
     static func hostCommand(_ change: @escaping (inout [String: JSONValue]) -> Void) -> (inout [String: JSONValue]) -> Void {
         { manifest in
             guard case .array(var commands)? = manifest["commands"] else { return }
@@ -49,7 +41,6 @@ enum NamespacesProbeFixture {
         }
     }
 
-    /// The probe's scriptless Command named `name` with no fixed input.
     static func naming(_ name: String) -> (inout [String: JSONValue]) -> Void {
         hostCommand { command in
             command["host_command"] = .string(name)

@@ -1,7 +1,5 @@
 import Foundation
 
-/// The released Host version. The public compatibility grammar accepts only
-/// three decimal components, without leading zeros, prereleases or build tags.
 public struct HostVersion: Codable, Hashable, Comparable, CustomStringConvertible, Sendable {
     public static let currentString = "1.0.0"
     public static let current = try! HostVersion(currentString)
@@ -60,11 +58,6 @@ public struct HostVersion: Codable, Hashable, Comparable, CustomStringConvertibl
     }
 }
 
-/// A deliberately small range language: exact M.m.p or caret ^M.m.p.
-/// A caret ends before the next nonzero component's incompatible increment:
-/// ^1.2.3 < 2.0.0, ^0.2.3 < 0.3.0, and ^0.0.3 < 0.0.4.
-/// Whitespace, comparison operators, wildcards, unions and pre/build versions
-/// are unsupported and rejected rather than approximated.
 public struct HostCompatibility: Codable, Hashable, Sendable {
     public static let current = try! HostCompatibility("^" + HostVersion.currentString)
     public let rawValue: String

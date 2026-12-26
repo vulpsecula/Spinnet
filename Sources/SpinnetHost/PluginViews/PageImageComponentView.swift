@@ -1,10 +1,6 @@
 import AppKit
 import SpinnetCore
 
-/// A page's picture, after the Icons in Views board. Its frame is kept
-/// while it loads, with a turning dashed circle over "Loading", and after a
-/// failure, tinted red with a broken-picture glyph over the reason and Try
-/// Again.
 final class PageImageComponentView: PageLayoutView {
     private let picture = NSImageView()
     let spinner = HostIconView(.circleDashed, size: 20, color: PluginUIStyle.List.secondary)

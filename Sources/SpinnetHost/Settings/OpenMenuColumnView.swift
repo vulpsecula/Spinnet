@@ -1,8 +1,6 @@
 import AppKit
 import QuartzCore
 
-/// The open card and the folded icon share a clip and keep their own layouts
-/// as the column changes width.
 final class OpenMenuColumnView: HostView {
     static var innerWidth: CGFloat { OpenMenuPanel.openWidth - 2 * HostStyle.Settings.Space.s4 }
 
@@ -86,8 +84,6 @@ final class OpenMenuColumnView: HostView {
     required init?(coder: NSCoder) { fatalError("Not supported") }
 
     private let rowTop: CGFloat = 142
-    /// The rows' and the heading's left edge in the card: the card's 6
-    /// padding and the rows' 10.
     static let rowInset = HostStyle.Settings.Space.s4
     static let headingGap: CGFloat = 2
 
@@ -140,8 +136,6 @@ final class OpenMenuColumnView: HostView {
         well.frame = content.bounds
         wellNear.frame = well.bounds
         drawing.frame = NSRect(x: 6, y: 6, width: OpenMenuPanel.openWidth - 12, height: 108)
-        // The heading shares the rows' inset and sits 2 above them (the
-        // Triggers board: padding 10 10 2 over rows padded 0 10).
         let size = title.size(forWidth: width)
         title.frame = NSRect(x: Self.rowInset, y: pixelRounded(rowTop - Self.headingGap - size.height),
                              width: size.width, height: size.height)
@@ -227,8 +221,6 @@ final class OpenMenuColumnView: HostView {
 }
 
 extension NSView {
-    /// The AppKit views that speak within a row. The rows themselves are
-    /// layout containers, so they don't add accessibility stops.
     var accessibilityChildrenForOpenMenu: [NSView] {
         guard !isHidden else { return [] }
         if isAccessibilityElement() { return [self] }
@@ -236,8 +228,6 @@ extension NSView {
     }
 }
 
-/// The two panel shadows follow the opaque parts of a painted shape. The
-/// drawing's well casts onto its card, while the card casts onto the glass.
 private struct OpenMenuShapeShadows {
     private let far: CALayer
     private let near: CALayer

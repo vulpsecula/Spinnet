@@ -1,7 +1,5 @@
 import AppKit
 
-/// The 0.5-point hairline between the rows of a single-layer card, in the
-/// card's line colour, across the width.
 final class SettingsRowDividerView: HostView {
     private let inset: CGFloat
 

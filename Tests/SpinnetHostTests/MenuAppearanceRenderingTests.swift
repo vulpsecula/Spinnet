@@ -4,9 +4,6 @@ import XCTest
 import SpinnetWindowing
 @testable import SpinnetHost
 
-/// Appearance as it reaches the screen: title wrapping and font selection, the
-/// theme boundary between a Menu and the Settings window, and the menu-size
-/// contract shared by Editor Mode, Runtime Mode and the native slider.
 final class MenuAppearanceRenderingTests: XCTestCase {
     override class func setUp() {
         super.setUp()
@@ -23,7 +20,6 @@ final class MenuAppearanceRenderingTests: XCTestCase {
         XCTAssertEqual(lines("Copy  Selected\nText"), ["Copy", "Selected Text"], "Of two lines the less is cut the better")
         XCTAssertEqual(lines("Homebrew", 40), ["Homebrew"], "A single word is cut at its end, not broken")
         XCTAssertEqual(lines("A Very Long Menu Item Name", 40).count, 2, "Never a third line")
-        // Chinese has no spaces: it breaks between words, not characters.
         XCTAssertEqual(lines("剪贴板历史"), ["剪贴板历史"])
         XCTAssertEqual(lines("运行键盘快捷键"), ["运行键盘", "快捷键"])
         XCTAssertEqual(lines("运行 macOS 服务", 60), ["运行", "macOS 服务"])
@@ -112,8 +108,6 @@ final class MenuAppearanceRenderingTests: XCTestCase {
                 runtimeMenu.open(at: centre)
                 let runtimeGeometry = runtimeMenu.geometrySnapshot
                 XCTAssertEqual(editorView.geometryLayout, runtimeGeometry.layout)
-                // Runtime Mode reserves the Alternate Ring's room around the
-                // same Menu, for the raised Slot's hint and the ring.
                 let runtimeDiameter = (runtimeGeometry.layout.outerRadius + runtimeGeometry.layout.alternateRingPadding) * 2
                 XCTAssertEqual(editorView.bounds.width, runtimeGeometry.layout.contentDiameter, accuracy: 1)
                 XCTAssertEqual(runtimeGeometry.contentSize.width, runtimeDiameter, accuracy: 1)
@@ -204,7 +198,6 @@ final class MenuAppearanceRenderingTests: XCTestCase {
         XCTAssertEqual(MenuAppearanceConfiguration.Size.medium.percentage, 100)
         XCTAssertEqual(MenuAppearanceConfiguration.Size.large.percentage, 150)
         XCTAssertEqual(MenuAppearanceConfiguration.menuSizeSnapPoints, [50, 100, 150])
-        // Medium sits at the centre of 50–150%, Small and Large at its ends.
         for (index, point) in MenuAppearanceConfiguration.menuSizeSnapPoints.enumerated() {
             XCTAssertEqual(
                 (point - MenuAppearanceConfiguration.menuSizeMinimumPercentage)
@@ -214,7 +207,6 @@ final class MenuAppearanceRenderingTests: XCTestCase {
                 accuracy: 0.001
             )
         }
-        // Medium draws the 142-point geometry at 1.5 times: 213 points.
         XCTAssertEqual(MenuAppearanceConfiguration().layout(slotCount: 8).outerRadius, 213, accuracy: 0.001)
         XCTAssertEqual(MenuAppearanceConfiguration(menuSize: "Small").layout(slotCount: 8).outerRadius, 106.5, accuracy: 0.001)
 
@@ -235,8 +227,6 @@ final class MenuAppearanceRenderingTests: XCTestCase {
         XCTAssertEqual(MenuAppearanceConfiguration.snappedMenuSizePercentage(140), 140, accuracy: 0.001)
     }
 
-    /// Before #136 the same saved value meant 1.5 times as much. A saved
-    /// name keeps its name; a saved percentage keeps the Menu's size.
     func testSavedMenuSizesMigrateOnceToTheNewScale() throws {
         let suite = "spinnet.menu-size-migration.\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
@@ -249,8 +239,6 @@ final class MenuAppearanceRenderingTests: XCTestCase {
         let named = "spinnet.menu-size-migration.\(UUID().uuidString)"
         let namedDefaults = try XCTUnwrap(UserDefaults(suiteName: named))
         defer { namedDefaults.removePersistentDomain(forName: named) }
-        // Large was 125% until Small and Large moved to the range's ends; it
-        // keeps that size.
         namedDefaults.set("Large", forKey: MenuAppearanceConfiguration.menuSizeDefaultsKey)
         XCTAssertEqual(MenuAppearanceConfiguration(defaults: namedDefaults).menuSize, "125")
         namedDefaults.set("Large", forKey: MenuAppearanceConfiguration.menuSizeDefaultsKey)

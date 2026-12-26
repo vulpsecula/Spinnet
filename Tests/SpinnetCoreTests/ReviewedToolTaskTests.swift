@@ -80,9 +80,6 @@ final class ReviewedToolTaskTests: XCTestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath: root.appendingPathComponent("journal").path))
     }
 
-
-
-
     func testSelectedUpgradeReviewListsEveryResolvedPackageForSmallAndMaximumSelection() throws {
         for count in [3, 50] {
             let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
@@ -102,8 +99,6 @@ final class ReviewedToolTaskTests: XCTestCase {
             host.decline(plan)
         }
     }
-
-
 
     func testUninstallDoesNotBorrowTheCurrentCatalogInstallerAuthorization() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
@@ -166,8 +161,6 @@ final class ReviewedToolTaskTests: XCTestCase {
         installedVersion = "2"
         XCTAssertThrowsError(try host.launch(plan)) { XCTAssertEqual($0 as? PluginHostServiceError, .tool(.planChanged)) }
     }
-    /// One evaluation serves both ends, so a condition that stops an offer
-    /// stops a start too when it changes while the user is being asked.
     func testEveryConditionOfAnOfferIsCheckedAgainWhenItStarts() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
@@ -212,7 +205,6 @@ final class ReviewedToolTaskTests: XCTestCase {
         }
         XCTAssertFalse(host.hasRunningTasks)
 
-        // Replaced while the Host Confirmation was shown.
         replaced = false
         let plan = try host.prepare(input, owner: owner, pluginName: "Homebrew")
         replaced = true
@@ -507,7 +499,6 @@ extension ReviewedToolTaskTests {
     }
 }
 
-
 extension ReviewedToolTaskTests {
     func testGreedyUpgradeAllOnlyAddsGreedyToItsCaskStep() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
@@ -522,10 +513,8 @@ extension ReviewedToolTaskTests {
     }
 }
 
-
 extension ReviewedToolTaskTests {
 }
-
 
 extension ReviewedToolTaskTests {
     func testTaskPreparationHonorsCanonicalItemTrustWithoutGrantingWholeTapTrust() throws {

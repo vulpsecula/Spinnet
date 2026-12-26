@@ -1,9 +1,6 @@
 import SpinnetCore
 import Foundation
 
-/// Trusted confirmation and current ownership for a task-start request.
-/// Only the start outcome belongs to the View Session; the Task belongs
-/// to the Host and reports its eventual end through activities.
 public final class ReviewedTaskOperationPerformer {
     private struct Waiting {
         let serial: UUID

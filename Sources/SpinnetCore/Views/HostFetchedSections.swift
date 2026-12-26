@@ -1,81 +1,44 @@
 import Foundation
 
-/// The bounds of Host-Fetched Sections. They are part of the Documented
-/// Plugin Interface, like `HTTPSRequestBudgets`; the time budget is
-/// `ScriptedActionBudgets.hostFetchedSectionDeadline`.
 public enum HostFetchedSectionBudgets {
-    /// Sections one view may have the Host fetch. A section past it fails
-    /// and sends nothing.
     public static let maximumSections = 8
 
-    /// Longest `pointer` or `error_pointer`, in characters.
     public static let maximumPointerLength = 512
 
-    /// Longest message a `show` section gives for a failed answer, in
-    /// characters. Longer `status_messages` are refused; a longer message
-    /// read through `error_pointer` is cut short.
     public static let maximumMessageLength = 512
 }
 
-/// What one Host-Fetched Section shows at a moment.
 public enum HostFetchedSectionState: Equatable {
-    /// Its request is on its way, or its response is with the script.
     case loading
     /// The answer the Host extracted in `show` mode. It comes from a remote
     /// service, so it is shown as plain text.
     case text(String)
-    /// The text the script answered a `deliver` section with, the Plugin's
-    /// own, so it is shown in the Markdown subset like any section's text.
     case delivered(String)
-    /// Why there is no answer, in words for the user.
     case failed(String)
 
-    /// A section that failed with `error`, such as a malformed `fetch` or a
-    /// refused request, in the words the section shows.
     public static func failure(_ error: Error) -> HostFetchedSectionState {
         .failed(FetchedAnswer.message(for: error))
     }
 
-    /// A section past the number one view may fetch, which sends nothing.
     public static let overLimit = HostFetchedSectionState.failed(
         "A view fetches at most \(HostFetchedSectionBudgets.maximumSections) sections")
 }
 
-/// The seam between the Plugin View renderer and what sends the requests of
-/// Host-Fetched Sections. The renderer draws a Detail section that has
-/// `fetch` from the state this gives, and never reads `fetch` itself. All
-/// calls arrive on the main thread, and `onChange` must be called there too.
+/// Every call arrives on the main thread, and `onChange` must be called there
+/// too.
 public protocol HostFetchedSectionProvider: AnyObject {
-    /// The renderer calls this when the section with `id` in `session`'s
-    /// view should be drawn again. It is set before any other call.
     var onChange: ((_ session: PluginViewSession, _ sectionID: String) -> Void)? { get set }
 
-    /// The session shows a view with these Host-Fetched Sections: when an
-    /// Action presents it, when presenting again replaces it, and when an
-    /// event's answer changes the view. `sections` holds only the sections
-    /// that have `fetch`, in view order, possibly none, so a provider can
-    /// start new requests and cancel those whose sections are gone.
     func sectionsPresented(_ sections: [PluginViewSection], in session: PluginViewSession)
 
-    /// What the section with `id` shows now.
     func state(ofSection id: String, in session: PluginViewSession) -> HostFetchedSectionState
 
-    /// The session ended; anything in flight for it is cancelled and its
-    /// answers are dropped.
     func sessionEnded(_ session: PluginViewSession)
 }
 
-/// A Detail section that names a request for the Host to send, as the
-/// renderer read it from a view: `{id, title?, text?, fetch}`.
 public struct HostFetchedSection: Equatable {
-    /// Unique within the view; the section keeps what it fetched across
-    /// views while `id` and `fetch` stay the same.
     public let id: String
-    /// The `fetch` member as the script described it, unread; the engine
-    /// reads it, so a malformed one fails only its own section.
     public let fetch: JSONValue
-    /// The section's own text. In `deliver` mode it is what the section
-    /// shows once its response has been delivered; `show` mode ignores it.
     public let text: String?
 
     public init(id: String, fetch: JSONValue, text: String? = nil) {
@@ -84,8 +47,6 @@ public struct HostFetchedSection: Equatable {
         self.text = text
     }
 
-    /// Reads a Detail section object, or nil for one without an `id` and a
-    /// `fetch`, which the Host does not fetch.
     public init?(detailSection value: JSONValue) {
         guard case .object(let members) = value, case .string(let id)? = members["id"],
               let fetch = members["fetch"] else { return nil }
@@ -95,28 +56,14 @@ public struct HostFetchedSection: Equatable {
     }
 }
 
-/// A section's `fetch`, read: the `https_request` input the Host sends with
-/// its Credential Uses, what it does with the response, and whether the same
-/// request may be answered again from the last answer.
-///
-/// `{request, mode: "show", pointer, error_pointer?, status_messages?, cache?}`
-/// or `{request, mode: "deliver", cache?}`. The request's shape is checked
-/// here; its destination, headers and Credential Uses are checked as it is
-/// sent, against the Plugin's authority at that moment.
 public struct HostFetchedRequest: Equatable {
     public enum Mode: String, Equatable {
-        /// The Host extracts the answer by JSON pointer and shows it; the
-        /// Plugin never sees the response.
         case show
-        /// The Host hands the response to the script as a
-        /// `section_delivered` View Event and shows the text it answers.
         case deliver
     }
 
-    /// The `https_request` input.
     public let request: JSONValue
     public let mode: Mode
-    /// Where a `show` section finds its answer; nil in `deliver` mode.
     let answer: FetchedAnswer?
     public let isCacheable: Bool
 
@@ -155,15 +102,10 @@ public struct HostFetchedRequest: Equatable {
         }
     }
 
-    /// What a `show` section shows for one `https_request` result.
     func shownState(for response: JSONValue) -> HostFetchedSectionState {
         answer?.state(for: response) ?? .failed(FetchedAnswer.unexpected)
     }
 
-    /// What the section shows once its send is over: for a `show` section
-    /// the answer it extracts, and for either mode why a failed send has
-    /// none. A `deliver` section that got its response is loading until the
-    /// script answers the `section_delivered` event.
     public func state(afterSending result: Result<JSONValue, Error>) -> HostFetchedSectionState {
         switch (result, mode) {
         case (.failure(let error), _): return .failure(error)
@@ -172,7 +114,6 @@ public struct HostFetchedRequest: Equatable {
         }
     }
 
-    /// The shape of an `https_request` input, as the schema publishes it.
     private static func checkShape(of request: JSONValue) throws {
         let problem = "fetch request expects method GET or POST, a url, and optional headers, body, and credential_uses"
         guard case .object(let fields) = request,
@@ -217,20 +158,12 @@ public struct HostFetchedRequest: Equatable {
         return statusMessages
     }
 
-    /// A malformed `fetch` is refused as the interface is broken, but only
-    /// its own section fails: `present` shows the reason there and leaves
-    /// the rest of the view alone.
     private static func violation(_ problem: String) -> PluginRuntimeError { .protocolViolation(problem) }
 }
 
-/// Where an answer sits in a JSON response, and how to explain a response
-/// that has none.
 struct FetchedAnswer: Equatable {
-    /// RFC 6901 pointer to the answer, a string, in a 2xx JSON response.
     let pointer: String
-    /// RFC 6901 pointer to a message in a failed JSON response.
     let errorPointer: String?
-    /// Messages for particular failed statuses, which win over `errorPointer`.
     let statusMessages: [Int: String]
 
     static let unexpected = "The service sent an unexpected response"
@@ -252,7 +185,6 @@ struct FetchedAnswer: Equatable {
         return .text(answer.trimmingCharacters(in: .whitespacesAndNewlines))
     }
 
-    /// What a section says when its request could not be sent or answered.
     static func message(for error: Error) -> String {
         switch error {
         case PluginHostServiceError.capabilityDenied(.contactHTTPS), PluginHostServiceError.capabilityScopeDenied(.contactHTTPS):
@@ -276,25 +208,7 @@ struct FetchedAnswer: Equatable {
     }
 }
 
-/// The Host-Fetched Sections of every open Plugin View (ADR 0010): the Host
-/// sends each section's request with the Plugin's Credential Uses applied,
-/// all of a view's at once, and either shows the answer it extracts (`show`)
-/// or hands the response to the script as a `section_delivered` View Event
-/// and shows the text the script answers with (`deliver`).
-///
-/// The renderer presents the sections of every view it shows; a section
-/// whose `id` and `fetch` are unchanged keeps what it fetched, so answering a
-/// delivery sends nothing again. Each request has its own budget and is sent
-/// with the Plugin's authority read at that moment. Ending a View Session,
-/// however it ends, cancels its sections and drops what arrives later.
-///
-/// Confined to the View Sessions' executor, like them: `present`, `end` and
-/// the state readers are called there, `schedule` and `executor` call back
-/// there, and only the sends run elsewhere, on `background`.
 public final class HostFetchedSections {
-    /// Tells a send it is no longer wanted: its view closed, the section
-    /// changed, or its budget ran out. A send checks it before each hop, and
-    /// the transport stops the transfer under way when it is cancelled.
     public final class Cancellation {
         private let lock = NSLock()
         private var cancelled = false
@@ -336,29 +250,18 @@ public final class HostFetchedSections {
         }
     }
 
-    /// Sends one section's request with the current authority of the
-    /// Plugin's Command that presented the view, and answers with the
-    /// `https_request` result. It runs on `background` and may block.
     public typealias Send = (ActionConfiguration, HostFetchedRequest, Cancellation) throws -> JSONValue
 
-    /// How the script took a `section_delivered` event the session ran or
-    /// dropped. A View Session reports each one.
     enum Delivery {
-        /// The script answered; the section shows the text of the view.
         case answered
-        /// The event failed, and the section shows why.
         case failed(String)
-        /// The event was dropped with the view it was meant for; the
-        /// response is delivered again to the view that replaced it.
         case abandoned
     }
 
     private enum Phase {
         case sending
         case finished(HostFetchedSectionState)
-        /// A `deliver` response waiting for a view to deliver it to.
         case undelivered(JSONValue)
-        /// A `deliver` response with the script, as a View Event.
         case delivering(JSONValue)
         case delivered
     }
@@ -369,9 +272,7 @@ public final class HostFetchedSections {
         let request: HostFetchedRequest?
         let cancellation = Cancellation()
         var phase: Phase
-        /// The section's text in the view shown last.
         var text: String?
-        /// Refused because the view already fetches as many as it may.
         var isOverLimit = false
 
         init(token: Int, fetch: JSONValue, request: HostFetchedRequest?, phase: Phase, text: String?) {
@@ -397,19 +298,13 @@ public final class HostFetchedSections {
     private let schedule: PluginViewSession.Schedule
     private let background: (@escaping () -> Void) -> Void
     private let executor: (@escaping () -> Void) -> Void
-    /// The sessions whose views these sections belong to, set when they
-    /// adopt this engine.
     weak var sessions: PluginViewSessions?
     private var records: [PluginID: [String: Record]] = [:]
     private var shown: [PluginID: [String: HostFetchedSectionState]] = [:]
     private var nextToken = 0
     private var observers: [UUID: (PluginID) -> Void] = [:]
-    /// Called with the session and the ID of each section whose state
-    /// changed, while the session is open.
     public var onChange: ((_ session: PluginViewSession, _ sectionID: String) -> Void)?
 
-    /// `background` runs each send, concurrently with the others;
-    /// `executor` brings its result back onto the sessions' executor.
     public init(send: @escaping Send, schedule: @escaping PluginViewSession.Schedule,
                 background: @escaping (@escaping () -> Void) -> Void = {
                     DispatchQueue.global(qos: .userInitiated).async(execute: $0)
@@ -421,8 +316,6 @@ public final class HostFetchedSections {
         self.executor = executor
     }
 
-    /// Calls `observer` with a Plugin's ID after any of its sections changes
-    /// state, including when they end.
     public func observeChanges(_ observer: @escaping (PluginID) -> Void) -> UUID {
         let token = UUID()
         observers[token] = observer
@@ -433,7 +326,6 @@ public final class HostFetchedSections {
         observers.removeValue(forKey: token)
     }
 
-    /// Every fetched section of the Plugin's open view, by section ID.
     public func states(for pluginID: PluginID) -> [String: HostFetchedSectionState] {
         (records[pluginID] ?? [:]).mapValues(\.state)
     }
@@ -442,11 +334,6 @@ public final class HostFetchedSections {
         records[pluginID]?[id]?.state
     }
 
-    /// The fetched sections of the view the Plugin's View Session now shows,
-    /// in view order. The renderer calls this each time it shows a view;
-    /// presenting the same sections again changes nothing. A section new to
-    /// the view, or whose `fetch` changed, is sent; one the view no longer
-    /// has is cancelled. A Plugin without an open session gets nothing sent.
     public func present(_ sections: [HostFetchedSection], for pluginID: PluginID) {
         guard let session = sessions?.session(for: pluginID), !session.isEnded else { return }
         var previous = records[pluginID] ?? [:]
@@ -485,16 +372,12 @@ public final class HostFetchedSections {
         notifyIfChanged(pluginID)
     }
 
-    /// The Plugin's View Session ended: every section is cancelled and
-    /// whatever arrives later is dropped.
     public func end(pluginID: PluginID) {
         guard let ended = records.removeValue(forKey: pluginID) else { return }
         for record in ended.values { record.cancellation.cancel() }
         notifyIfChanged(pluginID)
     }
 
-    /// The session ran, or dropped, the `section_delivered` event for
-    /// `response`.
     func delivery(of id: String, response: JSONValue, for pluginID: PluginID, _ outcome: Delivery) {
         guard let record = records[pluginID]?[id], case .delivering(let delivered) = record.phase,
               delivered == response else { return }
@@ -519,7 +402,6 @@ public final class HostFetchedSections {
         }
         let cancellation = record.cancellation
         background { [send, executor] in
-            // A section cancelled while it waited sends nothing.
             guard !cancellation.isCancelled else { return }
             let result = Result { try send(action, request, cancellation) }
             executor { [weak self] in self?.receive(result, for: id, of: pluginID, token: token) }
@@ -549,8 +431,6 @@ public final class HostFetchedSections {
         notifyIfChanged(pluginID)
     }
 
-    /// Hands the response to the script through the session, behind any
-    /// event already waiting there.
     private func deliver(_ response: JSONValue, to id: String, of pluginID: PluginID, record: Record) {
         record.phase = .delivering(response)
         sessions?.session(for: pluginID)?.send(.sectionDelivered(section: id, response: response))
@@ -587,7 +467,6 @@ extension HostFetchedSections: HostFetchedSectionProvider {
 }
 
 public extension JSONValue {
-    /// The value an RFC 6901 JSON pointer names, or nil when it names none.
     func value(atPointer pointer: String) -> JSONValue? {
         guard !pointer.isEmpty else { return self }
         guard pointer.hasPrefix("/") else { return nil }

@@ -3,11 +3,6 @@ import AVFoundation
 import CoreImage
 import CoreImage.CIFilterBuiltins
 
-/// Paints the Settings stage still: the first frame of the stage's video
-/// (`StageVideo`) for Light or Dark, filled into the stage as the video is,
-/// quieter for the content pages, or blurred and saturated for the glass
-/// over it. The stage and its glass come from the same pixels, so the blur
-/// behind a panel is exactly the stage it covers.
 enum SettingsStagePainter {
     private struct Key: Hashable { let width: Int, height: Int, scale: Int, dark: Bool, soft: Bool, blur: Int }
     @MainActor private static var cache: [Key: CGImage] = [:]
@@ -16,9 +11,6 @@ enum SettingsStagePainter {
     private static let context = CIContext(options: [.useSoftwareRenderer: false,
                                                      .workingColorSpace: CGColorSpace(name: CGColorSpace.sRGB)!])
 
-    /// The stage at `size` points, or blurred by `blur` and saturated by
-    /// `saturation` for the glass that sits over it. `soft` is the content
-    /// pages' stage: the same light, paler.
     @MainActor
     static func image(size: CGSize, scale: CGFloat, dark: Bool, soft: Bool = false, blur: CGFloat = 0,
                       saturation: CGFloat = 1) -> CGImage? {
@@ -49,8 +41,6 @@ enum SettingsStagePainter {
         return result
     }
 
-    /// The content pages' quieter light: a veil of white over the picture in
-    /// Light, of deep blue in Dark.
     private static func softVeil(dark: Bool) -> CGColor {
         dark ? CGColor(srgbRed: 14 / 255, green: 19 / 255, blue: 34 / 255, alpha: 0.5) : CGColor(gray: 1, alpha: 0.4)
     }
@@ -73,10 +63,6 @@ enum SettingsStagePainter {
     }
 }
 
-/// The flowing stage: the stage's video for Light or Dark, blurred and
-/// saturated for glass. Every instance of one appearance shows the same
-/// player, placed the same way, so the stage and each glass over it
-/// move as one.
 final class FlowingStageLayerView: NSView {
     @MainActor static var isFrozen = false
     struct Stage: Equatable {
@@ -86,7 +72,6 @@ final class FlowingStageLayerView: NSView {
         var saturation: Double = 1
     }
 
-    /// Whether stages hold still: frozen for snapshots, or Reduce Motion.
     @MainActor static var isStill: Bool { HostStyle.reduceMotion || FlowingStageLayerView.isFrozen }
 
     var stage: Stage? { didSet { if stage != oldValue { rebuild() } } }
@@ -107,7 +92,6 @@ final class FlowingStageLayerView: NSView {
         layerUsesCoreImageFilters = true
         layer?.addSublayer(content)
         setAccessibilityElement(false)
-        // Reduce Motion, the system's or Spinnet's, stills the stage at once.
         let rebuildForMotion: (Notification) -> Void = { [weak self] _ in
             MainActor.assumeIsolated { self?.rebuild() }
         }
@@ -221,15 +205,8 @@ final class FlowingStageLayerView: NSView {
     }
 }
 
-/// The Editor Mode Menu over its flowing stage. On macOS 26 and later the
-/// system's Liquid Glass, cut to the Menu's glass shape, sees the stage
-/// behind it as the Runtime Mode glass sees the desktop; before that the
-/// stage, blurred as the keys' glass sees it (`blur(24px) saturate(1.7)`),
-/// lies in a view cut to that shape, under the Menu.
 final class MenuEditorStageView: NSView {
     struct Backdrop: Equatable {
-        /// The whole stage, and where its top-left corner is in the Menu's
-        /// canvas, measured down from the top.
         var size: CGSize
         var origin: CGPoint
         var dark: Bool
@@ -241,7 +218,6 @@ final class MenuEditorStageView: NSView {
     }
     private let clip = PassThroughView()
     private let host = FlowingStageLayerView()
-    /// The Liquid Glass, on macOS 26 and later.
     private var liquid: NSView?
 
     init(menuView menu: RadialMenuView) {
@@ -285,8 +261,6 @@ final class MenuEditorStageView: NSView {
         placeHost()
     }
 
-    /// The host is the whole stage, placed so the stage lines up with the
-    /// one around the Menu; the clip view cuts it to the canvas.
     private func placeHost() {
         guard let backdrop else { return }
         let frame = NSRect(x: backdrop.origin.x, y: bounds.height - backdrop.origin.y - backdrop.size.height,
@@ -300,7 +274,6 @@ final class MenuEditorStageView: NSView {
     }
 }
 
-/// A view that never takes the pointer, for what lies under the Menu.
 private final class PassThroughView: NSView {
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
 }

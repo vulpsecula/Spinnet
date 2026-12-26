@@ -3,7 +3,6 @@ import Foundation
 import XCTest
 @testable import SpinnetCore
 
-/// Public catalogue, schemas and Host definitions must describe the same interface.
 final class HostServiceCatalogueTests: XCTestCase {
     private static let pluginAPI = TestRepository.root
         .appendingPathComponent("PluginAPI")
@@ -33,7 +32,6 @@ final class HostServiceCatalogueTests: XCTestCase {
         return operations.compactMap { if case .object(let operation) = $0 { return operation }; return nil }
     }
 
-    /// The published IDs offered at `entryPoint`.
     private func ids(offeredAt entryPoint: String) throws -> [String] {
         try catalogueOperations().compactMap { operation in
             guard case .object(let entryPoints)? = operation["entry_points"],
@@ -76,8 +74,6 @@ final class HostServiceCatalogueTests: XCTestCase {
             if case .object(let command)? = entryPoints["command"], command["capabilities"] == nil {
                 XCTAssertNil(definition.commandCapabilityOverride, id)
             }
-            // Raw adapter names are implementation details; each mapped
-            // adapter must still resolve back to this public operation.
             for adapter in definition.serviceAdapters {
                 XCTAssertTrue(HostServiceCatalogue.ids(replacing: adapter).contains(id), id)
             }
@@ -120,8 +116,6 @@ final class HostServiceCatalogueTests: XCTestCase {
             XCTAssertEqual(entry["name"], .string(capability.rawValue))
         }
 
-        // The catalogue lists names and operations. The manifest reference gives
-        // the titles and identifies the first two rows as High Risk.
         let reference = try String(contentsOf: Self.pluginAPI.appendingPathComponent("reference/manifest.md"), encoding: .utf8)
         let section = try XCTUnwrap(reference.components(separatedBy: "## Capabilities and scopes").last)
         let table = try XCTUnwrap(section.components(separatedBy: "### What each access is for").first)
@@ -138,7 +132,6 @@ final class HostServiceCatalogueTests: XCTestCase {
         }
     }
 
-    /// Every internal execution adapter has a public ID for refusal guidance.
     func testEveryInternalAdapterHasAPublicID() {
         for service in PluginHostService.allCases where service.usesInternalName {
             XCTAssertEqual(HostServiceCatalogue.ids(replacing: service).count, 1, service.rawValue)
@@ -148,9 +141,6 @@ final class HostServiceCatalogueTests: XCTestCase {
         }
     }
 
-    /// The members a Command's input may have are the ones the operation's
-    /// schema definition declares, so a Command fixing or configuring one is
-    /// checked against the published shape.
     func testCommandInputMembersAreTheSchemas() throws {
         let schemaURL = Self.schemas.appendingPathComponent("namespaces.schema.json")
         for definition in HostServiceCatalogue.operations where definition.isOffered(at: .command) {
@@ -163,8 +153,6 @@ final class HostServiceCatalogueTests: XCTestCase {
         }
     }
 
-    /// The property names a schema reference allows, through `$ref`,
-    /// `oneOf` and `allOf`, in this file or one beside it.
     private func declaredMembers(of reference: JSONValue, in file: URL) throws -> Set<String> {
         guard case .string(let target) = reference else { return [] }
         let parts = target.components(separatedBy: "#")
@@ -189,7 +177,6 @@ final class HostServiceCatalogueTests: XCTestCase {
         return members
     }
 
-    /// The current interface offers exactly the catalogue calls and Commands.
     func testCurrentInterfaceOffersTheCataloguesCallsAndCommands() throws {
         let members = PluginInterfaceContracts.currentMembers
         XCTAssertEqual(Set(members.filter { $0.kind == .hostService }.map(\.name)), Set(try ids(offeredAt: "call")))

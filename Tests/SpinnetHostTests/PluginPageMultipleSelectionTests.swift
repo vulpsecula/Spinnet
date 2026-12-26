@@ -3,11 +3,6 @@ import SpinnetCore
 import XCTest
 @testable import SpinnetHost
 
-/// A page's Collection with multiple selection, as the Host's page model
-/// adapts the page memory's gestures (ADR 0025) to AppKit and its View
-/// Session: the keyboard and VoiceOver follow the selection, selecting sends
-/// nothing, and one gesture sends one event for the whole selection. The
-/// rules themselves are `PageGestureTests`'.
 final class PluginPageMultipleSelectionTests: XCTestCase {
     private var harness: PageHarness!
 
@@ -17,8 +12,6 @@ final class PluginPageMultipleSelectionTests: XCTestCase {
 
     private var model: PluginPageModel { harness.windows.pageModel(for: PageHarness.pluginID)! }
 
-    /// A list of `ids` with Open (the default), a single Rename, a Pin
-    /// toggle and Copy.
     private static func page(_ ids: [String] = ["a", "b", "c", "d", "e"], selection: String? = "multiple",
                              defaultIsSingle: Bool = false, pinned: Set<String> = []) -> JSONValue {
         var open: [String: JSONValue] = ["id": .string("open"), "title": .string("Open"), "default": .bool(true)]
@@ -43,8 +36,6 @@ final class PluginPageMultipleSelectionTests: XCTestCase {
 
     private func position(_ id: String) -> Int { model.window?.position(of: id) ?? -1 }
 
-    // MARK: Selecting
-
     func testSelectingFocusesTheCollectionAndSendsNothing() throws {
         try harness.open(Self.page())
         XCTAssertTrue(model.selectsMultiple)
@@ -66,12 +57,6 @@ final class PluginPageMultipleSelectionTests: XCTestCase {
         XCTAssertNil(model.selectionAccessibilityValue)
     }
 
-    // MARK: Acting on the selection
-
-    /// Return, double-click and the context menu each send one
-    /// `item_action` with every selected item and the item the gesture
-    /// started on; a double-click comes as AppKit sends it, a click then the
-    /// second click.
     func testOneItemActionCarriesTheWholeSelection() throws {
         try harness.open(Self.page())
         model.click("b")
@@ -84,8 +69,6 @@ final class PluginPageMultipleSelectionTests: XCTestCase {
         XCTAssertEqual(items.map(\.id), ["b", "d"])
         try harness.answer(nil)
 
-        // The first click of a double-click on a selected item reduces the
-        // selection; the second acts on the selection it had.
         model.click(at: position("b"))
         model.doubleClick(at: position("b"))
         guard case .itemAction(_, _, "open", let clicked, _, let again?)? = harness.events.last?.event else {
@@ -107,8 +90,6 @@ final class PluginPageMultipleSelectionTests: XCTestCase {
         XCTAssertEqual(pinned.map(\.id), ["b", "d"])
     }
 
-    /// ⌘C on several items is performed by the Host, their texts one per
-    /// line in Collection order.
     func testCopyJoinsTheSelectedTextsByNewlines() throws {
         try harness.open(Self.page())
         model.click("d", modifier: .command)

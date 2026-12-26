@@ -5,16 +5,8 @@ import XCTest
 @testable import SpinnetHost
 import SpinnetCore
 
-/// Activating Spinnet while Settings is open must not hold the main thread:
-/// when an App takes too long to answer its activation, macOS hands focus
-/// back to the previous App, and switching windows with ⌘` flickers
-/// between the two (ddb52c0 fixed this once; the rebuilt Menu page brought
-/// it back).
 @MainActor
 final class SettingsActivationTests: XCTestCase {
-    /// The Menu shows pictures it draws itself instead of drawing into its
-    /// layer, which on an extended-range display Core Animation rasterized
-    /// in half floats for about 300 ms a frame.
     func testTheMenuShowsItsOwnPictures() {
         for mode in [RadialMenuPresentationMode.editor, .runtime] {
             let menu = RadialMenuView(slots: [.empty, .empty, .empty], mode: mode)
@@ -27,8 +19,6 @@ final class SettingsActivationTests: XCTestCase {
         }
     }
 
-    /// Listing the running Apps asks each for its name; without Mac Mouse
-    /// Fix claiming the button there is nothing to match them against.
     func testMouseConflictsListRunningAppsOnlyWhenMacMouseFixClaimsTheButton() {
         var listed = 0
         let detector = MouseInputConflictDetector(runningApplications: {
@@ -40,8 +30,6 @@ final class SettingsActivationTests: XCTestCase {
         XCTAssertEqual(listed, 0)
     }
 
-    /// Every App activation refreshes what Settings shows; with nothing
-    /// changed, nothing is published, so the window is not redrawn.
     func testRefreshingOnActivationPublishesNothingWhenNothingChanged() throws {
         let editor = HostConfigurationEditor(registry: PluginRegistry(), configuration: try HostConfiguration(
             actions: [], menu: MenuConfiguration(slots: Array(repeating: .empty, count: 8))))
@@ -63,8 +51,6 @@ final class SettingsActivationTests: XCTestCase {
         XCTAssertEqual(published, [])
     }
 
-    /// The stage's videos and posters ship with the Host: missing, they
-    /// would leave the Menu and Appearance stage empty.
     func testTheStageVideosAndTheirPostersShipWithTheHost() async throws {
         for (dark, name) in [(false, "StageVideo"), (true, "StageVideoDark")] {
             let poster = try XCTUnwrap(StageVideo.poster(dark: dark), name)
@@ -84,8 +70,6 @@ final class SettingsActivationTests: XCTestCase {
         }
     }
 
-    /// The Dark picture is nearly black, so a dark Menu on the Dark theme's
-    /// tile could not be seen: its Menu has to stand out from the light.
     func testTheDarkThemeTileShowsItsMenu() throws {
         let size = NSSize(width: 84, height: 40)
         let tile = AppearanceThemePicture(theme: .dark)
@@ -96,13 +80,9 @@ final class SettingsActivationTests: XCTestCase {
         func brightness(_ x: CGFloat, _ y: CGFloat) throws -> CGFloat {
             try XCTUnwrap(bitmap.colorAt(x: Int(x * scale), y: Int(y * scale))?.usingColorSpace(.sRGB)).brightnessComponent
         }
-        // On the key right of the Hub, and just outside the Menu.
         XCTAssertGreaterThan(try brightness(55, 20) - brightness(66, 20), 0.15)
     }
 
-    /// The old video only swayed a few points in place, so the stage looked
-    /// still. Two seconds on, the light has to have visibly moved, in Dark
-    /// as in Light.
     func testTheStageLightVisiblyFlows() async throws {
         for name in ["StageVideo", "StageVideoDark"] {
             let url = try XCTUnwrap(Bundle.module.url(forResource: name, withExtension: "mp4"))

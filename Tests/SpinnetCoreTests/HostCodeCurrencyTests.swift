@@ -2,8 +2,6 @@ import XCTest
 @testable import SpinnetCore
 
 final class HostCodeCurrencyTests: XCTestCase {
-    /// The same replacement a rebuild of dist/SpinnetHost.app makes under a
-    /// running Host: the file at its path becomes other signed code.
     func testRunningCodeReplacedOnDiskIsReportedAsAnUpdateNeedingRelaunch() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)

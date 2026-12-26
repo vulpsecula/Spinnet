@@ -2,10 +2,6 @@ import XCTest
 import SpinnetCore
 @testable import SpinnetHost
 
-/// The Menu Editor is reachable with a HostConfigurationEditor and nothing
-/// else. Before the split it came bundled with Appearance, the Menu Trigger,
-/// Clipboard History settings and Privacy & Permissions, so exercising a Slot
-/// drag meant standing all of those up first.
 final class MenuEditorModelTests: XCTestCase {
 
     static func makeEditor(slots: Int = 3, registry: PluginRegistry = PluginRegistry()) throws -> HostConfigurationEditor {
@@ -41,8 +37,6 @@ final class MenuEditorModelTests: XCTestCase {
         MenuEditorModel(editor: try Self.makeEditor(slots: slots))
     }
 
-    /// The Configuration Sheet comes first, so the report has what the user
-    /// kept, and a Menu Item is reported once.
     func testAPlacedMenuItemIsReportedOnceItsConfigurationSheetCloses() throws {
         let model = try makeModel()
         var placed: [[ActionConfiguration]] = []
@@ -75,9 +69,6 @@ final class MenuEditorModelTests: XCTestCase {
         XCTAssertTrue(model.editorSlots[1].presentation.isEmpty)
     }
 
-    /// Slot identity is the point of this model. A reorder renumbers indices,
-    /// so anything holding an index would follow the position rather than the
-    /// Slot the user was pointing at.
     func testIdentityFollowsTheSlotThroughAReorder() throws {
         let model = try makeModel(slots: 3)
         let originalIDs = model.slotIDs
@@ -105,7 +96,6 @@ final class MenuEditorModelTests: XCTestCase {
         XCTAssertEqual(model.slotIDs.firstIndex(of: before[0]), 2)
     }
 
-    /// A Menu must keep at least one Slot, so the last one cannot be deleted.
     func testTheLastSlotCannotBeDeleted() throws {
         let model = try makeModel(slots: 1)
         let toast = HostUndoPresenter()
@@ -114,8 +104,6 @@ final class MenuEditorModelTests: XCTestCase {
         XCTAssertEqual(toast.shown?.title, "A Menu must contain at least one Slot.")
     }
 
-    /// Edits are refused while another page is showing, so a stale view cannot
-    /// mutate the Menu behind the user's back.
     func testEditsAreRefusedWhileTheMenuPageIsNotActive() throws {
         let model = try makeModel(slots: 3)
         let ids = model.slotIDs
@@ -138,8 +126,6 @@ final class MenuEditorModelTests: XCTestCase {
         XCTAssertEqual(model.slotIDs.count, 2)
     }
 
-    /// However many Slots an edit adds, moves or removes, each keeps its
-    /// identity through Undo and Redo, and the Slot it touched is selected.
     func testUndoAndRedoReturnToTheSameSlotsAndSelection() throws {
         let model = try makeModel(slots: 3)
         let start = model.slotIDs

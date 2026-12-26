@@ -63,8 +63,6 @@ final class SlotConfigurationSheetViewController: HostViewController {
         if let contentView, contentView.superview == nil { embed(contentView) }
     }
 
-    /// The sheet is as tall as what it holds. While it is open it only grows,
-    /// so turning an Action off moves nothing under the pointer.
     private func fit(_ content: SlotConfigurationSheetContentView, opening: Bool = false) {
         let size = content.fittingSheetSize
         guard opening || size.height > preferredContentSize.height else { return }
@@ -188,7 +186,6 @@ final class SlotConfigurationSheetContentView: HostView {
     let draft: MenuItemConfigurationDraft
     private let onSaved: (MenuItemSaveDraft) throws -> Void
     private let onDismiss: () -> Void
-    /// What the sheet holds changed, and with it the height it needs.
     var onContentChange: (() -> Void)?
     private let permissionModel: PrivacyPermissionsModel?
     private let credentials: CredentialSecretsBox
@@ -360,7 +357,6 @@ final class SlotConfigurationSheetContentView: HostView {
         onContentChange?()
     }
 
-    /// As tall as the sheet's contents, up to the size where they scroll.
     var fittingSheetSize: NSSize {
         let largest = HostStyle.Settings.configurationSheetSize
         let inset = HostStyle.Settings.Space.s5

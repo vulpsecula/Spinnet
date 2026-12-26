@@ -2,7 +2,6 @@ import AppKit
 import Carbon
 import CoreText
 
-/// The Open Menu's board artwork in the same 272 × 112 coordinate space.
 final class OpenMenuGestureDrawingView: HostView {
     let kind: OpenMenuPanel.Column
     var gesture: OpenMenuGesture { didSet { if oldValue != gesture { needsDisplay = true } } }
@@ -161,7 +160,6 @@ final class OpenMenuGestureDrawingView: HostView {
         static let keyGlyph = HostStyle.dynamic(light: 0x5463C8, dark: 0xAAB3FF)
     }
 
-    /// Easing for the board's `cubic-bezier(.4, 0, .2, 1)`.
     private static func ease(_ t: Double) -> Double {
         let x = min(max(t, 0), 1)
         return x * x * (3 - 2 * x)
@@ -175,7 +173,6 @@ final class OpenMenuGestureDrawingView: HostView {
         CGPath(ellipseIn: CGRect(x: center.x - radius, y: center.y - radius, width: radius * 2, height: radius * 2), transform: nil)
     }
 
-    /// The pulse of the Menu opening: a ring that grows and fades.
     private static func drawPulse(_ context: CGContext, at center: CGPoint, diameter: CGFloat, since: Double) {
         guard since >= 0, since < 0.56 else { return }
         let opacity = since < 0.06 ? 0.9 * since / 0.06 : 0.9 * (1 - progress(since, from: 0.06, to: 0.56))
@@ -184,8 +181,6 @@ final class OpenMenuGestureDrawingView: HostView {
         context.stroke(circle(center, radius), color: HostStyle.faded(Palette.lit, 0.75 * opacity / 0.9), lineWidth: 2)
     }
 
-    /// Where the chosen mouse button is on the drawing, and where the finger
-    /// rests on it.
     private func mouseButtonRect(_ button: Int) -> (rect: CGRect, finger: CGPoint, radius: CGFloat) {
         switch button {
         case 2: return (CGRect(x: 143, y: 21, width: 8, height: 15), CGPoint(x: 147, y: 26), 4)
@@ -199,17 +194,13 @@ final class OpenMenuGestureDrawingView: HostView {
         let t = time.truncatingRemainder(dividingBy: times.cycle)
         let button = mouseButtonRect(gesture.mouseButton)
 
-        // The whole mouse moves with Click & Drag, and back after.
         func offset(at t: Double) -> CGSize {
             guard gesture.mouseClickDrag else { return .zero }
             let out = Self.progress(t, from: times.open + 0.3, to: times.open + 0.7)
             let back = Self.progress(t, from: times.release + 0.4, to: times.cycle)
             let amount = out * (1 - back)
-            // The body spans y 8.5–103.5 of 112 with its outline, so it
-            // travels mostly sideways and stays inside the well.
             return CGSize(width: 34 * amount, height: -6 * amount)
         }
-        /// The finger: arriving from the left, pressing, lifting away.
         func finger(at t: Double) -> (center: CGPoint, scale: CGFloat, opacity: Double) {
             let base = button.finger
             if t < times.press - 0.6 { return (base, 1.15, 0) }
@@ -227,7 +218,6 @@ final class OpenMenuGestureDrawingView: HostView {
             return (CGPoint(x: base.x - 14 * p - 2 * gone, y: base.y), 0.94 + 0.18 * p, (1 - 0.2 * p) * (1 - gone))
         }
 
-        // A short trail behind the finger while it moves.
         for (lag, alpha) in [(0.2, 0.06), (0.15, 0.14), (0.1, 0.26), (0.05, 0.42)] {
             let past = t - lag
             guard past > 0 else { continue }
@@ -261,14 +251,12 @@ final class OpenMenuGestureDrawingView: HostView {
             drawText("\(gesture.mouseButton + 1)", size: 13, weight: .bold, color: Palette.lit,
                      at: CGPoint(x: 147, y: 70), in: context)
         }
-        // The button lights while it is held down.
         let lit = t >= times.press + 0.04 && t < times.release
         if lit {
             context.fill(roundedRect(button.rect, cornerRadius: button.radius), color: Palette.lit)
         }
         let state = finger(at: t)
         context.fill(Self.circle(state.center, 10 * state.scale), color: HostStyle.faded(Palette.finger, state.opacity))
-        // The ring fills over the Hold time.
         if gesture.mouseHold > 0, t >= times.press + 0.04, t < times.open + 0.32 {
             let fill = min(1, (t - times.press - 0.04) / gesture.mouseHold)
             let fade = t > times.open ? 1 - Self.progress(t, from: times.open, to: times.open + 0.32) : 1
@@ -280,8 +268,6 @@ final class OpenMenuGestureDrawingView: HostView {
         Self.drawPulse(context, at: button.finger, diameter: 64, since: t - times.open)
     }
 
-    /// A Mac keyboard as the keyboard drawing shows it: six rows of keys in
-    /// key-width units (15 to a row), each with its key code, or a modifier.
     private struct Key {
         let width: CGFloat
         var code: Int?
@@ -309,7 +295,6 @@ final class OpenMenuGestureDrawingView: HostView {
         ]
     }()
 
-    /// Each key's rectangle on the 272 × 112 drawing.
     private static let keyboardFrames: [(key: Key, rect: CGRect)] = {
         let origin = CGPoint(x: 8, y: 8), width: CGFloat = 256, height: CGFloat = 96, gap: CGFloat = 2
         let unit = width / 15
@@ -332,7 +317,6 @@ final class OpenMenuGestureDrawingView: HostView {
     private func drawKeyboard(_ context: CGContext, time: TimeInterval) {
         let times = gesture.keyboardTimes
         let t = time.truncatingRemainder(dividingBy: times.cycle)
-        // The keys of the shortcut, in the order they are pressed.
         var pressed: [(rect: CGRect, label: String)] = []
         for symbol in gesture.shortcut.dropLast() {
             if let frame = Self.keyboardFrames.first(where: { $0.key.modifier == symbol }) {
@@ -352,14 +336,12 @@ final class OpenMenuGestureDrawingView: HostView {
             let press = times.firstPress + 0.3 * Double(index)
             let release = times.release + 0.3 * Double(index)
             let down = t >= press && t < release
-            // The cap lights while pressed and names itself.
             let cap = roundedRect(key.rect, cornerRadius: 2.5)
             context.fill(cap, color: down ? Palette.keyLit : HostStyle.faded(Palette.keyLit, 0.45))
             context.stroke(cap, color: HostStyle.faded(Palette.lit, down ? 1 : 0.5), lineWidth: 1)
             let size: CGFloat = key.label.count > 1 ? 7 : 9
             drawText(key.label, size: size, weight: .semibold, color: Palette.keyGlyph,
                      at: CGPoint(x: key.rect.midX, y: key.rect.midY), in: context)
-            // A fingertip lands on the cap, then lifts.
             var opacity = 0.0, lift: CGFloat = 1
             if t >= press - 0.24, t < press {
                 let p = Self.progress(t, from: press - 0.24, to: press)
@@ -384,7 +366,6 @@ final class OpenMenuGestureDrawingView: HostView {
         }
     }
 
-    /// Finger centres on the trackpad drawing: an arc, the middle ones higher.
     private static func fingerCentres(_ count: Int, center: CGPoint, spacing: CGFloat, rise: CGFloat) -> [CGPoint] {
         (0..<count).map { index in
             let offset = CGFloat(index) - CGFloat(count - 1) / 2
@@ -440,7 +421,6 @@ final class OpenMenuGestureDrawingView: HostView {
                                      10 * (1 + 0.22 * state.lift)),
                          color: HostStyle.faded(Palette.finger, state.opacity))
         }
-        // The ring fills over the Rest time, around the fingers.
         if t >= times.rest, t < times.open + 0.32 {
             let fill = min(1, (t - times.rest) / max(gesture.trackpadRest, 0.01))
             let fade = t > times.open ? 1 - Self.progress(t, from: times.open, to: times.open + 0.32) : 1

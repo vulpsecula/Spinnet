@@ -3,9 +3,6 @@ import SpinnetCore
 import XCTest
 @testable import SpinnetHost
 
-/// What the access rows of the install, update and Plugin sheets say. The
-/// interface promises that a grant names what it reaches, so nothing here
-/// may go missing.
 final class PluginAccessTests: XCTestCase {
     private func manifest(_ capability: String, scope: String = "", commands: String = #"["show"]"#) throws -> PluginManifest {
         let scopes = scope.isEmpty ? "[]" : """

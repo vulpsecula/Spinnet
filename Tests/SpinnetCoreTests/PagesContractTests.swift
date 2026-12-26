@@ -3,9 +3,6 @@ import Foundation
 import XCTest
 @testable import SpinnetCore
 
-/// `Tests/Fixtures/EmojiPages.spinnetplugin` and `BrewPages.spinnetplugin`
-/// are external Plugins using the current interface: an Emoji-shaped grid
-/// and a Brew-shaped list with a detail page.
 enum CollectionsFixtures {
     static let emoji = NamespacesProbeFixture.fixtures.appendingPathComponent("EmojiPages.spinnetplugin", isDirectory: true)
     static let brew = NamespacesProbeFixture.fixtures.appendingPathComponent("BrewPages.spinnetplugin", isDirectory: true)
@@ -16,21 +13,14 @@ enum CollectionsFixtures {
         try PluginManifestLoader.load(packageAt: package).manifest
     }
 
-    /// The current interface membership.
     static var permits: (PluginInterfaceMember) -> Bool {
         PluginInterfaceContracts.host.permitting(try! manifest())
     }
 
-    /// A Host interface with no optional presentation members.
     static let denied: (PluginInterfaceMember) -> Bool = { _ in false }
 
 }
 
-/// Current pages and Collections published, in
-/// `schemas/pages.schema.json`, `fixtures/pages/`, `sdk/spinnet.d.ts`
-/// and `reference/pages.md`, and as the Host reads them: the answers and
-/// events the fixtures hold, the page rules beyond the schema, windows,
-/// toggles and outcomes, and the separate form/detail payload shape.
 final class PagesContractTests: XCTestCase {
     static let pluginAPI = TestRepository.root
         .appendingPathComponent("PluginAPI")
@@ -56,8 +46,6 @@ final class PagesContractTests: XCTestCase {
 
     private var permits: (PluginInterfaceMember) -> Bool { CollectionsFixtures.permits }
 
-    /// The fixtures the schema alone can judge follow it; the ones it cannot
-    /// (the page rules) are left to the Host, below.
     func testThePublishedFixturesFollowTheSchemaWhereItCanTell() throws {
         let all = try fixtures()
         XCTAssertGreaterThan(all.count, 40)
@@ -68,9 +56,6 @@ final class PagesContractTests: XCTestCase {
         }
     }
 
-    /// The Host accepts exactly the valid answers and refuses every invalid
-    /// one as a protocol violation, including page semantic rules and form/detail
-    /// View payloads.
     func testTheHostReadsThePublishedAnswersAsTheFixturesSay() throws {
         for fixture in try fixtures() where fixture.definition == "answer" {
             do {
@@ -86,9 +71,6 @@ final class PagesContractTests: XCTestCase {
         }
     }
 
-    /// Every event the Host sends a page follows the schema: snapshots with
-    /// marks, `load_range`, `called`, and `operation_finished` naming an
-    /// item, after the view closed too.
     func testEveryEventTheHostSendsFollowsTheSchema() throws {
         let validator = try JSONSchemaSubsetValidator(definition: "event", inSchemaAt: Self.schema)
         let item = PluginPageItemSnapshot(id: "1F408", section: "animals-nature", text: "🐈", marks: ["favourite"])
@@ -117,8 +99,6 @@ final class PagesContractTests: XCTestCase {
                                            "text": .string("🐈"), "marks": .array([.string("favourite")])]))
     }
 
-    /// Form/detail and page answers use their own schemas; a Host interface
-    /// lacking page membership refuses a page payload.
     func testFormsAndPagesUseTheirOwnPayloadShapes() throws {
         let forms = Self.pluginAPI.appendingPathComponent("schemas/view-session.schema.json")
         let pagePayload = try value("answers/emoji-open.json")
@@ -132,7 +112,6 @@ final class PagesContractTests: XCTestCase {
         }
     }
 
-    /// What the page rules refuse, by the message the Plugin's author reads.
     func testThePageRulesNameWhatIsWrong() throws {
         let expected: [String: String] = [
             "answers/two-collections.json": "has more than one collection",
@@ -196,9 +175,6 @@ final class PagesContractTests: XCTestCase {
         }
     }
 
-    /// The Host reads a window as positions: the total, the slice from
-    /// `start`, and sections as headers; toggles and marks; notify on a
-    /// performed item action, whose operation carries the item.
     func testAWindowIsReadAsPositions() throws {
         let open = try XCTUnwrap(try PluginScriptAnswer(parsing: value("answers/emoji-open.json"), permits: permits).page)
         let grid = try XCTUnwrap(open.collection)
@@ -230,8 +206,6 @@ final class PagesContractTests: XCTestCase {
         ]), "The item never travels in the request")
     }
 
-    /// A page action takes what a request of its ID takes, may ask to
-    /// notify, and is held to the IDs offered as page actions.
     func testPageActionsNameTheirHostServiceByCatalogueID() throws {
         func page(_ action: JSONValue) -> JSONValue {
             .object(["page": .object(["id": .string("p"), "title": .string("P"), "content": .array([
@@ -265,9 +239,6 @@ final class PagesContractTests: XCTestCase {
         }
     }
 
-    /// The IDs a page or item action may perform are the catalogue's and the
-    /// published schema's, and the catalogue's default titles are the ones a
-    /// page action shows.
     func testTheActionIDsAndTitlesAreTheCatalogues() throws {
         let viewActions = HostServiceCatalogue.operations.filter { $0.isOffered(at: .viewAction) }.map(\.id)
         XCTAssertEqual(CollectionsContract.viewActionIDs, viewActions)
@@ -292,8 +263,6 @@ final class PagesContractTests: XCTestCase {
         }
     }
 
-    /// The types, reference and SDK name every page action ID, component,
-    /// event and windowed member.
     func testTheTypesReferenceAndSDKNameEveryMember() throws {
         let types = try String(contentsOf: Self.pluginAPI.appendingPathComponent("sdk/spinnet.d.ts"), encoding: .utf8)
         let reference = try String(contentsOf: Self.pluginAPI.appendingPathComponent("reference/pages.md"), encoding: .utf8)

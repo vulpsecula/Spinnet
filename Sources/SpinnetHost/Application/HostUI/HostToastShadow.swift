@@ -1,13 +1,10 @@
 import AppKit
 import SpinnetWindowing
 
-/// The soft shadow around a chip that fills a window of its own. The window
-/// is the chip's outline, so a shadow in it is cut off at its edges, and the
-/// system's window shadow comes with a dark line around the chip. So the
-/// shadow has a window behind it, with room to fade out, which clicks pass
-/// through.
+/// The chip fills its window, so a shadow drawn there is cut off at the edges,
+/// and the system's window shadow adds a dark line. The shadow has a window of
+/// its own behind it, which clicks pass through.
 final class HostToastShadow {
-    /// Room for the blur (20 in the board's CSS) and the 8 it sits lower.
     static let margin: CGFloat = 40
 
     let window: HostFeedbackPanel
@@ -23,7 +20,6 @@ final class HostToastShadow {
         window.contentView = view
     }
 
-    /// Shows the shadow of a chip filling `chip`, right behind it.
     func show(behind chip: NSWindow, cornerRadius: CGFloat) {
         view.cornerRadius = cornerRadius
         window.appearance = chip.appearance

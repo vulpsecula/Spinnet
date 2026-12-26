@@ -1,40 +1,28 @@
 import AppKit
 import QuartzCore
 
-/// An inverse chip: a toast's one line with an optional SF Symbol, or an
-/// Action's feedback (a spinner or status glyph, the Menu Item title, an
-/// optional reason line under it and one small action at the right edge).
-/// VoiceOver reads the text as one static text; the action is its button.
 final class HostToastChip: HostView {
     var text: String { didSet { label.text = text; updateAccessibility(); invalidateSize() } }
     var symbolName: String? { didSet { updateSymbol(); refreshLayerColors() } }
-    /// A second, quieter line saying why, in Host words.
     var reason: String? {
         didSet {
             reasonLabel.text = reason ?? ""
             reasonLabel.isHidden = reason == nil
-            // A failure's title is semibold over its reason line.
             label.style = HostTextStyle(size: 13, weight: reason == nil ? .medium : .semibold)
             layer?.cornerRadius = reason == nil ? HostStyle.Radius.chip : Self.reasonRadius
             updateAccessibility()
             invalidateSize()
         }
     }
-    /// A spinner in place of the glyph, while an Action runs.
     var showsSpinner = false {
         didSet { spinner.isHidden = !showsSpinner; spinner.isAnimating = showsSpinner; invalidateSize() }
     }
-    /// Action feedback spaces its glyph 10 from the title; a toast, 8.
     var isActionFeedback = false { didSet { invalidateSize() } }
     /// Off where the chip fills a window of its own: a layer's shadow ends at
     /// the window's edges, so there `HostToastShadow` casts it.
     var castsShadow = true { didSet { refreshLayerColors() } }
-    /// The one action at the right edge (Cancel, Retry), or none.
     private(set) var actionTitle: String?
 
-    /// DESIGN.md, Action feedback chip: one line is 32 high with radius 12,
-    /// its action 4 from the edge; with a reason line, 52 high with radius
-    /// 14 and the action 6 from the edge. Text sits 12 in.
     static let height: CGFloat = 32
     static let reasonHeight: CGFloat = 52
     static let reasonRadius: CGFloat = 14
@@ -91,7 +79,6 @@ final class HostToastChip: HostView {
 
     required init?(coder: NSCoder) { fatalError("Not supported") }
 
-    /// Shows one action at the right edge, or removes it with `nil`.
     func setAction(_ title: String?, accessibilityLabel: String? = nil, perform: (() -> Void)? = nil) {
         actionTitle = title
         actionButton.text = title ?? ""
@@ -102,7 +89,6 @@ final class HostToastChip: HostView {
         invalidateSize()
     }
 
-    /// The action, for tests and VoiceOver.
     var actionControl: NSButton? { actionTitle == nil ? nil : actionButton }
 
     override var intrinsicContentSize: NSSize {
@@ -157,7 +143,6 @@ final class HostToastChip: HostView {
         }
     }
 
-    /// The soft shadow under every chip: 8 lower, blurred over 20.
     static func shadow(dark: Bool) -> NSShadow {
         let shadow = NSShadow()
         shadow.shadowColor = HostStyle.rgb(dark ? 0x00000A : 0x142450, alpha: dark ? 0.4 : 0.28)
@@ -189,7 +174,6 @@ final class HostToastChip: HostView {
         }
     }
 
-    /// The symbol's size follows the pixel grid of the screen it is on.
     override func viewDidChangeBackingProperties() {
         super.viewDidChangeBackingProperties()
         updateSymbol()
@@ -198,8 +182,6 @@ final class HostToastChip: HostView {
     private static let titleLine: CGFloat = 20
     private static let reasonLine: CGFloat = 16
 
-    /// DESIGN.md, the grid: a glyph or spinner sits 4 from its own label;
-    /// the action keeps 8 from the title (a 4 gap and its 4 leading margin).
     static let glyphGap = HostStyle.Settings.Space.s1
     static let actionGap = HostStyle.Settings.Space.s2
     private var glyphGap: CGFloat { Self.glyphGap }
@@ -221,7 +203,6 @@ final class HostToastChip: HostView {
         symbol.image = symbolName.flatMap { name in
             switch name {
             case "checkmark.circle.fill": LucideIcon.circleCheck.solid.image(size: pointSize)
-            // The mark a Slot carries for the same reason.
             case "exclamationmark.circle": LucideIcon.circleAlert.solid.image(size: pointSize)
             case "exclamationmark.triangle": LucideIcon.triangleAlert.solid.image(size: pointSize)
             default: NSImage(systemSymbolName: name, accessibilityDescription: nil)?.withSymbolConfiguration(configuration)
@@ -240,8 +221,6 @@ final class HostToastChip: HostView {
     }
 }
 
-/// A 14 pt ring with a bright head turning once a second. The whole ring
-/// turns; its even track looks still.
 final class HostToastSpinner: HostTurningView {
     static let side: CGFloat = 14
     var isOnLightChip = false { didSet { updateColors() } }
@@ -270,7 +249,6 @@ final class HostToastSpinner: HostTurningView {
         track.frame = bounds
         head.frame = bounds
         track.path = CGPath(ellipseIn: rect, transform: nil)
-        // The top quarter, as the board's border-top: from 45° to 135°.
         let path = CGMutablePath()
         path.addArc(center: CGPoint(x: bounds.midX, y: bounds.midY), radius: rect.width / 2,
                     startAngle: .pi / 4, endAngle: 3 * .pi / 4, clockwise: false)
@@ -296,8 +274,6 @@ final class HostToastSpinner: HostTurningView {
     }
 }
 
-/// The chip's one action: 24 high, radius 8, a translucent fill of the
-/// chip's text colour. It never takes focus, so the chip takes none either.
 final class HostToastActionButton: NSButton {
     var handler: (() -> Void)?
     var accessibleName: String? { didSet { updateLook() } }

@@ -1,7 +1,5 @@
 import Foundation
 
-/// Generic identified cards laid out by the Host. This does not create a
-/// Collection, items, selection, range requests or size events.
 public enum AdaptivePageLayout {
     public static let members = [PluginInterfaceMember.viewComponent("adaptive")]
     public static let maximumChildren = 8
@@ -22,7 +20,6 @@ public struct PluginPageAdaptive: Equatable {
     public let fit: PluginPageViewportFit?
 }
 
-/// Two-dimensional fitting of adaptive content.
 public enum AdaptiveViewportLayout {
     public static let viewportFit = PluginInterfaceMember.behaviour("adaptive_viewport_fit")
     public static let members = AdaptivePageLayout.members + [viewportFit]
@@ -77,7 +74,6 @@ public struct PluginPageDensityProfile: Equatable {
 public struct PluginPageTextOverride: Equatable {
     public let id: String
     public let text: String?
-    /// Replaces this text's complete style; does not inherit or cascade.
     public let style: PluginPageStyle?
     public let hidden: Bool
 }

@@ -5,14 +5,11 @@ import ImageIO
 import UniformTypeIdentifiers
 
 public struct ClipboardContent: Codable, Equatable {
-    /// What a copied image is called when nothing on the pasteboard names it.
-    /// The store numbers each such image as it keeps it: "Image 1", "Image 2".
     public static let unnamedImageText = "Image"
 
     public enum ContentType: String, Codable, CaseIterable {
         case text, url, image, binary, richText = "rich_text", fileReference = "file_reference"
 
-        /// Every type, as a manifest writes them.
         public static let allNames = allCases.map(\.rawValue)
     }
     /// Known UTI families cannot be downgraded to the unrestricted binary category.
@@ -93,7 +90,6 @@ public struct ClipboardImagePreview: Codable, Equatable {
     }
 }
 
-/// Display metadata only. Source URLs and file identities stay in the Host archive.
 public struct ClipboardFileReferenceMetadata: Codable, Equatable {
     public let name: String
     public let typeIdentifier: String
@@ -109,7 +105,6 @@ public struct ClipboardHistoryContentChunk: Codable, Equatable {
     public let totalBytes: Int
 }
 
-/// One pasteboard item rebuilt from a retained copy, in its original formats.
 public struct ClipboardHistoryRestoredItem: Equatable {
     public struct Representation: Equatable {
         public let format: String
@@ -120,7 +115,6 @@ public struct ClipboardHistoryRestoredItem: Equatable {
     public init(representations: [Representation]) { self.representations = representations }
 }
 
-/// A user-visible copy; only authorized representations are included.
 public struct ClipboardHistoryCopy: Identifiable, Equatable {
     public let id: UUID
     public var representations: [ClipboardHistoryEntry]
@@ -142,12 +136,8 @@ public struct ClipboardHistorySnapshot: Codable, Equatable {
     public let entries: [ClipboardHistoryEntry]
     public let nextOffset: Int?
     public let expiresAt: Date?
-    /// Only an exceptionally large single copy can exceed the metadata budget.
-    /// Its stable copy ID continues on the next bounded representation page.
     public var continuingCopyID: UUID? = nil
 
-    /// Joins the page that follows this one, so a reader can browse several
-    /// pages as one list. A copy split across the boundary stays one copy.
     public func appending(_ next: ClipboardHistorySnapshot) -> ClipboardHistorySnapshot {
         ClipboardHistorySnapshot(state: next.state, entries: entries + next.entries, nextOffset: next.nextOffset,
                                  expiresAt: [expiresAt, next.expiresAt].compactMap { $0 }.min(),
@@ -164,28 +154,16 @@ public struct ClipboardHistorySettings {
 
 public enum ClipboardHistoryControl {
     case configure(enabled: Bool, paused: Bool, retentionDays: Int)
-    /// Empties the history at once and sets the entries aside, readable by
-    /// nobody, until `restoreCleared` or `discardCleared`. A launch discards
-    /// what an earlier one set aside.
     case clear
-    /// Puts back what the last `clear` set aside, behind anything copied since.
     case restoreCleared
-    /// Deletes what the last `clear` set aside.
     case discardCleared
-    /// Removes whole copies, every representation included, by copy ID.
     case delete(copyIDs: Set<UUID>)
     case turnOff(deleteEntries: Bool)
     case excludeApplications([String])
-    /// Replaces a copy with one plain-text representation, keeping its place,
-    /// its source App and when it was copied.
     case replaceText(copyID: UUID, text: String)
-    /// Adds text as a new copy in front, attributed to the copy it was edited
-    /// from. Text the history already holds brings that copy to the front.
     case addText(String, editedFrom: UUID)
 }
 
-/// Host-owned collection. Plugins only receive filtered snapshots through the
-/// capability-checked broker; this store never publishes changes to a helper.
 public final class ClipboardHistoryStore {
     public struct ObservationSession {
         fileprivate let generation: UUID
@@ -219,7 +197,6 @@ public final class ClipboardHistoryStore {
                               completion: @escaping (ClipboardHistorySettings, Error?) -> Void) {
         lifecycleLock.lock()
         switch control {
-        // Neither changes what may be collected: a copy being read is kept.
         case .restoreCleared, .discardCleared: break
         default: collectionGeneration = UUID()
         }
@@ -246,12 +223,8 @@ public final class ClipboardHistoryStore {
         lifecycleLock.unlock()
     }
 
-    /// Blocks the caller until the control is durable, then rethrows its failure.
-    ///
-    /// Never call this on the main thread. It waits on the persistence queue,
-    /// and encoding a large archive takes as long as it takes. Anything driving
-    /// the UI wants `submitControl` instead, which reports the committed
-    /// settings through its completion.
+    /// Never call this on the main thread: it waits on the persistence queue
+    /// for as long as encoding the archive takes. UI uses `submitControl`.
     public func applyControl(_ control: ClipboardHistoryControl) throws {
         let finished = DispatchSemaphore(value: 0)
         var failure: Error?
@@ -329,14 +302,12 @@ public final class ClipboardHistoryStore {
         var paused = false
         var retentionDays = ClipboardHistoryBudgets.defaultRetentionDays
         var entries: [ClipboardHistoryEntry] = []
-        /// What Clear History set aside while Undo is on offer.
         var clearedEntries: [ClipboardHistoryEntry]? = nil
         var references: [String: FileReference]? = nil
         var copyFingerprints: [String: String]? = nil
         var excludedApplications: [String]? = nil
         var markdownClassificationVersion: Int? = nil
         var plainPreviewVersion: Int? = nil
-        /// The number the last unnamed image was given; never given again.
         var lastImageNumber: Int? = nil
         var imageNumberingVersion: Int? = nil
     }
@@ -401,8 +372,6 @@ public final class ClipboardHistoryStore {
         }
     }
 
-    /// Numbers the unnamed images an older version kept, oldest first. It
-    /// reads only the index, so it runs before the history is published.
     private func numberKeptImages() throws {
         lock.lock(); defer { lock.unlock() }
         var next = archive
@@ -497,8 +466,6 @@ public final class ClipboardHistoryStore {
         return (committedSettings.enabled, committedSettings.paused, committedSettings.retentionDays)
     }
 
-    /// How many copies the history holds, each counted once however many
-    /// representations it has.
     public var copyCount: Int {
         lifecycleLock.lock(); defer { lifecycleLock.unlock() }
         return Set(archive.entries.map { $0.copyID ?? $0.id }).count
@@ -586,7 +553,6 @@ public final class ClipboardHistoryStore {
             guard content.data != nil || !content.text.isEmpty else { continue }
             var preview = OfflineClipboardPreview.boundedPrefix(content.text, bytes: ClipboardHistoryBudgets.previewBytes(for: content.type))
             if content.type == .image, content.text == ClipboardContent.unnamedImageText {
-                // Every format of one image shares its number.
                 let item = content.itemIndex ?? 0
                 let number = imageNumbers[item] ?? (next.lastImageNumber ?? 0) + 1
                 imageNumbers[item] = number
@@ -703,7 +669,6 @@ public final class ClipboardHistoryStore {
         return ClipboardContent(text: text, type: .text, itemIndex: 0)
     }
 
-    /// Writes the payload of a copy made of one plain-text representation.
     private func plainTextEntry(_ content: ClipboardContent, copyID: UUID, sourceName: String,
                                 sourceBundleID: String, copiedAt: Date) throws -> ClipboardHistoryEntry {
         var entry = ClipboardHistoryEntry(
@@ -762,9 +727,6 @@ public final class ClipboardHistoryStore {
         return ClipboardHistoryContentChunk(data: data, offset: offset, nextOffset: end < total ? end : nil, totalBytes: total)
     }
 
-    /// Rebuilds one copy's pasteboard items from its retained payloads, limited
-    /// to `dataTypes`. File references come back as their source URL only while
-    /// the referenced file is still the one that was copied.
     public func restoration(copyID: UUID,
                             dataTypes: [String] = ClipboardContent.ContentType.allNames) throws -> [ClipboardHistoryRestoredItem] {
         try requirePreparedHistory()
@@ -873,7 +835,6 @@ public final class ClipboardHistoryStore {
     private func performClear() throws {
         lock.lock(); defer { lock.unlock() }
         var next = archive
-        // An older history set aside is past its Undo.
         next.clearedEntries = archive.entries.isEmpty ? nil : archive.entries
         next.entries = []
         try persist(next)
@@ -883,7 +844,6 @@ public final class ClipboardHistoryStore {
         lock.lock(); defer { lock.unlock() }
         guard let cleared = archive.clearedEntries else { return }
         var next = archive
-        // Something copied again since is already in front.
         let fingerprints = next.copyFingerprints ?? [:]
         let current = Set(next.entries.compactMap { $0.copyID.flatMap { fingerprints[$0.uuidString] } })
         next.entries += cleared.filter { entry in
@@ -934,7 +894,6 @@ public final class ClipboardHistoryStore {
             return entry
         }
         if changed {
-            // Removing the entire group also reclaims its fingerprint/references.
             try persist(next)
         } else {
             // Retry filesystem cleanup even when an earlier index already committed.
@@ -978,7 +937,6 @@ public final class ClipboardHistoryStore {
         return true
     }
 
-    /// Also runs at startup to reclaim payloads left by an interrupted write.
     private func removeUnreferencedPayloads() throws {
         // Staged indexes contain sensitive previews too. A process can exit
         // between staging and rename; reclaim those independently of payloads.

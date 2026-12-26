@@ -1,11 +1,7 @@
 import SpinnetCore
 import Foundation
 
-/// Converts frozen native CLI package targets into Host-owned review rows.
-/// Every target shares one aggregate bound.
 enum HomebrewTaskNativeConfirmation {
-    /// The same frozen inputs drive execution, summary and paged target rows.
-    /// Batch steps take precedence; a selected batch uses resolvedInput.names.
     static func selectedPackages(_ input: HomebrewTaskInput, _ evaluation: HomebrewTaskEvaluation) throws -> [(kind: String, name: String)] {
         if input.operation == "autoremove", case .array(let packages)? = evaluation.package.value(atPointer: "/packages") {
             return try packages.map { record in
@@ -26,12 +22,9 @@ enum HomebrewTaskNativeConfirmation {
         return targets
     }
 
-    /// What the user is asked, from the evaluation the Task is held to.
     static func confirmation(of input: HomebrewTaskInput, _ evaluation: HomebrewTaskEvaluation,
                              cancellation: HostFetchedSections.Cancellation) throws -> HostConfirmation {
         let package = evaluation.package, resolved = evaluation.resolvedInput, steps = evaluation.steps
-        // The Host shows these words in the interface language; names,
-        // versions and sources stay as Homebrew reports them.
         let from = HostReviewedToolTasks.text(package, "installed_version"), to = HostReviewedToolTasks.text(package, "version"), tap = HostReviewedToolTasks.text(package, "tap")
         let action = HostText(key: input.displayOperation.lowercased(), arguments: [])
         var disclosure = [resolved.name.isEmpty ? HostText("Homebrew will %@.", action)
@@ -110,8 +103,6 @@ enum HomebrewTaskNativeConfirmation {
         let metadata: [JSONValue] = { if case .array(let values)? = evaluation.package.value(atPointer: "/packages") { return values }; return [evaluation.package] }()
         let selectedPackages = try selectedPackages(input, evaluation)
         let operation = ["upgrade", "upgradeAll", "upgradeSelected"].contains(input.operation) ? "Upgrade" : input.displayOperation
-        // The Host shows these words in the interface language; versions,
-        // sources, dependencies and warnings stay as Homebrew reports them.
         for target in selectedPackages {
             let record = metadata.first { $0.value(atPointer: "/name") == .string(target.name) && $0.value(atPointer: "/kind") == .string(target.kind) }
             func value(_ field: String) -> String? { if case .string(let text)? = record?.value(atPointer: "/" + field) { return text }; return nil }

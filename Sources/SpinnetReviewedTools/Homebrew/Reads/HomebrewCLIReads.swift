@@ -2,12 +2,6 @@ import SpinnetCore
 import Foundation
 
 extension HomebrewReadProfile {
-    /// Ordinary reads use Homebrew's documented CLI, including its own JSON
-    /// cache and source-loading semantics. Plugins still choose typed operations,
-    /// never argv, code or environment. The process tree remains offline and
-    /// unable to persist writes; an update requires its separate Task grant.
-    ///
-    /// No Ruby implementation is loaded or injected by this path.
     static func executeReadCancellable(_ executable: URL, _ arguments: [String],
                                       _ environment: [String: String], _ deadline: Date,
                                       _ cancellation: HostFetchedSections.Cancellation) throws -> HomebrewReadOutput {

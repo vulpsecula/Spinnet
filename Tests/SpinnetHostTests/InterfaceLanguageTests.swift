@@ -18,7 +18,6 @@ final class InterfaceLanguageTests: XCTestCase {
         language.relaunch()
         XCTAssertEqual(relaunches, 1)
 
-        // The relaunched Host runs in the saved choice and offers nothing.
         let relaunched = InterfaceLanguageModel(defaults: defaults, canRelaunch: true, relaunch: {})
         XCTAssertEqual(relaunched.choice, .simplifiedChinese)
         XCTAssertFalse(relaunched.offersRelaunch)

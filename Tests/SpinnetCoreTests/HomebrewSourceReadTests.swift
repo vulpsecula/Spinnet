@@ -2,7 +2,6 @@ import XCTest
 import SpinnetCore
 @testable import SpinnetReviewedTools
 
-/// Retired private execution refuses before launch; installed history remains data-only.
 final class HomebrewSourceReadTests: XCTestCase {
     func testPrivateInspectionRejectsChangedLoaderBeforeItsBootstrapCanEvaluateIt() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
@@ -42,7 +41,6 @@ final class HomebrewSourceReadTests: XCTestCase {
             var receipt: [String: Any] = ["source": ["version": "1.2.3", "tap": "homebrew/cask"], "uninstall_flight_blocks": flightBlocks]
             if let artifacts { receipt["uninstall_artifacts"] = artifacts }
             try JSONSerialization.data(withJSONObject: receipt).write(to: metadata.appendingPathComponent("INSTALL_RECEIPT.json"))
-            // Every case has executable-looking Ruby; it is never a fallback.
             try Data(ruby.utf8).write(to: casks.appendingPathComponent(token + ".rb"))
             if let definition { try Data(definition.utf8).write(to: casks.appendingPathComponent(token + ".json")) }
         }
@@ -50,8 +48,6 @@ final class HomebrewSourceReadTests: XCTestCase {
             XCTAssertFalse(FileManager.default.fileExists(atPath: marker.path), context)
         }
 
-        // A present but invalid JSON definition must not fall back to either
-        // the valid receipt artifacts or the adjacent executable Ruby recipe.
         for (label, payload) in [("null", "null"), ("array", "[]"), ("scalar", "42"), ("malformed", ruby)] {
             let token = "history-" + label
             try install(token, definition: payload, artifacts: receiptArtifacts)
@@ -76,8 +72,6 @@ final class HomebrewSourceReadTests: XCTestCase {
         }
         assertNotExecuted("Ruby alone cannot supply installed artifacts")
 
-        // Receipts can independently record exact data without a JSON recipe.
-        // Their presence authorizes reading that data, never executing Ruby.
         try install("history-receipt", definition: nil, artifacts: receiptArtifacts)
         let receiptRecord = try HomebrewInstalledUninstall.read(name: "history-receipt", prefix: root.path)
         XCTAssertEqual(try JSONSerialization.data(withJSONObject: receiptRecord.artifacts, options: .sortedKeys),

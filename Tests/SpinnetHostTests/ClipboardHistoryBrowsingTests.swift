@@ -22,8 +22,6 @@ final class ClipboardHistoryBrowsingTests: XCTestCase {
         XCTAssertEqual(ClipboardHistoryBrowsing.applications(in: copies), ["Notes", "Safari"])
     }
 
-    /// An image the pasteboard did not name goes by a link copied with it,
-    /// or else by the number the store gave it.
     func testImageTitlesPreferANameThenALinkThenTheNumber() {
         func image(_ text: String = "Image 3", format: String = "public.png", bundleID: String = "notes") -> ClipboardHistoryEntry {
             var entry = ClipboardHistoryEntry(id: UUID(), text: text, contentType: .image, sourceApplicationName: "App",
@@ -48,8 +46,6 @@ final class ClipboardHistoryBrowsingTests: XCTestCase {
         XCTAssertEqual(ClipboardHistoryCopyPresentation(copy: text).title(for: text.representations[0]), "hello")
     }
 
-    /// The store keeps "Image 3" in English; the interface says it in its own
-    /// language, and searches what it says.
     func testNumberedImageNamesFollowTheInterfaceLanguage() {
         func image(_ text: String) -> ClipboardHistoryCopy {
             ClipboardHistoryCopy(id: UUID(), representations: [

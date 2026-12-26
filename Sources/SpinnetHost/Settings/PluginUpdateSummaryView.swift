@@ -1,13 +1,10 @@
 import AppKit
 
-/// What was updated, at the top of the Library until the user reads it or
-/// dismisses it.
 final class PluginUpdateSummaryView: PluginLibraryLayout {
     let show: PluginLibraryButton
     let dismiss: PluginLibraryToolButton
     private let card: SettingsGroupedRowsView
 
-    /// `show` gets the button a menu opens from.
     init(_ summary: PluginUpdatesModel.Summary, show: @escaping (NSView) -> Void, dismiss: @escaping () -> Void) {
         let labels = PluginLibraryStack()
         let detail = HostLabel(summary.detail, style: HostStyle.Settings.Font.bodySm, color: HostStyle.Chrome.secondary)

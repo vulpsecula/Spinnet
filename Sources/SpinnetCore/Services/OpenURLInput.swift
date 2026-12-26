@@ -1,6 +1,5 @@
 import Foundation
 
-/// `open.url`'s input: a link, and the App to open it in when it names one.
 public struct OpenURLInput {
     public let url: URL
     public let application: String?
@@ -12,8 +11,6 @@ public struct OpenURLInput {
     }
 }
 
-/// `open.path`'s input: a local path, and the App to open it in when it
-/// names one.
 public struct OpenPathInput {
     public let url: URL
     public let application: String?
@@ -25,8 +22,6 @@ public struct OpenPathInput {
     }
 }
 
-/// Whether `input` asks `operation` to open something in a named App, which
-/// is then checked whole. Any other input follows the operation's usual rules.
 func namesApplicationToOpenIn(_ operation: String, _ input: JSONValue) throws -> Bool {
     guard case .object(let fields) = input, fields["application"] != nil else { return false }
     switch operation {

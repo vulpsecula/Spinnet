@@ -2,15 +2,11 @@ import SpinnetCore
 import Foundation
 import Darwin
 
-/// OS process boundary for a reviewed mutation. No Plugin supplies any of
-/// these executable, argv or environment values. The independent runner
-/// holds this boundary across a Host crash.
 public final class HomebrewTaskProcess {
     /// Fits Homebrew's 720pt minimum page at the Host's readable mono size,
     /// leaving room for package names and a complete native download bar.
     public static let terminalColumns = 80
     public enum GroupPolicy { case independentGroup, inheritWorkerGroup }
-    /// Output only; a terminal never becomes an input or authorization channel.
     public enum OutputPolicy { case pipe, terminal }
     public struct Result: Equatable {
         public let outcome: String
@@ -34,7 +30,6 @@ public final class HomebrewTaskProcess {
     private var ended = false
     private var observedIdentities: [pid_t: UInt64] = [:]
     private var uncertainOwnership = false
-    // Internal supervision seam; configured before start by census regressions.
     var processInventory: () -> [proc_bsdinfo]? = HomebrewTaskProcess.processes
     public init(executable: URL, arguments: [String], environment: [String: String],
                 interruptGrace: TimeInterval = 10, terminateGrace: TimeInterval = 5,

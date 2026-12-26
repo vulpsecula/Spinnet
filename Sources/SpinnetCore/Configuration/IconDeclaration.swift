@@ -3,19 +3,10 @@ import Foundation
 import ImageIO
 import UniformTypeIdentifiers
 
-/// An icon a manifest declares, such as a Plugin's Plugin Icon. It is
-/// display-only: it grants nothing, and changing it changes no Command's
-/// executable definition.
-///
-/// It is written either `{"symbol": "<name>"}`, a system symbol by its SF
-/// Symbols name under the same rule a page `icon` component follows, or
-/// `{"image": "<path>", "dark_image"?: "<path>", "template"?: true}`, a
-/// picture inside the Plugin's package.
 public enum IconDeclaration: Equatable, Hashable, Sendable, Codable {
     case symbol(String)
     case picture(IconPicture)
 
-    /// The system symbol name, which the Host draws; nil for a picture.
     public var symbolName: String? {
         switch self {
         case .symbol(let name): return name
@@ -23,7 +14,6 @@ public enum IconDeclaration: Equatable, Hashable, Sendable, Codable {
         }
     }
 
-    /// The package picture; nil for a system symbol.
     public var picture: IconPicture? {
         switch self {
         case .symbol: return nil
@@ -31,10 +21,6 @@ public enum IconDeclaration: Equatable, Hashable, Sendable, Codable {
         }
     }
 
-    /// Reads `value`, the manifest member called `name`, refusing anything
-    /// but a valid symbol or picture declaration with a reason naming that
-    /// member. Whether a picture's files are in the package is checked when
-    /// the package loads (`IconPicture.check(in:)`).
     public init(parsing value: JSONValue, _ name: String) throws {
         let refusal = ConfigurationError.invalidManifest(
             "\(name) must be {\"symbol\": name}, naming a system symbol such as cpu or music.note "
@@ -62,8 +48,6 @@ public enum IconDeclaration: Equatable, Hashable, Sendable, Codable {
             guard case .bool(let flag) = template else { throw refusal }
             isTemplate = flag
         }
-        // A template picture is tinted for every appearance; a dark picture
-        // would mean nothing.
         guard !(isTemplate && darkPath != nil) else { throw refusal }
         self = .picture(IconPicture(path: path, darkPath: darkPath, isTemplate: isTemplate))
     }
@@ -89,18 +73,9 @@ public enum IconDeclaration: Equatable, Hashable, Sendable, Codable {
     }
 }
 
-/// A picture inside a Plugin's package that an icon declaration names: a
-/// PNG or PDF, by its path from the package's root, resolved like a package
-/// Image Source and never leaving the package. The Host reads it from the
-/// installed package whenever it draws it and keeps no copy.
 public struct IconPicture: Equatable, Hashable, Sendable {
-    /// The picture, written `image`.
     public let path: String
-    /// The picture for a Dark appearance, written `dark_image`; never with a
-    /// template picture.
     public let darkPath: String?
-    /// Written `template`: the Host tints the picture's shape with the
-    /// Menu's foreground colour, as it tints a system symbol.
     public let isTemplate: Bool
 
     public init(path: String, darkPath: String? = nil, isTemplate: Bool = false) {
@@ -113,17 +88,12 @@ public struct IconPicture: Equatable, Hashable, Sendable {
         PluginImageSource.isValidResourcePath(path, extensions: ["png", "pdf"])
     }
 
-    /// The picture's files: `path`, then `darkPath` when given.
     public var paths: [String] { [path] + (darkPath.map { [$0] } ?? []) }
 
-    /// Whether the file at `path` is drawn from a PDF, as vectors.
     public static func isPDF(_ path: String) -> Bool {
         (path as NSString).pathExtension.lowercased() == "pdf"
     }
 
-    /// Refuses the package unless each of the picture's files is a regular
-    /// file inside `root`, links followed, within `IconPictureBudgets`, and
-    /// is the PNG or PDF its name says. `name` is the declaring member.
     public func check(in root: URL, _ name: String = "icon") throws {
         for path in paths {
             let refuse = { (reason: String) in ConfigurationError.invalidManifest("\(name)'s picture \(path) \(reason)") }
@@ -158,21 +128,12 @@ public struct IconPicture: Equatable, Hashable, Sendable {
     }
 }
 
-/// The bounds of the pictures an icon declaration names, part of the
-/// Documented Plugin Interface (`PluginAPI/reference/manifest.md`, "Icon
-/// pictures"). An icon is drawn a few dozen points wide at most, so these
-/// leave room for a sharp Large Menu on a Retina display and little more.
 public enum IconPictureBudgets {
-    /// The most bytes of one picture, PNG or PDF.
     public static let maximumPictureBytes = 262_144
-    /// The longest edge, in pixels, of a PNG picture.
     public static let maximumPNGEdge = 1_024
 }
 
 public extension PluginManifest {
-    /// Refuses the package at `root` unless every picture its icon
-    /// declarations name, the Plugin Icon's and each Command Icon's, is
-    /// admitted (`IconPicture.check(in:)`).
     func checkIconPictures(in root: URL) throws {
         try icon?.picture?.check(in: root, "icon")
         for command in commands {

@@ -147,8 +147,6 @@ SWIFT
     echo "Pinned: SpinnetCore tree $core_tree and ${#HOST_FILES[@]} Host files checked against $HOST_A2"
 }
 
-# This working tree's SpinnetCore and keyboard-event inserter, compiled with
-# HOST_CURRENT so the probe calls HostTextInserter instead of Host A2.
 assemble_current_package() {
     echo "Assembling the probe package from Tools/AXInsertionProbe and this checkout's Host sources"
     mkdir -p "$PACKAGE_DIR"
@@ -160,7 +158,6 @@ assemble_current_package() {
     for name in "${CURRENT_FILES[@]}"; do
         rsync -a "$ROOT_DIR/Sources/SpinnetHost/$name" "$PACKAGE_DIR/Sources/AXInsertionProbe/HostCurrent/"
     done
-    # The probe target, and only it, is compiled with HOST_CURRENT.
     sed -i '' 's|// HOST_SWIFT_SETTINGS|swiftSettings: [.define("HOST_CURRENT")],|' "$PACKAGE_DIR/Package.swift"
     grep -q 'define("HOST_CURRENT")' "$PACKAGE_DIR/Package.swift" || { echo "error: Package.swift lost its HOST_SWIFT_SETTINGS marker" >&2; exit 1; }
     local head blob dirty="false" files_swift="" name
@@ -244,7 +241,6 @@ build_app() {
     codesign --verify --deep --strict "$APP_BUNDLE"
     echo "Signed $APP_BUNDLE with $SIGNING_IDENTITY ($BUNDLE_ID)"
 
-    # A failed build has no results to retain.
     OUTPUT_DIR="${OUTPUT_DIR:-$ROOT_DIR/tmp/ax-insertion-matrix/$(date +%Y%m%d-%H%M%S)-$HOST}"
     mkdir -p "$OUTPUT_DIR"
     OUTPUT_DIR="$(cd "$OUTPUT_DIR" && pwd)"
@@ -279,8 +275,6 @@ fi
 
 /usr/bin/open -W -n "$APP_BUNDLE" --args check-trust --prompt --out "$OUTPUT_DIR/trust.txt" || true
 if [[ "$(cat "$OUTPUT_DIR/trust.txt" 2>/dev/null)" != "trusted" ]]; then
-    # Without the grant, record what the Host does with Accessibility off,
-    # into the probe's own fixture only.
     run_probe "$OUTPUT_DIR/accessibility-off/probe.log" run --dry-run --only fixture \
         --out "$OUTPUT_DIR/accessibility-off" >/dev/null 2>&1 || true
     echo

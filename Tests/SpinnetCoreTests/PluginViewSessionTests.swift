@@ -3,7 +3,6 @@ import XCTest
 @testable import SpinnetCore
 import SpinnetPluginTestKit
 
-/// A script's answer, read as the Host reads it (ADR 0010).
 final class PluginScriptAnswerTests: XCTestCase {
     func testTheThreeAnswersAndAToastOnAnyOfThem() throws {
         XCTAssertEqual(try PluginScriptAnswer(parsing: .null), PluginScriptAnswer())
@@ -38,36 +37,28 @@ final class PluginScriptAnswerTests: XCTestCase {
         }
     }
 
-    /// ADR 0010: "64 KiB of state, 256 KiB of view description", counted as
-    /// the UTF-8 JSON the Host keeps.
     func testStateAndViewAreBoundedByTheirBudgets() throws {
         let stateFits = Self.string(encodedAs: ScriptedActionBudgets.viewStateBytes)
         let stateTooLarge = Self.string(encodedAs: ScriptedActionBudgets.viewStateBytes + 1)
         XCTAssertNoThrow(try PluginScriptAnswer(parsing: .object(["view": .object([:]), "state": stateFits])))
         XCTAssertThrowsError(try PluginScriptAnswer(parsing: .object(["view": .object([:]), "state": stateTooLarge])))
 
-        // `{"t":` and `}` add six bytes around the string.
         let viewFits = JSONValue.object(["t": Self.string(encodedAs: ScriptedActionBudgets.viewDescriptionBytes - 6)])
         let viewTooLarge = JSONValue.object(["t": Self.string(encodedAs: ScriptedActionBudgets.viewDescriptionBytes - 5)])
         XCTAssertEqual(PluginScriptAnswer.encodedSize(of: viewFits), ScriptedActionBudgets.viewDescriptionBytes)
         XCTAssertNoThrow(try PluginScriptAnswer(parsing: .object(["view": viewFits])))
         XCTAssertThrowsError(try PluginScriptAnswer(parsing: .object(["view": viewTooLarge])))
 
-        // Measured as the message carries it: a slash is one byte, not `\/`.
         let slashes = JSONValue.string(String(repeating: "/", count: ScriptedActionBudgets.viewStateBytes - 2))
         XCTAssertEqual(PluginScriptAnswer.encodedSize(of: slashes), ScriptedActionBudgets.viewStateBytes)
         XCTAssertNoThrow(try PluginScriptAnswer(parsing: .object(["view": .object([:]), "state": slashes])))
     }
 
-    /// A JSON string whose encoding, quotes included, is `bytes` long.
     private static func string(encodedAs bytes: Int) -> JSONValue {
         .string(String(repeating: "a", count: bytes - 2))
     }
 }
 
-/// The View Session runtime of ADR 0010, driven through its seams: a test
-/// renderer, an event runner the test answers by hand, and a clock the test
-/// advances.
 final class PluginViewSessionTests: XCTestCase {
     private var clock: ManualClock!
     private var renderer: RecordingRenderer!
@@ -84,8 +75,6 @@ final class PluginViewSessionTests: XCTestCase {
                                       showFeedback: { [unowned self] in self.feedback.append($0) })
     }
 
-    // MARK: - Starting
-
     func testAViewAnswerStartsASessionThatShowsTheViewAndKeepsTheState() throws {
         let action = try Self.action()
         XCTAssertTrue(try sessions.actionAnswered(action, with: Self.answer(view: "first", state: .number(1),
@@ -98,8 +87,6 @@ final class PluginViewSessionTests: XCTestCase {
         XCTAssertEqual(feedback, [])
     }
 
-    /// Acceptance: a view-less answer with a toast shows the Host feedback
-    /// and opens no view.
     func testAViewlessToastIsHostFeedbackAndStartsNoSession() throws {
         let action = try Self.action()
         XCTAssertTrue(try sessions.actionAnswered(action, with: .object(["toast": .string("Copied")])))
@@ -126,8 +113,6 @@ final class PluginViewSessionTests: XCTestCase {
         XCTAssertNil(sessions.session(for: action.pluginID))
     }
 
-    /// Each Plugin has at most one View Session: presenting again replaces
-    /// the view in place, and events meant for the old view are dropped.
     func testPresentingAgainReplacesTheViewInPlaceAndDropsTheOldViewsEvents() throws {
         let action = try Self.action()
         let session = try start(action, state: .number(1))
@@ -145,8 +130,6 @@ final class PluginViewSessionTests: XCTestCase {
         XCTAssertEqual(session.state, .number(9), "The answer for the old view's generation is dropped")
         XCTAssertEqual(runner.runs.count, 1, "The old view's queued action is dropped")
     }
-
-    // MARK: - Events
 
     func testAnEventRunsTheCommandAgainWithTheEventAndTheKeptState() throws {
         let action = try Self.action()
@@ -167,7 +150,6 @@ final class PluginViewSessionTests: XCTestCase {
         XCTAssertEqual(runner.runs.last?.delivery.state, .object(["count": .number(2)]))
     }
 
-    /// A `null` answer to an event changes nothing; its toast shows in the view.
     func testANullAnswerToAnEventKeepsTheViewAndState() throws {
         let session = try start(try Self.action(), state: .number(1))
         session.send(.submitted(values: .null))
@@ -196,8 +178,6 @@ final class PluginViewSessionTests: XCTestCase {
                                 "response": .object(["status": .number(200)])]))
     }
 
-    /// Field changes wait for a 100 ms pause, and a change during the pause
-    /// starts it again.
     func testFieldChangesAreDebouncedBy100Milliseconds() throws {
         let session = try start(try Self.action())
 
@@ -221,8 +201,6 @@ final class PluginViewSessionTests: XCTestCase {
         XCTAssertEqual(runner.runs.map(\.delivery.event), [.submitted(values: .null), .actionChosen("next")])
     }
 
-    /// Field changes that wait behind an event in flight coalesce to the
-    /// latest; submissions, actions, settings and sections queue in order.
     func testFieldChangesCoalesceWhileOtherEventsQueueInOrder() throws {
         let session = try start(try Self.action())
         session.send(.submitted(values: .null))
@@ -246,8 +224,6 @@ final class PluginViewSessionTests: XCTestCase {
         ])
     }
 
-    /// A submission right after typing delivers the typing first, without
-    /// waiting out the pause, so events keep the order the user made them in.
     func testASubmissionDeliversAPendingFieldChangeFirst() throws {
         let session = try start(try Self.action())
 
@@ -259,9 +235,6 @@ final class PluginViewSessionTests: XCTestCase {
         XCTAssertEqual(runner.runs.map(\.delivery.event), [Self.change("hello"), .submitted(values: .null)])
     }
 
-    /// Events do not show the Action progress indicator: the view shows its
-    /// own busy state at once, and the Host shows nothing, however long the
-    /// event runs.
     func testAnEventShowsTheViewsBusyStateAndNoActionProgress() throws {
         let session = try start(try Self.action())
 
@@ -275,10 +248,6 @@ final class PluginViewSessionTests: XCTestCase {
         XCTAssertEqual(renderer.presentations.last?.isBusy, false)
     }
 
-    // MARK: - Failures
-
-    /// A refused Capability keeps the view with an inline error, and the
-    /// next event starts from the last good state.
     func testARefusalKeepsTheViewWithAnInlineErrorAndTheLastGoodState() throws {
         let session = try start(try Self.action(), state: .number(1))
         session.send(.submitted(values: .null))
@@ -297,8 +266,6 @@ final class PluginViewSessionTests: XCTestCase {
         XCTAssertNil(renderer.presentations.last?.error, "An event that succeeds clears the inline error")
     }
 
-    /// A helper crash keeps the view and its state; the next event goes to
-    /// the runner again, which starts a fresh helper.
     func testAHelperCrashKeepsTheViewAndState() throws {
         let session = try start(try Self.action(), state: .number(1))
         session.send(.submitted(values: .null))
@@ -313,8 +280,6 @@ final class PluginViewSessionTests: XCTestCase {
         XCTAssertEqual(runner.runs[1].delivery.state, .number(1))
     }
 
-    /// An event that outlives its four seconds is stopped; the view and
-    /// state stay, the next event runs, and the late answer is dropped.
     func testATimedOutEventKeepsTheViewAndStateAndItsLateAnswerIsDropped() throws {
         let session = try start(try Self.action(), state: .number(1))
         session.send(.submitted(values: .null))
@@ -335,8 +300,6 @@ final class PluginViewSessionTests: XCTestCase {
         XCTAssertNotEqual(renderer.presentations.last?.view, Self.view("late"))
     }
 
-    /// An event waiting behind another run of the Plugin has not used any of
-    /// its budget: the four seconds start when its script does.
     func testAnEventsDeadlineStartsWhenItsScriptDoes() throws {
         let session = try start(try Self.action())
         runner.startsAtOnce = false
@@ -364,8 +327,6 @@ final class PluginViewSessionTests: XCTestCase {
         XCTAssertNil(sessions.session(for: session.pluginID))
     }
 
-    /// An answer that is no answer, or state over its budget, is the
-    /// script's protocol violation too.
     func testAMalformedOrOversizedAnswerEndsTheSession() throws {
         let oversized = JSONValue.string(String(repeating: "s", count: ScriptedActionBudgets.viewStateBytes))
         for answer in [JSONValue.string("done"), .object(["view": .object([:]), "state": oversized])] {
@@ -380,9 +341,6 @@ final class PluginViewSessionTests: XCTestCase {
         }
     }
 
-    /// The Host reads each view before drawing it; one it would not draw is
-    /// the script's protocol violation, whether the Action or an event
-    /// answered with it.
     func testAViewTheHostWouldNotDrawIsAProtocolViolation() throws {
         var read: [JSONValue] = []
         sessions = PluginViewSessions(renderer: renderer, runEvent: runner.run, schedule: clock.schedule,
@@ -409,8 +367,6 @@ final class PluginViewSessionTests: XCTestCase {
         XCTAssertEqual(read, [Self.view("undrawable"), Self.view("first"), Self.view("undrawable")])
     }
 
-    /// The renderer tells an Action presenting the view anew from an event
-    /// updating it: only presenting anew counts.
     func testPresentingAnewIsCountedAndAnEventsUpdateIsNot() throws {
         let action = try Self.action()
         let session = try start(action)
@@ -422,9 +378,6 @@ final class PluginViewSessionTests: XCTestCase {
         XCTAssertEqual(session.presentationCount, 2)
     }
 
-    /// Each view answer counts, even one describing the same view, and the
-    /// renderer learns which event it answered, so a field the user is
-    /// typing in is not reset by the answer to their own typing.
     func testTheSessionSaysWhichEventTheShownViewAnswers() throws {
         let action = try Self.action()
         let session = try start(action)
@@ -446,8 +399,6 @@ final class PluginViewSessionTests: XCTestCase {
         XCTAssertNil(session.answeredEvent)
     }
 
-    // MARK: - Ending
-
     func testAPluginMayCloseItsViewWithAToastForTheHostToShow() throws {
         let session = try start(try Self.action())
         session.send(.actionChosen("done"))
@@ -459,7 +410,6 @@ final class PluginViewSessionTests: XCTestCase {
         XCTAssertEqual(renderer.toasts, [])
     }
 
-    /// An Action that answers `{close: true}` closes its Plugin's view.
     func testAnActionAnswerMayCloseItsPluginsView() throws {
         let action = try Self.action()
         let session = try start(action)
@@ -468,8 +418,6 @@ final class PluginViewSessionTests: XCTestCase {
         XCTAssertEqual(renderer.closes, [.closedByPlugin])
     }
 
-    /// Closing the view cancels the event in flight and any waiting, and an
-    /// answer that arrives afterwards has no effect at all.
     func testClosingEndsTheSessionAndDiscardsLateAnswersWithoutSideEffects() throws {
         let session = try start(try Self.action(), state: .number(1))
         session.send(.submitted(values: .null))
@@ -492,7 +440,6 @@ final class PluginViewSessionTests: XCTestCase {
         XCTAssertNil(sessions.session(for: session.pluginID))
     }
 
-    /// Updating, disabling or removing the Plugin ends its session at once.
     func testUpdatingDisablingOrRemovingThePluginEndsItsSession() throws {
         let changes: [(PluginRegistry, PluginPackage) throws -> Void] = [
             { registry, package in try registry.replace(package) },
@@ -539,8 +486,6 @@ final class PluginViewSessionTests: XCTestCase {
         XCTAssertEqual(feedback, [])
     }
 
-    // MARK: - Support
-
     @discardableResult
     private func start(_ action: ActionConfiguration, state: JSONValue = .null) throws -> PluginViewSession {
         try sessions.actionAnswered(action, with: Self.answer(view: "first", state: state))
@@ -576,8 +521,6 @@ final class PluginViewSessionTests: XCTestCase {
     private static func failed(_ category: ActionFailureCategory) -> ActionTerminalOutcome { .failed(failure(category)) }
 }
 
-/// View Sessions over the real helper, run through `HostActionRunner` and
-/// its broker exactly as an Action is.
 final class PluginViewSessionHelperTests: XCTestCase {
     private static let counter = """
         (() => {
@@ -595,9 +538,6 @@ final class PluginViewSessionHelperTests: XCTestCase {
         })()
         """
 
-    /// Acceptance: a helper retired while a view is open is started again by
-    /// the next event, with the state intact. The event's Host Service
-    /// request reaches the same broker an Action's does.
     func testAHelperRetiredWhileAViewIsOpenIsStartedAgainByTheNextEventWithTheStateIntact() throws {
         let helper = try PluginTestHelper()
         defer { helper.shutdown() }
@@ -652,7 +592,6 @@ final class PluginViewSessionHelperTests: XCTestCase {
     }
 }
 
-/// How a View Event reaches the helper.
 final class ViewEventInvocationTests: XCTestCase {
     func testTheInvocationCarriesTheEventAndStateAndRequiresBoth() throws {
         let invocation = PluginRuntimeInvocation(
@@ -672,8 +611,6 @@ final class ViewEventInvocationTests: XCTestCase {
         }
     }
 
-    /// An executor written before View Sessions runs an Action's start and
-    /// refuses an event rather than answer it without its event and state.
     func testAnExecutorThatKnowsNoViewSessionsRefusesAViewEvent() throws {
         let executor = StartOnlyExecutor()
         let package = try ScriptedPackageFixture.load()
@@ -699,7 +636,6 @@ private struct NoHostCommands: HostCommandExecutor {
     func showPluginSettings(for action: ActionConfiguration) throws {}
 }
 
-/// Records which services were requested before passing each request on.
 private final class RecordingBroker: PluginHostServiceBroker {
     private let answering: PluginHostServiceBroker
     private let lock = NSLock()
@@ -716,7 +652,6 @@ private final class RecordingBroker: PluginHostServiceBroker {
     }
 }
 
-/// A clock the test advances by hand, running what falls due in order.
 final class ManualClock {
     private(set) var now: TimeInterval = 0
     private var pending: [(at: TimeInterval, order: Int, operation: () -> Void)] = []
@@ -738,14 +673,11 @@ final class ManualClock {
     }
 }
 
-/// Records what the session asked the view to show.
 final class RecordingRenderer: PluginViewRenderer {
     private(set) var presentations: [PluginViewPresentation] = []
     private(set) var toasts: [String] = []
     private(set) var closes: [PluginViewSessionEnd] = []
-    /// How many times a session asked for its panel to come forward.
     private(set) var broughtForward = 0
-    /// Whether the user pinned the view.
     var pinned = false
 
     func isPinned(_ session: PluginViewSession) -> Bool { pinned }
@@ -761,7 +693,6 @@ final class RecordingRenderer: PluginViewRenderer {
     func close(_ session: PluginViewSession, because reason: PluginViewSessionEnd) { closes.append(reason) }
 }
 
-/// Holds each event's run until the test finishes it.
 final class HeldEventRunner {
     final class Run {
         let action: ActionConfiguration
@@ -779,10 +710,8 @@ final class HeldEventRunner {
             self.completion = completion
         }
 
-        /// The script begins, after waiting its turn on the Plugin's queue.
         func start() { started() }
 
-        /// Why the session stopped this run, if it did.
         var stopReason: PluginRuntimeError? {
             do { try control.check(); return nil } catch { return error as? PluginRuntimeError }
         }
@@ -794,8 +723,6 @@ final class HeldEventRunner {
     }
 
     private(set) var runs: [Run] = []
-    /// Whether a run's script begins as soon as it is dispatched, rather
-    /// than waiting behind another run of the Plugin until `start()`.
     var startsAtOnce = true
 
     var run: PluginViewSession.RunEvent {

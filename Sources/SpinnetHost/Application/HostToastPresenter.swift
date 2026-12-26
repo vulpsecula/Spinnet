@@ -2,16 +2,9 @@ import AppKit
 import SpinnetCore
 import SpinnetWindowing
 
-/// Where the Host's feedback chip appears (DESIGN.md, Action feedback): the
-/// bottom centre of a screen, its foot 48 above the visible frame, clear of
-/// the Dock. The screen is the one the last Command acted on (where a moved
-/// window ends up), else the one with the pointer.
 final class HostFeedbackPlacement {
-    /// The chip's foot above the screen's visible frame.
     static let bottomInset: CGFloat = 48
-    /// Space kept between a wide chip and the screen's sides.
     static let screenMargin: CGFloat = 8
-    /// How long the screen a Command acted on decides the next chip's place.
     static let actedOnLifetime: TimeInterval = 2
 
     private let screens: () -> [FocusedWindowScreen]
@@ -29,15 +22,11 @@ final class HostFeedbackPlacement {
         self.now = now
     }
 
-    /// A Command left a window at `frame` (Accessibility's top-left
-    /// coordinates): the next chip shows on the screen holding most of it.
     func commandPlacedWindow(at frame: WindowRect) {
         guard let screen = FocusedWindowScreen.holding(frame, among: screens()) else { return }
         actedOn = (screen, now())
     }
 
-    /// The visible frame of the screen the next chip uses. The screen a
-    /// Command acted on is used once, and only while it is fresh.
     func takeVisibleFrame() -> CGRect {
         let all = screens()
         if let actedOn, now() - actedOn.at <= Self.actedOnLifetime {
@@ -51,8 +40,6 @@ final class HostFeedbackPlacement {
         return screen?.visibleFrame ?? CGRect(x: 0, y: 0, width: 1440, height: 900)
     }
 
-    /// Horizontally centred on the visible frame, its foot `bottomInset`
-    /// above it; a chip wider than the screen keeps the side margins.
     static func frame(of size: NSSize, in visible: CGRect) -> NSRect {
         let centred = visible.midX - size.width / 2
         let x = max(visible.minX + screenMargin, min(centred, visible.maxX - size.width - screenMargin))
@@ -61,11 +48,6 @@ final class HostFeedbackPlacement {
     }
 }
 
-/// Shows a Plugin's toast that comes without a view as the Host's own
-/// feedback, a small chip at the bottom centre of a screen that goes away by
-/// itself, like Raycast's `showHUD` (ADR 0010), and an Action's feedback in
-/// the same chip and place. It floats over every app, full-screen Spaces
-/// included, and never takes focus.
 final class HostToastPresenter {
     typealias Schedule = (TimeInterval, @escaping () -> Void) -> Void
 
@@ -103,10 +85,6 @@ final class HostToastPresenter {
         }
     }
 
-    /// Shows the chip at its screen's bottom centre as `configure` leaves
-    /// it, starting from a plain toast. It goes away after `duration`, or stays until it
-    /// is shown again or dismissed when `duration` is nil. Only a chip with
-    /// an action takes clicks; none takes focus.
     func present(for duration: TimeInterval?, _ configure: (HostToastChip) -> Void) {
         chip.reason = nil
         chip.showsSpinner = false
@@ -134,10 +112,8 @@ final class HostToastPresenter {
         }
     }
 
-    /// Called when a shown chip goes away by itself.
     var onTimeout: (() -> Void)?
 
-    /// The widest a chip grows; its text truncates past this.
     static let maximumWidth: CGFloat = 420
 
     func dismiss() {
@@ -150,10 +126,8 @@ final class HostToastPresenter {
         (chip.text, panel.isVisible, panel.frame)
     }
 
-    /// The chip as shown, for tests.
     var shownChip: HostToastChip { chip }
     var takesClicks: Bool { !panel.requestedIgnoresMouseEvents }
     var canTakeFocus: Bool { panel.canBecomeKey || panel.canBecomeMain }
-    /// The window the chip is shown in, for tests.
     var window: NSWindow { panel }
 }

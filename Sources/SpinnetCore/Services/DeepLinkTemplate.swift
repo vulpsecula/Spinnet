@@ -1,15 +1,6 @@
 import Foundation
 
-/// A link into an External App's documented URL interface that a Plugin
-/// declares in its `open_app_links` scope (ADR 0012). The scheme, host
-/// and every character outside a placeholder are fixed; each `{key}`
-/// placeholder is filled with one of a parameter's declared choices, or with
-/// bounded text that is percent-encoded so it cannot change the link's
-/// structure. The template is part of the scope, so changing it asks the user
-/// again.
 public struct DeepLinkTemplate: Codable, Equatable, Hashable, Sendable {
-    /// Why a manifest that still declares templates for `control_external_app`
-    /// is refused: controlling an App and opening its links are apart now.
     public static let retiredScopeRefusal = ConfigurationError.invalidManifest(
         "deep_link_templates belong in an open_app_links scope, not in control_external_app")
 
@@ -19,9 +10,7 @@ public struct DeepLinkTemplate: Codable, Equatable, Hashable, Sendable {
 
     public struct Parameter: Codable, Equatable, Hashable, Sendable {
         public enum Kind: String, Codable, Equatable, Hashable, Sendable {
-            /// One of `choices`, each of them URL-safe as written.
             case choice
-            /// Text of at most `maxLength` characters, percent-encoded.
             case text
         }
 
@@ -60,7 +49,6 @@ public struct DeepLinkTemplate: Codable, Equatable, Hashable, Sendable {
             try container.encodeIfPresent(maxLength, forKey: .maxLength)
         }
 
-        /// How consent describes the values it takes.
         public var disclosure: String {
             switch kind {
             case .choice: return "\(key): " + choices.joined(separator: ", ")
@@ -95,14 +83,10 @@ public struct DeepLinkTemplate: Codable, Equatable, Hashable, Sendable {
         if !parameters.isEmpty { try container.encode(parameters, forKey: .parameters) }
     }
 
-    /// The scheme the link opens, lowercased; the Host checks that the
-    /// declared application handles it before opening anything.
     public var scheme: String {
         String(url.prefix { $0 != ":" }).lowercased()
     }
 
-    /// The link for `values`, which must hold exactly one valid value for
-    /// each parameter.
     public func link(with values: [String: JSONValue]) throws -> URL {
         guard Set(values.keys) == Set(parameters.map(\.key)) else {
             throw PluginHostServiceError.invalidInput(
@@ -140,8 +124,6 @@ public struct DeepLinkTemplate: Codable, Equatable, Hashable, Sendable {
         return result
     }
 
-    /// Every link the template can open, or nil when a text parameter makes
-    /// that set open-ended.
     public var concreteLinks: Set<String>? {
         var links: Set<String> = [url]
         for parameter in parameters {
@@ -153,14 +135,8 @@ public struct DeepLinkTemplate: Codable, Equatable, Hashable, Sendable {
         return links
     }
 
-    // MARK: Validation
-
-    /// Longest template, and longest text a parameter may take.
     public static let maximumLength = 2048
-    /// Web and file links have their own Host Services; a template opens an
-    /// app's own URL interface.
     static let refusedSchemes: Set<String> = ["http", "https", "file", "ftp", "data", "javascript", "about", "blob"]
-    /// RFC 3986 unreserved characters: they never change a link's structure.
     static let unreserved = CharacterSet(charactersIn:
         "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~")
 
@@ -205,7 +181,6 @@ public struct DeepLinkTemplate: Codable, Equatable, Hashable, Sendable {
             }
         }
 
-        // Every placeholder names a parameter, once, and each parameter is used.
         var used: [String] = []
         var rest = url[...]
         while let open = rest.firstIndex(where: { $0 == "{" || $0 == "}" }) {
@@ -243,12 +218,8 @@ public struct DeepLinkTemplate: Codable, Equatable, Hashable, Sendable {
         "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_.-")
 }
 
-/// One link a Plugin may open, checked against its scope and filled in. The
-/// Host opens it only if `bundleID` handles its scheme, and without bringing
-/// the app forward.
 public struct DeepLink: Equatable, Hashable {
     public let bundleID: String
-    /// What the Plugin's manifest calls the application, for repair guidance.
     public let applicationName: String
     public let url: URL
 
@@ -260,10 +231,6 @@ public struct DeepLink: Equatable, Hashable {
 }
 
 public extension PluginManifest {
-    /// The `open_deep_link` request a `deep_link.open` Action makes: its
-    /// template, with each parameter taken from the Action's input. Other
-    /// members of the input, such as a value an older version stored, are
-    /// left out rather than refused.
     func deepLinkRequest(for action: ActionConfiguration) throws -> PluginRuntimeHostServiceRequest {
         guard let id = action.deepLinkTemplate,
               let template = scope(for: .openAppLinks)?.externalApps
@@ -284,7 +251,6 @@ public extension PluginManifest {
 }
 
 public extension PluginCapabilityScope {
-    /// The link for the template `id` of an External App in this scope.
     func deepLink(template id: String, parameters: [String: JSONValue]) throws -> DeepLink {
         guard let app = externalApps.first(where: { $0.deepLinkTemplates.contains { $0.id == id } }),
               let template = app.deepLinkTemplates.first(where: { $0.id == id }) else {

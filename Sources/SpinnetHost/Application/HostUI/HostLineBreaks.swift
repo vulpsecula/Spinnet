@@ -1,13 +1,7 @@
 import AppKit
 import CoreText
 
-/// Where the Host's wrapped text breaks. Core Text fills each line as far as
-/// it goes; this keeps Chinese words and a number with its measure word
-/// whole, and gives a last line of a word or two some company, without ever
-/// adding a line.
 struct HostLineBreaks {
-    /// Text longer than this is content, such as a copied page, and is only
-    /// filled.
     private static let longestSettled = 2_000
 
     private let text: NSString
@@ -15,8 +9,6 @@ struct HostLineBreaks {
     private let width: CGFloat
     private let words: HostWordStarts
 
-    /// The lines `text` takes at `width`, at most `limit` of them; the last
-    /// one ends before the text does where the limit cuts it.
     static func lines(of text: NSString, typesetter: CTTypesetter, width: CGFloat, limit: Int?,
                       settles: Bool = true) -> [NSRange] {
         let breaks = HostLineBreaks(text: text, typesetter: typesetter, width: width, words: HostWordStarts(text))
@@ -49,11 +41,8 @@ struct HostLineBreaks {
         return lines
     }
 
-    /// A paragraph's last line shorter than this share of the width takes
-    /// words from the line above; a single word does so sooner.
     private static let shortLastLine: CGFloat = 0.15
     private static let shortLastWord: CGFloat = 1 / 3
-    /// The line above keeps at least this share.
     private static let shortestDonor: CGFloat = 0.5
 
     private func settleLastLines(_ lines: inout [NSRange]) {
@@ -84,12 +73,8 @@ struct HostLineBreaks {
     }
 }
 
-/// Where a line may start in text that mixes words set apart by spaces with
-/// Chinese, which has none.
 final class HostWordStarts {
-    /// Farther than this a word is not kept whole.
     static let longestMove = 6
-    /// Single characters that belong to the word after them (所选, 未保存).
     private static let prefixes: Set<Character> = ["所", "未", "不", "本", "此", "第", "每", "各", "该"]
     private static let openers: Set<Character> = ["“", "‘", "（", "《", "「", "『", "【", "〈", "(", "["]
     private static let closers: Set<Character> = ["”", "’", "）", "》", "」", "』", "】", "〉", ")", "]",
@@ -101,15 +86,12 @@ final class HostWordStarts {
 
     init(_ text: NSString) { self.text = text }
 
-    /// The start of the word a break at `index` would split, or `index`
-    /// where it splits none.
     func start(at index: Int) -> Int {
         guard index > 0, index < text.length, isHan(index) else { return index }
         var start = index
         if isHan(start - 1), let word = word(at: start) { start = word.location }
         while start > 0, Self.prefixes.contains(character(start - 1)),
               let prefix = word(at: start - 1), prefix.length == 1 { start -= 1 }
-        // A number stays with its measure word (1 周, 3 个).
         var number = start
         if number > 1, character(number - 1) == " " { number -= 1 }
         let digitsEnd = number
@@ -120,7 +102,6 @@ final class HostWordStarts {
         return start
     }
 
-    /// The last place inside `line` where another line could start.
     func last(in line: NSRange) -> Int? {
         var index = NSMaxRange(line) - 1
         while index > line.location {
@@ -152,6 +133,5 @@ final class HostWordStarts {
 }
 
 extension Character {
-    /// A Chinese character, not its punctuation.
     var isHan: Bool { unicodeScalars.first.map { $0.properties.isIdeographic } ?? false }
 }

@@ -21,8 +21,6 @@ final class HomebrewNativeCLITests: XCTestCase {
     func testNonSudoParentCannotOpenAPasswordWindowOrRedirectItsPassword() {
         XCTAssertThrowsError(try HomebrewAskpass.verifySudoParent())
     }
-    /// Journals written before the native flow still name the old privileged
-    /// plan. It holds nothing any more, so it must not keep the lane busy.
     func testAnEndedTaskWithAnOldPrivilegedPlanFreesTheLaneWithItsResult() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         let id = "activity_1234567890abcdef1234567890abcdef", directory = root.appendingPathComponent(id)
@@ -54,8 +52,6 @@ final class HomebrewNativeCLITests: XCTestCase {
         esac
         """.utf8).write(to: executable)
         try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: executable.path)
-        // This tree deliberately has none of the previously allowlisted Ruby
-        // files. Exercise the real read -> prepare -> confirm -> journal path.
         let journal = root.appendingPathComponent("journal")
         let host = HostReviewedToolTasks(activities: .init(), journal: journal, runnerURL: URL(fileURLWithPath: "/usr/bin/true"), executable: { executable })
         let input = try HomebrewTaskInput(.object(["tool": .string("homebrew"), "operation": .string("upgrade"),

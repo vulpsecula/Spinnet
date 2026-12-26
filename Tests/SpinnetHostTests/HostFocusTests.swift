@@ -3,13 +3,8 @@ import SpinnetWindowing
 import XCTest
 @testable import SpinnetHost
 
-/// Search Apps once had a blue border, and macOS ringed the text inside the
-/// pill of others (user report, 2026-12-24). Every surface that is pictured is
-/// checked as well, by `checkAppearance`.
 @MainActor
 final class HostFocusTests: XCTestCase {
-    /// Every kind of plain field, where the Host shows it. A new kind has to
-    /// be shown here.
     func testAPlainFieldShowsTheCaretAlone() throws {
         let catalog = AppCatalog(defaults: UserDefaults(suiteName: UUID().uuidString)!, running: { [] },
                                  installed: { [ListedApp(name: "Notes", bundleID: "com.apple.Notes", url: nil)] },
@@ -46,13 +41,11 @@ final class HostFocusTests: XCTestCase {
             defer { root.window?.close() }
             XCTExpectFailure("\(type(of: view)) has a border") { try? assertFocusFitsEachControl(in: root, "") }
         }
-        // macOS rings the mark of its own checkbox, not the title.
         let checkbox = mount(NSButton(checkboxWithTitle: "Command", target: nil, action: nil), appearance: .aqua)
         defer { checkbox.window?.close() }
         try assertFocusFitsEachControl(in: checkbox, "checkbox")
     }
 
-    /// The other editable fields draw a box, and ring it in its own shape.
     func testEveryEditableFieldIsOneOfTheSharedKinds() throws {
         XCTAssertEqual(try names(#"class (\w+): NSTextField\b"#), ["HostPlainTextField", "ConfigurationTextFieldView", "LabelField", "PageCellLabel"],
                        "Make a search or entry field a HostPlainTextField")
@@ -92,7 +85,6 @@ final class HostFocusTests: XCTestCase {
         return [view as? NSTextField].compactMap { $0 }.filter(\.isEditable) + view.subviews.flatMap(fields)
     }
 
-    /// What the first group of `pattern` matches in the Host's sources.
     private func names(_ pattern: String, except: String? = nil) throws -> Set<String> {
         let expression = try NSRegularExpression(pattern: pattern)
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()

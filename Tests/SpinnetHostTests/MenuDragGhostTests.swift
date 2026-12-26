@@ -5,8 +5,6 @@ import XCTest
 
 @MainActor
 final class MenuDragGhostTests: XCTestCase {
-    /// Over the remove well at the stage's foot the label under the chip
-    /// would leave the window and be cut off: it goes over the chip instead.
     func testTheLabelStaysInTheWindowAtItsFoot() throws {
         let window = HostWindow(contentRect: NSRect(x: 200, y: 200, width: 600, height: 400),
                               styleMask: [.borderless], backing: .buffered, defer: false)
@@ -29,8 +27,6 @@ final class MenuDragGhostTests: XCTestCase {
         XCTAssertGreaterThan(middle.labelFrame.minY, height - 200, "The label is under the chip")
     }
 
-    /// The chip trailed the pointer by some 30 ms: each frame closed only a
-    /// part of the way.
     func testTheChipIsAtThePointerWithTheNextFrame() throws {
         let (window, ghost) = try begin()
         defer { ghost.cancel(); window.close() }
@@ -42,8 +38,6 @@ final class MenuDragGhostTests: XCTestCase {
         }
     }
 
-    /// A window that is not shown gets no frames from the display. The drag
-    /// still ends there, or its card stays dimmed.
     func testADragEndsInAWindowThatIsNotShown() throws {
         let window = HostWindow(contentRect: NSRect(x: 200, y: 200, width: 600, height: 400),
                                 styleMask: [.borderless], backing: .buffered, defer: false)
@@ -59,8 +53,6 @@ final class MenuDragGhostTests: XCTestCase {
         XCTAssertNil(MenuDragGhost.current)
     }
 
-    /// The drag names what letting go does with every event; its label is
-    /// made again only when that changes.
     func testTheLabelIsMadeOnceForTheSameAnswer() throws {
         let (window, ghost) = try begin()
         defer { ghost.cancel(); window.close() }
@@ -90,8 +82,6 @@ final class MenuDragGhostTests: XCTestCase {
 
 @MainActor
 final class SlotRemoveWellTests: XCTestCase {
-    /// Grown to 1.08 under a dragged Slot, the capsule and its shadow were
-    /// cut square at the view's edges. They now fit inside the view.
     func testTheHotCapsuleAndItsShadowFitInsideTheWell() {
         let well = SlotRemoveWellView()
         well.frame = NSRect(origin: .zero, size: well.intrinsicContentSize)

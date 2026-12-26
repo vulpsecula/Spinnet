@@ -4,8 +4,6 @@ import SpinnetCore
 import XCTest
 @testable import SpinnetHost
 
-/// About and the launch reminder show an Official Build's Trial and
-/// Activation; a source build never touches the activation store.
 final class ActivationModelTests: XCTestCase {
     private let key = Curve25519.Signing.PrivateKey()
     private let day: TimeInterval = 24 * 60 * 60

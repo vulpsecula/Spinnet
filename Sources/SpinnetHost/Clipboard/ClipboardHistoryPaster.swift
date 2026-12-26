@@ -2,15 +2,11 @@ import AppKit
 import SpinnetWindowing
 import SpinnetCore
 
-/// Puts a retained copy back on the general pasteboard and pastes it into the
-/// application that was frontmost before the history window took focus.
 struct ClipboardHistoryPaster {
     var pasteboard: NSPasteboard = .general
     var isTrusted: () -> Bool = { AXIsProcessTrusted() }
     var sendPaste: () -> Bool = { AppKitHostCommandAdapter().pasteText() }
 
-    /// Returns a message for the user when the copy could only be placed on
-    /// the clipboard, or nil once the paste keystroke was sent.
     func paste(_ items: [ClipboardHistoryRestoredItem], into target: NSRunningApplication?,
                completion: @escaping (String?) -> Void) {
         guard write(items) else { completion(localized("The clipboard could not be updated")); return }
@@ -49,7 +45,6 @@ struct ClipboardHistoryPaster {
                                     then: @escaping (Bool) -> Void) {
         if NSWorkspace.shared.frontmostApplication?.processIdentifier == target.processIdentifier,
            NSApp.keyWindow == nil {
-            // Give the target a moment to restore its key window and focus.
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
                 then(NSWorkspace.shared.frontmostApplication?.processIdentifier == target.processIdentifier
                      && NSApp.keyWindow == nil)

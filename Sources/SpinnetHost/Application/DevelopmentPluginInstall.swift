@@ -2,16 +2,9 @@
 import Foundation
 import SpinnetCore
 
-/// Installs local Plugin packages into a development Host's saved data, for
-/// the launcher's `--install-plugins`. Each package goes through the same
-/// install-and-update path the Library takes, so an official Plugin from a
-/// SpinnetPlugins checkout is installed exactly as a user would install it:
-/// an update keeps Plugin Storage, a new Plugin starts empty, and installing
-/// it agrees to everything it declares. The launcher installs only after it
-/// has quit any running Host, since a running Host would not see the change.
-/// The report of installed Plugins also runs beside a running Host: it reads
-/// the Plugins as saved on disk, not what that Host has registered, and
-/// changes nothing.
+/// Install only after quitting any running Host, which would not see the
+/// change. The report of installed Plugins may run beside one: it reads the
+/// saved data and changes nothing.
 struct DevelopmentPluginInstall {
     struct Report: Equatable {
         var lines: [String] = []
@@ -21,9 +14,6 @@ struct DevelopmentPluginInstall {
     let dataDirectory: URL
     let defaults: UserDefaults
 
-    /// Installs or updates every `.spinnetplugin` package in `directory`, or
-    /// in its `Plugins` folder when it is a checkout of Plugins. A package
-    /// that cannot be installed is reported and the rest still install.
     func installPackages(in directory: URL) throws -> Report {
         let packages = try Self.packages(in: directory)
         let files = HostPluginFiles(dataDirectory: dataDirectory)
@@ -56,8 +46,6 @@ struct DevelopmentPluginInstall {
         return report
     }
 
-    /// The Plugins a launch would register from the saved data, with their
-    /// versions, and any it would refuse.
     func installedPlugins() throws -> Report {
         let grants = PluginCapabilityGrantStore()
         let registry = PluginRegistry(grantStore: grants)
@@ -93,8 +81,6 @@ struct DevelopmentPluginInstall {
         return packages
     }
 
-    /// Runs the launcher's development commands when the arguments ask for
-    /// one, and returns the exit status; nil when they ask for none.
     static func runIfRequested(arguments: [String], dataDirectory: URL, defaults: UserDefaults = .standard) -> Int32? {
         let install = DevelopmentPluginInstall(dataDirectory: dataDirectory, defaults: defaults)
         do {

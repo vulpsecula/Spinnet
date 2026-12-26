@@ -2,9 +2,6 @@ import Foundation
 import XCTest
 @testable import SpinnetCore
 
-/// App Overrides through the Menu configuration resolution seam: given saved
-/// configuration and a Current App bundle identifier, the Slots presented,
-/// what is saved, and how older saved configuration loads.
 final class AppOverrideTests: XCTestCase {
     private let safari = AppBundleIdentifier(validating: "com.apple.Safari")!
     private let finder = AppBundleIdentifier(validating: "com.apple.finder")!
@@ -29,7 +26,6 @@ final class AppOverrideTests: XCTestCase {
     }
 
     func testConfigurationSavedBeforeAppOverridesLoadsUnchangedAndSavesInTheSameShape() throws {
-        // The saved shape of a Menu before App Overrides.
         let saved = """
         {
           "actions": [
@@ -106,7 +102,6 @@ final class AppOverrideTests: XCTestCase {
         XCTAssertTrue(editor.isOverridden(slotAt: 0, for: safari))
         XCTAssertTrue(editor.isOverridden(slotAt: 1, for: safari))
         XCTAssertFalse(editor.isOverridden(slotAt: 0, for: finder))
-        // The default Menu Item replaced for Safari keeps its Action.
         XCTAssertNotNil(configuration.actions.first { $0.id == ActionID("open") })
     }
 
@@ -218,7 +213,6 @@ final class AppOverrideTests: XCTestCase {
         try editor.emptySlot(at: 0, for: finder)
         let safariItem = try XCTUnwrap(editor.configuration.menu.slots(for: safari)[1].item?.primaryActionID.rawValue)
 
-        // Slots 1, 2, 3 become 3, 1, 2.
         try editor.reorderSlots(order: [2, 0, 1])
 
         XCTAssertEqual(presented(editor.configuration, for: nil), [nil, "open", nil])
@@ -262,7 +256,6 @@ final class AppOverrideTests: XCTestCase {
         XCTAssertEqual(presented(editor.configuration, for: nil), [nil, nil])
         XCTAssertEqual(presented(editor.configuration, for: safari), [nil, safariItem])
         XCTAssertEqual(presented(editor.configuration, for: finder), [nil, nil])
-        // Finder's only override went with the Slot.
         XCTAssertEqual(editor.configuration.menu.overriddenApps, [safari])
         XCTAssertFalse(editor.isOverridden(slotAt: 0, for: safari))
     }
@@ -283,7 +276,6 @@ final class AppOverrideTests: XCTestCase {
         let editor = try makeEditor()
         let before = editor.configuration
 
-        // What a Configuration Sheet saves when nothing was changed.
         let candidate = try editor.configuredMenuItem(
             at: 0, pluginID: fixture, primaryCommandID: CommandID("fixture.copy"),
             inputs: [CommandID("fixture.copy"): .string("https://example.com")],
@@ -309,8 +301,6 @@ final class AppOverrideTests: XCTestCase {
         XCTAssertThrowsError(try decode(#"{"item": null, "extra": 1}"#))
         XCTAssertThrowsError(try decode(#"{"item": 3}"#))
     }
-
-    // MARK: - Helpers
 
     private let fixture = PluginID("com.spinnet.fixture")
     private let other = PluginID("com.spinnet.other")

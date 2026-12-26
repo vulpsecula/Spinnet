@@ -3,11 +3,6 @@ import SpinnetCore
 import XCTest
 @testable import SpinnetHost
 
-/// A Collection declaring `selection_events`, as the Host's page model
-/// handles it (ADR 0025): `selection_changed` once the user's selection has
-/// been stable for the pause and no move key is held. Which selection is
-/// due, and that answers never cause one, is the page memory's
-/// (`PageGestureTests`).
 final class PluginPageSelectionEventsTests: XCTestCase {
     private var harness: PageHarness!
     private let settle = ScriptedActionBudgets.selectionChangeSettle
@@ -18,7 +13,6 @@ final class PluginPageSelectionEventsTests: XCTestCase {
 
     private var model: PluginPageModel { harness.windows.pageModel(for: PageHarness.pluginID)! }
 
-    /// A note field and a list of `ids` with Open as its default.
     private static func page(_ ids: [String] = ["a", "b", "c", "d", "e"], id: String = "clips", events: Bool = true,
                              multiple: Bool = false, reset: [String]? = nil) -> JSONValue {
         var list: [String: JSONValue] = [
@@ -44,8 +38,6 @@ final class PluginPageSelectionEventsTests: XCTestCase {
         }
     }
 
-    /// The event waits until the selection has been stable for the pause;
-    /// a move during it starts the pause again.
     func testItWaitsForTheSelectionToSettle() throws {
         try harness.open(Self.page())
         model.click("b")
@@ -64,8 +56,6 @@ final class PluginPageSelectionEventsTests: XCTestCase {
         XCTAssertFalse(try XCTUnwrap(harness.events.last?.event).isGesture)
     }
 
-    /// Holding an arrow key sends nothing until it is released, then one
-    /// event.
     func testHoldingAnArrowKeySendsOneEventAfterRelease() throws {
         try harness.open(Self.page())
         var held = true
@@ -83,8 +73,6 @@ final class PluginPageSelectionEventsTests: XCTestCase {
         XCTAssertEqual(sent, [["d"]], "One event for the whole hold")
     }
 
-    /// A selection the user moved onto an item still to come settles once
-    /// the answer brings it.
     func testASelectionWaitingForItsItemSettlesWhenItComes() throws {
         try harness.open(Self.windowed(start: 0))
         XCTAssertTrue(model.moveSelection(.end))
@@ -96,8 +84,6 @@ final class PluginPageSelectionEventsTests: XCTestCase {
         XCTAssertEqual(sent, [["i199"]])
     }
 
-    /// A List of 200 items `i0`, `i1`, … of which the answer gives 100 from
-    /// `start`.
     private static func windowed(start: Int) -> JSONValue {
         .object(["id": .string("clips"), "title": .string("Clips"), "content": .array([
             .object(["kind": .string("list"), "id": .string("results"), "selection_events": .bool(true),
@@ -106,8 +92,6 @@ final class PluginPageSelectionEventsTests: XCTestCase {
         ])])
     }
 
-    /// A gesture on a selection still settling comes after its
-    /// `selection_changed`.
     func testAPendingChangeGoesBeforeAGesture() throws {
         try harness.open(Self.page())
         model.click("c")

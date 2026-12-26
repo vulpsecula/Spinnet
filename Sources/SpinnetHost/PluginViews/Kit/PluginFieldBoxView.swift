@@ -2,15 +2,6 @@ import AppKit
 import QuartzCore
 import SpinnetCore
 
-/// SwiftUI's PluginFieldBox: the box behind a field, with the field radius
-/// (continuous).
-/// - Fill: the quiet fill, or the accent at 0.12 (0.18 in Dark) while the
-///   Plugin reports a status.
-/// - A 1-point border of the label colour at 0.4 under Increase Contrast.
-/// - While focused among several fields, a 3-point focus ring of the accent
-///   (or the status accent) at 0.45, 3 points outside the box.
-/// A change of accent fades over 0.18 s (ease-in-out); focus moves with
-/// HostMotion.settle. Not an accessibility element.
 final class PluginFieldBoxView: HostView {
     var accent: PluginViewAccent? {
         didSet {
@@ -26,8 +17,6 @@ final class PluginFieldBoxView: HostView {
     }
 
     var focused: Bool { didSet { updateRing() } }
-    /// Off for a search field and for a view's only field, where the caret
-    /// says enough (DESIGN.md, "Fields").
     var ringsWhenFocused = true { didSet { updateRing() } }
     var showsRing: Bool { focused && ringsWhenFocused }
 
@@ -163,7 +152,6 @@ private final class PluginFieldFocusRing: HostView {
         let horizontal = min(1.5287, rect.width / (2 * radius))
         let vertical = min(1.5287, rect.height / (2 * radius))
         let path = CGMutablePath()
-        // The same three curves as HostToastChip's continuous outline.
         for corner in 0..<4 {
             func point(_ x: CGFloat, _ y: CGFloat) -> CGPoint {
                 switch corner {

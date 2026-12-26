@@ -29,7 +29,6 @@ final class PluginLocalizationTests: XCTestCase {
 
     private func assertRefused(_ root: URL, contains reason: String,
                                file: StaticString = #filePath, line: UInt = #line) {
-        // All tables are checked even when the Host runs in English.
         XCTAssertThrowsError(try PluginManifestLoader.load(packageAt: root, languages: ["en"]), file: file, line: line) { error in
             guard case ConfigurationError.invalidManifest(let message) = error else {
                 return XCTFail("Expected a manifest refusal: \(error)", file: file, line: line)

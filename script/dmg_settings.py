@@ -16,7 +16,6 @@ symlinks = {"Applications": "/Applications"}
 # signature check rejects, and Finder hides ".app" anyway.
 
 background = defines["background"]  # noqa: F821
-# The window matches the background; the icons sit either side of its arrow.
 window_rect = ((200, 120), (660, 400))
 icon_size = 128
 text_size = 13

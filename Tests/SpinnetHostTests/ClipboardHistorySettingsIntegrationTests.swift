@@ -3,10 +3,6 @@ import SpinnetCore
 import XCTest
 @testable import SpinnetHost
 
-/// Clipboard History driven from Settings, against a real Store: collection
-/// lifecycle transitions racing an index write, clear arriving mid-persistence,
-/// exclusions reaching the collector, and grants staying independent of
-/// collection.
 final class ClipboardHistorySettingsIntegrationTests: XCTestCase {
     override class func setUp() {
         super.setUp()
@@ -65,7 +61,6 @@ final class ClipboardHistorySettingsIntegrationTests: XCTestCase {
         let package = try h.package(types: ["binary"]); h.grant(package)
         XCTAssertEqual(try h.query(package).entries, [])
         XCTAssertEqual(try h.query(package).state, .collecting)
-        // The next valid large copy must still be retained in full.
         h.board.clearContents(); h.board.setData(bytes, forType: .init("com.example.binary"))
         let newCopy = expectation(description: "new valid large copy persisted")
         h.collector.schedulePoll { result in
@@ -194,7 +189,6 @@ final class ClipboardHistorySettingsIntegrationTests: XCTestCase {
         XCTAssertEqual(settings.pluginInstaller.pendingInstallation?.review.requestedAccess, [.readClipboardHistory])
         settings.pluginInstaller.confirmPendingInstallation()
         XCTAssertEqual(try h.query(XCTUnwrap(registry.package(for: PluginID("reader")))) .entries.map(\.text), ["pre-grant text"])
-        // A wider scope waits for the user while the installed version still works.
         settings.pluginInstaller.installPackage(at: try source(types: ["text", "image"], version: "2"))
         XCTAssertEqual(settings.pluginInstaller.pendingInstallation?.review.requestedAccess, [.readClipboardHistory])
         XCTAssertEqual(registry.package(for: PluginID("reader"))?.manifest.version, "1")
@@ -307,7 +301,6 @@ final class ClipboardHistorySettingsIntegrationTests: XCTestCase {
         })
         defer { gate.signal() }
         wait(for: [writing], timeout: 2)
-        // These calls must fail promptly, not queue behind the blocked disk write.
         XCTAssertThrowsError(try h.store.query(dataTypes: ["text"]))
         XCTAssertThrowsError(try h.store.readContent(entryID: id, dataTypes: ["text"], offset: 0, length: 100))
         let suite = "ClipboardMigration." + UUID().uuidString

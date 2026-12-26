@@ -1,6 +1,5 @@
 import AppKit
 
-/// Drives the same destination callbacks AppKit sends, without synthesizing OS input.
 final class SlotDraggingInfo: NSObject, NSDraggingInfo {
     let draggingSource: Any?
     let draggingPasteboard: NSPasteboard

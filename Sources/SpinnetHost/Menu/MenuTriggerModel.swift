@@ -3,11 +3,6 @@ import Combine
 import Foundation
 import SpinnetCore
 
-/// Owns the mouse, keyboard and trackpad triggers that open a Menu.
-///
-/// Mouse-input conflicts depend on the chosen button and its opening delay.
-/// They refresh on every trigger edit and when Settings returns to the
-/// foreground, where another app may have taken the button in the meantime.
 final class MenuTriggerModel: ObservableObject {
     @Published var mouseButton: Int {
         didSet { configurationDidChange() }
@@ -24,13 +19,9 @@ final class MenuTriggerModel: ObservableObject {
     @Published var alternateActionMode: AlternateActionMode {
         didSet { configurationDidChange() }
     }
-    /// The trackpad fingers that open the Menu, off by default.
     @Published var trackpadTrigger: TrackpadTrigger {
         didSet { configurationDidChange() }
     }
-    /// How long those fingers must rest before the Menu opens, shown on
-    /// General. Edits are clamped to
-    /// `MenuTriggerConfiguration.trackpadOpeningDelayRange`.
     @Published var trackpadOpeningDelay: TimeInterval {
         didSet {
             let bounded = MenuTriggerConfiguration.boundedTrackpadOpeningDelay(trackpadOpeningDelay)
@@ -63,12 +54,8 @@ final class MenuTriggerModel: ObservableObject {
     }
 
     @Published private(set) var mouseInputConflicts: [MouseInputConflict]
-    /// System trackpad gestures that use the chosen trackpad tap.
     @Published private(set) var trackpadConflicts: [TrackpadGestureConflict]
 
-    /// Spinnet's master switch. Off, the Host stops listening for the mouse
-    /// button and keyboard shortcut, so both go back to other apps, and the
-    /// Menu cannot open. The trigger itself is kept for switching back on.
     @Published var isEnabled: Bool {
         didSet {
             guard isEnabled != oldValue else { return }
@@ -79,7 +66,6 @@ final class MenuTriggerModel: ObservableObject {
 
     static let enabledKey = "spinnet.enabled"
 
-    /// Whether the user left Spinnet switched on, which it is until they don't.
     static func isEnabled(in defaults: UserDefaults) -> Bool {
         defaults.object(forKey: enabledKey) as? Bool ?? true
     }
@@ -132,9 +118,6 @@ final class MenuTriggerModel: ObservableObject {
         isEnabled = Self.isEnabled(in: defaults)
     }
 
-    /// Re-runs detection without changing the trigger. The set of conflicting
-    /// apps, and the system's trackpad gestures, can change while Settings
-    /// sits open.
     func refreshConflicts() {
         // Settings refreshes on every App activation; an unchanged result
         // must not redraw the window while the system waits on Spinnet.
@@ -153,7 +136,6 @@ final class MenuTriggerModel: ObservableObject {
 }
 
 extension SettingsWindowModel {
-    /// Adapts callers that inject a button-only conflict check.
     convenience init(
         editor: HostConfigurationEditor,
         metadata: ApplicationMetadata,

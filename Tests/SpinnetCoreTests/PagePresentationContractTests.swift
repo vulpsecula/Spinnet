@@ -2,9 +2,6 @@ import Foundation
 import XCTest
 @testable import SpinnetCore
 
-/// Component Styles, columns, icons, images and progress, as `PluginAPI/`
-/// publishes them and the Host reads them. Parser membership is enforced,
-/// semantic page rules explain refusals, and public artifacts list each member.
 final class PagePresentationContractTests: XCTestCase {
     private static let pluginAPI = PagesContractTests.pluginAPI
 
@@ -27,8 +24,6 @@ final class PagePresentationContractTests: XCTestCase {
                        Set(PluginPageComponent.Kind.allCases.filter { PluginInterfaceContracts.currentMembers.contains(.viewComponent($0.rawValue)) }.map(\.rawValue)))
     }
 
-    /// A Plugin the addition is not offered to, such as one pinned to the
-    /// first published members, has none of it.
     func testWithoutTheAdditionAStyleOrColumnIsUnknown() throws {
         let withoutPresentation = Set(CollectionsContract.members + HostOperationsContract.members
                                 + HostServiceCatalogue.members)
@@ -45,7 +40,6 @@ final class PagePresentationContractTests: XCTestCase {
         XCTAssertNoThrow(try PluginScriptAnswer(parsing: styled, permits: CollectionsFixtures.permits))
     }
 
-    /// What the page rules refuse, by the message the Plugin's author reads.
     func testThePageRulesNameWhatIsWrong() throws {
         let expected: [String: String] = [
             "answers/image-without-size.json": "gives its width and height",
@@ -71,7 +65,6 @@ final class PagePresentationContractTests: XCTestCase {
         }
     }
 
-    /// A colour reads as the Host draws it.
     func testColoursReadAsTheHostDrawsThem() throws {
         let page = try XCTUnwrap(try PluginScriptAnswer(parsing: answer("answers/spotify-track.json"),
                                                         permits: CollectionsFixtures.permits).page)
@@ -162,8 +155,6 @@ final class PagePresentationContractTests: XCTestCase {
         return .object(["id": .string("icons"), "title": .string("Icons"), "content": .array([component])])
     }
 
-    /// The types, reference, SDK and catalogue name every kind and style
-    /// member.
     func testTheTypesReferenceSDKAndCatalogueNameEveryMember() throws {
         let types = try text("sdk/spinnet.d.ts"), reference = try text("reference/pages.md")
         let sdk = try text("sdk/spinnet.js"), catalogue = try text("catalogue.json")

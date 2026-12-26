@@ -5,28 +5,20 @@ import ImageIO
 import SpinnetCore
 import UniformTypeIdentifiers
 
-/// What the detail window shows of one copy, read from its restored payloads:
-/// an image to zoom and scroll, or text to edit.
 enum ClipboardHistoryDetail: Equatable {
     case image(Data)
-    /// Saving the text back keeps only the text, so the window says when the
-    /// copy holds anything else: rich text, a link's other format, more items.
     case text(String, dropsOtherFormats: Bool)
 
     private static let plainFormats: Set<String> = ["public.utf8-plain-text", "public.url"]
 
-    /// Whether a copy has a detail to open, judged from what its row shows.
     static func opens(_ copy: ClipboardHistoryCopy) -> Bool {
         copy.representations.contains { [.image, .text, .url, .richText].contains($0.contentType) }
     }
 
-    /// Whether that detail is an image.
     static func opensImage(_ copy: ClipboardHistoryCopy) -> Bool {
         ClipboardHistoryCopyPresentation(copy: copy).primary?.contentType == .image
     }
 
-    /// Images win; otherwise the plain text of each item, or text read out of
-    /// its rich text. Files and other data have no detail.
     init?(restoring items: [ClipboardHistoryRestoredItem]) {
         let representations = items.flatMap(\.representations)
         if let image = representations.first(where: { UTType($0.format)?.conforms(to: .image) == true }) {
@@ -39,8 +31,6 @@ enum ClipboardHistoryDetail: Equatable {
                      dropsOtherFormats: items.count > 1 || representations.contains { !Self.plainFormats.contains($0.format) })
     }
 
-    /// The copy's image scaled down to `longestEdge` pixels, for a row that
-    /// shows more than the stored thumbnail holds; nil when it has no image.
     static func preview(restoring items: [ClipboardHistoryRestoredItem], longestEdge: Int) -> CGImage? {
         guard let data = items.flatMap(\.representations)
                 .first(where: { UTType($0.format)?.conforms(to: .image) == true })?.data,
@@ -69,26 +59,17 @@ enum ClipboardHistoryDetail: Equatable {
     }
 }
 
-/// What the detail window can do with its copy.
 struct ClipboardHistoryDetailActions {
-    /// Puts the copy back as it was retained; `true` also pastes it.
     var restoreOriginal: (_ paste: Bool) -> Void
-    /// Puts edited text on the clipboard; `true` also pastes it.
     var restoreText: (String, _ paste: Bool) -> Void
-    /// Saves edited text over the copy, or as a new copy, and reports a failure.
     var save: (String, _ asNew: Bool, _ completion: @escaping (String?) -> Void) -> Void
     /// Stops a closing detail from returning focus to history before Paste.
     var willPaste: () -> Void = {}
 }
 
-/// One copy's detail, in a window of its own beside Clipboard History. An
-/// image window can go on to another copy's image.
 final class ClipboardHistoryDetailWindow: NSWindowController, NSWindowDelegate {
-    /// What the window shows: a copy, read from its payloads.
     struct Content {
         var title: String
-        /// The App it was copied from; `source` adds when, and is shown
-        /// under its content.
         var application: String
         var source: String
         var detail: ClipboardHistoryDetail
@@ -96,23 +77,16 @@ final class ClipboardHistoryDetailWindow: NSWindowController, NSWindowDelegate {
     }
 
     var onClose: () -> Void = {}
-    /// The copy on show, and the one being read to take its place.
     var copyID: UUID?
     var requestedID: UUID?
-    /// The most of the screen's width and height an image window opens to;
-    /// the user makes it larger.
     private static let openingShare: CGFloat = 0.75
-    /// Once the user has sized the window, every image keeps to that size.
     private var isUserSized = false
     private let stepper: ClipboardHistoryImageDetailContentView.Stepper?
     private var imageView: ClipboardHistoryImageDetailContentView?
     var showsImage: Bool { imageView != nil }
 
-    /// `screen` is the one an image window may fill.
     init(_ content: Content, screen: NSScreen? = nil, stepper: ClipboardHistoryImageDetailContentView.Stepper? = nil) {
         self.stepper = stepper
-        // Like the history, it takes keys without taking the front from the
-        // App a paste goes to.
         let window = ClipboardHistoryDetailPanel(contentRect: NSRect(x: 0, y: 0, width: 492, height: 340),
                                                  styleMask: [.titled, .closable, .resizable, .miniaturizable, .nonactivatingPanel],
                                                  backing: .buffered, defer: false)
@@ -121,8 +95,6 @@ final class ClipboardHistoryDetailWindow: NSWindowController, NSWindowDelegate {
         window.becomesKeyOnlyIfNeeded = true
         window.hidesOnDeactivate = false
         window.delegate = self
-        // The Host title bar, as on the Clipboard History board: Close at
-        // the left and the title centred, drawn by the view.
         window.titleVisibility = .hidden
         window.titlebarAppearsTransparent = true
         window.isOpaque = false
@@ -139,7 +111,6 @@ final class ClipboardHistoryDetailWindow: NSWindowController, NSWindowDelegate {
 
     required init?(coder: NSCoder) { fatalError("Not supported") }
 
-    /// Shows another copy in the same window, around the same centre.
     func show(_ content: Content) {
         guard let window else { return }
         show(content, screen: window.screen, center: NSPoint(x: window.frame.midX, y: window.frame.midY))
@@ -197,9 +168,6 @@ final class ClipboardHistoryDetailWindow: NSWindowController, NSWindowDelegate {
         window.makeFirstResponder(nil)
     }
 
-    /// An image's window: the image at its actual size, or as large as
-    /// `openingShare` of the screen holds, in the middle of the screen or
-    /// around `center`.
     static func frame(for image: NSSize, center: NSPoint?, in visible: NSRect) -> NSRect {
         let smallest = ClipboardHistoryImageDetailContentView.smallestSize
         let chrome = ClipboardHistoryImageDetailContentView.chrome
@@ -217,7 +185,6 @@ final class ClipboardHistoryDetailWindow: NSWindowController, NSWindowDelegate {
                       width: size.width, height: size.height)
     }
 
-    /// The history runs top down, so up and left are the image before.
     static func step(for keyCode: Int) -> Int? {
         switch keyCode {
         case kVK_LeftArrow, kVK_UpArrow: return -1
@@ -226,8 +193,6 @@ final class ClipboardHistoryDetailWindow: NSWindowController, NSWindowDelegate {
         }
     }
 
-    /// Goes to the image before or after this one, and stays at the last one;
-    /// false when the window shows no image.
     @discardableResult
     func step(_ offset: Int) -> Bool {
         guard showsImage, let stepper else { return false }
@@ -248,9 +213,6 @@ final class ClipboardHistoryDetailWindow: NSWindowController, NSWindowDelegate {
         }
     }
 
-    /// Shows the detail beside the list without taking the keyboard, as Quick
-    /// Look does, so Space in the list closes it again. It takes the keyboard
-    /// only when the user clicks into its text or image.
     func present() {
         window?.makeFirstResponder(nil)
         window?.orderFrontRegardless()
@@ -264,8 +226,6 @@ final class ClipboardHistoryDetailWindow: NSWindowController, NSWindowDelegate {
     }
 }
 
-/// Closes on Space, as Quick Look does, when nothing in it takes the key, and
-/// on Escape from anywhere in it. Arrows go through the history's images.
 private final class ClipboardHistoryDetailPanel: HostPanel {
     var onStep: (Int) -> Bool = { _ in false }
 

@@ -2,8 +2,6 @@ import Foundation
 import XCTest
 @testable import SpinnetCore
 
-/// A page declares whether its panel may be resized, and a Grid may let the
-/// Host choose its columns from the available width.
 final class PageSizingTests: XCTestCase {
     private func page(_ members: [String: JSONValue] = [:], grid: [String: JSONValue]? = nil) -> JSONValue {
         var collection: [String: JSONValue] = ["kind": .string("grid"), "id": .string("results"),
@@ -30,8 +28,6 @@ final class PageSizingTests: XCTestCase {
         }
     }
 
-    // MARK: The contract
-
     func testPageSizingRequiresCurrentMembership() {
         for member in PageSizing.members {
             XCTAssertTrue(CollectionsFixtures.permits(member), "\(member)")
@@ -40,7 +36,6 @@ final class PageSizingTests: XCTestCase {
         XCTAssertTrue(Set(PageSizing.members).isSubset(of: PluginInterfaceContracts.currentMembers))
     }
 
-    /// A Plugin the addition is not offered to has neither member.
     func testWithoutTheAdditionTheMembersAreUnknown() {
         let earlier = Set(PluginInterfaceContracts.currentMembers).subtracting(PageSizing.members)
         let permits: (PluginInterfaceMember) -> Bool = { earlier.contains($0) }
@@ -49,7 +44,6 @@ final class PageSizingTests: XCTestCase {
                        "The grid results's columns is not a whole number from 2 to 12")
     }
 
-    /// The published fixtures read as the schema says.
     func testThePublishedFixturesAgree() throws {
         let fixtures = PagesContractTests.pluginAPI.appendingPathComponent("fixtures/pages")
         func answer(_ file: String) throws -> JSONValue {
@@ -63,8 +57,6 @@ final class PageSizingTests: XCTestCase {
         XCTAssertEqual(refusal(try answer("answers/min-cell-size-fixed-columns.json")),
                        "The grid results gives min_cell_size without columns \"auto\"")
     }
-
-    // MARK: Resizable pages
 
     func testAPageIsNotResizableUnlessItSaysSo() throws {
         XCTAssertNil(try parse(page()).resizing)
@@ -87,8 +79,6 @@ final class PageSizingTests: XCTestCase {
         XCTAssertEqual(refusal(page(["resizable": .string("yes")])),
                        "The page p's resizable is neither true, false nor an object")
     }
-
-    // MARK: Adaptive Grid columns
 
     func testAnAdaptiveGridStartsWithTheColumnsTheDefaultWidthHolds() throws {
         let collection = try XCTUnwrap(try parse(page(grid: ["columns": .string("auto")])).collection)
@@ -119,8 +109,6 @@ final class PageSizingTests: XCTestCase {
         XCTAssertEqual(PageSizing.columns(fitting: 5_000, minimumCellSize: 32), PageSizing.adaptiveColumns.upperBound)
     }
 
-    // MARK: The window
-
     func testAnAdaptiveWindowTakesTheColumnsItsWidthHolds() throws {
         let collection = try XCTUnwrap(try parse(page(grid: ["columns": .string("auto"), "rows": .number(3)])).collection)
         var window = PluginCollectionWindow(collection)
@@ -130,10 +118,8 @@ final class PageSizingTests: XCTestCase {
         XCTAssertEqual(window.rows, 5)
         XCTAssertEqual(window.screen, 80)
         XCTAssertFalse(window.fit(itemsWidth: 800, visibleRows: 5), "Nothing changed")
-        // Moving down a row moves by the columns there are now.
         XCTAssertEqual(window.index(moving: .down, from: 0), 16)
 
-        // A later answer for the same Grid keeps what the width holds.
         window.merge(collection, answersRange: false)
         XCTAssertEqual(window.columns, 16)
         XCTAssertEqual(window.rows, 5)
@@ -146,7 +132,6 @@ final class PageSizingTests: XCTestCase {
         XCTAssertEqual(window.columns, 6)
         XCTAssertEqual(window.rows, 9)
     }
-    // MARK: Review of #80
 
     private func windowed(total: Int, count: Int, grid: [String: JSONValue]) throws -> PluginPage {
         var members = grid
@@ -161,8 +146,6 @@ final class PageSizingTests: XCTestCase {
                               permits: CollectionsFixtures.permits)
     }
 
-    /// Widening a windowed adaptive Grid makes the screen hold more, so the
-    /// Host asks with load_range for what the wider screen lacks.
     func testWideningAsksForWhatTheWiderScreenLacks() throws {
         var memory = PluginPageMemory()
         memory.show(try windowed(total: 1_000, count: 144, grid: ["columns": .string("auto"), "rows": .number(6)]))
@@ -179,7 +162,6 @@ final class PageSizingTests: XCTestCase {
         XCTAssertTrue(missing.contains(159))
     }
 
-    /// However tall the panel, a screen never holds more than a window does.
     func testAScreenNeverExceedsTheWindow() throws {
         let collection = try XCTUnwrap(try parse(page(grid: ["columns": .string("auto"), "min_cell_size": .number(32)])).collection)
         var window = PluginCollectionWindow(collection)
@@ -189,8 +171,6 @@ final class PageSizingTests: XCTestCase {
         XCTAssertEqual(window.rows, CollectionsContract.maximumWindowItems / 24)
     }
 
-    /// An answer with another minimum cell size takes the columns the
-    /// measured width holds for it at once, not the default width's.
     func testANewMinimumCellSizeRefitsTheMeasuredWidth() throws {
         let first = try XCTUnwrap(try parse(page(grid: ["columns": .string("auto")])).collection)
         var window = PluginCollectionWindow(first)

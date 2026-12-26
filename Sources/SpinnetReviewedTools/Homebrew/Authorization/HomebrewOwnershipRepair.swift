@@ -5,7 +5,6 @@ import Darwin
 /// A reviewed Doctor vocabulary, never a shell parser or a way to submit a
 /// path. Only the exact Homebrew ownership recommendation can become a Task.
 public enum HomebrewOwnershipRepair {
-    /// The Homebrew directories Doctor may suggest taking ownership of.
     static func reviewedRepairDirectory(_ path: String, prefix: String) -> Bool {
         ["bin", "etc", "include", "lib", "opt", "sbin", "share", "var", "Cellar", "Caskroom", "Frameworks", "etc/bash_completion.d", "lib/cps", "lib/pkgconfig", "share/aclocal", "share/doc", "share/info", "share/locale", "share/man", "share/man/man1", "share/man/man2", "share/man/man3", "share/man/man4", "share/man/man5", "share/man/man6", "share/man/man7", "share/man/man8", "share/cps", "share/zsh", "share/zsh/site-functions", "share/fish", "share/fish/vendor_completions.d", "share/fish/vendor_functions.d", "share/pwsh", "share/pwsh/completions", "var/log"].contains { path == prefix + "/" + $0 }
     }

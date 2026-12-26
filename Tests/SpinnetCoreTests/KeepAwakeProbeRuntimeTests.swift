@@ -4,8 +4,6 @@ import XCTest
 import SpinnetCore
 import SpinnetPluginTestKit
 
-/// A package outside Host implementation reaches effects only through the
-/// published SDK, real bounded helper and test-kit OS seam.
 final class KeepAwakeProbeRuntimeTests: XCTestCase {
     private let fixture = TestRepository.tests
         .appendingPathComponent("Fixtures/KeepAwakeProbe.spinnetplugin")
@@ -121,8 +119,6 @@ final class KeepAwakeProbeRuntimeTests: XCTestCase {
         let grants = PluginCapabilityGrantStore()
         let registry = PluginRegistry()
         try registry.register(plugin.package)
-        // Keep the target here to isolate authority-lifetime protection from
-        // App Target forgetting, which the production observer also performs.
         let token = grants.observeRevocation { recorded.effects.invalidate($0) }
         defer { grants.removeRevocationObserver(token); recorded.effects.shutdown() }
         grants.agree(to: plugin.manifest)
@@ -178,8 +174,6 @@ final class KeepAwakeProbeRuntimeTests: XCTestCase {
             let request = PluginRuntimeHostServiceRequest(invocationID: "paused", actionID: action.id,
                 service: .keepAwakeEffect, input: KeepAwakeRequest().json, operation: "system.keepAwake")
             let admitted = try XCTUnwrap(broker.keepAwakeAdmission(for: plugin.package))
-            // The public boundary stands for a dispatch queue paused after
-            // accepting the owner but before any OS resource starts.
             let resume = { try broker.execute(request: request, for: plugin.package, action: action, admittedOwner: admitted) }
             if change == "replace" { try registry.replace(plugin.package) }
             else if change == "enable" {
@@ -192,7 +186,6 @@ final class KeepAwakeProbeRuntimeTests: XCTestCase {
             XCTAssertThrowsError(try resume(), "The same manifest/version must not make stale accepted work current")
             XCTAssertEqual(recorded.power.count, 0)
             XCTAssertEqual(recorded.activities.list(), [])
-            // A new user call may start under the new registration.
             _ = try broker.execute(request: request, for: plugin.package, action: action)
             XCTAssertEqual(recorded.power.count, 2)
         }
@@ -219,8 +212,6 @@ final class KeepAwakeProbeRuntimeTests: XCTestCase {
             )
             let runner = HostActionRunner(executor: NoHostCommands(), hostServiceBroker: broker)
             let action = try plugin.action(for: PluginTestInvocation("probe.direct"))
-            // Exactly the production direct Host Command entry: prepare on
-            // the click's thread, then pause its dispatch queue before run.
             let resume = runner.prepareInvocation(action, using: registry)
             if change == "replace" { try registry.replace(plugin.package) }
             else if change == "enable" {

@@ -136,8 +136,6 @@ case "run":
     Thread.detachNewThread {
         print("AX insertion probe on \(HostProvenance.label) \(HostProvenance.commit)")
         print("marker \(marker), Accessibility \(trusted ? "trusted" : "not trusted"), \(dryRun ? "dry run" : "live run")")
-        // The App in front when the run began, usually the terminal running
-        // the script, comes back to the front afterwards.
         let originalFrontmost = Apps.frontmost()?.bundleURL
         do {
             try probe.run(groups: selected) { _ in save(finished: false) }

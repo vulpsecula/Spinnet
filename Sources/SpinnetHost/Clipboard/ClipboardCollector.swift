@@ -19,7 +19,6 @@ final class ClipboardCollector {
     private let sourceApplication: () -> (name: String, bundleID: String)
     private let observationGate: ClipboardObservationGate
     var onError: ((Error) -> Void)?
-    /// Something was collected.
     var onCollect: (() -> Void)?
 
     init(store: ClipboardHistoryStore,
@@ -93,7 +92,6 @@ final class ClipboardCollector {
         return DispatchQueue.main.sync(execute: sourceApplication)
     }
 
-    /// Whether it collected something.
     @discardableResult
     func poll() throws -> Bool {
         let session = store.observationSession
@@ -219,8 +217,6 @@ final class ClipboardCollector {
     }
 
     private static func textContent(_ item: NSPasteboardItem, format: NSPasteboard.PasteboardType, itemIndex: Int? = nil) -> ClipboardContent? {
-        // Current Clipboard continues to expose textual Markdown as plain text;
-        // history classification is performed independently by the Store.
         let type: ClipboardContent.ContentType = [ClipboardMarkdown.format, "public.markdown"].contains(format.rawValue)
             ? .text : ClipboardContent.contentType(forFormat: format.rawValue)
         guard type == .text || type == .url else { return nil }

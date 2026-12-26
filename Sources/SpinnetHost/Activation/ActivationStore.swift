@@ -2,9 +2,6 @@ import Foundation
 import Security
 import SpinnetCore
 
-/// Whether this Host is an Official Build: one built with
-/// `SPINNET_OFFICIAL_BUILD`, as `./script/build_and_run.sh --official` and
-/// release packaging do. Every other build is a source build, never limited.
 enum OfficialBuild {
     #if SPINNET_OFFICIAL_BUILD
     static let isOfficial = true
@@ -17,7 +14,6 @@ enum OfficialBuild {
     static let purchaseURL: URL? = URL(string: "https://spinnet.vulpsecula.com/#pricing") // Not localized: a URL
 }
 
-/// Where an Official Build keeps its Trial start and Activation Code.
 protocol ActivationStore: AnyObject {
     func trialStart() -> Date?
     func setTrialStart(_ date: Date)
@@ -25,21 +21,16 @@ protocol ActivationStore: AnyObject {
     func setActivationCode(_ text: String?) throws
 }
 
-/// Keeps the Activation Code and Trial start in the user's Keychain, so
-/// both survive deleting and reinstalling the app. The Trial start is also
-/// kept in UserDefaults, and the earlier of the two counts.
-///
-/// Both are kept in the item's generic attribute, not its protected data.
-/// The release certificate has no Team ID, so the login Keychain ties
-/// protected data to the exact build that wrote it, and reading it after a
-/// Spinnet Update asks for the login password. Neither value is a secret.
+/// Both values are kept in the item's generic attribute, not its protected
+/// data. The release certificate has no Team ID, so the login Keychain ties
+/// protected data to the exact build that wrote it, and reading it after an
+/// update would ask for the login password. Neither value is a secret.
 final class KeychainActivationStore: ActivationStore {
     static let service = SpinnetBuildIdentity.current.keychainService("activation") // Not localized: a Keychain service
     private static let trialAccount = "trial-start" // Not localized: a Keychain account
     private static let codeAccount = "activation-code" // Not localized: a Keychain account
     static let trialStartDefaultsKey = "activation.trial-start" // Not localized: a defaults key
 
-    /// The Keychain calls it makes; the system's, except in tests.
     struct Keychain {
         var copy: (CFDictionary, UnsafeMutablePointer<CFTypeRef?>?) -> OSStatus = SecItemCopyMatching
         var update: (CFDictionary, CFDictionary) -> OSStatus = SecItemUpdate

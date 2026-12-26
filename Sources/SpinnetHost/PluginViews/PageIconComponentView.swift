@@ -44,8 +44,6 @@ final class PageIconComponentView: PageLayoutView {
     }
 
     private var appAccessibilityBounds: NSRect {
-        // The representable's accessibility element spans the fallback
-        // symbol's fitted width and the height of the component.
         guard image.image?.isTemplate == true else { return bounds }
         return NSRect(x: min(bounds.minX, image.frame.minX), y: 0,
                       width: max(bounds.width, image.frame.width), height: bounds.height)
@@ -75,12 +73,8 @@ final class PageIconComponentView: PageLayoutView {
             let size = NSSize(width: symbolSize.width * scale, height: symbolSize.height * scale)
             let x = bounds.midX - ink.midX * scale
             let y = bounds.midY - ink.midY * scale
-            // The symbol's transparent inset is scaled along with its glyph.
             image.frame = NSRect(origin: .init(x: x, y: y), size: size)
         case .app where image.image?.isTemplate == true:
-            // SwiftUI sizes the representable to the image view's alignment
-            // rectangle, centres that, and snaps the view's frame to pixels
-            // in AppKit's bottom-up coordinates, half a pixel rounding up.
             let insets = image.alignmentRectInsets
             let content = image.intrinsicContentSize
             let size = NSSize(width: content.width + insets.left + insets.right,
@@ -94,8 +88,7 @@ final class PageIconComponentView: PageLayoutView {
         }
     }
 
-    /// A resizable SwiftUI symbol fits the shape itself, excluding the
-    /// transparent padding around the AppKit template image.
+    /// Leaves out the transparent padding AppKit puts around a symbol.
     private static func drawingBounds(_ symbol: NSImage) -> NSRect {
         let scale: CGFloat = 4
         let width = Int((symbol.size.width * scale).rounded(.up))

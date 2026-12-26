@@ -4,8 +4,6 @@ import AppKit
 func accessibilityDump(of root: NSView) -> String {
     var lines: [String] = []
     var seen = Set<ObjectIdentifier>()
-    // Each element's frame, in points from the root's top-left corner,
-    // so a layout that moved shows even where the words did not change.
     let rootFrame = root.window.map { $0.convertToScreen(root.convert(root.bounds, to: nil)) } ?? .zero
     func frame(_ object: NSObject) -> String {
         guard object.responds(to: NSSelectorFromString("accessibilityFrame")),
@@ -16,8 +14,6 @@ func accessibilityDump(of root: NSView) -> String {
     }
     let attributeValue = NSSelectorFromString("accessibilityAttributeValue:")
     let childrenMethod = NSSelectorFromString("accessibilityChildren")
-    // SwiftUI's elements answer only the method interface, AppKit's
-    // both; the attribute is read first, then the method.
     let methods = ["AXRole": "accessibilityRole", "AXSubrole": "accessibilitySubrole",
                    "AXDescription": "accessibilityLabel", "AXTitle": "accessibilityTitle",
                    "AXValue": "accessibilityValue", "AXHelp": "accessibilityHelp",
@@ -73,8 +69,6 @@ func accessibilityDump(of root: NSView) -> String {
             if !custom.isEmpty { line += " actions=[\(custom.joined(separator: ", "))]" }
             lines.append(line + frame(object))
         }
-        // SwiftUI answers some elements' children only through the
-        // method interface, so both are read; `seen` drops repeats.
         let listed = attribute(object, "AXChildren") as? [Any] ?? []
         let returned = (object.responds(to: childrenMethod)
             ? object.perform(childrenMethod)?.takeUnretainedValue() as? [Any] : nil) ?? []

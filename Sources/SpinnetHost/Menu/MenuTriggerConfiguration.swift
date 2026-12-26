@@ -12,10 +12,6 @@ struct MenuKeyboardShortcut: Codable, Equatable {
         self.displayValue = displayValue
     }
 
-    /// Parses the compact notation shown in the manual editor. Keeping this
-    /// parser beside the recorded representation means a manually entered
-    /// shortcut follows the same key-code and modifier rules as a captured
-    /// event, without depending on the active keyboard layout.
     init?(manualText value: String) {
         let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return nil }
@@ -46,21 +42,16 @@ struct MenuKeyboardShortcut: Codable, Equatable {
         )
     }
 
-    /// A shortcut from its parts, as the Open Menu panel builds it: the
-    /// modifier keys chosen one by one and the key pressed on its own.
     init?(keyCode: UInt16, keyLabel: String, modifiers: UInt32) {
         guard modifiers != 0, !keyLabel.isEmpty else { return nil }
         self.init(keyCode: UInt32(keyCode), modifiers: modifiers,
                   displayValue: Self.modifierSymbols(for: modifiers) + keyLabel)
     }
 
-    /// What a key cap says for `keyCode`: the character it types, or the
-    /// key's own name or symbol.
     static func keyLabel(keyCode: UInt16, characters: String?) -> String {
         displayKey(characters?.uppercased() ?? "", keyCode: keyCode)
     }
 
-    /// The key without its modifiers, as its cap says it.
     var keyLabel: String {
         String(displayValue.drop { "⌃⌥⇧⌘".contains($0) })
     }
@@ -226,8 +217,6 @@ struct MenuKeyboardShortcut: Codable, Equatable {
 
 struct MenuTriggerConfiguration: Equatable {
     static let defaultMouseButton = 3
-    /// Seconds the trigger must be held before the Menu opens. Zero opens
-    /// on the press; above zero a shorter press goes back to the Current App.
     static let openingDelayRange: ClosedRange<TimeInterval> = 0...1
     /// Seconds the trackpad fingers must rest before the Menu opens: never
     /// less than 250 ms, so the system's own gestures with the same fingers

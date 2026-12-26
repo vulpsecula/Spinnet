@@ -1,9 +1,6 @@
 import AppKit
 import SpinnetCore
 
-/// The Plugin View's form: its fields 12 points apart, each label 5 points
-/// above its editor (except toggles), and the trailing Submit button when
-/// the form does not submit on Return. ⌘↩ submits either way.
 final class PluginViewFormView: PageLayoutView {
     private struct FieldID: Equatable {
         let key: String
@@ -25,7 +22,6 @@ final class PluginViewFormView: PageLayoutView {
             }
         }
 
-        /// The box of a field to type in.
         var fieldBox: PluginFieldBoxView? {
             switch self {
             case .toggle, .choice: return nil
@@ -199,7 +195,6 @@ final class PluginViewFormView: PageLayoutView {
             if placing { place(submitButton, x: width - size.width, y: y, size: size) }
             y += size.height
         } else if !rows.isEmpty {
-            // SwiftUI keeps a 0-height hidden shortcut button in the VStack(spacing: 8).
             y += 8
         }
         return y

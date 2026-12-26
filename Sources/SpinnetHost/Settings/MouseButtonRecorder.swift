@@ -25,9 +25,6 @@ final class MouseButtonCaptureView: NSView {
     var isCompact = false {
         didSet { applyCompactState() }
     }
-    /// The compact recorder is a white raised button (the Triggers board:
-    /// the Settings button glass, a 0.5 hairline and a 1-point shadow, 28
-    /// high, radius 10, 12 side padding), drawn in layers below its title.
     private let compactChrome = NSView()
     private let compactLayer = SettingsCapsuleLayer()
     let compactLabel = HostLabel(style: HostStyle.Settings.Font.bodyStrong)
@@ -48,7 +45,6 @@ final class MouseButtonCaptureView: NSView {
     override var acceptsFirstResponder: Bool { true }
     override var intrinsicContentSize: NSSize {
         guard isCompact else { return NSSize(width: 250, height: 68) }
-        // DESIGN.md: a control is 20, 28, 36 or 44 high.
         return NSSize(width: ceil(compactLabel.size(forWidth: .infinity).width) + 2 * HostStyle.Settings.Space.s3,
                       height: HostStyle.Settings.Control.sm)
     }
@@ -170,7 +166,6 @@ final class MouseButtonCaptureView: NSView {
                                     width: size.width, height: size.height)
     }
 
-    /// The title and chrome are parts of the one button.
     override func hitTest(_ point: NSPoint) -> NSView? {
         guard !isHidden, frame.contains(point) else { return nil }
         return self

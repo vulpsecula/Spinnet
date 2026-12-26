@@ -2,7 +2,6 @@ import Foundation
 import Darwin
 import SpinnetCore
 
-/// Monotonic time in nanoseconds, the clock every sample is taken with.
 enum Clock {
     static func now() -> UInt64 { clock_gettime_nsec_np(CLOCK_UPTIME_RAW) }
 
@@ -23,22 +22,15 @@ enum Clock {
     static func sleep(milliseconds: Int) { sleep(until: now() + UInt64(milliseconds) * 1_000_000) }
 }
 
-/// One View Event's run through the Action runner, as the Plugin queue saw it.
 struct EventRun {
     let event: PluginViewEvent?
-    /// When the session handed the event to the Plugin queue.
     let dispatched: UInt64
-    /// When the queue began it; the script's deadline starts here.
     let began: UInt64
-    /// When the runner returned its outcome.
     let ended: UInt64
 }
 
-/// What one timed interaction produced, before it becomes a sample.
 struct Interaction {
-    /// When the last input reached the session.
     var lastInput: UInt64 = 0
-    /// When the session presented the answer to it, not busy.
     var answered: UInt64 = 0
     var failure: String?
     var runs: [EventRun] = []
@@ -61,11 +53,8 @@ final class ViewSessionRig {
     private let renderer = ObservingRenderer()
     private let pluginQueue: DispatchQueue
     private let runLog = RunLog()
-    /// Main-queue confined.
     private var sessions: PluginViewSessions!
 
-    /// With `grantStore`, revoking a Capability ends the session and retires
-    /// the helper, as the Host wires both to its own store.
     init(helperURL: URL, fixtureURL: URL, grantStore: PluginCapabilityGrantStore? = nil) throws {
         package = try PluginManifestLoader.load(packageAt: fixtureURL)
         try registry.register(package)
@@ -80,9 +69,6 @@ final class ViewSessionRig {
             processFactory: { processes.make() },
             environment: { PluginRuntimeEnvironment(hostVersion: "0.0.0", preferredLanguage: "en") }
         )
-        // Plugin Storage is the only Host Service the rig answers, as the
-        // Host does, over a directory of its own, so a Plugin that keeps
-        // recent items can be measured.
         let storage = PluginStorage(directory: FileManager.default.temporaryDirectory
             .appendingPathComponent("spinnet-measure-storage-\(UUID().uuidString)", isDirectory: true))
         runner = HostActionRunner(executor: NoHostCommands(), scriptedExecutor: supervisor,
@@ -116,8 +102,6 @@ final class ViewSessionRig {
                 readView: { _, view in
                     _ = try PluginViewDescription(parsing: view, settingsFields: settingsFields, permits: permits)
                 },
-                // A Plugin answers as the Host reads
-                // it, pages included.
                 permitting: { _ in permits }
             )
             if let grantStore {
@@ -127,20 +111,14 @@ final class ViewSessionRig {
         }
     }
 
-    // MARK: The helper
-
-    /// The live helper's process ID, if one is running.
     var helperProcessID: Int32? { processes.running()?.processIdentifier }
 
-    /// Retires the Plugin's helper, as the Host does after it has been idle,
-    /// and waits until the process has gone, so the next event starts cold.
     func retireHelper() throws {
         let running = processes.running()
         supervisor.terminate(pluginID: action.pluginID)
         try waitForExit(of: running, within: 2)
     }
 
-    /// Waits until `process` has exited; nil has.
     func waitForExit(of process: Process?, within seconds: Double) throws {
         guard let process else { return }
         let deadline = Clock.now() + UInt64(seconds * 1_000_000_000)
@@ -154,12 +132,8 @@ final class ViewSessionRig {
 
     func runningHelper() -> Process? { processes.running() }
 
-    // MARK: The view
-
     var session: PluginViewSession? { onMain { sessions.session(for: action.pluginID) } }
 
-    /// Starts the Action as a Menu Item would and times it until its view is
-    /// presented. Presenting again, with a view already open, replaces it.
     func openView() throws -> Interaction {
         var interaction = Interaction()
         let done = DispatchSemaphore(value: 0)
@@ -191,15 +165,12 @@ final class ViewSessionRig {
         return interaction
     }
 
-    /// Why the last View Session ended, if one has.
     var lastEnd: PluginViewSessionEnd? { onMain { renderer.lastEnd } }
 
     func closeView() {
         onMain { sessions.session(for: action.pluginID)?.close() }
     }
 
-    /// Sends `inputs` to the open view, each `offset` milliseconds after the
-    /// first, and times the last until the view presents its answer to it.
     func interact(_ inputs: [(offset: Int, event: PluginViewEvent)], timeout: Double = 10) throws -> Interaction {
         guard let session, let last = inputs.last?.event else { throw MeasurementError("No view is open") }
         var interaction = Interaction()
@@ -261,7 +232,6 @@ struct MeasurementError: Error, CustomStringConvertible {
     init(_ description: String) { self.description = description }
 }
 
-/// Answers Plugin Storage the Host's way and refuses every other service.
 private struct StorageOnlyBroker: PluginHostServiceBroker {
     let storage: PluginStorage
 
@@ -283,7 +253,6 @@ private struct NoHostCommands: HostCommandExecutor {
     func showPluginSettings(for action: ActionConfiguration) throws { throw refusal }
 }
 
-/// Every helper process the supervisor started, so their memory can be read.
 private final class HelperProcesses {
     private let lock = NSLock()
     private var made: [Process] = []
@@ -294,7 +263,6 @@ private final class HelperProcesses {
         return process
     }
 
-    /// The newest helper that is still running.
     func running() -> Process? {
         lock.withLock { made.last { $0.isRunning } }
     }
@@ -309,8 +277,6 @@ private final class RunLog {
     func runs(since count: Int) -> [EventRun] { lock.withLock { Array(entries[count...]) } }
 }
 
-/// Stands in for `PluginViewWindows`: it draws nothing and tells one
-/// observer about each presentation as it arrives. Main-queue confined.
 private final class ObservingRenderer: PluginViewRenderer {
     typealias Presented = (PluginViewPresentation, PluginViewSession) -> Bool
     typealias Ended = (PluginViewSession, PluginViewSessionEnd) -> Bool
@@ -318,7 +284,6 @@ private final class ObservingRenderer: PluginViewRenderer {
     private var ended: Ended?
     private(set) var lastEnd: PluginViewSessionEnd?
 
-    /// The observers answer true once they have seen what they waited for.
     func observe(_ presented: @escaping Presented, ended: @escaping Ended) {
         self.presented = presented
         self.ended = ended

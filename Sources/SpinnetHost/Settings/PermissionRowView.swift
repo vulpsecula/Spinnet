@@ -15,8 +15,6 @@ extension PermissionTile {
 
 }
 
-/// The buttons of the rows in one card, which share one column 128 wide
-/// (wider only if a title needs it) so they line up.
 @MainActor
 final class PermissionActionColumn {
     static let minimumWidth: CGFloat = 128
@@ -33,14 +31,11 @@ final class PermissionActionColumn {
     private struct WeakPermissionRow { weak var row: PermissionRowView? }
 }
 
-/// A system permission: its name with its status under it, and its button,
-/// as wide as the other buttons in the card, at the trailing edge.
 final class PermissionRowView: PrivacyLayoutView {
     private let tile: SettingsGlyphBadgeView
     private let titleLabel: HostLabel
     private let statusPill = PermissionStatusView()
     private let actionButton: PanelPillButton
-    /// The card's button column; nil keeps the button its own width.
     var actionColumn: PermissionActionColumn? {
         didSet { actionColumn?.add(self) }
     }
@@ -61,8 +56,6 @@ final class PermissionRowView: PrivacyLayoutView {
 
     required init?(coder: NSCoder) { fatalError("Not supported") }
 
-    /// `actionTitle` is the full title VoiceOver hears; the button shows only
-    /// the action, `buttonTitle`, accent-filled when `prominent`.
     func update(status: String, tone: SettingsStatusPill.Tone, note: String? = nil,
                 actionTitle: String, buttonTitle: String? = nil, prominent: Bool = false,
                 restart: (() -> Void)? = nil) {
@@ -82,8 +75,6 @@ final class PermissionRowView: PrivacyLayoutView {
         invalidatePrivacyLayout()
     }
 
-    /// Orange is for what cannot work: a permission nothing needs is quiet,
-    /// one that is needed says what for.
     func update(_ permission: PluginSystemPermission, in privacy: PrivacyPermissionsModel, prominent: Bool = true) {
         let granted = privacy.isGranted(permission), need = privacy.need(for: permission)
         let status = privacy.statusTitle(for: permission)
@@ -132,9 +123,6 @@ final class PermissionRowView: PrivacyLayoutView {
     private static let statusGap = HostStyle.Settings.subtitleGap
 }
 
-/// The status under a permission's name: the status pill's semantic dot
-/// and its words in the secondary small body, as a Capability shows its
-/// status, without the pill's fill. A neutral one has no dot.
 private final class PermissionStatusView: PrivacyLayoutView {
     private let label = HostLabel(style: HostStyle.Settings.Font.bodySm, color: HostStyle.Chrome.secondary)
     private let dot = CALayer()
@@ -224,8 +212,6 @@ private final class PermissionRestartLinkView: HostView {
         setAccessibilityElement(false)
         label.accessibilityKind = .hidden
         label.quantizesGlyphs = false
-        // On this page SwiftUI's link inherits the stage font. Keep the
-        // link's interaction and draw the title in the page's text style.
         button.title = ""
         addSubview(label)
         addSubview(button)

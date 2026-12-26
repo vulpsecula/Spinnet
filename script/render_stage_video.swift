@@ -21,7 +21,6 @@ let stageWidth = 622, stageHeight = 780, margin = 120
 let width = stageWidth + 2 * margin, height = stageHeight + 2 * margin
 let seconds = 24, framesPerSecond = 30
 let frameCount = seconds * framesPerSecond
-/// The blur of what lies deepest, in points; the crests stay in focus.
 let blurRadius: Float = 24
 
 let shader = """
@@ -122,7 +121,6 @@ func texture() -> MTLTexture {
 }
 let sharp = texture(), pass = texture(), half = texture(), full = texture(), result = texture()
 
-/// Draws the frame `turn` of the way round the loop into `result`.
 func draw(turn: Float, dark: Bool) {
     let commands = queue.makeCommandBuffer()!, encoder = commands.makeComputeCommandEncoder()!
     func run(_ state: MTLComputePipelineState, _ textures: [MTLTexture]) {
@@ -131,7 +129,6 @@ func draw(turn: Float, dark: Bool) {
         encoder.dispatchThreads(MTLSize(width: width, height: height, depth: 1),
                                 threadsPerThreadgroup: MTLSize(width: 16, height: 16, depth: 1))
     }
-    // The Menu's Hub sits a little above the stage's middle.
     var uniforms = Uniforms(size: [Float(width), Float(height)],
                             hub: [Float(width) / 2, Float(margin) + Float(stageHeight) * 0.4833],
                             turn: turn, dark: dark ? 1 : 0)

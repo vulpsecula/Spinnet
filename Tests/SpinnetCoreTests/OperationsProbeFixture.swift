@@ -1,9 +1,6 @@
 import Foundation
 @testable import SpinnetCore
 
-/// `Tests/Fixtures/OperationsProbe.spinnetplugin` is a symbol picker whose
-/// view names where text goes and whose gestures request insertion and
-/// copying, plus a Command without a view that tries to insert a stamp.
 enum OperationsProbeFixture {
     static let package = NamespacesProbeFixture.fixtures.appendingPathComponent("OperationsProbe.spinnetplugin",
                                                                               isDirectory: true)
@@ -11,8 +8,6 @@ enum OperationsProbeFixture {
 
     static func manifest() throws -> PluginManifest { try PluginManifestLoader.load(packageAt: package).manifest }
 
-    /// A copy of the probe in a temporary directory with its manifest
-    /// changed by `change` and its scripts replaced by `scripts`.
     static func write(scripts: [String: String] = [:],
                       _ change: (inout [String: JSONValue]) -> Void = { _ in }) throws -> URL {
         let root = FileManager.default.temporaryDirectory

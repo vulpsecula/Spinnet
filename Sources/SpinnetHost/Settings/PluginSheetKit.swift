@@ -1,7 +1,6 @@
 import AppKit
 import SpinnetCore
 
-/// System typography is independent of the Host text scale.
 enum PluginSheetTypography {
     case subheadline, subheadlineEmphasis, caption
 
@@ -25,7 +24,6 @@ func pluginSheetLabel(_ text: String, _ typography: PluginSheetTypography? = nil
     return label
 }
 
-/// A wrapping line of text in the sheets.
 final class PluginSheetParagraph: HostView, PluginSheetMeasuring {
     private let label: HostLabel
     private let typography: PluginSheetTypography
@@ -89,7 +87,6 @@ private extension NSView {
     }
 }
 
-/// Width-driven stacks for the sheets' wrapping labels and scroll documents.
 class PluginSheetStack: HostView, PluginSheetMeasuring {
     private var sheetAccessibilityRole: NSAccessibility.Role?
 
@@ -108,9 +105,7 @@ class PluginSheetStack: HostView, PluginSheetMeasuring {
     var topInset: CGFloat
     private let bottomInset: CGFloat
     private let fillsWidth: Bool
-    /// Side padding when it differs from `padding` (leading, trailing).
     var sidePadding: (leading: CGFloat, trailing: CGFloat)? { didSet { invalidateSheetLayout() } }
-    /// The least height, padding included.
     var minimumHeight: CGFloat = 0 { didSet { invalidateSheetLayout() } }
 
     init(_ items: [NSView] = [], spacing: CGFloat, padding: CGFloat = 0,
@@ -218,7 +213,6 @@ class PluginSheetStack: HostView, PluginSheetMeasuring {
     }
 }
 
-/// Horizontal alignment for controls, including the form's first-baseline rows.
 class PluginSheetRow: HostView, PluginSheetMeasuring {
     private var sheetAccessibilityRole: NSAccessibility.Role?
 
@@ -421,8 +415,6 @@ class PluginSheetButton: NSButton, PluginSheetMeasuring, HostEnvironmentReading 
     override var intrinsicContentSize: NSSize {
         var size = super.intrinsicContentSize
         if borderless, imagePosition == .imageOnly, let image {
-            // The cell measures the alignment rectangle, which can be shorter
-            // than the symbol's ink. Give the glyph room to draw past it.
             size.height = max(size.height, image.size.height)
         }
         return size
@@ -540,8 +532,6 @@ final class PluginSheetSymbolLabel: HostView, PluginSheetMeasuring {
         symbol == "exclamationmark.triangle" && typography == nil && hostEnvironment.textScale <= 1
     }
 
-    // The warning balances a half-point optical inset against its first line.
-    // Only the part missed by the backing grid adds height.
     private var warningInset: CGFloat {
         typography == .caption || hasSingleLineWarning ? pixelRounded(0.5) - 0.5 : 0
     }
@@ -669,7 +659,6 @@ final class PluginSheetPopUp: NSPopUpButton, PluginSheetMeasuring {
 
     required init?(coder: NSCoder) { fatalError("Not supported") }
 
-    /// The Host's caret, as on every other pop-up of Settings.
     private static let caretSide: CGFloat = 12
     private static let caretInset: CGFloat = 8
 
@@ -712,7 +701,6 @@ final class PluginSheetPopUp: NSPopUpButton, PluginSheetMeasuring {
 private final class PluginSheetPopUpCell: NSPopUpButtonCell {
     var spokenTitle = ""
 
-    /// Ends before the caret.
     override func titleRect(forBounds cellFrame: NSRect) -> NSRect {
         var rect = super.titleRect(forBounds: cellFrame)
         rect.size.width = max(0, min(rect.width, cellFrame.maxX - 24 - rect.minX))
@@ -748,18 +736,13 @@ final class PluginSheetCheckBox: NSButton, PluginSheetMeasuring, HostEnvironment
     func size(forWidth width: CGFloat) -> NSSize {
         var size = intrinsicContentSize
         if let font {
-            // Leave room for the descenders of the title beside the checkbox.
             size.height = max(size.height, pixelRounded(font.ascender - font.descender + 1))
         }
         return NSSize(width: min(width, size.width), height: size.height)
     }
 
-    /// Whether the baseline is the title's own: a line of the same text
-    /// centred in the checkbox, so a checkbox beside a field title sits on
-    /// its baseline as SwiftUI's Toggle does in an `HStack` aligned on
-    /// `.firstTextBaseline` (13 pt down for 13 pt text, 19 pt at 150%).
-    /// Off, it is the checkbox's centre plus 4 pt, which the Plugin settings
-    /// form's rows match.
+    /// Off, the baseline is the checkbox's centre plus 4 pt, which the Plugin
+    /// settings form's rows match.
     var baselineFollowsTitle = false
 
     func firstBaseline(forWidth width: CGFloat) -> CGFloat {
@@ -773,7 +756,6 @@ final class PluginSheetCheckBox: NSButton, PluginSheetMeasuring, HostEnvironment
         return pixelRounded((height - lineHeight) / 2 + titleLine.firstBaseline(forWidth: 0), .toNearestOrEven)
     }
 
-    /// A body-text line, never shown, that measures the title's baseline.
     private let titleLine = HostLabel("Xg") // Not localized: never shown; measures a body line
 
     override func viewDidMoveToWindow() {

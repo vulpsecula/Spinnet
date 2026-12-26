@@ -1,9 +1,6 @@
 import AppKit
 import SpinnetCore
 
-/// Plugin Data: what Spinnet keeps for each Plugin, and for the removed ones
-/// whose data the user kept. Under a Plugin stand the websites the user let it
-/// contact besides its own. Clear, Delete and Remove act at once and offer Undo.
 final class PluginDataCardView: PrivacyVerticalLayout {
     private let model: PluginDataManagementModel
     private let heading = PrivacySectionHeading(localized("Plugin Data"))
@@ -26,7 +23,6 @@ final class PluginDataCardView: PrivacyVerticalLayout {
     required init?(coder: NSCoder) { fatalError("Not supported") }
 
     override func applyModelState() {
-        // With nothing kept there is nothing to say.
         isHidden = model.kept.isEmpty
         heading.count = model.keptBytes == 0 ? "" : PluginKeptData.size(model.keptBytes)
         var plugins: [PluginID: PluginDataRow] = [:]
@@ -50,7 +46,6 @@ final class PluginDataCardView: PrivacyVerticalLayout {
             }
         }
         (dataRows, hostRows) = (plugins, hosts)
-        // The same rows again keep their place, and the keyboard focus in it.
         if !identity.elementsEqual(shown, by: ===) {
             shown = identity
             rows.setRows(sequence)
@@ -67,7 +62,6 @@ final class PluginDataCardView: PrivacyVerticalLayout {
                                   controlWidth: SettingsControlRow.controlColumn)
     }
 
-    /// For tests.
     func row(of id: PluginID) -> PluginDataRow? { dataRows[id] }
     func row(ofHost host: String, of id: PluginID) -> SettingsControlRow? { hostRows[id]?[host] }
 }
@@ -94,8 +88,6 @@ final class PluginDataRow: SettingsControlRow {
     }
 }
 
-/// The hairline between a Plugin and what stands under it, from where its
-/// text starts.
 private final class IndentedDividerView: PrivacyLayoutView {
     private let line = SettingsRowDividerView()
 
@@ -115,7 +107,6 @@ private final class IndentedDividerView: PrivacyLayoutView {
 }
 
 extension PluginDataEntry {
-    /// Nil for a Plugin whose package is gone, or was refused.
     var managementIcon: MenuItemIcon? {
         guard let manifest, status == .installed else { return nil }
         return MenuItemIcon(manifest: manifest, packageRoot: packageRoot)

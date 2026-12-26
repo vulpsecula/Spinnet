@@ -1,18 +1,12 @@
 import Foundation
 
-/// A Host-generated status entry for a resource that outlives a Plugin View.
-/// Its adapter owns the stopping policy; stopping a future Task need not
-/// mean release or rollback. No Plugin-supplied menu content is accepted.
 public struct HostActivity: Equatable {
     public enum Kind: Equatable {
         case keepAwake(KeepAwakeEnd)
         case task(HostTask)
-        /// Work an earlier Host left that this one cannot account for. It is
-        /// shown to the user, and no Stop request can prove it ended.
         case unaccountedWork(HostText)
     }
 
-    /// What ends a Keep Awake effect, besides Stop.
     public enum KeepAwakeEnd: Equatable {
         case stopOnly
         /// Whole seconds left from the resource's monotonic clock, not wall time.
@@ -55,7 +49,6 @@ public struct HostActivity: Equatable {
         }
     }
 
-    /// What it is, without the Plugin it belongs to.
     public var titleText: HostText {
         switch kind {
         case .keepAwake: return HostText("Keep Awake")
@@ -79,7 +72,6 @@ public struct HostActivity: Equatable {
     public var name: String { nameText.english }
     public var status: String { statusText.english }
 
-    /// What the owning Plugin reads.
     public var json: JSONValue {
         let kindName: String, expiresAt: Date?
         switch kind {
@@ -102,15 +94,12 @@ public struct HostActivity: Equatable {
     }
 }
 
-/// What the Host knows about one Task: its own windows and menus show it, and
-/// the Plugin that started it reads it as JSON.
 public struct HostTask: Equatable {
     public enum State: Equatable {
         case running, stopping
         case ended(Outcome)
     }
 
-    /// How a Task ended, as reviewed-tools.schema.json lists it.
     public enum Outcome: String {
         case completed, failed, stopped, interrupted, unknown
 
@@ -131,14 +120,12 @@ public struct HostTask: Equatable {
         public init(name: String, kind: String) { self.name = name; self.kind = kind }
     }
 
-    /// The operation's title, such as Upgrade.
     public var title: HostText
     public var tool = "homebrew"
     public var operation = "unknown"
     public var package: Package?
     public var state: State
     public var stage = ""
-    /// The tool's own result, once the Task ended.
     public var result: JSONValue?
     public var preventsIdleSleep = true
     public var log: [String] = []
@@ -147,7 +134,6 @@ public struct HostTask: Equatable {
     public var elapsedSeconds = 0
     public var startedAt: Date?
     public var endedAt: Date?
-    /// How many packages an upgrade covers.
     public var packageCount: Int?
 
     public init(title: HostText, state: State = .running, stage: String = "") {
@@ -166,17 +152,13 @@ public struct HostTask: Equatable {
         return nil
     }
 
-    /// It ended, and macOS must restart to finish what it did. The outcome of
-    /// such a Task is failed; its stage says what it waits for.
     public var awaitsRestart: Bool { isEnded && stage == "awaiting restart" }
 
-    /// A Task is named by its operation, then its package, which stays as it is.
     public var nameText: HostText {
         guard let package else { return title }
         return HostText("%@ %@", title, .verbatim(String(package.name.prefix(128))))
     }
 
-    /// The stage stays as the Task runner reports it.
     var statusText: HostText {
         switch (state, preventsIdleSleep) {
         case (.ended(let outcome), _): return HostText("Ended: %@", outcome.text)

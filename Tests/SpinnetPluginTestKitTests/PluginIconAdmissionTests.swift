@@ -4,8 +4,6 @@ import SpinnetCore
 import SpinnetPluginTestKit
 import SpinnetTestSupport
 
-/// A Plugin author's tests load the package's Plugin Icon the way the Host
-/// admits it, and see the same refusal the Host gives an invalid one.
 final class PluginIconAdmissionTests: XCTestCase {
     private func package(icon: String?, commandIcon: String? = nil, files: [String: Data] = [:]) throws -> URL {
         let root = FileManager.default.temporaryDirectory
@@ -49,8 +47,6 @@ final class PluginIconAdmissionTests: XCTestCase {
         }
     }
 
-    // MARK: Package pictures
-
     func testPNGAndPDFPicturesInThePackageAreAdmitted() throws {
         let png = IconPictureFixtures.bitmap(width: 64, height: 64)
         let pdf = IconPictureFixtures.pdf()
@@ -80,7 +76,6 @@ final class PluginIconAdmissionTests: XCTestCase {
         assertRefused(try package(icon: #"{"image": "../outside.png"}"#), mentioning: [])
     }
 
-    /// The file must be what its name says: a PNG or a PDF.
     func testAPictureInAnotherFormatRefusesThePackage() throws {
         let jpeg = IconPictureFixtures.bitmap(width: 8, height: 8, type: .jpeg)
         assertRefused(try package(icon: #"{"image": "mark.png"}"#, files: ["mark.png": jpeg]),
@@ -116,8 +111,6 @@ final class PluginIconAdmissionTests: XCTestCase {
                       mentioning: ["template", "dark_image"])
     }
 
-    // MARK: Command Icons
-
     func testACommandIconLoadsAsTheHostAdmitsIt() throws {
         let plugin = try PluginUnderTest(packageAt: package(icon: nil, commandIcon: #"{"symbol": "play"}"#))
         XCTAssertEqual(plugin.manifest.commands[0].icon, .symbol("play"))
@@ -128,8 +121,6 @@ final class PluginIconAdmissionTests: XCTestCase {
         XCTAssertEqual(pictured.manifest.commands[0].icon, .picture(IconPicture(path: "icons/run.pdf", isTemplate: true)))
     }
 
-    /// A Command Icon's pictures are checked like the Plugin Icon's, and the
-    /// refusal names the Command.
     func testACommandIconPictureIsCheckedLikeThePluginIcon() throws {
         assertRefused(try package(icon: nil, commandIcon: #"{"image": "run.png"}"#), mentioning: ["run.png", "not in the package", "Command run"])
         assertRefused(try package(icon: nil, commandIcon: #"{"image": "run.png"}"#,

@@ -3,12 +3,6 @@ import Foundation
 import XCTest
 @testable import SpinnetCore
 
-/// Requested Host Operations in the current interface, in
-/// `schemas/host-operations.schema.json`, `fixtures/host-operations/`,
-/// `sdk/spinnet.d.ts` and `reference/host-operations.md`, and as the Host
-/// reads them: the answers and events the fixtures hold, the request IDs,
-/// the outcomes and reasons the Host reports, after the view closed too, and
-/// form/detail View payloads.
 final class HostOperationsContractTests: XCTestCase {
     private static let pluginAPI = TestRepository.root
         .appendingPathComponent("PluginAPI")
@@ -32,7 +26,6 @@ final class HostOperationsContractTests: XCTestCase {
         try JSONDecoder().decode(JSONValue.self, from: Data(contentsOf: Self.published.appendingPathComponent(file)))
     }
 
-    /// The current Operations Probe interface membership.
     static var permits: (PluginInterfaceMember) -> Bool {
         PluginInterfaceContracts.host.permitting(try! PluginManifestLoader.load(packageAt: OperationsProbeFixture.package).manifest)
     }
@@ -47,8 +40,6 @@ final class HostOperationsContractTests: XCTestCase {
         }
     }
 
-    /// The Host accepts exactly the answers the schema accepts, reading each
-    /// as it reads a Level 2 Plugin's answer, its view included.
     func testTheHostReadsThePublishedAnswersAsTheSchemaDoes() throws {
         for fixture in try fixtures() where fixture.definition == "answer" {
             let answer = try value(fixture.file)
@@ -81,8 +72,6 @@ final class HostOperationsContractTests: XCTestCase {
         XCTAssertEqual(bare.toast, "Copied")
     }
 
-    /// The pre-checks that need no target refuse the answer before it
-    /// commits, as a protocol violation naming what is wrong.
     func testWhatNeedsNoTargetIsCheckedBeforeTheAnswerCommits() {
         let violations: [(JSONValue, String)] = [
             (.object(["perform": .string("selection.replace"), "input": .string(String(repeating: "a", count: 128 * 1024 + 1))]),
@@ -116,8 +105,6 @@ final class HostOperationsContractTests: XCTestCase {
         ])]), permits: Self.permits), "Tabs and line breaks are keys the Host types")
     }
 
-    /// A Host interface missing operation and target-display membership
-    /// refuses both members before an answer commits.
     func testMissingMembershipRefusesRequestedOperations() {
         let denied = CollectionsFixtures.denied
         let answer = JSONValue.object(["operation": .object(["perform": .string("selection.replace"), "input": .string("x")])])
@@ -135,8 +122,6 @@ final class HostOperationsContractTests: XCTestCase {
         XCTAssertTrue(try PluginViewDescription(parsing: view, settingsFields: [], permits: Self.permits).showsInsertionTarget)
     }
 
-    /// The IDs an answer may request are the catalogue's request IDs, which
-    /// the current schema and Host membership both list.
     func testRequestIDsMatchCatalogueAndCurrentMembership() throws {
         let catalogue = HostServiceCatalogue.operations.filter { $0.isOffered(at: .request) }.map(\.id)
         XCTAssertEqual(HostOperationsContract.requestIDs, catalogue)
@@ -148,9 +133,6 @@ final class HostOperationsContractTests: XCTestCase {
         XCTAssertEqual(ids, catalogue.map(JSONValue.string))
     }
 
-    /// Every `operation_finished` the Host can deliver is one the schema
-    /// accepts, after the view closed too, where a cancelled operation never
-    /// is; and its reasons are exactly the published ones.
     func testEveryResultTheHostDeliversFollowsTheSchema() throws {
         let validator = try JSONSchemaSubsetValidator(definition: "event", inSchemaAt: Self.schema)
         let reasons = HostOperationReason.allCases.flatMap { [HostOperationOutcome.refused($0), .failed($0)] }
@@ -174,8 +156,6 @@ final class HostOperationsContractTests: XCTestCase {
         XCTAssertEqual(reasons, HostOperationReason.allCases.map { .string($0.rawValue) })
     }
 
-    /// The types tag the builder of every ID an answer may request, list
-    /// them and the reasons, and the reference names each one.
     func testTheTypesReferenceAndSDKNameEveryRequestID() throws {
         let ids = HostOperationsContract.requestIDs
         let types = try String(contentsOf: Self.pluginAPI.appendingPathComponent("sdk/spinnet.d.ts"), encoding: .utf8)

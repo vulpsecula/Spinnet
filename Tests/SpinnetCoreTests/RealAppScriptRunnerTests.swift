@@ -44,7 +44,6 @@ final class RealAppScriptRunnerTests: XCTestCase {
         XCTAssertEqual(result, .number(42))
     }
 
-    // A failed sandbox entry cannot satisfy a denial test.
     private func refused(_ body: String, prefix: String = "", file: StaticString = #filePath, line: UInt = #line) throws {
         try requireConfinedRun()
         XCTAssertThrowsError(try run(body, sourcePrefix: prefix), file: file, line: line) {
@@ -81,7 +80,6 @@ final class RealAppScriptRunnerTests: XCTestCase {
     }
 
     func testClipboardIsRefused() throws {
-        // A unique named pasteboard can never contain the user's clipboard.
         try refused("""
         set pb to current application's NSPasteboard's pasteboardWithName:"spinnet-test-\(UUID().uuidString)"
         if pb is missing value then error "Pasteboard refused"
@@ -91,7 +89,6 @@ final class RealAppScriptRunnerTests: XCTestCase {
     }
 
     func testHomeFileIsRefused() throws {
-        // The test's own sentinel is the only file the script attempts to read.
         let file = TestRepository.root.appendingPathComponent(".app-script-fixture-\(UUID().uuidString)")
         try Data("fixture secret".utf8).write(to: file)
         defer { try? FileManager.default.removeItem(at: file) }
@@ -147,9 +144,6 @@ final class RealAppScriptRunnerTests: XCTestCase {
         try refused("read POSIX file \"/System/Applications/TextEdit.app/Contents/Info.plist\"")
     }
 
-    /// A script uses its App's own terms, which are read from that App while
-    /// the script compiles. This App lies outside `/System`, which every
-    /// runner may read, and is never opened.
     func testTheTargetsOwnTermsCompile() throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: folder) }
@@ -198,8 +192,6 @@ final class RealAppScriptRunnerTests: XCTestCase {
         XCTAssertLessThan(ProcessInfo.processInfo.systemUptime - start, 2)
     }
 
-    /// Stopping a runner breaks its pipes; the caller still learns what
-    /// stopped it, not that an answer was cut short.
     func testAStoppedRunnerReportsItsCauseOverABrokenAnswer() throws {
         let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: file) }

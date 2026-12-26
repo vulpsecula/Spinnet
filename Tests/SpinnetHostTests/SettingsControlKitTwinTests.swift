@@ -22,8 +22,6 @@ final class SettingsControlKitTwinTests: XCTestCase {
         }
     }
 
-    /// The link keeps its small control font at any Text Size, as the
-    /// original does.
     func testRestartLink() throws {
         for scale: CGFloat in [1, 1.5] {
             try checkAppearance("restart-link/scale=\(scale)", scale: scale) {

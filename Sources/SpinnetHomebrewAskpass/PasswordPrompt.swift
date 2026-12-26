@@ -1,13 +1,9 @@
 import AppKit
 import SpinnetWindowing
 
-/// The password window, drawn after the system's own authorization prompt: a
-/// lock with Spinnet's icon, the request, the account, the password, and full
-/// width OK and Cancel buttons.
-///
 /// sudo starts this helper in the background, and macOS no longer lets a
-/// background process take activation, so the window is a non-activating
-/// panel: it becomes key, and takes typing, without activating the helper.
+/// background process take activation, so the window is a non-activating panel
+/// that becomes key without activating the helper.
 final class PasswordPrompt: NSObject, NSWindowDelegate {
     private static let width: CGFloat = 260
     private static let textInset: CGFloat = 24
@@ -28,7 +24,6 @@ final class PasswordPrompt: NSObject, NSWindowDelegate {
         panel.becomesKeyOnlyIfNeeded = false
         panel.hidesOnDeactivate = false
         panel.level = .modalPanel
-        // HostPanel keeps it on the Desktop the user is on, over full-screen Apps.
         panel.collectionBehavior = [.fullScreenAuxiliary]
         for button in [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton] {
             panel.standardWindowButton(button)?.isHidden = true
@@ -37,7 +32,6 @@ final class PasswordPrompt: NSObject, NSWindowDelegate {
         layOut(command: command, hostIcon: hostIcon)
     }
 
-    /// Shows the window and runs it modally until OK, Cancel or `abort()`.
     func run() -> NSApplication.ModalResponse {
         panel.center()
         panel.makeKeyAndOrderFront(nil)
@@ -99,7 +93,6 @@ final class PasswordPrompt: NSObject, NSWindowDelegate {
         let cancel = button("Cancel", action: #selector(cancel))
         cancel.keyEquivalent = "\u{1b}"
 
-        // Top-down layout, measured from the system prompt at 2x.
         var y: CGFloat = 24
         var frames: [(NSView, NSRect)] = []
         frames.append((icon, NSRect(x: Self.textInset, y: y, width: 54, height: 50)))
@@ -148,14 +141,11 @@ final class PasswordPrompt: NSObject, NSWindowDelegate {
     }
 }
 
-/// A panel that takes key status while its process stays inactive.
 private final class PasswordPanel: HostPanel {
     override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { true }
 }
 
-/// The system prompt's lock in a light disc, badged with the requesting
-/// App's icon.
 private final class PasswordPromptIcon: NSView {
     private let hostIcon: NSImage?
 
@@ -196,7 +186,6 @@ private final class PasswordPromptIcon: NSView {
     }
 }
 
-/// The prompt's filled, borderless field, its text centred in 24 points.
 final class PromptField: NSTextField {
     override class var cellClass: AnyClass? {
         get { PromptFieldCell.self }
@@ -235,7 +224,6 @@ private enum PromptFieldStyle {
         shape(rect).fill()
     }
 
-    /// The text's rectangle: inset 8 points, one line tall, centred.
     static func textRect(_ bounds: NSRect, font: NSFont?) -> NSRect {
         let font = font ?? .systemFont(ofSize: 13)
         let height = ceil(font.ascender - font.descender + font.leading)
@@ -247,7 +235,6 @@ private enum PromptFieldStyle {
 private final class PromptFieldCell: NSTextFieldCell {
     override func drawingRect(forBounds rect: NSRect) -> NSRect { PromptFieldStyle.textRect(rect, font: font) }
 
-    // The field editor takes the same centred rectangle as the drawn text.
     override func edit(withFrame rect: NSRect, in controlView: NSView, editor textObj: NSText,
                        delegate: Any?, event: NSEvent?) {
         super.edit(withFrame: drawingRect(forBounds: rect), in: controlView, editor: textObj,
@@ -264,7 +251,6 @@ private final class PromptFieldCell: NSTextFieldCell {
 private final class PromptSecureFieldCell: NSSecureTextFieldCell {
     override func drawingRect(forBounds rect: NSRect) -> NSRect { PromptFieldStyle.textRect(rect, font: font) }
 
-    // The field editor takes the same centred rectangle as the drawn text.
     override func edit(withFrame rect: NSRect, in controlView: NSView, editor textObj: NSText,
                        delegate: Any?, event: NSEvent?) {
         super.edit(withFrame: drawingRect(forBounds: rect), in: controlView, editor: textObj,

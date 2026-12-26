@@ -119,7 +119,6 @@ final class HostServicesTests: XCTestCase {
         XCTAssertEqual(registry.availability(for: action), .unavailable(.capabilityDenied))
         guard case .failed = runner.invoke(action, using: registry).terminal else { return XCTFail("Old scope must not authorize expansion") }
         restored.agree(to: expanded)
-        // Contact is a Host Service now (#29), so a decision on the new scope restores the Command.
         XCTAssertEqual(registry.availability(for: action), .available)
         let contact = try XCTUnwrap(PluginAccess.all(of: expanded).first)
         XCTAssertEqual(contact.purpose, "Used by Translate")
@@ -250,7 +249,6 @@ final class HostServicesTests: XCTestCase {
         XCTAssertEqual(adapter.copiedTexts, ["hello", "hello"])
     }
 
-    /// Every operation backed by an adapter reaches it with its input.
     func testHostExecutorRoutesEachOperationToItsAdapter() throws {
         let folder = FileManager.default.temporaryDirectory.path
         let operations: [(String, CommandConfigurationFieldKind?, JSONValue)] = [
@@ -304,10 +302,6 @@ final class HostServicesTests: XCTestCase {
         XCTAssertEqual(feedback, ["fixture feedback"])
     }
 
-    /// A Plugin names the Host Service by catalogue ID. The Host uses native
-    /// adapters and current permission checks, shows a toast
-    /// near the pointer for `host.toast`, and opens the Plugin's settings for
-    /// `host.showPluginSettings`.
     func testCatalogueCommandsRunThroughTheSameAdaptersAndChecks() throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -826,7 +820,6 @@ final class HostServicesTests: XCTestCase {
         XCTAssertEqual(adapter.openedPathsInApps, [[directory.path, terminal]])
     }
 
-    /// `open.application` with a script's path would run it in Terminal.
     func testAPathNamesAnAppOnlyWhenOneIsThere() throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)

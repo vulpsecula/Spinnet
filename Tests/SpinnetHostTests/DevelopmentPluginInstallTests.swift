@@ -4,9 +4,6 @@ import SpinnetCore
 import SpinnetTestSupport
 @testable import SpinnetHost
 
-/// The launcher's development install: every package in a directory goes
-/// through the install-and-update path the Library takes, into the saved data
-/// a launch then reads.
 final class DevelopmentPluginInstallTests: XCTestCase {
     private var dataDirectory: URL!
     private var defaultsSuite: String!
@@ -31,8 +28,6 @@ final class DevelopmentPluginInstallTests: XCTestCase {
                                  defaults: try XCTUnwrap(UserDefaults(suiteName: defaultsSuite)))
     }
 
-    /// A directory holding copies of official Plugin fixtures, each with the
-    /// given version.
     private func packages(_ versions: [String: String], in directory: URL? = nil) throws -> URL {
         let directory = directory ?? temporary("Packages")
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
@@ -49,7 +44,6 @@ final class DevelopmentPluginInstallTests: XCTestCase {
         return directory
     }
 
-    /// What a launch would register from the saved data.
     private func launchedRegistry() throws -> PluginRegistry {
         let registry = PluginRegistry()
         try PluginInstallationStore(directory: dataDirectory.appendingPathComponent("Plugins"), registry: registry,
@@ -76,7 +70,6 @@ final class DevelopmentPluginInstallTests: XCTestCase {
         ])
     }
 
-    /// A SpinnetPlugins checkout keeps its packages under `Plugins/`.
     func testACheckoutsPluginsFolderIsRead() throws {
         let checkout = temporary("SpinnetPlugins")
         _ = try packages(["Screenshot": "1.0.0"], in: checkout.appendingPathComponent("Plugins"))

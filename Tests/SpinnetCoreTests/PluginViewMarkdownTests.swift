@@ -2,8 +2,6 @@ import Foundation
 import XCTest
 import SpinnetCore
 
-/// Detail text supports a Markdown subset: bold, italic, inline code, code
-/// blocks and links. Anything outside it shows as the plain text it is.
 final class PluginViewMarkdownTests: XCTestCase {
     private typealias Markdown = PluginViewMarkdown
 
@@ -57,7 +55,6 @@ final class PluginViewMarkdownTests: XCTestCase {
         ])])
     }
 
-    /// Acceptance: Markdown outside the subset shows as plain text.
     func testMarkdownOutsideTheSubsetShowsAsPlainText() {
         let outside = [
             "# Heading",

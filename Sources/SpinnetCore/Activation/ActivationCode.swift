@@ -1,23 +1,16 @@
 import CryptoKit
 import Foundation
 
-/// A verified Activation Code: proof, signed offline with Spinnet's private
-/// key, that its holder bought an Official Build. It activates every Official
-/// Build for good and carries no personal data.
 public struct ActivationCode: Equatable, Sendable {
     public enum Edition: UInt8, Sendable {
         case lifetime = 1
     }
 
-    /// The purchase's random serial, for support and refunds.
     public let serial: UInt64
-    /// The UTC day the code was issued.
     public let issued: Date
     public let edition: Edition
-    /// The code in its canonical form, as it is stored and shown.
     public let text: String
 
-    /// The serial in four groups of hexadecimal digits.
     public var displaySerial: String {
         let hex = String(format: "%016llX", serial)
         return stride(from: 0, to: 16, by: 4).map {
@@ -27,10 +20,8 @@ public struct ActivationCode: Equatable, Sendable {
     }
 
     static let formatVersion: UInt8 = 1
-    /// Format version, serial, issue day and edition.
     static let payloadLength = 1 + 8 + 2 + 1
     static let signatureLength = 64
-    /// Issue days count from 2026-01-01 UTC.
     static let epoch = Date(timeIntervalSince1970: 1_767_225_600)
 
     /// What the signature covers: the payload behind a fixed context, so a
@@ -41,16 +32,11 @@ public struct ActivationCode: Equatable, Sendable {
 }
 
 public enum ActivationCodeError: Error, Equatable, Sendable {
-    /// The text is not an Activation Code at all, such as a partial copy.
     case malformed
-    /// A code from a newer Spinnet format this build cannot read.
     case unsupportedVersion
-    /// Well formed, but not signed by Spinnet, or changed since.
     case signatureMismatch
 }
 
-/// Verifies Activation Codes against the public keys an Official Build
-/// trusts, offline.
 public struct ActivationCodeVerifier: Sendable {
     public let trustedKeys: [Curve25519.Signing.PublicKey]
 
@@ -58,17 +44,13 @@ public struct ActivationCodeVerifier: Sendable {
         self.trustedKeys = trustedKeys
     }
 
-    /// The keys Spinnet's own Activation Codes are signed with. A key that
-    /// is retired for new codes stays here so codes it signed keep working.
+    /// A key retired for new codes stays here so codes it signed keep working.
     public static let official = ActivationCodeVerifier(trustedKeys: officialPublicKeys.map {
-        // A shipped key that does not parse is a build error, caught by tests.
         try! ActivationSigningKey.publicKey(from: $0)
     })
 
     static let officialPublicKeys: [String] = [
-        // Signed by hand with SpinnetActivationSigner.
         "spinnet-activation-public-v1:AslGUy/jvJpKTkJ41x4d0g4M8cnD0vFVLT7wUpHk3z4=", // Not localized: a key
-        // Signed by the website after a Paddle purchase (Spinnet-Website).
         "spinnet-activation-public-v1:py4/pusdA+IGLdzyugYryfqbQTsXu7A5qgpxdHaVWmU=" // Not localized: a key
     ]
 
@@ -101,8 +83,6 @@ public struct ActivationCodeVerifier: Sendable {
     }
 }
 
-/// Signs Activation Codes. Only the signing tool holds a private key; the
-/// Host never does.
 public struct ActivationCodeSigner {
     public enum SigningError: Error, Equatable {
         case issueDayOutOfRange
@@ -127,8 +107,6 @@ public struct ActivationCodeSigner {
     }
 }
 
-/// How signing keys are written in files and in source: a labelled base64
-/// string of the raw key.
 public enum ActivationSigningKey {
     public enum KeyError: Error, Equatable {
         case unreadable
@@ -164,8 +142,6 @@ public enum ActivationSigningKey {
     }
 }
 
-/// The text form of an Activation Code: `SPN1-`, then Crockford base32 in
-/// dash-separated groups, so it survives email, copying and typing.
 enum ActivationCodeText {
     static let prefix = "SPN1"
     private static let alphabet = Array("0123456789ABCDEFGHJKMNPQRSTVWXYZ")
@@ -191,9 +167,6 @@ enum ActivationCodeText {
         return ([prefix] + groups).joined(separator: "-")
     }
 
-    /// The bytes of typed or pasted text, ignoring case, spaces, dashes and
-    /// line breaks, and reading I and L as 1 and O as 0. Nil when it is not
-    /// a code's canonical bytes.
     static func decode(_ input: String) -> Data? {
         var text = input.uppercased().filter { !$0.isWhitespace && $0 != "-" }
         guard text.hasPrefix(prefix) else { return nil }
@@ -217,8 +190,6 @@ enum ActivationCodeText {
             }
             buffer &= (1 << bits) - 1
         }
-        // Leftover bits are padding: there must be fewer than five, all zero,
-        // so each code has exactly one text.
         guard bits < 5, buffer == 0, !bytes.isEmpty else { return nil }
         return bytes
     }

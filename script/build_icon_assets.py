@@ -90,7 +90,6 @@ FAN = "\n".join(path(name, fill) for name, fill in [
     ("lower-right", "fan-lower"), ("bottom", "fan-bottom"),
 ])
 BLUE = path("selected-blue-wedge", "selected")
-# The ribbon owns the shared boundary; the lower face sits behind it.
 RIBBON = path("s-lower-face", "face") + "\n" + path("s-ribbon", "ribbon")
 
 # A painted radial shadow reproduces the reference without depending on
@@ -116,8 +115,6 @@ def color(hex_color):
     return 'extended-srgb:' + ','.join(f'{int(hex_color[i:i+2],16)/255:.5f}' for i in (0,2,4)) + ',1.00000'
 
 
-# Menu-bar template: the prototype's split annulus, inverted sector and dot.
-# Cubic paths are shared verbatim by the SVG and resolution-independent PDF.
 LEFT = [
     ('M', 102, 51), ('C', 99, 46, 94, 46, 90, 49),
     ('C', 41, 82, 12, 135, 12, 194), ('C', 12, 285, 78, 362, 168, 374),
@@ -186,7 +183,6 @@ def main():
     menu='<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="-24 -24 432 432"><title>Spinnet Status Item</title>'+''.join(f'<path d="{path_data(s)}" fill="#000"/>' for s in shapes)+'</svg>'
     (DESIGN/'StatusItem.svg').write_text(menu)
     (ROOT/'Sources/SpinnetHost/Resources/StatusItemTemplate.pdf').write_bytes(template_pdf(shapes))
-    # Preview at actual 1x/2x and enlarged, against light and dark backgrounds.
     canvas=Image.new('RGB',(640,200),'#f4f5f7'); draw=ImageDraw.Draw(canvas)
     for x,bg,fg in [(0,'#f4f5f7','#151515'),(320,'#242424','#fafafa')]:
         draw.rectangle((x,0,x+320,200),fill=bg)

@@ -1,8 +1,5 @@
 import AppKit
 
-/// How long the trigger is held before the Menu opens. At zero the Menu opens
-/// on the press; above zero a shorter press goes to the Current App as if
-/// Spinnet had not seen it.
 final class OpenMenuDelayRowView: OpenMenuRowContent {
     static let step: TimeInterval = 0.05
 

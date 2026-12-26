@@ -4,10 +4,6 @@ import XCTest
 import SpinnetCore
 import SpinnetPluginTestKit
 
-/// The View Gallery fixture (W11 #58) exercises every Plugin View component
-/// and View Event, and builds its views only with `spinnet.ui`. It runs here
-/// in the real helper through the Plugin test kit; the manual check installs
-/// it from Tests/Fixtures and opens it from the Menu.
 final class ViewGalleryFixtureTests: XCTestCase {
     private static let fixture = TestRepository.tests
         .appendingPathComponent("Fixtures/ViewGallery.spinnetplugin", isDirectory: true)
@@ -28,8 +24,6 @@ final class ViewGalleryFixtureTests: XCTestCase {
         helper = nil
     }
 
-    /// Runs one invocation and reads its answer, checking any view against
-    /// the Host's reading and the published schema.
     private func answer(_ commandID: String = "gallery.form", event: PluginViewEvent? = nil, state: JSONValue = .null,
                         input: JSONValue? = nil) throws -> (answer: PluginScriptAnswer, view: PluginViewDescription?) {
         let run = helper.run(PluginTestInvocation(commandID, input: input ?? settings, event: event, state: state),
@@ -73,8 +67,6 @@ final class ViewGalleryFixtureTests: XCTestCase {
         XCTAssertEqual(shown.answer, PluginScriptAnswer(toast: "View Gallery says hello"))
     }
 
-    /// Every View Event gets an answer the Host can draw, carrying the
-    /// state the next event needs.
     func testEveryViewEventIsAnswered() throws {
         let opened = try answer()
         let values = JSONValue.object(["name": .string("Ada"), "note": .string(""), "link": .string("https://example.com"),
@@ -113,10 +105,6 @@ final class ViewGalleryFixtureTests: XCTestCase {
         XCTAssertEqual(closed.answer, PluginScriptAnswer(close: true, toast: "View Gallery closed"))
     }
 
-    /// Host-Fetched Sections in both modes: the Host shows one answer itself
-    /// and delivers the other, and the gallery answers the delivery with the
-    /// section's text while keeping both `fetch` descriptions, so nothing is
-    /// sent again.
     func testTheFetchedScreenHasAShowAndADeliverSection() throws {
         let detail = try answer("gallery.detail")
         let fetched = try answer(event: .actionChosen("fetched"), state: detail.answer.state)
@@ -135,8 +123,6 @@ final class ViewGalleryFixtureTests: XCTestCase {
         XCTAssertEqual(after.map(\.fetch), sections.map(\.fetch))
     }
 
-    /// Acceptance: the fixture builds its views only with `spinnet.ui`. No
-    /// member only a hand-written view or answer would spell appears in it.
     func testTheGalleryBuildsItsViewsOnlyWithSpinnetUI() throws {
         let script = try String(contentsOf: Self.fixture.appendingPathComponent("gallery.js"), encoding: .utf8)
         for spelling in ["perform", "kind:", "submit_title", "choice_titles", "closes_view", "view:", "close:",

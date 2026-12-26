@@ -24,8 +24,6 @@ final class DeepLinkOpenerTests: XCTestCase {
         XCTAssertEqual(opened.map(\.activates), [false], "the frontmost app keeps its window and scroll context")
     }
 
-    /// A manifest's bundle IDs are kept in lower case, while an App reports
-    /// its own as it is written.
     func testALinkOpensInAnAppWhoseBundleIDHasCapitals() throws {
         var opened: [URL] = []
         let opener = DeepLinkOpener(
@@ -48,8 +46,6 @@ final class DeepLinkOpenerTests: XCTestCase {
                            .externalAppMissing("Install Capture Example to use Capture Example Commands"))
         }
 
-        // The scheme must belong to the declared app: another app that claims
-        // it, or none, receives nothing.
         for handler in [nil, "com.example.impostor"] {
             let other = DeepLinkOpener(
                 applicationURL: { [app] _ in app },

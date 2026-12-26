@@ -2,17 +2,9 @@ import Foundation
 import XCTest
 @testable import SpinnetCore
 
-/// Collection Windows, as `PluginPageMemory`
-/// keeps them for the Host and the test kit alike: a collection gives its
-/// total and a slice, the Host holds only the items around the screen, asks
-/// for what the screen lacks, keeps the selection by ID while its item is
-/// let go, and refreshes what an answer to something else may have
-/// outdated.
 final class CollectionWindowTests: XCTestCase {
     private typealias B = PageBuilder
 
-    /// A grid of `total` items `i0`, `i1`, … of which the answer gives
-    /// `start..<start + count`, 8 columns by 6 rows.
     private static func page(total: Int, start: Int = 0, count: Int = 200, sections: [(String, Int)]? = nil,
                              marked: Set<Int> = [], reset: Bool = false, prefix: String = "i") throws -> PluginPage {
         let end = min(start + count, total)
@@ -51,8 +43,6 @@ final class CollectionWindowTests: XCTestCase {
         XCTAssertEqual(memory.selectedPosition, 0)
     }
 
-    /// Scrolling lets go of what is far and asks for what the screen lacks,
-    /// within the window, at most 600 positions.
     func testScrollingAsksForTheRangeTheScreenLacks() throws {
         var memory = PluginPageMemory()
         memory.show(try Self.page(total: 1906))
@@ -77,7 +67,6 @@ final class CollectionWindowTests: XCTestCase {
         var grid = try Self.page(total: 2000, count: 2000)
         memory.show(grid)
         XCTAssertEqual(memory.window?.heldCount, 144)
-        // Twelve columns of twelve rows: five screens are 720 positions.
         let wide = try PluginPage(parsing: B.pageJSON("search", [B.field(), .object([
             "kind": .string("grid"), "id": .string("results"), "columns": .number(12), "rows": .number(12),
             "total": .number(2000), "items": .array((0..<2000).map { .object(["id": .string("w\($0)"), "title": .string("w")]) })
@@ -98,8 +87,6 @@ final class CollectionWindowTests: XCTestCase {
         XCTAssertEqual(other.window?.heldCount, CollectionsContract.maximumWindowItems)
     }
 
-    /// Moving onto a position the Host does not hold selects the position
-    /// and asks for it; the item there is selected when it comes.
     func testASelectionOnAPlaceholderTakesItsItemWhenItComes() throws {
         var memory = PluginPageMemory()
         memory.show(try Self.page(total: 1906))
@@ -114,9 +101,6 @@ final class CollectionWindowTests: XCTestCase {
         XCTAssertEqual(memory.selectedSnapshot, PluginPageItemSnapshot(id: "i1905", section: nil, text: "★"))
     }
 
-    /// An answer to anything but `load_range` that keeps the layout leaves
-    /// the items it does not give shown but outdated, so the Host asks for
-    /// the screen again; one that changes the total drops them.
     func testAnswersToOtherEventsRefreshWhatTheyDoNotGive() throws {
         var memory = PluginPageMemory()
         memory.show(try Self.page(total: 1906))
@@ -124,7 +108,6 @@ final class CollectionWindowTests: XCTestCase {
         memory.show(try Self.page(total: 1906, start: 904, count: 240), answersRange: true)
         XCTAssertNil(memory.missingRange)
 
-        // A favourite toggled from the menu: the answer gives the first 200.
         memory.show(try Self.page(total: 1906, marked: [1001]))
         XCTAssertEqual(memory.window?.item(at: 1000)?.id, "i1000", "Still shown")
         XCTAssertEqual(memory.window?.isStale(1000), true)
@@ -133,7 +116,6 @@ final class CollectionWindowTests: XCTestCase {
         XCTAssertEqual(memory.window?.item(at: 1001)?.marks, ["favourite"])
         XCTAssertNil(memory.missingRange)
 
-        // A favourite added above: positions mean something else now.
         let layout = memory.window?.layoutRevision
         let applied = memory.show(try Self.page(total: 1907, prefix: "j"))
         XCTAssertTrue(applied.layoutChanged)
@@ -142,15 +124,12 @@ final class CollectionWindowTests: XCTestCase {
         XCTAssertEqual(memory.missingRange, 904..<1144)
     }
 
-    /// The selection follows its item by ID, else its place once an answer
-    /// shows what is there.
     func testTheSelectionFollowsItsItemAcrossRanges() throws {
         var memory = PluginPageMemory()
         memory.show(try Self.page(total: 1906))
         memory.setViewport(1000..<1048)
         memory.show(try Self.page(total: 1906, start: 904, count: 240), answersRange: true)
         memory.select("i1010")
-        // Something was added above: i1010 is now at 1011.
         memory.show(try Self.page(total: 1907, prefix: "i"))
         XCTAssertEqual(memory.selectedItem?.id, "i1010", "Kept by ID")
         XCTAssertEqual(memory.selectedPosition, 1010)
@@ -162,7 +141,6 @@ final class CollectionWindowTests: XCTestCase {
         memory.show(shifted, answersRange: true)
         XCTAssertEqual(memory.selectedPosition, 1011, "Found at its new place")
 
-        // Its item left: the item now at its place is selected.
         let gone = try PluginPage(parsing: B.pageJSON("search", [B.field(), .object([
             "kind": .string("grid"), "id": .string("results"), "columns": .number(8), "rows": .number(6),
             "total": .number(1907), "start": .number(1000),
@@ -172,8 +150,6 @@ final class CollectionWindowTests: XCTestCase {
         XCTAssertEqual(memory.selectedItem?.id, "k1011")
     }
 
-    /// A range asked for that did not come is not asked for again until
-    /// the layout changes or the user moves onto it.
     func testARangeThatDidNotComeIsNotAskedAgain() throws {
         var memory = PluginPageMemory()
         memory.show(try Self.page(total: 1906))
@@ -188,8 +164,6 @@ final class CollectionWindowTests: XCTestCase {
         XCTAssertNotNil(memory.missingRange, "A new layout asks again")
     }
 
-    /// Sections are headers counting their items; navigation crosses them
-    /// by position, items held or not.
     func testSectionHeadersAndNavigationByPosition() throws {
         var memory = PluginPageMemory()
         memory.show(try Self.page(total: 30, count: 10, sections: [("a", 10), ("b", 20)]))
@@ -201,8 +175,6 @@ final class CollectionWindowTests: XCTestCase {
         XCTAssertNil(window.snapshot(at: 12), "Not held")
     }
 
-    /// A whole collection is the window it gives: everything held, nothing
-    /// asked, revision 2's appending unchanged.
     func testAWholeCollectionIsHeldEntire() throws {
         var memory = PluginPageMemory()
         memory.show(try B.search(items: (0..<300).map { "x\($0)" }))

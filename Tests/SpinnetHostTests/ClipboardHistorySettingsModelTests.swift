@@ -2,10 +2,6 @@ import XCTest
 import SpinnetCore
 @testable import SpinnetHost
 
-/// Clipboard History settings are reachable with a Store on a temporary file
-/// and a UserDefaults suite. Before the split, reaching this behaviour meant
-/// building a whole SettingsWindowModel, which also pulls in the configuration
-/// editor, an Accessibility probe and a mouse-conflict probe.
 final class ClipboardHistorySettingsModelTests: XCTestCase {
     private var directory = URL(fileURLWithPath: "/tmp")
     private var suiteName = ""
@@ -30,8 +26,6 @@ final class ClipboardHistorySettingsModelTests: XCTestCase {
         try ClipboardHistoryStore(fileURL: directory.appendingPathComponent("history.json"))
     }
 
-    /// Persistence is asynchronous, so a settled model is one whose submission
-    /// has come back from the Store.
     private func settle(_ model: ClipboardHistorySettingsModel) {
         let done = expectation(description: "settings settled")
         DispatchQueue.main.async { [weak model] in
@@ -71,7 +65,6 @@ final class ClipboardHistorySettingsModelTests: XCTestCase {
         XCTAssertEqual(store.settings.retentionDays, 30)
     }
 
-    /// One question the first time, and none after it.
     func testCollectionAsksOnlyTheFirstTime() throws {
         let store = try makeStore()
         let model = ClipboardHistorySettingsModel(store: store, defaults: defaults)
@@ -97,8 +90,6 @@ final class ClipboardHistorySettingsModelTests: XCTestCase {
         XCTAssertTrue(model.collectionEnabled)
     }
 
-    /// The row and the question name one period, and turning collection on
-    /// keeps the one the user chose before.
     func testTheFirstQuestionNamesTheChosenRetentionAndKeepsIt() throws {
         let store = try makeStore()
         let model = ClipboardHistorySettingsModel(store: store, defaults: defaults)
@@ -121,7 +112,6 @@ final class ClipboardHistorySettingsModelTests: XCTestCase {
         XCTAssertEqual(store.settings.retentionDays, 30)
     }
 
-    /// Pause merged into the one switch: a paused history reads as off.
     func testAPausedStoreReadsAsOff() throws {
         let store = try makeStore()
         try store.applyControl(.configure(enabled: true, paused: true, retentionDays: 7))
@@ -158,9 +148,6 @@ final class ClipboardHistorySettingsModelTests: XCTestCase {
         XCTAssertEqual(model.entryCount, 2)
     }
 
-    /// The Host resets the collector's pasteboard baseline before a settings
-    /// change. If that fails, the change must not reach the Store, otherwise
-    /// enabling collection could retroactively capture the current pasteboard.
     func testAVetoFromOnWillChangeBlocksTheSubmission() throws {
         struct Refused: LocalizedError {
             var errorDescription: String? { "Baseline could not be reset" }

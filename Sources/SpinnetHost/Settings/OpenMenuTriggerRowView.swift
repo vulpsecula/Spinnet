@@ -1,6 +1,5 @@
 import AppKit
 
-/// A row with a title and its recorder or segments at the trailing edge.
 final class OpenMenuTriggerRowView: OpenMenuRowContent {
     private let title: HostLabel
     private let control: NSView
@@ -19,7 +18,6 @@ final class OpenMenuTriggerRowView: OpenMenuRowContent {
 
     private var controlSize: NSSize {
         let size = control.intrinsicContentSize
-        // A switcher grows past its usual width rather than crowd its titles.
         let width = control is CapsuleSegmentedControl ? max(controlWidth ?? 0, size.width) : controlWidth ?? size.width
         return NSSize(width: width, height: size.height)
     }

@@ -57,7 +57,6 @@ final class ClipboardCollectorTests: XCTestCase {
         XCTAssertEqual(try store.query(dataTypes: ["text"]).entries.map(\.text), ["stable replacement"])
     }
 
-    /// The open Clipboard History hears only of what was really collected.
     func testCollectingSaysSoOncePerCopy() throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }
@@ -80,8 +79,6 @@ final class ClipboardCollectorTests: XCTestCase {
         XCTAssertFalse(try collector.poll(), "A concealed copy is not collected")
     }
 
-    /// An image is named from what came with it on the pasteboard: a browser's
-    /// `<img>` alt text or file name, or the item's URL name.
     func testImagesAreNamedFromWhatCameWithThemOnThePasteboard() throws {
         let board = NSPasteboard.withUniqueName()
         defer { board.releaseGlobally() }
@@ -104,8 +101,6 @@ final class ClipboardCollectorTests: XCTestCase {
         XCTAssertEqual(imageName([:]), "Image")
     }
 
-    /// Microsoft Word writes `public.utf16-plain-text` in native (little-endian)
-    /// order without a byte-order mark; the external variant defaults to big-endian.
     func testUTF16TextIsDecodedInTheByteOrderItsTypeDeclares() throws {
         let board = NSPasteboard.withUniqueName()
         defer { board.releaseGlobally() }
@@ -165,7 +160,7 @@ final class ClipboardCollectorTests: XCTestCase {
         let store = try ClipboardHistoryStore(fileURL: directory.appendingPathComponent("history.json"), now: { Date().addingTimeInterval(-copiedAgo) })
         try store.applyControl(.configure(enabled: true, paused: false, retentionDays: 1))
         let window = ClipboardHistoryWindow(pluginID: PluginID("com.example.history"), query: { try store.query(dataTypes: ["text"], offset: $0) }, restoration: { try store.restoration(copyID: $0, dataTypes: ["text"]) }, turnOnCollection: {}, openPluginSettings: {}, openIgnoredApplications: {}, clearHistory: { $0(nil) }, deleteCopies: { $1(nil) }, notify: { _ in })
-        // Finish the actual window's first SwiftUI draw before starting the
+        // Finish the actual window's first draw before starting the
         // short visible lifetime; cold framework startup is not expiration.
         window.present()
         try XCTUnwrap(window.window).displayIfNeeded()

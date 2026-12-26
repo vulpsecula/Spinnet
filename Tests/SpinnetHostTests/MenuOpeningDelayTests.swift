@@ -3,17 +3,11 @@ import Carbon
 import XCTest
 @testable import SpinnetHost
 
-/// The Menu opening delay, driven by recorded event streams through the
-/// trigger's event tap seam. A manual clock stands in for the delay timer
-/// and a recorder stands in for posting events, so each test states what
-/// reaches the Current App, in what order, and when the Menu opens.
 final class MenuOpeningDelayTests: XCTestCase {
     override class func setUp() {
         super.setUp()
         _ = NSApplication.shared
     }
-
-    // MARK: Settings
 
     func testTheOpenMenuPanelShowsTheDelayAndItsEdits() throws {
         let suite = "MenuOpeningDelayTests.\(UUID().uuidString)"
@@ -32,8 +26,6 @@ final class MenuOpeningDelayTests: XCTestCase {
         XCTAssertTrue(shownTexts(in: view).contains("300 ms"))
         XCTAssertEqual(applied, [0.3])
     }
-
-    // MARK: Mouse trigger
 
     func testZeroDelayOpensOnThePressAndConsumesTheButtonAsBefore() throws {
         let rig = TriggerRig(MenuTriggerConfiguration(mouseButton: 3, mouseOpeningDelay: 0))
@@ -118,8 +110,6 @@ final class MenuOpeningDelayTests: XCTestCase {
         XCTAssertEqual(rig.log, ["passed otherMouseDown 4", "passed otherMouseUp 4"])
     }
 
-    /// A trigger press while the Menu is open closes it at once: the delay
-    /// governs opening only, and the closing press never reaches the App.
     func testAPressWhileTheMenuIsOpenClosesItWithoutWaiting() throws {
         let rig = TriggerRig(MenuTriggerConfiguration(mouseButton: 3, mouseOpeningDelay: 0.3))
         rig.menuIsOpen = true
@@ -131,8 +121,6 @@ final class MenuOpeningDelayTests: XCTestCase {
         XCTAssertEqual(rig.clock.pending, 0)
     }
 
-    /// The held-button recovery for drivers that omit the press must not
-    /// open the Menu early from the motion of a press the delay is holding.
     func testMotionWhileThePressIsHeldBackDoesNotOpenTheMenuEarly() throws {
         let rig = TriggerRig(
             MenuTriggerConfiguration(mouseButton: 3, mouseClickDragEnabled: true, mouseOpeningDelay: 0.3),
@@ -147,11 +135,6 @@ final class MenuOpeningDelayTests: XCTestCase {
         XCTAssertEqual(rig.log, ["passed mouseMoved 0", "menu"])
     }
 
-    // MARK: Click & Drag
-
-    /// With Click & Drag, the Menu opens where the pointer is when the delay
-    /// elapses, and drag selection measures from there: motion before the
-    /// Menu opened is not a selection.
     func testClickAndDragSelectsFromWhereTheMenuOpenedAfterTheDelay() throws {
         let rig = TriggerRig(MenuTriggerConfiguration(mouseButton: 3, mouseClickDragEnabled: true, mouseOpeningDelay: 0.3))
 
@@ -182,8 +165,6 @@ final class MenuOpeningDelayTests: XCTestCase {
             "posted otherMouseDown 3", "posted otherMouseDragged 3", "posted otherMouseUp 3"
         ])
     }
-
-    // MARK: Keyboard trigger
 
     private let shortcut = MenuKeyboardShortcut(
         keyCode: UInt32(kVK_Space),
@@ -242,8 +223,6 @@ final class MenuOpeningDelayTests: XCTestCase {
         XCTAssertEqual(rig.log, ["passed keyDown 49", "passed keyUp 49", "passed keyDown 0"])
     }
 
-    /// Without a delay, or without the event tap, the shortcut stays a
-    /// system hot key and opens on the press, as before.
     func testWithoutADelayTheShortcutIsNotTakenFromTheEventTap() throws {
         let rig = TriggerRig(MenuTriggerConfiguration(keyboardShortcut: shortcut, keyboardOpeningDelay: 0))
         XCTAssertFalse(rig.controller.handlesKeyboardShortcutInEventTap)
@@ -269,7 +248,6 @@ final class MenuOpeningDelayTests: XCTestCase {
         rig.mouse(.otherMouseUp, button: 3)
         XCTAssertEqual(rig.log, ["menu"])
 
-        // Deliver Carbon's hot-key event without posting a physical key press.
         var hotKeyEvent: EventRef?
         XCTAssertEqual(CreateEvent(nil, OSType(kEventClassKeyboard), UInt32(kEventHotKeyPressed),
                                    0, EventAttributes(kEventAttributeNone), &hotKeyEvent), noErr)
@@ -315,8 +293,6 @@ final class MenuOpeningDelayTests: XCTestCase {
     }
 }
 
-/// A trigger controller wired to a manual clock and an event recorder, with
-/// one log of what the App and the Menu saw.
 private final class TriggerRig {
     let controller: GlobalTriggerController
     let clock = ManualDelayClock()
@@ -402,7 +378,6 @@ private final class TriggerRig {
     }
 }
 
-/// Runs scheduled work only when the test advances time.
 private final class ManualDelayClock {
     private var now: TimeInterval = 0
     private var tasks: [(id: Int, due: TimeInterval, work: () -> Void)] = []

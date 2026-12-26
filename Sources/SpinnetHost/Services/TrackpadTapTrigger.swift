@@ -1,14 +1,10 @@
 import AppKit
 
-/// How many fingers resting on the trackpad open the Menu, chosen under
-/// Settings → Menu. The saved values keep their original names.
 enum TrackpadTrigger: String, CaseIterable, Equatable {
     case off
     case threeFingers = "three-finger-tap" // Not localized: a file path or saved key
     case fourFingers = "four-finger-tap" // Not localized: a file path or saved key
 
-    /// How many fingers rest together, or nil when the trackpad does not open
-    /// the Menu.
     var fingerCount: Int? {
         switch self {
         case .off: return nil
@@ -26,58 +22,36 @@ enum TrackpadTrigger: String, CaseIterable, Equatable {
     }
 }
 
-/// One finger on the trackpad: its identity for as long as it touches, and
-/// where it is, from 0 to 1 across the trackpad's surface.
 struct TrackpadTouch: Equatable {
     let id: Int
     let position: CGPoint
 }
 
-/// What the trackpad reported at one moment: every finger touching it that
-/// is not resting. An empty frame means every finger has lifted.
 struct TrackpadTouchFrame: Equatable {
-    /// A built-in MacBook trackpad, about 16 by 10 cm, for frames that do not
-    /// say.
     static let typicalDeviceSize = CGSize(width: 453, height: 283)
 
     let time: TimeInterval
     let touches: [TrackpadTouch]
-    /// The trackpad's physical size in points of 1/72 inch.
     var deviceSize = typicalDeviceSize
 
-    /// Where each finger is, by its identity.
     var positions: [Int: CGPoint] {
         Dictionary(touches.map { ($0.id, $0.position) }, uniquingKeysWith: { first, _ in first })
     }
 }
 
-/// What the trackpad tap sees: the fingers on the trackpad, and the
-/// left-button events the system makes from them, such as three-finger drag.
 enum TrackpadInput: Equatable {
     case frame(TrackpadTouchFrame)
-    /// A left-button event and where it puts the pointer, in AppKit screen
-    /// coordinates.
     case leftMouse(CGEventType, at: CGPoint)
 }
 
 enum TrackpadTapEvent: Equatable {
-    /// The chosen number of fingers landed together and are still: a tap or
-    /// a hold may follow.
     case began
-    /// They lifted together soon enough, without moving.
     case tap
-    /// What began is no longer a tap or a hold: a finger moved, another
-    /// landed, or the fingers stayed too long.
     case cancelled
 }
 
-/// Recognizes a tap of a fixed number of fingers in recorded touch frames.
-///
-/// The fingers must land within `landingWindow` of the first, none may move
-/// further than `movementLimit` across the surface, no other finger may join,
-/// and every finger must lift within `tapDuration` of the first landing. A
-/// hold is claimed by the trigger while the fingers are still down; the lift
-/// that follows it is then nobody's tap.
+/// A hold is claimed by the trigger while the fingers are still down; the lift
+/// that follows it must not count as a tap.
 struct TrackpadTapClassifier {
     static let landingWindow: TimeInterval = 0.15
     static let tapDuration: TimeInterval = 0.35
@@ -87,13 +61,9 @@ struct TrackpadTapClassifier {
 
     private enum Phase {
         case idle
-        /// Fingers are landing, fewer than `fingerCount` so far.
         case landing
-        /// Exactly `fingerCount` fingers are down and still.
         case down
-        /// Some of those fingers have lifted, none has landed.
         case lifting
-        /// Not a tap: ignore everything until every finger lifts.
         case rejected
     }
 
@@ -138,7 +108,6 @@ struct TrackpadTapClassifier {
         }
     }
 
-    /// The trigger opened the Menu on a hold: the fingers' lift is not a tap.
     mutating func claimHold() -> Bool {
         guard phase == .down else { return false }
         phase = .rejected
@@ -169,15 +138,10 @@ struct TrackpadTapClassifier {
     }
 }
 
-/// Reads the fingers on the trackpad from the gesture events the window
-/// server sends while a trackpad is touched, through the public `NSTouch`
-/// interface. Touches always pass on unchanged: a tap of three or four
-/// fingers has no action of its own for an App, so there is nothing to hold
-/// back. Left-button events pass too, except those the handler keeps while
-/// Spinnet has taken the fingers, so that the system's three-finger drag
-/// does not click the Menu. An active tap, rather than a listen-only one,
-/// keeps the required System Permission at Accessibility, as for the mouse
-/// trigger.
+/// An active tap, rather than a listen-only one, keeps the required System
+/// Permission at Accessibility. Touches always pass on unchanged; left-button
+/// events pass too, except while Spinnet has taken the fingers, so that
+/// three-finger drag does not click the Menu.
 final class QuartzTrackpadTouchTap: MouseEventTapConnection {
     /// `NSEvent.EventType.gesture`, which `CGEventType` does not name.
     static let gestureEventType = UInt32(NSEvent.EventType.gesture.rawValue)
@@ -217,7 +181,6 @@ final class QuartzTrackpadTouchTap: MouseEventTapConnection {
         return connection
     }
 
-    /// Whether the event is kept from the App.
     private func receive(type: CGEventType, event: CGEvent) -> Bool {
         switch type {
         case .tapDisabledByTimeout, .tapDisabledByUserInput:
@@ -234,8 +197,6 @@ final class QuartzTrackpadTouchTap: MouseEventTapConnection {
         }
     }
 
-    /// The fingers touching the trackpad in `event`, without resting ones
-    /// such as a thumb lying at its edge.
     static func frame(of event: NSEvent) -> TrackpadTouchFrame {
         let fingers = event.allTouches()
             .filter { !$0.isResting && !$0.phase.isDisjoint(with: [.began, .moved, .stationary]) }

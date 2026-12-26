@@ -1,22 +1,13 @@
 import AppKit
 import SpinnetCore
 
-/// Measurements for a page’s List or Grid.
 enum PageCollectionMetrics {
-    /// The width a Grid's cells share at the panel's default width: its
-    /// tiles' edges on the 16 lane (DESIGN.md, Host panels), each tile 4
-    /// inside its cell.
     static let contentWidth = PluginViewPanelWindow.width - 2 * gridInset
-    /// How far a Grid's cells sit from the panel's sides.
     static let gridInset = PluginUIStyle.textLane - PluginUIStyle.Grid.tileInset
-    /// A section header: 10 above its 14-point line and 4 below.
     static let headerHeight: CGFloat = 28
     static let listRowHeight: CGFloat = 36
     static let listRowWithSubtitleHeight: CGFloat = 48
 
-    /// The width items are laid out in: the content width less a scroll bar
-    /// that takes room ("Show scroll bars: Always"), so the grid never runs
-    /// under it and is never pushed sideways.
     static var itemsWidth: CGFloat {
         guard NSScroller.preferredScrollerStyle == .legacy else { return contentWidth }
         return contentWidth - NSScroller.scrollerWidth(for: .regular, scrollerStyle: .legacy)
@@ -29,29 +20,20 @@ enum PageCollectionMetrics {
         return collection.items.contains { !($0.subtitle ?? "").isEmpty } ? listRowWithSubtitleHeight : listRowHeight
     }
 
-    /// Whether a List's rows take their own heights: every item is given,
-    /// so a one-line row is 36 and a row with a subtitle 48 (the List
-    /// board). A window of a longer list keeps one height for every
-    /// position, since positions it does not hold have no item to measure.
     static func hasRowsOfTheirOwnHeight(_ collection: PluginPageCollection) -> Bool {
         collection.style == .list && !collection.isWindowed
     }
 
-    /// The height of a List row showing `item`.
     static func listRowHeight(of item: PluginPageItem?) -> CGFloat {
         (item?.subtitle ?? "").isEmpty ? listRowHeight : listRowWithSubtitleHeight
     }
 
-    /// The padding between a List's card and its rows: 2 all round
-    /// (DESIGN.md, Shapes). A Grid has no card.
     static func cardInsets(of collection: PluginPageCollection) -> NSEdgeInsets {
         guard collection.style == .list else { return NSEdgeInsetsZero }
         let padding = PluginUIStyle.List.cardPadding
         return NSEdgeInsets(top: padding, left: padding, bottom: padding, right: padding)
     }
 
-    /// The height the collection asks for: `rows` rows, a section header,
-    /// and its card's padding.
     static func height(of collection: PluginPageCollection) -> CGFloat {
         let headers = collection.sections.contains { $0.title != nil } ? headerHeight : 0
         let card = cardInsets(of: collection)
@@ -65,8 +47,6 @@ enum PageCollectionMetrics {
     }
 }
 
-/// The card a List's rows sit on, after the List board: white in Light and
-/// the content region's colour in Dark, 12-point corners. A Grid has none.
 final class PageCollectionCardView: PageLayoutView {
     var showsCard = false {
         didSet { if showsCard != oldValue { refreshLayerColors() } }
@@ -104,8 +84,6 @@ private final class PageCollectionFlowLayout: NSCollectionViewFlowLayout {
     }
 }
 
-/// The scroll view holding the collection view, which it lays out in the
-/// width items take and keeps in step with the page model.
 final class PageCollectionScrollView: NSScrollView, PageCollectionDisplay {
     let collectionView: PageNSCollectionView
     private weak var model: PluginPageModel?
@@ -168,7 +146,6 @@ final class PageCollectionScrollView: NSScrollView, PageCollectionDisplay {
         if model?.collectionDisplay === self { model?.collectionDisplay = nil }
     }
 
-    /// The answer's collection: its style and size, and its empty text.
     func update(_ collection: PluginPageCollection) {
         if collectionView.component != collection.id {
             collectionView.component = collection.id
@@ -192,17 +169,12 @@ final class PageCollectionScrollView: NSScrollView, PageCollectionDisplay {
         return width > 0 ? width : PageCollectionMetrics.itemsWidth
     }
 
-    /// Measures the collection for the page model, which fits an adaptive
-    /// Grid's columns to the width (#80), and lays the cells out for the
-    /// columns, row height and width there are now.
     private func relayOut() {
         guard let collection else { return }
         let width = itemsWidth
         var columns = model?.window?.columns(fitting: Double(width)) ?? collection.columns
         var rowHeight = Self.rowHeight(of: collection, columns: columns, width: width)
         if let model, contentView.bounds.height > 0 {
-            // Rows of their own height count as one-line rows, the most
-            // that can be on screen.
             let shortest = PageCollectionMetrics.hasRowsOfTheirOwnHeight(collection)
                 ? PageCollectionMetrics.listRowHeight : rowHeight
             model.collectionMeasured(itemsWidth: width,
@@ -220,8 +192,6 @@ final class PageCollectionScrollView: NSScrollView, PageCollectionDisplay {
         if collection.style == .grid {
             let side = rowHeight
             flowLayout.itemSize = NSSize(width: side, height: side)
-            // The cells fill the row from the left; what is left over stays
-            // at the right instead of spreading the cells.
             flowLayout.sectionInset = NSEdgeInsets(top: 0, left: 0, bottom: 0,
                                                    right: max(width - side * CGFloat(columns), 0))
         } else {
@@ -236,8 +206,6 @@ final class PageCollectionScrollView: NSScrollView, PageCollectionDisplay {
         }
     }
 
-    /// A Grid's square cell side for `columns` across `width`, or a List's
-    /// row height.
     private static func rowHeight(of collection: PluginPageCollection, columns: Int, width: CGFloat) -> CGFloat {
         guard collection.style == .grid else { return PageCollectionMetrics.rowHeight(of: collection) }
         return (width / CGFloat(columns)).rounded(.down)
@@ -249,8 +217,6 @@ final class PageCollectionScrollView: NSScrollView, PageCollectionDisplay {
         needsLayout = true
     }
 
-    // MARK: PageCollectionDisplay
-
     func reloadCollection() {
         collectionView.reloadData()
         updateEmpty()
@@ -259,7 +225,6 @@ final class PageCollectionScrollView: NSScrollView, PageCollectionDisplay {
     }
 
     func selectionMoved(from: Int?, to: Int?) {
-        // A row's neighbours redraw too: contiguous selected rows join.
         collectionView.redraw(positions: [from, to].compactMap { $0 }.flatMap { [$0 - 1, $0, $0 + 1] })
         collectionView.selectionChangedForAccessibility()
     }
@@ -302,8 +267,6 @@ final class PageCollectionScrollView: NSScrollView, PageCollectionDisplay {
         reportViewport()
     }
 
-    // MARK: The viewport
-
     @objc private func boundsChanged(_ notification: Notification) {
         reportViewport()
     }
@@ -319,8 +282,6 @@ final class PageCollectionScrollView: NSScrollView, PageCollectionDisplay {
         reportViewport()
     }
 
-    /// A header is pinned over rows once it is below its place above its
-    /// section's first row.
     private func updatePinnedHeaders() {
         let kind = NSCollectionView.elementKindSectionHeader
         for path in collectionView.indexPathsForVisibleSupplementaryElements(ofKind: kind) {
@@ -332,7 +293,6 @@ final class PageCollectionScrollView: NSScrollView, PageCollectionDisplay {
         }
     }
 
-    /// Tells the model which positions are on screen.
     private func reportViewport() {
         updatePinnedHeaders()
         guard !reportsViewport, let model, let window = model.window else { return }
@@ -350,9 +310,6 @@ final class PageCollectionScrollView: NSScrollView, PageCollectionDisplay {
     }
 }
 
-/// The collection view itself: the page's focus target for the collection,
-/// which takes its keys, clicks, context menu and ⌘C, and the data source
-/// that lays the window's positions out in its sections.
 final class PageNSCollectionView: NSCollectionView, PluginPageFocusTarget, NSMenuItemValidation {
     var component = ""
     weak var model: PluginPageModel?
@@ -376,8 +333,6 @@ final class PageNSCollectionView: NSCollectionView, PluginPageFocusTarget, NSMen
         model?.viewAppeared(self)
     }
 
-    // MARK: Positions
-
     var sections: [PluginCollectionWindow.Section] {
         model?.window?.sections ?? []
     }
@@ -393,8 +348,6 @@ final class PageNSCollectionView: NSCollectionView, PluginPageFocusTarget, NSMen
         return IndexPath(item: position - sections[section].start, section: section)
     }
 
-    /// The height of a List row of its own height at `indexPath`, or nil
-    /// when every row takes the collection's one height.
     func rowHeight(at indexPath: IndexPath) -> CGFloat? {
         guard let model, let collection = model.collection,
               PageCollectionMetrics.hasRowsOfTheirOwnHeight(collection),
@@ -402,14 +355,12 @@ final class PageNSCollectionView: NSCollectionView, PluginPageFocusTarget, NSMen
         return PageCollectionMetrics.listRowHeight(of: model.item(at: position))
     }
 
-    /// The height of the header pinned above the item at `indexPath`.
     func pinnedHeaderHeight(at indexPath: IndexPath) -> CGFloat {
         let sections = sections
         guard sections.indices.contains(indexPath.section), sections[indexPath.section].title != nil else { return 0 }
         return PageCollectionMetrics.headerHeight
     }
 
-    /// Draws the cells at `positions` again, if they are on screen.
     func redraw(positions: [Int]) {
         for position in positions {
             guard let indexPath = indexPath(of: position), let cell = item(at: indexPath) as? PageCell else { continue }
@@ -417,8 +368,6 @@ final class PageNSCollectionView: NSCollectionView, PluginPageFocusTarget, NSMen
         }
     }
 
-    /// Draws every cell on screen again: a multiple collection's selection
-    /// changed.
     func redrawVisible() {
         for indexPath in indexPathsForVisibleItems() {
             guard let position = position(of: indexPath), let cell = item(at: indexPath) as? PageCell else { continue }
@@ -426,17 +375,12 @@ final class PageNSCollectionView: NSCollectionView, PluginPageFocusTarget, NSMen
         }
     }
 
-    /// Tells VoiceOver which cells on screen are selected: every selected
-    /// item of a multiple collection, natively as a multiple selection, and
-    /// how many are selected.
     func selectionChangedForAccessibility() {
         guard let model else { return }
         setAccessibilityValue(model.selectionAccessibilityValue)
         NSAccessibility.post(element: self, notification: .selectedChildrenChanged)
     }
 
-    /// The selected cells on screen, which the Host draws itself rather than
-    /// through the collection view's own selection.
     override func accessibilitySelectedChildren() -> [Any]? {
         guard let model else { return [] }
         return indexPathsForVisibleItems().sorted().compactMap { indexPath -> NSView? in
@@ -475,10 +419,6 @@ final class PageNSCollectionView: NSCollectionView, PluginPageFocusTarget, NSMen
         }
     }
 
-    // MARK: Pointer
-
-    /// The position of the cell under the event, from the layout: a
-    /// cell's own view leaves every click to the collection view.
     private func position(at event: NSEvent) -> Int? {
         let point = convert(event.locationInWindow, from: nil)
         let attributes = collectionViewLayout?.layoutAttributesForElements(in: NSRect(x: point.x, y: point.y, width: 1, height: 1))
@@ -503,9 +443,6 @@ final class PageNSCollectionView: NSCollectionView, PluginPageFocusTarget, NSMen
         super.rightMouseDown(with: event)
     }
 
-    /// The item's context menu: its item actions, the default first. A
-    /// toggle, checked when the item carries its mark, stands apart from
-    /// what does something.
     override func menu(for event: NSEvent) -> NSMenu? {
         guard let model, let position = position(at: event) else { return nil }
         let entries = model.contextMenu(at: position)
@@ -530,11 +467,6 @@ final class PageNSCollectionView: NSCollectionView, PluginPageFocusTarget, NSMen
         model?.choose(choice.action, at: choice.position)
     }
 
-    // MARK: Keys
-
-    /// Arrows, Page and Home/End move the selection, Return performs the
-    /// default item action, Tab moves between the page's fields, Escape
-    /// closes, and a typed key goes to the search field when that is safe.
     override func keyDown(with event: NSEvent) {
         guard let model else { return super.keyDown(with: event) }
         let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
@@ -551,7 +483,6 @@ final class PageNSCollectionView: NSCollectionView, PluginPageFocusTarget, NSMen
         default: move = nil
         }
         if let move, flags.isDisjoint(with: [.command, .control, .option]) {
-            // Shift extends a multiple collection's selection.
             if flags.contains(.shift) { model.extendSelection(move) } else { model.moveSelection(move) }
             return
         }
@@ -575,8 +506,6 @@ final class PageNSCollectionView: NSCollectionView, PluginPageFocusTarget, NSMen
             // (C3), and so is a dead key, which types no character yet.
             if let field = model.fieldForTypedKey().flatMap({ model.focusTarget($0) }), let window {
                 PluginPageModel.focus(field)
-                // The field's editor now has the keyboard and takes the key
-                // through its own input handling.
                 if window.firstResponder !== self { window.sendEvent(event) }
             }
             return
@@ -588,7 +517,6 @@ final class PageNSCollectionView: NSCollectionView, PluginPageFocusTarget, NSMen
         guard model?.copySelection() == true else { return NSSound.beep() }
     }
 
-    /// ⌘A: a multiple collection selects every item.
     override func selectAll(_ sender: Any?) {
         guard model?.selectAll() == true else { return NSSound.beep() }
     }
@@ -600,14 +528,10 @@ final class PageNSCollectionView: NSCollectionView, PluginPageFocusTarget, NSMen
     }
 }
 
-/// The collection view's data source and layout delegate: the window's
-/// positions in its sections, a cell for each, and the section headers.
 final class PageCollectionSource: NSObject, NSCollectionViewDataSource, NSCollectionViewDelegateFlowLayout {
     weak var collectionView: PageNSCollectionView?
 
     private var sections: [PluginCollectionWindow.Section] { collectionView?.sections ?? [] }
-
-    // MARK: NSCollectionViewDataSource
 
     func numberOfSections(in collectionView: NSCollectionView) -> Int { max(sections.count, 1) }
 
@@ -634,8 +558,6 @@ final class PageCollectionSource: NSObject, NSCollectionViewDataSource, NSCollec
         }
         return header
     }
-
-    // MARK: NSCollectionViewDelegateFlowLayout
 
     func collectionView(_ collectionView: NSCollectionView, layout collectionViewLayout: NSCollectionViewLayout,
                         sizeForItemAt indexPath: IndexPath) -> NSSize {
@@ -667,10 +589,6 @@ private final class PageMenuChoice: NSObject {
     }
 }
 
-// MARK: - Cells
-
-/// A reusable cell: an item, or a placeholder for a position whose item the
-/// Host does not hold yet.
 class PageCell: NSCollectionViewItem {
     let background = PageCellBackground()
 
@@ -697,20 +615,15 @@ class PageCell: NSCollectionViewItem {
     }
 }
 
-/// Text in a cell, which leaves the pointer to the cell.
 final class PageCellLabel: NSTextField {
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
 }
 
-/// The selection's colour behind a cell, which leaves the pointer to it.
 final class PageCellBackground: NSView {
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
 }
 
-/// A cell's view, which shows its tooltip and leaves every click and its
-/// context menu to the collection view.
 final class PageCellView: NSView {
-    /// Redraws the cell's layer colours for a new appearance.
     var onAppearanceChange: (() -> Void)?
 
     override func viewDidChangeEffectiveAppearance() {
@@ -729,13 +642,8 @@ final class PageCellView: NSView {
     override func menu(for event: NSEvent) -> NSMenu? { collectionView?.menu(for: event) }
 }
 
-/// A grid cell displaying the item's symbol, icon or title, after the Grid
-/// board: a 10-point rounded tile with a 6-point gap (4 when the cells are
-/// small), a 2-point accent ring and 16% tint when selected, and a small
-/// filled star when the item carries a mark.
 final class PageGridCell: PageCell {
     static let identifier = NSUserInterfaceItemIdentifier("PageGridCell") // Not localized: a cell identifier
-    /// Cells narrower than this sit 4 points apart instead of 6.
     static let smallCellSide: CGFloat = 40
     private let label = PageCellLabel(labelWithString: "")
     private let icon = PageIconImageView()
@@ -743,7 +651,6 @@ final class PageGridCell: PageCell {
     private var insets: [NSLayoutConstraint] = []
     private var shown: (item: PluginPageItem?, selected: Bool, focused: Bool) = (nil, false, false)
 
-    /// Half the gap between two cells: each cell's tile is inset by it.
     static func tileInset(side: CGFloat) -> CGFloat {
         side < smallCellSide ? PluginUIStyle.Grid.smallTileInset : PluginUIStyle.Grid.tileInset
     }
@@ -808,7 +715,6 @@ final class PageGridCell: PageCell {
         applyColours()
     }
 
-    /// The tile, ring and icon colours, resolved for the cell's appearance.
     private func applyColours() {
         let (item, isSelected, isFocused) = shown
         let side = view.bounds.width > 0 ? view.bounds.width : 48
@@ -832,8 +738,6 @@ final class PageGridCell: PageCell {
         view.effectiveAppearance.performAsCurrentDrawingAppearance {
             let dark = view.effectiveAppearance.isDark
             let layer = background.layer
-            // A selected cell: a 2-point accent ring inside it and a 16%
-            // tint (#140); grey while the grid is not focused.
             layer?.borderWidth = isSelected ? 2 : 0
             layer?.borderColor = (isFocused ? HostStyle.accent : NSColor.secondaryLabelColor.withAlphaComponent(0.4)).cgColor
             if isSelected {
@@ -846,11 +750,6 @@ final class PageGridCell: PageCell {
     }
 }
 
-/// An Item Mark's checkbox, drawn as the List board draws it: a 16-point
-/// square with 4-point corners, filled with the accent and a bold check when
-/// the item carries the mark. It keeps a checkbox's state and role, but
-/// restores the displayed value until the Plugin answers, including when it
-/// refuses the change. The control never performs the row's default.
 final class PageItemToggleButton: NSButton {
     private let displayedState: NSControl.StateValue
     private let choose: () -> Void
@@ -896,8 +795,6 @@ final class PageItemToggleButton: NSButton {
     }
 }
 
-/// A placeholder row for a position the Host does not hold yet: an 18-point
-/// square and two bars, as on the List board.
 final class PageListPlaceholderView: NSView {
     private let square = CALayer()
     private let bar = CALayer()
@@ -946,9 +843,6 @@ final class PageListPlaceholderView: NSView {
     }
 }
 
-/// A list row after the List board: leading marks, an 18-point icon or
-/// symbol, title and subtitle, and a trailing accessory, 10 points in from
-/// either side with 10 between them.
 final class PageListCell: PageCell {
     static let identifier = NSUserInterfaceItemIdentifier("PageListCell") // Not localized: a cell identifier
     static let toggleSide: CGFloat = PluginUIStyle.List.markSide
@@ -963,8 +857,6 @@ final class PageListCell: PageCell {
     let placeholder = PageListPlaceholderView()
     private var toggleWidth: NSLayoutConstraint!
     private var shown: (item: PluginPageItem?, selected: Bool, focused: Bool) = (nil, false, false)
-    /// Whether the rows above and below are selected too: contiguous
-    /// selected rows join into one shape, rounded only at its ends.
     private(set) var joins: (above: Bool, below: Bool) = (false, false)
 
     override func loadView() {
@@ -1032,9 +924,6 @@ final class PageListCell: PageCell {
             if let entry = entries.first(where: { $0.action.id == column.id }) {
                 toggles.addArrangedSubview(PageItemToggleButton(entry: entry) { choose(entry.action) })
             } else {
-                // Items that cannot toggle still occupy the same column as
-                // their neighbours. A blank slot is neither a disabled action
-                // nor an accessibility control.
                 let spacer = NSView()
                 spacer.setAccessibilityElement(false)
                 toggles.addArrangedSubview(spacer)
@@ -1048,8 +937,6 @@ final class PageListCell: PageCell {
         view.setAccessibilityChildren(entries.isEmpty ? nil : toggles.arrangedSubviews.filter { $0 is NSButton })
     }
 
-    /// Joins a selected row to selected neighbours, rounding only the
-    /// shape's outer corners.
     func joinSelection(above: Bool, below: Bool) {
         joins = (above, below)
         var corners: CACornerMask = []
@@ -1076,8 +963,6 @@ final class PageListCell: PageCell {
         applyColours()
     }
 
-    /// The text, icon and selection colours, resolved for the cell's
-    /// appearance.
     private func applyColours() {
         let (item, isSelected, isFocused) = shown
         let style = PluginUIStyle.List.self
@@ -1096,9 +981,6 @@ final class PageListCell: PageCell {
     }
 }
 
-/// A section's title, pinned while its items scroll: 11-point semibold, as
-/// the Plugin wrote it. It lets the list's card show until rows scroll under
-/// it, and is opaque only then.
 final class PageSectionHeader: NSView, NSCollectionViewElement {
     static let identifier = NSUserInterfaceItemIdentifier("PageSectionHeader") // Not localized: a cell identifier
     let label = NSTextField(labelWithString: "")
@@ -1129,7 +1011,6 @@ final class PageSectionHeader: NSView, NSCollectionViewElement {
         self.title = title
         applyText()
         setAccessibilityLabel(title)
-        // VoiceOver reads a section title as a heading.
         setAccessibilityRoleDescription(title == nil ? nil : "heading")
     }
 

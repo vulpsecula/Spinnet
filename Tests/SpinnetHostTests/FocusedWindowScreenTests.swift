@@ -4,9 +4,6 @@ import XCTest
 @testable import SpinnetHost
 
 final class FocusedWindowScreenTests: XCTestCase {
-    // A 1440×900 primary display with a 25-point menu bar and a Dock along the
-    // bottom, and a 1920×1080 display to its left whose top sits 100 points
-    // higher, both in AppKit's bottom-left coordinates.
     private let primary = FocusedWindowScreen(
         frame: CGRect(x: 0, y: 0, width: 1440, height: 900),
         visibleFrame: CGRect(x: 0, y: 70, width: 1440, height: 805)
@@ -25,7 +22,6 @@ final class FocusedWindowScreenTests: XCTestCase {
     }
 
     func testTheScreenHoldingMostOfTheWindowIsChosen() {
-        // Mostly on the left display, which extends 100 points above the primary.
         let window = WindowRect(x: -900, y: -50, width: 1000, height: 400)
         XCTAssertEqual(
             FocusedWindowScreen.visibleFrame(for: window, among: [primary, left]),
@@ -42,15 +38,12 @@ final class FocusedWindowScreenTests: XCTestCase {
         XCTAssertNil(FocusedWindowScreen.visibleFrame(for: window, among: []))
     }
 
-    // A 1280×800 display right of the primary whose top sits 400 points above
-    // it, with its own menu bar reserved.
     private let right = FocusedWindowScreen(
         frame: CGRect(x: 1440, y: 500, width: 1280, height: 800),
         visibleFrame: CGRect(x: 1440, y: 500, width: 1280, height: 775)
     )
 
     func testDisplaysAreListedLeftToRightInTopLeftCoordinates() throws {
-        // AppKit lists the primary display first, whatever its position.
         let window = WindowRect(x: 1500, y: -300, width: 400, height: 300)
         let focused = try XCTUnwrap(FocusedWindowScreen.focusedWindow(window, among: [primary, right, left]))
         XCTAssertEqual(focused.frame, window)

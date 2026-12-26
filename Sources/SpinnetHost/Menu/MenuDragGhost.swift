@@ -1,21 +1,10 @@
 import AppKit
 import QuartzCore
 
-/// What a drag in the Menu Editor carries under the pointer, as the
-/// Settings drag design draws it: a glass chip with the dragged Menu Item's
-/// icon and name, and under it a label naming what letting go does. The
-/// chip stays at the pointer and leans with its speed; over a target it
-/// shrinks to its icon. Let go, it flies into its Slot, shrinks
-/// away when the Slot is removed, or flies back where it came from.
-///
-/// The system drag image is left empty while the ghost shows, so only one
-/// thing moves with the pointer. The ghost draws in an overlay over the
-/// window's content that takes no clicks and accepts no drops.
 @MainActor
 final class MenuDragGhost {
     enum Tone { case action, removal, blocked }
 
-    /// The ghost on show, if a drag is under way.
     private(set) static var current: MenuDragGhost?
 
     private weak var window: NSWindow?
@@ -28,7 +17,6 @@ final class MenuDragGhost {
     private let labelText = CATextLayer()
     private let titleWidth: CGFloat
 
-    /// The chip's icon, in the window content's flipped coordinates.
     private(set) var position: CGPoint
     private var target: CGPoint
     private var home: CGPoint
@@ -37,11 +25,8 @@ final class MenuDragGhost {
     private var opacity: CGFloat = 1
     private var opacityTarget: CGFloat = 1
     private var tilt: CGFloat = 0
-    /// Sideways, in points a second.
     private var velocity: CGFloat = 0
     private var isCompact = false
-    /// The label goes over the chip where under it would leave the window,
-    /// as over the remove well at the stage's foot.
     private var labelAbove = false
     private var phase = Phase.dragging
     /// Reads the pointer itself, once a frame: drag events reach a view
@@ -57,7 +42,6 @@ final class MenuDragGhost {
 
     private enum Phase { case dragging, finishing }
 
-    /// What `show` last showed; the drag asks again with every event.
     private struct Showing: Equatable {
         var text: String?
         var tone: Tone
@@ -81,8 +65,6 @@ final class MenuDragGhost {
               scale: window.backingScaleFactor)
     }
 
-    /// Starts the ghost for a drag in `window`, from `screenPoint`. A ghost
-    /// already on show ends first.
     @discardableResult
     static func begin(in window: NSWindow, icon: NSImage?, title: String, at screenPoint: NSPoint,
                       followsPointer: Bool = false, endsOnRelease: Bool = false, onEnd: (() -> Void)? = nil) -> MenuDragGhost? {
@@ -104,16 +86,11 @@ final class MenuDragGhost {
         return ghost
     }
 
-    // MARK: Driving
-
     func move(toScreen screenPoint: NSPoint) {
         guard phase == .dragging, let window else { return }
         target = overlay.convert(window.convertPoint(fromScreen: screenPoint), from: nil)
     }
 
-    /// What letting go here does: `label` under the chip in the tone's
-    /// colour, nil for nothing. `compact` shows the chip as its icon, over a
-    /// target; `shrinks` makes it smaller, over removal.
     func show(label text: String?, tone: Tone = .action, compact: Bool = false, shrinks: Bool = false) {
         let showing = Showing(text: text, tone: tone, compact: compact, shrinks: shrinks)
         guard phase == .dragging, showing != self.showing else { return }
@@ -143,8 +120,6 @@ final class MenuDragGhost {
         CATransaction.commit()
     }
 
-    /// Ends the drag in a Slot: the chip flies to `screenPoint` and fades
-    /// as it lands. Without a point it shrinks away where it is.
     func land(atScreen screenPoint: NSPoint?) {
         guard phase == .dragging else { return }
         if let screenPoint, let window {
@@ -156,7 +131,6 @@ final class MenuDragGhost {
         finishing()
     }
 
-    /// Ends the drag with nothing done: the chip flies back home.
     func cancel(toScreen screenPoint: NSPoint? = nil) {
         guard phase == .dragging else { return }
         if let screenPoint, let window {
@@ -187,21 +161,17 @@ final class MenuDragGhost {
         onEnd?()
     }
 
-    // MARK: Motion
-
     private func start() {
         lastTick = ProcessInfo.processInfo.systemUptime
         frames = DisplayFrames(of: overlay) { [weak self] in self?.tick() }
     }
 
-    /// One frame of the display.
     func tick() {
         let now = ProcessInfo.processInfo.systemUptime
         let dt = min(max(now - lastTick, 1 / 240), 1 / 20)
         lastTick = now
         if followsPointer, phase == .dragging {
             move(toScreen: NSEvent.mouseLocation)
-            // Let go and nothing took the drop in a moment: back home.
             if endsOnRelease, NSEvent.pressedMouseButtons & 1 == 0 {
                 if let releasedAt { if now - releasedAt > 0.25 { cancel() } } else { releasedAt = now }
             } else {
@@ -243,13 +213,10 @@ final class MenuDragGhost {
         }
     }
 
-    /// Where the label is, in the window content's flipped coordinates.
     var labelFrame: CGRect {
         guard let root = overlay.layer else { return .zero }
         return container.convert(label.frame, to: root)
     }
-
-    // MARK: Drawing
 
     private func build(icon: NSImage?, title: String, titleFont: NSFont, appearance: NSAppearance, scale: CGFloat) {
         overlay.wantsLayer = true
@@ -265,7 +232,6 @@ final class MenuDragGhost {
                                      : NSColor(srgbRed: 250 / 255, green: 250 / 255, blue: 252 / 255, alpha: 0.94)).cgColor
         chip.borderWidth = 0.5
         chip.borderColor = (dark ? NSColor(white: 1, alpha: 0.13) : NSColor(white: 0, alpha: 0.13)).cgColor
-        // Lifted, but close enough that the label below stays clear of it.
         chip.shadowColor = NSColor.black.cgColor
         chip.shadowOpacity = dark ? 0.36 : 0.2
         chip.shadowRadius = 10
@@ -300,23 +266,17 @@ final class MenuDragGhost {
         layoutChip()
     }
 
-    /// The chip: the icon alone when compact, else the icon and the name.
     private func layoutChip() {
         let width = isCompact ? 44 : 47 + titleWidth + 14
         chip.bounds = CGRect(x: 0, y: 0, width: width, height: 44)
-        // The icon's centre sits on the pointer.
         chip.position = CGPoint(x: -22 + width / 2, y: 0)
         titleLayer.opacity = isCompact ? 0 : 1
         if label.opacity > 0 { label.position = labelPosition(lowered: true) }
     }
 
     static let labelHeight: CGFloat = 22
-    /// The room the label keeps from the window's foot, past the stage's.
     static let labelMargin: CGFloat = 14
 
-    /// The label centred under the chip, 8 points below it, or over it near
-    /// the window's foot; a little nearer while it fades in or out, so it
-    /// drops into place.
     private func labelPosition(lowered: Bool) -> CGPoint {
         let offset = 22 + (lowered ? 8 : 4) + Self.labelHeight / 2
         return CGPoint(x: chip.position.x, y: labelAbove ? -offset : offset)
@@ -327,7 +287,6 @@ final class MenuDragGhost {
         appearance.performAsCurrentDrawingAppearance {
             switch tone {
             case .action: colour = (NSColor.controlAccentColor.usingColorSpace(.sRGB) ?? .systemBlue)
-            // The remove well's red, so the two say the same thing.
             case .removal: colour = NSColor(srgbRed: 229 / 255, green: 72 / 255, blue: 77 / 255, alpha: 1)
             case .blocked: colour = NSColor(srgbRed: 142 / 255, green: 142 / 255, blue: 147 / 255, alpha: 1)
             }
@@ -335,8 +294,6 @@ final class MenuDragGhost {
         return colour
     }
 
-    /// A Menu Item's icon on its tile, as the ghost carries it: a full-colour
-    /// picture as it is, a symbol or template in the accent on a light tile.
     static func iconImage(_ icon: MenuItemIcon?, side: CGFloat = 32, appearance: NSAppearance) -> NSImage {
         let dark = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
         let source = icon?.picture.flatMap { PackagePictures.image(of: $0, isDark: dark) }
@@ -378,7 +335,6 @@ final class MenuDragGhost {
         }
     }
 
-    /// Covers the window's content, takes no clicks and accepts no drops.
     private final class Overlay: NSView {
         override var isFlipped: Bool { true }
         override func hitTest(_ point: NSPoint) -> NSView? { nil }

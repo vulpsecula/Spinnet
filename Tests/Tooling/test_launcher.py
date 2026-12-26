@@ -19,8 +19,6 @@ HELPERS = {
     "SpinnetHomebrewAskpass": "homebrew-askpass",
     "SpinnetAppScriptRunner": "app-script-runner",
 }
-# SpinnetBackgroundRemover under the names and identifiers of the component it
-# removes, and as the two identities that component listens to.
 REMOVERS = {
     "SpinnetPrivilegedToolHelper": "privileged-tools",
     "SpinnetToolAuthorizationClient": "authorization-client",
@@ -314,7 +312,6 @@ class LauncherTests(unittest.TestCase):
 
     def test_the_release_configuration_reaches_every_build_and_dist_can_move(self):
         dist = self.root / "release dist"
-        # The moved release build leaves dist/ alone; the default build then replaces it.
         for configuration, extra in [("release", {"SPINNET_DIST_DIR": str(dist)}), ("", {})]:
             with self.subTest(configuration=configuration):
                 result, commands = self.launch("--package", SPINNET_CODESIGN_IDENTITY="FIXTURE_ID",
@@ -328,7 +325,6 @@ class LauncherTests(unittest.TestCase):
                     self.assertEqual(self.sentinel.read_text(), "existing app")
 
     def test_the_release_configuration_is_spinnet_and_debug_is_a_separate_app(self):
-        # SpinnetBuildIdentity.swift holds the same identities for the code.
         identity = (ROOT / "Sources/SpinnetCore/Configuration/SpinnetBuildIdentity.swift").read_text()
         for configuration, bundle_id, prefix in [("release", "com.vulpsecula.SpinnetHost", "com.vulpsecula.SpinnetHost"),
                                                  ("debug", "com.vulpsecula.SpinnetHost.dev", "com.vulpsecula.SpinnetHost.dev")]:
@@ -350,7 +346,6 @@ class LauncherTests(unittest.TestCase):
                                  {prefix + "." + suffix for suffix in HELPERS.values() if suffix})
                 self.assertEqual({path.name for path in removal.iterdir()}, {*REMOVERS, "Offer", "OfferPreview"})
                 self.assertFalse((contents / "Library/LaunchDaemons").exists(), "The app installs nothing as root")
-        # The program names the same nine files.
         remover = (ROOT / "Sources/SpinnetBackgroundRemover/main.swift").read_text()
         listed = re.search(r"let componentFiles = \[(.*?)\]", remover, re.S).group(1)
         self.assertEqual(set(re.findall(r'"(\w+)"', listed)), set(REMOVERS))

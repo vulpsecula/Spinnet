@@ -2,8 +2,6 @@ import AppKit
 import SpinnetCore
 
 final class PageTextComponentView: PageBoxStyleView {
-    /// A text's title, after the Text and Component Style board: 12-point
-    /// semibold in the field-label grey, as written.
     let heading = HostLabel(style: HostTextStyle(size: 12, weight: .semibold), color: PluginUIStyle.fieldLabel)
     private let source = HostLabel()
     private let sourceAccessibility = NSAccessibilityElement()
@@ -13,8 +11,6 @@ final class PageTextComponentView: PageBoxStyleView {
     private var markdownLeading: NSLayoutConstraint!
     private var markdownTop: NSLayoutConstraint!
     private var output: NSScrollView?
-    /// How far a top-level code block reaches past the text lane: to the
-    /// surface lane (DESIGN.md, Host panels).
     var codeOutset: CGFloat = 0 {
         didSet {
             markdown.codeOutset = codeOutset
@@ -79,7 +75,6 @@ final class PageTextComponentView: PageBoxStyleView {
             sourceAccessibility.setAccessibilityValue(sourceLabel)
         }
         if !markdown.isHidden {
-            // SwiftUI's explicit body style emphasizes Markdown with semibold.
             let bodyStyle = style?.fontSize == nil && style?.fontWeight == nil
             markdown.textStyle = .init(font: font, color: color, emphasisWeight: bodyStyle ? .semibold : nil)
             markdown.blocks = PluginViewMarkdown.parse(value)
@@ -134,7 +129,6 @@ final class PageTextComponentView: PageBoxStyleView {
                 markdownLeading.constant = padding
                 markdownTop.constant = padding + title.height + gap
             } else if view === output {
-                // A code block reaches 8 past the text lane on each side.
                 place(view, x: padding - codeOutset, y: padding + title.height + gap,
                       size: .init(width: body.width + 2 * codeOutset, height: body.height))
             } else {

@@ -1,9 +1,6 @@
 import AppKit
 import SpinnetCore
 
-/// Checks the probe's own logic without driving any App: the mapping from
-/// the Host's errors to steps, the read-back, the pages, and the report's
-/// JSON and Markdown from a fake run. Needs no Accessibility grant.
 enum SelfTest {
     private static var failures: [String] = []
 
@@ -93,9 +90,6 @@ enum SelfTest {
         check(excerpt.count <= text.marker.count + 80, "the excerpt is bounded")
     }
 
-    /// The pages and their reports, through a real server on 127.0.0.1:
-    /// the page is served with its title, field and script, and a report
-    /// posted the way the page posts it is kept for its row.
     private static func checkPages() {
         for kind in WebFieldKind.allCases {
             let html = Pages.html(kind, marker: "axp123456", row: "safari.\(kind.rawValue)")
@@ -150,7 +144,6 @@ enum SelfTest {
     /// Accessibility, with it it must find no focused element.
     private static func checkHostCallIsLinked() {
         #if HOST_CURRENT
-        // Refused before anything is activated: no panel, no keystrokes.
         var outcome: PluginHostServiceError?? = nil
         HostTextInserter().insert("x", into: .application(999_999)) { outcome = .some($0) }
         let expected: PluginHostServiceError = AXIsProcessTrusted()
@@ -276,7 +269,6 @@ enum SelfTest {
         check((try? JSONDecoder().decode(ProbeReport.self, from: data)) != nil, "the report decodes again")
         let markdown = ReportWriter.markdown(report)
         let tableRows = markdown.split(separator: "\n").filter { $0.hasPrefix("| ") && !$0.hasPrefix("| App") && !$0.hasPrefix("| Item") && !$0.hasPrefix("| ---") }
-        // The header table has five rows; the matrix one per probe row.
         check(tableRows.count == report.rows.count + 5, "the Markdown has one matrix row per probe row")
         check(markdown.contains("`Host Service is unavailable: No focused text field`"), "the Markdown shows the Host's error")
         check(markdown.contains("AXEnhancedUserInterface set: success"), "the Markdown names the experiment")

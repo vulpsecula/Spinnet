@@ -1,6 +1,5 @@
 import AppKit
 
-/// Starting, finding and ending the Apps the probe drives.
 enum Apps {
     static func url(of bundleID: String) -> URL? {
         NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID)
@@ -31,8 +30,6 @@ enum Apps {
         frontmost().map { "\($0.bundleIdentifier ?? $0.localizedName ?? "?") pid \($0.processIdentifier)" }
     }
 
-    /// Starts a separate instance of an App, as `open -n` does. The App
-    /// decides whether it really runs separately; the caller checks.
     static func launchNewInstance(_ appURL: URL, arguments: [String], environment: [String: String] = [:],
                                   timeout: TimeInterval = 20) -> NSRunningApplication? {
         let configuration = NSWorkspace.OpenConfiguration()
@@ -53,8 +50,6 @@ enum Apps {
         }
     }
 
-    /// Opens files with an App, starting it if needed and bringing it
-    /// forward, as `open -a` does.
     static func open(_ files: [URL], with appURL: URL, timeout: TimeInterval = 20) -> NSRunningApplication? {
         let configuration = NSWorkspace.OpenConfiguration()
         configuration.activates = true
@@ -65,7 +60,6 @@ enum Apps {
         }
     }
 
-    /// Starts an App or brings the running one forward, opening nothing.
     static func activate(_ appURL: URL, timeout: TimeInterval = 20) -> NSRunningApplication? {
         let configuration = NSWorkspace.OpenConfiguration()
         configuration.activates = true
@@ -99,7 +93,6 @@ enum Apps {
         return poll(3, { !isAlive(processIdentifier) }) ? "killed (it did not quit within \(Int(grace)) s)" : "still running"
     }
 
-    /// Quits an App the probe started that the user was not running before.
     static func quitIfStartedByProbe(_ bundleID: String, wasRunning: Bool) -> String? {
         guard !wasRunning else { return nil }
         for app in running(bundleID) { app.terminate() }
@@ -127,8 +120,6 @@ final class Box<Value>: @unchecked Sendable {
     }
 }
 
-/// Every separate instance the probe started, so an interrupted run can
-/// still end them.
 enum OwnedProcesses {
     private static let pids = Box<Set<pid_t>>([])
 

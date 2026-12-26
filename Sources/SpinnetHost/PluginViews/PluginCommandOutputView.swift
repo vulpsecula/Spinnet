@@ -1,7 +1,5 @@
 import AppKit
 
-/// A read-only transcript, not a terminal input surface. Keep native selection
-/// and scroll position when a one-second source supplies another output frame.
 enum PluginCommandOutputView {
     private static var outputFont: NSFont { .monospacedSystemFont(ofSize: NSFont.systemFontSize, weight: .regular) }
 
@@ -9,14 +7,10 @@ enum PluginCommandOutputView {
         let scroll = NSScrollView()
         scroll.contentView = OutputClipView()
         scroll.hasVerticalScroller = true; scroll.hasHorizontalScroller = true
-        // Keep overflow discoverable even with a mouse and no scroll gesture.
         scroll.scrollerStyle = .legacy
         scroll.autohidesScrollers = true; scroll.borderType = .noBorder
-        // A code block is a surface (DESIGN.md, Host panels): radius 14,
-        // its text 8 in, on a quiet fill.
-        // The clip view draws the fill: AppKit owns a scroll view's layer
-        // and drops a background colour set on it. The clip view is not
-        // opaque, so the translucent fill blends with the panel.
+        // The clip view draws the fill: AppKit owns a scroll view's layer and
+        // drops a background colour set on it.
         scroll.backgroundColor = PluginUIStyle.codeFill
         scroll.drawsBackground = true
         scroll.wantsLayer = true
@@ -30,7 +24,6 @@ enum PluginCommandOutputView {
         view.usesFontPanel = false
         view.textColor = .textColor; view.drawsBackground = false
         view.textContainerInset = NSSize(width: PluginUIStyle.surfacePadding, height: PluginUIStyle.surfacePadding)
-        // The text sits exactly 8 inside the fill, on the panel's text lane.
         view.textContainer?.lineFragmentPadding = 0
         view.isVerticallyResizable = true; view.isHorizontallyResizable = true
         view.maxSize = NSSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude)

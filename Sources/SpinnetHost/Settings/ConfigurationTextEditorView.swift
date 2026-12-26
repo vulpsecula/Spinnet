@@ -8,9 +8,6 @@ final class ConfigurationTextEditorView: HostView, PluginSheetMeasuring, NSTextV
     private let focusMoving: Bool
     private let minimumHeight: CGFloat = 84
     var formLayout = false
-    /// The Plugin View form's look (the Fields board): the quiet field box
-    /// with its focus ring, as a page's multi-line field, in place of the
-    /// bordered text area.
     private(set) var fieldBox: PluginFieldBoxView?
     private let onChange: (String) -> Void
     private var focusDelegate: FocusMovingTextEditor.TextDelegate?
@@ -47,7 +44,6 @@ final class ConfigurationTextEditorView: HostView, PluginSheetMeasuring, NSTextV
         scroll.autohidesScrollers = true
         addSubview(scroll)
         if let placeholder = self.placeholder {
-            // Hit testing always stays with the editor, including its hint.
             placeholder.accessibilityKind = .text
             addSubview(placeholder, positioned: .below, relativeTo: scroll)
             placeholder.isHidden = !text.isEmpty
@@ -72,8 +68,6 @@ final class ConfigurationTextEditorView: HostView, PluginSheetMeasuring, NSTextV
         border.strokeColor = fieldBox == nil ? NSColor.separatorColor.cgColor : nil
     }
 
-    /// Draws the editor as the page's multi-line field: in the field box,
-    /// text 10 in and 6 down, from 64 points tall to 160, then scrolling.
     func showFieldBox() {
         guard fieldBox == nil else { return }
         let box = PluginFieldBoxView()
@@ -103,7 +97,6 @@ final class ConfigurationTextEditorView: HostView, PluginSheetMeasuring, NSTextV
     func size(forWidth width: CGFloat) -> NSSize {
         let width = width.isFinite ? width : 200
         if fieldBox != nil {
-            // As a page's multi-line field (PageFieldBoxComponentView).
             let outset = PageFieldBoxComponentView.multilineOutset
             let vertical = PluginUIStyle.fieldVerticalInset - outset.height
             let text = max(PageMultilineTextField.minimumHeight - 2 * vertical,
@@ -116,8 +109,6 @@ final class ConfigurationTextEditorView: HostView, PluginSheetMeasuring, NSTextV
         return NSSize(width: width, height: height + 8)
     }
 
-    /// The form's baseline row gives the editor an extra line of breathing
-    /// room around the first line of its placeholder.
     var formHeightAllowance: CGFloat {
         let font = HostStyle.TextStyle.body.nsFont(scale: hostEnvironment.textScale)
         return PluginSheetTypography.textLayout.defaultBaselineOffset(for: font) - 4

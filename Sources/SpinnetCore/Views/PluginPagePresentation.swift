@@ -1,66 +1,37 @@
 import Foundation
 
-/// Page presentation: how a page looks, beyond what it
-/// holds. Structured Component Styles (colours, font size and weight,
-/// backgrounds) on the components that draw content; a `column` beside
-/// the page's `row`; `icon` components and item icons drawn from system
-/// symbols; `image` components the Host loads from an Image Source (a
-/// resource in the Plugin's package, or an HTTPS address the Plugin may
-/// contact); and `progress`, a task's stages and status with no percentage
-/// the Plugin does not know, and a cancel View Action.
-///
-/// No Component Style is inherited, and none reaches the Host's fields,
-/// buttons, Collections or chrome.
 public enum PagePresentation {
-    /// A component may carry a `style`.
     public static let componentStyle = PluginInterfaceMember.behaviour("component_style")
-    /// A Collection's item may carry an `icon`, a system symbol.
     public static let itemIcons = PluginInterfaceMember.behaviour("item_icons")
-    /// The Host loads an `image` component's Image Source with the authority
-    /// of the session's handler.
     public static let hostLoadedImages = PluginInterfaceMember.behaviour("host_loaded_images")
 
     public static let componentKinds = ["column", "icon", "image", "progress"]
     public static let behaviours = ["component_style", "item_icons", "host_loaded_images"]
 
-    /// What this addition appends to the current interface.
     public static let members: [PluginInterfaceMember] =
         componentKinds.map(PluginInterfaceMember.viewComponent) + behaviours.map(PluginInterfaceMember.behaviour)
 
-    // MARK: Limits
-
-    /// Components a `column` holds.
     public static let maximumColumnChildren = 8
-    /// Rows and columns nest at most this deep: a row in a column in a row.
     public static let maximumContainerDepth = 3
     public static let fontSizes: ClosedRange<Double> = 9...40
     public static let paddings: ClosedRange<Double> = 0...24
     public static let cornerRadii: ClosedRange<Double> = 0...16
     public static let iconSizes: ClosedRange<Double> = 10...64
     public static let defaultIconSize: Double = 16
-    /// An image's frame, in points: up to the widest surface, the panel's
-    /// 440 less 8 on each side.
     public static let imageSides: ClosedRange<Double> = 16...424
     public static let maximumSymbolNameLength = 64
     public static let maximumResourcePathLength = 256
-    /// The longest https address an Image Source's `url` gives.
     public static let maximumImageAddressLength = 2_048
     public static let maximumStatusLength = 256
     public static let stages = 2...8
 }
 
-// MARK: - Component Styles
-
-/// A colour a Component Style gives: a fixed sRGB value, one of the Host's
-/// named colours, which follow light and dark appearance and Increase
-/// Contrast, or one value for each appearance.
 public indirect enum PluginPageColor: Equatable {
     public enum Name: String, CaseIterable, Equatable {
         case primary, secondary, tertiary, accent
         case blue, indigo, purple, pink, red, orange, yellow, green, teal, gray
     }
 
-    /// Components from 0 to 1.
     case rgb(red: Double, green: Double, blue: Double, alpha: Double)
     case named(Name)
     case appearance(light: PluginPageColor, dark: PluginPageColor)
@@ -93,14 +64,10 @@ public indirect enum PluginPageColor: Equatable {
     }
 }
 
-/// The weights a Component Style may give text.
 public enum PluginPageFontWeight: String, CaseIterable, Equatable {
     case regular, medium, semibold, bold
 }
 
-/// A component's own visual attributes. Each kind takes only the members
-/// that mean something for it; a container's style is its own background,
-/// never its children's.
 public struct PluginPageStyle: Equatable {
     public enum Member: String, CaseIterable {
         case color, background
@@ -113,7 +80,6 @@ public struct PluginPageStyle: Equatable {
 
     public var color: PluginPageColor?
     public var background: PluginPageColor?
-    /// Points at the Host's default text size, scaled with it.
     public var fontSize: Double?
     public var fontWeight: PluginPageFontWeight?
     public var monospacedDigits = false
@@ -122,7 +88,6 @@ public struct PluginPageStyle: Equatable {
 
     public init() {}
 
-    /// The members each kind takes.
     public static func members(of kind: String) -> [Member] {
         switch kind {
         case "text": return [.color, .background, .fontSize, .fontWeight, .monospacedDigits, .padding, .cornerRadius]
@@ -133,8 +98,6 @@ public struct PluginPageStyle: Equatable {
         }
     }
 
-    /// Reads `members["style"]` of a component of `kind`, or nil when it has
-    /// none; refuses it from a Plugin the addition is not offered to.
     static func parse(_ members: [String: JSONValue], kind: String, id: String,
                       permits: (PluginInterfaceMember) -> Bool) throws -> PluginPageStyle? {
         guard let value = members["style"] else { return nil }
@@ -174,11 +137,6 @@ public struct PluginPageStyle: Equatable {
     }
 }
 
-// MARK: - Containers
-
-/// A `row`, side by side, or a `column`, top to bottom: layout containers
-/// that hold other components and draw nothing of their own but their
-/// style's background.
 public struct PluginPageStack: Equatable {
     public enum Axis: Equatable { case horizontal, vertical }
 
@@ -195,8 +153,6 @@ public struct PluginPageStack: Equatable {
     }
 }
 
-/// A `text` component: text in the Markdown subset, with an optional
-/// title and Component Style.
 public struct PluginPageText: Equatable {
     public let id: String
     public let title: String?
@@ -215,8 +171,6 @@ public struct PluginPageText: Equatable {
     }
 }
 
-// MARK: - Icons and images
-
 public struct PluginPageSymbol: Equatable, Hashable {
     public let name: String
 
@@ -229,8 +183,6 @@ public struct PluginPageSymbol: Equatable, Hashable {
     }
 }
 
-/// A View Component or Collection item icon. An App icon may fall back to
-/// a system symbol when Launch Services cannot resolve its bundle identifier.
 public enum PluginPageIconSource: Equatable, Hashable {
     case symbol(String)
     case app(bundleIdentifier: String, fallbackSymbol: String?)
@@ -258,13 +210,8 @@ public enum PluginPageIconSource: Equatable, Hashable {
     }
 }
 
-/// Where an `image` component's picture comes from. Reading it checks only
-/// its shape; the Host checks the authority to load it each time it loads.
 public enum PluginImageSource: Equatable, Hashable {
-    /// A PNG or JPEG file inside the Plugin's package, by its path from
-    /// the package's root.
     case resource(String)
-    /// A PNG or JPEG at an `https` address the session's handler may contact.
     case url(URL)
 
     init(parsing value: JSONValue?, _ name: String) throws {
@@ -288,8 +235,6 @@ public enum PluginImageSource: Equatable, Hashable {
         }
     }
 
-    /// A relative path of plain components naming a PNG or JPEG, or a file
-    /// with one of `extensions`.
     static func isValidResourcePath(_ path: String, extensions: Set<String> = ["png", "jpg", "jpeg"]) -> Bool {
         guard !path.isEmpty, path.count <= PagePresentation.maximumResourcePathLength, !path.hasPrefix("/"),
               !path.contains("\\"), !path.contains("\0") else { return false }
@@ -298,15 +243,12 @@ public enum PluginImageSource: Equatable, Hashable {
         return extensions.contains((path as NSString).pathExtension.lowercased())
     }
 
-    /// The host an HTTPS source contacts.
     public var host: String? {
         if case .url(let url) = self { return HTTPSDestination.host(of: url) }
         return nil
     }
 }
 
-/// An `icon` component at a given size. With a `label` VoiceOver reads it;
-/// without one it is decoration.
 public struct PluginPageIcon: Equatable {
     public let id: String
     public let source: PluginPageIconSource
@@ -326,15 +268,9 @@ public struct PluginPageIcon: Equatable {
     }
 }
 
-/// An `image` component: a picture the Host loads from its Image Source
-/// into a frame of the given size, which it keeps while loading and when
-/// the load fails, so the page does not move. `label` is what VoiceOver
-/// reads.
 public struct PluginPageImage: Equatable {
     public enum Fit: String, CaseIterable, Equatable {
-        /// The whole picture, within the frame.
         case fit
-        /// The frame filled, the picture's overflow cropped.
         case fill
     }
 
@@ -370,15 +306,11 @@ public struct PluginPageImage: Equatable {
         style = try PluginPageStyle.parse(members, kind: "image", id: id, permits: permits)
     }
 
-    /// What the Host loads for it: its source, decoded to its frame at
-    /// twice its size in points, for a Retina screen.
     public var request: PageImageRequest {
         PageImageRequest(source: source, maximumPixelSize: Int((max(width, height) * 2).rounded(.up)))
     }
 }
 
-/// One picture the Host loads for a page: its source, decoded so its
-/// longer edge is at most `maximumPixelSize`.
 public struct PageImageRequest: Equatable, Hashable {
     public let source: PluginImageSource
     public let maximumPixelSize: Int
@@ -389,15 +321,6 @@ public struct PageImageRequest: Equatable, Hashable {
     }
 }
 
-// MARK: - Progress
-
-/// A `progress` component: how a task the Plugin describes is going. It is
-/// indeterminate unless the Plugin gives the `value` it knows; the Host
-/// never derives one from the stages. `stages` name the steps, the
-/// current one `stage`; `state` says whether it still runs; and `cancel`
-/// is a View Action the Host draws while it runs, which sends
-/// `action_chosen` so the Plugin can attempt to cancel. Cancelling never
-/// means anything is undone.
 public struct PluginPageProgress: Equatable {
     public enum State: String, CaseIterable, Equatable {
         case running, cancelling, succeeded, failed, cancelled
@@ -410,14 +333,11 @@ public struct PluginPageProgress: Equatable {
 
     public let id: String
     public let title: String?
-    /// The fraction done, from 0 to 1, only when the Plugin knows it.
     public let value: Double?
     public let status: String?
     public let stages: [Stage]
-    /// The stage under way: those before it are done.
     public let stage: String?
     public let state: State
-    /// The cancel View Action: its event ID and title.
     public let cancel: (id: String, title: String)?
     public let style: PluginPageStyle?
 
@@ -476,12 +396,8 @@ public struct PluginPageProgress: Equatable {
         style = try PluginPageStyle.parse(members, kind: "progress", id: id, permits: permits)
     }
 
-    /// Whether the Host draws its cancel View Action now.
     public var offersCancel: Bool { cancel != nil && state == .running }
 
-    /// Where each stage is: done, under way, or still to come. A failed or
-    /// cancelled task stops at its stage; a succeeded one is done
-    /// throughout.
     public enum StageState: Equatable { case done, current, failed, pending }
 
     public func state(of stage: Stage) -> StageState {
@@ -493,8 +409,6 @@ public struct PluginPageProgress: Equatable {
         return state == .failed || state == .cancelled ? .failed : .current
     }
 
-    /// What VoiceOver reads: its title, the stage under way, its status
-    /// and its state, and the value only when the Plugin gave one.
     public var accessibilityValue: String {
         var parts: [String] = []
         if let stage, let found = stages.first(where: { $0.id == stage }),

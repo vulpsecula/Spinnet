@@ -1,11 +1,6 @@
 import XCTest
 @testable import SpinnetCore
 
-/// Deep Link Templates (ADR 0012): a Plugin declares the links it may open
-/// into an External App, with a fixed path and bounded parameters, in its
-/// `open_app_links` scope. The Host checks them when it loads the
-/// manifest, lists them when it asks for consent, fills them in, and opens
-/// nothing else.
 final class DeepLinkTemplateTests: XCTestCase {
     private static let notes = #"""
     {"bundle_id": "com.example.notes", "name": "Notes Example", "deep_link_templates": [
@@ -56,8 +51,6 @@ final class DeepLinkTemplateTests: XCTestCase {
         """.utf8))
     }
 
-    /// Links were once part of controlling an App, so a package from then is
-    /// refused in words that say where they belong.
     func testTemplatesDeclaredUnderControllingAnAppAreRefused() throws {
         let current = String(decoding: try JSONEncoder().encode(Self.manifest()), as: UTF8.self)
         let retired = current.replacingOccurrences(of: "open_app_links", with: "control_external_app")
@@ -74,8 +67,6 @@ final class DeepLinkTemplateTests: XCTestCase {
             }
         }
     }
-
-    // MARK: Manifest
 
     func testTemplatesDecodeIntoTheExternalAppScope() throws {
         let manifest = try Self.manifest()
@@ -95,10 +86,6 @@ final class DeepLinkTemplateTests: XCTestCase {
         XCTAssertEqual(manifest.requiredCapabilities(for: open), [.openAppLinks])
         XCTAssertEqual(manifest.requiredSystemPermissions(for: open), [])
     }
-
-    /// Bob's grant carries over only if its scope is persisted exactly as
-    /// before: no name and no templates are written for it.
-
 
     func testTemplatesThatCouldReachBeyondTheirAppAreRejected() {
         func app(_ url: String, parameters: String = "[]") -> String {
@@ -185,8 +172,6 @@ final class DeepLinkTemplateTests: XCTestCase {
         """#, inputs: #"{"notes.one": {"query": "plans"}}"#))
     }
 
-    // MARK: Filling a template in
-
     func testATemplateIsFilledOnlyWithItsDeclaredBoundedValues() throws {
         let app = try XCTUnwrap(Self.manifest().scope(for: .openAppLinks)?.externalApps.first)
         let new = app.deepLinkTemplates[0], search = app.deepLinkTemplates[1], open = app.deepLinkTemplates[2]
@@ -221,8 +206,6 @@ final class DeepLinkTemplateTests: XCTestCase {
         XCTAssertNil(app.deepLinkTemplates[1].concreteLinks, "free text makes the set open-ended")
     }
 
-    // MARK: Consent
-
     func testChangingATemplateAsksForConsentAgain() throws {
         let manifest = try Self.manifest()
         let grants = PluginCapabilityGrantStore()
@@ -235,8 +218,6 @@ final class DeepLinkTemplateTests: XCTestCase {
     }
 }
 
-/// `open_deep_link` lets a script open one of its Plugin's templates, with
-/// the same checks a `deep_link.open` Command gets.
 final class DeepLinkHostServiceTests: XCTestCase {
     func testAScriptOpensOnlyItsOwnTemplatesWithBoundedValues() throws {
         let manifest = try DeepLinkTemplateTests.manifest()

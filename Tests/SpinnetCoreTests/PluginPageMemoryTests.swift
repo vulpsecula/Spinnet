@@ -2,7 +2,6 @@ import Foundation
 import XCTest
 @testable import SpinnetCore
 
-/// Builds page answers for the tests: an Emoji-like search page by default.
 enum PageBuilder {
     static func item(_ id: String, _ title: String? = nil) -> JSONValue {
         .object(["id": .string(id), "title": .string(title ?? "item \(id)"), "symbol": .string("★")])
@@ -66,10 +65,8 @@ enum PageBuilder {
         try PluginPage(parsing: pageJSON(id, content, reset: reset, focus: focus), permits: permits)
     }
 
-    /// Current members available to these page fixtures.
     static var permits: (PluginInterfaceMember) -> Bool { CollectionsFixtures.permits }
 
-    /// The Emoji search page: a row with the query and category, and a grid.
     static func search(query: String = "", items: [String] = ["A", "B", "C", "D"], reset: JSONValue? = nil,
                        status: String? = nil, selected: String? = nil) throws -> PluginPage {
         try page("search", [row([field(value: query, status: status), choice()]),
@@ -79,14 +76,9 @@ enum PageBuilder {
     static let resetResults = JSONValue.array([.string("results")])
 }
 
-/// The Host's immediate-state rules (ADR 0019) as `PluginPageMemory` applies
-/// them for the renderer and the test kit alike.
 final class PluginPageMemoryTests: XCTestCase {
     private typealias B = PageBuilder
 
-    /// Scenario 01: an answer to another event while the user types keeps
-    /// the text, caret, focus, selection and scroll; the new status is the
-    /// Plugin's and shows.
     func testARefreshKeepsWhatTheUserIsDoing() throws {
         var memory = PluginPageMemory()
         let opened = memory.show(try B.search(query: "cat"))
@@ -108,8 +100,6 @@ final class PluginPageMemoryTests: XCTestCase {
         XCTAssertEqual(field.status, "21 matches")
     }
 
-    /// Scenario 02: moving a component keeps its state; removing it discards
-    /// it, and when it comes back it is new.
     func testComponentsAreKnownByIDAndKindWhereverTheyAre() throws {
         var memory = PluginPageMemory()
         memory.show(try B.search())
@@ -124,7 +114,6 @@ final class PluginPageMemoryTests: XCTestCase {
         XCTAssertEqual(memory.state.texts["query"], "cat")
     }
 
-    /// Scenario 03: the same ID with another kind is a new component.
     func testAnotherKindIsANewComponent() throws {
         var memory = PluginPageMemory()
         memory.show(try B.search())
@@ -134,8 +123,6 @@ final class PluginPageMemoryTests: XCTestCase {
         XCTAssertEqual(memory.selectedItem?.id, "A", "A new collection selects its first item")
     }
 
-    /// Scenario 04: reset is explicit and one-shot, and never interrupts a
-    /// composition.
     func testResetIsExplicitOneShotAndSparesAComposition() throws {
         var memory = PluginPageMemory()
         memory.show(try B.search())
@@ -162,10 +149,6 @@ final class PluginPageMemoryTests: XCTestCase {
         XCTAssertEqual(memory.state.focus, "query", "A reset page focuses as a new one does")
     }
 
-    /// Scenario 05: another page ID is remembered with its state; returning
-    /// to it restores what the user left; the fifth page forgets the
-    /// oldest; a form/detail view counts as a page change; reset "page" clears
-    /// the memory.
     func testPageMemoryRemembersTheLastFourPages() throws {
         var memory = PluginPageMemory()
         memory.show(try B.search())
@@ -198,8 +181,6 @@ final class PluginPageMemoryTests: XCTestCase {
         XCTAssertEqual(memory.rememberedPages, [])
     }
 
-    /// Scenario 15: without a reset the selection follows its item, else
-    /// its position clamped to the last, else the first.
     func testSelectionFollowsItsItemThenItsPlace() throws {
         var memory = PluginPageMemory()
         memory.show(try B.search(items: ["A", "B", "C", "D"]))
@@ -234,13 +215,7 @@ final class PluginPageMemoryTests: XCTestCase {
         XCTAssertEqual(memory.selection, .object([:]), "A page without a collection selects nothing")
     }
 
-    // MARK: Navigation
-
-    /// Scenario 10: Up and Down move a grid row in the same column, Left and
-    /// Right one item wrapping rows, and arrows cross sections with the
-    /// column clamped.
     func testArrowsMoveThroughGridRowsAndSections() throws {
-        // Section a: 10 items in rows of 4 (4, 4, 2); section b: 3 items.
         let ids = (0..<10).map { "a\($0)" }
         let page = try B.page("search", [B.field(), B.grid(sections: [("a", ids), ("b", ["b0", "b1", "b2"])], columns: 4, rows: 2)])
         let grid = PluginCollectionWindow(try XCTUnwrap(page.collection))

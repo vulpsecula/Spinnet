@@ -1,13 +1,5 @@
 import Foundation
 
-/// The Markdown subset of Detail text: bold (`**` or `__`), italic (`*` or
-/// `_`), inline code, fenced code blocks, and links to http or https pages.
-/// Everything else, such as headings, lists, images, HTML, or a link to any
-/// other scheme, shows as the plain text it is, so a Plugin can never make
-/// the Host draw more than this.
-///
-/// A link is only shown as one here; opening it is a standard action under
-/// the `open_url` rules, so the Plugin still needs that Capability.
 public enum PluginViewMarkdown {
     public struct Style: OptionSet, Hashable {
         public let rawValue: Int
@@ -31,8 +23,6 @@ public enum PluginViewMarkdown {
 
     public enum Block: Equatable {
         case paragraph([Inline])
-        /// The lines between a pair of ``` fences, shown literally in a
-        /// monospaced font. A language after the opening fence is ignored.
         case code(String)
     }
 
@@ -63,14 +53,11 @@ public enum PluginViewMarkdown {
                 paragraph.append(line)
             }
         }
-        // An unclosed fence runs to the end of the text.
         if let code { blocks.append(.code(code.joined(separator: "\n"))) }
         flushParagraph()
         return blocks
     }
 
-    /// The text without its markers, as the user reads it: what a Copy
-    /// button copies.
     public static func plainText(of blocks: [Block]) -> String {
         blocks.map { block in
             switch block {
@@ -79,8 +66,6 @@ public enum PluginViewMarkdown {
             }
         }.joined(separator: "\n")
     }
-
-    // MARK: - Inlines
 
     private static func inlines(_ characters: [Character]) -> [Inline] {
         merged(inlines(characters, from: 0, to: characters.count, style: []))
@@ -148,8 +133,6 @@ public enum PluginViewMarkdown {
         return length
     }
 
-    /// Where a code span of `run` backticks closes: the next run of exactly
-    /// as many.
     private static func codeSpanClose(_ characters: [Character], opening: Int, run: Int, end: Int) -> Int? {
         var index = opening + run
         while index < end {
@@ -164,11 +147,6 @@ public enum PluginViewMarkdown {
         return nil
     }
 
-    /// Where emphasis opened at `opening` closes, or nil when it does not,
-    /// in which case its markers are text. An opener must be followed by
-    /// text and a closer preceded by it, so `2 * 3` is not emphasis; an
-    /// underscore inside a word, as in `snake_case`, neither opens nor
-    /// closes. Code spans are skipped, and a single marker skips over pairs.
     private static func emphasisClose(_ characters: [Character], opening: Int, width: Int, end: Int) -> Int? {
         let marker = characters[opening]
         let first = opening + width
@@ -198,7 +176,6 @@ public enum PluginViewMarkdown {
         return nil
     }
 
-    /// `[text](url)` at `index`, when the URL is one `open_url` would open.
     private static func link(_ characters: [Character], at index: Int, end: Int)
         -> (text: String, url: URL, end: Int)? {
         guard let close = characters[(index + 1)..<end].firstIndex(where: { $0 == "]" || $0 == "[" }),
@@ -210,7 +187,6 @@ public enum PluginViewMarkdown {
         return (String(characters[(index + 1)..<close]), url, urlEnd + 1)
     }
 
-    /// Adjacent text runs of the same style become one.
     private static func merged(_ runs: [Inline]) -> [Inline] {
         var result: [Inline] = []
         for run in runs {

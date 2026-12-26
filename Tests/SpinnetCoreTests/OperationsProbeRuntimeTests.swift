@@ -3,11 +3,6 @@ import XCTest
 @testable import SpinnetCore
 import SpinnetPluginTestKit
 
-/// The Operations Probe run the way its author runs it: through the public
-/// test kit and the real helper, against the Host this repository builds.
-/// Its picker names where text goes, requests insertion and copying from
-/// its gestures and hears the outcome; its stamp inserts without a view,
-/// which the Host refuses.
 final class OperationsProbeRuntimeTests: XCTestCase {
     private var helpers: [PluginTestHelper] = []
 
@@ -24,8 +19,6 @@ final class OperationsProbeRuntimeTests: XCTestCase {
 
     private let plugin = { try! PluginUnderTest(packageAt: OperationsProbeFixture.package) }()
 
-    /// The picker as it opens: its view, which asks for the target line, and
-    /// its state.
     private func opened(_ helper: PluginTestHelper) throws -> PluginScriptAnswer {
         try helper.run(PluginTestInvocation("probe.pick"), of: plugin, answering: RecordedHostServices()).answer()
     }
@@ -34,8 +27,6 @@ final class OperationsProbeRuntimeTests: XCTestCase {
         PluginTestInvocation("probe.pick", event: .submitted(values: .object(["query": .string(query)])),
                              state: opened.state, view: view ?? opened.view)
     }
-
-    // MARK: Requests
 
     func testReturnRequestsAnInsertionThatCommitsWithItsAnswer() throws {
         let helper = try helper()
@@ -59,8 +50,6 @@ final class OperationsProbeRuntimeTests: XCTestCase {
         XCTAssertEqual(performed.delivery, .operationFinished(id: "insert", perform: "selection.replace", outcome: .succeeded))
     }
 
-    /// With `notify`, the outcome reaches the script as `operation_finished`,
-    /// which names the operation and the reason but never the App.
     func testTheOutcomeReachesTheScriptAsOperationFinished() throws {
         let helper = try helper()
         let opened = try opened(helper)
@@ -79,8 +68,6 @@ final class OperationsProbeRuntimeTests: XCTestCase {
         XCTAssertNil(answer.operation)
     }
 
-    /// An answer to `operation_finished`, or to typing, that requests an
-    /// operation is the protocol violation the Host ends the session with.
     func testOnlyAnAnswerToAGestureMayRequest() throws {
         let source = URL(fileURLWithPath: try OperationsProbeFixture.write(scripts: ["pick.js": """
             spinnet.ui.request(spinnet.clipboard.write.operation("x"))
@@ -124,8 +111,6 @@ final class OperationsProbeRuntimeTests: XCTestCase {
         XCTAssertEqual(gesture.inputs(to: "clipboard.write"), [.string("chosen")])
     }
 
-    /// A request without a view: copying commits with its toast; inserting
-    /// was preceded by no target the Host showed, so it is refused.
     func testRequestsWithoutAView() throws {
         let helper = try helper()
         let opened = try opened(helper)
@@ -142,7 +127,6 @@ final class OperationsProbeRuntimeTests: XCTestCase {
         XCTAssertEqual(operations.performed.map(\.perform), ["clipboard.write", "selection.replace"])
     }
 
-    /// A gesture in a view that showed no target cannot lead to an insertion.
     func testAnInsertionAfterAGestureInAViewWithoutTheTargetLineIsRefused() throws {
         let helper = try helper()
         let opened = try opened(helper)
@@ -154,8 +138,6 @@ final class OperationsProbeRuntimeTests: XCTestCase {
                        .refused(.targetNotShown))
     }
 
-    /// Scenario 05: the Command must hold the operation's Capability, or the
-    /// Host refuses the whole answer.
     func testADeniedCapabilityRefusesTheWholeAnswer() throws {
         let helper = try helper()
         let opened = try opened(helper)
@@ -175,10 +157,6 @@ final class OperationsProbeRuntimeTests: XCTestCase {
         }
     }
 
-    // MARK: Synchronous insertion
-
-    /// Scenario 04: a synchronous `selection.replace` inside a View Session
-    /// goes ahead after a gesture made while the Host showed the target.
     func testASynchronousInsertionAfterAShownTargetReachesTheHost() throws {
         let helper = try helper()
         let opened = try opened(helper)
@@ -190,9 +168,6 @@ final class OperationsProbeRuntimeTests: XCTestCase {
                        .string("Typed →"))
     }
 
-    /// Without a shown target, from the Action's start or a view without the
-    /// line, the call is refused before it reaches the Host's services, and
-    /// the invocation fails as a refused Host Service does.
     func testASynchronousInsertionWithoutAShownTargetFails() throws {
         let helper = try helper()
         let refused = PluginRuntimeError.hostServiceFailed("Nothing showed where the text would go, so nothing was inserted")
@@ -208,8 +183,6 @@ final class OperationsProbeRuntimeTests: XCTestCase {
         XCTAssertThrowsError(try noLine.result.get()) { XCTAssertEqual($0 as? PluginRuntimeError, refused) }
     }
 
-    /// A target that changed fails the invocation with the operation's own
-    /// category, which the script cannot catch.
     func testATargetChangeFailsTheInvocationWithItsOwnCategory() throws {
         let helper = try helper()
         let opened = try opened(helper)
@@ -225,10 +198,6 @@ final class OperationsProbeRuntimeTests: XCTestCase {
         }
     }
 
-    // MARK: Helper retirement
-
-    /// A helper retired between commit and the result is started again by
-    /// `operation_finished`, which it answers once.
     func testAHelperRetiredAfterCommitIsStartedAgainForTheResult() throws {
         let helper = try helper()
         let opened = try opened(helper)
@@ -247,10 +216,6 @@ final class OperationsProbeRuntimeTests: XCTestCase {
         ])]))
     }
 
-    // MARK: The SDK
-
-    /// The SDK exposes builders for requested operations beside callable
-    /// services, including `host`, `ui.request` and `ui.show`'s operation.
     func testTheSDKBuildsRequestsAndKeepsCalls() throws {
         let source = try OperationsProbeFixture.write(scripts: ["pick.js": """
             (() => {

@@ -3,8 +3,6 @@ import Foundation
 import CryptoKit
 import Security
 
-/// The signing identities the Host, the Task runner and the password helper
-/// check in one another before a Homebrew Task or its password prompt starts.
 public enum HomebrewSystemAuthorization {
     private static let identifierPrefix = SpinnetBuildIdentity.current.identifierPrefix
     public static let runnerIdentifier = identifierPrefix + ".task-runner"
@@ -24,7 +22,6 @@ public enum HomebrewSystemAuthorization {
         return .certificate(sha1: Insecure.SHA1.hash(data: leafCertificate).map { String(format: "%02X", $0) }.joined())
     }
 
-    /// Requires peers signed by this build's own stable identity. Ad-hoc builds cannot start Tasks that need one.
     public static func requirement(identifier: String) throws -> String {
         guard let signer = currentSigner else { throw unstableSigner }
         return try requirement(identifier: identifier, signer: signer)

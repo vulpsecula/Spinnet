@@ -1,7 +1,6 @@
 import AppKit
 import SpinnetCore
 
-/// What the Commands chosen for a Slot use of the Plugin's access.
 final class MenuItemAccessSummaryView: PluginSheetStack {
     private let privacy: PrivacyPermissionsModel
     private let manifest: PluginManifest
@@ -134,10 +133,6 @@ final class MenuItemAccessSummaryView: PluginSheetStack {
 
         func size(forWidth width: CGFloat) -> NSSize {
             let text = label.size(forWidth: max(1, width - textX))
-            // On a 1x screen SwiftUI's Label with the taller "lock" glyph
-            // measures a fraction of a point taller than body text (rows
-            // 26.1 pt apart), which the pixel grid rounds up; on a 2x screen
-            // it is exactly as tall as the text (rows 26 pt apart).
             let lockExtra: CGFloat = symbolName == "lock" && pixelScale < 2 ? 0.5 : 0
             let symbolHeight = max(unroundedIconSize.height, text.height + lockExtra)
             return NSSize(width: textX + text.width, height: max(symbolHeight, text.height))
@@ -196,14 +191,10 @@ final class MenuItemAccessSummaryView: PluginSheetStack {
     }
 
     private final class DisclosureHeader: HostView, PluginSheetMeasuring {
-        /// The system's disclosure triangle, which SwiftUI's DisclosureGroup
-        /// draws; it only shows the state (the header handles clicks and keys).
         private let chevron = DisclosureChevron()
         private let label: HostLabel
         private let titleText: String
         private let verticalPadding: CGFloat = 4
-        /// SwiftUI starts the title 11.5 pt in, which the pixel grid makes 12 pt
-        /// on a 1x screen and 11.5 pt on a 2x screen.
         private let textLeading: CGFloat = 11.5
         var onToggle: (Bool) -> Void
 
@@ -307,10 +298,7 @@ final class MenuItemAccessSummaryView: PluginSheetStack {
     }
 }
 
-/// The system disclosure triangle, drawn as SwiftUI's DisclosureGroup draws
-/// it; its header owns clicks, keys and accessibility.
 private final class DisclosureChevron: NSButton {
-    /// How far left of centring in the header's leading space SwiftUI puts it.
     static let leadingShift: CGFloat = 2.5
 
     init() {

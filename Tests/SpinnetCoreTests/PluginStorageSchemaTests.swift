@@ -3,9 +3,6 @@ import Foundation
 import XCTest
 @testable import SpinnetCore
 
-/// `PluginAPI/schemas/plugin-storage.schema.json` publishes the shapes of the
-/// Plugin Storage Host Services. The Host must accept exactly the inputs the
-/// schema accepts, and answer only with results the schema describes.
 final class PluginStorageSchemaTests: XCTestCase {
     private static let schemaURL = TestRepository.root
         .appendingPathComponent("PluginAPI/schemas/plugin-storage.schema.json")
@@ -80,7 +77,6 @@ final class PluginStorageSchemaTests: XCTestCase {
         try answer(.listStorageKeys)
     }
 
-    /// The published key limit is the one the Host enforces.
     func testTheSchemasKeyLengthIsTheHostsLimit() throws {
         let schema = try JSONDecoder().decode(JSONValue.self, from: Data(contentsOf: Self.schemaURL))
         guard case .object(let document) = schema, case .object(let definitions)? = document["$defs"],

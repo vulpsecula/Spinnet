@@ -26,10 +26,7 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
         },
         externalAppConnectionStatus: { [externalAppConnections] in externalAppConnections.status($0) }
     )
-    /// Each Plugin's Plugin Settings, read when an Action runs or availability
-    /// is computed. Set first thing at launch.
     private var pluginSettings: PluginSettingsStore?
-    /// Each Plugin's Plugin Storage, one directory per Plugin (ADR 0015).
     private lazy var pluginStorage = PluginStorage(directory: pluginFiles.pluginStorageDirectory)
     private let pluginFiles = HostPluginFiles(dataDirectory: HostDataDirectory.url)
     private lazy var pluginInstallation = pluginFiles.installationStore(
@@ -47,8 +44,6 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
         },
         rememberHostPreferences: { [unowned self] in self.pluginViewPins.remembering($0) }
     )
-    /// Each Plugin's Pin (ADR 0016), kept across launches and updates and
-    /// forgotten when the Plugin is removed.
     private lazy var pluginViewPins = PluginViewPins(defaults: .standard)
     private var clipboardStore: ClipboardHistoryStore!
     private var clipboardCollector: ClipboardCollector?
@@ -59,7 +54,6 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
     private var pluginRuntime: PluginRuntimeSupervisor?
     private var menu: MenuPresentationController!
     private var feedback: HostFeedbackPresenter!
-    /// Internal so a test can stand in for the launched window.
     var settings: SettingsWindowController!
     private var activationReminder: ActivationReminderWindowController?
     private var configurationStore: HostConfigurationStore!
@@ -72,22 +66,12 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
     private let clipboardObservationGate = ClipboardObservationGate()
     private let pluginHostServiceProvider = AppKitPluginHostServiceProvider()
     private let textInserter = HostTextInserter()
-    /// The App insertion would go to now, which the Plugin Views of Plugins
-    /// declaring `host_operations` name (ADR 0018).
     private lazy var insertionTargets = InsertionTargetTracker()
-    /// Every insertion of such a Plugin's View Session goes through it: into
-    /// the App in front only if it is the App the Host showed.
     private lazy var targetedInserter = TargetedTextInserter(tracker: insertionTargets, inserter: textInserter)
-    /// The App in front and its exits (#83): the App Targets given to
-    /// Plugins, forgotten when their App quits or a Plugin changes or loses
-    /// a Capability, and closes and quits performed, after a Host
-    /// Confirmation unless they close or gracefully quit the App in front.
-    /// Its menu is read and pressed on `appMessaging`, never on the main
-    /// thread, since the App may be slow to answer.
+    /// The App in front may be slow to answer, so its menu is read and pressed
+    /// on `appMessaging`, never on the main thread.
     private let appTargets = AppTargets()
     private let runningApps = DesktopRunningApps()
-    /// The Current App's icon for the Menu's centre (#111), read the first
-    /// time the Menu is invoked over an App.
     private let currentAppIcons = CurrentAppIcons()
     private let activities = HostActivities(retention: SettingsWindowModel.savedEndedTaskRetention(.standard))
     private lazy var reviewedTasks = HostReviewedToolTasks(activities: activities,
@@ -118,9 +102,6 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
     )
     private var appTargetObservers: (registry: UUID, grants: UUID)?
 
-    /// The Plugin a Host Confirmation names as its requester.
-    /// The requesting Plugin's open window, which shows its Host
-    /// Confirmations over its own content.
     private func confirmationHost(for pluginID: PluginID) -> HostConfirmingPanel? {
         pluginViewWindows?.confirmationHost(for: pluginID) ?? reviewedServicesWindow.confirmationHost(for: pluginID)
     }
@@ -140,29 +121,19 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
     private lazy var screenCapturer = NativeScreenCapturer(report: { [weak self] message in
         DispatchQueue.main.async { [weak self] in self?.feedback?.showMessage(message) }
     })
-    /// The Screenshot Host Commands name a source; the Screenshot Plugin
-    /// Settings, read at the moment of capture, decide the rest. A Plugin's
-    /// `capture_screen` request brings its own options instead.
     private lazy var captureScreen: (ScreenCaptureSource) throws -> Void = { [screenCapturer] source in
         try screenCapturer.begin(ScreenshotSettings(defaults: .standard).request(for: source))
     }
     private let pluginCredentials = KeychainPluginCredentialStore()
-    /// A toast without a view, shown near the pointer.
-    /// Where the toast and every Action feedback chip go: the screen a
-    /// Command acted on, else the pointer's.
     private let feedbackPlacement = HostFeedbackPlacement()
     private lazy var toasts = HostToastPresenter(placement: feedbackPlacement)
-    /// Each Plugin's View Session, if it has one (ADR 0010).
     private var viewSessions: PluginViewSessions!
-    /// The Host-Fetched Sections of those sessions' views. The renderer
-    /// presents each view's sections to it (W11 #58).
     private var fetchedSections: HostFetchedSections!
     private var sources: HostRunSources!
     private var sourceGrantObserver: UUID?
     private static let defaultSlotCount = 8
 
     func applicationWillTerminate(_ notification: Notification) {
-        // What could still be undone is final now.
         settings?.undo.end()
         HostQuit.shared.terminationProceeds()
         actionDispatcher?.shutdown()
@@ -458,10 +429,8 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
                 self?.clipboardBroker?.responseCache.clear()
                 self?.menu.refresh()
             }
-            // Checks Update Sources and applies Plugin Updates through the
-            // same install store. Made here, on the main thread, before any
-            // check runs in the background; unpacked offers wait in a
-            // temporary folder it clears at launch and after each update.
+            // Made here, on the main thread, before any check runs in the
+            // background.
             let pluginUpdater = PluginUpdater(
                 store: pluginInstallation, registry: registry, transport: URLSessionHTTPSTransport(),
                 downloads: FileManager.default.temporaryDirectory
@@ -478,8 +447,6 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
             settings.model.pluginUpdates.checkPluginUpdates = { pluginIDs, isCancelled in
                 pluginUpdater.checkAll(pluginIDs, isCancelled: isCancelled)
             }
-            // The Welcome Guide installs Official Plugins under the same
-            // acceptance rules, then through the Library's review.
             settings.model.officialPlugins.lookUpRelease = { plugin in
                 try pluginUpdater.newestRelease(of: plugin.id, named: plugin.name, from: plugin.updateSource)
             }
@@ -500,7 +467,6 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
                 directory: Self.cachesDirectory.appendingPathComponent("Marketplace Plugins", isDirectory: true) // Not localized: a folder name
             )
             settings.model.pluginRepositories.readPackage = { try publishedPackages.package(of: $0, from: $1, cancellation: $2) }
-            // A single timer for the next due check; nothing is asked at launch.
             settings.startAutomaticPluginUpdateChecks()
             // Only a released Official Build updates itself.
             settings.spinnetUpdates.start(SparkleUpdater())
@@ -580,8 +546,6 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
         return .terminateNow
     }
 
-    /// Opening Spinnet again while it runs opens Settings, the way back when
-    /// the Status Item is hidden.
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
         settings?.present()
         return false
@@ -636,8 +600,6 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
         prepareIcons(for: configuration)
     }
 
-    /// Fetches the icons of the websites the Menu opens, when missing or
-    /// due, and renders the ones Finder gives before the Menu first shows.
     private func prepareIcons(for configuration: HostConfiguration) {
         let plugins = InstalledPlugins(registry: registry, resourceAvailability: HostResourceAvailability.missingReason)
         WebsiteIcons.current?.prepare(for: plugins.websites(of: configuration.actions))
@@ -649,8 +611,6 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
             .appendingPathComponent(Bundle.main.bundleIdentifier ?? "SpinnetHost", isDirectory: true) // Not localized: a folder name
     }
 
-    /// The Slots presented for the Menu's Current App, the App in front at
-    /// its last invocation.
     private func makeMenuSlots(from configuration: HostConfiguration) -> [MenuSlotPresentation] {
         makeMenuSlots(from: configuration, for: menu?.currentApp)
     }
@@ -707,8 +667,6 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
         )
     }
 
-    /// The window `--lifecycle-check` opens at launch, created on first use
-    /// when it was not, since it registers its fixture Plugin only once.
     private func showLifecycleTestWindow() {
         if lifecycleTestWindow == nil {
             do {
@@ -751,9 +709,6 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
         if !MenuTriggerModel.isEnabled(in: .standard) { controller.stop() }
     }
 
-    /// Spinnet's master switch. Off stops listening for the trigger, so the
-    /// mouse button and shortcut reach other apps again; on starts listening
-    /// with the trigger the user saved.
     private func setTriggersEnabled(_ isEnabled: Bool) {
         guard let triggers else { return }
         if isEnabled {
@@ -791,12 +746,6 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
         actionDispatcher?.invoke(configuredAction)
     }
 
-    /// Each View Event runs its Command through the Action runner, broker
-    /// and Plugin queue an Action uses, without the Action's progress
-    /// feedback. Plugin Views are drawn by `PluginViewWindows`. A view's
-    /// Host-Fetched Sections are sent through the same broker as a script's
-    /// `https_request`, which reads the Plugin's authority afresh for every
-    /// one.
     private func makeViewSessions() -> PluginViewSessions {
         let registry = self.registry
         let broker = clipboardBroker!
@@ -837,9 +786,6 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
                 DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: operation)
             },
             showFeedback: { [weak self] toast in self?.toasts.show(toast) },
-            // A view the renderer could not draw is the script's protocol
-            // violation, read against the Plugin's own settings and what its
-            // declarations offer.
             readView: { action, view in
                 let manifest = registry.package(for: action.pluginID)?.manifest
                 _ = try PluginViewDescription(
@@ -858,8 +804,6 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
                 tasks: reviewedTaskOperations,
                 openPluginSettings: { [weak self] pluginID in self?.settings?.showPluginSettings(pluginID) }
             ),
-            // An outcome no view shows is told near the pointer, as the
-            // Plugin's own.
             reportOperation: { [weak self] action, message in
                 self?.feedback?.showMessage(localized("\(registry.title(of: action)) failed"),
                                             reason: HostFailureWording.reason(forOperationMessage: message))
@@ -869,9 +813,6 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
         return sessions
     }
 
-    /// The renderer and its window rules. Standard actions are authorized by
-    /// the broker's own check and performed by the Host; setting controls
-    /// store Plugin Settings as the Plugin Settings sheet does.
     private func makePluginViewWindows(sections: HostFetchedSectionProvider) -> PluginViewWindows {
         let registry = self.registry
         let provider = pluginHostServiceProvider
@@ -899,7 +840,6 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
             },
             openPluginSettings: { [weak self] pluginID in self?.settings?.showPluginSettings(pluginID) },
             readSettings: { [weak self] manifest in self?.resolvedPluginSettings(manifest) ?? [:] },
-            // Nothing is delivered as changed unless it was stored.
             writeSettings: { [weak self] manifest, values in
                 guard let self, let pluginSettings = self.pluginSettings else {
                     throw PluginHostServiceError.unavailable("Plugin Settings")
@@ -919,7 +859,6 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
                 case .privacyAndPermissions: self?.repair(.privacyAndPermissions, for: pluginID)
                 }
             },
-            // The user copying what they read needs no Capability.
             copy: { try? provider.writeClipboard($0) },
             schedule: { delay, operation in
                 DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: operation)
@@ -927,8 +866,6 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
             report: { [weak self] message in self?.feedback?.showMessage(message) },
             hostToast: { [weak self] toast in self?.toasts.show(toast) },
             insertionTargets: insertionTargets,
-            // A page's pictures are read through the broker, which checks
-            // the handler's authority afresh for every one.
             images: PluginPageImages(
                 load: { [weak self] action, source, cancellation in
                     guard let broker = self?.clipboardBroker else {
@@ -990,7 +927,6 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
                             guard let operation = ReviewedServicesSurface.Operation(rawValue: operation) else { throw PluginHostServiceError.invalidInput("Unknown service control") }
                             try authorizeControl(operation, name)
                         }, completion: { result in
-                            // Declining is an answer, not a problem to show.
                             let isAnswered = [.succeeded, .declined, .cancelled].contains(result.outcome)
                             done(isAnswered ? nil : result.message ?? result.outcome.name)
                         })
@@ -1007,7 +943,6 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
         } catch { feedback?.showMessage(error.localizedDescription) }
     }
 
-    /// Takes the user to what a failed Action or Plugin View needs.
     private func repair(_ route: ActionRepair, for pluginID: PluginID) {
         switch route {
         case .pluginSettings:
@@ -1035,8 +970,6 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
         let showsPluginSettings = settings.hasPluginSettings(package.manifest)
         clipboardWindow = ClipboardHistoryWindow(pluginID: action.pluginID, pins: pluginViewPins, query: { [weak self] offset in
             guard let self else { throw PluginHostServiceError.unavailable("Host closed") }
-            // The window is Spinnet's own, so it lists what the history holds,
-            // whatever the Plugin that opened it may read.
             do { return try self.clipboardStore.query(offset: offset) }
             catch let error as PluginHostServiceError { throw error }
             // A filesystem error names the private archive.
@@ -1076,7 +1009,6 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
-    /// After an Official Build's Trial, at most once a day at launch.
     private func presentActivationReminderIfDue() {
         guard OfficialBuild.isOfficial else { return }
         let reminder = ActivationReminderWindowController(
@@ -1133,7 +1065,6 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
 // anything reads either, the interface language included.
 HostIdentityMigration.prepareAtLaunch()
 
-// This launch's interface language, from General's choice.
 HostLocalization.applyPreferredLanguage()
 
 // Read-only signed transport check. No user configuration, password UI,
@@ -1163,8 +1094,6 @@ if let status = DevelopmentPluginInstall.runIfRequested(arguments: CommandLine.a
 }
 #endif
 
-// The packaging check that the app carries the String Catalog in its own
-// resources, so the Host and AppKit can run in each interface language.
 if CommandLine.arguments.contains("--verify-localizations") {
     let chinese = HostLocalization.withLanguage(.simplifiedChinese) { SettingsPage.general.title }
     guard HostLocalization.bundleURL == Bundle.main.bundleURL, chinese != "General", // Not localized: checks the catalog's translation of General

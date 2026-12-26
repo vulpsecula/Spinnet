@@ -3,9 +3,6 @@ import XCTest
 
 final class HostQuitTests: XCTestCase {
 
-    /// System Settings quits an App to apply a System Permission and means to
-    /// reopen it; its Privacy & Security pane runs as its own extension.
-    /// Nobody else's quit reopens Spinnet, a logout least of all.
     func testOnlySystemSettingsQuitReopensSpinnet() {
         XCTAssertTrue(HostQuit.reopensAfterQuit(requestedBy: "com.apple.systempreferences"))
         XCTAssertTrue(HostQuit.reopensAfterQuit(requestedBy: "com.apple.settings.PrivacySecurity.extension"))
@@ -15,7 +12,6 @@ final class HostQuitTests: XCTestCase {
         XCTAssertFalse(HostQuit.reopensAfterQuit(requestedBy: nil))
     }
 
-    /// A sender that is no running App is named by the bundle holding it.
     func testASendersBundleIsTheInnermostAppOrExtensionHoldingIt() {
         XCTAssertEqual(
             HostQuit.bundlePath(containing: "/System/Library/ExtensionKit/Extensions/SecurityPrivacyExtension.appex/Contents/MacOS/SecurityPrivacyExtension"),
@@ -36,8 +32,6 @@ final class HostQuitTests: XCTestCase {
         XCTAssertEqual(scheduled, 0)
     }
 
-    /// SwiftUI takes a sheet down a moment after its state changes, so the
-    /// quit waits for it rather than being refused by AppKit.
     func testAQuitWaitsForTheSheetToGo() {
         var sheetChecks = 0
         var pending: [() -> Void] = []
@@ -49,7 +43,6 @@ final class HostQuitTests: XCTestCase {
         XCTAssertEqual(sheetChecks, 3)
     }
 
-    /// A sheet that never goes does not hang the quit.
     func testAQuitStopsWaitingAfterItsLastCheck() {
         var pending: [() -> Void] = []
         var finished = 0

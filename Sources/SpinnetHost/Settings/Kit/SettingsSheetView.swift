@@ -1,7 +1,5 @@
 import AppKit
 
-/// A sheet's header: the Plugin's icon, what the sheet is about and one line
-/// under it.
 final class SettingsSheetHeaderView: PrivacyLayoutView {
     static let badgeSide = HostStyle.Settings.Control.lg
 
@@ -51,7 +49,6 @@ final class SettingsSheetHeaderView: PrivacyLayoutView {
     }
 }
 
-/// A sheet's foot: links at the leading edge, buttons at the trailing one.
 final class SettingsSheetFootView: PrivacyLayoutView {
     private let links: [NSView]
     private let buttons: [NSView]
@@ -72,7 +69,6 @@ final class SettingsSheetFootView: PrivacyLayoutView {
         for view in links where !view.isHidden {
             let size = view.intrinsicContentSize
             place(view, x: x, y: (height - size.height) / 2, width: size.width, height: size.height, placing: placing)
-            // A link and the amount it clears read as one.
             x += size.width + (view is HostLabel || !(links.next(after: view) is HostLabel) ? HostStyle.Settings.Space.s4 : HostStyle.Settings.Space.s2)
         }
         x = width
@@ -93,9 +89,6 @@ private extension Array where Element == NSView {
     }
 }
 
-/// The content of a Settings sheet: header, content that scrolls once the
-/// sheet is as tall as it may be, and foot, 20 in and 16 apart. The sheet is
-/// as tall as its content and grows downwards as that changes.
 final class SettingsSheetView: PrivacyLayoutView {
     static let width: CGFloat = 440
     static let maximumHeight: CGFloat = 640
@@ -106,7 +99,6 @@ final class SettingsSheetView: PrivacyLayoutView {
     private let foot: SettingsSheetFootView
     private let scroll = HostScrollView()
     private let document = HostView()
-    /// Sees a key before the controls, as ⌘Z for the whole sheet.
     var onKeyEquivalent: ((NSEvent) -> Bool)?
 
     init(width: CGFloat = SettingsSheetView.width, header: PrivacyLayoutView, content: PrivacyVerticalLayout,
@@ -122,7 +114,6 @@ final class SettingsSheetView: PrivacyLayoutView {
         scroll.installHostScroller()
         scroll.documentView = document
         scroll.fadesLowerEdge = true
-        // Cards draw their hairline on their own edge.
         for view in [header, scroll, foot] as [NSView] { addSubview(view) }
         frame.size = intrinsicContentSize
     }
@@ -144,7 +135,6 @@ final class SettingsSheetView: PrivacyLayoutView {
         let shown = max(0, min(contentHeight, Self.maximumHeight - fixed))
         place(header, x: inset, y: inset, width: inner, height: headerHeight, placing: placing)
         if placing {
-            // The scroll bar stays in the sheet's margin.
             scroll.frame = NSRect(x: inset, y: inset + headerHeight + gap, width: inner + HostStyle.Settings.Space.s3, height: shown)
             document.setFrameSize(NSSize(width: inner, height: contentHeight))
             content.frame = document.bounds
@@ -168,7 +158,6 @@ final class SettingsSheetView: PrivacyLayoutView {
         fitWindow()
     }
 
-    /// Keeps the sheet's top edge where it is.
     private func fitWindow() {
         guard let window, window.contentView === self else { return }
         let size = window.frameRect(forContentRect: NSRect(origin: .zero, size: intrinsicContentSize)).size

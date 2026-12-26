@@ -108,7 +108,6 @@ final class SlotConfigurationSheetTwinTests: XCTestCase {
     }
 
     func testWholeSheetVariants() throws {
-        // 1. One action, no parameters (with and without Plugin Settings button)
         let simple = try SlotSheetFixtures.simpleSheet()
         for scale: CGFloat in [1, 1.5] {
             try checkAppearance("SlotSheet-simple-\(scale)", scale: scale) {
@@ -122,7 +121,6 @@ final class SlotConfigurationSheetTwinTests: XCTestCase {
             }
         }
 
-        // 2. Plugin unavailable
         let unavailable = try SlotSheetFixtures.unavailableSheet()
         for scale: CGFloat in [1, 1.5] {
             try checkAppearance("SlotSheet-unavailable-\(scale)", scale: scale) {
@@ -135,7 +133,6 @@ final class SlotConfigurationSheetTwinTests: XCTestCase {
             }
         }
 
-        // 3. Keyed fields (text, multiline, folder, file, credential, toggle, choice)
         let keyed = try SlotSheetFixtures.keyedFieldsSheet()
         try checkAppearance("SlotSheet-keyedFields", scale: 1) {
             SlotConfigurationSheetViewController(
@@ -146,7 +143,6 @@ final class SlotConfigurationSheetTwinTests: XCTestCase {
             ).view
         }
 
-        // 4. Single fields (Shortcut name, Service name, keyboard shortcut)
         let singles = try SlotSheetFixtures.singleFieldsSheet()
         try checkAppearance("SlotSheet-singleFields", scale: 1) {
             SlotConfigurationSheetViewController(
@@ -157,7 +153,6 @@ final class SlotConfigurationSheetTwinTests: XCTestCase {
             ).view
         }
 
-        // 5. Endpoint consent
         let consent = try SlotSheetFixtures.endpointConsentSheet()
         try checkAppearance("SlotSheet-endpointConsent", scale: 1) {
             SlotConfigurationSheetViewController(
@@ -168,7 +163,6 @@ final class SlotConfigurationSheetTwinTests: XCTestCase {
             ).view
         }
 
-        // 6. Plugin Settings override rows (choice, toggle, text)
         let overrides = try SlotSheetFixtures.settingsOverrideSheet()
         try checkAppearance("SlotSheet-settingsOverrides", scale: 1) {
             SlotConfigurationSheetViewController(
@@ -180,7 +174,6 @@ final class SlotConfigurationSheetTwinTests: XCTestCase {
             ).view
         }
 
-        // 7. With an error (triggered by clicking Save when onSaved throws)
         struct SaveFailure: LocalizedError {
             var errorDescription: String? { "Could not save Slot configuration." }
         }
@@ -195,8 +188,6 @@ final class SlotConfigurationSheetTwinTests: XCTestCase {
             self.clickButton("Save", in: root)
         }
     }
-
-    // MARK: Interactive twin helper
 
     private func twinInteractive(
         _ name: String,
@@ -271,8 +262,6 @@ final class SlotConfigurationSheetTwinTests: XCTestCase {
         window.contentView = NSView()
         return window
     }
-
-
 
     private func clickButton(_ title: String, in root: NSView) {
         for button in findViews(in: root, of: NSButton.self) where button.title == title {

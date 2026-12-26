@@ -3,47 +3,24 @@ import Foundation
 import ImageIO
 import UniformTypeIdentifiers
 
-/// The bounds of the pictures the Host loads for `image` components
-/// (the current interface, #81). They are part of the Documented Plugin
-/// Interface, like `HostFetchedSectionBudgets`, and were chosen from the
-/// decoding measurements in `PluginAPI/reference/pages.md`, "Images".
 public enum PageImageBudgets {
-    /// The most bytes of one picture the Host reads, from the package or
-    /// the network, before it refuses it.
     public static let maximumImageBytes = 1_048_576
-    /// The most pixels, and the longest edge, of a picture the Host decodes.
     public static let maximumSourcePixels = 4_194_304
     public static let maximumSourceEdge = 4_096
-    /// `image` components one page may have.
     public static let maximumImagesPerPage = 8
-    /// Pictures the Host loads at once, for every Plugin together; the
-    /// others wait their turn.
     public static let maximumConcurrentLoads = 4
-    /// The decoded pictures the Host holds, for every open View Session
-    /// together, those the open pages show included, in bytes of pixels.
-    /// To make room, the least recently shown picture no page shows goes
-    /// first; a picture that still does not fit fails.
     public static let maximumDecodedBytes = 16 * 1_048_576
-    /// Each network load's budget, redirects included: a Host-Fetched
-    /// Section's.
     public static var loadDeadline: TimeInterval { ScriptedActionBudgets.hostFetchedSectionDeadline }
-    /// The formats the Host decodes.
     public static let formats: [UTType] = [.png, .jpeg]
 }
 
-/// What an `image` component shows at a moment.
 public enum PageImageState: Equatable {
-    /// Its picture is on its way, or waits for its turn.
     case loading
-    /// The picture, decoded to the size it is drawn at.
     case loaded(CGImage)
-    /// Why there is none, in words for the user. The user may try again.
     case failed(String)
 }
 
-/// Decodes a picture within `PageImageBudgets`: a PNG or JPEG of bounded
-/// bytes and pixels, scaled down to the size it is drawn at as it is
-/// decoded, so the full-size bitmap is never held.
+/// Scaled down as it is decoded, so the full-size bitmap is never held.
 public enum PageImageDecoder {
     public static func decode(_ data: Data, maximumPixelSize: Int) throws -> CGImage {
         guard data.count <= PageImageBudgets.maximumImageBytes else { throw tooLarge }
@@ -76,13 +53,10 @@ public enum PageImageDecoder {
 
     static let tooLarge = PluginHostServiceError.failed("The image exceeds \(PageImageBudgets.maximumImageBytes) bytes")
 
-    /// The bytes a decoded picture holds.
     public static func cost(of image: CGImage) -> Int { image.bytesPerRow * image.height }
 }
 
-/// A file inside a Plugin's package, read for an `image` component. The
-/// path is checked as the source was, and the file it reaches, links
-/// followed, must still be a regular file inside the package: an Image
+/// The file reached, links followed, must still be inside the package: an Image
 /// Source never reads anywhere else.
 public enum PluginPackageResource {
     public static func read(_ path: String, in root: URL, maximumBytes: Int = PageImageBudgets.maximumImageBytes) throws -> Data {
@@ -92,7 +66,6 @@ public enum PluginPackageResource {
         return try readChecked(path, in: root, maximumBytes: maximumBytes)
     }
 
-    /// Reads `path`, whose shape the caller has checked, under the same rule.
     static func readChecked(_ path: String, in root: URL, maximumBytes: Int) throws -> Data {
         let base = root.resolvingSymlinksInPath().standardizedFileURL
         let file = base.appendingPathComponent(path).resolvingSymlinksInPath().standardizedFileURL
@@ -120,11 +93,6 @@ public enum PluginPackageResource {
 }
 
 public extension PluginManifest {
-    /// Why the Host could not load an HTTPS Image Source for `command`
-    /// from what this manifest declares, or nil when it could once the
-    /// user agreed to `contact_https`: the Command must declare the
-    /// Capability, and the host must be one it declares or the user
-    /// added (`addedHosts`). A resource needs no Capability.
     func refusal(toLoad source: PluginImageSource, for command: CommandID, addedHosts: [String] = []) -> String? {
         guard let host = source.host else { return nil }
         guard declares(.contactHTTPS, for: command), scope(for: .contactHTTPS) != nil else {
@@ -134,42 +102,17 @@ public extension PluginManifest {
     }
 }
 
-/// The seam between the page renderer and what loads the pictures of
-/// `image` components. Calls arrive on the main thread, and `onChange` is
-/// called there too.
 public protocol PluginPageImageProvider: AnyObject {
-    /// Called with the Plugin whose pictures changed state.
     var onChange: ((PluginID) -> Void)? { get set }
-    /// The pictures the session's page shows now, after each answer.
     func imagesPresented(_ requests: [PageImageRequest], in session: PluginViewSession)
     func state(of request: PageImageRequest, in session: PluginViewSession) -> PageImageState
-    /// The user asked to try a failed picture again.
     func retry(_ request: PageImageRequest, in session: PluginViewSession)
     func sessionEnded(_ session: PluginViewSession)
 }
 
-/// The pictures of every open page (#81). The Host loads each `image`
-/// component's source in the background, at most
-/// `PageImageBudgets.maximumConcurrentLoads` at once, with the authority
-/// of the session's handler read when the load starts, decodes it within
-/// `PageImageBudgets` to the size it is drawn at, and keeps it while the
-/// page shows it and then while the View Session lasts, so an answer that
-/// shows the same picture again loads nothing. Every picture it holds,
-/// shown or kept, counts toward `PageImageBudgets.maximumDecodedBytes`: a
-/// new one lets kept ones go, least recently shown first, and fails if
-/// the shown ones leave it no room. A failed picture shows why and stays
-/// failed until the user tries it again or the page names another. A
-/// picture the page no longer shows has its load cancelled, which stops
-/// the transfer and frees its turn. Ending the session, however it ends
-/// (revocation, update or removal included), cancels its loads, drops what
-/// arrives later and lets its pictures go.
-///
-/// Confined to the main thread, like the sessions: only `load` and the
-/// decoding run on `background`.
+/// Confined to the main thread, like the sessions: only `load` and the decoding
+/// run on `background`.
 public final class PluginPageImages {
-    /// Reads a picture's bytes with the authority of `action`: the
-    /// package's resource, or the HTTPS response. It runs on `background`
-    /// and may block; it checks `cancellation` between hops.
     public typealias Load = (ActionConfiguration, PluginImageSource, HostFetchedSections.Cancellation) throws -> Data
     public typealias Decode = (Data, Int) throws -> CGImage
 
@@ -218,16 +161,10 @@ public final class PluginPageImages {
     private let maximumDecodedBytes: Int
     private var records: [PluginID: [PageImageRequest: Record]] = [:]
     private var queue: [(plugin: PluginID, request: PageImageRequest, token: Int)] = []
-    /// Every decoded picture held: each a page shows, and those kept for
-    /// their sessions.
     private var cache: [CacheKey: (image: CGImage, cost: Int)] = [:]
-    /// Least recently shown first.
     private var recency: [CacheKey] = []
     private var nextToken = 0
-    /// Loads started and not yet finished, cancelled ones included until
-    /// they return.
     public private(set) var runningLoads = 0
-    /// The most loads that ran at once, for measurement.
     public private(set) var mostLoadsAtOnce = 0
     public var onChange: ((PluginID) -> Void)?
 
@@ -246,22 +183,15 @@ public final class PluginPageImages {
         self.maximumDecodedBytes = maximumDecodedBytes
     }
 
-    /// Why a decoded picture is not shown: the pictures the open pages
-    /// show already hold the whole budget.
     public static let noRoom = "The open pages already show as many pictures as Spinnet holds; "
         + "close one and try again"
 
-    /// The bytes of decoded pictures held now, shown or kept.
     public var decodedBytes: Int { cache.values.reduce(0) { $0 + $1.cost } }
 
     public func state(of request: PageImageRequest, for plugin: PluginID) -> PageImageState? {
         records[plugin]?[request]?.state
     }
 
-    /// The pictures `plugin`'s page shows now, which loads run as `action`,
-    /// its session's handler. A picture new to the page is loaded, or shown
-    /// from what the session kept; one the page no longer shows is
-    /// cancelled; one still shown keeps its state, a failure included.
     public func present(_ requests: [PageImageRequest], for plugin: PluginID, as action: ActionConfiguration) {
         var previous = records[plugin] ?? [:]
         var current: [PageImageRequest: Record] = [:]
@@ -289,7 +219,6 @@ public final class PluginPageImages {
         onChange?(plugin)
     }
 
-    /// Tries a failed picture again, with the authority of the handler now.
     public func retry(_ request: PageImageRequest, for plugin: PluginID, as action: ActionConfiguration) {
         guard let record = records[plugin]?[request], case .failed = record.phase else { return }
         nextToken += 1
@@ -299,8 +228,6 @@ public final class PluginPageImages {
         onChange?(plugin)
     }
 
-    /// The Plugin's View Session ended: its loads are cancelled, whatever
-    /// arrives later is dropped, and its pictures are let go.
     public func end(plugin: PluginID) {
         for record in (records.removeValue(forKey: plugin) ?? [:]).values { record.cancellation.cancel() }
         queue.removeAll { $0.plugin == plugin }
@@ -353,7 +280,6 @@ public final class PluginPageImages {
         recency.append(key)
     }
 
-    /// The pictures a page shows now, which are never let go to make room.
     private var shownKeys: Set<CacheKey> {
         var keys = Set<CacheKey>()
         for (plugin, shown) in records {
@@ -366,9 +292,6 @@ public final class PluginPageImages {
         return keys
     }
 
-    /// Holds a decoded picture within the budget, letting kept pictures no
-    /// page shows go, least recently shown first, to make room. False, and
-    /// nothing let go, when the shown ones leave no room for it.
     private func store(_ image: CGImage, for key: CacheKey) -> Bool {
         let cost = PageImageDecoder.cost(of: image)
         let shown = shownKeys

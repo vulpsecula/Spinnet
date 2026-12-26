@@ -3,10 +3,6 @@ import SpinnetCore
 import SpinnetWindowing
 import UniformTypeIdentifiers
 
-/// A path field with Choose. While the chosen item is gone, the
-/// Configuration-Fields board replaces the field with one orange box: the
-/// warning, "“Exports” is no longer there. Choose a replacement." and
-/// Choose Again inside it.
 final class ResourcePathFieldView: PluginSheetRow {
     private let kind: CommandConfigurationFieldKind
     let field: ConfigurationResourceFieldView
@@ -72,10 +68,6 @@ final class ResourcePathFieldView: PluginSheetRow {
     }
 }
 
-/// A path's text field, after the Configuration-Fields board: at rest an App
-/// shows its own icon and name, a file or folder its symbol and the path
-/// from ~, shortened in the middle. While it is edited it holds the path as
-/// typed, which is also what VoiceOver reads and what is stored.
 final class ConfigurationResourceFieldView: ConfigurationTextFieldView {
     struct Display: Equatable {
         let icon: NSImage?
@@ -103,7 +95,6 @@ final class ConfigurationResourceFieldView: ConfigurationTextFieldView {
         return super.acceptsFirstResponder
     }
 
-    /// What the field shows at rest, or nil for text that is not a path.
     var display: Display? {
         let path = (stringValue.trimmingCharacters(in: .whitespacesAndNewlines) as NSString).expandingTildeInPath
         guard path.hasPrefix("/") else { return nil }

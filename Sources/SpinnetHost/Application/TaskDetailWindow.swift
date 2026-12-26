@@ -2,7 +2,6 @@ import AppKit
 import SpinnetWindowing
 import SpinnetCore
 
-/// Windows read the Host's own Activity snapshots and do not open a Plugin.
 final class TaskDetailWindows {
     private let activities: HostActivities
     private var windows: [String: TaskDetailWindow] = [:]

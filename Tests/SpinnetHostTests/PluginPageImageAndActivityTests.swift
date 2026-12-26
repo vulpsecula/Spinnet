@@ -34,8 +34,6 @@ final class PluginPageImageAndActivityTests: XCTestCase {
             native.update(image, state: .loading, retry: {})
             native.frame.size = size
             native.layoutSubtreeIfNeeded()
-            // The Icons in Views board: the turning glyph over "Loading",
-            // the two centred in the kept frame.
             let spinner = native.spinner, label = native.loadingLabel
             XCTAssertFalse(spinner.isHidden)
             XCTAssertFalse(label.isHidden)

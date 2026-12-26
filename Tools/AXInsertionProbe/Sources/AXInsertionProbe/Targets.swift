@@ -1,22 +1,13 @@
 import AppKit
 import ApplicationServices
 
-/// The groups of targets, in the order a run visits them.
 enum TargetGroup: String, CaseIterable {
     case fixture, textedit, terminal, safari, chrome, vscode, cursor, obsidian, notes, notion, discord
-    /// The Host's call while a non-activating panel like the Plugin View's
-    /// holds key, beside the same call without the panel.
     case panel
-    /// The P3 flow: panel closed, target activated, Unicode keystrokes.
     case panelKeys = "panel-keys"
-    /// The current Host only: a pinned view left open, the script path,
-    /// line breaks and a tab, a long text, and Chinese input.
     case hostExtra = "host-extra"
-    /// The current Host only, on request: targeted insertion, whose target is captured at the gesture
-    /// and compared at insertion, App and focused element (#76).
     case targeted
 
-    /// What a run visits unless told otherwise.
     static var defaults: [TargetGroup] {
         #if HOST_CURRENT
         allCases.filter { ![.panel, .panelKeys, .targeted].contains($0) }
@@ -29,29 +20,14 @@ enum TargetGroup: String, CaseIterable {
 enum Variant {
     case asIs
     case experiment(attribute: String)
-    /// No Host call: the text is typed as keyboard events carrying it as a
-    /// Unicode string (evidence for product choice P3).
     case keystrokes
-    /// The Host's call, as the Host makes it from a Plugin View, while the
-    /// probe's stand-in for the Plugin View panel holds key.
     case panelHoldsKey
-    /// No Host call: the stand-in panel is shown and closed, the target
-    /// activated as Clipboard History's paster does, and the text typed as
-    /// Unicode keyboard events through the HID tap (the P3 flow).
     case panelThenKeystrokes
-    // The current Host (--host current).
-    /// The Host's call from a pinned view that stays open.
     case hostStaysOpen
-    /// The synchronous `selection.replace`, into the App in front.
     case hostScript
-    /// A text with line breaks (LF and CRLF) and a tab.
     case hostLines
-    /// A text of several hundred characters, with CJK and emoji sequences.
     case hostLong
-    /// With the named input source selected, restored afterwards.
     case hostIME(String)
-    /// Targeted insertion: the target captured with the panel key, as at the
-    /// user's gesture, and compared when the Host inserts.
     case hostTargeted
 
     var label: String {
@@ -91,7 +67,6 @@ enum Variant {
         }
     }
 
-    /// The suffix the row's text carries after the marker.
     var suffix: String {
         switch self {
         case .hostLines: return "\nline two\tafter a tab\r\nline three"
@@ -119,9 +94,6 @@ struct FixtureStatusRead: Decodable {
     }
 }
 
-/// One run over the selected targets. Each target opens its own document,
-/// page, window or separate App instance, inserts through the Host's code,
-/// and closes what it opened without saving into anything of the user's.
 final class ProbeRun {
     let insertion = HostInsertion()
     let marker: String
@@ -132,10 +104,7 @@ final class ProbeRun {
     private(set) var rows: [ProbeRow] = []
     private(set) var notes: [String] = []
     private var counter = 0
-    /// The variant of the row being run, which decides how the current
-    /// Host is asked and what text it gets.
     private var activeVariant = Variant.asIs
-    /// Serves the web pages and receives their own reports of their fields.
     private var server: ObservationServer?
 
     init(marker: String, work: URL, fixtureAppURL: URL?, dryRun: Bool) {
@@ -245,8 +214,6 @@ final class ProbeRun {
     private func add(_ row: ProbeRow) { rows.append(row) }
 
     func addNote(_ note: String) { notes.append(note) }
-
-    // MARK: Rows
 
     private func newRow(_ id: String, app: String, bundleID: String, appURL: URL?, toolkit: String, control: String,
                         variant: Variant = .asIs, expected: String = "insert") -> ProbeRow {
@@ -397,8 +364,6 @@ final class ProbeRun {
         return !AX.windows(app).contains { CFEqual($0, window) }
     }
 
-    /// Presses the window's close button. A document of the probe's own is
-    /// autosaved in place; anything that asks first is left for the user.
     private func close(_ window: AXUIElement, in app: AXUIElement) -> String {
         let title = AX.title(window) ?? "untitled"
         guard let button = AX.element(window, kAXCloseButtonAttribute) else {
@@ -424,8 +389,6 @@ final class ProbeRun {
         NSRunningApplication(processIdentifier: processIdentifier)?.activate(options: [.activateAllWindows])
         Apps.poll(2) { Apps.frontmost()?.processIdentifier == processIdentifier }
     }
-
-    // MARK: Fixture
 
     private func runFixture(kinds: Set<String>? = nil, variants: [Variant] = [.asIs]) {
         let controls: [(kind: String, toolkit: String, control: String, expected: String)] = [
@@ -476,8 +439,6 @@ final class ProbeRun {
           }
         }
     }
-
-    // MARK: TextEdit
 
     private func runTextEdit(kinds: Set<String>? = nil, variants: [Variant] = [.asIs]) {
         let bundleID = "com.apple.TextEdit"
@@ -547,8 +508,6 @@ final class ProbeRun {
         }
     }
 
-    // MARK: Terminal
-
     private func runTerminal() {
         let bundleID = "com.apple.Terminal"
         let appURL = Apps.url(of: bundleID)
@@ -586,8 +545,6 @@ final class ProbeRun {
         row.cleanup = close(window, in: appElement)
         if let quit = Apps.quitIfStartedByProbe(bundleID, wasRunning: wasRunning) { addNote("Terminal: \(quit)") }
     }
-
-    // MARK: Safari
 
     private func runSafari(plan customPlan: [(WebFieldKind, Variant)]? = nil) {
         let bundleID = "com.apple.Safari"
@@ -653,8 +610,6 @@ final class ProbeRun {
         }
     }
 
-    /// Autofocus normally leaves the field focused; if not, focus it by its
-    /// DOM id through Accessibility.
     private func focusWebTarget(pid: pid_t, window: AXUIElement) -> String {
         let (info, _) = HostInsertion.describeFocus(in: pid)
         if info.domIdentifier == "probe-target" { return "autofocus" }
@@ -676,8 +631,6 @@ final class ProbeRun {
                 return "address field focused through Accessibility"
             }
         }
-        // The keystroke goes only to this App, and only while the probe's
-        // window is its focused one.
         let focusedWindow = AX.element(AX.application(pid), kAXFocusedWindowAttribute)
         guard AX.equal(focusedWindow, window), Apps.frontmost()?.processIdentifier == pid else {
             return "address field not focused (the probe's window was not in front)"
@@ -708,8 +661,6 @@ final class ProbeRun {
         }
         return "left open: the probe's tab \"\(title)\""
     }
-
-    // MARK: Chrome
 
     private func runChrome(plan customPlan: [(WebFieldKind, Variant)]? = nil) {
         let bundleID = "com.google.Chrome"
@@ -750,8 +701,6 @@ final class ProbeRun {
             }
         }
     }
-
-    // MARK: Electron
 
     enum ElectronApp {
         case vscode, cursor, obsidian
@@ -828,9 +777,6 @@ final class ProbeRun {
                         environment: launch.environment, variant: variant, titleMarker: launch.titleMarker,
                         settle: electron == .obsidian ? 5 : 6, verify: { launch.verify }) { pid in
                 guard electron == .obsidian else { return "editor focused on opening the probe's file" }
-                // Obsidian opens the note without focusing its editor: click
-                // into the note, as a user would, if the window there is the
-                // probe's own.
                 guard let window = WindowList.mainWindow(of: pid) else { return "no window to click into" }
                 let point = CGPoint(x: window.bounds.minX + window.bounds.width * 0.62,
                                     y: window.bounds.minY + window.bounds.height * 0.3)
@@ -845,7 +791,6 @@ final class ProbeRun {
         var arguments: [String]
         var environment: [String: String]
         var titleMarker: String
-        /// Reads the file the editor saves on its own, without Accessibility.
         var verify: (InsertionText) -> IndependentCheck
     }
 
@@ -859,8 +804,6 @@ final class ProbeRun {
         case .vscode, .cursor:
             let settings = userData.appendingPathComponent("User", isDirectory: true)
             try fileManager.createDirectory(at: settings, withIntermediateDirectories: true)
-            // Auto save writes the probe's file to disk shortly after each
-            // change, which is the check independent of Accessibility.
             let json = """
                 {"workbench.startupEditor": "none", "telemetry.telemetryLevel": "off", "update.mode": "none",
                  "workbench.enableExperiments": false, "security.workspace.trust.enabled": false,
@@ -880,9 +823,6 @@ final class ProbeRun {
                             // keychain prompt in front of the instance.
                             "--use-mock-keychain", "--use-inmemory-secretstorage",
                             "--new-window", file.path],
-                // VS Code keeps state shared by all its profiles under the
-                // home directory (~/.vscode-shared); a throwaway home keeps
-                // the instance out of the user's.
                 environment: ["HOME": root.path],
                 titleMarker: name,
                 verify: IndependentChecks.files({ [file] }, label: "file on disk",
@@ -906,8 +846,6 @@ final class ProbeRun {
                 {"vaults":{"\(String(marker.prefix(16)).padding(toLength: 16, withPad: "0", startingAt: 0))":{"path":"\(vault.path)","ts":\(Int(Date().timeIntervalSince1970 * 1000)),"open":true}}}
                 """
             try Data(registry.utf8).write(to: userData.appendingPathComponent("obsidian.json"))
-            // Every note in the throwaway vault, in case the click made a
-            // new one; Obsidian saves a note about 2 s after an edit.
             let notes: () -> [URL] = {
                 let enumerator = fileManager.enumerator(at: vault, includingPropertiesForKeys: nil,
                                                         options: [.skipsHiddenFiles])
@@ -921,11 +859,6 @@ final class ProbeRun {
         }
     }
 
-    /// Runs one row in a separate instance of a Chromium or Electron App on
-    /// the probe's own profile, which the probe ends afterwards. The instance
-    /// must be a new process showing a window titled with the probe's marker;
-    /// otherwise nothing is inserted. `verify` makes the check independent of
-    /// Accessibility once the field is focused.
     private func runIsolated(_ row: inout ProbeRow, appURL: URL, bundleID: String, arguments: [String],
                              environment: [String: String] = [:], variant: Variant, titleMarker: String,
                              settle: TimeInterval, verify: (() -> (InsertionText) -> IndependentCheck)?,
@@ -989,8 +922,6 @@ final class ProbeRun {
                 return
             }
             row.notes.append("before and after typing the probe read only window titles")
-            // Every window of this instance is the probe's own, so keys may
-            // go to it through the HID tap while it is frontmost.
             typeKeystrokes(&row, into: pid, gate: nil, hidGate: {
                 Apps.frontmost()?.processIdentifier == pid ? nil : "the probe's instance is not frontmost"
             }, verify: check)
@@ -1008,8 +939,6 @@ final class ProbeRun {
             insert(&row, into: pid, preQuery: false, verify: check)
         }
     }
-
-    // MARK: Panel variants
 
     static let panelNote = "Panel variants: the probe shows its own NSPanel configured as Host A2's PluginViewPanelWindow (style mask titled, closable, fullSizeContentView, nonactivatingPanel; canBecomeKey true; floating; makeKeyAndOrderFront; a text field made first responder) while the probe runs as an accessory App, as the Host does. The origin is NSWorkspace's frontmost App captured just before the panel is shown, as the Host captures it at presentation; the row is skipped unless that is the target. The Host call is AppKitPluginHostServiceProvider.insertText(_:intoApplication: origin), as main.swift makes it. After the panel closes, the same call is made once more with a text of its own."
 
@@ -1038,8 +967,6 @@ final class ProbeRun {
         }
     }
 
-    /// The target's focused element's value through Accessibility, for the
-    /// controls with no check independent of it.
     private func axReadBack(_ processIdentifier: pid_t) -> (InsertionText) -> IndependentCheck {
         { text in
             let source = "kAXValue of the target's focused element (Accessibility; not independent)"
@@ -1087,7 +1014,6 @@ final class ProbeRun {
         }
         let panel = ProbePanel.show(title: "AX probe panel \(marker)")
         Apps.poll(2, interval: 0.1) { panel.state().isKey }
-        // Long enough for the fixture's 200 ms status report to catch up.
         Thread.sleep(forTimeInterval: 0.5)
         observation.panelState = panel.state()
         observation.frontmostWhilePanelKey = Apps.frontmostDescription()
@@ -1101,8 +1027,6 @@ final class ProbeRun {
         return (panel, observation)
     }
 
-    /// Task 1: the Host's call while the panel holds key, then the same call
-    /// once it has closed. Returns the two texts.
     @discardableResult
     private func insertWhilePanelHoldsKey(_ row: inout ProbeRow, into processIdentifier: pid_t, gate: (() -> String?)?,
                                           fixtureStatus: URL? = nil, verify: ((InsertionText) -> IndependentCheck)?)
@@ -1122,8 +1046,6 @@ final class ProbeRun {
         row.frontmostAtInsertion = Apps.frontmostDescription()
         row.status = "ran"
         let text = nextText()
-        // The origin captured before the panel, which showPanel checked is
-        // the target.
         row.attempt = insertion.attempt(text, into: processIdentifier)
         if let first = row.attempt, !first.step.isHostSuccess, first.step != .accessibilityNotGranted {
             Thread.sleep(forTimeInterval: 1)
@@ -1155,9 +1077,6 @@ final class ProbeRun {
         return (text, control)
     }
 
-    /// Task 2, the P3 flow: the panel shown then closed, the target
-    /// activated as ClipboardHistoryPaster does, the text typed through the
-    /// HID tap. No Host call. Returns the text typed.
     @discardableResult
     private func keystrokesAfterPanel(_ row: inout ProbeRow, into processIdentifier: pid_t, axQueries: Bool,
                                       gate: @escaping () -> String?, fixtureStatus: URL? = nil,

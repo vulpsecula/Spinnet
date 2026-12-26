@@ -1,15 +1,9 @@
 import AppKit
 
-/// Opens a link in the browser in front when the App in front can open it,
-/// and otherwise in the default browser. Spinnet itself never counts as the
-/// App in front.
 struct LinkOpener {
     struct Environment {
-        /// The bundle of the App in front, or nil when none or Spinnet is.
         var appInFront: () -> URL?
-        /// The Apps macOS lists as able to open the link.
         var browsers: (URL) -> [URL]
-        /// Opens the link in an App; calls `failed` if the App refuses it.
         var openWith: (_ link: URL, _ app: URL, _ failed: @escaping () -> Void) -> Void
         var openByDefault: (URL) -> Bool
     }
@@ -24,7 +18,6 @@ struct LinkOpener {
         return true
     }
 
-    /// Whether the system accepted the request. Called on the main thread.
     func open(_ link: URL) -> Bool {
         if let front = environment.appInFront()?.standardizedFileURL,
            environment.browsers(link).contains(where: { $0.standardizedFileURL.path == front.path }) {

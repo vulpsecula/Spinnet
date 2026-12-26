@@ -1,7 +1,6 @@
 #if DEBUG
 import AppKit
 
-/// The Developer section, last on General in a development build.
 final class DeveloperSettingsSectionView: HostView {
     let tools: DeveloperTools
     private let activation: ActivationModel
@@ -84,7 +83,6 @@ final class DeveloperSettingsSectionView: HostView {
         let header = GeneralSettingsStack(spacing: HostStyle.Settings.Space.s2)
         let heading = systemLabel(title, size: 17, weight: .semibold)
         heading.accessibilityKind = .heading
-        // The title style reserves the leading above its description.
         let leading = NSFont.preferredFont(forTextStyle: .title2).leading
         header.addRow(heading, after: 6 + pixelRounded(leading / 2))
         let description = localized("Shortcuts for developing and testing Spinnet. Only development builds have this section.")
@@ -220,7 +218,6 @@ final class DeveloperSettingsSectionView: HostView {
     }
 }
 
-/// A fixed-width heading and selectable value with a shared first baseline.
 private final class DeveloperSettingsValueRow: HostView {
     let value = HostLabel(color: .secondaryLabelColor)
     private let heading = HostLabel()

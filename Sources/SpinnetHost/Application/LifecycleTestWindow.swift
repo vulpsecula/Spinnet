@@ -3,7 +3,6 @@ import AppKit
 import SpinnetWindowing
 import SpinnetCore
 
-/// Opt-in desktop fixture; exercises the production invocation and feedback path.
 final class LifecycleTestWindow: NSObject {
     private let window: NSWindow
     private let root: URL

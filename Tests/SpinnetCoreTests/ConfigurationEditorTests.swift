@@ -326,9 +326,6 @@ final class ConfigurationEditorTests: XCTestCase {
         XCTAssertNil(editor.configuration.menu.slots[0].item?.alias)
     }
 
-    /// An Action an earlier Spinnet stored under its own name for an
-    /// operation stops working alone: the rest of the configuration loads,
-    /// its Menu Item keeps its place, and it is never sent elsewhere.
     func testAStoredActionWithAnOldNameKeepsItsPlaceAndAsksForRepair() throws {
         let registry = try makeRegistry()
         let stored = Data(#"""
@@ -362,8 +359,6 @@ final class ConfigurationEditorTests: XCTestCase {
         XCTAssertEqual(failure.category, .commandUnavailable)
         XCTAssertTrue(executor.performed.isEmpty)
 
-        // Giving an App its own copy, and configuring the Menu Item again,
-        // both still work.
         let safari = try XCTUnwrap(AppBundleIdentifier(validating: "com.apple.Safari"))
         XCTAssertNoThrow(try editor.presentedMenuItem(in: configuration, at: 0, alias: "Safari", icon: nil, for: safari))
         editor.restore(try editor.configuredMenuItem(at: 0, pluginID: PluginID("com.spinnet.fixture"),

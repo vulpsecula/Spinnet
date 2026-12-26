@@ -52,15 +52,12 @@ private struct HostWindowConcealment {
 /// no focus ring; Tab and VoiceOver still reach it.
 public protocol HostClickFocusable: NSView {}
 
-/// The click rule for keyboard focus, applied by every Host window.
 public enum HostClickFocus {
     private static let pointerEvents: Set<NSEvent.EventType> = [
         .leftMouseDown, .leftMouseUp, .leftMouseDragged, .rightMouseDown, .rightMouseUp, .otherMouseDown, .otherMouseUp
     ]
-    /// A focus change this soon after a press in the window is the press's.
     static let pressWindow: TimeInterval = 1
 
-    /// Whether `window` may give `responder` keyboard focus now.
     public static func allows(_ responder: NSResponder?, in window: NSWindow,
                               event: NSEvent? = NSApp.currentEvent,
                               now: TimeInterval = ProcessInfo.processInfo.systemUptime) -> Bool {
@@ -74,9 +71,6 @@ public enum HostClickFocus {
     }
 }
 
-/// Base for every Host-owned window. Subclasses customize their content and
-/// interaction without being able to override the Desktop constraint or a
-/// headless test run's transparency.
 open class HostWindow: NSWindow {
     fileprivate var concealment = HostWindowConcealment()
 
@@ -84,7 +78,6 @@ open class HostWindow: NSWindow {
                          backing backingStoreType: NSWindow.BackingStoreType, defer flag: Bool) {
         super.init(contentRect: contentRect, styleMask: style, backing: backingStoreType, defer: flag)
         super.collectionBehavior = HostDesktopPolicy.behavior(super.collectionBehavior)
-        // Through the overrides: drawn transparent, never animated or clicked.
         if concealment.isHeadless { alphaValue = 1; animationBehavior = .none; ignoresMouseEvents = false }
     }
 
@@ -124,8 +117,6 @@ open class HostWindow: NSWindow {
     }
 }
 
-/// The same Desktop constraint for panels, including non-activating panels
-/// shown over a full-screen App. Pinning changes level, never Desktop scope.
 open class HostPanel: NSPanel {
     fileprivate var concealment = HostWindowConcealment()
 
@@ -133,7 +124,6 @@ open class HostPanel: NSPanel {
                          backing backingStoreType: NSWindow.BackingStoreType, defer flag: Bool) {
         super.init(contentRect: contentRect, styleMask: style, backing: backingStoreType, defer: flag)
         super.collectionBehavior = HostDesktopPolicy.behavior(super.collectionBehavior).union(.fullScreenAuxiliary)
-        // Through the overrides: drawn transparent, never animated or clicked.
         if concealment.isHeadless { alphaValue = 1; animationBehavior = .none; ignoresMouseEvents = false }
     }
 
@@ -173,11 +163,6 @@ open class HostPanel: NSPanel {
     }
 }
 
-/// The one Host surface that belongs to no single Desktop: the toast and
-/// Action feedback chip (DESIGN.md, Action feedback). It floats over every
-/// app's windows, full-screen Spaces included, on whichever Desktop is in
-/// front, stays put while Desktops change, and never joins window cycling
-/// or takes focus. Its level and Desktop scope are fixed here.
 public final class HostFeedbackPanel: NSPanel {
     fileprivate var concealment = HostWindowConcealment()
 
@@ -194,7 +179,6 @@ public final class HostFeedbackPanel: NSPanel {
         isFloatingPanel = true
         hidesOnDeactivate = false
         becomesKeyOnlyIfNeeded = true
-        // Through the overrides: drawn transparent, never animated or clicked.
         if concealment.isHeadless { alphaValue = 1; animationBehavior = .none; ignoresMouseEvents = false }
     }
 
@@ -231,8 +215,6 @@ public final class HostFeedbackPanel: NSPanel {
 }
 
 public extension NSWindow {
-    /// The opacity the Host's code last gave the window. It is `alphaValue`
-    /// except in a headless test run, where a Host window is drawn at 0.
     var requestedAlphaValue: CGFloat {
         if let window = self as? HostWindow, window.concealment.isHeadless { return window.concealment.requested }
         if let panel = self as? HostPanel, panel.concealment.isHeadless { return panel.concealment.requested }
@@ -240,9 +222,6 @@ public extension NSWindow {
         return alphaValue
     }
 
-    /// Whether the Host's code last let clicks through the window. It is
-    /// `ignoresMouseEvents` except in a headless test run, where the user's
-    /// mouse passes through every Host window.
     var requestedIgnoresMouseEvents: Bool {
         if let window = self as? HostWindow, window.concealment.isHeadless { return window.concealment.requestedIgnoresMouse }
         if let panel = self as? HostPanel, panel.concealment.isHeadless { return panel.concealment.requestedIgnoresMouse }
@@ -251,8 +230,6 @@ public extension NSWindow {
     }
 }
 
-/// Applies the same Desktop policy at the construction boundary of
-/// AppKit-owned native dialogs.
 public enum HostDialogs {
     public static func makeAlert() -> NSAlert {
         let alert = NSAlert()

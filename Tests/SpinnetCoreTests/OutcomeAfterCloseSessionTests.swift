@@ -2,11 +2,6 @@ import Foundation
 import XCTest
 @testable import SpinnetCore
 
-/// Requested Host Operations in View Sessions: an operation
-/// that asked to `notify` and whose view closed while it ran, by its own
-/// `closes_view`, by the user or by the Host, still reaches the Action that
-/// requested it, once, in a viewless invocation whose answer can show a
-/// toast and nothing else.
 final class OutcomeAfterCloseSessionTests: XCTestCase {
     private var clock: ManualClock!
     private var renderer: RecordingRenderer!
@@ -18,7 +13,6 @@ final class OutcomeAfterCloseSessionTests: XCTestCase {
     private static let pluginID = PluginID("com.example.operations")
     private static let shown = InsertionTargetCapture.shown(app: nil, focus: nil)
 
-    /// Current members available to this test's View Session.
     private static let permits: (PluginInterfaceMember) -> Bool = { PluginInterfaceContracts.currentMembers.contains($0) }
 
     private func makeSessions() {
@@ -51,8 +45,6 @@ final class OutcomeAfterCloseSessionTests: XCTestCase {
         return try XCTUnwrap(sessions.session(for: Self.pluginID))
     }
 
-    /// The gesture's answer requests an insertion that closes the view on
-    /// success and asks to hear its outcome.
     private func requestInsertion(in session: PluginViewSession, notify: Bool = true) {
         session.send(.submitted(values: .null), insertionTarget: Self.shown)
         let insert = RequestedHostOperation(perform: "selection.replace", input: .string("😀"), id: "insert",
@@ -64,11 +56,6 @@ final class OutcomeAfterCloseSessionTests: XCTestCase {
         runner.runs[index].finish(.succeeded(value))
     }
 
-    // MARK: - Delivered after the view closed
-
-    /// Emoji's insertion: the view closes on success, and the outcome
-    /// reaches one viewless invocation of the requesting Action, from the
-    /// view's last good state, which may store what it likes.
     func testClosesViewSuccessIsDeliveredToAViewlessInvocation() throws {
         let session = try start()
         requestInsertion(in: session)
@@ -93,10 +80,6 @@ final class OutcomeAfterCloseSessionTests: XCTestCase {
         XCTAssertEqual(feedback, [])
     }
 
-    /// An unpinned panel gives up the keyboard to the App it inserts into
-    /// and closes before the insertion finishes: the user's or the Host's
-    /// close, while the operation ran, still lets its outcome through, a
-    /// refusal included.
     func testAnOutcomeReachedAfterTheViewClosedIsDelivered() throws {
         for outcome in [HostOperationOutcome.succeeded, .refused(.targetChanged), .failed(.targetUnresponsive)] {
             setUp()
@@ -113,9 +96,6 @@ final class OutcomeAfterCloseSessionTests: XCTestCase {
         }
     }
 
-    /// Its answer may show a toast near the pointer and nothing else: a
-    /// view, page, state, operation or close breaks the interface, which
-    /// the Host reports and otherwise ignores.
     func testItsAnswerShowsAToastAtMostAndAnythingElseIsReportedAndIgnored() throws {
         let session = try start()
         requestInsertion(in: session)
@@ -143,9 +123,6 @@ final class OutcomeAfterCloseSessionTests: XCTestCase {
         }
     }
 
-    /// It holds the Plugin's operation slot until it ends, so the Action's
-    /// next start from the Menu reads what it stored; a failure is reported
-    /// and frees the slot too.
     func testTheNextStartWaitsForIt() throws {
         let session = try start()
         requestInsertion(in: session)
@@ -159,8 +136,6 @@ final class OutcomeAfterCloseSessionTests: XCTestCase {
         XCTAssertEqual(reported, ["boom"])
     }
 
-    /// Its script must start within four seconds of the outcome and answer
-    /// within four seconds of starting; either deadline frees the slot.
     func testItsDeadlines() throws {
         runner.startsAtOnce = false
         let session = try start()
@@ -187,9 +162,6 @@ final class OutcomeAfterCloseSessionTests: XCTestCase {
         XCTAssertEqual(reported.count, 1, "A late answer changes nothing")
     }
 
-    // MARK: - Not delivered
-
-    /// A pinned view stays open and hears the outcome in the view.
     func testAPinnedViewHearsItInTheView() throws {
         renderer.pinned = true
         let session = try start()
@@ -202,9 +174,6 @@ final class OutcomeAfterCloseSessionTests: XCTestCase {
         }, "Delivered in the view, not after it")
     }
 
-    /// Without notify, for a request cancelled before it ran, and when the
-    /// Plugin changed, nothing is delivered after the
-    /// view closed.
     func testWhenItIsNotDelivered() throws {
         let session = try start()
         requestInsertion(in: session, notify: false)

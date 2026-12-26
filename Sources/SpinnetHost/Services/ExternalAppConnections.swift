@@ -126,7 +126,6 @@ final class HostExternalAppConnections {
                     grants.removeRevocationObserver(grantObserver)
                 }
                 guard stillAuthorized() else { completion(.ownerInvalid); return }
-                // A successful check is kept only for this authority lifetime.
                 let key = Key(owner: check.admission, pluginID: check.package.manifest.id, bundleID: check.declaration.bundleID)
                 self.lock.lock()
                 guard self.epochs[check.package.manifest.id, default: 0] == attemptEpoch else {
@@ -152,8 +151,6 @@ private final class ConnectionAttemptLifetime {
     func invalidate() { lock.lock(); valid = false; lock.unlock() }
 }
 
-/// A sheet's live connection state. Closing retires UI completions; neither a
-/// successful read nor cancellation executes or replays a Plugin Command.
 final class ExternalAppConnectionsModel: ObservableObject {
     struct Row: Identifiable {
         let check: ExternalAppConnectionCheck
@@ -181,7 +178,6 @@ final class ExternalAppConnectionsModel: ObservableObject {
         }
     }
     deinit { if let grantObserver { grants.removeChangeObserver(grantObserver) } }
-    /// `completion` hears the refreshed rows, or none once this model retired.
     func refresh(completion: (([Row]) -> Void)? = nil) {
         guard !closed else { completion?([]); return }
         guard validateAuthority() else { completion?([]); return }

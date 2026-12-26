@@ -83,17 +83,10 @@ public struct MenuItemPreset: Equatable {
     public let commands: [CommandDeclaration]
     public let declaration: MenuItemPresetDeclaration
     public let unavailableReason: ActionUnavailableReason?
-    /// The Plugin declares Plugin Settings and one has no usable value yet.
-    /// The Preset can still be placed; its Menu Items wait for the settings.
     public let needsPluginSettings: Bool
-    /// The Plugin's `identityIcon`, nil when it declares none.
     public let icon: IconDeclaration?
-    /// The App whose installed icon is shown instead of `icon`.
     public let representedApp: String?
-    /// The installed package a picture icon is read from.
     public let packageRoot: URL?
-    /// The Plugin's declared Plugin Tags the Host's vocabulary knows, in
-    /// declared order; the Library files the Preset under each.
     public let tags: [PluginTag]
 
     public var id: String { pluginID.rawValue }

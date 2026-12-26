@@ -1,14 +1,10 @@
 import AppKit
 import QuartzCore
 
-/// A 28-point circle with a 15-point glyph and an accent fill when selected.
 final class HostCircleButton: NSButton {
     var icon: LucideIcon { didSet { glyph.icon = icon } }
-    /// What VoiceOver calls it.
     var label: String { didSet { toolTip = help ?? label } }
-    /// The tooltip and VoiceOver help; the label when nil.
     var help: String? { didSet { toolTip = help ?? label } }
-    /// Reported to VoiceOver as selected.
     var isOn = false {
         didSet {
             guard oldValue != isOn else { return }
@@ -66,7 +62,6 @@ final class HostCircleButton: NSButton {
                              width: size.width, height: size.height)
     }
 
-    /// Its layout follows the pixel grid of the screen it is on.
     override func viewDidChangeBackingProperties() {
         super.viewDidChangeBackingProperties()
         needsLayout = true
@@ -99,8 +94,6 @@ final class HostCircleButton: NSButton {
         updateScale(animated: true)
     }
 
-    /// A round icon button grows to 1.04 under the pointer and shrinks to
-    /// 0.96 while pressed (the Glass layers board).
     func updateScale(animated: Bool) {
         guard let layer else { return }
         HostPointerMotion.apply(to: layer, hovered: isHovered, pressed: isEnabled && isHighlighted, round: true,

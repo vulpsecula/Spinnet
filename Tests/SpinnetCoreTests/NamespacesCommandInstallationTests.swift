@@ -2,12 +2,6 @@ import Foundation
 import XCTest
 @testable import SpinnetCore
 
-/// A Level 2 Plugin names the Host Service
-/// a Command runs by its catalogue ID in `host_command`. Reviewing,
-/// installing and registering it hold each such Command to the catalogue:
-/// a Level 1 Host Command name is refused with the ID to use instead
-/// (decision N5), and an ID reserved or not offered as a Command is refused
-/// (decision N8), while the scriptless Commands equivalent to Level 1's stay.
 final class NamespacesCommandInstallationTests: XCTestCase {
     private var directory: URL!
     private let grants = PluginCapabilityGrantStore()
@@ -51,8 +45,6 @@ final class NamespacesCommandInstallationTests: XCTestCase {
         XCTAssertEqual(manifest.requiredCapabilities(for: command), [.writeClipboard])
     }
 
-    /// The probe's Commands are the shape the candidate's schema publishes,
-    /// and the stable manifest schema refuses the catalogue ID.
     func testTheProbesCommandsFollowCurrentSchemas() throws {
         let schema = HostServiceCatalogueTests.schemas.appendingPathComponent("namespaces.schema.json")
         let command = try JSONSchemaSubsetValidator(definition: "command", inSchemaAt: schema)
@@ -70,8 +62,6 @@ final class NamespacesCommandInstallationTests: XCTestCase {
                        "The candidate refuses a Level 1 name")
     }
 
-    /// Decision N5: a Plugin declaring the candidate names operations by ID
-    /// only, and the refusal names the ID to use.
     func testInternalAdapterNamesAreRefusedWithCurrentIDs() throws {
         try assertRefused(NamespacesProbeFixture.naming("url.open"), with:
             "Command probe.copy_greeting of Namespaces Probe names internal adapter url.open; use open.url.")
@@ -79,8 +69,6 @@ final class NamespacesCommandInstallationTests: XCTestCase {
             "Command probe.copy_greeting of Namespaces Probe names internal adapter clipboard.copy; use selection.copy or clipboard.write.")
     }
 
-    /// Decision N8 and the catalogue's reservations: an ID kept for a later
-    /// revision or ticket cannot run as a Command yet.
     func testAnIDReservedAsACommandIsRefused() throws {
         for id in ["selection.replace", "apps.quit", "open.reveal"] {
             try assertRefused(NamespacesProbeFixture.naming(id), with:
@@ -96,9 +84,6 @@ final class NamespacesCommandInstallationTests: XCTestCase {
                 + "the Plugin API catalogue.")
     }
 
-    /// The Commands equivalent to Level 1's keep running with the user's
-    /// configured input, and need no Capability where Level 1's needed none
-    /// (decisions N7 and N8).
     func testScriptlessCatalogueCommandsKeepTheirEntryPoints() throws {
         let host = store()
         try host.store.installAgreeing(from: NamespacesProbeFixture.write { manifest in
@@ -125,13 +110,6 @@ final class NamespacesCommandInstallationTests: XCTestCase {
         XCTAssertEqual(manifest.requiredSystemPermissions(for: manifest.commands[1]), [.accessibility])
     }
 
-    /// A Level 1 Plugin keeps Level 1's Host Commands, and a catalogue ID is
-    /// outside what it declares, as for any member of an undeclared candidate.
-
-
-    /// A Command fixes members of its operation's input and configures the
-    /// rest, never one member both ways, and needs the Capability its
-    /// operation needs.
     func testACommandsInputBelongsToItsOperation() throws {
         try assertRefused(NamespacesProbeFixture.hostCommand { $0["input"] = .object(["message": .string("Hi")]) }, with:
             "Command probe.copy_greeting of Namespaces Probe: clipboard.write takes no input member message.")

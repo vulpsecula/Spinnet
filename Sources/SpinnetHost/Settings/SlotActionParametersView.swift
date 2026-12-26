@@ -1,8 +1,6 @@
 import AppKit
 import SpinnetCore
 
-/// The fields of the chosen Actions. An Action without any has no place here,
-/// and while none has any the sheet leaves this section out.
 final class SlotActionParametersView: PluginSheetStack {
     private let draft: MenuItemConfigurationDraft
     private let plugin: PluginManifest
@@ -46,8 +44,6 @@ final class SlotActionParametersView: PluginSheetStack {
 
     var isEmpty: Bool { configurableCommands.isEmpty }
 
-    /// The chosen Actions with a field of their own, or a Plugin Setting they
-    /// may set differently.
     private var configurableCommands: [CommandDeclaration] {
         draft.configurableCommands.filter { command in
             !plugin.hasSettings || !command.configurationFields.isEmpty || !overridableFields.isEmpty
@@ -402,7 +398,6 @@ final class SlotActionParametersView: PluginSheetStack {
 
     }
 
-    /// Keep the regular multiline editor's appearance and Return behavior.
     private final class TextEditorFocus: NSObject, NSTextViewDelegate {
         private let editor: ConfigurationTextEditorView
 

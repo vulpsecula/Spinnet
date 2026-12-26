@@ -1,16 +1,11 @@
 import AppKit
 import SpinnetCore
 
-/// A page's AppKit views that take the keyboard: its text fields, choice
-/// fields and the collection's key view. The page model moves the focus
-/// between them directly, and each tells the model when the user gave it
-/// the keyboard.
 protocol PluginPageFocusTarget: NSView {
     var component: String { get }
 }
 
 extension PluginPageModel {
-    /// Gives `view` the keyboard if it is in a window.
     static func focus(_ view: NSView?) {
         guard let view, let window = view.window, window.firstResponder !== view,
               (window.firstResponder as? NSText)?.delegate as? NSView !== view else { return }
@@ -18,17 +13,12 @@ extension PluginPageModel {
     }
 }
 
-// MARK: - Text field
-
-/// A one-line text field whose text, caret and input-method composition are
-/// the Host's: the Plugin's answers never write into it, except to start it
-/// again when it is new or reset. Up and Down, Return and Tab go to the
-/// page's keyboard roles only when no composition is open, because the
-/// input method sees every key first.
+/// The Plugin's answers never write into this field except when it is new or
+/// reset. Arrow keys, Return and Tab go to the page only when no composition is
+/// open: the input method sees every key first.
 struct PageTextField {
     let model: PluginPageModel
     let field: PluginPageTextField
-    /// Changes when the Host replaces the field's text.
     let revision: Int
 
     func makeCoordinator() -> Coordinator { Coordinator(model: model, id: field.id) }
@@ -156,11 +146,9 @@ final class PageNSTextField: HostPlainTextField, PluginPageFocusTarget {
         return window.convertToScreen(convert(bounds.insetBy(dx: 2, dy: 0), to: nil))
     }
 
-
     override func becomeFirstResponder() -> Bool {
         guard super.becomeFirstResponder() else { return false }
         model?.didFocus(component)
-        // Coming back to the field keeps its caret instead of selecting all.
         if let editor = currentEditor(), let model {
             let caret = model.caret(of: component) ?? .end(of: stringValue)
             let length = stringValue.utf16.count
@@ -176,9 +164,6 @@ final class PageNSTextField: HostPlainTextField, PluginPageFocusTarget {
     }
 }
 
-// MARK: - Choice field
-
-/// A pop-up of choices that is a Tab stop of the page.
 struct PageChoiceField {
     let model: PluginPageModel
     let field: PluginPageChoiceField
@@ -238,7 +223,6 @@ final class PagePopUpButton: PluginPopUpButton, PluginPageFocusTarget {
         return window.convertToScreen(convert(bounds, to: nil))
     }
 
-
     override var acceptsFirstResponder: Bool { true }
     override var canBecomeKeyView: Bool { true }
 
@@ -267,18 +251,9 @@ final class PagePopUpButton: PluginPopUpButton, PluginPageFocusTarget {
     }
 }
 
-// MARK: - Multi-line text field
-
-/// A text field of several lines (#127) whose text, caret, scroll and
-/// input-method composition are the Host's, as for `PageTextField`: the
-/// Plugin's answers write into it only when it is new or reset. Return starts
-/// a new line; Tab and Shift-Tab move focus and Escape closes the view, only
-/// when no composition is open. It grows with its text from three lines,
-/// then scrolls.
 struct PageMultilineTextField {
     let model: PluginPageModel
     let field: PluginPageMultilineTextField
-    /// Changes when the Host replaces the field's text.
     let revision: Int
 
     static let minimumHeight: CGFloat = 64
@@ -305,7 +280,6 @@ struct PageMultilineTextField {
             guard let range = textView?.selectedRange() else { return nil }
             return PluginPageCaret(location: range.location, length: range.length)
         }
-        // Drawn anew, as when moved into a row: back where it was scrolled.
         if let offset = model.scrollOffset(of: id) {
             DispatchQueue.main.async { [weak scrollView] in
                 guard let scrollView else { return }
@@ -349,8 +323,6 @@ struct PageMultilineTextField {
             if let scrolling { NotificationCenter.default.removeObserver(scrolling) }
         }
 
-        /// Remembers where the user scrolled, so the field drawn anew comes
-        /// back there.
         func observeScrolling(of scrollView: NSScrollView) {
             scrollView.contentView.postsBoundsChangedNotifications = true
             scrolling = NotificationCenter.default.addObserver(forName: NSView.boundsDidChangeNotification,
@@ -390,7 +362,6 @@ struct PageMultilineTextField {
             case #selector(NSResponder.cancelOperation(_:)):
                 model.close()
             default:
-                // Return starts a new line, as in any text area.
                 return false
             }
             return true
@@ -414,10 +385,6 @@ final class PageNSTextView: FocusMovingTextEditor.PlaceholderTextView, PluginPag
     }
 }
 
-// MARK: - Toggle field
-
-/// An on/off checkbox (#127) that is a Tab stop of the page. A click, or
-/// Space while it has focus, delivers `field_changed` at once.
 struct PageToggleField {
     let model: PluginPageModel
     let field: PluginPageToggleField
@@ -466,7 +433,6 @@ final class PageCheckbox: NSButton, PluginPageFocusTarget {
         guard usesPageAccessibility, let window else { return super.accessibilityFrame() }
         return window.convertToScreen(convert(bounds, to: nil))
     }
-
 
     override var acceptsFirstResponder: Bool { true }
     override var canBecomeKeyView: Bool { true }

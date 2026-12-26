@@ -4,11 +4,6 @@ import SpinnetCore
 import XCTest
 @testable import SpinnetHost
 
-/// The window rules of Plugin Views (ADR 0010, W11 #58), driven through the
-/// real View Sessions and renderer with stand-in windows: one view per
-/// Plugin, presenting again replaces it in place and keeps its pin, views of
-/// different Plugins coexist, an unpinned view closes when it loses focus,
-/// and each view appears near the pointer.
 final class PluginViewWindowsTests: XCTestCase {
     private var harness: PluginViewHarness!
 
@@ -27,8 +22,6 @@ final class PluginViewWindowsTests: XCTestCase {
                        "The view remembers the App it came from")
     }
 
-    /// One View Session per Plugin: presenting again replaces the view in
-    /// the same window, which stays where it is and keeps its pin.
     func testPresentingAgainReplacesTheViewInPlaceAndKeepsItsPin() throws {
         try harness.present(PluginViewHarness.form(title: "First"))
         let window = try XCTUnwrap(harness.window())
@@ -49,9 +42,6 @@ final class PluginViewWindowsTests: XCTestCase {
         XCTAssertEqual(window.closes, 0)
     }
 
-    /// Calling the Plugin again while its View Session is open brings the
-    /// window forward as soon as the call is accepted; its answer updates
-    /// the view in place.
     func testACallBringsTheViewForwardWhereItIs() throws {
         harness = try PluginViewHarness(declaresHostOperations: true)
         try harness.present(PluginViewHarness.form(title: "First"))
@@ -109,9 +99,6 @@ final class PluginViewWindowsTests: XCTestCase {
         XCTAssertNotNil(harness.sessions.session(for: harness.pluginID))
     }
 
-    /// macOS's window-capture highlight tints only normal-level windows, so a
-    /// view floats above other Apps only while pinned, which is when the
-    /// user keeps it beside their work.
     func testAViewFloatsOnlyWhilePinned() throws {
         try harness.present(PluginViewHarness.form(title: "First"))
         let window = try XCTUnwrap(harness.window())
@@ -124,7 +111,6 @@ final class PluginViewWindowsTests: XCTestCase {
         XCTAssertFalse(window.floats)
     }
 
-    /// Escape or the close button closes the view and ends its session.
     func testClosingTheWindowEndsTheSession() throws {
         try harness.present(PluginViewHarness.form(title: "First"))
         let window = try XCTUnwrap(harness.window())
@@ -137,8 +123,6 @@ final class PluginViewWindowsTests: XCTestCase {
         XCTAssertEqual(harness.provider.ended.count, 1, "Its Host-Fetched Sections are cancelled")
     }
 
-    /// Ending the session some other way, such as the Plugin being updated,
-    /// closes its window, and a view presented afterwards opens anew.
     func testASessionEndedElsewhereClosesItsWindow() throws {
         try harness.present(PluginViewHarness.form(title: "First"))
         let window = try XCTUnwrap(harness.window())
@@ -150,8 +134,6 @@ final class PluginViewWindowsTests: XCTestCase {
         XCTAssertFalse(harness.window() === window)
     }
 
-    /// Access is lost by what the user just did, such as removing a host they
-    /// had added, so there is nothing to tell them.
     func testLosingAccessClosesTheWindowWithoutAReport() throws {
         try harness.present(PluginViewHarness.form(title: "First"))
         let window = try XCTUnwrap(harness.window())
@@ -162,7 +144,6 @@ final class PluginViewWindowsTests: XCTestCase {
         XCTAssertEqual(harness.reports, [])
     }
 
-    /// A script that breaks the interface ends its session; the Host says so.
     func testAProtocolViolationClosesTheViewAndIsReported() throws {
         try harness.present(PluginViewHarness.form(title: "First"))
         let window = try XCTUnwrap(harness.window())
@@ -174,9 +155,6 @@ final class PluginViewWindowsTests: XCTestCase {
         XCTAssertTrue(harness.reports[0].contains("View Gallery"), harness.reports[0])
     }
 
-    /// The section provider hears of every view the script answers with:
-    /// when it is presented, replaced, or answered by an event, even with
-    /// the same view, but not when only the busy state changes.
     func testTheSectionProviderHearsOfEachViewItsSectionsBelongTo() throws {
         let fetched = PluginViewHarness.detail(sections: [
             .object(["id": .string("local"), "text": .string("Here")]),
@@ -205,10 +183,6 @@ final class PluginViewWindowsTests: XCTestCase {
         XCTAssertEqual(harness.provider.presented.count, 4, "Presenting again asks again")
     }
 
-    // MARK: - Pin memory (#73, ADR 0016)
-
-    /// Pin preference and the last pinned geometry come back on the next
-    /// explicit opening of the Plugin's view.
     func testThePinAndThePinnedGeometryComeBackOnTheNextOpening() throws {
         try harness.present(PluginViewHarness.form(title: "First"))
         let first = try XCTUnwrap(harness.window())
@@ -226,9 +200,6 @@ final class PluginViewWindowsTests: XCTestCase {
         XCTAssertEqual(again.restored, [placed])
     }
 
-    /// A pinned window showing a page that cannot be resized (or a form/detail
-    /// view) remembers where it moved, but keeps the size the user chose
-    /// for a resizable page, so that size comes back with it (#80).
     func testAPageThatCannotBeResizedKeepsTheRememberedPinnedSize() throws {
         try harness.present(PluginViewHarness.form(title: "First"))
         let window = try XCTUnwrap(harness.window())
@@ -247,9 +218,6 @@ final class PluginViewWindowsTests: XCTestCase {
                        "The top-left it moved to, with the user's size")
     }
 
-    /// Unpinning keeps the window as it is; the next opening is the default
-    /// one beside the pointer, while the pinned geometry stays remembered
-    /// for when the user pins again.
     func testAfterUnpinningTheNextOpeningIsBesideThePointer() throws {
         try harness.present(PluginViewHarness.form(title: "First"))
         let first = try XCTUnwrap(harness.window())
@@ -272,7 +240,6 @@ final class PluginViewWindowsTests: XCTestCase {
         XCTAssertEqual(harness.pins.geometry(for: harness.pluginID), placed)
     }
 
-    /// Only a pinned window's moves and resizes are remembered.
     func testAnUnpinnedWindowsGeometryIsNotRemembered() throws {
         try harness.present(PluginViewHarness.form(title: "First"))
         let window = try XCTUnwrap(harness.window())
@@ -280,14 +247,11 @@ final class PluginViewWindowsTests: XCTestCase {
                                                            isUserSized: true))
         XCTAssertNil(harness.pins.geometry(for: harness.pluginID))
 
-        // Pinning remembers where the window is at that moment.
         window.geometry = PluginPanelGeometry(frame: NSRect(x: 5, y: 6, width: 440, height: 200), isUserSized: false)
         harness.windows.model(for: harness.pluginID)?.isPinned = true
         XCTAssertEqual(harness.pins.geometry(for: harness.pluginID), window.geometry)
     }
 
-    /// The memory is the Host's preference and outlives the Host process,
-    /// but a restart opens no view: the next explicit opening uses it.
     func testARestartOpensNoViewAndTheNextOpeningRestoresThePin() throws {
         let suite = "PluginViewWindowsTests.\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
@@ -312,10 +276,6 @@ final class PluginViewWindowsTests: XCTestCase {
         XCTAssertEqual(harness.feedback, [])
     }
 
-    /// The user's path: the view stays open while another App's window
-    /// covers it, and the Plugin answers with a toast. Shown at the view's
-    /// foot it would sit under that window; it shows as the Host's own
-    /// toast at the bottom centre of the screen instead.
     func testAToastForACoveredViewShowsAsTheHostsOwnToast() throws {
         try harness.present(PluginViewHarness.form(title: "First"))
         let window = try XCTUnwrap(harness.window())
@@ -330,8 +290,6 @@ final class PluginViewWindowsTests: XCTestCase {
         XCTAssertEqual(harness.hostToasts, ["Moved"])
     }
 
-    /// Only an App window above the view, at the normal or floating level,
-    /// that overlaps it covers it.
     func testAViewIsCoveredOnlyByAnAppWindowOverIt() {
         let view = CGRect(x: 800, y: 400, width: 440, height: 200)
         func window(layer: Int, _ rect: CGRect, alpha: Double = 1) -> [String: Any] {
@@ -353,8 +311,6 @@ final class PluginViewWindowsTests: XCTestCase {
     }
 }
 
-/// View Sessions whose renderer is the Host's, with stand-in windows, a
-/// section provider that records what it hears, and events the test answers.
 final class PluginViewHarness {
     static let fixture = TestRepository.tests
         .appendingPathComponent("Fixtures/ViewGallery.spinnetplugin", isDirectory: true)
@@ -372,8 +328,6 @@ final class PluginViewHarness {
     var copied: [String] = []
     var opened: [URL] = []
     var inserted: [(String, PluginViewInsertionTarget)] = []
-    /// How an insertion finishes before `perform` returns; nil holds it in
-    /// `deliveries` until the test finishes it.
     var insertionFinishesAtOnce: PluginHostServiceError?? = .some(nil)
     var deliveries: [(PluginHostServiceError?) -> Void] = []
     var repairs: [PluginViewRepairRoute] = []
@@ -384,10 +338,6 @@ final class PluginViewHarness {
     private(set) var sessions: PluginViewSessions!
     let pins: PluginViewPins
 
-    /// `insertionTargets`, when given, is the App the Host shows as where
-    /// text goes. `declaresHostOperations` enables current interface members
-    /// for the fixture's View Sessions. `fixture` is the Plugin package whose
-    /// manifest the views belong to, the View Gallery by default.
     init(insertionTargets: InsertionTargetTracker? = nil, declaresHostOperations: Bool = false,
          pins: PluginViewPins = PluginViewPins(defaults: nil), fixture: URL = PluginViewHarness.fixture) throws {
         self.pins = pins
@@ -502,7 +452,6 @@ final class PluginViewHarness {
     }
 }
 
-/// One View Event's run, held until the test finishes it.
 struct HeldEvent {
     let event: PluginViewEvent?
     let finish: (ActionOutcome) -> Void
@@ -511,7 +460,6 @@ struct HeldEvent {
 }
 
 extension PluginViewHarness {
-    /// Current members when enabled, otherwise an explicitly denied interface.
     static func permits(_ includesCurrentMembers: Bool) -> (PluginInterfaceMember) -> Bool {
         { member in includesCurrentMembers && PluginInterfaceContracts.currentMembers.contains(member) }
     }
@@ -537,7 +485,6 @@ final class FakePluginViewWindow: PluginViewWindow {
         if let pinned { geometry = pinned }
     }
 
-    /// The user moved or resized the window.
     func userChangedGeometry(to geometry: PluginPanelGeometry) {
         self.geometry = geometry
         onGeometryChange?(geometry)

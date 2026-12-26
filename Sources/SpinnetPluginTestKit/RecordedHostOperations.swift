@@ -131,8 +131,6 @@ public final class RecordedHostOperations {
         return result
     }
 
-    /// `apps.quit` and `apps.close` as the Host performs them, on the
-    /// recorded Apps.
     private func exit(_ operation: RequestedHostOperation, for invocation: PluginTestInvocation, of plugin: PluginUnderTest,
                       on apps: RecordedApps) -> (result: HostOperationResult, confirmation: HostConfirmation?) {
         let confirmer = RecordedConfirmations(answer: confirmation, whileShown: whileConfirming)
@@ -146,7 +144,6 @@ public final class RecordedHostOperations {
     }
 }
 
-/// Answers Host Confirmations as a test recorded.
 private final class RecordedConfirmations: HostConfirming {
     let answer: HostConfirmationAnswer?
     let whileShown: () -> Void

@@ -1,8 +1,5 @@
 import AppKit
 
-/// A fetched section while the Host's request is out, after the Detail
-/// board: a turning dashed circle beside two skeleton lines, 90% and 62%
-/// of the width. VoiceOver reads "<section> is loading".
 final class PluginViewLoadingView: PageLayoutView {
     let glyph = HostIconView(.circleDashed, size: 16, color: PluginUIStyle.List.accessory)
     private(set) var lines: [CALayer] = [CALayer(), CALayer()]

@@ -1,9 +1,6 @@
 import Foundation
 
 public extension HostCommand {
-    /// The object members that hold this Host Command's value. A string input
-    /// is the value itself. Empty for Host Commands whose input carries no
-    /// single value.
     var valueKeys: [String] {
         switch self {
         case .openURL: return ["url"]
@@ -17,18 +14,9 @@ public extension HostCommand {
     }
 }
 
-/// How a configured Command input reads as the text of its configuration
-/// field, and how edited text is written back. Existing Actions may use an
-/// object input with extra members (for example, a Shortcut payload); a
-/// field edit replaces only the member the field represents.
 public enum CommandInputValue {
-    /// The members a toggle field's object input may hold its value in.
     public static let toggleKeys = ["enabled", "value", "checked"]
 
-    /// The object members that hold a field's value, in the order they are
-    /// read. Empty when the field's value is the whole input. A Command naming
-    /// the catalogue ID `hostServiceID` configures that operation's primary
-    /// member; a script reads its own.
     public static func valueKeys(for kind: CommandConfigurationFieldKind, hostServiceID: String?) -> [String] {
         switch kind {
         case .toggle: return toggleKeys
@@ -47,7 +35,6 @@ public enum CommandInputValue {
         }
     }
 
-    /// The text a field shows for `value`.
     public static func presentation(
         of value: JSONValue,
         field: CommandConfigurationField?,
@@ -61,7 +48,6 @@ public enum CommandInputValue {
         return stringMember(in: value, keys: keys) ?? encodedValue(for: value)
     }
 
-    /// The input `text` stands for, keeping `original`'s other members.
     public static func resolve(
         text: String,
         field: CommandConfigurationField?,
@@ -83,16 +69,12 @@ public enum CommandInputValue {
         case .keyboardShortcut:
             return decodeOrString(text)
         case .size, .position:
-            // Kept as typed; the Host checks the grammar when the sheet saves.
             return .string(text)
         case .credential, .httpsEndpoint, .orderedChoices, .list:
-            // Only members of a field set, never a lone field.
             return .string(text)
         }
     }
 
-    /// A toggle input's state: a Boolean, "true" or "false", or an object
-    /// whose first toggle member is a Boolean. Nil for anything else.
     public static func isOn(_ value: JSONValue) -> Bool? {
         switch value {
         case .bool(let enabled): return enabled
@@ -111,8 +93,6 @@ public enum CommandInputValue {
         }
     }
 
-    /// The first string member of `value` among `keys`, or `value` itself
-    /// when it is a string.
     public static func string(in value: JSONValue, keys: [String]) -> String? {
         if case .string(let text) = value { return text }
         return stringMember(in: value, keys: keys)
@@ -140,8 +120,6 @@ public enum CommandInputValue {
         return nil
     }
 
-    /// `original` with its first member among `keys` set to `member`, or
-    /// `member` alone when `original` has none of them.
     private static func replacingMember(in original: JSONValue?, keys: [String], with member: JSONValue) -> JSONValue {
         guard case .object(var values) = original,
               let key = keys.first(where: { values[$0] != nil }) else { return member }

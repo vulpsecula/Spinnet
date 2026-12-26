@@ -4,15 +4,6 @@ import XCTest
 @testable import SpinnetCore
 @testable import SpinnetHost
 
-/// The desktop seam of `apps.frontmost`, `apps.quit` and `apps.close`
-/// (#83), with fake running applications and fake menus in place of
-/// `NSWorkspace` and Accessibility: the App in front, kept current by the
-/// main thread so any thread reads it, its identity by process ID, bundle
-/// identifier and launch date, Close and Quit found in the App's own menu
-/// as an enabled ⌘W or ⌘Q item and performed by pressing it, Force Quit as
-/// a forced termination, an exit performed only on the application
-/// confirmed, never on another that reused its process ID, and each App
-/// that quits told to the App Targets.
 final class DesktopRunningAppsTests: XCTestCase {
     private final class FakeApplication: RunningApplication {
         let processIdentifier: pid_t
@@ -24,13 +15,10 @@ final class DesktopRunningAppsTests: XCTestCase {
         var activationPolicy: NSApplication.ActivationPolicy = .regular
         var isTerminated = false
         var accepts = true
-        /// Its top-level menus' items: by default an enabled ⌘W and ⌘Q.
         var menu: [(title: String, key: String?, modifiers: Int?, enabled: Bool)] = [
             ("About", nil, nil, true), ("Quit", "Q", 0, true), ("Close", "W", 0, true)
         ]
-        /// What pressing an item answers.
         var press: DesktopRunningApps.MenuPress = .pressed
-        /// Whether the menu answers at all.
         var answersMenu = true
         private(set) var terminations: [String] = []
         private(set) var pressed: [String] = []
@@ -64,7 +52,6 @@ final class DesktopRunningAppsTests: XCTestCase {
     private var trusted = true
     private var activated: () -> Void = {}
     private var terminated: (RunningApplication) -> Void = { _ in }
-    /// Reads of the App in front made off the main thread.
     private var offMainReads = 0
 
     private func desktop() -> DesktopRunningApps {
@@ -101,10 +88,6 @@ final class DesktopRunningAppsTests: XCTestCase {
         XCTAssertNil(desktop().frontmost())
     }
 
-    /// `apps.frontmost` runs on the broker's thread. It reads the App in
-    /// front the main thread last saw, and that App's menu on its own
-    /// thread, so it never waits on the main thread, which may itself be
-    /// waiting.
     func testAnyThreadReadsTheAppInFrontAndItsMenuWithoutWaitingOnTheMainThread() throws {
         let textEdit = FakeApplication(42, "com.apple.TextEdit", launched: 1, name: "TextEdit")
         let safari = FakeApplication(43, "com.apple.Safari", launched: 2, name: "Safari")
@@ -121,7 +104,6 @@ final class DesktopRunningAppsTests: XCTestCase {
                 result = targets.identifyFrontmost(of: desktop, for: PluginID("p"))
                 done.signal()
             }
-            // The main thread blocks here, as it would waiting on the broker.
             XCTAssertEqual(done.wait(timeout: .now() + 2), .success)
             return result
         }
@@ -136,11 +118,6 @@ final class DesktopRunningAppsTests: XCTestCase {
         XCTAssertEqual(textEdit.menuReadsOnMain + safari.menuReadsOnMain, 0)
     }
 
-    // MARK: The App's own menu
-
-    /// Quit is an enabled item whose shortcut is ⌘Q, Command alone; Close
-    /// the same with ⌘W. Any other item, a disabled one, or ⇧⌘Q, ⌥⌘W or ⌃⌘Q
-    /// is not it, whatever its title.
     func testQuitAndCloseAreTheEnabledCommandQAndCommandWItems() throws {
         let app = FakeApplication(42, "com.example.app", launched: 1, name: "App")
         run(app)
@@ -154,7 +131,6 @@ final class DesktopRunningAppsTests: XCTestCase {
                     ("Quit", nil, nil, true)]
         XCTAssertEqual(try desktop.menuExits(of: identity), [])
 
-        // Lowercase is the same key; the first enabled match is pressed.
         app.menu = [("Close All", "W", option, true), ("Close", "w", 0, false), ("Close Tab", "w", 0, true),
                     ("Close Window", "W", 0, true)]
         XCTAssertEqual(try desktop.menuExits(of: identity), [.close])
@@ -165,7 +141,6 @@ final class DesktopRunningAppsTests: XCTestCase {
         XCTAssertEqual(app.terminations, [], "Quit is never a termination of the process")
     }
 
-    /// Finder has no ⌘Q item, so it has no Quit, by what its menu says.
     func testAnAppWithoutCommandQHasNoQuitWhateverItIs() throws {
         let finder = FakeApplication(45, "com.apple.finder", launched: nil, started: 100, name: "Finder")
         finder.menu = [("About Finder", nil, nil, true), ("Close Window", "W", 0, true)]
@@ -182,7 +157,6 @@ final class DesktopRunningAppsTests: XCTestCase {
         XCTAssertEqual(try desktop().perform(.quit, on: identity), .delivered)
         XCTAssertEqual(app.pressed, ["Quit"])
 
-        // The App took the press but asked to save before answering.
         app.press = .noReply
         XCTAssertEqual(try desktop().perform(.quit, on: identity), .delivered)
         app.press = .failed
@@ -193,9 +167,6 @@ final class DesktopRunningAppsTests: XCTestCase {
         XCTAssertEqual(app.terminations, [])
     }
 
-    /// Without Accessibility the Host can neither read nor press a menu:
-    /// Quit and Close are not offered and are refused, naming it; Force
-    /// Quit does not need it.
     func testWithoutAccessibilityOnlyForceQuitIsOffered() throws {
         trusted = false
         let app = FakeApplication(42, "com.apple.TextEdit", launched: 1, name: "TextEdit")
@@ -214,8 +185,6 @@ final class DesktopRunningAppsTests: XCTestCase {
         XCTAssertEqual(app.terminations, ["force"])
     }
 
-    // MARK: Identity
-
     func testAnApplicationThatQuitsIsToldWithItsIdentityAndLeavesTheFront() {
         let textEdit = FakeApplication(42, "com.apple.TextEdit", launched: 1, name: "TextEdit")
         run(textEdit)
@@ -233,9 +202,6 @@ final class DesktopRunningAppsTests: XCTestCase {
         XCTAssertNil(desktop.frontmost())
     }
 
-    /// Finder, started at login by the system rather than Launch Services,
-    /// has no launch date; its process's start time identifies it instead,
-    /// still never matching another process that reuses its ID.
     func testAnApplicationWithoutALaunchDateIsIdentifiedByItsProcessStart() throws {
         let finder = FakeApplication(45, "com.apple.finder", launched: nil, started: 100, name: "Finder")
         run(finder)
@@ -255,7 +221,6 @@ final class DesktopRunningAppsTests: XCTestCase {
         XCTAssertEqual(reused.terminations, [])
     }
 
-    /// The live start time of a real process: this one, and Finder's.
     func testARealProcessHasAStartTime() throws {
         let own = try XCTUnwrap(DesktopRunningApps.processStartDate(of: getpid()))
         XCTAssertLessThan(own.timeIntervalSinceNow, 0)
@@ -283,7 +248,6 @@ final class DesktopRunningAppsTests: XCTestCase {
         XCTAssertEqual(try desktop().perform(.quit, on: identity), .delivered)
         XCTAssertEqual(original.pressed, ["Quit"])
 
-        // TextEdit quit and another application now has process ID 42.
         let reused = FakeApplication(42, "com.example.other", launched: 9, name: "Other")
         run(reused)
         XCTAssertNil(desktop().facts(of: identity))
@@ -292,7 +256,6 @@ final class DesktopRunningAppsTests: XCTestCase {
         XCTAssertEqual(reused.terminations, [], "A reused process ID is never the confirmed App")
         XCTAssertEqual(reused.pressed, [])
 
-        // The same App relaunched is another App too.
         let relaunched = FakeApplication(42, "com.apple.TextEdit", launched: 5, name: "TextEdit")
         run(relaunched)
         XCTAssertEqual(try desktop().perform(.forceQuit, on: identity), .failed)
@@ -314,7 +277,6 @@ final class DesktopRunningAppsTests: XCTestCase {
         XCTAssertEqual(app.pressed, [])
     }
 
-    /// The Host's App Targets over the desktop: Spinnet in front is no App.
     func testSpinnetInFrontIdentifiesNothing() {
         let spinnet = FakeApplication(7, "com.vulpsecula.Spinnet", launched: 1, name: "Spinnet")
         run(spinnet)
@@ -322,11 +284,6 @@ final class DesktopRunningAppsTests: XCTestCase {
         XCTAssertEqual(AppTargets().identifyFrontmost(of: desktop(), for: PluginID("p")), .null)
     }
 
-    // MARK: The Current App
-
-    /// The Current App is the App in front when the Menu is invoked, read
-    /// from the desktop at that moment: the pointer plays no part, and it
-    /// never waits for an activation notice, which may not have arrived yet.
     func testTheCurrentAppIsTheAppInFrontAtInvocation() throws {
         let safari = FakeApplication(43, "com.apple.Safari", launched: 2, name: "Safari")
         safari.bundleURL = URL(fileURLWithPath: "/Applications/Safari.app")
@@ -346,9 +303,6 @@ final class DesktopRunningAppsTests: XCTestCase {
         XCTAssertEqual(desktop.currentApp()?.name, "Finder")
     }
 
-    /// With Spinnet itself in front, as with its Settings window, with no
-    /// App in front, or with an App in front that has quit, there is no
-    /// Current App, and the Menu keeps its "Spinnet" centre.
     func testThereIsNoCurrentAppWithSpinnetOrNoAppInFront() {
         let spinnet = FakeApplication(7, "com.vulpsecula.Spinnet", launched: 1, name: "Spinnet")
         run(spinnet)
@@ -364,13 +318,6 @@ final class DesktopRunningAppsTests: XCTestCase {
         XCTAssertNil(desktop().currentApp())
     }
 
-    // MARK: The live menus
-
-    /// Reads the real menus of the regular Apps running now through
-    /// Accessibility and records how long each read takes, which bounds
-    /// `apps.frontmost` and every Quit and Close. It needs this test
-    /// process to be trusted for Accessibility; otherwise it is skipped,
-    /// and the reading is measured by hand in the Host.
     func testTheLiveMenuReadingFindsQuitWithinItsBound() throws {
         guard AXIsProcessTrusted() else {
             throw XCTSkip("This process is not trusted for Accessibility, so no App's menu can be read")

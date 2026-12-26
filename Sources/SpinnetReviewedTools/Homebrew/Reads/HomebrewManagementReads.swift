@@ -1,8 +1,6 @@
 import SpinnetCore
 import Foundation
 
-/// Reviewed Homebrew management reads. Plugin input never supplies argv, a path,
-/// a script, an environment or a URL. Old #87 reads keep their offline executor.
 public final class HomebrewManagementReads {
     private let remote: HomebrewManagementRemoteReads
     private let previewTransport: HTTPSTransport?

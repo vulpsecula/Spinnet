@@ -247,7 +247,6 @@ final class ClipboardHistoryListView: HostView, NSOutlineViewDataSource, NSOutli
     }
 }
 
-/// SwiftUI's List is an inset outline with a single, nonhierarchical column.
 final class ClipboardHistoryTable: NSOutlineView {
     var onKey: (NSEvent) -> Bool = { _ in false }
     var onMenu: (Int) -> NSMenu? = { _ in nil }
@@ -265,7 +264,6 @@ private final class ClipboardHistoryListRowView: NSTableRowView {
     private var joinsTop = false
     private var joinsBottom = false
 
-
     func updateSelection(joinsPrevious: Bool, joinsNext: Bool) {
         guard joinsTop != joinsPrevious || joinsBottom != joinsNext else { return }
         joinsTop = joinsPrevious
@@ -275,9 +273,7 @@ private final class ClipboardHistoryListRowView: NSTableRowView {
 
     override func drawSelection(in dirtyRect: NSRect) {
         guard selectionHighlightStyle != .none else { return }
-        // A run of adjacent selected rows shares one rounded highlight.
         let radius = HostStyle.Settings.Radius.lg
-        // The list runs 8 in from the window (Clipboard-History board).
         var rect = bounds.insetBy(dx: HostStyle.panelSurfaceInset, dy: 0)
         let extendsAtMinY = isFlipped ? joinsTop : joinsBottom
         let extendsAtMaxY = isFlipped ? joinsBottom : joinsTop

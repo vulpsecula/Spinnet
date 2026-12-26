@@ -1,7 +1,5 @@
 import Foundation
 
-/// JSON is the value shape used by configured Host Actions. Keeping it
-/// explicit prevents Foundation objects from leaking through the public seam.
 public enum JSONValue: Codable, Equatable, Hashable, Sendable {
     case null
     case bool(Bool)
@@ -69,7 +67,6 @@ public enum JSONValue: Codable, Equatable, Hashable, Sendable {
         }
     }
 
-    /// The strings of an array holding only strings, or nil for anything else.
     public var strings: [String]? {
         guard case .array(let items) = self else { return nil }
         let strings = items.compactMap { item -> String? in
@@ -142,8 +139,6 @@ public enum ActionFailureCategory: String, Codable, CaseIterable, Hashable {
     case externalAppMissing = "external_app_missing"
     case externalAppOperationUnsupported = "external_app_operation_unsupported"
     case hostServiceFailed = "host_service_failed"
-    /// `host_operations`: a synchronous insertion in a View Session found
-    /// another App in front than the one the Host showed.
     case insertionTargetChanged = "insertion_target_changed"
     case cancelled
     case timedOut = "timed_out"
@@ -156,7 +151,6 @@ public struct ActionFailure: Codable, Equatable, Hashable {
     public let actionID: ActionID
     public let category: ActionFailureCategory
     public let message: String
-    /// Why the Action could not start, when its Command was unavailable.
     public let unavailable: ActionUnavailableReason?
 
     public init(
@@ -180,8 +174,6 @@ public struct ActionFailure: Codable, Equatable, Hashable {
     }
 }
 
-/// A failed Action is also an error, such as the Plugin test kit's result
-/// for a Command that runs no script.
 extension ActionFailure: LocalizedError {
     public var errorDescription: String? { message }
 }

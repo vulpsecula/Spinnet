@@ -1,4 +1,3 @@
-/// The trigger readiness and spoken summary for the sidebar foot card.
 enum SettingsTriggerStatusBar {
     enum State: Equatable { case ready, needsAttention, off }
 
@@ -18,7 +17,6 @@ enum SettingsTriggerStatusBar {
         }
     }
 
-    /// What VoiceOver reads: each set trigger, or what needs attention.
     static func accessibilityLabel(state: State, mouse: String, shortcut: String?, fingers: Int?) -> String {
         switch state {
         case .off:

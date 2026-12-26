@@ -1,20 +1,9 @@
 import Combine
 import Foundation
 
-/// Owns the Appearance shared by a Menu's Editor Mode and Runtime Mode: the
-/// values themselves, their persistence in `UserDefaults`, and the undo history
-/// over them.
-///
-/// Editing any value records one undo entry, except while a menu-size
-/// adjustment session is open: a slider drag emits a continuous stream of
-/// values that should collapse into a single entry, so the session brackets
-/// them with `beginMenuSizeAdjustment()` and `endMenuSizeAdjustment()`. The
-/// sizes on the way, `dragMenuSize(to:)`, reach only who follows
-/// `menuSizeDrags`; the value itself, its saving and `onChange` wait for the
-/// end.
-///
-/// `onChange` fires for every committed edit, including undo, redo and reset,
-/// so a Menu presenting this Appearance can follow it without polling.
+/// During a menu-size drag the sizes on the way reach only `menuSizeDrags`; the
+/// value itself, its saving, its one undo entry and `onChange` wait for
+/// `endMenuSizeAdjustment()`.
 final class MenuAppearanceModel: ObservableObject {
     @Published var theme: String {
         willSet { recordWillChange() }
@@ -40,9 +29,6 @@ final class MenuAppearanceModel: ObservableObject {
         willSet { recordWillChange() }
         didSet { commit(fontSize, forKey: MenuAppearanceConfiguration.fontSizeDefaultsKey) }
     }
-    /// Text Size: the size of the Settings window's text, as a factor.
-    /// Saved at once and kept out of the Appearance history and Reset, as
-    /// it is how Settings reads rather than how the Menu looks.
     @Published var textScale: Double {
         didSet {
             let clamped = HostTextScale.clamped(textScale)
@@ -51,10 +37,6 @@ final class MenuAppearanceModel: ObservableObject {
         }
     }
 
-    /// Spinnet's own Reduce Motion: the stage holds still and Spinnet's
-    /// animations shorten, as with the system setting. Saved at once and
-    /// kept out of the Appearance history and Reset, as an accessibility
-    /// choice rather than a look.
     @Published var reducesMotion: Bool {
         didSet {
             guard reducesMotion != oldValue else { return }
@@ -65,10 +47,8 @@ final class MenuAppearanceModel: ObservableObject {
 
     @Published private(set) var canUndo = false
     @Published private(set) var canRedo = false
-    /// Offers Undo after Reset, until the next change.
     var undoPresenter: HostUndoPresenter?
     private var resetOffer: HostUndoPresenter.Offer?
-    /// Whether Reset has anything to put back.
     var canReset: Bool { configuration != MenuAppearanceConfiguration.defaultConfiguration }
 
     var onChange: ((MenuAppearanceConfiguration) -> Void)?
@@ -113,12 +93,7 @@ final class MenuAppearanceModel: ObservableObject {
         reducesMotion = defaults.bool(forKey: HostStyle.reduceMotionDefaultsKey)
     }
 
-    // MARK: Menu size adjustment session
-
-    /// The Appearance with each size a drag passes through, and with the one
-    /// it ends at.
     let menuSizeDrags = PassthroughSubject<MenuAppearanceConfiguration, Never>()
-    /// The size under the pointer during a drag.
     private(set) var draggedMenuSize: String?
 
     func dragMenuSize(to value: String) {
@@ -145,8 +120,6 @@ final class MenuAppearanceModel: ObservableObject {
         appendHistory(before: before, after: configuration)
     }
 
-    // MARK: History
-
     func undo() {
         guard let entry = undoHistory.popLast() else { return }
         redoHistory.append(entry)
@@ -169,8 +142,6 @@ final class MenuAppearanceModel: ObservableObject {
         appendHistory(before: before, after: after)
         resetOffer = undoPresenter?.offer(localized("Appearance reset"), HostUndoSteps(undo: { [weak self] in self?.undo() }))
     }
-
-    // MARK: Internals
 
     private func commit(_ value: String, forKey key: String) {
         defaults.set(value, forKey: key)
@@ -209,8 +180,6 @@ final class MenuAppearanceModel: ObservableObject {
         canRedo = !redoHistory.isEmpty
     }
 
-    /// Writes all the values as one edit: history recording and per-value
-    /// notifications stay suppressed so the batch produces a single `onChange`.
     private func apply(_ appearance: MenuAppearanceConfiguration) {
         suppressNotifications = true
         applyingHistory = true

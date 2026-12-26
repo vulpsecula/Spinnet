@@ -1,9 +1,5 @@
 import AppKit
 
-/// SwiftUI's StageGlass: the stage itself, blurred and saturated, cut to a
-/// rounded rectangle, under a veil of HostStyle.Chrome.glass(veil), with an
-/// inset 1-point top highlight; an opaque fill under Reduce Transparency.
-/// It shows exactly the part of the stage behind it.
 final class StageGlassView: HostView {
     var cornerRadius: CGFloat { didSet { invalidateStage() } }
     var veil: CGFloat { didSet { invalidateStage() } }
@@ -136,7 +132,6 @@ final class StageGlassView: HostView {
         invalidateStage()
     }
 
-    /// Continuous corners with the straight-edge joins used by the original.
     static func outline(in rect: NSRect, radius: CGFloat) -> CGPath {
         let radius = min(radius, min(rect.width, rect.height) / 2.177)
         guard radius > 0 else { return CGPath(rect: rect, transform: nil) }

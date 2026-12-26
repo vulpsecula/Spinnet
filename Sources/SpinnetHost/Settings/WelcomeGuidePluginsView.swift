@@ -1,12 +1,9 @@
 import AppKit
 import SpinnetCore
 
-/// The Welcome Guide's Install Plugins step: the Official Plugins, the
-/// recommended ones first and checked.
 final class WelcomeGuidePluginsView: WelcomeGuideColumnView {
     private let rows: [WelcomeGuidePluginRowView]
 
-    /// `installedIcon` is the icon an installed Plugin shows in the Library.
     init(officialPlugins: OfficialPluginInstallModel, installedIcon: @escaping (PluginID) -> MenuItemIcon? = { _ in nil }) {
         rows = officialPlugins.plugins.map {
             WelcomeGuidePluginRowView(plugin: $0, officialPlugins: officialPlugins, installedIcon: installedIcon)
@@ -99,7 +96,6 @@ final class WelcomeGuidePluginRowView: PrivacyLayoutView {
         invalidatePrivacyLayout()
     }
 
-    /// The whole row is the checkbox's target.
     override func mouseDown(with event: NSEvent) {
         if checkBox.isHidden { super.mouseDown(with: event) }
     }

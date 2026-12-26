@@ -3,9 +3,6 @@ import XCTest
 @testable import SpinnetCore
 import SpinnetPluginTestKit
 
-/// The Notes fixture, a compose page with a multi-line body and an urgent
-/// toggle (#127), runs through the public test kit's `PluginTestPage` and the
-/// real helper.
 final class PageInputFieldsRuntimeTests: XCTestCase {
     private static let notes = NamespacesProbeFixture.fixtures.appendingPathComponent("NotesPages.spinnetplugin",
                                                                                        isDirectory: true)
@@ -29,7 +26,6 @@ final class PageInputFieldsRuntimeTests: XCTestCase {
         return field.status
     }
 
-    /// Typed lines reach the script in `values`; the answer keeps them.
     func testTypedLinesReachTheScriptAndAreKept() throws {
         let page = try notes()
         XCTAssertEqual(page.values, .object(["body": .string("Dear team,\n"), "urgent": .bool(false)]))
@@ -43,8 +39,6 @@ final class PageInputFieldsRuntimeTests: XCTestCase {
                        "The answer's value does not replace what was typed")
     }
 
-    /// A flipped toggle delivers `field_changed` with it as a boolean, and
-    /// the answer keeps it; a page action sees it in `values`.
     func testFlippingTheToggleIsDeliveredAndKept() throws {
         let page = try notes()
         try page.type("Dear team,\nFire drill.", into: "body")
@@ -60,8 +54,6 @@ final class PageInputFieldsRuntimeTests: XCTestCase {
         XCTAssertEqual(page.values.value(atPointer: "/urgent"), .bool(false))
     }
 
-    /// The Plugin's reset starts the body again from its value; the toggle
-    /// stays.
     func testAResetStartsTheBodyAgain() throws {
         let page = try notes()
         try page.type("Scratch", into: "body")
@@ -70,8 +62,6 @@ final class PageInputFieldsRuntimeTests: XCTestCase {
         XCTAssertEqual(page.values, .object(["body": .string("Dear team,\n"), "urgent": .bool(true)]))
     }
 
-    /// The kit refuses what the Host would not take: typing past the bound,
-    /// and flipping something that is not a toggle.
     func testTheKitRefusesWhatTheHostWouldNotTake() throws {
         let page = try notes()
         let runs = page.runs.count

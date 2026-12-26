@@ -1,7 +1,6 @@
 import Foundation
 import ServiceManagement
 
-/// The system's state of Spinnet's own login item.
 enum LoginItemStatus: Equatable {
     case enabled
     case notRegistered
@@ -14,7 +13,6 @@ enum LoginItemStatus: Equatable {
     case notFound
 }
 
-/// The system's login item service for Spinnet's own app bundle.
 protocol LoginItemService: AnyObject {
     var status: LoginItemStatus { get }
     func requestStatus(completion: @escaping (LoginItemStatus) -> Void)
@@ -27,7 +25,6 @@ extension LoginItemService {
     func requestStatus(completion: @escaping (LoginItemStatus) -> Void) { completion(status) }
 }
 
-/// `SMAppService.mainApp`: the login item for this app bundle itself.
 final class AppBundleLoginItemService: LoginItemService {
     private let statusQueue = DispatchQueue(label: "com.vulpsecula.Spinnet.login-item-status", qos: .utility)
     private let serviceLock = NSLock()
@@ -60,9 +57,6 @@ final class AppBundleLoginItemService: LoginItemService {
     func openSystemSettingsLoginItems() { SMAppService.openSystemSettingsLoginItems() }
 }
 
-/// Launch at Login on the General page. The toggle always shows the system's
-/// real state, read back after every change, and a refused change is
-/// reported rather than shown as done.
 final class LaunchAtLoginModel: ObservableObject {
     private let service: LoginItemService
     private lazy var backgroundRefresh = BackgroundStatusRefresh<LoginItemStatus>(
@@ -82,7 +76,6 @@ final class LaunchAtLoginModel: ObservableObject {
 
     /// A login item awaiting approval is registered, so the toggle is on.
     var isOn: Bool { status == .enabled || status == .requiresApproval }
-    /// What the page says under the toggle, if anything.
     var note: String? {
         switch status {
         case .requiresApproval: return localized("Launch at Login needs your approval in System Settings")

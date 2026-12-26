@@ -1,7 +1,6 @@
 import SpinnetCore
 import Foundation
 
-/// A documented CLI dry-run, bounded by the read-only process sandbox.
 enum HomebrewDryRunReads {
     static func read(operation: String, kind: String, names: [String], greedy: Bool = false, adopt: Bool = false,
                      executable: URL, deadline: Date, cancellation: HostFetchedSections.Cancellation,

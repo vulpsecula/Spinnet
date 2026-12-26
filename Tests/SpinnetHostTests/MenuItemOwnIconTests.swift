@@ -4,9 +4,6 @@ import SpinnetTestSupport
 import XCTest
 @testable import SpinnetHost
 
-/// The user's own Menu Item Icon (#131): chosen and reset in the
-/// Configuration Sheet, owned by the Menu Item like its alias, and shown
-/// ahead of every icon the Plugin declares.
 final class MenuItemOwnIconTests: XCTestCase {
     override class func setUp() {
         super.setUp()
@@ -39,16 +36,12 @@ final class MenuItemOwnIconTests: XCTestCase {
         return (MenuEditorModel(editor: HostConfigurationEditor(registry: registry, configuration: configuration)), registry)
     }
 
-    /// Saves the Configuration Sheet's draft of the Menu Item at `index`
-    /// with its Actions unchanged, given `alias` and `icon`.
     private func saveSheet(_ model: MenuEditorModel, at index: Int = 0, alias: String? = nil, icon: String?) throws {
         let draft = MenuItemConfigurationDraft(editor: model.editor, app: model.editedAppID, slotIndex: index)
         draft.alias = alias ?? ""
         draft.ownIcon = icon
         model.saveMenuItemConfiguration(try draft.makeConfiguration())
     }
-
-    // MARK: Resolution
 
     func testTheUsersOwnIconComesBeforeThePluginIcon() {
         let pluginIcon = IconDeclaration.symbol("music.note")
@@ -80,8 +73,6 @@ final class MenuItemOwnIconTests: XCTestCase {
         model.refreshMenuSlots()
         XCTAssertEqual(model.menuSlots[0].item?.icon, MenuItemIcon(symbolName: "star"))
     }
-
-    // MARK: The Configuration Sheet
 
     func testTheConfigurationSheetChoosesAnIconAndResetsItToThePluginsDefault() throws {
         let (model, _) = try makeModel()
@@ -121,8 +112,6 @@ final class MenuItemOwnIconTests: XCTestCase {
         XCTAssertEqual(MenuItemIconPicker.symbols(matching: "no.such.symbol.anywhere"), [])
     }
 
-    // MARK: Ownership
-
     func testTheIconMovesWithTheMenuItemToAnotherMenuSlot() throws {
         let (model, _) = try makeModel()
         try saveSheet(model, icon: "star")
@@ -156,7 +145,6 @@ final class MenuItemOwnIconTests: XCTestCase {
         XCTAssertEqual(model.editor.configuration.menu.slots(for: safari)[0].item?.icon, "safari")
         XCTAssertNil(model.editor.configuration.menu.slots(for: nil)[0].item?.icon)
 
-        // Choosing the inherited icon again saves no override.
         let (inherited, _) = try makeModel(ownIcon: "star")
         inherited.addApp(bundleIdentifier: safari.rawValue, name: "Safari")
         let before = inherited.editor.configuration
@@ -165,10 +153,6 @@ final class MenuItemOwnIconTests: XCTestCase {
         XCTAssertEqual(inherited.menuSlots[0].appOverride, .inherited)
     }
 
-    // MARK: Saved data
-
-    /// Saved data written before the member existed loads and saves back
-    /// unchanged, with no `icon`; new data keeps the user's icon.
     func testSavedConfigurationWithAndWithoutTheIconMember() throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent("OwnIcon-\(UUID())")
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)

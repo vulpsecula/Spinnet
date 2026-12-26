@@ -5,11 +5,6 @@ import XCTest
 import SpinnetCore
 import SpinnetPluginTestKit
 
-/// A warm helper must not keep what each invocation allocated. Typing into a
-/// View Session sends one invocation per pause to the same helper, often with
-/// no idle period that would retire it; if each run's JavaScript context
-/// outlived it, the helper would grow with every keystroke until the 64 MiB
-/// guard ended it mid-session (#69).
 final class PluginHelperRetainedMemoryTests: XCTestCase {
     private static let fixture = TestRepository.tests
         .appendingPathComponent("Fixtures/TypingProbe.spinnetplugin", isDirectory: true)
@@ -54,7 +49,6 @@ final class PluginHelperRetainedMemoryTests: XCTestCase {
         )
     }
 
-    /// The footprint of the helper this test started, a child of this process.
     private static func helperFootprint() -> UInt64? {
         let pgrep = Process()
         pgrep.executableURL = URL(fileURLWithPath: "/usr/bin/pgrep")

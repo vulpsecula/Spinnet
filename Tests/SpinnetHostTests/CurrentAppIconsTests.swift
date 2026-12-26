@@ -3,16 +3,10 @@ import XCTest
 @testable import SpinnetCore
 @testable import SpinnetHost
 
-/// The Current App's icon for the Menu's centre (#111): read the first time
-/// the Menu is invoked over that App, away from the main thread and already
-/// drawn at the size the centre needs, so the Menu never waits for it; handed
-/// back on the main thread; kept for a few recent Apps only (ADR 0004), and
-/// remembered as missing when an App has none, so it is not read again.
 final class CurrentAppIconsTests: XCTestCase {
     private var loads: [String] = []
     private var background: [() -> Void] = []
     private var main: [() -> Void] = []
-    /// The Apps whose icon reads find none.
     private var missing: Set<String> = []
 
     private func icons() -> CurrentAppIcons {
@@ -39,7 +33,6 @@ final class CurrentAppIconsTests: XCTestCase {
         }
     }
 
-    /// Looks `app` up and lets any read finish; the icon a later lookup finds.
     @discardableResult
     private func lookUp(_ app: CurrentApp, in icons: CurrentAppIcons, side: Int = 64) -> NSImage? {
         let found = icons.icon(for: app, pixelSide: side) { _ in }
@@ -75,9 +68,6 @@ final class CurrentAppIconsTests: XCTestCase {
         XCTAssertEqual(loads, ["Safari@64", "Finder@64"])
     }
 
-    /// An update reaches a running App only when it is launched again, and
-    /// may move its bundle; either reads the icon again. So does a centre of
-    /// another size.
     func testANewLaunchAMovedBundleOrAnotherSizeReadsTheIconAgain() {
         let icons = icons()
         lookUp(app(43, "com.apple.Safari", "Safari", at: "/Applications/Safari.app"), in: icons)
@@ -102,7 +92,6 @@ final class CurrentAppIconsTests: XCTestCase {
         XCTAssertEqual(delivered, 0)
     }
 
-    /// Only the most recently shown Apps keep their icons in memory.
     func testOnlyTheMostRecentlyShownAppsKeepTheirIcons() {
         let icons = icons()
         let apps = (0...CurrentAppIcons.capacity).map { app(Int32(100 + $0), "com.example.\($0)", "App\($0)") }
@@ -116,8 +105,6 @@ final class CurrentAppIconsTests: XCTestCase {
         XCTAssertEqual(loads, ["App1@64"])
     }
 
-    /// The live read draws the icon into a bitmap of the requested size, so
-    /// the Menu's first draw does not render the icon file on the main thread.
     func testTheLiveReadDrawsTheIconIntoABitmapOfTheCentresSize() throws {
         let finder = app(1, "com.apple.finder", "Finder", at: "/System/Library/CoreServices/Finder.app")
         let icon = try XCTUnwrap(CurrentAppIcons.Environment.live.load(finder, 96))
@@ -127,9 +114,6 @@ final class CurrentAppIconsTests: XCTestCase {
         XCTAssertEqual(bitmap.pixelsHigh, 96)
     }
 
-    /// An App that need not be running, as the Menu Editor edits, is read
-    /// from its bundle and kept by bundle path: two URLs naming one bundle
-    /// share an entry.
     func testAnAppBundlesIconIsReadFromItsBundleAndKeptByPath() {
         var reads: [String] = []
         let icons = CurrentAppIcons(environment: .init(
@@ -146,7 +130,6 @@ final class CurrentAppIconsTests: XCTestCase {
         XCTAssertEqual(reads, ["Safari.app@64"])
     }
 
-    /// A smaller store, as the Menu Editor keeps, drops icons sooner.
     func testAStoreKeepsOnlyItsCapacityOfIcons() {
         let icons = CurrentAppIcons(environment: .init(
             load: { [unowned self] app, side in

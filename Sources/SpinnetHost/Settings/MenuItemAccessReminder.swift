@@ -1,18 +1,13 @@
 import Foundation
 import SpinnetCore
 
-/// The first thing macOS or the user's Apps must still allow before a newly
-/// added Menu Item's Actions can run, said in a toast with the button that
-/// allows it. What is unknown, as for an App that is not running, is not said.
 struct MenuItemAccessReminder: Equatable {
     static let automationSettingsURL = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Automation")
 
     let pluginID: PluginID
     let pluginName: String
-    /// Apps to connect in Plugin Settings.
     var connections: [String] = []
     var systemPermissions: [PluginSystemPermission]
-    /// Apps macOS was told not to let Spinnet control.
     var automation: [String] = []
 
     init(manifest: PluginManifest, actions: [ActionConfiguration], privacy: PrivacyPermissionsModel) {
@@ -26,7 +21,6 @@ struct MenuItemAccessReminder: Equatable {
         case connect(String), allow(PluginSystemPermission), control(String)
     }
 
-    /// Nil when nothing is missing.
     var next: Next? {
         connections.first.map(Next.connect) ?? systemPermissions.first.map(Next.allow) ?? automation.first.map(Next.control)
     }
@@ -48,8 +42,6 @@ extension MenuItemAccessReminder.Next {
 }
 
 extension MenuItemPresentation {
-    /// Why one of its Actions waits for the user to allow something, first the
-    /// Primary Action's.
     var missingAccess: (action: ActionID, reason: ActionUnavailableReason)? {
         for action in [primaryAction] + alternateActions {
             switch action.availability.reason {
@@ -63,7 +55,6 @@ extension MenuItemPresentation {
 }
 
 extension ActionUnavailableReason {
-    /// What the Slot's menu offers to put it right.
     var allowTitle: String {
         switch self {
         case .systemPermissionDenied: return localized("Allow \(PluginSystemPermission.accessibility.localizedTitle)")

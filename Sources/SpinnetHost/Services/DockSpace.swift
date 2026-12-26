@@ -1,11 +1,8 @@
 import AppKit
 
-/// The side of a display the Dock is on.
 enum DockSide: Equatable {
     case left, bottom, right
 
-    /// From the value System Settings writes; the Dock is at the bottom until
-    /// it is moved.
     init(orientation: String?) {
         switch orientation {
         case "left": self = .left
@@ -45,7 +42,6 @@ struct DockSettings: Equatable {
 }
 
 extension NSScreen {
-    /// `visibleFrame` without the space macOS may keep for a hidden Dock.
-    /// Host code lays out within this, never within `visibleFrame`.
+    /// Lay out within this, never within `visibleFrame`.
     var usableFrame: NSRect { DockSettings.current().usableFrame(visible: visibleFrame, of: frame) }
 }

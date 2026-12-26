@@ -105,7 +105,6 @@ final class HostPresentationTests: XCTestCase {
                                        charactersIgnoringModifiers: "\u{1B}", isARepeat: false, keyCode: 53))
     }
 
-    /// A text view an input method is composing in: it keeps Esc.
     private final class ComposingTextView: NSTextView {
         private(set) var escapes = 0
         override func hasMarkedText() -> Bool { true }

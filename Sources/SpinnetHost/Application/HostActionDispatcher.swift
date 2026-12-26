@@ -1,8 +1,6 @@
 import Foundation
 import SpinnetCore
 
-/// The existing session module's dispatch interface, also used by deterministic
-/// tests of the connection between invocation, feedback and answer commitment.
 protocol HostActionSessions: AnyObject {
     func call(_ action: ActionConfiguration) -> Bool
     func whenOperationSlotFree(for pluginID: PluginID, _ work: @escaping () -> Void)
@@ -19,13 +17,10 @@ protocol HostActionFeedback: AnyObject {
     func dismiss()
 }
 
-
 /// Owns the Host's invocation queues, running Action lifecycles and their
 /// feedback. Its methods and session/feedback callbacks use the UI executor;
 /// only execution crosses onto its owned queues.
 final class HostActionDispatcher {
-    /// Scheduling is an internal seam: production owns real serial queues,
-    /// while tests can hold queued work and advance lifecycle timers explicitly.
     struct Scheduling {
         typealias Enqueue = (PluginID?, @escaping () -> Void) -> Void
         let enqueue: Enqueue
@@ -141,8 +136,6 @@ final class HostActionDispatcher {
                         presenter.showOutcome(outcome, retry: { [weak self, weak presenter] in
                             presenter?.dismiss()
                             self?.executionFeedback.removeValue(forKey: action.id)
-                            // A retry is a fresh user invocation and re-enters
-                            // admission, session hand-off and operation waiting.
                             self?.invoke(configuredAction)
                         })
                     }

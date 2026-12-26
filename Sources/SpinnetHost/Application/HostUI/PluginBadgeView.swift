@@ -1,17 +1,12 @@
 import AppKit
 
-/// The round badge that names a Plugin in a row or sheet header: its symbol
-/// or template picture in the accent on a tinted disc, a full-colour picture
-/// as its own tile, and a grey puzzle piece when there is no icon to show.
 final class PluginBadgeView: HostView {
     let side: CGFloat
     private let icon: MenuItemIconImageView
     private let fallback: HostIconView
     private var shown: MenuItemIcon?
-    /// Drawn on the accent fill of a highlighted row.
     var isHighlighted = false { didSet { if isHighlighted != oldValue { refreshLayerColors() } } }
 
-    /// A disc unless `cornerRadius` says otherwise, as in a sheet's header.
     init(side: CGFloat, cornerRadius: CGFloat? = nil, icon: MenuItemIcon? = nil) {
         self.side = side
         let glyph = (side * 0.58).rounded()

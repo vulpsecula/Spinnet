@@ -59,7 +59,6 @@ final class SlotRemoveWellView: HostView {
                height: 44 + 2 * Self.margin)
     }
 
-    /// The capsule's frame in the view.
     var capsuleFrame: NSRect { bounds.insetBy(dx: Self.margin, dy: Self.margin) }
 
     override func layout() {
@@ -121,8 +120,6 @@ final class SlotRemoveWellView: HostView {
         guard !HostStyle.reduceTransparency, let window, let space = glass.hostEnvironment.settingsStageSpace else {
             return window.map { $0.convertToScreen(convert(capsuleFrame, to: nil)) } ?? .zero
         }
-        // The original combined element includes both the stage image's
-        // layout footprint and its offset footprint before the capsule clip.
         let stageSize = hostEnvironment.settingsStage.size
         let factor: CGFloat = isHot ? Self.hotScale : 1
         let well = convert(capsuleFrame, to: space)

@@ -2,7 +2,6 @@ import XCTest
 import SpinnetCore
 @testable import SpinnetHost
 
-/// Adding a Menu Item whose Actions lack access adds it and then says so.
 @MainActor
 final class MenuItemAccessReminderTests: XCTestCase {
     private var accessibility = false
@@ -13,7 +12,6 @@ final class MenuItemAccessReminderTests: XCTestCase {
         let registry = PluginRegistry(grantStore: grants, systemPermissionCheck: { [unowned self] _ in accessibility }, externalAppExists: { _ in true })
         try registry.register(PluginPackage(rootURL: URL(fileURLWithPath: "/tmp/access"), manifest: manifest))
         let empty = try HostConfiguration(actions: [], menu: MenuConfiguration(slots: [.empty, .empty]))
-        // macOS was asked before, so Allow opens System Settings.
         let suite = "MenuItemAccessReminderTests"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         addTeardownBlock { defaults.removePersistentDomain(forName: suite) }
@@ -38,7 +36,6 @@ final class MenuItemAccessReminderTests: XCTestCase {
      "commands":[{"id":"copy","title":"Copy","execution":"javascript","script":"main.js","is_configurable":false}]}
     """.utf8))
 
-    /// Places the Menu Item and waits until what it misses is known.
     private func add(to model: SettingsWindowModel) {
         XCTAssertTrue(model.menuEditor.placePreset(pluginID: manifest.id.rawValue, at: 0))
         XCTAssertNotNil(model.menuEditor.editedSlots[0].item)
@@ -74,8 +71,6 @@ final class MenuItemAccessReminderTests: XCTestCase {
         XCTAssertNil(ready.undo.shown, "Nothing is missing")
     }
 
-    /// The toast goes; the Slot keeps its mark, with the same way out in its
-    /// menu, until the access is there.
     func testTheSlotIsMarkedUntilTheAccessIsAllowed() throws {
         let model = try settings()
         var opened: [URL] = []

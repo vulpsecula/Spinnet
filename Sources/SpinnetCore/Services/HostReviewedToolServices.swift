@@ -1,7 +1,5 @@
 import Foundation
 
-/// Concrete tool discovery and execution are supplied by the Host, not created
-/// by the public request broker or by a Plugin's recorded test environment.
 public protocol HostReviewedToolReading {
     func read(_ input: JSONValue, owner: PluginID, timeout: TimeInterval,
               cancellation: HostFetchedSections.Cancellation, stillAuthorized: () throws -> Void) throws -> JSONValue

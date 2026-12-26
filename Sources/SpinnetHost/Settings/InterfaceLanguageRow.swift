@@ -1,7 +1,5 @@
 import Foundation
 
-/// General's language choice: System, English or 简体中文, applied when
-/// Spinnet relaunches.
 enum InterfaceLanguageRow {
 
     static var quitNote: String {
@@ -9,7 +7,6 @@ enum InterfaceLanguageRow {
     }
 
     static func selectedTitle(_ choice: InterfaceLanguage) -> String {
-        // System names the language it resolves to.
         guard choice == .system else { return choice.title }
         let resolved = Bundle.main.preferredLocalizations.first?.hasPrefix("zh") == true
             ? InterfaceLanguage.simplifiedChinese : .english

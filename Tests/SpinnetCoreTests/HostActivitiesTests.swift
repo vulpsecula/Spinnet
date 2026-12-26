@@ -4,8 +4,6 @@ import SpinnetPluginTestKit
 import SpinnetReviewedTools
 import SpinnetTestSupport
 
-/// Tests the approved resource/OS boundary: callers observe Host activities
-/// and the resource they own, without reaching into registry storage.
 final class HostActivitiesTests: XCTestCase {
     func testEndedTaskRemainsVisibleUntilTheHostClearsIt() throws {
         let activities = HostActivities(), owner = PluginID("task-owner"), other = PluginID("other")
@@ -143,7 +141,6 @@ final class HostActivitiesTests: XCTestCase {
         XCTAssertEqual(activities.list().map(\.id), [task.id])
         XCTAssertEqual(clears, 0)
 
-        // The runner's wall clock can be ahead of the Host's clock.
         activities.updateTask(task.id, endedTask(at: now.addingTimeInterval(60)))
         XCTAssertTrue(activities.list().isEmpty)
         XCTAssertEqual(clears, 1)

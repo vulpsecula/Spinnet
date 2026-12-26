@@ -6,7 +6,6 @@ import XCTest
 
 @MainActor
 final class PluginLibraryBehaviorTests: XCTestCase {
-    /// The options button opens a menu of actions, so it shows dotsThree.
     func testTheOptionsButtonShowsDotsThree() {
         XCTAssertEqual(PluginLibrarySearchRowView().options.icon, .ellipsis)
     }
@@ -127,8 +126,6 @@ final class PluginLibraryBehaviorTests: XCTestCase {
         XCTAssertNil(MenuDragGhost.current, "Clicking a row action does not begin a drag")
     }
 
-    /// Go to Directory kept "Needs setup" after its directory was chosen and
-    /// it was on the Menu.
     func testNeedsSetupLeavesOnceThePresetIsOnTheMenu() {
         func pill(slots: [Int], needsPluginSettings: Bool = false, readiness: MenuItemPresetReadiness = .setupRequired) -> String? {
             let preset = MenuItemPreset(pluginID: PluginID("com.example.fixture"), name: "Fixture", commands: [],
@@ -159,10 +156,6 @@ final class PluginLibraryBehaviorTests: XCTestCase {
         XCTAssertFalse(row.ringed)
     }
 
-    /// AppKit has the cards bring their tracking areas up to date at every
-    /// step of a scroll. Cards that put a new area in place of the old one
-    /// never heard that the pointer left, so each kept its hover look as it
-    /// scrolled by.
     func testOnlyTheCardUnderAStillPointerHoversWhileTheLibraryScrolls() throws {
         let panel = try libraryPanel(cards: 24)
         let window = mount(panel)
@@ -179,9 +172,6 @@ final class PluginLibraryBehaviorTests: XCTestCase {
         XCTAssertGreaterThan(hovered.count, 4, "Too few cards scrolled by under the pointer")
     }
 
-    /// A list that is rebuilt takes its cards out of the window and puts them
-    /// back, in place or elsewhere. AppKit tells a card that left nothing, and
-    /// the tracking area it left with stays silent when it is back in place.
     func testOnlyTheCardUnderAStillPointerHoversOnceTheLibraryIsRebuilt() throws {
         let panel = try libraryPanel(cards: 24)
         let window = mount(panel)
@@ -209,14 +199,11 @@ final class PluginLibraryBehaviorTests: XCTestCase {
         }
     }
 
-    /// A Library of cards named "Card 01" and so on, searched by name.
     private func libraryPanel(cards: Int) throws -> PluginLibraryPanelView {
         let manifests = try (1...cards).map { try fixtureManifest("com.example.card\($0)", name: String(format: "Card %02d", $0)) }
         return PluginLibraryPanelView(inputs: fixturePanelInputs(editor: try fixtureLibraryEditor(manifests), tab: .library))
     }
 
-    /// Checks the fill and the ⋯ button of every card, and names the card the
-    /// pointer is over, if any.
     private func assertOnlyTheCardUnder(_ pointer: RestingPointer, hoversIn panel: NSView, _ when: String,
                                         line: UInt = #line) throws -> [String] {
         let cards = descendants(PluginLibraryRowView.self, in: panel)
@@ -298,8 +285,6 @@ final class PluginLibraryBehaviorTests: XCTestCase {
         XCTAssertNil(updates.pendingConfirmation, "Neither asks for more access")
     }
 
-    /// What was updated stands over the list, not in an alert, until it is
-    /// read or dismissed.
     func testWhatWasUpdatedStandsOnTopUntilReadOrDismissed() throws {
         let editor = try makeEditor()
         let manifest = try XCTUnwrap(editor.installedPlugins.manifests.first)
@@ -371,8 +356,6 @@ final class PluginLibraryBehaviorTests: XCTestCase {
         let listHeight = list.frame.height
         back.performClick(nil)
         XCTAssertNil(descendant(PluginDetailsView.self, in: panel))
-        // User request: nothing leads forward again, and the list keeps its
-        // whole height.
         XCTAssertTrue(back.isHiddenOrHasHiddenAncestor)
         XCTAssertEqual(list.frame.height, listHeight)
         XCTAssertEqual(list.frame.maxY, panel.bounds.maxY)
@@ -385,8 +368,6 @@ final class PluginLibraryBehaviorTests: XCTestCase {
         XCTAssertTrue(window.firstResponder === openDetails)
     }
 
-    /// A search that finds nothing says where the Plugin is and leads there
-    /// with the same words.
     func testASearchWithoutAMatchLeadsToTheOtherTab() throws {
         let editor = try fixtureLibraryEditor([fixtureManifest("com.spinnet.smart-jump", name: "Smart Jump")])
         let repositories = try fixtureRepositories()
@@ -418,8 +399,6 @@ final class PluginLibraryBehaviorTests: XCTestCase {
         XCTAssertEqual(descendants(PluginLibraryRowView.self, in: panel).map(\.preset.name), ["Smart Jump"])
     }
 
-    /// User request: the Marketplace lists every Plugin, and an installed
-    /// one leads to its card in the Library.
     func testAnInstalledRowLeadsToItsCardInTheLibrary() throws {
         let editor = try makeEditor(), id = PluginID("com.spinnet.fixture")
         let plugins = [PublishedPlugin(id: id, releaseTitle: "Fixture", version: "1.0.0"),
@@ -438,12 +417,10 @@ final class PluginLibraryBehaviorTests: XCTestCase {
         let rows = descendants(MarketplaceRowView.self, in: panel)
         XCTAssertEqual(Set(rows.map(\.content.plugin.id)), Set(plugins.map(\.id)))
 
-        // The Installed pill's menu, for one installed before.
         let row = try XCTUnwrap(rows.first { $0.content.plugin.id == id })
         let menu = try XCTUnwrap(row.trailing as? PluginLibraryButton).menuItems?() ?? []
         XCTAssertEqual(menu.map(\.title), ["Show in Library", "Remove"])
 
-        // A button of its own, for one installed a moment ago.
         var new = row.content
         new.isNew = true
         row.update(new, actions: row.actions)
@@ -458,8 +435,6 @@ final class PluginLibraryBehaviorTests: XCTestCase {
         XCTAssertTrue(card.visibleRect.height > 0)
     }
 
-    /// User request: the details list what a Plugin does, from the Library by
-    /// a double-click and from the Marketplace.
     func testAllowCardBlocksPlacementUntilASuccessfulSave() throws {
         let manifest = try PluginSheetFixtures.manifest(access: true)
         let grants = PluginCapabilityGrantStore()
@@ -750,7 +725,6 @@ final class PluginLibraryBehaviorTests: XCTestCase {
         let refresh = LibraryRefreshToolButton(updates: updates)
         refresh.performClick(nil)
         XCTAssertEqual(checksAll, 1)
-        // Check All in progress owns the per-Plugin check until its result lands.
         XCTAssertFalse(updates.isCheckingAll)
         let controls = PluginUpdateControlsView(updates: updates, pluginID: installed.id, pluginName: installed.name)
         let window = mount(controls)

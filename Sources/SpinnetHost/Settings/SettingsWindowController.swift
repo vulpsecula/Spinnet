@@ -27,12 +27,9 @@ final class SettingsWindowController: NSWindowController {
     var onTriggerChanged: ((MenuTriggerConfiguration) -> Void)?
     var onEnabledChanged: ((Bool) -> Void)?
     var onMouseCaptureChanged: ((Bool, MouseButtonCaptureSession) -> Void)?
-    /// Schedules General's daily check of every Plugin; asks nothing until due.
-    /// The Library says what was updated.
     func startAutomaticPluginUpdateChecks() {
         model.pluginUpdates.startAutomaticChecks()
     }
-    /// About's Spinnet updates, also shown in the Status Item.
     var spinnetUpdates: SpinnetUpdatesModel { model.spinnetUpdates }
     var undo: HostUndoPresenter { model.undo }
     var connectionSettings: ((PluginID) -> ExternalAppConnectionsModel)? {
@@ -70,8 +67,6 @@ final class SettingsWindowController: NSWindowController {
         present()
     }
 
-    /// The Menu page with the Slot selected, as `app` sees it when that App
-    /// has its own Menu Item, or none, in the Slot.
     func showMenuSlot(at index: Int, for app: AppBundleIdentifier?) {
         model.selectPage(.menu)
         model.menuEditor.showSlot(at: index, for: app)
@@ -84,8 +79,6 @@ final class SettingsWindowController: NSWindowController {
         model.selectPage(.privacyAndPermissions)
         present()
     }
-    /// Turns collection on. The first time, the question before it shows on
-    /// the page with the switch.
     func turnOnClipboardCollection() {
         model.clipboardHistory.setCollecting(true)
         guard model.clipboardHistory.asksBeforeCollecting else { return }
@@ -109,7 +102,6 @@ final class SettingsWindowController: NSWindowController {
     }
 
     #if DEBUG
-    /// Setting this adds the Developer section to the General page.
     var developerTools: DeveloperTools? {
         get { model.developerTools }
         set { model.developerTools = newValue }
@@ -117,7 +109,6 @@ final class SettingsWindowController: NSWindowController {
     #endif
 
     var launchAtLogin: LaunchAtLoginModel { model.launchAtLogin }
-    /// The saved Show Status Item preference.
     var showsStatusItem: Bool {
         get { model.showsStatusItem }
         set { model.showsStatusItem = newValue }
@@ -133,8 +124,6 @@ final class SettingsWindowController: NSWindowController {
     }
 
     var welcomeGuidePresented: Bool { model.welcomeGuide.isPresented }
-    /// Restores what a relaunch left open, or opens the Welcome Guide when
-    /// it is owed. True when Settings should show.
     func openAtLaunch() -> Bool { model.openAtLaunch() }
 
     init(
@@ -165,9 +154,6 @@ final class SettingsWindowController: NSWindowController {
         model.pluginSettingsStore = pluginSettingsStore
         model.pluginStorage = pluginStorage
 
-        // 1280 × 800 with no title bar: the window buttons sit on the
-        // native sidebar, centred in the 52-point header beside the page
-        // title. The Menu page needs the width for the Menu and the Library.
         let window = SettingsHostWindow(
             contentRect: NSRect(x: 0, y: 0, width: 1_280, height: 800),
             styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
@@ -183,7 +169,6 @@ final class SettingsWindowController: NSWindowController {
         settingsRoot = SettingsRootViewController(model: model, openURL: openURL)
         window.title = localized("Spinnet Settings")
         window.isReleasedWhenClosed = false
-        // Mark Settings as an auxiliary window for Stage Manager.
         window.collectionBehavior.insert(.auxiliary)
         window.minSize = NSSize(width: 1_280, height: 720)
         window.setAccessibilityLabel(localized("Spinnet Settings"))
@@ -253,13 +238,10 @@ final class SettingsWindowController: NSWindowController {
 
     func refreshMenuSlots() { model.menuEditor.refreshMenuSlots() }
 
-    /// Takes down every sheet and alert so AppKit lets Spinnet quit. Open
-    /// Settings that Spinnet is about to reopen shows again after the relaunch.
     func prepareToQuit(relaunching: Bool) {
         model.prepareToQuit(reopeningSettings: relaunching && window?.isVisible == true)
         settingsRoot.applyModelState()
     }
-    /// Brings them back when the quit was cancelled.
     func cancelQuit() {
         model.cancelQuit()
         settingsRoot.applyModelState()
@@ -267,7 +249,6 @@ final class SettingsWindowController: NSWindowController {
 
     var activation: ActivationModel { model.activation }
 
-    /// Opens About with its Activation Code field focused.
     func presentActivation() {
         select(page: .about)
         present()

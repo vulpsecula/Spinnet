@@ -55,8 +55,6 @@ public final class PluginTestHelper {
         return run
     }
 
-    /// A scriptless Command through the Host's own Action runner, held to
-    /// the same contracts as a script.
     private func runCommand(_ action: ActionConfiguration, of plugin: PluginUnderTest,
                             recorder: RecordingHostServiceBroker,
                             answering commands: HostCommandExecutor?) -> Result<JSONValue, Error> {
@@ -112,8 +110,6 @@ public final class PluginTestHelper {
     }
 }
 
-/// A test that still drives a Plugin through the Host's own seams, such as
-/// `HostActionRunner`, uses the helper as its scripted executor.
 extension PluginTestHelper: ScriptedActionExecutor {
     public func execute(_ action: ActionConfiguration, in package: PluginPackage) throws -> JSONValue {
         try supervisor.execute(action, in: package)
@@ -147,8 +143,6 @@ public struct PluginTestRun {
     /// Every public operation the run performed, in order.
     public let performed: [PluginTestOperation]
 
-    /// The event the run answered and what the Plugin may use, so its answer
-    /// is read as the Host reads it.
     var reading: (event: PluginViewEvent?, permits: (PluginInterfaceMember) -> Bool) = (nil, { _ in false })
 
     public init(result: Result<JSONValue, Error>, requests: [PluginTestRequest], performed: [PluginTestOperation] = []) {
@@ -206,7 +200,6 @@ public struct PluginTestOperation: Equatable {
     }
 }
 
-/// Records each request before passing it on.
 private final class RecordingHostServiceBroker: PluginHostServiceBroker {
     private let answering: PluginHostServiceBroker
     private let lock = NSLock()
@@ -230,8 +223,6 @@ private final class RecordingHostServiceBroker: PluginHostServiceBroker {
     }
 }
 
-/// Records what a scriptless Command performs besides a Host Service request
-/// before passing it on.
 private final class RecordingCatalogueCommands: HostCommandExecutor {
     private let answering: HostCommandExecutor?
     private let recorder: RecordingHostServiceBroker

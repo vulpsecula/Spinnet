@@ -3,11 +3,6 @@ import SpinnetCore
 import XCTest
 @testable import SpinnetHost
 
-/// What one drawn Plugin View does with the user's input (W11 #58): fields
-/// send `field_changed` and `submitted`, actions send `action_chosen` or are
-/// standard actions the Host performs without an event, setting controls
-/// store the setting and then send `setting_changed`, and sections show
-/// Markdown or what the section provider says.
 final class PluginViewModelTests: XCTestCase {
     private var harness: PluginViewHarness!
 
@@ -18,8 +13,6 @@ final class PluginViewModelTests: XCTestCase {
     private func model() throws -> PluginViewModel {
         try XCTUnwrap(harness.windows.model(for: harness.pluginID))
     }
-
-    // MARK: - Form
 
     func testEditingAFieldSendsEveryValueAndSubmittingSendsThemAgain() throws {
         try harness.present(PluginViewHarness.form(title: "Form", fields: [
@@ -40,9 +33,6 @@ final class PluginViewModelTests: XCTestCase {
                                                      .submitted(values: expected)])
     }
 
-    /// What the user typed stays while the answer to their own typing
-    /// arrives; any other answer sets the fields, which is how a Plugin
-    /// clears one, even back to a value it described before.
     func testTypingSurvivesTheAnswerToItButAnyOtherAnswerSetsTheFields() throws {
         func field(_ value: String) -> JSONValue {
             PluginViewHarness.form(title: "Form", fields: [
@@ -66,8 +56,6 @@ final class PluginViewModelTests: XCTestCase {
         XCTAssertEqual(model.values["query"], .string("fresh"), "Presenting again starts from the view's values")
     }
 
-    // MARK: - Actions
-
     func testAnActionDeliversItsID() throws {
         try harness.present(PluginViewHarness.detail(sections: [.object(["id": .string("a"), "text": .string("A")])],
                                                      actions: [.object(["id": .string("next"), "title": .string("Next")])]))
@@ -76,7 +64,6 @@ final class PluginViewModelTests: XCTestCase {
         XCTAssertEqual(harness.events.map(\.event), [.actionChosen("next")])
     }
 
-    /// Acceptance: each standard action works without a View Event.
     func testStandardActionsArePerformedByTheHostWithoutAnEvent() throws {
         try harness.present(PluginViewHarness.detail(sections: [.object(["id": .string("a"), "text": .string("A")])], actions: [
             .object(["title": .string("Copy"), "perform": .string("clipboard.write"), "text": .string("copied")]),
@@ -96,8 +83,6 @@ final class PluginViewModelTests: XCTestCase {
         XCTAssertNil(model.error)
     }
 
-    /// Acceptance: one whose Capability is not granted is refused with its
-    /// repair route, and the view stays open.
     func testARefusedStandardActionShowsItsRepairRoute() throws {
         harness.grants = []
         try harness.present(PluginViewHarness.detail(sections: [.object(["id": .string("a"), "text": .string("A")])], actions: [
@@ -127,10 +112,6 @@ final class PluginViewModelTests: XCTestCase {
         XCTAssertEqual(window.closes, 1)
     }
 
-    /// Inserting gives the keyboard back to the App first: a view that
-    /// closes on inserting closes before the text is typed, and a failure
-    /// after that is the Host's own message, since there is no view to show
-    /// it in.
     func testAnInsertThatClosesTheViewClosesItBeforeTheTextIsTyped() throws {
         harness.insertionFinishesAtOnce = nil
         try harness.present(PluginViewHarness.detail(sections: [.object(["id": .string("a"), "text": .string("A")])], actions: [
@@ -150,8 +131,6 @@ final class PluginViewModelTests: XCTestCase {
         XCTAssertTrue(harness.reports[0].contains("View Gallery"), harness.reports[0])
     }
 
-    /// A refusal known before anything is typed shows in the view, which
-    /// stays open, as any other refusal does.
     func testAnInsertRefusedAtOnceKeepsTheViewOpenWithItsError() throws {
         harness.insertionFinishesAtOnce = .some(.unavailable("The App to insert into is no longer open"))
         try harness.present(PluginViewHarness.detail(sections: [.object(["id": .string("a"), "text": .string("A")])], actions: [
@@ -165,8 +144,6 @@ final class PluginViewModelTests: XCTestCase {
         XCTAssertEqual(harness.reports, [])
     }
 
-    /// An insert that keeps the view open shows a later failure in it while
-    /// it is still open.
     func testAnInsertThatKeepsTheViewOpenShowsALaterFailureInIt() throws {
         harness.insertionFinishesAtOnce = nil
         try harness.present(PluginViewHarness.detail(sections: [.object(["id": .string("a"), "text": .string("A")])], actions: [
@@ -183,9 +160,6 @@ final class PluginViewModelTests: XCTestCase {
         XCTAssertEqual(harness.reports, [])
     }
 
-    /// Pin means the user keeps the panel beside their App: a standard
-    /// action's `closes_view` leaves a pinned view open, an insert included,
-    /// whose later failure then shows in the view.
     func testAStandardActionThatClosesTheViewLeavesAPinnedViewOpen() throws {
         harness.insertionFinishesAtOnce = nil
         try harness.present(PluginViewHarness.detail(sections: [.object(["id": .string("a"), "text": .string("A")])], actions: [
@@ -211,8 +185,6 @@ final class PluginViewModelTests: XCTestCase {
         XCTAssertEqual(harness.reports, [])
     }
 
-    /// The Plugin's `{close: true}` and the user's own close still close a
-    /// pinned view.
     func testAnExplicitCloseOrTheUsersCloseClosesAPinnedView() throws {
         let view = PluginViewHarness.detail(sections: [.object(["id": .string("a"), "text": .string("A")])],
                                             actions: [.object(["id": .string("done"), "title": .string("Done")])])
@@ -230,7 +202,6 @@ final class PluginViewModelTests: XCTestCase {
         XCTAssertTrue(model.session.isEnded, "The user closed it")
     }
 
-    /// An event's refusal shows inline with its repair route too.
     func testARefusedEventShowsItsRepairRoute() throws {
         try harness.present(PluginViewHarness.form(title: "Form"))
         let model = try model()
@@ -240,8 +211,6 @@ final class PluginViewModelTests: XCTestCase {
         model.repair()
         XCTAssertEqual(harness.repairs, [.privacyAndPermissions])
     }
-
-    // MARK: - Setting controls
 
     func testASettingControlStoresTheSettingThenSendsSettingChanged() throws {
         try harness.present(PluginViewHarness.form(title: "Form", settings: ["tone", "shout"]))
@@ -256,8 +225,6 @@ final class PluginViewModelTests: XCTestCase {
         XCTAssertEqual(harness.events.map(\.event), [.settingChanged(key: "tone", value: .string("warm"))])
     }
 
-    /// A swap button stores both settings exchanged, then sends
-    /// `setting_changed` for each, the first control's first.
     func testASwapStoresBothSettingsThenSendsSettingChangedForEach() throws {
         try harness.present(.object([
             "title": .string("Convert"),
@@ -278,8 +245,6 @@ final class PluginViewModelTests: XCTestCase {
         XCTAssertEqual(harness.events.map(\.event), [.settingsSwapped(first: "from", second: "into")])
     }
 
-    // MARK: - Detail
-
     func testSectionsShowMarkdownOrWhatTheProviderSays() throws {
         harness.provider.states["remote"] = .text("Fetched")
         try harness.present(PluginViewHarness.detail(sections: [
@@ -299,8 +264,6 @@ final class PluginViewModelTests: XCTestCase {
         XCTAssertGreaterThan(model.sectionRevision, revision, "The provider's change redraws the section")
         XCTAssertEqual(model.content(of: sections[1]), .fetched(.failed("Nope")))
 
-        // A show answer comes from a remote service and stays plain text;
-        // a deliver section shows the Plugin's own text, in the subset.
         harness.provider.states["remote"] = .text("**not bold**")
         XCTAssertEqual(model.content(of: sections[1]), .fetched(.text("**not bold**")))
         harness.provider.states["remote"] = .delivered("**octocat** has 8")
@@ -308,8 +271,6 @@ final class PluginViewModelTests: XCTestCase {
         XCTAssertEqual(model.content(of: sections[1]).copyableText, "octocat has 8")
     }
 
-    /// A section's Copy is the user copying what they read, like ⌘C, so it
-    /// needs no Capability; a link opens under the `open_url` rules.
     func testCopyingASectionAndOpeningItsLinks() throws {
         harness.grants = []
         try harness.present(PluginViewHarness.detail(sections: [
@@ -328,8 +289,6 @@ final class PluginViewModelTests: XCTestCase {
         XCTAssertNil(model.error, "A later success clears the error")
     }
 
-    // MARK: - Toast and busy state
-
     func testAToastShowsInTheViewAndGoesAway() throws {
         try harness.present(PluginViewHarness.form(title: "Form"))
         let model = try model()
@@ -342,9 +301,6 @@ final class PluginViewModelTests: XCTestCase {
         XCTAssertNil(model.toast)
     }
 
-    // MARK: - Accessibility
-
-    /// Acceptance: every component has an accessibility label.
     func testEveryComponentHasAnAccessibilityLabel() throws {
         try harness.present(.object([
             "title": .string("Everything"),

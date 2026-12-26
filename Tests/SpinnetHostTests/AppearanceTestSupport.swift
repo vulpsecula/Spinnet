@@ -4,7 +4,6 @@ import SpinnetWindowing
 @testable import SpinnetHost
 
 extension XCTestCase {
-    /// The same view must remeasure and redraw on a live appearance change.
     @MainActor
     func checkAppearance(_ name: String, width: CGFloat? = nil, scale: CGFloat = 1, margin: CGFloat = 8,
                          compareAccessibility: Bool = true, makeView: () -> NSView) throws {
@@ -55,8 +54,6 @@ extension XCTestCase {
         view.subviews.forEach { assertOwnSizesAreFinite(in: $0, name) }
     }
 
-    /// Pins `view` to `parent`'s leading, top and bottom edges, and to its
-    /// trailing edge when `fillWidth`, else within it.
     @MainActor
     static func embed(_ view: NSView, in parent: NSView, fillWidth: Bool) {
         AppearanceTestSupport.embed(view, in: parent, fillWidth: fillWidth)

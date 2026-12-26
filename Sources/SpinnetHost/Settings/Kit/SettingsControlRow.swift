@@ -1,7 +1,5 @@
 import AppKit
 
-/// The round badge before a Settings row's title: a functional glyph in the
-/// accent on a tinted disc.
 final class SettingsGlyphBadgeView: HostView {
     private let icon: HostIconView
 
@@ -30,8 +28,6 @@ final class SettingsGlyphBadgeView: HostView {
     }
 }
 
-/// A row's title with who or how much under it. A status dot before that
-/// line says something waits for the user; a warning says what does not work.
 final class SettingsRowLines: PrivacyLayoutView {
     let title: HostLabel
     private let detailLabel = HostLabel(style: HostStyle.Settings.Font.bodySm, color: HostStyle.Chrome.secondary)
@@ -91,18 +87,14 @@ final class SettingsRowLines: PrivacyLayoutView {
     }
 }
 
-/// One row of a Settings card: what it is, who or how much, and its control.
 class SettingsControlRow: PrivacyLayoutView {
-    /// The trailing pop-ups and buttons of a card share one column.
     static let controlColumn = PermissionActionColumn.minimumWidth
-    /// Where the text of a badged row starts, and a row under it indents to.
     static let textIndent = HostStyle.Settings.Space.s4 + HostStyle.Settings.badgeSize + HostStyle.Settings.Space.s3
 
     let text: SettingsRowLines
     private let badge: NSView?
     private let leading: CGFloat
     private let controls: [NSView]
-    /// The least width of the last control; a switch keeps its own.
     private let controlWidth: CGFloat
 
     init(badge: NSView? = nil, title: String, detail: String? = nil, leading: CGFloat = HostStyle.Settings.Space.s4,

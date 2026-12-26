@@ -3,10 +3,6 @@ import SpinnetCore
 import XCTest
 @testable import SpinnetHost
 
-/// A page's `multiline_text_field` and `toggle_field` (#127), as the Host's
-/// page model handles them: both are focus stops, the multi-line field keeps
-/// the user's text under the `text_field` rules, and a toggle is delivered at
-/// once.
 final class PluginPageInputFieldsTests: XCTestCase {
     private var harness: PageHarness!
 
@@ -16,7 +12,6 @@ final class PluginPageInputFieldsTests: XCTestCase {
 
     private var model: PluginPageModel { harness.windows.pageModel(for: PageHarness.pluginID)! }
 
-    /// A subject, a body, an urgent toggle, a Send button and a list.
     private static func page(body: String = "Hi", reset: [String]? = nil) -> JSONValue {
         var page: [String: JSONValue] = ["id": .string("compose"), "title": .string("Compose"), "content": .array([
             .object(["kind": .string("text_field"), "id": .string("subject"), "title": .string("Subject")]),
@@ -55,8 +50,6 @@ final class PluginPageInputFieldsTests: XCTestCase {
         XCTAssertEqual(model.focused, "subject", "Shift-Tab goes back")
     }
 
-    /// Typed lines are sent after the pause and kept across answers; only a
-    /// reset writes into the field.
     func testTypedLinesAreKeptAcrossAnswersUntilAReset() throws {
         try harness.open(Self.page())
         let revision = model.textRevisions["body"]
@@ -92,8 +85,6 @@ final class PluginPageInputFieldsTests: XCTestCase {
         XCTAssertEqual(fieldChanges.last?.values.value(atPointer: "/body"), .string("Hi 猫"), "The committed text is sent")
     }
 
-    /// A click delivers `field_changed` at once, after a text change still
-    /// waiting out its pause.
     func testAToggleIsDeliveredAtOnce() throws {
         try harness.open(Self.page())
         model.textChanged("subject", to: "Lunch", caret: nil)
@@ -111,7 +102,6 @@ final class PluginPageInputFieldsTests: XCTestCase {
         XCTAssertEqual(fieldChanges.count, 2, "Nothing changed, nothing sent")
     }
 
-    /// The field takes no edit past the byte bound.
     func testTheFieldTakesNoTextPastTheBound() throws {
         try harness.open(Self.page(body: ""))
         let bound = CollectionsContract.maximumMultilineTextBytes
@@ -121,10 +111,6 @@ final class PluginPageInputFieldsTests: XCTestCase {
     }
 }
 
-/// The two fields in the Host's real panel, driven by key events sent
-/// through AppKit: Return types a new line in the multi-line field, Tab and
-/// Shift-Tab move through both, and Space flips the toggle. Input-method
-/// composition needs a real input method and is checked by hand.
 final class PluginPageInputFieldsPanelTests: XCTestCase {
     private var harness: PageHarness!
     private var window: PluginViewPanelWindow!

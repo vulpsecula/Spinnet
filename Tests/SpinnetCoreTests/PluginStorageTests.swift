@@ -2,8 +2,6 @@ import Foundation
 import XCTest
 @testable import SpinnetCore
 
-/// Plugin Storage (ADR 0015, W20 #67): each Plugin's own key-value store of
-/// JSON values, one file per key under a directory of its own.
 final class PluginStorageTests: XCTestCase {
     private let counter = PluginID("com.example.counter")
     private let other = PluginID("com.example.other")
@@ -15,15 +13,12 @@ final class PluginStorageTests: XCTestCase {
         return directory
     }
 
-    /// Every key file of `pluginID`, the only files the store keeps for it.
     private func keyFiles(of pluginID: PluginID, in storage: PluginStorage) throws -> [URL] {
         let directory = storage.directory(of: pluginID)
         guard FileManager.default.fileExists(atPath: directory.path) else { return [] }
         return try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
             .filter { !$0.lastPathComponent.hasPrefix(".") }
     }
-
-    // MARK: - Keeping values
 
     func testAValueWrittenIsReadBackAndOutlivesTheStoreThatWroteIt() throws {
         let directory = makeDirectory()
@@ -33,7 +28,6 @@ final class PluginStorageTests: XCTestCase {
         try storage.setValue(value, forKey: "state", of: counter)
 
         XCTAssertEqual(try storage.value(forKey: "state", of: counter), value)
-        // A relaunch starts a new store over the same directory.
         let relaunched = PluginStorage(directory: directory)
         XCTAssertEqual(try relaunched.value(forKey: "state", of: counter), value)
         XCTAssertEqual(try relaunched.keys(of: counter), ["state"])
@@ -45,8 +39,6 @@ final class PluginStorageTests: XCTestCase {
         XCTAssertEqual(try storage.keys(of: counter), [])
     }
 
-    /// Any JSON value may be kept, including a bare string, number or
-    /// boolean; `null` is no value, so storing it removes the key.
     func testEveryJSONValueIsKeptAndNullRemovesTheKey() throws {
         let storage = PluginStorage(directory: makeDirectory())
         let values: [JSONValue] = [.string("text"), .number(1.5), .bool(false), .array([.null, .number(2)]), .object([:])]
@@ -74,8 +66,6 @@ final class PluginStorageTests: XCTestCase {
         XCTAssertEqual(try keyFiles(of: counter, in: storage).count, 1)
     }
 
-    // MARK: - Isolation
-
     func testOnePluginCannotReadOrChangeAnothersStorage() throws {
         let storage = PluginStorage(directory: makeDirectory())
         try storage.setValue(.string("mine"), forKey: "shared", of: counter)
@@ -91,9 +81,6 @@ final class PluginStorageTests: XCTestCase {
         XCTAssertNotEqual(storage.directory(of: counter), storage.directory(of: other))
     }
 
-    /// Plugin IDs that differ only in case or Unicode normalization are
-    /// different Plugins, even on a case- and normalization-insensitive
-    /// volume, and a Plugin ID shaped like a path stays inside the store.
     func testPluginIDsThatAFileSystemMightConfuseGetTheirOwnDirectories() throws {
         let directory = makeDirectory()
         let storage = PluginStorage(directory: directory)
@@ -111,11 +98,6 @@ final class PluginStorageTests: XCTestCase {
         }
     }
 
-    // MARK: - Keys and files
-
-    /// Keys are encoded before they become file names, so no key reaches
-    /// outside the Plugin's directory and keys that differ only in case or
-    /// Unicode normalization never share a file.
     func testKeysAreEncodedSoNoneEscapesOrCollides() throws {
         let storage = PluginStorage(directory: makeDirectory())
         let keys = ["Count", "count", "caf\u{E9}", "cafe\u{301}", "../../escape", "/", ".", "..", "a/b", "\u{0}", " "]
@@ -158,7 +140,6 @@ final class PluginStorageTests: XCTestCase {
         XCTAssertEqual(try storage.keys(of: counter), [longest])
     }
 
-    /// A write replaces one file atomically and rewrites nothing else.
     func testWritingOneKeyLeavesEveryOtherKeysFileUntouched() throws {
         let storage = PluginStorage(directory: makeDirectory())
         for key in ["a", "b", "c"] { try storage.setValue(.string(key), forKey: key, of: counter) }
@@ -190,12 +171,9 @@ final class PluginStorageTests: XCTestCase {
         XCTAssertEqual(after.count, 4, "No staging file is left behind")
     }
 
-    // MARK: - Limits
-
     func testAValueOver512KiBStoresNothingAndSaysWhy() throws {
         let storage = PluginStorage(directory: makeDirectory())
         try storage.setValue(.string("kept"), forKey: "big", of: counter)
-        // A JSON string's quotes count, so this encodes to exactly 512 KiB.
         let fits = JSONValue.string(String(repeating: "x", count: 512 * 1024 - 2))
         let tooLarge = JSONValue.string(String(repeating: "x", count: 512 * 1024 - 1))
 
@@ -209,8 +187,6 @@ final class PluginStorageTests: XCTestCase {
         XCTAssertEqual(try storage.value(forKey: "fits", of: counter), fits)
     }
 
-    /// Forward slashes are kept as they are, so a URL-heavy value is measured
-    /// as the script wrote it rather than at twice its size.
     func testAValueIsMeasuredWithoutEscapingSlashes() throws {
         let storage = PluginStorage(directory: makeDirectory())
         let slashes = JSONValue.string(String(repeating: "/", count: 512 * 1024 - 2))
@@ -234,16 +210,11 @@ final class PluginStorageTests: XCTestCase {
         XCTAssertEqual(try storage.value(forKey: "chunk20", of: counter), .null)
         XCTAssertEqual(storage.usage(of: counter), usage)
 
-        // Replacing a value counts only what it adds, and other Plugins have
-        // their own 10 MiB.
         try storage.setValue(.string("small"), forKey: "chunk0", of: counter)
         try storage.setValue(chunk, forKey: "chunk20", of: counter)
         try storage.setValue(chunk, forKey: "chunk0", of: other)
     }
 
-    /// A Plugin keeps a bounded number of keys, so `list_storage_keys` always
-    /// answers in one helper message: a write that adds one more stores
-    /// nothing.
     func testAWriteThatAddsAKeyPastTheLimitStoresNothing() throws {
         let storage = PluginStorage(directory: makeDirectory(), limits: PluginStorage.Limits(
             maximumKeyLength: 128, maximumValueBytes: 512 * 1024, maximumPluginBytes: 10 * 1024 * 1024,
@@ -255,15 +226,12 @@ final class PluginStorageTests: XCTestCase {
         XCTAssertThrowsError(try storage.setValue(.number(3), forKey: "c", of: counter)) {
             XCTAssertEqual(($0 as? PluginHostServiceError)?.runtimeFailureCategory, .storageLimitExceeded)
         }
-        // Replacing an existing key adds none, and removing one makes room.
         try storage.setValue(.number(4), forKey: "bbbbb", of: counter)
         XCTAssertEqual(try storage.keys(of: counter), ["aaaaa", "bbbbb"])
         try storage.setValue(.null, forKey: "aaaaa", of: counter)
         try storage.setValue(.number(3), forKey: "c", of: counter)
         XCTAssertEqual(try storage.keys(of: counter), ["bbbbb", "c"])
     }
-
-    // MARK: - Size and clearing
 
     func testUsageIsWhatThePluginKeepsOnDisk() throws {
         let storage = PluginStorage(directory: makeDirectory())
@@ -291,14 +259,11 @@ final class PluginStorageTests: XCTestCase {
         XCTAssertEqual(try storage.value(forKey: "a", of: counter), .null)
         XCTAssertEqual(storage.usage(of: counter), 0)
         XCTAssertFalse(FileManager.default.fileExists(atPath: storage.directory(of: counter).path))
-        // Clearing a store that holds nothing is no error, and it can be
-        // written again afterwards.
         try storage.clear(counter)
         try storage.setValue(.number(3), forKey: "a", of: counter)
         XCTAssertEqual(try storage.keys(of: counter), ["a"])
     }
 
-    /// The store holds the Plugin's own data, so only its owner reads it.
     func testTheStoreIsReadableOnlyByTheUser() throws {
         let storage = PluginStorage(directory: makeDirectory())
         try storage.setValue(.number(1), forKey: "a", of: counter)

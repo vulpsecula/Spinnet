@@ -1,9 +1,7 @@
 import Foundation
 
-/// One Capability the user agreed to, with what it reached when they did.
 public struct PluginCapabilityGrant: Codable, Equatable, Hashable, Sendable {
     public let capability: PluginCapability
-    /// The declared scope. Nil for a Capability declared without one.
     public let scope: PluginCapabilityScope?
 
     public init(_ capability: PluginCapability, scope: PluginCapabilityScope? = nil) {
@@ -12,13 +10,9 @@ public struct PluginCapabilityGrant: Codable, Equatable, Hashable, Sendable {
     }
 }
 
-/// What the user agreed to when they installed a Plugin, or applied an update
-/// that asks for more. It belongs to the Plugin, not to one version.
 public struct PluginConsent: Codable, Equatable, Sendable {
     public let pluginID: PluginID
     public let grants: [PluginCapabilityGrant]
-    /// Hosts the user added to its `contact_https` scope in a settings field,
-    /// such as a self-hosted endpoint, which is their consent to them.
     public let addedHTTPSHosts: [String]
 
     public init(pluginID: PluginID, grants: [PluginCapabilityGrant] = [], addedHTTPSHosts: [String] = []) {
@@ -27,7 +21,6 @@ public struct PluginConsent: Codable, Equatable, Sendable {
         self.addedHTTPSHosts = addedHTTPSHosts
     }
 
-    /// Everything `manifest` declares.
     public init(to manifest: PluginManifest, addedHTTPSHosts: [String] = []) {
         self.init(pluginID: manifest.id,
                   grants: manifest.capabilities.map { PluginCapabilityGrant($0, scope: manifest.scope(for: $0)) },
@@ -54,8 +47,6 @@ public struct PluginConsent: Codable, Equatable, Sendable {
                   addedHTTPSHosts: try container.decodeIfPresent([String].self, forKey: .addedHTTPSHosts) ?? [])
     }
 
-    /// Whether it includes everything `manifest` declares for `capability`. A
-    /// host the user added themselves is one they agreed to.
     func covers(_ capability: PluginCapability, of manifest: PluginManifest) -> Bool {
         guard grants.contains(where: { $0.capability == capability }) else { return false }
         return (manifest.scope(for: capability)?.reach ?? []).allSatisfy { reach.contains(.scope(capability, $0)) }
@@ -68,7 +59,6 @@ public struct PluginConsent: Codable, Equatable, Sendable {
         case scope(PluginCapability, PluginCapabilityScope.Reach)
     }
 
-    /// Everything it allows, in parts that can be compared.
     var reach: Set<Reach> {
         var reach = Set(addedHTTPSHosts.map { Reach.scope(.contactHTTPS, .httpsHost($0)) })
         for grant in grants {
@@ -79,10 +69,6 @@ public struct PluginConsent: Codable, Equatable, Sendable {
     }
 }
 
-/// What the user agreed to, for each Plugin. A Plugin may use a Capability
-/// while this covers what its installed version declares for it, so a version
-/// that asks for more needs the user's agreement first. It is kept apart
-/// from the package, and forgotten when the Plugin is removed.
 public final class PluginCapabilityGrantStore {
     private let lock = NSLock()
     private var consents: [PluginID: PluginConsent]
@@ -105,9 +91,6 @@ public final class PluginCapabilityGrantStore {
         changeObservers.removeValue(forKey: token)
     }
 
-    /// Tells which Plugin may do less than before: one that was removed, whose
-    /// new version asks for less, or that lost a host the user had added.
-    /// Its running work stops.
     public func observeRevocation(_ observer: @escaping (PluginID) -> Void) -> UUID {
         lock.lock(); defer { lock.unlock() }
         let token = UUID()
@@ -120,23 +103,16 @@ public final class PluginCapabilityGrantStore {
         revocationObservers.removeValue(forKey: token)
     }
 
-    // MARK: What a Plugin may use
-
-    /// Whether the Plugin may use `capability` as `manifest` declares it.
     public func allows(_ capability: PluginCapability, in manifest: PluginManifest) -> Bool {
         guard manifest.capabilities.contains(capability) else { return false }
         lock.lock(); defer { lock.unlock() }
         return consents[manifest.id]?.covers(capability, of: manifest) == true
     }
 
-    /// Whether `commandID` may use `capability`.
     public func allows(_ capability: PluginCapability, for commandID: CommandID, in manifest: PluginManifest) -> Bool {
         manifest.declares(capability, for: commandID) && allows(capability, in: manifest)
     }
 
-    /// The Capabilities `manifest` declares that the user has not agreed to,
-    /// or not with this reach: what they are asked for before it is installed,
-    /// and what keeps an installed Plugin from running.
     public func missing(in manifest: PluginManifest) -> [PluginCapability] {
         lock.lock()
         let consent = consents[manifest.id]
@@ -144,14 +120,11 @@ public final class PluginCapabilityGrantStore {
         return manifest.capabilities.filter { consent?.covers($0, of: manifest) != true }
     }
 
-    // MARK: What the user agreed to
-
     public func consent(for pluginID: PluginID) -> PluginConsent? {
         lock.lock(); defer { lock.unlock() }
         return consents[pluginID]
     }
 
-    /// Every Plugin's, in the order of their IDs, to be saved.
     public var allConsents: [PluginConsent] {
         lock.lock(); defer { lock.unlock() }
         return sorted(consents)
@@ -161,27 +134,18 @@ public final class PluginCapabilityGrantStore {
         consents.values.sorted { $0.pluginID.rawValue < $1.pluginID.rawValue }
     }
 
-    /// The user agreed to everything `manifest` declares, in place of what
-    /// they agreed to for an earlier version. Hosts they added stay.
     public func agree(to manifest: PluginManifest) {
         change { $0[manifest.id] = PluginConsent(to: manifest, addedHTTPSHosts: $0[manifest.id]?.addedHTTPSHosts ?? []) }
     }
 
-    /// Puts back what `consent(for:)` returned.
     public func restore(_ consent: PluginConsent?, for pluginID: PluginID) {
         change { $0[pluginID] = consent }
     }
 
-    /// Forgets what the user agreed to for a Plugin. Installed again, it asks
-    /// for everything: they agreed to a package that is no longer there.
     public func removeConsent(for pluginID: PluginID) {
         restore(nil, for: pluginID)
     }
 
-    // MARK: Hosts the user added
-
-    /// The hosts the user added to the `contact_https` scope `manifest`
-    /// declares.
     public func addedHTTPSHosts(for manifest: PluginManifest) -> [String] {
         guard let declared = manifest.scope(for: .contactHTTPS) else { return [] }
         return (consent(for: manifest.id)?.addedHTTPSHosts ?? []).filter { !declared.httpsHosts.contains($0) }
@@ -203,8 +167,6 @@ public final class PluginCapabilityGrantStore {
         }
     }
 
-    /// Takes back `hosts`, or every host the user added when it is nil, once
-    /// `persisting` saved that. It gets the same as in `addHTTPSHosts`.
     public func removeAddedHTTPSHosts(_ hosts: [String]? = nil, for pluginID: PluginID,
                                       persisting: ([PluginConsent]) throws -> Void = { _ in }) rethrows {
         try change {
@@ -246,7 +208,6 @@ public final class PluginCapabilityGrantStore {
 }
 
 extension PluginCapabilityScope {
-    /// One thing a scope reaches.
     enum Reach: Hashable {
         case dataType(String)
         case existingHostData
@@ -256,12 +217,8 @@ extension PluginCapabilityScope {
         case toolOperation(tool: String, operation: String, kind: String)
     }
 
-    /// Everything the scope reaches, which is what the user agrees to. Which
-    /// Commands use it, the order it is written in and the name it gives an
-    /// App change nothing of that.
     var reach: Set<Reach> {
         var reach = Set(httpsHosts.map(Reach.httpsHost))
-        // The others that name data types can only name text.
         if [.readCurrentClipboard, .readClipboardHistory].contains(capability) { reach.formUnion(dataTypes.map(Reach.dataType)) }
         if includesExistingHostData { reach.insert(.existingHostData) }
         for app in externalApps {

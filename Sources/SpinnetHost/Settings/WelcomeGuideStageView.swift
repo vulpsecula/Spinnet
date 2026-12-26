@@ -1,38 +1,26 @@
 import AppKit
 import SpinnetCore
 
-/// The moments of a run that the Welcome Guide's stage plays.
 enum WelcomeGuideDemonstration {
     enum Moment: CaseIterable { case open, point, run }
 }
 
-/// The Welcome Guide's stage: the Menu as it is, or as the Starter Menu will
-/// make it, over the same wallpaper as the Settings window. The guide lays
-/// each step's own view over it.
 final class WelcomeGuideStageView: HostView {
     enum Content: Equatable {
-        /// The pointer opens the Menu, points at a Menu Item and runs it.
         case demonstration
         case menu
-        /// The user's own Menu, which takes Plugins dragged onto it.
         case addPlugin
-        /// A drawn screen, on which the pointer runs one Action after
-        /// another.
         case lesson(WelcomeGuideLesson)
-        /// Only the step's own view.
         case none
     }
 
     private(set) var content = Content.none
     private(set) var overlay: NSView?
     var onMoment: ((WelcomeGuideDemonstration.Moment?) -> Void)?
-    /// The lesson is on another of its runs.
     var onAct: ((Int) -> Void)?
-    /// What the Add a Plugin step's Menu does with a Plugin let go over it.
     var onPresetDrop: (String, Int) -> Bool = { _, _ in false }
     var onPresetInsert: (String, Int) -> Bool = { _, _ in false }
     var presetPreview: (String) -> (title: String, icon: MenuItemIcon)? = { _ in nil }
-    /// One line at the stage's foot on the Add a Plugin step.
     var hint = "" {
         didSet {
             guard hint != oldValue, content == .addPlugin else { return }
@@ -44,7 +32,6 @@ final class WelcomeGuideStageView: HostView {
     private let scene = WelcomeGuideSceneView()
     private let menuGroup = WelcomeGuideMenuGroup()
     private let pointer = NSImageView()
-    /// What ran; at the foot on a lesson, whose result is behind it.
     private let chip = StageHintChipView()
     private let starterSwitch: GlassStateSwitch
     private var menuStage: MenuEditorStageView?
@@ -54,7 +41,6 @@ final class WelcomeGuideStageView: HostView {
     private var beat: Timer?
     private var demonstrated: Int?
     private var pointsAtSlot = false
-    /// Where on the scene the pointer is, once its Menu closed.
     private var pointsAt: CGPoint?
     private var act = 0
 
@@ -90,7 +76,6 @@ final class WelcomeGuideStageView: HostView {
         restart()
     }
 
-    /// Changes what stands behind the step's own view, which stays.
     func setContent(_ content: Content) {
         guard self.content != content else { return }
         self.content = content
@@ -112,8 +97,6 @@ final class WelcomeGuideStageView: HostView {
         needsLayout = true
         if moves { restart() }
     }
-
-    // MARK: The Menu
 
     private func updateMenu() {
         let slots = shownSlots
@@ -142,7 +125,6 @@ final class WelcomeGuideStageView: HostView {
         menuStage?.frame = menuGroup.bounds
         let demonstrates = plays
         if let menu = menuStage?.menuView, menu.isDemonstration != demonstrates {
-            // The Slot the drawn pointer raised settles with it.
             menu.demonstrate(nil)
             menu.isDemonstration = demonstrates
         }
@@ -150,7 +132,6 @@ final class WelcomeGuideStageView: HostView {
 
     private var playsMotion: Bool { window != nil && !FlowingStageLayerView.isStill }
 
-    /// Whether the drawn pointer runs the Menu.
     private var plays: Bool { content == .demonstration || lessonAct != nil }
 
     private var lessonAct: WelcomeGuideLesson.Act? {
@@ -161,7 +142,6 @@ final class WelcomeGuideStageView: HostView {
     private var shownSlots: [EditorMenuSlot] { lessonAct?.front.slots ?? slots }
 
     private var menuCentre: CGPoint {
-        // The switch takes the foot, so the Menu moves up by half of it.
         let lift = showsSwitch ? (HostStyle.Settings.Space.s5 + starterSwitch.intrinsicContentSize.height) / 2 : 0
         return CGPoint(x: pixelRounded(bounds.midX), y: pixelRounded(bounds.midY - lift))
     }
@@ -194,14 +174,11 @@ final class WelcomeGuideStageView: HostView {
         let size = starterSwitch.intrinsicContentSize
         starterSwitch.frame = NSRect(x: pixelRounded(bounds.midX - size.width / 2),
                                      y: bounds.height - HostStyle.Settings.Space.s5 - size.height, width: size.width, height: size.height)
-        // Before its first layout there was no Menu to run.
         if beat == nil, content == .demonstration || lessonAct != nil && playsMotion { restart() }
         else { placePointer() }
     }
 
     override func updateLayerColors() { needsLayout = true }
-
-    // MARK: The demonstration
 
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
@@ -210,15 +187,12 @@ final class WelcomeGuideStageView: HostView {
 
     private var occupied: [Int] { slots.indices.filter { !slots[$0].presentation.isEmpty } }
 
-    /// Plays one run of the lesson, and goes on from there.
     func play(act: Int) {
         guard case .lesson(let lesson) = content, lesson.acts.indices.contains(act) else { return }
         self.act = act
         restart()
     }
 
-    /// Starts the step's picture over: playing in a window, or one still
-    /// frame of it under Reduce Motion.
     private func restart() {
         beat?.invalidate()
         beat = nil
@@ -235,7 +209,6 @@ final class WelcomeGuideStageView: HostView {
         if let lessonAct {
             onAct?(act)
             guard !playsMotion else { return play(.open) }
-            // Still, a lesson shows what the Action leaves behind.
             menuGroup.isHidden = true
             pointer.isHidden = true
             if let result = lessonAct.after.last { scene.show(result, animated: false) }
@@ -266,8 +239,6 @@ final class WelcomeGuideStageView: HostView {
             if let lessonAct {
                 HostMotion.layout.animate { pointer.animator().frame = pointerFrame }
                 scene.show(lessonAct.before, animated: true)
-                // What the Action starts from is seen before the Menu
-                // covers it.
                 schedule(0.9) { $0.openMenu(for: 0.7) }
             } else {
                 placePointer()
@@ -276,7 +247,6 @@ final class WelcomeGuideStageView: HostView {
         case .point:
             pointsAtSlot = true
             HostMotion.layout.animate { pointer.animator().frame = pointerFrame }
-            // It rises as the pointer reaches it.
             schedule(0.22) { stage in
                 menu.demonstrate(index)
                 stage.schedule(stage.lessonAct == nil ? 1.6 : 1.1) { $0.play(.run) }
@@ -293,7 +263,6 @@ final class WelcomeGuideStageView: HostView {
                 stage.showChip(localized("\(stage.slots[index].presentation.title), done"))
                 stage.schedule(1.9) { stage in
                     HostMotion.openClose.animate { stage.chip.animator().alphaValue = 0 }
-                    // The next round points somewhere else on the ring.
                     let occupied = stage.occupied
                     if let place = occupied.firstIndex(of: index) {
                         stage.demonstrated = occupied[(place + 2) % occupied.count]
@@ -309,7 +278,6 @@ final class WelcomeGuideStageView: HostView {
         schedule(seconds) { $0.play(.point) }
     }
 
-    /// Plays what the Action does, then goes on to the lesson's next run.
     private func showResults(_ results: ArraySlice<WelcomeGuideScene>) {
         guard let result = results.first else {
             schedule(1.4) { stage in
@@ -360,19 +328,14 @@ final class WelcomeGuideStageView: HostView {
         pointer.frame = pointerFrame
     }
 
-    /// The drawn pointer's tip is at the Menu's centre, where the real one
-    /// is as the Menu opens, or on the Slot.
     private var pointerFrame: NSRect {
         let cursor = NSCursor.arrow
-        // Larger than life, to be found on the stage.
         let scale: CGFloat = 1.4
         var tip = menuCentre
         if let pointsAt {
             tip = pointsAt
         } else if pointsAtSlot, let index = lessonAct?.slot ?? demonstrated, let layout = menuStage?.menuView.geometryLayout, index < layout.itemCount {
-            // The layout's y runs upwards, the stage's downwards.
             let point = layout.itemCenter(index: index, center: .zero)
-            // Nearer the centre than the icon and the name, which stay readable.
             let reach = 1 - 40 / max(layout.itemCenterRadius, 80)
             tip = CGPoint(x: tip.x + point.x * reach, y: tip.y - point.y * reach)
         }
@@ -381,9 +344,7 @@ final class WelcomeGuideStageView: HostView {
     }
 }
 
-/// The preview Menu is a picture: VoiceOver reads the step's column.
 private final class WelcomeGuideMenuGroup: HostView {
-    /// Plugins can be dragged onto it.
     var isReal = false
 
     override init() {

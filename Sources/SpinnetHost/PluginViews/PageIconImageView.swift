@@ -1,7 +1,6 @@
 import AppKit
 import SpinnetCore
 
-/// A View Page's display-only icon, shared by Collection cells and icon components.
 final class PageIconImageView: NSImageView {
     private struct Request: Equatable {
         let bundleIdentifier: String
@@ -12,7 +11,6 @@ final class PageIconImageView: NSImageView {
     private var request: Request?
     private var appImage: NSImage?
 
-    /// Shows `source` before a menu item's title, an App's icon once read.
     static func show(_ source: PluginPageIconSource, on item: NSMenuItem) {
         switch source {
         case .symbol(let name):

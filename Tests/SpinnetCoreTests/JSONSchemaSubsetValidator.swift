@@ -7,8 +7,6 @@ import SpinnetCore
 /// schema using any other fails validation outright rather than having the
 /// keyword silently ignored.
 struct JSONSchemaSubsetValidator {
-    /// Keywords that describe or organise a schema without constraining the
-    /// instance.
     private static let annotations: Set<String> = [
         "$schema", "$id", "$comment", "$defs", "title", "description", "examples"
     ]
@@ -19,8 +17,6 @@ struct JSONSchemaSubsetValidator {
     ]
 
     private let root: JSONValue
-    /// Where a reference to another schema file, such as
-    /// `https-request.schema.json#/$defs/credential_use`, is looked up.
     private let directory: URL?
 
     init(schema: JSONValue, directory: URL? = nil) {
@@ -48,8 +44,6 @@ struct JSONSchemaSubsetValidator {
         return document
     }
 
-    /// Checks against one of the `$defs` of the schema at `url`, such as
-    /// `https_request.input`.
     init(definition: String, inSchemaAt url: URL) throws {
         let schema = try Self.document(at: url)
         guard case .object(let document) = schema, case .object(let definitions)? = document["$defs"],
@@ -60,8 +54,6 @@ struct JSONSchemaSubsetValidator {
                   directory: url.deletingLastPathComponent())
     }
 
-    /// Every way `instance` breaks the schema, each prefixed with the JSON
-    /// Pointer of the value at fault. Empty means the instance is valid.
     func errors(for instance: JSONValue) -> [String] {
         errors(for: instance, against: root, at: "")
     }
@@ -190,10 +182,6 @@ struct JSONSchemaSubsetValidator {
         }
     }
 
-    /// Resolves a reference within this document, such as `#/$defs/command`,
-    /// or within a schema file beside it, such as
-    /// `plugin-view.schema.json#/$defs/view`, together with the validator
-    /// that resolves the references inside it.
     private func resolve(_ reference: String) -> (JSONSchemaSubsetValidator, JSONValue)? {
         let parts = reference.split(separator: "#", maxSplits: 1, omittingEmptySubsequences: false)
         var document = self

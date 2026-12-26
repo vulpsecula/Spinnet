@@ -3,9 +3,6 @@ import XCTest
 
 final class PluginHostServiceTests: XCTestCase {
 
-    /// The Clipboard History window is a Host Surface: the user reads their
-    /// own history in it and the Plugin learns nothing. Only reading it
-    /// requires the Capability.
     func testPresentingClipboardHistoryNeedsNoConsentButReadingItDoes() throws {
         let manifest = try PluginManifestLoader.decode(Data("""
         {
@@ -77,7 +74,6 @@ final class PluginHostServiceTests: XCTestCase {
             try broker.execute(request: request(.readClipboardHistory, .null),
                                for: package, action: action)
         )
-        // Presenting is its own service, not an option of the reading one.
         XCTAssertThrowsError(
             try broker.execute(request: request(.readClipboardHistory,
                                                 .object(["present": .bool(true)])),
@@ -91,9 +87,6 @@ final class PluginHostServiceTests: XCTestCase {
         XCTAssertEqual(presentations, 2)
     }
 
-    /// `detect_language` looks only at text the Plugin already holds and
-    /// decides on this Mac, so it needs no Capability and no System
-    /// Permission. It answers a BCP 47 code, or null when it cannot tell.
     func testDetectLanguageNeedsNoCapabilityAndAnswersACodeOrNull() throws {
         let manifest = try PluginManifestLoader.decode(Data("""
         {
@@ -137,8 +130,6 @@ final class PluginHostServiceTests: XCTestCase {
         XCTAssertThrowsError(try detect(.null)) {
             XCTAssertEqual(($0 as? PluginHostServiceError)?.runtimeFailureCategory, .hostServiceFailed)
         }
-        // Needing no Capability does not make it callable for another
-        // Plugin's Action.
         let foreign = try ActionConfiguration(id: ActionID("foreign"), pluginID: PluginID("com.example.other"),
                                               command: manifest.commands[0], input: .null)
         XCTAssertThrowsError(try detect(.string("Guten Morgen"), for: foreign))
@@ -356,7 +347,6 @@ final class PluginHostServiceTests: XCTestCase {
         }
         let bestEffort: JSONValue = .object(["best_effort": .bool(true)])
 
-        // Refusals are never softened into "unreadable".
         XCTAssertThrowsError(try read(bestEffort)) {
             XCTAssertEqual($0 as? PluginHostServiceError, .capabilityDenied(.readSelectedText))
         }

@@ -1,7 +1,5 @@
 import AppKit
 
-/// The Configuration Sheet's choice of the user's own Menu Item Icon: a
-/// system symbol picker, and a reset to the Plugin's default.
 enum MenuItemIconPicker {
     static func symbols(matching query: String) -> [String] {
         let query = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
@@ -14,7 +12,6 @@ enum MenuItemIconPicker {
         NSImage(systemSymbolName: name, accessibilityDescription: nil) != nil
     }
 
-    /// Common system symbols, by the kinds of thing a Menu Item does.
     private static let catalog: [String] = [
         "star", "star.fill", "heart", "heart.fill", "bolt", "bolt.fill", "flag", "bookmark", "tag", "bell",
         "app", "square.grid.2x2", "macwindow", "rectangle.split.2x1", "arrow.up.left.and.arrow.down.right",

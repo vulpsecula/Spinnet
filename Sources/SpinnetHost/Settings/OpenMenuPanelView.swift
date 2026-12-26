@@ -66,12 +66,8 @@ final class OpenMenuPanelView: HostView {
     private var leaveCheck: DispatchWorkItem?
     private var isPointerInside = false
     private var measuredHeight: CGFloat = 0
-    /// Tells a frame-based container to place the panel again.
     var onHeightChange: (() -> Void)?
-    /// The height the panel had before a shorter column opened under the
-    /// pointer, until the pointer is back inside.
     private var shrunkFrom: CGFloat?
-    /// The pointer in window coordinates; tests replace it.
     var pointerInWindow: () -> NSPoint? = { nil }
     private var spokenChildren: [NSView] = []
 
@@ -175,7 +171,6 @@ final class OpenMenuPanelView: HostView {
         fingers.setAccessibilityLabel(localized("Trackpad: \(trigger.trackpadTrigger.displayName)"))
         trackpadDrag.toggle.state = trigger.trackpadClickDragEnabled ? .on : .off
         trackpadDelay.update(value: trigger.trackpadOpeningDelay)
-        // How a trigger opens the Menu matters once there is a trigger.
         for row in [trackpadDrag, trackpadDelay] { row.isHidden = !configuredTrackpad }
         keyboardHold.isHidden = trigger.keyboardShortcut == nil
 
@@ -231,8 +226,6 @@ final class OpenMenuPanelView: HostView {
     override var intrinsicContentSize: NSSize { NSSize(width: OpenMenuPanel.width, height: fittingHeight) }
 
     private var headerHeight: CGFloat { max(HostStyle.Settings.Control.sm, heading.intrinsicContentSize.height) }
-    /// The tallest column's, so pointing from one column to another keeps
-    /// the panel's height, as the board draws each state at one size.
     private var columnsHeight: CGFloat { columns.map(\.contentHeight).max() ?? 0 }
     private var footWidth: CGFloat { OpenMenuPanel.width - 2 * HostStyle.Settings.Space.s4 }
     private var footHeight: CGFloat { foot.isHidden ? 0 : HostStyle.Settings.Space.s2 + foot.height(at: footWidth) }
@@ -244,7 +237,6 @@ final class OpenMenuPanelView: HostView {
         if height < measuredHeight { shrunkFrom = max(shrunkFrom ?? 0, measuredHeight) }
         measuredHeight = height
         invalidateIntrinsicContentSize()
-        // The shell positions its glass and panel using the content's intrinsic size.
         if let panelLayer = superview?.superview as? SettingsOpenMenuPanelLayer { panelLayer.needsLayout = true }
         onHeightChange?()
     }

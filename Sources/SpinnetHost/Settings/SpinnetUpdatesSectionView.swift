@@ -1,7 +1,5 @@
 import AppKit
 
-/// Spinnet updates on About: the two automatic choices and betas, then what the last
-/// check found. A source build has only the link to the releases page.
 final class SpinnetUpdatesSectionView: HostView {
     private let updates: SpinnetUpdatesModel
     private let checks: GeneralSettingsToggle
@@ -111,8 +109,6 @@ private final class SpinnetUpdateStatusView: HostView {
 
     override func layout() {
         super.layout()
-        // The divider snaps to a pixel before the centres are resolved.
-        // Text with a half-point centre shares the upper pixel at 1x.
         let y = verticalInset + pixelRounded((bounds.height - 2 * verticalInset - textHeight) / 2, .down)
         summary.frame = NSRect(x: 0, y: y, width: summaryWidth, height: summary.size(forWidth: summaryWidth).height)
         if !checked.isHidden {

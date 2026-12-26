@@ -3,11 +3,6 @@ import XCTest
 @testable import SpinnetCore
 import SpinnetPluginTestKit
 
-/// The Browse fixture, a list-and-detail page whose Collection opts into
-/// `selection_changed` (ADR 0025), runs through the public test kit's
-/// `PluginTestPage` and the real helper: the detail follows the user's
-/// selection, answers never cause the event, and its answer requests no
-/// operation.
 final class SelectionChangedRuntimeTests: XCTestCase {
     private static let browse = NamespacesProbeFixture.fixtures.appendingPathComponent("BrowsePages.spinnetplugin",
                                                                                         isDirectory: true)
@@ -39,9 +34,6 @@ final class SelectionChangedRuntimeTests: XCTestCase {
         }
     }
 
-    /// The initial selection sends nothing; a click and a key each send one
-    /// event once the selection settles, with the items as shown and the
-    /// values, and the answer updates the detail.
     func testTheDetailFollowsTheUsersSelection() throws {
         let page = try browse()
         XCTAssertEqual(page.events, [], "The initial selection is not sent")
@@ -62,8 +54,6 @@ final class SelectionChangedRuntimeTests: XCTestCase {
         XCTAssertEqual(selectionEvents(page), [["bravo"], ["charlie"]], "A selection where it already was sends nothing")
     }
 
-    /// Holding an arrow key moves through several items and sends one event,
-    /// after the key is released.
     func testHoldingAnArrowKeySendsOneEventAfterRelease() throws {
         let page = try browse()
         try page.hold(.down, steps: 3)
@@ -71,7 +61,6 @@ final class SelectionChangedRuntimeTests: XCTestCase {
         XCTAssertEqual(page.runs.count, 2, "The start and one run for the whole hold")
     }
 
-    /// A multiple Collection sends every selected item in Collection order.
     func testAMultipleCollectionSendsTheWholeSelection() throws {
         let page = try browse(multiple: true)
         try page.commandClick("charlie")
@@ -81,9 +70,6 @@ final class SelectionChangedRuntimeTests: XCTestCase {
         XCTAssertEqual(detail(page), "BRAVO,CHARLIE ")
     }
 
-    /// A change an answer causes, the selected item leaving, sends nothing;
-    /// a gesture on an item the user just selected comes after its
-    /// `selection_changed`.
     func testAnswersNeverCauseTheEvent() throws {
         let page = try browse()
         try page.click("Drop First")
@@ -98,8 +84,6 @@ final class SelectionChangedRuntimeTests: XCTestCase {
         XCTAssertEqual(detail(page), "opened delta")
     }
 
-    /// An answer to `selection_changed` that requests an operation breaks
-    /// the interface and ends the session.
     func testItsAnswerMayNotRequestAnOperation() throws {
         let page = try browse()
         XCTAssertThrowsError(try page.select("danger")) { error in

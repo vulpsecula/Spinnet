@@ -2,12 +2,6 @@ import Foundation
 import XCTest
 @testable import SpinnetCore
 
-/// View Sessions showing pages, driven
-/// through the sessions' seams: page answers commit as views do, page events
-/// are dispatched only while the page and component they came from are
-/// unchanged (scenario 06), Return waits for the typing it follows (C1),
-/// and page and item actions naming a Host Service run in the Plugin's
-/// operation slot.
 final class PageSessionTests: XCTestCase {
     private typealias B = PageBuilder
     private var clock: ManualClock!
@@ -82,7 +76,6 @@ final class PageSessionTests: XCTestCase {
         XCTAssertTrue(session.isEnded, "An answer that is no page or view is a protocol violation")
     }
 
-    /// Scenario 06: an event from a page that was replaced is dropped.
     func testAnEventFromAReplacedPageIsDropped() throws {
         let session = try start(Self.searchPage())
         session.send(itemAction("A"))
@@ -95,8 +88,6 @@ final class PageSessionTests: XCTestCase {
         XCTAssertEqual(runner.runs.count, 1, "An event naming a page not on screen is dropped at once")
     }
 
-    /// Scenario 06: an event from a component reset since is dropped; an
-    /// event from a kept component is not.
     func testAnEventFromAComponentResetSinceIsDropped() throws {
         let session = try start(Self.searchPage())
         session.send(.loadRange(page: "search", collection: "results", start: 0, count: 3))
@@ -113,8 +104,6 @@ final class PageSessionTests: XCTestCase {
         XCTAssertEqual(runner.runs[2].delivery.event, typed("dog"))
     }
 
-    /// Scenario 06: an item action is delivered after its item left the
-    /// collection, because it carries its snapshot.
     func testAnItemActionOutlivesItsItem() throws {
         let session = try start(Self.searchPage())
         session.send(typed("cat"))
@@ -125,7 +114,6 @@ final class PageSessionTests: XCTestCase {
         XCTAssertEqual(runner.runs[1].delivery.event, itemAction("C"))
     }
 
-    /// A kind change under the same ID is a new component.
     func testAnEventFromAComponentOfAnotherKindIsDropped() throws {
         let session = try start(Self.searchPage())
         session.send(typed("x"))
@@ -134,8 +122,6 @@ final class PageSessionTests: XCTestCase {
         XCTAssertEqual(runner.runs.count, 1, "results is now a list")
     }
 
-    /// C1: Return in the search field sends the typing waiting out its pause
-    /// at once, so the default action can follow its answer.
     func testTypingCanBeSentAtOnce() throws {
         let session = try start(Self.searchPage())
         session.send(typed("cat"))
@@ -148,7 +134,6 @@ final class PageSessionTests: XCTestCase {
         XCTAssertFalse(session.hasPendingFieldChange)
     }
 
-    /// A failed event is told apart, so the Host knows which one failed.
     func testAFailedEventNamesItself() throws {
         let session = try start(Self.searchPage())
         let more = PluginViewEvent.loadRange(page: "search", collection: "results", start: 0, count: 3)
@@ -162,8 +147,6 @@ final class PageSessionTests: XCTestCase {
         XCTAssertEqual(session.page?.id, "search", "A failure keeps the page")
     }
 
-    /// Only a gesture's answer may request an operation: `item_action` is
-    /// one, `load_range` and typing are not.
     func testItemActionsAreGesturesAndLoadRangeIsNot() throws {
         let insert = RequestedHostOperation(perform: "selection.replace", input: .string("★"), closesView: true)
         let session = try start(Self.searchPage())
@@ -179,9 +162,6 @@ final class PageSessionTests: XCTestCase {
         XCTAssertTrue(other.isEnded)
     }
 
-    /// Page and item actions naming a Host Service run without a View Event
-    /// in the operation slot, with the target shown when the user acted; a
-    /// refusal shows in the page.
     func testHostPerformedActionsRunInTheOperationSlot() throws {
         let session = try start(Self.searchPage())
         let copy = RequestedHostOperation(perform: "clipboard.write", input: .object(["text": .string("★")]), id: "copy")
@@ -200,8 +180,6 @@ final class PageSessionTests: XCTestCase {
         XCTAssertNil(session.errorEvent)
     }
 
-    /// A form/detail view answer replaces a page, and back: the session tells
-    /// the renderer which it shows.
     func testAFormViewAndAPageMayFollowEachOther() throws {
         let session = try start(Self.searchPage())
         session.send(itemAction("A"))
@@ -215,11 +193,6 @@ final class PageSessionTests: XCTestCase {
         XCTAssertEqual(session.page?.id, "search")
     }
 
-    // MARK: collections r3
-
-    /// A `load_range` still waiting gives way to a newer one for the same
-    /// collection; one already running is answered first; one whose
-    /// collection was reset since is dropped.
     func testANewerRangeReplacesOneStillWaiting() throws {
         let session = try start(Self.searchPage())
         session.send(itemAction("A"))
@@ -235,8 +208,6 @@ final class PageSessionTests: XCTestCase {
         XCTAssertEqual(runner.runs.count, 2, "Its collection was reset since")
     }
 
-    /// A page or item action the Host performs with `notify` is heard as
-    /// `operation_finished`, an item action's with the item.
     func testAPerformedItemActionWithNotifyIsHeardWithItsItem() throws {
         let session = try start(Self.searchPage())
         let item = PluginPageItemSnapshot(id: "B", section: nil, text: "★")

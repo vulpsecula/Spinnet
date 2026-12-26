@@ -3,7 +3,6 @@ import XCTest
 import SpinnetWindowing
 @testable import SpinnetHost
 
-/// Real NSPanel visibility and workspace notifications at the native Host seam.
 final class HostRunSourcesNativeTests: XCTestCase {
     private func pumpEvents() {
         let deadline = Date().addingTimeInterval(0.2)
@@ -12,7 +11,6 @@ final class HostRunSourcesNativeTests: XCTestCase {
             if Date() >= deadline { break }
         }
     }
-
 
     func testRealWorkspaceNotificationsReachPanelVisibilityObserverAndCloseStopsIt() throws {
         _ = NSApplication.shared

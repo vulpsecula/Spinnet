@@ -1,8 +1,6 @@
 import XCTest
 @testable import SpinnetCore
 
-/// Answers by host, from any thread, so the sections of one view can
-/// run at once. A host may answer late or not at all.
 final class RoutedHTTPSTransport: HTTPSTransport {
     struct Route {
         var response: HTTPSTransportResponse?
@@ -27,7 +25,6 @@ final class RoutedHTTPSTransport: HTTPSTransport {
         return response
     }
 
-    /// Replaces what a host answers from now on.
     func answer(_ host: String, with route: Route) {
         lock.withLock { routes[host] = route }
     }

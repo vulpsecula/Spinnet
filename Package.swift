@@ -19,14 +19,11 @@ let package = Package(
         .executable(name: "SpinnetBackgroundRemover", targets: ["SpinnetBackgroundRemover"])
     ],
     dependencies: [
-        // Updates Official Builds. Only the Host links it; the launcher embeds
-        // and signs the framework.
         .package(url: "https://github.com/sparkle-project/Sparkle", exact: "2.11.0")
     ],
     targets: [
         .target(name: "SpinnetCore"),
         .executableTarget(name: "SpinnetAppScriptRunner", dependencies: ["SpinnetCore"], linkerSettings: [.linkedLibrary("sandbox")]),
-        // Shared native window policy for the Host and its UI helpers.
         .target(name: "SpinnetWindowing"),
         // Native Reviewed Tool execution is unavailable to the Plugin helper
         // and public recorded TestKit; only the Host and fixed workers link it.
@@ -42,7 +39,6 @@ let package = Package(
             name: "SpinnetHost",
             dependencies: ["SpinnetCore", "SpinnetReviewedTools", "SpinnetWindowing",
                            .product(name: "Sparkle", package: "Sparkle")],
-            // Host-owned interface text (Localizable.xcstrings).
             resources: [.process("Resources")],
             linkerSettings: [
                 .linkedFramework("AppKit", .when(platforms: [.macOS]))
@@ -69,16 +65,11 @@ let package = Package(
                 .linkedFramework("JavaScriptCore", .when(platforms: [.macOS]))
             ]
         ),
-        // Measures View Session latency and memory over the real helper (W13
-        // #60). It ships in no product; script/measure_view_sessions.sh
-        // builds and runs it in release.
         .executableTarget(
             name: "SpinnetViewSessionMeasurement",
             dependencies: ["SpinnetCore"],
             path: "Tools/ViewSessionMeasurement"
         ),
-        // Makes the activation signing key and signs Activation Codes. It
-        // ships in no product and holds no key; see HANDBOOK › Licence.
         .executableTarget(
             name: "SpinnetActivationSigner",
             dependencies: ["SpinnetCore"],
@@ -92,10 +83,7 @@ let package = Package(
             dependencies: ["SpinnetCore"],
             exclude: ["README.md"]
         ),
-        // Build-time fixtures shared by Host tests, never a published product.
         .target(name: "SpinnetTestSupport", dependencies: ["SpinnetCore", "SpinnetKeyboardGuard"], path: "Tests/Support"),
-        // Keeps a test run from taking the user's keyboard. Every test target
-        // gets it through SpinnetTestSupport.
         .target(name: "SpinnetKeyboardGuard", path: "Tests/KeyboardGuard"),
         .testTarget(
             name: "SpinnetPluginTestKitTests",

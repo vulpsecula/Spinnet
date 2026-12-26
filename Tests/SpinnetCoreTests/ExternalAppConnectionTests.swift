@@ -62,8 +62,6 @@ final class ExternalAppConnectionTests: XCTestCase {
         XCTAssertThrowsError(try PluginManifestLoader.decode(data(scopeCommands: "\"other\"")))
     }
 
-    /// A connection decides whether a Command runs, never whether it can be
-    /// in the Menu: a gate here kept an unconnected Spotify out of it.
     func testNoConnectionStateKeepsACommandOutOfTheMenu() throws {
         let manifest = try PluginManifestLoader.decode(data())
         let grants = PluginCapabilityGrantStore()
@@ -107,8 +105,6 @@ final class ExternalAppConnectionTests: XCTestCase {
         let check = try XCTUnwrap(registry.externalAppConnectionChecks(for: manifest.id).first)
         XCTAssertEqual(registry.externalAppConnectionStatus(for: check), .ownerInvalid)
     }
-
-
 
     func testCurrentConnectionSchemaAndLoaderRefuseRetiredDeclarations() throws {
         let root = TestRepository.root

@@ -96,8 +96,6 @@ final class SelectedTextCopyFallbackTests: XCTestCase {
     }
 
     func testWaitsForAMultiStepCopyToSettleBeforeReadingAndRestoring() throws {
-        // Telegram clears the board and then writes each representation, so
-        // one Copy bumps the change count several times in quick succession.
         let client = FakeSelectedTextCopyClient()
         client.clipboardText = "before"
         client.changeCount = 10
@@ -222,8 +220,6 @@ final class SelectedTextCopyFallbackTests: XCTestCase {
         )
     }
 
-    /// Microsoft Word copies a selection as BOM-less little-endian
-    /// `public.utf16-plain-text`, which `string(forType:)` would read as UTF-8.
     func testCopiedUTF16SelectionIsDecodedInNativeByteOrder() throws {
         let board = NSPasteboard.withUniqueName()
         defer { board.releaseGlobally() }
@@ -315,7 +311,6 @@ private final class FakeSelectedTextCopyClient: SelectedTextCopyClient {
     var processIdentifierChangeAt: TimeInterval?
     var processIdentifierAfterDelay: pid_t?
     var copyDelay: TimeInterval = 0
-    /// Further writes of the selection after the first, relative to it.
     var copyFollowUpWriteDelays: [TimeInterval] = []
     var repeatingClipboardWrite: (interval: TimeInterval, text: String)?
     var clock: TimeInterval = 0

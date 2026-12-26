@@ -1,15 +1,6 @@
 import Foundation
 import SpinnetCore
 
-/// The Host's own decisions about a Plugin's access, checked over the real
-/// helper without drawing anything (#69, PROOF.md "On the running Host").
-/// Everything here is Host code from SpinnetCore: the installation store and
-/// its review, which the install sheet shows, the
-/// broker's authorization of a Plugin View's standard actions, the failure
-/// and repair route the view shows, and the grant store's revocation, wired
-/// to the View Session and the helper as the Host wires them. Only the
-/// effects are recorded instead of performed: nothing is copied to the
-/// clipboard or inserted anywhere.
 struct AuthorityCheck: Encodable {
     let check: String
     let package: String
@@ -43,8 +34,6 @@ final class AuthorityChecks {
         results.append(AuthorityCheck(check: check, package: package, expected: expected, actual: actual, passed: passed))
     }
 
-    // MARK: Installation
-
     private func checkInstallation() throws {
         let directory = FileManager.default.temporaryDirectory
             .appendingPathComponent("spinnet-authority-\(UUID().uuidString)", isDirectory: true)
@@ -71,7 +60,6 @@ final class AuthorityChecks {
         guard let command = installed.commands.first(where: { $0.execution == .javascript }) else {
             throw MeasurementError("\(label) declares no scripted Command")
         }
-        // A Menu Item made from the first version, as the Library would.
         let menuItemAction = try ActionConfiguration(id: ActionID("menu-item"), pluginID: installed.id,
                                                      command: command, input: .null)
 
@@ -91,13 +79,10 @@ final class AuthorityChecks {
                passed: availability.isAvailable)
     }
 
-    // MARK: View Session
-
     private func checkSession(_ packageURL: URL) throws {
         let manifest = try PluginManifestLoader.load(packageAt: packageURL).manifest
         let label = "\(manifest.name) \(manifest.version)"
         let grants = PluginCapabilityGrantStore()
-        // The user agreed to an earlier version, which did not insert.
         grants.restore(PluginConsent(pluginID: manifest.id, grants: [
             PluginCapabilityGrant(.writeClipboard, scope: manifest.scope(for: .writeClipboard))
         ]), for: manifest.id)
@@ -183,7 +168,6 @@ final class AuthorityChecks {
                actual: "\(granted); handed \(inserted.value)",
                passed: granted == "performed" && inserted.value == [emoji])
 
-        // Revoking with the view open: keep the helper busy-warm first.
         if let failure = try type("cat", into: rig).failure { throw MeasurementError("Typing failed: \(failure)") }
         guard let helper = rig.runningHelper() else { throw MeasurementError("No helper ran for \(label)") }
         let revoked = Clock.now()

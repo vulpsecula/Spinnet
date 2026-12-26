@@ -60,8 +60,6 @@ final class ReviewedToolReadBudgetsTests: XCTestCase {
 /// checked against the page itself. The ADRs in the git-ignored `docs/` are
 /// cited only.
 
-/// Fails unless the published page `PluginAPI/<page>` says `quote`, reading
-/// every run of white space, line breaks included, as one space.
 func XCTAssertPublished(_ quote: String, in page: String, file: StaticString = #filePath, line: UInt = #line) {
     let url = TestRepository.root
         .appendingPathComponent("PluginAPI").appendingPathComponent(page)
@@ -325,7 +323,6 @@ final class PluginStorageBudgetsTests: XCTestCase {
         XCTAssertLessThanOrEqual(longestList + 64 * 1024, ScriptedActionBudgets.maximumMessageBytes)
     }
 
-    /// The store enforces the published limits unless a test says otherwise.
     func testTheStoreEnforcesThePublishedLimits() {
         XCTAssertEqual(PluginStorage.Limits.published, PluginStorage.Limits(
             maximumKeyLength: PluginStorageBudgets.maximumKeyLength,

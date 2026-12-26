@@ -2,7 +2,6 @@ import AppKit
 
 final class PluginLibrarySearchRowView: PluginLibraryLayout, NSTextFieldDelegate {
     let field = PluginLibrarySearchField()
-    /// It opens a menu of actions, so it shows dotsThree; faders would open settings.
     let options = PluginLibraryToolButton(icon: .ellipsis, label: "", size: HostStyle.Settings.Control.sm, tracksHover: false)
     private let search = HostView()
     private var repository: NSView?
@@ -109,7 +108,6 @@ final class PluginLibrarySearchRowView: PluginLibraryLayout, NSTextFieldDelegate
                       height: repository == nil ? control : 2 * control + HostStyle.Settings.Space.s3)
     }
 
-    /// Where the text starts: the 12 inset, the 14 glyph and 4 after it.
     static let fieldX = HostStyle.Settings.Space.s3 + 14 + HostStyle.Settings.glyphGap
 
     override func placeContent() {
@@ -133,7 +131,6 @@ final class PluginLibrarySearchRowView: PluginLibraryLayout, NSTextFieldDelegate
         let inset = HostStyle.Settings.Space.s3
         place(magnifier, x: inset, y: y + (control - 14) / 2, width: 14, height: 14)
         let height = textLayout.defaultLineHeight(for: field.font ?? font)
-        // DESIGN.md, the grid: the glyph sits 4 from the placeholder.
         let fieldX = Self.fieldX
         let clearSide: CGFloat = 15, clearX = searchWidth - HostStyle.Settings.Space.s2 - clearSide
         place(field, x: fieldX, y: y + (control - height) / 2,
@@ -156,12 +153,10 @@ private final class PluginLibrarySearchCell: NSTextFieldCell {
         NSGraphicsContext.restoreGraphicsState()
     }
 
-    // The plain SwiftUI field's text begins at its frame's leading edge.
     override func drawingRect(forBounds rect: NSRect) -> NSRect {
         super.drawingRect(forBounds: rect).insetBy(dx: -2, dy: 0)
     }
 }
-
 
 final class PluginLibrarySearchField: HostPlainTextField {
     var spokenLabel = ""

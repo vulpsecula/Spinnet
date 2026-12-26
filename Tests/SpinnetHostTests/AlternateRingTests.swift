@@ -5,9 +5,6 @@ import XCTest
 @testable import SpinnetHost
 
 final class AlternateRingTests: XCTestCase {
-    /// Returning from the ring to the Menu closes it, and the blur behind
-    /// the Menu must be cut back to the Menu alone: a stale cut left a grey
-    /// ring of glass where the Alternate Actions had been.
     func testClosingTheRingCutsTheGlassBackToTheMenu() throws {
         _ = NSApplication.shared
         let primary = ActionID("primary")
@@ -200,9 +197,6 @@ final class AlternateRingTests: XCTestCase {
         }
     }
 
-    /// A key beside the Menu is narrower than its arc is long: "Restore
-    /// Window" and "Recognize Text/QR" once ran past theirs. Wherever a key
-    /// lies, its title and icon stay on it.
     func testTitlesAndIconsStayOnTheirKeyAllRoundTheMenu() throws {
         let titles = ["Restore Window", "Recognize Text/QR", "Replace Selection", "Show Translation History", "Maximize",
                       "识别文字与二维码", "重新打开关闭的标签页"]
@@ -217,7 +211,6 @@ final class AlternateRingTests: XCTestCase {
                             let isRaised = view.isAlternateRaised(action, of: slot)
                             let lines = view.alternateRingTitle(at: action, of: slot, isRaised: isRaised)
                             XCTAssertTrue((1...2).contains(lines.count), place)
-                            // The letters: a line's top and foot are empty.
                             for rect in lines.map({ $0.rect.insetBy(dx: 0, dy: 1.5) }) + [try XCTUnwrap(view.alternateRingIcon(at: action)).rect] {
                                 for corner in [CGPoint(x: rect.minX, y: rect.minY), CGPoint(x: rect.maxX, y: rect.minY),
                                                CGPoint(x: rect.minX, y: rect.maxY), CGPoint(x: rect.maxX, y: rect.maxY)]
@@ -232,7 +225,6 @@ final class AlternateRingTests: XCTestCase {
         }
     }
 
-    /// The places seen while recording the App, at the usual Menu Size.
     func testTitlesTooLongForTheirKeyTakeTwoLines() throws {
         func lines(_ titles: [String], action: Int, slot: Int) throws -> [String] {
             let view = try openRing(titles: titles, slot: slot, slotCount: 7, size: "Medium")

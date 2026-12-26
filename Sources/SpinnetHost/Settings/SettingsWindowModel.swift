@@ -6,13 +6,10 @@ struct PendingPresetSetup: Equatable {
     let pluginID: PluginID
     let slotIndex: Int
     let replacing: Bool
-    /// Set when the drop asked for a new Slot at `slotIndex`. The Menu gets
-    /// it when the setup is saved; until then only the Menu Editor shows it.
     var addedSlot: AddedSlot? = nil
 
     struct AddedSlot: Equatable {
         let id: UUID
-        /// The Slot selected before the drop.
         let selectedBefore: Int
     }
 }
@@ -21,30 +18,22 @@ final class SettingsWindowModel: ObservableObject {
 
     let editor: HostConfigurationEditor
     let metadata: ApplicationMetadata
-    /// The Trial or Activation About shows. A source build is never limited.
     let activation: ActivationModel
 
     @Published var page: SettingsPage = .menu
-    /// Whether the Open Menu panel is open over the stage.
     @Published var isOpenMenuPanelOpen = false
-    /// The Plugins panel's tab on the Menu page.
     @Published var pluginsPanelTab: PluginLibraryPresentation.Tab = .library
-    /// The Plugin whose details the Library should open, until it did.
     @Published private(set) var requestedPluginDetails: PluginID?
     /// True while Spinnet quits. The window then shows no content, which
     /// takes down every sheet and alert in it: AppKit refuses to quit while a
     /// sheet is attached. Each keeps its own state for a cancelled quit.
     @Published private(set) var isQuitting = false
     #if DEBUG
-    /// What General's Developer section runs. Only a DEBUG Host sets it.
     @Published var developerTools: DeveloperTools?
     #endif
 
-    /// Launch at Login reads and changes the system's login item.
     let launchAtLogin: LaunchAtLoginModel
-    /// General's interface language, applied when Spinnet relaunches.
     let interfaceLanguage: InterfaceLanguageModel
-    /// Whether the Status Item shows while there are no Host Activities.
     @Published var showsStatusItem: Bool {
         didSet {
             guard showsStatusItem != oldValue else { return }
@@ -66,60 +55,35 @@ final class SettingsWindowModel: ObservableObject {
     }
     static let showsStatusItemKey = "general.show-status-item"
     var onShowsStatusItemChanged: ((Bool) -> Void)?
-    /// The Menu Editor owns Slot selection, composition edits and their undo
-    /// history.
     let menuEditor: MenuEditorModel
-    /// Installs, updates and removes Plugins for every page.
     let pluginInstaller: PluginInstaller
-    /// Clipboard History settings own their own state, persistence and
-    /// submission to the Store.
     let clipboardHistory: ClipboardHistorySettingsModel
-    /// Privacy & Permissions owns System Permission status and what the user
-    /// agreed to for each Plugin.
     let privacy: PrivacyPermissionsModel
-    /// The Menu Trigger owns its own values, persistence and conflict detection.
     let trigger: MenuTriggerModel
-    /// Appearance owns its own values, persistence and undo history.
     let appearance: MenuAppearanceModel
-    /// What the Host does after every screenshot.
     let screenshots: ScreenshotSettingsModel
-    /// The Library's Check for Update and Update per Plugin, and General's
-    /// checks of every Plugin.
     let pluginUpdates: PluginUpdatesModel
-    /// General's checks for a newer Spinnet release, also shown in the
-    /// Status Item.
     let spinnetUpdates: SpinnetUpdatesModel
-    /// The first-run Welcome Guide, also reopened from General.
     let welcomeGuide: WelcomeGuideModel
-    /// The Welcome Guide's checklist of Official Plugins.
     let officialPlugins: OfficialPluginInstallModel
-    /// The Library's browser for public GitHub Plugin repositories.
     let pluginRepositories: PluginRepositoryModel
     let pluginData: PluginDataManagementModel
-    /// Undo for what was removed or cleared, in place of a question before.
     let undo = HostUndoPresenter()
 
     var onScreenshotSettingsChanged: (() -> Void)?
-    /// Where Plugin Settings are kept, and who hears that they changed.
     var pluginSettingsStore: PluginSettingsStore? { didSet { pluginInstaller.pluginSettings = pluginSettingsStore } }
     var onPluginSettingsChanged: (() -> Void)?
-    /// The settings of the open Plugin Settings sheet.
     private var openPluginSettings: PluginSettingsModel?
     private var openConnections: ExternalAppConnectionsModel?
-    /// Finding out what the Menu Item just added still needs.
     private(set) var accessReview: UUID?
-    /// Opens a System Settings pane.
     var openURL: (URL) -> Bool = { NSWorkspace.shared.open($0) }
     /// Whether macOS was told not to let Spinnet control the App. It may wait
     /// for the App, so it is never asked on the main thread.
     var automationDenied: (String) -> Bool = { _ in false }
-    /// Where Plugins keep their Plugin Storage, shown and cleared per Plugin.
     var pluginStorage: PluginStorage?
     var onMouseCaptureChanged: ((Bool, MouseButtonCaptureSession) -> Void)?
-    /// Where Configuration Sheets keep secrets typed into credential fields.
     var credentialStore: PluginCredentialStore?
     private let defaults: UserDefaults
-    /// The open Welcome Guide filled the default Menu itself.
     private var placedStarterMenu = false
 
     init(
@@ -167,11 +131,9 @@ final class SettingsWindowModel: ObservableObject {
         appearance.undoPresenter = undo
         clipboardHistory.undo = undo
         pluginData.packageRoot = { [editor] in editor.installedPlugins.packageRoot($0) }
-        // A refused Plugin can be updated too, to a version this Host runs.
         pluginUpdates = PluginUpdatesModel(installed: { [editor] in editor.installedPlugins.allInstalled }, defaults: defaults)
         pluginUpdates.startUpdate = { [weak pluginInstaller] in pluginInstaller?.installUpdate($0, agreed: $1) }
         spinnetUpdates = SpinnetUpdatesModel(defaults: defaults)
-        // A Refused Plugin is installed too.
         welcomeGuide = WelcomeGuideModel(defaults: defaults, hasInstalledPlugins: { [editor] in
             !editor.installedPlugins.isEmpty
         })
@@ -193,28 +155,21 @@ final class SettingsWindowModel: ObservableObject {
             self?.officialPlugins.reset()
         }
         welcomeGuide.onClose = { [weak officialPlugins] in officialPlugins?.cancel() }
-        // Continue waited for the installs.
         officialPlugins.onInstalled = { [weak welcomeGuide] in
             guard let welcomeGuide, welcomeGuide.isPresented, welcomeGuide.step == .officialPlugins else { return }
             welcomeGuide.next()
         }
-        // The user adds to the Starter Menu and then runs it, so it is
-        // placed as the first of those steps begins.
         welcomeGuide.onMenuNeeded = { [weak self] in
             self?.menuEditor.showDefaultMenu()
             self?.placeStarterMenu()
         }
-        // What the Marketplace row still downloads goes with its step.
         welcomeGuide.onLeave = { [weak self] left in
             guard let self, left == .addPlugin, welcomeGuide.step != .officialPlugins else { return }
             officialPlugins.cancel()
         }
         welcomeGuide.onComplete = { [weak self] in self?.selectPage(.menu) }
         pluginUpdates.observeInstalledPlugins(pluginInstaller.$revision.dropFirst())
-        // Authority decides Menu Item availability, so a change of it has to
-        // recompute the Slots.
         privacy.onAuthorityChanged = { [weak menuEditor] in menuEditor?.refreshMenuSlots() }
-        // So does the save folder, while the settings save.
         screenshots.onChange = { [weak self] in
             self?.menuEditor.refreshMenuSlots()
             self?.onScreenshotSettingsChanged?()
@@ -230,13 +185,8 @@ final class SettingsWindowModel: ObservableObject {
         }
     }
 
-    /// The Settings page that was open when Spinnet reopened itself.
     static let relaunchPageKey = "settings.relaunch-page"
 
-    /// Shows what this launch owes the user: Settings on the page a relaunch
-    /// left open, with its Welcome Guide step, or the Welcome Guide when it
-    /// has never been completed or skipped and no Plugin is installed.
-    /// Returns whether Settings should show.
     @discardableResult
     func openAtLaunch() -> Bool {
         let relaunchPage = defaults.string(forKey: Self.relaunchPageKey).flatMap(SettingsPage.init(rawValue:))
@@ -246,23 +196,16 @@ final class SettingsWindowModel: ObservableObject {
         return relaunchPage != nil || welcomeGuide.isPresented
     }
 
-    /// The guide's Continue. The Official Plugins step first installs what is
-    /// checked and goes on once that is done.
     func continueWelcomeGuide() {
         if welcomeGuide.step == .officialPlugins, officialPlugins.canInstallSelected { officialPlugins.installSelected() }
         else { welcomeGuide.next() }
     }
 
-    /// The Official Plugins step offers the Starter Menu while the default
-    /// Menu has no Menu Item and a Plugin of it is installed or chosen.
     var offersStarterMenu: Bool {
         editor.configuration.menu.slots.allSatisfy { $0.item == nil }
             && OfficialPlugin.starterMenu.contains(where: officialPlugins.isWanted)
     }
 
-    /// Places the Starter Menu, unless the user chose an empty Menu or the
-    /// default Menu held Menu Items when the guide opened. A Plugin that
-    /// failed and was retried joins the ones already placed.
     private func placeStarterMenu() {
         guard welcomeGuide.menuStart == .starterMenu, offersStarterMenu || placedStarterMenu else { return }
         let onMenu = Set(welcomeGuideSlotPlugins.compactMap { $0 })
@@ -271,14 +214,12 @@ final class SettingsWindowModel: ObservableObject {
         }
     }
 
-    /// The Plugin of each default Menu Slot's Primary Action.
     private var welcomeGuideSlotPlugins: [PluginID?] {
         let configuration = editor.configuration
         let plugins = Dictionary(configuration.actions.map { ($0.id, $0.pluginID) }, uniquingKeysWith: { first, _ in first })
         return configuration.menu.slots.map { $0.item.flatMap { plugins[$0.primaryActionID] } }
     }
 
-    /// The default Menu as the guide's practice reads it.
     var welcomeGuideMenu: WelcomeGuideMenu {
         let plugins = welcomeGuideSlotPlugins
         return WelcomeGuideMenu(slotCount: plugins.count,
@@ -288,8 +229,6 @@ final class SettingsWindowModel: ObservableObject {
                                 isEmpty: editor.configuration.menu.slots.allSatisfy { $0.item == nil })
     }
 
-    /// Puts an installed Plugin on the default Menu where the user let it go
-    /// in the guide, or without a Slot into the first empty one.
     @discardableResult
     func addToMenuInWelcomeGuide(_ pluginID: PluginID, at slot: Int? = nil) -> Bool {
         let slots = editor.configuration.menu.slots
@@ -300,11 +239,8 @@ final class SettingsWindowModel: ObservableObject {
         return slots.count < MenuConfiguration.maximumSlotCount && menuEditor.insertPreset(pluginID: pluginID.rawValue, at: slots.count)
     }
 
-    /// The Menu on the guide's stage: the default Menu once it holds Menu
-    /// Items, else what the guide would place there.
     var welcomeGuideStageSlots: [EditorMenuSlot] {
         let current = menuEditor.editorSlots
-        // The Add a Plugin step's Menu is the real one, empty or not.
         guard current.allSatisfy(\.presentation.isEmpty), welcomeGuide.step != .addPlugin else { return current }
         var plugins = OfficialPlugin.all.filter(\.inStarterMenu)
         if welcomeGuide.step == .officialPlugins || welcomeGuide.step == .tryIt {
@@ -316,8 +252,6 @@ final class SettingsWindowModel: ObservableObject {
         }
     }
 
-    /// The Menu Item the Plugin would have, dimmed on the System Permissions
-    /// step while it waits for one.
     private func welcomeGuideSlot(for plugin: OfficialPlugin) -> MenuSlotPresentation? {
         let installed = menuEditor.presetPreview(pluginID: plugin.id.rawValue)
         guard let icon = installed?.icon ?? plugin.symbolName.map(MenuItemIcon.init(symbolName:)) else { return nil }
@@ -328,24 +262,18 @@ final class SettingsWindowModel: ObservableObject {
         return RadialMenuView.previewSlot(title: installed?.title ?? plugin.title, icon: icon, availability: availability)
     }
 
-    /// The Host opened the Menu for the user.
     func menuDidOpen() {
         if welcomeGuide.isPresented { welcomeGuide.practice.menuDidOpen() }
     }
 
-    /// The user chose an Action on the Menu, and it is about to run.
     func actionWillRun(of pluginID: PluginID) {
         if welcomeGuide.isPresented { welcomeGuide.practice.actionWillRun(of: pluginID) }
     }
 
-    /// General's Open Welcome Guide, available whatever is installed.
     func openWelcomeGuide() {
         welcomeGuide.open()
     }
 
-    /// Spinnet is quitting. When it reopens itself with Settings open, such
-    /// as for Screen Recording, the next launch shows the same page and
-    /// Welcome Guide step; an ordinary quit leaves nothing to restore.
     func prepareToQuit(reopeningSettings: Bool = false) {
         if reopeningSettings {
             defaults.set(page.rawValue, forKey: Self.relaunchPageKey)
@@ -375,7 +303,6 @@ final class SettingsWindowModel: ObservableObject {
         else { menuEditor.saveMenuItemConfiguration(draft.configuration) }
     }
 
-    /// What Spinnet keeps for the Plugin and removing it could keep.
     func keptData(of pluginID: PluginID) -> PluginKeptData {
         PluginKeptData(hasSettings: pluginSettingsStore.map { !$0.values(for: pluginID).isEmpty } ?? false,
                        credentialCount: credentialStore?.secretCount(for: pluginID) ?? 0,
@@ -383,13 +310,10 @@ final class SettingsWindowModel: ObservableObject {
                        addedHosts: editor.installedPlugins.manifest(pluginID).map(privacy.addedHTTPSHosts) ?? [])
     }
 
-    /// Whether Plugin Settings have anything to show for the Plugin.
     func hasPluginSettings(_ manifest: PluginManifest) -> Bool {
         manifest.hasSettings || manifest.capturesScreen || !manifest.externalAppConnections.isEmpty
     }
 
-    /// Opens what the user can do about the Plugin: allow what it still waits
-    /// for, change its settings, or read its details where it has none.
     func showPluginSettings(_ pluginID: PluginID) {
         guard let manifest = editor.installedPlugins.manifest(pluginID) else { return }
         if !privacy.missingAccess(of: manifest).isEmpty { privacy.reviewAccess(of: pluginID) }
@@ -397,7 +321,6 @@ final class SettingsWindowModel: ObservableObject {
         else { showPluginDetails(pluginID) }
     }
 
-    /// Opens the Plugin's details in the Library.
     func showPluginDetails(_ pluginID: PluginID) {
         selectPage(.menu)
         guard page == .menu else { return }
@@ -410,7 +333,6 @@ final class SettingsWindowModel: ObservableObject {
         requestedPluginDetails = nil
     }
 
-    /// The settings section for a Plugin that declares settings.
     func pluginSettingsModel(for manifest: PluginManifest) -> PluginSettingsModel? {
         guard manifest.hasSettings, let store = pluginSettingsStore else { return nil }
         if let open = openPluginSettings, open.manifest == manifest { return open }
@@ -438,8 +360,6 @@ final class SettingsWindowModel: ObservableObject {
         return openConnections
     }
 
-    /// Adding a Menu Item never waits for access; what is missing is said
-    /// afterwards, once, with the way to allow it. The Slot stays marked.
     private func remindOfMissingAccess(for actions: [ActionConfiguration], of pluginID: PluginID) {
         guard let manifest = editor.installedPlugins.manifest(pluginID) else { return }
         let missing = MenuItemAccessReminder(manifest: manifest, actions: actions, privacy: privacy)
@@ -488,7 +408,6 @@ final class SettingsWindowModel: ObservableObject {
         }
     }
 
-    /// Goes where what the marked Slot misses can be allowed.
     func allowAccess(forSlotAt index: Int) {
         guard menuEditor.menuSlots.indices.contains(index), let missing = menuEditor.menuSlots[index].item?.missingAccess,
               let action = editor.configuration.actions.first(where: { $0.id == missing.action }) else { return }
@@ -512,7 +431,6 @@ final class SettingsWindowModel: ObservableObject {
             menuEditor.refreshMenuSlots()
         }
         self.page = page
-        // Composition edits belong to the Menu page only.
         menuEditor.acceptsEdits = page == .menu
     }
 }

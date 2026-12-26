@@ -1,18 +1,9 @@
 import Foundation
 
-/// The pages Safari and Chrome open, one per field kind, served by the
-/// probe's own `ObservationServer` on 127.0.0.1. Each focuses its one field
-/// on load (autofocus, and a script for engines that skip autofocus on a
-/// contenteditable), and its title carries the run's marker so the probe can
-/// tell its window from the user's. Each page also reports its field's value,
-/// as the DOM holds it, to the probe: on load, on every `input` event and
-/// whenever a 200 ms poll sees the value or the focus change. That report is
-/// the insertion's check independent of Accessibility.
 enum WebFieldKind: String, CaseIterable, Codable {
     case input
     case textarea
     case contenteditable
-    /// A page with nothing focused; the probe focuses the address bar.
     case addressBar = "address-bar"
 
     var control: String {

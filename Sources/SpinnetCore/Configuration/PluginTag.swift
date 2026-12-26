@@ -1,12 +1,5 @@
 import Foundation
 
-/// A Plugin Tag from the vocabulary published in `PluginAPI/plugin-tags.json`:
-/// a category a Plugin declares to file its Menu Item Preset in the Library.
-/// It is display-only and grants nothing.
-///
-/// A manifest may also name tags outside this vocabulary, written for a newer
-/// Host; they are admitted and kept in `PluginManifest.tags` but are no
-/// Library filter.
 public enum PluginTag: String, CaseIterable, Sendable, Codable {
     case window
     case media
@@ -18,17 +11,11 @@ public enum PluginTag: String, CaseIterable, Sendable, Codable {
     case developer
     case system
 
-    /// The most tags one manifest may declare.
     public static let maximumDeclaredTags = 3
-    /// The longest tag identifier, in characters.
     public static let maximumLength = 32
 
-    /// The English title the Library shows, which is also its catalog key.
     public var title: String { rawValue.capitalized }
 
-    /// Whether `value` is a well-formed tag identifier, known or not:
-    /// lower-case ASCII letters and digits in parts joined by single hyphens,
-    /// at most `maximumLength` characters.
     public static func isWellFormed(_ value: String) -> Bool {
         guard !value.isEmpty, value.count <= maximumLength else { return false }
         let parts = value.split(separator: "-", omittingEmptySubsequences: false)
@@ -37,8 +24,6 @@ public enum PluginTag: String, CaseIterable, Sendable, Codable {
         }
     }
 
-    /// Reads a manifest's `tags` member, refusing anything but a short list
-    /// of distinct well-formed identifiers with a reason naming `tags`.
     static func parsing(_ value: JSONValue) throws -> [String] {
         let shape = "tags must be a list of at most \(maximumDeclaredTags) Plugin Tags, each lower-case letters "
             + "and digits joined by single hyphens, at most \(maximumLength) characters, such as window or media"

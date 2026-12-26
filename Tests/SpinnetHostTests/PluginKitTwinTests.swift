@@ -73,8 +73,6 @@ final class PluginKitTwinTests: XCTestCase {
         }
     }
 
-    /// A view wider than the flow overflows it, and the flow reports no more
-    /// than the width it was given, as SwiftUI's layout does.
     func testFlowLayoutWithAnOverwideView() throws {
         let labels = [ActionLabel("Insert the selected text"), ActionLabel("Copy")]
         try checkAppearance("plugin-flow/overwide", width: 120) {
@@ -136,10 +134,8 @@ final class PluginKitTwinTests: XCTestCase {
     }
 }
 
-
 private final class PlainSearchField: NSTextField {
     override func accessibilityFrame() -> NSRect {
-        // The SwiftUI plain style excludes the cell's 1-point alignment inset.
         super.accessibilityFrame().insetBy(dx: 1, dy: 1)
     }
 }

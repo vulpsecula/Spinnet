@@ -1,4 +1,3 @@
-/// A Host evaluation of the environment a Plugin's Commands need.
 public struct PluginPrerequisite: Equatable, Sendable {
     public enum Kind: Equatable, Hashable, Sendable {
         case externalApp(bundleID: String, displayName: String)
@@ -9,7 +8,6 @@ public struct PluginPrerequisite: Equatable, Sendable {
     public let commandIDs: [CommandID]
     public let isSatisfied: Bool
 
-    /// The repair to offer when this prerequisite is unmet.
     public var reason: ActionUnavailableReason {
         switch kind {
         case .externalApp(_, let name): return .externalAppMissing(name)

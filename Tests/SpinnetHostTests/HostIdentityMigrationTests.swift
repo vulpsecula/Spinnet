@@ -30,8 +30,6 @@ final class HostIdentityMigrationTests: XCTestCase {
     }
 
     func testAReleaseNeverLooksUpTheBetasKeychainItems() {
-        // Beta items trust only the beta's identity; reading one from a
-        // release asks for the login password on every launch.
         let release = SpinnetBuildIdentity.release, development = SpinnetBuildIdentity.development
         for name in ["activation", "plugin-credential"] {
             let betas = "com.vulpsecula.Spinnet." + name

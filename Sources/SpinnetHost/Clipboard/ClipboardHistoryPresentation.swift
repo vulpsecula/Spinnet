@@ -29,7 +29,6 @@ struct ClipboardHistoryCopyPresentation {
     var fileIcon: String? { fileCount > 1 ? "doc.on.doc" : primary?.fileReference?.previewIcon }
 
     func text(for entry: ClipboardHistoryEntry) -> String {
-        // Markdown is source text even when a producer also supplies a plain alias.
         if entry.contentType == .richText,
            ![ClipboardMarkdown.format, "public.markdown"].contains(entry.format ?? ""),
            let item = entry.itemIndex,
@@ -39,8 +38,6 @@ struct ClipboardHistoryCopyPresentation {
         return ClipboardHistoryTextPresentation(entry: entry).text
     }
 
-    /// What a row calls the entry. An image the pasteboard did not name goes
-    /// by the file name of a link copied with it, or else by its number.
     func title(for entry: ClipboardHistoryEntry) -> String {
         guard entry.contentType == .image, ClipboardHistoryImageName.isNumbered(entry.text),
               let link = copy.representations.first(where: { $0.contentType == .url && $0.itemIndex == entry.itemIndex }),
@@ -49,13 +46,9 @@ struct ClipboardHistoryCopyPresentation {
     }
 }
 
-/// Names for copied images, which the pasteboard rarely names itself.
 enum ClipboardHistoryImageName {
-    /// Whether `name` is the number the store gave an image nothing named.
     static func isNumbered(_ name: String) -> Bool { localizedNumber(name) != nil }
 
-    /// The store's "Image 3" in the interface's language, nil for any other
-    /// name. The history itself keeps the English.
     static func localizedNumber(_ name: String) -> String? {
         if name == ClipboardContent.unnamedImageText { return localized("Image") }
         let prefix = ClipboardContent.unnamedImageText + " "
@@ -64,7 +57,6 @@ enum ClipboardHistoryImageName {
         return !number.isEmpty && number.allSatisfy(\.isNumber) ? localized("Image \(number)") : nil
     }
 
-    /// The decoded last path component of a web or file link.
     static func fileName(in link: String) -> String? {
         guard let url = URL(string: link.trimmingCharacters(in: .whitespacesAndNewlines)),
               ["http", "https", "file"].contains(url.scheme?.lowercased() ?? "") else { return nil }
@@ -72,8 +64,6 @@ enum ClipboardHistoryImageName {
         return name.isEmpty || name == "/" ? nil : name
     }
 
-    /// The first `<img>` in HTML a browser put beside a copied image: its alt
-    /// text, or else the file name its `src` links to.
     static func name(inHTML html: String) -> String? {
         guard let tag = html.range(of: #"<img\b[^>]*>"#, options: [.regularExpression, .caseInsensitive]).map({ String(html[$0]) })
         else { return nil }
@@ -114,8 +104,6 @@ struct ClipboardHistoryTextPresentation {
     }
 }
 
-/// What the Clipboard History window shows of the copies it has loaded: which
-/// ones match, and in what order. Store order is newest first.
 struct ClipboardHistoryBrowsing: Equatable {
     enum Kind: String, CaseIterable, Identifiable {
         case all, text, richText, links, images, files, other
@@ -164,7 +152,6 @@ struct ClipboardHistoryBrowsing: Equatable {
     var isFiltering: Bool {
         !text.trimmingCharacters(in: .whitespaces).isEmpty || kind != .all || application != nil
     }
-    /// Filtering and any order but the Store's own need every retained copy.
     var needsEveryPage: Bool { isFiltering || sort != .newest }
 
     static func kind(of copy: ClipboardHistoryCopy) -> Kind {
@@ -176,7 +163,6 @@ struct ClipboardHistoryBrowsing: Equatable {
     static func applications(in copies: [ClipboardHistoryCopy]) -> [String] {
         Set(copies.map(application(of:))).filter { !$0.isEmpty }.sorted { $0.localizedStandardCompare($1) == .orderedAscending }
     }
-    /// Each App's bundle identifier, so its chip can show its icon.
     static func applicationBundleIDs(in copies: [ClipboardHistoryCopy]) -> [String: String] {
         var ids: [String: String] = [:]
         for copy in copies {
@@ -205,7 +191,6 @@ struct ClipboardHistoryBrowsing: Equatable {
         case .newest: return shown
         case .oldest: return shown.reversed()
         case .application:
-            // Newest first within each application.
             return shown.enumerated().sorted { lhs, rhs in
                 let order = Self.application(of: lhs.element).localizedStandardCompare(Self.application(of: rhs.element))
                 return order == .orderedSame ? lhs.offset < rhs.offset : order == .orderedAscending
@@ -220,7 +205,6 @@ struct ClipboardHistoryBrowsing: Equatable {
     }
 }
 
-/// Minute precision: a history entry's age matters, its second does not.
 enum ClipboardHistoryAge {
     static func label(for date: Date, now: Date = Date()) -> String {
         let age = now.timeIntervalSince(date)

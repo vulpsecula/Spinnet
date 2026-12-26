@@ -1,26 +1,18 @@
 import AppKit
 import SpinnetCore
 
-/// A Plugin in the Marketplace's list (DESIGN.md, Marketplace row): its icon,
-/// its name over what it does, and its button: Install, then the way to its
-/// card in the Library. A click opens its details.
 final class MarketplaceRowView: PluginLibraryLayout {
     struct Content: Equatable {
         let plugin: PublishedPlugin
         let state: PluginRepositoryModel.InstallState
         var icon: MenuItemIcon?
-        /// One sentence; the version stands in until it is known.
         var explanation: String?
-        /// It was installed here a moment ago: its button leads to the
-        /// Library, where it is dragged onto the Menu.
         var isNew = false
     }
 
     struct Actions {
-        /// Nil where the row only installs its Plugin.
         var openDetails: ((PublishedPlugin) -> Void)?
         var install: (PublishedPlugin) -> Void = { _ in }
-        /// Shows an installed Plugin's card in the Library.
         var showInLibrary: ((PluginID) -> Void)?
         var remove: ((PluginID) -> Void)?
     }
@@ -50,7 +42,6 @@ final class MarketplaceRowView: PluginLibraryLayout {
 
     required init?(coder: NSCoder) { fatalError("Not supported") }
 
-    /// Shows a new state in place, so the pointer stays on its row.
     func update(_ content: Content, actions: Actions) {
         self.actions = actions
         guard content != self.content else { return }
@@ -127,12 +118,9 @@ final class MarketplaceRowView: PluginLibraryLayout {
         return hit is NSButton || detailButton.isHidden ? hit : detailButton
     }
 
-    // MARK: Pointer
-
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
         trackPointer()
-        // A row taken out and put back keeps its look only under the pointer.
         if window == nil { pointerMoved(inside: false) }
     }
 
@@ -219,8 +207,6 @@ enum MarketplaceInstallControl {
         button(localized("Show in Library"), label: localized("Show \(plugin.releaseTitle) in the Library"), action: action)
     }
 
-    /// Filled with the accent when `prominent`; VoiceOver says `label`, else
-    /// the title.
     static func button(_ title: String, label: String? = nil, prominent: Bool = false, action: @escaping () -> Void) -> PluginLibraryButton {
         let text = HostLabel(title, style: HostStyle.Settings.Font.bodyStrong, color: prominent ? .white : HostStyle.Chrome.label)
         let content = PluginLibraryCapsule([text], padding: HostStyle.Settings.Space.s3,

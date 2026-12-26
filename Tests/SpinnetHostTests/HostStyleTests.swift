@@ -32,8 +32,6 @@ final class HostStyleTests: XCTestCase {
         XCTAssertLessThan(peak, 1.1)
     }
 
-    /// Retargeting mid-flight keeps the velocity, so a reversed motion
-    /// slows and turns instead of jumping.
     func testRetargetingKeepsTheValueAndVelocity() throws {
         try XCTSkipIf(HostStyle.reduceMotion, "Reduce Motion replaces springs with a cross-fade")
         var spring = HostSpring(0, motion: .raise)
@@ -58,8 +56,6 @@ final class HostStyleTests: XCTestCase {
         XCTAssertEqual(HostGlass.selectedKey.shadows(dark: true).count, 2)
     }
 
-    /// A path the reader cannot follow would leave its icon blank, and one it
-    /// misreads would leave the 24-unit grid.
     func testEveryIconIsDrawnInsideItsSquare() throws {
         for icon in try everyIcon() {
             for icon in [icon, icon.solid] {
@@ -70,7 +66,6 @@ final class HostStyleTests: XCTestCase {
         }
     }
 
-    /// Arcs, mirrored curves, and numbers that run into each other.
     func testSVGPathsAreRead() throws {
         let circle = try XCTUnwrap(SVGPath.path("M2 12a10 10 0 1 0 20 0a10 10 0 1 0-20 0Z")).boundingBoxOfPath
         for (edge, expected) in zip([circle.minX, circle.minY, circle.maxX, circle.maxY], [2, 2, 22, 22] as [CGFloat]) {
@@ -83,7 +78,6 @@ final class HostStyleTests: XCTestCase {
         XCTAssertNil(SVGPath.path("M0 0Q1 1 2 2"))
     }
 
-    /// Read from the source, so a new icon is checked as well.
     private func everyIcon() throws -> [LucideIcon] {
         let lines = try hostSource("Application/LucideIcon.swift").split(separator: "\n").filter { $0.contains(" = LucideIcon(\"") }
         XCTAssertGreaterThan(lines.count, 60)
@@ -93,8 +87,6 @@ final class HostStyleTests: XCTestCase {
         }
     }
 
-    /// Each dot of a three-dot icon weighs the same, and the chevrons of a
-    /// pop-up mirror each other, at every size and scale the Host uses.
     func testRepeatedPartsOfAnIconLookAlike() throws {
         for scale in [1, 2] {
             for size in stride(from: CGFloat(11), through: 20, by: 1) {
@@ -102,7 +94,6 @@ final class HostStyleTests: XCTestCase {
                     let id = "\(size) at \(scale)x, image: \(asImage)"
                     let dots = try ink(.ellipsis, size: size, scale: scale, asImage: asImage)
                     let columns = (0..<dots[0].count).map { x in dots.reduce(0) { $0 + $1[x] } }
-                    // Small dots' soft edges touch, so split by the dots' distance.
                     let pitch = Int((size * CGFloat(scale) * 7 / 24).rounded())
                     let first = try XCTUnwrap(columns.firstIndex { $0 > 0 }, id)
                     let runs = (0..<3).map { columns[(first + $0 * pitch)..<(first + ($0 + 1) * pitch)].reduce(0, +) }
@@ -120,15 +111,12 @@ final class HostStyleTests: XCTestCase {
         }
     }
 
-    /// An icon whose outline is symmetric is drawn symmetric: neither half,
-    /// nor one arrow of a pair, looks bolder than the other.
     func testSymmetricIconsAreDrawnSymmetric() throws {
         let icons = try everyIcon().flatMap { [(name: $0.name, icon: $0), (name: "\($0.name), solid", icon: $0.solid)] }
         let turns = [(name: "left and right", x: true, y: false), (name: "top and bottom", x: false, y: true),
                      (name: "half a turn", x: true, y: true)]
         var checked: Set<String> = []
         for (name, icon) in icons {
-            // What Lucide draws, before its middle falls on a pixel.
             let large = try ink(side: 256, scale: 1) { context in
                 context.translateBy(x: 8, y: 40)
                 context.addPath(try XCTUnwrap(icon.outline(size: 240), name))
@@ -149,8 +137,6 @@ final class HostStyleTests: XCTestCase {
         XCTAssertTrue(checked.isSuperset(of: ["ellipsis", "circle-arrow-up, solid", "settings", "plus", "trash-2", "x"]), "\(checked.sorted())")
     }
 
-    /// Every stroke of a translucent icon has the one tint, where its fill
-    /// and its edge overlap as well.
     func testATranslucentIconHasOneTint() throws {
         for asImage in [false, true] {
             let solid = try ink(.circleCheck.solid, size: 20, scale: 2, asImage: asImage)
@@ -171,14 +157,12 @@ final class HostStyleTests: XCTestCase {
         try String(contentsOf: hostSources.appendingPathComponent(path), encoding: .utf8)
     }
 
-    /// How much of the ink differs from the ink mirrored about its middle.
     private func unevenness(_ ink: [[Int]], x mirrorsX: Bool, y mirrorsY: Bool) -> Double {
         var total = 0, sumX = 0, sumY = 0
         for (y, row) in ink.enumerated() {
             for (x, alpha) in row.enumerated() where alpha > 0 { total += alpha; sumX += alpha * x; sumY += alpha * y }
         }
         guard total > 0 else { return 1 }
-        // The middle is a pixel's edge or a pixel's middle.
         let middleX = Int((2 * Double(sumX) / Double(total)).rounded()), middleY = Int((2 * Double(sumY) / Double(total)).rounded())
         var difference = 0
         for (y, row) in ink.enumerated() {
@@ -191,8 +175,6 @@ final class HostStyleTests: XCTestCase {
         return Double(difference) / Double(total)
     }
 
-    /// The icon's alpha, row by row, drawn in a square as a view or as an
-    /// image.
     private func ink(_ icon: LucideIcon, size: CGFloat, scale: Int, side: Int = 24, color: NSColor = .black,
                      asImage: Bool) throws -> [[Int]] {
         try ink(side: side, scale: scale) { _ in
@@ -216,7 +198,6 @@ final class HostStyleTests: XCTestCase {
         defer { NSGraphicsContext.restoreGraphicsState() }
         NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: bitmap)
         let context = try XCTUnwrap(NSGraphicsContext.current?.cgContext)
-        // As on screen, where macOS thickens what is drawn as text.
         context.setAllowsFontSmoothing(true)
         context.setShouldSmoothFonts(true)
         try draw(context)

@@ -1,7 +1,5 @@
 import AppKit
 
-/// A Slot's title as the Menu draws it: one line, or two when one is too
-/// short for it.
 struct MenuTitleLayout {
     let lines: [String]
     let font: NSFont
@@ -10,9 +8,6 @@ struct MenuTitleLayout {
     var height: CGFloat { lineHeight * CGFloat(lines.count) }
 }
 
-/// Breaks a Slot's title between words into at most two lines of like
-/// length. A line that is still too wide ends in an ellipsis when drawn; a
-/// word is never broken.
 enum MenuTitleLayoutEngine {
     static func lines(of title: String, maxWidth: CGFloat, font: NSFont) -> [String] {
         let title = title.split(whereSeparator: \.isWhitespace).joined(separator: " ")
@@ -27,8 +22,6 @@ enum MenuTitleLayoutEngine {
         return best?.lines ?? [title]
     }
 
-    /// Every way to set `title` in at most two lines with the lines' widths:
-    /// whole first, then in two lines, those of like length before others.
     static func candidates(for title: String, font: NSFont) -> [(lines: [String], widths: [CGFloat])] {
         let title = title.split(whereSeparator: \.isWhitespace).joined(separator: " ")
         func measured(_ lines: [String]) -> (lines: [String], widths: [CGFloat]) {
@@ -43,8 +36,6 @@ enum MenuTitleLayoutEngine {
         breaks(in: title).map { [String(title[..<$0]).trimmingCharacters(in: .whitespaces), String(title[$0...])] }
     }
 
-    /// Where a second line may start: at a word after a space, and between
-    /// two words of a script written without spaces.
     private static func breaks(in title: String) -> [String.Index] {
         var starts: [String.Index] = []
         let words = HostWordStarts(title as NSString)
@@ -66,7 +57,6 @@ enum MenuTitleLayoutEngine {
 }
 
 private extension Character {
-    /// Han and kana.
     var isWrittenWithoutSpaces: Bool {
         unicodeScalars.first.map { $0.properties.isIdeographic || (0x3040...0x30FF).contains($0.value) } ?? false
     }

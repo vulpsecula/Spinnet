@@ -1,6 +1,5 @@
 import AppKit
 
-/// The language picker and the instruction that follows a pending language change.
 final class InterfaceLanguageRowView: HostView {
     private let language: InterfaceLanguageModel
     private let picker: SettingsCapsulePopUpButton

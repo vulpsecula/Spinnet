@@ -1,16 +1,7 @@
 import Foundation
 import SpinnetCore
 
-/// What a launch does to the data an earlier Spinnet saved, before anything
-/// runs: Actions move off retired Commands as each Plugin's manifest declares
-/// and into Plugin Settings, and the decisions it kept for each Capability
-/// become what the user agreed to for each Plugin.
-///
-/// It lives apart from the application delegate so the regression baseline's
-/// fixtures go through exactly the steps a launch takes.
 enum StoredDataMigration {
-    /// The stored configuration brought up to date. Plugin Settings a
-    /// migration seeds are written as it runs.
     static func migrate(
         _ stored: HostConfiguration,
         registry: PluginRegistry,
@@ -36,18 +27,10 @@ enum StoredDataMigration {
         return configuration
     }
 
-    /// Values an earlier Spinnet saved and nothing reads any more, removed
-    /// once at launch.
     static func removeRetiredDefaults(from defaults: UserDefaults) {
-        // The separate Developer page, revealed from About, is gone; its
-        // section is always last on General in a development build.
         defaults.removeObject(forKey: "settings.developer-page-revealed")
     }
 
-    /// The configuration with one Plugin's manifest `migrations` applied, and
-    /// its stored Plugin Settings renamed as they declare, with any `list`
-    /// saved as text rewritten as rows. It runs whenever the Host registers or
-    /// updates the Plugin, and changes nothing the second time.
     static func applyMigrations(
         declaredBy manifest: PluginManifest,
         to configuration: HostConfiguration,
@@ -62,7 +45,6 @@ enum StoredDataMigration {
         return try manifest.migrate(configuration) ?? configuration
     }
 
-    /// A decision on one Capability, as an earlier Spinnet saved it.
     private struct SavedDecision: Decodable {
         let pluginID: PluginID
         let pluginVersion: String
@@ -79,7 +61,6 @@ enum StoredDataMigration {
     static func consents(fromDecisions data: Data,
                          installedVersion: (PluginID) -> String?) throws -> [PluginConsent] {
         let decisions = try JSONDecoder().decode([SavedDecision].self, from: data)
-        // One on a Capability nothing can use any more says nothing.
         let current = decisions.filter {
             $0.pluginVersion == installedVersion($0.pluginID) && PluginCapability(rawValue: $0.capability) != nil
         }
@@ -97,7 +78,6 @@ enum StoredDataMigration {
     private static func grants(from decision: SavedDecision, addedHosts: inout [String]) -> [PluginCapabilityGrant] {
         guard let capability = PluginCapability(rawValue: decision.capability) else { return [] }
         guard case .object(var members)? = decision.scope else { return [PluginCapabilityGrant(capability)] }
-        // Hosts the user added stood among those the Plugin declares.
         if case .array(let hosts)? = members.removeValue(forKey: "consented_https_hosts") {
             addedHosts += hosts.compactMap { if case .string(let host) = $0 { return host } else { return nil } }
         }

@@ -13,7 +13,6 @@ final class OpenMenuToggleRowView: OpenMenuRowContent {
         toggle.target = self
         toggle.action = #selector(change)
         toggle.setAccessibilityLabel(title)
-        // The note is also the switch's hint when it's focused.
         toggle.setAccessibilityHelp(note)
         for view in [self.title, toggle] { addSubview(view) }
     }

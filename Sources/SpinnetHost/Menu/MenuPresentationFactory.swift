@@ -2,9 +2,6 @@ import Foundation
 import SpinnetCore
 
 enum MenuPresentationFactory {
-    /// The Slots presented while `app` is the Current App, nil for the
-    /// default Menu; the saved configuration resolves its App Overrides.
-    /// `plugins` names, describes, pictures and checks each Action.
     static func makeSlots(
         configuration: HostConfiguration,
         app: AppBundleIdentifier? = nil,

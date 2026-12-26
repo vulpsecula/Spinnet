@@ -1,6 +1,5 @@
 import AppKit
 
-/// The Open Menu card at the foot of Settings Navigation.
 final class SettingsTriggerStatusBarView: HostView {
     private let trigger: MenuTriggerModel
     private let privacy: PrivacyPermissionsModel
@@ -46,8 +45,6 @@ final class SettingsTriggerStatusBarView: HostView {
             label.minimumScaleFactor = 0.5
         }
         content.addSubview(panelButton)
-        // The card is one button: its artwork sits inside it, so every
-        // point of the card is the button's.
         for view in [badge, title, reason, mouse, keyboard, trackpad] { panelButton.addSubview(view) }
         setAccessibilityChildren([panelButton])
         observe(trigger)
@@ -160,7 +157,6 @@ private final class SettingsTriggerPanelButton: NSButton {
     override func accessibilityFrame() -> NSRect { settingsAccessibilityFrame }
 }
 
-/// The trackpad outline and three fingertips, on the original 24-point grid.
 final class TrackpadFingersGlyphView: NSView {
     var tint: NSColor { didSet { needsDisplay = true } }
 

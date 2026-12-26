@@ -9,8 +9,6 @@ import Security
 public enum HostCodeCurrency {
     public static let message = "Spinnet was updated while it was running. Quit and reopen Spinnet to run Homebrew Tasks."
 
-    /// Throws only when the running code no longer matches its file on disk.
-    /// Any other signature state is the runner's own admission decision.
     public static func verify(pid: pid_t = getpid()) throws {
         var code: SecCode?
         guard SecCodeCopyGuestWithAttributes(nil, [kSecGuestAttributePid as String: NSNumber(value: pid)] as CFDictionary, [], &code) == errSecSuccess,

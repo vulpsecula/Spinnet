@@ -2,16 +2,7 @@ import AppKit
 import SpinnetWindowing
 import SpinnetCore
 
-/// An Action's feedback, in the toast's inverse chip at the bottom centre of
-/// the screen the Command acted on, else the pointer's. It
-/// never opens a window and never takes focus. A running Action shows a
-/// spinner, its Menu Item title and Cancel once it has run half a second; a
-/// quick success shows nothing, and one that showed the spinner ends with a
-/// check for 1.5 s. A failure says what failed and why in Host words and
-/// stays 3 s, or 6 s with a button: the way to what must be put right, else
-/// Retry.
 final class HostFeedbackPresenter: HostActionFeedback {
-    /// How long a finished Action that showed a spinner keeps its check.
     static let successDuration: TimeInterval = 1.5
 
     var onDismiss: (() -> Void)?
@@ -21,8 +12,6 @@ final class HostFeedbackPresenter: HostActionFeedback {
     private let displayDuration: TimeInterval
     private var showedProgress = false
 
-    /// `displayDuration` is how long a failure or a message stays; one with a
-    /// button stays twice as long.
     init(displayDuration: TimeInterval = 3,
          schedule: @escaping HostToastPresenter.Schedule = { delay, operation in
              DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: operation)
@@ -59,7 +48,6 @@ final class HostFeedbackPresenter: HostActionFeedback {
                 chip.symbolName = "checkmark.circle.fill"
             }
         case .failed(let failure):
-            // The user asked for it: nothing failed.
             guard failure.category != .cancelled else { return dismiss() }
             let route = repair == nil ? nil : ActionRepair(failure)
             chip.present(for: route == nil && retry == nil ? displayDuration : 2 * displayDuration) { chip in
@@ -79,7 +67,6 @@ final class HostFeedbackPresenter: HostActionFeedback {
         }
     }
 
-    /// One line of Host feedback.
     func showMessage(_ message: String) {
         chip.present(for: displayDuration) { chip in
             chip.text = message
@@ -87,8 +74,6 @@ final class HostFeedbackPresenter: HostActionFeedback {
         }
     }
 
-    /// One line of Host feedback with what the user can do about it, such as
-    /// "Slot 3 is empty" with Add Menu Item.
     func showMessage(_ message: String, button: String, perform: @escaping () -> Void) {
         chip.present(for: 2 * displayDuration) { chip in
             chip.text = message
@@ -100,8 +85,6 @@ final class HostFeedbackPresenter: HostActionFeedback {
         }
     }
 
-    /// A title with a reason line under it, such as an Operation's outcome
-    /// that no view shows.
     func showMessage(_ title: String, reason: String?) {
         chip.present(for: displayDuration) { chip in
             chip.isActionFeedback = reason != nil
@@ -128,17 +111,12 @@ final class HostFeedbackPresenter: HostActionFeedback {
         return ([shown.text, shown.reason].compactMap { $0 }.joined(separator: "\n"), chip.presentationSnapshot.isVisible)
     }
 
-    /// The chip as shown, for tests.
     var presentedChip: HostToastChip { chip.shownChip }
     var presentation: HostToastPresenter { chip }
 }
 
-/// Says why an Action failed in Host words, never with an identifier or an
-/// error code. Host-authored repairs and Host Command reasons are kept;
-/// anything a Plugin wrote stays in the Action failure record.
 enum HostFailureWording {
     static func reason(for failure: ActionFailure) -> String {
-        // As the Menu says it, with the repair.
         if let unavailable = failure.unavailable { return sentence(unavailable.localizedDescription) }
         switch failure.category {
         case .automationPermissionDenied, .externalAppMissing, .externalAppOperationUnsupported:
@@ -164,21 +142,16 @@ enum HostFailureWording {
         }
     }
 
-    /// An Operation's failure that reached no view carries only its record's
-    /// message.
     static func reason(forOperationMessage message: String) -> String {
         if message == PluginRuntimeError.timedOut.description { return localized("It took too long and was stopped.") }
         return hostReason(message) ?? localized("Its Plugin reported a problem.")
     }
 
-    /// The prefixes Host Command and Host Service errors put before their
-    /// reason in the failure record.
     private static let prefixes = [
         "Host Command is unavailable: ", "Host Command failed: ", // Not localized: failure-record prefixes, matched and removed
         "Host Service is unavailable: ", "Host Service failed: " // Not localized: failure-record prefixes, matched and removed
     ]
 
-    /// A Host-authored reason, as the user reads it.
     static func hostReason(_ message: String) -> String? {
         var reason = message
         for prefix in prefixes where reason.hasPrefix(prefix) {

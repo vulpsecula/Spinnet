@@ -21,7 +21,6 @@ extension NSView {
                                     owner: self))
     }
 
-    /// Whether the pointer is over what shows of this view.
     var isUnderPointer: Bool {
         guard let window else { return false }
         // The visible rect of a view that does not clip is larger than the view.
@@ -29,5 +28,4 @@ extension NSView {
     }
 }
 
-/// The area `trackPointer()` added, beside any that AppKit's own controls add.
 private final class PointerArea: NSTrackingArea {}

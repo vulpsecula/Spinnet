@@ -192,9 +192,6 @@ final class KeyboardShortcutCaptureView: NSView {
         removeKeyboardEventTap()
     }
 
-    /// The value shown in the recorder while a shortcut is being composed.
-    /// Modifier symbols appear as soon as their flags change, before the
-    /// primary key is pressed.
     var recordingDisplayValue: String {
         guard isRecording else { return shortcut?.displayValue ?? localized("Not Set") }
         let symbols = Self.modifierSymbols(for: recordingModifiers)
@@ -242,8 +239,6 @@ final class KeyboardShortcutCaptureView: NSView {
 
     override func draw(_ dirtyRect: NSRect) {
         super.draw(dirtyRect)
-        // The boards' shortcut well: a quiet rounded fill, the accent while
-        // recording.
         let path = NSBezierPath(roundedRect: bounds.insetBy(dx: 0.75, dy: 0.75),
                                 xRadius: HostStyle.Settings.Radius.xs, yRadius: HostStyle.Settings.Radius.xs)
         (isRecording ? NSColor.controlAccentColor.withAlphaComponent(0.12)

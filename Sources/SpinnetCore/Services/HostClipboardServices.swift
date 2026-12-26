@@ -1,6 +1,5 @@
 import Foundation
 
-/// Clipboard and selected-text input parsing, bounded history reads and native effects after authorization.
 public struct HostClipboardServices {
     private let selectedTextProvider: () throws -> String
     private let clipboardWriter: (String) throws -> Void
@@ -50,8 +49,6 @@ public struct HostClipboardServices {
             guard request.input == .null else {
                 throw PluginHostServiceError.invalidInput("present_clipboard_history expects null")
             }
-            // The Host Surface: the user reads their own history in it, and
-            // the Plugin learns nothing.
             clipboardHistoryPresenter(package, action)
             return .null
         case .readClipboardHistory:

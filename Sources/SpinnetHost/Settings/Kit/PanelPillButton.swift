@@ -1,16 +1,7 @@
 import AppKit
 
-/// A Settings button in system Liquid Glass (Liquid Glass Design Spec,
-/// "Native Settings Glass Button"): AppKit's own glass bezel on macOS 26
-/// and later, so press, hover, Reduce Transparency and Increase Contrast
-/// are the system's; the push bezel before. Prominent buttons take the
-/// primary tint (the accent). Heights come only from the spec's control
-/// sizes: 28 (size.control.sm), 20 for compact buttons asked for under 24,
-/// and 36 (size.control.md) once Text Size reaches 125% so the larger title
-/// keeps its margins. It hugs its title.
 final class PanelPillButton: NSButton, HostEnvironmentReading {
     var prominent: Bool { didSet { if prominent != oldValue { applyStyle() } } }
-    /// Return presses it.
     var isDefault = false { didSet { if isDefault != oldValue { applyStyle() } } }
     var actionHandler: () -> Void
 
@@ -64,7 +55,6 @@ final class PanelPillButton: NSButton, HostEnvironmentReading {
 
     private var compact: Bool { requestedHeight < 24 }
 
-    /// The spec's control height, whatever the Text Size does to the title.
     private var specHeight: CGFloat {
         compact ? HostStyle.Settings.Control.xs
             : hostEnvironment.textScale >= 1.25 ? HostStyle.Settings.Control.md : HostStyle.Settings.Control.sm

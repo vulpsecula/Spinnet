@@ -4,8 +4,6 @@ import SpinnetCore
 import XCTest
 @testable import SpinnetHost
 
-/// Real panel resize, identified native fields and Host-run source bindings.
-/// No Plugin resize callback or collection-selection machinery is involved.
 final class AdaptivePagePanelTests: XCTestCase {
     private static var manifest: PluginManifest {
         get throws {

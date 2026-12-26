@@ -5,31 +5,17 @@ enum OpenMenuPanel {
     enum Column: CaseIterable, Hashable { case mouse, keyboard, trackpad }
     static let openWidth: CGFloat = 320
     static let closedWidth: CGFloat = 56
-    /// The trigger cards sit 8 apart (the Triggers board, option C).
     static let cardGap = HostStyle.Settings.Space.s2
     static let width: CGFloat = HostStyle.Settings.Space.s2 * 2 + openWidth + closedWidth * 2 + cardGap * 2
     static let leaveDelay: TimeInterval = 0.12
-    /// The panel's frosted tint over its glass (the Triggers board:
-    /// rgba(250,251,255,.86) on blur 30, saturation 1.8). Dark has no board;
-    /// it takes the open card's dark glass at the same strength.
     static let tint = HostStyle.dynamic(light: 0xFAFBFF, dark: 0x2A2C34, lightAlpha: 0.86, darkAlpha: 0.86)
-    /// A folded trigger column on that tint: Label at 4%.
     static let foldedFill = HostStyle.dynamic(light: 0x000000, dark: 0xFFFFFF, lightAlpha: 0.04, darkAlpha: 0.05)
 }
 
-/// A part of the Open Menu shortcut that also records from the keyboard.
-/// While it records, a session event tap takes each key press before any
-/// other App's global shortcut can act on it, as the Settings recorder
-/// does; without Accessibility the window's own key events remain.
 class ShortcutPartCaptureView: NSView {
-    /// The modifiers let go together while recording, as Carbon flags: the
-    /// most that were held at once.
     var onModifiers: ((UInt32) -> Void)?
-    /// The modifiers held down right now while recording, nil once none are
-    /// or recording stops: the field lights them as they are pressed.
     var onLiveModifiers: ((UInt32?) -> Void)?
     private var peakModifiers: UInt32 = 0
-    /// A key pressed while recording, with the modifiers held with it.
     var onKey: ((UInt16, String, UInt32) -> Void)?
     var onRecordingChanged: ((Bool) -> Void)?
     private(set) var isRecording = false {
@@ -46,8 +32,6 @@ class ShortcutPartCaptureView: NSView {
         }
     }
 
-    /// Whether the field takes the keyboard by itself: set while it is the
-    /// control on show, cleared to give the keyboard back.
     var wantsKeyboard = false {
         didSet {
             guard wantsKeyboard != oldValue else { return }
@@ -69,7 +53,6 @@ class ShortcutPartCaptureView: NSView {
         if let keyObserver { NotificationCenter.default.removeObserver(keyObserver) }
         keyObserver = nil
         if let window {
-            // Back in Settings with the column still open, it listens again.
             keyObserver = NotificationCenter.default.addObserver(forName: NSWindow.didBecomeKeyNotification, object: window,
                                                                  queue: .main) { [weak self] _ in
                 MainActor.assumeIsolated {
@@ -89,8 +72,6 @@ class ShortcutPartCaptureView: NSView {
 
     override var acceptsFirstResponder: Bool { true }
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
-    /// No focus ring: the field holds the keyboard whenever its column is
-    /// open, and its key slot shows that it is listening.
     override var focusRingType: NSFocusRingType { get { .none } set {} }
 
     func startRecording() {
@@ -136,8 +117,6 @@ class ShortcutPartCaptureView: NSView {
         let label = MenuKeyboardShortcut.keyLabel(keyCode: event.keyCode, characters: event.charactersIgnoringModifiers)
         guard !label.isEmpty else { NSSound.beep(); return }
         let held = Self.carbonModifiers(event.modifierFlags)
-        // While its column is open the field keeps listening: another press
-        // replaces this one. Esc, or leaving the column, stops it.
         if !wantsKeyboard { isRecording = false }
         // Letting go of the modifiers after the key must not change them.
         peakModifiers = 0
@@ -146,8 +125,6 @@ class ShortcutPartCaptureView: NSView {
         onKey?(event.keyCode, label, held)
     }
 
-    /// Set once a key is recorded with modifiers held, until they are all
-    /// let go.
     private var awaitsModifierRelease = false
 
     private func recordFlags(_ flags: NSEvent.ModifierFlags) {
@@ -161,7 +138,6 @@ class ShortcutPartCaptureView: NSView {
             onLiveModifiers?(modifiers)
             return
         }
-        // All let go without a key: the most held at once become the set.
         onLiveModifiers?(nil)
         if peakModifiers != 0 { onModifiers?(peakModifiers) }
         peakModifiers = 0
@@ -227,8 +203,6 @@ class ShortcutPartCaptureView: NSView {
         return nil
     }
 
-    /// The boards' quiet well, recording or not: what waits for a key
-    /// says so itself.
     func drawWell(cornerRadius: CGFloat) {
         let path = NSBezierPath(roundedRect: bounds.insetBy(dx: 0.75, dy: 0.75), xRadius: cornerRadius, yRadius: cornerRadius)
         HostStyle.Settings.fill.setFill()
@@ -257,10 +231,8 @@ final class ShortcutCaptureView: ShortcutPartCaptureView {
     static let keySize: CGFloat = 26
     static let gap: CGFloat = 3
     static let inset: CGFloat = 3
-    /// The well is 8; its keys, 3 in, are concentric with it.
     static let wellRadius = HostStyle.Settings.Radius.xs
     static let keyRadius = wellRadius - inset
-    /// The room for the + between the modifiers and the key.
     static let joiner: CGFloat = 16
 
     var modifiers: UInt32 = 0 { didSet { if oldValue != modifiers { needsDisplay = true; updateAccessibility() } } }
@@ -341,7 +313,6 @@ final class ShortcutCaptureView: ShortcutPartCaptureView {
                               y: (bounds.height - plusSize.height) / 2))
         let slot = keySlotRect
         if isRecording {
-            // Listening: the key's place takes a pale accent, nothing more.
             NSColor.controlAccentColor.withAlphaComponent(effectiveAppearance.isDark ? 0.22 : 0.12).setFill()
             NSBezierPath(roundedRect: slot, xRadius: Self.keyRadius, yRadius: Self.keyRadius).fill()
         } else if keyLabel != nil {

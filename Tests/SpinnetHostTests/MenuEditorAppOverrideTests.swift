@@ -3,9 +3,6 @@ import XCTest
 import SpinnetCore
 @testable import SpinnetHost
 
-/// The Menu Editor's App switcher and App Overrides (#113): choosing an App,
-/// overriding, emptying and resetting its Slots, and removing it, observed
-/// as what the editor shows and what is saved.
 final class MenuEditorAppOverrideTests: XCTestCase {
     private let safari = AppBundleIdentifier(validating: "com.apple.Safari")!
     private let finder = AppBundleIdentifier(validating: "com.apple.finder")!
@@ -150,7 +147,6 @@ final class MenuEditorAppOverrideTests: XCTestCase {
         let before = model.editor.configuration
         let app = model.editedAppID
 
-        // The Configuration Sheet saved with nothing changed.
         let draft = MenuItemConfigurationDraft(editor: model.editor, app: app, slotIndex: 0)
         model.saveMenuItemConfiguration(try draft.makeConfiguration())
 
@@ -232,7 +228,6 @@ final class MenuEditorAppOverrideTests: XCTestCase {
         XCTAssertEqual(model.switcherApps, [MenuEditorApp(bundleIdentifier: safari, name: "Safari")])
     }
 
-    /// The Slot an empty Slot's toast opens is the one the Menu showed.
     func testShowingASlotOpensTheAppsMenuOnlyWhereTheAppHasItsOwn() throws {
         let editor = try makeEditor()
         try editor.emptySlot(at: 0, for: safari)
@@ -258,8 +253,6 @@ final class MenuEditorAppOverrideTests: XCTestCase {
 
         XCTAssertEqual(lookups, 1)
     }
-
-    // MARK: - Keeping App Overrides in step with Slot changes (#122)
 
     func testDeletingADefaultSlotWithAppOverridesNamesTheApps() throws {
         let editor = try makeEditor()
@@ -317,7 +310,6 @@ final class MenuEditorAppOverrideTests: XCTestCase {
         XCTAssertTrue(model.editedAppIcon === icon)
         XCTAssertNil(model.centre.label)
 
-        // An App without an icon is named instead.
         model.addApp(bundleIdentifier: "com.apple.finder", name: "Finder")
         XCTAssertNil(model.editedAppIcon)
         XCTAssertEqual(model.centre.label, "Finder")
@@ -327,7 +319,6 @@ final class MenuEditorAppOverrideTests: XCTestCase {
         model.editApp(nil)
         XCTAssertNil(model.editedAppIcon)
         XCTAssertNil(model.centre.label)
-        // Each App's icon is read once.
         XCTAssertEqual(loaded.count, 2)
     }
 
@@ -376,8 +367,6 @@ final class MenuEditorAppOverrideTests: XCTestCase {
         XCTAssertNil(model.centre.label)
     }
 
-    /// Each App's bundle is looked up once while the Menu Editor runs, like
-    /// its name.
     func testAnEditedAppsBundleIsLookedUpOncePerApp() throws {
         var lookups: [AppBundleIdentifier] = []
         let model = MenuEditorModel(
@@ -396,8 +385,6 @@ final class MenuEditorAppOverrideTests: XCTestCase {
         XCTAssertEqual(lookups, [safari])
     }
 
-    /// The Menu Editor keeps only a few edited Apps' icons, so its store
-    /// costs little once Settings closes.
     func testTheEditorKeepsOnlyAFewEditedAppsIcons() throws {
         var reads: [String] = []
         let editorModel = MenuEditorModel(
@@ -422,8 +409,6 @@ final class MenuEditorAppOverrideTests: XCTestCase {
         XCTAssertEqual(reads, ["com.example.app0.app"])
     }
 
-    /// The edited App's icon is read at least as large as the Menu Editor's
-    /// centre draws it at the largest Menu Size on this Mac's screens.
     func testTheEditedAppsIconIsReadLargeEnoughForTheEditorsCentre() throws {
         let view = RadialMenuView(
             slots: [.empty, .empty, .empty], mode: .editor,
@@ -437,8 +422,6 @@ final class MenuEditorAppOverrideTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(CGFloat(MenuEditorModel.editedAppIconPixelSide), drawn.width * backing)
         XCTAssertLessThan(CGFloat(MenuEditorModel.editedAppIconPixelSide), drawn.width * backing + 2)
     }
-
-    // MARK: - Helpers
 
     private func makeEditor() throws -> HostConfigurationEditor {
         let registry = PluginRegistry()

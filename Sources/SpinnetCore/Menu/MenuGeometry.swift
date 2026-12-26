@@ -1,12 +1,7 @@
 import CoreGraphics
 import Foundation
 
-/// The geometry contract for a Menu. Angles advance clockwise from 12
-/// o'clock, matching the pointer semantics used by the Host's overlay, and
-/// the first Menu Item is centred on 12 o'clock.
 public struct RadialMenuLayout: Equatable {
-    /// Room around the disc for the focused Menu Item, which rises past the
-    /// rim, and for the shadows beneath both.
     public static let defaultOverlayPadding: CGFloat = 28
 
     public let itemCount: Int
@@ -28,16 +23,10 @@ public struct RadialMenuLayout: Equatable {
         self.itemCenterRadius = itemCenterRadius ?? (innerRadius + outerRadius) / 2
     }
 
-    /// The square content size used by both the Editor Mode view and the
-    /// Runtime Mode overlay. Keeping this derived from the same padding as the
-    /// overlay prevents a size preset from drifting between drawing and the
-    /// window that contains it.
     public var contentDiameter: CGFloat {
         (outerRadius + Self.defaultOverlayPadding) * 2
     }
 
-    /// Returns the only Menu Item containing `point`, or nil for the center
-    /// dead zone and all points outside the radial ring.
     public func hitTest(point: CGPoint, center: CGPoint) -> Int? {
         let dx = point.x - center.x
         let dy = point.y - center.y
@@ -49,7 +38,6 @@ public struct RadialMenuLayout: Equatable {
         return itemIndex(inDirectionOf: point, center: center)
     }
 
-    /// The Slot in the direction of a point, even beyond the Menu's rim.
     public func itemIndex(inDirectionOf point: CGPoint, center: CGPoint) -> Int {
         let dx = point.x - center.x
         let dy = point.y - center.y
@@ -68,8 +56,6 @@ public struct RadialMenuLayout: Equatable {
         alternateRingOuterRadius - outerRadius + Self.defaultOverlayPadding
     }
 
-    /// Fits the complete Menu and Alternate Ring to the screen before the
-    /// center is clamped, including on a small display at a large Menu Size.
     public func fittingAlternateRing(in visibleFrame: CGRect) -> RadialMenuLayout {
         let availableRadius = max(0.01, min(visibleFrame.width, visibleFrame.height) / 2
                                   - Self.defaultOverlayPadding - 0.01)
@@ -94,9 +80,6 @@ public struct RadialMenuLayout: Equatable {
         )
     }
 
-    /// Clamps the Menu's center so the complete interactive ring remains in
-    /// the display's visible frame. The returned point is in the same global
-    /// coordinate space as `visibleFrame`.
     public func constrainedCenter(
         for preferredCenter: CGPoint,
         in visibleFrame: CGRect,
@@ -136,8 +119,6 @@ public struct RadialMenuLayout: Equatable {
     }
 }
 
-/// An arc of Alternate Actions centred on their Menu Item. Angles use the
-/// Menu's clockwise-from-top convention in the same coordinates as hitTest.
 public struct AlternateRingLayout: Equatable {
     public let innerRadius: CGFloat
     public let outerRadius: CGFloat
@@ -150,8 +131,6 @@ public struct AlternateRingLayout: Equatable {
         outerRadius = menu.alternateRingOuterRadius
         self.actionCount = actionCount
         centerAngle = CGFloat(itemIndex) * 2 * .pi / CGFloat(menu.itemCount)
-        // Give each Action room for a label where possible. Large sets can
-        // use the complete circumference without overlapping themselves.
         span = min(2 * .pi, max(2 * .pi / CGFloat(menu.itemCount), CGFloat(actionCount) * 0.55))
     }
 

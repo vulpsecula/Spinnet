@@ -1,8 +1,6 @@
 import AppKit
 
-/// A copied image over one row of controls, so the window is nearly all image.
 final class ClipboardHistoryImageDetailContentView: HostView {
-    /// Goes to the image before (-1) or after (1) this one in the history.
     struct Stepper {
         var canStep: (Int) -> Bool
         var step: (Int) -> Void
@@ -10,9 +8,7 @@ final class ClipboardHistoryImageDetailContentView: HostView {
 
     private typealias Controls = ClipboardHistoryControls
     private static let rowHeight = HostStyle.Settings.Control.lg
-    /// What the view keeps around the image.
     static let chrome = NSSize(width: 2 * HostStyle.panelSurfaceInset, height: rowHeight)
-    /// The narrowest the control row fits in, and room for a small image.
     static let smallestSize = NSSize(width: 480, height: 276)
 
     private let card = HostCard(padding: 0)
@@ -33,7 +29,6 @@ final class ClipboardHistoryImageDetailContentView: HostView {
     private lazy var copy = ClipboardHistoryButton(localized("Copy"), small: true) { [weak self] in self?.restore(false) }
     private lazy var paste = ClipboardHistoryButton(localized("Paste"), small: true, key: "\r") { [weak self] in self?.restore(true) }
 
-    /// `actualSize` is the image's size at 100%; nil takes the image's own.
     init(image: NSImage?, actualSize: NSSize? = nil, source: String, stepper: Stepper? = nil, restore: @escaping (Bool) -> Void) {
         self.restore = restore
         self.stepper = stepper
@@ -42,7 +37,6 @@ final class ClipboardHistoryImageDetailContentView: HostView {
         content = scroll ?? Controls.label(localized("This image could not be read."))
         super.init()
         addSubview(card)
-        // A surface 8 in from the panel: radius 14 (DESIGN.md, Shapes).
         card.layer?.cornerRadius = HostStyle.panelSurfaceRadius
         card.contentView.addSubview(content)
         percent.alignment = .center
@@ -75,7 +69,6 @@ final class ClipboardHistoryImageDetailContentView: HostView {
 
     override var intrinsicContentSize: NSSize { NSSize(width: NSView.noIntrinsicMetric, height: Self.smallestSize.height) }
 
-    /// The history changed: there may be another image before or after now.
     func updateSteps() {
         previous.isEnabled = stepper?.canStep(-1) == true
         next.isEnabled = stepper?.canStep(1) == true
@@ -100,8 +93,6 @@ final class ClipboardHistoryImageDetailContentView: HostView {
         }
         let center = bodyHeight + Self.rowHeight / 2
         let actions = Controls.placeTrailing([copy, paste], edge: bounds.width - HostStyle.panelContentInset, centerY: center, spacing: 8)
-        // From 16 in: the steps, the zoom, then the two sizes, 16 between
-        // the groups and 8 within one.
         var x = HostStyle.panelContentInset
         let groups: [[NSView]] = (stepper == nil ? [] : [[previous, next]]) + [[zoomOut, percent, zoomIn], [fit, actual]]
         for group in groups {
@@ -112,7 +103,6 @@ final class ClipboardHistoryImageDetailContentView: HostView {
             }
             x += HostStyle.Settings.Space.s2
         }
-        // Where it was copied from takes what is left, or stays out of it.
         let room = actions - HostStyle.Settings.Space.s2 - x
         let width = min(max(0, room), source.intrinsicContentSize.width)
         source.isHidden = room < 48
@@ -122,7 +112,6 @@ final class ClipboardHistoryImageDetailContentView: HostView {
     private func imageMenu() -> NSMenu {
         let menu = NSMenu()
         menu.autoenablesItems = false
-        // The history's own items for a copy, by the same names.
         menu.addItem(HostMenuItem(localized("Paste"), icon: .clipboardList) { [weak self] in self?.restore(true) })
         menu.addItem(HostMenuItem(localized("Copy to Clipboard"), icon: .copy) { [weak self] in self?.restore(false) })
         return menu

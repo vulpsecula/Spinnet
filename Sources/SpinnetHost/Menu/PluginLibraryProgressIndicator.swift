@@ -1,8 +1,5 @@
 import AppKit
 
-/// SwiftUI's indeterminate progress control exposes the progress element
-/// around the spinning AppKit indicator. A combined banner supplies the
-/// outer element itself.
 final class PluginLibraryProgressIndicator: PluginLibraryLayout {
     private let indicator = NSProgressIndicator()
     private let exposesProgress: Bool

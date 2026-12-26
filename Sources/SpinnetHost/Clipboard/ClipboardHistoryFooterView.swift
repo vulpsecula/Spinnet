@@ -3,9 +3,6 @@ import SpinnetCore
 
 final class ClipboardHistoryFooterView: HostView {
     private typealias Controls = ClipboardHistoryControls
-    /// How many entries are listed, or how many are selected. Collecting is
-    /// the normal state and goes unsaid; the banner above the list says when
-    /// it is off or paused.
     let summary = Controls.label(style: HostTextStyle(size: 12, monospacedDigit: true))
     private lazy var clear = HostCapsuleButton(title: localized("Clear History"), role: .destructiveLink) { [weak self] in
         self?.onClear()

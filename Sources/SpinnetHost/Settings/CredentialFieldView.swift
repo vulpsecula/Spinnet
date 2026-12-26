@@ -7,7 +7,6 @@ final class CredentialFieldView: HostView, PluginSheetMeasuring, NSTextFieldDele
     private let onChange: (String) -> Void
     private var isRevealed = false
     private var isSwitching = false
-    /// The typing ended, not only moved between the hidden and shown key.
     var onCommit: () -> Void = {}
     var edgeColor: NSColor? {
         didSet {
@@ -47,7 +46,6 @@ final class CredentialFieldView: HostView, PluginSheetMeasuring, NSTextFieldDele
         secure.delegate = self
         revealed.isHidden = true
         for child in [secure, revealed, reveal] { addSubview(child) }
-        // The Plugin Settings board keeps Show inside the field, at its end.
         (secure.cell as? ConfigurationSecureFieldBoxCell)?.trailingInset = Self.revealRoom
         (revealed.cell as? ConfigurationFieldBoxCell)?.trailingInset = Self.revealRoom
         reveal.run = { [weak self] in self?.toggleVisibility() }
@@ -78,7 +76,6 @@ final class CredentialFieldView: HostView, PluginSheetMeasuring, NSTextFieldDele
     func controlTextDidEndEditing(_ notification: Notification) { commit() }
     private func commit() { if !isSwitching { onCommit() } }
 
-    /// Show's room inside the box: its width and a 4-point gap from the text.
     static let revealRoom: CGFloat = 20
 
     func size(forWidth width: CGFloat) -> NSSize {
@@ -89,8 +86,6 @@ final class CredentialFieldView: HostView, PluginSheetMeasuring, NSTextFieldDele
     override var intrinsicContentSize: NSSize { size(forWidth: .infinity) }
 
     func firstBaseline(forWidth width: CGFloat) -> CGFloat {
-        // Both fields draw the same box and font; the plain one measures
-        // its baseline inside the box.
         revealed.font = secure.font
         return revealed.firstBaseline(forWidth: width) + (size(forWidth: width).height - revealed.size(forWidth: width).height) / 2
     }
@@ -107,7 +102,6 @@ final class CredentialFieldView: HostView, PluginSheetMeasuring, NSTextFieldDele
         let height = activeField.intrinsicContentSize.height
         activeField.frame = NSRect(x: 0, y: pixelRounded((bounds.height - height) / 2, .toNearestOrEven),
                                    width: bounds.width, height: height)
-        // Show sits inside the box, as far from its end as the text is from its start's edge.
         reveal.frame = NSRect(x: bounds.width - size.width - (ConfigurationFieldBox.textInset - 4),
                               y: pixelRounded((bounds.height - size.height) / 2, .toNearestOrEven),
                               width: size.width, height: size.height)
@@ -137,7 +131,6 @@ final class CredentialFieldView: HostView, PluginSheetMeasuring, NSTextFieldDele
         needsLayout = true
     }
 }
-
 
 private final class CredentialSecureTextField: NSSecureTextField {
     override func becomeFirstResponder() -> Bool {

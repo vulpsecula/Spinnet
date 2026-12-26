@@ -1,46 +1,26 @@
 import Foundation
 
-/// The bounds of one Plugin Update check. They are published in the Plugin
-/// API's Update Source reference.
 public enum PluginUpdateBudgets {
-    /// Releases looked up by tag in one check, newest version first.
     public static let maximumReleaseLookups = 10
-    /// Packages downloaded in one check, newest version first.
     public static let maximumDownloads = 5
-    /// Largest tag list or release GitHub's API answer the Host reads.
     public static let maximumAnswerBytes = 4 * 1024 * 1024
-    /// Largest zipped package the Host downloads.
     public static let maximumPackageBytes = 16 * 1024 * 1024
-    /// Largest zipped package the Host downloads to show the Plugin Icon and
-    /// the contents of a Plugin that is not installed.
     public static let maximumListedPackageBytes = 2 * 1024 * 1024
-    /// Most Plugins of one repository listing whose packages are fetched
-    /// before the user opens their details.
     public static let maximumListedPackages = 100
-    /// Largest total a package archive may unpack to.
     public static let maximumUnpackedBytes = PluginPackageArchive.maximumUnpackedBytes
-    /// Most entries a package archive may hold.
     public static let maximumArchiveEntries = PluginPackageArchive.maximumEntries
-    /// Redirects followed from a release asset to GitHub's download storage.
     public static let maximumRedirects = 3
     public static let answerTimeout: TimeInterval = 15
     public static let downloadTimeout: TimeInterval = 60
-    /// GitHub's download storage, where a release asset download may be
-    /// redirected. The asset itself is always asked of github.com.
     public static let downloadHosts: Set<String> = [
         "objects.githubusercontent.com", "release-assets.githubusercontent.com"
     ]
 }
 
-/// Why one published version was not accepted as a Plugin Update.
 public struct PluginUpdateRefusal: Equatable, Sendable {
-    /// The release tag it was published under.
     public let tag: String
-    /// The version the tag names, as written after `<id>/v`.
     public let version: String
-    /// Why, shown by the Host in the interface language.
     public let reasonText: HostText
-    /// Why, in English.
     public var reason: String { reasonText.english }
 
     public init(tag: String, version: String, reason: HostText) {
@@ -50,35 +30,22 @@ public struct PluginUpdateRefusal: Equatable, Sendable {
     }
 }
 
-/// A published package that passed every acceptance rule and is ready to apply.
 public struct PluginUpdateOffer: Equatable, Sendable {
     public let tag: String
     public let manifest: PluginManifest
-    /// What it asks for that the user had not agreed to when it was found.
-    /// Applying it needs their agreement to that.
     public let review: PluginInstallationReview
-    /// The unpacked package the update installs.
     public let packageURL: URL
 }
 
-/// The outcome of checking one installed Plugin's Update Source.
 public struct PluginUpdateCheck: Equatable, Sendable {
     public let pluginID: PluginID
     public let installedVersion: String
-    /// The highest accepted newer version, if any.
     public let update: PluginUpdateOffer?
-    /// Newer versions that were refused or not tried, with why, highest
-    /// first. With an update, these are all versions above it.
     public let refusals: [PluginUpdateRefusal]
 }
 
-/// The newest acceptable published version of a Plugin that is not
-/// installed, found as a check finds a Plugin Update.
 public struct PluginReleaseLookup: Equatable, Sendable {
-    /// The highest accepted version, if any. It installs through the same
-    /// installation review as a package the user chose.
     public let offer: PluginUpdateOffer?
-    /// Higher versions that were refused or not tried, with why, highest first.
     public let refusals: [PluginUpdateRefusal]
 
     public init(offer: PluginUpdateOffer?, refusals: [PluginUpdateRefusal]) {
@@ -87,19 +54,12 @@ public struct PluginReleaseLookup: Equatable, Sendable {
     }
 }
 
-/// The outcome of checking several installed Plugins at once.
 public struct PluginUpdateRun {
-    /// Each Plugin's check, or why it could not be made, in the order asked.
     public let results: [(pluginID: PluginID, result: Result<PluginUpdateCheck, Error>)]
-    /// Why the run stopped before checking every Plugin, if it did.
     public let stoppedBy: PluginUpdateError?
-    /// Whether whoever asked stopped the run; the Plugins it had not checked
-    /// yet have no result.
     public let cancelled: Bool
 }
 
-/// Why a check or an update could not be completed at all. The installed
-/// Plugin is untouched and keeps working.
 public enum PluginUpdateError: Error, Equatable, LocalizedError {
     case notInstalled(PluginID)
     case noUpdateSource(String)
@@ -109,11 +69,9 @@ public enum PluginUpdateError: Error, Equatable, LocalizedError {
     case repositoryNotFound(PluginUpdateSource)
     case unexpectedStatus(Int)
     case unreadableAnswer(HostText)
-    /// The tag list is larger than the answer bound.
     case tagListTooLarge
     case changedSinceCheck(HostText)
 
-    /// Whether asking GitHub about another Plugin now would fail the same way.
     public var stopsRun: Bool {
         switch self {
         case .offline, .timedOut, .rateLimited: return true
@@ -121,8 +79,6 @@ public enum PluginUpdateError: Error, Equatable, LocalizedError {
         }
     }
 
-    /// What the Host shows, in the interface language. A reset time is
-    /// written as whoever shows it writes times.
     public func text(resetTime: (Date) -> String) -> HostText {
         switch self {
         case .notInstalled(let id):
@@ -155,34 +111,17 @@ public enum PluginUpdateError: Error, Equatable, LocalizedError {
         return HostText("GitHub's limit on update checks is reached. Try again after %@.", .verbatim(resetTime(reset)))
     }
 
-    /// A reset time as the system's region writes it, for SpinnetCore's English.
     static func systemResetTime(_ reset: Date) -> String {
         DateFormatter.localizedString(from: reset, dateStyle: .none, timeStyle: .short)
     }
 }
 
-/// Checks a Plugin's Update Source and applies a Plugin Update through the
-/// same install-and-replace path as a Library install, so Plugin Storage,
-/// Plugin Settings and Menu Items are kept, and a version that asks for more
-/// is applied only with the user's agreement. Nothing installs unless the
-/// caller applies an offer.
-///
-/// A check lists the Plugin's release tags by prefix, so other Plugins
-/// sharing the repository never hide its versions, then looks up releases
-/// newest version first. A published package is accepted only when it came
-/// over HTTPS from a release asset of the declared repository on github.com,
-/// has the same Plugin identity, declares the same Update Source, has a
-/// strictly greater SemVer version than the installed one and satisfies Host
-/// Compatibility. The highest accepted version wins.
 public final class PluginUpdater {
     private let store: PluginInstallationStore
     private let registry: PluginRegistry
     private let transport: HTTPSTransport
     private let downloads: URL
 
-    /// `downloads` holds unpacked offers until their Plugin is updated, so a
-    /// later check never removes one the user is reviewing. Whatever an
-    /// earlier updater left there is removed.
     public init(store: PluginInstallationStore, registry: PluginRegistry, transport: HTTPSTransport, downloads: URL) {
         self.store = store
         self.registry = registry
@@ -200,9 +139,6 @@ public final class PluginUpdater {
         downloads.appendingPathComponent(pluginID.rawValue, isDirectory: true)
     }
 
-    /// Asks the Update Source for newer versions. Each newer version is
-    /// looked up and fetched, highest first and within the published
-    /// bounds, until one is accepted.
     public func check(_ pluginID: PluginID) throws -> PluginUpdateCheck {
         let installed = try installedPlugin(pluginID)
         guard let source = installed.updateSource else { throw PluginUpdateError.noUpdateSource(installed.name) }
@@ -210,10 +146,6 @@ public final class PluginUpdater {
         return try check(installed, source: source, tags: tags)
     }
 
-    /// Looks up the newest acceptable version of a Plugin that is not
-    /// installed at `source`, under the same acceptance rules and bounds as a
-    /// check, where any version is newer than none. Nothing is installed: the
-    /// offer goes through the normal installation review.
     public func newestRelease(of pluginID: PluginID, named name: String,
                               from source: PluginUpdateSource,
                               cancellation: HostFetchedSections.Cancellation? = nil) throws -> PluginReleaseLookup {
@@ -222,13 +154,6 @@ public final class PluginUpdater {
                           cancellation: cancellation)
     }
 
-    /// Checks each Plugin as `check` does, within the same per-Plugin bounds,
-    /// listing the tags of Plugins that share an Update Source once, by
-    /// their common prefix. Being offline, timing out or reaching GitHub's
-    /// limit stops the run: every Plugin not yet checked reports that error
-    /// and nothing more is asked. `isCancelled` is asked before each
-    /// repository and each Plugin; once it answers true nothing more is
-    /// asked and the Plugins not yet checked have no result.
     public func checkAll(_ pluginIDs: [PluginID], isCancelled: () -> Bool = { false }) -> PluginUpdateRun {
         var seen: Set<PluginID> = []
         let pluginIDs = pluginIDs.filter { seen.insert($0).inserted }
@@ -275,7 +200,6 @@ public final class PluginUpdater {
                     let own = Self.tagPrefix(of: installed.id)
                     record(installed.id) { try check(installed, source: source, tags: tags.filter { $0.hasPrefix(own) }) }
                 case .failure(PluginUpdateError.tagListTooLarge):
-                    // Too many tags share the prefix: ask for each Plugin's own.
                     record(installed.id) { try check(installed.id) }
                 case .failure(let error):
                     record(installed.id) { throw error }
@@ -298,8 +222,6 @@ public final class PluginUpdater {
         return String(prefix)
     }
 
-    /// The Plugin a check or lookup is for: an installed one, or one not
-    /// installed, which has no version.
     private struct Target {
         let id: PluginID
         let name: String
@@ -347,7 +269,6 @@ public final class PluginUpdater {
             budget.lookups += 1
             let directory = workspace.appendingPathComponent(UUID().uuidString)
             do {
-                // A draft, a tag without a release and a prerelease are not offered.
                 guard let release = try lookUpRelease(tag, of: source, cancellation: cancellation),
                       release.draft != true, release.prerelease != true else {
                     continue
@@ -378,10 +299,6 @@ public final class PluginUpdater {
         return PluginReleaseLookup(offer: nil, refusals: refusals)
     }
 
-    /// Installs an offer from `check` in place of the installed version,
-    /// keeping what an update keeps, and removes its download. `agreed` says
-    /// that the user agreed to what `offer.review` lists; without that, an
-    /// offer that asks for more is refused. Returns the registered manifest.
     @discardableResult
     public func apply(_ offer: PluginUpdateOffer, agreed: Bool = false) throws -> PluginManifest {
         let installed = try installedPlugin(offer.manifest.id)
@@ -395,13 +312,10 @@ public final class PluginUpdater {
         }
         let manifest = try store.install(from: offer.packageURL, source: .github(source),
                                          agreedTo: agreed ? offer.review : nil)
-        // Every offer kept for the Plugin was made for the version it replaced.
         discardOffers(for: offer.manifest.id, also: offer.packageURL.deletingLastPathComponent())
         return manifest
     }
 
-    /// Forgets and deletes every offer kept for the Plugin, as when it is
-    /// removed. A check of it already under way keeps nothing either.
     public func discardOffers(for pluginID: PluginID) {
         discardOffers(for: pluginID, also: nil)
     }
@@ -416,30 +330,20 @@ public final class PluginUpdater {
         }
     }
 
-    /// The unpacked package from the latest successful check. A later check
-    /// for the same release and asset can reuse it, running the same checks
-    /// as for a fresh download.
     private struct KeptOffer {
         let asset: URL
         let packageURL: URL
-        /// The directory the check unpacked it into.
         let directory: URL
     }
 
     /// Guards `kept` and `generations`: checks run off the main thread while
     /// updates are applied on it.
     private let lock = NSLock()
-    /// By Plugin, then by release tag. A check keeps only the offer it
-    /// returns, so at most one per Plugin outlives a check.
     private var kept: [PluginID: [String: KeptOffer]] = [:]
     /// Counts each Plugin's updates and removals, so a check that began
     /// before one keeps nothing for a version no longer installed.
     private var generations: [PluginID: Int] = [:]
 
-    /// Settles what is kept for the Plugin once a check of it returns: only
-    /// `accepted`, under `tag`, or nothing. When another check kept the same
-    /// release from the same asset meanwhile, that copy is offered and this
-    /// one deleted. Returns the package to offer.
     private func keep(_ accepted: KeptOffer?, tag: String?, of target: Target,
                       generation: Int) throws -> URL? {
         var discarded: [URL] = []
@@ -447,8 +351,6 @@ public final class PluginUpdater {
         return try lock.withLock { () throws -> URL? in
             var offers = kept[target.id] ?? [:]
             guard generations[target.id, default: 0] == generation else {
-                // Updated or removed during the check: the offer is for a
-                // version no longer installed.
                 guard let accepted else { return nil }
                 if !offers.values.contains(where: { $0.directory == accepted.directory }) {
                     discarded.append(accepted.directory)
@@ -481,13 +383,10 @@ public final class PluginUpdater {
         }
     }
 
-    // MARK: - Acceptance
-
     static let tooLarge = HostText("GitHub's answer is larger than Spinnet reads.")
 
     private struct Refusal: Error, LocalizedError {
         let text: HostText
-        /// The answer exceeded its bound.
         var tooLarge = false
         init(_ text: HostText, tooLarge: Bool = false) {
             self.text = text
@@ -496,7 +395,6 @@ public final class PluginUpdater {
         var errorDescription: String? { text.english }
     }
 
-    /// What one check has spent of its published bounds.
     private struct Budget {
         var lookups = 0
         var downloads = 0
@@ -556,7 +454,6 @@ public final class PluginUpdater {
             throw Refusal(HostText("The package is version %@, not the %@ its release tag names.",
                                   .verbatim(manifest.version), .verbatim(version.description)))
         }
-        // The same checks as any install, Host Compatibility included.
         let review: PluginInstallationReview
         do {
             review = try store.review(package, includingPrerequisites: false)
@@ -566,8 +463,6 @@ public final class PluginUpdater {
         return (PluginUpdateOffer(tag: release.tag, manifest: manifest, review: review, packageURL: package), keptAs)
     }
 
-    /// `https://github.com/<owner>/<repo>/releases/download/<tag>/<name>`,
-    /// for the release's own tag.
     static func isReleaseAsset(_ url: URL, of source: PluginUpdateSource, tag: String, named name: String) -> Bool {
         guard url.scheme == "https", url.host?.lowercased() == "github.com", url.user == nil, url.password == nil,
               url.port == nil, url.query == nil, url.fragment == nil else { return false }
@@ -579,8 +474,6 @@ public final class PluginUpdater {
               components[4..<(components.count - 1)].joined(separator: "/") == tag else { return false }
         return true
     }
-
-    // MARK: - GitHub
 
     private struct Reference: Decodable {
         let ref: String
@@ -634,8 +527,6 @@ public final class PluginUpdater {
         return response
     }
 
-    /// Every tag starting with `prefix`, however many releases the
-    /// repository has.
     private func listTags(of source: PluginUpdateSource, prefix: String,
                           cancellation: HostFetchedSections.Cancellation? = nil) throws -> [String] {
         let response: HTTPSTransportResponse
@@ -663,7 +554,6 @@ public final class PluginUpdater {
         return references.map(\.ref).filter { $0.hasPrefix(tagPrefix) }.map { String($0.dropFirst("refs/tags/".count)) }
     }
 
-    /// The release published under `tag`, or nil when GitHub shows none.
     private func lookUpRelease(_ tag: String, of source: PluginUpdateSource,
                                cancellation: HostFetchedSections.Cancellation?) throws -> Release? {
         let response = try askAPI("repos/\(source.owner)/\(source.repository)/releases/tags/\(tag)",
@@ -682,7 +572,6 @@ public final class PluginUpdater {
         return release
     }
 
-    /// Follows GitHub's redirects to its download storage, and nowhere else.
     static func download(_ asset: URL, over transport: HTTPSTransport, limit: Int = PluginUpdateBudgets.maximumPackageBytes,
                          cancellation: HostFetchedSections.Cancellation?) throws -> Data {
         var url = asset

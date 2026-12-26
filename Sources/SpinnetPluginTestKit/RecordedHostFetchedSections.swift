@@ -86,7 +86,6 @@ public final class RecordedHostFetchedSections {
         var sections: [Section] = []
         for section in description.detail?.sections ?? [] {
             guard let fetch = section.fetch else { continue }
-            // As the Host does, a view past its limit fetches nothing more.
             guard sections.count < HostFetchedSectionBudgets.maximumSections else {
                 sections.append(Section(id: section.id, title: section.title, state: .overLimit, delivery: nil))
                 continue
@@ -113,7 +112,6 @@ public final class RecordedHostFetchedSections {
     }
 }
 
-/// Answers by host from the recorded responses and keeps every request.
 private final class RecordedTransport: HTTPSTransport {
     private let lock = NSLock()
     private var sent: [HTTPSTransportRequest] = []

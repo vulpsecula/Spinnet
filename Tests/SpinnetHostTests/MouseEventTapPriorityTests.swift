@@ -2,8 +2,6 @@ import AppKit
 import XCTest
 @testable import SpinnetHost
 
-/// Drives the real controller through a head-insertion event chain, including
-/// a remapper installed after Spinnet. No native permissions are needed.
 final class MouseEventTapPriorityTests: XCTestCase {
     override class func setUp() {
         super.setUp()
@@ -26,9 +24,6 @@ final class MouseEventTapPriorityTests: XCTestCase {
         XCTAssertEqual(rig.appEvents, [])
     }
 
-    /// Creating a tap without Accessibility makes macOS ask at once, over the
-    /// Welcome Guide. Starting must not tap anything until the permission is
-    /// granted; the recovery check then installs the tap.
     func testStartingWithoutAccessibilityTapsNothingUntilItIsGranted() {
         var trusted = false
         var requests = 0
@@ -137,7 +132,6 @@ final class MouseEventTapPriorityTests: XCTestCase {
         rig.controller.retryMouseInterceptionIfAuthorized()
         XCTAssertEqual(rig.hostTaps.count, count, "Do not split a press while reclaiming priority")
 
-        // Let the original release reach the Host, then enable the filter.
         driver.isEnabled = false
         rig.mouse(.otherMouseUp)
         driver.isEnabled = true

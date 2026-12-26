@@ -1,8 +1,5 @@
 import Foundation
 
-/// What names an installed Plugin and finds its updates. It is read apart
-/// from the rest of the manifest, so a package this Host refuses can still
-/// be named and updated.
 public struct InstalledPlugin: Decodable, Equatable, Hashable, Identifiable, Sendable {
     public let id: PluginID
     public let name: String
@@ -29,8 +26,6 @@ public struct InstalledPlugin: Decodable, Equatable, Hashable, Identifiable, Sen
         updateSource = try? container.decode(PluginUpdateSource.self, forKey: .updateSource)
     }
 
-    /// Reads it from the package at `root`, or nil when its manifest does not
-    /// say this much.
     init?(packageAt root: URL) {
         guard let data = try? Data(contentsOf: root.appendingPathComponent("manifest.json")),
               let installed = try? JSONDecoder().decode(Self.self, from: data) else { return nil }
@@ -38,14 +33,9 @@ public struct InstalledPlugin: Decodable, Equatable, Hashable, Identifiable, Sen
     }
 }
 
-/// An installed Plugin that could not load. Its package, Menu Items, settings,
-/// storage and what the user agreed to stay for a version that does load, or
-/// until the user removes it.
 public struct RefusedPlugin: Equatable {
     public let id: PluginID
-    /// Nil when its manifest could not be read.
     public let installed: InstalledPlugin?
-    /// Why the Host refused it, as the user reads it.
     public let reason: String
 
     public var name: String? { installed?.name }

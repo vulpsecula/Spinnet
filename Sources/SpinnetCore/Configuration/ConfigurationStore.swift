@@ -60,7 +60,6 @@ public final class HostConfigurationEditor {
         self.resourceAvailability = resourceAvailability
     }
 
-    /// The installed Plugins, looked up with this editor's resource check.
     public var installedPlugins: InstalledPlugins {
         InstalledPlugins(registry: registry, resourceAvailability: resourceAvailability)
     }
@@ -77,20 +76,11 @@ public final class HostConfigurationEditor {
         self.configuration = configuration
     }
 
-    // MARK: - App Overrides
-
-    // Menu Item edits take the App whose App Overrides they change, or nil
-    // for the default Menu. Slots are arranged only in the default Menu.
-
-    /// Whether `app` overrides the Slot at `index`, with a Menu Item or
-    /// empty.
     public func isOverridden(slotAt index: Int, for app: AppBundleIdentifier) -> Bool {
         guard configuration.menu.slots.indices.contains(index) else { return false }
         return configuration.menu.slots[index].appOverrides[app] != nil
     }
 
-    /// Empties the Slot at `index` for `app`, forgetting the Actions of the
-    /// Menu Item it overrode the Slot with.
     public func emptySlot(at index: Int, for app: AppBundleIdentifier) throws {
         let slot = try arrangedSlot(at: index)
         configuration = try configurationSettingOverride(
@@ -98,8 +88,6 @@ public final class HostConfigurationEditor {
         )
     }
 
-    /// Returns the Slot at `index` to the default Menu's Menu Item for
-    /// `app`, forgetting the Actions of its override.
     public func resetSlotToDefault(at index: Int, for app: AppBundleIdentifier) throws {
         let slot = try arrangedSlot(at: index)
         guard let override = slot.appOverrides[app] else {
@@ -108,7 +96,6 @@ public final class HostConfigurationEditor {
         configuration = try configurationSettingOverride(nil, for: app, at: index, forgetting: override.item)
     }
 
-    /// Removes every App Override of `app` and forgets their Actions.
     public func removeApp(_ app: AppBundleIdentifier) throws {
         let forgotten = Set(configuration.menu.slots.compactMap { $0.appOverrides[app]?.item }.flatMap(\.boundActionIDs))
         let slots = configuration.menu.slots.map { $0.withOverride(nil, for: app) }
@@ -118,10 +105,6 @@ public final class HostConfigurationEditor {
         )
     }
 
-    /// `base` with the Menu Item `app` sees at `index` given `alias` and the
-    /// user's own `icon`, nil for the Plugin's default. A Configuration
-    /// Sheet finishes its candidate this way. An App's inherited Menu Item
-    /// left as it was stays inherited.
     public func presentedMenuItem(
         in base: HostConfiguration,
         at index: Int,
@@ -167,9 +150,6 @@ public final class HostConfigurationEditor {
         )
     }
 
-    /// Folds Slots edited as `app` sees them back into `base`: in the
-    /// default Menu each Slot's Menu Item is replaced and its overrides
-    /// kept; for an App each changed Slot becomes, or stays, its override.
     private func menu(
         applying edited: [MenuSlotConfiguration],
         to base: MenuConfiguration,
@@ -191,10 +171,6 @@ public final class HostConfigurationEditor {
         return try MenuConfiguration(slots: slots)
     }
 
-    /// `base` where `app`'s inherited Menu Item at `index` has become its
-    /// own override, a copy with its own Actions, so editing it never
-    /// changes the default Menu's. `copiedIDs` maps each inherited Action
-    /// to its copy.
     private func materialized(
         _ base: HostConfiguration,
         at index: Int,
@@ -227,9 +203,6 @@ public final class HostConfigurationEditor {
         return (materialized, copiedIDs)
     }
 
-    /// `edited`, unless it only gave `app` an override at `index` that does
-    /// what the inherited Menu Item in `base` does: then `base`, so saving
-    /// an inherited Menu Item unchanged creates no App Override.
     private func inheritedWhenUnchanged(
         _ edited: HostConfiguration,
         from base: HostConfiguration,
@@ -244,8 +217,6 @@ public final class HostConfigurationEditor {
         return base
     }
 
-    /// Whether `item` binds Actions doing what `other`'s do, in the same
-    /// roles and order, under the same Alias and icon.
     private static func menuItem(
         _ item: MenuItemConfiguration,
         in configuration: HostConfiguration,
@@ -269,9 +240,6 @@ public final class HostConfigurationEditor {
             && item.alternateActionOrder.map(mapped) == other.alternateActionOrder
     }
 
-    /// Runs an edit of the Menu Item at `index` on a configuration where an
-    /// inherited one is already `app`'s own. The materialized copy is kept
-    /// only by an edit that succeeds and keeps its changes.
     private func editingMenuItem<T>(
         at index: Int,
         for app: AppBundleIdentifier?,
@@ -291,8 +259,6 @@ public final class HostConfigurationEditor {
         }
     }
 
-    /// Builds a complete configuration for a Menu Item edit without mutating
-    /// the editor. Settings sheets use this to apply all fields atomically.
     public func configuredMenuItem(
         at index: Int,
         pluginID: PluginID,
@@ -345,8 +311,6 @@ public final class HostConfigurationEditor {
         preserveUnselectedAlternates: Bool,
         app: AppBundleIdentifier?
     ) throws -> HostConfiguration {
-        // A replaced Menu Item keeps nothing: its Slot is emptied and its
-        // Actions removed before the new Menu Item is built.
         if replacingMenuItem, let replacedItem = configuration.menu.slots(for: app)[index].item {
             let replacedActionIDs = Set(replacedItem.boundActionIDs)
             var slots = configuration.menu.slots(for: app)
@@ -580,8 +544,6 @@ public final class HostConfigurationEditor {
         try replaceConfiguration(actions: configuration.actions, arrangedSlots: slots)
     }
 
-    /// An editor of this Menu with an empty Slot added at `index`, for
-    /// building what that Slot will hold before this Menu has it.
     public func addingSlot(at index: Int) throws -> HostConfigurationEditor {
         let candidate = HostConfigurationEditor(registry: registry, configuration: configuration,
                                                 resourceAvailability: resourceAvailability)
@@ -611,8 +573,6 @@ public final class HostConfigurationEditor {
         guard configuration.menu.slots.indices.contains(index) else {
             throw ConfigurationError.invalidMenu("Menu Slot index is out of range")
         }
-        // Replacing an App's inherited Menu Item replaces a copy of it, so
-        // the default Menu keeps its Actions.
         return try editingMenuItem(at: index, for: app, keepsChanges: true) { _ in
             try placeEditablePreset(pluginID: pluginID, inSlotAt: index, replacing: replacing, app: app)
         }
@@ -708,8 +668,6 @@ public final class HostConfigurationEditor {
         )
     }
 
-    /// Replaces the Slots as `app` sees them, folding them back into the
-    /// default Menu or the App's overrides.
     private func replaceConfiguration(
         actions: [ActionConfiguration],
         editedSlots: [MenuSlotConfiguration],
@@ -719,8 +677,6 @@ public final class HostConfigurationEditor {
         configuration = try HostConfiguration(actions: actions, menu: menu)
     }
 
-    /// Replaces the arrangement of the default Menu's Slots, each carrying
-    /// its App Overrides.
     private func replaceConfiguration(
         actions: [ActionConfiguration],
         arrangedSlots: [MenuSlotConfiguration]

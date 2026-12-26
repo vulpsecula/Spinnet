@@ -1,15 +1,11 @@
 import XCTest
 @testable import SpinnetCore
 
-/// Restore returns the focused window to where it was before Spinnet last
-/// moved it. The Host remembers those frames; the Plugin never sees a window.
 final class WindowRestoreTests: XCTestCase {
 
     private let original = WindowRect(x: 100, y: 120, width: 600, height: 400)
     private let maximised = WindowRect(x: 0, y: 25, width: 1440, height: 875)
     private let leftHalf = WindowRect(x: 0, y: 25, width: 720, height: 875)
-
-    // MARK: - Remembered frames
 
     func testAWindowSpinnetNeverMovedHasNothingToRestore() {
         let frames = RememberedWindowFrames<String>()
@@ -23,8 +19,6 @@ final class WindowRestoreTests: XCTestCase {
         XCTAssertEqual(frames.frameToRestore(for: "finder"), original)
     }
 
-    /// Apps round or nudge a frame after it is set. Within 2 points the window
-    /// is still where Spinnet put it; further off, the user moved it.
     func testAWindowNudgedWithinTwoPointsStillCountsAsWhereSpinnetPutIt() {
         var frames = RememberedWindowFrames<String>()
         frames.recordMove(of: "finder", from: original, to: maximised)
@@ -37,8 +31,6 @@ final class WindowRestoreTests: XCTestCase {
         XCTAssertEqual(frames.frameToRestore(for: "finder"), moved)
     }
 
-    /// A window the user moved after a layout is remembered from where the
-    /// user left it, not from where Spinnet first found it.
     func testALayoutAfterTheUserMovedTheWindowRemembersTheUsersFrame() {
         var frames = RememberedWindowFrames<String>()
         let userMoved = WindowRect(x: 300, y: 300, width: 500, height: 500)
@@ -69,8 +61,6 @@ final class WindowRestoreTests: XCTestCase {
         XCTAssertEqual(frames.windows, ["notes"])
     }
 
-    /// Only the most recently moved windows are kept; moving a window again
-    /// makes it the most recent.
     func testOnlyTheMostRecentlyMovedWindowsAreKept() {
         var frames = RememberedWindowFrames<Int>(capacity: 3)
         for window in 1...3 { frames.recordMove(of: window, from: original, to: maximised) }
@@ -81,8 +71,6 @@ final class WindowRestoreTests: XCTestCase {
         XCTAssertEqual(frames.frameToRestore(for: 1), original)
         XCTAssertEqual(RememberedWindowFrames<Int>().capacity, 50)
     }
-
-    // MARK: - Broker
 
     func testRestoringRequiresTheGrantAndAccessibility() throws {
         let package = try WindowPositionFixture.load()
@@ -107,8 +95,6 @@ final class WindowRestoreTests: XCTestCase {
         XCTAssertEqual(restores, 1)
     }
 
-    /// The Plugin names no window and no frame; any input is refused before
-    /// the Host touches a window.
     func testRestoringAcceptsOnlyNull() throws {
         let package = try WindowPositionFixture.load()
         let action = try restoreAction(in: package)
@@ -146,8 +132,6 @@ final class WindowRestoreTests: XCTestCase {
         XCTAssertEqual(PluginHostServiceError.nothingToRestore,
                        .unavailable("Spinnet has not moved the focused window, so there is nothing to restore"))
     }
-
-    // MARK: - Support
 
     private func grant(_ package: PluginPackage, in grants: PluginCapabilityGrantStore) {
         grants.agree(to: package.manifest)

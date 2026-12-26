@@ -321,7 +321,6 @@ public final class HomebrewReadProfile {
         if lines.count == 3, lines[0] == warning, lines[1] == warning { return lines[2] }
         return diagnostic
     }
-    /// A separate process group, bounded pipes and no stdin. Stop attempts never undo work.
     public static func execute(_ executable: URL, _ arguments: [String], _ environment: [String: String], _ deadline: Date) throws -> HomebrewReadOutput {
         try executeCancellable(executable, arguments, environment, deadline, .init())
     }
@@ -349,8 +348,6 @@ public final class HomebrewReadProfile {
     }
     public static func executeCancellable(_ executable: URL, _ arguments: [String], _ environment: [String: String], _ deadline: Date,
                                           _ cancellation: HostFetchedSections.Cancellation) throws -> HomebrewReadOutput {
-        // Old private Ruby execution is no longer an admission path. Ordinary
-        // Plugin reads use this profile's instance executor and the public CLI.
         guard executable.lastPathComponent != "brew" else {
             throw PluginHostServiceError.unavailable("The private Homebrew Ruby executor has been retired. Use the public CLI read profile.")
         }

@@ -1,8 +1,5 @@
 import Foundation
 
-/// One Plugin advertised by a repository's published releases. Its title is
-/// supplied by the release, not the package's manifest; installation checks
-/// the package before accepting it.
 public struct PublishedPlugin: Equatable, Sendable, Identifiable {
     public let id: PluginID
     public let releaseTitle: String
@@ -11,7 +8,6 @@ public struct PublishedPlugin: Equatable, Sendable, Identifiable {
     public let publishedAt: Date?
     public let releaseNotes: String?
     public let releaseURL: URL?
-    /// The release asset holding the zipped package, and its size.
     public let packageURL: URL?
     public let packageBytes: Int?
 
@@ -31,7 +27,6 @@ public struct PublishedPlugin: Equatable, Sendable, Identifiable {
 
 public struct PluginRepositoryListing: Equatable, Sendable {
     public let plugins: [PublishedPlugin]
-    /// More releases may exist beyond the pages read for this listing.
     public let isTruncated: Bool
 
     public init(plugins: [PublishedPlugin], isTruncated: Bool) {
@@ -57,8 +52,6 @@ public enum PluginRepositoryError: Error, Equatable, LocalizedError {
     public var errorDescription: String? { text(resetTime: PluginUpdateError.systemResetTime).english }
 }
 
-/// Lists the published Plugin releases of a public GitHub repository without
-/// downloading packages. Installing a result still goes through PluginUpdater.
 public final class PluginRepositoryBrowser {
     public static let releasesPerPage = 100
     public static let maximumPages = 10

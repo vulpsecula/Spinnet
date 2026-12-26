@@ -4,7 +4,6 @@ import SpinnetCore
 import XCTest
 @testable import SpinnetHost
 
-/// A local update waits only when it reaches beyond the installed Plugin’s consent.
 final class PluginUpgradeAccessTests: XCTestCase {
     private func package(in directory: URL, version: String,
                          capabilities: [String] = ["keep_awake", "read_frontmost_app"],
@@ -57,7 +56,6 @@ final class PluginUpgradeAccessTests: XCTestCase {
         let expanded = ["keep_awake", "read_frontmost_app", "quit_frontmost_app"]
         let next = try package(in: directory, version: "3", capabilities: expanded)
         settings.pluginInstaller.installPackage(at: next)
-        // The new version asks for more, so it asks before it replaces the old.
         let pending = try XCTUnwrap(settings.pluginInstaller.pendingInstallation)
         XCTAssertEqual(pending.installed?.version, "2")
         XCTAssertEqual(pending.review.requestedAccess, [.quitFrontmostApp])

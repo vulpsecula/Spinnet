@@ -38,8 +38,6 @@ let package = Package(
                 .linkedFramework("Carbon")
             ]
         ),
-        // The probe's own text fields, run as a separate App process so the
-        // probe never inserts into itself.
         .executableTarget(
             name: "AXProbeFixture",
             linkerSettings: [

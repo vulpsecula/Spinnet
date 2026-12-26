@@ -3,8 +3,6 @@ import AppKit
 final class PluginLibraryEmptyStateView: PluginLibraryLayout {
     private let card: PluginLibraryLayout
 
-    /// A search or a filter that shows nothing: one line, and the way to
-    /// what was looked for, without a card.
     init(line: String, action: NSView? = nil) {
         let stack = PluginLibraryStack()
         stack.alignment = .center
@@ -21,7 +19,6 @@ final class PluginLibraryEmptyStateView: PluginLibraryLayout {
     init(title: String, detail: String, actions: [NSView] = []) {
         let stack = PluginLibraryStack()
         stack.alignment = .center
-        // Library empty states: padding 24 20.
         let vertical = HostStyle.Settings.Space.s6, side = HostStyle.Settings.Space.s5
         stack.insets = NSEdgeInsets(top: vertical, left: side, bottom: vertical, right: side)
         let description = HostLabel(detail, style: HostStyle.Settings.Font.bodySm, color: HostStyle.Chrome.secondary)

@@ -5,13 +5,6 @@ import XCTest
 import SpinnetWindowing
 @testable import SpinnetHost
 
-/// Styles, images and progress on a page (#81) as the Host draws them: the
-/// published track, metrics and task fixtures in the real panel in light and
-/// dark appearance, a colour for each appearance, the pictures the renderer
-/// asks for and lets go of, a coloured bar, and the cancel View Action.
-/// VoiceOver speech is checked by hand. (macOS does not scale SwiftUI body
-/// text, so there is no text-size change to check: rendering at the largest
-/// Dynamic Type size draws the same page, 2026-10-09.)
 final class PluginPagePresentationTests: XCTestCase {
     private var window: PluginViewPanelWindow?
 
@@ -37,8 +30,6 @@ final class PluginPagePresentationTests: XCTestCase {
         RunLoop.main.run(until: Date().addingTimeInterval(seconds))
     }
 
-    /// Each fixture draws in the real panel in both appearances, at the
-    /// panel's width, without the page breaking the panel's layout.
     func testTheFixturesDrawInLightAndDark() throws {
         for name in ["spotify-track.json", "monitor-metrics.json", "brew-task-running.json", "brew-list-icons.json"] {
             for appearance in [NSAppearance.Name.aqua, .darkAqua] {
@@ -51,8 +42,6 @@ final class PluginPagePresentationTests: XCTestCase {
                 let content = try XCTUnwrap(panel.contentView)
                 content.window?.appearance = NSAppearance(named: appearance)
                 settle()
-                // The panel measures its content itself (no hosting-view
-                // size constraints), so the panel's frame is the content's size.
                 let size = panel.presentationSnapshot.frame.size
                 XCTAssertEqual(size.width, PluginViewPanelWindow.width, accuracy: 1, "\(name) in \(appearance.rawValue)")
                 XCTAssertGreaterThan(size.height, 80, "\(name) in \(appearance.rawValue)")
@@ -61,8 +50,6 @@ final class PluginPagePresentationTests: XCTestCase {
         }
     }
 
-    /// A colour for each appearance resolves to its own in each; a named
-    /// colour is the system's, which follows the appearance itself.
     func testAColourForEachAppearanceResolvesInEach() throws {
         let light = PluginPageColor.rgb(red: 1, green: 0, blue: 0, alpha: 1)
         let dark = PluginPageColor.rgb(red: 0, green: 0, blue: 1, alpha: 1)
@@ -79,9 +66,6 @@ final class PluginPagePresentationTests: XCTestCase {
         XCTAssertEqual(PluginPageColor.named(.secondary).nsColor, .secondaryLabelColor)
     }
 
-    /// The renderer asks for the page's pictures as it shows each answer,
-    /// keeps them across an answer naming the same ones, and lets them go
-    /// when the session ends.
     func testTheRendererAsksForThePicturesAndLetsThemGo() throws {
         var loads = 0
         let images = PluginPageImages(load: { _, _, _ in
@@ -111,8 +95,6 @@ final class PluginPagePresentationTests: XCTestCase {
         return []
     }
 
-    /// The cancel View Action sends `action_chosen` while the task runs, and
-    /// nothing while a cancellation is being attempted.
     func testCancelSendsActionChosenOnlyWhileRunning() throws {
         let harness = try PageHarness()
         try harness.open(try page("brew-task-running.json"))
@@ -149,9 +131,6 @@ final class PluginPagePresentationTests: XCTestCase {
         return rep
     }
 
-    /// A bar with a value is drawn in the colour its style gives, light or
-    /// dark, in an inactive App's window, where macOS's own bar turns grey
-    /// and takes no tint.
     func testABarWithAValueIsDrawnInItsColour() throws {
         let harness = try PageHarness()
         try harness.open(try page("spotify-track.json"))
@@ -180,9 +159,6 @@ final class PluginPagePresentationTests: XCTestCase {
         }
     }
 
-    /// The Progress board: stages run across the width as dots joined by a
-    /// line in place of a bar, a finished task shows a mark before its
-    /// title, and a finished bar keeps its state's colour.
     func testStagesRunAcrossAndAFinishedTaskKeepsAColouredBar() throws {
         let harness = try PageHarness()
         try harness.open(try page("brew-task-running.json"))
@@ -267,9 +243,6 @@ final class PluginPagePresentationTests: XCTestCase {
         return own + view.subviews.flatMap(indeterminateBars)
     }
 
-    /// Styles, icons, images and progress add no focus stop and take no
-    /// focus: a page opens focused on its field even inside a styled
-    /// column, and Tab moves between the field and the collection only.
     func testPresentationComponentsLeaveFocusToTheFieldsAndCollection() throws {
         let harness = try PageHarness()
         let style: JSONValue = .object(["background": .string("#1DB95420"), "padding": .number(8), "corner_radius": .number(6)])

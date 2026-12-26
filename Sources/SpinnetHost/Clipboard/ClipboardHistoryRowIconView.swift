@@ -2,8 +2,6 @@ import AppKit
 import SpinnetCore
 
 final class ClipboardHistoryRowIconView: HostView {
-    /// An image row's picture box: the picture fits it whole, never cropped
-    /// (Clipboard-History board).
     static let imageSize = NSSize(width: 216, height: 144)
     static let imageRadius: CGFloat = 10
     private static let symbolSize = NSSize(width: 26, height: 26)
@@ -73,17 +71,14 @@ final class ClipboardHistoryRowIconView: HostView {
         icon.frame = bounds
         previewFrame.frame = bounds
         guard let image = thumbnail.image, image.size.width > 0, image.size.height > 0 else { return }
-        // Fit both axes together, then round each edge to the nearest pixel,
-        // a half-pixel tie outwards, as SwiftUI does. NSImageView's
-        // proportional mode rounds the size before centring.
+        // NSImageView's proportional mode rounds the size before centring, so
+        // both axes are fitted together and each edge is rounded here.
         let fit = min(bounds.width / image.size.width, bounds.height / image.size.height)
         let width = image.size.width * fit
         let height = image.size.height * fit
         let pixels = window?.backingScaleFactor ?? 1
         func edge(_ value: CGFloat, outward: FloatingPointRoundingRule) -> CGFloat {
             let scaled = value * pixels
-            // At 2x SwiftUI sends a half-pixel edge outward; at 1x it rounds
-            // as everywhere else.
             let tie = pixels > 1 && abs(scaled - scaled.rounded(.down) - 0.5) < 0.001
             return scaled.rounded(tie ? outward : .toNearestOrAwayFromZero) / pixels
         }

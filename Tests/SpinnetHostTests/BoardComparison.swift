@@ -1,7 +1,6 @@
 import AppKit
 import XCTest
 
-/// The offscreen board comparator, also used for individual SwiftUI/AppKit twins.
 struct BoardPixelDifference {
     let changedRatio: Double
     let largestRegion: CGFloat
@@ -105,11 +104,6 @@ struct BoardPixelDifference {
     }
 }
 
-/// The same key and nearest-frame matching as the frozen boards. SwiftUI's
-/// selectable Text adds an AXUnknown carrying only its value, beside its
-/// AXStaticText (not always at the same frame) or alone for text a combined
-/// element hides; AppKit's selectable label is the AXStaticText alone, so
-/// every AXUnknown with nothing but a value is dropped first.
 enum BoardAccessibilityDifference {
     private static let frame = try! NSRegularExpression(pattern: #" @(-?[\d.]+),(-?[\d.]+),(-?[\d.]+),(-?[\d.]+)$"#)
     private static let field = try! NSRegularExpression(pattern: #" (label|title|value|help)="((?:[^"\\]|\\.)*)""#)
@@ -164,7 +158,6 @@ enum BoardAccessibilityDifference {
         }
     }
 
-    /// The role and value of an element that carries nothing but a value.
     private static func onlyValue(_ body: String) -> (role: String, value: String)? {
         let parts = body.split(separator: " ", maxSplits: 1)
         guard parts.count == 2 else { return nil }

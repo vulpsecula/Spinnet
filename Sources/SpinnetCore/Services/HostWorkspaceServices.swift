@@ -1,6 +1,5 @@
 import Foundation
 
-/// Validated resource opening and Plugin-scoped frontmost App identification.
 public struct HostWorkspaceServices {
     private let targetedURLOpener: (URL, String) throws -> Void
     private let urlOpener: (URL) throws -> Void
@@ -27,8 +26,6 @@ public struct HostWorkspaceServices {
                  action: ActionConfiguration) throws -> JSONValue {
         switch request.service {
         case .openLocalPath where request.operation == "open.application":
-            // An application by path or bundle identifier, under the grant
-            // that already lets a script launch one by its path.
             guard case .string(let application) = request.input,
                   !application.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
                   application.utf8.count <= OpenableLocalPath.maximumBytes else {

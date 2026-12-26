@@ -1,21 +1,14 @@
 import Foundation
 
-/// One member of the current Documented Plugin Interface. Compatibility admits
-/// the package; membership never selects a historical mode for that package.
 public struct PluginInterfaceMember: Codable, Hashable {
     public enum Kind: String, Codable, Hashable, CaseIterable {
         case hostService = "host_service"
         case viewComponent = "view_component"
         case standardAction = "standard_action"
         case viewEvent = "view_event"
-        /// A Command that runs one Host Service directly, by the name its
-        /// manifest gives in `host_command`.
         case hostCommand = "host_command"
-        /// A Host Service a script's answer asks the Host to perform after
-        /// the answer commits, by the name it gives in `perform`.
         case request
         case source
-        /// A rule supported by the current interface, such as insertion targeting.
         case behaviour
     }
 
@@ -37,8 +30,6 @@ public struct PluginInterfaceMember: Codable, Hashable {
     public static func behaviour(_ name: String) -> PluginInterfaceMember { .init(kind: .behaviour, name: name) }
 }
 
-/// Current Host interface and version, injectable at the registration seam.
-/// Compatibility and Capability authorization are separate checks.
 public struct PluginInterfaceContracts: Equatable {
     public let hostVersion: HostVersion
     public let members: Set<PluginInterfaceMember>
@@ -78,8 +69,6 @@ public struct PluginInterfaceContracts: Equatable {
 
     public static let host = PluginInterfaceContracts()
 
-    /// Admission is the same for every package, whoever publishes it, and
-    /// never grants permission or selects different interface vocabulary.
     public func check(_ manifest: PluginManifest) throws {
         guard manifest.hostCompatibility.contains(hostVersion) else {
             throw UnsupportedPluginHostVersion(requiredBy: manifest, hostVersion: hostVersion)

@@ -2,7 +2,6 @@ import Darwin
 import Foundation
 import SpinnetCore
 
-/// Reads just the identifier of the first App artifact of an installed cask.
 enum HomebrewCaskApp {
     static let applicationDirectories = [
         URL(fileURLWithPath: "/Applications", isDirectory: true),

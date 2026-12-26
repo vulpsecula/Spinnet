@@ -1,7 +1,6 @@
 import AppKit
 import SpinnetCore
 
-/// The Host's app-wide preferences on the General stage.
 final class GeneralSettingsPageView: HostView {
     private let model: SettingsWindowModel
     private let column = GeneralSettingsStack()
@@ -151,8 +150,6 @@ func retentionTitle(_ value: EndedTaskRetention) -> String {
     }
 }
 
-/// Snap the successive edges of the page's half-point dividers. On a
-/// 1x screen the first uses a pixel and the second shares its ending edge.
 private final class GeneralSettingsHairline: HostView {
     private let divider = SettingsRowDividerView()
     private let precedingHairlines: CGFloat
@@ -183,7 +180,6 @@ private final class GeneralSettingsHairline: HostView {
     }
 }
 
-/// Vertical groups shared by the General page and its own subsections.
 final class GeneralSettingsStack: NSStackView {
     var sectionName: String? {
         didSet {
@@ -247,8 +243,6 @@ extension SettingsCapsulePopUpButton {
     }
 }
 
-/// The failure label leaves a fractional point in Startup's SwiftUI
-/// layout, so the switch's centre tie snaps towards the top at 1x.
 private final class LaunchAtLoginSwitchPlacement: HostView {
     var roundsDown = false {
         didSet { if roundsDown != oldValue { needsLayout = true } }
@@ -315,7 +309,6 @@ final class GeneralSettingsToggle: NSSwitch {
     @objc private func change() { onChange(isOn) }
 }
 
-/// A footnote or warning backed by a system symbol and a wrapping label.
 final class GeneralSettingsSymbolLabel: HostView {
     private let image = GeneralSettingsDecorationImage()
     private let label: HostLabel
@@ -413,7 +406,6 @@ final class GeneralSettingsSymbolLabel: HostView {
     }
 }
 
-/// Decorative images have no independent accessibility content.
 final class GeneralSettingsDecorationImage: NSImageView {
     override func isAccessibilityElement() -> Bool { false }
     override func accessibilityRole() -> NSAccessibility.Role? { nil }

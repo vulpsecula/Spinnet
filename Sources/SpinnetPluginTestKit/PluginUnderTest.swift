@@ -74,18 +74,11 @@ public struct PluginTestInvocation {
         self.view = view
     }
 
-    /// The App the kit stands for wherever the Host would show one. The
-    /// Plugin never sees it.
     static let recordedTarget = InsertionTargetApp(processIdentifier: 0, bundleIdentifier: "com.example.recorded-target",
                                                    launchDate: nil, name: "Recorded App")
 
-    /// What the Host hands the invocation, for a Plugin that may use what
-    /// `permits` allows: the event, the state, and whether the Host showed
-    /// where text would go when the user made the gesture.
     func delivery(permits: (PluginInterfaceMember) -> Bool) -> ViewEventDelivery {
         var shown = InsertionTargetCapture.notShown
-        // An explicit call, like the Action's start, is made where no view
-        // showed a target.
         if let event, event.isGesture, event != .called, permits(HostOperationsContract.showsInsertionTarget),
            case .object(let members)? = view {
             let page = members["content"] != nil ? try? PluginPage(parsing: .object(members), permits: permits) : nil

@@ -163,8 +163,6 @@ final class HostRunSourcesContractTests: XCTestCase {
         XCTAssertNil(recording.shown("temperature"))
     }
 
-    /// Idle retirement itself is `PluginRuntimeTests`' to check against a
-    /// clock; a delivery reaching a retired helper is the test above.
     func testSourceDeliveryWarmAndColdLatency() throws {
         let plugin = try PluginUnderTest(packageAt: fixture)
         let helper = try PluginTestHelper(); defer { helper.shutdown() }

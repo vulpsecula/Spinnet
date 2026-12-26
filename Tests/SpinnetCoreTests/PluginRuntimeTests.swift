@@ -4,7 +4,6 @@ import XCTest
 import AppKit
 @testable import SpinnetCore
 
-
 private func removePackageDirectory(_ package: PluginPackage) {
     try? FileManager.default.removeItem(at: package.rootURL)
 }
@@ -14,7 +13,6 @@ final class PluginRuntimeTests: XCTestCase {
     func testClipboardHistoryUsesPublicServiceWithoutBackgroundSubscription() throws {
         let root = TestRepository.root
         let loaded = try PluginManifestLoader.load(packageAt: root.appendingPathComponent("Tests/Fixtures/HostPlugins/ClipboardHistory.spinnetplugin"))
-        // Registered the way the Host registers an installed Plugin.
         let package = PluginPackage(rootURL: loaded.rootURL, manifest: loaded.manifest)
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }
@@ -48,8 +46,6 @@ final class PluginRuntimeTests: XCTestCase {
             )
         )
         XCTAssertEqual(try supervisor.execute(action, in: package, using: broker), .null)
-        // Browsing presents the Host window and reads nothing: the snapshot the
-        // reading service returns was never what opened it.
         XCTAssertEqual(queries, 0)
         XCTAssertEqual(presentations, 1)
         supervisor.shutdown()

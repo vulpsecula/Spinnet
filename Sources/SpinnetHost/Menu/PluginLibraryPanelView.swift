@@ -8,9 +8,7 @@ final class PluginLibraryPanelView: PluginLibraryLayout {
         let privacy: PrivacyPermissionsModel
         let updates: PluginUpdatesModel?
         let repositories: PluginRepositoryModel?
-        /// Whether Plugin Settings have anything to show for the Plugin.
         let hasPluginSettings: (PluginManifest) -> Bool
-        /// A Plugin whose details were asked for elsewhere, until they show.
         let requestedDetails: PluginID?
         let requestedDetailsShown: () -> Void
         let openDetails: (PluginID) -> Void
@@ -47,7 +45,6 @@ final class PluginLibraryPanelView: PluginLibraryLayout {
                                                                   width: HostStyle.Settings.sideColumnWidth - HostStyle.Settings.marketplaceSearchWidth
                                                                       - HostStyle.Settings.Space.s2)
     private let discover: SettingsTextLinkButton
-    /// The Plugin whose details take the place of the list.
     private enum DetailsSubject: Equatable {
         case installed(PluginID)
         case published(PublishedPlugin, in: PluginUpdateSource)
@@ -55,7 +52,6 @@ final class PluginLibraryPanelView: PluginLibraryLayout {
     private var subject: DetailsSubject?
     private var showsDetails: Bool { subject != nil }
     private var details: PluginDetailsView?
-    /// What the control in the details last offered.
     private var shownControl: DetailsControl?
     private lazy var navigation = PluginDetailsNavigationView { [weak self] in self?.showList() }
     private var marketplace: MarketplaceListView?
@@ -140,8 +136,6 @@ final class PluginLibraryPanelView: PluginLibraryLayout {
     private func updateTab(_ tab: PluginLibraryPresentation.Tab) {
         guard tab != self.tab else { return }
         self.tab = tab
-        // What was searched for stays: a Plugin missing in one is often in
-        // the other.
         inputs.repositories?.endVisit()
         libraryScroll.contentView.scroll(to: .zero)
         marketplace?.removeFromSuperview()
@@ -174,16 +168,13 @@ final class PluginLibraryPanelView: PluginLibraryLayout {
                                                   actions: inputs.recentUpdates)
             return [install, .separator(), automatic, summary, .separator(), recent]
         case .marketplace:
-            // The repositories have a pop-up of their own beside it.
             return [install]
         }
     }
 
-    /// One Plugin's release notes, or the list of what was updated.
     private func showUpdates(_ summary: PluginUpdatesModel.Summary, from button: NSView) {
         guard let updates = inputs.updates else { return }
         if let id = summary.pluginID, !summary.hasFailure, preset(id) != nil {
-            // The notes come with the Marketplace's list of releases.
             if let repositories = inputs.repositories, repositories.listing == .idle { repositories.open() }
             inputs.recentUpdates.open(id)
         } else {
@@ -222,7 +213,6 @@ final class PluginLibraryPanelView: PluginLibraryLayout {
             shownSummary = summary
         }
         if library {
-            // A Plugin that was removed leaves its details.
             if case .installed(let id)? = subject, preset(id) == nil { subject = nil }
             if !inputs.menuEditor.libraryFilters.contains(libraryFilter) { libraryFilter = .all }
             tagPicker.value = showsUpdates ? localized("Updates") : tagTitle(libraryFilter)
@@ -244,7 +234,6 @@ final class PluginLibraryPanelView: PluginLibraryLayout {
         needsLayout = true
     }
 
-    /// The selected Slot changed and nothing else.
     func followSelection() { updateCardHelp() }
 
     private func updateCardHelp() {
@@ -262,7 +251,6 @@ final class PluginLibraryPanelView: PluginLibraryLayout {
         }
         let source = repositories.selectedSource
         if let shown = subject {
-            // A Plugin that is no longer published leaves its details.
             var opened: PublishedPlugin?
             if case .published(let plugin, in: source) = shown {
                 if case .loaded(let listing) = repositories.listing { opened = listing.plugins.first { $0.id == plugin.id } }
@@ -303,8 +291,6 @@ final class PluginLibraryPanelView: PluginLibraryLayout {
         }
     }
 
-    /// Leaves for the installed Plugin's card in the Library, where it is
-    /// dragged onto the Menu, and marks it for a moment.
     private func showInLibrary(_ id: PluginID) {
         searchText = ""
         searchRow.field.stringValue = ""
@@ -325,14 +311,11 @@ final class PluginLibraryPanelView: PluginLibraryLayout {
         select(.marketplace)
     }
 
-    /// The installed Plugin's icon, else the one its release publishes.
     private func marketplaceIcon(_ plugin: PublishedPlugin) -> MenuItemIcon? {
         let installed = inputs.editor.installedPlugins
         guard let manifest = installed.manifest(plugin.id) else { return inputs.repositories?.icon(for: plugin) }
         return MenuItemIcon(manifest: manifest, packageRoot: installed.packageRoot(plugin.id))
     }
-
-    // MARK: Plugin details
 
     private func open(_ subject: DetailsSubject) {
         if self.subject != subject {
@@ -353,7 +336,6 @@ final class PluginLibraryPanelView: PluginLibraryLayout {
         subject = nil
         applyModelState()
         layoutSubtreeIfNeeded()
-        // The keyboard goes on from the row the details were opened from.
         if case .published(let plugin, _)? = left, let row = marketplace?.rows[plugin.id] {
             window?.makeFirstResponder(row.detailButton)
         } else {
@@ -361,7 +343,6 @@ final class PluginLibraryPanelView: PluginLibraryLayout {
         }
     }
 
-    /// What the control in the header depends on, besides what is shown.
     private enum DetailsControl: Equatable {
         case installed(PluginUpdatesModel.Status?, awaitsAgreement: Bool)
         case published(PluginRepositoryModel.InstallState, awaitsAgreement: Bool)
@@ -391,7 +372,6 @@ final class PluginLibraryPanelView: PluginLibraryLayout {
             guard let preset = preset(id), let manifest = installed.manifest(id) else { return nil }
             let updates = inputs.updates, status = updates?.status(for: id)
             let source = inputs.installer.source(of: id)
-            // The listing tells more about a release than its package does.
             var release: PublishedPlugin?
             if case .github(let repository) = source, let repositories = inputs.repositories,
                repositories.selectedSource.isSame(as: repository), case .loaded(let listing) = repositories.listing {
@@ -463,7 +443,6 @@ final class PluginLibraryPanelView: PluginLibraryLayout {
         }
     }
 
-    /// A Plugin that waits for the user's agreement offers it first.
     private func withAllowButton(for preset: MenuItemPreset, _ control: NSView) -> NSView {
         guard preset.unavailableReason == .capabilityDenied else { return control }
         let allow = PluginLibraryRowView.allowButton(preset) { [weak self] in self?.inputs.privacy.reviewAccess(of: preset.pluginID) }
@@ -479,7 +458,6 @@ final class PluginLibraryPanelView: PluginLibraryLayout {
         inputs.menuEditor.libraryPresets(matching: "").first { $0.pluginID == id }
     }
 
-    /// "2.2.0, used in Slot 3".
     private func usage(of id: PluginID, version: String) -> String {
         inputs.menuEditor.usedSlots(of: id).map { localized("\(version), used in \($0)") } ?? version
     }
@@ -577,7 +555,6 @@ final class PluginLibraryPanelView: PluginLibraryLayout {
                                                                            status: inputs.updates?.status(for: $0.id),
                                                                            message: inputs.updates?.message(for: $0.id)) })
         guard content != shownLibrary else {
-            // Only the selected Slot may have changed: the cards stay.
             updateCardHelp()
             return
         }
@@ -622,7 +599,6 @@ final class PluginLibraryPanelView: PluginLibraryLayout {
         }
         let footer = PluginLibraryStack()
         footer.insets.left = HostStyle.Settings.Space.s1
-        // An empty Library has its own button to the Marketplace.
         footer.setViews(presets.isEmpty && refused.isEmpty && !showsUpdates ? [] : [discover], spacing: 0)
         var items = views.map { PluginLibraryStack.Item($0, after: HostStyle.Settings.columnSectionGap) }
         if let last = items.popLast() { items.append(.init(last.view, after: HostStyle.Settings.Space.s4)) }
@@ -630,7 +606,6 @@ final class PluginLibraryPanelView: PluginLibraryLayout {
         libraryScroll.list.items = items
     }
 
-    /// Says what is missing and leads to where it is.
     private func emptyLibrary(filter: LibraryFilter) -> NSView {
         if searchText.isEmpty, showsUpdates {
             return PluginLibraryEmptyStateView(title: localized("All Plugins are up to date"), detail: "")
@@ -657,7 +632,6 @@ final class PluginLibraryPanelView: PluginLibraryLayout {
             })
     }
 
-    /// Everything a card shows; equal contents draw the same card.
     private func cardContent(_ preset: MenuItemPreset, slotNumbers: [Int], slotCount: Int) -> LibraryCardContent {
         let updates = inputs.updates
         return LibraryCardContent(preset: preset, version: inputs.editor.installedPlugins.manifest(preset.pluginID)?.version.description ?? "",
@@ -667,7 +641,6 @@ final class PluginLibraryPanelView: PluginLibraryLayout {
                                   availableVersion: updates?.availableVersion(for: preset.pluginID))
     }
 
-    /// A card's help and Add, which follow the selected Slot.
     private func cardHelp(_ preset: MenuItemPreset) -> (text: String, canFill: Bool) {
         let slots = inputs.editor.configuration.menu.slots(for: inputs.menuEditor.editedAppID)
         let selected = inputs.menuEditor.selectedMenuIndex
@@ -761,7 +734,6 @@ private final class PluginLibraryTabSelection {
     var onSelect: ((PluginLibraryPresentation.Tab) -> Void)?
 }
 
-/// What one Library card shows.
 private struct LibraryCardContent: Equatable {
     let preset: MenuItemPreset
     let version: String
@@ -780,7 +752,6 @@ private struct RefusedContent: Equatable {
     let message: String?
 }
 
-/// What the Library column shows.
 private struct LibraryContent: Equatable {
     let searchText: String
     let filter: LibraryFilter

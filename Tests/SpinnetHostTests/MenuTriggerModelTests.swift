@@ -1,9 +1,6 @@
 import XCTest
 @testable import SpinnetHost
 
-/// The Menu Trigger is reachable on its own: a UserDefaults suite and a stub
-/// conflict check are the whole fixture. Conflict detection is injected, so
-/// these tests never touch the real Accessibility-backed detector.
 final class MenuTriggerModelTests: XCTestCase {
     private var suiteName = ""
     private var defaults = UserDefaults.standard
@@ -65,8 +62,6 @@ final class MenuTriggerModelTests: XCTestCase {
         XCTAssertEqual(reported.last?.keyboardShortcut?.keyCode, 35)
     }
 
-    /// Conflicts follow the chosen button, so changing the button has to
-    /// re-run detection rather than leave the previous button's verdict on screen.
     func testChangingTheButtonRedetectsConflicts() {
         var probed: [Int] = []
         let model = MenuTriggerModel(defaults: defaults, conflictCheck: { button, _ in
@@ -84,8 +79,6 @@ final class MenuTriggerModelTests: XCTestCase {
         XCTAssertEqual(probed.suffix(2), [4, 3])
     }
 
-    /// Another utility can claim the button while Settings sits open, so
-    /// detection must be repeatable without touching the trigger.
     func testConflictsRefreshWithoutChangingTheTrigger() {
         var claimed = false
         let model = MenuTriggerModel(defaults: defaults, conflictCheck: { _, _ in
@@ -165,9 +158,6 @@ final class MenuTriggerModelTests: XCTestCase {
         XCTAssertEqual(second.keyboardOpeningDelay, 0.35)
     }
 
-    /// The master switch at the top of the Menu page. Spinnet starts enabled,
-    /// and turning it off is remembered and reported so the Host can stop
-    /// listening for its triggers.
     func testTheMasterSwitchStartsOnPersistsAndReportsChanges() {
         let model = MenuTriggerModel(defaults: defaults, conflictCheck: { _, _ in [] })
         XCTAssertTrue(model.isEnabled)
@@ -183,8 +173,6 @@ final class MenuTriggerModelTests: XCTestCase {
         XCTAssertTrue(MenuTriggerModel(defaults: defaults, conflictCheck: { _, _ in [] }).isEnabled)
     }
 
-    /// Switching off is not a trigger edit: the saved trigger is untouched, so
-    /// switching back on restores exactly what the user configured.
     func testTheMasterSwitchLeavesTheTriggerConfigurationAlone() {
         let model = MenuTriggerModel(defaults: defaults, conflictCheck: { _, _ in [] })
         model.mouseButton = 4
@@ -195,9 +183,6 @@ final class MenuTriggerModelTests: XCTestCase {
         XCTAssertEqual(MenuTriggerConfiguration(defaults: defaults).mouseButton, 4)
     }
 
-    /// The Menu opening delay: zero by default, meaning the Menu opens on
-    /// the press as it always has; any edit is clamped to the offered range,
-    /// saved, and reported so the running trigger applies it at once.
     func testTheOpeningDelaysDefaultToZeroAreBoundedPersistAndReportChanges() {
         let model = MenuTriggerModel(defaults: defaults, conflictCheck: { _, _ in [] })
         XCTAssertEqual(model.mouseOpeningDelay, 0)

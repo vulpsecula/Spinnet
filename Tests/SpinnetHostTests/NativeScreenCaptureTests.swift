@@ -3,10 +3,6 @@ import XCTest
 import SpinnetCore
 @testable import SpinnetHost
 
-/// The native capture adapter runs `/usr/sbin/screencapture` with fixed
-/// arguments and then copies and saves as the request says. A
-/// recording runner stands in for the tool, so these tests verify the
-/// requested source and operations without capturing the screen.
 final class NativeScreenCaptureTests: XCTestCase {
     private var folders: [URL] = []
 
@@ -28,9 +24,7 @@ final class NativeScreenCaptureTests: XCTestCase {
         var reports: [String] = []
         var jpegs: [(URL, URL)] = []
         var analysed: [URL] = []
-        /// What Automatic finds in the capture.
         var suggested: ScreenCaptureFormat = .png
-        /// Whether the fake tool writes its output, as a completed capture does.
         var writesOutput = true
     }
 
@@ -66,8 +60,6 @@ final class NativeScreenCaptureTests: XCTestCase {
         ScreenCaptureRequest(source: source, copyToClipboard: copy, saveFolder: folder, saveFormat: format)
     }
 
-    /// The tool always writes a lossless PNG; the saved file's format is
-    /// decided afterwards.
     func testEachSourceRunsScreencaptureWithFixedArguments() throws {
         let output = URL(fileURLWithPath: "/tmp/out.png")
         XCTAssertEqual(NativeScreenCapturer.arguments(for: .area, output: output), ["-i", "-t", "png", "/tmp/out.png"])
@@ -145,8 +137,6 @@ final class NativeScreenCaptureTests: XCTestCase {
         XCTAssertEqual(recorder.copied.count, 2)
     }
 
-    /// The real ImageIO adapters: a gradient PNG is analysed as a photo-like
-    /// image and re-encoded as a readable JPEG.
     func testTheImageIOAdaptersReadAndReencodeARealCapture() throws {
         let directory = try folder()
         let png = directory.appendingPathComponent("capture.png")
@@ -176,7 +166,6 @@ final class NativeScreenCaptureTests: XCTestCase {
         XCTAssertEqual(CGImageSourceCreateImageAtIndex(source, 0, nil)?.width, width)
     }
 
-    /// The fixed clock, formatted in this Mac's time zone as saved names are.
     private var localTime: String {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
@@ -184,8 +173,6 @@ final class NativeScreenCaptureTests: XCTestCase {
         return formatter.string(from: Date(timeIntervalSince1970: 1_800_000_000))
     }
 
-    /// Esc ends interactive capture without writing anything. That is the
-    /// user changing their mind, so nothing is copied, saved, or reported.
     func testACancelledCaptureIsQuiet() throws {
         let recorder = Recorder()
         recorder.writesOutput = false
@@ -210,8 +197,6 @@ final class NativeScreenCaptureTests: XCTestCase {
         XCTAssertTrue(recorder.reports[0].contains("Screenshot"), recorder.reports[0])
     }
 
-    /// Interactive capture is user-paced, so a second request while one is on
-    /// screen is refused rather than stacked behind it.
     func testASecondCaptureWhileOneIsInProgressIsRefused() throws {
         var pending: [() -> Void] = []
         let capturer = NativeScreenCapturer(

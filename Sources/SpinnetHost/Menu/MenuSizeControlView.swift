@@ -1,6 +1,5 @@
 import AppKit
 
-/// The native slider and the exact percentage field beside it.
 final class MenuSizeControlView: HostView, NSTextFieldDelegate {
     private let appearanceModel: MenuAppearanceModel
     private let slider: MenuSizeSliderView
@@ -94,7 +93,6 @@ final class MenuSizeControlView: HostView, NSTextFieldDelegate {
         percent.frame = NSRect(x: right - percentSize.width, y: pixelRounded((headingHeight - percentSize.height) / 2),
                                width: percentSize.width, height: percentSize.height)
         let textHeight = field.intrinsicContentSize.height
-        // The SwiftUI plain field centres fractional-size text on its baseline.
         let baselineOffset: CGFloat = hostEnvironment.textScale == 1 ? 0 : 0.5
         let textTop = pixelRounded((fieldRect.height - textHeight) / 2 + baselineOffset)
         field.frame = NSRect(x: fieldRect.minX, y: textTop, width: fieldRect.width, height: textHeight)
@@ -166,8 +164,6 @@ private final class MenuSizePercentageField: HostPlainTextField {
             super.draw(dirtyRect)
             return
         }
-        // The SwiftUI field's fractional-size glyphs sit half a point inside
-        // the native cell's trailing text inset. The hit target stays put.
         context.saveGState()
         context.translateBy(x: -0.5, y: 0)
         super.draw(dirtyRect)

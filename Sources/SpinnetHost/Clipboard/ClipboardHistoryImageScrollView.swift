@@ -1,37 +1,24 @@
 import AppKit
 
-/// How large a copied image is drawn, and how much of the screen its window
-/// takes. Sizes are in points; a scale of 1 is the image's actual size.
 enum ClipboardHistoryImageFit: Equatable {
-    /// The whole image, as large as the window allows.
     case whole
-    /// The short side fills the window and the long side scrolls: a page-long
-    /// screenshot shown whole would be an unreadable strip.
     case shortSide
     case actualSize
 
-    /// An image this many times longer than wide, or wider than long, opens
-    /// filling its short side.
     private static let longImageRatio: CGFloat = 3
 
-    /// One image pixel per point, or per screen pixel for an image made for a
-    /// Retina display, so a screenshot shows as large as what it was taken of.
     static func actualSize(of image: NSImage, backingScale: CGFloat) -> NSSize {
         guard let rep = image.representations.first, rep.pixelsWide > 0, rep.pixelsHigh > 0, image.size.width > 0 else { return image.size }
         let density = min(max(1, CGFloat(rep.pixelsWide) / image.size.width), max(1, backingScale))
         return NSSize(width: CGFloat(rep.pixelsWide) / density, height: CGFloat(rep.pixelsHigh) / density)
     }
 
-    /// How an image opens in `room`: never enlarged, so one smaller than the
-    /// window stays sharp in its middle.
     static func opening(_ image: NSSize, in room: NSSize) -> ClipboardHistoryImageFit {
         if image.width < room.width - 1, image.height < room.height - 1 { return .actualSize }
         let isLong = max(image.width, image.height) > longImageRatio * min(image.width, image.height)
         return isLong ? .shortSide : .whole
     }
 
-    /// The room an image asks for: all of it at its actual size, or as much
-    /// as `largest` holds.
     static func room(for image: NSSize, largest: NSSize, smallest: NSSize) -> NSSize {
         guard image.width > 0, image.height > 0 else { return smallest }
         let scale = min(1, opening(image, in: largest).scale(of: image, in: largest))
@@ -50,22 +37,15 @@ enum ClipboardHistoryImageFit: Equatable {
     }
 }
 
-/// An image to look at as Preview and Quick Look show one: pinch, or scroll
-/// with ⌘, to zoom at the pointer; double-click to zoom in and back; drag to
-/// move around an image larger than the window. Until the user zooms, the
-/// image follows the window's size.
 final class ClipboardHistoryImageScrollView: NSScrollView {
     private static let zoomStep: CGFloat = 1.25
     private let imageSize: NSSize
-    /// How the image opened, which a double-click returns to.
     private var opening = ClipboardHistoryImageFit.whole
-    /// Nil once the user has chosen a scale of their own.
     private(set) var fit: ClipboardHistoryImageFit?
     private var fittedRoom = NSSize.zero
     private var dragStart: (pointer: NSPoint, origin: NSPoint)?
     var onMenu: () -> NSMenu? = { nil }
 
-    /// `actualSize` is the image's size at 100%.
     init(image: NSImage, actualSize: NSSize) {
         imageSize = actualSize
         super.init(frame: .zero)
@@ -94,9 +74,6 @@ final class ClipboardHistoryImageScrollView: NSScrollView {
 
     required init?(coder: NSCoder) { fatalError("Not supported") }
 
-    // MARK: Scale
-
-    /// Fits the image to the size the view now has, unless the user zoomed.
     func roomChanged() {
         let room = frame.size
         guard room != fittedRoom, room.width > 0, room.height > 0 else { return }
@@ -117,7 +94,6 @@ final class ClipboardHistoryImageScrollView: NSScrollView {
     func zoomIn() { zoomByHand(to: magnification * Self.zoomStep, at: visibleCenter) }
     func zoomOut() { zoomByHand(to: magnification / Self.zoomStep, at: visibleCenter) }
 
-    /// Closer at the double-clicked point, then back to how the image opened.
     private func toggleZoom(at point: NSPoint) {
         if fit == opening {
             fit = nil
@@ -159,7 +135,6 @@ final class ClipboardHistoryImageScrollView: NSScrollView {
 
     @objc private func pinchBegan() { fit = nil }
 
-    /// A pinch past the smallest useful size springs back, as in Photos.
     @objc private func pinchEnded() {
         let smallest = min(scale(of: opening), scale(of: .whole))
         if magnification <= smallest {
@@ -171,9 +146,6 @@ final class ClipboardHistoryImageScrollView: NSScrollView {
 
     @objc private func scrollerStyleChanged() { scrollerStyle = .overlay }
 
-    // MARK: Pointer
-
-    /// Every press lands here, whether on the image or beside it.
     override func hitTest(_ point: NSPoint) -> NSView? {
         guard let hit = super.hitTest(point) else { return nil }
         return hit is NSScroller ? hit : self
@@ -181,7 +153,6 @@ final class ClipboardHistoryImageScrollView: NSScrollView {
 
     override var mouseDownCanMoveWindow: Bool { false }
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
-    /// A click gives the window the keyboard, for its arrow and zoom keys.
     override var needsPanelToBecomeKey: Bool { true }
 
     private var isLargerThanRoom: Bool {
@@ -235,11 +206,9 @@ final class ClipboardHistoryImageScrollView: NSScrollView {
 }
 
 private final class ClipboardHistoryImageDocumentView: NSImageView {
-    /// A long image starts at its top.
     override var isFlipped: Bool { true }
 }
 
-/// Keeps an image smaller than the window in its middle rather than its corner.
 final class ClipboardHistoryCenteringClipView: NSClipView {
     override func constrainBoundsRect(_ proposedBounds: NSRect) -> NSRect {
         var bounds = super.constrainBoundsRect(proposedBounds)

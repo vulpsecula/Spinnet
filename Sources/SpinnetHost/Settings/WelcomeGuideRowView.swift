@@ -1,7 +1,5 @@
 import AppKit
 
-/// One line of the Welcome Guide's cards: a round badge, a title with a line
-/// under it, and an optional picture at the end.
 final class WelcomeGuideRowView: PrivacyLayoutView {
     enum Badge: Equatable {
         case icon(LucideIcon)
@@ -15,7 +13,6 @@ final class WelcomeGuideRowView: PrivacyLayoutView {
     private let detailLabel = HostLabel(style: HostStyle.Settings.Font.bodySm, color: HostStyle.Chrome.secondary)
     private var trailing: NSView?
     private var button: PluginLibraryButton?
-    /// Makes the whole line a button.
     var onPress: (() -> Void)? {
         didSet {
             button?.removeFromSuperview()
@@ -44,7 +41,6 @@ final class WelcomeGuideRowView: PrivacyLayoutView {
 
     required init?(coder: NSCoder) { fatalError("Not supported") }
 
-    /// `isCurrent` colours the badge: the line the user, or the stage, is on.
     func update(_ badge: Badge, title: String, detail: String = "", isCurrent: Bool = true) {
         badgeView.update(badge, isCurrent: isCurrent)
         let spoken = badge == .done ? localized("\(title), done") : title
@@ -67,7 +63,6 @@ final class WelcomeGuideRowView: PrivacyLayoutView {
 
     override func accessibilityChildren() -> [Any]? { button.map { [$0] } ?? [] }
 
-    /// The texts and the badge lie over the button, so they pass it their clicks.
     override func hitTest(_ point: NSPoint) -> NSView? {
         guard let hit = super.hitTest(point) else { return nil }
         guard let button, !button.isHidden, trailing.map({ !hit.isDescendant(of: $0) }) ?? true else { return hit }
@@ -98,7 +93,6 @@ final class WelcomeGuideRowView: PrivacyLayoutView {
     }
 }
 
-/// What a line that is a button shows under the pointer and while pressed.
 private final class WelcomeGuideRowFill: HostView {
     private let shape = CALayer()
     private var isHovered = false { didSet { refreshLayerColors() } }
@@ -202,8 +196,6 @@ private final class WelcomeGuideBadgeView: HostView {
     }
 }
 
-/// A step's content: rows laid out downwards, scrolling when they are taller
-/// than the column.
 class WelcomeGuideColumnView: PrivacyVerticalLayout {
     var onHeightChange: (() -> Void)?
 
@@ -216,7 +208,6 @@ class WelcomeGuideColumnView: PrivacyVerticalLayout {
         onHeightChange?()
     }
 
-    /// A paragraph, level with the rows' own insets.
     func appendText(_ text: String, color: NSColor = HostStyle.Chrome.label, bottom: CGFloat = HostStyle.Settings.Space.s4) {
         let paragraph = PrivacyVerticalLayout(inset: HostStyle.Settings.Space.s1)
         paragraph.append(HostLabel(text, style: HostStyle.Settings.Font.bodyRegular, color: color))

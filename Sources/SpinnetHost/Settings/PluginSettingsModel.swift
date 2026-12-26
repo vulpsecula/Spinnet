@@ -2,26 +2,15 @@ import Combine
 import Foundation
 import SpinnetCore
 
-/// One Plugin's settings as its sheet edits them. There is no Save: a value
-/// the Plugin can use is stored as soon as it is chosen or its typing pauses,
-/// and ⌘Z takes it back. One it cannot use yet stays in its field, with what
-/// is wrong or what to allow under it, while the last good one stays in use.
-/// Typed secrets go to the credential store, never into settings.
 final class PluginSettingsModel: ObservableObject {
     let manifest: PluginManifest
     let history = SettingsUndoHistory()
-    /// What the Plugin uses now.
     @Published private(set) var values: [String: JSONValue]
-    /// What fields show that is not in use yet, by setting.
     @Published private(set) var drafts: [String: JSONValue] = [:]
-    /// The same for credential fields, by credential reference.
     @Published private(set) var secretDrafts: [String: String] = [:]
-    /// Drafts whose typing paused or ended, so what is wrong can be said.
     @Published private var settled: Set<String> = []
-    /// Why a value could not be stored, by setting or credential reference.
     @Published private var failures: [String: String] = [:]
 
-    /// Secrets read back from the credential store, by reference.
     private var storedSecrets: [String: String] = [:]
     private let store: PluginSettingsStore
     private let credentialStore: PluginCredentialStore?
@@ -49,8 +38,6 @@ final class PluginSettingsModel: ObservableObject {
         values = manifest.resolvedSettings(stored: store.values(for: manifest.id))
     }
 
-    /// Starts over from what is stored, once the Plugin's data was cleared or
-    /// came back.
     func reload() {
         history.clear()
         drafts = [:]
@@ -61,11 +48,8 @@ final class PluginSettingsModel: ObservableObject {
         values = manifest.resolvedSettings(stored: store.values(for: manifest.id))
     }
 
-    // MARK: Values
-
     func field(_ key: String) -> CommandConfigurationField? { manifest.settingsFields.first { $0.key == key } }
 
-    /// What the field shows.
     func shown(_ key: String) -> JSONValue? { drafts[key] ?? values[key] }
 
     func text(_ key: String) -> String {
@@ -73,28 +57,23 @@ final class PluginSettingsModel: ObservableObject {
         return text
     }
 
-    /// Typing: nothing is stored until it pauses or ends.
     func type(_ text: String, for key: String) {
         settled.remove(key)
         failures[key] = nil
         drafts[key] = values[key] == .string(text) ? nil : .string(text)
     }
 
-    /// The typing paused.
     func settle(_ key: String) {
         guard let draft = drafts[key] else { return }
         settled.insert(key)
         take(draft, for: key, tag: key)
     }
 
-    /// The typing ended: what comes next is a change of its own.
     func endEditing(_ key: String) {
         settle(key)
         history.seal()
     }
 
-    /// A choice, a switch, an order: stored at once. Changes in a row with
-    /// one tag are taken back together.
     func set(_ value: JSONValue, for key: String, tag: String? = nil) {
         guard value != values[key] || drafts[key] != nil else { return }
         settled.insert(key)
@@ -120,7 +99,6 @@ final class PluginSettingsModel: ObservableObject {
         }, redo: { [weak self] in _ = self?.write(value, for: key, allowing: hosts) })
     }
 
-    /// Stores one value, or its absence. A failure keeps it in its field.
     private func write(_ value: JSONValue?, for key: String, allowing hosts: [String] = [], forgetsAll: Bool = false) -> Bool {
         let previous = store.hasValues(for: manifest.id) ? store.values(for: manifest.id) : nil
         var next = previous ?? [:]
@@ -147,9 +125,6 @@ final class PluginSettingsModel: ObservableObject {
         return true
     }
 
-    // MARK: Addresses the Plugin did not declare
-
-    /// The host of the field's address when the Plugin may not contact it yet.
     private func newHosts(for key: String) -> [String] {
         guard field(key)?.kind == .httpsEndpoint, let value = shown(key),
               let host = CommandConfigurationField.httpsEndpointHost(value) else { return [] }
@@ -158,21 +133,17 @@ final class PluginSettingsModel: ObservableObject {
         return consent(proposed).newHosts.filter { $0 == host }
     }
 
-    /// The host to ask about under the field.
     func hostToAllow(for key: String) -> String? {
         guard drafts[key] == nil || settled.contains(key), failures[key] == nil else { return nil }
         return newHosts(for: key).first
     }
 
-    /// Allows the host and puts the address to use.
     func allowHost(for key: String) {
         let hosts = newHosts(for: key)
         guard let value = shown(key), !hosts.isEmpty else { return }
         store(value, for: key, tag: nil, allowing: hosts)
         history.seal()
     }
-
-    // MARK: Secrets
 
     func hasStoredSecret(_ reference: String) -> Bool {
         credentialStore?.hasSecret(for: manifest.id, reference: reference) ?? false
@@ -191,13 +162,11 @@ final class PluginSettingsModel: ObservableObject {
         return stored
     }
 
-    /// Typing: a key is stored once it is complete, not letter by letter.
     func typeSecret(_ secret: String, for reference: String) {
         failures[reference] = nil
         secretDrafts[reference] = secret == storedSecret(reference) ? nil : secret
     }
 
-    /// The typing ended. An emptied field removes the key.
     func endEditingSecret(_ reference: String) {
         guard let typed = secretDrafts[reference] else { return }
         guard typed.isEmpty || PluginCredentialReference.isValidSecret(typed) else {
@@ -231,10 +200,6 @@ final class PluginSettingsModel: ObservableObject {
         return true
     }
 
-    // MARK: What is wrong
-
-    /// What is wrong with what the field shows, under it. An address being
-    /// typed is not wrong while it can still become one.
     func problem(for field: CommandConfigurationField) -> String? {
         guard let key = field.key else { return nil }
         if field.kind == .credential { return failures[text(key)] }
@@ -257,16 +222,12 @@ final class PluginSettingsModel: ObservableObject {
         }
     }
 
-    /// The settings in use that still need a value, a typed secret counting
-    /// as one. The Plugin's Menu Items wait until this is empty.
     var missingFields: [CommandConfigurationField] {
         manifest.missingSettings(in: values, hasSecret: { reference in
             !(secretDrafts[reference] ?? "").isEmpty || hasStoredSecret(reference)
         }).filter { field in field.key.map { drafts[$0] == nil } ?? true }
     }
 
-    /// Ends every edit and names the first setting that still cannot be used
-    /// as its field shows it; nil once everything shown is in use.
     func finish() -> String? {
         for key in drafts.keys { settle(key) }
         for reference in secretDrafts.keys { endEditingSecret(reference) }
@@ -277,12 +238,9 @@ final class PluginSettingsModel: ObservableObject {
         }?.key
     }
 
-    // MARK: The parts of the sheet
-
     struct Section {
         enum Content {
             case fields([CommandConfigurationField])
-            /// The choices of one setting, each with the settings only it uses.
             case choices(CommandConfigurationField, uses: [String: [CommandConfigurationField]])
             case rows(CommandConfigurationField)
         }
@@ -290,8 +248,6 @@ final class PluginSettingsModel: ObservableObject {
         let content: Content
     }
 
-    /// The settings in use: plain ones under the Plugin's own headings, those
-    /// with none first, then the lists the user orders.
     var sections: [Section] {
         let used = manifest.settingsFields.filter { $0.isUsed(by: values) }
         let ordered = used.filter { $0.kind == .orderedChoices }
@@ -321,19 +277,14 @@ final class PluginSettingsModel: ObservableObject {
         return plain.map { Section(title: $0.name, content: .fields($0.fields)) } + lists
     }
 
-    // MARK: Ordered choices
-
-    /// The choices an `ordered_choices` setting holds, in order.
     func orderedChoices(for key: String) -> [String] { values[key]?.strings ?? [] }
 
-    /// Turns a choice on, as the last one, or off.
     func setChoice(_ choice: String, enabled: Bool, for key: String) {
         var chosen = orderedChoices(for: key).filter { $0 != choice }
         if enabled { chosen.append(choice) }
         set(.array(chosen.map(JSONValue.string)), for: key)
     }
 
-    /// Moves a chosen choice to a place within the chosen ones.
     func moveChoice(_ choice: String, to place: Int, for key: String, tag: String? = nil) {
         var chosen = orderedChoices(for: key)
         guard let index = chosen.firstIndex(of: choice), chosen.indices.contains(place), index != place else { return }
@@ -341,9 +292,6 @@ final class PluginSettingsModel: ObservableObject {
         set(.array(chosen.map(JSONValue.string)), for: key, tag: tag)
     }
 
-    // MARK: Rows
-
-    /// The rows a `list` setting shows, in order, each cell by column key.
     func rows(for key: String) -> [[String: String]] {
         guard case .array(let rows)? = shown(key) else { return [] }
         return rows.map { row in
@@ -352,7 +300,6 @@ final class PluginSettingsModel: ObservableObject {
         }
     }
 
-    /// Changes one row, or adds it when `index` is one past the last.
     func setRow(_ cells: [String: String], at index: Int, in key: String) {
         var rows = rows(for: key)
         guard rows.indices.contains(index) || index == rows.count else { return }

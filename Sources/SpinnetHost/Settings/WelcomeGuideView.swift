@@ -22,8 +22,6 @@ extension WelcomeGuideStep {
 }
 
 extension MenuTriggerModel {
-    /// What the user does to open the Menu, one line for each trigger that
-    /// works now: the mouse and trackpad need Accessibility.
     func openingInstructions(accessibilityGranted: Bool) -> [String] {
         guard isEnabled else { return [] }
         var lines: [String] = []
@@ -40,14 +38,12 @@ extension MenuTriggerModel {
         return lines
     }
 
-    /// The same as one text, or why nothing opens the Menu.
     func openingInstruction(accessibilityGranted: Bool) -> String {
         guard isEnabled else { return localized("Spinnet is off") }
         let lines = openingInstructions(accessibilityGranted: accessibilityGranted)
         return lines.isEmpty ? localized("Allow Accessibility, or record a keyboard shortcut") : lines.joined(separator: "\n")
     }
 
-    /// Whether letting go of the trigger runs the Menu Item under the pointer.
     func runsOnRelease(accessibilityGranted: Bool) -> Bool {
         accessibilityGranted && (mouseClickDragEnabled || trackpadTrigger != .off && trackpadClickDragEnabled)
     }

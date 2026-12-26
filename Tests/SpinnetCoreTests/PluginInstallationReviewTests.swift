@@ -3,9 +3,6 @@ import SpinnetTestSupport
 import XCTest
 @testable import SpinnetCore
 
-/// The Library asks the user to allow an install before anything is copied, so
-/// the store has to say what an install would do without doing it: which
-/// Plugin would be registered, and which access it would ask for.
 final class PluginInstallationReviewTests: XCTestCase {
 
     private func makeStore() -> (URL, PluginRegistry, PluginCapabilityGrantStore, PluginInstallationStore) {
@@ -110,7 +107,6 @@ final class PluginInstallationReviewTests: XCTestCase {
             .appendingPathComponent(UUID().uuidString).appendingPathComponent("Newer.spinnetplugin")
         addTeardownBlock { try? FileManager.default.removeItem(at: source.deletingLastPathComponent()) }
         try FileManager.default.createDirectory(at: source, withIntermediateDirectories: true)
-        // Require the next Host major version, independent of this release.
         let nextMajor = HostVersion.current.major + 1
         let required = "^\(nextMajor).0.0"
         try Data("""
@@ -127,8 +123,6 @@ final class PluginInstallationReviewTests: XCTestCase {
         }
     }
 
-    /// Removing a Plugin forgot its access, so installing it again asks for
-    /// all of it again.
     func testAPluginInstalledAgainAfterRemovalAsksForEverythingAgain() throws {
         let (_, registry, grants, store) = makeStore()
         let installed = try XCTUnwrap(registry.package(for: try store.installAgreeing(from: ScriptedPackageFixture.write()).id))

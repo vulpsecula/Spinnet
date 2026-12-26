@@ -17,7 +17,6 @@ final class BackgroundStatusRefresh<Value> {
         self.apply = apply
     }
 
-    /// Repeated requests during a read are combined into one fresh read.
     func refresh() {
         precondition(Thread.isMainThread)
         generation &+= 1

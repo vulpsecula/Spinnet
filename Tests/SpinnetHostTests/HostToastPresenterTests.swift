@@ -3,13 +3,7 @@ import SpinnetCore
 import XCTest
 @testable import SpinnetHost
 
-/// A toast without a view, and every Action feedback chip, sits at the bottom
-/// centre of a screen, its foot 48 above the visible frame (DESIGN.md,
-/// Action feedback). The screen is the one the Command acted on (where a
-/// moved window ends up), else the one with the pointer.
 final class HostToastPresenterTests: XCTestCase {
-    /// The primary display, its Dock at the bottom, and a second display to
-    /// its right that sits 200 higher.
     private let left = FocusedWindowScreen(frame: CGRect(x: 0, y: 0, width: 1440, height: 900),
                                            visibleFrame: CGRect(x: 0, y: 70, width: 1440, height: 805))
     private let right = FocusedWindowScreen(frame: CGRect(x: 1440, y: 200, width: 1920, height: 1080),
@@ -26,7 +20,6 @@ final class HostToastPresenterTests: XCTestCase {
         XCTAssertEqual(other.minY, 248)
     }
 
-    /// Undo and Retry are only offered here, so VoiceOver must say them.
     @MainActor
     func testTheChipsButtonIsReadByItsName() {
         let chip = HostToastChip(text: "Slot deleted")
@@ -53,19 +46,14 @@ final class HostToastPresenterTests: XCTestCase {
         XCTAssertEqual(placement.takeVisibleFrame(), left.visibleFrame, "Off every screen: the primary display")
     }
 
-    /// A window management Command moved the window to the other display:
-    /// its feedback shows there, not where the pointer is, once.
     func testAWindowMovedToAnotherScreenTakesItsFeedbackThere() {
         var now: TimeInterval = 100
         let placement = HostFeedbackPlacement(screens: { [left, right] in [left, right] },
                                               pointer: { NSPoint(x: 300, y: 300) }, now: { now })
-        // Accessibility's top-left coordinates: the right display's top is
-        // 900 - 1280 = -380.
         placement.commandPlacedWindow(at: WindowRect(x: 1500, y: -300, width: 1200, height: 800))
         XCTAssertEqual(placement.takeVisibleFrame(), right.visibleFrame)
         XCTAssertEqual(placement.takeVisibleFrame(), left.visibleFrame, "Used once; then the pointer's screen")
 
-        // Mostly on the left display, though it reaches into the right one.
         placement.commandPlacedWindow(at: WindowRect(x: 400, y: 100, width: 1200, height: 600))
         XCTAssertEqual(placement.takeVisibleFrame(), left.visibleFrame)
 
@@ -95,9 +83,6 @@ final class HostToastPresenterTests: XCTestCase {
         XCTAssertFalse(presenter.presentationSnapshot.isVisible)
     }
 
-    /// The chip fills its window, so a shadow of its own would be cut off
-    /// there and show as square corners, and the system's window shadow puts
-    /// a dark line around the chip. A window behind it draws the chip's own.
     func testTheShadowHasRoomAroundTheChipAndNoDarkLine() throws {
         _ = NSApplication.shared
         let presenter = HostToastPresenter(schedule: { _, _ in })
@@ -128,8 +113,6 @@ final class HostToastPresenterTests: XCTestCase {
         XCTAssertFalse(shadow.window.isVisible, "It goes away with the chip")
     }
 
-    /// The shadow falls below the chip, and none is drawn under the
-    /// translucent chip itself, which it would darken.
     func testTheShadowFallsBelowTheChipAndNotUnderIt() throws {
         let view = HostToastShadowView()
         view.frame = NSRect(x: 0, y: 0, width: 200, height: 112)
@@ -144,8 +127,6 @@ final class HostToastPresenterTests: XCTestCase {
         XCTAssertEqual(cast.shadowOffset.height, view.isFlipped ? 8 : -8, "Downwards on the screen")
     }
 
-    /// It floats over every app's windows, full-screen Spaces included, and
-    /// stays out of window cycling.
     func testTheChipFloatsOverEveryAppAndDesktop() {
         _ = NSApplication.shared
         let presenter = HostToastPresenter(schedule: { _, _ in })

@@ -1,11 +1,6 @@
 import AppKit
 
-/// Scrolls up and down with the Host's overlay scroller, whatever style the
-/// user's mouse makes macOS prefer.
 class HostScrollView: NSScrollView {
-    /// Fades the lower edge while the content goes on below it. The scroller
-    /// shows only while scrolling, so content cut off between two cards would
-    /// otherwise look complete.
     var fadesLowerEdge = false {
         didSet {
             wantsLayer = true
@@ -22,13 +17,11 @@ class HostScrollView: NSScrollView {
         return fade
     }()
 
-    /// Whether there is more below what shows.
     var continuesBelow: Bool {
         guard let documentView else { return false }
         return documentView.frame.maxY - contentView.bounds.maxY > 1
     }
 
-    /// Follows every scroll and every change of the content's height.
     override func reflectScrolledClipView(_ clipView: NSClipView) {
         super.reflectScrolledClipView(clipView)
         updateFade()

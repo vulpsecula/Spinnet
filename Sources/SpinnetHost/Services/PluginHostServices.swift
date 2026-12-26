@@ -1,8 +1,6 @@
 import AppKit
 import SpinnetCore
 
-/// AppKit adapters for the narrow Host Services exposed to the fixture
-/// Plugin. The Plugin helper never receives these objects or framework access.
 final class AppKitPluginHostServiceProvider {
     typealias Accessibility = HostAccessibility.Native
     private let accessibility: HostAccessibility
@@ -17,8 +15,6 @@ final class AppKitPluginHostServiceProvider {
     /// only while it is still focused, so a layout computed for one window is
     /// never applied to another that took focus in between.
     private var readWindow: AXUIElement?
-    /// Where each window was before Spinnet last moved it, for Restore. Held
-    /// in memory only and never persisted.
     private var rememberedFrames = RememberedWindowFrames<AXWindowKey>()
     /// Told where a window ended up after a layout, Restore or full-screen
     /// change, so the Command's feedback shows on that screen. Called on the
@@ -77,10 +73,6 @@ final class AppKitPluginHostServiceProvider {
         closedWindowSweep.async { [weak self] in self?.forgetClosedWindows() }
     }
 
-    /// Returns the focused window to the frame it had before Spinnet last
-    /// moved it, under the same rules as `setFocusedWindowFrame`. The frame is
-    /// looked up for the focused window itself, so it can never be applied to
-    /// another window. A window Spinnet never moved does not move.
     func restoreFocusedWindowFrame() throws {
         let window = try focusedWindow()
         try refuseLayoutInFullScreen(window)
@@ -122,15 +114,10 @@ final class AppKitPluginHostServiceProvider {
         windowLock.withLock { rememberedFrames.forget { closed.contains($0) } }
     }
 
-    // MARK: Full screen
-
     /// macOS's attribute for a window's full-screen state. AppKit windows
     /// support it, but it has no `kAX…` constant in the public headers.
     private static let fullScreenAttribute = "AXFullScreen" as CFString // Not localized: an Accessibility attribute
 
-    /// Moves whichever window is focused into or out of full screen. A window
-    /// that does not report the state, or does not let it be set, fails before
-    /// anything changes.
     func toggleFocusedWindowFullScreen() throws {
         let window = try focusedWindow()
         let (error, settable) = accessibility.settable(window, Self.fullScreenAttribute)
@@ -141,7 +128,6 @@ final class AppKitPluginHostServiceProvider {
         guard accessibility.set(window, Self.fullScreenAttribute, target) == .success else {
             throw PluginHostServiceError.failed("The focused window did not change its full screen state")
         }
-        // Full screen keeps the window on its screen.
         if let frame = try? self.frame(of: window) { onWindowPlaced?(frame) }
     }
 
@@ -230,9 +216,6 @@ final class AppKitPluginHostServiceProvider {
         }
     }
 
-    /// Hands a link the broker has already validated to the browser in front,
-    /// or else the default browser. Nothing about the page comes back to the
-    /// Plugin.
     func openURL(_ url: URL) throws {
         guard onMain({ LinkOpener().open(url) }) else {
             throw PluginHostServiceError.failed("The link could not be opened")
@@ -245,7 +228,6 @@ final class AppKitPluginHostServiceProvider {
         }
     }
 
-    /// Opens a path a script, page or request chose.
     func openLocalPath(_ url: URL) throws {
         try checkOpening(url, in: nil)
         guard onMain({ NSWorkspace.shared.open(url) }) else {

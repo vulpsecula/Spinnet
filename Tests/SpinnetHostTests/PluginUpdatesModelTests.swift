@@ -4,8 +4,6 @@ import SpinnetTestSupport
 import XCTest
 @testable import SpinnetHost
 
-/// The Library's per-Plugin Check for Update and Update, driven against
-/// recorded GitHub answers through the Host's install-and-update path.
 final class PluginUpdatesModelTests: XCTestCase {
     private var directory: URL!
     private var defaults: UserDefaults!
@@ -244,7 +242,6 @@ final class PluginUpdatesModelTests: XCTestCase {
 
         XCTAssertEqual(installedVersion, "1.0.0")
         XCTAssertNil(settings.pluginInstaller.pendingInstallation)
-        // The update summary reports the refusal, once.
         XCTAssertNil(settings.pluginInstaller.installationResult)
         XCTAssertEqual(updates.updateSummary?.title, "Updatable was not updated")
         let refusal = try XCTUnwrap(updates.history.first)
@@ -252,7 +249,6 @@ final class PluginUpdatesModelTests: XCTestCase {
         XCTAssertTrue(try XCTUnwrap(refusal.failure).contains(requirement))
     }
 
-    /// The new version runs, but the Menu Items it moved could not be saved.
     func testAnUpdateWhoseMovedMenuItemsCannotBeSavedIsStillAnUpdate() throws {
         try install(version: "1.0.0")
         let command = try XCTUnwrap(registry.package(for: pluginID)?.manifest.commands.first)
@@ -337,7 +333,6 @@ final class PluginUpdatesModelTests: XCTestCase {
         updates.recordApplication(of: manifest, replacing: nil, outcome)
     }
 
-    /// A Plugin is its ID: its name can change, and another can share it.
     func testARenamedPluginIsSummarizedOnce() throws {
         try recordApplication(id: "test.notes", name: "Notes", version: "1.1.0")
         try recordApplication(id: "test.notes", name: "Quick Notes", version: "1.2.0")
@@ -355,7 +350,6 @@ final class PluginUpdatesModelTests: XCTestCase {
         XCTAssertEqual(updates.updateSummary?.title, "2 Plugins were not updated")
     }
 
-    /// An earlier version recorded the name alone.
     func testARecordWithoutAnIDIsAboutThePluginOfThatName() throws {
         let error = CocoaError(.fileWriteNoPermission)
         let old = PluginUpdatesModel.Record(pluginName: "Notes", fromVersion: nil, toVersion: "1.1.0", date: Date(),

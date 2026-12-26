@@ -19,9 +19,6 @@ enum HostCommandError: Error, CustomStringConvertible, LocalizedError {
     var errorDescription: String? { description }
 }
 
-/// The adapter boundary keeps real macOS integrations out of automated tests.
-/// Each method represents one documented Host Command operation and returns
-/// whether the external request was accepted by the system.
 protocol HostCommandAdapter {
     func openApplication(_ value: String) -> Bool
     func openFile(_ path: String) -> Bool
@@ -48,8 +45,6 @@ struct HostKeyboardShortcut: Equatable, Hashable {
     var bundleID: String? = nil
 }
 
-/// AppKit and Carbon implementation of the common Host Command adapters.
-/// Plugins never receive this object or the framework handles it owns.
 final class AppKitHostCommandAdapter: HostCommandAdapter {
     private static let shortcutExecutionTimeout: TimeInterval = 4
 
@@ -95,8 +90,6 @@ final class AppKitHostCommandAdapter: HostCommandAdapter {
         LinkOpener().open(url, application: application)
     }
 
-    /// Whether the file or folder and the App exist, so macOS was asked to
-    /// open one in the other. No other App is tried.
     func openPath(_ path: String, application: String) -> Bool {
         let url = fileURL(for: path)
         guard FileManager.default.fileExists(atPath: url.path),
@@ -208,24 +201,16 @@ final class AppKitHostCommandAdapter: HostCommandAdapter {
         return URL(fileURLWithPath: expanded)
     }
 
-
 }
 
-/// The Host-level executor validates and authorizes a Command before handing
-/// it to an external adapter. Contextual execution is used by the registry
-/// path so a Plugin cannot do more than the user agreed to.
 final class AppKitHostCommandExecutor: HostCommandExecutor {
     private let adapter: HostCommandAdapter
     private let fileOpening: PluginFileOpening
     private let grantStore: PluginCapabilityGrantStore?
     private let systemPermissionCheck: (PluginSystemPermission) -> Bool
     private let selectedTextProvider: (() throws -> String)?
-    /// Starts a capture of the source a Screenshot Host Command names, as the
-    /// Screenshot Plugin Settings say.
     private let screenCapture: (ScreenCaptureSource) throws -> Void
-    /// Shows a `host.toast` Command's message near the pointer.
     private let toastPresenter: (String) -> Void
-    /// Opens a Plugin's Plugin Settings sheet, for `host.showPluginSettings`.
     private let pluginSettingsPresenter: (PluginID) -> Void
 
     init(
@@ -279,9 +264,6 @@ final class AppKitHostCommandExecutor: HostCommandExecutor {
         pluginSettingsPresenter(action.pluginID)
     }
 
-    /// Opens `path` in the App `input` names, or by default. A path the
-    /// manifest gives is the Plugin's choice, one in the user's configuration
-    /// is theirs.
     private func opened(_ path: String, by input: JSONValue, for action: ActionConfiguration, in package: PluginPackage,
                         otherwise open: (String) -> Bool) throws -> Bool {
         var application: String?
@@ -408,8 +390,6 @@ final class AppKitHostCommandExecutor: HostCommandExecutor {
             guard let source = command.captureSource else {
                 throw HostCommandExecutionError.invalidInput("Not a capture Host Command")
             }
-            // Starting the capture is the Action; the user finishes or
-            // cancels it on screen afterwards.
             do {
                 try screenCapture(source)
             } catch PluginHostServiceError.unavailable(let reason) {
@@ -633,21 +613,14 @@ final class GlobalTriggerController {
     private let createMouseEventTap: (@escaping MouseEventTapHandler) -> MouseEventTapConnection?
     private let otherMouseEventTapIDs: () -> Set<UInt32>?
     private let createTrackpadTouchTap: (@escaping (TrackpadInput) -> Bool) -> MouseEventTapConnection?
-    /// Reads the trackpad only while a trackpad trigger is chosen.
     private var trackpadTap: MouseEventTapConnection?
     private var trackpadClassifier: TrackpadTapClassifier?
-    /// The opening delay running for fingers held still on the trackpad.
     private var cancelTrackpadHold: (() -> Void)?
-    /// Whether a tap of the fingers now down opens nothing: they must be
-    /// held for the opening delay, or they already opened or closed the Menu.
     private var trackpadTapIgnored = false
     private var lastTrackpadFrame: TrackpadTouchFrame?
-    /// Click & Drag on the trackpad: the fingers' landing positions and the
-    /// pointer where the Menu opened.
     private struct TrackpadDrag {
         let pointer: CGPoint
         let trackingSpeed: Double
-        /// The screen the Menu opened on, which the selection stays on.
         let bounds: CGRect?
         var fingers: [Int: CGPoint]
         var time: TimeInterval
@@ -671,20 +644,13 @@ final class GlobalTriggerController {
     /// Spinnet opened or closed the Menu with the fingers now down, so the
     /// left-button events the system makes from them are not the App's.
     private var trackpadFingersTaken = false
-    /// A left-button press kept from the App whose release is still due,
-    /// and the deadline that forgets it.
     private var keptLeftMouseDown = false
     private var cancelForgettingKeptPress: (() -> Void)?
     private let pointerLocation: () -> CGPoint
-    /// The system's trackpad tracking speed, 0 to 3.
     private let trackingSpeed: () -> Double
     private let screenFrame: (CGPoint) -> CGRect?
-    /// Moves the pointer to an AppKit screen point, so a trackpad drag ends
-    /// with the pointer where the selection is, as a mouse drag does.
     private let moveCursor: (CGPoint) -> Void
 
-    /// A trigger press the opening delay is holding back from the Current
-    /// App: the press and everything recorded since, in arrival order.
     private struct HeldPress {
         enum Trigger: Equatable {
             case mouse(button: Int)
@@ -725,8 +691,6 @@ final class GlobalTriggerController {
     var configuration = MenuTriggerConfiguration()
     private(set) var keyboardShortcutRegistered = true
     private(set) var mouseInterceptionAvailable = false
-    /// Runtime triggers stay off once stopped. Only an explicit Settings
-    /// recording session may temporarily listen while Spinnet is switched off.
     private(set) var isRunning = false
 
     var onInvoke: (() -> Void)?
@@ -734,8 +698,6 @@ final class GlobalTriggerController {
     var onMouseDrag: ((CGPoint) -> Void)?
     var onMouseDragRelease: ((CGPoint) -> Void)?
     var onAccessibilityPermissionChanged: ((Bool) -> Void)?
-    /// Whether the Menu is open. A trigger press then closes it at once,
-    /// because the opening delay governs opening only.
     var isMenuOpen: (() -> Bool)?
 
     /// Whether the keyboard shortcut is read from an event tap rather than
@@ -965,8 +927,6 @@ final class GlobalTriggerController {
         return nil
     }
 
-    /// Events of the trigger button while its press is held back: motion is
-    /// recorded for the App, and an early release hands the whole press back.
     private func continueHeldMousePress(
         button: Int,
         type: CGEventType,
@@ -990,8 +950,6 @@ final class GlobalTriggerController {
         }
     }
 
-    // MARK: Opening delay
-
     private func holdPress(_ trigger: HeldPress.Trigger, event: CGEvent, delay: TimeInterval) {
         let cancelDelay = scheduleDelay(delay) { [weak self] in
             self?.openHeldPress()
@@ -1004,8 +962,6 @@ final class GlobalTriggerController {
         )
     }
 
-    /// The trigger was held for the opening delay: its events belong to the
-    /// Menu, which opens where the pointer is now.
     private func openHeldPress() {
         guard let press = heldPress else { return }
         heldPress = nil
@@ -1019,9 +975,6 @@ final class GlobalTriggerController {
         onInvoke?()
     }
 
-    /// Returns a held press to the Current App: the original events in
-    /// order, marked so this trigger lets them through. A press still down
-    /// keeps going to the App until it is released.
     private func handHeldPressBack() {
         guard let press = heldPress else { return }
         heldPress = nil
@@ -1033,17 +986,8 @@ final class GlobalTriggerController {
         }
     }
 
-    // MARK: Trackpad
-
-    /// How far, in screen points, a trigger gesture must move from where the
-    /// Menu opened before it is a drag that selects.
     static let dragThreshold: CGFloat = 8
 
-    /// How the selection follows fingers on the trackpad with Click & Drag,
-    /// in screen points per point of finger travel: like the pointer, slow
-    /// motion is precise and fast motion is accelerated, up to the speed in
-    /// points per second where the gain stops growing. The system's tracking
-    /// speed scales both.
     static let trackpadDragGain: (slow: CGFloat, fast: CGFloat, fullSpeed: CGFloat) = (1.3, 4.5, 500)
 
     static func trackpadDragGain(speed: CGFloat, trackingSpeed: Double) -> CGFloat {
@@ -1052,9 +996,6 @@ final class GlobalTriggerController {
         return scale * (trackpadDragGain.slow + (trackpadDragGain.fast - trackpadDragGain.slow) * ramp)
     }
 
-    /// Returns whether a left-button event is kept from the App: every one
-    /// while Spinnet has taken the fingers, as three-finger drag makes them,
-    /// and afterwards the late release of a press it kept.
     func receiveTrackpadInput(_ input: TrackpadInput) -> Bool {
         switch input {
         case .frame(let frame):
@@ -1070,19 +1011,11 @@ final class GlobalTriggerController {
                 return true
             }
             guard keptLeftMouseDown else { return false }
-            // A new press is the user's own click, whose release is its own.
             if type != .leftMouseDragged { forgetKeptLeftMouseDown() }
             return type != .leftMouseDown
         }
     }
 
-    /// One frame of fingers on the trackpad. The chosen number of fingers
-    /// must rest, still, for the trackpad opening delay, at least 250 ms, to
-    /// open the Menu; an earlier lift or any motion leaves the gesture to the
-    /// App and the system. While the Menu is open, a tap of those fingers
-    /// closes it, and with Click & Drag their landing does. With Click &
-    /// Drag, the selection follows the fingers that opened the Menu until
-    /// they lift.
     func receiveTrackpadFrame(_ frame: TrackpadTouchFrame) {
         defer { if frame.touches.isEmpty { releaseTrackpadFingers() } }
         guard let fingerCount = configuration.trackpadTrigger.fingerCount else {
@@ -1121,15 +1054,11 @@ final class GlobalTriggerController {
         }
     }
 
-    /// The fingers stayed down and still for the opening delay. A Menu that
-    /// opened some other way meanwhile is left open.
     private func finishTrackpadHold() {
         guard trackpadClassifier?.claimHold() == true, isMenuOpen?() != true else { return }
         toggleFromTrackpad(dragging: true)
     }
 
-    /// Toggles the Menu for fingers that are still down. With Click & Drag,
-    /// an opening Menu then follows them from where they are now.
     private func toggleFromTrackpad(dragging: Bool) {
         trackpadFingersTaken = true
         onInvoke?()
@@ -1139,10 +1068,6 @@ final class GlobalTriggerController {
                                     bounds: screenFrame(pointer))
     }
 
-    /// Moves the selection by the fingers' mean motion since the last frame,
-    /// accelerated like the pointer, and runs what is under it when every
-    /// finger has lifted after a drag. A finger landing or lifting does not
-    /// move it, and a Menu closed meanwhile, by Escape for example, ends it.
     private func continueTrackpadDrag(_ frame: TrackpadTouchFrame) {
         guard var drag = trackpadDrag else { return }
         guard isMenuOpen?() != false else {
@@ -1182,8 +1107,6 @@ final class GlobalTriggerController {
         if moved { moveCursor(drag.point) }
     }
 
-    /// The system dragged the pointer to `location` with the fingers Spinnet
-    /// took: from now on the selection is where the pointer is.
     private func followSystemPointer(to location: CGPoint) {
         guard var drag = trackpadDrag, isMenuOpen?() != false else { return }
         drag.followsSystemPointer = true
@@ -1191,8 +1114,6 @@ final class GlobalTriggerController {
         updateTrackpadSelection(drag)
     }
 
-    /// Selects at the drag's point once it is a drag: far enough from where
-    /// the Menu opened.
     private func updateTrackpadSelection(_ drag: TrackpadDrag) {
         var drag = drag
         let moved = drag.point != trackpadDrag?.point
@@ -1203,9 +1124,6 @@ final class GlobalTriggerController {
         if moved, drag.didDrag { onMouseDrag?(drag.point) }
     }
 
-    /// Posts pointer motion to `point`, in AppKit screen coordinates, at the
-    /// HID stage where real motion enters, marked so Spinnet's own mouse
-    /// trigger lets it through.
     static func postCursorMove(to point: CGPoint) {
         guard let primary = NSScreen.screens.first,
               let event = CGEvent(mouseEventSource: nil, mouseType: .mouseMoved,
@@ -1240,7 +1158,6 @@ final class GlobalTriggerController {
         trackpadTapIgnored = false
     }
 
-    /// Forgets the fingers now down, as when the trigger changes mid-gesture.
     private func resetTrackpadGesture() {
         endTrackpadHold()
         trackpadClassifier = nil
@@ -1250,9 +1167,6 @@ final class GlobalTriggerController {
         forgetKeptLeftMouseDown()
     }
 
-    /// Listens to the trackpad's touches while Spinnet is on and a trackpad
-    /// trigger is chosen, and stops listening otherwise. Like the mouse tap,
-    /// it needs Accessibility.
     private func reconcileTrackpadTap() {
         resetTrackpadGesture()
         trackpadTap?.invalidate()
@@ -1264,8 +1178,6 @@ final class GlobalTriggerController {
         }
     }
 
-    /// The keyboard shortcut read from the event tap, used only with an
-    /// opening delay. Without one, the shortcut is a system hot key.
     func interceptKeyEvent(type: CGEventType, event: CGEvent) -> Unmanaged<CGEvent>? {
         if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
             if let keyEventTap { CGEvent.tapEnable(tap: keyEventTap, enable: true) }

@@ -1,20 +1,10 @@
 import Foundation
 
-/// A manifest's `migrations` block: how the data an earlier version of the
-/// Plugin left behind maps onto this one. It may rename Commands, rename
-/// settings keys, and drop the input of Actions whose Command takes none, and
-/// nothing else, so a migration can never grant a Capability. The Host applies
-/// it whenever it registers or updates the Plugin; every step leaves data it
-/// already moved as it is, so applying it again changes nothing.
+/// Applied at every registration and update, so each step must leave data it
+/// already moved as it is, and none may ever grant a Capability.
 public struct PluginMigrations: Codable, Equatable, Sendable {
-    /// Retired Command IDs and the declared Command their Actions move onto,
-    /// keeping their IDs. Written as `rename_commands`.
     public let renamedCommands: [CommandID: CommandID]
-    /// Retired settings keys and the declared key their stored value moves
-    /// to. Written as `rename_settings`.
     public let renamedSettings: [String: String]
-    /// Declared Commands that take no input, whose Actions drop whatever an
-    /// earlier version stored for them. Written as `drop_input`.
     public let droppedInputs: [CommandID]
 
     public init(
@@ -102,10 +92,6 @@ public struct PluginMigrations: Codable, Equatable, Sendable {
 }
 
 public extension PluginManifest {
-    /// The configuration with this Plugin's Actions moved off retired
-    /// Commands and stripped of input their Command no longer takes, or nil
-    /// when there is nothing to move. Actions keep their IDs, so every Slot,
-    /// alias and Alternate Action stays as the user arranged it.
     func migrate(_ configuration: HostConfiguration) throws -> HostConfiguration? {
         var changed = false
         let actions = try configuration.actions.map { action -> ActionConfiguration in
@@ -120,9 +106,6 @@ public extension PluginManifest {
         return changed ? try HostConfiguration(actions: actions, menu: configuration.menu) : nil
     }
 
-    /// Stored Plugin Settings with values under retired keys moved to their
-    /// new ones, or nil when there is nothing to move. A value already saved
-    /// under a new key wins.
     func migrateSettings(_ stored: [String: JSONValue]) -> [String: JSONValue]? {
         guard migrations.renamedSettings.keys.contains(where: { stored[$0] != nil }) else { return nil }
         var settings = stored

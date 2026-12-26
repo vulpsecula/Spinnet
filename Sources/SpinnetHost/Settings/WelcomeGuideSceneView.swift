@@ -1,15 +1,12 @@
 import AppKit
 import UniformTypeIdentifiers
 
-/// What stands on the Welcome Guide's drawn screen.
 enum WelcomeGuideScene: Equatable {
     enum Place { case aside, centred, maximised }
     enum Folder { case invoices, documents, website }
 
-    /// A window with a note in it.
     case document(Place, history: Bool = false, pasted: Bool = false)
     case finder(Folder, showsHidden: Bool = false)
-    /// A code editor choosing a folder in the Open panel.
     case openPanel(Folder)
 
     var front: WelcomeGuideLesson.FrontApp {
@@ -21,21 +18,17 @@ enum WelcomeGuideScene: Equatable {
     }
 }
 
-/// A drawn screen for the Welcome Guide's lessons: a menu bar naming the App
-/// in front, and its window. A picture: VoiceOver reads the step's column.
 final class WelcomeGuideSceneView: HostView {
     private(set) var scene = WelcomeGuideScene.document(.aside)
     private let menuBar = WelcomeGuideMenuBar()
     private let document = WelcomeGuideDocumentWindow()
     private let finder = WelcomeGuideFinderWindow()
     private let editor = WelcomeGuideEditorWindow()
-    /// Below the menu bar, down to what the stage keeps at its foot.
     var footInset: CGFloat = 0 { didSet { if footInset != oldValue { needsLayout = true } } }
 
     override init() {
         super.init()
         setAccessibilityElement(false)
-        // Drawn at one size, whatever the Text Size: a picture of a screen.
         updateHostEnvironment { $0.textScale = 1 }
         for view in [document, finder, editor, menuBar] as [NSView] { addSubview(view) }
         apply()
@@ -58,8 +51,6 @@ final class WelcomeGuideSceneView: HostView {
         if animated { HostMotion.layout.animate { apply(animated: true) } } else { apply() }
     }
 
-    /// Where the pointer goes to choose something on the scene, nil when it
-    /// has nothing to choose.
     var pointerTarget: CGPoint? {
         guard case .document(_, history: true, _) = scene else { return nil }
         return document.chosenCopy.map { convert($0, from: document) }
@@ -146,8 +137,6 @@ private final class WelcomeGuideMenuBar: HostView {
     }
 }
 
-/// A drawn window: the title bar with its three buttons over the App's own
-/// content, which starts at the top left so that it stays as the window grows.
 private class WelcomeGuideDrawnWindow: HostView {
     static let titleBar: CGFloat = 34
     let title = HostLabel(style: HostStyle.Settings.Font.bodyStrong)
@@ -202,7 +191,6 @@ private class WelcomeGuideDrawnWindow: HostView {
     }
 }
 
-/// Rows of text nobody has to read.
 private final class WelcomeGuideTextLines: HostView {
     private let lines: [(indent: CGFloat, width: CGFloat, tinted: Bool)]
     private let bars: [CALayer]
@@ -214,7 +202,6 @@ private final class WelcomeGuideTextLines: HostView {
         super.init()
         for (bar, line) in zip(bars, lines) {
             bar.cornerRadius = 3.5
-            // An empty row would still draw its rounded ends.
             bar.isHidden = line.width == 0
             layer?.addSublayer(bar)
         }
@@ -238,7 +225,6 @@ private final class WelcomeGuideTextLines: HostView {
     }
 }
 
-/// The note the window and clipboard Actions work on.
 private final class WelcomeGuideDocumentWindow: WelcomeGuideDrawnWindow {
     private let heading = HostLabel(localized("Weekend Trip"), style: HostStyle.Settings.Font.titleSm)
     private let lines = WelcomeGuideTextLines([(0, 228, false), (0, 176, false), (0, 206, false)])
@@ -249,7 +235,6 @@ private final class WelcomeGuideDocumentWindow: WelcomeGuideDrawnWindow {
         super.init()
         title.text = WelcomeGuideLesson.FrontApp.any.name
         for view in [heading, lines, pasted] as [NSView] { content.addSubview(view) }
-        // The panel floats over the window's edge, as the real one does.
         addSubview(copies)
         pasted.alphaValue = 0
         copies.alphaValue = 0
@@ -262,7 +247,6 @@ private final class WelcomeGuideDocumentWindow: WelcomeGuideDrawnWindow {
         (animated ? pasted.animator() : pasted).alphaValue = showsPasted ? 1 : 0
     }
 
-    /// The copy the pointer picks, in this window.
     var chosenCopy: CGPoint? {
         layoutSubtreeIfNeeded()
         return CGPoint(x: copies.frame.minX + copies.frame.width * 0.6, y: copies.frame.minY + copies.chosenRow.midY)
@@ -282,7 +266,6 @@ private final class WelcomeGuideDocumentWindow: WelcomeGuideDrawnWindow {
     }
 }
 
-/// Clipboard History's list, with what was copied earlier.
 private final class WelcomeGuideCopies: HostView {
     static var texts: [String] {
         [localized("See you on Friday at three."), localized("42 Garden Street, second floor"),
@@ -387,7 +370,6 @@ extension WelcomeGuideScene.Folder.Item {
     }
 }
 
-/// Changes one content for another in the same place.
 private class WelcomeGuideCrossfade: HostView {
     private(set) var current: NSView?
 
@@ -413,7 +395,6 @@ private class WelcomeGuideCrossfade: HostView {
     }
 }
 
-/// A Finder window in icon view.
 private final class WelcomeGuideFinderWindow: WelcomeGuideDrawnWindow {
     private var folder: WelcomeGuideScene.Folder?
     private var showsHidden = false
@@ -479,7 +460,6 @@ private final class WelcomeGuideIconGrid: HostView {
     }
 }
 
-/// A code editor's window with the Open panel over it.
 private final class WelcomeGuideEditorWindow: WelcomeGuideDrawnWindow {
     let panel = WelcomeGuideOpenPanel()
     private let code = WelcomeGuideTextLines([
@@ -566,7 +546,6 @@ private final class WelcomeGuideOpenPanel: HostView {
     }
 }
 
-/// The Open panel's buttons, which only look like buttons.
 private final class WelcomeGuidePanelButton: HostView {
     static let height: CGFloat = 26
     private let label: HostLabel

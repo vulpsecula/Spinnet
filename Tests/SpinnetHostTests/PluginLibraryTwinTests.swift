@@ -9,8 +9,6 @@ final class PluginLibraryTwinTests: XCTestCase {
     func testTabsAndSearch() throws {
         for tab: PluginLibraryPresentation.Tab in [.library, .marketplace] {
             for query in ["", "Clipboard"] {
-                // SwiftUI's borderless options Menu drops its label and help
-                // from the dump; the port exposes them, checked below.
                 try checkAppearance("library-search/\(tab)/\(query.isEmpty ? "empty" : "filled")", width: 420,
                          compareAccessibility: false) {
                     let search = PluginLibrarySearchRowView()
@@ -32,7 +30,6 @@ final class PluginLibraryTwinTests: XCTestCase {
             search.frame = NSRect(x: 0, y: 0, width: 420, height: search.fittingSize.height)
             search.layoutSubtreeIfNeeded()
             let options = localized(tab == .library ? "Install Plugins and update settings" : "Repositories")
-            // The role reads as a pop-up or a menu button depending on the client.
             XCTAssertTrue(accessibilityDump(of: search).contains("=\"\(options)\" help=\"\(options)\""),
                           accessibilityDump(of: search))
         }
@@ -257,8 +254,6 @@ final class PluginLibraryTwinTests: XCTestCase {
         repositories.open()
         for tab: PluginLibraryPresentation.Tab in [.library, .marketplace] {
             for scale: CGFloat in [1, 1.5] {
-                // SwiftUI's borderless options Menu drops its label and help
-                // from the dump; the port exposes them, checked below.
                 try checkAppearance("plugin-library/\(tab)/scale=\(scale)", width: 392, scale: scale, compareAccessibility: false) {
                     let panel = PluginLibraryPanelView(inputs: fixturePanelInputs(editor: editor, tab: tab, repositories: repositories,
                                                                                 updates: model.pluginUpdates))
@@ -276,7 +271,6 @@ final class PluginLibraryTwinTests: XCTestCase {
         }
     }
 
-    /// Verifies that the panel's accessibility dump exposes the expected controls.
     private func assertAccessibility(of panel: NSView, size: NSSize, expected: [String],
                                      file: StaticString = #filePath, line: UInt = #line) throws {
         let setter = NSSelectorFromString("accessibilitySetValue:forAttribute:")
@@ -379,7 +373,6 @@ func fixtureRepositories() throws -> PluginRepositoryModel {
     }
     return model
 }
-
 
 /// Paints over the spinner only. The spinner stays in the accessibility
 /// tree and the rest of the view is still compared by the shared twin.

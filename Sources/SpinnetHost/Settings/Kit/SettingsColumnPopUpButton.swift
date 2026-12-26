@@ -1,6 +1,5 @@
 import AppKit
 
-/// A glass-white pop-up with a title and a trailing caret at a fixed column width.
 final class SettingsColumnPopUpButton: PluginLibraryButton {
     private let valueLabel: HostLabel
 

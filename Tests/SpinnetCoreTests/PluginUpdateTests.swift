@@ -3,8 +3,6 @@ import SpinnetTestSupport
 import XCTest
 @testable import SpinnetCore
 
-/// A Plugin Update is checked and applied through the one Core
-/// install-and-update seam, against recorded GitHub answers.
 final class PluginUpdateTests: XCTestCase {
     private var directory: URL!
     private var registry: PluginRegistry!
@@ -53,12 +51,10 @@ final class PluginUpdateTests: XCTestCase {
 
     private var installedVersion: String? { registry.package(for: PluginReleaseFixture.pluginID)?.manifest.version }
 
-    /// Refusal reasons by the version each names.
     private func reasons(_ check: PluginUpdateCheck) -> [String: String] {
         Dictionary(uniqueKeysWithValues: check.refusals.map { ($0.version, $0.reason) })
     }
 
-    /// What is left in the Plugin's download workspace.
     private func leftoverDownloads() -> [String] {
         let workspace = downloads.appendingPathComponent(PluginReleaseFixture.pluginID.rawValue)
         return (try? FileManager.default.contentsOfDirectory(atPath: workspace.path)) ?? []
@@ -275,8 +271,6 @@ final class PluginUpdateTests: XCTestCase {
 
     func testAVersionIsFoundByItsTagHoweverManyReleasesTheRepositoryHas() throws {
         try install(version: "1.0.0")
-        // GitHub matches the tags by prefix, so other Plugins' releases in the
-        // repository never crowd this Plugin's out.
         transport.answer(PluginReleaseFixture.tagsURL, body: try PluginReleaseFixture.tagList([tag("1.0.1")]))
         try publish([.init(tag: tag("1.0.1"))])
         try publishAsset(tag: tag("1.0.1"), PluginReleaseFixture.manifest(version: "1.0.1"))
@@ -447,8 +441,6 @@ final class PluginUpdateTests: XCTestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath: downloads.path))
     }
 
-    // MARK: - Checking every Plugin
-
     private let sibling = PluginID("com.example.sibling")
 
     private func installSibling(version: String, updateSource: String = PluginReleaseFixture.repository) throws {
@@ -601,7 +593,6 @@ final class PluginUpdateTests: XCTestCase {
         updater = PluginUpdater(store: store, registry: registry, transport: hooked, downloads: downloads)
         first = try XCTUnwrap(try updater.check(PluginReleaseFixture.pluginID).update)
 
-        // The update is applied while a second check looks up the release.
         XCTAssertThrowsError(try updater.check(PluginReleaseFixture.pluginID))
 
         XCTAssertTrue(applied)
@@ -618,7 +609,6 @@ final class PluginUpdateTests: XCTestCase {
         let hooked = HookedTransport(transport) { [unowned self] request in
             guard !entered, request.url.absoluteString == PluginReleaseFixture.assetURL(tag: tag("1.1.0")) else { return }
             entered = true
-            // A second check of the same Plugin runs while the first downloads.
             inner = try? updater.check(PluginReleaseFixture.pluginID).update
         }
         updater = PluginUpdater(store: store, registry: registry, transport: hooked, downloads: downloads)
@@ -629,10 +619,6 @@ final class PluginUpdateTests: XCTestCase {
         XCTAssertEqual(leftoverDownloads().count, 1)
     }
 
-    /// The published version-selection fixtures are what the Host offers.
-    /// The Welcome Guide installs a Plugin that is not installed yet from the
-    /// Update Source the Host names for it, under the same acceptance rules
-    /// except that any version is newer than none.
     func testTheNewestAcceptableReleaseOfAPluginNotInstalledIsOfferedForInstallation() throws {
         let source = try PluginUpdateSource(github: PluginReleaseFixture.repository)
         try publish([.init(tag: tag("2.1.0"), prerelease: true), .init(tag: tag("2.0.0")), .init(tag: tag("1.0.0"))])
@@ -714,7 +700,6 @@ final class PluginUpdateTests: XCTestCase {
         XCTAssertPublished("| Download redirects | 3 |", in: page)
         XCTAssertEqual(PluginUpdateBudgets.maximumRedirects, 3)
 
-        // The redirect targets the reference lists are exactly the ones followed.
         let reference = try String(contentsOf: TestRepository.root.appendingPathComponent("PluginAPI/" + page), encoding: .utf8)
         let sentence = try XCTUnwrap(reference.range(of: #"redirected only to GitHub's download\s+storage\s+\(([^)]*)\)"#,
                                                      options: .regularExpression).map { String(reference[$0]) })
@@ -724,13 +709,10 @@ final class PluginUpdateTests: XCTestCase {
     }
 }
 
-/// Writes stored (uncompressed) ZIP archives entry by entry, so a test can
-/// publish an archive no well-behaved tool would make.
 enum HandmadeZip {
     struct Entry {
         var name: String
         var contents: Data = Data()
-        /// The Unix file type and permissions recorded for the entry.
         var mode: UInt32 = 0o100644
         /// The host system recorded in "version made by": 3 is Unix, 19 is OS X.
         var madeBy: Int = 3
@@ -772,8 +754,6 @@ enum HandmadeZip {
     }
 }
 
-/// A downloaded package archive unpacks only into its own directory, and
-/// only as plain files and folders.
 final class PluginPackageArchiveTests: XCTestCase {
     private var directory: URL!
 
@@ -872,8 +852,6 @@ final class PluginPackageArchiveTests: XCTestCase {
     }
 }
 
-/// Answers as the recorded transport does, after letting a test act while
-/// the request is under way.
 private final class HookedTransport: HTTPSTransport {
     private let recorded: RecordedGitHubTransport
     private let during: (HTTPSTransportRequest) -> Void

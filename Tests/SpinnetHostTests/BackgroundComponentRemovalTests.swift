@@ -6,7 +6,6 @@ final class BackgroundComponentRemovalTests: XCTestCase {
         XCTAssertNil(BackgroundComponentRemoval.run(isInstalled: { false }) { _ in XCTFail("Most Macs never had it") })
     }
 
-    /// beta.1 and beta.2 listen only to the identity they shipped with.
     func testTheEarlierIdentityIsTriedOnlyWhenThisHostsIsRefused() {
         for accepting in BackgroundComponentRemoval.offers {
             var installed = true, tried: [String] = []

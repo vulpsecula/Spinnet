@@ -4,8 +4,6 @@ import XCTest
 @testable import SpinnetHost
 
 final class ClipboardHistoryWindowTests: XCTestCase {
-    /// Typing a search that filters out the selected row selects the first
-    /// row that is left, but the keystrokes keep going to the search field.
     func testSearchingKeepsTheSearchFieldFocusedWhileTheSelectionMoves() throws {
         _ = NSApplication.shared
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
@@ -42,8 +40,6 @@ final class ClipboardHistoryWindowTests: XCTestCase {
         XCTAssertTrue((window.firstResponder as? NSTextView)?.delegate === field, "the search field lost focus")
     }
 
-    /// Closing a detail hands the keyboard back to
-    /// the window. The list stays as it is unless the history has changed.
     func testRegainingTheKeyboardKeepsAnUnchangedList() throws {
         let (controller, store) = try makeWindow(texts: ["alpha", "beta"])
         defer { controller.close() }
@@ -68,8 +64,6 @@ final class ClipboardHistoryWindowTests: XCTestCase {
         XCTAssertEqual(loads, 0, "The list never gives way to the loading state")
     }
 
-    /// The open window follows what is copied, also when it was copied while
-    /// the list was still being read.
     func testTheOpenListFollowsWhatIsCopied() throws {
         let (controller, store) = try makeWindow(texts: ["alpha"])
         defer { controller.close() }
@@ -88,7 +82,6 @@ final class ClipboardHistoryWindowTests: XCTestCase {
         XCTAssertFalse(model.isLoading)
     }
 
-    /// A recheck covers every loaded page, and drops what it may no longer read.
     func testRecheckKeepsLoadedPagesAndDropsUnreadableHistory() throws {
         let first = try ClipboardHistoryTestFixture.snapshot(next: 2)
         let second = try ClipboardHistoryTestFixture.snapshot(start: 2)
@@ -117,8 +110,6 @@ final class ClipboardHistoryWindowTests: XCTestCase {
         XCTAssertNil(model.snapshot)
     }
 
-    /// Space opens the selected copy and closes it again, as Quick Look does:
-    /// the detail does not take the keyboard, so the list keeps it throughout.
     func testSpaceOpensAndClosesTheSelectedCopyWhileTheListKeepsTheKeyboard() throws {
         let (controller, store) = try makeWindow(texts: ["space bar"])
         defer { controller.close() }
@@ -147,8 +138,6 @@ final class ClipboardHistoryWindowTests: XCTestCase {
         }
     }
 
-    /// Delete alone does nothing to the list; Command-Delete deletes the
-    /// selection.
     func testCommandDeleteDeletesTheSelectionAndDeleteAloneDoesNot() throws {
         var deleted: [Set<UUID>] = []
         let (controller, store) = try makeWindow(texts: ["keep", "remove"], deleteCopies: { deleted.append($0); $1(nil) })
@@ -221,8 +210,6 @@ final class ClipboardHistoryWindowTests: XCTestCase {
         XCTAssertTrue(window.isVisible, "Paste leaves a pinned history open")
         XCTAssertNotNil(controller.model.snapshot)
 
-        // Closing the detail for Paste must not queue a focus return to
-        // the pinned list after the external App takes the keyboard.
         window.makeKeyAndOrderFront(nil)
         controller.model.focusList()
         pump()
@@ -340,8 +327,6 @@ final class ClipboardHistoryWindowTests: XCTestCase {
         window.sendEvent(event)
     }
 
-    /// Runs the main run loop until `condition` holds, for at most two
-    /// seconds, and then briefly more so SwiftUI settles its focus.
     private func pump(until condition: () -> Bool = { true }) {
         let deadline = Date().addingTimeInterval(2)
         while !condition(), Date() < deadline { RunLoop.main.run(until: Date().addingTimeInterval(0.05)) }

@@ -2,11 +2,6 @@ import AppKit
 import XCTest
 @testable import SpinnetHost
 
-/// Glass on the Settings stage draws the whole stage and clips it to its
-/// shape; clipping does not limit hit-testing, so an unguarded glass took
-/// every click meant for the controls laid out before it (Zeke, round 2 of
-/// the #115 review). Every control on every page must take a click at its
-/// centre.
 final class SettingsHitTestingTests: XCTestCase {
     func testEveryControlTakesClicksOnEveryPage() throws {
         let controller = try makeController()

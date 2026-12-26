@@ -1,10 +1,7 @@
 import AppKit
 
-/// One entry of a list the user puts in order, with whatever belongs under
-/// it. It moves as a whole.
 class SettingsReorderBlock: PrivacyVerticalLayout {
     let id: String
-    /// Only entries in use have an order.
     var isMovable = true
 
     init(id: String, bottom: CGFloat = 0) {
@@ -15,12 +12,8 @@ class SettingsReorderBlock: PrivacyVerticalLayout {
     required init?(coder: NSCoder) { fatalError("Not supported") }
 }
 
-/// Entries the user puts in order: by their handle, the others making room
-/// as it moves, or with ⌥↑ and ⌥↓. Movable entries come first.
 final class SettingsReorderListView: PrivacyLayoutView {
-    /// The entry and its new place among the movable ones.
     var onMove: (String, Int) -> Void = { _, _ in }
-    /// The entry was let go, or moved by a key.
     var onMoveEnd: () -> Void = {}
     private(set) var blocks: [SettingsReorderBlock] = []
     private var dividers: [SettingsRowDividerView] = []
@@ -64,9 +57,6 @@ final class SettingsReorderListView: PrivacyLayoutView {
         return y
     }
 
-    // MARK: Moving
-
-    /// Where the entry could go from here, for a key or VoiceOver.
     func canMove(_ id: String, by offset: Int) -> Bool {
         guard let place = movable.firstIndex(where: { $0.id == id }) else { return false }
         return movable.indices.contains(place + offset)
@@ -88,7 +78,6 @@ final class SettingsReorderListView: PrivacyLayoutView {
         settle()
     }
 
-    /// Entries slide to their places; the one held stays with the pointer.
     private func settle() {
         guard window != nil, !HostStyle.reduceMotion else { return layoutSubtreeIfNeeded() }
         NSAnimationContext.runAnimationGroup { context in
@@ -115,7 +104,6 @@ final class SettingsReorderListView: PrivacyLayoutView {
         lifted.y = min(max(0, point.y - lifted.grab), max(0, end - lifted.block.frame.height))
         self.lifted = lifted
         lifted.block.frame.origin.y = lifted.y
-        // It takes the place of one it covers the middle of.
         guard let current = movable.firstIndex(where: { $0 === lifted.block }) else { return }
         let held = lifted.block.frame
         let place = movable.enumerated().filter { index, block in
@@ -134,7 +122,6 @@ final class SettingsReorderListView: PrivacyLayoutView {
         onMoveEnd()
     }
 
-    /// The held entry floats over the others.
     private func lift(_ block: SettingsReorderBlock, _ lifted: Bool) {
         guard let layer = block.layer else { return }
         effectiveAppearance.performAsCurrentDrawingAppearance {
@@ -148,7 +135,6 @@ final class SettingsReorderListView: PrivacyLayoutView {
     }
 }
 
-/// The grip at the end of an entry that can be moved.
 final class SettingsDragHandleView: HostView {
     static let side: CGFloat = 14
     private let icon = HostIconView(.gripVertical, size: SettingsDragHandleView.side, color: HostStyle.Chrome.secondary)
@@ -181,8 +167,6 @@ final class SettingsDragHandleView: HostView {
     override func mouseUp(with event: NSEvent) { list?.endDrag() }
 }
 
-/// The part of an entry that answers a click, and ⌥↑ and ⌥↓ while it has
-/// the keyboard.
 class SettingsReorderButton: PrivacyPlainButton {
     private weak var block: SettingsReorderBlock?
     private var name: String

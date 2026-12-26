@@ -6,17 +6,14 @@ import SpinnetCore
 final class StatusItemController: NSObject, NSMenuDelegate {
     private let actionTarget: StatusItemActionTarget
     private let activities: HostActivities?
-    /// The owner's Plugin Icon for a Host Activity row (#142).
     var pluginIcon: (PluginID) -> NSImage? = { _ in nil } {
         didSet { taskWindows?.pluginIcon = pluginIcon }
     }
-    /// The icon that names a Plugin in the menu's second level.
     var pluginRowIcon: (PluginID) -> MenuItemIcon? {
         get { services.icon }
         set { services.icon = newValue }
     }
     private let taskWindows: TaskDetailWindows?
-    /// A newer Spinnet is listed first and opens its update.
     private let updates: SpinnetUpdatesModel?
     private var updateObservation: AnyCancellable?
     private let services = ReviewedServicesMenuController()
@@ -28,9 +25,6 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     /// Created once at install and then only shown or hidden, so it keeps the
     /// place the user Command-dragged it to.
     private(set) var statusItem: NSStatusItem?
-    /// The saved Show Status Item preference. While it is off the Status Item
-    /// still shows while any Host Activity is retained, so its controls stay
-    /// reachable.
     private var showsStatusItem = true
 
     init(openSettings: @escaping () -> Void, quit: @escaping () -> Void, activities: HostActivities? = nil,

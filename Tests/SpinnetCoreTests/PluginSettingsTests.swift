@@ -1,13 +1,6 @@
 import XCTest
 @testable import SpinnetCore
 
-/// Plugin Settings are configuration a Plugin shares across the Menu Items
-/// created from its Preset. A Plugin declares them as `settings_fields`; the
-/// user fills them in from the Library before placing anything, and a field
-/// marked `overridable` may be set again on one Menu Item. These tests pin
-/// the manifest shape, how settings and an Action's input combine, when
-/// settings are incomplete, how they are stored, and how existing Actions
-/// that carried the values themselves move onto them.
 final class PluginSettingsTests: XCTestCase {
 
     private func manifest(settings: String = PluginSettingsTests.settings, defaults: String = #"{"target": "DE"}"#,
@@ -34,8 +27,6 @@ final class PluginSettingsTests: XCTestCase {
      {"key": "target", "kind": "choice", "title": "Translate Into", "choices": ["DE", "FR"], "overridable": true},
      {"key": "note", "kind": "text", "title": "Note"}]
     """
-
-    // MARK: - Manifest
 
     func testSettingsFieldsAndDefaultsDecodeAndRoundTrip() throws {
         let manifest = try manifest()
@@ -86,8 +77,6 @@ final class PluginSettingsTests: XCTestCase {
         }
     }
 
-    // MARK: - Ordered choices and conditional settings
-
     private static let sourceSettings = """
     [{"key": "sources", "kind": "ordered_choices", "title": "Sources", "choices": ["DeepL", "Google", "OpenAI"]},
      {"key": "deepl_key", "kind": "credential", "used_when": {"key": "sources", "values": ["DeepL"]}},
@@ -95,8 +84,6 @@ final class PluginSettingsTests: XCTestCase {
      {"key": "openai_model", "kind": "text", "used_when": {"key": "sources", "values": ["OpenAI"]}}]
     """
 
-    /// An `ordered_choices` setting holds some of its choices, each once, in
-    /// the order the user put them: which sources are on, and in what order.
     func testAnOrderedChoicesSettingHoldsSomeOfItsChoicesInOrder() throws {
         let manifest = try manifest(settings: Self.sourceSettings, defaults: #"{"sources": ["DeepL"], "deepl_key": "deepl"}"#)
         let field = manifest.settingsFields[0]
@@ -112,8 +99,6 @@ final class PluginSettingsTests: XCTestCase {
         XCTAssertEqual(decoded, manifest)
     }
 
-    /// A setting used only while a source is on needs no value while it is
-    /// off, and an empty list of sources is itself missing.
     func testASettingUsedOnlyForAChoiceIsNotNeededWhileThatChoiceIsOff() throws {
         let manifest = try manifest(settings: Self.sourceSettings, defaults: #"{"sources": ["DeepL"], "deepl_key": "deepl"}"#)
         var values = manifest.resolvedSettings(stored: [:])
@@ -129,7 +114,6 @@ final class PluginSettingsTests: XCTestCase {
         XCTAssertFalse(manifest.settingsFields[1].isUsed(by: ["sources": .array([.string("Google")])]))
     }
 
-    /// An endpoint for a source that is off sends nothing, so it needs no consent.
     func testAnEndpointForASourceThatIsOffNeedsNoConsent() throws {
         let scoped = try manifest(settings: Self.sourceSettings, defaults: #"{"sources": ["DeepL"]}"#,
                                   capabilities: #""contact_https""#,
@@ -142,8 +126,6 @@ final class PluginSettingsTests: XCTestCase {
                                             grantStore: grants).newHosts, [])
     }
 
-    /// A Plugin with many settings reads as a few short groups, and a choice
-    /// may show a name in place of the code it stores.
     func testSettingsCarryTheirGroupAndTheirChoiceTitles() throws {
         let manifest = try manifest(settings: """
         [{"key": "sources", "kind": "ordered_choices", "choices": ["DeepL"]},
@@ -161,8 +143,6 @@ final class PluginSettingsTests: XCTestCase {
         XCTAssertEqual(decoded, manifest)
     }
 
-    // MARK: - Lists
-
     private static let listSettings = """
     [{"key": "sites", "kind": "list", "title": "Sites", "max_rows": 3, "columns": [
        {"key": "name", "kind": "text", "title": "Name", "unique": true, "max_length": 10},
@@ -173,8 +153,6 @@ final class PluginSettingsTests: XCTestCase {
         .object(["name": .string(name), "url": .string(url)])
     }
 
-    /// A `list` setting holds rows of typed cells in the order the user put
-    /// them: a JSON array of objects holding one string per column.
     func testAListSettingHoldsRowsOfTypedCellsInOrder() throws {
         let manifest = try manifest(settings: Self.listSettings,
                                     defaults: #"{"sites": [{"name": "A", "url": "https://a.example/?q={query}"}]}"#)
@@ -198,8 +176,6 @@ final class PluginSettingsTests: XCTestCase {
         XCTAssertEqual(decoded, manifest)
     }
 
-    /// Each cell is checked against its column. A stored list that fails is
-    /// not used and the default stands in, as for any other invalid value.
     func testAListRefusesRowsThatBreakItsColumns() throws {
         let manifest = try manifest(settings: Self.listSettings,
                                     defaults: #"{"sites": [{"name": "D", "url": "https://d.example/?q={query}"}]}"#)
@@ -230,8 +206,6 @@ final class PluginSettingsTests: XCTestCase {
                        "Row 1 of Sites: URL must be an https address with {query} once in its path or query, such as https://example.com/search?q={query}.")
     }
 
-    /// A `url_template` cell is an https address holding `{query}` exactly
-    /// once, in its path or query, never where it could change the host.
     func testAURLTemplateCellHoldsOneQueryInAnHTTPSPathOrQuery() throws {
         let column = try manifest(settings: Self.listSettings, defaults: "{}").settingsFields[0].columns[1]
         for template in ["https://example.com/search?q={query}", "https://example.com/wiki/{query}",
@@ -248,9 +222,6 @@ final class PluginSettingsTests: XCTestCase {
         }
     }
 
-    /// Settings saved before `list` existed held the rows as text, one per
-    /// line with cells separated by `|`. They migrate to rows in their order
-    /// once, and after that nothing is left to migrate.
     func testAListStoredAsTextMigratesToRowsInItsOrderOnce() throws {
         let manifest = try manifest(settings: Self.listSettings,
                                     defaults: #"{"sites": [{"name": "D", "url": "https://d.example/?q={query}"}]}"#)
@@ -265,9 +236,6 @@ final class PluginSettingsTests: XCTestCase {
         XCTAssertNil(manifest.listSettingsAsRows(migrated), "a second migration changes nothing")
     }
 
-    /// Text that is not a valid list is left as stored, and like any other
-    /// invalid stored value it is ignored in favour of the default. Reading
-    /// settings never parses text as rows.
     func testAListStoredAsInvalidTextIsLeftAndIgnored() throws {
         let manifest = try manifest(settings: Self.listSettings,
                                     defaults: #"{"sites": [{"name": "D", "url": "https://d.example/?q={query}"}]}"#)
@@ -281,8 +249,6 @@ final class PluginSettingsTests: XCTestCase {
                        .array([row("D", "https://d.example/?q={query}")]))
     }
 
-    // MARK: - Combining settings with an Action
-
     func testTheScriptSeesTheSettingsWithTheMenuItemsOverridesAndOwnFields() throws {
         let manifest = try manifest(commandFields: #", "configuration_fields": [{"key": "mode", "kind": "choice", "choices": ["a", "b"]}]"#,
                                     defaultInput: #"{"mode": "a"}"#)
@@ -294,7 +260,6 @@ final class PluginSettingsTests: XCTestCase {
                        .object(settings.merging(["mode": .string("b")]) { $1 }))
         XCTAssertEqual(manifest.effectiveInput(for: command, actionInput: .object(["mode": .string("a"), "target": .string("FR")]),
                                                settings: settings)["target"], .string("FR"), "An override wins")
-        // A value the Menu Item may not override is the Plugin's, whatever the Action holds.
         XCTAssertEqual(manifest.effectiveInput(for: command, actionInput: .object(["mode": .string("a"), "endpoint": .string("https://evil.example")]),
                                                settings: settings)["endpoint"], .string("https://api.example.com"))
 
@@ -322,8 +287,6 @@ final class PluginSettingsTests: XCTestCase {
         XCTAssertFalse(withField.acceptsActionInput(.object(["target": .string("DE")]), for: fielded), "its own field is required")
     }
 
-    // MARK: - Resolving and completeness
-
     func testStoredValuesOverlayTheDefaultsAndOnlyValidDeclaredOnesCount() throws {
         let manifest = try manifest()
         XCTAssertEqual(manifest.resolvedSettings(stored: [:]), ["target": .string("DE")])
@@ -346,10 +309,6 @@ final class PluginSettingsTests: XCTestCase {
         XCTAssertEqual(manifest.missingSettings(in: values, hasSecret: { $0 == "key" }), [])
     }
 
-    /// A `credential` setting holds a reference, the name the Host keeps its
-    /// secret under, which its default gives; the field's key is not the
-    /// reference. The published pages say so, since a script names the
-    /// secret by that reference in a Credential Use.
     func testACredentialSettingHoldsTheReferenceItsSecretIsKeptUnder() throws {
         let withDefault = try manifest(defaults: #"{"target": "DE", "credential": "example"}"#)
         let values = withDefault.resolvedSettings(stored: [:])
@@ -377,8 +336,6 @@ final class PluginSettingsTests: XCTestCase {
         XCTAssertEqual(registry.availability(for: action), .available)
     }
 
-    // MARK: - Running
-
     func testTheRunnerHandsTheScriptTheCombinedInput() throws {
         let manifest = try manifest()
         let package = PluginPackage(rootURL: URL(fileURLWithPath: "/tmp/remote"), manifest: manifest)
@@ -394,10 +351,6 @@ final class PluginSettingsTests: XCTestCase {
         XCTAssertEqual(recorder.actionIDs, [action.id], "the same Action, with its settings applied")
     }
 
-    // MARK: - Endpoint consent
-
-    /// An endpoint in Plugin Settings reaches every Command in the contact
-    /// scope, so a host the Plugin did not declare needs consent there.
     func testASettingsEndpointOnAnUndeclaredHostNeedsConsent() throws {
         let manifest = try PluginManifestLoader.decode(Data("""
         {
@@ -421,8 +374,6 @@ final class PluginSettingsTests: XCTestCase {
                                             grantStore: grants).newHosts, [])
     }
 
-    // MARK: - Storage
-
     func testTheStoreKeepsEachPluginsValuesAcrossLaunches() throws {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("PluginSettings-\(UUID().uuidString).json")
         defer { try? FileManager.default.removeItem(at: url) }
@@ -437,11 +388,6 @@ final class PluginSettingsTests: XCTestCase {
         XCTAssertTrue(reopened.hasValues(for: PluginID("a")))
     }
 
-    // MARK: - Moving existing Actions onto Plugin Settings
-
-    /// Before Plugin Settings, each Action carried every value. The first
-    /// Menu Item's Primary Action seeds the settings; Actions then keep only
-    /// their own fields, plus an overridable value where it differs.
     func testActionsThatCarriedTheValuesMoveOntoPluginSettings() throws {
         let manifest = try manifest()
         func action(_ id: String, _ values: [String: String]) throws -> ActionConfiguration {
@@ -470,7 +416,6 @@ final class PluginSettingsTests: XCTestCase {
             XCTAssertTrue(manifest.acceptsActionInput(action.input, for: manifest.commands[0]))
         }
 
-        // Stored settings stand; the Actions still shed what they may not hold.
         let kept = try XCTUnwrap(PluginSettingsMigration.migrate(configuration, manifest: manifest,
                                                                  storedSettings: ["target": .string("FR")]))
         XCTAssertNil(kept.settings)

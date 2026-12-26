@@ -76,7 +76,6 @@ final class RichClipboardHistoryTests: XCTestCase {
         let clock = Harness.Clock()
         let h = try Harness(clock: clock, writeFile: { data, url in
             try data.write(to: url, options: .atomic)
-            // Deterministic elapsed I/O time, not a wall-clock sleep.
             clock.now = clock.now.addingTimeInterval(10)
         })
         let package = try h.package(types: ["text", "rich_text", "binary"]); h.grant(package)
@@ -122,8 +121,6 @@ final class RichClipboardHistoryTests: XCTestCase {
         try copy()
         let all = try h.package(types: ["text", "binary"]); h.grant(all)
         let original = try h.query(all)
-        // Synthetic archive in the previously written shape: a slow copy gave
-        // its binary representation a later timestamp, retaining the full hash.
         let archiveURL = h.directory.appendingPathComponent("history.json")
         var fixture = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: archiveURL)) as? [String: Any])
         var entries = try XCTUnwrap(fixture["entries"] as? [[String: Any]])
@@ -166,9 +163,6 @@ final class RichClipboardHistoryTests: XCTestCase {
         try copy()
         let package = try h.package(types: ["text", "binary"]); h.grant(package)
         let original = try h.query(package)
-        // Previous versions could already have committed a partial group while
-        // retaining its original complete-copy fingerprint. Lost bytes cannot be
-        // recovered on load, but a fresh copy supplies them again.
         let archiveURL = h.directory.appendingPathComponent("history.json")
         var fixture = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: archiveURL)) as? [String: Any])
         let entries = try XCTUnwrap(fixture["entries"] as? [[String: Any]])
@@ -346,11 +340,9 @@ final class RichClipboardHistoryTests: XCTestCase {
             (.rtf, Data(#"{\rtf1\ansi\ansicpg65001 "#.utf8) + Data(repeating: 97, count: 8_191) + Data("你}".utf8), expected),
             (.rtf, Data(#"{\rtf1\ansi\ansicpg936 "#.utf8) + Data(repeating: 97, count: 8_191) + Data([0xc4, 0xe3, 125]), expected),
             (.rtf, Data((#"{\rtf1\ansi\ansicpg936 "# + String(repeating: "a", count: 8_191) + #"\'c4\'e3}"#).utf8), expected),
-            // An internal malformed byte must not become acceptable merely because the input is capped.
             (.html, Data("<p>".utf8) + Data([0xff]) + Data(repeating: 97, count: 196_603) + Data("你</p>".utf8), "Rich text"),
             (.html, gbkHeader + Data([0xc4, 0x20]) + Data(repeating: 97, count: 196_605 - gbkHeader.count) + Data([0xc4, 0xe3]), "Rich text"),
             (.html, Data([0xff, 0xfe, 0x00, 0xdc]) + Data(repeating: 0x61, count: 196_602) + Data([0x3d, 0xd8, 0x00, 0xde]), "Rich text"),
-            // Incomplete *original* inputs are corrupt, not budget truncations.
             (.html, Data("<p>valid".utf8) + Data([0xe4]), "Rich text"),
             (.html, Data([0xff, 0xfe, 0x61, 0x00, 0x3d, 0xd8]), "Rich text"),
             (.html, gbkHeader + Data([0xc4]), "Rich text")
@@ -462,7 +454,6 @@ final class RichClipboardHistoryTests: XCTestCase {
             entries[index]["contentType"] = "text"
             entries[index]["format"] = "public.utf8-plain-text"
         }
-        // Pre-payload archive: full source is stored inline, not a display preview.
         entries.append(["id": UUID().uuidString, "text": "**Inline bold**", "contentType": "text",
             "sourceApplicationName": "Fixture", "sourceBundleIdentifier": "fixture", "copiedAt": h.clock.now.timeIntervalSinceReferenceDate])
         archive["entries"] = entries
@@ -806,7 +797,6 @@ final class RichClipboardHistoryTests: XCTestCase {
         let h = try Harness()
         h.board.clearContents(); h.board.setString("committed", forType: .string)
         try h.collector.poll()
-        // Filesystem fixture for a process interrupted after staging, before rename.
         let interrupted = h.directory.appendingPathComponent("history.json.pending-interrupted")
         try Data("stale preview from an interrupted index".utf8).write(to: interrupted)
         try h.restart()
@@ -833,8 +823,6 @@ final class RichClipboardHistoryTests: XCTestCase {
             stored.fulfill()
         })
         wait(for: [reading], timeout: 2)
-        // Main is free while a payload is being materialized. Further timer ticks
-        // request a resample, not another concurrent read or an unbounded queue.
         XCTAssertFalse(collector.schedulePoll())
         let responsive = expectation(description: "main run loop continues")
         DispatchQueue.main.async { responsive.fulfill(); gate.signal() }
@@ -875,7 +863,6 @@ final class RichClipboardHistoryTests: XCTestCase {
         h.board.clearContents(); h.board.setData(bytes, forType: .init("com.example.binary"))
         try h.collector.poll()
         let package = try h.package(types: ["binary"]); h.grant(package)
-        // Fail the filesystem's deletion boundary, not the Store/index implementation.
         let files = FileManager.default.enumerator(at: h.directory, includingPropertiesForKeys: nil)!.allObjects as! [URL]
         let payload = try XCTUnwrap(files.first { (try? Data(contentsOf: $0)) == bytes })
         let parent = payload.deletingLastPathComponent()
@@ -990,7 +977,6 @@ final class RichClipboardHistoryTests: XCTestCase {
     func testPreviousTextOnlyArchiveRemainsReadableWithBoundedMetadata() throws {
         let h = try Harness()
         let text = String(repeating: "legacy ", count: 9_000)
-        // Issue #25's published archive shape, before rich content and payload files.
         let legacy: [String: Any] = ["enabled": true, "paused": false, "retentionDays": 1, "entries": [[
             "id": "11111111-1111-1111-1111-111111111111", "text": text, "contentType": "text",
             "sourceApplicationName": "Notes", "sourceBundleIdentifier": "com.apple.Notes", "copiedAt": h.clock.now.timeIntervalSinceReferenceDate
@@ -1047,7 +1033,6 @@ final class RichClipboardHistoryTests: XCTestCase {
         try h.collector.poll()
         let package = try h.package(types: ["text"]); h.grant(package)
         let entry = try XCTUnwrap(h.query(package).entries.first)
-        // External filesystem failure: the archive's parent is no longer a directory.
         try FileManager.default.removeItem(at: h.directory)
         try Data().write(to: h.directory)
         h.clock.now = h.clock.now.addingTimeInterval(86_400)
@@ -1097,7 +1082,6 @@ final class RichClipboardHistoryTests: XCTestCase {
         h.grant(updated)
         let entry = try XCTUnwrap(h.query(updated).entries.first)
         XCTAssertEqual(try h.chunk(updated, id: entry.id).data, Data([9, 8, 7]))
-        // Reusing the version does not make a changed scope inherit consent.
         let expandedAgain = try h.package(types: types + ["future_type"], version: "2")
         XCTAssertEqual(h.grants.missing(in: expandedAgain.manifest), [.readClipboardHistory])
         XCTAssertThrowsError(try h.query(expandedAgain))
@@ -1171,7 +1155,6 @@ final class RichClipboardHistoryTests: XCTestCase {
         XCTAssertEqual(stale.id, entry.id)
         XCTAssertEqual(stale.fileReference?.name, "sample.txt")
         XCTAssertNotNil(stale.fileReference?.unavailableReason)
-        // Replacing the old path must not silently retarget the reference.
         try Data("replacement".utf8).write(to: file)
         XCTAssertNotNil(try h.query(package).entries.first?.fileReference?.unavailableReason)
     }

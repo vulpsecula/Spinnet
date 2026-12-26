@@ -140,7 +140,6 @@ final class ReviewedTaskOrphanRecoveryTests: XCTestCase {
         host.refresh()
         XCTAssertTrue(host.hasRunningTasks, "Missing final census proof cannot fabricate a free lane")
         XCTAssertEqual(power.held, 1)
-        // The fixture's actual reaper now commits the terminal process proof.
         lease.reservation = nil; lease.leaderPID = nil; lease.leaderIdentity = nil; lease.members = [:]
         try lease.save(to: directory); host.refresh()
         XCTAssertFalse(host.hasRunningTasks)

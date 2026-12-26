@@ -3,8 +3,6 @@ import XCTest
 import SpinnetCore
 import SpinnetPluginTestKit
 
-/// A Plugin author's tests load the package's Plugin Tags the way the Host
-/// admits them, and see the same refusal the Host gives invalid ones.
 final class PluginTagAdmissionTests: XCTestCase {
     private func package(tags: String?) throws -> URL {
         let root = FileManager.default.temporaryDirectory
@@ -43,8 +41,6 @@ final class PluginTagAdmissionTests: XCTestCase {
         XCTAssertEqual(plugin.manifest.vocabularyTags, [])
     }
 
-    /// A Plugin written for a newer vocabulary still installs: the unknown
-    /// tag is kept but is no Library filter.
     func testAnUnknownTagIsAdmittedAndKeptButIsNotInTheVocabulary() throws {
         let plugin = try PluginUnderTest(packageAt: package(tags: #"["media", "spatial-audio"]"#))
         XCTAssertEqual(plugin.manifest.tags, ["media", "spatial-audio"])

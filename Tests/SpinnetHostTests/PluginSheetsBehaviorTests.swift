@@ -51,8 +51,6 @@ final class PluginSheetsBehaviorTests: XCTestCase {
         XCTAssertEqual(store.installed.first?.review.manifest, manifest)
     }
 
-    /// Agreeing lets the Plugin contact a host the user had added too, so
-    /// both lists that ask an installed Plugin's user again name it.
     func testAskingAgainNamesTheHostsTheUserHadAdded() throws {
         let manifest = try PluginSheetFixtures.manifest(access: true)
         let review = PluginInstallationReview(manifest: manifest, requestedAccess: [.contactHTTPS], addedHTTPSHosts: ["self.example.org"])
@@ -118,8 +116,6 @@ final class PluginSheetsBehaviorTests: XCTestCase {
         XCTAssertEqual(single.lists[first.id]?.rows.first?.access, row.access)
     }
 
-    /// Many Plugins scroll, so the one that asks for the most serious access
-    /// is on top, whatever order they were chosen in.
     func testThePluginWithTheMostSeriousAccessComesFirst() throws {
         let sheet = PluginReviewSheetViewController(installations: try [
             pendingInstallation("Awake", [.keepAwake]), pendingInstallation("Nothing", []),
@@ -132,8 +128,6 @@ final class PluginSheetsBehaviorTests: XCTestCase {
         XCTAssertEqual(shown.map(\.key.rawValue), ["controller", "translator", "reader", "awake"].map { "com.example.\($0)" })
     }
 
-    /// The scroller hides until the user scrolls. A list of eight Plugins was
-    /// cut off just below a card and looked complete (2026-12-25).
     func testAListThatGoesOnFadesAtItsLowerEdgeUntilItsEnd() throws {
         func list(of count: Int) throws -> (HostScrollView, NSWindow) {
             let sheet = PluginReviewSheetViewController(installations: try (0..<count).map {
@@ -175,8 +169,6 @@ final class PluginSheetsBehaviorTests: XCTestCase {
                                          review: .init(manifest: manifest, requestedAccess: access))
     }
 
-    /// Changes apply as they are made; Done closes the sheet once everything
-    /// shown is in use, and Esc closes it as it is.
     func testChangesApplyAtOnceAndDoneWaitsForWhatIsNotInUse() throws {
         let directory = try PluginSheetFixtures.directory()
         defer { try? FileManager.default.removeItem(at: directory) }
@@ -237,9 +229,6 @@ final class PluginSheetsBehaviorTests: XCTestCase {
         XCTAssertNil(other.requestedPluginDetails)
     }
 
-    /// The Screenshot Plugin declares no settings of its own; the Host's are
-    /// its settings. They could not be reached once its manifest named the
-    /// Host Service by its catalogue name.
     func testTheScreenshotPluginsSettingsCanBeReached() throws {
         let manifest = try OfficialPluginFixtures.named("Screenshot").manifest
         let grants = PluginCapabilityGrantStore()
@@ -257,8 +246,6 @@ final class PluginSheetsBehaviorTests: XCTestCase {
         XCTAssertFalse(descendants(sheet.view, of: SettingsControlRow.self).isEmpty)
     }
 
-    /// Clear Data is offered while something is kept. It clears at once, the
-    /// sheet starts over from the defaults, and ⌘Z brings the data back.
     func testClearDataClearsAtOnceAndUndoBringsItBack() throws {
         let directory = try PluginSheetFixtures.directory()
         defer { try? FileManager.default.removeItem(at: directory) }
@@ -404,8 +391,6 @@ final class PluginSheetsBehaviorTests: XCTestCase {
         XCTAssertThrowsError(try unspokenButton("Allow Fixture to contact self.example.org", in: page))
     }
 
-    /// Dragging a choice moves it as the pointer passes the others, as one
-    /// change.
     func testDraggingAChoiceMovesIt() throws {
         let model = try PluginSheetFixtures.settings()
         model.setChoice("Third", enabled: true, for: "sources")
@@ -490,7 +475,6 @@ final class PluginSheetsBehaviorTests: XCTestCase {
         XCTAssertTrue(closed)
     }
 
-    /// How a screenshot is saved shows only while screenshots are saved.
     func testScreenshotRowsFollowWhatHappensAfterACapture() throws {
         let model = ScreenshotSettingsModel(defaults: try PluginSheetFixtures.defaults())
         model.afterCapture = .copyToClipboard
@@ -582,8 +566,6 @@ final class PluginSheetsBehaviorTests: XCTestCase {
         }, title)
     }
 
-    /// `button(spoken:)` for a button that should be gone: XCTUnwrap would
-    /// record a failure.
     private func unspokenButton(_ title: String, in view: NSView) throws -> NSButton {
         guard let button = descendants(view, of: NSButton.self).first(where: {
             $0.accessibilityLabel() == title && !$0.isHiddenOrHasHiddenAncestor

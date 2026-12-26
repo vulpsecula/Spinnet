@@ -1,18 +1,11 @@
 import Foundation
 
-/// What a probe page reports about its own field, through the page's own
-/// script: the field's value as the DOM holds it, whether the field had the
-/// page's focus, and the DOM events it saw. It reaches the probe over
-/// `ObservationServer`, so it does not depend on Accessibility at all.
 struct PageObservation: Codable, Equatable {
     var seq: Int
-    /// load, poll (the value or focus changed between two 200 ms polls),
-    /// input or focus.
     var reason: String
     var value: String
     var activeIsTarget: Bool
     var hasFocus: Bool
-    /// The last DOM events on the field, such as `beforeinput:insertText`.
     var events: [String]
 }
 
@@ -74,8 +67,6 @@ final class ObservationServer {
 
     func latest(row: String) -> PageObservation? { observations(row: row).max { $0.seq < $1.seq } }
 
-    /// The latest observation once one satisfies `condition`, or the latest
-    /// at the timeout.
     func wait(row: String, timeout: TimeInterval, until condition: (PageObservation) -> Bool) -> PageObservation? {
         Apps.poll(timeout, interval: 0.1) { latest(row: row).map(condition) ?? false }
         return latest(row: row)
@@ -186,11 +177,7 @@ final class ObservationServer {
     }
 }
 
-/// The checks of an insertion that do not go through Accessibility: the
-/// page's own report, the file an editor saved, or the fixture's status.
 enum IndependentChecks {
-    /// The page's own report of its field, waiting up to `timeout` for the
-    /// whole text. The page's state right now is kept as the state before.
     static func page(_ server: ObservationServer, row: String, timeout: TimeInterval = 3) -> (InsertionText) -> IndependentCheck {
         let before = server.latest(row: row)
         return { text in
@@ -206,9 +193,6 @@ enum IndependentChecks {
         }
     }
 
-    /// Files an editor saves on its own (VS Code's and Cursor's auto save,
-    /// Obsidian's note saving), read from disk until the text is there or
-    /// `timeout` passes.
     static func files(_ list: @escaping () -> [URL], label: String, source: String,
                       timeout: TimeInterval) -> (InsertionText) -> IndependentCheck {
         { text in
@@ -227,7 +211,6 @@ enum IndependentChecks {
         }
     }
 
-    /// The fixture's own status file, which holds its control's value.
     static func fixture(_ status: URL) -> (InsertionText) -> IndependentCheck {
         { text in
             let source = "the fixture's own report of its control's value"

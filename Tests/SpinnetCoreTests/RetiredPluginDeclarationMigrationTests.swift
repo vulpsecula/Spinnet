@@ -3,8 +3,6 @@ import XCTest
 @testable import SpinnetCore
 import SpinnetPluginTestKit
 
-/// Frozen retired declarations are refused before execution. Replacing one
-/// with the same executable Commands and equal scopes preserves its data.
 final class RetiredPluginDeclarationMigrationTests: XCTestCase {
     private static let retired = CandidateProbeFixture.fixtures.appendingPathComponent("RetiredCandidate.spinnetplugin")
     private static let pluginID = PluginID("com.example.retired-candidate")

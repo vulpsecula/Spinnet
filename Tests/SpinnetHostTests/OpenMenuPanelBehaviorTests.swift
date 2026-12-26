@@ -73,8 +73,6 @@ final class OpenMenuPanelBehaviorTests: XCTestCase {
         XCTAssertEqual(closes, 2)
     }
 
-    /// Pointing from column to column keeps the panel's height: the
-    /// shorter Keyboard column used to pull its foot up, under the pointer.
     func testPointingFromColumnToColumnKeepsThePanelsHeight() throws {
         var closes = 0
         let fixture = OpenMenuFixture()
@@ -101,8 +99,6 @@ final class OpenMenuPanelBehaviorTests: XCTestCase {
         XCTAssertEqual(closes, 1, "Nothing shrank, so leaving closes the panel")
     }
 
-    /// An exit AppKit reports while the pointer is still over the panel,
-    /// as when the Keyboard column opens under it, leaves it open.
     func testAnExitWithThePointerStillOverThePanelKeepsItOpen() throws {
         var closes = 0
         let fixture = OpenMenuFixture()
@@ -338,9 +334,6 @@ final class OpenMenuPanelBehaviorTests: XCTestCase {
         XCTAssertFalse(keyboard.isAnimating)
     }
 
-    /// The Settings-Triggers board: a near-white frosted panel, folded
-    /// columns at Label 4%, the heading on the rows' 10 inset with no rules
-    /// between rows, and a white raised mouse recorder.
     func testPanelMatchesTheTriggersBoard() throws {
         let fixture = OpenMenuFixture()
         let panel = fixture.panel(initiallyOpen: .mouse)

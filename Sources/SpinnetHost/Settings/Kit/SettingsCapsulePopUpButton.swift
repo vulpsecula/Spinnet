@@ -1,23 +1,11 @@
 import AppKit
 
-/// A Settings pop-up: the chosen title (13 pt, the label colour) and an
-/// 12-point up-down caret (secondary), 8 apart, on a size.control.sm (28)
-/// rounded rectangle of radius.sm in system Liquid Glass (macOS 26 and
-/// later; a quiet fill before), 12 in at the leading end and 8 at the
-/// trailing end. A click opens a menu of the titles with a tick on the
-/// chosen one. VoiceOver reads a pop-up button named `label` with the shown
-/// title as its value.
 final class SettingsCapsulePopUpButton: NSButton, HostEnvironmentReading {
     var titles: [String] { didSet { updateTitle() } }
     var selectedIndex: Int { didSet { updateTitle() } }
-    /// What the closed button shows for an index, when it says more than
-    /// the menu item (SwiftUI's selectedTitle); the menu title otherwise.
     var shownTitle: ((Int) -> String)? { didSet { updateTitle() } }
     var onSelect: (Int) -> Void
-    /// Opens something other than a menu under the button, such as the App
-    /// list.
     var presents: ((NSView) -> Void)?
-    /// The chosen App's icon, before its name.
     var icon: NSImage? {
         didSet {
             iconView.image = icon
@@ -26,7 +14,6 @@ final class SettingsCapsulePopUpButton: NSButton, HostEnvironmentReading {
             needsLayout = true
         }
     }
-    /// A status glyph before the title, such as a warning.
     var glyph: LucideIcon? {
         didSet {
             warning?.removeFromSuperview()
@@ -139,8 +126,6 @@ final class SettingsCapsulePopUpButton: NSButton, HostEnvironmentReading {
         refreshColors()
     }
 
-    /// The menu opens as the button is pressed, as SwiftUI's menu does, so
-    /// one press, drag and release chooses an item.
     override func mouseDown(with event: NSEvent) {
         guard isEnabled else { return }
         _ = presentMenu()
@@ -183,7 +168,6 @@ final class SettingsCapsulePopUpButton: NSButton, HostEnvironmentReading {
     }
 
     private func refreshColors() {
-        // The disabled SwiftUI menu fades each part to half strength.
         let opacity = isEnabled ? 1.0 : 0.5
         titleLabel.textColor = HostStyle.faded(HostStyle.Chrome.label, opacity)
         caret.color = HostStyle.faded(HostStyle.Chrome.secondary, opacity)
@@ -193,7 +177,6 @@ final class SettingsCapsulePopUpButton: NSButton, HostEnvironmentReading {
         }
     }
 
-    /// Builds the menu fresh so its titles and selection match the button.
     func selectionMenu() -> NSMenu? {
         guard isEnabled, !titles.isEmpty else { return nil }
         let menu = NSMenu()

@@ -4,9 +4,6 @@ import XCTest
 import SpinnetPluginTestKit
 @testable import SpinnetCore
 
-/// The current catalogue publishes what a Plugin may use. The navigation
-/// from PluginAPI/README.md must reach every reference and schema, without
-/// requiring the entry page to duplicate their contents.
 final class PluginAPICatalogueTests: XCTestCase {
     private static let pluginAPI = TestRepository.root
         .appendingPathComponent("PluginAPI")
@@ -42,12 +39,10 @@ final class PluginAPICatalogueTests: XCTestCase {
         }
     }
 
-    /// Every callable public service remains documented by its catalogue ID.
     func testTheCatalogueListsEveryCallableHostService() throws {
         try assertCatalogued(HostServiceCatalogue.operations.filter { $0.isOffered(at: .call) }.map(\.id), "Host Service")
     }
 
-    /// The tables of the views page list exactly what the schemas allow.
     func testTheViewsPageTablesMatchTheSchemas() throws {
         guard case .object(let viewDefinitions)? = try schema("plugin-view.schema.json")["$defs"],
               case .object(let action)? = viewDefinitions["action"], case .object(let actionMembers)? = action["properties"],
@@ -86,10 +81,6 @@ final class PluginAPICatalogueTests: XCTestCase {
         try assertCatalogued(strings(in: type["enum"]), "View Event")
     }
 
-    /// Each schema's `<service>.input` names a service the Host registers,
-    /// by its catalogue ID or an internal schema definition name, and every
-    /// Host Service the published schemas describe
-    /// has a result.
     func testSchemasDescribeOnlyRegisteredServices() throws {
         let files = try FileManager.default.contentsOfDirectory(
             at: Self.pluginAPI.appendingPathComponent("schemas"), includingPropertiesForKeys: nil
@@ -105,8 +96,6 @@ final class PluginAPICatalogueTests: XCTestCase {
         }
     }
 
-    /// The navigation reaches every schema and reference without flattening
-    /// those indexes into the entry page.
     func testTheReadmeLinksEverySchemaAndReferencePage() throws {
         let reachable = try PublishedPluginDocumentation.reachableFiles()
         for directory in ["schemas", "reference"] {
@@ -120,8 +109,6 @@ final class PluginAPICatalogueTests: XCTestCase {
         }
     }
 
-    /// The same walk validates local files and Markdown heading anchors,
-    /// including links from the entry guide and compatibility records.
     func testLinksBetweenThePublishedPagesResolve() throws {
         let reachable = try PublishedPluginDocumentation.reachableFiles()
         for file in ["getting-started.md", "fixtures/README.md", "reference/README.md",
@@ -131,8 +118,6 @@ final class PluginAPICatalogueTests: XCTestCase {
         }
     }
 
-    /// The package offered to new authors must load and execute through the
-    /// actual helper, without requesting protected operations.
     func testGettingStartedExampleLoadsAndRunsWithoutAuthority() throws {
         let root = Self.pluginAPI.appendingPathComponent("examples/Hello.spinnetplugin")
         let manifest = try JSONDecoder().decode(JSONValue.self, from: Data(contentsOf: root.appendingPathComponent("manifest.json")))
@@ -155,11 +140,7 @@ final class PluginAPICatalogueTests: XCTestCase {
 
 }
 
-/// Reads the tables of the pages under `PluginAPI/`, so a test can compare
-/// what a page lists with what the Host or a schema allows.
 enum PublishedTable {
-    /// Every backticked name in one column of the `table`th table after
-    /// `heading` on `page`, before the next heading of any level.
     static func column(_ column: Int, under heading: String, in page: String, table: Int = 0) throws -> [String] {
         let url = TestRepository.root
             .appendingPathComponent("PluginAPI").appendingPathComponent(page)
@@ -190,9 +171,6 @@ enum PublishedTable {
     }
 }
 
-
-/// Walks published Markdown navigation and checks each local destination.
-/// Contract tests share this so reorganizing an index does not weaken coverage.
 enum PublishedPluginDocumentation {
     private static let root = TestRepository.root.appendingPathComponent("PluginAPI").standardizedFileURL
 

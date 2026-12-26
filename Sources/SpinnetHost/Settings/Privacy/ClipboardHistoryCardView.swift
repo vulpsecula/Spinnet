@@ -1,8 +1,6 @@
 import AppKit
 import SpinnetCore
 
-/// Clipboard History: whether what you copy is collected, how long it is
-/// kept, and the Apps it never comes from.
 final class ClipboardHistoryCardView: PrivacyVerticalLayout {
     private let model: ClipboardHistorySettingsModel
     private let heading = PrivacySectionHeading(localized("Clipboard History"))
@@ -21,7 +19,6 @@ final class ClipboardHistoryCardView: PrivacyVerticalLayout {
         controls: [retention], controlWidth: SettingsControlRow.controlColumn)
     private let retentionDivider = SettingsRowDividerView(inset: HostStyle.Settings.Space.s2_5)
     private let neverCollectDivider = SettingsRowDividerView(inset: HostStyle.Settings.Space.s2_5)
-    /// Where the Clipboard History window's Never Collect From leads.
     private(set) lazy var neverCollectRow = SettingsControlRow(
         badge: SettingsGlyphBadgeView(.ban), title: localized("Never collect from"),
         controls: [picker.icons, picker.popUp], controlWidth: SettingsControlRow.controlColumn)
@@ -46,7 +43,6 @@ final class ClipboardHistoryCardView: PrivacyVerticalLayout {
 
     required init?(coder: NSCoder) { fatalError("Not supported") }
 
-    /// The first time, the switch waits for the answer.
     private func setCollecting(_ collects: Bool) {
         model.setCollecting(collects)
         collect.isOn = model.collectionEnabled
@@ -61,7 +57,6 @@ final class ClipboardHistoryCardView: PrivacyVerticalLayout {
         if retention.selectedIndex != index { retention.selectedIndex = index }
         picker.update()
         neverCollectRow.invalidatePrivacyLayout()
-        // With collection off, only what is still kept has a period.
         for view in [retentionDivider, retentionRow] { view.isHidden = !model.collectionEnabled && count == 0 }
         for view in [neverCollectDivider, neverCollectRow] { view.isHidden = !model.collectionEnabled }
         footer.isHidden = count == 0
@@ -69,7 +64,6 @@ final class ClipboardHistoryCardView: PrivacyVerticalLayout {
     }
 }
 
-/// The one question, the first time collection is turned on.
 final class ClipboardCollectionSheetViewController: HostViewController {
     private let model: ClipboardHistorySettingsModel
     private let picker: NeverCollectPicker

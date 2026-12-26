@@ -67,8 +67,6 @@ final class MenuSizeSliderView: NSView {
         }
     }
 
-    // The native slider with its ticks on top, the names under the ticks:
-    // Small at the left end, Medium in the middle, Large at the right end.
     static let labelHeight: CGFloat = 16
     static let sliderHeight: CGFloat = 26
     private static let horizontalInset: CGFloat = 0
@@ -82,7 +80,6 @@ final class MenuSizeSliderView: NSView {
     var accentColor: NSColor {
         didSet { slider.trackFillColor = accentColor; needsDisplay = true }
     }
-    /// The Settings window's Text Size, for the names under the track.
     var textScale: CGFloat = 1 {
         didSet { needsDisplay = true }
     }
@@ -110,8 +107,6 @@ final class MenuSizeSliderView: NSView {
         slider.doubleValue = value
         slider.isContinuous = true
         slider.trackFillColor = accentColor
-        // The native ticks under the track, one per named size: the ends
-        // and the middle.
         slider.numberOfTickMarks = MenuAppearanceConfiguration.Size.allCases.count
         slider.tickMarkPosition = .below
         slider.allowsTickMarkValuesOnly = false
@@ -163,7 +158,6 @@ final class MenuSizeSliderView: NSView {
             let isApproaching = approachingSize == size && !isActive
             let x = thumbTravel.lowerBound
                 + (thumbTravel.upperBound - thumbTravel.lowerBound) * normalizedValue(for: size.percentage)
-            // Names only: the exact percentage is in the field beside it.
             let title = localized(key: size.rawValue)
             let attributes: [NSAttributedString.Key: Any] = [
                 .font: NSFont.systemFont(ofSize: 11 * textScale, weight: isActive ? .semibold : .regular),
@@ -171,8 +165,6 @@ final class MenuSizeSliderView: NSView {
                     : isApproaching ? accentColor.withAlphaComponent(0.82) : NSColor.secondaryLabelColor
             ]
             let titleSize = (title as NSString).size(withAttributes: attributes)
-            // The end names line up with the track's ends; the middle one
-            // centres on its tick.
             let left: CGFloat
             switch index {
             case 0: left = slider.frame.minX

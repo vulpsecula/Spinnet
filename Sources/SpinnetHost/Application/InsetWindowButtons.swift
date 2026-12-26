@@ -1,15 +1,11 @@
 import AppKit
 
-/// Places a window's Close, Minimise and Zoom buttons inside its content,
-/// for windows drawn without a title bar (#115): the Settings window puts
-/// them on its sidebar card. AppKit lays the title bar out again on resize,
-/// full screen and key changes, so the placement is reapplied after each.
+/// AppKit lays the title bar out again on resize, full screen and key changes,
+/// so the placement is reapplied after each.
 @MainActor
 final class InsetWindowButtons {
     private weak var window: NSWindow?
-    /// The centre of the Close button, from the window's top-left corner.
     let firstCenter: CGPoint
-    /// The distance between two button centres.
     let spacing: CGFloat
     private var observers: [NSObjectProtocol] = []
     private var watchedViews: Set<ObjectIdentifier> = []
@@ -39,7 +35,6 @@ final class InsetWindowButtons {
         observers.forEach(NotificationCenter.default.removeObserver)
     }
 
-    /// The buttons in order; nil while AppKit has not made them.
     private var buttons: [NSButton] {
         guard let window else { return [] }
         return [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton].compactMap { window.standardWindowButton($0) }
@@ -76,8 +71,6 @@ final class InsetWindowButtons {
         defer { isApplying = false }
         watch(container)
         buttons.forEach(watch)
-        // The title bar container grows to hold the buttons at their new
-        // height; it stays transparent, so the content shows through.
         let height = (firstCenter.y * 2).rounded()
         var frame = container.frame
         frame.size.height = height

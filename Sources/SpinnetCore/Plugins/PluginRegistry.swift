@@ -3,16 +3,10 @@ import Foundation
 public enum ActionUnavailableReason: Codable, Equatable, Hashable, CustomStringConvertible {
     case pluginMissing
     case pluginDisabled
-    /// The Plugin is a Refused Plugin: installed, but not loaded at launch,
-    /// such as an incompatible Host range or obsolete declaration. It holds
-    /// the reason, which is what the user sees.
     case pluginRefused(String)
     case commandMissing
     case commandChanged
     case resourceMissing
-    /// The External App the Command reaches is not installed. It holds the
-    /// application's name as the manifest
-    /// gives it.
     case externalAppMissing(String)
     case externalAppOperationUnsupported
     case externalAppConnectionRequired(String)
@@ -20,13 +14,8 @@ public enum ActionUnavailableReason: Codable, Equatable, Hashable, CustomStringC
     case capabilityDenied
     case systemPermissionDenied
     case hostServiceUnavailable
-    /// The Screen Recording System Permission is missing. Accessibility keeps
-    /// `systemPermissionDenied`, so each permission names its own repair.
     case screenRecordingDenied
-    /// The Screenshot save folder is gone, is not a folder, or cannot be
-    /// written, and the Screenshot Plugin Settings say to save.
     case saveFolderUnavailable
-    /// The Plugin declares settings and one still has no usable value.
     case pluginSettingsIncomplete
 
     public var description: String {
@@ -51,14 +40,7 @@ public enum ActionUnavailableReason: Codable, Equatable, Hashable, CustomStringC
     }
 }
 
-/// Resolves resources referenced by Host Commands at the configuration seam.
-/// PluginRegistry remains responsible for Plugin and Command identity; the
-/// Host uses this resolver to keep a Menu Item in place while disabling only
-/// the Action whose external resource disappeared.
 public enum ActionResourceAvailability {
-    /// Returns the reason an Action cannot currently resolve its external
-    /// resource, or nil when the Action has no resource reference. Hosts can
-    /// provide an application resolver to validate bundle identifiers.
     public static func missingReason(
         for action: ActionConfiguration,
         command: CommandDeclaration? = nil,
@@ -80,15 +62,12 @@ public enum ActionResourceAvailability {
             if let kind, kind == .file || kind == .folder {
                 return resourceExists(kind: kind, value: value) ? nil : .resourceMissing
             }
-            // A generic open.path Command intentionally accepts either kind.
             return FileManager.default.fileExists(atPath: fileURL(for: value).path) ? nil : .resourceMissing
         default:
             return nil
         }
     }
 
-    /// The editor uses this for the native picker label and stale-resource
-    /// hint without having to construct an Action snapshot first.
     public static func resourceExists(
         kind: CommandConfigurationFieldKind,
         value: String,
@@ -177,8 +156,8 @@ public enum ActionAvailability: Equatable, Hashable {
     }
 }
 
-/// Opaque identity of one enabled Plugin registration. Replacement and
-/// disable rotate it even when package content/version do not change.
+/// Rotates on replacement and disable even when the package's content and
+/// version do not change.
 public struct PluginOwnerAdmission: Hashable {
     let pluginID: PluginID
     let identity: UUID
@@ -188,9 +167,7 @@ public final class PluginRegistry {
     private let lock = NSLock()
     private var packages: [PluginID: PluginPackage] = [:]
     private var disabledPluginIDs: Set<PluginID> = []
-    /// The Refused Plugins: installed Plugins a launch did not load.
     private var refused: [PluginID: RefusedPlugin] = [:]
-    /// What this Host offers Plugins; every registration is checked against it.
     public let contracts: PluginInterfaceContracts
     private var invalidationObservers: [UUID: (PluginID) -> Void] = [:]
     private var ownerAdmissions: [PluginID: UUID] = [:]
@@ -297,8 +274,6 @@ public final class PluginRegistry {
         refused.removeValue(forKey: package.manifest.id)
     }
 
-    /// Records an installed Plugin a launch did not load. Its Actions then
-    /// report its reason rather than a Plugin that is gone.
     public func recordRefused(_ plugin: RefusedPlugin) {
         lock.lock()
         defer { lock.unlock() }
@@ -306,21 +281,18 @@ public final class PluginRegistry {
         refused[plugin.id] = plugin
     }
 
-    /// The Refused Plugins, by ID.
     public func refusedPlugins() -> [RefusedPlugin] {
         lock.lock()
         defer { lock.unlock() }
         return refused.values.sorted { $0.id.rawValue < $1.id.rawValue }
     }
 
-    /// The Refused Plugin with `pluginID`, if a launch refused it.
     public func refusedPlugin(_ pluginID: PluginID) -> RefusedPlugin? {
         lock.lock()
         defer { lock.unlock() }
         return refused[pluginID]
     }
 
-    /// What names the Plugin and finds its updates, loaded or refused.
     public func installedPlugin(_ pluginID: PluginID) -> InstalledPlugin? {
         lock.lock()
         defer { lock.unlock() }
@@ -445,7 +417,6 @@ public final class PluginRegistry {
     }
 
     private func missingExternalAppForPreset(in manifest: PluginManifest) -> ActionUnavailableReason? {
-        // A Preset with independent Commands can still be placed and configured.
         let missing = externalAppPrerequisites(for: manifest).filter { !$0.isSatisfied }
         let affected = Set(missing.flatMap(\.commandIDs))
         guard affected.count == manifest.commands.count else { return nil }
@@ -497,8 +468,6 @@ public final class PluginRegistry {
     public func availability(for action: ActionConfiguration) -> ActionAvailability {
         let identity = identityAvailability(for: action)
         guard identity.isAvailable else { return identity }
-        // The user agrees to a Plugin as a whole, so while something it
-        // declares is missing from that, none of its Commands run.
         if let grantStore, let manifest = package(for: action.pluginID)?.manifest, !grantStore.missing(in: manifest).isEmpty {
             return .unavailable(.capabilityDenied)
         }
@@ -581,7 +550,6 @@ public final class PluginRegistry {
         return packages[pluginID]
     }
 
-    /// The loaded packages and the Refused Plugins, read together.
     func installed() -> (packages: [PluginID: PluginPackage], refused: [PluginID: RefusedPlugin]) {
         lock.lock()
         defer { lock.unlock() }
@@ -596,7 +564,6 @@ public final class PluginRegistry {
             .sorted { $0.id.rawValue < $1.id.rawValue }
     }
 }
-
 
 extension PluginRegistry {
     /// Capture metadata and registration identity together. Native providers are

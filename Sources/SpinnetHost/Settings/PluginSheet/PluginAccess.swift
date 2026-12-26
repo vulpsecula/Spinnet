@@ -1,8 +1,6 @@
 import Foundation
 import SpinnetCore
 
-/// One Capability a Plugin asks for, in the words its lists show: what the
-/// Plugin needs it for and exactly what it reaches.
 struct PluginAccess: Equatable {
     struct Detail: Equatable {
         let label: String
@@ -10,14 +8,10 @@ struct PluginAccess: Equatable {
     }
 
     let capability: PluginCapability
-    /// Names the App when it reaches only one: "Control Bob".
     let title: String
-    /// In the author's words, or else which Commands use it.
     let purpose: String
     let details: [Detail]
 
-    /// Everything `manifest` asks for, the most serious first. `addedHosts`
-    /// are the ones the user added to the hosts it declares.
     static func all(of manifest: PluginManifest, addedHosts: [String] = [],
                     appName: (String) -> String? = NativeAppScripts.installedName) -> [PluginAccess] {
         PluginCapability.allCases.filter(manifest.capabilities.contains).map {
@@ -44,7 +38,6 @@ struct PluginAccess: Equatable {
             details.append(Detail(label: apps.count == 1 ? localized("App") : localized("Apps"),
                                   lines: apps.map { "\($0.name) (\($0.scope.bundleID))" }))
         case .openAppLinks:
-            // Every link the Plugin may open is listed, so a changed one is seen.
             for app in apps {
                 details.append(Detail(label: localized("Links to \(app.name)"), lines: app.scope.deepLinkTemplates.map(Self.link)))
             }
@@ -74,8 +67,6 @@ struct PluginAccess: Equatable {
         }
     }
 
-    /// The Commands that use it, or nil when none does. `all` stands for
-    /// every one of several.
     private static func users(of capability: PluginCapability, in manifest: PluginManifest, all: String) -> String? {
         let using = manifest.commands.filter { manifest.requiredCapabilities(for: $0).contains(capability) }
         guard !using.isEmpty else { return nil }
@@ -83,7 +74,6 @@ struct PluginAccess: Equatable {
             : MenuEditorModel.listed(using.map(\.title))
     }
 
-    /// One line for the hosts of each site, in the order they are declared.
     static func grouped(_ hosts: [String]) -> [String] {
         var sites: [(name: String, hosts: [String])] = []
         for host in hosts {
@@ -99,7 +89,6 @@ struct PluginAccess: Equatable {
         return values.isEmpty ? template.url : "\(template.url) (\(values))"
     }
 
-    /// Where the reads a Plugin declares send something, and what.
     private static func contacts(of tools: [PluginCapabilityScope.ReviewedToolScope]) -> [String] {
         let homebrew = tools.filter { $0.tool == "homebrew" }
         let operations = Set(homebrew.flatMap(\.operations))
@@ -141,7 +130,6 @@ struct PluginAccess: Equatable {
 }
 
 extension PluginCapability {
-    /// The glyph before its title: what of the user's it reaches.
     var glyph: LucideIcon {
         switch self {
         case .readSelectedText, .readCurrentClipboard, .readClipboardHistory, .writeClipboard: .textCursor

@@ -4,9 +4,6 @@ import SpinnetWindowing
 import XCTest
 @testable import SpinnetHost
 
-/// Fixtures shared by the Settings test suites. They lived as private helpers
-/// on SettingsWindowControllerTests while that one class held every Settings
-/// test; the per-model suites need the same ones.
 extension XCTestCase {
     var testMenuFontFamily: String {
         MenuAppearanceConfiguration.fontOptions.first {
@@ -94,8 +91,6 @@ extension XCTestCase {
         return representation
     }
 
-    /// Everything a screen reader finds in a view: labels, titles, values and
-    /// custom actions. Hidden views are left out.
     func shownTexts(in root: NSView) -> Set<String> {
         RunLoop.main.run(until: Date().addingTimeInterval(0.05))
         root.layoutSubtreeIfNeeded()
@@ -106,8 +101,6 @@ extension XCTestCase {
         shownTexts(in: try XCTUnwrap(controller.window?.contentView))
     }
 
-    /// The Settings window's content for a model, in a window that stays off
-    /// the screen.
     func mountSettings(_ model: SettingsWindowModel) -> (window: NSWindow, view: NSView) {
         mount(SettingsRootViewController(model: model, openURL: { _ in true }))
     }
@@ -183,8 +176,6 @@ extension XCTestCase {
 }
 
 extension XCTestCase {
-    /// Finds the Editor Mode Menu inside a rendered view tree, so a test can
-    /// place probes from its real frame instead of hard-coded coordinates.
     func findRadialMenu(in view: NSView) -> RadialMenuView? {
         if let menu = view as? RadialMenuView { return menu }
         for subview in view.subviews {

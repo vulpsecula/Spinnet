@@ -48,9 +48,6 @@ final class SettingsControlKitBehaviorTests: XCTestCase {
         }
     }
 
-    /// Settings buttons take AppKit's own Liquid Glass bezel (Liquid Glass
-    /// Design Spec), so press, hover and the accessibility display options
-    /// are the system's, at the spec's control heights only.
     func testPanelPillUsesNativeGlassAtSpecHeights() throws {
         let pill = PanelPillButton(title: "Install", prominent: false, action: {})
         let compact = PanelPillButton(title: "Show", prominent: true, height: 22, action: {})
@@ -63,8 +60,6 @@ final class SettingsControlKitBehaviorTests: XCTestCase {
         }
         XCTAssertEqual(pill.intrinsicContentSize.height, HostStyle.Settings.Control.sm)
         XCTAssertEqual(compact.intrinsicContentSize.height, HostStyle.Settings.Control.xs)
-        // Unlabelled buttons read their title; reading them once recursed
-        // through NSButton's legacy description and crashed the test run.
         compact.setAccessibilityLabel("Show More")
         for (button, words) in [(pill, "title=\"Install\""), (compact, "label=\"Show More\"")] {
             let dump = accessibilityDump(of: button)
@@ -212,14 +207,11 @@ final class SettingsControlKitBehaviorTests: XCTestCase {
         XCTAssertEqual(buttons.map { $0.isAccessibilitySelected() }, [false, false, true])
         buttons[0].isEnabled = false
         try click(buttons[0])
-        // A key the button leaves alone goes to the focused one.
         XCTAssertTrue(window.makeFirstResponder(nil))
         buttons[0].keyDown(with: try key(" ", code: 49, in: window))
         XCTAssertEqual(changes, [1])
     }
 
-    /// A title never crowds its thumb: at the control's own width, and at the
-    /// 210 points the Appearance page gives it (user report, 2026-12-23).
     func testSegmentTitlesKeepClearOfTheThumbsEdges() throws {
         for titles in [["Icon and Name", "Icon Only"], ["Right Click", "Alternate Ring"], ["图标和名称", "仅图标"], ["Off", "3", "4", "5"]] {
             for index in titles.indices {

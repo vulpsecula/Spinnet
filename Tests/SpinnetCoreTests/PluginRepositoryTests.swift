@@ -113,8 +113,6 @@ final class PluginRepositoryTests: XCTestCase {
     }
 }
 
-/// Cancels during a chosen request, standing in for a transport that aborts
-/// its transfer when the browser closes.
 private final class CancellingRepositoryTransport: HTTPSTransport {
     let recorded: RecordedGitHubTransport
     let cancelOn: String

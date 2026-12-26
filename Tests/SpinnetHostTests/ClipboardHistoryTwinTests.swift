@@ -126,7 +126,6 @@ final class ClipboardHistoryTwinTests: XCTestCase {
         withExtendedLifetime(controller) {}
     }
 
-    /// Exercises the mounted controls and checks the resulting accessibility state.
     private func compare(_ name: String, size: NSSize, fixedHeight: Bool = true, maskLoadingSpinner: Bool = false,
                                          appKit: () -> NSView,
                                          prepare: (ClipboardHistoryTestWindow) throws -> Void) throws {
@@ -147,7 +146,6 @@ final class ClipboardHistoryTwinTests: XCTestCase {
             let id = "clipboard-history/\(name)/\(mode == .aqua ? "light" : "dark")"
             var proposal = [candidate.content.widthAnchor.constraint(equalToConstant: size.width)]
             if fixedHeight {
-                // The window proposes a height to the detail's flexible editor.
                 proposal.append(candidate.content.heightAnchor.constraint(equalToConstant: size.height))
             }
             NSLayoutConstraint.activate(proposal)

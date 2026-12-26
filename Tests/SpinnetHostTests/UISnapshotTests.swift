@@ -24,11 +24,9 @@ final class UISnapshotTests: XCTestCase {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         _ = NSApplication.shared
         originalAppearance = NSApp.appearance
-        // SPINNET_UI_LANGUAGE=zh-Hans draws the surfaces in Simplified Chinese.
         if let language = ProcessInfo.processInfo.environment["SPINNET_UI_LANGUAGE"] {
             HostLocalization.locale = Locale(identifier: language)
         }
-        // The flowing stage at time zero is the boards' stage.
         FlowingStageLayerView.isFrozen = true
         // Spinnet's own Reduce Motion: drawings that loop (the Open Menu
         // gestures) show their still moment, so two runs draw the same.
@@ -36,8 +34,6 @@ final class UISnapshotTests: XCTestCase {
         // Captured from the window server, a window must be drawn.
         if Self.capturesOnScreen { HostScreenPresence.isHeadless = false }
         if Self.dumpsAccessibility {
-            // SwiftUI builds its accessibility elements only once an
-            // assistive app has asked for them; this is that request.
             let setter = NSSelectorFromString("accessibilitySetValue:forAttribute:")
             for name in ["AXManualAccessibility", "AXEnhancedUserInterface"] where NSApp.responds(to: setter) {
                 _ = NSApp.perform(setter, with: NSNumber(value: true), with: name as NSString)
@@ -46,7 +42,6 @@ final class UISnapshotTests: XCTestCase {
     }
 
     override func tearDown() async throws {
-        // The Settings controllers save Text Size to the standard defaults.
         UserDefaults.standard.removeObject(forKey: HostTextScale.defaultsKey)
         UserDefaults.standard.removeObject(forKey: HostStyle.reduceMotionDefaultsKey)
         FlowingStageLayerView.isFrozen = false
@@ -66,7 +61,6 @@ final class UISnapshotTests: XCTestCase {
 
     private func write(_ view: NSView, _ name: String) throws {
         view.layoutSubtreeIfNeeded()
-        // Long enough for the Host's springs to settle.
         RunLoop.main.run(until: Date().addingTimeInterval(0.5))
         view.layoutSubtreeIfNeeded()
         assertControlsAreNamed(in: view, name)
@@ -87,9 +81,6 @@ final class UISnapshotTests: XCTestCase {
             .write(to: directory.appendingPathComponent("\(name).png"))
     }
 
-    /// The Settings-Menus and Settings-App-List boards: the rows of a menu's
-    /// second level, which AppKit draws only while a menu is open, and the
-    /// App list for each place that opens it.
     func testMenuRowsAndAppLists() throws {
         func badge(_ symbol: String) -> MenuItemIcon { MenuItemIcon(symbolName: symbol) }
         let app = { (name: String) in ListedApp(at: URL(fileURLWithPath: "/System/Applications/\(name).app")) }
@@ -140,8 +131,6 @@ final class UISnapshotTests: XCTestCase {
         }
     }
 
-    /// Puts a view that has no window of its own in one, on the window
-    /// background, and writes it.
     private func writeInWindow(_ view: NSView, _ name: String) throws {
         let window = HostWindow(contentRect: view.frame, styleMask: [.borderless], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
@@ -205,15 +194,7 @@ final class UISnapshotTests: XCTestCase {
         return try XCTUnwrap(context.makeImage())
     }
 
-    // MARK: - Settings
-
-    /// The Settings boards' Menu, built from the Plugin packages installed
-    /// for this user: Slots 1–8 hold Screenshot, Clipboard History, Window
-    /// Position, Spotify, Keep Awake, Translator, Homebrew and System
-    /// Monitor, and Smart Jump is installed but not in the Menu.
     private func makeBoardController() throws -> SettingsWindowController {
-        // A SpinnetPlugins checkout beside this repository first (its icons
-        // are the ones the boards draw), then the installed packages.
         let home = FileManager.default.homeDirectoryForCurrentUser
         let folders = [
             URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
@@ -266,10 +247,8 @@ final class UISnapshotTests: XCTestCase {
                                               : MenuAppearanceConfiguration.Theme.light).rawValue
         controller.model.appearance.menuSize = MenuAppearanceConfiguration.Size.medium.rawValue
         controller.model.appearance.textScale = Self.textScale
-        // Spotify asks to connect first, which a snapshot cannot answer.
         for (index, id) in order.prefix(8).enumerated() where id != "com.spinnet.external.spotify" {
             _ = controller.model.menuEditor.placePreset(pluginID: id, at: index)
-            // A Preset that needs setup opens its sheet; leave it unset.
             if controller.model.menuEditor.editingMenuIndex != nil { controller.model.menuEditor.cancelPresetSetup() }
         }
         let homebrew = try XCTUnwrap(packages["com.spinnet.homebrew"])
@@ -316,7 +295,6 @@ final class UISnapshotTests: XCTestCase {
                     RunLoop.main.run(until: Date().addingTimeInterval(0.45))
                 }
             }
-            // A Slot held over the remove well, which grows by 8% under it.
             @MainActor func editorPage(in content: NSView) -> SettingsEditorModeView? {
                 (content as? SettingsEditorModeView) ?? content.subviews.lazy.compactMap { editorPage(in: $0) }.first
             }
@@ -340,7 +318,6 @@ final class UISnapshotTests: XCTestCase {
                 sheet.view.layer?.backgroundColor = HostStyle.Chrome.window.cgColor
             }
             try write(sheet.view, "board-settings-menu-configuration-\(appearance)")
-            // Safari's App Overrides: Default Slots and an emptied one.
             if ProcessInfo.processInfo.environment["SPINNET_UI_SNAPSHOT_OVERRIDE"] == "1" {
                 let editor = controller.model.menuEditor
                 _ = editor.addApp(bundleIdentifier: "com.apple.Safari", name: "Safari")
@@ -353,7 +330,6 @@ final class UISnapshotTests: XCTestCase {
                 editor.editApp(nil)
                 editor.selectMenuItem(at: 0)
             }
-            // Two moments of the flowing stage, five seconds apart.
             if ProcessInfo.processInfo.environment["SPINNET_UI_SNAPSHOT_FLOW"] == "1" {
                 FlowingStageLayerView.isFrozen = false
                 let flowing = try makeBoardController()
@@ -372,8 +348,6 @@ final class UISnapshotTests: XCTestCase {
                 }
                 controller.model.menuEditor.selectMenuItem(at: 0)
             }
-            // Drags on the Menu: a Slot moving, dragged off to remove, and
-            // a Library Preset opening a new Slot or replacing one.
             if ProcessInfo.processInfo.environment["SPINNET_UI_SNAPSHOT_DRAG"] == "1", let window = controller.window {
                 func find<V: NSView>(_ type: V.Type, in view: NSView) -> V? {
                     if let match = view as? V { return match }
@@ -437,7 +411,6 @@ final class UISnapshotTests: XCTestCase {
             cardWindow.contentView = cards
             defer { cardWindow.close() }
             try write(cards, "board-settings-marketplace-cards-\(appearance)")
-            // Marketplace with a repository's releases, listed at once.
             let repositories = controller.model.pluginRepositories
             repositories.listReleases = { _, _ in
                 PluginRepositoryListing(plugins: [
@@ -476,7 +449,6 @@ final class UISnapshotTests: XCTestCase {
                 controller.select(page: page)
                 try write(view, "board-settings-\(page.rawValue)-\(appearance)")
             }
-            // Privacy at full length, as its board draws it.
             controller.window?.setContentSize(NSSize(width: 1_280, height: 1_260))
             controller.select(page: .privacyAndPermissions)
             try write(view, "board-settings-privacy-full-\(appearance)")
@@ -485,7 +457,6 @@ final class UISnapshotTests: XCTestCase {
             controller.model.isOpenMenuPanelOpen = true
             try write(view, "board-settings-open-menu-\(appearance)")
             controller.model.isOpenMenuPanelOpen = false
-            // Each column open, with every trigger set as on the board.
             let trigger = controller.model.trigger
             trigger.keyboardShortcut = MenuKeyboardShortcut(manualText: "⌃⌥Space")
             trigger.trackpadTrigger = .threeFingers
@@ -501,10 +472,6 @@ final class UISnapshotTests: XCTestCase {
         }
     }
 
-    /// The small sheets of Settings: Plugin Removal with and without its
-    /// data, and the first question of Clipboard History.
-    /// What an edit leaves on the stage, the largest Menu Size, and the
-    /// Configuration Sheet of a Plugin with one Action.
     func testStageEdits() throws {
         try eachAppearance { appearance in
             let controller = try makeBoardController()
@@ -529,10 +496,6 @@ final class UISnapshotTests: XCTestCase {
         }
     }
 
-    /// What Settings says in place: a Plugin waiting its turn in the
-    /// Marketplace, the way to an installed one, a search without a match, a
-    /// list that could not be refreshed, what was updated, and a Slot whose
-    /// Menu Item misses access.
     func testSettingsNotices() throws {
         try eachAppearance { appearance in
             let controller = try makeBoardController()
@@ -656,8 +619,6 @@ final class UISnapshotTests: XCTestCase {
         try write(controller.view, name)
     }
 
-    /// The Homebrew-Services board: its rows, before the first answer,
-    /// nothing to show, and a failed read.
     func testHomebrewServicesWindow() throws {
         func service(_ name: String, _ status: String, own: Bool = true) -> JSONValue {
             .object(["name": .string(name), "status": .string(status), "user_owned": .bool(own)])
@@ -691,7 +652,6 @@ final class UISnapshotTests: XCTestCase {
                 try write(view, "settings-\(page.rawValue)-\(appearance)")
             }
             try writePrivacyBoard(appearance)
-            // The Open Menu panel, as the sidebar's foot opens it.
             for column in [OpenMenuPanel.Column.mouse, .keyboard, .trackpad] {
                 try writeOpenMenuPanel(trigger: controller.model.trigger, privacy: controller.model.privacy,
                                        column: column, name: "settings-open-menu-panel-\(column)-\(appearance)",
@@ -787,8 +747,6 @@ final class UISnapshotTests: XCTestCase {
         }
     }
 
-    // MARK: - Menu
-
     private static func sampleItems() throws -> [MenuSlotPresentation] {
         let titles = ["Screenshot", "Clipboard", "Window", "Spotify", "Keep Awake", "Translate", "Homebrew", "Monitor"]
         let symbols = ["camera.viewfinder", "doc.on.clipboard", "rectangle.split.2x1", nil, "cup.and.saucer",
@@ -826,8 +784,6 @@ final class UISnapshotTests: XCTestCase {
             for size in MenuAppearanceConfiguration.Size.allCases {
                 let view = RadialMenuView(slots: slots)
                 view.applyAppearance(MenuAppearanceConfiguration(menuSize: size.rawValue))
-                // A wallpaper behind the Menu, as on the canvas; the blur
-                // itself is not captured.
                 let wallpaper = Self.wallpaper(size: view.bounds.size, dark: appearance == "dark")
                 wallpaper.addSubview(view)
                 let window = HostWindow(contentRect: view.bounds, styleMask: [.borderless], backing: .buffered, defer: false)
@@ -846,8 +802,6 @@ final class UISnapshotTests: XCTestCase {
             }
         }
     }
-
-    // MARK: - Plugin View
 
     func testPluginViewForm() throws {
         try eachAppearance { appearance in
@@ -874,14 +828,6 @@ final class UISnapshotTests: XCTestCase {
         window.show(near: NSPoint(x: beyond.midX, y: beyond.midY))
     }
 
-    // MARK: - Plugin Pages
-
-    /// Plugin Pages in the real panel, from the published fixtures where
-    /// they draw the same in every run: a grid with its search row and the
-    /// insertion target, a list with icons, a form, metric cards, a task's
-    /// progress, a list with its detail, an empty activity list, and
-    /// adaptive cards with and without a viewport fit. Drawn through the
-    /// panel, so the same test draws either toolkit.
     func testPluginPages() throws {
         let fixtures = TestRepository.root.appendingPathComponent("PluginAPI/fixtures", isDirectory: true)
         func fixture(_ path: String) throws -> JSONValue {
@@ -917,10 +863,6 @@ final class UISnapshotTests: XCTestCase {
 
     private enum PluginPageBoardError: Error { case noPage(String) }
 
-    // MARK: - Host Confirmation
-
-    /// Every step of the Welcome Guide, and the states its stage and practice
-    /// take, over a Host with no Menu Item yet.
     func testWelcomeGuide() throws {
         try eachAppearance { appearance in
             for chinese in [false, true] {
@@ -1056,7 +998,6 @@ final class UISnapshotTests: XCTestCase {
                 chip.setAction("Undo", perform: {})
             }
             RunLoop.main.run(until: Date().addingTimeInterval(0.6))
-            // The chip's window over its shadow's.
             let captured = try XCTUnwrap(capture([presenter.window, presenter.shadow.window]))
             let area = CGRect(x: 0, y: 0, width: captured.width + 80, height: captured.height + 80)
             let context = try XCTUnwrap(CGContext(data: nil, width: Int(area.width), height: Int(area.height), bitsPerComponent: 8,
@@ -1095,7 +1036,6 @@ final class UISnapshotTests: XCTestCase {
                     content.addSubview(error)
                     top = error.frame.maxY + 12
                 }
-                // A surface stand-in on the 8 lane (DESIGN.md, Host panels).
                 picture.frame = NSRect(x: 8, y: top, width: 424, height: height)
                 picture.layer?.cornerRadius = 14
                 content.addSubview(picture)
@@ -1162,11 +1102,6 @@ final class UISnapshotTests: XCTestCase {
         try write(view, name)
     }
 
-    // MARK: - Task details
-
-    /// The Task details window for a Homebrew upgrade: waiting to run, and
-    /// ended waiting for a restart with its output cut short. Drawn through
-    /// the window controller, so the same test draws either toolkit.
     func testTaskDetailWindow() throws {
         let activities = HostActivities()
         let task = try activities.register(owner: PluginID("brew"), pluginName: "Homebrew", kind: .task(.sample()), stop: {})
@@ -1201,9 +1136,6 @@ final class UISnapshotTests: XCTestCase {
         }
     }
 
-    // MARK: - Activation reminder
-
-    /// The reminder an Official Build shows after its Trial, with Buy.
     func testActivationReminderWindow() throws {
         let suite = "UISnapshotTests.activation.\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
@@ -1217,8 +1149,6 @@ final class UISnapshotTests: XCTestCase {
             try write(try XCTUnwrap(controller.window?.contentView), "activation-reminder-\(appearance)")
         }
     }
-
-    // MARK: - Clipboard History
 
     func testClipboardHistoryWindow() throws {
         let snapshot = try Self.clipboardSnapshot(state: "collecting")
@@ -1246,10 +1176,6 @@ final class UISnapshotTests: XCTestCase {
         }
     }
 
-    /// Clipboard History in the states its one board does not show: off,
-    /// with a copy of each kind; off with nothing retained; and refused by
-    /// the Plugin's grant. Drawn through the window controller, so the same
-    /// test draws either toolkit.
     func testClipboardHistoryStates() throws {
         let states: [(name: String, query: (Int) throws -> ClipboardHistorySnapshot)] = [
             ("off", { _ in try Self.clipboardSnapshot(state: "off") }),
@@ -1275,8 +1201,6 @@ final class UISnapshotTests: XCTestCase {
         }
     }
 
-    /// A copy's detail window: text to edit, which says that saving keeps
-    /// only the plain text, and an image at its actual size.
     func testClipboardHistoryDetails() throws {
         let text = """
         Ship the launch checklist before Friday.
@@ -1354,7 +1278,6 @@ final class UISnapshotTests: XCTestCase {
             withJSONObject: ["state": state, "entries": entries ?? all]))
     }
 
-    /// A 96 × 64 gradient, as a PNG for a detail or a JPEG for a thumbnail.
     private static func clipboardImageData(type: NSBitmapImageRep.FileType = .png, width: Int = 96, height: Int = 64) throws -> Data {
         let bitmap = try XCTUnwrap(NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: width, pixelsHigh: height, bitsPerSample: 8,
                                                     samplesPerPixel: 3, hasAlpha: false, isPlanar: false,
@@ -1368,8 +1291,6 @@ final class UISnapshotTests: XCTestCase {
         }
         return try XCTUnwrap(bitmap.representation(using: type, properties: type == .jpeg ? [.compressionFactor: 0.65] : [:]))
     }
-
-    // MARK: - Foundations
 
     func testFoundations() throws {
         try eachAppearance { appearance in
@@ -1437,10 +1358,6 @@ final class UISnapshotTests: XCTestCase {
         }
     }
 
-    /// The Runtime Mode Menu as it opens: its own panel over a busy desktop
-    /// (a document, a picture, colour), the first Slot raised, with the glass
-    /// behind the keys. The panel alone, and the screen there with the
-    /// desktop seen through the glass, captured from the window server.
     func testRuntimeMenuPanelOnScreen() throws {
         guard Self.capturesOnScreen else { throw XCTSkip("Needs SPINNET_UI_SNAPSHOT_ONSCREEN=1") }
         let slots = try Self.sampleItems()
@@ -1467,7 +1384,6 @@ final class UISnapshotTests: XCTestCase {
             let composite = try captureScreen(panel.frame)
             try XCTUnwrap(NSBitmapImageRep(cgImage: composite).representation(using: .png, properties: [:]))
                 .write(to: directory.appendingPathComponent("menu-runtime-panel-over-desk-\(appearance).png"))
-            // The Hub's glass tinted from installed Apps' icons.
             guard let view = Self.subviews(of: panel.contentView).compactMap({ $0 as? RadialMenuView }).first else { return }
             for bundleID in ["com.apple.Terminal", "com.apple.Safari", "com.apple.Notes"] {
                 guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) else { continue }
@@ -1481,8 +1397,6 @@ final class UISnapshotTests: XCTestCase {
                     .write(to: directory.appendingPathComponent("menu-runtime-panel-over-desk-\(bundleID)-\(appearance).png"))
             }
         }
-        // The Alternate Ring open off the first Slot, its keys on the glass
-        // beyond the rim, the second Alternate Action selected.
         try eachAppearance { appearance in
             let menu = MenuPresentationController(items: slots, alternateActionMode: .alternateRing)
             defer { menu.dismiss() }
@@ -1512,7 +1426,6 @@ final class UISnapshotTests: XCTestCase {
         return [view] + view.subviews.flatMap { subviews(of: $0) }
     }
 
-    /// Whatever the screen shows in `rect` (AppKit screen coordinates), in sRGB.
     private func captureScreen(_ rect: NSRect) throws -> CGImage {
         let top = try XCTUnwrap(NSScreen.screens.first).frame.maxY
         let area = CGRect(x: rect.minX, y: top - rect.maxY, width: rect.width, height: rect.height)
@@ -1545,8 +1458,6 @@ final class UISnapshotTests: XCTestCase {
         }
     }
 
-    /// A busy desktop for the glass to see: a sky, a document window with
-    /// text, a striped picture and a row of colour.
     private final class SnapshotDeskView: NSView {
         let dark: Bool
 
@@ -1630,11 +1541,6 @@ private final class FoundationsBoard: NSView {
     }
 }
 
-// MARK: - Plugin UI boards
-
-/// The examples of the Plugin UI canvas, built from Plugin API data in
-/// `Tests/Fixtures/PluginUIBoards` and drawn in the real panel, so each
-/// board can be set beside what the Host draws for the same content.
 extension UISnapshotTests {
     private static var boardFixtures: URL {
         TestRepository.tests.appendingPathComponent("Fixtures/PluginUIBoards", isDirectory: true)
@@ -1668,8 +1574,6 @@ extension UISnapshotTests {
                 let model = try XCTUnwrap(harness.windows.pageModel(for: PageHarness.pluginID))
                 let window = PluginViewPanelWindow(pageModel: model)
                 defer { window.close() }
-                // PluginViewWindows turns the activity list on when it shows
-                // the panel; this window is the test's own.
                 model.setActivityListVisible(true)
                 show(window)
                 try write(try XCTUnwrap(window.contentView), "plugin-ui-\(name)-\(appearance)")
@@ -1677,10 +1581,6 @@ extension UISnapshotTests {
         }
     }
 
-    /// The Plugin sheet board: a Plugin with settings in both parts, one
-    /// without, and one whose update asks for more.
-    /// A Plugin's details in the Library's column: installed, not installed,
-    /// and what cannot be read yet.
     func testPluginDetails() throws {
         let official = try OfficialPluginFixtures.all()
         func details(_ name: String, installed: Bool) throws -> PluginDetails {
@@ -1702,7 +1602,6 @@ extension UISnapshotTests {
             view.frame = NSRect(x: 0, y: 0, width: 392, height: view.measure(width: 392).height)
             return view
         }
-        /// The way back over the details, as the column shows them.
         func page(_ details: NSView, from tab: PluginLibraryPresentation.Tab) -> NSView {
             let navigation = PluginDetailsNavigationView(back: {}), page = NSView()
             navigation.update(tab: tab)
@@ -1730,8 +1629,6 @@ extension UISnapshotTests {
         }
     }
 
-    /// The one sheet that asks before an install and before updates that ask
-    /// for more, as the board draws its four cases.
     func testInstallAndUpdateSheets() throws {
         let official = try OfficialPluginFixtures.all()
         let translator = try PluginManifestLoader.load(packageAt: TestRepository.root
@@ -1747,7 +1644,6 @@ extension UISnapshotTests {
                 installationSource: .github(try PluginUpdateSource(github: OfficialPlugin.repository)))
             return PluginReviewSheetViewController(installations: [pending], onCancel: {}, onInstall: {})
         }
-        /// An update from a version that did not ask for `new`.
         func update(_ package: PluginPackage, from version: String, new: [PluginCapability]) throws -> PluginUpdatesModel.Confirmation.Item {
             let manifest = package.manifest
             let installed = try PluginManifest(id: manifest.id, name: manifest.name, version: version,
@@ -1820,8 +1716,6 @@ extension UISnapshotTests {
         }
     }
 
-    /// The Configuration-Fields board: Action Parameters of each kind, as
-    /// the Configuration Sheet draws them.
     func testPluginUIBoardConfigurationFields() throws {
         let official = TestRepository.root.appendingPathComponent("Tests/Fixtures/OfficialPlugins", isDirectory: true)
         let packages = try ["OpenApplication", "OpenFile", "OpenFolder", "RunKeyboardShortcut", "RunShortcut", "OpenURL", "Shottr"]
@@ -1900,8 +1794,6 @@ extension UISnapshotTests {
     }
 }
 
-/// Pictures for the board examples, by their package path: loaded,
-/// still loading, or failed.
 private final class BoardImages: PluginPageImageProvider {
     var onChange: ((PluginID) -> Void)?
 
@@ -1919,7 +1811,6 @@ private final class BoardImages: PluginPageImageProvider {
     func retry(_ request: PageImageRequest, in session: PluginViewSession) {}
     func sessionEnded(_ session: PluginViewSession) {}
 
-    /// The boards' artwork: blue to violet to peach, square or wide.
     private static func gradient(square: Bool) -> CGImage? {
         let size = square ? CGSize(width: 176, height: 176) : CGSize(width: 264, height: 176)
         guard let context = CGContext(data: nil, width: Int(size.width), height: Int(size.height), bitsPerComponent: 8,

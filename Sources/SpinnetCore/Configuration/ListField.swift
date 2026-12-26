@@ -1,29 +1,18 @@
 import Foundation
 
-/// One typed column of a `list` setting. Every cell is a string the Host
-/// checks against its column before the settings save, so a Plugin receives
-/// only rows its declaration allows.
 public struct ListFieldColumn: Codable, Equatable, Hashable, Sendable {
     public enum Kind: String, Codable, CaseIterable, Equatable, Hashable, Sendable {
-        /// One line of text, such as a name.
         case text
-        /// An https address holding `{query}` exactly once, in its path or
-        /// query, such as `https://example.com/search?q={query}`.
         case urlTemplate = "url_template"
     }
 
-    /// Longest text cell a column may allow.
     public static let textLengthLimit = 256
 
     public let key: String
     public let kind: Kind
     public let title: String?
     public let placeholder: String?
-    /// No two rows may hold the same cell in this column, ignoring
-    /// surrounding whitespace.
     public let unique: Bool
-    /// Only on a `text` column: its longest cell, in characters. Written as
-    /// `max_length`; without it the limit is `textLengthLimit`.
     public let maxLength: Int?
 
     public init(key: String, kind: Kind, title: String? = nil, placeholder: String? = nil,
@@ -65,7 +54,6 @@ public struct ListFieldColumn: Codable, Equatable, Hashable, Sendable {
 
     public var displayTitle: String { title ?? key }
 
-    /// Whether the column accepts this cell.
     public func accepts(_ cell: String) -> Bool {
         switch kind {
         case .text:
@@ -76,7 +64,6 @@ public struct ListFieldColumn: Codable, Equatable, Hashable, Sendable {
         }
     }
 
-    /// What a cell of this column must be, for the error when one is refused.
     public var requirement: String {
         switch kind {
         case .text:
@@ -102,14 +89,10 @@ public struct ListFieldColumn: Codable, Equatable, Hashable, Sendable {
 }
 
 public extension CommandConfigurationField {
-    /// Most rows a `list` setting may hold, and the default for `max_rows`.
     static let listRowLimit = 100
 
-    /// Most columns a `list` setting may declare.
     static let listColumnLimit = 8
 
-    /// Why a value is not a valid `list` value for this field, naming the
-    /// first row at fault, or nil when it is one.
     func listProblem(_ value: JSONValue) -> String? {
         guard case .array(let rows) = value else { return "\(displayTitle) is not a list of rows." }
         let limit = maxRows ?? Self.listRowLimit
@@ -138,10 +121,6 @@ public extension CommandConfigurationField {
         return nil
     }
 
-    /// The rows of a `list` setting stored as text, as settings saved before
-    /// the `list` kind held them: one row per line, cells separated by `|` in
-    /// column order, the last taking the rest of the line. Nil unless the
-    /// text holds at least one row and every row is valid.
     func listRows(fromText text: String) -> JSONValue? {
         guard kind == .list, !columns.isEmpty else { return nil }
         let lines = text.split(whereSeparator: \.isNewline)

@@ -3,8 +3,6 @@ import SpinnetCore
 @testable import SpinnetHost
 
 extension MenuItemIcon {
-    /// What a Menu Item shows whose Primary Action runs another Command than
-    /// its Preset's default, through an installed Plugin declaring the icons.
     static func resolve(ownIcon: String? = nil, commandIcon: IconDeclaration? = nil, pluginIcon: IconDeclaration?,
                         primaryAvailability: ActionAvailability) -> MenuItemIcon {
         let id = PluginID("com.example.resolved")

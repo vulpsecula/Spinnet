@@ -1,22 +1,14 @@
 import AppKit
 import SpinnetCore
 
-/// What the Welcome Guide shows of the default Menu.
 struct WelcomeGuideMenuSource {
-    /// Whether the Official Plugins step offers the Starter Menu.
     var offersStarterMenu: () -> Bool = { false }
-    /// The Menu on the stage.
     var stageSlots: () -> [EditorMenuSlot] = { [] }
-    /// The Menu the practice runs.
     var practiceMenu: () -> WelcomeGuideMenu = { WelcomeGuideMenu() }
-    /// The icon an installed Plugin shows in the Library.
     var pluginIcon: (PluginID) -> MenuItemIcon? = { _ in nil }
-    /// An installed Plugin's Preset, nil while it is not installed.
     var preset: (PluginID) -> MenuItemPreset? = { _ in nil }
     var pluginVersion: (PluginID) -> String = { _ in "" }
-    /// Puts an installed Plugin into the first empty Slot.
     var addToMenu: (PluginID) -> Bool = { _ in false }
-    /// The Plugin was let go on an empty Slot, or between two.
     var onPresetDrop: (String, Int) -> Bool = { _, _ in false }
     var onPresetInsert: (String, Int) -> Bool = { _, _ in false }
 }
@@ -136,7 +128,6 @@ final class WelcomeGuideSheetViewController: HostViewController {
         if current == .addPlugin { content.stage.hint = addPluginHint }
         if let practice = content.stage.overlay as? WelcomeGuidePracticeStageView {
             practice.updatePractice()
-            // The Menu fills the stage while there is no text to work on.
             content.stage.setContent(guide.practice.parts.contains { $0 == .copy || $0 == .openLink } ? .none : .menu)
         }
         let title = switch current {
@@ -281,7 +272,6 @@ final class WelcomeGuideSheetViewController: HostViewController {
         super.viewWillDisappear()
     }
 
-    /// One sheet for all the Plugins that are to be installed.
     private func updateReview() {
         let next = guide.isPresented && [.officialPlugins, .addPlugin].contains(guide.step) && !isDisappearing ? officialPlugins.pendingReview : []
         if presentedReview != next { closeReview() }
@@ -381,7 +371,6 @@ private final class WelcomeGuideSheetContentView: HostView {
         let ring = PluginSlotLocatorView(slotCount: steps.count, litSlots: Array(1...(index + 1)), side: 16)
         addSubview(ring)
         self.ring = ring
-        // The welcome says it itself, under the App's icon.
         title.text = step == .welcome ? localized("Welcome Guide") : step.title
         needsLayout = true
         layoutSubtreeIfNeeded()
@@ -426,7 +415,6 @@ private final class WelcomeGuideSheetContentView: HostView {
         skip.frame = NSRect(origin: NSPoint(x: x, y: footerY), size: skip.intrinsicContentSize)
 
         let top = max(HostStyle.Settings.stageColumnContentTop, title.frame.maxY + HostStyle.Settings.Space.s3)
-        // The scroller has the gutter beside the column to itself.
         scrollView.frame = NSRect(x: x, y: top, width: width + inset, height: max(0, footerY - HostStyle.Settings.Space.s3 - top))
         if let column {
             let height = column.contentHeight(forWidth: width)

@@ -60,7 +60,6 @@ final class ClipboardHistoryAppKitBehaviorTests: XCTestCase {
         Fixture.wait { calls.queries == [0, 0] && harness.model.snapshot != nil }
     }
 
-    /// An empty history left the App chips' room blank (seen on screen, 2026-12-24).
     func testAnEmptyHistoryHasNoAppRow() throws {
         let empty = try Fixture.snapshot(kinds: []), full = try Fixture.snapshot(kinds: [.text])
         var snapshot = empty
@@ -76,10 +75,6 @@ final class ClipboardHistoryAppKitBehaviorTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(header.frame.height, header.appChips.frame.maxY)
     }
 
-    /// The App filter is on view under the search: All Apps first and
-    /// chosen, a chip per App, one chosen at a time; image rows are 160 high
-    /// around a whole 216 × 144 picture; the foot counts the entries and
-    /// says nothing of collecting, the normal state (Clipboard-History board).
     func testAppChipsImageRowsAndEntryCount() throws {
         let snapshot = try Fixture.snapshot(kinds: [.text, .image])
         let harness = makeHistory(query: { _ in snapshot })
@@ -95,7 +90,6 @@ final class ClipboardHistoryAppKitBehaviorTests: XCTestCase {
         chips.chipViews[1].performClick(nil)
         Fixture.wait { chips.chosen == "Notes" }
         XCTAssertEqual(chips.chipViews.filter(\.isChosen).count, 1)
-        // VoiceOver hears each App's name and which one is chosen.
         assertControlsAreNamed(in: chips, "App filter")
         let spoken = chips.chipViews.compactMap(\.cell)
         XCTAssertEqual(spoken.map { $0.accessibilityLabel() }, ["All Apps", "Notes"])
@@ -120,8 +114,6 @@ final class ClipboardHistoryAppKitBehaviorTests: XCTestCase {
         XCTAssertEqual(content.footer.summary.text, "2 selected", "A selection of several takes the count's place")
     }
 
-    /// Clear History sits at the foot as a borderless red text button, not
-    /// in the … menu, and clears at once: Undo follows instead of a question.
     func testMoreActionsAndClearHistoryAtTheFoot() throws {
         let snapshot = try Fixture.snapshot()
         let harness = makeHistory(query: { _ in snapshot }, delayClear: true)
@@ -156,7 +148,6 @@ final class ClipboardHistoryAppKitBehaviorTests: XCTestCase {
         harness.window.settle()
         XCTAssertEqual(table.numberOfRows, 0)
         let reset = try XCTUnwrap(button("Reset", in: harness.window.content))
-        // It is a button like the pop-ups beside it, 8 from the first.
         let popup = try XCTUnwrap(reset.superview?.subviews.compactMap { $0 as? HostPopupButton }
             .min { $0.frame.minX < $1.frame.minX })
         XCTAssertTrue(reset.isBordered)
@@ -222,8 +213,6 @@ final class ClipboardHistoryAppKitBehaviorTests: XCTestCase {
         XCTAssertEqual(harness.calls.opened, [snapshot.copies[1].id])
     }
 
-    /// With collection off and nothing kept, the window says so once, with
-    /// the button that turns it on; with entries kept, the banner does.
     func testCollectionOffIsSaidOnceWithTurnOn() throws {
         func shown(_ harness: History) -> [String] {
             Fixture.descendants(of: harness.controller.view).compactMap { $0 as? HostLabel }
@@ -307,7 +296,6 @@ final class ClipboardHistoryAppKitBehaviorTests: XCTestCase {
         defer { fixture.close() }
         fixture.settle()
         let scroll = try XCTUnwrap(Fixture.descendants(of: detail).compactMap { $0 as? NSScrollView }.first)
-        // Fit fills the window, also with an image smaller than it.
         let whole = min(scroll.frame.width / 96, scroll.frame.height / 54)
         XCTAssertGreaterThan(whole, 1)
         for (keyCode, characters, magnification) in [(kVK_ANSI_Minus, "-", 0.8), (kVK_ANSI_Equal, "=", 1.0),

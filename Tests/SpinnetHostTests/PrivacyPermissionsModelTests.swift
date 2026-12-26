@@ -2,9 +2,6 @@ import XCTest
 import SpinnetCore
 @testable import SpinnetHost
 
-/// Privacy & Permissions is reachable with a grant store, a manifest list and
-/// two stubs. Before the split, reaching it meant building a whole
-/// SettingsWindowModel with a configuration editor and a Clipboard History Store.
 final class PrivacyPermissionsModelTests: XCTestCase {
     private var suiteName = ""
     private var defaults = UserDefaults.standard
@@ -56,9 +53,6 @@ final class PrivacyPermissionsModelTests: XCTestCase {
                        [.readSelectedText, .writeClipboard])
     }
 
-    /// Authority decides what a Menu Item can do, so a decision has to reach
-    /// the Menu Editor. Losing this signal leaves Slots showing stale
-    /// availability after a grant or a revocation.
     func testADecisionNotifiesThatAuthorityChanged() throws {
         let m = try manifest()
         let store = PluginCapabilityGrantStore()
@@ -87,8 +81,6 @@ final class PrivacyPermissionsModelTests: XCTestCase {
         XCTAssertEqual(authorityChanges, 1)
     }
 
-    /// Every Settings page switch refreshes the System Permissions, so a
-    /// refresh that finds nothing changed must not recompute the Menu Slots.
     func testRefreshingUnchangedSystemPermissionsDoesNotSignalAuthority() throws {
         let model = PrivacyPermissionsModel(grantStore: .init(), manifests: { [] },
             accessibilityPermissionCheck: { true }, defaults: defaults,
@@ -140,17 +132,12 @@ final class PrivacyPermissionsModelTests: XCTestCase {
         var authorityChanges = 0
         model.onAuthorityChanged = { authorityChanges += 1 }
 
-        // Another window writing straight to the store, not through this model.
         store.agree(to: m)
 
         XCTAssertTrue(model.missingAccess(of: m).isEmpty)
         XCTAssertGreaterThan(authorityChanges, 0)
     }
 
-    // MARK: Screen Recording
-
-    /// Screen Recording is asked for only from an explicit enable action.
-    /// Building the model, refreshing it, and reading its status never prompt.
     func testScreenRecordingIsNeverRequestedWithoutAnExplicitAction() throws {
         var requests = 0
         var granted = false
@@ -175,9 +162,6 @@ final class PrivacyPermissionsModelTests: XCTestCase {
         XCTAssertEqual(authorityChanges, 1)
     }
 
-    /// Accessibility is asked for from the Welcome Guide's button, never when
-    /// the model is built: the first press asks macOS, which also lists
-    /// Spinnet under Accessibility; later presses open System Settings.
     func testAccessibilityIsRequestedOnceFromTheGuideButton() throws {
         var requests = 0
         var opened: [URL] = []
@@ -199,8 +183,6 @@ final class PrivacyPermissionsModelTests: XCTestCase {
         XCTAssertEqual(opened, [try XCTUnwrap(PluginSystemPermission.accessibility.systemSettingsURL)])
     }
 
-    /// macOS prompts once. A declined request leaves the permission missing,
-    /// and asking again sends the user to System Settings instead.
     func testADeclinedScreenRecordingRequestStaysMissing() throws {
         var requests = 0
         let model = PrivacyPermissionsModel(
@@ -217,9 +199,6 @@ final class PrivacyPermissionsModelTests: XCTestCase {
         XCTAssertEqual(requests, 2, "Asking again lists Spinnet in System Settings if the first request went astray")
     }
 
-    /// macOS applies a new Screen Recording grant only after Spinnet
-    /// relaunches, so once the user has asked for it this session and it still
-    /// reads as missing, the page offers a restart rather than asking again.
     func testAScreenRecordingRequestThisSessionAwaitsARestartUntilGranted() throws {
         var granted = false
         let model = PrivacyPermissionsModel(
@@ -233,7 +212,6 @@ final class PrivacyPermissionsModelTests: XCTestCase {
         model.requestScreenRecordingPermission()
         XCTAssertTrue(model.screenRecordingAwaitsRestart)
 
-        // A second press goes to System Settings; the restart is still owed.
         model.requestScreenRecordingPermission()
         XCTAssertTrue(model.screenRecordingAwaitsRestart)
 
@@ -242,9 +220,6 @@ final class PrivacyPermissionsModelTests: XCTestCase {
         XCTAssertFalse(model.screenRecordingAwaitsRestart)
     }
 
-    /// After asking, the user turns Spinnet on in System Settings and chooses
-    /// its Quit & Reopen; the button goes there, and a restart is offered
-    /// beside it for a user who chose Later.
     func testAScreenRecordingRequestPointsToSystemSettingsAndOffersARestart() throws {
         var opened: [URL] = []
         var relaunches = 0
@@ -275,8 +250,6 @@ final class PrivacyPermissionsModelTests: XCTestCase {
         XCTAssertEqual(relaunches, 1)
     }
 
-    /// A Host that cannot reopen itself, such as `swift run`, still says what
-    /// to do in System Settings but offers no restart.
     func testAHostThatCannotRelaunchOffersNoRestart() throws {
         var relaunches = 0
         let model = PrivacyPermissionsModel(

@@ -3,8 +3,6 @@ import XCTest
 @testable import SpinnetCore
 @testable import SpinnetHost
 
-/// Runtime Mode applies the Current App's App Overrides at invocation and
-/// presents the default Menu otherwise (#113).
 final class MenuAppOverridePresentationTests: XCTestCase {
     override class func setUp() {
         super.setUp()

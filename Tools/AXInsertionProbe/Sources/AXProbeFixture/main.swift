@@ -27,7 +27,6 @@ struct FixtureStatus: Encodable {
     let isActive: Bool
     let controlHasKeyboardFocus: Bool
     let value: String
-    /// Text an input method is still composing, uncommitted.
     let markedText: String?
 }
 
@@ -122,7 +121,6 @@ final class FixtureDelegate: NSObject, NSApplicationDelegate {
     private var value: String {
         switch appKitControl {
         case let field as NSTextField:
-            // While editing, the field editor holds the live text.
             return (field.currentEditor() as? NSTextView)?.string ?? field.stringValue
         case let textView as NSTextView:
             return textView.string
@@ -144,8 +142,6 @@ final class FixtureDelegate: NSObject, NSApplicationDelegate {
         case let textView as NSTextView:
             return responder === textView
         default:
-            // SwiftUI's text controls edit through an NSTextView (the field
-            // editor for a TextField).
             return responder is NSTextView
         }
     }

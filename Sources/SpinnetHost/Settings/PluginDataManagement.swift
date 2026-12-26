@@ -12,20 +12,13 @@ extension PluginInstallationSource {
     }
 }
 
-/// What Spinnet keeps for one Plugin besides its package and what the user
-/// agreed to when they installed it.
 struct PluginKeptData: Equatable {
     var hasSettings = false
     var credentialCount = 0
-    /// Plugin Storage.
     var bytes = 0
-    /// The hosts the user added to the websites it may contact.
     var addedHosts: [String] = []
 
-    /// Whether removing the Plugin has nothing to ask about. The hosts the
-    /// user added always go with it.
     var isEmpty: Bool { !hasSettings && credentialCount == 0 && bytes == 0 }
-    /// Whether clearing would change nothing.
     var hasNothingToClear: Bool { isEmpty && addedHosts.isEmpty }
 
     private var keys: String? {
@@ -48,19 +41,15 @@ struct PluginKeptData: Equatable {
         ByteCountFormatter.string(fromByteCount: Int64(bytes), countStyle: .file)
     }
 
-    /// "Settings, 1 API key, 48 KB".
     var summary: String {
         [hasSettings ? localized("Settings") : nil, keys, size].compactMap { $0 }.joined(separator: localized(", "))
     }
 
-    /// The part of a Plugin Data row: "1 API key, 48 KB, 1 added website".
-    /// Settings are named only when nothing else is kept.
     var amount: String {
         let parts = [keys, size, websites].compactMap { $0 }
         return parts.isEmpty ? (hasSettings ? localized("Settings") : "") : parts.joined(separator: localized(", "))
     }
 
-    /// Said once the Plugin is installed again.
     var returned: String? {
         switch (hasSettings, credentialCount) {
         case (true, 0): return localized("Its settings are back")
@@ -73,28 +62,22 @@ struct PluginKeptData: Equatable {
     }
 }
 
-/// One Plugin, installed, refused, or removed with its data kept.
 struct PluginDataEntry: Identifiable, Equatable {
     enum Status: Equatable { case installed, refused, removed }
     let id: PluginID
     let name: String
     let status: Status
     let manifest: PluginManifest?
-    /// The installed package, which icon pictures are read from.
     var packageRoot: URL? = nil
     var kept = PluginKeptData()
 }
 
-/// The Plugins Privacy & Permissions lists, what each keeps, and clearing it.
 final class PluginDataManagementModel: ObservableObject {
     @Published private(set) var entries: [PluginDataEntry] = []
 
-    /// Read in the background: credentials and stored files are measured.
     var keptData: (PluginID) -> PluginKeptData = { _ in PluginKeptData() }
     var retainedPluginData: () throws -> [RetainedPluginData] = { [] }
-    /// Clears what is kept for a Plugin and returns how to take that back.
     var clearPluginData: ((PluginID) throws -> HostUndoSteps?)?
-    /// Takes back a host the user added, and adds it again.
     var removeAddedHost: ((String, PluginManifest) throws -> Void)?
     var addHost: ((String, PluginManifest) throws -> Void)?
     var undo: HostUndoPresenter?
@@ -112,7 +95,6 @@ final class PluginDataManagementModel: ObservableObject {
     }
 
     func refresh() {
-        // What was measured before stands until the new measure is in.
         let known = Dictionary(entries.map { ($0.id, $0.kept) }, uniquingKeysWith: { first, _ in first })
         let installed = manifests().map { PluginDataEntry(id: $0.id, name: $0.name, status: .installed, manifest: $0,
                                                           packageRoot: packageRoot($0.id), kept: known[$0.id] ?? .init()) }
@@ -145,7 +127,6 @@ final class PluginDataManagementModel: ObservableObject {
         }
     }
 
-    /// Measures one Plugin again, for its own sheet.
     func measure(_ manifest: PluginManifest) {
         let (id, measure, deliver) = (manifest.id, keptData, self.deliver)
         let root = packageRoot(id)
@@ -169,11 +150,9 @@ final class PluginDataManagementModel: ObservableObject {
         if sorted != entries { entries = sorted }
     }
 
-    /// The Plugins that keep something.
     var kept: [PluginDataEntry] { entries.filter { !$0.kept.hasNothingToClear } }
     var keptBytes: Int { kept.reduce(0) { $0 + $1.kept.bytes } }
 
-    /// Clears at once and offers Undo.
     func clear(_ id: PluginID) {
         guard let clearPluginData, let entry = entries.first(where: { $0.id == id }) else { return }
         defer { afterClearing() }
@@ -192,7 +171,6 @@ final class PluginDataManagementModel: ObservableObject {
         }
     }
 
-    /// Takes back one host the user added, at once and with Undo.
     func removeHost(_ host: String, of id: PluginID) {
         guard let removeAddedHost, let entry = entries.first(where: { $0.id == id }), let manifest = entry.manifest else { return }
         defer { afterClearing() }

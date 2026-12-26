@@ -9,7 +9,6 @@ enum SVGPath {
         var reader = Reader(text)
         var command: Character = " "
         var point = CGPoint.zero, start = CGPoint.zero
-        // The last curve's second control point, which S mirrors.
         var control: CGPoint?
         while let next = reader.command(after: command) {
             command = next
@@ -25,7 +24,6 @@ enum SVGPath {
                 guard let end = pair() else { return nil }
                 path.move(to: end)
                 (point, start) = (end, end)
-                // Further pairs are lines.
                 command = isRelative ? "l" : "L"
             case "L":
                 guard let end = pair() else { return nil }
@@ -61,7 +59,6 @@ enum SVGPath {
         return reader.isAtEnd && !path.isEmpty ? path : nil
     }
 
-    /// SVG's arc by its ends, turned into one by its centre (SVG 2, B.2.4).
     private static func addArc(to path: CGMutablePath, from start: CGPoint, to end: CGPoint, radii: CGSize,
                                turn: CGFloat, isLarge: Bool, isClockwise: Bool) {
         var rx = abs(radii.width), ry = abs(radii.height)
@@ -98,7 +95,6 @@ enum SVGPath {
             while index < text.count, text[index] == " " || text[index] == "," || text[index].isNewline { index += 1 }
         }
 
-        /// The next command, or `last` again when numbers follow without one.
         mutating func command(after last: Character) -> Character? {
             skipSeparators()
             guard index < text.count else { return nil }
@@ -107,7 +103,6 @@ enum SVGPath {
             return text[index]
         }
 
-        /// 1 or 0, which may touch the number after it.
         mutating func flag() -> Bool? {
             skipSeparators()
             guard index < text.count, text[index] == "0" || text[index] == "1" else { return nil }

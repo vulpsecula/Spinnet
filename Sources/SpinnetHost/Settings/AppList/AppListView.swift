@@ -1,8 +1,5 @@
 import AppKit
 
-/// What the App list draws for its model: a search field over the Apps, then
-/// Choose in Finder, then what removes the thing being edited. The search
-/// field keeps the keyboard; Up, Down, Return and Esc work from it.
 final class AppListView: HostView, NSTextFieldDelegate {
     static let width: CGFloat = 256
     static let rowHeight: CGFloat = 32
@@ -21,7 +18,6 @@ final class AppListView: HostView, NSTextFieldDelegate {
     private let empty = HostLabel(style: HostStyle.Settings.Font.bodyRegular, color: HostStyle.Chrome.secondary)
     private var rowViews: [HostView] = []
     private var shownRows: [AppListModel.Row]?
-    /// Scrolling waits for the list to have its size.
     private var scrollsAtLayout = false
     private let finder: AppListRowView
     private let removal: AppListRowView
@@ -67,7 +63,6 @@ final class AppListView: HostView, NSTextFieldDelegate {
         row.onChoose = choose
     }
 
-    /// Shows the model's rows, its ticks and its highlight.
     func reload(scrolls: Bool) {
         if shownRows != model.rows { rebuildRows() }
         showHighlight(scrolls: false)
@@ -130,8 +125,6 @@ final class AppListView: HostView, NSTextFieldDelegate {
         }
     }
 
-    // MARK: Highlight and choice
-
     private func highlight(_ target: AppListModel.Highlight) {
         guard model.highlight != target else { return }
         model.highlight(target)
@@ -145,7 +138,6 @@ final class AppListView: HostView, NSTextFieldDelegate {
             guard let row = view as? AppListRowView else { continue }
             row.isHighlighted = model.highlight == .row(index)
             if row.isHighlighted, scrolls {
-                // The first App of a section brings the section's name with it.
                 let isFirst = index > 0 && rowViews[index - 1] is AppListHeaderView
                 list.scrollToVisible(isFirst ? row.frame.union(rowViews[index - 1].frame) : row.frame)
             }
@@ -157,7 +149,6 @@ final class AppListView: HostView, NSTextFieldDelegate {
         onChoose(app)
     }
 
-    /// Runs what is highlighted, as Return does.
     func chooseHighlighted() {
         switch model.highlight {
         case .row(let index):
@@ -167,8 +158,6 @@ final class AppListView: HostView, NSTextFieldDelegate {
         case .removal: onRemoval()
         }
     }
-
-    // MARK: Search field
 
     func controlTextDidChange(_ notification: Notification) {
         model.search(search.field.stringValue)
@@ -205,7 +194,6 @@ final class AppListView: HostView, NSTextFieldDelegate {
     }
 }
 
-/// The name of a group of Apps.
 final class AppListHeaderView: HostView {
     static let height: CGFloat = 24
     private let label: HostLabel
@@ -228,7 +216,6 @@ final class AppListHeaderView: HostView {
     }
 }
 
-/// One App, or one of the actions under them.
 final class AppListRowView: HostView {
     private static let iconSide: CGFloat = 20
 

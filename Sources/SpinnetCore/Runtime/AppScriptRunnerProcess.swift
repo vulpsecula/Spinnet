@@ -1,7 +1,6 @@
 import Foundation
 import Darwin
 
-/// Owns one confined runner and keeps its input open until the process exits.
 public enum AppScriptRunnerProcess {
     public static func run(executable: URL, header: AppScriptRunnerHeader, request: AppScriptRunnerRequest,
                            control: ActionExecutionControl) throws -> JSONValue {

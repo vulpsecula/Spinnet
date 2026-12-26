@@ -4,11 +4,7 @@ import SpinnetTestSupport
 import XCTest
 @testable import SpinnetHost
 
-/// General's automatic daily check and Check Now, driven through the Host
-/// settings model against recorded
-/// GitHub answers and a clock and timer the test controls.
 final class PluginUpdateChecksTests: XCTestCase {
-    /// One timer the model asked for.
     private final class Timer {
         let interval: TimeInterval
         private let block: () -> Void
@@ -18,7 +14,6 @@ final class PluginUpdateChecksTests: XCTestCase {
             self.interval = interval
             block = fire
         }
-        /// What the system timer does when its interval has passed.
         func fire() {
             fired = true
             block()
@@ -37,9 +32,7 @@ final class PluginUpdateChecksTests: XCTestCase {
     private var plugins: FakePluginStore!
     private var timers: [Timer] = []
     private var now = Date(timeIntervalSince1970: 1_800_000_000)
-    /// Seconds since this launch's settings model was made.
     private var uptime: TimeInterval = 0
-    /// Background work held back until the test runs it, when `holdRuns`.
     private var holdRuns = false
     private var heldRuns: [() -> Void] = []
     private var priorities: [DispatchQoS.QoSClass] = []
@@ -47,7 +40,6 @@ final class PluginUpdateChecksTests: XCTestCase {
     private let pluginID = PluginReleaseFixture.pluginID
     private let day: TimeInterval = 24 * 60 * 60
     private var updates: PluginUpdatesModel { settings.pluginUpdates }
-    /// Timers neither cancelled nor fired, in the order asked for.
     private var liveTimers: [Timer] { timers.filter { !$0.cancelled && !$0.fired } }
 
     override func setUpWithError() throws {
@@ -69,7 +61,6 @@ final class PluginUpdateChecksTests: XCTestCase {
         defaults.removePersistentDomain(forName: suite)
     }
 
-    /// The settings model as one launch of the Host makes it.
     private func launch() throws {
         timers.removeAll()
         uptime = 0

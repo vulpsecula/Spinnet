@@ -1,9 +1,6 @@
 import XCTest
 @testable import SpinnetCore
 
-/// A Command can declare several named Host-rendered fields. Its Action input
-/// is then an object with one member per field, which the Host checks before
-/// the Configuration Sheet saves.
 final class ConfigurationFieldsTests: XCTestCase {
 
     private func manifest(fields: String, extra: String = "", configurable: Bool = true) throws -> PluginManifest {
@@ -42,7 +39,6 @@ final class ConfigurationFieldsTests: XCTestCase {
         let command = try XCTUnwrap(try manifest(fields: remoteFields).commands.first)
         XCTAssertEqual(command.configurationFields.map(\.key), ["endpoint", "credential", "target", "enabled"])
         XCTAssertEqual(command.configurationFields.map(\.kind), [.httpsEndpoint, .credential, .choice, .toggle])
-        // Round-trips through a persisted Action snapshot.
         let decoded = try JSONDecoder().decode(CommandDeclaration.self, from: JSONEncoder().encode(command))
         XCTAssertEqual(decoded, command)
     }
@@ -88,8 +84,6 @@ final class ConfigurationFieldsTests: XCTestCase {
         }
     }
 
-    /// `url` keeps accepting any link; only `https_endpoint` is an endpoint,
-    /// and it, like a credential, exists only as a named field.
     func testOnlyHTTPSEndpointFieldsAreEndpointsAndBothRequestKindsNeedAFieldSet() throws {
         let link = CommandDeclaration(id: CommandID("open"), title: "Open", execution: .javascript, script: "o.js",
                                       configurationFields: [CommandConfigurationField(kind: .url, key: "link")])
@@ -102,8 +96,6 @@ final class ConfigurationFieldsTests: XCTestCase {
                                                     commands: [lone]), kind.rawValue)
         }
     }
-
-    // MARK: Self-hosted endpoints
 
     func testASelfHostedEndpointNeedsConsentBeforeSaveAndIsThenPartOfTheContactScope() throws {
         let manifest = try manifest(fields: remoteFields)
@@ -125,8 +117,6 @@ final class ConfigurationFieldsTests: XCTestCase {
         XCTAssertEqual(grants.addedHTTPSHosts(for: manifest), [],
                        "Refusing consent records nothing")
 
-        // Allowing one host is not consent to another: an endpoint edited
-        // after the box was ticked names a host the user never allowed.
         let edited = HTTPSEndpointConsent(
             manifest: manifest, inputs: [run: validInput(endpoint: "https://other.self-hosted.test")], grantStore: grants
         )
@@ -151,10 +141,6 @@ final class ConfigurationFieldsTests: XCTestCase {
         XCTAssertEqual(consent.newHosts, [])
     }
 
-    // MARK: Fields used only for some choices
-
-    /// A field may declare the choices that use it. Validation holds it to a
-    /// choice field in the same set and to that field's own choices.
     func testUsedWhenMustNameAChoiceFieldAndItsChoices() throws {
         func manifest(usedWhen: String) -> Data {
             Data("""
@@ -182,8 +168,6 @@ final class ConfigurationFieldsTests: XCTestCase {
         }
     }
 
-    /// The input is an object with exactly one value of the declared kind per
-    /// key, and a choice must be one of its choices.
     func testConfigurationFieldsInputIsAnObjectOfDeclaredValues() throws {
         let command = try XCTUnwrap(PluginManifestLoader.decode(Data("""
         {

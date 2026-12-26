@@ -1,7 +1,5 @@
 import AppKit
 
-/// A Settings slider with a 4-point track and a round thumb. Clicking or
-/// dragging sets the value under the pointer, rounded to `step`.
 final class HostCapsuleSlider: NSControl {
     /// Setting it from code moves the thumb without calling onChange.
     var value: TimeInterval {

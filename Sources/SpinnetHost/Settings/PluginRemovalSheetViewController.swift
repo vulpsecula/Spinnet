@@ -1,8 +1,6 @@
 import AppKit
 import SpinnetCore
 
-/// Asks about the data a Plugin keeps before it is removed. A Plugin that
-/// keeps nothing never gets here.
 final class PluginRemovalSheetViewController: HostViewController {
     private(set) lazy var keepsData = GeneralSettingsToggle(label: localized("Keep its data")) { [weak self] _ in self?.updateButton() }
     private(set) lazy var remove = HostCapsuleButton(title: "", role: .accent) { [weak self] in
@@ -57,7 +55,6 @@ final class PluginRemovalSheetViewController: HostViewController {
         updateButton()
     }
 
-    /// Return removes only while nothing is lost.
     private func updateButton() {
         let keeps = keepsData.isOn
         remove.title = keeps ? localized("Remove") : localized("Remove and Delete Data")

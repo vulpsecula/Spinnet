@@ -1,7 +1,5 @@
 import AppKit
 
-/// The panel's content layout. The scroll view proposes its width to every
-/// row, and the rows return their height at that width.
 class PluginLibraryLayout: HostView {
     private var groupingRole: NSAccessibility.Role?
 
@@ -147,8 +145,6 @@ final class PluginLibraryLine: PluginLibraryLayout {
     var fillsChild: Int?
     var centerRounding: FloatingPointRoundingRule = .toNearestOrAwayFromZero
 
-    /// A flexible child takes the available width. An empty view in that
-    /// position acts as a spacer, with its minimum included in the spacing.
     init(_ views: [NSView], spacing: CGFloat, flexible: Int? = nil, topAligned: Bool = false) {
         self.views = views
         self.spacing = spacing
@@ -237,7 +233,6 @@ final class PluginLibraryScrollView: NSScrollView {
         list.needsLayout = true
     }
 
-    /// Brings a view of the list to the middle, as far as the list goes.
     func reveal(_ view: NSView) {
         let rect = view.convert(view.bounds, to: list)
         let origin = NSPoint(x: 0, y: rect.midY - contentSize.height / 2)
@@ -246,7 +241,6 @@ final class PluginLibraryScrollView: NSScrollView {
     }
 }
 
-/// A single group card for measured rows, with inset Settings hairlines.
 final class SettingsGroupedRowsView: PluginLibraryLayout {
     private let card = SettingsCardView()
     private var rows: [NSView] = []

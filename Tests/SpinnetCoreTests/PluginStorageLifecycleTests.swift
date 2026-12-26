@@ -4,9 +4,6 @@ import XCTest
 @testable import SpinnetCore
 import SpinnetPluginTestKit
 
-/// What happens to a Plugin's Plugin Storage as the Plugin is installed,
-/// updated, removed and installed again, shown with the Storage Counter
-/// fixture Plugin used for the manual check.
 final class PluginStorageLifecycleTests: XCTestCase {
     private static let fixture = TestRepository.tests
         .appendingPathComponent("Fixtures/StorageCounter.spinnetplugin", isDirectory: true)
@@ -28,7 +25,6 @@ final class PluginStorageLifecycleTests: XCTestCase {
         ))
     }
 
-    /// A copy of the fixture at `version`, as an update would bring it.
     private func fixture(version: String) throws -> URL {
         let copy = temporaryDirectory("StorageCounter").appendingPathComponent("StorageCounter.spinnetplugin")
         try FileManager.default.createDirectory(at: copy.deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -40,10 +36,6 @@ final class PluginStorageLifecycleTests: XCTestCase {
         return copy
     }
 
-    // MARK: - The fixture Plugin
-
-    /// The user installs the fixture through the Library, so it must be a
-    /// package any Plugin author could write.
     func testTheFixtureIsAnOrdinaryPackage() throws {
         let schema = try JSONSchemaSubsetValidator(schemaAt: Self.fixture
             .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
@@ -72,8 +64,6 @@ final class PluginStorageLifecycleTests: XCTestCase {
         XCTAssertEqual(try count(), "Storage Counter has run 3 times")
     }
 
-    /// A View Event is an invocation like the Action's start, through the
-    /// same runner and broker, so it reaches the same Plugin Storage.
     func testAViewEventReachesTheSameStorageThroughTheHostsBroker() throws {
         let plugin = try PluginUnderTest(packageAt: Self.fixture)
         let registry = PluginRegistry()
@@ -120,8 +110,6 @@ final class PluginStorageLifecycleTests: XCTestCase {
         XCTAssertEqual(try storage.keys(of: counterID), [])
     }
 
-    // MARK: - Installation
-
     func testRemovingAPluginDeletesItsStorageAndLeavesOthers() throws {
         let (_, storage, installation) = makeInstallation()
         let manifest = try installation.installAgreeing(from: Self.fixture)
@@ -157,14 +145,10 @@ final class PluginStorageLifecycleTests: XCTestCase {
 
         XCTAssertEqual(registry.package(for: counterID)?.manifest.version, "1.1.0")
         XCTAssertEqual(try storage.value(forKey: "runs", of: counterID), .number(3))
-        // Installing the same version again is an update too.
         try installation.installAgreeing(from: fixture(version: "1.1.0"))
         XCTAssertEqual(try storage.value(forKey: "runs", of: counterID), .number(3))
     }
 
-    /// A removed Plugin brought back by installing it again starts empty,
-    /// even if something was written for it after it was removed, such as by
-    /// a write already on its way when the user removed it.
     func testRestoringARemovedPluginStartsEmpty() throws {
         let (registry, storage, installation) = makeInstallation()
         try installation.installAgreeing(from: Self.fixture)
@@ -178,7 +162,6 @@ final class PluginStorageLifecycleTests: XCTestCase {
         XCTAssertEqual(try storage.keys(of: counterID), [])
     }
 
-    /// A refused install leaves what the registered Plugin keeps alone.
     func testARefusedInstallLeavesTheStorageAlone() throws {
         let (registry, storage, installation) = makeInstallation()
         try installation.installAgreeing(from: Self.fixture)

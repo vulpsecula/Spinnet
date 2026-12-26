@@ -2,7 +2,6 @@ import AppKit
 import SpinnetCore
 
 final class MarketplaceListView: PluginLibraryLayout {
-    /// What a row shows of a Plugin besides what the listing says.
     struct Description {
         var icon: MenuItemIcon?
         var explanation: String?
@@ -10,14 +9,11 @@ final class MarketplaceListView: PluginLibraryLayout {
 
     struct Actions {
         var row = MarketplaceRowView.Actions()
-        /// Leaves for the Library with the same search.
         var showInLibrary: () -> Void = {}
-        /// Shows what the filter hides.
         var showAll: () -> Void = {}
     }
 
     private let scroll: PluginLibraryScrollView
-    /// Rows stay while the list changes, so the pointer stays on its row.
     private(set) var rows: [PluginID: MarketplaceRowView] = [:]
 
     init(repositories: PluginRepositoryModel, search: String, filter: PluginLibraryPresentation.MarketplaceFilter,
@@ -46,7 +42,6 @@ final class MarketplaceListView: PluginLibraryLayout {
         case .failed(let message):
             contents = [Self.failure(message, retry: repositories.refresh)]
         case .loaded(let listing):
-            // The list stays when it cannot be brought up to date.
             if let failure = repositories.refreshFailure { contents.append(Self.failure(failure, retry: repositories.refresh)) }
             let matching = Self.matchingPlugins(in: repositories, search: search)
             var plugins = matching.filter { Self.includes($0, filter: filter, in: repositories) }
@@ -83,7 +78,6 @@ final class MarketplaceListView: PluginLibraryLayout {
         needsLayout = true
     }
 
-    /// Says where the Plugin searched for is when only the filter hides it.
     private static func nothing(matching: [PublishedPlugin], search: String, filter: PluginLibraryPresentation.MarketplaceFilter,
                                 actions: Actions) -> NSView {
         guard let first = matching.first else {
@@ -105,7 +99,6 @@ final class MarketplaceListView: PluginLibraryLayout {
     private static func failure(_ message: String, retry: @escaping () -> Void) -> NSView {
         let reason = HostLabel(message, style: HostStyle.Settings.Font.body)
         let button = MarketplaceInstallControl.button(localized("Retry"), action: retry)
-        // A notice's glyph sits 8 from its reason, as in a banner.
         return notice(PluginLibraryLine([PluginLibraryGlyphView(.circleAlert.solid, size: 16, color: HostStyle.Status.needsAttention), reason, button],
                                         spacing: HostStyle.Settings.Space.s2, flexible: 1))
     }
@@ -127,8 +120,6 @@ final class MarketplaceListView: PluginLibraryLayout {
         }
     }
 
-    /// One installed a moment ago keeps its place under Not Installed, with
-    /// its way to the Library.
     static func includes(_ plugin: PublishedPlugin, filter: PluginLibraryPresentation.MarketplaceFilter,
                          in repositories: PluginRepositoryModel) -> Bool {
         let installed = repositories.state(for: plugin) == .installed

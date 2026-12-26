@@ -4,11 +4,6 @@ import XCTest
 import SpinnetWindowing
 @testable import SpinnetHost
 
-/// The Open Menu panel's shortcut is one field that records from the
-/// keyboard: it takes the keyboard as soon as the Keyboard column opens,
-/// each modifier lights as it is pressed, letting go keeps the most that
-/// were held, and a key pressed with them sets the whole shortcut. Events
-/// go through the window, as the keyboard's do.
 @MainActor
 final class OpenMenuShortcutRecordingTests: XCTestCase {
     private var suiteName = ""
@@ -99,13 +94,11 @@ final class OpenMenuShortcutRecordingTests: XCTestCase {
         XCTAssertTrue(field.isRecording, "The open column keeps listening after a key")
         XCTAssertEqual(field.accessibilityValue() as? String, "⌃⇧K", "One field reads the whole shortcut")
 
-        // Letting the modifiers go one by one after the key keeps them.
         window.sendEvent(flags([.control], in: window))
         window.sendEvent(flags([], in: window))
         settle()
         XCTAssertEqual(trigger.keyboardShortcut?.modifiers, UInt32(controlKey | shiftKey))
 
-        // Another press replaces the shortcut, still listening.
         let next = try XCTUnwrap(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [.option],
                                                   timestamp: 0, windowNumber: window.windowNumber, context: nil,
                                                   characters: "j", charactersIgnoringModifiers: "j", isARepeat: false,
@@ -117,8 +110,6 @@ final class OpenMenuShortcutRecordingTests: XCTestCase {
         XCTAssertTrue(field.isRecording)
     }
 
-    /// The field is one control: a click anywhere in it records again,
-    /// and Esc stops without changing the shortcut.
     func testAClickRecordsAgainAndEscStops() throws {
         let trigger = MenuTriggerModel(defaults: defaults, conflictCheck: { _, _ in [] })
         trigger.keyboardShortcut = MenuKeyboardShortcut(manualText: "⌘Space")

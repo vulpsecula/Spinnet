@@ -3,14 +3,10 @@ import SpinnetCore
 import XCTest
 @testable import SpinnetHost
 
-/// DESIGN.md's grid, Host panel lanes and concentric corners, one test per
-/// class of value they fixed.
 @MainActor
 final class HostGridRulesTests: XCTestCase {
     private func all(_ view: NSView) -> [NSView] { [view] + view.subviews.flatMap(all) }
 
-    /// Host panels: surfaces 8 in with radius 14, text and controls 16 in,
-    /// no box around the content, and a surface 8 above the foot.
     func testPluginViewLanes() throws {
         XCTAssertEqual(PluginUIStyle.surfaceLane, 8)
         XCTAssertEqual(PluginUIStyle.textLane, 16)
@@ -35,11 +31,9 @@ final class HostGridRulesTests: XCTestCase {
         let actions = try XCTUnwrap(all(root).compactMap { $0 as? PluginViewActionsRowView }.first)
         XCTAssertEqual(root.convert(actions.bounds, from: actions).minX, 16)
         XCTAssertEqual(PluginViewDetailSectionView.sideInset, 8, "Inside a surface its content sits 8 in")
-        // The 424 widest picture is the published bound.
         XCTAssertEqual(PagePresentation.imageSides.upperBound, Double(PluginViewPanelWindow.width - 16))
     }
 
-    /// Close and Pin are 28 circles 8 from the side and top.
     func testTitleBarButtonsSitEightIn() {
         XCTAssertEqual(HostStyle.titleBarInset, 8)
         XCTAssertEqual((HostStyle.titleBarHeight - HostStyle.titleBarButton) / 2, 8)
@@ -48,8 +42,6 @@ final class HostGridRulesTests: XCTestCase {
         XCTAssertEqual(HostStyle.panelSurfaceRadius, 14)
     }
 
-    /// Action feedback chip: 32 high, radius 12, text 12 in, the action 4
-    /// from the edge; 52 high, radius 14, action 6 in with a reason line.
     func testFeedbackChipGeometry() throws {
         let chip = HostToastChip(text: "Capture Area", symbolName: nil)
         chip.showsSpinner = true
@@ -72,9 +64,6 @@ final class HostGridRulesTests: XCTestCase {
         XCTAssertEqual(HostToastChip.textInset, 12)
     }
 
-    /// Component sizes DESIGN.md names: Footer strip 36, Pane titles 20
-    /// apart, Two-button capsule 36 wide, Visual Choice Tile picture radius
-    /// 6 in 4 padding, thumbnails radius 8.
     func testComponentValues() {
         XCTAssertEqual(HostStyle.Settings.footerHeight, 36)
         XCTAssertEqual(HostStyle.Settings.paneTitleGap, 20)
@@ -85,16 +74,12 @@ final class HostGridRulesTests: XCTestCase {
         XCTAssertEqual(HostStyle.Settings.Radius.iconWell, 8)
     }
 
-    /// Control heights are only 20, 28, 36 and 44.
     func testCompactControlsAreTwentyEightHigh() {
         let recorder = MouseButtonCaptureView(frame: .zero)
         recorder.isCompact = true
         XCTAssertEqual(recorder.intrinsicContentSize.height, 28)
     }
 
-    /// Fields are 28-high controls of radius 10; buttons in a row are 8
-    /// apart; a Grid's tiles sit 4 in their cells, 8 apart, edges on the 16
-    /// lane; the List card's rows 2 in with radius 12 selections.
     func testPluginControlValues() {
         XCTAssertEqual(PluginUIStyle.fieldHeight, 28)
         XCTAssertEqual(PluginUIStyle.fieldRadius, 10)
@@ -109,9 +94,6 @@ final class HostGridRulesTests: XCTestCase {
         XCTAssertEqual(PluginViewActionsRowView.buttonSpacing, 8)
     }
 
-    /// Plugin View surfaces besides List cards and pictures: an inline
-    /// error banner and a code block sit in the 8 lane, radius 14, content
-    /// 8 in; the Dark List card is white at 6%.
     func testInlineSurfaces() throws {
         let banner = PluginFrameErrorBannerView()
         banner.update(message: "Spinnet needs your permission.", guidance: nil, repairTitle: "Open", repair: {})
@@ -130,8 +112,6 @@ final class HostGridRulesTests: XCTestCase {
         XCTAssertEqual(try XCTUnwrap(fill).redComponent, 1, accuracy: 0.001)
     }
 
-    /// Inside a control, chip or status line a glyph, dot or spinner sits 4
-    /// from its own label; the action of a feedback chip keeps 8.
     func testGlyphsSitFourFromTheirLabels() {
         XCTAssertEqual(HostStyle.Settings.glyphGap, 4)
         XCTAssertEqual(HostToastChip.glyphGap, 4)
@@ -148,10 +128,6 @@ final class HostGridRulesTests: XCTestCase {
         XCTAssertGreaterThan(pill.intrinsicContentSize.width, plain.intrinsicContentSize.width)
     }
 
-    /// Settings gaps the C boards fix: card header rows 8, trigger cards 8,
-    /// the shortcut field 8 from Clear, Configuration sheet 16, Appearance
-    /// sections 20, tile to label 8, Marketplace header 12, the hint capsule
-    /// 4 above and below, Privacy capability rows 32 in with status 2 under.
     func testSettingsGaps() {
         XCTAssertEqual(HostStyle.Settings.cardHeaderGap, 8)
         XCTAssertEqual(OpenMenuPanel.cardGap, 8)

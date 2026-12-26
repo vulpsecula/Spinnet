@@ -3,10 +3,6 @@ import SpinnetCore
 import XCTest
 @testable import SpinnetHost
 
-/// The settings of a Plugin's sheet, which every Menu Item from the Plugin
-/// shares. Each change is checked and stored at once, a typed secret goes to
-/// the credential store, an address on a host the Plugin did not declare
-/// waits until the user allows the host, and Undo takes any of it back.
 final class PluginSettingsModelTests: XCTestCase {
     private var directory: URL!
 
@@ -89,8 +85,6 @@ final class PluginSettingsModelTests: XCTestCase {
         XCTAssertNil(fixture.model.finish())
     }
 
-    /// Typing is stored when it pauses. One Undo takes back all of it, and
-    /// the first Undo of all leaves nothing stored, as before.
     func testTypingIsStoredWhenItPausesAndTakenBackAsOneChange() throws {
         let fixture = try makeModel()
         let model = fixture.model
@@ -129,8 +123,6 @@ final class PluginSettingsModelTests: XCTestCase {
         XCTAssertFalse(fixture.credentials.hasSecret(for: remote, reference: "main"))
     }
 
-    /// An address that cannot be used stays in its field with what is wrong,
-    /// while the last good one stays in use.
     func testAnAddressThatCannotBeUsedStaysInItsField() throws {
         let fixture = try makeModel()
         let model = fixture.model
@@ -150,8 +142,6 @@ final class PluginSettingsModelTests: XCTestCase {
         XCTAssertEqual(fixture.saves(), 0)
     }
 
-    /// An address on a host the Plugin did not declare reaches every Menu
-    /// Item, so it is used only once the user allows that host.
     func testAnUndeclaredHostWaitsForTheUserAndUndoForgetsIt() throws {
         let fixture = try makeModel()
         let model = fixture.model
@@ -180,7 +170,6 @@ final class PluginSettingsModelTests: XCTestCase {
         return fixture.grants.addedHTTPSHosts(for: manifest)
     }
 
-    /// Clearing the Plugin's data while its sheet is open.
     func testReloadStartsOverFromWhatIsStored() throws {
         let fixture = try makeModel()
         fixture.model.set(.string("FR"), for: "target")
@@ -231,8 +220,6 @@ final class PluginSettingsModelTests: XCTestCase {
         XCTAssertEqual(registry.availability(for: action), .unavailable(.pluginSettingsIncomplete))
     }
 
-    // MARK: - Sources the user turns on and orders
-
     private func translatorModel() throws -> (PluginSettingsModel, PluginSettingsStore) {
         let root = TestRepository.root
         let manifest = try PluginManifestLoader.load(packageAt: root.appendingPathComponent("Tests/Fixtures/HostPlugins/Translator.spinnetplugin")).manifest
@@ -253,7 +240,6 @@ final class PluginSettingsModelTests: XCTestCase {
         model.setChoice("OpenAI", enabled: true, for: "sources")
         model.setChoice("DeepL", enabled: true, for: "sources")
         XCTAssertEqual(model.orderedChoices(for: "sources"), ["Google", "OpenAI", "DeepL"])
-        // Dragged past the others: one change, however many places it passed.
         model.moveChoice("DeepL", to: 1, for: "sources", tag: "order")
         model.moveChoice("DeepL", to: 0, for: "sources", tag: "order")
         model.history.seal()
@@ -266,9 +252,6 @@ final class PluginSettingsModelTests: XCTestCase {
         XCTAssertEqual(store.values(for: model.manifest.id)["sources"], .array([.string("OpenAI"), .string("DeepL")]))
     }
 
-    /// Each source has the settings only it uses under it, the key first, and
-    /// they show only while it is on. What a source that is off keeps does not
-    /// stop Done.
     func testEachSourceHasItsOwnSettingsWhileItIsOn() throws {
         let (model, _) = try translatorModel()
         func uses() throws -> [String: [String]] {
@@ -290,12 +273,9 @@ final class PluginSettingsModelTests: XCTestCase {
         model.setChoice("OpenAI", enabled: false, for: "sources")
         XCTAssertNil(model.finish())
 
-        // Settings of the Plugin's own groups come before the ordered list.
         XCTAssertEqual(model.sections.map(\.title), ["Languages", "Sources"])
     }
 
-    /// A key the user saved is shown again when the sheet reopens, so it can
-    /// be checked and corrected rather than only replaced.
     func testAStoredKeyIsShownAgainAndCanBeEdited() throws {
         let keychain = InMemoryPluginCredentialStore()
         let model = try makeModel(credentials: keychain).model
@@ -308,8 +288,6 @@ final class PluginSettingsModelTests: XCTestCase {
         XCTAssertNil(reopened.finish())
         XCTAssertEqual(try makeModel(credentials: keychain).model.secret(for: "main"), "sk-second")
     }
-
-    // MARK: - Rows of a list setting
 
     private func smartJumpModel(stored: [String: JSONValue]? = nil) throws -> (PluginSettingsModel, PluginSettingsStore) {
         let root = TestRepository.root
@@ -348,7 +326,6 @@ final class PluginSettingsModelTests: XCTestCase {
         XCTAssertEqual(names(), ["Wikipedia", "Google", "Bing", "DuckDuckGo"], "a removed row comes back in its place")
     }
 
-    /// Rows that repeat a name are not used, and the list says which.
     func testARowThatRepeatsAnotherIsNotUsed() throws {
         let (model, store) = try smartJumpModel()
         let list = try XCTUnwrap(model.field("search_engines"))

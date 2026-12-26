@@ -12,8 +12,6 @@ final class AdaptiveViewportPanelTests: XCTestCase {
 
     private func nativeViews(_ root: NSView) -> [NSView] { [root] + root.subviews.flatMap(nativeViews) }
 
-    /// Read the actual pixels, including the text's location inside its card.
-    /// This catches hidden primary Text while its binding and card survive.
     private func assertPrimaryTextVisible(_ bitmap: NSBitmapImageRep, points: NSSize,
                                           cards: [NSRect], viewport: NSRect, file: StaticString = #filePath, line: UInt = #line) throws {
         let request = VNRecognizeTextRequest()
@@ -42,9 +40,7 @@ final class AdaptiveViewportPanelTests: XCTestCase {
         }
     }
 
-    /// Measure the drawn opaque backgrounds, rather than a layout wrapper.
     private func cardRectangles(_ bitmap: NSBitmapImageRep, points: NSSize) throws -> [NSRect] {
-        // Drawn at half the size, and from the display's own colours to sRGB.
         let width = bitmap.pixelsWide / 2, height = bitmap.pixelsHigh / 2
         let context = try XCTUnwrap(CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
                                               space: XCTUnwrap(CGColorSpace(name: CGColorSpace.sRGB)),
@@ -174,8 +170,6 @@ final class AdaptiveViewportPanelTests: XCTestCase {
         XCTAssertEqual(model.sourceText("cpu-value")?.text,"50%","Existing cadence updates the same identified binding")
         XCTAssertEqual(harness.events.count,events)
 
-        // A Plugin can understate its minimum: actual native text is retained,
-        // and the Host offers readable scrolling rather than clipping it.
         var fallback = try XCTUnwrap(page.pageJSON)
         guard case .object(var root) = fallback, case .array(var content)? = root["content"], case .object(var adaptive) = content[0] else { return XCTFail("No fixture") }
         root["resizable"] = .object(["min_height":.number(120)])

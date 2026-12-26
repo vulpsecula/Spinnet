@@ -3,8 +3,6 @@ import SpinnetCore
 import XCTest
 @testable import SpinnetHost
 
-/// The Menu Item Configuration a Configuration Sheet edits, before it is
-/// saved or cancelled.
 final class MenuItemConfigurationDraftTests: XCTestCase {
     override class func setUp() {
         super.setUp()
@@ -27,7 +25,6 @@ final class MenuItemConfigurationDraftTests: XCTestCase {
         )
     }
 
-    /// A Setup-Required Preset whose Commands share no ID with Windows'.
     private func speechManifest() throws -> PluginManifest {
         try PluginManifest(
             id: speech, name: "Speech", version: "1.0.0", icon: .symbol("waveform"),
@@ -41,7 +38,6 @@ final class MenuItemConfigurationDraftTests: XCTestCase {
         )
     }
 
-    /// Slot 0 holds a Windows Menu Item running `left`; slot 1 is empty.
     private func makeModel() throws -> MenuEditorModel {
         let registry = PluginRegistry()
         let windows = try windowsManifest()
@@ -56,8 +52,6 @@ final class MenuItemConfigurationDraftTests: XCTestCase {
         return MenuEditorModel(editor: HostConfigurationEditor(registry: registry, configuration: configuration))
     }
 
-    /// Replacing an occupied Slot with another Plugin's Setup-Required
-    /// Preset edits the new Plugin, so its icons are the new Plugin's.
     func testReplacingAMenuItemWithAnotherPluginsPresetOffersThatPluginsIcons() throws {
         let model = try makeModel()
         XCTAssertFalse(model.placePreset(pluginID: speech.rawValue, at: 0), "Its sheet comes first")
@@ -77,9 +71,6 @@ final class MenuItemConfigurationDraftTests: XCTestCase {
         XCTAssertEqual(model.menuSlots[0].item?.icon, draft.defaultIcon, "The sheet showed what the Menu Item shows")
     }
 
-    /// A Menu Item replaced by a Setup-Required Preset keeps nothing of the
-    /// old one: the draft starts from the Preset, and saving leaves no alias,
-    /// own icon or Action of the replaced Menu Item.
     func testReplacingAMenuItemStartsFromThePresetAlone() throws {
         let model = try makeModel()
         let item = try XCTUnwrap(model.editor.configuration.menu.slots[0].item)
@@ -103,8 +94,6 @@ final class MenuItemConfigurationDraftTests: XCTestCase {
         XCTAssertEqual(saved.boundActionIDs.count, 2)
     }
 
-    /// Replacing a Menu Item with its own Plugin's Preset also starts over:
-    /// the old Actions, their inputs and choices go.
     func testReplacingAMenuItemWithItsOwnPluginsPresetStartsOver() throws {
         let model = try makeModel()
         let speechManifest = try speechManifest()
@@ -128,7 +117,6 @@ final class MenuItemConfigurationDraftTests: XCTestCase {
         XCTAssertEqual(model.editor.configuration.actions.count, 2)
     }
 
-    /// Opening the sheet on a Menu Item shows its own configuration.
     func testADraftStartsFromTheMenuItemsConfiguration() throws {
         let model = try makeModel()
         let item = try XCTUnwrap(model.editor.configuration.menu.slots[0].item)
@@ -147,8 +135,6 @@ final class MenuItemConfigurationDraftTests: XCTestCase {
         XCTAssertEqual(draft.selectedCommands.map(\.id), [CommandID("left")])
     }
 
-    /// Choosing another Primary Action makes the former one the last
-    /// Alternate Action, off; the draft saves the order and choices.
     func testChoosingActionsAndSavingThem() throws {
         let model = try makeModel()
         let draft = MenuItemConfigurationDraft(editor: model.editor, slotIndex: 0)
@@ -180,8 +166,6 @@ final class MenuItemConfigurationDraftTests: XCTestCase {
         XCTAssertEqual(draft.selectedCommands.map(\.id), [CommandID("listen")])
     }
 
-    /// A Setup-Required Preset waits for what only the user can choose, also
-    /// when a script takes it; what the Plugin fills in or a switch may stay.
     func testASetupRequiredPresetCannotBeSavedBeforeItsInputIsChosen() throws {
         func command(_ id: String, _ kind: CommandConfigurationFieldKind) -> CommandDeclaration {
             CommandDeclaration(id: CommandID(id), title: id, execution: .javascript, isConfigurable: true, script: "run.js",
@@ -217,8 +201,6 @@ final class MenuItemConfigurationDraftTests: XCTestCase {
         XCTAssertTrue(ready.canSave, "The Command runs without it")
     }
 
-    /// A Menu Item whose Plugin is gone keeps its Actions; only its alias
-    /// and icon can change.
     func testAMenuItemOfAMissingPluginSavesOnlyItsAliasAndIcon() throws {
         let registry = PluginRegistry()
         let windows = try windowsManifest()

@@ -15,8 +15,6 @@ final class FocusedWindowThreadingTests: XCTestCase {
         let sweep = expectation(description: "closed-window sweep uses same local routing")
         fixture.sweep = sweep
         let provider = AppKitPluginHostServiceProvider(accessibility: fixture.environment)
-        // Each Command reports where the window ended up, so its feedback
-        // shows on that screen.
         let placedLock = NSLock()
         var placed: [WindowRect] = []
         provider.onWindowPlaced = { frame in placedLock.withLock { placed.append(frame) } }
@@ -120,7 +118,6 @@ private final class WindowAccessibilityFixture {
         return environment
     }
 }
-
 
 extension FocusedWindowThreadingTests {
     func testExternalWindowCallbacksStayOnWorkerAndBlockedReadLeavesMainResponsive() throws {

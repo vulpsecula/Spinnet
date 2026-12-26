@@ -1,11 +1,6 @@
 import AppKit
 
-/// SwiftUI's PluginShortcutChip: the shortcut in the rounded system font,
-/// 11 pt medium, secondary label colour, 5 points in at each side and 1
-/// above and below, on a 4-point-radius fill of the label colour at 0.08.
-/// Hidden from VoiceOver (the button around it says the shortcut).
 final class PluginShortcutChipView: HostView {
-    /// On a primary button's accent: white on a white quarter fill.
     var isOnAccent = false {
         didSet {
             guard isOnAccent != oldValue else { return }

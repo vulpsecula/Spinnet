@@ -1,6 +1,5 @@
 import AppKit
 
-/// The native controls and type styles shared by the history and detail windows.
 enum ClipboardHistoryControls {
     static let body = HostStyle.Settings.Font.body
     static let callout = HostStyle.Settings.Font.bodySm
@@ -48,8 +47,6 @@ enum ClipboardHistoryControls {
         return bar
     }
 
-    /// Places a view at `x`, centred on `centerY`, with its origin on the
-    /// pixel grid, as SwiftUI rounds each frame.
     static func place(_ view: NSView, x: CGFloat, centerY: CGFloat, size: NSSize? = nil) {
         let size = size ?? view.intrinsicContentSize
         let grid = view.superview ?? view
@@ -124,7 +121,6 @@ final class ClipboardHistoryButton: NSButton {
     init(_ title: String = "", small: Bool = false, image: NSImage? = nil, help: String? = nil,
          key: String = "", modifiers: NSEvent.ModifierFlags = .command, action: @escaping () -> Void) {
         onPress = action
-        // A button that is only an icon goes by what its help says.
         accessibleName = title.isEmpty ? help : title
         accessibleHelp = help
         shortcut = key
@@ -194,9 +190,8 @@ final class ClipboardHistoryButton: NSButton {
         text.draw(at: NSPoint(x: x, y: (bounds.height - size.height) / 2))
     }
 
-    /// Matches the shortcut itself rather than through `keyEquivalent`: a
-    /// Return key equivalent would draw the button as the window's default
-    /// button, which SwiftUI's ⌘↩ shortcut does not.
+    /// Matched here rather than through `keyEquivalent`: a Return key
+    /// equivalent would draw the button as the window's default button.
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
         let modifiers = event.modifierFlags.intersection([.command, .option, .control, .shift])
         guard !shortcut.isEmpty, isEnabled, !isHiddenOrHasHiddenAncestor, modifiers == shortcutModifiers,

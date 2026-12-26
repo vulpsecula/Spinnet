@@ -22,7 +22,6 @@ final class URLSessionHTTPSTransport: NSObject, HTTPSTransport, URLSessionDataDe
     private let protocolClasses: [AnyClass]?
     private var madeSession: URLSession?
 
-    /// `protocolClasses` stand in for the network in tests.
     init(protocolClasses: [AnyClass]? = nil) {
         self.protocolClasses = protocolClasses
         super.init()

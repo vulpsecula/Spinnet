@@ -1,10 +1,7 @@
 import AppKit
 import SpinnetCore
 
-/// One setting of a Plugin: its name, its control, and under them what is
-/// wrong with it or what to allow for it.
 final class PluginSettingRowView: PrivacyLayoutView {
-    /// A row of a card, or one under the choice that uses it.
     enum Style { case card, nested }
 
     static let choiceIndent = HostStyle.Settings.Space.s4 + SettingsCheckView.side + HostStyle.Settings.Space.s3
@@ -41,7 +38,6 @@ final class PluginSettingRowView: PrivacyLayoutView {
 
     required init?(coder: NSCoder) { fatalError("Not supported") }
 
-    /// The view to focus when this setting needs the user.
     var focusTarget: NSView { (editor as? CredentialFieldView)?.fieldInUse ?? editor }
 
     func update() {
@@ -66,8 +62,6 @@ final class PluginSettingRowView: PrivacyLayoutView {
         }
         invalidatePrivacyLayout()
     }
-
-    // MARK: Editors
 
     private func makeEditor() {
         let (model, key, field) = (self.model, self.key, self.field)
@@ -116,7 +110,6 @@ final class PluginSettingRowView: PrivacyLayoutView {
         }
     }
 
-    /// Stores what was typed once the typing pauses.
     private func typed(_ text: String) {
         model.type(text, for: key)
         pause?.cancel()
@@ -134,8 +127,6 @@ final class PluginSettingRowView: PrivacyLayoutView {
         super.viewWillMove(toWindow: newWindow)
         if newWindow == nil { pause?.cancel() }
     }
-
-    // MARK: Layout
 
     private func editorSize(within width: CGFloat) -> NSSize {
         switch editor {
@@ -177,7 +168,6 @@ final class PluginSettingRowView: PrivacyLayoutView {
             y += size.height + padding
         } else {
             let line = max(least, max(size.height, titleHeight) + 2 * padding)
-            // A tall control keeps the name on its first line.
             let titleY = size.height > HostStyle.Settings.Control.md ? padding + (HostStyle.Settings.Control.sm - titleHeight) / 2 : (line - titleHeight) / 2
             place(title, x: leading, y: titleY, width: titleWidth, height: titleHeight, placing: placing)
             place(editor, x: x, y: (line - size.height) / 2, width: size.width, height: size.height, placing: placing)
@@ -201,7 +191,6 @@ final class PluginSettingRowView: PrivacyLayoutView {
     }
 }
 
-/// A 16-point check box: the accent with a tick when it is on.
 final class SettingsCheckView: HostView {
     static let side: CGFloat = 16
     private let tick = HostIconView(.check, size: 14, color: .white)

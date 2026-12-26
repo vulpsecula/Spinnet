@@ -3,10 +3,6 @@ import Foundation
 import XCTest
 @testable import SpinnetCore
 
-/// Host-Fetched Sections (ADR 0010), driven through their seams: a View
-/// Session whose renderer presents the sections of each view it is shown, a
-/// send the test answers by hand, background work the test runs when it
-/// chooses, and a clock the test advances.
 final class HostFetchedSectionsTests: XCTestCase {
     private var clock: ManualClock!
     private var runner: HeldEventRunner!
@@ -14,12 +10,9 @@ final class HostFetchedSectionsTests: XCTestCase {
     private var renderer: SectionPresentingRenderer!
     private var engine: HostFetchedSections!
     private var sessions: PluginViewSessions!
-    /// Every request the engine asked to send, in the order the sends ran.
     private var sent: [(action: ActionConfiguration, request: HostFetchedRequest,
                         cancellation: HostFetchedSections.Cancellation)] = []
-    /// What a send answers for a request, by URL.
     private var answers: [String: Result<JSONValue, Error>] = [:]
-    /// Happens while a request is on the network, before it answers.
     private var duringSend: (() -> Void)?
 
     override func setUp() {
@@ -42,10 +35,6 @@ final class HostFetchedSectionsTests: XCTestCase {
                                       showFeedback: { _ in }, fetchedSections: engine)
     }
 
-    // MARK: - show
-
-    /// Acceptance: in `show` mode the Host extracts the answer by JSON
-    /// pointer and shows it; the script is never run with it.
     func testAShowSectionIsLoadingUntilTheHostExtractsItsAnswerByPointer() throws {
         answers["https://api.example.com/translate"] = .success(Self.response(#"{"translations":[{"text":" Guten Morgen "}]}"#))
         try start([Self.show("deepl", pointer: "/translations/0/text")])
@@ -85,11 +74,6 @@ final class HostFetchedSectionsTests: XCTestCase {
         }
     }
 
-    // MARK: - deliver
-
-    /// Acceptance: in `deliver` mode the response reaches the script as a
-    /// `section_delivered` View Event, through the session's own ordering,
-    /// and the section shows the text the script answers with.
     func testADeliverSectionHandsTheResponseToTheScriptAndShowsTheTextItAnswers() throws {
         let response = Self.response(#"{"rate":1.08}"#)
         answers["https://api.example.com/translate"] = .success(response)
@@ -132,7 +116,6 @@ final class HostFetchedSectionsTests: XCTestCase {
         XCTAssertEqual(state("rate"), .failed("The Plugin gave this section no text"))
     }
 
-    /// A deliver section whose request fails has nothing to deliver.
     func testAFailedDeliverRequestShowsItsFailureAndRunsNoEvent() throws {
         try start([Self.deliver("rate")])
         background.runAll()
@@ -140,8 +123,6 @@ final class HostFetchedSectionsTests: XCTestCase {
         XCTAssertEqual(runner.runs.count, 0)
     }
 
-    /// Presenting again drops the old view's events, a waiting delivery with
-    /// them; the section's response is delivered again, not fetched again.
     func testPresentingAgainDeliversAnAbandonedResponseAgainWithoutSendingItAgain() throws {
         let response = Self.response(#"{"rate":1.08}"#)
         answers["https://api.example.com/translate"] = .success(response)
@@ -161,10 +142,6 @@ final class HostFetchedSectionsTests: XCTestCase {
         XCTAssertEqual(state("rate"), .delivered("1.08"))
     }
 
-    // MARK: - Concurrency
-
-    /// Acceptance: the sections of a view are sent at once, and each shows
-    /// its answer as it arrives, so a slow one never holds back another.
     func testTheSectionsOfAViewAreSentAtOnceAndAnswerIndependently() throws {
         for host in ["a", "b", "c"] {
             answers["https://\(host).example.com/translate"] = .success(Self.response(#"{"text":"\#(host)"}"#))
@@ -181,8 +158,6 @@ final class HostFetchedSectionsTests: XCTestCase {
         XCTAssertEqual(engine.states(for: Self.pluginID), ["a": .text("a"), "b": .text("b"), "c": .text("c")])
     }
 
-    /// The same on real threads: each send waits until the other has
-    /// started, which only concurrent sends can satisfy.
     func testSectionsRunConcurrentlyOnRealThreads() throws {
         let queue = DispatchQueue(label: "HostFetchedSectionsTests.sessions")
         let bothStarted = DispatchGroup()
@@ -223,10 +198,6 @@ final class HostFetchedSectionsTests: XCTestCase {
         }
     }
 
-    // MARK: - Budget
-
-    /// Acceptance: a section has its own 15-second budget; one that outlives
-    /// it fails, and its late answer changes nothing.
     func testASectionThatOutlivesItsBudgetFailsAndItsLateAnswerIsDropped() throws {
         answers["https://api.example.com/translate"] = .success(Self.response("{}"))
         try start([Self.deliver("rate")])
@@ -244,8 +215,6 @@ final class HostFetchedSectionsTests: XCTestCase {
         XCTAssertEqual(runner.runs.count, 0, "A late response is never delivered")
     }
 
-    /// The budget is the section's own: waiting behind nothing, it is not
-    /// the four-second event deadline.
     func testTheBudgetIsLongerThanAnEventsDeadline() throws {
         answers["https://api.example.com/translate"] = .success(Self.response(#"{"text":"late but fine"}"#))
         try start([Self.show("deepl")])
@@ -254,10 +223,6 @@ final class HostFetchedSectionsTests: XCTestCase {
         XCTAssertEqual(state("deepl"), .text("late but fine"))
     }
 
-    // MARK: - Cancellation
-
-    /// Acceptance: closing the view cancels its sections, and an answer that
-    /// arrives afterwards is dropped without side effects.
     func testClosingTheViewCancelsItsSectionsAndDropsLateAnswers() throws {
         answers["https://api.example.com/translate"] = .success(Self.response("{}"))
         let session = try start([Self.deliver("rate")])
@@ -274,8 +239,6 @@ final class HostFetchedSectionsTests: XCTestCase {
         XCTAssertEqual(engine.states(for: Self.pluginID), [:])
     }
 
-    /// Every other way a View Session ends cancels its sections too, and a
-    /// section is never sent for a session that has ended.
     func testEveryWayASessionEndsCancelsItsSections() throws {
         let ends: [(PluginViewSessions, PluginID) -> Void] = [
             { $0.end(pluginID: $1, because: .pluginChanged) },
@@ -291,7 +254,6 @@ final class HostFetchedSectionsTests: XCTestCase {
             XCTAssertEqual(sent.count, 0, "A cancelled section sends nothing")
         }
 
-        // A protocol violation in the script's answer ends the session.
         setUp()
         answers["https://api.example.com/translate"] = .success(Self.response("{}"))
         let session = try start([Self.show("a")])
@@ -302,14 +264,11 @@ final class HostFetchedSectionsTests: XCTestCase {
         XCTAssertEqual(sent.count, 0)
         XCTAssertEqual(engine.states(for: Self.pluginID), [:])
 
-        // Presenting sections of a Plugin without a session sends nothing.
         engine.present([HostFetchedSection(id: "x", fetch: Self.fetch(mode: "show", pointer: "/text"))],
                        for: PluginID("com.example.other"))
         XCTAssertEqual(background.pending, 0)
     }
 
-    /// Revoking a Capability ends the session through the grant store, and
-    /// with it the sections in flight.
     func testRevokingACapabilityCancelsTheSectionsInFlight() throws {
         let grants = PluginCapabilityGrantStore()
         let registry = PluginRegistry()
@@ -330,11 +289,6 @@ final class HostFetchedSectionsTests: XCTestCase {
         XCTAssertEqual(engine.states(for: Self.pluginID), [:])
     }
 
-    // MARK: - Views
-
-    /// A section keeps what it fetched across views while its id and fetch
-    /// stay the same; a changed fetch is sent afresh, and a section the view
-    /// no longer has is cancelled.
     func testASectionKeepsItsResultWhileItsFetchIsUnchanged() throws {
         answers["https://api.example.com/translate"] = .success(Self.response(#"{"text":"one"}"#))
         answers["https://b.example.com/translate"] = .success(Self.response(#"{"text":"two"}"#))
@@ -364,8 +318,6 @@ final class HostFetchedSectionsTests: XCTestCase {
         XCTAssertEqual(sent.count, pending, "A section the view no longer has is not sent")
     }
 
-    /// A view presented by another Command of the Plugin may not rely on
-    /// what the first one fetched: its sections are sent afresh.
     func testPresentingFromAnotherCommandSendsTheSectionsAfresh() throws {
         answers["https://api.example.com/translate"] = .success(Self.response(#"{"text":"one"}"#))
         try start([Self.show("deepl")])
@@ -378,11 +330,6 @@ final class HostFetchedSectionsTests: XCTestCase {
         XCTAssertEqual(sent[1].action.commandID, CommandID("example.other"))
     }
 
-    /// Under `collections` r2 a call's view from the same Command keeps a
-    /// section with the same ID and fetch, even with other overrides, and a
-    /// delivery waiting behind the call is delivered again, not fetched
-    /// again; a call's view from another Command sends the sections afresh
-    /// under it; a call that answers no view changes nothing.
     func testACallKeepsTheSameCommandsSectionsAndSendsAnotherCommandsAfresh() throws {
         sessions = PluginViewSessions(renderer: renderer, runEvent: runner.run, schedule: clock.schedule,
                                       showFeedback: { _ in }, fetchedSections: engine,
@@ -440,7 +387,6 @@ final class HostFetchedSectionsTests: XCTestCase {
         XCTAssertEqual(state("s\(HostFetchedSectionBudgets.maximumSections)"),
                        .failed("A view fetches at most 8 sections"))
 
-        // The same section in a view with room for it is sent.
         let session = try XCTUnwrap(sessions.session(for: Self.pluginID))
         session.send(.actionChosen("fewer"))
         runner.runs[0].finish(.succeeded(Self.answer(Array(sections.dropFirst()))))
@@ -448,12 +394,6 @@ final class HostFetchedSectionsTests: XCTestCase {
         XCTAssertEqual(background.pending, HostFetchedSectionBudgets.maximumSections + 1)
     }
 
-    // MARK: - The renderer's seam
-
-    /// The Plugin View renderer reaches the engine as its
-    /// `HostFetchedSectionProvider`: it presents the fetch sections of each
-    /// view, redraws the sections it is told changed, and ends them with the
-    /// session.
     func testTheEngineAnswersTheRenderersSeam() throws {
         answers["https://api.example.com/translate"] = .success(Self.response(#"{"text":"fine"}"#))
         let session = try start([])
@@ -483,8 +423,6 @@ final class HostFetchedSectionsTests: XCTestCase {
         XCTAssertEqual(sent.count, 1, "A section of an ended session sends nothing")
     }
 
-    // MARK: - Support
-
     private static let pluginID = PluginID("com.example.view")
 
     private func state(_ id: String) -> HostFetchedSectionState? {
@@ -504,7 +442,6 @@ final class HostFetchedSectionsTests: XCTestCase {
                                 input: .null)
     }
 
-    /// A view as this test's renderer reads it: `{sections: [...]}`.
     private static func answer(_ sections: [JSONValue]) -> JSONValue {
         .object(["view": .object(["sections": .array(sections)]), "state": .null])
     }
@@ -541,7 +478,6 @@ final class HostFetchedSectionsTests: XCTestCase {
         return .object(fields)
     }
 
-    /// An `https_request` result, as the broker answers a send.
     static func response(_ body: String, status: Int = 200) -> JSONValue {
         .object(["status": .number(Double(status)),
                  "headers": .object(["content-type": .string("application/json")]),
@@ -549,9 +485,6 @@ final class HostFetchedSectionsTests: XCTestCase {
     }
 }
 
-/// What the Host checks and does when it sends a section's request: the
-/// Plugin's current authority, its Credential Uses, the section's budget,
-/// and the answers it may give again.
 final class HostFetchedRequestBrokerTests: XCTestCase {
     private var manifest: PluginManifest!
     private var package: PluginPackage!
@@ -595,8 +528,6 @@ final class HostFetchedRequestBrokerTests: XCTestCase {
                                           using: registry, cancellation: cancellation)
     }
 
-    /// Credential Uses are applied as the request leaves; the answer the
-    /// Plugin could see holds no secret. The section's own budget bounds it.
     func testTheRequestLeavesWithItsCredentialUsesWithinTheSectionBudget() throws {
         let response = try send()
 
@@ -612,8 +543,6 @@ final class HostFetchedRequestBrokerTests: XCTestCase {
         XCTAssertFalse("\(response)".contains("s3cret"))
     }
 
-    /// Acceptance: every send reads the grant afresh, so revoking
-    /// `contact_https` stops sends, cached answers included.
     func testRevokingContactHTTPSStopsSendsAndCachedAnswers() throws {
         let cacheable = HostFetchedSectionsTests.fetch(mode: "show", pointer: "/text", extra: ["cache": .bool(true)])
         _ = try send(cacheable)
@@ -627,7 +556,6 @@ final class HostFetchedRequestBrokerTests: XCTestCase {
         XCTAssertEqual(transport.requests.count, 1)
     }
 
-    /// Acceptance: the consented hosts are read on every send too.
     func testRemovingAConsentedHostStopsSendsToIt() throws {
         try grants.addHTTPSHosts(["self.example.com"], for: manifest)
         transport.answer("self.example.com", with: RoutedHTTPSTransport.json(#"{"text":"mine"}"#))
@@ -644,9 +572,6 @@ final class HostFetchedRequestBrokerTests: XCTestCase {
         XCTAssertEqual(transport.requests.count, 1)
     }
 
-    /// A kept answer is no way around the consent: once its host is removed,
-    /// the same cacheable request is refused rather than answered from the
-    /// cache, even though nothing cleared it.
     func testRemovingAConsentedHostStopsCachedAnswersFromIt() throws {
         try grants.addHTTPSHosts(["self.example.com"], for: manifest)
         transport.answer("self.example.com", with: RoutedHTTPSTransport.json(#"{"text":"mine"}"#))
@@ -666,8 +591,6 @@ final class HostFetchedRequestBrokerTests: XCTestCase {
         XCTAssertEqual(transport.requests.count, 1)
     }
 
-    /// The request is authorised as the Command that presented the view
-    /// would be: another Command, or a Plugin no longer active, sends nothing.
     func testOnlyAnActivePluginsCommandThatDeclaresTheCapabilitySends() throws {
         XCTAssertThrowsError(try send(from: "copy")) {
             XCTAssertEqual($0 as? PluginHostServiceError, .capabilityDenied(.contactHTTPS))
@@ -680,15 +603,12 @@ final class HostFetchedRequestBrokerTests: XCTestCase {
         XCTAssertEqual(transport.requests.count, 0)
     }
 
-    /// Acceptance: a section marked `cache` is answered again from the
-    /// shared cache (kept for its lifetime, successes only).
     func testACacheableSectionIsAnsweredFromTheCacheUntilItExpires() throws {
         let cacheable = HostFetchedSectionsTests.fetch(mode: "show", pointer: "/text", extra: ["cache": .bool(true)])
         let first = try send(cacheable)
         XCTAssertEqual(try send(cacheable), first)
         XCTAssertEqual(transport.requests.count, 1)
 
-        // Without `cache` the request is always sent.
         _ = try send()
         _ = try send()
         XCTAssertEqual(transport.requests.count, 3)
@@ -708,8 +628,6 @@ final class HostFetchedRequestBrokerTests: XCTestCase {
         XCTAssertEqual(transport.requests.count, 7, "A failed answer is not kept")
     }
 
-    /// One Plugin never reads another's answers, and a credential is keyed by
-    /// its reference, never its secret.
     func testAnswersAreKeptPerPluginAndPerRequest() throws {
         let request: JSONValue = .object(["method": .string("GET"), "url": .string("https://api.example.com/t")])
         let mine = try XCTUnwrap(FetchedResponseCache.key(pluginID: PluginID("com.example.a"), request: request))
@@ -732,7 +650,6 @@ final class HostFetchedRequestBrokerTests: XCTestCase {
         XCTAssertNil(document.value(atPointer: "/a/01"))
     }
 
-    /// A cancelled send stops before its next hop: a redirect is not followed.
     func testACancelledSendFollowsNoRedirect() throws {
         let cancellation = HostFetchedSections.Cancellation()
         final class RedirectingTransport: HTTPSTransport {
@@ -760,9 +677,6 @@ final class HostFetchedRequestBrokerTests: XCTestCase {
     }
 }
 
-/// `PluginAPI/schemas/host-fetched-section.schema.json` publishes the shape
-/// of a Detail section's `fetch`. The Host must accept exactly what the
-/// schema accepts.
 final class HostFetchedSectionSchemaTests: XCTestCase {
     private static let schemaURL = TestRepository.root
         .appendingPathComponent("PluginAPI/schemas/host-fetched-section.schema.json")
@@ -771,10 +685,6 @@ final class HostFetchedSectionSchemaTests: XCTestCase {
         try JSONSchemaSubsetValidator(definition: definition, inSchemaAt: Self.schemaURL)
     }
 
-    /// Reading a fetch checks its request's members; the rest of the
-    /// `https_request` rules, which the schema also publishes, are checked
-    /// as the request is sent and fail only that section. So the requests
-    /// below break the rules reading applies, if any.
     func testTheHostAcceptsExactlyTheFetchesTheSchemaAccepts() throws {
         let request = HostFetchedSectionsTests.request()
         func fetch(_ fields: [String: JSONValue]) -> JSONValue { .object(fields) }
@@ -788,7 +698,6 @@ final class HostFetchedSectionSchemaTests: XCTestCase {
             fetch(["request": request, "mode": .string("deliver"), "cache": .bool(false)]),
             fetch(["request": .object(["method": .string("GET"), "url": .string("https://api.example.com/")]),
                    "mode": .string("deliver")]),
-            // Refused:
             fetch(["request": request, "mode": .string("show")]),
             fetch(["request": request, "mode": .string("show"), "pointer": .string("text")]),
             fetch(["request": request, "mode": .string("show"), "pointer": .string(longPointer + "a")]),
@@ -828,9 +737,6 @@ final class HostFetchedSectionSchemaTests: XCTestCase {
     }
 }
 
-/// Reads the Detail sections of a test view, `{sections: [...]}`, and
-/// presents them to the engine each time a view is shown, as the Host's
-/// renderer does.
 final class SectionPresentingRenderer: PluginViewRenderer {
     weak var engine: HostFetchedSections?
     private(set) var closes: [PluginViewSessionEnd] = []
@@ -845,7 +751,6 @@ final class SectionPresentingRenderer: PluginViewRenderer {
     func close(_ session: PluginViewSession, because reason: PluginViewSessionEnd) { closes.append(reason) }
 }
 
-/// Background work the test runs when it chooses.
 final class HeldWork {
     private var items: [() -> Void] = []
 

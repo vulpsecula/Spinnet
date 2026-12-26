@@ -3,18 +3,6 @@ import XCTest
 @testable import SpinnetCore
 import SpinnetPluginTestKit
 
-/// `apps.quit` and `apps.close` in View Sessions (#83): a Close or graceful
-/// Quit of the App in front when the Host accepted the request runs without
-/// a Host Confirmation; Force Quit, and a Close or Quit through a target
-/// naming an App that was not in front then, ask one. Close and Quit are
-/// only what the App's own menu offers, read and pressed away from the
-/// executor, and need Accessibility. A confirmation holds the Plugin's operation slot,
-/// closing the view cancels it without a word, a Plugin change or
-/// revocation cancels it with one, it expires unanswered, and a late answer
-/// after any of these does nothing. Without a target it quits the App in
-/// front when the Host accepted the request, and one confirmation is on
-/// screen at a time, whichever Plugin asked. Driven through the sessions'
-/// seams with recorded Apps and a confirmation the test answers.
 final class CurrentAppSessionTests: XCTestCase {
     private var clock: ManualClock!
     private var renderer: RecordingRenderer!
@@ -55,8 +43,6 @@ final class CurrentAppSessionTests: XCTestCase {
         return try XCTUnwrap(sessions.session(for: Self.pluginID))
     }
 
-    /// Asks to force quit the App in front, which always asks a Host
-    /// Confirmation, or to quit it gracefully, which does not.
     private func requestQuit(_ session: PluginViewSession, force: Bool = true, target: String? = nil,
                              notify: Bool = true, perform: String = "apps.quit") {
         session.send(.submitted(values: .null))
@@ -69,9 +55,6 @@ final class CurrentAppSessionTests: XCTestCase {
                                                     "operation": quit.json])))
     }
 
-    /// The App in front at acceptance is the App the user is looking at:
-    /// quitting it gracefully needs no Host Confirmation, as its own save
-    /// prompts still apply.
     func testAGracefulQuitOfTheAppInFrontRunsWithoutAConfirmation() throws {
         let session = try start()
         requestQuit(session, force: false)
@@ -85,9 +68,6 @@ final class CurrentAppSessionTests: XCTestCase {
         XCTAssertEqual(reported, [])
     }
 
-    /// A target naming the App in front at acceptance is that App: no
-    /// confirmation, even when another App is in front by execution, and
-    /// the App the target names is the one quit.
     func testAGracefulQuitThroughATargetNamingTheAppInFrontRunsWithoutAConfirmation() throws {
         let session = try start()
         let target = try XCTUnwrap(frontTarget())
@@ -96,8 +76,6 @@ final class CurrentAppSessionTests: XCTestCase {
         XCTAssertEqual(apps.exits, [RecordedApps.Exit(app: .textEdit, exit: .quit)])
     }
 
-    /// A target naming an App that is not in front when the Host accepts the
-    /// request still asks, whichever App is in front by execution.
     func testAGracefulQuitThroughATargetNamingAnAppNotInFrontAsksAConfirmation() throws {
         let session = try start()
         let target = try XCTUnwrap(frontTarget())
@@ -110,11 +88,6 @@ final class CurrentAppSessionTests: XCTestCase {
         XCTAssertEqual(apps.exits, [RecordedApps.Exit(app: .textEdit, exit: .quit)])
     }
 
-    // MARK: The App's own menu
-
-    /// Close is ⌘W: the Host presses the App's own Close menu item, so the
-    /// App closes its front window as it would for the user, and keeps
-    /// running. The App in front at acceptance asks nothing.
     func testClosingTheAppInFrontPressesItsCloseItemWithoutAConfirmation() throws {
         let session = try start()
         requestQuit(session, force: false, perform: "apps.close")
@@ -127,8 +100,6 @@ final class CurrentAppSessionTests: XCTestCase {
         ]))
     }
 
-    /// A target naming an App not in front at acceptance asks before its
-    /// window is closed, naming the App.
     func testClosingThroughATargetNotInFrontAsksAConfirmation() throws {
         let session = try start()
         let target = try XCTUnwrap(frontTarget())
@@ -140,9 +111,6 @@ final class CurrentAppSessionTests: XCTestCase {
         XCTAssertEqual(apps.exits, [RecordedApps.Exit(app: .textEdit, exit: .close)])
     }
 
-    /// An App whose menu has no enabled ⌘Q, such as Finder, is not quit:
-    /// refused at once, nothing asked, nothing pressed. The same holds for
-    /// ⌘W while it has no window to close.
     func testAnExitTheAppsMenuDoesNotOfferIsRefusedWithoutAsking() throws {
         apps.bringToFront(.finder)
         let session = try start()
@@ -157,9 +125,6 @@ final class CurrentAppSessionTests: XCTestCase {
         XCTAssertEqual(apps.exits, [])
     }
 
-    /// Checked again at execution: an item that went away or was disabled
-    /// while the confirmation was on screen refuses, and nothing else is
-    /// pressed or quit in its place.
     func testAMenuItemGoneByExecutionIsRefusedAndNothingIsRetargeted() throws {
         let session = try start()
         let target = try XCTUnwrap(frontTarget())
@@ -172,8 +137,6 @@ final class CurrentAppSessionTests: XCTestCase {
         XCTAssertEqual(apps.exits, [])
     }
 
-    /// Quit and Close press menu items through Accessibility. Without it
-    /// they are refused with a word naming it; Force Quit does not need it.
     func testWithoutAccessibilityQuitAndCloseAreRefusedButForceQuitIsNot() throws {
         apps.isAccessibilityTrusted = false
         let session = try start()
@@ -188,10 +151,6 @@ final class CurrentAppSessionTests: XCTestCase {
         XCTAssertEqual(apps.exits, [RecordedApps.Exit(app: .textEdit, exit: .forceQuit)])
     }
 
-    /// The Host reads the App's menu and presses its item away from the
-    /// sessions' executor, which is the main thread: an App slow to answer
-    /// never holds it. An owner that ends meanwhile cancels the operation,
-    /// and the late reading does nothing.
     func testTheMenuIsReadAwayFromTheExecutorAndAnOwnerEndingMeanwhileCancels() throws {
         var held: [(work: () -> Void, then: () -> Void)] = []
         exits = AppExitPerformer(apps: apps, targets: apps.targets, confirmations: confirmations, schedule: clock.schedule,
@@ -238,7 +197,6 @@ final class CurrentAppSessionTests: XCTestCase {
         XCTAssertEqual(confirmations.shown.map(\.title), ["Force Quit TextEdit?"])
         XCTAssertTrue(exits.isConfirming(Self.pluginID))
 
-        // A gesture waits behind the confirmation.
         session.send(.submitted(values: .null))
         XCTAssertEqual(runner.runs.count, 1)
 
@@ -264,8 +222,6 @@ final class CurrentAppSessionTests: XCTestCase {
         ]))
     }
 
-    /// As the published outcome table says: an operation whose view closed
-    /// before it ran is `cancelled`, and the user's own close needs no word.
     func testClosingTheViewCancelsTheConfirmationSilentlyAndALateAnswerDoesNothing() throws {
         let session = try start()
         requestQuit(session)
@@ -323,14 +279,9 @@ final class CurrentAppSessionTests: XCTestCase {
         XCTAssertEqual(renderer.presentations.last?.error?.category, .capabilityDenied)
     }
 
-    /// #70's design: the working App is the one in front at the gesture,
-    /// re-validated by identity at execution. A request that waits for the
-    /// slot still quits the App in front when the Host accepted it, and,
-    /// having been that App, without a confirmation.
     func testWithoutATargetItQuitsTheAppInFrontWhenTheHostAcceptedTheRequest() throws {
         let session = try start()
         requestQuit(session, notify: false)
-        // Chosen while TextEdit is in front; it waits behind the first.
         session.perform(RequestedHostOperation(perform: "apps.quit", id: "again"), insertionTarget: .notShown)
         apps.bringToFront(.safari)
         confirmations.answer(.declined)
@@ -339,8 +290,6 @@ final class CurrentAppSessionTests: XCTestCase {
                        "Never the App in front when the operation started")
     }
 
-    /// Nothing is ever retargeted: the App in front at acceptance that quit
-    /// and relaunched before execution is another App.
     func testAGracefulQuitOfAnAppThatRelaunchedBeforeExecutionIsRefused() throws {
         let session = try start()
         requestQuit(session, notify: false)
@@ -350,8 +299,6 @@ final class CurrentAppSessionTests: XCTestCase {
         XCTAssertEqual(performer.results.map(\.outcome), [.declined, .refused(.noTarget)])
         XCTAssertEqual(apps.exits, [])
     }
-
-    // MARK: One confirmation at a time
 
     private func quitFront(for action: ActionConfiguration, named name: String,
                            _ completion: @escaping (HostOperationResult) -> Void) {
@@ -407,7 +354,6 @@ final class CurrentAppSessionTests: XCTestCase {
     }
 }
 
-/// Holds each Host Confirmation until the test answers the one shown last.
 final class HeldConfirmations: HostConfirming {
     private(set) var shown: [HostConfirmation] = []
     private(set) var dismissed = false
@@ -424,8 +370,6 @@ final class HeldConfirmations: HostConfirming {
     func answer(_ answer: HostConfirmationAnswer) { respond?(answer) }
 }
 
-/// Performs only `apps.quit` and `apps.close`, as the Host's performer does, with an
-/// authority check the test controls, and records each result.
 private final class ExitOnlyPerformer: HostOperationPerformer {
     let exits: AppExitPerformer
     let check: () throws -> Void

@@ -1,16 +1,8 @@
 import Foundation
 
-/// Plugin Settings: configuration a Plugin shares across the Menu Items made
-/// from its Preset, declared as `settings_fields` and filled in from the
-/// Library before anything is placed. The script sees one input: the
-/// settings, then the Menu Item's own value for any `overridable` setting,
-/// then the Command's own fields.
 public extension PluginManifest {
     var hasSettings: Bool { !settingsFields.isEmpty }
 
-    /// The settings the Host uses: the defaults, replaced by each stored value
-    /// that is still a valid value of a declared field. Anything else stored,
-    /// such as a value from an older version, is ignored.
     func resolvedSettings(stored: [String: JSONValue]) -> [String: JSONValue] {
         var values: [String: JSONValue] = [:]
         for field in settingsFields {
@@ -24,10 +16,6 @@ public extension PluginManifest {
         return values
     }
 
-    /// `stored` with each `list` setting saved as text, as settings were
-    /// before that kind held them, rewritten as its rows. Text that is not a
-    /// valid list is left for `resolvedSettings` to ignore. Nil when nothing
-    /// is stored as text, so applying it again changes nothing.
     func listSettingsAsRows(_ stored: [String: JSONValue]) -> [String: JSONValue]? {
         var settings = stored
         for field in settingsFields where field.kind == .list {
@@ -38,11 +26,6 @@ public extension PluginManifest {
         return settings == stored ? nil : settings
     }
 
-    /// Settings fields the current values use that have no usable value:
-    /// absent, blank text, no choice in an `ordered_choices`, no row in a
-    /// `list`, or a credential whose secret is not stored. A field whose `used_when` is
-    /// not met is never missing. Until none are, the Plugin's Menu Items are
-    /// unavailable.
     func missingSettings(in values: [String: JSONValue], hasSecret: (String) -> Bool) -> [CommandConfigurationField] {
         settingsFields.filter { field in
             guard field.isUsed(by: values) else { return false }
@@ -56,12 +39,8 @@ public extension PluginManifest {
         }
     }
 
-    /// The settings a Menu Item may override.
     var overridableSettingsFields: [CommandConfigurationField] { settingsFields.filter(\.overridable) }
 
-    /// Whether an Action of `command` may hold `input`: the Command's own
-    /// fields, plus a value for any overridable setting. A Plugin without
-    /// settings keeps the Command's own rule.
     func acceptsActionInput(_ input: JSONValue, for command: CommandDeclaration) -> Bool {
         guard hasSettings else { return command.acceptsConfigurationFieldsInput(input) }
         var members: [String: JSONValue]
@@ -80,7 +59,6 @@ public extension PluginManifest {
         return command.acceptsConfigurationFieldsInput(.object(members))
     }
 
-    /// What the script receives for an Action of `command`.
     func effectiveInput(for command: CommandDeclaration, actionInput: JSONValue, settings: [String: JSONValue]) -> JSONValue {
         guard hasSettings else { return actionInput }
         var combined = settings
@@ -96,9 +74,6 @@ public extension PluginManifest {
 }
 
 public extension HTTPSEndpointConsent {
-    /// The consent Plugin Settings need before they save: an endpoint setting
-    /// reaches every Command, so it counts once any Command contacts the
-    /// network.
     init(manifest: PluginManifest, settings: [String: JSONValue], grantStore: PluginCapabilityGrantStore) {
         let inputs = Dictionary(uniqueKeysWithValues: manifest.commands.map {
             ($0.id, manifest.effectiveInput(for: $0, actionInput: .object([:]), settings: settings))
@@ -107,8 +82,6 @@ public extension HTTPSEndpointConsent {
     }
 }
 
-/// Where the Host keeps each Plugin's settings: one JSON file, by Plugin ID.
-/// Secrets are not here; a credential setting holds only its reference.
 public final class PluginSettingsStore {
     public let fileURL: URL
     private var values: [String: [String: JSONValue]]
@@ -131,7 +104,6 @@ public final class PluginSettingsStore {
         lock.withLock { values[pluginID.rawValue] ?? [:] }
     }
 
-    /// Whether the user, or a migration, ever saved settings for the Plugin.
     public func hasValues(for pluginID: PluginID) -> Bool {
         lock.withLock { values[pluginID.rawValue] != nil }
     }
@@ -144,7 +116,6 @@ public final class PluginSettingsStore {
         try restoreValues(newValues, for: pluginID)
     }
 
-    /// Restores this Plugin only; nil restores the absence of a saved entry.
     public func restoreValues(_ newValues: [String: JSONValue]?, for pluginID: PluginID) throws {
         try lock.withLock {
             var updated = values
@@ -162,19 +133,12 @@ public final class PluginSettingsStore {
     }
 }
 
-/// Moves Actions that carried every value themselves, from before their
-/// Plugin declared settings, onto Plugin Settings. The first Menu Item's
-/// Primary Action seeds the settings when none are stored. Every Action then
-/// keeps its own fields, plus an overridable value where it differs from the
-/// settings, so each Menu Item behaves as it did.
 public enum PluginSettingsMigration {
     public struct Result {
-        /// Settings to store, or nil when the stored ones stand.
         public let settings: [String: JSONValue]?
         public let configuration: HostConfiguration
     }
 
-    /// Nil when there is nothing to move.
     public static func migrate(
         _ configuration: HostConfiguration,
         manifest: PluginManifest,
@@ -215,8 +179,6 @@ public enum PluginSettingsMigration {
 }
 
 public extension ActionConfiguration {
-    /// The same Action with a different input, such as its Plugin Settings
-    /// combined in for one run.
     func withInput(_ input: JSONValue) throws -> ActionConfiguration {
         try with(input: input)
     }

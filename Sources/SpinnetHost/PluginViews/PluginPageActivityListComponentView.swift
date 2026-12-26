@@ -3,7 +3,6 @@ import SpinnetCore
 
 final class PluginPageActivityListComponentView: PageLayoutView {
     private let empty = HostLabel(color: PluginUIStyle.List.secondary)
-    /// Hairlines between rows, as on the Progress board.
     private var separators: [HostView] = []
     static let rowHeight: CGFloat = 44
     private let model: HostActivityListModel

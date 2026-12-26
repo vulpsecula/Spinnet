@@ -12,11 +12,9 @@ final class ScreenPresenceGuardTests: XCTestCase {
     private struct Rule {
         let pattern: NSRegularExpression
         let fix: String
-        /// Receivers of `activate()` that are not running Apps.
         var allowedReceivers: Set<String> = []
 
         init(_ pattern: String, _ fix: String, allowedReceivers: Set<String> = []) {
-            // A bad pattern is a bug in this file, found by the first run.
             self.pattern = try! NSRegularExpression(pattern: pattern)
             self.fix = fix
             self.allowedReceivers = allowedReceivers
@@ -28,7 +26,6 @@ final class ScreenPresenceGuardTests: XCTestCase {
              "activate Spinnet with HostScreenPresence.activateSpinnet()"),
         Rule(#"\b(?!NSApp\b)(\w+)\??\.activate\((?:options:[^)]*)?\)"#,
              "activate another App with HostScreenPresence.activate(_:)",
-             // ActivationModel enters an Activation Code; FakeApps is a test double.
              allowedReceivers: ["activation", "apps"]),
         Rule(#"(?<!HostScreenPresence)\.setActivationPolicy\("#,
              "change the activation policy with HostScreenPresence.setActivationPolicy(_:)"),
@@ -47,7 +44,6 @@ final class ScreenPresenceGuardTests: XCTestCase {
     private static func violations(in source: String, path: String) -> [String] {
         var found: [String] = []
         for (index, fullLine) in source.components(separatedBy: .newlines).enumerated() {
-            // Comments may name the calls they explain.
             let line = fullLine.range(of: "//").map { String(fullLine[..<$0.lowerBound]) } ?? fullLine
             let range = NSRange(line.startIndex..., in: line)
             for rule in rules {
@@ -120,8 +116,6 @@ final class ScreenPresenceGuardTests: XCTestCase {
         }
     }
 
-    /// The opacity the window server draws the window at, or nil while it
-    /// is not on screen.
     private func drawnAlpha(_ window: NSWindow) -> Double? {
         let all = CGWindowListCopyWindowInfo(.optionAll, kCGNullWindowID) as? [[String: Any]] ?? []
         guard let info = all.first(where: { ($0[kCGWindowNumber as String] as? NSNumber)?.intValue == window.windowNumber }),
@@ -133,8 +127,6 @@ final class ScreenPresenceGuardTests: XCTestCase {
         RunLoop.main.run(until: Date().addingTimeInterval(seconds))
     }
 
-    /// The seam itself: a test run's Host window is ordered in and keeps the
-    /// opacity its code set, but the window server draws nothing.
     @MainActor
     func testHostWindowIsOrderedInButDrawnTransparentInATestRun() throws {
         try XCTSkipIf(NSScreen.screens.isEmpty, "The window server reports no screen")
@@ -162,8 +154,6 @@ final class ScreenPresenceGuardTests: XCTestCase {
         }
     }
 
-    /// A panel takes the keyboard without activating Spinnet, so the user's
-    /// typing went to the test process while their App still looked active.
     @MainActor
     func testAKeyWindowLeavesTheUsersKeyboardAlone() throws {
         try XCTSkipIf(NSScreen.screens.isEmpty, "The window server reports no screen")
@@ -184,8 +174,6 @@ final class ScreenPresenceGuardTests: XCTestCase {
         }
     }
 
-    /// A Menu reads the pointer when it is shown. Its tests failed while the
-    /// user's pointer happened to be over the transparent window.
     @MainActor
     func testTheUsersPointerIsNeverOverAWindowInATestRun() {
         _ = NSApplication.shared
@@ -198,9 +186,6 @@ final class ScreenPresenceGuardTests: XCTestCase {
         }
     }
 
-    /// AppKit's sheet animation draws a sheet at the opacity `alphaValue`
-    /// reports; a Host window reporting the opacity its code asked for put
-    /// every Settings sheet on screen during a test run.
     @MainActor
     func testASheetOnAHostWindowStaysTransparentWhileItOpensAndCloses() throws {
         try XCTSkipIf(NSScreen.screens.isEmpty, "The window server reports no screen")
@@ -223,8 +208,6 @@ final class ScreenPresenceGuardTests: XCTestCase {
         XCTAssertEqual(onScreen.max(), 0, "Drawn opacity while the sheet opened and closed: \(drawn)")
     }
 
-    /// AppKit shows an alert through a glass window of its own, which took
-    /// the user's clicks although the alert's window let them through.
     @MainActor
     func testAnAlertLetsClicksThroughWhileItIsUp() throws {
         try XCTSkipIf(NSScreen.screens.isEmpty, "The window server reports no screen")
@@ -237,16 +220,12 @@ final class ScreenPresenceGuardTests: XCTestCase {
         let alert = HostDialogs.makeAlert()
         alert.messageText = "Clear History?"
         pump(0.2)
-        // Presenting blocks the main thread while AppKit animates, so another
-        // thread looks at where a click would land meanwhile.
         let watch = ClickWatch(at: NSPoint(x: parent.frame.midX, y: parent.frame.midY))
         HostScreenPresence.beginSheet(alert, for: parent)
         Thread.sleep(forTimeInterval: 0.1)
         XCTAssertEqual(watch.stop(), 0, "The alert took clicks while it opened")
         defer { parent.endSheet(alert.window) }
         for turn in 0..<8 {
-            // The first look comes before the run loop has turned, as in a
-            // busy test; the window server takes a moment to catch up.
             if turn > 0 { pump(0.05) } else { Thread.sleep(forTimeInterval: 0.1) }
             XCTAssertTrue(alert.window.isVisible)
             let own = Set(NSApp.windows.map(\.windowNumber))
@@ -263,8 +242,6 @@ final class ScreenPresenceGuardTests: XCTestCase {
     }
 }
 
-/// Counts the looks, a few milliseconds apart, at which a click at a point
-/// would reach a window of this process.
 private final class ClickWatch: @unchecked Sendable {
     private let lock = NSLock()
     private var stopped = false

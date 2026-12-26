@@ -5,8 +5,6 @@ import XCTest
 final class DockSpaceTests: XCTestCase {
     private let display = CGRect(x: 0, y: 0, width: 1728, height: 1117)
 
-    /// macOS 27.3 went on reporting a hidden Dock's 101 points as taken, so
-    /// Maximise Window and the Menu stopped short of the bottom edge.
     func testAHiddenDockTakesNoSpace() {
         let stale = CGRect(x: 0, y: 101, width: 1728, height: 983)
         XCTAssertEqual(DockSettings(side: .bottom, hidesItself: true).usableFrame(visible: stale, of: display),
@@ -31,8 +29,6 @@ final class DockSpaceTests: XCTestCase {
                        CGRect(x: 1728, y: -200, width: 1920, height: 1055))
     }
 
-    /// `visibleFrame` is a screen's only in `NSScreen.usableFrame`; the other
-    /// files here read `FocusedWindowScreen`'s, which is made from that.
     func testTheHostLaysOutWithinTheUsableFrame() throws {
         let allowed: Set = ["DockSpace.swift", "FocusedWindowScreen.swift", "StageManagerStrip.swift", "HostToastPresenter.swift"]
         let sources = TestRepository.root.appendingPathComponent("Sources/SpinnetHost")

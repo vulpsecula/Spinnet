@@ -10,13 +10,11 @@ import XCTest
 @MainActor
 final class PointerTrackingGuardTests: XCTestCase {
     private static let ownFile = "SpinnetHost/Application/HostUI/HostPointerTracking.swift"
-    // A bad pattern is a bug in this file, found by the first run.
     private static let ways = try! NSRegularExpression(
         pattern: #"\bfunc\s+updateTrackingAreas\b|\bNSTrackingArea\s*\(|\b(?:add|remove)Tracking(?:Area|Rect)\b"#)
 
     private static func violations(in source: String, path: String) -> [String] {
         source.components(separatedBy: .newlines).enumerated().flatMap { index, fullLine -> [String] in
-            // Comments may name the calls they explain.
             let line = fullLine.range(of: "//").map { String(fullLine[..<$0.lowerBound]) } ?? fullLine
             return ways.matches(in: line, range: NSRange(line.startIndex..., in: line)).compactMap { match in
                 Range(match.range, in: line).map { "\(path):\(index + 1): `\(line[$0])`" }

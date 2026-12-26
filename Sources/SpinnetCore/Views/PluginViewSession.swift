@@ -1,25 +1,11 @@
 import Foundation
 
-/// What a Plugin View shows at one moment: the view the script last
-/// described, whether an event is running, and why the last one failed.
 public struct PluginViewPresentation: Equatable {
-    /// The view description, opaque here; the renderer reads it. For a page
-    /// it is the page as the script wrote it.
     public let view: JSONValue
-    /// The page shown, under `collections`, already read;
-    /// nil for a form/detail view.
     public let page: PluginPage?
-    /// An event is in flight. The view shows its own busy state; the Host
-    /// shows no Action progress for View Events.
     public let isBusy: Bool
-    /// The failure of the last event, or of a Requested Host Operation,
-    /// shown inline with a repair route chosen by its category; nil once an
-    /// event succeeds.
     public let error: ActionFailure?
-    /// A Requested Host Operation has specific Host feedback or has run
-    /// beyond the progress delay. Its busy state is distinct from an event's.
     public let isPerformingOperation: Bool
-    /// Host-owned status, excluded from Plugin events and state.
     public let operationProgress: String?
 
     public init(view: JSONValue, isBusy: Bool, error: ActionFailure?, isPerformingOperation: Bool = false,
@@ -33,23 +19,13 @@ public struct PluginViewPresentation: Equatable {
     }
 }
 
-/// Why a View Session ended.
 public enum PluginViewSessionEnd: Equatable {
-    /// The view was closed: by the user, or by the Host, as when an unpinned
-    /// view loses focus or the Host cannot show it.
     case viewClosed
-    /// The script answered `{close: true}`, or an operation or action with
-    /// `closes_view` succeeded in a view the user had not pinned.
     case closedByPlugin
-    /// The Plugin was updated, disabled or removed.
     case pluginChanged
-    /// The Plugin lost access it had: it was removed, or a host the user
-    /// added was taken back.
     case capabilityRevoked
-    /// The script broke the Documented Plugin Interface.
     case failed(ActionFailure)
 
-    /// Why, as the Host tells the user of work the end cancelled.
     var explanation: String {
         switch self {
         case .viewClosed: return "the view was closed"
@@ -61,23 +37,11 @@ public enum PluginViewSessionEnd: Equatable {
     }
 }
 
-/// The seam between View Sessions and whatever draws Plugin Views. All calls
-/// arrive on the sessions' executor.
 public protocol PluginViewRenderer: AnyObject {
-    /// Shows the session's view, or updates it in place when it is already
-    /// on screen.
     func present(_ presentation: PluginViewPresentation, of session: PluginViewSession)
-    /// Shows a toast inside the session's view.
     func showToast(_ toast: String, in session: PluginViewSession)
-    /// Removes the session's view; the session has ended and sends nothing
-    /// more.
     func close(_ session: PluginViewSession, because reason: PluginViewSessionEnd)
-    /// Brings the session's view to the front where it is and gives it the
-    /// keyboard, as when the user calls the Plugin again while it is open.
     func bringForward(_ session: PluginViewSession)
-    /// Whether the user pinned the session's view. Pin keeps the panel
-    /// beside the user's App, so `closes_view` leaves a pinned view open;
-    /// an explicit close and the user's own still close it.
     func isPinned(_ session: PluginViewSession) -> Bool
 }
 
@@ -86,68 +50,33 @@ public extension PluginViewRenderer {
     func isPinned(_ session: PluginViewSession) -> Bool { false }
 }
 
-/// One View Session (ADR 0010): the Host keeps the view's state and hands
-/// each user interaction to the Command script as a View Event, one bounded
-/// invocation at a time.
-///
-/// Confined to one serial executor, like `ActionLifecycle`: `runEvent` and
-/// `schedule` call back on it. A pending field change waits out the
-/// debounce and coalesces to the latest; other events queue in order. Every
-/// dispatched event gets a new generation, and only the answer for the
-/// generation in flight is read; ending, replacing or timing out moves on,
-/// so a late answer is dropped without side effects.
+/// Confined to one serial executor: `runEvent` and `schedule` call back on it.
+/// Only the answer for the generation in flight is read, so a late one has no
+/// effect.
 public final class PluginViewSession {
     public typealias Schedule = (TimeInterval, @escaping () -> Void) -> Void
-    /// Runs the Command script once for a View Event, through the same
-    /// broker and invocation path as the Action itself. It calls `started`
-    /// when the script begins, after waiting its turn on the Plugin's queue,
-    /// and then back with its outcome.
     public typealias RunEvent = (ActionConfiguration, ViewEventDelivery, ActionExecutionControl,
                                  _ started: @escaping () -> Void,
                                  _ finish: @escaping (ActionOutcome) -> Void) -> Void
-    /// Reads a view the script described before it is drawn, and throws a
-    /// protocol violation for one the Host would not draw.
     public typealias ReadView = (ActionConfiguration, JSONValue) throws -> Void
-    /// Which interface members the declarations of an Action's Plugin offer.
     public typealias Permitting = (ActionConfiguration) -> (PluginInterfaceMember) -> Bool
 
-    /// The configured Action whose Command presented the view: the
-    /// session's handler. Under `collections` r2 an explicit call's Action
-    /// becomes the handler when its answer commits a view.
     public private(set) var action: ActionConfiguration
     public var pluginID: PluginID { action.pluginID }
     public private(set) var view: JSONValue
-    /// The page shown, when the last description was a page (Candidate
-    /// Contract `collections`); nil while a form/detail view is shown.
     public private(set) var page: PluginPage?
-    /// The state from the last answer that had a view: the last good state.
     public private(set) var state: JSONValue
     public private(set) var error: ActionFailure?
-    /// The event whose failure `error` is, when an event failed.
     public private(set) var errorEvent: PluginViewEvent?
-    /// `error` is a committed operation's refusal or failure, which the
-    /// script's answer to being told of it does not clear.
     private var errorIsOperations = false
     public private(set) var generation = 0
-    /// How many times an Action has presented the view: 1 when the session
-    /// starts, and one more each time presenting again replaces it. An
-    /// event's answer updates the view without counting, so a renderer can
-    /// tell the two apart.
     public private(set) var presentationCount = 1
-    /// Counts every view the script answered with, starting at 1: each
-    /// presentation and each event's answer that has a view, even the same
-    /// view again. Busy and error changes do not count.
     public private(set) var viewRevision = 1
-    /// The event whose answer is the view shown now, or nil when an Action
-    /// presented it.
     public private(set) var answeredEvent: PluginViewEvent?
     public private(set) var isEnded = false
     public var isBusy: Bool { inFlight != nil }
-    /// A Requested Host Operation has specific Host feedback or has run
-    /// beyond the progress delay.
     public private(set) var isPerformingOperation = false
     public private(set) var operationProgress: String?
-    /// Interface members offered by the Host for this session.
     public let permits: (PluginInterfaceMember) -> Bool
 
     private weak var renderer: PluginViewRenderer?
@@ -156,21 +85,12 @@ public final class PluginViewSession {
     private let schedule: Schedule
     private let showFeedback: (String) -> Void
     private let onEnd: (PluginViewSession) -> Void
-    /// Tells the view's Host-Fetched Sections how the script took a
-    /// `section_delivered` event: answered, failed, or dropped unrun.
     private let sectionDelivery: (String, JSONValue, HostFetchedSections.Delivery) -> Void
-    /// One event waiting or in flight, with what the Host showed as where
-    /// text would go when the user made it, and for `operation_finished`
-    /// the request it reports.
     private struct Entry {
         let event: PluginViewEvent
         let insertionTarget: InsertionTargetCapture
         let result: (serial: Int, requestedBy: ActionConfiguration)?
-        /// For an event of a page, the page and component it was made in.
         let origin: PageIdentity.Stamp?
-        /// For `called`, the complete Action the user called, which runs it
-        /// and under which its answer is read; every other event runs under
-        /// the handler.
         let call: ActionConfiguration?
         let sourceIsCurrent: (() -> Bool)?
 
@@ -185,8 +105,6 @@ public final class PluginViewSession {
             self.sourceIsCurrent = sourceIsCurrent
         }
 
-        /// Whether a view that replaces the one it was made in drops it:
-        /// an event of a form/detail view, which has no page provenance.
         var isViewPayloadEvent: Bool {
             switch event {
             case .fieldChanged, .submitted, .actionChosen, .sectionDelivered: return true
@@ -198,14 +116,10 @@ public final class PluginViewSession {
     private var inFlight: (generation: Int, control: ActionExecutionControl, entry: Entry)?
     private var queue: [Entry] = []
     private var debouncing: Entry?
-    /// Which page and components are on screen, for page event provenance.
     private var identity = PageIdentity()
     private var debounceToken = 0
-    /// The Plugin's Requested Host Operations, when the Host performs any.
     private weak var operations: HostOperationRequests?
-    /// Tells the user of an explicit call the session's end cancelled.
     private let reportCall: (ActionConfiguration, String) -> Void
-    /// Another Command now handles the session.
     private let commandChanged: () -> Void
 
     init(action: ActionConfiguration, view: JSONValue, page: PluginPage? = nil, state: JSONValue,
@@ -236,18 +150,8 @@ public final class PluginViewSession {
         identity.show(page)
     }
 
-    /// Whether the Plugin's insertions follow `host_operations`: the
-    /// target the Host shows, compared at execution.
     public var showsInsertionTargets: Bool { permits(HostOperationsContract.executionTimeInsertionTarget) }
 
-    /// Hands one user interaction to the script. `insertionTarget` is what
-    /// the Host showed as where text would go when the user made it, for a
-    /// Plugin gesture.
-    ///
-    /// An event of a page is stamped with
-    /// the page and component it came from; one whose page is not on screen
-    /// is dropped at once, and one whose page or component changed kind or
-    /// was reset before it runs is dropped then, without a run or feedback.
     public func send(_ event: PluginViewEvent, insertionTarget: InsertionTargetCapture = .notShown) {
         guard !isEnded else { return }
         var origin: PageIdentity.Stamp?
@@ -278,34 +182,23 @@ public final class PluginViewSession {
         dispatchNext()
     }
 
-    /// Whether an event matching `matches` waits out the debounce, waits in
-    /// the queue or runs.
     public func isPending(where matches: (PluginViewEvent) -> Bool) -> Bool {
         debouncing.map { matches($0.event) } == true || queue.contains { matches($0.event) }
             || inFlight.map { matches($0.entry.event) } == true
     }
 
-    /// Whether an event matching `matches` runs now, rather than waiting.
     public func isDispatched(where matches: (PluginViewEvent) -> Bool) -> Bool {
         inFlight.map { matches($0.entry.event) } == true
     }
 
-    /// Whether a field change has yet to be answered.
     public var hasPendingFieldChange: Bool { isPending(where: \.coalesces) }
 
-    /// Sends a field change waiting out the debounce at once, as Return in a
-    /// page's search field does before acting on what was typed (C1).
     public func flushFieldChanges() {
         guard !isEnded, debouncing != nil else { return }
         flushDebounced()
         dispatchNext()
     }
 
-    /// Performs a page action or item action that names a Host Service, as
-    /// the Host performs a standard action: without a View Event, under the
-    /// Action's authority, in the Plugin's operation slot after anything it
-    /// requested before. A refusal shows in the view with its repair route;
-    /// one that closes the view closes it once it succeeds.
     public func perform(_ operation: RequestedHostOperation, insertionTarget: InsertionTargetCapture) {
         guard !isEnded else { return }
         do {
@@ -325,8 +218,6 @@ public final class PluginViewSession {
                            deliversAfterClose: permits(HostOperationsContract.outcomeAfterClose))
     }
 
-    /// The view was closed. Its renderer calls this when the user closes it
-    /// or the Host does.
     public func close() { end(.viewClosed) }
 
     /// Source provenance is tested on dispatch, even when queued behind a script.
@@ -336,13 +227,6 @@ public final class PluginViewSession {
         dispatchNext()
     }
 
-    /// Queues an explicit call of `action`, a complete Action of the
-    /// session's Plugin: it runs as
-    /// `called` in order behind what is waiting, never merged with another
-    /// call, from the last good state when its turn comes, and as a gesture
-    /// waits while the Plugin has an operation outstanding. The view comes
-    /// forward now; the deadline starts when the script does. Nothing showed
-    /// where text would go, so an insertion it makes or requests is refused.
     func call(_ action: ActionConfiguration) {
         guard !isEnded else { return }
         // A pending change happened first, so it goes first.
@@ -364,8 +248,6 @@ public final class PluginViewSession {
         renderer?.showToast(toast, in: self)
     }
 
-    /// Presenting again replaces the view in place. Events meant for the old
-    /// view, in flight or waiting, are dropped.
     func replace(action: ActionConfiguration, view: JSONValue, page: PluginPage? = nil, state: JSONValue) {
         guard !isEnded else { return }
         let results = abandonEvents()
@@ -386,9 +268,6 @@ public final class PluginViewSession {
         for entry in results { queueResult(entry) }
     }
 
-    /// Ends the session at once: the event in flight is cancelled, waiting
-    /// ones are dropped, and nothing that arrives later has any effect. Each
-    /// explicit call it cancels is reported and never replayed.
     func end(_ reason: PluginViewSessionEnd) {
         guard !isEnded else { return }
         isEnded = true
@@ -400,8 +279,6 @@ public final class PluginViewSession {
         onEnd(self)
     }
 
-    /// Drops the events meant for the view shown now and returns the
-    /// results not yet dispatched, for a view that replaces it.
     @discardableResult
     private func abandonEvents() -> [Entry] {
         generation += 1
@@ -464,8 +341,6 @@ public final class PluginViewSession {
         let entry = queue.remove(at: index)
         if entry.sourceIsCurrent?() == false { return dispatchNext() }
         if let origin = entry.origin, !identity.isCurrent(origin) {
-            // The page or component it was made in was replaced, changed
-            // kind or was reset: the user is looking at what replaced it.
             return dispatchNext()
         }
         if let result = entry.result, !action.isSameConfiguration(as: result.requestedBy) {
@@ -516,8 +391,6 @@ public final class PluginViewSession {
         guard !isEnded, let current = inFlight, current.generation == dispatched else { return }
         inFlight = nil
         let event = current.entry.event
-        // The answer is read under the Action that generated it: a call's
-        // own, else the handler's.
         let action = current.entry.call ?? self.action
         switch outcome.terminal {
         case .succeeded(let value):
@@ -533,15 +406,10 @@ public final class PluginViewSession {
                 return
             }
             if let operation = answer.operation {
-                // Other operations refuse the whole answer before commit if
-                // their Capability or System Permission is refused.
                 do {
                     guard let operations else {
                         throw PluginHostServiceError.unavailable("This Host performs no Requested Host Operations")
                     }
-                    // Catalog refresh is optional to browsing. Its performer
-                    // checks consent before work and reports refusal to this
-                    // page so the user can choose the local catalog.
                     if !HomebrewCatalogRefresh.isRefresh(operation) { try operations.authorize(operation, for: action) }
                 } catch {
                     let refusal = error as? PluginHostServiceError ?? .failed(error.localizedDescription)
@@ -570,8 +438,6 @@ public final class PluginViewSession {
                 viewRevision += 1
                 answeredEvent = event
             }
-            // The answer to `operation_finished` keeps an operation's
-            // refusal shown; anything else moves past it.
             if case .operationFinished = event, errorIsOperations {
             } else {
                 error = nil
@@ -604,12 +470,9 @@ public final class PluginViewSession {
         dispatchNext()
     }
 
-    /// A call's answer committed a view: its Action handles the session
-    /// from now on. Another Command's view may not rely on what the first
-    /// one was allowed to fetch, so its sections end. Events of a form/detail
-    /// view have no page provenance and are dropped when it presents again, a delivery to be redelivered if its section is still
-    /// shown; page events keep their provenance, and calls, Settings
-    /// notifications and results stay.
+    /// Another Command's view may not rely on what the first one was allowed to
+    /// fetch, so its sections end. Form and detail events have no page
+    /// provenance and are dropped; page events, calls and results stay.
     private func handOver(to caller: ActionConfiguration) {
         if caller.commandID != action.commandID { commandChanged() }
         action = caller
@@ -624,15 +487,11 @@ public final class PluginViewSession {
         }
     }
 
-    /// An event's invocation ended: a section delivery hears how, and the
-    /// Plugin's operation slot, held while it answered a result, frees.
     private func finished(_ entry: Entry, _ outcome: HostFetchedSections.Delivery?) {
         if let result = entry.result { operations?.resultAnswered(pluginID, serial: result.serial) }
         guard let outcome, !isEnded, case .sectionDelivered(let section, let response) = entry.event else { return }
         sectionDelivery(section, response, outcome)
     }
-
-    // MARK: Requested Host Operations
 
     func setPerformingOperation(_ performing: Bool) {
         guard !isEnded, isPerformingOperation != performing else { return }
@@ -648,9 +507,6 @@ public final class PluginViewSession {
         present()
     }
 
-    /// Shows a committed operation's outcome where the user is looking: a
-    /// refusal or failure inline with its repair route, and a success that
-    /// asked to close the view by closing it unless the user pinned it.
     func show(_ result: HostOperationResult, of operation: RequestedHostOperation, for requester: ActionConfiguration) {
         guard !isEnded else { return }
         if let failure = result.failure(for: requester) {
@@ -663,9 +519,6 @@ public final class PluginViewSession {
         }
     }
 
-    /// Queues `operation_finished` for the Action that requested it, behind
-    /// the events already waiting and ahead of any gesture that waits for
-    /// the operation slot.
     func deliver(_ event: PluginViewEvent, answering serial: Int, requestedBy requester: ActionConfiguration) {
         guard !isEnded else {
             operations?.resultAnswered(pluginID, serial: serial)
@@ -686,10 +539,6 @@ public final class PluginViewSession {
     }
 }
 
-/// The View Sessions of every Plugin, at most one each. It reads the answer
-/// an Action's first invocation gave, starts, replaces or closes the
-/// Plugin's session from it, and ends a session when its Plugin changes or
-/// loses a Capability.
 public final class PluginViewSessions {
     private let renderer: PluginViewRenderer
     private let runEvent: PluginViewSession.RunEvent
@@ -699,10 +548,7 @@ public final class PluginViewSessions {
     private let fetchedSections: HostFetchedSections?
     private let sources: HostRunSources?
     private let permitting: PluginViewSession.Permitting
-    /// The Requested Host Operations of every Plugin, when the Host was
-    /// given something to perform them.
     private let operations: HostOperationRequests?
-    /// Tells the user of an outcome no view shows.
     private let report: (ActionConfiguration, String) -> Void
     private var sessions: [PluginID: PluginViewSession] = [:]
     private var registry: PluginRegistry?
@@ -710,18 +556,6 @@ public final class PluginViewSessions {
     private var registryObserver: UUID?
     private var grantObserver: UUID?
 
-    /// `showFeedback` shows a toast without a view as the Host's feedback
-    /// near the pointer. `readView` reads every view before it is drawn, so
-    /// one the renderer could not draw is the script's protocol violation;
-    /// by default any object passes. `fetchedSections` sends the Host-Fetched
-    /// Sections of these sessions' views; it delivers responses through them,
-    /// and every session that ends cancels its sections.
-    ///
-    /// `permitting` says which interface members an Action's Plugin may use,
-    /// so a Plugin may answer a gesture with an
-    /// operation, which `operations` checks and performs after the answer
-    /// commits; `reportOperation` tells the user of an outcome no view
-    /// shows, by default as feedback near the pointer.
     public init(renderer: PluginViewRenderer, runEvent: @escaping PluginViewSession.RunEvent,
                 schedule: @escaping PluginViewSession.Schedule, showFeedback: @escaping (String) -> Void,
                 readView: @escaping PluginViewSession.ReadView = { _, _ in },
@@ -754,14 +588,6 @@ public final class PluginViewSessions {
         }
     }
 
-    /// Runs `operation_finished` for a request whose view has closed, under
-    /// `host_operations` r2: one invocation of the Action that requested it,
-    /// with that Action's input and the view's last good state, and no view.
-    /// It must start within its deadline and answer within the usual four
-    /// seconds. Its answer may show a toast and nothing else: a view, page,
-    /// state, operation or `close` breaks the interface, which the Host
-    /// reports and otherwise ignores, since there is no view to end. What
-    /// its script did, such as a Plugin Storage write, stays done.
     private func runAfterClose(_ action: ActionConfiguration, _ event: PluginViewEvent, state: JSONValue,
                                done: @escaping () -> Void) {
         final class Progress {
@@ -839,18 +665,11 @@ public final class PluginViewSessions {
         }
     }
 
-    /// Runs `work`, such as an Action's start from the Menu, once the Plugin
-    /// has no Requested Host Operation outstanding: a gesture waits behind
-    /// one. Runs it at once when there is none.
     public func whenOperationSlotFree(for pluginID: PluginID, _ work: @escaping () -> Void) {
         guard let operations else { return work() }
         operations.whenFree(pluginID, work)
     }
 
-    /// Calls `action` into its Plugin's open View Session and says whether
-    /// the session took it. Scripted Actions queue as `called` and bring the
-    /// view forward. Without an open session, or for a native Host Command,
-    /// the caller starts the Action normally.
     public func call(_ action: ActionConfiguration) -> Bool {
         guard action.execution == .javascript, let session = sessions[action.pluginID], !session.isEnded,
               permitting(action)(CollectionsContract.repeatedCallsIntoSession) else { return false }
@@ -858,16 +677,6 @@ public final class PluginViewSessions {
         return true
     }
 
-    /// Acts on what the Action's first invocation answered and says whether
-    /// that showed the user anything: a view, a closed view, or a toast.
-    /// Throws a protocol violation, and starts nothing, for a value that is
-    /// no answer.
-    ///
-    /// An answer that requests an operation commits it with the view it
-    /// shows, if any, which then owns it. Nothing was shown where text would
-    /// go when the Action started, so an insertion it requests is refused.
-    /// A refused Capability or System Permission refuses the whole answer,
-    /// except catalog refresh whose refusal is delivered to its browsing page.
     @discardableResult
     public func actionAnswered(_ action: ActionConfiguration, with value: JSONValue) throws -> Bool {
         let permits = permitting(action)
@@ -923,8 +732,6 @@ public final class PluginViewSessions {
         }
         if answer.close { existing?.end(.closedByPlugin) }
         if let toast = answer.toast { showFeedback(toast) }
-        // Without a view the request belongs to the Action alone; the Host
-        // shows its outcome near the pointer.
         commit(answer.operation, for: action, owner: nil)
         return answer.toast != nil || (answer.close && existing != nil) || answer.operation != nil
     }
@@ -935,8 +742,6 @@ public final class PluginViewSessions {
                            deliversAfterClose: permitting(action)(HostOperationsContract.outcomeAfterClose))
     }
 
-    /// Ends the Plugin's session, and when its Plugin changed or lost a
-    /// Capability cancels its requests that have not started, a view's or not.
     public func end(pluginID: PluginID, because reason: PluginViewSessionEnd) {
         sessions[pluginID]?.end(reason)
         if reason == .pluginChanged || reason == .capabilityRevoked {
@@ -945,11 +750,6 @@ public final class PluginViewSessions {
     }
 }
 
-/// Which View Page is on screen and which instance of each of its
-/// components, so an event of a page reaches the script only while the page
-/// and the component it was made in are unchanged: same page ID, not reset,
-/// the component still there with the same kind and not reset since.
-/// Changing page and coming back is a new instance of the page.
 struct PageIdentity {
     struct Stamp: Equatable {
         let page: Int
@@ -962,7 +762,6 @@ struct PageIdentity {
     private var components: [String: (kind: PluginPageComponent.Kind, instance: Int)] = [:]
     private var counter = 0
 
-    /// A page, or a form/detail view when nil, was committed.
     mutating func show(_ page: PluginPage?) {
         guard let page else {
             pageID = nil

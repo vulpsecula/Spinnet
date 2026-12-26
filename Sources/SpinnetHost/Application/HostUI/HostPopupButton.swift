@@ -1,6 +1,5 @@
 import AppKit
 
-/// A native pop-up menu with the Host's compact control appearance.
 final class HostPopupButton: NSPopUpButton {
     init(popupCell: NSPopUpButtonCell? = nil) {
         super.init(frame: .zero, pullsDown: false)

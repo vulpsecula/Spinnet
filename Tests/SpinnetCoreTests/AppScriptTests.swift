@@ -252,8 +252,6 @@ extension AppScriptTests {
         XCTAssertThrowsError(try OpenURLInput(.object(["url": .string("file:///tmp/fixture"), "application": .string("com.example.browser")])))
     }
 
-    /// `open.path` may name its App. One that cannot be opened is never
-    /// replaced by another.
     func testTargetedPathOpenPreservesApplicationAndNeverFallsBack() throws {
         let command = CommandDeclaration(id: .init("open"), title: "Open", execution: .javascript, scriptPath: "main.js")
         let manifest = try PluginManifest(id: .init("test.open-path"), name: "Paths", version: "1.0.0",

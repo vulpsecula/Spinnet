@@ -1,7 +1,5 @@
 import Foundation
 
-/// A separately granted, fixed catalog update. Package mutations keep their
-/// existing gesture and per-Task confirmation requirements at every API Level.
 public enum HomebrewCatalogRefresh {
     public static let member = PluginInterfaceMember.behaviour("homebrew_catalog_refresh")
     public static let members = [member]

@@ -5,10 +5,6 @@ public typealias PluginHelperResourceSamplerClosure = (Int32) -> UInt64?
 public typealias PluginHelperResourceScheduler =
     (TimeInterval, @escaping () -> Void) -> Void
 
-/// Samples a helper's physical footprint without asking for a task port.
-/// `proc_pid_rusage` is available to the Host for its child processes and
-/// reports the same `phys_footprint` accounting used by the macOS process
-/// tools.
 public enum PluginHelperResourceSampler {
     public static func physFootprint(processID: Int32) -> UInt64? {
         guard processID > 0 else { return nil }

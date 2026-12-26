@@ -3,8 +3,6 @@ import SpinnetCore
 
 final class PluginViewDetailSectionView: PageLayoutView {
     let sectionID: String
-    /// The Detail board: a section title is 12-point semibold in the field
-    /// label's colour, as a form field's label.
     let titleLabel = HostLabel(style: HostTextStyle(size: 12, weight: .semibold), color: PluginUIStyle.fieldLabel)
     private(set) var copyButton: PluginViewSymbolButton?
     private var onCopy: () -> Void = {}
@@ -56,7 +54,6 @@ final class PluginViewDetailSectionView: PageLayoutView {
             if let button = copyButton {
                 button.update(help: localized("Copy"), accessibilityLabel: copyLabel)
             } else {
-                // The Detail board: a 24-point round button, a 13-point glyph.
                 let button = PluginViewSymbolButton(icon: .copy, side: Self.copySide, glyphSize: 13,
                                                     help: localized("Copy"), accessibilityLabel: copyLabel) { [weak self] in
                     self?.onCopy()
@@ -135,8 +132,6 @@ final class PluginViewDetailSectionView: PageLayoutView {
         super.layout()
     }
 
-    /// A section's content sits 8 in from its detail card's sides, on the
-    /// panel's 16 lane (DESIGN.md, Host panels).
     static let sideInset: CGFloat = 8
     static let copySide: CGFloat = 24
 
@@ -178,7 +173,6 @@ final class PluginViewDetailSectionView: PageLayoutView {
                 top.constant = pixelRounded(10 + headerHeight + 4)
             default:
                 if case .failure(let view) = body {
-                    // The failure's box reaches the card's edge, its text on the lane.
                     place(view, x: 0, y: 10 + headerHeight + 4, size: NSSize(width: width, height: bodySize.height))
                 } else if let view = body.view {
                     place(view, x: side, y: 10 + headerHeight + 4, size: bodySize)
@@ -189,9 +183,6 @@ final class PluginViewDetailSectionView: PageLayoutView {
     }
 }
 
-/// A fetched section that failed, after the Detail board: the message in
-/// the failed colour beside a filled warning circle, on a faint red box
-/// that reaches the detail card's edges while the text keeps the lane.
 final class PluginViewFailureBox: HostView {
     let glyph = HostIconView(.circleAlert.solid, size: 16, color: PluginUIStyle.Progress.failedText)
     let label: HostLabel

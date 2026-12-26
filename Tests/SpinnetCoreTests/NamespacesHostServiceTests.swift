@@ -3,8 +3,6 @@ import XCTest
 @testable import SpinnetCore
 import SpinnetPluginTestKit
 
-/// A Plugin calls catalogue IDs through the real helper and the Host's
-/// broker, which checks authority before dispatching to its implementation.
 final class NamespacesHostServiceTests: XCTestCase {
     private var helper: PluginTestHelper!
     private let grants = PluginCapabilityGrantStore()
@@ -59,8 +57,6 @@ final class NamespacesHostServiceTests: XCTestCase {
         XCTAssertEqual(copied, ["selected"])
     }
 
-    /// `open.application` launches by bundle identifier or path under the
-    /// `open_local_path` grant, and nothing without it.
     func testOpeningAnApplicationIsAuthorizedAsOpeningALocalPath() throws {
         var opened: [String] = []
         let script = #"spinnet.open.application("com.apple.TextEdit")"#
@@ -77,8 +73,6 @@ final class NamespacesHostServiceTests: XCTestCase {
         XCTAssertEqual(opened, ["com.apple.TextEdit"])
     }
 
-    /// The script learns whether an Open or Save panel was in front, and names
-    /// nothing but the folder.
     func testGoingToAFolderInAFilePanelNeedsItsOwnGrantAndAccessibility() throws {
         var folders: [String] = []
         func answer(_ call: String, granting: [PluginCapability] = [.navigateFilePanels],
@@ -101,8 +95,6 @@ final class NamespacesHostServiceTests: XCTestCase {
         XCTAssertEqual(folders, ["/Library", NSHomeDirectory()])
     }
 
-    /// Decision N9: a capture naming only its source follows the user's
-    /// screenshot preferences; one stating both options keeps them explicit.
     func testACaptureNamingOnlyItsSourceFollowsThePreferences() throws {
         var preferred: [ScreenCaptureSource] = []
         var explicit: [ScreenCaptureRequest] = []
@@ -120,7 +112,6 @@ final class NamespacesHostServiceTests: XCTestCase {
                                                        saveFormat: .png)])
     }
 
-    /// Invalid input is reported in the words of the ID the script called.
     func testInvalidInputNamesTheID() throws {
         let run = try run(#"spinnet.selection.readText("please")"#, broker: broker())
 

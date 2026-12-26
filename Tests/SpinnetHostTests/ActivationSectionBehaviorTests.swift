@@ -37,7 +37,6 @@ final class ActivationSectionBehaviorTests: XCTestCase {
         let editor = try XCTUnwrap(card.aboutDescendants(of: NSTextView.self).first)
         let status = try XCTUnwrap(card.aboutDescendants(of: HostLabel.self).first { $0.accessibilityHelp() == model.statusText })
         XCTAssertEqual(status.text, "Trial")
-        // The About board: Buy and Activate alone; Activate brings the field.
         let field = try XCTUnwrap(editor.enclosingScrollView?.superview)
         XCTAssertTrue(field.isHidden)
         XCTAssertTrue(activate.isEnabled)

@@ -1,6 +1,5 @@
 import AppKit
 
-/// About's Activation card for both source builds and Official Builds.
 final class ActivationSectionView: HostView {
     private let activation: ActivationModel
     private let status = HostLabel(style: HostStyle.Settings.Font.body)
@@ -84,13 +83,8 @@ final class ActivationSectionView: HostView {
     }
 }
 
-/// Buy Spinnet and Activate, grouped at the trailing edge as the About
-/// board draws them. The code field stays out of the row until Activate is
-/// clicked (or Activate Spinnet asks for it); a draft or an error keeps it
-/// in view.
 private final class ActivationCodeForm: HostView {
     private let activation: ActivationModel
-    /// The person asked to enter a code: Activate revealed the field.
     private(set) var isEntering = false
     private let field: ActivationCodeField
     private let activateButton: PanelPillButton
@@ -114,7 +108,6 @@ private final class ActivationCodeForm: HostView {
 
     required init?(coder: NSCoder) { fatalError("Not supported") }
 
-    /// The field is in the row: asked for, or holding a draft or an error.
     var showsField: Bool {
         activation.acceptsCode && (isEntering || !activation.codeDraft.isEmpty || activation.activationError != nil)
     }
@@ -131,7 +124,6 @@ private final class ActivationCodeForm: HostView {
         } else {
             clearDefaultButton()
         }
-        // Before the field shows, Activate opens it; after, it needs a code.
         activateButton.isEnabled = !showsField
             || !activation.codeDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         invalidateIntrinsicContentSize()
@@ -146,7 +138,6 @@ private final class ActivationCodeForm: HostView {
         activation.activate()
     }
 
-    /// Brings the code field into the row and puts the cursor in it.
     func revealField() {
         guard activation.acceptsCode else { return }
         isEntering = true
@@ -196,7 +187,6 @@ private final class ActivationCodeForm: HostView {
     override func layout() {
         super.layout()
         field.frame = NSRect(x: 0, y: 0, width: fieldWidth, height: field.height(forWidth: fieldWidth))
-        // The buttons keep the trailing edge whether or not the field shows.
         var x = fieldWidth
         for button in buttons {
             let size = button.intrinsicContentSize
@@ -311,7 +301,6 @@ private final class ActivationCodeField: HostView, NSTextViewDelegate {
     }
 }
 
-/// The editing viewport is an implementation detail of the expanding field.
 private final class ActivationCodeScrollView: NSScrollView {
     override func isAccessibilityElement() -> Bool { false }
     override func accessibilityRole() -> NSAccessibility.Role? { nil }

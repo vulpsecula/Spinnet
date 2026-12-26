@@ -15,8 +15,6 @@ final class PluginViewDetailSurfaceView: PageLayoutView {
 
     required init?(coder: NSCoder) { fatalError("Not supported") }
 
-    /// The sections sit on the View's content region, separated only by
-    /// hairlines: no card of their own inside it.
     override func updateLayerColors() {
         layer?.backgroundColor = nil
     }

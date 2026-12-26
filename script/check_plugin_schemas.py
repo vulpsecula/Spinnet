@@ -21,8 +21,6 @@ INDEX_SCHEMA = {
         "properties": {
             "name": {"type": "string", "minLength": 1}, "value": {},
             "sdk_script": {"type": "string", "minLength": 1},
-            # Package files the Swift tests write beside the manifest `value`
-            # before loading it as a package; described, never shipped.
             "package": {
                 "type": "object", "required": ["files", "admitted"],
                 "properties": {
@@ -113,7 +111,6 @@ def check(api):
         entries = set()
         for entry in fixture["checks"]:
             schema_name = entry["schema"]
-            # Only canonical repository-relative schema paths are accepted.
             if schema_name not in schemas or Path(schema_name).as_posix() != schema_name:
                 raise ValueError(f"{name}: unknown or unsafe schema path: {schema_name}")
             key = (schema_name, entry.get("definition"))
@@ -122,7 +119,6 @@ def check(api):
             entries.add(key)
             uri = (schema_root / schema_name).as_uri()
             if "definition" in entry:
-                # Escape the JSON Pointer member, rather than interpreting it as a path.
                 member = entry["definition"].replace("~", "~0").replace("/", "~1")
                 uri += "#/$defs/" + member
             validator = Draft202012Validator({"$ref": uri}, registry=registry)

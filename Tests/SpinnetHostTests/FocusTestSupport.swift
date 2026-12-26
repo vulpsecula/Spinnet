@@ -3,14 +3,6 @@ import XCTest
 @testable import SpinnetHost
 
 extension XCTestCase {
-    /// How keyboard focus shows in the Host (DESIGN.md, "Fields"), for every
-    /// control in `surface`, which is in a window. Pictures never show the
-    /// system's ring, as their windows are not key, so this checks the cause:
-    /// - A control that takes a ring draws it in its own shape. Without a
-    ///   system bezel, macOS would ring the text's or title's rectangle inside
-    ///   the box the Host draws.
-    /// - A field that takes none shows the caret alone: nothing drawn around
-    ///   it has the accent's colour either.
     @MainActor
     func assertFocusFitsEachControl(in surface: NSView, _ name: String) throws {
         let window = try XCTUnwrap(surface.window, name)
@@ -30,8 +22,6 @@ extension XCTestCase {
         }
     }
 
-    /// Whether the accent's colour is drawn both above and below the middle of
-    /// `field`, as a border around it is. Only one of them is a neighbour.
     @MainActor
     private func hasAccentAround(_ field: NSView, in surface: NSView) throws -> Bool {
         surface.layoutSubtreeIfNeeded()
@@ -64,13 +54,11 @@ private extension NSControl {
         }
     }
 
-    /// Whether the control or its cell says what shape the ring has.
     var drawsItsOwnRing: Bool {
         Self.overrides(self, #selector(NSView.drawFocusRingMask))
             || Self.overrides(cell, #selector(NSCell.drawFocusRingMask(withFrame:in:)))
     }
 
-    /// A checkbox or radio button that macOS draws, and whose mark it rings.
     var isSystemCheckbox: Bool {
         guard let cell = cell as? NSButtonCell else { return false }
         return cell.showsStateBy == .contentsCellMask && cell.imagePosition == .imageLeading
@@ -78,14 +66,12 @@ private extension NSControl {
             && !Self.overrides(cell, #selector(NSCell.draw(withFrame:in:)))
     }
 
-    /// Whether the Host's method stands in for the one AppKit's class has.
     static func overrides(_ object: AnyObject?, _ selector: Selector) -> Bool {
         guard let object, let method = class_getMethodImplementation(type(of: object), selector),
               let image = image(of: method) else { return false }
         return !image.contains("/AppKit.framework/")
     }
 
-    /// The file `method` was built into.
     private static func image(of method: IMP) -> String? {
         var info = Dl_info()
         guard dladdr(unsafeBitCast(method, to: UnsafeRawPointer.self), &info) != 0 else { return nil }
@@ -95,8 +81,6 @@ private extension NSControl {
 
 @MainActor
 private extension NSView {
-    /// A Plugin View's own fields follow the Plugin UI boards, whose box has
-    /// a ring of its own.
     var isInPluginField: Bool {
         sequence(first: self as NSView, next: \.superview).contains {
             $0 is PluginViewTextFieldBoxView || $0 is PageFieldBoxComponentView

@@ -1,14 +1,5 @@
 import AppKit
 
-/// A floating Settings surface in system Liquid Glass, as the Liquid Glass
-/// Design Spec's four states ask:
-/// - macOS 26 and later: `NSGlassEffectView` in the given style, cut to a
-///   continuous rounded rectangle; a 0.5-point stroke only under Increase
-///   Contrast.
-/// - Earlier macOS: the popover material with a 0.5-point outline.
-/// - Reduce Transparency: a solid window-coloured fill with an outline.
-/// - Reduce Motion is the caller's: this view never animates.
-/// Put content in `contentView`, never another glass view (no glass on glass).
 final class SettingsGlassView: HostView {
     enum Style { case regular, clear }
 

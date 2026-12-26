@@ -1,20 +1,13 @@
 import AppKit
 import SpinnetCore
 
-/// What a Plugin can access, or asks for, as one card with the most serious
-/// first. It has nothing to set: the sheets that ask before a Plugin is
-/// installed or updated and its details in the Library show the same rows.
 final class PluginAccessListView: PrivacyVerticalLayout {
-    /// Where a row's badge starts, after its caret.
     static let leading = HostStyle.Settings.Space.s4 + PluginAccessCaretButton.side + HostStyle.Settings.Space.s3
 
     let access: [PluginAccess]
     let rows: [PluginAccessRowView]
-    /// A row opened or closed.
     var onResize: () -> Void = {}
 
-    /// `before` joins the card above the access, as what is missing on this
-    /// Mac. The websites are on view at once in a sheet that asks.
     init(_ access: [PluginAccess], before: [NSView] = [], showsHosts: Bool = false) {
         self.access = access
         rows = access.map(PluginAccessRowView.init)
@@ -32,7 +25,6 @@ final class PluginAccessListView: PrivacyVerticalLayout {
 
     required init?(coder: NSCoder) { fatalError("Not supported") }
 
-    /// Without websites to list, the narrow sheet has the room.
     static func fitsCompactSheet(_ access: [PluginAccess]) -> Bool {
         !access.contains { $0.capability == .contactHTTPS }
     }
@@ -47,9 +39,6 @@ final class PluginAccessListView: PrivacyVerticalLayout {
     }
 }
 
-/// One Capability: what it is and what the Plugin needs it for, with a mark
-/// on those that can change the user's content without asking each time. It
-/// opens to exactly what it reaches.
 final class PluginAccessRowView: PrivacyLayoutView {
     let access: PluginAccess
     private(set) var isExpanded = false
@@ -105,12 +94,10 @@ final class PluginAccessRowView: PrivacyLayoutView {
         place(title, x: x, y: y, width: titleWidth, height: titleHeight, placing: placing)
         place(purpose, x: x, y: y + titleHeight + HostStyle.Settings.subtitleGap, width: textWidth, height: purposeHeight, placing: placing)
         if let mark {
-            // On the title's first line; the purpose has the full width.
             let line = title.size(forWidth: .infinity).height
             place(mark, x: width - inset - markSize.width, y: y + (line - markSize.height) / 2,
                   width: markSize.width, height: markSize.height, placing: placing)
         }
-        // The whole row opens it.
         place(opener, y: 0, width: width, height: height, placing: placing)
         guard isExpanded else { return height }
         let detailsWidth = width - PluginAccessListView.leading - inset
@@ -120,14 +107,12 @@ final class PluginAccessRowView: PrivacyLayoutView {
     }
 }
 
-/// "High Risk", at the end of a row's title.
 final class PluginHighRiskMarkView: PrivacyLayoutView {
     private let glyph = HostIconView(.triangleAlert.solid, size: 12, color: HostStyle.Status.warningGlyph)
     private let label = HostLabel(localized("High Risk"), style: HostStyle.Settings.Font.bodySm, color: HostStyle.Chrome.secondary)
 
     override init() {
         super.init()
-        // The row's own name says it.
         label.accessibilityKind = .hidden
         addSubview(glyph)
         addSubview(label)
@@ -151,7 +136,6 @@ final class PluginHighRiskMarkView: PrivacyLayoutView {
     }
 }
 
-/// The part of a row that opens it, with its caret at the leading edge.
 final class PluginAccessCaretButton: PrivacyPlainButton {
     static let side: CGFloat = 12
     private let caret = HostIconView(.chevronRight, size: PluginAccessCaretButton.side, color: HostStyle.Chrome.secondary)
@@ -196,11 +180,8 @@ final class PluginAccessCaretButton: PrivacyPlainButton {
     }
 }
 
-/// What the access covers, labels in one column, or above their lines where
-/// there is no room for one.
 final class PluginAccessDetailsView: PrivacyLayoutView {
     static let labelColumn: CGFloat = 104
-    /// Narrower than this, a column would leave the lines too little.
     static let columnWidth: CGFloat = 320
     private let rows: [(label: HostLabel, lines: [HostLabel])]
 
@@ -223,7 +204,6 @@ final class PluginAccessDetailsView: PrivacyLayoutView {
         let x = isStacked ? 0 : Self.labelColumn + HostStyle.Settings.Space.s3
         var y: CGFloat = 0
         for (index, row) in rows.enumerated() {
-            // What it allows and whom it reaches read as two groups.
             if index > 0 { y += HostStyle.Settings.Space.s2 }
             let label = row.label.size(forWidth: labelWidth).height
             place(row.label, y: y + leading / 2, width: labelWidth, height: label, placing: placing)

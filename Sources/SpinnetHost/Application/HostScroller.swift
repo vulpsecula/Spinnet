@@ -1,9 +1,5 @@
 import AppKit
 
-/// The Host's scroller: an overlay scroller, so it shows while the list
-/// scrolls and fades after, drawn as a thin capsule in the design's quiet
-/// ink instead of the system knob. It sits in the trailing inset the
-/// Host's lists already keep, so it never covers their rows.
 final class HostScroller: NSScroller {
     override class var isCompatibleWithOverlayScrollers: Bool { true }
 
@@ -16,8 +12,6 @@ final class HostScroller: NSScroller {
     override func drawKnob() {
         let knob = rect(for: .knob)
         guard knob.height > 0 else { return }
-        // A 4-point capsule at the trailing edge; 6 points while hovered or
-        // dragged, as the system's overlay scroller widens.
         let wide = isHighlighted || isHovered
         let width: CGFloat = wide ? 6 : 4
         let capsule = NSRect(x: bounds.maxX - width - 2, y: knob.minY + 2, width: width, height: max(knob.height - 4, width))

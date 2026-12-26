@@ -4,8 +4,6 @@ import SpinnetTestSupport
 import XCTest
 @testable import SpinnetHost
 
-/// Menu Items that show the icon of what they open, or of the App their
-/// Plugin stands for, and the Library showing the same as the Slot.
 final class AdaptiveMenuItemIconTests: XCTestCase {
     private var root: URL!
     private let pluginID = PluginID("com.example.adaptive")
@@ -40,7 +38,6 @@ final class AdaptiveMenuItemIconTests: XCTestCase {
         ])
     }
 
-    /// A Plugin for Finder, whose two Commands have icons of their own.
     private func appPlugin(template: Bool = false, bundleIDs: [String] = ["com.apple.finder"]) throws -> PluginManifest {
         let commands = ["first", "second"].map {
             CommandDeclaration(id: CommandID($0), title: $0, execution: .javascript, isConfigurable: false,

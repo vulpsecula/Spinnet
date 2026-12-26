@@ -1,11 +1,8 @@
 import AppKit
 import SpinnetCore
 
-/// Opens a Deep Link Template's link, already checked against the Plugin's
-/// scope and filled in, only in the application the manifest declares and
-/// without bringing it forward (ADR 0012).
+/// The link must already be checked against the Plugin's scope.
 struct DeepLinkOpener {
-    /// The App macOS opens a link in.
     struct Handler {
         let application: URL
         let bundleID: String?
@@ -36,7 +33,6 @@ struct DeepLinkOpener {
             open: { link, application, activatesApplication in
                 let configuration = NSWorkspace.OpenConfiguration()
                 configuration.activates = activatesApplication
-                // In the App that was checked, whatever takes over the scheme meanwhile.
                 workspace.open([link], withApplicationAt: application, configuration: configuration) { _, error in
                     if let error {
                         // The error can name the filled-in link, which may hold the

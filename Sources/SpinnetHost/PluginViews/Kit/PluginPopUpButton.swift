@@ -1,8 +1,5 @@
 import AppKit
 
-/// A Plugin View's pop-up, as Settings draws one: 28 high on glass, the
-/// chosen title 12 in, then the Host's up-down caret 8 from the end. The
-/// menu, its keys and its accessibility are NSPopUpButton's.
 class PluginPopUpButton: NSPopUpButton, HostEnvironmentReading {
     private let glass = HostControlGlass()
     let shownTitle = HostLabel(color: HostStyle.Chrome.label)
@@ -29,7 +26,6 @@ class PluginPopUpButton: NSPopUpButton, HostEnvironmentReading {
     override var alignmentRectInsets: NSEdgeInsets { NSEdgeInsets() }
     override var isEnabled: Bool { didSet { updateColors() } }
 
-    /// As wide as its widest choice, so it keeps its width when one is chosen.
     override var intrinsicContentSize: NSSize {
         let titles = itemTitles, scale = hostEnvironment.textScale
         if widest?.titles != titles || widest?.scale != scale {

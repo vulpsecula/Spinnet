@@ -1,6 +1,5 @@
 import Foundation
 
-/// Typed unused-dependency previews and confirmed removal Tasks.
 public enum HomebrewAutoremove {
     public static let member = PluginInterfaceMember.behaviour("homebrew_autoremove")
     public static let members = [member]

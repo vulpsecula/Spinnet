@@ -89,8 +89,6 @@ struct SelectedTextLookup {
         return try searchWindow(window, using: client)
     }
 
-    /// The focused element's selection, empty when it reports none (an empty
-    /// string or no value), or nil when it has no selected-text attribute.
     private func reportedSelection<Client: SelectedTextAXClient>(
         in element: Client.Element,
         using client: Client

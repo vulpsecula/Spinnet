@@ -1,8 +1,6 @@
 import AppKit
 import SpinnetCore
 
-/// One row of a `list` setting, a field per column. The row is stored as a
-/// whole, so this sheet has a Save.
 final class PluginListRowSheetViewController: HostViewController {
     private let edit: ListRowEdit
     private var cells: [String: String]
@@ -49,7 +47,6 @@ final class PluginListRowSheetViewController: HostViewController {
                                  foot: SettingsSheetFootView(buttons: [cancel, saveButton]))
     }
 
-    /// A column's name and field, and what is wrong once it was left so.
     private final class ColumnRow: PrivacyLayoutView {
         private let title: HostLabel
         private let field: ConfigurationTextFieldView

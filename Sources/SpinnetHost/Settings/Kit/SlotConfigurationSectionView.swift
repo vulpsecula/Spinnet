@@ -1,6 +1,5 @@
 import AppKit
 
-/// A section of the Configuration Sheet with measured rows in a Settings card.
 final class SlotConfigurationSectionView: PluginLibraryLayout, PluginSheetMeasuring {
     private let card = SettingsGroupedRowsView([])
     private let section: PluginLibrarySectionView
@@ -28,7 +27,6 @@ final class SlotConfigurationSectionView: PluginLibraryLayout, PluginSheetMeasur
     override func placeContent() { section.frame = bounds }
 }
 
-/// Gives a Configuration Sheet row the Settings card's padding.
 final class SlotConfigurationCardRow: PluginLibraryLayout {
     let content: NSView
 

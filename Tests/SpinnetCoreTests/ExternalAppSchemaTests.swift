@@ -3,8 +3,6 @@ import Foundation
 import XCTest
 @testable import SpinnetCore
 
-/// `PluginAPI/schemas/external-apps.schema.json` publishes the inputs of
-/// catalogue apps.openDeepLink and External App Connection declarations.
 final class ExternalAppSchemaTests: XCTestCase {
     private static let schemaURL = TestRepository.root
         .appendingPathComponent("PluginAPI/schemas/external-apps.schema.json")
@@ -35,7 +33,6 @@ final class ExternalAppSchemaTests: XCTestCase {
         let scope = try XCTUnwrap(DeepLinkTemplateTests.manifest().scope(for: .openAppLinks))
         let candidates: [(String, [String: JSONValue])] = [
             ("new", [:]), ("search", ["query": .string("groceries")]), ("open", ["folder": .string("archive")]),
-            // Refused:
             ("search", ["query": .number(1)]), ("open", ["folder": .bool(true)])
         ]
         for (template, parameters) in candidates {
@@ -56,6 +53,5 @@ final class ExternalAppSchemaTests: XCTestCase {
             XCTAssertFalse(schema.errors(for: input).isEmpty, "\(input)")
         }
     }
-
 
 }

@@ -1,20 +1,11 @@
 import Foundation
 
-/// Answers the Host may give again without asking the service, for requests
-/// a Plugin marked cacheable, such as translating the same text twice. The
-/// Host-Fetched Sections of every Plugin View share it.
-///
-/// An answer is kept per Plugin and per request, so one Plugin never reads
-/// another's, and the key holds a credential's reference rather than its
-/// secret. Nothing is written to disk: a restart starts with none. Only a
-/// successful answer is kept, and a request is only asked of the cache after
-/// the Plugin's authority has been checked afresh, so losing access stops
-/// cached answers too.
+/// The key holds a credential's reference, never its secret, and nothing is
+/// written to disk. Ask the cache only after checking the Plugin's authority
+/// afresh.
 public final class FetchedResponseCache {
-    /// How long a kept answer stays usable.
     public static let lifetime: TimeInterval = 10 * 60
 
-    /// Answers kept at once, across every Plugin.
     public static let maximumAnswers = 50
 
     private struct Entry {
@@ -24,7 +15,6 @@ public final class FetchedResponseCache {
 
     private let lock = NSLock()
     private var entries: [String: Entry] = [:]
-    /// Keys in the order they were stored, oldest first.
     private var order: [String] = []
     private let lifetime: TimeInterval
     private let limit: Int
@@ -38,7 +28,6 @@ public final class FetchedResponseCache {
         self.now = now
     }
 
-    /// The key of one request: which Plugin asked, and exactly what it asked.
     static func key(pluginID: PluginID, request: JSONValue) -> String? {
         let encoder = JSONEncoder()
         // A dictionary has no order of its own, so the same request has to
@@ -71,7 +60,6 @@ public final class FetchedResponseCache {
         }
     }
 
-    /// Forgets everything, such as when a Plugin's access changes.
     public func clear() {
         lock.withLock {
             entries = [:]

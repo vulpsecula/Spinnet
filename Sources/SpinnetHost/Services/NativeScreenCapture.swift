@@ -2,26 +2,14 @@ import AppKit
 import ImageIO
 import SpinnetCore
 
-/// Runs native screen captures for the `capture_screen` Host Service.
-///
-/// The capture itself is macOS's own `/usr/sbin/screencapture`, started with
-/// a fixed argument list built from a validated `ScreenCaptureRequest`: no
-/// shell, and nothing a Plugin wrote reaches the command line. The tool
-/// supplies the interactive area and window selection, including Esc to
-/// cancel, which is why it is preferred here over ScreenCaptureKit, which
-/// would need a Host-drawn selection overlay to do the same.
-///
-/// The tool always writes a lossless PNG. The clipboard gets that PNG; a saved
-/// file is that PNG, or a JPEG encoded from it, as the request's format says.
-///
-/// Interactive capture takes as long as the user does, far longer than a
-/// scripted Action's deadline, so `begin` returns once the capture has started
-/// and the post-capture operations run when the tool exits. A capture the user
-/// cancels writes no file, and is dropped quietly.
+/// `screencapture` runs with a fixed argument list built from a validated
+/// request: no shell, and nothing a Plugin wrote reaches the command line. A
+/// capture takes as long as the user does, far longer than an Action's
+/// deadline, so `begin` returns once it has started. A cancelled capture writes
+/// no file and is dropped quietly.
 final class NativeScreenCapturer {
     static let executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
 
-    /// Runs the capture tool to completion with the given arguments.
     typealias Runner = (_ executable: URL, _ arguments: [String]) throws -> Void
 
     private let runner: Runner
@@ -57,9 +45,6 @@ final class NativeScreenCapturer {
         self.report = report
     }
 
-    /// The tool's arguments for a source: `-i` for an interactive area,
-    /// `-i -W` to start in window selection, `-m` for the main display, then
-    /// a lossless PNG and the output file.
     static func arguments(for source: ScreenCaptureSource, output: URL) -> [String] {
         let selection: [String]
         switch source {
@@ -114,8 +99,6 @@ final class NativeScreenCapturer {
         }
     }
 
-    /// `Screenshot 2026-09-19 at 10.11.12.png`, as macOS names its own, with a
-    /// counter when a capture in the same second already took the name.
     private func savedFileURL(in folder: URL, format: ScreenCaptureFormat) -> URL {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
@@ -130,9 +113,6 @@ final class NativeScreenCapturer {
         return candidate
     }
 
-    /// Automatic format for a capture file. The image is read at most 2048
-    /// pixels on its long side, sampling pixels rather than blending them, so
-    /// a large Retina capture stays small in memory and keeps its edges.
     static func suggestedFormat(ofImageAt url: URL) -> ScreenCaptureFormat {
         guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
               let image = CGImageSourceCreateImageAtIndex(source, 0, nil),
@@ -151,8 +131,6 @@ final class NativeScreenCapturer {
         return drawn ? ScreenshotContent.suggestedFormat(rgba: pixels, width: width, height: height) : .png
     }
 
-    /// Encodes a capture as a JPEG at a quality where photographs show no
-    /// visible loss.
     static func writeJPEG(from source: URL, to destination: URL) throws {
         guard let input = CGImageSourceCreateWithURL(source as CFURL, nil),
               let output = CGImageDestinationCreateWithURL(destination as CFURL, "public.jpeg" as CFString, 1, nil) else {

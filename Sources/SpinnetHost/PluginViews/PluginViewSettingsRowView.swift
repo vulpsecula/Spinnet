@@ -1,11 +1,6 @@
 import AppKit
 import SpinnetCore
 
-/// The Plugin View's setting controls, after the Fields board. Choices sit
-/// two to a line at equal widths, each under its title; two choices that
-/// swap share a line with a 28-point round swap button between them, on
-/// centred on the pop-ups' line. Toggles follow in a flow of checkboxes. Lines are 12
-/// apart, and things on a line 8 apart.
 final class PluginViewSettingsRowView: PageLayoutView {
     private struct Descriptor: Equatable {
         let control: PluginViewSettingControl
@@ -17,8 +12,6 @@ final class PluginViewSettingsRowView: PageLayoutView {
         case choice(PluginViewSettingControl, PluginViewSettingPickerView)
     }
 
-    /// One line: up to two choices, with the swap between them when they
-    /// swap, or a flow of toggles.
     private enum Line {
         case choices([PluginViewSettingPickerView], swap: PluginViewSymbolButton?)
         case toggles(HostFlowView)
@@ -85,8 +78,6 @@ final class PluginViewSettingsRowView: PageLayoutView {
                 toggles?.addArrangedSubview(box)
             default:
                 toggles = nil
-                // A choice that swaps starts a line of its own with its partner.
-                // (Its partner always follows it, PluginViewDescription checks.)
                 if item.swapLabel != nil || pending.count == 2 { closeChoices() }
                 let picker = PluginViewSettingPickerView(title: control.title, choices: control.choices) { [weak model] value in
                     model?.changeSetting(control, to: .string(value))
@@ -139,8 +130,6 @@ final class PluginViewSettingsRowView: PageLayoutView {
             case .choices(let pickers, let swap):
                 let gaps = CGFloat(pickers.count - 1) * Self.itemSpacing
                     + (swap == nil ? 0 : Self.swapSide + Self.itemSpacing)
-                // Two choices always halve the line; a lone one keeps half
-                // of it, so lone choices line up with paired ones.
                 let columns = CGFloat(max(2, pickers.count))
                 let pickerWidth = max(1, pixelRounded((width - (columns == 2 && swap == nil ? Self.itemSpacing : gaps)) / columns))
                 let height = pickers.map { $0.size(forWidth: pickerWidth).height }.max() ?? 0
@@ -150,7 +139,6 @@ final class PluginViewSettingsRowView: PageLayoutView {
                         place(picker, x: x, y: y, size: NSSize(width: pickerWidth, height: height))
                         x += pickerWidth + Self.itemSpacing
                         if position == 0, let swap {
-                            // Centred on the pop-ups' line.
                             let popUpMid = y + height - picker.popUpHeight / 2
                             place(swap, x: x, y: pixelRounded(popUpMid - Self.swapSide / 2),
                                   size: NSSize(width: Self.swapSide, height: Self.swapSide))
@@ -158,7 +146,6 @@ final class PluginViewSettingsRowView: PageLayoutView {
                         }
                     }
                     if swap != nil, pickers.count == 2 {
-                        // The second picker ends at the line's end.
                         place(pickers[1], x: width - pickerWidth, y: y, size: NSSize(width: pickerWidth, height: height))
                     }
                 }

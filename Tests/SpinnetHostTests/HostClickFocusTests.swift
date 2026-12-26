@@ -3,11 +3,6 @@ import SpinnetWindowing
 import XCTest
 @testable import SpinnetHost
 
-/// A click never leaves a focus ring on a button, switch or disclosure:
-/// Host windows keep keyboard focus where it was on a pointer press unless
-/// the clicked view takes text or keys (`HostClickFocusable`). Every window
-/// is a HostWindow or HostPanel (HostWindowSpaceTests), so the rule holds
-/// everywhere.
 @MainActor
 final class HostClickFocusTests: XCTestCase {
     override func setUp() {
@@ -37,7 +32,6 @@ final class HostClickFocusTests: XCTestCase {
             XCTAssertTrue(HostClickFocus.allows(menu, in: window, event: event(type), now: now), "\(type)")
             XCTAssertTrue(HostClickFocus.allows(nil, in: window, event: event(type), now: now))
         }
-        // Keyboard focus, a press long past and a press in another window move focus as before.
         let key = try XCTUnwrap(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: now,
                                                  windowNumber: window.windowNumber, context: nil, characters: "\t",
                                                  charactersIgnoringModifiers: "\t", isARepeat: false, keyCode: 48))

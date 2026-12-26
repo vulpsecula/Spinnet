@@ -42,7 +42,6 @@ final class ClipboardHistoryTests: XCTestCase {
         XCTAssertEqual(items[0].representations.first { $0.format == "public.rtf" }?.data, rtf)
         XCTAssertEqual(items[1].representations.map(\.format), ["public.utf8-plain-text", "public.url"])
 
-        // Types outside the Plugin's scope are never restored.
         let plain = try store.restoration(copyID: copyID, dataTypes: ["text"])
         XCTAssertEqual(plain.map { $0.representations.map(\.format) }, [["public.utf8-plain-text"]])
         XCTAssertThrowsError(try store.restoration(copyID: copyID, dataTypes: ["image"]))
@@ -71,7 +70,6 @@ final class ClipboardHistoryTests: XCTestCase {
         XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: payloads.path).count, 2)
         XCTAssertThrowsError(try store.restoration(copyID: copies[0].id, dataTypes: ["text"]))
 
-        // Copying a deleted value again records it as a new copy.
         try store.observe(changeCount: 4, contents: [
             .init(text: "three", type: .text, itemIndex: 0),
             .init(text: "three", type: .richText, data: Data("three".utf8), format: "public.html", itemIndex: 0)
@@ -79,8 +77,6 @@ final class ClipboardHistoryTests: XCTestCase {
         XCTAssertEqual(try store.query(dataTypes: ["text"]).copies.count, 2)
     }
 
-    /// Saving an edit replaces the copy with one plain-text representation in
-    /// the same place, from the same App at the same time.
     func testSavingAnEditReplacesTheCopyWithPlainTextInPlace() throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }
@@ -117,7 +113,6 @@ final class ClipboardHistoryTests: XCTestCase {
         XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: payloads.path).count, 3,
                        "the rich text payload is gone")
 
-        // Copying the edited text again finds the edited copy.
         try store.observe(changeCount: 4, content: .init(text: "Hello, edited", type: .text), sourceName: "Notes", sourceBundleID: "notes")
         XCTAssertEqual(try store.query(dataTypes: types).copies.map(\.id), [edited.id, before[0].id, before[2].id])
 
@@ -125,7 +120,6 @@ final class ClipboardHistoryTests: XCTestCase {
         XCTAssertThrowsError(try store.applyControl(.replaceText(copyID: UUID(), text: "gone")))
     }
 
-    /// Saving an edit as new adds a copy in front and leaves the original.
     func testSavingAnEditAsNewAddsACopyInFront() throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }
@@ -149,15 +143,11 @@ final class ClipboardHistoryTests: XCTestCase {
         XCTAssertEqual(try store.restoration(copyID: after[0].id, dataTypes: ["text"]).first?.representations.first?.data,
                        Data("original, edited".utf8))
 
-        // Text the history already holds brings that copy to the front instead.
         try store.applyControl(.addText("original", editedFrom: before[0].id))
         XCTAssertEqual(try store.query(dataTypes: ["text"]).copies.map(\.id), [before[1].id, after[0].id, before[0].id])
         XCTAssertThrowsError(try store.applyControl(.addText("", editedFrom: before[0].id)))
     }
 
-    /// Images the pasteboard does not name are numbered in the order they
-    /// were copied, one number per image whatever formats it came in, and a
-    /// number is never given twice.
     func testUnnamedImagesAreNumberedOnceInTheOrderTheyWereCopied() throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }
@@ -177,11 +167,9 @@ final class ClipboardHistoryTests: XCTestCase {
         try store.observe(changeCount: 3, contents: image(3), sourceName: "A", sourceBundleID: "a")
         XCTAssertEqual(try names(), ["\(unnamed) 2", "Cat.png", "\(unnamed) 1"])
 
-        // Copying an image again keeps its number.
         try store.observe(changeCount: 4, contents: image(1), sourceName: "A", sourceBundleID: "a")
         XCTAssertEqual(try names(), ["\(unnamed) 1", "\(unnamed) 2", "Cat.png"])
 
-        // A number is not given again after its image is gone.
         let first = try XCTUnwrap(store.query(dataTypes: ["image"]).copies.first?.id)
         try store.applyControl(.delete(copyIDs: [first]))
         try store.observe(changeCount: 5, contents: image(4), sourceName: "A", sourceBundleID: "a")
@@ -190,7 +178,6 @@ final class ClipboardHistoryTests: XCTestCase {
                        "\(unnamed) 3", "numbers are kept across launches")
     }
 
-    /// History kept before images were numbered is numbered once, oldest first.
     func testImagesKeptBeforeNumberingAreNumberedOldestFirst() throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }
@@ -204,8 +191,6 @@ final class ClipboardHistoryTests: XCTestCase {
                 .init(text: "Image", type: .image, data: Data([byte]), format: "public.png", itemIndex: 0)
             ], sourceName: "A", sourceBundleID: "a")
         }
-        // Rewrite the archive as an older version left it: plain "Image" names
-        // and no numbering record.
         var archive = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
         archive["lastImageNumber"] = nil
         archive["imageNumberingVersion"] = nil

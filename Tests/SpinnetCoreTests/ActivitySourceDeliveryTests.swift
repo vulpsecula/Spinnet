@@ -35,8 +35,6 @@ final class ActivitySourceDeliveryTests: XCTestCase {
         engine.setVisible(true, pluginID: owner)
         XCTAssertEqual(delivered.last?.value(atPointer: "/0/status"), .string("running"))
 
-        // Resuming visibility delays the next read to respect the cadence.
-        // Its completion mailbox must already exist during that delay.
         engine.setVisible(false, pluginID: owner)
         engine.setVisible(true, pluginID: owner)
 

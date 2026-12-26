@@ -77,8 +77,6 @@ final class PrivacySettingsPageView: HostView {
             pluginRevision = pluginInstaller.revision
             pluginData.refresh()
         }
-        // Only what something needs counts; with all of it allowed there is
-        // nothing to count.
         let states = permissions.keys.map { (needed: privacy.need(for: $0) != nil, granted: privacy.isGranted($0)) }
         let needed = states.filter(\.needed)
         systemHeading.count = states.allSatisfy(\.granted) ? ""
@@ -90,8 +88,6 @@ final class PrivacySettingsPageView: HostView {
         }
     }
 
-    /// The Clipboard History window's Never Collect From comes here: the
-    /// App list opens under its row.
     private func showNeverCollect() {
         // Let the column settle before converting the row's frame.
         DispatchQueue.main.async { [weak self] in
@@ -104,8 +100,6 @@ final class PrivacySettingsPageView: HostView {
     }
 }
 
-/// Rows in these cards can wrap, and the half-point dividers contribute to
-/// the positions of all the rows below them.
 class PrivacyLayoutView: HostView {
     var spokenRole: NSAccessibility.Role? {
         didSet { setAccessibilityElement(spokenRole != nil) }
@@ -127,7 +121,6 @@ class PrivacyLayoutView: HostView {
         _ = arrange(width: bounds.width, placing: true)
     }
 
-    /// Pinned by constraints, the height follows the width a layout pass gives.
     override func setFrameSize(_ newSize: NSSize) {
         let widthChanged = frame.width != newSize.width
         super.setFrameSize(newSize)
@@ -236,8 +229,6 @@ class PrivacyVerticalLayout: PrivacyLayoutView {
     }
 }
 
-/// Makes the card's outer height follow the same unrounded content geometry
-/// as the column, including its half-point dividers.
 class PrivacyCardLayout: PrivacyLayoutView {
     private let content: PrivacyVerticalLayout
 
@@ -259,8 +250,6 @@ class PrivacyCardLayout: PrivacyLayoutView {
     }
 }
 
-/// Plain AppKit buttons in the Privacy cards use the same Host labels and
-/// Lucide icons as the surrounding rows.
 class PrivacyPlainButton: NSButton, HostEnvironmentReading {
     let label: HostLabel
     var onPress: () -> Void = {}

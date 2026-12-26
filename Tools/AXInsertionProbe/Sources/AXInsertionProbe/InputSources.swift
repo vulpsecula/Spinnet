@@ -12,7 +12,6 @@ enum InputSources {
         string(TISCopyCurrentKeyboardInputSource().takeRetainedValue(), kTISPropertyInputSourceID)
     }
 
-    /// Selects `id` and returns the restore step, which reports what it did.
     static func select(_ id: String) -> Result<() -> String, SelectionError> {
         let filter = [kTISPropertyInputSourceID: id, kTISPropertyInputSourceIsEnabled: true] as CFDictionary
         guard let list = TISCreateInputSourceList(filter, false)?.takeRetainedValue() as? [TISInputSource],

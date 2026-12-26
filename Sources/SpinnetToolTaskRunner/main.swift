@@ -45,9 +45,6 @@ if CommandLine.arguments.count == 6, CommandLine.arguments[1] == "--native-comma
     } catch { exit(70) }
 }
 
-// Opt-in hardware probe: only sudo validation and /usr/bin/true, with no
-// password collection or Homebrew mutation. The child uses the production
-// validation and exec path, including its isolated owned process group.
 if CommandLine.arguments.count == 2, CommandLine.arguments[1] == "--verify-system-authentication" {
     do {
         let ended = DispatchSemaphore(value: 0)
@@ -107,7 +104,6 @@ if CommandLine.arguments.count == 2, ["--verify-askpass", "--verify-host-askpass
     do { exit(try verifyAskpass()) } catch { exit(70) }
 }
 
-// Packaging smoke check: no Task, source read, authorization or subprocess.
 if CommandLine.arguments.count == 2, CommandLine.arguments[1] == "--verify-resources" {
     guard let askpass = try? HomebrewAskpass.sibling("SpinnetHomebrewAskpass"), FileManager.default.isExecutableFile(atPath: askpass.path) else { exit(70) }
     print("Reviewed Task runner resources available")

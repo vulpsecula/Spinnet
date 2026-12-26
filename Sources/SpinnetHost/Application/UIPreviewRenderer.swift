@@ -3,10 +3,6 @@ import AppKit
 import SpinnetCore
 import SpinnetWindowing
 
-/// Renders Host-rendered surfaces to PNGs so their layout can be looked at
-/// without clicking through the app. Debug builds only; `--render-ui <dir>`
-/// writes the images and exits before the Host sets anything up. Each surface
-/// is drawn from a real window, so the images show real controls.
 @MainActor
 enum UIPreviewRenderer {
     static func renderIfRequested() {

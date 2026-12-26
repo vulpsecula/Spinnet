@@ -1,13 +1,8 @@
 import Foundation
 
-/// The bundle identifier that names an App for its App Overrides. Apps are
-/// identified this way so overrides survive the App's updates and moves; an
-/// App without a bundle identifier cannot have overrides.
 public struct AppBundleIdentifier: RawRepresentable, Codable, Hashable, Comparable {
     public let rawValue: String
 
-    /// The identifier of an App that has one, or nil for a missing or blank
-    /// one. Every identifier is checked here, so none is ever blank.
     public init?(validating rawValue: String?) {
         guard let rawValue,
               !rawValue.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
@@ -16,7 +11,6 @@ public struct AppBundleIdentifier: RawRepresentable, Codable, Hashable, Comparab
 
     public init?(rawValue: String) { self.init(validating: rawValue) }
 
-    /// The stricter shape used for page icon sources and reviewed cask metadata.
     public static func isPlausible(_ value: String) -> Bool {
         guard value.utf8.count <= 255 else { return false }
         let parts = value.utf8.split(separator: UInt8(ascii: "."), omittingEmptySubsequences: false)
@@ -46,9 +40,6 @@ public struct AppBundleIdentifier: RawRepresentable, Codable, Hashable, Comparab
     public static func < (lhs: Self, rhs: Self) -> Bool { lhs.rawValue < rhs.rawValue }
 }
 
-/// One App Override of one Menu Slot: its own Menu Item, with its own Menu
-/// Item Configuration and Actions, or an empty Slot while that App is the
-/// Current App.
 public enum AppSlotOverride: Codable, Equatable, Hashable {
     case item(MenuItemConfiguration)
     case empty

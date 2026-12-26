@@ -213,8 +213,6 @@ final class PluginDataLifecycleTests: XCTestCase {
         }
     }
 
-    /// A Plugin whose package is gone from disk is listed as refused, and
-    /// removing it is the only thing left to do with it.
     func testAPluginWhosePackageIsMissingCanBeRemovedAndTheRemovalUndone() throws {
         let plugins = directory.appendingPathComponent("Plugins")
         for keepingData in [true, false] {

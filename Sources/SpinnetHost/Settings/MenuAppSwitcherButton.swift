@@ -1,6 +1,5 @@
 import AppKit
 
-/// Opens the menu that chooses which App's Menu the editor shows.
 final class MenuAppSwitcherButton: NSButton {
     private let editor: MenuEditorModel
     private let label = SettingsStageControlContent.label("", style: HostStyle.Settings.Font.body)
@@ -52,8 +51,6 @@ final class MenuAppSwitcherButton: NSButton {
         self?.listContent() ?? AppListContent()
     }, onChoose: { [weak self] in self?.edit($0) })
 
-    /// The default Menu, the Apps with their own Menu and how many Slots each
-    /// changes, then every other App, which gets its own Menu once chosen.
     private func listContent() -> AppListContent {
         var content = AppListContent()
         let defaultMenu = ListedApp(name: localized("Default Menu"), bundleID: Self.defaultMenuID, url: nil)

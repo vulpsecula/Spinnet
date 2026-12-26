@@ -44,7 +44,6 @@ final class ResourceAvailabilityTests: XCTestCase {
         }
     }
 
-    /// A manifest names the App its keys go to; the user may still choose any.
     func testAManifestPressesNoKeysInARefusedAppIgnoringCase() throws {
         func keyboard(_ id: String) throws -> PluginManifest {
             try PluginManifestLoader.decode(Data("""

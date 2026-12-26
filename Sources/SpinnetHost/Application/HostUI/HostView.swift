@@ -1,9 +1,6 @@
 import AppKit
 import Combine
 
-/// The base of every Host view drawn in AppKit: flipped (y grows downward,
-/// as the boards measure), layer-backed, reading the environment and
-/// redrawing from models.
 class HostView: NSView, HostEnvironmentReading {
     private let modelUpdates = HostModelUpdates()
     private var hasEnteredWindow = false
@@ -23,29 +20,21 @@ class HostView: NSView, HostEnvironmentReading {
         NSWorkspace.shared.notificationCenter.removeObserver(self)
     }
 
-    /// Redraws from `model`: each change marks this view out of date (the
-    /// model is never read while it is changing, in willSet), and
-    /// applyModelState() then runs once for the whole batch.
+    /// The model is never read while it is changing (willSet): each change only
+    /// marks this view, and applyModelState() runs once for the batch.
     func observe<Model: ObservableObject>(_ model: Model)
         where Model.ObjectWillChangePublisher == ObservableObjectPublisher {
         modelUpdates.observe(model) { [weak self] in self?.setNeedsModelUpdate() }
     }
 
-    /// Marks this view out of date, as a model change does.
     func setNeedsModelUpdate() {
         modelUpdates.mark(view: self) { [weak self] in self?.applyModelState() }
     }
 
-    /// Override: read the models and environment and set subviews, text and
-    /// constraints. Runs once when the view is first in a window, then once
-    /// per batch of changes.
     func applyModelState() {}
 
-    /// Override: set layer colours (CGColor) here. Runs under this view's
-    /// effective appearance, at first display and whenever it changes.
     func updateLayerColors() {}
 
-    /// Default: setNeedsModelUpdate().
     func hostEnvironmentDidChange() { setNeedsModelUpdate() }
 
     override func viewWillMove(toSuperview newSuperview: NSView?) {
@@ -81,7 +70,6 @@ class HostView: NSView, HostEnvironmentReading {
         refreshLayerColors()
     }
 
-    /// Layouts that round to the pixel grid follow the screen this view is on.
     override func viewDidChangeBackingProperties() {
         super.viewDidChangeBackingProperties()
         needsLayout = true
@@ -97,8 +85,6 @@ class HostView: NSView, HostEnvironmentReading {
         super.layout()
     }
 
-    /// Runs updateLayerColors() now, under this view's effective appearance.
-    /// Call it when the colours depend on state that changed.
     func refreshLayerColors() {
         effectiveAppearance.performAsCurrentDrawingAppearance {
             updateLayerColors()
@@ -106,7 +92,6 @@ class HostView: NSView, HostEnvironmentReading {
     }
 }
 
-/// The same contract for a view controller; its view is a HostView.
 class HostViewController: NSViewController {
     private let modelUpdates = HostModelUpdates()
 
@@ -193,8 +178,6 @@ private final class HostModelUpdates {
 }
 
 extension HostView {
-    /// Repaints the layer colours when Increase Contrast or Reduce
-    /// Transparency changes, for views whose colours depend on them.
     func observeDisplayOptionsForColors() {
         NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(displayOptionsChangedForColors),
                                                           name: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification,

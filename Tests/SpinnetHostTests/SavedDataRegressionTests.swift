@@ -3,29 +3,17 @@ import SpinnetCore
 import SpinnetTestSupport
 @testable import SpinnetHost
 
-/// Saved user data of official Plugins, in the formats the Host writes
-/// (`Tests/RegressionBaseline`): a launch leaves it as it was, and removing
-/// the Plugin cleans up after it while its Menu Item stays. One body runs
-/// over every baseline, since the Host treats them alike; what only one
-/// Plugin does is in that Plugin's own regression tests.
 final class SavedDataRegressionTests: XCTestCase {
     private struct Baseline {
-        /// The official Plugin's name, and its directory in
-        /// `Tests/RegressionBaseline`.
         let plugin: String
         let directory: String
         let actionCount: Int
         let alias: String
-        /// What the installation review asks for when the Plugin is
-        /// installed again.
         let requestedAccess: Set<PluginCapability>
-        /// More that the saved configuration holds.
         var holds: (HostConfiguration) throws -> Void = { _ in }
-        /// What the saved Actions can do once the Plugin is installed again.
         var afterInstallingAgain: (Reinstalled) throws -> Void = SavedDataRegressionTests.actionsAreAvailable
     }
 
-    /// A Plugin removed and installed again after a relaunch.
     private struct Reinstalled {
         let package: PluginPackage
         let stored: HostConfiguration
@@ -58,7 +46,6 @@ final class SavedDataRegressionTests: XCTestCase {
         requestedAccess: [.readReviewedTools, .runReviewedToolTasks],
         afterInstallingAgain: SavedDataRegressionTests.homebrewReadsOnceAllowed)
 
-    /// A registry that finds every External App installed and connected.
     private static func registry(_ grants: PluginCapabilityGrantStore) -> PluginRegistry {
         PluginRegistry(grantStore: grants, externalAppExists: { _ in true },
                        externalAppConnectionStatus: { _ in .ready })
@@ -76,8 +63,6 @@ final class SavedDataRegressionTests: XCTestCase {
         }
     }
 
-    /// Homebrew's saved data moves off retired entrypoints at launch, so its
-    /// own tests follow that.
     func testALaunchRestoresASavedMenuItemItsActionsAliasAndConsent() throws {
         try forEach([Self.currentApp, Self.systemMonitor, Self.keepAwake, Self.spotify]) { baseline, fixture, package in
             let name = baseline.plugin
@@ -116,7 +101,6 @@ final class SavedDataRegressionTests: XCTestCase {
         }
     }
 
-    /// Keep Awake also holds an effect to stop, which its own tests follow.
     func testRemovingAPluginCleansUpAfterItAndKeepsTheConfiguredMenuItem() throws {
         try forEach([Self.currentApp, Self.systemMonitor, Self.spotify, Self.homebrew]) { baseline, fixture, package in
             let name = baseline.plugin
@@ -148,8 +132,6 @@ final class SavedDataRegressionTests: XCTestCase {
                 XCTAssertEqual(registry.availability(for: action), .unavailable(.pluginMissing), name)
             }
 
-            // The next launch does not bring it back; installing it again
-            // asks for its access again.
             let relaunchedRegistry = Self.registry(grants)
             let relaunchedStore = PluginInstallationStore(directory: installedDirectory, registry: relaunchedRegistry,
                                                           grants: grants, persistGrants: {})
@@ -170,8 +152,6 @@ final class SavedDataRegressionTests: XCTestCase {
         }
     }
 
-    /// Homebrew's saved Actions, moved off their retired entrypoints, are
-    /// available as soon as reading is allowed again.
     private static func homebrewReadsOnceAllowed(_ plugin: Reinstalled) throws {
         let manifest = plugin.package.manifest
         let migrated = try manifest.migrate(plugin.stored) ?? plugin.stored

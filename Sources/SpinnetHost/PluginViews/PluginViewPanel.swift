@@ -3,18 +3,13 @@ import SpinnetWindowing
 import SpinnetCore
 import Combine
 
-/// Whether the panel's content fills the panel (a user-sized panel) or sets
-/// its size (a panel following its content), and how it reports that size.
 final class PluginPanelFill: ObservableObject {
     @Published var fillsPanel = false {
         didSet {
             if fillsPanel { lastContentSize = nil }
         }
     }
-    /// The content's own size, reported while it does not fill the panel.
     var onContentSize: ((NSSize) -> Void)?
-    /// The smallest height the content can be drawn in without losing what
-    /// lies outside its scrolling region (#80).
     var onMinimumHeight: ((CGFloat) -> Void)?
 
     private var lastContentSize: NSSize?
@@ -34,8 +29,6 @@ final class PluginPanelFill: ObservableObject {
     }
 }
 
-/// Non-activating floating panel for Plugin Views and Pages, so the App the
-/// user was in stays frontmost behind it and inserted text can go there.
 final class PluginViewNSPanel: HostConfirmingPanel {
     var onCancel: (() -> Void)?
 
@@ -46,15 +39,8 @@ final class PluginViewNSPanel: HostConfirmingPanel {
     override func cancelWithoutConfirmation() { onCancel?() }
 }
 
-/// The Host's window for one Plugin View: a non-activating panel near the
-/// pointer that grows downwards as its content does and stays on screen.
-/// Pinned, it floats. A page that declares it may be resized (#80) lets the
-/// user resize the panel, pinned or not; from then on its size is the
-/// user's (`PluginPanelLayout`) and its content fills it.
 final class PluginViewPanelWindow: NSObject, PluginViewWindow, NSWindowDelegate {
-    /// Space between the pointer and the panel's top edge.
     static let pointerGap = PluginPanelLayout.pointerGap
-    /// Space kept between the panel and the screen's edges.
     static let screenMargin = PluginPanelLayout.screenMargin
     static let width: CGFloat = 440
 
@@ -67,7 +53,6 @@ final class PluginViewPanelWindow: NSObject, PluginViewWindow, NSWindowDelegate 
     private var userSessionActive = true
     var sourceIsVisible: Bool { panel.isVisible && panel.occlusionState.contains(.visible) && displaysAwake && userSessionActive && !isClosing }
     private func sourceVisibilityChanged() { onSourceVisibility?(sourceIsVisible) }
-    /// Where the screens are: AppKit's, unless a test gives its own.
     var screens: () -> [PluginPanelScreen] = PluginPanelScreen.current
     private let panel: PluginViewNSPanel
     var confirmationHost: HostConfirmingPanel? { panel.isVisible ? panel : nil }
@@ -80,9 +65,7 @@ final class PluginViewPanelWindow: NSObject, PluginViewWindow, NSWindowDelegate 
     private var isApplying = false
     private var isClosing = false
     private var screenWatch: NSObjectProtocol?
-    /// The size the content last reported at its own size.
     private var contentSize: NSSize?
-    /// The smallest height the content reported it can be drawn in.
     private var contentMinimumHeight: CGFloat = 0
 
     convenience init(model: PluginViewModel) {
@@ -91,7 +74,6 @@ final class PluginViewPanelWindow: NSObject, PluginViewWindow, NSWindowDelegate 
                   fill: fill, title: model.title)
     }
 
-    /// The window of a page (the current interface).
     convenience init(pageModel: PluginPageModel) {
         let fill = PluginPanelFill()
         self.init(content: PluginPageViewController(model: pageModel, fill: fill),
@@ -129,13 +111,11 @@ final class PluginViewPanelWindow: NSObject, PluginViewWindow, NSWindowDelegate 
         panel.isOpaque = false
         panel.backgroundColor = .clear
         panel.isMovableByWindowBackground = true
-        // Normal level until pinned (`floats`).
         panel.level = .normal
         panel.isFloatingPanel = false
         panel.hidesOnDeactivate = false
         panel.becomesKeyOnlyIfNeeded = false
         panel.isReleasedWhenClosed = false
-        // The view draws its own close and pin buttons in its header.
         for button in [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton] {
             panel.standardWindowButton(button)?.isHidden = true
         }
@@ -196,13 +176,9 @@ final class PluginViewPanelWindow: NSObject, PluginViewWindow, NSWindowDelegate 
         }
     }
 
-    /// When the panel was last ordered front, in media time.
     private var broughtForward: CFTimeInterval = -.infinity
-    /// How long the Window Server may take to list a panel just ordered front.
     static let listingDelay: CFTimeInterval = 1
 
-    /// Pinned: floats above other Apps' windows. Pinning and unpinning
-    /// leave the size alone.
     var floats: Bool {
         get { panel.isFloatingPanel }
         set {
@@ -211,9 +187,6 @@ final class PluginViewPanelWindow: NSObject, PluginViewWindow, NSWindowDelegate 
         }
     }
 
-    /// The page's declaration that the user may resize the panel, and how
-    /// small; nil keeps the Host's default layout, so a panel the user had
-    /// sized follows its content again.
     var resizing: PluginPageResizing? {
         didSet {
             guard resizing != oldValue else { return }
@@ -231,8 +204,6 @@ final class PluginViewPanelWindow: NSObject, PluginViewWindow, NSWindowDelegate 
         }
     }
 
-    /// The smallest size the user may give the panel: what the page
-    /// declares, and never less than its content needs.
     private var minimumSize: NSSize {
         guard let resizing else { return PluginPanelLayout.minimumSize }
         return NSSize(width: max(resizing.minimumWidth, PluginPanelLayout.minimumSize.width),
@@ -245,9 +216,6 @@ final class PluginViewPanelWindow: NSObject, PluginViewWindow, NSWindowDelegate 
         if resizing != nil { minimumSizeChanged() }
     }
 
-    /// AppKit keeps live resizing above the minimum, and a panel below a
-    /// larger minimum grows from its top: a size the user chose, or one
-    /// following content narrower than the minimum.
     private func minimumSizeChanged() {
         let minimumSize = minimumSize
         panel.contentMinSize = minimumSize
@@ -273,8 +241,6 @@ final class PluginViewPanelWindow: NSObject, PluginViewWindow, NSWindowDelegate 
         }
     }
 
-    /// A remembered size comes back only for a page that may be resized;
-    /// any other opens at its content's size where the pinned panel was.
     func show(near pointer: NSPoint, restoring pinned: PluginPanelGeometry? = nil) {
         hosting.view.layoutSubtreeIfNeeded()
         let restoring = resizing == nil ? pinned.map { PluginPanelGeometry(frame: $0.frame, isUserSized: false) } : pinned
@@ -316,16 +282,11 @@ final class PluginViewPanelWindow: NSObject, PluginViewWindow, NSWindowDelegate 
         onUserClose?()
     }
 
-    /// Centred under the pointer, its top just below it, and always inside
-    /// the screen's visible frame.
     static func topLeft(for size: NSSize, near pointer: NSPoint, within visible: NSRect) -> NSPoint {
         PluginPanelLayout.besidePointer(size: size, pointer: pointer, visible: visible)
     }
 
-    /// Puts the panel where `layout` says, and lets the content set the size
-    /// or fill the panel accordingly.
     private func apply(_ newLayout: PluginPanelLayout) {
-        // A panel starts out following its content.
         let followed = layout?.followsContent ?? true
         layout = newLayout
         if followed != newLayout.followsContent {
@@ -337,8 +298,6 @@ final class PluginViewPanelWindow: NSObject, PluginViewWindow, NSWindowDelegate 
         isApplying = false
     }
 
-    /// Following its content, the panel keeps its top and stays on screen
-    /// as the view grows; a size the user chose is left alone.
     private func contentSizeChanged(to size: NSSize) {
         guard !isClosing, !panel.inLiveResize, size.width > 0, size.height > 0 else { return }
         let screens = screens()
@@ -357,23 +316,15 @@ final class PluginViewPanelWindow: NSObject, PluginViewWindow, NSWindowDelegate 
         change(reports: true) { $0.screensChanged(screens) }
     }
 
-    // MARK: - NSWindowDelegate
-
-    /// Each step of a drag stays at or above the minimum, so the panel
-    /// never shrinks past it only to spring back on release. AppKit's own
-    /// `contentMinSize` cannot be relied on: the SwiftUI hosting view that
-    /// is the panel's content view resets it.
     func windowWillResize(_ sender: NSWindow, to frameSize: NSSize) -> NSSize {
         liveResizeProposal(frameSize)
     }
 
-    /// The size a drag's step to `frameSize` is given.
     func liveResizeProposal(_ frameSize: NSSize) -> NSSize {
         let minimumSize = minimumSize
         return NSSize(width: max(frameSize.width, minimumSize.width), height: max(frameSize.height, minimumSize.height))
     }
 
-    /// The size is the user's from the moment they take an edge.
     func windowWillStartLiveResize(_ notification: Notification) {
         change(reports: false) { $0.userBeganResizing() }
     }
@@ -383,7 +334,6 @@ final class PluginViewPanelWindow: NSObject, PluginViewWindow, NSWindowDelegate 
         change(reports: true) { $0.userResized(to: frame, minimumSize: minimumSize) }
     }
 
-    /// The user may drag the view; it then grows from where they left it.
     func windowDidMove(_ notification: Notification) {
         guard !isApplying, !panel.inLiveResize else { return }
         let frame = panel.frame
@@ -412,8 +362,6 @@ final class PluginViewPanelWindow: NSObject, PluginViewWindow, NSWindowDelegate 
          panel.styleMask.contains(.nonactivatingPanel))
     }
 
-    /// The panel's AppKit configuration, which Pin and the page's
-    /// declaration change.
     var panelSnapshot: (level: NSWindow.Level, isFloating: Bool, isResizable: Bool, minimumSize: NSSize,
                         canBecomeKey: Bool, canBecomeMain: Bool, hidesOnDeactivate: Bool, isRestorable: Bool,
                         fills: Bool) {
@@ -421,8 +369,6 @@ final class PluginViewPanelWindow: NSObject, PluginViewWindow, NSWindowDelegate 
          panel.canBecomeKey, panel.canBecomeMain, panel.hidesOnDeactivate, panel.isRestorable, fill.fillsPanel)
     }
 
-    /// Resizes the panel as the user's drag of an edge does, for tests:
-    /// AppKit's live resize cannot be driven without a real drag.
     func simulateUserResize(to frame: NSRect) {
         windowWillStartLiveResize(Notification(name: NSWindow.willStartLiveResizeNotification))
         isApplying = true
@@ -431,7 +377,6 @@ final class PluginViewPanelWindow: NSObject, PluginViewWindow, NSWindowDelegate 
         windowDidEndLiveResize(Notification(name: NSWindow.didEndLiveResizeNotification))
     }
 
-    /// Reacts as to `didChangeScreenParametersNotification`, for tests.
     func simulateScreenChange() { screensChanged() }
 
     var contentView: NSView? { panel.contentView }

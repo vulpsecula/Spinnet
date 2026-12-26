@@ -1,15 +1,10 @@
 import AppKit
 
-/// The text field shared by Plugin Settings and Configuration Sheets, drawn
-/// as the Fields boards draw it: a 28-high quiet fill of radius 10 with its
-/// text 10 in and no border (ConfigurationFieldBox).
 class ConfigurationTextFieldView: NSTextField, NSTextFieldDelegate, PluginSheetMeasuring, HostEnvironmentReading {
     var onChange: (String) -> Void
     private let hint: String
     var spokenHelp: String?
-    /// The typing ended: Return, Tab or a click elsewhere.
     var onCommit: () -> Void = {}
-    /// A 1-point edge that says something about what the field holds.
     var edgeColor: NSColor? {
         didSet {
             (cell as? ConfigurationFieldBoxCell)?.edgeColor = edgeColor
@@ -45,7 +40,6 @@ class ConfigurationTextFieldView: NSTextField, NSTextFieldDelegate, PluginSheetM
         delegate = self
     }
 
-    /// Whether the field may have a ring. One set as plain text has no box to ring.
     var hasBox: Bool { true }
 
     override func becomeFirstResponder() -> Bool {
@@ -100,10 +94,7 @@ class ConfigurationTextFieldView: NSTextField, NSTextFieldDelegate, PluginSheetM
     }
 }
 
-
 extension NSTextField {
-    /// A ring says which of a sheet's fields is in use. In the only one the
-    /// caret is enough (DESIGN.md, "Fields").
     func ringAmongSeveralFields() {
         func fields(in view: NSView) -> Int {
             guard !view.isHidden else { return 0 }
@@ -126,11 +117,6 @@ func updateConfigurationFieldText(_ field: NSTextField, editor: NSTextView?, tex
     }
 }
 
-
-/// The Fields boards' text field: a quiet fill of radius 10 (the field
-/// radius), at least 28 high, its text 10 in and centred; under Increase
-/// Contrast a 1-point border of the label colour at 40%. The focus ring
-/// follows the box's rounded shape.
 enum ConfigurationFieldBox {
     static let textInset: CGFloat = 10
 
@@ -153,11 +139,8 @@ enum ConfigurationFieldBox {
         border.stroke()
     }
 
-    /// The text's rect inside `rect`: 10 in at each side (plus the trailing
-    /// room a control inside the box takes), centred on the box's line.
     static func textRect(in rect: NSRect, font: NSFont?, trailing: CGFloat) -> NSRect {
         let line = font.map { PluginSheetTypography.textLayout.defaultLineHeight(for: $0) } ?? rect.height
-        // The cell sets its glyphs 2 inside the rect it draws in.
         let inset = textInset - 2
         return NSRect(x: rect.minX + inset, y: rect.minY + ((rect.height - line) / 2).rounded(.down),
                       width: max(0, rect.width - 2 * inset - trailing), height: min(line, rect.height))
@@ -165,7 +148,6 @@ enum ConfigurationFieldBox {
 }
 
 class ConfigurationFieldBoxCell: NSTextFieldCell {
-    /// Room kept at the trailing edge for a control inside the box.
     var trailingInset: CGFloat = 0
     var edgeColor: NSColor?
 
@@ -198,7 +180,6 @@ class ConfigurationFieldBoxCell: NSTextFieldCell {
     }
 }
 
-/// ConfigurationFieldBoxCell for a secure field.
 final class ConfigurationSecureFieldBoxCell: NSSecureTextFieldCell {
     var trailingInset: CGFloat = 0
     var edgeColor: NSColor?

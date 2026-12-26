@@ -7,7 +7,6 @@ import os
 /// SVG paths on its 24-unit grid, under the ISC licence (Lucide-LICENSE.txt),
 /// and is drawn as lines, so one line width covers every icon.
 struct LucideIcon: Hashable {
-    /// Lucide's own name.
     let name: String
     private let paths: [String]
     private(set) var isSolid = false
@@ -19,8 +18,6 @@ struct LucideIcon: Hashable {
         self.paths = paths
     }
 
-    /// The icon with its first path filled and the others cut out of it, for
-    /// a state. Lucide has no solid icons of its own.
     var solid: LucideIcon {
         var icon = self
         icon.isSolid = true
@@ -34,7 +31,6 @@ struct LucideIcon: Hashable {
         hasher.combine(isSolid)
     }
 
-    // Names follow Lucide's own. `github` is from Lucide 0.x: 1.0 dropped logos.
     static let appWindow = LucideIcon("app-window", "M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-16a2 2 0 0 1 -2 -2v-12a2 2 0 0 1 2 -2Z", "M10 4v4", "M2 8h20", "M6 4v4")
     static let arrowLeftRight = LucideIcon("arrow-left-right", "M8 3 4 7l4 4", "M4 7h16", "m16 21 4-4-4-4", "M20 17H4")
     static let ban = LucideIcon("ban", "M2 12a10 10 0 1 0 20 0a10 10 0 1 0 -20 0Z", "M4.929 4.929 19.07 19.071")
@@ -103,13 +99,9 @@ struct LucideIcon: Hashable {
     static let wifi = LucideIcon("wifi", "M12 20h.01", "M2 8.82a15 15 0 0 1 20 0", "M5 12.859a10 10 0 0 1 14 0", "M8.5 16.429a5 5 0 0 1 7 0")
     static let x = LucideIcon("x", "M18 6 6 18", "m6 6 12 12")
 
-    /// The units Lucide draws on, and the width of its lines there. 1.75
-    /// weighs the same as 13-point text beside a 16-point icon.
     private static let grid: CGFloat = 24
     static let lineWidth: CGFloat = 1.75
 
-    /// The icon as Lucide draws it at `size`, y up, nil when a path cannot be
-    /// read; the middle of its grid is at `size / 2`. `part` moves each path.
     func outline(size: CGFloat, part: (CGRect) -> CGAffineTransform = { _ in .identity }) -> CGPath? {
         let scale = size / Self.grid
         var toPoints = CGAffineTransform(a: scale, b: 0, c: 0, d: -scale, tx: 0, ty: size)
@@ -137,10 +129,8 @@ struct LucideIcon: Hashable {
     /// fraction of a pixel, or one dot looks bolder than the next.
     private static let repeated: Set<LucideIcon> = [chevronsUpDown, ellipsis, circleEllipsis, gripVertical]
 
-    /// An icon ready to fill, its middle at the origin.
     private struct Shape {
         let path: CGPath
-        /// From the middle of the grid to the middle of the shape.
         let offset: CGPoint
     }
 
@@ -150,7 +140,6 @@ struct LucideIcon: Hashable {
         let scale: CGFloat
     }
 
-    /// Outlining an icon takes longer than drawing it, so shapes are kept.
     private static let shapes = OSAllocatedUnfairLock<[ShapeKey: Shape]>(initialState: [:])
 
     private func shape(size: CGFloat, scale: CGFloat) -> Shape? {
@@ -158,7 +147,6 @@ struct LucideIcon: Hashable {
         let key = ShapeKey(icon: self, size: size, scale: isRepeated ? scale : 1)
         if let shape = Self.shapes.withLock({ $0[key] }) { return shape }
         let middle = size / 2
-        // Each repeated part a whole number of pixels from the middle.
         let outline = isRepeated ? outline(size: size) { box in
             CGAffineTransform(translationX: ((box.midX - middle) * scale).rounded() / scale - (box.midX - middle),
                               y: ((box.midY - middle) * scale).rounded() / scale - (box.midY - middle))
@@ -176,9 +164,6 @@ struct LucideIcon: Hashable {
         return shape
     }
 
-    /// Draws the icon around `centre`. The middle of its outline falls on a
-    /// pixel's edge or a pixel's middle, so both halves of a symmetric icon
-    /// soften alike.
     func draw(at centre: CGPoint, size: CGFloat, color: NSColor, in context: CGContext) {
         let toDevice = context.userSpaceToDeviceSpaceTransform
         let scale = max(hypot(toDevice.a, toDevice.b), 0.01)
@@ -195,8 +180,6 @@ struct LucideIcon: Hashable {
         context.fillPath()
     }
 
-    /// The icon as an image of `size` points, tinted with `color` (a
-    /// template image when `color` is nil), for AppKit views.
     func image(size: CGFloat, color: NSColor? = nil) -> NSImage {
         let image = NSImage(size: NSSize(width: size, height: size), flipped: false) { rect in
             guard let context = NSGraphicsContext.current?.cgContext else { return false }

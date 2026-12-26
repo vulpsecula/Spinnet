@@ -1,13 +1,10 @@
 import AppKit
 import SpinnetCore
 
-/// Where the user puts right what stopped an Action, when running it again
-/// would only fail again. Its toast offers this in place of Retry.
 enum ActionRepair: Equatable {
     case pluginSettings
     case privacyAndPermissions
     case automationSettings
-    /// Starts the App the Command needs, by the name the reason gives it.
     case openApp(String)
 
     init?(_ failure: ActionFailure) {
@@ -31,7 +28,6 @@ enum ActionRepair: Equatable {
         }
     }
 
-    /// The button. The reason beside it names the page in Settings.
     var title: String {
         switch self {
         case .pluginSettings, .privacyAndPermissions: return localized("Open Settings")
@@ -40,7 +36,6 @@ enum ActionRepair: Equatable {
         }
     }
 
-    /// The button by itself, for VoiceOver.
     var accessibilityLabel: String {
         switch self {
         case .pluginSettings: return PluginViewRepairRoute.pluginSettings.localizedTitle

@@ -20,8 +20,6 @@ final class GeneralSettingsTests: XCTestCase {
             .contains("settings.page.developer"))
     }
 
-    // MARK: Launch at Login
-
     func testLaunchAtLoginReflectsTheSystemStateIncludingApprovalRequired() throws {
         let service = RecordedLoginItemService(status: .notRegistered)
         let controller = try makeGeneralController(loginItem: service)
@@ -74,8 +72,6 @@ final class GeneralSettingsTests: XCTestCase {
     }
 
     func testLaunchAtLoginStaysAvailableWhenTheSystemReportsNotFound() throws {
-        // Some macOS versions report a never-registered bundled app as not
-        // found, so the toggle still tries and reports what the system says.
         let service = RecordedLoginItemService(status: .notFound)
         service.failure = RecordedLoginItemService.Failure(message: "Not found.")
         let controller = try makeGeneralController(loginItem: service)
@@ -102,7 +98,6 @@ final class GeneralSettingsTests: XCTestCase {
         delegate.settings = controller
         XCTAssertTrue(controller.launchAtLogin.needsApproval)
 
-        // The user approves Spinnet in Login Items settings and comes back.
         service.status = .enabled
         delegate.applicationDidBecomeActive(Notification(name: NSApplication.didBecomeActiveNotification))
 
@@ -127,8 +122,6 @@ final class GeneralSettingsTests: XCTestCase {
         defaults.set("unrecognized", forKey: SettingsWindowModel.endedTaskRetentionKey)
         XCTAssertEqual(SettingsWindowModel.savedEndedTaskRetention(defaults), .oneHour)
     }
-
-    // MARK: Show Status Item
 
     func testShowStatusItemIsASavedPreferenceThatDefaultsOn() throws {
         let suite = "GeneralSettingsTests.\(UUID().uuidString)"
@@ -216,8 +209,6 @@ final class GeneralSettingsTests: XCTestCase {
         XCTAssertFalse(item.isVisible)
     }
 
-    // MARK: Retired values
-
     func testLaunchRemovesTheRetiredDeveloperPageRevealValue() throws {
         let suite = "GeneralSettingsTests.\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
@@ -230,8 +221,6 @@ final class GeneralSettingsTests: XCTestCase {
         XCTAssertNil(defaults.object(forKey: "settings.developer-page-revealed"))
         XCTAssertEqual(defaults.object(forKey: SettingsWindowModel.showsStatusItemKey) as? Bool, false)
     }
-
-    // MARK: Reopen
 
     func testReopeningTheRunningAppOpensSettings() throws {
         let controller = try makeController()

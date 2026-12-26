@@ -1,8 +1,5 @@
 import Foundation
 
-/// What one Capability reaches and which Commands use it, as the Host shows
-/// it. The user agrees to what it reaches, so a version that reaches further
-/// needs their agreement first.
 public struct PluginCapabilityScope: Codable, Equatable, Hashable, Sendable {
     public let capability: PluginCapability
     public let commandIDs: [CommandID]
@@ -32,10 +29,8 @@ public struct PluginCapabilityScope: Codable, Equatable, Hashable, Sendable {
         case addedHTTPSHosts = "consented_https_hosts"
     }
 
-    /// One External App reached by App Scripts or Deep Link Templates.
     public struct ExternalAppScope: Codable, Equatable, Hashable, Sendable {
         public let bundleID: String
-        /// The declared name for disclosure.
         public let name: String?
         public let scripting: Bool
         public let deepLinkTemplates: [DeepLinkTemplate]
@@ -69,7 +64,6 @@ public struct PluginCapabilityScope: Codable, Equatable, Hashable, Sendable {
             )
         }
 
-        /// Persist the declared authority.
         public func encode(to encoder: Encoder) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(bundleID, forKey: .bundleID)
@@ -128,21 +122,15 @@ public extension PluginManifest {
         capabilityScopes.first { $0.capability == capability }
     }
 
-    /// Every host this Plugin's requests and pictures may reach: the hosts
-    /// it declares for `contact_https`, then `addedHosts`, the ones the user
-    /// added in its settings. None when it declares no `contact_https`.
     func contactableHTTPSHosts(addedHosts: [String]) -> [String] {
         guard let declared = scope(for: .contactHTTPS)?.httpsHosts else { return [] }
         return declared + addedHosts.filter { !declared.contains($0) }
     }
 
-    /// The same, with the hosts the user added as `grantStore` keeps them now.
     func contactableHTTPSHosts(in grantStore: PluginCapabilityGrantStore) -> [String] {
         contactableHTTPSHosts(addedHosts: grantStore.addedHTTPSHosts(for: self))
     }
 
-    /// Why a request or picture of this Plugin's that names `host` is not
-    /// sent: neither the Plugin nor the user named that host.
     func refusalToContact(_ host: String) -> String {
         "\(name) may not contact \(host) until it is allowed in its Plugin Settings"
     }

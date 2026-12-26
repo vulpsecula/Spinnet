@@ -1,8 +1,6 @@
 import XCTest
 @testable import SpinnetCore
 
-/// A Plugin may declare a Plugin Icon, a system symbol named the way a page
-/// `icon` component names one, so the user recognises its Menu Items.
 final class PluginIconTests: XCTestCase {
 
     private func manifest(icon: String?) -> Data {
@@ -32,8 +30,6 @@ final class PluginIconTests: XCTestCase {
                      "A manifest without an icon encodes without one")
     }
 
-    /// The same rule as a page `icon` component: lower-case letters, digits
-    /// and dots, at most 64 characters.
     func testAnInvalidSymbolNameRefusesThePackageWithAReason() {
         let refused = [
             #"{"symbol": ""}"#, #"{"symbol": "Rectangle"}"#, #"{"symbol": ".cpu"}"#, #"{"symbol": "cpu."}"#,
@@ -51,8 +47,6 @@ final class PluginIconTests: XCTestCase {
         XCTAssertNoThrow(try PluginManifestLoader.decode(manifest(icon: #"{"symbol": "\#(String(repeating: "a", count: 64))"}"#)))
     }
 
-    // MARK: Package pictures
-
     func testAPackagePictureDeclarationRoundTrips() throws {
         let cases: [(String, IconPicture)] = [
             (#"{"image": "icons/mark.pdf"}"#, IconPicture(path: "icons/mark.pdf")),
@@ -68,8 +62,6 @@ final class PluginIconTests: XCTestCase {
         }
     }
 
-    /// Only a PNG or PDF path inside the package, and never a dark picture
-    /// for a template one.
     func testAnInvalidPictureDeclarationRefusesThePackageWithAReason() {
         let refused = [
             #"{"image": "mark.jpg"}"#, #"{"image": "mark.svg"}"#, #"{"image": "mark"}"#, #"{"image": ""}"#,
@@ -100,8 +92,6 @@ final class PluginIconTests: XCTestCase {
         XCTAssertEqual(registry.menuItemPreset(for: manifest.id)?.icon, .symbol("music.note"))
     }
 
-    /// A Plugin Icon is display-only: an update that changes only it keeps
-    /// every configured Action available.
     func testAnIconOnlyUpdateKeepsConfiguredActionsAvailable() throws {
         let registry = PluginRegistry()
         let before = try PluginManifestLoader.decode(manifest(icon: nil))

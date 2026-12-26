@@ -41,7 +41,6 @@ final class HomebrewSystemAuthenticationTests: XCTestCase {
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: root) }
         let marker = root.appendingPathComponent("asked"), askpass = root.appendingPathComponent("askpass")
-        // Cancels like a dismissed password window; no credential exists.
         try "#!/bin/sh\n: > '\(marker.path)'\nexit 1\n".write(to: askpass, atomically: true, encoding: .utf8)
         try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: askpass.path)
         let environment = HomebrewAskpass.taskEnvironment(askpass: askpass, socket: root.appendingPathComponent("unused").path)

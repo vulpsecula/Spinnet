@@ -65,7 +65,6 @@ final class HostComponentGeometryTests: XCTestCase {
         view.layoutSubtreeIfNeeded()
         let form = try XCTUnwrap(descendants(PluginViewFormView.self, in: view).first)
         let contentFrame = view.convert(form.bounds, from: form)
-        // DESIGN.md, Host panels: no content box; a form sits in the 16 lane.
         XCTAssertEqual(contentFrame.minX, 16)
         XCTAssertEqual(contentFrame.maxX, 424)
     }

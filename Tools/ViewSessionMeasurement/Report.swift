@@ -29,7 +29,6 @@ struct Distribution: Codable {
     }
 }
 
-/// The conditions a run was measured under, recorded with its results.
 struct RunConditions: Codable {
     let startedAt: String
     var finishedAt: String?
@@ -38,12 +37,10 @@ struct RunConditions: Codable {
     let processorCount: Int
     let memoryBytes: UInt64
     let macOSVersion: String
-    /// The configuration this tool and the helper were built in.
     let buildConfiguration: String
     let gitRevision: String
     let helperPath: String
     let fixturePath: String
-    /// Whether nothing else ran, as whoever ran it declared.
     let machineIdleDeclared: String
     let note: String
     let powerSource: String
@@ -144,7 +141,6 @@ struct RunConditions: Codable {
     }
 }
 
-/// Writes raw samples and summaries into one directory.
 struct ResultsDirectory {
     let url: URL
 
@@ -153,8 +149,6 @@ struct ResultsDirectory {
         try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
     }
 
-    /// `tmp/measurements/<name>/<time>` under the repository holding the
-    /// current directory, or under the current directory itself.
     static func defaultURL(named name: String) -> URL {
         let formatter = DateFormatter()
         formatter.dateFormat = "yyyyMMdd-HHmmss"
@@ -190,7 +184,6 @@ struct ResultsDirectory {
     }
 }
 
-/// Formats a table whose first column is left-aligned and the rest right.
 func table(_ header: [String], _ rows: [[String]]) -> String {
     let all = [header] + rows
     let widths = header.indices.map { column in all.map { $0[column].count }.max() ?? 0 }

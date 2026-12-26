@@ -56,11 +56,6 @@ final class SelectedTextLookupTests: XCTestCase {
         XCTAssertThrowsError(try SelectedTextLookup().read(using: client))
     }
 
-    // Chrome keeps the address bar's select-all range after the user clicks
-    // into the page: the focused web area reports no selection, and the
-    // unfocused address bar still reports the whole address as selected.
-    // The web area answers an empty string on some pages and no value on
-    // others; both say nothing is selected.
     func testFocusedElementReportingNoSelectionIsNotOverriddenByAnotherElementsSelection() throws {
         for webAreaSelection: SelectedTextAXResult<String> in [.value(""), .noValue] {
             let client = FakeSelectedTextAXClient(

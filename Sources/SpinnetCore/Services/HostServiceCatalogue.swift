@@ -1,31 +1,16 @@
 import Foundation
 
-/// Where a Plugin names a Host Service in the current catalogue.
 public enum HostServiceEntryPoint: String, CaseIterable, Hashable {
-    /// A script calls it inside its invocation: `spinnet.<id>(input)` or
-    /// `requestHostService("<id>", input)`.
     case call
-    /// A manifest Command runs it directly by naming it in `host_command`;
-    /// no helper starts.
     case command
-    /// A page or item action performs it on the user's gesture
-    /// (`collections`).
     case viewAction = "view_action"
-    /// An answer to a gesture requests it, performed after the answer
-    /// commits (`host_operations`).
     case request
-    /// A member of the answer itself is it: `toast` and `close`.
     case answer
-    /// The Host sends it for a view: a Host-Fetched Section's request.
     case source
 }
 
-/// How the catalogue offers a Host Service at one entry point.
 public enum HostServiceOffering: Hashable {
-    /// Offered at this entry point under its catalogue ID.
     case offered
-    /// Kept for a later revision or another ticket; naming it there is
-    /// refused.
     case reserved
     case notOffered
 
@@ -35,15 +20,11 @@ public enum HostServiceOffering: Hashable {
     }
 }
 
-/// The System Permission a Host Service needs at every entry point.
-/// Automation is asked for by macOS itself when an Apple Event is sent, so
-/// the Host does not check it beforehand.
 public enum HostServiceSystemPermission: String, Hashable {
     case accessibility
     case screenRecording = "screen_recording"
     case automation
 
-    /// The permission the Host checks before performing the service.
     public var checked: PluginSystemPermission? {
         switch self {
         case .accessibility: return .accessibility
@@ -53,7 +34,6 @@ public enum HostServiceSystemPermission: String, Hashable {
     }
 }
 
-/// A category a Host Service fails with, the same at every entry point.
 public enum HostServiceFailure: String, Hashable {
     case capabilityDenied = "capability_denied"
     case systemPermissionDenied = "system_permission_denied"
@@ -66,40 +46,25 @@ public enum HostServiceFailure: String, Hashable {
     case externalAppOperationUnsupported = "external_app_operation_unsupported"
     case hostServiceFailed = "host_service_failed"
     case storageLimitExceeded = "storage_limit_exceeded"
-    /// `host_operations`' failure for an insertion whose target changed.
     case insertionTargetChanged = "insertion_target_changed"
     case toolBusy = "tool_busy", packageNotFound = "package_not_found", sourceNotAllowed = "source_not_allowed", alreadyInstalled = "already_installed", notOutdated = "not_outdated", taskNotFound = "task_not_found", taskFinished = "task_finished", planChanged = "plan_changed"
     case toolMissing = "tool_missing", toolTimedOut = "tool_timed_out", toolFailed = "tool_failed", outputTooLarge = "output_too_large"
 }
 
-/// One Host Service of the Plugin API catalogue, under its one
-/// `namespace.verb` ID: what it needs, how it fails, where it is offered,
-/// and the internal execution adapters it uses.
 public struct HostServiceDefinition: Hashable {
     public let id: String
-    /// Kept for a later revision or ticket: offered nowhere yet.
     public let isReserved: Bool
     public let capabilities: [PluginCapability]
     public let systemPermission: HostServiceSystemPermission?
     public let failures: [HostServiceFailure]
-    /// The one required string member a bare string stands for, if any.
     public let primaryMember: String?
-    /// The members its input object may have; empty when it takes none.
     public let inputMembers: [String]
-    /// Only the entry points the catalogue states; any other is not offered.
     public let entryPoints: [HostServiceEntryPoint: HostServiceOffering]
-    /// The Capabilities its Command form needs, when they differ from
-    /// `capabilities`: a Command's input is what the user configured
-    /// (decision N7).
     public let commandCapabilityOverride: [PluginCapability]?
-    /// It reaches what the user is working on, opens something or controls an
-    /// App, so a script gets it only while it answers the user.
     public let needsUserAction: Bool
-    /// Internal execution adapters; their raw names are not public IDs.
     public let serviceAdapters: [PluginHostService]
     public let commandAdapters: [HostCommand]
 
-    /// The area of Spinnet's domain it belongs to.
     public var namespace: String { String(id.prefix { $0 != "." }) }
 
     public func offering(at entryPoint: HostServiceEntryPoint) -> HostServiceOffering {
@@ -108,21 +73,12 @@ public struct HostServiceDefinition: Hashable {
 
     public func isOffered(at entryPoint: HostServiceEntryPoint) -> Bool { offering(at: entryPoint).isOffered }
 
-    /// The Capabilities a Command naming it needs for input the user
-    /// configured.
     public var commandCapabilities: [PluginCapability] { commandCapabilityOverride ?? capabilities }
 
-    /// The Capabilities `command` of `manifest` needs, which names it. What
-    /// the manifest gives is the Plugin's choice, not the user's, so it needs
-    /// what a script's call does.
     public func capabilities(for command: CommandDeclaration, of manifest: PluginManifest) -> [PluginCapability] {
         inputGiven(by: manifest, to: command).isEmpty ? commandCapabilities : capabilities
     }
 
-    /// Every value `manifest` itself gives a member of `command`'s input:
-    /// fixed, as the Preset's default, or offered as a choice. A saved Action
-    /// keeps only which Command it runs, so all of it is read from the
-    /// declaration, whichever copy of the Command is asked about.
     public func inputGiven(by manifest: PluginManifest, to command: CommandDeclaration) -> [String: [JSONValue]] {
         let command = manifest.command(command.id) ?? command
         var given: [String: [JSONValue]] = [:]
@@ -147,8 +103,6 @@ public struct HostServiceDefinition: Hashable {
     }
 }
 
-/// Current Host Services and their public catalogue IDs. Internal adapters
-/// implement the operations without exposing their raw names to Plugins.
 public enum HostServiceCatalogue {
     public static let catalogueIDsOnly = PluginInterfaceMember.behaviour("catalogue_ids_only")
 
@@ -161,18 +115,13 @@ public enum HostServiceCatalogue {
 
     public static func operation(_ id: String) -> HostServiceDefinition? { operations.first { $0.id == id } }
 
-    /// Public IDs implemented by this internal Host Service adapter.
     public static func ids(replacing service: PluginHostService) -> [String] {
         operations.filter { $0.serviceAdapters.contains(service) }.map(\.id)
     }
 
-    /// Public IDs implemented by this internal Command adapter.
-    /// The copy adapter implements selection.copy and clipboard.write.
     public static func ids(replacing command: HostCommand) -> [String] {
         operations.filter { $0.commandAdapters.contains(command) }.map(\.id)
     }
-
-    // MARK: - The operations
 
     private static let calledOnly: [HostServiceEntryPoint: HostServiceOffering] = [
         .call: .offered, .command: .notOffered, .viewAction: .notOffered, .request: .notOffered
@@ -213,7 +162,6 @@ public enum HostServiceCatalogue {
                                      needsUserAction: false, serviceAdapters: [], commandAdapters: [])
     }
 
-    /// Every operation, offered or reserved, in the catalogue's order.
     public static let operations: [HostServiceDefinition] = [
         define("host.toast", [.call: .notOffered, .command: .offered, .viewAction: .notOffered, .request: .notOffered, .answer: .offered],
                primary: "text", input: ["text"]),
@@ -270,10 +218,6 @@ public enum HostServiceCatalogue {
         define("apps.openDeepLink", [.call: .offered, .command: .offered, .viewAction: .offered, .request: .offered],
                capabilities: [.openAppLinks], failures: [.capabilityDenied, .externalAppMissing, .hostServiceFailed],
                input: ["template", "parameters"], needsUserAction: true, services: [.openDeepLink]),
-        // The App in front and its exits (#83), appended to the current interface. Quit
-        // presses the App's ⌘Q item through Accessibility, but Force Quit,
-        // under the same ID, needs no System Permission; Close always
-        // presses its ⌘W item.
         define(CurrentAppAddition.frontmostID, [.call: .offered, .command: .notOffered, .viewAction: .notOffered,
                                                 .request: .notOffered],
                capabilities: [.readFrontmostApp], failures: failures, needsUserAction: true, services: []),
@@ -339,28 +283,16 @@ public enum HostServiceCatalogue {
     ]
 }
 
-// MARK: - Refusals
-
-/// Why the Host refuses the name a Plugin gives a Host Service. The message
-/// names the operation by its ID and, for an internal adapter name, the ID to use
-/// instead. A Command's refusal is what the Library shows; a call's ends the
-/// invocation with `host_service_failed`.
 public enum HostServiceRefusal: Error, Equatable, LocalizedError {
-    /// Where the name was given: a script's call, or a manifest Command.
     public enum Use: Equatable {
         case call
         case command(CommandID, plugin: String)
     }
 
-    /// An internal adapter name was used in place of a public catalogue ID.
     case internalName(String, replacements: [String], use: Use)
-    /// The ID is reserved where it was named.
     case reserved(String, use: Use)
-    /// The catalogue does not offer the ID where it was named.
     case notOffered(String, use: Use)
-    /// No operation of the catalogue has this ID.
     case notCatalogued(String, use: Use)
-    /// A Command names an operation it may run, with input it may not give.
     case invalidCommand(CommandID, plugin: String, reason: String)
 
     public var errorDescription: String? {
@@ -392,23 +324,15 @@ public enum HostServiceRefusal: Error, Equatable, LocalizedError {
     }
 }
 
-// MARK: - Commands
-
 public extension HostServiceCatalogue {
-    /// The operation a Command opens a Deep Link Template with, which names
-    /// its template in `deep_link_template` as the internal adapter's `deep_link.open` does.
     static let deepLinkOperation = "apps.openDeepLink"
 
-    /// Why `name` cannot be used at `entryPoint`: reserved there, not
-    /// offered there, or not an ID at all.
     static func refusal(for name: String, at entryPoint: HostServiceEntryPoint,
                         use: HostServiceRefusal.Use) -> HostServiceRefusal {
         guard let operation = operation(name) else { return .notCatalogued(name, use: use) }
         return operation.offering(at: entryPoint) == .reserved ? .reserved(name, use: use) : .notOffered(name, use: use)
     }
 
-    /// Validates scriptless Commands at review, registration and execution:
-    /// every Command names an offered catalogue ID with its allowed input.
     static func checkCommands(of manifest: PluginManifest, under contracts: PluginInterfaceContracts) throws {
         for command in manifest.commands where command.execution == .host {
             let use = HostServiceRefusal.Use.command(command.id, plugin: manifest.name)
@@ -428,8 +352,6 @@ public extension HostServiceCatalogue {
 }
 
 extension HostServiceDefinition {
-    /// The members a Command must fix itself: what it captures, or which
-    /// External App operation it sends.
     var membersACommandFixes: [String] {
         switch id {
         case "screen.capture": return ["source"]
@@ -437,8 +359,6 @@ extension HostServiceDefinition {
         }
     }
 
-    /// The input member configuration fields fill, keyed by their own
-    /// names, rather than naming members themselves.
     var memberFilledByFields: String? {
         switch id {
         case HostServiceCatalogue.deepLinkOperation: return "parameters"
@@ -446,11 +366,6 @@ extension HostServiceDefinition {
         }
     }
 
-    /// A Command fixes some members of the input in `input` and configures
-    /// the rest, never one member both ways; a single configuration field
-    /// supplies the primary member, or the whole input of an operation with
-    /// none. It needs the Capabilities the operation needs as a Command, and
-    /// what the manifest gives it keeps to the rules of a script's call.
     func check(_ command: CommandDeclaration, of manifest: PluginManifest) throws {
         func invalid(_ reason: String) -> HostServiceRefusal {
             .invalidCommand(command.id, plugin: manifest.name, reason: reason)
@@ -516,11 +431,7 @@ extension HostServiceDefinition {
     private var onlyTheUserGivesInput: Bool { ["system.runShortcut", "system.runService"].contains(id) }
 }
 
-// MARK: - Calls
-
 public extension PluginInterfaceContracts {
-    /// Resolves a public catalogue ID or returns its refusal. Internal names,
-    /// reserved IDs and operations unavailable to calls fail consistently.
     func resolve(_ call: PluginRuntimeHostServiceCall,
                  declaredBy manifest: PluginManifest) throws -> Result<PluginRuntimeHostServiceRequest, PluginHostServiceError> {
         func refuse(_ refusal: HostServiceRefusal) -> Result<PluginRuntimeHostServiceRequest, PluginHostServiceError> {
@@ -546,9 +457,6 @@ public extension PluginInterfaceContracts {
 }
 
 public extension PluginRuntimeHostServiceRequest {
-    /// Performs the request, so that invalid input is reported in the words
-    /// of the ID the Plugin called rather than of the internal Host Service
-    /// that performs it.
     func namingItsOperation<T>(_ perform: () throws -> T) throws -> T {
         do {
             return try perform()
@@ -559,12 +467,6 @@ public extension PluginRuntimeHostServiceRequest {
 }
 
 extension HostServiceDefinition {
-    /// The internal Host Service that performs a call of this operation, and
-    /// the input as that service takes it. A bare string or an object of the
-    /// primary member alone are the same call (`primary_member_shorthand`);
-    /// `screen.capture` with only a source follows the user's screenshot
-    /// preferences (decision N9), which its Host Service performs for a
-    /// request naming the operation.
     func callImplementation(of input: JSONValue) throws -> (PluginHostService, JSONValue) {
         let service: PluginHostService
         switch id {
@@ -595,7 +497,6 @@ extension HostServiceDefinition {
                   case .string = member {
             value = member
         } else if id == "screen.capture" {
-            // The adapter reads explicit capture options.
             return (service, input)
         } else {
             throw PluginHostServiceError.invalidInput("\(id) expects \(primary) as a string, or an object of \(primary) alone")
@@ -604,10 +505,6 @@ extension HostServiceDefinition {
     }
 }
 
-// MARK: - Running a Command
-
-/// What running one catalogue Command comes to, with the input as the
-/// implementation takes it.
 enum HostServiceCommandStep: Equatable {
     case hostCommand(HostCommand, JSONValue)
     case hostService(PluginHostService, JSONValue)
@@ -616,9 +513,6 @@ enum HostServiceCommandStep: Equatable {
 }
 
 extension HostServiceDefinition {
-    /// Validates configured native input without opening a resource or querying
-    /// the desktop. The current Command resolves fixed/configured members first;
-    /// the native adapter then applies its existing input grammar.
     func acceptsConfiguredInput(_ input: JSONValue, for command: CommandDeclaration) -> Bool {
         let resolved = commandInput(for: command, actionInput: input)
         guard let step = try? commandStep(input: resolved, isDirectory: { _ in false }) else { return false }
@@ -629,10 +523,6 @@ extension HostServiceDefinition {
         }
     }
 
-    /// The operation's input for an Action of `command`: the Command's fixed
-    /// members, then the configured ones. A single configuration field gives
-    /// the primary member, or the whole input of an operation without one;
-    /// configuration fields give the members they are keyed by.
     func commandInput(for command: CommandDeclaration, actionInput: JSONValue) -> JSONValue {
         var members: [String: JSONValue] = [:]
         if case .object(let fixed)? = command.fixedInput { members = fixed }
@@ -665,9 +555,6 @@ extension HostServiceDefinition {
         return .object(members)
     }
 
-    /// The native implementation for this operation's Command
-    /// form, given its `input`. `isDirectory` says whether a path names an
-    /// existing folder, so `open.path` opens whichever exists.
     func commandStep(input: JSONValue, isDirectory: (String) -> Bool) throws -> HostServiceCommandStep {
         func primaryText() throws -> String {
             switch input {
@@ -703,8 +590,6 @@ extension HostServiceDefinition {
         case "window.toggleFullScreen": return .hostService(.toggleFocusedWindowFullScreen, .null)
         case "window.restore": return .hostService(.restoreFocusedWindowFrame, .null)
         case "screen.capture":
-            // Only a source: the user's screenshot preferences decide, as
-            // they do for the internal adapter's three capture Commands (decision N9).
             if case .object(let members) = input, members.count == 1, case .string(let raw)? = members["source"],
                let source = ScreenCaptureSource(rawValue: raw) {
                 switch source {
@@ -721,10 +606,6 @@ extension HostServiceDefinition {
 }
 
 extension HostActionRunner {
-    /// Runs a Command naming catalogue ID `action.hostServiceID`: no helper
-    /// starts; the operation's input is assembled from the Command and the
-    /// Action, and performed by the native Host Service or Command adapter. A failure is the operation's category, the same as
-    /// a call's (design 6.5).
     func invokeCatalogueCommand(_ action: ActionConfiguration, in package: PluginPackage,
                                 executor: HostCommandExecutor, broker: PluginHostServiceBroker?,
                                 admittedKeepAwake: KeepAwakeAdmission? = nil) -> ActionOutcome {

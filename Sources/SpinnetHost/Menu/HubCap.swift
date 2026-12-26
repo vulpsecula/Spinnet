@@ -2,9 +2,7 @@ import CoreGraphics
 import Foundation
 import simd
 
-/// What the Hub draws for one icon: the cap's fill and the subject on top.
 struct HubCap {
-    /// The cap's fill. Points use the icon's unit-square coordinates, origin top-left, y down.
     enum Fill: Equatable {
         case solid(CGColor)
         case linear(stops: [(location: CGFloat, color: CGColor)], start: CGPoint, end: CGPoint)
@@ -24,24 +22,12 @@ struct HubCap {
     }
 
     let fill: Fill
-    /// Extracted foreground in the source icon's coordinates; for a fallback
-    /// that fills the cap, a crop of its body; or the whole body, cut out of
-    /// its rim, for one that shows the icon itself.
     let subject: CGImage
-    /// The subject's opaque bounds (alpha > 0.1) in the unit square, origin top-left, y down.
     let subjectBounds: CGRect
-    /// True when the foreground could not be separated from the icon's background.
     let isFallback: Bool
-    /// Whether the drawing should scale the subject to the cap's diameter.
     let fillsCap: Bool
-    /// Whether the subject is a rounded icon's whole body, which cannot be
-    /// split from its background, such as Finder's face: it is drawn whole
-    /// inside the cap, on the Hub's neutral fill, so nothing of it is cut.
     let isWholeBody: Bool
 
-    /// How much of the cap's diameter a whole body spans: a squircle's
-    /// corners reach 0.61 of its side from the centre, so at 0.75 they stay
-    /// inside the circle.
     static let wholeBodyScale: CGFloat = 0.75
 
     init(fill: Fill, subject: CGImage, subjectBounds: CGRect, isFallback: Bool, fillsCap: Bool = false,
@@ -65,8 +51,6 @@ enum HubCapExtractor {
 
         let analysis = HubAnalysis(bitmap)
         if analysis.isRoundedSquare {
-            // A large foreground can dominate the usual band. A narrower band can recover
-            // a neutral plate or confirm the wider fit, but can also miss half a split body.
             var wideModel: HubBackground?
             for nearRim in [false, true] {
                 let samples = analysis.bandSamples(from: bitmap, nearRim: nearRim)
@@ -89,7 +73,6 @@ enum HubCapExtractor {
            let mask = analysis.bodyMask(),
            let output = HubBitmap(icon, width: icon.width, height: icon.height, mask: mask),
            let subject = output.context.makeImage()?.cropping(to: whole) {
-            // A rounded icon shows whole: cropping into its body cut faces.
             return HubCap(fill: .solid(hubColor(analysis.medianBodyColor(in: bitmap))), subject: subject,
                           subjectBounds: CGRect(x: 0, y: 0, width: 1, height: 1),
                           isFallback: true, fillsCap: true, isWholeBody: true)
@@ -111,7 +94,6 @@ enum HubCapExtractor {
                       subject: icon, subjectBounds: original.alphaBounds(threshold: 25), isFallback: true)
     }
 
-    /// Spinnet's own subject and the CSS 161° fill from its App icon.
     static func spinnet() -> HubCap? {
         let name = "HubSpinnetSubject" // Not localized: PNG resource name
         let url = Bundle.main.url(forResource: name, withExtension: "png")
@@ -124,7 +106,6 @@ enum HubCapExtractor {
 
         let angle = 161 * CGFloat.pi / 180
         let dx = sin(angle), dy = -cos(angle)
-        // CSS places the endpoints on the projections of the extreme corners.
         let halfLength = (abs(dx) + abs(dy)) / 2
         let start = CGPoint(x: 0.5 - dx * halfLength, y: 0.5 - dy * halfLength)
         let end = CGPoint(x: 0.5 + dx * halfLength, y: 0.5 + dy * halfLength)
@@ -138,7 +119,6 @@ enum HubCapExtractor {
     }
 }
 
-/// Caches caps per bundle identifier (LRU, capacity 16), thread-safe.
 final class HubCapCache {
     private let capacity: Int
     private let lock = NSLock()
@@ -286,7 +266,6 @@ private struct HubAnalysis {
     static let size = 256
     private static let stride = size + 2
     private static let cellCount = stride * stride
-    // Clear 3% of the source at the body edge, plus two analysis pixels for resampling.
     private static let rimDepth = UInt16(ceil(0.03 * Double(size * 3))) + 6
     private static let bandStart = UInt16(ceil(0.06 * Double(size * 3)))
     private static let bandEnd = UInt16(floor(0.12 * Double(size * 3)))
@@ -311,7 +290,6 @@ private struct HubAnalysis {
             }
         }
 
-        // A zero-padded 3–4 chamfer transform also measures edges that touch the image boundary.
         for y in 0..<size {
             for x in 0..<size {
                 let i = (y + 1) * stride + x + 1
@@ -349,8 +327,6 @@ private struct HubAnalysis {
         guard hasBody else { return nil }
         let x = Int(bodyBounds.midX), y = Int(bodyBounds.midY)
         let centerDepth = depth[(y + 1) * Self.stride + x + 1]
-        // The 3–4 chamfer distance is at most sqrt(10) times the Euclidean
-        // distance. Leave room for the rim cut and high-quality interpolation.
         let radius = floor((Double(centerDepth) - Double(Self.rimDepth)) / sqrt(10)) - 2
         guard radius > 0 else { return nil }
         let scaleX = CGFloat(icon.width) / CGFloat(Self.size)
@@ -360,8 +336,6 @@ private struct HubAnalysis {
                       width: 2 * radius * scaleX, height: 2 * radius * scaleY)
     }
 
-    /// The whole body's bounds in the icon's pixels, made square about its
-    /// centre.
     func bodyRect(in icon: CGImage) -> CGRect? {
         guard hasBody else { return nil }
         let scaleX = CGFloat(icon.width) / CGFloat(Self.size)
@@ -449,10 +423,7 @@ private struct HubAnalysis {
     func subjectMask(in bitmap: HubBitmap, model: HubBackground, samples: [HubBandSample], nearRim: Bool) -> CGImage? {
         let residuals = model.residuals(in: samples)
         let median = residuals.percentile(0.5)
-        // A fit to the narrower band needs stronger agreement because it sees less of the body.
         guard median < (nearRim ? 10 : 18), residuals.percentile(0.75) < 36 else { return nil }
-        // Limit the influence of foreground that crosses the sampling band.
-        // Pale neutral bodies can carry a much stronger cast shadow than their color variation.
         let midpoint = max(model.isPaleNeutral ? 75 : 6,
                            min(40, max(median + 5 * residuals.spread(around: median),
                                        1.35 * residuals.percentile(0.95))))
@@ -490,7 +461,6 @@ private struct HubAnalysis {
             }
         }
 
-        // Only pixels reached from the band can fade into the background.
         Self.flood(&queue, labels: &labels, from: 1, to: 2, neighbors: Self.cross)
         for i in 0..<cellCount where depth[i] > Self.rimDepth {
             if labels[i] != 2 { alpha[i] = 255 }
@@ -524,7 +494,6 @@ private struct HubAnalysis {
             }
         }
 
-        // Thin glyphs can have little opaque coverage while occupying a substantial footprint.
         guard bounds.rect.width * bounds.rect.height >= 0.04 * CGFloat(bodyCount) else { return nil }
         return Self.maskImage(mask)
     }
@@ -694,7 +663,6 @@ private struct HubBackground {
     }
 
     func fill(in analysis: HubAnalysis) -> HubCap.Fill {
-        // The principal direction preserves the most spatial color variation across all channels.
         let angle = 0.5 * atan2(2 * simd_dot(dx, dy), simd_length_squared(dx) - simd_length_squared(dy))
         let direction = SIMD2(cos(angle), sin(angle))
         let start = analysis.edge(from: analysis.center, along: -direction)

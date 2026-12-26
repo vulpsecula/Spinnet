@@ -3,18 +3,14 @@ import SpinnetCore
 
 final class ClipboardHistoryViewController: HostViewController {
     struct Actions {
-        /// Asks first the first time, in Settings.
         let turnOnCollection: () -> Void
-        /// Nil when the Plugin that opened the window has nothing to set.
         let openPluginSettings: (() -> Void)?
         let openIgnoredApplications: () -> Void
         let clearHistory: (@escaping (String?) -> Void) -> Void
         var restore: (UUID, Bool) -> Void = { _, _ in }
         var open: (ClipboardHistoryCopy) -> Void = { _ in }
         var toggle: (ClipboardHistoryCopy) -> Void = { _ in }
-        /// The user moved the selection to this copy.
         var follow: (ClipboardHistoryCopy) -> Void = { _ in }
-        /// ← or → in the list; false when no image window takes it.
         var step: (Int) -> Bool = { _ in false }
         var shownChanged: () -> Void = {}
         var loadPreview: ((UUID) async -> NSImage?)?
@@ -82,7 +78,6 @@ final class ClipboardHistoryViewController: HostViewController {
         applyModelState()
     }
 
-    /// At once: the toast takes it back.
     private func clearHistory() {
         guard !busy else { return }
         run(actions.clearHistory)
@@ -148,14 +143,12 @@ final class ClipboardHistoryViewController: HostViewController {
         }
     }
 
-    /// The image `offset` images after the copy, or before it, as listed.
     func image(_ offset: Int, from id: UUID) -> ClipboardHistoryCopy? {
         guard let index = shown.firstIndex(where: { $0.id == id }) else { return nil }
         let rest = offset < 0 ? Array(shown[..<index].reversed()) : Array(shown[(index + 1)...])
         return rest.first(where: ClipboardHistoryDetail.opensImage)
     }
 
-    /// Selects a copy the way following an image window does.
     func select(_ id: UUID) {
         guard shown.contains(where: { $0.id == id }) else { return }
         selection = [id]
@@ -229,7 +222,6 @@ final class ClipboardHistoryViewController: HostViewController {
         menu.autoenablesItems = false
         if ids.count == 1, let id = ids.first {
             if let copy = shown.first(where: { $0.id == id }), ClipboardHistoryDetail.opens(copy) {
-                // The row's own button, by the same name.
                 let isImage = ClipboardHistoryDetail.opensImage(copy)
                 menu.addItem(HostMenuItem(isImage ? localized("View") : localized("Edit"), icon: isImage ? .eye : .pencil) {
                     [weak self] in self?.actions.open(copy)

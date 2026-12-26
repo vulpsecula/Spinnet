@@ -2,11 +2,7 @@ import AppKit
 import XCTest
 @testable import SpinnetHost
 
-/// The trackpad trigger classifies recorded touch frames: what the trackpad
-/// reported at each moment, as non-resting finger positions on its surface.
 final class TrackpadTapTriggerTests: XCTestCase {
-    // MARK: Classification
-
     func testThreeFingersLandingAndLiftingTogetherIsATap() {
         var classifier = TrackpadTapClassifier(fingerCount: 3)
         let outcomes = classifier.receive(Recording.threeFingerTap)
@@ -60,8 +56,6 @@ final class TrackpadTapTriggerTests: XCTestCase {
         XCTAssertFalse(classifier.claimHold(), "One hold opens once")
         XCTAssertEqual(classifier.receive(Array(Recording.threeFingerTap.dropFirst(3))), [])
     }
-
-    // MARK: The trigger
 
     func testHoldingTheFingersStillForTheTrackpadDelayOpensTheMenu() {
         let rig = TrackpadRig(MenuTriggerConfiguration(trackpadTrigger: .threeFingers))
@@ -131,8 +125,6 @@ final class TrackpadTapTriggerTests: XCTestCase {
         rig.feed(Recording.threeFingerTap)
         XCTAssertEqual(rig.log, ["menu"], "The delay governs opening only")
     }
-
-    // MARK: Click & Drag
 
     func testClickAndDragAffectsOnlyTheEnabledTrigger() {
         for mouseEnabled in [false, true] {
@@ -380,13 +372,10 @@ final class TrackpadTapTriggerTests: XCTestCase {
         XCTAssertEqual(MenuTriggerConfiguration(defaults: defaults).trackpadTrigger, .fourFingers)
     }
 
-    // MARK: Settings
-
     func testSettingsChooseTheGestureAndNameASystemGestureThatUsesIt() throws {
         let suite = "TrackpadTapTriggerTests.\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
-        // Look Up & data detectors set to "Tap with three fingers".
         var trackpadSettings = ["TrackpadThreeFingerTapGesture": 2]
         let model = SettingsWindowModel(
             editor: try makeEditor(), metadata: .current, defaults: defaults,
@@ -505,7 +494,6 @@ private final class TrackpadRig {
         }
     }
 
-    /// Three fingers land and stay still for the default trackpad delay.
     func holdOpen() {
         feed([Recording.frame(10.000, Recording.a, Recording.b, Recording.c)])
         clock.advance(by: 0.25)
@@ -517,20 +505,16 @@ private final class TrackpadRig {
         _ = controller.interceptMouseEvent(type: type, event: event)
     }
 
-    /// Frames as the classifier receives them, without a tap.
     func feed(_ frames: [TrackpadTouchFrame]) {
         frames.forEach(controller.receiveTrackpadFrame)
     }
 
-    /// Frames through the installed tap, as the trackpad reports them.
     func deliver(_ frames: [TrackpadTouchFrame]) {
         for frame in frames {
             for tap in taps where tap.connection.isEnabled { _ = tap.handler(.frame(frame)) }
         }
     }
 
-    /// A left-button event as the tap sees it; true when Spinnet keeps it
-    /// from the App.
     func leftMouse(_ type: CGEventType, at location: CGPoint = TrackpadRig.pointer) -> Bool {
         controller.receiveTrackpadInput(.leftMouse(type, at: location))
     }
@@ -564,8 +548,6 @@ private final class TrackpadClock {
     }
 }
 
-/// Touch frames shaped like the trackpad's reports: fingers land a few
-/// milliseconds apart, stay nearly still, and lift a few milliseconds apart.
 private enum Recording {
     static let a = TrackpadTouch(id: 1, position: CGPoint(x: 0.40, y: 0.50))
     static let b = TrackpadTouch(id: 2, position: CGPoint(x: 0.50, y: 0.52))
@@ -585,7 +567,6 @@ private enum Recording {
         frame(10.140)
     ]
 
-    /// The first finger, landed again after lifting: a new identity.
     static let a2 = TrackpadTouch(id: 5, position: CGPoint(x: 0.40, y: 0.50))
 
     static let fourFingerTap = [

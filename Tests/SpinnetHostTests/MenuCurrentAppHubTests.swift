@@ -3,12 +3,6 @@ import XCTest
 @testable import SpinnetCore
 @testable import SpinnetHost
 
-/// The Menu's centre, the Hub, in Runtime Mode shows the Current App's icon
-/// (#111) on its cap (#136): fitted to the Hub at every Menu Size and theme,
-/// named to VoiceOver, with the centre's press unchanged. Without a Current
-/// App it shows Spinnet's own cap, as the default Menu does in Editor Mode.
-/// The Current App is resolved at each invocation, and an icon that arrives
-/// late never reaches a Menu opened for another App.
 final class MenuCurrentAppHubTests: XCTestCase {
     override class func setUp() {
         super.setUp()
@@ -24,7 +18,6 @@ final class MenuCurrentAppHubTests: XCTestCase {
                                      launchDate: Date(timeIntervalSince1970: 2), name: "Finder"),
         bundleURL: nil)
 
-    /// A solid red square, unmistakable in a rendered Menu.
     private static func redIcon() -> NSImage {
         NSImage(size: NSSize(width: 64, height: 64), flipped: false) { rect in
             NSColor(srgbRed: 1, green: 0, blue: 0, alpha: 1).setFill()
@@ -42,7 +35,6 @@ final class MenuCurrentAppHubTests: XCTestCase {
         return colour.redComponent > 0.9 && colour.greenComponent < 0.2 && colour.blueComponent < 0.2
     }
 
-    /// Icons answered at once, as when cached.
     private static func immediateIcons(_ loads: @escaping (CurrentApp, Int) -> NSImage? = { _, _ in redIcon() }) -> CurrentAppIcons {
         CurrentAppIcons(environment: .init(load: loads, background: { $0() }, main: { $0() }))
     }
@@ -63,8 +55,6 @@ final class MenuCurrentAppHubTests: XCTestCase {
                     XCTAssertEqual(icon.midX, centre.x, accuracy: 0.5, context)
                     XCTAssertEqual(icon.midY, centre.y, accuracy: 0.5, context)
                     XCTAssertEqual(icon.width, icon.height, context)
-                    // The subject comes in its icon's full square, drawn at
-                    // 1.4 times the Hub's radius and clipped to the cap.
                     XCTAssertEqual(icon.width, (1.4 * hub).rounded(.down), accuracy: 0.5, "fills the cap: \(context)")
                     XCTAssertLessThan(icon.width, hub * 2, "fits the cap: \(context)")
                     XCTAssertGreaterThan(hub, view.geometryLayout.innerRadius, "the cap covers the keys' inner edge: \(context)")
@@ -104,9 +94,6 @@ final class MenuCurrentAppHubTests: XCTestCase {
         XCTAssertFalse(try isRed(atCentreOf: view))
     }
 
-    /// While the Menu Editor edits an App's App Overrides (#122), its centre
-    /// draws that App's icon, or names it until one is known, and VoiceOver
-    /// hears which Menu is edited; the default Menu shows Spinnet's cap.
     func testEditorModeShowsTheEditedAppsIconAndDefaultKeepsSpinnet() throws {
         let view = RadialMenuView(slots: [.empty, .empty, .empty], mode: .editor)
 
@@ -128,7 +115,6 @@ final class MenuCurrentAppHubTests: XCTestCase {
         XCTAssertFalse(try isRed(atCentreOf: view))
     }
 
-    /// An edited App's name wider than the Hub is truncated to fit it.
     func testALongEditedAppNameIsTruncatedToTheHub() throws {
         let editor = RadialMenuView(slots: [.empty, .empty, .empty], mode: .editor)
         editor.applyAppearance(MenuAppearanceConfiguration(menuSize: "50"))
@@ -136,8 +122,6 @@ final class MenuCurrentAppHubTests: XCTestCase {
         XCTAssertEqual(editor.hubLabelTruncates, true)
     }
 
-    /// Each invocation shows the App in front then; a press in the centre
-    /// still closes the Menu.
     func testEachInvocationShowsItsCurrentAppAndAPressInTheCentreStillCloses() throws {
         let menu = MenuPresentationController(items: [.empty, .empty, .empty], icons: Self.immediateIcons())
         defer { menu.dismiss() }
@@ -154,9 +138,6 @@ final class MenuCurrentAppHubTests: XCTestCase {
         XCTAssertEqual(menu.hubSnapshot, .init(appName: nil, showsIcon: false, showsSpinnet: true))
     }
 
-    /// The Menu opens at once while an uncached icon is read; the icon
-    /// joins the Menu when it arrives, unless the Menu has since opened for
-    /// another App.
     func testAnUncachedIconNeverDelaysTheMenuAndALateOneGoesOnlyToItsApp() throws {
         var background: [() -> Void] = []
         let icons = CurrentAppIcons(environment: .init(load: { _, _ in Self.redIcon() },
@@ -181,8 +162,6 @@ final class MenuCurrentAppHubTests: XCTestCase {
         XCTAssertEqual(menu.hubSnapshot, .init(appName: nil, showsIcon: false, showsSpinnet: true))
     }
 
-    /// An App without an icon keeps "Spinnet" in the centre, and its icon
-    /// is not read again at the next invocation.
     func testAnAppWithoutAnIconKeepsSpinnetInTheCentre() throws {
         var reads = 0
         let menu = MenuPresentationController(items: [.empty, .empty], icons: Self.immediateIcons { _, _ in
@@ -201,8 +180,6 @@ final class MenuCurrentAppHubTests: XCTestCase {
         XCTAssertEqual(reads, 1)
     }
 
-    /// The icon is read at the size the centre draws it on the Menu's
-    /// screen, so drawing it scales nothing.
     func testTheIconIsReadAtTheCentresPixelSize() throws {
         var sides: [Int] = []
         let menu = MenuPresentationController(items: [.empty, .empty], icons: Self.immediateIcons { _, side in
@@ -217,8 +194,6 @@ final class MenuCurrentAppHubTests: XCTestCase {
         XCTAssertEqual(sides, [Int((side * screen.backingScaleFactor).rounded(.up))])
     }
 
-    /// The centre is its own element to VoiceOver, named after the Current
-    /// App whether its icon or "Spinnet" is drawn, and placed over the centre.
     func testTheCentreIsAnAccessibilityElementNamingTheCurrentApp() throws {
         let view = RadialMenuView(slots: [.empty, .empty, .empty])
         func centre() throws -> NSAccessibilityElement {

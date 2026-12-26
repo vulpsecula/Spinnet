@@ -1,8 +1,5 @@
 import AppKit
 
-/// A three-row column centres each row's content within its minimum height.
-/// The rows share the card's 10 inset with no rules between them (the
-/// Triggers board).
 final class OpenMenuRowView: HostView {
     private let minimumHeight: CGFloat
     private let content: OpenMenuRowContent
@@ -62,6 +59,5 @@ class OpenMenuRowContent: HostView {
 }
 
 extension HostLabel {
-    /// The first baseline of a Host text style, snapped as HostLabel draws it.
     var openMenuBaseline: CGFloat { style.nsFont(scale: hostEnvironment.textScale).ascender.rounded() }
 }

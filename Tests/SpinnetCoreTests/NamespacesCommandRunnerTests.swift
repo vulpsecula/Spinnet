@@ -2,18 +2,11 @@ import Foundation
 import XCTest
 @testable import SpinnetCore
 
-/// A Command naming a catalogue ID runs without a script: the Action runner
-/// assembles the operation's input from the Command's fixed input and the
-/// Action's configured input, and hands it to a Host Command adapter or a
-/// Host Service through recording adapters. It fails with the operation's
-/// own category.
 final class NamespacesCommandRunnerTests: XCTestCase {
     private let commands = RecordingCatalogueExecutor()
     private let services = RecordingBroker()
     private let scripts = NoScripts()
 
-    /// Runs the probe's scriptless Command, changed by `change`, with the
-    /// Action's configured `input`.
     private func runCommand(_ input: JSONValue = .null,
                      manifest change: @escaping (inout [String: JSONValue]) -> Void = { _ in },
                      command commandChange: ((inout [String: JSONValue]) -> Void)? = nil) throws -> ActionOutcome {
@@ -44,8 +37,6 @@ final class NamespacesCommandRunnerTests: XCTestCase {
         XCTAssertEqual(scripts.runs, 0, "No helper starts for a Host Command")
     }
 
-    /// The configured value is the primary member; a link the user
-    /// configured may have any scheme and needs no Capability (decision N7).
     func testAConfiguredTargetIsThePrimaryMember() throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -79,9 +70,6 @@ final class NamespacesCommandRunnerTests: XCTestCase {
         ])
     }
 
-    /// Decision N9: a capture naming only its source follows the user's
-    /// screenshot preferences; one
-    /// stating both options goes to the Host Service a script would use.
     func testACaptureCommandFixesItsSource() throws {
         let capture: (inout [String: JSONValue]) -> Void = { $0["capabilities"] = .array([.string("write_clipboard"),
                                                                                         .string("capture_screen")]) }
@@ -101,8 +89,6 @@ final class NamespacesCommandRunnerTests: XCTestCase {
                        .object(["source": .string("area"), "copy_to_clipboard": .bool(true), "save": .null]))
     }
 
-    /// Commands without a native Host Command adapter run the Host Service a
-    /// script would call, or show the Host's own UI.
     func testNewCommandsRunTheirHostServiceOrTheHostsUI() throws {
         for id in ["window.toggleFullScreen", "window.restore"] {
             succeeded(try runCommand(manifest: { $0["capabilities"] = .array([.string("write_clipboard"),
@@ -119,9 +105,6 @@ final class NamespacesCommandRunnerTests: XCTestCase {
         XCTAssertEqual(commands.performed, [.toast("Done"), .pluginSettings(NamespacesProbeFixture.pluginID)])
     }
 
-    /// Design 6.5: an unavailable target or a failed effect is the
-    /// operation's `host_service_failed`, rather than the native adapter's `command_unavailable`
-    /// or `host_command_failed`.
     func testACommandFailsWithItsOperationsCategory() throws {
         commands.failure = HostCommandExecutionError.unavailable("The file is not available")
         let unavailable = try runCommand()
@@ -137,8 +120,6 @@ final class NamespacesCommandRunnerTests: XCTestCase {
     }
 }
 
-/// Records what a scriptless Command performs, in place of the Host's
-/// adapters.
 final class RecordingCatalogueExecutor: HostCommandExecutor {
     enum Performed: Equatable {
         case hostCommand(HostCommand, JSONValue, String?)

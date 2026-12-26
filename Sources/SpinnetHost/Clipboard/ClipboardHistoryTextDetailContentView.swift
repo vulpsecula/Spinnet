@@ -41,13 +41,11 @@ final class ClipboardHistoryTextDetailContentView: HostView, NSTextViewDelegate 
         editor.importsGraphics = false
         editor.allowsUndo = true
         editor.font = .systemFont(ofSize: HostStyle.Settings.Font.cta.size)
-        // The text sits 8 in from the surface (the line fragment adds 5).
         editor.textContainerInset = NSSize(width: 8 - (editor.textContainer?.lineFragmentPadding ?? 5), height: 8)
         editor.string = original
         editor.delegate = self
         editor.setAccessibilityLabel(localized("Text"))
         addSubview(editorBackground)
-        // A surface 8 in from the panel: radius 14 (DESIGN.md, Shapes).
         editorBackground.layer?.cornerRadius = HostStyle.panelSurfaceRadius
         editorBackground.contentView.addSubview(scroll)
         for view in [notice, warning, count, spinner] + buttons { addSubview(view) }
@@ -68,7 +66,6 @@ final class ClipboardHistoryTextDetailContentView: HostView, NSTextViewDelegate 
         editorBackground.frame = NSRect(x: HostStyle.panelSurfaceInset, y: 0,
                                         width: max(0, bounds.width - 2 * HostStyle.panelSurfaceInset), height: editorHeight)
         scroll.frame = NSRect(origin: .zero, size: editorBackground.frame.size)
-        // The note line sits 12 under the surface.
         let lineY = editorHeight + 12 + 8
         let available = max(0, bounds.width - 2 * inset)
         let countSize = count.intrinsicContentSize

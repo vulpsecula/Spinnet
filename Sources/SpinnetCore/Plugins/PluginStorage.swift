@@ -2,38 +2,21 @@ import Foundation
 import CryptoKit
 import Darwin
 
-/// The limits of Plugin Storage (ADR 0015). `DocumentedBudgetsTests` pins
-/// them against `PluginAPI/reference/host-services.md`.
 public enum PluginStorageBudgets {
-    /// A key is a non-empty string of at most this many Unicode scalars, as
-    /// JSON Schema's `maxLength` counts them.
     public static let maximumKeyLength = 128
-    /// One value, as JSON, so it always fits in one helper message
-    /// (`ScriptedActionBudgets.maximumMessageBytes` is 1 MiB).
+    /// Must fit in one helper message
+    /// (`ScriptedActionBudgets.maximumMessageBytes`).
     public static let maximumValueBytes = 512 * 1024
-    /// Everything one Plugin keeps: the size of its key files together.
     public static let maximumPluginBytes = 10 * 1024 * 1024
-    /// How many keys one Plugin keeps, so the list `list_storage_keys`
-    /// answers always fits in one helper message, and a Plugin cannot spread
-    /// its 10 MiB over countless tiny files.
+    /// Bounded so the list `list_storage_keys` answers fits in one helper
+    /// message.
     public static let maximumKeyCount = 1000
 }
 
-/// Plugin Storage: each Plugin's own key-value store of JSON values, kept
-/// between invocations and launches (ADR 0015). The Host reaches it only with
-/// the Plugin identity bound to the helper's connection, so one Plugin never
-/// names another's store.
-///
-/// Each Plugin has a directory, and each key is one file in it, written to a
-/// staging file and renamed into place, so a write replaces only its own value
-/// and never leaves half of one. Directory and file names are the SHA-256 of
-/// the Plugin ID and of the key: nothing a Plugin chooses becomes a path, and
-/// two names that a case- or normalization-insensitive volume would confuse
-/// stay two files. A key file holds the key as a JSON string, a newline, and
-/// the value as JSON, so listing keys reads no values.
-///
-/// It is not the Keychain and never holds a secret; credentials stay behind
-/// Credential Uses (ADR 0011).
+/// Directory and file names are SHA-256 digests: nothing a Plugin chooses
+/// becomes a path, and names a case- or normalization-insensitive volume would
+/// confuse stay apart. Never put a secret here; credentials stay in the
+/// Keychain.
 public final class PluginStorage {
     public struct Limits: Equatable {
         public var maximumKeyLength: Int
@@ -56,7 +39,6 @@ public final class PluginStorage {
         )
     }
 
-    /// One key file as the store last saw it.
     private struct Entry {
         /// Nil for a file whose key cannot be read; it still takes space.
         let key: String?
@@ -66,11 +48,7 @@ public final class PluginStorage {
     public let rootDirectory: URL
     private let limits: Limits
     private let lock = NSRecursiveLock()
-    /// Invalidates storage requests accepted by an older Plugin invocation.
     private var generations: [PluginID: UInt64] = [:]
-    /// Each Plugin's key files by file name, read from disk the first time
-    /// the Plugin's store is used in this launch and kept up to date by every
-    /// change, so a write checks the limits without reading the directory.
     private var indexes: [PluginID: [String: Entry]] = [:]
 
     public init(directory: URL, limits: Limits = .published) {
@@ -78,19 +56,14 @@ public final class PluginStorage {
         self.limits = limits
     }
 
-    /// The directory holding `pluginID`'s key files.
     public func directory(of pluginID: PluginID) -> URL {
         rootDirectory.appendingPathComponent(Self.digest(pluginID.rawValue), isDirectory: true)
     }
 
-    /// The name of the file that holds `key`.
     public static func fileName(forKey key: String) -> String {
         digest(key)
     }
 
-    // MARK: - Reading
-
-    /// The value kept under `key`, or `null` when there is none.
     public func value(forKey key: String, of pluginID: PluginID) throws -> JSONValue {
         try validate(key)
         return try locked {
@@ -112,21 +85,14 @@ public final class PluginStorage {
         }
     }
 
-    /// Every key the Plugin keeps, sorted, without their values.
     public func keys(of pluginID: PluginID) throws -> [String] {
         try locked { try index(of: pluginID).values.compactMap(\.key).sorted() }
     }
 
-    /// How many bytes the Plugin keeps, as the Library shows it.
     public func usage(of pluginID: PluginID) -> Int {
         (try? locked { try index(of: pluginID).values.reduce(0) { $0 + $1.fileBytes } }) ?? 0
     }
 
-    // MARK: - Changing
-
-    /// Keeps `value` under `key`, replacing what was there. `null` removes the
-    /// key. A write over any limit stores nothing and throws
-    /// `storageLimitExceeded`, which a script may catch.
     public func setValue(_ value: JSONValue, forKey key: String, of pluginID: PluginID) throws {
         try validate(key)
         guard value != .null else { return try removeValue(forKey: key, of: pluginID) }
@@ -164,7 +130,6 @@ public final class PluginStorage {
         }
     }
 
-    /// Forgets `key`. A key the Plugin does not keep is no error.
     public func removeValue(forKey key: String, of pluginID: PluginID) throws {
         try validate(key)
         let name = Self.fileName(forKey: key)
@@ -173,7 +138,6 @@ public final class PluginStorage {
             do {
                 try FileManager.default.removeItem(at: directory(of: pluginID).appendingPathComponent(name))
             } catch CocoaError.fileNoSuchFile {
-                // Nothing to forget.
             } catch {
                 throw PluginHostServiceError.failed("Plugin Storage could not be changed")
             }
@@ -182,8 +146,6 @@ public final class PluginStorage {
         }
     }
 
-    /// Deletes everything the Plugin keeps, its directory included, and
-    /// invalidates requests accepted before this Host-initiated clearing.
     public func clear(_ pluginID: PluginID) throws {
         try locked {
             generations[pluginID, default: 0] &+= 1
@@ -191,8 +153,6 @@ public final class PluginStorage {
         }
     }
 
-    /// Puts back a copy of the Plugin's directory made before `clear`,
-    /// replacing anything kept since.
     func restore(_ pluginID: PluginID, from copy: URL) throws {
         try locked {
             generations[pluginID, default: 0] &+= 1
@@ -224,10 +184,6 @@ public final class PluginStorage {
         }
     }
 
-    // MARK: - Host Services
-
-    /// The answer to one Plugin Storage Host Service for `pluginID`, the
-    /// Plugin the request's connection is bound to.
     public func answer(_ service: PluginHostService, input: JSONValue, for pluginID: PluginID) throws -> JSONValue {
         switch service {
         case .getStorageValue:
@@ -277,8 +233,6 @@ public final class PluginStorage {
         }
     }
 
-    // MARK: - Files
-
     private func locked<T>(_ body: () throws -> T) rethrows -> T {
         lock.lock()
         defer { lock.unlock() }
@@ -294,9 +248,7 @@ public final class PluginStorage {
         }
     }
 
-    /// Reads the Plugin's key files the first time they are needed. Only
-    /// files named like a key file count; a staging file an interrupted write
-    /// left behind is not a key and goes when the store is cleared.
+    /// A staging file an interrupted write left behind is not a key.
     private func index(of pluginID: PluginID) throws -> [String: Entry] {
         if let entries = indexes[pluginID] { return entries }
         let directory = directory(of: pluginID)
@@ -325,8 +277,6 @@ public final class PluginStorage {
         return entries
     }
 
-    /// The key on a key file's first line, read without its value. An encoded
-    /// key is at most six bytes per character plus its quotes.
     private static func readKey(of file: URL) -> String? {
         guard let handle = try? FileHandle(forReadingFrom: file) else { return nil }
         defer { try? handle.close() }
@@ -335,8 +285,6 @@ public final class PluginStorage {
         return try? decoder.decode(String.self, from: head[..<separator])
     }
 
-    /// Writes a staging file beside the key file and renames it into place, so
-    /// the key holds either its old value or its new one.
     private func write(_ contents: Data, named name: String, in directory: URL) throws {
         do {
             for folder in [rootDirectory, directory] {
@@ -358,8 +306,6 @@ public final class PluginStorage {
             throw PluginHostServiceError.failed("Plugin Storage could not be written")
         }
     }
-
-    // MARK: - Encoding
 
     private static let decoder = JSONDecoder()
 

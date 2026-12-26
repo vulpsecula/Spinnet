@@ -1,28 +1,17 @@
 import AppKit
 import SpinnetCore
 
-/// The Menu on screen, as layers: each part of it (a key, an icon, a name,
-/// the Hub, a shadow) is drawn once and kept, and Core Animation moves them,
-/// outside the app and at the display's own rate. Drawing the whole Menu
-/// takes 25 to 35 ms, several frames; a frame of a motion here draws nothing.
-///
-/// `RadialMenuView` says what the Menu looks like at any moment and draws
-/// each part; this class shows it. A part is drawn again only when what it
-/// shows changes. A key that rises, or moves along the ring, is shown as
-/// shapes made from the same path its drawing uses, so it keeps its corners
-/// and its gutter on the way; one at rest is a picture, which costs the
-/// window server a quarter of that.
+/// Drawing the whole Menu takes 25 to 35 ms, several frames, so each part is
+/// drawn once and Core Animation moves it; a frame of a motion here must draw
+/// nothing. A moving key is shown as shapes made from the path its drawing
+/// uses; one at rest is a picture, which costs the window server a quarter of
+/// that.
 final class MenuLayers {
-    /// What is drawn on its own. The raise is that of the settled Slot: 0,
-    /// 1, or 0.5 while pressed.
     enum Part: Hashable {
-        /// The shadow of the glass under the resting keys.
         case glassShadow
-        /// What a raised key adds to it.
         case glassShadowReach(Int)
         case key(Int)
         case keyShadow(Int)
-        /// The gap where a dragged Slot would go.
         case gap(Int)
         case text(Int, raise: CGFloat)
         case icon(Int, raise: CGFloat)
@@ -30,11 +19,9 @@ final class MenuLayers {
         case hub
         case hint(Int)
         case alternate(item: Int, action: Int, isRaised: Bool)
-        /// What the open Alternate Ring adds to the glass's shadow.
         case alternateGlassShadow(item: Int, raised: Int?)
     }
 
-    /// What a part shows besides the Menu's look and layout.
     struct Subject: Equatable {
         var slot: MenuSlotPresentation?
         var isEmpty = false
@@ -45,7 +32,6 @@ final class MenuLayers {
     }
 
     private struct Picture {
-        /// Nil when the part shows nothing.
         let image: CGImage?
         let rect: CGRect
         let subject: Subject
@@ -53,53 +39,37 @@ final class MenuLayers {
     }
 
     private unowned let view: RadialMenuView
-    /// The Menu's glass shape, as the mask of the glass behind it: the disc
-    /// and, over it, the keys that rise out of it.
     let glassCut = CALayer()
     private let cutDisc = CAShapeLayer(), cutKeys = CAShapeLayer(), cutAlternates = CAShapeLayer()
 
     let root = CALayer()
     private let glassShadows = CALayer(), glassShadow = CALayer(), alternateGlassShadow = CALayer()
-    /// Keeps the glass's shadow outside the keys that rise into it.
     private let outsideKeys = CAShapeLayer()
     private let keys = CALayer(), gap = CALayer(), incomingRing = CAShapeLayer()
     private let labels = CALayer(), hub = CALayer(), hint = CALayer(), alternates = CALayer()
     private var slotLayers: [SlotLayers] = []
 
     private var pictures: [Part: Picture] = [:]
-    /// The pictures of the Menu with another number of Slots, kept during a
-    /// drag: a Slot carried off the Menu and back, or a Preset that opens
-    /// one, changes the number each time it crosses the edge.
     private var otherCount: [Part: Picture] = [:]
-    /// What the pictures were drawn for.
     private var drawnFor: (look: RadialMenuView.Look, size: CGSize, scale: CGFloat, space: CGColorSpace?)?
     private var colours = KeyColours(palette: .make(dark: false, overGlass: false), space: nil)
 
-    /// How soon a part is drawn between events.
     private enum Turn: Int {
-        /// On screen from a picture made at another Menu Size, with edges
-        /// that tell.
         case stretched
-        /// The same for a shadow, which hides it.
         case stretchedShadow
-        /// A key at rest, shown as shapes until then.
         case key
-        /// What the pointer may reach next.
         case hover
     }
     private var ahead: [(part: Part, turn: Turn)] = []
     private var drawsAhead: Timer?
-    /// The layout last shown, and when Menu Size last changed it.
     private var shown: (layout: RadialMenuLayout, resized: TimeInterval)?
 
-    /// How many pictures were drawn so far.
     private(set) var drawnPictures = 0
 
     init(view: RadialMenuView) {
         self.view = view
         for shape in [cutDisc, cutKeys, cutAlternates] { glassCut.addSublayer(shape) }
         root.masksToBounds = true
-        // Below the Edit buttons, which are views.
         root.zPosition = -1
         outsideKeys.fillRule = .evenOdd
         glassShadows.addSublayer(glassShadow)
@@ -110,10 +80,6 @@ final class MenuLayers {
 
     deinit { drawsAhead?.invalidate() }
 
-    // MARK: Showing the Menu
-
-    /// Shows the Menu as it is now, and hands every motion under way to Core
-    /// Animation from here to its end.
     func update() {
         guard let layer = view.layer, !view.bounds.isEmpty else { return }
         if root.superlayer !== layer { layer.addSublayer(root) }
@@ -150,7 +116,6 @@ final class MenuLayers {
         prepareAhead()
     }
 
-    /// Cuts the glass to the Menu as it is now, for a Menu drawn off screen.
     func cutGlass() {
         motion = MenuMotion(moments: [CACurrentMediaTime()])
         withoutLayerActions {
@@ -162,8 +127,6 @@ final class MenuLayers {
         }
     }
 
-    /// Carries `layer`, a view's own on the Slot at `index`, along with the
-    /// Slot's label until it settles.
     func carry(_ layer: CALayer, withSlotAt index: Int) {
         let now = CACurrentMediaTime(), key = "carried" // Not localized: an animation's key
         layer.removeAnimation(forKey: key)
@@ -178,22 +141,17 @@ final class MenuLayers {
         layer.add(animation, forKey: key)
     }
 
-    // MARK: Motion
-
     private var motion = MenuMotion(moments: [0])
 
     private func track<Value>(_ moves: Bool, _ value: () -> Value) -> MenuTrack<Value> {
         MenuTrack(end: view.at(.infinity, value), values: moves ? motion.moments.map { view.at($0, value) } : [])
     }
 
-    // MARK: Glass
-
     private func showGlass(_ paths: [Int: MenuTrack<CGPath>], now: TimeInterval) {
         showGlassCut(paths)
         glassShadows.isHidden = !view.hubIsGlass
         guard view.hubIsGlass else { return }
         _ = show(.glassShadow, in: glassShadow)
-        // A key that rises takes the place of the shadow around the disc.
         let risen = raisedKeys(paths), alternateKeys = view.at(.infinity) { view.alternateKeyPaths }
         if risen == nil, alternateKeys.isEmpty {
             if glassShadows.mask != nil { glassShadows.mask = nil }
@@ -225,8 +183,6 @@ final class MenuLayers {
         cutAlternates.path = alternateKeys
     }
 
-    /// The keys out of the disc, or on their way, as one path; nil when
-    /// every key rests.
     private func raisedKeys(_ paths: [Int: MenuTrack<CGPath>]) -> MenuTrack<CGPath>? {
         let raised = paths.filter { index, path in path.moves || view.raiseTarget(at: index) > 0 }.sorted { $0.key < $1.key }.map(\.value)
         guard !raised.isEmpty else { return nil }
@@ -240,17 +196,13 @@ final class MenuLayers {
         } : [])
     }
 
-    // MARK: Slots
-
     private func showSlot(_ index: Int, path: MenuTrack<CGPath>?) {
         let layers = slotLayers[index]
-        // The dragged Slot itself is with the pointer.
         guard let path else { return layers.hide() }
         let moves = path.moves, target = view.raiseTarget(at: index)
         let raise = track(moves) { self.view.raiseValue(at: index) }
         let centre = CGPoint(x: view.bounds.midX, y: view.bounds.midY)
 
-        // The key: at rest its picture, once there is one.
         let rests = !moves && target == 0 && view.hoveredIndex != index
         if rests, let picture = picture(.key(index), isNeeded: false) {
             place(picture, in: layers.picture)
@@ -268,8 +220,6 @@ final class MenuLayers {
         }
         motion.set("zPosition", of: layers.key, to: raise)
 
-        // Its shadow and what it adds to the glass's: pictures of the raised
-        // key, following its rim.
         let casts = raise.end > 0 || raise.values.contains { $0 > 0 }
         for (part, layer) in [(Part.keyShadow(index), layers.key.shadow), (.glassShadowReach(index), layers.glassShadowReach)] {
             guard casts, layer !== layers.glassShadowReach || view.hubIsGlass, show(part, in: layer, around: centre) else {
@@ -280,7 +230,6 @@ final class MenuLayers {
             motion.set("transform", of: layer, to: track(moves) { NSValue(caTransform3D: self.view.ringTransform(at: index)) })
         }
 
-        // Its label, on the way there from where it is.
         let opacity = track(moves) { self.view.labelOpacity(at: index) }
         let label = track(moves) { self.view.labelCentre(at: index) }
         let growth = track(moves) { self.view.iconGrowth(at: index) }
@@ -319,8 +268,6 @@ final class MenuLayers {
         motion.set("opacity", of: hint, to: lift)
     }
 
-    // MARK: Alternate Ring
-
     private func showAlternateRing() {
         guard let item = view.alternateRingItemIndex, let actions = view.slots[item].item?.alternateActions else {
             alternates.sublayers = nil
@@ -335,10 +282,6 @@ final class MenuLayers {
         }
     }
 
-    // MARK: Pictures
-
-    /// Shows `part` in `layer`, where it is once settled, and whether it
-    /// shows anything. `around` is the point `layer` turns and grows round.
     private func show(_ part: Part, in layer: CALayer, around: CGPoint? = nil) -> Bool {
         guard let picture = picture(part), picture.image != nil else {
             layer.isHidden = true
@@ -366,8 +309,6 @@ final class MenuLayers {
     /// Set where the pictures must not depend on the display, as in tests.
     var pixelsPerPoint: CGFloat?
 
-    /// Forgets every picture when the Menu's look, its canvas or its display
-    /// changed, and those of Slots that are gone.
     private func dropStalePictures() {
         let look = view.look, size = view.bounds.size
         let scale = pixelsPerPoint ?? view.window?.backingScaleFactor ?? NSScreen.main?.backingScaleFactor ?? 2
@@ -379,8 +320,6 @@ final class MenuLayers {
         ahead.removeAll()
     }
 
-    /// Changes over to the pictures of the Menu with as many Slots as it has
-    /// now, putting the others by while a drag may bring them back.
     private func keepPicturesOfOtherCount() {
         guard view.mayChangeCountAgain else { return otherCount = [:] }
         guard let shown, shown.layout.itemCount != view.layout.itemCount else { return }
@@ -389,9 +328,6 @@ final class MenuLayers {
         otherCount = left
     }
 
-    /// How much larger the Menu is now than in `picture`; nil when more than
-    /// its size differs. The whole Menu grows evenly with Menu Size, but for
-    /// its hairlines and the smallest text.
     private func scale(of picture: Picture) -> CGFloat? { scale(from: picture.layout) }
 
     private func scale(from drawn: RadialMenuLayout) -> CGFloat? {
@@ -403,10 +339,6 @@ final class MenuLayers {
         return scale
     }
 
-    /// The picture of `part`, drawn now if there is none that is still
-    /// right; one that is not `isNeeded` is drawn between events instead,
-    /// and so is one that is right but for the Menu's size, which is shown
-    /// at the new size until then.
     private func picture(_ part: Part, isNeeded: Bool = true) -> Picture? {
         if let picture = pictures[part] {
             if isRight(picture, for: part) { return picture }
@@ -458,22 +390,16 @@ final class MenuLayers {
                       height: (rect.maxY * scale).rounded(.up) / scale - minY)
     }
 
-    /// A picture over `rect` of the view, of what `body` draws.
     private func canvas(for rect: CGRect, _ body: () -> Void) -> MenuCanvas? {
         guard let drawnFor, let space = drawnFor.space,
               let canvas = MenuCanvas(rect: rect, scale: drawnFor.scale, space: space) else { return nil }
         canvas.draw(flipped: view.isFlipped) {
-            // Cut to the view as the whole Menu is when it is drawn at once,
-            // which has a say in how edges are smoothed.
             NSBezierPath(rect: view.bounds).addClip()
             body()
         }
         return canvas
     }
 
-    /// Leaves in `whole` what has to be laid over `beneath` to give what
-    /// `whole` was: `beneath` at any opacity `t` of it is then the way from
-    /// one to the other. Both are shadows of one colour.
     private static func takeAway(_ beneath: CGContext, from whole: CGContext) {
         guard let target = whole.data, let under = beneath.data, whole.bytesPerRow == beneath.bytesPerRow else { return }
         let count = whole.bytesPerRow * whole.height
@@ -491,19 +417,12 @@ final class MenuLayers {
         }
     }
 
-    // MARK: Ahead of the pointer
-
-    /// Whether every picture a hover needs has been drawn.
     var isReady: Bool { ahead.isEmpty && !pictures.isEmpty }
 
-    /// On screen, what is not needed yet is drawn between events.
     private var drawsBetweenEvents: Bool { view.window?.isVisible == true }
 
-    /// Lines up what a hover would need: the raised pictures of every Slot,
-    /// and of every Action while the Alternate Ring is open.
     private func prepareAhead() {
         guard drawsBetweenEvents else { return }
-        // Nothing rises while a dragged Slot is off the Menu.
         guard !view.dragRemovalArmed else {
             ahead.removeAll { $0.turn == .hover }
             return drawNextAhead()
@@ -539,11 +458,8 @@ final class MenuLayers {
         return picture.subject == view.subject(of: part)
     }
 
-    /// Draws what is next in line in a moment, a few milliseconds of it at a
-    /// time, so that events and frames get theirs.
     private func drawNextAhead() {
         guard drawsAhead == nil, let next = ahead.map(\.turn.rawValue).min() else { return }
-        // While Menu Size is being dragged only what tells is drawn again.
         let rest = (shown?.resized ?? 0) + Self.rest - CACurrentMediaTime()
         let timer = Timer(timeInterval: next > Turn.stretched.rawValue ? max(rest, 0.004) : 0.004, repeats: false) { [weak self] _ in
             guard let self else { return }
@@ -556,7 +472,6 @@ final class MenuLayers {
         RunLoop.main.add(timer, forMode: .eventTracking)
     }
 
-    /// How long the Menu keeps its size before all of it is drawn at it.
     private static let rest: TimeInterval = 0.12
 
     private func drawAhead(for time: TimeInterval) {
@@ -575,8 +490,6 @@ final class MenuLayers {
 }
 
 private extension MenuLayers.Part {
-    /// Whether it looks different with another number of Slots. The disc's
-    /// shadow and the Hub follow from the Menu's radius alone.
     var dependsOnCount: Bool {
         switch self {
         case .glassShadow, .hub: return false
@@ -592,10 +505,7 @@ private extension MenuLayers.Part {
     }
 }
 
-// MARK: - A Slot's layers
-
 private final class SlotLayers {
-    /// The key at rest, and as shapes while it is not.
     let picture = CALayer(), key = KeyLayer()
     let text = CALayer(), icon = CALayer(), badge = CALayer()
     let glassShadowReach = CALayer()
@@ -612,11 +522,8 @@ private final class SlotLayers {
     func remove() { all.forEach { $0.removeFromSuperlayer() } }
 }
 
-/// A key as shapes: its glass between the resting and the raised material,
-/// its rim, its edges, and the shadow it casts.
 private final class KeyLayer: CALayer {
     let shadow = CALayer()
-    /// The glass, cut to the key.
     private let glass = CALayer(), shape = CAShapeLayer()
     private let fill = CAGradientLayer(), tint = CALayer()
     private let rim = CAGradientLayer(), rimShape = CAShapeLayer()
@@ -628,7 +535,6 @@ private final class KeyLayer: CALayer {
         glass.mask = shape
         rimShape.fillColor = nil
         rimShape.strokeColor = .black
-        // Half of it lies outside the key, where the glass is cut away.
         rimShape.lineWidth = 2
         rim.mask = rimShape
         rim.locations = [0, 0.55, 1]
@@ -642,14 +548,10 @@ private final class KeyLayer: CALayer {
     override init(layer: Any) { super.init(layer: layer) }
     required init?(coder: NSCoder) { fatalError("KeyLayer is not decoded from a nib") }
 
-    /// Shows the key along `path`, in the coordinates of the Menu's view.
-    /// `disc` is what the rim's light runs across.
     func show(_ path: MenuTrack<CGPath>, raise: MenuTrack<CGFloat>, colours: KeyColours, across disc: CGRect,
               tint tintOpacity: MenuTrack<CGFloat>, outline dashes: (NSColor, MenuTrack<CGPath>)?, in motion: MenuMotion) {
         let spans = path.map(\.boundingBoxOfPath)
         let room = spans.values.reduce(spans.end) { $0.union($1) }.insetBy(dx: -1, dy: -1)
-        // Each layer covers just the room the key moves in, with the view's
-        // own coordinates inside.
         for layer in [glass, fill, tint, rim] {
             layer.bounds = room
             layer.position = CGPoint(x: room.midX, y: room.midY)
@@ -709,8 +611,6 @@ private final class KeyColours {
 
     private static let steps: CGFloat = 512
 
-    /// The fill at the top and bottom of a key risen by `raise`, to a finer
-    /// step than a display shows.
     func fill(raise: CGFloat) -> [CGColor] {
         let step = Int((raise * Self.steps).rounded())
         if let fill = fills[step] { return fill }
@@ -722,7 +622,6 @@ private final class KeyColours {
 }
 
 private extension NSColor {
-    /// The colour as it is now, in Light or Dark, in `space`.
     func cgColor(in space: CGColorSpace?) -> CGColor {
         let colour = (usingColorSpace(.sRGB) ?? self).cgColor
         guard let space else { return colour }
@@ -730,10 +629,6 @@ private extension NSColor {
     }
 }
 
-// MARK: - Motion
-
-/// One value of the Menu: once everything has settled, and at each moment of
-/// a motion until then.
 private struct MenuTrack<Value> {
     let end: Value
     let values: [Value]
@@ -744,11 +639,9 @@ private struct MenuTrack<Value> {
     }
 }
 
-/// The moments a motion is worked out at, for Core Animation to play.
 private struct MenuMotion {
     let start: TimeInterval
     let duration: TimeInterval
-    /// Empty when nothing moves.
     let moments: [TimeInterval]
     private let keyTimes: [NSNumber]
 
@@ -760,7 +653,6 @@ private struct MenuMotion {
         keyTimes = self.moments.map { NSNumber(value: ($0 - start) / duration) }
     }
 
-    /// Sets `property` of `layer` to where it ends, and plays its way there.
     func set<Value>(_ property: String, of layer: CALayer, to track: MenuTrack<Value>) {
         layer.setValue(track.end, forKeyPath: property)
         if let animation = animation(property, values: track.values, on: layer) {
@@ -781,8 +673,6 @@ private struct MenuMotion {
         return animation
     }
 }
-
-// MARK: - Bitmaps
 
 /// An 8-bit bitmap the Menu's pictures are drawn into, over `rect` in the
 /// view's coordinates. Drawn into a layer instead, the Menu's gradients and

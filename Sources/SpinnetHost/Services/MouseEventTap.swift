@@ -2,8 +2,6 @@ import AppKit
 
 typealias MouseEventTapHandler = (CGEventType, CGEvent) -> Unmanaged<CGEvent>?
 
-/// The lifetime of one active mouse filter. Keeping the native connection
-/// here lets input tests exercise installation order as well as dispatch.
 protocol MouseEventTapConnection: AnyObject {
     var isEnabled: Bool { get }
     func enable()

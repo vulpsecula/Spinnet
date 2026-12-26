@@ -1,19 +1,12 @@
 import Foundation
 
 public extension PluginManifest {
-    /// The Command a Menu Item made from the Preset runs unless the user
-    /// chooses another.
     var defaultPrimaryCommand: CommandDeclaration? {
         preset.defaultPrimaryCommandID.flatMap(command) ?? commands.first
     }
 
-    /// What identifies the Plugin in the Library, and in the Slots its Preset
-    /// is placed in: its Plugin Icon, else its default Command's icon.
     var identityIcon: IconDeclaration? { icon ?? defaultPrimaryCommand?.icon }
 
-    /// The bundle identifier of the one App the Plugin stands for: it
-    /// controls that App alone and pictures it in full colour. The installed
-    /// App's own icon then takes the place of the packaged picture.
     var representedApp: String? {
         guard icon?.picture?.isTemplate == false else { return nil }
         let apps = Set(capabilityScopes.flatMap { $0.externalApps.map(\.bundleID) })
@@ -21,16 +14,11 @@ public extension PluginManifest {
     }
 }
 
-/// What an Action opens, when the user chose it: something with an icon of
-/// its own that tells one such Menu Item from another.
 public enum ActionTarget: Equatable, Sendable {
-    /// A file, folder or App bundle.
     case path(URL)
     case app(bundleID: String)
     case website(URL)
 
-    /// Nil for a Command that opens nothing the user configures, or whose
-    /// input is missing or malformed.
     public init?(command: CommandDeclaration, input: JSONValue) {
         guard command.execution == .host, command.isConfigurable else { return nil }
         guard let id = command.hostServiceID, let operation = HostServiceCatalogue.operation(id) else { return nil }
@@ -57,7 +45,6 @@ public enum ActionTarget: Equatable, Sendable {
 }
 
 public extension InstalledPlugins {
-    /// The websites the configured `actions` open and show the icon of.
     func websites(of actions: [ActionConfiguration]) -> [URL] {
         actions.compactMap { action in
             guard let command = command(for: action), command.icon == nil,

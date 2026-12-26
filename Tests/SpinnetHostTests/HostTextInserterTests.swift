@@ -2,11 +2,6 @@ import XCTest
 @testable import SpinnetCore
 @testable import SpinnetHost
 
-/// The Host's text insertion (#69, P3): the target App is brought to the
-/// front, Spinnet gives up the keyboard, and the text is typed as Unicode
-/// keyboard events posted to that App, never through the clipboard. A fake
-/// desktop records what would be activated and posted, so no real App is
-/// touched.
 final class HostTextInserterTests: XCTestCase {
     private var desktop: FakeDesktop!
     private var inserter: HostTextInserter!
@@ -21,8 +16,6 @@ final class HostTextInserterTests: XCTestCase {
         inserter.insert(text, into: target) { outcome = .some($0) }
         return outcome
     }
-
-    // MARK: - Keystrokes
 
     func testTextIsTypedInChunksOfWholeCharacters() throws {
         let family = "👨‍👩‍👧‍👦"
@@ -67,8 +60,6 @@ final class HostTextInserterTests: XCTestCase {
             }
         }
     }
-
-    // MARK: - Delivery
 
     func testAViewInsertBringsItsOriginForwardThenTypesIntoIt() {
         desktop.frontmost = 7
@@ -160,8 +151,6 @@ final class HostTextInserterTests: XCTestCase {
 
     func testTheScriptPathWaitsForTheInsertionOffTheMainThread() throws {
         let inserter = HostTextInserter(environment: .live)
-        // Off the main thread the call blocks until the main thread has run
-        // the insertion; here Accessibility decides the outcome either way.
         let finished = expectation(description: "inserted")
         var thrown: Error?
         DispatchQueue.global().async {
@@ -188,16 +177,13 @@ private extension HostTextInserter.Keystroke {
     }
 }
 
-/// What the inserter sees of the desktop, run synchronously on a fake clock.
 final class FakeDesktop {
     var trusted = true
     let ownProcess: pid_t = 1
     var running: Set<pid_t> = [7, 42, 99]
     var frontmost: pid_t?
-    /// Whether an activated App comes to the front, and after how many looks.
     var comesForward = true
     var pollsUntilFrontmost = 0
-    /// How many more looks find Spinnet still holding the keyboard.
     var keyboardHeldPolls = 0
     var secure = false
     var loseFrontAfterPosts = Int.max

@@ -25,8 +25,6 @@ final class PluginRemovalTests: XCTestCase {
         try store.uninstall(manifest.id)
 
         XCTAssertNil(registry.package(for: manifest.id))
-        // A restore reads the index from disk, so this proves the index was
-        // rewritten and not only the in-memory registry.
         try store.restore()
         XCTAssertNil(registry.package(for: manifest.id))
         let remaining = try FileManager.default.contentsOfDirectory(
@@ -45,8 +43,6 @@ final class PluginRemovalTests: XCTestCase {
         XCTAssertTrue(grants.allConsents.allSatisfy { $0.pluginID != manifest.id })
     }
 
-    /// A removed Plugin is gone, and comes back only when the user installs
-    /// it again; nothing keeps a reinstall away, whoever published it.
     func testInstallingARemovedPluginAgainBringsItBackAcrossLaunches() throws {
         let (directory, registry, grants, store) = try makeStore()
         let manifest = try store.installAgreeing(from: ScriptedPackageFixture.write())
@@ -65,9 +61,6 @@ final class PluginRemovalTests: XCTestCase {
         XCTAssertNotNil(relaunched.package(for: manifest.id))
     }
 
-    /// A Host that shipped Plugins left a suppression record and predecessor
-    /// declarations in the same folder. Nothing reads them any more: the
-    /// installed Plugins alone decide what a launch registers.
     func testRecordsLeftByAHostThatShippedPluginsDoNotAffectALaunch() throws {
         let (directory, _, grants, store) = try makeStore()
         let manifest = try store.installAgreeing(from: ScriptedPackageFixture.write())
@@ -126,7 +119,6 @@ final class PluginRemovalTests: XCTestCase {
             try installed.resourceValues(forKeys: [.isSymbolicLinkKey]).isSymbolicLink, true,
             "The installed copy must be the package, not a link to it"
         )
-        // Readable after the original is gone, which a copied link would not be.
         try FileManager.default.removeItem(at: real)
         XCTAssertNoThrow(try PluginManifestLoader.load(packageAt: installed))
     }
@@ -149,8 +141,6 @@ final class PluginRemovalTests: XCTestCase {
                        "A refused package must not be left in the install directory")
     }
 
-    /// A Plugin whose Commands are Host Commands, such as Open URL, is a
-    /// Plugin like any other, and the user may remove it.
     func testAPluginRunningHostCommandsCanBeRemoved() throws {
         let (_, registry, _, store) = try makeStore()
         let command = CommandDeclaration(

@@ -3,9 +3,6 @@ import SpinnetTestSupport
 @testable import SpinnetCore
 @testable import SpinnetHost
 
-/// Answers the installer without any package on disk and keeps what it was
-/// asked. With a registry, what is installed and removed shows there; with a
-/// `base`, whatever a test does not answer itself goes there.
 final class FakePluginStore: PluginInstallerStore {
     var onReview: (URL) throws -> PluginInstallationReview
     var onApply: (PluginUpdateOffer, Bool) throws -> PluginManifest
@@ -68,7 +65,6 @@ final class FakePluginStore: PluginInstallerStore {
 }
 
 extension InstalledPluginFiles {
-    /// The Host's own store, where nothing is downloaded.
     init(_ store: PluginInstallationStore, registry: PluginRegistry) {
         self.init(store: store, updater: PluginUpdater(
             store: store, registry: registry, transport: RecordedGitHubTransport(),
@@ -77,7 +73,6 @@ extension InstalledPluginFiles {
 }
 
 extension PluginInstaller {
-    /// Over nothing but the Plugins in `registry` and an empty Menu.
     static func fixture(registry: PluginRegistry, store: PluginInstallerStore? = nil) throws -> PluginInstaller {
         let editor = HostConfigurationEditor(registry: registry, configuration: try HostConfiguration(
             actions: [], menu: MenuConfiguration(slots: [.empty])))
@@ -87,7 +82,6 @@ extension PluginInstaller {
     }
 }
 
-/// An installed Plugin that opens a URL.
 func fixtureManifest(_ id: String, name: String, tags: [PluginTag] = []) throws -> PluginManifest {
     try PluginManifest(id: PluginID(id), name: name, version: "1.0.0", tags: tags.map(\.rawValue),
                        commands: [CommandDeclaration(id: CommandID("open"), title: "Open", hostServiceID: "open.url")])
@@ -101,7 +95,6 @@ func fixtureRegistry(_ manifests: [PluginManifest]) throws -> PluginRegistry {
     return registry
 }
 
-/// A Library of these Plugins over a Menu with one empty Slot.
 func fixtureLibraryEditor(_ manifests: [PluginManifest]) throws -> HostConfigurationEditor {
     HostConfigurationEditor(registry: try fixtureRegistry(manifests), configuration: try HostConfiguration(
         actions: [], menu: MenuConfiguration(slots: [.empty])))

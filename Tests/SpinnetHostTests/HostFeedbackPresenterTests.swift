@@ -3,9 +3,6 @@ import SpinnetCore
 import XCTest
 @testable import SpinnetHost
 
-/// An Action's feedback is the toast's chip at the bottom centre of a screen (Host
-/// Confirmation board, Action feedback): it never opens a titled window and
-/// never takes focus.
 final class HostFeedbackPresenterTests: XCTestCase {
     private var timers: [(TimeInterval, () -> Void)] = []
     private let screen = FocusedWindowScreen(frame: CGRect(x: 0, y: 0, width: 1440, height: 900),
@@ -142,7 +139,6 @@ final class HostFeedbackPresenterTests: XCTestCase {
         }
     }
 
-    /// The Toast of an Action that cannot run says why, as the Menu does.
     func testAnUnavailableActionSaysWhatItNeeds() throws {
         let run = try action()
         guard case .failed(let failure) = HostActionRunner(executor: AppKitHostCommandExecutor()).invoke(run, using: PluginRegistry()).terminal else {
@@ -168,8 +164,6 @@ final class HostFeedbackPresenterTests: XCTestCase {
         }
     }
 
-    /// A failure that running again would repeat offers the way to what must
-    /// be put right in place of Retry.
     func testAFailureTheUserCanPutRightOffersTheWayThereInPlaceOfRetry() throws {
         var opened: [(ActionRepair, PluginID)] = []
         let presenter = makePresenter { opened.append(($0, $1)) }
@@ -207,7 +201,6 @@ final class HostFeedbackPresenterTests: XCTestCase {
         XCTAssertNil(repair(nil, .hostServiceFailed), "Nothing to put right: Retry stays")
     }
 
-    /// The toast of an empty Slot says what to do about it.
     func testAMessageCanOfferWhatToDoAboutIt() throws {
         let presenter = makePresenter()
         defer { presenter.dismiss() }

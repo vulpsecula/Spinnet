@@ -3,10 +3,6 @@ import XCTest
 @testable import SpinnetCore
 import SpinnetPluginTestKit
 
-/// `Tests/Fixtures/MediaPages.spinnetplugin` composes a Spotify-shaped track
-/// and System Monitor-shaped metric cards from Component Styles, columns,
-/// icons, images and progress. It runs through the public test kit's
-/// `PluginTestPage` and the real helper.
 final class PagePresentationRuntimeTests: XCTestCase {
     static let media = NamespacesProbeFixture.fixtures.appendingPathComponent("MediaPages.spinnetplugin", isDirectory: true)
 
@@ -28,9 +24,6 @@ final class PagePresentationRuntimeTests: XCTestCase {
         return text
     }
 
-    /// The track: artwork from the HTTPS host its Command declares, beside
-    /// a column of title, artist and album in their own styles, and the
-    /// position the Plugin knows as a value.
     func testTheTrackComposesArtworkStyledTextAndItsPosition() throws {
         let track = try page("media.track")
         try track.open()
@@ -57,8 +50,6 @@ final class PagePresentationRuntimeTests: XCTestCase {
         XCTAssertEqual(position.status, "2:13 of 8:05")
         XCTAssertNil(position.cancel)
 
-        // A refresh of the same page keeps it; the Host keeps the picture,
-        // since the request is unchanged.
         try track.click("toggle")
         XCTAssertEqual(track.page?.id, "track")
         XCTAssertEqual(track.page?.imageRequests, page.imageRequests)
@@ -66,8 +57,6 @@ final class PagePresentationRuntimeTests: XCTestCase {
         XCTAssertNotEqual(track.page?.imageRequests, page.imageRequests, "Another track names another picture")
     }
 
-    /// Offline, the artwork is the package's own resource, which the Host
-    /// reads and decodes to the size it is drawn at.
     func testOfflineArtworkIsThePackagesResource() throws {
         let track = try page("media.track", input: .object(["offline": .bool(true)]))
         try track.open()
@@ -77,9 +66,6 @@ final class PagePresentationRuntimeTests: XCTestCase {
         XCTAssertEqual(max(image.width, image.height), 192)
     }
 
-    /// The metric cards: styled columns in rows, each with a system icon,
-    /// a large value in monospaced digits and a bar of the measured
-    /// fraction; a refresh changes the values and keeps the page.
     func testTheMetricsComposeCardsOfIconsValuesAndBars() throws {
         let metrics = try page("media.metrics")
         try metrics.open()
@@ -109,9 +95,6 @@ final class PagePresentationRuntimeTests: XCTestCase {
         XCTAssertEqual(battery.source, .symbol("battery.100.bolt"))
     }
 
-    /// An Image Source grants nothing: a Command that does not declare
-    /// `contact_https` could not load an HTTPS picture, nor any Command one
-    /// from a host it does not declare or the user did not add.
     func testAnImageSourceHasNoAuthorityOfItsOwn() throws {
         let manifest = try PluginManifestLoader.load(packageAt: Self.media).manifest
         let artwork = PluginImageSource.url(URL(string: "https://i.scdn.co/image/a")!)

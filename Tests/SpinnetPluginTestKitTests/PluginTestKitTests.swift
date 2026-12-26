@@ -3,9 +3,6 @@ import XCTest
 import SpinnetCore
 import SpinnetPluginTestKit
 
-/// The kit runs a Plugin's script in the real helper, answers its Host
-/// Service requests from what the test recorded, and hands back what the
-/// script asked for.
 final class PluginTestKitTests: XCTestCase {
     private var helper: PluginTestHelper!
 
@@ -39,9 +36,6 @@ final class PluginTestKitTests: XCTestCase {
         ])
     }
 
-    /// Recorded answers stand in for the Host, not for the manifest: a
-    /// service whose Capability the Command does not declare is refused as
-    /// the Host would refuse it, however the test answered it.
     func testAServiceTheManifestDoesNotDeclareIsRefusedLikeTheHostRefusesIt() throws {
         let plugin = try writePlugin(capabilities: ["read_selected_text"], script: """
             requestHostService("clipboard.write", "copied")
@@ -57,9 +51,6 @@ final class PluginTestKitTests: XCTestCase {
         XCTAssertEqual(run.requests, [PluginTestRequest(service: .writeClipboard, input: .string("copied"), operation: "clipboard.write")])
     }
 
-    /// The view the user left open may not read what they select elsewhere:
-    /// a script that answers what the Host delivered by itself is refused,
-    /// and the same request answering the user is not.
     func testOnlyAnAnswerToTheUserReadsWhatTheySelected() throws {
         let plugin = try writePlugin(capabilities: ["read_selected_text"], script: """
             requestHostService("selection.readText")
@@ -80,8 +71,6 @@ final class PluginTestKitTests: XCTestCase {
         XCTAssertEqual(try submitted.result.get(), .string("hello"))
     }
 
-    /// A recorded failure reaches the script as the Host's would: it ends
-    /// the run with the Host's failure category, even if the script catches it.
     func testARecordedFailureEndsTheRunAsTheHostsWould() throws {
         let plugin = try writePlugin(capabilities: ["read_selected_text"], script: """
             (() => {
@@ -98,8 +87,6 @@ final class PluginTestKitTests: XCTestCase {
         }
     }
 
-    /// An answer can depend on what was asked, and a value the Host would
-    /// encode, such as a focused window, can be recorded as that value.
     func testAnswersCanDependOnTheRequestOrEncodeAHostValue() throws {
         let plugin = try writePlugin(capabilities: ["read_selected_text", "write_clipboard", "position_focused_window"],
                                      script: """
@@ -119,8 +106,6 @@ final class PluginTestKitTests: XCTestCase {
         XCTAssertEqual(try run.result.get(), .array([.string("a"), .string("b"), .number(300)]))
     }
 
-    /// A request the test did not expect fails the run and says which
-    /// service went unanswered.
     func testAnUnansweredServiceFailsTheRunNamingTheService() throws {
         let plugin = try writePlugin(capabilities: ["read_selected_text"], script: """
             requestHostService("selection.readText")
@@ -143,9 +128,6 @@ final class PluginTestKitTests: XCTestCase {
         }
     }
 
-    /// A test finds its Plugin by package name in a parent directory of the
-    /// test file, either beside it or in a `Plugins` directory, so the same
-    /// test works in the Host repository and in a repository of Plugins.
     func testAPluginIsFoundByNameFromTheTestFile() throws {
         let repository = FileManager.default.temporaryDirectory
             .appendingPathComponent("SpinnetTestKitRepository-\(UUID().uuidString)", isDirectory: true)
@@ -163,9 +145,6 @@ final class PluginTestKitTests: XCTestCase {
         }
     }
 
-    /// A script sees `event` and `state` as globals: both null when its
-    /// Action starts, and the View Event and the state it last returned when
-    /// it answers one (ADR 0010).
     func testAScriptReceivesTheViewEventAndStateAndNullForBothWhenItsActionStarts() throws {
         let plugin = try writePlugin(capabilities: [], script: "({ event: event, state: state })")
 
@@ -182,8 +161,6 @@ final class PluginTestKitTests: XCTestCase {
         ]))
     }
 
-    /// A script's answer reads as the Host reads it, so a test can check the
-    /// view and state a View Event produced and feed the state to the next.
     func testARunReadsTheScriptsAnswerAsTheHostDoes() throws {
         let plugin = try writePlugin(capabilities: [], script: """
             ({ view: { type: "detail", markdown: "Count " + ((state && state.count) || 0) },
@@ -202,10 +179,6 @@ final class PluginTestKitTests: XCTestCase {
         XCTAssertEqual(second.state, .object(["count": .number(2)]))
     }
 
-    /// Plugin Storage is answered by a real store over a directory the test
-    /// chooses, so a later run over the same directory reads what an earlier
-    /// one kept. A recorded answer still wins, and without a store the
-    /// services are unanswered like any other.
     func testPluginStorageIsAnsweredByTheStoreTheTestSupplies() throws {
         let directory = FileManager.default.temporaryDirectory
             .appendingPathComponent("SpinnetTestKitStorage-\(UUID().uuidString)", isDirectory: true)
@@ -238,13 +211,6 @@ final class PluginTestKitTests: XCTestCase {
         }
     }
 
-    // MARK: - Host-Fetched Sections
-
-    /// A view's fetched sections are sent as the Host sends them, to the
-    /// recorded responses: with the Credential Uses applied, only to hosts
-    /// the manifest declares or the test consented to, and read as the Host
-    /// reads them, a `show` answer by its pointer and a `deliver` response
-    /// as the event the script receives.
     func testAViewsFetchedSectionsAreSentAndShownAsTheHostWould() throws {
         let plugin = try writeFetchingPlugin()
         let view = try helper.run(PluginTestInvocation("example.run"), of: plugin,
@@ -276,8 +242,6 @@ final class PluginTestKitTests: XCTestCase {
         XCTAssertEqual(consented[3].state, .text("Mine"))
         XCTAssertEqual(fetches.requests.count, 6, "Only the section with cache was answered from its last answer")
     }
-
-    // MARK: - Support
 
     private func writeFetchingPlugin() throws -> PluginUnderTest {
         let root = FileManager.default.temporaryDirectory
@@ -317,7 +281,6 @@ final class PluginTestKitTests: XCTestCase {
         return try PluginUnderTest(packageAt: root)
     }
 
-    /// A one-Command package in a temporary directory, removed after the test.
     private func writePlugin(capabilities: [String], script: String) throws -> PluginUnderTest {
         let root = FileManager.default.temporaryDirectory
             .appendingPathComponent("SpinnetTestKit-\(UUID().uuidString).spinnetplugin", isDirectory: true)

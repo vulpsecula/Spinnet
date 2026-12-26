@@ -1,20 +1,13 @@
 import Foundation
 
-/// A system trackpad gesture that answers the same fingers as the chosen
-/// trackpad trigger, with what the user can change.
 struct TrackpadGestureConflict: Identifiable, Equatable {
     let id: String
     let guidance: String
 }
 
-/// Reads the trackpad settings System Settings saves to find system gestures
-/// that use the chosen fingers. Only Look Up & data detectors can be set to
-/// a three-finger tap; no system gesture taps with four fingers. With Click &
-/// Drag the fingers also move, so the system gestures that follow moving
-/// fingers of the same count conflict too. Three-finger drag does not: the
-/// trigger keeps its clicks from the Menu and follows the pointer it moves.
+/// Three-finger drag is no conflict: the trigger keeps its clicks from the Menu
+/// and follows the pointer it moves.
 struct TrackpadGestureConflictDetector {
-    /// Look Up & data detectors set to "Tap with three fingers".
     static let lookUpOnThreeFingerTap = 2
 
     /// A saved trackpad setting by key: the largest value either trackpad
@@ -55,8 +48,6 @@ struct TrackpadGestureConflictDetector {
         (setting(key) ?? 0) != 0
     }
 
-    /// The built-in trackpad and a Magic Trackpad keep their settings in
-    /// separate domains.
     private static func savedSetting(_ key: String) -> Int? {
         [
             "com.apple.AppleMultitouchTrackpad", // Not localized: a file path or saved key

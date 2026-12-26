@@ -3,9 +3,6 @@ import XCTest
 import SpinnetCore
 import SpinnetPluginTestKit
 
-/// Plugin repositories written before #109 still pass a Plugin Origin. The kit
-/// keeps those calls compiling and ignores the origin: every Plugin loads as
-/// an installed one.
 @available(*, deprecated, message: "Exercises the deprecated origin shims")
 final class DeprecatedPluginOriginTests: XCTestCase {
     func testOriginArgumentsStillCompileAndAreIgnored() throws {

@@ -2,8 +2,6 @@ import Combine
 import Foundation
 import SpinnetCore
 
-/// The Library's remote repository browser. It lists releases on request and
-/// installs only a package the user chose, through the Library's review.
 final class PluginRepositoryModel: ObservableObject {
     enum Listing: Equatable {
         case idle
@@ -14,7 +12,6 @@ final class PluginRepositoryModel: ObservableObject {
 
     enum InstallState: Equatable {
         case available
-        /// Chosen while another Plugin installs; its turn comes by itself.
         case waiting
         case downloading
         case awaitingReview
@@ -28,28 +25,19 @@ final class PluginRepositoryModel: ObservableObject {
     @Published private(set) var isPresented = false
     @Published private(set) var repositories: [PluginUpdateSource]
     @Published private(set) var selectedSource: PluginUpdateSource
-    /// What is shown. Refreshing keeps a list that is there.
     @Published private(set) var listing: Listing = .idle
     @Published private(set) var isRefreshing = false
-    /// Why the list shown could not be brought up to date.
     @Published private(set) var refreshFailure: String?
     @Published private(set) var repositoryError: String?
-    /// Add Repository was chosen.
     @Published var asksForRepository = false
-    /// What the chosen Plugin asks for. The user may have left the
-    /// Marketplace while it was downloaded.
     @Published private(set) var pendingReview: PendingPluginInstallation?
     @Published private var activePlugin: PluginID?
     @Published private var waiting: [PublishedPlugin] = []
-    /// Installed since the Marketplace was opened: they keep their place in
-    /// its list until the user leaves it.
     @Published private(set) var installedThisVisit: Set<PluginID> = []
     @Published private var failures: [PluginID: String] = [:]
-    /// What a listed Plugin that is not installed contains.
     enum Contents: Equatable {
         case reading
         case read(PluginPackage)
-        /// Its package is too large to fetch for this, or is not the release's.
         case unavailable
         case failed
 
@@ -67,7 +55,6 @@ final class PluginRepositoryModel: ObservableObject {
 
     var listReleases: ((PluginUpdateSource, HostFetchedSections.Cancellation) throws -> PluginRepositoryListing)?
     var lookUpRelease: ((PublishedPlugin, PluginUpdateSource) throws -> PluginReleaseLookup)?
-    /// Reads the release's package, downloading it at first.
     var readPackage: ((PublishedPlugin, PluginUpdateSource, HostFetchedSections.Cancellation) throws -> PluginPackage?)?
 
     private let queue = DispatchQueue(label: "Spinnet.PluginRepository") // Not localized: a dispatch queue label
@@ -102,7 +89,6 @@ final class PluginRepositoryModel: ObservableObject {
         selectedSource = Self.official
         installer.$revision.dropFirst().sink { [weak self] _ in
             self?.objectWillChange.send()
-            // A removed Plugin's icon went with its package.
             self?.readListedPackages()
         }.store(in: &observations)
     }
@@ -116,7 +102,6 @@ final class PluginRepositoryModel: ObservableObject {
         refresh()
     }
 
-    /// The user left the Marketplace's list.
     func endVisit() {
         if !installedThisVisit.isEmpty { installedThisVisit = [] }
     }
@@ -205,21 +190,16 @@ final class PluginRepositoryModel: ObservableObject {
         }
     }
 
-    /// The Plugin Icon the listed release declares, once it has been read.
     func icon(for plugin: PublishedPlugin) -> MenuItemIcon? {
         guard case .read(let package) = contents(of: plugin) else { return nil }
         return MenuItemIcon(manifest: package.manifest, packageRoot: package.rootURL)
     }
 
-    /// What the listed release contains. Nil until it is asked for.
     func contents(of plugin: PublishedPlugin) -> Contents? {
         guard let package = plugin.packageURL else { return .unavailable }
         return packages[package]
     }
 
-    /// Reads what `plugin` contains unless it is read or being read. The
-    /// details ask for a Plugin the listing did not reach, or again after a
-    /// failure.
     func readContents(of plugin: PublishedPlugin) {
         guard isPresented, let readPackage, let package = plugin.packageURL else { return }
         switch packages[package] {
@@ -241,15 +221,12 @@ final class PluginRepositoryModel: ObservableObject {
         }
     }
 
-    /// Reads the listed Plugins that are not installed. One that cannot be
-    /// read leaves the card its initials.
     private func readListedPackages() {
         guard isPresented, case .loaded(let listing) = listing else { return }
         for plugin in listing.plugins.filter({ !isInstalled($0.id) }).prefix(PluginUpdateBudgets.maximumListedPackages)
         where contents(of: plugin) == nil { readContents(of: plugin) }
     }
 
-    /// What was being read is asked for again by the next listing.
     private func cancelPackages() {
         packageCancellation.cancel()
         packageCancellation = HostFetchedSections.Cancellation()
@@ -266,7 +243,6 @@ final class PluginRepositoryModel: ObservableObject {
         return .available
     }
 
-    /// Installs it, or puts it in line behind the one being installed.
     func install(_ plugin: PublishedPlugin) {
         guard isPresented, !isInstalled(plugin.id), activePlugin != plugin.id,
               case .loaded(let result) = listing, result.plugins.contains(plugin) else { return }
@@ -277,7 +253,6 @@ final class PluginRepositoryModel: ObservableObject {
         }
     }
 
-    /// The install under way ended, whichever way: the next in line starts.
     private func finishInstalling() {
         activePlugin = nil
         while !waiting.isEmpty {
@@ -339,7 +314,6 @@ final class PluginRepositoryModel: ObservableObject {
         finishInstalling()
     }
 
-    /// The user agreed to what the review lists.
     func confirmReview() {
         guard let pending = pendingReview?.agreed() else { return }
         pendingReview = nil
@@ -351,7 +325,6 @@ final class PluginRepositoryModel: ObservableObject {
         }
     }
 
-    /// Cancel is the user's choice, not a failure: the Plugin can be installed again.
     func cancelReview() {
         guard pendingReview != nil else { return }
         pendingReview = nil

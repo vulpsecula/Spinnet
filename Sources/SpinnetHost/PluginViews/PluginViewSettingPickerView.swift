@@ -1,8 +1,6 @@
 import AppKit
 import SpinnetCore
 
-/// A setting choice, after the Fields board: its title above in the field
-/// label's style, 4 above a pop-up as wide as the picker.
 final class PluginViewSettingPickerView: HostView {
     let label: HostLabel
     let popUp: PluginViewPopUpButton

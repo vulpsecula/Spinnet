@@ -2,8 +2,6 @@ import Foundation
 import Security
 import SpinnetCore
 
-/// Keeps Plugin credentials as generic passwords in the user's Keychain, one
-/// item per Plugin and credential reference, readable only on this device.
 final class KeychainPluginCredentialStore: PluginCredentialStore, CredentialSaveNotifications {
     static let defaultService = SpinnetBuildIdentity.current.keychainService("plugin-credential") // Not localized: a Keychain service
 
@@ -123,7 +121,6 @@ final class KeychainPluginCredentialStore: PluginCredentialStore, CredentialSave
         return result
     }
 
-    /// How many credentials the Plugin has, without reading them.
     func secretCount(for pluginID: PluginID) -> Int {
         Self.references(for: pluginID, accounts: (try? storedAccounts()) ?? []).count
     }

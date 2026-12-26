@@ -42,23 +42,19 @@ final class WelcomeGuideSheetBehaviorTests: XCTestCase {
         let window = mount(controller)
         defer { window.close() }
 
-        // Step 1: Welcome — Skip and Continue (default), no Back.
         XCTAssertNil(optionalButton("Back", in: controller.view))
         let continueButton = try button("Continue", in: controller.view)
         XCTAssertEqual(continueButton.keyEquivalent, "\r")
 
-        // Return invokes the default button (Continue).
         XCTAssertTrue(window.performKeyEquivalent(with: try key("\r", code: 36, window: window)))
         XCTAssertEqual(continues, 1)
         XCTAssertEqual(fixture.guide.step, .systemPermissions)
         settle(controller.view)
 
-        // Back is visible on step 2 and steps back to Welcome.
         try button("Back", in: controller.view).performClick(nil)
         XCTAssertEqual(fixture.guide.step, .welcome)
         settle(controller.view)
 
-        // Advance to Official Plugins — Continue uses officialPlugins.continueTitle.
         while fixture.guide.step != .officialPlugins { fixture.guide.next() }
         settle(controller.view)
         let installContinue = try button(fixture.officialPlugins.continueTitle, in: controller.view)
@@ -77,7 +73,6 @@ final class WelcomeGuideSheetBehaviorTests: XCTestCase {
         XCTAssertEqual(completed, 1)
         XCTAssertFalse(fixture.guide.isPresented)
 
-        // Skip closes the guide from an earlier step.
         fixture.guide.open()
         settle(controller.view)
         try button(spoken: "Skip Welcome Guide", in: controller.view).performClick(nil)
@@ -100,13 +95,11 @@ final class WelcomeGuideSheetBehaviorTests: XCTestCase {
         let window = mount(controller)
         defer { window.close() }
 
-        // Step 2: System Permissions.
         fixture.advance(to: .systemPermissions)
         settle(controller.view)
 
         try button(spoken: "Open Accessibility Settings", in: controller.view).performClick(nil)
         XCTAssertEqual(accessibilityRequests, 1)
-        // Second click opens System Settings URL directly.
         try button(spoken: "Open Accessibility Settings", in: controller.view).performClick(nil)
         XCTAssertEqual(openedURLs.count, 1)
 
@@ -118,7 +111,6 @@ final class WelcomeGuideSheetBehaviorTests: XCTestCase {
         restartLink.performClick(nil)
         XCTAssertEqual(restarts, 1)
 
-        // Step 4: Install Plugins — checkboxes and Retry.
         let first = OfficialPlugin.all[0]
         let second = OfficialPlugin.all[1]
         var retried: [PluginID] = []
@@ -145,7 +137,6 @@ final class WelcomeGuideSheetBehaviorTests: XCTestCase {
         retry.performClick(nil)
         XCTAssertEqual(retried, [second.id])
 
-        // The switch on the stage: the Menu's start.
         let start = try XCTUnwrap(descendants(controller.view).compactMap { $0 as? GlassStateSwitch }.first)
         XCTAssertFalse(start.isHiddenOrHasHiddenAncestor)
         XCTAssertTrue(start.isOn)
@@ -169,31 +160,26 @@ final class WelcomeGuideSheetBehaviorTests: XCTestCase {
         let window = mount(controller)
         defer { window.close() }
 
-        // Welcome step: no polling.
         checks = 0
         RunLoop.main.run(until: Date().addingTimeInterval(1.15))
         XCTAssertEqual(checks, 0, "Should not poll on Welcome step")
 
-        // System Permissions step: polls every second.
         fixture.advance(to: .systemPermissions)
         settle(controller.view)
         checks = 0
         XCTAssertTrue(drain(timeout: 1.5) { checks > 0 }, "Should poll on System Permissions step")
 
-        // Open the Menu step: continues polling every second.
         fixture.advance(to: .menuTrigger)
         settle(controller.view)
         checks = 0
         XCTAssertTrue(drain(timeout: 1.5) { checks > 0 }, "Should poll on Open the Menu step")
 
-        // Install Plugins step: stops polling.
         fixture.advance(to: .officialPlugins)
         settle(controller.view)
         checks = 0
         RunLoop.main.run(until: Date().addingTimeInterval(1.15))
         XCTAssertEqual(checks, 0, "Should not poll on Install Plugins step")
 
-        // Back to System Permissions, then remove the sheet: polling stops.
         fixture.guide.back()
         settle(controller.view)
         XCTAssertEqual(fixture.guide.step, .menuTrigger)
@@ -244,7 +230,6 @@ final class WelcomeGuideSheetBehaviorTests: XCTestCase {
         for plugin in fixture.officialPlugins.plugins {
             fixture.officialPlugins.setSelected(plugins.contains { $0.id == plugin.id }, for: plugin.id)
         }
-        // Cancel leaves the same selection ready for another Continue.
         fixture.officialPlugins.installSelected()
         XCTAssertEqual(fixture.officialPlugins.pendingReview.count, 2)
         settle(controller.view)
@@ -254,7 +239,6 @@ final class WelcomeGuideSheetBehaviorTests: XCTestCase {
         XCTAssertTrue(drain { fixture.officialPlugins.pendingReview.isEmpty && self.currentSheet(on: window) == nil })
         XCTAssertTrue(store.installed.map(\.review.manifest.id).isEmpty)
 
-        // 2. Ending the sheet without a Cancel response still cancels the review.
         fixture.officialPlugins.installSelected()
         XCTAssertEqual(fixture.officialPlugins.pendingReview.count, 2)
         settle(controller.view)
@@ -263,7 +247,6 @@ final class WelcomeGuideSheetBehaviorTests: XCTestCase {
         XCTAssertTrue(drain { fixture.officialPlugins.pendingReview.isEmpty && self.currentSheet(on: window) == nil })
         XCTAssertTrue(store.installed.map(\.review.manifest.id).isEmpty)
 
-        // Install commits the whole selection in one sheet.
         fixture.officialPlugins.installSelected()
         XCTAssertEqual(fixture.officialPlugins.pendingReview.count, 2)
         settle(controller.view)
@@ -294,7 +277,6 @@ final class WelcomeGuideSheetBehaviorTests: XCTestCase {
         NSApp.sendAction(try XCTUnwrap(toggle.action), to: toggle.target, from: toggle)
         XCTAssertEqual(fixture.trigger.mouseClickDragEnabled, !wasClickDrag)
 
-        // Pointer leave does not close the panel or guide on the trigger step.
         panel.pointerMoved(inside: true)
         panel.pointerMoved(inside: false)
         RunLoop.main.run(until: Date().addingTimeInterval(OpenMenuPanel.leaveDelay + 0.05))
@@ -313,7 +295,6 @@ final class WelcomeGuideSheetBehaviorTests: XCTestCase {
         let skipButton = try button(spoken: "Skip Welcome Guide", in: rootView)
         let nextButton = try button("Continue", in: rootView)
 
-        // Step change replaces only the step body, keeping root and footer controls identical.
         fixture.advance(to: .systemPermissions)
         settle(rootView)
         XCTAssertIdentical(controller.view, rootView)
@@ -321,14 +302,12 @@ final class WelcomeGuideSheetBehaviorTests: XCTestCase {
         XCTAssertIdentical(try button("Continue", in: rootView), nextButton)
         let permissionsView = try XCTUnwrap(descendants(rootView).compactMap { $0 as? WelcomeGuidePermissionsView }.first)
 
-        // Model change on System Permissions updates the existing permissions view in place.
         granted = true
         fixture.privacy.refreshSystemPermissionStatus()
         settle(rootView)
         XCTAssertIdentical(descendants(rootView).compactMap { $0 as? WelcomeGuidePermissionsView }.first, permissionsView)
         XCTAssertTrue(accessibilityDump(of: rootView).contains("Granted"))
 
-        // Step change to Official Plugins replaces body; model change updates existing checkboxes in place.
         fixture.advance(to: .officialPlugins)
         settle(rootView)
         let pluginsView = try XCTUnwrap(descendants(rootView).compactMap { $0 as? WelcomeGuidePluginsView }.first)
@@ -340,7 +319,6 @@ final class WelcomeGuideSheetBehaviorTests: XCTestCase {
         XCTAssertIdentical(try button(spoken: firstPlugin.name, in: rootView), checkBox)
         XCTAssertIdentical(try button(fixture.officialPlugins.continueTitle, in: rootView), nextButton)
 
-        // Step change to Try It replaces body; progress updates it in place.
         fixture.advance(to: .tryIt)
         settle(rootView)
         let practiceView = try XCTUnwrap(descendants(rootView).compactMap { $0 as? WelcomeGuidePracticeView }.first)
@@ -350,7 +328,6 @@ final class WelcomeGuideSheetBehaviorTests: XCTestCase {
         XCTAssertIdentical(try button("Continue", in: rootView), nextButton)
     }
 
-    // Regression: in English the Plugins step's long button covered Skip.
     func testTheFooterButtonsNeverOverlap() throws {
         for scale: CGFloat in [1, 1.5] {
             for language in [InterfaceLanguage.english, .simplifiedChinese] {
@@ -416,7 +393,6 @@ final class WelcomeGuideSheetBehaviorTests: XCTestCase {
         settle(controller.view)
         XCTAssertEqual(spokenRows(in: controller.view).filter { $0.contains(", done") }.count, 3)
 
-        // The practice is an offer: the button never waits for it.
         practice.reset()
         settle(controller.view)
         XCTAssertTrue(try button("Continue", in: controller.view).isEnabled)
@@ -482,7 +458,6 @@ final class WelcomeGuideSheetBehaviorTests: XCTestCase {
         XCTAssertTrue(spokenRows(in: controller.view).contains { $0.hasPrefix("Install Smart Jump") && !$0.contains(", done") })
         XCTAssertFalse(accessibilityDump(of: controller.view).contains("Go back to try again."), "Its row says it failed, and has Retry")
 
-        // Installed: its Library card replaces the Marketplace row.
         fixture.preset = registry.menuItemPreset(for: OfficialPlugin.smartJump)
         controller.setNeedsModelUpdate()
         settle(controller.view)
@@ -492,7 +467,6 @@ final class WelcomeGuideSheetBehaviorTests: XCTestCase {
         XCTAssertFalse(card.contextMenu().items.contains { $0.title == "Remove" })
         XCTAssertEqual(stage.hint, "Drag Smart Jump here")
 
-        // The Menu takes it into an empty Slot.
         let menu = try XCTUnwrap(descendants(stage).compactMap { $0 as? RadialMenuView }.first)
         XCTAssertTrue(menu.takesPresetsOnly)
         XCTAssertFalse(menu.acceptsFirstResponder, "Nothing on it is edited")
@@ -509,8 +483,6 @@ final class WelcomeGuideSheetBehaviorTests: XCTestCase {
         XCTAssertEqual(spokenRows(in: controller.view).filter { $0.contains(", done") }.count, 2)
     }
 
-    /// The guide's Menu holds the user's own Menu Items: a Plugin let go over
-    /// one opens a Slot beside it.
     func testTheGuidesMenuNeverReplacesAMenuItem() throws {
         let item = try XCTUnwrap(RadialMenuView.previewSlot(title: "Mine", icon: .neutral))
         func menu(_ count: Int) -> RadialMenuView {
@@ -557,8 +529,6 @@ final class WelcomeGuideSheetBehaviorTests: XCTestCase {
         XCTAssertEqual(fixture.dropped, [])
     }
 
-    /// An act names the Slot its Action is in, and starts where the one
-    /// before it in the same App ended.
     func testEachLessonsActsFollowOn() throws {
         for lesson in [WelcomeGuideLesson.everyApp, .oneApp] {
             for act in lesson.acts {
@@ -576,8 +546,6 @@ final class WelcomeGuideSheetBehaviorTests: XCTestCase {
         XCTAssertLessThan(own.count, 8, "and the others keep the default Menu's")
     }
 
-    // Regression: opening a Menu with nothing to run on it read as the end of
-    // the whole run, over an empty stage.
     func testOnlyOpeningTheMenuIsNotTheWholeRun() throws {
         let fixture = try BehaviorFixture(accessibilityCheck: { false })
         let controller = fixture.makeController()
@@ -595,8 +563,6 @@ final class WelcomeGuideSheetBehaviorTests: XCTestCase {
         XCTAssertFalse(fixture.guide.practice.ranAction)
         XCTAssertEqual(hint.text, "The Menu opened")
     }
-
-    // MARK: - Helpers
 
     private func makeSettingsWindowModel() throws -> SettingsWindowModel {
         let suiteName = "WelcomeGuideBehavior.Settings.\(UUID().uuidString)"

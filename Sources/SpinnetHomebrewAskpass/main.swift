@@ -13,19 +13,13 @@ func runAskpass() throws -> Int32 {
     let fd = try HomebrewAskpass.connect(socket)
     defer { close(fd) }
     let context = try HomebrewAskpass.receiveContext(fd)
-    // Signed packaging probe exercises mutual peer validation without UI,
-    // passwords, sudo, or a Homebrew mutation.
     if checking { return 0 }
-    // The signed runner's opt-in sudo probe reaches every production guard,
-    // then cancels without opening a window, reading or emitting a password.
     if context.verificationOnly {
         FileHandle.standardError.write(Data("Spinnet sudo askpass verified; cancelled without credentials\n".utf8))
         return 1
     }
     let application = NSApplication.shared
     application.setActivationPolicy(.accessory)
-    // The helper sits in Spinnet.app/Contents/Helpers; badge the lock with
-    // that App's icon.
     let helpers = URL(fileURLWithPath: CommandLine.arguments[0]).resolvingSymlinksInPath().deletingLastPathComponent()
     let app = helpers.deletingLastPathComponent().deletingLastPathComponent()
     let hostIcon = app.pathExtension == "app" ? NSWorkspace.shared.icon(forFile: app.path) : nil

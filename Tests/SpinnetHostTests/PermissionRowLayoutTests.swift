@@ -4,8 +4,6 @@ import XCTest
 
 @MainActor
 final class PermissionRowLayoutTests: XCTestCase {
-    /// The System Permissions rows show each status under the permission's
-    /// name and their buttons at one width, so the right edge lines up.
     func testStatusSitsUnderTheNameAndButtonsShareOneWidth() throws {
         let column = PermissionActionColumn()
         let rows = [("Accessibility", "Granted", "Open Accessibility Settings"),
@@ -30,9 +28,6 @@ final class PermissionRowLayoutTests: XCTestCase {
         XCTAssertEqual(buttons[0].maxX, buttons[1].maxX)
     }
 
-    /// The buttons say only the action, Open Settings… when granted and an
-    /// accent-filled Enable… when not, in one column 128 wide; VoiceOver
-    /// still hears the full title (Settings-Privacy board).
     func testButtonsSayOnlyTheActionInOne128WideColumn() throws {
         let column = PermissionActionColumn()
         let rows = [(true, "Open Accessibility Settings"), (false, "Enable Screen Recording")].map { granted, full in

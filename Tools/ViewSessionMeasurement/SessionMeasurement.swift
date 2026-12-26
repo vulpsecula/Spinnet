@@ -1,18 +1,12 @@
 import Foundation
 import SpinnetCore
 
-/// One timed interaction, kept as it was measured.
 struct LatencySample: Codable {
-    /// `open` (the Action presents its view), `event` (a View Event round
-    /// trip) or `typing` (the status after a pause in typing).
     let scenario: String
-    /// `cold` (the helper was retired first), `warm` (kept alive), or
-    /// `idle-exit` (it retired itself after its idle period).
     let helper: String
     let keystrokeIntervalMs: Int?
     let index: Int
     let query: String?
-    /// Inputs sent: keystrokes when typing, else 1.
     let inputs: Int
     /// From the last input reaching the session to the view presenting its
     /// answer, not busy. For `typing` this is the time from the pause, and
@@ -21,35 +15,25 @@ struct LatencySample: Codable {
     /// From the last input to its event being handed to the Plugin queue:
     /// the debounce, and any wait behind an event already in flight.
     let dispatchMs: Double?
-    /// The runner's invocation of the last event, including a helper start.
     let invokeMs: Double?
-    /// From the runner's outcome to the view presenting it.
     let applyMs: Double?
-    /// Invocations the interaction caused.
     let eventsRun: Int
     let helperLaunches: Int
-    /// For `idle-exit`: from the helper going idle to its process exiting.
     let helperExitMs: Double?
     let failure: String?
-    /// The UTF-8 size of the view or page the answer described, as the
-    /// budgets count it; nil when the answer had none.
     var answerBytes: Int? = nil
 }
 
-/// One reading of one process's `phys_footprint`.
 struct MemorySample: Codable {
     let cycle: Int
     let phase: String
-    /// `host` (this process, standing in for the Host) or `helper`.
     let process: String
     let processID: Int32
     let index: Int
     let bytes: UInt64
 }
 
-/// Runs every scenario over one rig and keeps each sample.
 final class SessionMeasurement {
-    /// Smart Jump-like queries: links, sums, a DOI, paths and searches.
     static let queries = [
         "github.com/vulpsecula", "12*(3+4)/2", "10.1038/nphys1170", "swift concurrency",
         "~/Documents/notes.txt", "2^10 - 24", "https://example.com/a?b=c", "radial menu macos"
@@ -67,16 +51,11 @@ final class SessionMeasurement {
 
     private var queries: [String] { options.queries ?? Self.queries }
 
-    /// The `again` action, or a field change when the fixture has no such
-    /// action (`--event-query`).
     private var againEvent: PluginViewEvent {
         guard let query = options.eventQuery else { return .actionChosen("again") }
         return typed(query)
     }
 
-    /// The field change typing `text` into the `query` field sends: a page's
-    /// (pages) with every input of the page, or a
-    /// form's.
     private func typed(_ text: String) -> PluginViewEvent {
         let field = options.pageField
         guard let page = rig.session?.page else {
@@ -110,8 +89,6 @@ final class SessionMeasurement {
         rig.closeView()
     }
 
-    // MARK: Latency
-
     /// Cold and warm alternate, so drift in the machine's load reaches both.
     private func measureOpening() throws {
         for index in 0..<options.openSamples {
@@ -137,10 +114,6 @@ final class SessionMeasurement {
         }
     }
 
-    /// Types one query a keystroke at a time and times the status from the
-    /// last keystroke. With a helper retired first, a burst faster than the
-    /// debounce reaches the helper as one cold event; slower typing starts
-    /// the helper on its first keystroke.
     private func measureTyping(every interval: Int) throws {
         try ensureViewIsOpen()
         for index in 0..<options.typingSamples {
@@ -157,9 +130,6 @@ final class SessionMeasurement {
         }
     }
 
-    /// With the view open, the helper is left to retire after its real idle
-    /// period. The session must survive it, and the next event starts a
-    /// fresh helper.
     private func measureIdleRetirement() throws {
         try ensureViewIsOpen()
         for index in 0..<options.idleRetirements {
@@ -194,8 +164,6 @@ final class SessionMeasurement {
         return try rig.interact(keystrokes)
     }
 
-    /// From a freshly opened page each round, scrolls its windowed
-    /// collection from the first screen to the last.
     private func measureScrolling() throws {
         for round in 0..<options.rangeRounds {
             rig.closeView()
@@ -208,10 +176,6 @@ final class SessionMeasurement {
         }
     }
 
-    /// Scrolls a windowed collection from its first
-    /// screen to its last, one screen at a time, keeping the window as the
-    /// Host does, and times each `load_range` it asks for and its answer's
-    /// size.
     private func measureLoadingRanges(round: Int) throws {
         guard let first = rig.session?.page else { return }
         var memory = PluginPageMemory()
@@ -236,8 +200,6 @@ final class SessionMeasurement {
             position += window.screen
         }
     }
-
-    // MARK: Memory
 
     /// Each cycle opens a fresh view from no helper, types into it, lets the
     /// helper retire with the view still open, and closes the view. This
@@ -292,8 +254,6 @@ final class SessionMeasurement {
         }
     }
 
-    // MARK: Helpers
-
     private func ensureViewIsOpen() throws {
         if let session = rig.session, !session.isEnded { return }
         let opened = try rig.openView()
@@ -305,7 +265,6 @@ final class SessionMeasurement {
     private func sample(_ scenario: String, _ helper: String, interval: Int? = nil, index: Int, query: String? = nil,
                         inputs: Int, _ interaction: Interaction, helperExitMs: Double? = nil) -> LatencySample {
         let ok = interaction.failure == nil && interaction.answered > 0
-        // The run that answered the last input is the last one it caused.
         let final = interaction.runs.last
         return LatencySample(
             scenario: scenario, helper: helper, keystrokeIntervalMs: interval, index: index, query: query,

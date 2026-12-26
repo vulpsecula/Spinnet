@@ -2,10 +2,6 @@ import Foundation
 import XCTest
 @testable import SpinnetCore
 
-/// Pages gain the two inputs form views already have (#127): a
-/// `multiline_text_field`, whose text the Host keeps as it keeps a
-/// `text_field`'s, and a `toggle_field`, an on/off switch whose change is
-/// delivered at once.
 final class PageInputFieldsTests: XCTestCase {
     static func page(_ fields: [JSONValue], id: String = "compose", reset: [String]? = nil) -> JSONValue {
         var page: [String: JSONValue] = ["id": .string(id), "title": .string("Compose"), "content": .array(fields)]
@@ -38,8 +34,6 @@ final class PageInputFieldsTests: XCTestCase {
         }
     }
 
-    // MARK: Declarations
-
     func testAMultilineTextFieldMirrorsATextFieldWithoutACollection() throws {
         let page = try parse(Self.page([Self.body([
             "placeholder": .string("Write…"), "value": .string("Dear Ann,\n\n"), "status": .string("Draft"),
@@ -59,8 +53,6 @@ final class PageInputFieldsTests: XCTestCase {
                        + PluginViewAccent.allCases.map(\.rawValue).joined(separator: ", "))
     }
 
-    /// Its value is bounded in UTF-8 bytes, well within the event and state
-    /// budgets.
     func testAMultilineValueHasAPublishedByteBound() throws {
         let bound = CollectionsContract.maximumMultilineTextBytes
         XCTAssertEqual(bound, 16_384)
@@ -68,7 +60,6 @@ final class PageInputFieldsTests: XCTestCase {
         XCTAssertLessThan(bound * 4, ScriptedActionBudgets.maximumMessageBytes)
         let fits = String(repeating: "a", count: bound)
         XCTAssertNoThrow(try parse(Self.page([Self.body(["value": .string(fits)])])))
-        // 5,462 characters of three bytes each are 16,386 bytes.
         XCTAssertEqual(refusal(Self.page([Self.body(["value": .string(String(repeating: "猫", count: 5_462))])])),
                        "The multiline_text_field body's value is longer than 16384 bytes")
     }
@@ -93,11 +84,6 @@ final class PageInputFieldsTests: XCTestCase {
         XCTAssertEqual(try parse(Self.page([row])).inputs.map(\.id), ["body", "urgent"])
     }
 
-    // MARK: Immediate State
-
-    /// `values` carries the text, newlines included, and the toggle as a
-    /// boolean; answers keep both until a reset, and a composing field's
-    /// reset is dropped as for a `text_field`.
     func testTheirStateIsKeptAcrossAnswersUntilAReset() throws {
         var memory = PluginPageMemory()
         memory.show(try parse(Self.page([Self.body(["value": .string("Hi")]), Self.flag()])))
@@ -121,7 +107,6 @@ final class PageInputFieldsTests: XCTestCase {
         XCTAssertEqual(memory.values, .object(["body": .string("New"), "urgent": .bool(false)]))
     }
 
-    /// Text past the byte bound is not taken.
     func testTypingStopsAtTheByteBound() throws {
         var memory = PluginPageMemory()
         memory.show(try parse(Self.page([Self.body()])))
@@ -130,8 +115,6 @@ final class PageInputFieldsTests: XCTestCase {
         XCTAssertFalse(memory.setText(full + "b", of: "body"))
         XCTAssertEqual(memory.values, .object(["body": .string(full)]))
     }
-
-    // MARK: The published contract
 
     private static let api = PagesContractTests.pluginAPI
     private static let schema = api.appendingPathComponent("schemas/pages.schema.json")
@@ -159,7 +142,6 @@ final class PageInputFieldsTests: XCTestCase {
                        "A multiline_text_field has unknown member collection")
         XCTAssertEqual(try pageRefusal("answers/toggle-value-not-boolean.json"),
                        "The toggle_field urgent's value is not true or false")
-        // JSON Schema counts characters, not bytes: the bound is the Host's.
         XCTAssertEqual(answers.errors(for: try fixture("answers/multiline-value-over-bound.json")), [])
         XCTAssertEqual(try pageRefusal("answers/multiline-value-over-bound.json"),
                        "The multiline_text_field body's value is longer than 16384 bytes")

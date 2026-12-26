@@ -1,13 +1,10 @@
 import AppKit
 import SpinnetCore
 
-/// What the details of a Plugin show: the same from its Library card and from
-/// its Marketplace card.
 struct PluginDetails: Equatable {
     enum Contents: Equatable {
         case reading
         case known(PluginManifest, packageRoot: URL?)
-        /// Not readable before it is installed.
         case unavailable
         case failed
 
@@ -23,26 +20,20 @@ struct PluginDetails: Equatable {
     }
 
     let name: String
-    /// "2.2.0, used in Slot 3".
     let subtitle: String
     var explanation: String?
     let icon: MenuItemIcon?
     var problem: String?
     let contents: Contents
-    /// The hosts the user added to the ones the Plugin declares.
     var addedHosts: [String] = []
     var releaseNotes: String?
     var releaseURL: URL?
     var facts: [Fact] = []
 
-    /// One sentence on what a Plugin is for: its own, or for an Official
-    /// Plugin that declares none the one the Welcome Guide offers it with.
     static func explanation(of id: PluginID, manifest: PluginManifest?) -> String? {
         manifest?.explanation ?? OfficialPlugin.all.first { $0.id == id }?.summary
     }
 
-    /// The Commands in the order a Menu Item made from the Preset has them:
-    /// its Primary Action, its Alternate Actions, then the rest.
     static func ordered(_ manifest: PluginManifest) -> [CommandDeclaration] {
         let first = ([manifest.defaultPrimaryCommand?.id].compactMap { $0 } + manifest.preset.defaultAlternateCommandIDs)
             .compactMap(manifest.command)
@@ -50,17 +41,13 @@ struct PluginDetails: Equatable {
     }
 }
 
-/// A Plugin's details, in the place of the list they were opened from: what
-/// it is for, what it does, what it can reach, what is new and where it comes from.
 final class PluginDetailsView: PluginLibraryLayout {
-    /// More Actions than this are listed behind a link.
     static let listedActions = 6
 
     private let scroll = PluginLibraryScrollView()
     private let readAgain: () -> Void
     private(set) var details: PluginDetails?
     private var listsEveryAction = false
-    /// Kept while it lists the same, so the rows the user opened stay open.
     private(set) var accessList: PluginAccessListView?
 
     init(readAgain: @escaping () -> Void = {}) {
@@ -71,8 +58,6 @@ final class PluginDetailsView: PluginLibraryLayout {
 
     required init?(coder: NSCoder) { fatalError("Not supported") }
 
-    /// `control` installs, updates or removes the Plugin; it is asked for only
-    /// when something shown changed.
     func show(_ details: PluginDetails, control: NSView) {
         self.details = details
         group(localized("\(details.name) details"))
@@ -85,7 +70,6 @@ final class PluginDetailsView: PluginLibraryLayout {
         guard let details else { return }
         self.control = control
         let offset = scroll.contentView.bounds.origin
-        // Under the header, in line with the sections' titles.
         let texts = PluginLibraryStack()
         texts.insets = NSEdgeInsets(top: 0, left: HostStyle.Settings.Space.s1, bottom: 0, right: HostStyle.Settings.Space.s1)
         let lines = [details.problem.map { HostLabel($0, style: HostStyle.Settings.Font.bodySm, color: HostStyle.Chrome.refusedText) },
@@ -115,8 +99,6 @@ final class PluginDetailsView: PluginLibraryLayout {
         return PluginLibraryLine([badge, labels, control], spacing: HostStyle.Settings.marketplaceHeaderGap, flexible: 1)
     }
 
-    // MARK: What it does and can reach
-
     private func contentSections(_ details: PluginDetails) -> [NSView] {
         switch details.contents {
         case .known(let manifest, let root):
@@ -141,7 +123,6 @@ final class PluginDetailsView: PluginLibraryLayout {
 
     private func actions(_ manifest: PluginManifest, packageRoot: URL?) -> NSView {
         let commands = PluginDetails.ordered(manifest)
-        // The Plugin's own icon on every row would tell nothing apart.
         let hasIcons = commands.contains { $0.icon != nil }
         let folds = commands.count > Self.listedActions + 1
         var rows: [NSView] = (folds && !listsEveryAction ? Array(commands.prefix(Self.listedActions)) : commands).map { command in
@@ -179,8 +160,6 @@ final class PluginDetailsView: PluginLibraryLayout {
         }
         return section
     }
-
-    // MARK: Where it comes from
 
     private func releaseNotes(_ details: PluginDetails) -> NSView? {
         var rows: [NSView] = []
@@ -226,7 +205,6 @@ final class PluginDetailsView: PluginLibraryLayout {
     }
 }
 
-/// The way back from one Plugin's details to the list they were opened from.
 final class PluginDetailsNavigationView: PluginLibraryLayout {
     let back: PluginLibraryToolButton
     private let listTitle = HostLabel(style: HostStyle.Settings.Font.body, color: HostStyle.Chrome.secondary)

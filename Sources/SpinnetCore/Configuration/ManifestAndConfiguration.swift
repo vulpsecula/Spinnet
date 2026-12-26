@@ -5,10 +5,6 @@ public enum CommandExecution: String, Codable, Equatable, Hashable, Sendable {
     case javascript
 }
 
-/// What the Host does itself for a Command that names a catalogue ID: the
-/// catalogue translates the ID and its input into one of these. Never stored
-/// and never read from a manifest; the raw values only let a refusal name the
-/// ID to use instead.
 public enum HostCommand: String, CaseIterable, Sendable {
     case openURL = "url.open"
     case openApplication = "application.open"
@@ -20,12 +16,9 @@ public enum HostCommand: String, CaseIterable, Sendable {
     case copyText = "clipboard.copy"
     case pasteText = "clipboard.paste"
     case cutText = "clipboard.cut"
-    /// Screenshots. The Host captures and then copies or saves as its
-    /// Screenshot Plugin Settings say; the Action names only the source.
     case captureArea = "screen.capture_area"
     case captureFullScreen = "screen.capture_full_screen"
     case captureWindow = "screen.capture_window"
-    /// What a screenshot Host Command captures, or nil for any other.
     public var captureSource: ScreenCaptureSource? {
         switch self {
         case .captureArea: return .area
@@ -35,9 +28,6 @@ public enum HostCommand: String, CaseIterable, Sendable {
         }
     }
 
-    /// Returns the URL-shaped value used by URL Commands. The Host keeps the
-    /// parser here so manifest default validation and execution share one
-    /// definition of a valid external URL.
     public func resolvedURL(from input: JSONValue) -> URL? {
         guard self == .openURL,
               let value = stringValue(from: input, keys: valueKeys),
@@ -46,9 +36,6 @@ public enum HostCommand: String, CaseIterable, Sendable {
         return url
     }
 
-    /// Validates the public JSON shape before a configured Action is admitted
-    /// to a Ready-to-Use Preset. Resource existence and OS permissions remain
-    /// runtime concerns and are reported as unavailable Host operations.
     public func isValidInput(_ input: JSONValue) -> Bool {
         switch self {
         case .openURL:
@@ -66,7 +53,6 @@ public enum HostCommand: String, CaseIterable, Sendable {
         case .invokeShortcut:
             return validNamedInput(input, keys: valueKeys)
         case .copyText:
-            // A null input means “copy the current selected text”.
             return input == .null || containsStringValue(from: input, keys: valueKeys)
         case .pasteText, .cutText, .captureArea, .captureFullScreen, .captureWindow:
             return input == .null
@@ -127,28 +113,11 @@ public struct CommandDeclaration: Codable, Equatable, Hashable, Sendable {
     public let isConfigurable: Bool
     public let script: String?
     public let configurationField: CommandConfigurationField?
-    /// One sentence saying what the Command does, shown wherever the user
-    /// chooses between Commands. It is written as `description` in a manifest.
     public let explanation: String?
-    /// Several keyed Host-rendered fields, written as `configuration_fields`,
-    /// for a Command whose input is an object of named values. A Command
-    /// declares these or a single `configurationField`, not both.
     public let configurationFields: [CommandConfigurationField]
-    /// The Deep Link Template an `apps.openDeepLink` Command opens, written as
-    /// `deep_link_template`: the Plugin, not the Host, says which link each
-    /// Command uses.
     public let deepLinkTemplate: String?
-    /// The catalogue ID the current manifest gives in `host_command`, such
-    /// as `open.url`.
     public let hostServiceID: String?
-    /// Members of that Host Service's input the Command fixes, written as
-    /// `input`; the Action's configured input supplies the rest. Only a
-    /// Command with a `hostServiceID` has one.
     public let fixedInput: JSONValue?
-    /// The Command Icon, written `icon`: what a Menu Item whose Primary
-    /// Action runs this Command shows, and what an Alternate Action running
-    /// it shows. Display-only, like `explanation`; nil inherits the Plugin
-    /// Icon.
     public let icon: IconDeclaration?
 
     public init(
@@ -179,8 +148,6 @@ public struct CommandDeclaration: Codable, Equatable, Hashable, Sendable {
         self.icon = icon
     }
 
-    /// The manifest-facing script reference. `scriptPath` keeps call sites
-    /// explicit about the value being relative to the Plugin package root.
     public var scriptPath: String? { script }
 
     public init(
@@ -276,53 +243,34 @@ public struct PluginManifest: Codable, Equatable, Sendable {
             + "and remove api_level and candidate_contracts. Old interface declarations are no longer supported."
     }
 
-    /// Frames helper messages only; Host compatibility is declared separately.
     public let protocolVersion: String
-    /// The supported Host version range, encoded as engines.spinnet.
     public let hostCompatibility: HostCompatibility
     public let appScripts: [AppScriptDeclaration]
     public let externalAppConnections: [ExternalAppConnectionDeclaration]
     public let id: PluginID
     public let name: String
-    /// One sentence on what the Plugin does, written `description`, for its
-    /// details in the Library and the Marketplace.
     public let explanation: String?
     public let version: String
-    /// The Plugin Icon, written `icon`: what the Library and the Menu show
-    /// for this Plugin's Menu Items. Absent, the Host shows a neutral symbol.
     public let icon: IconDeclaration?
-    /// The Plugin Tags, written `tags`, in declared order: identifiers the
-    /// Library files the Plugin's Menu Item Preset under. Unknown ones are
-    /// kept; `vocabularyTags` holds those the Host knows.
     public let tags: [String]
     public let capabilities: [PluginCapability]
-    /// What the Plugin uses a Capability for, written `capability_purposes`:
-    /// the line the user reads under it before installing.
     public let capabilityPurposes: [PluginCapability: String]
     public let capabilityScopes: [PluginCapabilityScope]
     public let commands: [CommandDeclaration]
 
-    /// The declared Command with `id`, if any.
     public func command(_ id: CommandID) -> CommandDeclaration? {
         commands.first { $0.id == id }
     }
 
-    /// The current Command title, or the saved title when it is missing.
     public func title(of action: ActionConfiguration) -> String {
         guard id == action.pluginID else { return action.title }
         return command(action.commandID)?.title ?? action.title
     }
 
     public let preset: MenuItemPresetDeclaration
-    /// Plugin Settings: fields shared by every Menu Item made from this
-    /// Plugin, filled in from the Library. Written as `settings_fields`.
     public let settingsFields: [CommandConfigurationField]
-    /// Starting values for `settingsFields`, written as `default_settings`.
     public let defaultSettings: [String: JSONValue]
-    /// How data an earlier version left behind maps onto this one.
     public let migrations: PluginMigrations
-    /// Where newer versions are published, written `update_source`. Absent,
-    /// the Plugin offers no Plugin Update.
     public let updateSource: PluginUpdateSource?
 
     public init(
@@ -474,11 +422,8 @@ public struct PluginManifest: Codable, Equatable, Sendable {
         }
     }
 
-    /// The longest purpose, in characters: the lists the user reads give it
-    /// one or two lines.
     public static let longestPurpose = 120
 
-    /// The declared Plugin Tags the Host's vocabulary knows, in declared order.
     public var vocabularyTags: [PluginTag] { tags.compactMap(PluginTag.init(rawValue:)) }
 
     public func validate() throws {
@@ -493,7 +438,6 @@ public struct PluginManifest: Codable, Equatable, Sendable {
         try validateText(version, name: "Plugin version")
         _ = try PluginTag.parsing(.array(tags.map(JSONValue.string)))
         if updateSource != nil {
-            // Releases are tagged <id>/v<version> and compared by SemVer.
             guard PluginUpdateSource.isTagSafe(id) else {
                 throw ConfigurationError.invalidManifest(
                     "A Plugin with an Update Source needs an ID of ASCII letters, digits, '.', '_' and '-' that can name a release tag")
@@ -677,11 +621,6 @@ public struct PluginManifest: Codable, Equatable, Sendable {
         }
     }
 
-    /// `control_external_app` names the Apps that App Scripts control and
-    /// `open_app_links` those that Deep Link Templates open, each with the
-    /// name the user reads; no other Capability names any. Templates are
-    /// bounded, and unique across the scope, since a Command or a script
-    /// names one by its ID alone.
     private func validateExternalApps(in scope: PluginCapabilityScope) throws {
         guard !scope.externalApps.isEmpty else { return }
         guard [.controlExternalApp, .openAppLinks].contains(scope.capability) else {
@@ -720,9 +659,6 @@ public struct PluginManifest: Codable, Equatable, Sendable {
         }
     }
 
-    /// A `deep_link.open` Command opens one template its scope allows it, and
-    /// fills each parameter from its own configuration field of the same key,
-    /// which offers nothing the parameter does not accept.
     private func validateDeepLinkCommand(_ command: CommandDeclaration) throws {
         guard let id = command.deepLinkTemplate,
               let scope = scope(for: .openAppLinks), scope.commandIDs.contains(command.id),
@@ -957,7 +893,6 @@ public struct PluginManifest: Codable, Equatable, Sendable {
 }
 
 public struct PluginPackage {
-    /// The package directory on disk.
     public let rootURL: URL
     public let appScriptSources: [String: String]
     public let manifest: PluginManifest
@@ -1021,13 +956,10 @@ public struct ActionConfiguration: Codable, Equatable, Hashable {
     public let execution: CommandExecution
     public let isConfigurable: Bool
     public let script: String?
-    /// The Deep Link Template an `apps.openDeepLink` Action opens, recorded so a
-    /// Plugin that points the Command at another link is noticed.
     public let deepLinkTemplate: String?
-    /// The catalogue ID of the Host Service the Action's Command runs.
-    /// Nil for a script, and for a stored Action of an earlier Spinnet that
-    /// named its operation differently: it keeps its place in the Menu but no
-    /// longer matches its Command, so it asks for repair and never runs.
+    /// Nil for a script, and for an Action stored by an earlier Spinnet that
+    /// named its operation differently: that one keeps its place in the Menu,
+    /// asks for repair and never runs.
     public let hostServiceID: String?
     public let input: JSONValue
 
@@ -1083,14 +1015,11 @@ public struct ActionConfiguration: Codable, Equatable, Hashable {
 
     public var scriptPath: String? { script }
 
-    /// The same Action under another ID or with another input.
     func with(id: ActionID? = nil, input: JSONValue? = nil) throws -> ActionConfiguration {
         try ActionConfiguration(storedID: id ?? self.id, pluginID: pluginID, command: declaredCommand,
                                 input: input ?? self.input)
     }
 
-    /// Whether `other` runs the same Command of the same Plugin with the same
-    /// input, whatever its ID or display title.
     public func doesTheSame(as other: ActionConfiguration) -> Bool {
         pluginID == other.pluginID && commandID == other.commandID
             && execution == other.execution && isConfigurable == other.isConfigurable
@@ -1148,21 +1077,12 @@ public struct ActionConfiguration: Codable, Equatable, Hashable {
 
 public struct MenuItemConfiguration: Codable, Equatable, Hashable {
     public let primaryActionID: ActionID
-    /// A user-defined display name for this Menu Item. The alias belongs to
-    /// the item rather than the Slot so moving the item preserves its name.
     public let alias: String?
-    /// The user's own Menu Item Icon, a system symbol name. Like the alias it
-    /// belongs to the item, and it comes before every icon the Plugin
-    /// declares.
     public let icon: String?
-    /// Alternate Actions currently exposed by the runtime context menu.
     public let alternateActionIDs: [ActionID]
-    /// Alternate Actions retained by the editor but currently hidden from the
-    /// runtime context menu. Keeping these IDs lets a user untick an Action,
-    /// save, and re-enable it later without losing its parameters.
+    /// Kept so an unticked Action can be enabled again later with its
+    /// parameters.
     public let disabledAlternateActionIDs: [ActionID]
-    /// The stable editor order for both enabled and disabled Alternate
-    /// Actions. Legacy configurations derive this from the enabled list.
     public let alternateActionOrder: [ActionID]
 
     public init(
@@ -1218,15 +1138,10 @@ public struct MenuItemConfiguration: Codable, Equatable, Hashable {
         self.alternateActionOrder = item.alternateActionOrder
     }
 
-    /// Returns the same Menu Item with a replaced or cleared display alias.
-    /// The existing item has already passed validation, so changing only its
-    /// presentation metadata does not need to repeat action-binding checks.
     public func withAlias(_ alias: String?) -> Self {
         Self(copying: self, alias: alias, icon: icon)
     }
 
-    /// Returns the same Menu Item with the user's own icon replaced, or
-    /// cleared by nil so it shows the Plugin's default again.
     public func withIcon(_ icon: String?) -> Self {
         Self(copying: self, alias: alias, icon: icon)
     }
@@ -1245,12 +1160,8 @@ public struct MenuItemConfiguration: Codable, Equatable, Hashable {
         return name
     }
 
-    /// All Alternate Action IDs in editor order, including Actions that are
-    /// currently disabled in the runtime menu.
     public var allAlternateActionIDs: [ActionID] { alternateActionOrder }
 
-    /// Every Action ID retained by this Menu Item, in Primary-then-Alternate
-    /// order. This is useful for safely removing an item and its hidden state.
     public var boundActionIDs: [ActionID] { [primaryActionID] + alternateActionOrder }
 
     private enum CodingKeys: String, CodingKey {
@@ -1301,10 +1212,7 @@ public struct MenuItemConfiguration: Codable, Equatable, Hashable {
 }
 
 public struct MenuSlotConfiguration: Codable, Equatable, Hashable {
-    /// The default Menu's Menu Item in this Slot.
     public let item: MenuItemConfiguration?
-    /// The App Overrides attached to this Slot, by App. They belong to the
-    /// Slot, so they move, stay or go with it.
     public let appOverrides: [AppBundleIdentifier: AppSlotOverride]
     public static var empty: Self { Self(item: nil) }
 
@@ -1317,25 +1225,19 @@ public struct MenuSlotConfiguration: Codable, Equatable, Hashable {
         self.appOverrides = appOverrides
     }
 
-    /// The Menu Item presented in this Slot while `app` is the Current App:
-    /// its override when it has one, otherwise the default Menu's.
     public func item(for app: AppBundleIdentifier?) -> MenuItemConfiguration? {
         guard let app, let override = appOverrides[app] else { return item }
         return override.item
     }
 
-    /// Every Menu Item this Slot holds: the default's, then each App's.
     public var allItems: [MenuItemConfiguration] {
         [item].compactMap { $0 } + appOverrides.keys.sorted().compactMap { appOverrides[$0]?.item }
     }
 
-    /// The same Slot with its default Menu Item replaced and its App
-    /// Overrides kept.
     public func withItem(_ item: MenuItemConfiguration?) -> Self {
         Self(item: item, appOverrides: appOverrides)
     }
 
-    /// The same Slot with `app`'s override set, or removed by nil.
     public func withOverride(_ override: AppSlotOverride?, for app: AppBundleIdentifier) -> Self {
         var overrides = appOverrides
         overrides[app] = override
@@ -1378,7 +1280,6 @@ public struct MenuSlotConfiguration: Codable, Equatable, Hashable {
 }
 
 public struct MenuConfiguration: Codable, Equatable {
-    /// The most Slots a Menu may have, wherever one can be added.
     public static let maximumSlotCount = 12
 
     public let slots: [MenuSlotConfiguration]
@@ -1406,21 +1307,14 @@ public struct MenuConfiguration: Codable, Equatable {
         self.slots = slots
     }
 
-    /// The Slots presented while `app` is the Current App: each Slot's App
-    /// Override for it, or the default Menu's Menu Item. This is the one
-    /// place App Overrides are applied; nil, or an App without overrides,
-    /// gets the default Menu. The resolved Slots carry no overrides.
     public func slots(for app: AppBundleIdentifier?) -> [MenuSlotConfiguration] {
         slots.map { MenuSlotConfiguration(item: $0.item(for: app)) }
     }
 
-    /// The Apps with at least one App Override, in bundle identifier order.
     public var overriddenApps: [AppBundleIdentifier] {
         Set(slots.flatMap(\.appOverrides.keys)).sorted()
     }
 
-    /// Every Menu Item in the Menu: the default Menu's and every App
-    /// Override's.
     public var allItems: [MenuItemConfiguration] {
         slots.flatMap(\.allItems)
     }
@@ -1476,9 +1370,6 @@ public struct HostConfiguration: Codable, Equatable {
     }
 }
 
-/// Stable errors emitted by a Host Command adapter. The Action runner maps
-/// these to the documented terminal categories while preserving the detailed
-/// reason for protected diagnostics.
 public enum HostCommandExecutionError: Error, Equatable, CustomStringConvertible, LocalizedError {
     case invalidInput(String)
     case unavailable(String)
@@ -1519,20 +1410,13 @@ public enum HostCommandExecutionError: Error, Equatable, CustomStringConvertible
     }
 }
 
-/// Performs what a Command naming a catalogue ID needs besides a Host
-/// Service. An executor checks the Command's current authority itself.
 public protocol HostCommandExecutor {
-    /// Performs `command`'s effect with `input` for `action`, whose catalogue
-    /// ID the Host carries out as `command`.
     func perform(_ command: HostCommand, input: JSONValue, for action: ActionConfiguration,
                  in package: PluginPackage) throws -> JSONValue
-    /// `host.toast`: a short message near the pointer (decision N2).
     func showToast(_ text: String, for action: ActionConfiguration) throws
-    /// `host.showPluginSettings`: the Plugin's own Plugin Settings sheet.
     func showPluginSettings(for action: ActionConfiguration) throws
 }
 
-/// The Host-level Action seam used by the production Host and automated tests.
 public struct HostActionRunner {
     private let executor: HostCommandExecutor
     private let scriptedExecutor: ScriptedActionExecutor?
@@ -1540,8 +1424,6 @@ public struct HostActionRunner {
     private let resourceAvailability: ((ActionConfiguration) -> ActionUnavailableReason?)?
     private let pluginSettings: ((PluginManifest) -> [String: JSONValue])?
 
-    /// `pluginSettings` gives a Plugin's resolved Plugin Settings; a scripted
-    /// Action runs with them combined into its input.
     public init(
         executor: HostCommandExecutor,
         scriptedExecutor: ScriptedActionExecutor? = nil,
@@ -1556,10 +1438,6 @@ public struct HostActionRunner {
         self.pluginSettings = pluginSettings
     }
 
-    /// Runs `action` as the registry currently allows it. A scripted Action
-    /// may be answering one View Event of its View Session, `delivery`; it
-    /// takes the same availability check, Plugin Settings, broker and
-    /// deadline as the Action's own start.
     public func invoke(
         _ action: ActionConfiguration,
         using registry: PluginRegistry,
@@ -1605,8 +1483,6 @@ public struct HostActionRunner {
             resourceAvailability: resourceAvailability
         ) {
         case .available:
-            // A Command naming a catalogue ID runs its operation's
-            // implementation; no helper starts.
             if action.hostServiceID != nil {
                 guard let package = registry.package(for: action.pluginID) else {
                     return unavailable(action, .pluginMissing)
@@ -1623,8 +1499,6 @@ public struct HostActionRunner {
                 )
             }
             do {
-                // The script, and every Host Service it asks for, sees the
-                // Plugin Settings with this Menu Item's overrides applied.
                 let manifest = package.manifest
                 let action = try manifest.commands.first(where: { $0.id == action.commandID }).map { command in
                     try action.withInput(manifest.effectiveInput(

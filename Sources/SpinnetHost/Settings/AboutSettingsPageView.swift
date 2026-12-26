@@ -1,7 +1,6 @@
 import AppKit
 import CoreImage
 
-/// About on the Settings stage.
 final class AboutSettingsPageView: HostView {
     init(metadata: ApplicationMetadata, activation: ActivationModel, updates: SpinnetUpdatesModel,
          openURL: @escaping (URL) -> Bool) {
@@ -321,8 +320,6 @@ private final class AboutCreditsView: HostView {
     }
 }
 
-/// A standalone divider occupies one backing pixel. This lets the rows on
-/// either side use the same snapped edge when their heights are integral.
 final class AboutSettingsHairline: HostView {
     private let divider = SettingsRowDividerView()
 
@@ -349,9 +346,6 @@ final class AboutSettingsHairline: HostView {
     }
 }
 
-/// SwiftUI snaps the pill's label and outline independently. In About's
-/// rows the title rounds one pixel above the locally centred AppKit title
-/// at 1x when the row starts below a half-point divider.
 @MainActor
 func placeAboutPill(_ button: PanelPillButton, at origin: NSPoint, titleRoundsUp: Bool) {
     button.frame = NSRect(origin: origin, size: button.intrinsicContentSize)

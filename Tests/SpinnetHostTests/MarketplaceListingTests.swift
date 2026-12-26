@@ -4,9 +4,6 @@ import SpinnetTestSupport
 import XCTest
 @testable import SpinnetHost
 
-/// Marketplace lists the repository's releases as soon as it is shown. It
-/// used to ask before the repository model was open, which ignored the
-/// request and left "Loading Plugins…" on screen for good.
 @MainActor
 final class MarketplaceListingTests: XCTestCase {
     func testListingKeepsTheWinningReleasesOptionalDetails() throws {
@@ -66,8 +63,6 @@ final class MarketplaceListingTests: XCTestCase {
         XCTAssertEqual(repositories.listing, .loaded(listing), "Shown, Marketplace lists the repository")
         XCTAssertEqual(requests, 1)
 
-        // Back to Library and to Marketplace again: the listing stays and
-        // Refresh asks again.
         controller.model.pluginsPanelTab = .library
         RunLoop.main.run(until: Date().addingTimeInterval(0.1))
         controller.model.pluginsPanelTab = .marketplace

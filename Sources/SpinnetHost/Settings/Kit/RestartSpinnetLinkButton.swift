@@ -1,11 +1,6 @@
 import AppKit
 import CoreText
 
-/// SwiftUI's RestartSpinnetLink: "Restart Spinnet" as a small link button,
-/// read by VoiceOver as "Restart Spinnet to finish enabling Screen
-/// Recording". It shows the pointing-hand cursor. Like the original, and
-/// like the native buttons beside it, it keeps the small control font
-/// (11 pt) whatever the Host's Text Size.
 final class RestartSpinnetLinkButton: NSButton {
     var actionHandler: () -> Void
     private let linkFont = HostTextStyle(size: 11).nsFont(scale: 1)

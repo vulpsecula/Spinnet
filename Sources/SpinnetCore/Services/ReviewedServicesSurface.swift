@@ -1,7 +1,5 @@
 import Foundation
 
-/// Host-owned read/control surface for a Reviewed Tool Profile. Never runs a
-/// Plugin helper or accepts labels, commands or paths from a Plugin.
 public final class ReviewedServicesSurface {
     public enum Operation: String, CaseIterable { case start = "serviceStart", stop = "serviceStop", restart = "serviceRestart" }
     public struct Row: Equatable {
@@ -11,12 +9,10 @@ public final class ReviewedServicesSurface {
     }
     public static let maximumRows = 2000
     public private(set) var rows: [Row] = []
-    /// Why the services could not be read, or the last change not made.
     public var problem: String? { readProblem ?? controlProblem }
     public private(set) var readProblem: String?
     private var controlProblem: String?
     public private(set) var isLoading = false
-    /// Whether the last read answered that there are no services.
     public private(set) var hasNoServices = false
     public private(set) var isControlling = false
     public var onChange: (() -> Void)?

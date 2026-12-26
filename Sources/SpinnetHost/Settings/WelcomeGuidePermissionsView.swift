@@ -1,8 +1,6 @@
 import AppKit
 import SpinnetCore
 
-/// The Welcome Guide's System Permissions step: what each is for, and the
-/// rows Privacy & Permissions shows them in.
 final class WelcomeGuidePermissionsView: WelcomeGuideColumnView {
     private let privacy: PrivacyPermissionsModel
     private let rows: [(permission: PluginSystemPermission, view: PermissionRowView)]
@@ -35,7 +33,6 @@ final class WelcomeGuidePermissionsView: WelcomeGuideColumnView {
     }
 
     static func update(_ row: PermissionRowView, for permission: PluginSystemPermission, privacy: PrivacyPermissionsModel) {
-        // Continue is the step's one filled button.
         row.update(permission, in: privacy, prominent: false)
     }
 }

@@ -1,12 +1,6 @@
 import XCTest
 @testable import SpinnetCore
 
-/// A manifest's `migrations` block says how the data an earlier version of
-/// the Plugin left behind maps onto this one: it renames Commands, renames
-/// settings keys, and drops the input of Actions whose Command takes none. It
-/// can do nothing else, so it never grants a Capability, and the Host applies
-/// it every time it registers or updates the Plugin, so applying it again must
-/// change nothing.
 final class PluginMigrationsTests: XCTestCase {
     private func manifest(migrations: String, capabilities: String = "") throws -> PluginManifest {
         try PluginManifestLoader.decode(Data("""
@@ -42,8 +36,6 @@ final class PluginMigrationsTests: XCTestCase {
         )
     }
 
-    // MARK: - Manifest
-
     func testTheBlockDecodesAndRoundTrips() throws {
         let manifest = try manifest(migrations: Self.migrations)
 
@@ -60,8 +52,6 @@ final class PluginMigrationsTests: XCTestCase {
         XCTAssertFalse(String(decoding: try JSONEncoder().encode(manifest), as: UTF8.self).contains("migrations"))
     }
 
-    /// Only the three kinds of step exist. Anything else is refused when the
-    /// manifest loads, before the Host could apply it.
     func testAMigrationThatTriesToGrantACapabilityIsRejected() {
         for attempt in [
             #"{"grant_capabilities": ["read_selected_text"]}"#,
@@ -92,8 +82,6 @@ final class PluginMigrationsTests: XCTestCase {
             XCTAssertThrowsError(try manifest(migrations: migrations), name)
         }
     }
-
-    // MARK: - Applying
 
     func testRetiredActionsMoveOntoTheRenamedCommandAndDropTheirInput() throws {
         let manifest = try manifest(migrations: Self.migrations)

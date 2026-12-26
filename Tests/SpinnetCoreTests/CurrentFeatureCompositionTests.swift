@@ -3,7 +3,6 @@ import XCTest
 import SpinnetCore
 import SpinnetPluginTestKit
 
-/// Current feature composition agrees across Host parser, schemas and SDK.
 final class CurrentFeatureCompositionTests: XCTestCase {
     private func manifest() throws -> PluginManifest {
         try PluginManifest(id: .init("com.example.current-proof"), name: "Current proof", version: "1.0.0", commands: [

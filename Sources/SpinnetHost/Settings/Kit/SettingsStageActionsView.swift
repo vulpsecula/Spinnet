@@ -1,6 +1,5 @@
 import AppKit
 
-/// The action at the trailing corner of a stage and its shared history capsule.
 final class SettingsStageActionsView: PluginLibraryLayout {
     let primary: PluginLibraryButton
     let undo: PluginLibraryButton
@@ -63,9 +62,6 @@ final class SettingsStageActionsView: PluginLibraryLayout {
     }
 }
 
-/// The shape of a stage control: a light neutral veil with a bright hairline
-/// edge. The stage behind keeps its own colour, neither blurred nor saturated.
-/// Reduce Transparency fills it; Increase Contrast darkens the edge.
 final class SettingsStageControlShape: HostView {
     override init() {
         super.init()
@@ -92,7 +88,6 @@ final class SettingsStageControlShape: HostView {
     }
 }
 
-/// A control's text or glyph on its veil.
 final class SettingsStageControlContent: PluginLibraryLayout {
     private let shape = SettingsStageControlShape()
     private let content: NSView

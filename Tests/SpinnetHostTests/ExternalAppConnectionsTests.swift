@@ -50,7 +50,6 @@ final class ExternalAppConnectionsTests: XCTestCase {
         XCTAssertEqual(sends, 0)
     }
 
-
     func testStoppedAuthorizationIsSharedAndOnlyItsOwnAuthorityInvalidatesIt() throws {
         var running = true
         let f = try fixture(native: .init(installed: { _ in true }, running: { _ in running },
@@ -94,7 +93,6 @@ final class ExternalAppConnectionsTests: XCTestCase {
             }
             model.connect("com.spotify.client")
             wait(for: [consent], timeout: 2)
-            // Main-thread test work remains responsive while consent is pending.
             if replace { try f.registry.replace(f.package) }
             else {
                 f.grants.removeConsent(for: f.manifest.id)
@@ -108,8 +106,6 @@ final class ExternalAppConnectionsTests: XCTestCase {
             withExtendedLifetime(subscription) {}
         }
     }
-
-
 
     func testRetiredOpenConnectionSettingsRequireReopeningAndCannotConnect() throws {
         var allowed = false
@@ -151,8 +147,6 @@ final class ExternalAppConnectionsTests: XCTestCase {
         XCTAssertEqual(editor.configuration, empty)
     }
 
-    /// Spotify could not be added until it was connected. It is added at once
-    /// now, and the toast leads to Connect.
     func testAnUnconnectedAppIsAddedAndThenReminded() throws {
         for (status, reminded) in [(OSStatus(-1744), true), (OSStatus(-1743), true), (noErr, false)] {
             let f = try fixture(native: .init(installed: { _ in true }, running: { _ in true }, permission: { _, _ in status }))

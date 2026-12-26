@@ -4,9 +4,6 @@ import SpinnetWindowing
 import XCTest
 @testable import SpinnetHost
 
-/// Wrapped text left one word on its last line ("…which displays the /
-/// translation.") and split Chinese words over two lines (允/许, 设/置)
-/// (typography review, 2026-12-25).
 final class HostLineBreaksTests: XCTestCase {
     private func lines(_ text: String, width: CGFloat, size: CGFloat = 13, limit: Int? = nil,
                        settles: Bool = true) -> [String] {
@@ -62,8 +59,6 @@ final class HostLineBreaksTests: XCTestCase {
         }
     }
 
-    /// A label is given the size it asked for: the narrower frame must not
-    /// break the text again.
     @MainActor
     func testALabelKeepsItsHeightAtTheSizeItAskedFor() {
         for text in ["购买激活码可以支持它的开发，并且不再显示此提醒。", "Sends the configured text to Bob, which displays the translation."] {
@@ -75,7 +70,6 @@ final class HostLineBreaksTests: XCTestCase {
         }
     }
 
-    /// Selecting lays the text out again in the window's field editor.
     @MainActor
     func testSelectingTextKeepsItsLines() throws {
         let window = HostWindow(contentRect: NSRect(x: 0, y: 0, width: 400, height: 200), styleMask: [.titled], backing: .buffered, defer: false)

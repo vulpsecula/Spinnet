@@ -1,45 +1,26 @@
 import AppKit
 import CoreText
 
-/// Text in a Host text style, with SwiftUI's frame, line height and glyph positions.
 final class HostLabel: NSView, HostEnvironmentReading, NSLayoutManagerDelegate, NSTextLayoutManagerDelegate {
-    /// Where the last line is cut when it does not fit.
     enum TruncationMode { case head, middle, tail }
-    /// How VoiceOver reads the text.
     enum AccessibilityKind {
-        /// Static text whose value is the displayed string.
         case text
-        /// A heading named by the displayed string.
         case heading
-        /// An enclosing control carries the label's words.
         case hidden
     }
 
     var text: String { didSet { updateText() } }
     var style: HostTextStyle { didSet { updateText() } }
     var textColor: NSColor { didSet { updateText() } }
-    /// Nil allows as many lines as the width needs.
     var lineLimit: Int? { didSet { updateWrapping(); updateText() } }
     var truncationMode: TruncationMode = .tail { didSet { updateText() } }
-    /// .left (leading), .center or .right.
     var alignment: NSTextAlignment = .left { didSet { updateText() } }
-    /// VoiceOver also reads the uppercased string.
     var isUppercased = false { didSet { updateText() } }
-    /// Extra points between lines. The system font spaces its letters for
-    /// each size by itself, so a label takes no tracking.
     var lineSpacing: CGFloat = HostStyle.TextStyle.wrappedLineSpacing { didSet { updateText() } }
-    /// With a one-line limit, shrink to this factor before truncating.
     var minimumScaleFactor: CGFloat = 1 { didSet { updateText() } }
-    /// Point-size increments used when fitting a line that can shrink.
     var fontSizingIncrement: CGFloat = 0.5 { didSet { updateText() } }
-    /// Runs without a font or colour inherit the Host style and textColor.
-    /// When set, its string also supplies the accessibility text.
     var attributedText: NSAttributedString? { didSet { updateText() } }
-    /// Allows selecting and copying the text.
     var isSelectable = false { didSet { field.isSelectable = isSelectable } }
-    /// Whether glyphs snap to Core Graphics' subpixel steps, as SwiftUI's
-    /// Text draws them. The labels of SwiftUI's native bordered buttons are
-    /// drawn without that snapping.
     var quantizesGlyphs = true { didSet { field.needsDisplay = true } }
     var accessibilityKind: AccessibilityKind = .text { didSet { updateAccessibility() } }
 
@@ -74,7 +55,6 @@ final class HostLabel: NSView, HostEnvironmentReading, NSLayoutManagerDelegate, 
 
     required init?(coder: NSCoder) { fatalError("Not supported") }
 
-    /// A section label in the uppercased section-label style and secondary colour.
     static func sectionLabel(_ text: String) -> HostLabel {
         let label = HostLabel(text, style: HostStyle.TextStyle.sectionLabel, color: .secondaryLabelColor)
         label.isUppercased = true
@@ -100,7 +80,6 @@ final class HostLabel: NSView, HostEnvironmentReading, NSLayoutManagerDelegate, 
         updateText(refreshAccessibility: false)
     }
 
-    /// The text's frame follows the pixel grid of the screen it is on.
     override func viewDidChangeBackingProperties() {
         super.viewDidChangeBackingProperties()
         updateText(refreshAccessibility: false)
@@ -195,22 +174,14 @@ final class HostLabel: NSView, HostEnvironmentReading, NSLayoutManagerDelegate, 
 
     fileprivate func measure(width: CGFloat) -> NSSize { textLayout(width: width).size }
 
-    /// The size the text takes when it may be at most `width` wide, wrapping
-    /// as the line limit allows; its natural size when `width` is not
-    /// positive. For layouts that size a label before giving it a frame.
     func size(forWidth width: CGFloat) -> NSSize { measure(width: width > 0 ? width : .infinity) }
 
-    /// The first line's baseline, down from the top, when the text may be at
-    /// most `width` wide: what SwiftUI aligns on `.firstTextBaseline`.
     func firstBaseline(forWidth width: CGFloat) -> CGFloat {
         textLayout(width: width > 0 ? width : .infinity).lines.first?.baseline ?? 0
     }
 
-    /// The longest line's glyphs, without the space it breaks at.
     var usedWidth: CGFloat { textLayout(width: bounds.width).lines.map(\.width).max() ?? 0 }
 
-    /// Where leading-aligned text draws `range`, a rectangle for each line
-    /// it is on, in the label's own coordinates.
     func rects(for range: NSRange) -> [NSRect] {
         guard bounds.width > 0 else { return [] }
         return textLayout(width: bounds.width).lines.compactMap { line in
@@ -293,9 +264,6 @@ final class HostLabel: NSView, HostEnvironmentReading, NSLayoutManagerDelegate, 
             var descent: CGFloat = 0
             var leading: CGFloat = 0
             _ = CTLineGetTypographicBounds(line, &ascent, &descent, &leading)
-            // SwiftUI snaps the baseline and descender to whole points
-            // separately, at any pixel scale. Up to 21 pt it reserves the
-            // full descender; above, it rounds it.
             let fonts = (CTLineGetGlyphRuns(line) as? [CTRun] ?? []).compactMap {
                 (CTRunGetAttributes($0) as? [NSAttributedString.Key: Any])?[.font] as? NSFont
             }
@@ -414,9 +382,8 @@ private final class LabelCell: NSTextFieldCell {
         return super.cellSize
     }
 
-    // Selecting hands the text to the field editor, which insets it by its
-    // line fragment padding. Its frame is widened by as much, so the text
-    // stays where HostLabel drew it and wraps at the same width.
+    // The field editor insets text by its line fragment padding. Its frame is
+    // widened by as much, so the text stays where HostLabel drew it.
     override func select(withFrame rect: NSRect, in controlView: NSView, editor textObj: NSText, delegate: Any?,
                          start selStart: Int, length selLength: Int) {
         shareLineBreaks(with: textObj, in: controlView)

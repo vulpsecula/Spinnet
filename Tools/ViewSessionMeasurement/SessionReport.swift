@@ -1,23 +1,19 @@
 import Foundation
 import SpinnetCore
 
-/// The summary of one sessions run, written beside its raw samples.
 struct SessionReport: Codable {
     struct LatencyGroup: Codable {
         let scenario: String
         let helper: String
         let keystrokeIntervalMs: Int?
         let failures: Int
-        /// Last input to answered view, the figure a target is read against.
         let totalMs: Distribution
         let dispatchMs: Distribution
         let invokeMs: Distribution
         let helperExitMs: Distribution?
-        /// ADR 0010's target for this group, if it has one.
         let targetMs: Double?
         let p95WithinTarget: Bool?
         let maxWithinTarget: Bool?
-        /// The size of the view or page each answer described, in bytes.
         let answerBytes: Distribution?
     }
 
@@ -25,8 +21,6 @@ struct SessionReport: Codable {
         let phase: String
         let process: String
         let bytes: Distribution
-        /// For the host: each sample less the median of its cycle's
-        /// `no-view` samples.
         let growthOverNoViewBytes: Distribution?
     }
 
@@ -159,13 +153,10 @@ struct SessionReport: Codable {
         return lines.joined(separator: "\n") + "\n"
     }
 
-    /// What keeping a session's helper alive would buy and cost, from this
-    /// run's own figures.
     private var keptAliveComparison: String? {
         func group(_ scenario: String, _ helper: String) -> LatencyGroup? {
             latency.first { $0.scenario == scenario && $0.helper == helper && $0.keystrokeIntervalMs == nil }
         }
-        // A helper that has answered some typing holds more than a fresh one.
         let held = ["after-typing", "view-open"].lazy.compactMap { phase in
             self.memory.first { $0.phase == phase && $0.process == "helper" }?.bytes.p95
         }.first

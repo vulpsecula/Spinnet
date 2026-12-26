@@ -2,9 +2,6 @@ import AppKit
 import XCTest
 @testable import SpinnetHost
 
-/// Spinnet has no visible menu bar, but text editing shortcuts reach a field
-/// through the main menu's key equivalents. Without an Edit menu, ⌘V did
-/// nothing in any field, including an API key in a sheet.
 final class HostEditMenuTests: XCTestCase {
     func testTheEditMenuSendsTheStandardEditingActionsToTheFocusedField() throws {
         let menu = HostEditMenu.make()
@@ -26,7 +23,6 @@ final class HostEditMenuTests: XCTestCase {
             XCTAssertEqual(actual.1, wanted.1)
             XCTAssertEqual(actual.2, wanted.2)
         }
-        // Sent to whatever field is focused, in the settings window or a sheet.
         XCTAssertTrue(edit.items.allSatisfy { $0.target == nil })
     }
 }

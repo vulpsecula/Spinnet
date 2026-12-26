@@ -1,11 +1,5 @@
 import AppKit
 
-/// A short state (Liquid Glass Design Spec, "Status Pill"): a 6-point
-/// semantic dot and the state in font.caption (11 pt medium, monospaced
-/// digits), 4 apart, on a size.control.sm (28) rounded rectangle of
-/// radius.sm with a quiet fill, 10 in from each end. Good is green,
-/// attention orange, failed red, neutral the tertiary label colour. VoiceOver reads
-/// its text.
 final class SettingsStatusPill: HostView {
     enum Tone { case neutral, good, attention, failed, ongoing }
 
@@ -14,7 +8,6 @@ final class SettingsStatusPill: HostView {
 
     private let label: HostLabel
     private let dot = CALayer()
-    /// Shown when a click on the pill opens a menu.
     private let caret: PluginLibraryGlyphView?
     private static let dotSize: CGFloat = 6
     private static let gap = HostStyle.Settings.glyphGap

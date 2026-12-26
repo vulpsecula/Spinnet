@@ -1,10 +1,8 @@
 import Foundation
 
-/// Moves the vacancy along the shorter arc; the untouched arc keeps its positions.
 public struct CircularSlotReorder {
     public enum Direction { case clockwise, counterclockwise }
     public let direction: Direction
-    /// Original indices in their resulting positions, shared by preview and persistence.
     public let order: [Int]
 
     public init(count: Int, source: Int, target: Int, preferredDirection: Direction = .clockwise) {

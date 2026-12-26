@@ -35,6 +35,17 @@ declares Host SemVer compatibility. `PluginAPI/reference/` and the schemas
 specify the supported contract. Write interface changes there, never into
 `docs/`, which keeps Host-internal design and ADRs.
 
+### Code comments
+
+- Write self-documenting code. Comment only a constraint, invariant, required
+  order or workaround that a reader could break the program by not knowing.
+- In code you modify, remove comments below this bar or contradicting the
+  updated logic. Leave comments in untouched code alone.
+- Preserve published API documentation (`PluginAPI/`, the public interface of
+  `SpinnetPluginTestKit`), license headers, unresolved TODO/FIXME markers, and
+  functional directives (e.g., shebangs, lint directives, build pragmas,
+  `// Not localized:`).
+
 ### Development verification
 
 For build, run, test, or debugging work, use the relevant `build-macos-apps:*`

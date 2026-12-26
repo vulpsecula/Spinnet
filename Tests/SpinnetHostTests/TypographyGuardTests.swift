@@ -7,12 +7,9 @@ import XCTest
 final class TypographyGuardTests: XCTestCase {
     /// Kerning there makes room for the inline code's fill.
     private static let exempt = "SpinnetHost/PluginViews/Kit/PluginMarkdownTextView.swift"
-    // A bad pattern is a bug in this file, found by the first run.
     private static let spacing = try! NSRegularExpression(pattern: #"(?<![A-Za-z])\.(?:kern|tracking)\b"#)
     private static let size = try! NSRegularExpression(pattern: #"(?:ofSize|HostTextStyle\(size|\blibrary\(.*?\bsize): (\d+(?:\.\d+)?)\b"#)
-    /// AppKit's way to ask for a font's own default size.
     private static let systemDefault = "0"
-    /// DESIGN.md's type scale; anything else a view needs is computed.
     private static let scale: Set<String> = ["10", "11", "12", "13", "14", "16", "20", systemDefault]
 
     func testTextUsesTheSystemsLetterSpacingAndTheTypeScale() throws {

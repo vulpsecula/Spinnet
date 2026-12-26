@@ -2,16 +2,6 @@ import AppKit
 import CoreText
 import QuartzCore
 
-/// The segmented control (DESIGN.md): the titles side by side on a
-/// Settings.fill track of radius 12 with 2 points of padding, `height` high (size.control.sm, 28, by default). The row
-/// grows if the scaled titles need more space. Given a width, the segments
-/// share it equally, 2 apart; at its fitting width the widest title keeps 6
-/// points clear on each side. The chosen one is on a raised thumb of radius 10: Chrome.glass(1), a
-/// shadow (Chrome.shadow at 0.16, radius 1, 1 down) and a 0.5-point
-/// Chrome.line(0.05) hairline. The titles are 12 pt: semibold Chrome.label
-/// when chosen, medium Chrome.secondary otherwise. Without that room a title
-/// shrinks to 0.6 before it is cut. A new choice moves with HostMotion.settle.
-/// VoiceOver reads each title as a button, the chosen one selected.
 final class CapsuleSegmentedControl: HostView {
     var titles: [String] { didSet { updateButtons() } }
     /// Setting it from code moves the selection without calling onSelect.
@@ -78,8 +68,6 @@ final class CapsuleSegmentedControl: HostView {
             let height = max(height - 2 * Self.inset, button.fitLabel(to: width, proposedWidth: share))
             button.frame = NSRect(x: left, y: pixelRounded(inner.midY - height / 2),
                                   width: width, height: height)
-            // SwiftUI rounds each frame once, from the unrounded layout: the
-            // title is centred in the segment's exact share.
             button.titleRect = NSRect(x: start - left, y: 0, width: share, height: height)
         }
         moveSelection(animated: false)
@@ -147,7 +135,6 @@ final class CapsuleSegmentedControl: HostView {
 }
 
 private final class SegmentButton: NSButton, HostEnvironmentReading {
-    /// What a title keeps clear on each side of its segment.
     static let titlePadding: CGFloat = 6
     private static let chosenStyle = HostStyle.Settings.Font.bodySmStrong
     private var textStyle: HostTextStyle { isChosen ? Self.chosenStyle : HostStyle.Settings.Font.bodySmMedium }
@@ -155,11 +142,8 @@ private final class SegmentButton: NSButton, HostEnvironmentReading {
     private let label: HostLabel
     private let icon: HostIconView?
     private var iconAllowance: CGFloat { icon.map { $0.size + HostStyle.Settings.glyphGap } ?? 0 }
-    /// The title's size when chosen, its widest.
     private(set) var labelSize = NSSize.zero
     private var fittedWidth: (width: CGFloat, proposed: CGFloat)?
-    /// Where the title is centred, in this button's coordinates; the
-    /// bounds when nil.
     var titleRect: NSRect? { didSet { if titleRect != oldValue { needsLayout = true } } }
     var isChosen = false {
         didSet {
@@ -202,8 +186,6 @@ private final class SegmentButton: NSButton, HostEnvironmentReading {
             let scale = hostEnvironment.textScale
             let pointSize = style.size * scale
             let minimum = pointSize * Self.minimumScale
-            // The HStack proposes the equal share before snapping the
-            // segment's edges. Fit the font to that proposal in quarter points.
             let available = min(width, proposedWidth) - iconAllowance - 2 * Self.titlePadding
             func lineWidth(_ pointSize: CGFloat) -> CGFloat {
                 let font = style.nsFont(scale: pointSize / style.size)

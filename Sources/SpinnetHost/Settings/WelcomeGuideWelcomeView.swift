@@ -1,7 +1,5 @@
 import AppKit
 
-/// The Welcome Guide's first step: what Spinnet is, and the three moments of
-/// a run, lit in turn as the stage beside them plays them.
 final class WelcomeGuideWelcomeView: WelcomeGuideColumnView {
     private let rows: [(moment: WelcomeGuideDemonstration.Moment, view: WelcomeGuideRowView, icon: LucideIcon, title: String, detail: String)]
 
@@ -22,7 +20,6 @@ final class WelcomeGuideWelcomeView: WelcomeGuideColumnView {
 
     required init?(coder: NSCoder) { fatalError("Not supported") }
 
-    /// Nil lights every row: the stage is still.
     func show(_ moment: WelcomeGuideDemonstration.Moment?) {
         for row in rows {
             row.view.update(.icon(row.icon), title: row.title, detail: row.detail, isCurrent: moment == nil || moment == row.moment)
@@ -30,7 +27,6 @@ final class WelcomeGuideWelcomeView: WelcomeGuideColumnView {
     }
 }
 
-/// Spinnet's icon over the welcome, as About and General show its name.
 private final class WelcomeGuideHeaderView: PrivacyLayoutView {
     private let icon = GeneralSettingsDecorationImage()
     private let title = HostLabel(WelcomeGuideStep.welcome.title, style: HostStyle.Settings.Font.titleSm)

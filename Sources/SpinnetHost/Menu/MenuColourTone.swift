@@ -1,15 +1,10 @@
 import AppKit
 
-/// Material-style colour roles for the Menu's single-colour glyphs.
 enum MenuColourTone {
-    /// The glyph's CIELAB tone is 40 on a Light Menu and 80 on a Dark Menu.
     static func glyphTone(dark: Bool) -> CGFloat {
         dark ? 80 : 40
     }
 
-    /// Turns the accent's OKLCH hue halfway along the short arc to the source, up to 15°.
-    /// A nil source hue leaves the hue unchanged.
-    /// Sets the CIELAB tone and keeps as much chroma as fits in opaque sRGB.
     static func glyphColour(accent: NSColor, tone: CGFloat, towardsHue sourceHue: CGFloat?) -> NSColor {
         let accent = oklch(of: accent)
         let hue = sourceHue.map { harmonizedHue(accent.hue, towards: $0) } ?? accent.hue
@@ -22,7 +17,6 @@ enum MenuColourTone {
         )
     }
 
-    /// Returns the dominant OKLCH hue in radians, or nil for colourless icon samples.
     static func sourceHue(of samples: [NSColor]) -> CGFloat? {
         var bins = Array(repeating: HueBin(), count: 12)
         let fullTurn = 2 * CGFloat.pi

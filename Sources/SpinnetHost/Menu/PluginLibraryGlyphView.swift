@@ -1,6 +1,5 @@
 import AppKit
 
-/// An icon that fills its view, as the Library's buttons turn and tint it.
 final class PluginLibraryGlyphView: HostTurningView {
     private let glyph: HostIconView
 

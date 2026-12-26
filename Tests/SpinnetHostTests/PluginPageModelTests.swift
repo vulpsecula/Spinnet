@@ -4,9 +4,6 @@ import XCTest
 import SpinnetWindowing
 @testable import SpinnetHost
 
-/// Pages of a Plugin, drawn by
-/// the Host's renderer: immediate state across answers, keyboard roles,
-/// pointer gestures, the Host's chrome, and the windows the renderer opens.
 final class PluginPageModelTests: XCTestCase {
     private var harness: PageHarness!
 
@@ -15,8 +12,6 @@ final class PluginPageModelTests: XCTestCase {
     }
 
     private var model: PluginPageModel { harness.windows.pageModel(for: PageHarness.pluginID)! }
-
-    // MARK: Opening
 
     func testHostPreparationFeedbackUpdatesWithoutResettingCollectionSelection() throws {
         try harness.open(PageHarness.search())
@@ -58,10 +53,6 @@ final class PluginPageModelTests: XCTestCase {
         XCTAssertEqual(harness.pageWindows.first?.title, "Emoji")
     }
 
-    // MARK: Immediate state
-
-    /// Typing never republishes the page; the answer to it keeps the text,
-    /// and only a reset writes into the field.
     func testTypingIsKeptAcrossAnswersUntilAReset() throws {
         try harness.open(PageHarness.search())
         let revision = model.textRevisions["query"]
@@ -81,8 +72,6 @@ final class PluginPageModelTests: XCTestCase {
         XCTAssertNotEqual(model.textRevisions["query"], revision, "A reset writes the field")
     }
 
-    /// No answer interrupts a composition: composing text is not sent, and
-    /// a reset of the composing field is dropped.
     func testACompositionIsNeitherSentNorReset() throws {
         try harness.open(PageHarness.search())
         model.textChanged("query", to: "cat ", caret: nil)
@@ -102,7 +91,6 @@ final class PluginPageModelTests: XCTestCase {
         ])), "The committed text is sent")
     }
 
-    /// Scenario 05: another page and back restores text, selection and focus.
     func testPageMemoryRestoresTheListAsTheUserLeftIt() throws {
         try harness.open(PageHarness.search())
         model.textChanged("query", to: "py", caret: PluginPageCaret(location: 2))
@@ -122,15 +110,6 @@ final class PluginPageModelTests: XCTestCase {
         XCTAssertEqual(model.focusRequest?.component, "results", "Focus comes back where it was")
     }
 
-    // MARK: Keyboard roles
-
-    /// Up and Down in the search field move the selection by a grid row;
-    /// Return performs the default item action with the item's snapshot and
-    /// the target shown when it was pressed.
-    /// In a field searching a Grid, Left and Right move the selection one
-    /// item, as in the Grid (user decision 2026-10-08); the caret moves with
-    /// Option- or Command-arrows. Up and Down move by a row. A field that
-    /// searches a List, or nothing, keeps its arrows for the caret.
     func testArrowKeysInTheSearchFieldMoveAroundTheGrid() throws {
         try harness.open(PageHarness.search(items: (0..<20).map { "i\($0)" }))
         XCTAssertTrue(model.searchFieldKey(.right, in: "query"))
@@ -176,8 +155,6 @@ final class PluginPageModelTests: XCTestCase {
         XCTAssertEqual(event.delivery.insertionTarget, harness.tracker.capture(), "The target shown at the key press")
     }
 
-    /// C1: Return before the answer to the latest typing sends that typing
-    /// at once and acts on the selection its answer produced.
     func testReturnWaitsForTheTypingBeforeIt() throws {
         try harness.open(PageHarness.search(items: ["A", "B"]))
         model.textChanged("query", to: "cat", caret: nil)
@@ -210,8 +187,6 @@ final class PluginPageModelTests: XCTestCase {
         XCTAssertEqual(model.focused, "results")
     }
 
-    /// C3: a key typed in the collection goes to the search field with a
-    /// keyboard layout, and is ignored with an input method.
     func testATypedKeyGoesToTheSearchFieldOnlyWithAKeyboardLayout() throws {
         try harness.open(PageHarness.search())
         model.click("B")
@@ -223,10 +198,6 @@ final class PluginPageModelTests: XCTestCase {
         XCTAssertEqual(model.focused, "query")
     }
 
-    // MARK: Pointer and item actions
-
-    /// Double-click selects and performs the default; the context menu
-    /// lists the default first; Copy and ⌘C are performed by the Host.
     func testDoubleClickContextMenuAndCopy() throws {
         try harness.open(PageHarness.search())
         model.doubleClick("B")
@@ -248,8 +219,6 @@ final class PluginPageModelTests: XCTestCase {
         XCTAssertEqual(harness.performer.performed.first?.operation.input, .object(["text": .string("★")]))
     }
 
-    /// A `selection.replace` item action names the App in the menu and
-    /// draws the target line even if the page does not ask for it.
     func testAnInsertItemActionNamesTheApp() throws {
         try harness.open(PageHarness.search(insertsItself: true, showsTarget: false))
         XCTAssertEqual(model.menu(of: "A").map(\.title), ["Insert into TextEdit", "Copy"])
@@ -264,10 +233,6 @@ final class PluginPageModelTests: XCTestCase {
         XCTAssertNil(model.insertionTargetLine)
     }
 
-    // MARK: Windows
-
-    /// A session may go from a page to a form/detail view and back: each gets its
-    /// own window, and the pin is kept.
     func testPagesAndFormViewsSwapWindowsKeepingThePin() throws {
         try harness.open(PageHarness.search())
         model.isPinned = true
@@ -288,9 +253,6 @@ final class PluginPageModelTests: XCTestCase {
         XCTAssertEqual(harness.formWindows.first?.closes, 1)
     }
 
-    /// Pin means the user keeps the panel beside their App: an item
-    /// action's `closes_view` and a requested operation's leave a pinned
-    /// page open, and close it once it is unpinned.
     func testClosesViewLeavesAPinnedPageOpen() throws {
         try harness.open(PageHarness.search(insertsItself: true, closesView: true))
         model.isPinned = true
@@ -319,8 +281,6 @@ final class PluginPageModelTests: XCTestCase {
         XCTAssertEqual(harness.pageWindows.last?.closes, 0)
     }
 
-    /// The Plugin's `{close: true}` and the user's own close still close a
-    /// pinned page.
     func testAnExplicitCloseOrTheUsersCloseClosesAPinnedPage() throws {
         try harness.open(PageHarness.search())
         model.isPinned = true
@@ -342,8 +302,6 @@ final class PluginPageModelTests: XCTestCase {
     }
 }
 
-// MARK: - Windows, toggles and outcomes (collections r3)
-
 final class PluginPageWindowModelTests: XCTestCase {
     private var harness: PageHarness!
 
@@ -353,9 +311,6 @@ final class PluginPageWindowModelTests: XCTestCase {
 
     private var model: PluginPageModel { harness.windows.pageModel(for: PageHarness.pluginID)! }
 
-    /// The Host holds the first screens of a window and draws placeholders
-    /// for the rest; End selects the last position, asks for its range,
-    /// and selects the item that comes, which Return then acts on.
     func testEndAsksForItsRangeAndSelectsItsItemWhenItComes() throws {
         try harness.open(PageHarness.windowed())
         XCTAssertEqual(model.window?.total, 1906)
@@ -383,8 +338,6 @@ final class PluginPageWindowModelTests: XCTestCase {
         XCTAssertEqual(item.id, "i1905")
     }
 
-    /// At most one `load_range` runs per collection: a newer screen waits
-    /// for its answer, and is asked for when it comes.
     func testOneRangeAtATime() throws {
         try harness.open(PageHarness.windowed())
         model.viewportChanged(1000..<1048)
@@ -401,8 +354,6 @@ final class PluginPageWindowModelTests: XCTestCase {
         XCTAssertLessThanOrEqual(model.window?.heldCount ?? 0, CollectionsContract.maximumWindowItems)
     }
 
-    /// A range that does not come is not asked for again until the user
-    /// moves onto it; a failed one shows inline.
     func testARangeThatFailsIsNotAskedForAgainByScrolling() throws {
         try harness.open(PageHarness.windowed())
         model.viewportChanged(1000..<1048)
@@ -414,8 +365,6 @@ final class PluginPageWindowModelTests: XCTestCase {
         XCTAssertEqual(harness.events.count, 2, "Moving onto it asks again")
     }
 
-    /// A toggle item action is checked in the menu of an item carrying its
-    /// mark, and VoiceOver says so; choosing it sends the marks as shown.
     func testAToggleIsCheckedForAMarkedItem() throws {
         try harness.open(PageHarness.windowed(marked: [1]))
         XCTAssertEqual(model.menu(of: "i1").map(\.isChecked), [false, false, true])
@@ -428,8 +377,6 @@ final class PluginPageWindowModelTests: XCTestCase {
         XCTAssertEqual(model.selectedItem, "i1", "The menu's item is selected")
     }
 
-    /// ⌘C performs Copy, which asked to notify: its outcome reaches the
-    /// Plugin with the item, in the view.
     func testCopyWithNotifyIsHeard() throws {
         try harness.open(PageHarness.windowed())
         XCTAssertTrue(model.copySelection())
@@ -439,9 +386,6 @@ final class PluginPageWindowModelTests: XCTestCase {
                                                                       outcome: .succeeded, item: copy.item))
     }
 
-    /// An answer to another event with the same layout keeps what it does
-    /// not give on screen and asks for it again; one with another total
-    /// keeps the item the user looks at in place.
     func testAnswersToOtherEventsRefreshTheScreen() throws {
         try harness.open(PageHarness.windowed())
         model.viewportChanged(1000..<1048)
@@ -460,11 +404,6 @@ final class PluginPageWindowModelTests: XCTestCase {
     }
 }
 
-// MARK: - Harness
-
-/// The Host's renderer over View Sessions of a Plugin declaring
-/// `collections`, with fake windows, events the test answers by hand, a
-/// clock it advances and a performer that records operations.
 final class PageHarness {
     static let pluginID = PluginID("com.example.emoji-pages")
     let clock = PageClock()
@@ -472,7 +411,6 @@ final class PageHarness {
     let tracker: InsertionTargetTracker
     private let apps: FakeApps
     private(set) var events: [HeldEvent] = []
-    /// The events `answerRanges` answered, by index.
     private var answeredEvents: Set<Int> = []
     private(set) var pageWindows: [FakePluginViewWindow] = []
     private(set) var formWindows: [FakePluginViewWindow] = []
@@ -537,7 +475,6 @@ final class PageHarness {
         try sessions.actionAnswered(action(), with: .object(["page": page, "state": .null]))
     }
 
-    /// Answers the event running with `page`, or with nothing.
     func answer(_ page: JSONValue?) throws {
         if let page { finish(.object(["page": page, "state": .null])) } else { finish(.null) }
     }
@@ -554,8 +491,6 @@ final class PageHarness {
                                  terminal: .failed(ActionFailure(pluginID: run.action.pluginID, actionID: run.action.id,
                                                                  category: category, message: category.rawValue))))
     }
-
-    // MARK: Pages
 
     static func item(_ id: String) -> JSONValue {
         .object(["id": .string(id), "title": .string("item \(id)"), "symbol": .string("★")])
@@ -591,10 +526,6 @@ final class PageHarness {
         return .object(page)
     }
 
-    /// The Emoji search page under `collections` r3: a grid of `total`
-    /// items `i0`… of which the answer gives `start..<start + count`, with
-    /// Insert, Copy (which asks to hear its outcome) and a Favourite toggle,
-    /// the items in `marked` carrying its mark.
     static func windowed(total: Int = 1906, start: Int = 0, count: Int = 200, marked: Set<Int> = [],
                          sections: [(String, Int)]? = nil, reset: [String]? = nil) -> JSONValue {
         guard case .object(var page) = search(reset: reset), case .array(var content) = page["content"],
@@ -623,8 +554,6 @@ final class PageHarness {
         return .object(page)
     }
 
-    /// Answers every `load_range` waiting, as a Plugin with `total` items
-    /// would, until none is left; returns how many it answered.
     @discardableResult
     func answerRanges(total: Int = 1906, marked: Set<Int> = [], sections: [(String, Int)]? = nil,
                       page: (Int, Int) -> JSONValue? = { _, _ in nil }) throws -> Int {
@@ -649,7 +578,6 @@ final class PageHarness {
     }
 }
 
-/// A clock the test advances by hand.
 final class PageClock {
     private var now: TimeInterval = 0
     private var pending: [(at: TimeInterval, order: Int, operation: () -> Void)] = []
@@ -671,7 +599,6 @@ final class PageClock {
     }
 }
 
-/// Records what the sessions asked to perform and succeeds at once.
 final class RecordingPerformer: HostOperationPerformer {
     private(set) var performed: [(operation: RequestedHostOperation, target: InsertionTargetCapture)] = []
 

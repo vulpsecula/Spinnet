@@ -1,11 +1,6 @@
 import Foundation
 import SpinnetCore
 
-// Measures View Session latency and memory over the real helper (W13 #60).
-// ADR 0007 asks every measurement to keep its raw samples and report p50,
-// p95 and max with the conditions it ran under; this writes all three.
-// Run it through script/measure_view_sessions.sh, which builds release first.
-
 func runSessions(_ options: MeasurementOptions) throws {
     guard let helperURL = options.helperURL ?? defaultHelperURL(),
           FileManager.default.isExecutableFile(atPath: helperURL.path) else {
@@ -60,12 +55,10 @@ func runAppFootprint(_ options: MeasurementOptions) throws {
     print("Raw samples and summaries: \(output.url.path)")
 }
 
-/// The helper built beside this tool, as SwiftPM builds both.
 func defaultHelperURL() -> URL? {
     Bundle.main.executableURL?.deletingLastPathComponent().appendingPathComponent("SpinnetPluginHelper")
 }
 
-/// The fixture in the repository holding the current directory.
 func defaultFixtureURL() -> URL? {
     var directory = URL(fileURLWithPath: FileManager.default.currentDirectoryPath, isDirectory: true)
     while true {

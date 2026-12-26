@@ -3,13 +3,9 @@ import SpinnetWindowing
 import Carbon
 import SpinnetCore
 
-/// What the Menu's centre shows: the Current App's name, whether its icon
-/// is drawn, and the text drawn instead of an icon.
 struct MenuHubSnapshot: Equatable {
     let appName: String?
     let showsIcon: Bool
-    /// The Hub shows Spinnet's own cap: no Current App, or its icon not
-    /// read yet.
     let showsSpinnet: Bool
 }
 
@@ -19,16 +15,9 @@ struct MenuPresentationGeometrySnapshot: Equatable {
     let contentSize: CGSize
 }
 
-/// Glass behind the Menu, so the desktop shows through: one piece under its
-/// keys, the gutters between them and the Hub, reaching out under a raised
-/// key and the open Alternate Ring. The system's Liquid Glass on macOS 26
-/// and later; before that a blur. Both are cut to the Menu's glass shape and
-/// follow it as it changes; under Reduce Transparency the keys are opaque
-/// and there is no glass.
 private final class MenuBackdropView: NSView {
     let menuView: RadialMenuView
     private let glass = NSVisualEffectView()
-    /// The Liquid Glass, on macOS 26 and later.
     private var liquid: NSView?
 
     init(menuView: RadialMenuView) {
@@ -102,7 +91,6 @@ final class MenuPresentationController {
     private var spaceChangeObserver: NSObjectProtocol?
     private var actionMenu: NSMenu?
     private let icons: CurrentAppIcons
-    /// The Current App of this invocation, resolved when the Menu opens.
     private(set) var currentApp: CurrentApp?
     private var currentAppIcon: NSImage?
 
@@ -113,9 +101,8 @@ final class MenuPresentationController {
     var onActionMenuSelection: ((ActionID) -> Void)?
     var onEmptySlotActivated: ((Int) -> Void)?
     var onDismiss: (() -> Void)?
-    /// Rebuilds runtime item availability immediately before a menu interaction,
-    /// for the Current App, whose App Overrides it presents. Resource-backed
-    /// Actions can become stale while the menu is open.
+    /// Rebuilt right before every Menu interaction: Actions that rely on a
+    /// resource can become unavailable while the Menu is open.
     var onRefresh: ((CurrentApp?) -> [MenuSlotPresentation])?
 
     init(
@@ -141,7 +128,6 @@ final class MenuPresentationController {
         panel.contentView = MenuBackdropView(menuView: menuView)
         panel.isOpaque = false
         panel.backgroundColor = .clear
-        // The Menu draws its own soft shadow inside the overlay's padding.
         panel.hasShadow = false
         panel.level = .popUpMenu
         panel.collectionBehavior.insert(.stationary)
@@ -153,7 +139,6 @@ final class MenuPresentationController {
         configureMenuView()
     }
 
-    /// Replaces the Menu for a changed composition.
     private func reload(items: [MenuSlotPresentation]) {
         if isOpen { dismiss() }
         self.slots = items
@@ -243,14 +228,8 @@ final class MenuPresentationController {
                         showsSpinnet: menuView.hubShowsSpinnet)
     }
 
-    /// Opens the Menu at `pointer` for `currentApp`, the App in front at
-    /// this invocation. Its icon is drawn in the centre when cached; until an
-    /// uncached icon has been read, without delaying the Menu, the centre
-    /// shows "Spinnet", and the icon joins the Menu when it arrives, unless
-    /// the Menu has since been opened for another App.
     func open(at pointer: CGPoint, currentApp: CurrentApp? = nil) {
         syncMenuViewAppearanceIfNeeded()
-        // The Current App's App Overrides are presented from this refresh.
         self.currentApp = currentApp
         refreshItemsIfNeeded()
         let screen = NSScreen.screens.first(where: { $0.frame.contains(pointer) }) ?? NSScreen.main
@@ -262,9 +241,6 @@ final class MenuPresentationController {
             layout = layout.fittingAlternateRing(in: usable)
         }
         menuView.setRuntimeLayout(layout)
-        // The Menu keeps to the screen by its own padding; the panel always
-        // has room for the raised Slot, its hint and the Alternate Ring, and
-        // may reach past the screen's edge where they are not drawn.
         let padding = alternateActionMode == .alternateRing ? layout.alternateRingPadding : RadialMenuLayout.defaultOverlayPadding
         let center = layout.constrainedCenter(for: pointer, in: usable, padding: padding)
         let radius = layout.outerRadius + layout.alternateRingPadding
@@ -281,8 +257,6 @@ final class MenuPresentationController {
         installDismissalMonitors()
     }
 
-    /// The Menu materialises: it scales up from 94% and fades in on the
-    /// Host's open spring, or cross-fades under Reduce Motion.
     private func materialise() {
         guard let content = panel.contentView else { return }
         content.wantsLayer = true

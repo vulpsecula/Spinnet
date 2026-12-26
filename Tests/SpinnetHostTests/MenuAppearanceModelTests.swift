@@ -3,11 +3,6 @@ import Combine
 import XCTest
 @testable import SpinnetHost
 
-/// Appearance is reachable on its own: these tests need a UserDefaults suite
-/// and nothing else. Before it was split out, the same behaviour could only be
-/// exercised by building a whole SettingsWindowModel, which drags in the
-/// configuration editor, the Clipboard History Store, an Accessibility probe
-/// and a mouse-conflict probe.
 final class MenuAppearanceModelTests: XCTestCase {
     private var suiteName = ""
     private var defaults = UserDefaults.standard
@@ -68,9 +63,6 @@ final class MenuAppearanceModelTests: XCTestCase {
         XCTAssertEqual(reported.last?.fontWeight, MenuAppearanceConfiguration.MenuFontWeight.bold.rawValue)
     }
 
-    /// A slider drag emits a continuous stream of sizes. The whole drag has to
-    /// collapse into one undo entry, otherwise a single gesture floods the
-    /// history and undo appears not to work.
     func testAMenuSizeAdjustmentSessionCollapsesIntoOneUndoEntry() {
         let model = MenuAppearanceModel(defaults: defaults)
         model.menuSize = MenuAppearanceConfiguration.Size.small.rawValue
@@ -101,8 +93,6 @@ final class MenuAppearanceModelTests: XCTestCase {
         XCTAssertFalse(model.canUndo, "A drag returning to its origin is not an edit")
     }
 
-    /// Every step of a drag was saved, reported and heard by the whole
-    /// Settings window, some 40 ms of work for each.
     func testADragOnMenuSizeIsSavedAndReportedOnceAtItsEnd() {
         let model = MenuAppearanceModel(defaults: defaults)
         var changes = 0, reported: [String] = [], followed: [String] = []
@@ -171,8 +161,6 @@ final class MenuAppearanceModelTests: XCTestCase {
         XCTAssertFalse(second.canUndo, "History does not survive a restart")
     }
 
-    /// Menu Font Size is whole points at Medium, saved, undoable and reset
-    /// with the rest; it scales every name drawn in the Menu Font.
     func testMenuFontSizeIsSavedUndoneAndResetAndScalesTheNames() {
         let model = MenuAppearanceModel(defaults: defaults)
         XCTAssertEqual(model.fontSize, "13")
@@ -197,8 +185,6 @@ final class MenuAppearanceModelTests: XCTestCase {
         XCTAssertEqual(MenuAppearanceConfiguration(fontSize: "19").fontSize, "20", "Between sizes, the nearest larger one")
     }
 
-    /// Spinnet's own Reduce Motion is saved at once and announced, and
-    /// stays out of the Appearance history and Reset.
     func testReduceMotionIsSavedAnnouncedAndOutsideHistory() {
         let model = MenuAppearanceModel(defaults: defaults)
         XCTAssertFalse(model.reducesMotion)
@@ -214,8 +200,6 @@ final class MenuAppearanceModelTests: XCTestCase {
         XCTAssertTrue(MenuAppearanceModel(defaults: defaults).reducesMotion)
     }
 
-    /// Text Size is one of the offered sizes, saved at once and kept out of
-    /// the Appearance history and Reset.
     func testTextSizeIsAnOfferedSizeSavedOutsideHistory() {
         let model = MenuAppearanceModel(defaults: defaults)
         XCTAssertEqual(model.textScale, 1)

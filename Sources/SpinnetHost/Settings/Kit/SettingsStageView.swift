@@ -1,9 +1,5 @@
 import AppKit
 
-/// SwiftUI's SettingsStage: the wallpaper every Settings page sits on. Not
-/// soft: the flowing stage (FlowingStageLayerView, or the painted still
-/// frame while FlowingStageLayerView.isFrozen or under Reduce Motion). Soft: the
-/// painted still. Hidden from VoiceOver.
 final class SettingsStageView: HostView {
     var soft: Bool { didSet { invalidateStage() } }
 
@@ -49,7 +45,6 @@ final class SettingsStageView: HostView {
 }
 
 extension HostView {
-    /// Draws in the flipped view's top-left coordinate system.
     func drawSettingsStage(in rect: NSRect, soft: Bool, blur: CGFloat = 0, saturation: CGFloat = 1) {
         let scale = window?.backingScaleFactor ?? NSScreen.main?.backingScaleFactor ?? 2
         guard let image = SettingsStagePainter.image(size: rect.size, scale: scale, dark: effectiveAppearance.isDark,

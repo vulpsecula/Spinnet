@@ -4,12 +4,6 @@ import XCTest
 @testable import SpinnetCore
 import SpinnetPluginTestKit
 
-/// The App in front as the current Plugin interface publishes it: the
-/// `fixtures/apps/` results and inputs against `namespaces.schema.json` and
-/// the Host's reading of `apps.quit`'s and `apps.close`'s input, App
-/// Targets' lifetime and bound, and which exits the Host offers: Close and
-/// Quit only as the App's own menu does, Force Quit for any regular App but
-/// Spinnet, with no rule naming an App.
 final class AppTargetsContractTests: XCTestCase {
     private static let pluginAPI = TestRepository.root
         .appendingPathComponent("PluginAPI")
@@ -57,8 +51,6 @@ final class AppTargetsContractTests: XCTestCase {
         XCTAssertFalse(reference.contains("com.apple.finder"), "No rule names an App")
     }
 
-    // MARK: App Targets
-
     private func app(_ pid: Int32, _ bundle: String = "com.example.a", launched: TimeInterval = 1) -> RunningAppIdentity {
         RunningAppIdentity(processIdentifier: pid, bundleIdentifier: bundle,
                            launchDate: Date(timeIntervalSince1970: launched), name: "A")
@@ -83,8 +75,6 @@ final class AppTargetsContractTests: XCTestCase {
         XCTAssertNil(targets.app(for: again, of: one))
     }
 
-    /// Without a launch date, a process that later reuses the ID could not
-    /// be told apart, so the Host neither names nor ends such an App.
     func testAnAppWithoutALaunchDateIsNoAppTheHostNamesOrQuits() {
         let unlaunched = RunningAppIdentity(processIdentifier: 1, bundleIdentifier: nil, launchDate: nil, name: "Tool")
         XCTAssertFalse(unlaunched.isSameApp(as: unlaunched))
@@ -108,8 +98,6 @@ final class AppTargetsContractTests: XCTestCase {
         XCTAssertEqual(apps.exits, 0)
     }
 
-    /// The Host forgets an App's targets as it quits, not when a Plugin next
-    /// names it.
     func testAnAppThatQuitsLosesItsTargetsAtOnce() throws {
         let apps = RecordedApps(front: .textEdit, running: [.safari])
         let plugin = PluginID("one")
@@ -134,13 +122,6 @@ final class AppTargetsContractTests: XCTestCase {
         XCTAssertNil(targets.app(for: second, of: plugin))
     }
 
-    // MARK: Protection
-
-    /// Close and Quit are the App's own: offered exactly when its menu has
-    /// an enabled ⌘W or ⌘Q item, so an App without ⌘Q, such as Finder, has
-    /// no Quit by what its menu says, not by its name. Force Quit is offered
-    /// for every regular App but Spinnet. An agent or background process,
-    /// which is how the parts of macOS that run as Apps run, has none.
     func testTheExitsFollowTheAppsOwnMenuAndNoRuleNamesAnApp() {
         let own: Int32 = 7
         func exits(_ bundle: String?, pid: Int32 = 1, regular: Bool = true, menu: Set<AppExit>) -> [AppExit] {
@@ -159,16 +140,12 @@ final class AppTargetsContractTests: XCTestCase {
         XCTAssertEqual(AppExit.allCases.map(\.rawValue), ["close", "quit", "force_quit"])
     }
 
-    // MARK: Capabilities
-
     func testTheAppCapabilitiesAreDisclosedSeparately() {
         XCTAssertEqual(HostServiceCatalogue.operation("apps.frontmost")?.capabilities, [.readFrontmostApp])
         XCTAssertEqual(HostServiceCatalogue.operation("apps.quit")?.capabilities, [.quitFrontmostApp])
         XCTAssertEqual(HostServiceCatalogue.operation("apps.close")?.capabilities, [.quitFrontmostApp])
         XCTAssertFalse(HostServiceCatalogue.operation("apps.quit")!.isOffered(at: .call), "No synchronous kill")
         XCTAssertFalse(HostServiceCatalogue.operation("apps.close")!.isOffered(at: .call))
-        // Close always presses a menu item through Accessibility; Quit does
-        // too, but Force Quit, under the same ID, does not need it.
         XCTAssertEqual(HostServiceCatalogue.operation("apps.close")?.systemPermission, .accessibility)
         XCTAssertNil(HostServiceCatalogue.operation("apps.quit")?.systemPermission)
         XCTAssertTrue(HostServiceCatalogue.operation("apps.quit")!.failures.contains(.systemPermissionDenied))
@@ -179,8 +156,6 @@ final class AppTargetsContractTests: XCTestCase {
     }
 }
 
-/// One regular App in front, which the Host would find again only by an
-/// identity that matches it.
 private final class OneRunningApp: RunningApps {
     let app: RunningAppIdentity
     private(set) var exits = 0

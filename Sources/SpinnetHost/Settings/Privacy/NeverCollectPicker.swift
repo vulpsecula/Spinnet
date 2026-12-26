@@ -1,8 +1,6 @@
 import AppKit
 import SpinnetCore
 
-/// Never collect from: the Apps' icons and the pop-up that opens the App
-/// list, which ticks as the user goes and stays open.
 final class NeverCollectPicker {
     let icons = AppIconStripView()
     private(set) lazy var popUp: SettingsCapsulePopUpButton = {
@@ -19,7 +17,6 @@ final class NeverCollectPicker {
 
     init(model: ClipboardHistorySettingsModel) { self.model = model }
 
-    /// The Apps nothing is ever collected from come first.
     private var bundleIDs: [String] {
         let always = ClipboardHistoryStore.defaultExcludedApplications.reversed()
         return always + model.excludedApplications.filter { id in !always.contains(id) }
@@ -58,7 +55,6 @@ final class NeverCollectPicker {
     }
 }
 
-/// App icons 20 tall and 4 apart.
 final class AppIconStripView: HostView {
     private static let side: CGFloat = 20
     private var views: [NSImageView] = []

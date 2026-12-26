@@ -5,8 +5,6 @@ import SpinnetPluginTestKit
 import XCTest
 @testable import SpinnetHost
 
-/// Keep Awake's effect and power authority across removal and owner changes.
-/// Its saved data is restored by `SavedDataRegressionTests`.
 final class KeepAwakeRegressionTests: XCTestCase {
     func testRemovingKeepAwakeStopsItsEffectAndInstallingItAgainAsksAgain() throws {
         let package = try OfficialPluginFixtures.named("Keep Awake")

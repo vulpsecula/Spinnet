@@ -1,9 +1,8 @@
 import AppKit
 
-/// The main menu of an app with no visible menu bar. Spinnet runs as an
-/// accessory, so this menu is never shown, but its key equivalents are how
-/// ⌘X, ⌘C, ⌘V, ⌘A and ⌘Z reach a text field, whether in the Settings window
-/// or a sheet. Each item has no target, so it goes to the focused field.
+/// Never shown, since Spinnet runs as an accessory, but its key equivalents are
+/// how ⌘X, ⌘C, ⌘V, ⌘A and ⌘Z reach a text field. No item has a target, so each
+/// goes to the focused field.
 enum HostEditMenu {
     static func make() -> NSMenu {
         let edit = NSMenu(title: localized("Edit"))

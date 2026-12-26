@@ -6,7 +6,6 @@ final class ClipboardHistoryContentView: HostView {
         case none
         case loading
         case message(String)
-        /// Nothing to list, and nothing will come until collection is on.
         case off(String)
         case list
     }
@@ -23,7 +22,6 @@ final class ClipboardHistoryContentView: HostView {
     private let message = Controls.label(lines: nil)
     private let banner = ClipboardHistoryStatusLabel(symbol: "pause.circle")
     private let managementError = ClipboardHistoryStatusLabel(symbol: "exclamationmark.triangle", color: .systemRed)
-    /// Beside the banner over a list, else under the message.
     private lazy var turnOn = ClipboardHistoryButton(localized("Turn On")) { [weak self] in self?.onTurnOn() }
     var onTurnOn: () -> Void = {}
 
@@ -131,13 +129,10 @@ final class ClipboardHistoryContentView: HostView {
     }
 }
 
-/// Presents a system symbol and a message as one readable label.
 final class ClipboardHistoryStatusLabel: HostView {
     private let icon = ClipboardHistoryDecorativeImage()
     private let label: HostLabel
     private let textOffset: CGFloat
-    /// The text's offset on this display's pixel grid: SwiftUI keeps a
-    /// half-point offset at 2x and rounds it at 1x.
     private var textX: CGFloat { pixelRounded(textOffset) }
 
     var text: String {
@@ -183,8 +178,6 @@ final class ClipboardHistoryStatusLabel: HostView {
         let line = label.intrinsicContentSize.height
         let size = icon.image?.size ?? .zero
         if size.width > textOffset - 8 {
-            // An icon wider than its slot keeps its size, as SwiftUI's Label
-            // draws it, rather than shrinking to fit.
             icon.frame = NSRect(x: -1, y: pixelRounded((line - size.height) / 2), width: size.width, height: size.height)
         } else {
             icon.frame = NSRect(x: 0, y: 0, width: textOffset - 8, height: line)

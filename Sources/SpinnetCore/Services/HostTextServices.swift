@@ -1,6 +1,5 @@
 import Foundation
 
-/// Bounded text insertion and language detection, without owning Plugin authority.
 public struct HostTextServices {
     private let focusedTextInserter: (String) throws -> Void
     private let targetedTextInserter: (String, InsertionTargetCapture) throws -> Void

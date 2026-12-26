@@ -1,10 +1,5 @@
 import AppKit
 
-/// SwiftUI's PluginViewFlowLayout: its arranged views in rows, each at its
-/// own fitting size, `spacing` apart in both directions. A view moves to a
-/// new row when the row is full. Each is centred vertically in its row.
-/// Its intrinsic height follows its width; its intrinsic width is the
-/// widest row.
 final class HostFlowView: HostView {
     var spacing: CGFloat { didSet { invalidateRows() } }
     private(set) var arrangedSubviews: [NSView] = []
@@ -113,8 +108,6 @@ final class HostFlowView: HostView {
     fileprivate func measure(width: CGFloat) -> NSSize {
         let rows = rows(for: arrangedSubviews.map(\.fittingSize), width: width)
         let height = rows.map(\.height).reduce(0, +) + spacing * CGFloat(max(rows.count - 1, 0))
-        // As SwiftUI's sizeThatFits: never wider than the width it was
-        // offered, even when one view alone is wider and overflows.
         return NSSize(width: min(rows.map(\.width).max() ?? 0, width), height: height)
     }
 

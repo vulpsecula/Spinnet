@@ -1,7 +1,5 @@
 import Foundation
 
-/// The caret and selected range of a text field, in UTF-16 units as AppKit
-/// counts them.
 public struct PluginPageCaret: Equatable, Hashable {
     public var location: Int
     public var length: Int
@@ -11,23 +9,10 @@ public struct PluginPageCaret: Equatable, Hashable {
         self.length = length
     }
 
-    /// After the last character of `text`.
     public static func end(of text: String) -> PluginPageCaret { PluginPageCaret(location: text.utf16.count) }
 }
 
-/// The items the Host holds of one collection, by position, and the layout
-/// they sit in: `total` positions in sections, `columns` across.
-///
-/// A collection without `total` is held entire, each answer replacing it.
-/// A windowed collection is
-/// held only around what the user sees: each answer's slice is merged in,
-/// items further than `CollectionsContract.windowScreens` screens from the
-/// screen are dropped, at most `CollectionsContract.maximumWindowItems` are
-/// kept, and the positions the screen needs that are missing, or were
-/// outdated by an answer to something else, are what the Host asks for next
-/// with `load_range`.
 public struct PluginCollectionWindow: Equatable {
-    /// A section header as the window lays it out.
     public struct Section: Equatable {
         public let id: String?
         public let title: String?
@@ -39,30 +24,19 @@ public struct PluginCollectionWindow: Equatable {
 
     public private(set) var total = 0
     public private(set) var sections: [Section] = []
-    /// Cells across: the Grid's fixed columns, or for an adaptive one
-    /// (#80) those the width the Host measured holds.
     public var columns: Int { fittedColumns ?? declaredColumns }
-    /// Rows on screen: those the Host measured, else the answer's `rows`.
     public var rows: Int { fittedRows ?? declaredRows }
     private var declaredColumns = 1
     private var declaredRows = 1
-    /// An adaptive Grid's smallest cell side; nil for fixed columns.
     private var minimumCellSize: Double?
     private var fittedColumns: Int?
     private var fittedRows: Int?
-    /// The items' width the Host last measured.
     private var measuredWidth: Double?
     public private(set) var isWindowed = false
-    /// Counts the times positions stopped meaning what they meant: a new
-    /// collection, or an answer with another total or other sections.
     public private(set) var layoutRevision = 0
     private var items: [Int: PluginPageItem] = [:]
     private var positions: [String: Int] = [:]
-    /// Held items an answer to something other than `load_range` did not
-    /// give again: they stay shown until the Host has them again.
     private var stale: Set<Int> = []
-    /// Positions the Host asked for that did not come; asked again only
-    /// after the layout changes or the user moves onto one.
     private var declined: Set<Int> = []
 
     public init() {}
@@ -71,10 +45,8 @@ public struct PluginCollectionWindow: Equatable {
         replace(with: collection)
     }
 
-    /// One screenful of positions.
     public var screen: Int { max(columns * rows, 1) }
 
-    /// How many items are held.
     public var heldCount: Int { items.count }
 
     public func item(at position: Int) -> PluginPageItem? { items[position] }
@@ -83,28 +55,22 @@ public struct PluginCollectionWindow: Equatable {
 
     public func isStale(_ position: Int) -> Bool { stale.contains(position) }
 
-    /// The positions held, in order.
     public var heldPositions: [Int] { items.keys.sorted() }
 
-    /// The index in `sections` of the section holding `position`.
     public func sectionIndex(at position: Int) -> Int? {
         sections.firstIndex { $0.range.contains(position) }
     }
 
-    /// The item at `position` as a gesture carries it.
     public func snapshot(at position: Int) -> PluginPageItemSnapshot? {
         guard let item = items[position] else { return nil }
         return PluginPageItemSnapshot(id: item.id, section: sectionIndex(at: position).flatMap { sections[$0].id },
                                       text: item.resolvedText, marks: item.marks)
     }
 
-    // MARK: Answers
-
     private static func layout(of collection: PluginPageCollection) -> [Section] {
         collection.sections.map { Section(id: $0.id, title: $0.title, start: $0.start, count: $0.count) }
     }
 
-    /// A new or reset collection: only what the answer gave.
     mutating func replace(with collection: PluginPageCollection) {
         total = collection.total
         sections = Self.layout(of: collection)
@@ -118,13 +84,6 @@ public struct PluginCollectionWindow: Equatable {
         hold(collection)
     }
 
-    /// Merges an answer for a collection the Host keeps. A whole collection,
-    /// or a windowed one whose total or sections changed, is replaced: its
-    /// positions mean something else now. Otherwise the slice replaces what
-    /// is held at its positions, and, unless the answer answers
-    /// `load_range`, whatever else is held may be outdated: it stays shown
-    /// and the Host asks for it again where the user sees it. Returns
-    /// whether the layout changed.
     @discardableResult
     mutating func merge(_ collection: PluginPageCollection, answersRange: Bool) -> Bool {
         let layout = Self.layout(of: collection)
@@ -143,9 +102,6 @@ public struct PluginCollectionWindow: Equatable {
         return false
     }
 
-    /// Takes the answer's columns and rows. An adaptive Grid keeps the
-    /// columns its measured width holds, and any collection the rows the
-    /// Host measured, until the Host measures again.
     private mutating func declare(_ collection: PluginPageCollection) {
         declaredColumns = collection.columns
         declaredRows = collection.rows
@@ -157,19 +113,11 @@ public struct PluginCollectionWindow: Equatable {
         }
     }
 
-    /// The columns the collection would take with items `itemsWidth` points
-    /// wide: an adaptive Grid's from its minimum cell size, else its own.
     public func columns(fitting itemsWidth: Double) -> Int {
         guard let minimumCellSize else { return declaredColumns }
         return PageSizing.columns(fitting: itemsWidth, minimumCellSize: minimumCellSize)
     }
 
-    /// The Host measured the collection: its items are `itemsWidth` points
-    /// wide and `visibleRows` rows are on screen. An adaptive Grid takes the
-    /// columns that width holds; a fixed one keeps its own. A screen never
-    /// holds more than a window, so the rows are at most what
-    /// `CollectionsContract.maximumWindowItems` holds. Returns whether the
-    /// columns or rows changed.
     @discardableResult
     public mutating func fit(itemsWidth: Double, visibleRows: Int) -> Bool {
         let before = (columns, rows)
@@ -190,17 +138,12 @@ public struct PluginCollectionWindow: Equatable {
         }
     }
 
-    // MARK: The window
-
-    /// The positions within `screens` screens of `viewport`.
     private func zone(around viewport: Range<Int>, screens: Int) -> Range<Int> {
         let lower = max(viewport.lowerBound - screens * screen, 0)
         let upper = min(viewport.upperBound + screens * screen, total)
         return lower..<max(lower, upper)
     }
 
-    /// The positions a windowed collection keeps around `viewport`: two
-    /// screens either side, at most the window's maximum, centred on it.
     public func keptRange(around viewport: Range<Int>) -> Range<Int> {
         let zone = zone(around: viewport, screens: CollectionsContract.windowScreens)
         guard zone.count > CollectionsContract.maximumWindowItems else { return zone }
@@ -209,8 +152,6 @@ public struct PluginCollectionWindow: Equatable {
         return lower..<(lower + CollectionsContract.maximumWindowItems)
     }
 
-    /// Drops what lies outside the window around `viewport`. A whole
-    /// collection keeps everything.
     mutating func evict(around viewport: Range<Int>) {
         guard isWindowed else { return }
         let kept = keptRange(around: viewport)
@@ -221,10 +162,6 @@ public struct PluginCollectionWindow: Equatable {
         declined = declined.filter(kept.contains)
     }
 
-    /// The range of positions the Host should ask for, if any: when a
-    /// position within a screen of `viewport` is missing or outdated, every
-    /// such position within the window around it, at most the window's
-    /// maximum.
     public func missingRange(around viewport: Range<Int>) -> Range<Int>? {
         guard isWindowed, total > 0 else { return nil }
         func needed(_ position: Int) -> Bool {
@@ -237,113 +174,60 @@ public struct PluginCollectionWindow: Equatable {
         return first..<min(last + 1, first + CollectionsContract.maximumWindowItems)
     }
 
-    /// The Host asked for `range` and the answer, if any, has come: what did
-    /// not come is not asked for again until the layout changes or the user
-    /// moves onto it.
     mutating func settle(_ range: Range<Int>) {
         for position in range where items[position] == nil || stale.contains(position) {
             declined.insert(position)
         }
     }
 
-    /// The user moved onto `position`: it may be asked for again.
     mutating func reconsider(_ position: Int) {
         declined.remove(position)
     }
 }
 
-/// The Immediate State of one View Page (ADR 0019): what the user is doing in
-/// it, which the Host keeps across the Plugin's answers. It is never part of
-/// the Plugin's `state`; events carry snapshots of it.
 public struct PluginPageImmediateState: Equatable {
-    /// Each text field's committed text, by component ID.
     public var texts: [String: String] = [:]
-    /// Each text field's caret.
     public var carets: [String: PluginPageCaret] = [:]
-    /// Each choice field's choice.
     public var choices: [String: String] = [:]
-    /// Each toggle field's position.
     public var toggles: [String: Bool] = [:]
-    /// Each collection's Collection Selection, by collection ID.
     public var selections: [String: PluginCollectionSelection] = [:]
-    /// The first visible item of each collection, which scrolling keeps in
-    /// place; absent at the top.
     public var scrollAnchors: [String: String] = [:]
-    /// The positions on screen in each collection, as the Host last saw
-    /// them.
     public var viewports: [String: Range<Int>] = [:]
-    /// The items held of each collection.
     public var windows: [String: PluginCollectionWindow] = [:]
-    /// The focused component.
     public var focus: String?
 
     public init() {}
 }
 
-/// What the Host keeps of the pages of one View Session: the page on screen
-/// with its immediate state, and up to `CollectionsContract.pageMemory`
-/// earlier pages' immediate state by page ID, most recent first. It is not a
-/// stack: nothing goes back by itself, and a page comes back only when the
-/// Plugin answers with its ID again.
-///
-/// The Host's renderer and the Plugin test kit both apply answers and handle
-/// the user's gestures through it (`PluginPageGestures`), so the rules are the
-/// same in both.
 public struct PluginPageMemory: Equatable {
-    /// What applying an answer did, for whatever draws the page.
     public struct Applied: Equatable {
-        /// Another page, or the first, is shown.
         public var pageChanged = false
-        /// It is shown with the state it had when it was last left.
         public var restored = false
-        /// Components that start again from their description: new, of
-        /// another kind, or reset.
         public var renewed: Set<String> = []
-        /// Text fields whose reset was dropped because a composition was
-        /// open in them.
         public var keptComposing: Set<String> = []
-        /// A kept collection's positions changed meaning: its total or
-        /// sections changed.
         public var layoutChanged = false
-        /// A selection the user made that waited for its item has it now:
-        /// it settles from here (`settleSelection()`).
         public var selectionSettlesAgain = false
     }
 
     public private(set) var page: PluginPage?
     public var state = PluginPageImmediateState()
-    /// Pages left, most recent first.
     public private(set) var remembered: [(page: PluginPage, state: PluginPageImmediateState)] = []
-    /// The selected items' IDs the Plugin last knew of, for a Collection
-    /// declaring `selection_events`: what an answer left, or the last
-    /// `selection_changed` (ADR 0025).
     var heardSelection: [String] = []
-    /// A change the user made to the selection, still settling: the page
-    /// and Collection it was made in.
     var settlingSelection: (page: String, collection: String)?
-    /// A plain click that reduced a multiple Collection's selection to one
-    /// of its items: the selection it had, which the double-click that may
-    /// follow acts on.
     var clickedFrom: (position: Int, selection: PluginCollectionSelection)?
 
     public init() {}
 
-    /// The pages and their immediate state; gestures in flight, a settling
-    /// selection or a click a double-click may follow, are not compared.
     public static func == (lhs: PluginPageMemory, rhs: PluginPageMemory) -> Bool {
         lhs.page == rhs.page && lhs.state == rhs.state
             && lhs.remembered.map(\.page.id) == rhs.remembered.map(\.page.id)
             && lhs.remembered.map(\.state) == rhs.remembered.map(\.state)
     }
 
-    /// The IDs of the remembered pages, most recent first.
     public var rememberedPages: [String] { remembered.map(\.page.id) }
 
-    /// Applies an answer's page. `composing` names the text fields in which
-    /// an input-method composition is open now: their reset is dropped, so
-    /// no answer interrupts a composition. `answersRange` says the answer
-    /// answers `load_range`, so the items it does not give again are as
-    /// they were.
+    /// A field named in `composing` drops its reset, so no answer interrupts an
+    /// input-method composition.
     @discardableResult
     public mutating func show(_ next: PluginPage, composing: Set<String> = [], answersRange: Bool = false) -> Applied {
         var applied = Applied()
@@ -384,8 +268,6 @@ public struct PluginPageMemory: Equatable {
                 start(component, in: &kept)
             }
         }
-        // Focus is the Host's: it stays where it is unless its component
-        // went away, and a new or reset page starts it from `focus`.
         let startsAnew = (applied.pageChanged && !applied.restored) || next.reset == .page
         if startsAnew {
             kept.focus = Self.initialFocus(of: next)
@@ -401,8 +283,6 @@ public struct PluginPageMemory: Equatable {
         return applied
     }
 
-    /// A view payload replaced the page, which counts as a page change: the
-    /// page is remembered and none is shown.
     public mutating func showViewPayload() {
         if let current = page { remember(current, state) }
         page = nil
@@ -418,9 +298,6 @@ public struct PluginPageMemory: Equatable {
         if remembered.count > CollectionsContract.pageMemory { remembered.removeLast(remembered.count - CollectionsContract.pageMemory) }
     }
 
-    /// Carries a kept component's state into the new answer, and for a
-    /// collection merges the answer into its window and reconciles the
-    /// selection. Returns whether the collection's layout changed.
     private func carry(_ id: String, from old: PluginPageImmediateState, to kept: inout PluginPageImmediateState,
                        reconciling collection: PluginPageCollection?, answersRange: Bool) -> Bool {
         if let text = old.texts[id] { kept.texts[id] = text }
@@ -468,19 +345,12 @@ public struct PluginPageMemory: Equatable {
         }
     }
 
-    /// `page.focus`, else the first text field, one-line or multi-line, else
-    /// the collection.
     public static func initialFocus(of page: PluginPage) -> String? { page.focus ?? fallbackFocus(of: page) }
 
     static func fallbackFocus(of page: PluginPage) -> String? {
         page.components.first { $0.kind.holdsText }?.id ?? page.collection?.id
     }
 
-    // MARK: The user's input
-
-    /// The user changed a text field's committed text. A multi-line field
-    /// takes no text longer than `CollectionsContract.maximumMultilineTextBytes`;
-    /// returns whether the text was taken.
     @discardableResult
     public mutating func setText(_ text: String, of field: String, caret: PluginPageCaret? = nil) -> Bool {
         guard state.texts[field] != nil else { return false }
@@ -491,7 +361,6 @@ public struct PluginPageMemory: Equatable {
         return true
     }
 
-    /// The user switched a toggle field on or off.
     public mutating func setToggle(_ on: Bool, of field: String) {
         guard state.toggles[field] != nil else { return }
         state.toggles[field] = on
@@ -503,19 +372,16 @@ public struct PluginPageMemory: Equatable {
         state.choices[field] = value
     }
 
-    /// The page's collection's window: the items the Host holds.
     public var window: PluginCollectionWindow? {
         page?.collection.flatMap { state.windows[$0.id] }
     }
 
-    /// The page's Collection Selection, with the window it selects in.
     var current: (collection: PluginPageCollection, window: PluginCollectionWindow,
               selection: PluginCollectionSelection)? {
         guard let collection = page?.collection, let window = state.windows[collection.id] else { return nil }
         return (collection, window, state.selections[collection.id] ?? PluginCollectionSelection())
     }
 
-    /// Changes the page's Collection Selection.
     mutating func changeSelection(_ change: (inout PluginCollectionSelection, PluginCollectionWindow) -> Void) {
         guard let (collection, window, selection) = current else { return }
         var changed = selection
@@ -523,14 +389,11 @@ public struct PluginPageMemory: Equatable {
         state.selections[collection.id] = changed
     }
 
-    /// Selects `item` of the page's collection, if the Host holds it.
     public mutating func select(_ item: String) {
         guard let position = window?.position(of: item) else { return }
         select(position: position)
     }
 
-    /// Selects whatever is at `position`, held or not: a selection waiting
-    /// for its item takes it when it comes.
     public mutating func select(position: Int) {
         guard let collection = page?.collection, var window = state.windows[collection.id],
               (0..<window.total).contains(position) else { return }
@@ -542,21 +405,13 @@ public struct PluginPageMemory: Equatable {
         state.selections[collection.id] = selection
     }
 
-    // MARK: The selection
-
-    /// Whether the page's collection selects several items. Its items are
-    /// all held: a Collection Window offers no multiple selection.
     public var selectsMultiple: Bool { page?.collection?.selection == .multiple && window != nil }
 
-    /// Whether the item at `position` is selected: the selection of a single
-    /// collection, any selected item of a multiple one.
     public func isSelected(_ position: Int) -> Bool {
         guard let (_, window, selection) = current else { return false }
         return selection.contains(position, in: window)
     }
 
-    /// The user scrolled: `viewport` is on screen now. A windowed collection
-    /// lets go of what is far from it.
     public mutating func setViewport(_ viewport: Range<Int>) {
         guard let collection = page?.collection, var window = state.windows[collection.id] else { return }
         let clamped = Self.clamp(viewport, to: window.total)
@@ -565,8 +420,6 @@ public struct PluginPageMemory: Equatable {
         state.windows[collection.id] = window
     }
 
-    /// The Host measured the page's collection (`PluginCollectionWindow.fit`).
-    /// Returns whether its columns or rows changed.
     @discardableResult
     public mutating func fitCollection(itemsWidth: Double, visibleRows: Int) -> Bool {
         guard let collection = page?.collection, var window = state.windows[collection.id] else { return false }
@@ -575,54 +428,38 @@ public struct PluginPageMemory: Equatable {
         return changed
     }
 
-    /// The range the Host should ask for with `load_range`, if any.
     public var missingRange: Range<Int>? {
         guard let collection = page?.collection, let window = state.windows[collection.id],
               let viewport = state.viewports[collection.id] else { return nil }
-        // The selection is on screen whenever the user moves it, so a
-        // selection waiting for its item is covered too.
         return window.missingRange(around: viewport)
     }
 
-    /// The `load_range` for `range` was answered, failed or dropped.
     public mutating func settleRange(_ range: Range<Int>) {
         guard let collection = page?.collection, var window = state.windows[collection.id] else { return }
         window.settle(range)
         state.windows[collection.id] = window
     }
 
-    // MARK: Snapshots
-
-    /// The page's collection's selected item, as last held.
     public var selectedItem: PluginPageItem? { current?.selection.item }
 
-    /// Where the selection is, its item held or not.
     public var selectedPosition: Int? { current?.selection.position }
 
-    /// The selected item as a gesture carries it.
     public var selectedSnapshot: PluginPageItemSnapshot? {
         guard let item = selectedItem, let position = selectedPosition else { return nil }
         let section = window?.sectionIndex(at: position).flatMap { window?.sections[$0].id }
         return PluginPageItemSnapshot(id: item.id, section: section, text: item.resolvedText, marks: item.marks)
     }
 
-    /// Every selected item in Collection order: of a single collection, its
-    /// selected item, if any.
     public var selectedItems: [PluginPageItem] {
         guard let (_, window, selection) = current else { return [] }
         return selection.items(in: window)
     }
 
-    /// Every selected item as a gesture carries it, in Collection order.
     public var selectedSnapshots: [PluginPageItemSnapshot] {
         guard selectsMultiple, let window else { return selectedSnapshot.map { [$0] } ?? [] }
         return selectedItems.compactMap { window.position(of: $0.id).flatMap(window.snapshot(at:)) }
     }
 
-    // MARK: Item Actions on the selection
-
-    /// What an item action on the selection does: the Host performs it, or
-    /// it delivers an event.
     public enum ItemGesture: Equatable {
         case perform(RequestedHostOperation)
         case deliver(PluginViewEvent)
@@ -633,25 +470,16 @@ public struct PluginPageMemory: Equatable {
         }
     }
 
-    /// The item actions every selected item offers, default first.
     public var selectionActions: [PluginPageItemAction] {
         page?.collection?.actions(of: selectedItems) ?? []
     }
 
-    /// Whether the user can choose `action` on the selection now: every
-    /// selected item offers it, and a single item action only for one.
     public func isAvailable(_ action: PluginPageItemAction) -> Bool {
         selectionActions.contains(action) && action.isAvailable(forSelectionOf: selectedItems.count)
     }
 
-    /// Whether a toggle item action shows checked for the selection: every
-    /// selected item carries its mark.
     public func isChecked(_ action: PluginPageItemAction) -> Bool { action.isChecked(for: selectedItems) }
 
-    /// `action` on the selection, the focused item as the one the gesture
-    /// started on; nil when it is not available or the selection waits for
-    /// its item. A multiple collection's acts on every selected item at once
-    /// (ADR 0025); a single one's on its item, as before.
     public func gesture(_ action: PluginPageItemAction) -> ItemGesture? {
         guard let page, let collection = page.collection, let lead = selectedItem, isAvailable(action) else { return nil }
         let snapshot = selectedSnapshot ?? collection.snapshot(of: lead)
@@ -663,15 +491,11 @@ public struct PluginPageMemory: Equatable {
                                     values: values, items: group))
     }
 
-    /// The `selection_changed` the page's collection would send now, if it
-    /// declares `selection_events`: every selected item as shown, in
-    /// Collection order, and the page's values.
     public var selectionChangedEvent: PluginViewEvent? {
         guard let page, let collection = page.collection, collection.selectionEvents else { return nil }
         return .selectionChanged(page: page.id, collection: collection.id, items: selectedSnapshots, values: values)
     }
 
-    /// Every input of the page, as `values` carries it.
     public var values: JSONValue {
         var values: [String: JSONValue] = [:]
         for input in page?.inputs ?? [] {
@@ -686,9 +510,6 @@ public struct PluginPageMemory: Equatable {
         return .object(values)
     }
 
-    /// The page's collection mapped to its selected item, or null; for a
-    /// multiple collection, to the list of its selected items' IDs in
-    /// Collection order. Empty without a collection.
     public var selection: JSONValue {
         guard let collection = page?.collection else { return .object([:]) }
         if selectsMultiple { return .object([collection.id: .array(selectedItems.map { .string($0.id) })]) }
@@ -696,27 +517,16 @@ public struct PluginPageMemory: Equatable {
     }
 }
 
-// MARK: - Navigation
-
 public extension PluginPageCollection {
-    /// A key that moves the selection.
     enum Move: Equatable {
-        /// One row: one item in a list, one grid row in the same column,
-        /// crossing into the next or previous section with the column
-        /// clamped.
         case up, down
-        /// One item, wrapping to the previous or next row.
         case left, right
-        /// A screenful of rows.
         case pageUp, pageDown
-        /// The first or last item.
         case home, end
     }
 }
 
 public extension PluginCollectionWindow {
-    /// Where `move` takes the selection from `index`: from no selection,
-    /// any move selects the first item. Nil when there are no items.
     func index(moving move: PluginPageCollection.Move, from index: Int?) -> Int? {
         guard total > 0 else { return nil }
         guard let index, (0..<total).contains(index) else { return 0 }
@@ -745,7 +555,6 @@ public extension PluginCollectionWindow {
         if next >= 0, next * columns < count {
             return start + min(next * columns + column, count - 1)
         }
-        // Into the nearest section with items in that direction.
         var other = section + step
         while sections.indices.contains(other), sections[other].count == 0 { other += step }
         guard sections.indices.contains(other) else { return index }

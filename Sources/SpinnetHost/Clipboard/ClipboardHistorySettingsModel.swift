@@ -18,18 +18,11 @@ enum ClipboardRetention: String, CaseIterable, Equatable {
     init(days: Int) { self = Self.allCases.first { $0.days == days } ?? .oneDay }
 }
 
-/// Drives Privacy's Clipboard History settings: the collection switch, how
-/// long entries are kept, and the Apps nothing is collected from.
-///
-/// Every edit is submitted to the Clipboard History Store and only becomes
-/// final when the Store reports what it actually committed. Until then
-/// `isSaving` is true and the published values are the user's request, not
-/// durable state. A later request supersedes an earlier one, so a stale
-/// completion is discarded rather than overwriting newer input.
-///
-/// `onWillChange` runs before a submission and may throw to veto it; the Host
-/// uses it to reset the collector's pasteboard baseline so a change of settings
-/// cannot retroactively capture what was on the pasteboard beforehand.
+/// An edit is only the user's request until the Store reports what it
+/// committed; `isSaving` is true meanwhile, and the completion of a superseded
+/// request is discarded. `onWillChange` runs before a submission and may throw
+/// to veto it: the Host resets the collector's pasteboard baseline there, so a
+/// change of settings cannot capture what was copied before it.
 final class ClipboardHistorySettingsModel: ObservableObject {
     @Published var collectionEnabled: Bool {
         didSet { submitCurrentSettings() }
@@ -39,14 +32,9 @@ final class ClipboardHistorySettingsModel: ObservableObject {
     }
 
     @Published var error: String?
-    /// Set while collection waits for the user's answer, the first time they
-    /// turn it on.
     @Published private(set) var asksBeforeCollecting = false
-    /// How many entries are kept, read when the page shows and after each change.
     @Published private(set) var entryCount = 0
-    /// Offers Undo once history has been cleared.
     var undo: HostUndoPresenter?
-    /// Set to a fresh value to move keyboard focus to Never collect from.
     @Published var exclusionsFocus: UUID?
     @Published private(set) var isSaving = false
     @Published private(set) var excludedApplications: [String]
@@ -62,7 +50,6 @@ final class ClipboardHistorySettingsModel: ObservableObject {
 
     private let store: ClipboardHistoryStore?
     private let defaults: UserDefaults
-    /// Suppresses resubmission while applying what the Store just reported.
     private var applyingCommittedSettings = false
     private var controlID = 0
 
@@ -74,7 +61,6 @@ final class ClipboardHistorySettingsModel: ObservableObject {
         if let store {
             retention = ClipboardRetention(days: store.settings.retentionDays)
             entryCount = store.copyCount
-            // Whoever collects already, or did, has decided before.
             if store.settings.enabled || entryCount > 0 { defaults.set(true, forKey: Keys.collectionAsked) }
         } else {
             retention = defaults.string(forKey: Keys.retention).flatMap(ClipboardRetention.init)
@@ -82,9 +68,6 @@ final class ClipboardHistorySettingsModel: ObservableObject {
         }
     }
 
-    // MARK: Collection
-
-    /// The switch. The first time it is turned on, one question comes first.
     func setCollecting(_ collects: Bool) {
         if collects, !collectionEnabled, !defaults.bool(forKey: Keys.collectionAsked) { asksBeforeCollecting = true }
         else if collects != collectionEnabled { collectionEnabled = collects }
@@ -104,8 +87,6 @@ final class ClipboardHistorySettingsModel: ObservableObject {
         if count != entryCount { entryCount = count }
     }
 
-    // MARK: Exclusions
-
     func addExcludedApplication(bundleID: String) {
         setExcludedApplications(excludedApplications + [bundleID.trimmingCharacters(in: .whitespacesAndNewlines)])
     }
@@ -114,11 +95,7 @@ final class ClipboardHistorySettingsModel: ObservableObject {
         setExcludedApplications(excludedApplications.filter { $0 != bundleID })
     }
 
-    // MARK: Whole-store operations
-
-    /// Clears at once and offers Undo. The entries are set aside until then.
     func clear(completion: ((String?) -> Void)? = nil) {
-        // The Store sets one clearing aside at a time.
         undo?.end()
         let count = store?.copyCount ?? 0
         submit(.clear) { [weak self] error in
@@ -130,7 +107,6 @@ final class ClipboardHistorySettingsModel: ObservableObject {
         }
     }
 
-    /// Neither changes what is collected, so the collector is left alone.
     private func finishClearing(_ control: ClipboardHistoryControl) {
         store?.submitControl(control) { [weak self] _, _ in
             DispatchQueue.main.async {
@@ -144,12 +120,9 @@ final class ClipboardHistorySettingsModel: ObservableObject {
         submit(.delete(copyIDs: copyIDs), completion: completion)
     }
 
-    /// Saves edited text over a copy, or as a new copy in front of it.
     func saveText(_ text: String, editing copyID: UUID, asNew: Bool, completion: ((String?) -> Void)? = nil) {
         submit(asNew ? .addText(text, editedFrom: copyID) : .replaceText(copyID: copyID, text: text), completion: completion)
     }
-
-    // MARK: Internals
 
     private func setExcludedApplications(_ bundleIDs: [String]) {
         excludedApplications = Array(Set(ClipboardHistoryStore.defaultExcludedApplications + bundleIDs)).sorted()

@@ -1,44 +1,24 @@
 import Foundation
 
-/// A Plugin View as the Host draws it, read from the `view` a script answers
-/// with (ADR 0010). The vocabulary is fixed: a title, the Plugin's own
-/// setting controls, a Form, a Detail, and Actions, drawn in that order, at
-/// least one of the last three present. `PluginAPI/schemas/plugin-view.schema.json`
-/// publishes the shape and `spinnet.ui` builds it.
-///
-/// Anything outside it, such as an unknown member, a field kind the view
-/// does not draw, or a setting the Plugin does not declare, breaks the
-/// Documented Plugin Interface: reading it throws a protocol violation, which
-/// ends the View Session. The Host never draws a Plugin's own markup.
 public struct PluginViewDescription: Equatable {
     public let title: String
     public let subtitle: String?
-    /// Controls for the Plugin's own `choice` and `toggle` settings.
     public let settings: [PluginViewSettingControl]
     public let form: PluginViewForm?
     public let detail: PluginViewDetail?
     public let actions: [PluginViewAction]
-    /// The view asks the Host to draw a line naming the App insertion would
-    /// go to now. The name is the
-    /// Host's; the Plugin never learns it.
     public let showsInsertionTarget: Bool
 
-    /// Most setting controls one view may offer.
     public static let maximumSettings = 6
     public static let maximumFields = 20
     public static let maximumSections = 20
     public static let maximumActions = 12
-    /// Longest field key, section ID or action ID, in characters.
     public static let maximumIdentifierLength = 64
 
-    /// `settingsFields` are the Plugin's declared `settings_fields`, which a
-    /// setting control must name.
     public init(parsing view: JSONValue, settingsFields: [CommandConfigurationField]) throws {
         try self.init(parsing: view, settingsFields: settingsFields, permits: { PluginInterfaceContracts.host.members.contains($0) })
     }
 
-    /// Reads the view against the Host's offered interface members, including
-    /// shows_insertion_target.
     public init(parsing view: JSONValue, settingsFields: [CommandConfigurationField],
                 permits: (PluginInterfaceMember) -> Bool) throws {
         let optionalMembers: Set<String> = permits(HostOperationsContract.showsInsertionTarget) ? ["shows_insertion_target"] : []
@@ -75,9 +55,6 @@ public struct PluginViewDescription: Equatable {
                                             choices: field.choices.map { PluginViewChoice(value: $0, title: field.displayTitle(forChoice: $0)) },
                                             swapWith: try members["swap_with"].map { try text($0, "The setting control \(key)'s swap_with") })
         }
-        // A swap button sits between two neighbouring choices, so it can only
-        // exchange a control's value with the one drawn right after it, and
-        // only when each can hold whatever the other holds.
         for (index, control) in controls.enumerated() {
             guard let other = control.swapWith else { continue }
             guard control.kind == .choice, index + 1 < controls.count, controls[index + 1].key == other,
@@ -105,8 +82,6 @@ public struct PluginViewDescription: Equatable {
         }
         return actions
     }
-
-    // MARK: - Reading members
 
     static func violation(_ problem: String) -> PluginRuntimeError {
         .protocolViolation(problem)
@@ -146,7 +121,6 @@ public struct PluginViewDescription: Equatable {
     }
 }
 
-/// One value a `choice` may take and what to show for it.
 public struct PluginViewChoice: Equatable, Hashable {
     public let value: String
     public let title: String
@@ -157,17 +131,11 @@ public struct PluginViewChoice: Equatable, Hashable {
     }
 }
 
-/// A control for one of the Plugin's own `choice` or `toggle` settings. The
-/// Host shows what is stored now; a change is stored as Plugin Settings are
-/// and then delivered as `setting_changed`. The Action does not run again.
 public struct PluginViewSettingControl: Equatable {
     public let key: String
     public let title: String
     public let kind: CommandConfigurationFieldKind
     public let choices: [PluginViewChoice]
-    /// The key of the `choice` control drawn right after this one, when a
-    /// swap button between the two exchanges their values, as a pair of
-    /// languages or units is swapped.
     public let swapWith: String?
 
     public init(key: String, title: String, kind: CommandConfigurationFieldKind, choices: [PluginViewChoice],
@@ -180,18 +148,11 @@ public struct PluginViewSettingControl: Equatable {
     }
 }
 
-/// A Form: fields of the kinds Plugin Settings use, whose values the Host
-/// sends with `field_changed` and `submitted`.
 public struct PluginViewForm: Equatable {
     public let fields: [PluginViewField]
     public let submitTitle: String
-    /// Return submits from any field, a multiline one included, where
-    /// Shift-Return starts a new line; the form then draws no submit button.
     public let submitsOnReturn: Bool
 
-    /// The kinds a view's field may have: those whose value is text, a
-    /// switch, or one choice. The others need a Host sheet or panel, or are
-    /// secrets the Plugin must never see.
     public static let fieldKinds: [CommandConfigurationFieldKind] = [.text, .multilineText, .toggle, .choice, .url]
 
     public init(parsing value: JSONValue) throws {
@@ -214,7 +175,6 @@ public struct PluginViewForm: Equatable {
         }
     }
 
-    /// Every field's value as the view describes it, keyed by field.
     public var values: JSONValue {
         .object(Dictionary(uniqueKeysWithValues: fields.map { ($0.key, $0.value) }))
     }
@@ -225,19 +185,11 @@ public struct PluginViewField: Equatable {
     public let kind: CommandConfigurationFieldKind
     public let title: String
     public let placeholder: String?
-    /// A string for text kinds, a boolean for a toggle, one of the choices
-    /// for a choice. Without one, a field starts empty, off, or on its first
-    /// choice.
     public let value: JSONValue
     public let choices: [PluginViewChoice]
-    /// The system colour the Host tints a one-line field's box with.
     public let accent: PluginViewAccent?
-    /// A line of plain text the Host draws in a one-line field's box, under
-    /// what is typed, in the accent's colour: what the Plugin makes of it.
     public let status: String?
 
-    /// The kinds the Host draws in a box of its own, which an accent tints
-    /// and a status line joins.
     public static let boxedKinds: [CommandConfigurationFieldKind] = [.text, .url]
 
     public init(parsing value: JSONValue) throws {
@@ -304,7 +256,6 @@ public struct PluginViewField: Equatable {
     }
 }
 
-/// A Detail: sections of text, shown one after another.
 public struct PluginViewDetail: Equatable {
     public let sections: [PluginViewSection]
 
@@ -319,12 +270,7 @@ public struct PluginViewDetail: Equatable {
     }
 }
 
-/// One Detail section: `{id, title?, text?, fetch?}`. Without `fetch` it
-/// shows `text`, in the Markdown subset of `PluginViewMarkdown`. With `fetch`
-/// it is a Host-Fetched Section: the Host asks its `HostFetchedSectionProvider`
-/// what to show, and reads `fetch` no further here than that it is an object.
 public struct PluginViewSection: Equatable {
-    /// Unique within the view; a Host-Fetched Section is known by it.
     public let id: String
     public let title: String?
     public let text: String?
@@ -356,23 +302,13 @@ public struct PluginViewSection: Equatable {
     public var isHostFetched: Bool { fetch != nil }
 }
 
-/// The system colours a one-line field's box and status line may be tinted
-/// with, as a live status the Plugin gives what is typed. The Host picks the shade for light
-/// and dark appearance and draws every tint the same way, so a Plugin names
-/// a colour, never a value, and its view still says in words what the
-/// colour stands for. Yellow is not one: it cannot be told from the field's
-/// own background in light appearance.
 public enum PluginViewAccent: String, CaseIterable, Equatable {
     case blue, indigo, purple, pink, red, orange, green, teal, gray
 }
 
-/// An action button, with an optional keyboard shortcut. Either it delivers
-/// `action_chosen` with its ID, or it is a standard action the Host performs
-/// itself without a View Event.
 public struct PluginViewAction: Equatable {
     public enum Kind: Equatable {
         case event(String)
-        /// `closesView` ends the View Session once the action succeeds.
         case standard(PluginViewStandardAction, closesView: Bool)
     }
 
@@ -424,22 +360,13 @@ public struct PluginViewAction: Equatable {
     }
 }
 
-/// What the Host does itself when the user chooses a standard action, with
-/// no View Event. Each needs the Capability its matching Host Service needs;
-/// opening Plugin Settings needs none.
 public enum PluginViewStandardAction: Equatable {
-    /// `clipboard.write`, under `write_clipboard`.
     case copyText(String)
-    /// `open.url`, under `open_url` and its link rules.
     case openURL(String)
     case openURLInApp(String, String)
-    /// `selection.replace`, under the insertion Capability and target checks.
     case insertText(String)
-    /// `host.showPluginSettings`: the Plugin's own Plugin Settings sheet.
     case openPluginSettings
 
-    /// The Host Service whose Capability and System Permission the action
-    /// needs, or nil when it needs none.
     public var service: PluginHostService? {
         switch self {
         case .copyText: return .writeClipboard
@@ -449,7 +376,6 @@ public enum PluginViewStandardAction: Equatable {
         }
     }
 
-    /// Longest text `selection.replace` accepts, as its Host Service does.
     public static let maximumInsertedBytes = HTTPSRequestBudgets.maximumResponseBodyBytes
 
     init(perform: String, members: [String: JSONValue], title: String) throws {
@@ -490,9 +416,6 @@ public enum PluginViewStandardAction: Equatable {
     }
 }
 
-/// An action's keyboard shortcut, written like `cmd+shift+k`: modifiers
-/// from `cmd`, `ctrl`, `option` and `shift`, at least `cmd` or `ctrl`, then
-/// a lowercase letter, a digit, or `return`.
 public struct PluginViewShortcut: Hashable {
     public enum Modifier: String, CaseIterable, Hashable {
         case control = "ctrl"
@@ -531,14 +454,11 @@ public struct PluginViewShortcut: Hashable {
         self.init(key: key, modifiers: Set(modifiers))
     }
 
-    /// Shortcuts the view keeps for itself: closing, quitting, editing text,
-    /// and ⌘↩, which submits the form.
     public static let reserved: Set<PluginViewShortcut> = Set(
         ["w", "q", "c", "v", "x", "a", "z", "return"].map { PluginViewShortcut(key: $0, modifiers: [.command]) }
             + [PluginViewShortcut(key: "z", modifiers: [.command, .shift])]
     )
 
-    /// As a menu shows it, such as `⇧⌘K`.
     public var displayText: String {
         Modifier.allCases.filter(modifiers.contains).map(\.symbol).joined() + (key == "return" ? "↩" : key.uppercased())
     }

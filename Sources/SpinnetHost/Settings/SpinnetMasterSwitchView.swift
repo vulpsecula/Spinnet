@@ -1,7 +1,6 @@
 import AppKit
 import QuartzCore
 
-/// The App's icon and name above the switch for the Menu's triggers.
 final class SpinnetMasterSwitchView: HostView {
     private let trigger: MenuTriggerModel
     private let icon = GeneralSettingsDecorationImage()
@@ -34,7 +33,6 @@ final class SpinnetMasterSwitchView: HostView {
                height: HostStyle.Settings.Space.s3 + iconSide + 12 + title.size(forWidth: 0).height + 16 + stateSwitch.intrinsicContentSize.height)
     }
 
-    /// The About header's sizes: a 68 icon over the 20 pt name (DESIGN.md, General).
     private var iconSide: CGFloat { 68 * hostEnvironment.textScale }
 
     override func layout() {

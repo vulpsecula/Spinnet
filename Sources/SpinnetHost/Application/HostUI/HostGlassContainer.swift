@@ -1,9 +1,7 @@
 import AppKit
 import QuartzCore
 
-/// Content clipped to the rounded material, with its shadows outside the shape.
 final class HostGlassContainer: HostView {
-    /// Add and constrain the content here.
     let contentView = NSView()
     var glass: HostGlass { didSet { updateMaterial() } }
     var cornerRadius: CGFloat { didSet { updateMaterial() } }
@@ -48,8 +46,6 @@ final class HostGlassContainer: HostView {
                 continue
             }
             let shadow = material[index]
-            // Like the SwiftUI background, cast the shadow from a
-            // nearly transparent copy of the continuous shape.
             layer.backgroundColor = NSColor.black.withAlphaComponent(0.001).cgColor
             layer.shadowOpacity = 1
             layer.shadowColor = shadow.color.cgColor

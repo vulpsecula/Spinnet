@@ -1,7 +1,5 @@
 import AppKit
 
-/// Plugin Icon pictures read from Plugin packages, decoded once per file
-/// version: views ask again on every appearance and environment change.
 enum PackagePictures {
     private struct Key: Hashable {
         let path: String
@@ -20,8 +18,6 @@ enum PackagePictures {
     nonisolated(unsafe) private static var images: [Key: NSImage] = [:]
     nonisolated(unsafe) private static var symbols: [String: Bool] = [:]
 
-    /// The picture at `url`, as a copy the caller may resize or mark as a
-    /// template; nil when it cannot be read.
     static func image(at url: URL) -> NSImage? {
         let attributes = try? FileManager.default.attributesOfItem(atPath: url.path)
         let key = Key(path: url.standardizedFileURL.path, modified: attributes?[.modificationDate] as? Date,
@@ -35,7 +31,6 @@ enum PackagePictures {
         return image.copy() as? NSImage
     }
 
-    /// `picture` as the Host draws it in a Dark or Light appearance.
     static func image(of picture: MenuItemIcon.Picture, isDark: Bool) -> NSImage? {
         guard picture.isFinderIcon else { return image(at: (isDark ? picture.darkURL : nil) ?? picture.url) }
         let key = FinderKey(path: picture.url.path, revision: picture.revision, isDark: isDark)
@@ -49,7 +44,6 @@ enum PackagePictures {
         return image.copy() as? NSImage
     }
 
-    /// Renders the Finder icons in `slots` ahead of the Menu's first draw.
     static func warm(_ slots: [MenuSlotPresentation]) {
         let pictures = Set(slots.compactMap(\.item).flatMap { [$0.icon] + $0.alternateActions.map(\.icon) }
             .compactMap(\.picture).filter(\.isFinderIcon))
@@ -59,8 +53,6 @@ enum PackagePictures {
         }
     }
 
-    /// Finder's icon for `url` without the margin and shadow around it, so
-    /// it takes the same space as a package picture, which has none.
     private static func finderIcon(of url: URL, isDark: Bool) -> NSImage? {
         let side = 256
         var drawn: NSImage?
@@ -82,9 +74,6 @@ enum PackagePictures {
         return NSImage(cgImage: body, size: NSSize(width: body.width, height: body.height))
     }
 
-    /// Changes when an App is updated or a custom icon is given: the date of
-    /// an App bundle, or of an item whose Finder flags say it has one. Any
-    /// other item keeps the icon of its kind, whatever happens inside it.
     static func finderIconRevision(of url: URL) -> Date? {
         var information = [UInt8](repeating: 0, count: 32)
         let read = getxattr(url.path, "com.apple.FinderInfo", &information, information.count, 0, 0)
@@ -92,7 +81,6 @@ enum PackagePictures {
         return (try? FileManager.default.attributesOfItem(atPath: url.path))?[.modificationDate] as? Date
     }
 
-    /// Whether this macOS has the system symbol.
     static func hasSymbol(_ name: String) -> Bool {
         if let known = lock.withLock({ symbols[name] }) { return known }
         let known = NSImage(systemSymbolName: name, accessibilityDescription: nil) != nil

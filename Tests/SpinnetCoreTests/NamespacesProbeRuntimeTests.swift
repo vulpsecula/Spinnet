@@ -3,12 +3,6 @@ import XCTest
 @testable import SpinnetCore
 import SpinnetPluginTestKit
 
-/// The Namespaces Probe run the way its author runs it: through the public
-/// test kit and the real helper, against the Host this repository builds.
-/// Its script calls Host Services by catalogue ID through the namespaced SDK,
-/// its scriptless Command runs one directly, and internal adapter names and
-/// reserved IDs a declaring Plugin may not use are refused with the ID the
-/// Host expects.
 final class NamespacesProbeRuntimeTests: XCTestCase {
     private var helpers: [PluginTestHelper] = []
 
@@ -25,8 +19,6 @@ final class NamespacesProbeRuntimeTests: XCTestCase {
         return helper.run(PluginTestInvocation(commandID), of: try PluginUnderTest(packageAt: source), answering: services)
     }
 
-    /// A variant of the probe whose script is `source`, with every
-    /// Capability its tests need.
     private func probe(running source: String, capabilities: [String] = ["read_selected_text", "write_clipboard"], scopes: [JSONValue]? = nil) throws -> URL {
         try NamespacesProbeFixture.write(scripts: ["shout.js": source]) {
             $0["capabilities"] = .array(capabilities.map(JSONValue.string))
@@ -40,8 +32,6 @@ final class NamespacesProbeRuntimeTests: XCTestCase {
             XCTAssertEqual($0 as? PluginRuntimeError, expected, file: file, line: line)
         }
     }
-
-    // MARK: Calls
 
     func testTheProbeCallsHostServicesByTheirCatalogueIDs() throws {
         let run = try run("probe.shout", answering: RecordedHostServices(operations: [
@@ -57,8 +47,6 @@ final class NamespacesProbeRuntimeTests: XCTestCase {
                        "Catalogue IDs retain their internal Host Service adapters")
     }
 
-    /// Decision N5: a Plugin declaring the candidate calls by ID only; the
-    /// refusal ends the run as a Host Service failure naming the ID.
     func testRawServiceNamesAreRefusedWithCurrentIDs() throws {
         let run = try run("probe.shout", of: probe(running: #"requestHostService("write_clipboard", "x")"#))
 
@@ -66,9 +54,6 @@ final class NamespacesProbeRuntimeTests: XCTestCase {
         XCTAssertEqual(run.requests, [], "The refusal never reached the Host's services")
     }
 
-    /// Decision N8: keystrokes, Shortcuts and Services chosen by a script
-    /// stay reserved, while the Commands that run them remain; an ID the
-    /// catalogue reserves for a later ticket is refused too.
     func testReservedAndCommandOnlyIDsAreRefusedToAScript() throws {
         for (script, message) in [
             (#"spinnet.environment && requestHostService("system.runShortcut", "Focus")"#,
@@ -83,8 +68,6 @@ final class NamespacesProbeRuntimeTests: XCTestCase {
         }
     }
 
-    /// A bare string stands for an operation's one required string member,
-    /// so both spellings are the same call.
     func testABareStringStandsForThePrimaryMember() throws {
         let run = try run("probe.shout", of: probe(running: """
             spinnet.clipboard.write("a"); spinnet.clipboard.write({ text: "b" }); null
@@ -94,8 +77,6 @@ final class NamespacesProbeRuntimeTests: XCTestCase {
         XCTAssertEqual(run.inputs(to: "clipboard.write"), [.string("a"), .string("b")])
     }
 
-    /// `open.application` is new as a call and needs `open_local_path`,
-    /// which already lets a script launch an application by its path.
     func testOpeningAnApplicationNeedsOpenLocalPath() throws {
         let script = #"spinnet.open.application({ application: "com.apple.TextEdit" })"#
         let granted = try run("probe.shout", of: probe(running: script, capabilities: ["open_local_path", "write_clipboard"]),
@@ -107,10 +88,6 @@ final class NamespacesProbeRuntimeTests: XCTestCase {
         assertFailure(refused, .capabilityDenied("Capability open_local_path is not granted"))
     }
 
-    // MARK: The scriptless Command
-
-    /// The probe's Command runs `clipboard.write` with its fixed input as
-    /// the Host runs it: no helper starts.
     func testTheProbesCommandRunsWithoutAScript() throws {
         let run = try run("probe.copy_greeting", answering: RecordedHostServices(operations: [
             "clipboard.write": .value(.null)
@@ -123,7 +100,6 @@ final class NamespacesProbeRuntimeTests: XCTestCase {
         XCTAssertEqual(helpers.last?.launchCount, 0)
     }
 
-    /// The Command fails with its operation's category, as a call does.
     func testTheProbesCommandFailsWithItsOperationsCategory() throws {
         let run = try run("probe.copy_greeting", answering: RecordedHostServices(operations: [
             "clipboard.write": .failure(.unavailable("The clipboard is busy"))
@@ -135,7 +111,6 @@ final class NamespacesProbeRuntimeTests: XCTestCase {
         }
     }
 
-    /// The kit refuses a Command the Host would refuse, before it runs.
     func testARefusedCommandDoesNotRun() throws {
         let run = try run("probe.copy_greeting", of: NamespacesProbeFixture.write(NamespacesProbeFixture.naming("url.open")),
                           answering: RecordedHostServices(operations: ["open.url": .value(.null)]))
@@ -144,12 +119,6 @@ final class NamespacesProbeRuntimeTests: XCTestCase {
         XCTAssertEqual(run.performed, [])
     }
 
-    // MARK: The SDK
-
-    /// Level 2's SDK holds the same call at every ID, and `host` for the
-    /// operation only an answer or a page action reaches. Under Level 2 a
-    /// synchronous `selection.replace` needs a target the Host showed, as
-    /// `host_operations` ruled, so the probe calls every other ID.
     func testCurrentSDKCallsEveryOfferedID() throws {
         let ids = HostServiceCatalogue.operations.filter { $0.isOffered(at: .call) }.map(\.id)
         let toolResult: JSONValue = .object(["tool": .string("homebrew"), "operation": .string("installed"), "packages": .array([])])
@@ -191,11 +160,8 @@ final class NamespacesProbeRuntimeTests: XCTestCase {
         XCTAssertEqual(run.requests.filter { $0.service == .reviewedToolRead }.count, 1)
     }
 
-
 }
 
-/// Records a typed tools.read result through its public scope checks; other
-/// calls return null so this coverage probe sees each SDK member's Host Service.
 private struct AnsweringEverything: PluginHostServiceBroker {
     let reviewedTools: RecordedHostServices
     func execute(request: PluginRuntimeHostServiceRequest, for package: PluginPackage,

@@ -1,8 +1,6 @@
 import AppKit
 import SpinnetCore
 
-/// What happens to a screenshot once it is taken, as rows of the Plugin's
-/// sheet. File format and folder show only while screenshots are saved.
 final class ScreenshotSettingsRowsView: PrivacyVerticalLayout {
     private let model: ScreenshotSettingsModel
     private let afterCapture: SettingsCapsulePopUpButton

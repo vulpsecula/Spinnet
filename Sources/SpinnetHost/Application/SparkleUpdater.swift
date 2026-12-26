@@ -2,10 +2,6 @@ import AppKit
 import Sparkle
 import SpinnetCore
 
-/// Sparkle behind `SpinnetUpdater`: it reads Spinnet's signed feed, and
-/// downloads, verifies and installs an update with its own windows. A
-/// scheduled check never opens one: the update is shown in the Status Item
-/// and on About until the user asks for it.
 final class SparkleUpdater: NSObject, SpinnetUpdater {
     var onEvent: (SpinnetUpdaterEvent) -> Void = { _ in }
 

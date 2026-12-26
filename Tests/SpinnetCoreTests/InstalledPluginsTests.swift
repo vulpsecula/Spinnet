@@ -1,9 +1,6 @@
 import XCTest
 @testable import SpinnetCore
 
-/// One lookup of the installed Plugins, by Plugin or by the Action
-/// configured from one of their Commands, for Menu presentation, the
-/// Library and the Configuration Sheet.
 final class InstalledPluginsTests: XCTestCase {
     private let pluginID = PluginID("com.example.windows")
     private let root = URL(fileURLWithPath: "/tmp/Windows.spinnetplugin")
@@ -48,7 +45,6 @@ final class InstalledPluginsTests: XCTestCase {
         XCTAssertFalse(plugins.isInstalled(other))
     }
 
-    /// A Refused Plugin is installed but offers no manifest to present.
     func testARefusedPluginIsInstalledButHasNothingToPresent() throws {
         let registry = PluginRegistry()
         registry.recordRefused(RefusedPlugin(id: pluginID, installed: InstalledPlugin(try manifest()), reason: "Needs a newer Spinnet"))
@@ -84,8 +80,6 @@ final class InstalledPluginsTests: XCTestCase {
         XCTAssertEqual(plugins.availability(of: missing), .unavailable(.pluginMissing))
     }
 
-    /// The Host's resource check applies after the Plugin and Command are
-    /// known, as for running the Action.
     func testAvailabilityAppliesTheResourceCheckItWasGiven() throws {
         let registry = PluginRegistry()
         let manifest = try manifest()

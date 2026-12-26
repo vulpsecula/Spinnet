@@ -3,25 +3,16 @@ import Combine
 import SpinnetCore
 import SpinnetReviewedTools
 
-/// The App insertion would go to now, as the Host shows it in the Plugin
-/// Views (ADR 0018): the App in
-/// front, kept current from activation notifications, or no App while
-/// Spinnet or nothing is in front. Its name is Host data, shown to the user
-/// and never given to a Plugin.
+/// The App's name is shown to the user and never given to a Plugin.
 final class InsertionTargetTracker: ObservableObject {
     struct Environment {
-        /// The App in front, if any, whoever it is.
         var frontmost: () -> InsertionTargetApp?
         var ownProcessIdentifier: pid_t
-        /// The element focused in the App, where Accessibility exposes one.
         var focusedElement: (pid_t) -> AnyHashable?
         var isRunning: (InsertionTargetApp) -> Bool
-        /// Calls back on the main thread whenever another App comes to the
-        /// front or one quits, until the returned token is released.
         var observeActivation: (@escaping () -> Void) -> AnyObject
     }
 
-    /// The App the Host shows as the insertion target now.
     @Published private(set) var current: InsertionTargetApp?
     private let environment: Environment
     private var observation: AnyObject?
@@ -32,19 +23,15 @@ final class InsertionTargetTracker: ObservableObject {
         observation = environment.observeActivation { [weak self] in self?.refresh() }
     }
 
-    /// Reads the App in front again, as an activation notification does.
     func refresh() {
         let target = actualTarget()
         if target != current { current = target }
     }
 
-    /// What the user sees at a gesture: the App shown now, with the element
-    /// focused in it where Accessibility exposes one.
     func capture() -> InsertionTargetCapture {
         .shown(app: current, focus: current.flatMap { environment.focusedElement($0.processIdentifier) })
     }
 
-    /// The App in front at execution, unless it is Spinnet.
     func actualTarget() -> InsertionTargetApp? {
         Self.target(environment.frontmost(), own: environment.ownProcessIdentifier)
     }
@@ -99,14 +86,10 @@ extension InsertionTargetApp {
     }
 }
 
-/// Inserts for a compatible Plugin: into the App in front
-/// at that moment, only if it is the App the Host showed when the user
-/// acted and, where Accessibility exposed the element focused in it then,
-/// only if that element is still focused. Every insertion path of such a
-/// Plugin's View Session comes here: its standard insert action, a
-/// requested `selection.replace` and a synchronous one. Messages that name
-/// Apps are shown by the Host only; `naming: false` gives the ones a
-/// Plugin's helper may carry.
+/// Every insertion path of a View Session must come here: text goes only into
+/// the App the Host showed when the user acted, and only while the element
+/// focused then still is. `naming: false` gives messages a Plugin's helper may
+/// carry.
 final class TargetedTextInserter {
     private let tracker: InsertionTargetTracker
     private let inserter: HostTextInserter
@@ -116,8 +99,6 @@ final class TargetedTextInserter {
         self.inserter = inserter
     }
 
-    /// Call on the main thread; `completion` runs there once, with nil when
-    /// every key press was posted.
     func insert(_ text: String, shown: InsertionTargetCapture, naming: Bool,
                 completion: @escaping (InsertionFailure?) -> Void) {
         guard case .shown(let shownApp, let focus) = shown else {
@@ -184,7 +165,6 @@ final class TargetedTextInserter {
         var failure: InsertionFailure?
     }
 
-    /// The reason a failed keyboard-event insertion reports.
     static func failure(_ error: PluginHostServiceError, in app: InsertionTargetApp, naming: Bool) -> InsertionFailure {
         // Only the Host shows the messages that name the App, in the
         // interface language; a Plugin's helper carries the English ones.
@@ -214,19 +194,11 @@ final class TargetedTextInserter {
     }
 }
 
-/// Performs the Requested Host Operations the View Sessions commit, on the
-/// main thread, which is the sessions' executor: it checks the requesting
-/// Action's authority through the broker at commit and again at execution,
-/// inserts through `TargetedTextInserter`, opens the Plugin's settings
-/// itself, and hands every other operation to the broker off the main
-/// thread, as a call of the same ID.
 final class HostOperationsPerformer: HostOperationPerformer {
     private let registry: PluginRegistry
     private let broker: () -> CapabilityCheckedHostServiceBroker?
     private let inserter: TargetedTextInserter
     private let openPluginSettings: (PluginID) -> Void
-    /// Closes, quits and force quits for `apps.close` and `apps.quit`
-    /// (#83), after their Host Confirmation when one is needed.
     private let exits: AppExitPerformer?
     private let tasks: ReviewedTaskOperationPerformer?
     private let queue = DispatchQueue(label: "com.vulpsecula.Spinnet.host-operations", qos: .userInitiated)
@@ -257,7 +229,6 @@ final class HostOperationsPerformer: HostOperationPerformer {
             return
         }
         guard let (service, _) = try operation.implementation() else {
-            // `host.showPluginSettings` needs nothing but the Plugin's own Command.
             guard package.manifest.commands.contains(where: { $0.matchesExecutableDefinition(action.declaredCommand) }) else {
                 throw PluginHostServiceError.failed("The Action is not one of this Plugin's Commands")
             }
@@ -267,8 +238,6 @@ final class HostOperationsPerformer: HostOperationPerformer {
         try broker.authorize(service, for: package, action: action)
     }
 
-    /// The Plugin or the requesting Command is missing, disabled or changed;
-    /// a Capability or System Permission is read by `authorize` instead.
     private static func commandIsGone(_ availability: ActionAvailability) -> Bool {
         switch availability.reason {
         case .pluginMissing?, .pluginDisabled?, .pluginRefused?, .commandMissing?, .commandChanged?: return true
@@ -336,8 +305,6 @@ final class HostOperationsPerformer: HostOperationPerformer {
             do {
                 request = try AppExitRequest(perform: operation.perform, input: operation.input)
             } catch {
-                // Checked when the answer committed, so only a Host fault
-                // reaches here.
                 let reason = (error as? PluginHostServiceError)?.description ?? error.localizedDescription
                 return completion(HostOperationResult(.refused(.hostServiceFailed),
                                                       message: "Spinnet could not read what to close or quit: \(reason)")) // Not localized: a Requested Host Operation result returned to the Plugin

@@ -1,22 +1,17 @@
 import AppKit
 import SpinnetCore
 
-/// Lists what Plugins ask for and asks once for all of it: before they are
-/// installed or updated, or before an installed one may run.
 final class PluginReviewSheetViewController: HostViewController {
     private enum Question { case install, update, allow }
 
-    /// One Plugin the sheet is about.
     private struct Subject {
         let manifest: PluginManifest
         let access: [PluginAccess]
         let icon: MenuItemIcon?
-        /// "2.5.0 to 2.7.0", or the version and where it is from.
         let version: String
         var prerequisites: [PluginPrerequisite] = []
 
         var asksForNothing: Bool { access.isEmpty && prerequisites.isEmpty }
-        /// Where its most serious access stands among all, the first of its list.
         var rank: Int {
             access.first.flatMap { PluginCapability.allCases.firstIndex(of: $0.capability) } ?? PluginCapability.allCases.count
         }
@@ -24,8 +19,6 @@ final class PluginReviewSheetViewController: HostViewController {
 
     private let question: Question
     private let subjects: [Subject]
-    /// How many Plugins the button installs or updates, with those that ask
-    /// for nothing.
     private let count: Int
     private let appearance: MenuAppearanceModel?
     private let onCancel: () -> Void
@@ -37,7 +30,6 @@ final class PluginReviewSheetViewController: HostViewController {
     private init(_ question: Question, _ subjects: [Subject], count: Int = 1, appearance: MenuAppearanceModel?,
                  onCancel: @escaping () -> Void, onConfirm: @escaping () -> Void) {
         self.question = question
-        // A long sheet scrolls, so what matters most comes first here too.
         self.subjects = subjects.sorted { $0.rank < $1.rank }
         self.count = count
         self.appearance = appearance
@@ -49,7 +41,6 @@ final class PluginReviewSheetViewController: HostViewController {
 
     required init?(coder: NSCoder) { fatalError("Not supported") }
 
-    /// Before installing packages, or updating an installed Plugin with one.
     convenience init(installations: [PendingPluginInstallation], appearance: MenuAppearanceModel? = nil,
                      onCancel: @escaping () -> Void, onInstall: @escaping () -> Void) {
         let updates = installations.count == 1 && installations[0].installed != nil
@@ -69,7 +60,6 @@ final class PluginReviewSheetViewController: HostViewController {
         }, count: installations.count, appearance: appearance, onCancel: onCancel, onConfirm: onInstall)
     }
 
-    /// Before applying updates of which some ask for more access.
     convenience init(confirmation: PluginUpdatesModel.Confirmation, appearance: MenuAppearanceModel? = nil,
                      onDecline: @escaping () -> Void, onUpdate: @escaping () -> Void) {
         let subjects = confirmation.items.filter { !$0.newAccess.isEmpty }.map { item in
@@ -81,8 +71,6 @@ final class PluginReviewSheetViewController: HostViewController {
                   onCancel: onDecline, onConfirm: onUpdate)
     }
 
-    /// Before an installed Plugin may run whose access the user has not
-    /// agreed to, or not to all of it. `addedHosts` are the user's own.
     convenience init(allowing missing: [PluginCapability], of manifest: PluginManifest, addedHosts: [String], icon: MenuItemIcon?,
                      appearance: MenuAppearanceModel? = nil, onCancel: @escaping () -> Void, onAllow: @escaping () -> Void) {
         let access = Self.access(asked: .init(manifest: manifest, requestedAccess: missing, addedHTTPSHosts: addedHosts))
@@ -102,8 +90,6 @@ final class PluginReviewSheetViewController: HostViewController {
         case .allow: localized("Allow")
         }
     }
-
-    // MARK: Building
 
     override func loadView() {
         cancel.shortcut = .cancelAction
@@ -161,8 +147,6 @@ final class PluginReviewSheetViewController: HostViewController {
         return list
     }
 
-    // MARK: What is missing on this Mac
-
     private static func rows(for subject: Subject, leading: CGFloat) -> [NSView] {
         subject.prerequisites.map { missing in
             let title: String
@@ -173,7 +157,6 @@ final class PluginReviewSheetViewController: HostViewController {
             case .externalApp(_, let name):
                 title = name
                 problem = localized("Not on this Mac, needed by \(commands)")
-                // A Plugin named after its App carries that App's icon.
                 badge = name == subject.manifest.name
                     ? PluginBadgeView(side: HostStyle.Settings.badgeSize, icon: subject.icon) : SettingsGlyphBadgeView(.appWindow)
             case .systemPermission(let permission):
@@ -200,8 +183,6 @@ final class PluginReviewSheetViewController: HostViewController {
     }
 }
 
-/// Above one Plugin's rows in a sheet about several: which, and from which
-/// version to which.
 private final class PluginReviewLabelView: PrivacyLayoutView {
     private let badge: PluginBadgeView
     private let name: HostLabel

@@ -1,12 +1,8 @@
 import AppKit
 import SpinnetCore
 
-/// The Library options' Recent Updates: what was updated, newest first,
-/// under the day it happened. A click opens that Plugin; a failure nothing
-/// has put right has Retry in its row.
 enum RecentPluginUpdates {
     struct Actions {
-        /// The icon that names an installed Plugin, nil for a Refused one.
         let icon: (PluginID) -> MenuItemIcon?
         let open: (PluginID) -> Void
     }

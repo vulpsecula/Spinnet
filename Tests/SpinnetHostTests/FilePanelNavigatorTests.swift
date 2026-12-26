@@ -3,23 +3,18 @@ import XCTest
 import SpinnetCore
 @testable import SpinnetHost
 
-/// Go to a folder in the Open or Save panel in front, over a recorded App.
 final class FilePanelNavigatorTests: XCTestCase {
-    /// An App with a panel, as Accessibility describes it. The panel answers
-    /// ⇧⌘G and Return as the macOS one does.
     private final class App {
         let application = AXUIElementCreateApplication(41)
         let document = AXUIElementCreateApplication(42)
         let panel = AXUIElementCreateApplication(43)
         let goTo = AXUIElementCreateApplication(44)
         let field = AXUIElementCreateApplication(45)
-        /// The file list, which the panel's own process draws.
         let files = AXUIElementCreateApplication(46)
         var showsFiles = true, processAnswers = true
         var routes: [pid_t?] = []
         var identifier: String? = "open-panel"
         var isSheet = false
-        /// Some Apps report the sheet as focused, others the window under it.
         var focusesSheets = true
         var trusted = true, frontmost: pid_t = 41, exists = true, answersKeys = true, fieldIsWritable = true
         var asking = false
@@ -109,8 +104,6 @@ final class FilePanelNavigatorTests: XCTestCase {
         XCTAssertEqual(root.shownFolder, "/")
     }
 
-    /// Keys posted as the keyboard's own reach global shortcuts, and whatever
-    /// App comes forward meanwhile.
     func testTheKeysGoOnlyToThePanelsProcess() throws {
         for isSheet in [false, true] {
             let app = App()
@@ -175,7 +168,6 @@ final class FilePanelNavigatorTests: XCTestCase {
         XCTAssertEqual(refused.keys + missing.keys, [])
     }
 
-    /// Return in another App's window could send or delete something.
     func testAnAppThatComesForwardGetsNoKeys() {
         let app = App()
         app.onKey = { app.frontmost = 99 }

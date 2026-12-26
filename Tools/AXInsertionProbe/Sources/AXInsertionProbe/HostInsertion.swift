@@ -2,14 +2,9 @@ import AppKit
 import ApplicationServices
 import SpinnetCore
 
-/// The text one run inserts: a distinctive emoji pair and a marker unique to
-/// the run, so a read-back can tell this insertion from anything already
-/// there and can tell a dropped emoji from a dropped insertion.
 struct InsertionText: Equatable {
     static let emoji = "😀🎉"
     let marker: String
-    /// More text after the marker, for the current Host's line-break and
-    /// long-text rows.
     var suffix = ""
 
     init(marker: String, suffix: String = "") {
@@ -22,30 +17,17 @@ struct InsertionText: Equatable {
     }
 
     var text: String { Self.emoji + marker + suffix }
-    /// The second insertion of a selection pass.
     var replacement: InsertionText { InsertionText(marker: marker + "r") }
 }
 
 #if HOST_CURRENT
-/// How the probe asks the current Host to insert, standing in for what
-/// surrounds the Host's call.
 enum HostCallMode: String, Codable {
-    /// A Plugin View's standard insert with `closes_view`: the view closes,
-    /// then the Host inserts into the view's origin.
     case viewCloses = "view closes on Insert"
-    /// A standard insert in a pinned view: the Host inserts into the origin
-    /// while the panel is still on screen.
     case viewStaysOpen = "view stays open (pinned)"
-    /// The synchronous `selection.replace` Host Service from a View Event, while
-    /// the panel is key: the Host inserts into the App in front.
     case script = "selection.replace from a View Event"
-    /// Targeted insertion: the target is captured while
-    /// the panel is key, as at the gesture, and compared when the Host
-    /// inserts, with the panel still on screen.
     case targeted = "targeted insertion, target captured at the gesture"
 }
 #endif
-
 
 /// The current Host's insertion, called as main.swift calls it:
 /// `HostTextInserter.insertAndWait(_:into:)` (the script path's call; the
@@ -63,7 +45,6 @@ final class HostInsertion {
 #if HOST_CURRENT
     private let inserter = HostTextInserter()
     var mode: HostCallMode = .viewCloses
-    /// The current Host's targeted insertion path, made on the main thread.
     private lazy var targeted: (tracker: InsertionTargetTracker, inserter: TargetedTextInserter) = DispatchQueue.main.sync {
         let tracker = InsertionTargetTracker()
         return (tracker, TargetedTextInserter(tracker: tracker, inserter: HostTextInserter()))
@@ -131,7 +112,6 @@ final class HostInsertion {
                        elapsedMilliseconds: elapsed, hostNotes: notes)
     }
 
-    /// The current Host's own messages (`HostTextInserter.swift`).
     static func step(for error: PluginHostServiceError) -> InsertionStep {
         switch error {
         case .systemPermissionDenied(.accessibility): return .accessibilityNotGranted
@@ -190,8 +170,6 @@ final class HostInsertion {
                        elapsedMilliseconds: elapsed)
     }
 
-    /// Which step failed, from the error the Host threw. The messages are
-    /// Host A2's own (`PluginHostServices.swift`, `insertText(_:into:)`).
     static func step(for error: PluginHostServiceError) -> InsertionStep {
         switch error {
         case .systemPermissionDenied(.accessibility):
@@ -249,8 +227,6 @@ final class HostInsertion {
                         containsEmoji: value.contains(InsertionText.emoji), excerpt: excerpt)
     }
 
-    /// Selects the first insertion and inserts again through the Host, to
-    /// see whether the Host's set replaces a selection as typing would.
     func selectionPass(after first: InsertionText, in processIdentifier: pid_t) -> SelectionResult {
         let app = AX.application(processIdentifier)
         guard let element = AX.element(app, kAXFocusedUIElementAttribute),
@@ -296,8 +272,6 @@ final class HostInsertion {
             .flatMap { AX.string($0, kAXValueAttribute) }
     }
 
-    /// The focused element as Accessibility reports it, read by the probe
-    /// (not by the Host) before or after the Host's call.
     static func describeFocus(in processIdentifier: pid_t) -> (ElementInfo, AXUIElement?) {
         let app = AX.application(processIdentifier)
         let (error, value) = AX.copy(app, kAXFocusedUIElementAttribute)

@@ -3,7 +3,6 @@ import Foundation
 import XCTest
 @testable import SpinnetCore
 
-/// Published manifest, types, SDK and navigation stay aligned with the Host.
 final class PublishedPluginContractTests: XCTestCase {
     private static let pluginAPI = TestRepository.root
         .appendingPathComponent("PluginAPI")
@@ -12,9 +11,6 @@ final class PublishedPluginContractTests: XCTestCase {
         try String(contentsOf: Self.pluginAPI.appendingPathComponent(path), encoding: .utf8)
     }
 
-    // MARK: Manifests
-
-    /// Only current declarations and catalogue command IDs are admitted.
     func testTheManifestSchemaAdmitsCurrentCommandsAndRefusesRetiredDeclarations() throws {
         let validator = try JSONSchemaSubsetValidator(schemaAt: Self.pluginAPI.appendingPathComponent("schemas/manifest.schema.json"))
         for package in [CollectionsFixtures.emoji, CollectionsFixtures.brew, OperationsProbeFixture.package, NamespacesProbeFixture.package] {
@@ -38,10 +34,6 @@ final class PublishedPluginContractTests: XCTestCase {
         XCTAssertFalse(validator.errors(for: .object(internalCommand)).isEmpty)
     }
 
-    // MARK: Types, SDK and pages
-
-    /// The types tag every function with the ID it reaches and the entry
-    /// points it offers, and their ID unions are the catalogue's.
     func testTheTypesNameEveryIDAtItsEntryPoints() throws {
         let types = try text("sdk/spinnet.d.ts")
         func ids(at entryPoint: HostServiceEntryPoint) -> [String] {
@@ -71,7 +63,6 @@ final class PublishedPluginContractTests: XCTestCase {
         XCTAssertEqual(Set(try matches(#"@id ([\w.]+) @entry [\w ]*\bview_action\b"#)), Set(ids(at: .viewAction)))
     }
 
-    /// The SDK's lists of IDs are the catalogue's.
     func testTheSDKHoldsTheCataloguesIDs() throws {
         let sdk = try text("sdk/spinnet.js")
         func listed(_ name: String) throws -> [String] {
@@ -95,8 +86,6 @@ final class PublishedPluginContractTests: XCTestCase {
         XCTAssertEqual(try listed("performed"), CollectionsContract.viewActionIDs)
     }
 
-    /// The interface overview table lists every operation offered somewhere,
-    /// and the reference names every ID.
     func testTheReadmeAndReferenceListEveryOperation() throws {
         let offered = HostServiceCatalogue.operations.filter { !$0.isReserved }.map(\.id)
         XCTAssertEqual(try PublishedTable.column(1, under: "### Host Services, by ID", in: "reference/overview.md"), offered)
@@ -108,8 +97,6 @@ final class PublishedPluginContractTests: XCTestCase {
         XCTAssertEqual(Set(pages), Set(PluginPageComponent.Kind.allCases.filter { PluginInterfaceContracts.currentMembers.contains(.viewComponent($0.rawValue)) }.map(\.rawValue)))
     }
 
-    /// Public files stay reachable through the published navigation; the
-    /// entry page can link a topic index instead of every individual file.
     func testTheCurrentFilesAreLinked() throws {
         let reachable = try PublishedPluginDocumentation.reachableFiles()
         for file in ["catalogue.json", "sdk/spinnet.js", "sdk/spinnet.d.ts", "fixtures/pages/index.json",

@@ -2,44 +2,27 @@ import AppKit
 import Combine
 import SpinnetCore
 
-/// What the Host's Plugin View renderer needs from the rest of the Host.
 struct PluginViewEnvironment {
-    /// Standard actions and setting controls, performed without a View Event.
     let hostActions: PluginViewHostActions
-    /// What each Host-Fetched Section shows.
     let sections: HostFetchedSectionProvider
-    /// The Plugin's declared `settings_fields`, which setting controls name.
     let settingsFields: (PluginID) -> [CommandConfigurationField]
     let pluginName: (PluginID) -> String
-    /// Takes the user where a refusal is repaired.
     let repair: (PluginViewRepairRoute, PluginID) -> Void
-    /// The user's own copy of what a section shows, as ⌘C would copy it.
     let copy: (String) -> Void
-    /// Runs an operation after a delay, such as hiding a toast.
     let schedule: (TimeInterval, @escaping () -> Void) -> Void
-    /// Tells the user of a failure that comes after the view has closed.
     let report: (String) -> Void
-    /// Shows a toast as the Host's own, at the bottom centre of a screen,
-    /// for a view another window covers.
     let hostToast: (String) -> Void
-    /// The insertion destination shown in Plugin Views; nil without a tracker.
     var insertionTargets: InsertionTargetTracker? = nil
-    /// Loads the pictures of pages' `image` components (#81); without one
-    /// every picture shows as unavailable.
     var images: PluginPageImageProvider? = nil
     var sources: HostRunSources? = nil
     var activities: HostActivities? = nil
     var actionTitle: (ActionConfiguration) -> String = { $0.title }
 }
 
-/// What a Detail section shows.
 enum PluginViewSectionContent: Equatable {
-    /// The section's own text, in the Markdown subset.
     case markdown([PluginViewMarkdown.Block])
-    /// A Host-Fetched Section, as its provider says.
     case fetched(HostFetchedSectionState)
 
-    /// What the section's Copy button copies, if it shows any text.
     var copyableText: String? {
         switch self {
         case .markdown(let blocks): return PluginViewMarkdown.plainText(of: blocks)
@@ -49,29 +32,17 @@ enum PluginViewSectionContent: Equatable {
     }
 }
 
-/// One drawn Plugin View: the description it shows, the values the user has
-/// entered, its pin, busy state, error and toast. It turns the user's input
-/// into View Events for its session, or into standard actions and setting
-/// changes the Host performs itself.
 final class PluginViewModel: ObservableObject {
     let session: PluginViewSession
     @Published private(set) var description: PluginViewDescription
-    /// Each form field's value, keyed by field.
     @Published private(set) var values: [String: JSONValue] = [:]
-    /// A pinned view stays open when it loses focus and when an action or
-    /// operation with `closes_view` succeeds.
     @Published var isPinned = false
     @Published private(set) var isBusy = false
-    /// The last event's failure, from the session.
     @Published private(set) var eventError: ActionFailure?
-    /// The failure of something the Host did in the view itself.
     @Published private(set) var hostError: ActionFailure?
     @Published private(set) var toast: String?
-    /// Changes whenever a Host-Fetched Section has something new to show.
     @Published private(set) var sectionRevision = 0
-    /// The App that was in front when an Action last presented the view.
     var origin: PluginViewOrigin?
-    /// A Requested Host Operation the view committed has run for a while.
     @Published private(set) var isPerformingOperation = false
     @Published private(set) var operationProgress: String?
 
@@ -94,24 +65,16 @@ final class PluginViewModel: ObservableObject {
         }
     }
 
-    // MARK: - Insertion target
-
-    /// Whether this view's insertions follow `host_operations`: the Host
-    /// names the App on each insert action and, when the view asks, in a
-    /// target line, and inserts only into the App it named.
     var showsInsertionTargets: Bool { session.showsInsertionTargets && environment.insertionTargets != nil }
 
-    /// The App the Host names as where text goes now, or nil for none.
     var insertionTargetApp: InsertionTargetApp? { environment.insertionTargets?.current }
     var insertionTargetName: String? { insertionTargetApp?.name }
 
-    /// The target line the Host draws when the view asks for it.
     var insertionTargetLine: String? {
         guard showsInsertionTargets, description.showsInsertionTarget else { return nil }
         return insertionTargetName.map { localized("Inserts into \($0)") } ?? Self.noInsertionTarget
     }
 
-    /// The label an insert action carries beside its title.
     func insertionTargetLabel(of action: PluginViewAction) -> String? {
         guard showsInsertionTargets, case .standard(.insertText, _) = action.kind else { return nil }
         return insertionTargetName.map { localized("into \($0)") } ?? Self.noInsertionTarget
@@ -119,8 +82,6 @@ final class PluginViewModel: ObservableObject {
 
     static var noInsertionTarget: String { localized("No App to insert into") }
 
-    /// What the user could see as where text would go when making a gesture:
-    /// the App the view names, if it names one.
     private func shownInsertionTarget(namedByTheView names: Bool) -> InsertionTargetCapture {
         guard showsInsertionTargets, names, let targets = environment.insertionTargets else { return .notShown }
         return targets.capture()
@@ -129,19 +90,12 @@ final class PluginViewModel: ObservableObject {
     var title: String { description.title }
     var pluginName: String { environment.pluginName(session.pluginID) }
 
-    /// The error shown inline: the Host's own, or else the last event's.
     var error: ActionFailure? { hostError ?? eventError }
     var repairRoute: PluginViewRepairRoute? { error.flatMap(PluginViewRepairRoute.init) }
 
-    /// Shows what the session presents. `newView` says the script answered
-    /// with a view, rather than only the busy state or error changing, and
-    /// `answersTyping` that the view answers a field change.
-    ///
-    /// A field keeps what the user entered while the answer to their own
-    /// typing arrives, so a slow answer never undoes a keystroke. Any other
-    /// new view sets each field to the value it describes, which is how a
-    /// Plugin clears or fills a field; a field the view did not have before
-    /// always starts from its described value.
+    /// A field keeps what the user entered while the answer to their own typing
+    /// arrives, so a slow answer never undoes a keystroke. Any other new view
+    /// sets each field to the value it describes.
     func update(_ presentation: PluginViewPresentation, description: PluginViewDescription, newView: Bool,
                 answersTyping: Bool, presentedAnew: Bool) {
         view = presentation.view
@@ -163,8 +117,6 @@ final class PluginViewModel: ObservableObject {
         values = updated
     }
 
-    // MARK: - Form
-
     func edit(_ key: String, to value: JSONValue) {
         guard values[key] != nil, values[key] != value else { return }
         values[key] = value
@@ -184,8 +136,6 @@ final class PluginViewModel: ObservableObject {
                      insertionTarget: shownInsertionTarget(namedByTheView: description.showsInsertionTarget))
     }
 
-    // MARK: - Actions
-
     func choose(_ action: PluginViewAction) {
         hostError = nil
         switch action.kind {
@@ -197,7 +147,6 @@ final class PluginViewModel: ObservableObject {
         }
     }
 
-    /// Opens a link from Detail text, under the `open_url` rules.
     func open(_ url: URL) {
         hostError = nil
         perform(.openURL(url.absoluteString), closingView: false)
@@ -211,8 +160,6 @@ final class PluginViewModel: ObservableObject {
     /// the Host's message.
     private func perform(_ standard: PluginViewStandardAction, closingView: Bool) {
         let finishedAtOnce = FinishedAtOnce()
-        // An insert action names its App itself, so pressing it is a
-        // gesture made with that App shown.
         var target = PluginViewInsertionTarget.origin(origin)
         if showsInsertionTargets, case .insertText = standard {
             target = .shown(shownInsertionTarget(namedByTheView: true))
@@ -257,13 +204,10 @@ final class PluginViewModel: ObservableObject {
         environment.repair(route, session.pluginID)
     }
 
-    // MARK: - Setting controls
-
     func settingValue(_ control: PluginViewSettingControl) -> JSONValue {
         environment.hostActions.value(of: control, pluginID: session.pluginID)
     }
 
-    /// Stores the setting as Plugin Settings are, then tells the Plugin.
     func changeSetting(_ control: PluginViewSettingControl, to value: JSONValue) {
         hostError = nil
         do {
@@ -275,14 +219,11 @@ final class PluginViewModel: ObservableObject {
         }
     }
 
-    /// The control a swap button after `control` exchanges its value with,
-    /// or nil when there is no button there.
     func swapTarget(of control: PluginViewSettingControl) -> PluginViewSettingControl? {
         guard let key = control.swapWith else { return nil }
         return description.settings.first { $0.key == key }
     }
 
-    /// Stores the two settings exchanged, then tells the Plugin of the swap.
     func swapSettings(_ control: PluginViewSettingControl) {
         guard let other = swapTarget(of: control) else { return }
         hostError = nil
@@ -298,8 +239,6 @@ final class PluginViewModel: ObservableObject {
     static func swapLabel(_ control: PluginViewSettingControl, with other: PluginViewSettingControl) -> String {
         localized("Swap \(control.title) and \(other.title)")
     }
-
-    // MARK: - Detail
 
     func content(of section: PluginViewSection) -> PluginViewSectionContent {
         if section.isHostFetched {
@@ -319,8 +258,6 @@ final class PluginViewModel: ObservableObject {
         sectionRevision += 1
     }
 
-    // MARK: - Toast
-
     func showToast(_ text: String) {
         toast = text
         toastCount += 1
@@ -333,14 +270,8 @@ final class PluginViewModel: ObservableObject {
 
     static let toastDuration: TimeInterval = 2
 
-    // MARK: - Closing
-
     func close() { session.close() }
 
-    // MARK: - Accessibility
-
-    /// What VoiceOver reads for each component, in the order the view draws
-    /// them. The SwiftUI view labels each component with these.
     var accessibilityLabels: [String] {
         var labels = [title, Self.pinLabel(isPinned), Self.closeLabel]
         for control in description.settings {
@@ -368,8 +299,6 @@ final class PluginViewModel: ObservableObject {
     static var busyLabel: String { localized("Working") }
     static var operationBusyLabel: String { localized("Performing the request") }
 
-    /// What VoiceOver reads for an action: its title, and for an insert
-    /// action the App it inserts into.
     func actionLabel(_ action: PluginViewAction) -> String {
         insertionTargetLabel(of: action).map { "\(action.title), \($0)" } ?? action.title
     }
@@ -394,40 +323,21 @@ private extension JSONValue {
     }
 }
 
-/// A window that shows one Plugin View. The Host's is a panel that takes
-/// keyboard focus without bringing Spinnet forward; tests use a stand-in.
 protocol PluginViewWindow: AnyObject {
-    /// The window stopped being the key window, as when the user clicks
-    /// another App.
     var onResignKey: (() -> Void)? { get set }
-    /// The user closed the window, with Escape or its close button.
     var onUserClose: (() -> Void)? { get set }
-    /// The view's title, which the window carries for VoiceOver.
     var title: String { get set }
-    /// The page's declaration that the user may resize the window (#80);
-    /// nil, as for every form/detail view, keeps the Host's default layout.
     var resizing: PluginPageResizing? { get set }
     /// Whether the window floats above other Apps' windows. Only a pinned
     /// view does: macOS's window-capture highlight tints only normal-level
     /// windows, and an unpinned view closes once another App takes focus.
     var floats: Bool { get set }
-    /// Where the window is and whether the user chose its size.
     var geometry: PluginPanelGeometry { get }
-    /// On screen with no other window over it, so a toast at its foot is
-    /// seen. Another App's window covers an unpinned view at the normal
-    /// level while it stays open.
     var isFrontmost: Bool { get }
-    /// The user moved or resized the window, or a screen change moved it.
     var onGeometryChange: ((PluginPanelGeometry) -> Void)? { get set }
-    /// Shows the window near the pointer, or where `pinned` puts it, in
-    /// front and taking keyboard focus, without activating Spinnet.
     func show(near pointer: NSPoint, restoring pinned: PluginPanelGeometry?)
-    /// Brings the window to the front and gives it keyboard focus where it
-    /// is, without activating Spinnet.
     func focus()
     func close()
-    /// The open window, where the Plugin's Host Confirmations appear over
-    /// the view; nil while it is not on screen.
     var confirmationHost: HostConfirmingPanel? { get }
 }
 
@@ -435,22 +345,13 @@ extension PluginViewWindow {
     var confirmationHost: HostConfirmingPanel? { nil }
 }
 
-/// The Host's Plugin View renderer, which also keeps the window rules
-/// (ADR 0010): each Plugin has at most one view, presenting again replaces
-/// it in place and keeps its pin, views of different Plugins coexist, an
-/// unpinned view closes when it loses focus, and a view appears near the
-/// pointer and takes keyboard focus without bringing Spinnet forward.
 final class PluginViewWindows: PluginViewRenderer {
     private struct Entry {
-        /// The form/detail view shown, or nil while a page is.
         let model: PluginViewModel?
-        /// The page shown, or nil.
         let page: PluginPageModel?
         let window: PluginViewWindow
         var presentationCount: Int
         var viewRevision: Int
-        /// Keep the window floating while the view is pinned, and the pin
-        /// memory up to date.
         var pinWatch: [AnyCancellable]
 
         var session: PluginViewSession? { model?.session ?? page?.session }
@@ -466,13 +367,10 @@ final class PluginViewWindows: PluginViewRenderer {
     private let pins: PluginViewPins
     private var entries: [PluginID: Entry] = [:]
 
-    /// The Plugin's open view, which shows the Plugin's Host Confirmations.
     func confirmationHost(for pluginID: PluginID) -> HostConfirmingPanel? {
         entries[pluginID]?.window.confirmationHost
     }
 
-    /// `report` tells the user why a view closed when the Plugin broke the
-    /// interface.
     init(environment: PluginViewEnvironment, makeWindow: @escaping (PluginViewModel) -> PluginViewWindow,
          makePageWindow: @escaping (PluginPageModel) -> PluginViewWindow = { PluginViewPanelWindow(pageModel: $0) },
          pins: PluginViewPins = PluginViewPins(defaults: nil),
@@ -499,15 +397,11 @@ final class PluginViewWindows: PluginViewRenderer {
 
     func model(for pluginID: PluginID) -> PluginViewModel? { entries[pluginID]?.model }
 
-    /// The page shown for the Plugin, under `collections`.
     func pageModel(for pluginID: PluginID) -> PluginPageModel? { entries[pluginID]?.page }
 
     func present(_ presentation: PluginViewPresentation, of session: PluginViewSession) {
         if let page = presentation.page { return present(page, presentation, of: session) }
         environment.sources?.end(pluginID: session.pluginID)
-        // A page gave way to a form/detail view: the page's window goes, and the
-        // view gets a window of its own, keeping the pin and, pinned, its
-        // place.
         var replaced: (isPinned: Bool, geometry: PluginPanelGeometry)?
         if let entry = entries[session.pluginID], entry.session === session, entry.page != nil {
             replaced = (entry.isPinned, entry.window.geometry)
@@ -520,8 +414,6 @@ final class PluginViewWindows: PluginViewRenderer {
                                                     settingsFields: environment.settingsFields(session.pluginID),
                                                     permits: session.permits)
         } catch {
-            // The sessions read every view before it gets here, so this is
-            // a Host fault; the view cannot be drawn either way.
             report("\(environment.pluginName(session.pluginID)) — \(environment.actionTitle(session.action)): \(error)")
             DispatchQueue.main.async { [weak session] in session?.close() }
             return
@@ -564,7 +456,6 @@ final class PluginViewWindows: PluginViewRenderer {
         show(window, for: session.pluginID, opening)
     }
 
-    /// Shows a page, or updates the page shown in place.
     private func present(_ page: PluginPage, _ presentation: PluginViewPresentation, of session: PluginViewSession) {
         do { try environment.sources?.present(page, for: session.action, answering: session.answeredEvent) }
         catch {
@@ -587,7 +478,6 @@ final class PluginViewWindows: PluginViewRenderer {
                 entries[session.pluginID] = entry
                 return
             }
-            // A form/detail view gave way to a page.
             replaced = (entry.isPinned, entry.window.geometry)
             closeWindow(of: session)
         }
@@ -612,10 +502,6 @@ final class PluginViewWindows: PluginViewRenderer {
         show(window, for: session.pluginID, opening)
     }
 
-    /// How a new window opens (ADR 0016): with the pin, and the place, of
-    /// the window it replaces in the same session; otherwise with the
-    /// Plugin's remembered Pin, where the pinned panel last was, or, not
-    /// pinned, beside the pointer.
     private func opening(_ pluginID: PluginID, replacing replaced: (isPinned: Bool, geometry: PluginPanelGeometry)?)
         -> (isPinned: Bool, restoring: PluginPanelGeometry?) {
         if let replaced { return (replaced.isPinned, replaced.isPinned ? replaced.geometry : nil) }
@@ -635,8 +521,6 @@ final class PluginViewWindows: PluginViewRenderer {
         if opening.isPinned { pins.remember(window.geometry, for: pluginID) }
     }
 
-    /// Floats the window while pinned, and remembers the Pin when the user
-    /// changes it and the pinned window's geometry as it changes.
     private func watchPin(_ pin: Published<Bool>.Publisher, of window: PluginViewWindow, for pluginID: PluginID,
                           isPinned: @escaping () -> Bool) -> [AnyCancellable] {
         let pins = pins
@@ -652,7 +536,6 @@ final class PluginViewWindows: PluginViewRenderer {
         ]
     }
 
-    /// Removes the window shown for `session` without ending it.
     private func closeWindow(of session: PluginViewSession) {
         guard let entry = entries.removeValue(forKey: session.pluginID) else { return }
         entry.page?.setActivityListVisible(false)
@@ -662,9 +545,6 @@ final class PluginViewWindows: PluginViewRenderer {
         entry.window.close()
     }
 
-    /// The user called the Plugin again while its view is open: the window
-    /// comes to the front where it is and takes the keyboard, keeping its
-    /// pin and what the user is doing in it.
     func bringForward(_ session: PluginViewSession) {
         guard let entry = entries[session.pluginID], entry.session === session else { return }
         entry.window.focus()
@@ -677,8 +557,6 @@ final class PluginViewWindows: PluginViewRenderer {
 
     func showToast(_ toast: String, in session: PluginViewSession) {
         guard let entry = entries[session.pluginID], entry.session === session else { return }
-        // A toast at the foot of a covered view goes unseen: it shows as
-        // the Host's own toast instead, over every window.
         guard entry.window.isFrontmost else { return environment.hostToast(toast) }
         entry.model?.showToast(toast)
         entry.page?.showToast(toast)

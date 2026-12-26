@@ -3,9 +3,6 @@ import XCTest
 import SpinnetWindowing
 @testable import SpinnetHost
 
-/// A Plugin View's multiline field is one field of a form: Tab and
-/// Shift-Tab move to the next and previous field instead of typing a tab,
-/// and Escape closes the view as it does from any other field.
 final class FocusMovingTextEditorTests: XCTestCase {
     override func setUp() {
         super.setUp()
@@ -33,8 +30,6 @@ final class FocusMovingTextEditorTests: XCTestCase {
                        "Option-Tab still types a tab")
     }
 
-    /// The placeholder is drawn by the text view itself, where its text
-    /// starts, so the two line up whatever the insets.
     func testThePlaceholderStartsWhereTheTextDoes() throws {
         let scrollView = FocusMovingTextEditor.makeScrollView(text: "", placeholder: "Anything else", delegate: nil)
         let textView = try XCTUnwrap(scrollView.documentView as? FocusMovingTextEditor.PlaceholderTextView)
@@ -45,8 +40,6 @@ final class FocusMovingTextEditorTests: XCTestCase {
                        NSPoint(x: textView.textContainerOrigin.x + padding, y: textView.textContainerOrigin.y))
     }
 
-    /// In a form that submits on Return, Return submits and Shift-Return or
-    /// Option-Return starts a new line.
     func testReturnSubmitsWhenTheFormSaysSo() {
         var submits = 0
         var modifiers: NSEvent.ModifierFlags = []
@@ -65,8 +58,6 @@ final class FocusMovingTextEditorTests: XCTestCase {
         XCTAssertEqual(submits, 1)
     }
 
-    /// The field is as tall as its text, from one line up to a limit, and
-    /// scrolls beyond it, so a long text shows in full where it fits.
     func testTheFieldGrowsWithItsText() {
         let width: CGFloat = 400
         let one = FocusMovingTextEditor.idealHeight(of: "Hello", width: width)
@@ -79,7 +70,6 @@ final class FocusMovingTextEditorTests: XCTestCase {
                              "A new line at the end shows at once")
     }
 
-    /// Text starts at the top of the field, however tall the field is.
     func testTheTextStartsAtTheTopOfTheField() throws {
         let scrollView = FocusMovingTextEditor.makeScrollView(text: "Hi", placeholder: "", delegate: nil)
         scrollView.frame = NSRect(x: 0, y: 0, width: 400, height: 200)

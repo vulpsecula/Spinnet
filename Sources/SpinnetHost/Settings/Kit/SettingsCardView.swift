@@ -1,12 +1,6 @@
 import AppKit
 
-/// A grouped Settings card (Liquid Glass Design Spec, "single-layer
-/// cards"): one quiet fill, a 0.5-point outline (the increased-contrast
-/// stroke when macOS asks for it), continuous corners of radius.md, no
-/// glass and no shadow. Rows inside are separated by 0.5-point hairlines,
-/// never by nested borders. The card is as large as its content.
 final class SettingsCardView: HostView {
-    /// Add the card's content here. Flipped, as every Host view is.
     let contentView: NSView = HostView()
 
     private let cornerRadius: CGFloat

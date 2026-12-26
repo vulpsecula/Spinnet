@@ -1,10 +1,6 @@
 import AppKit
 import ApplicationServices
 
-/// Read-mostly Accessibility helpers the probe uses around the Host's
-/// insertion: to find the window it opened, to describe the focused element,
-/// and to read the result back. None of them is the Host's code path; that
-/// is `AppKitPluginHostServiceProvider.insertText(_:intoApplication:)` alone.
 enum AX {
     static func application(_ processIdentifier: pid_t) -> AXUIElement {
         let element = AXUIElementCreateApplication(processIdentifier)
@@ -82,8 +78,6 @@ enum AX {
 
     static func title(_ element: AXUIElement) -> String? { string(element, kAXTitleAttribute) }
 
-    /// The window holding `element`: its window attribute, or the first
-    /// window among its ancestors.
     static func window(containing element: AXUIElement) -> AXUIElement? {
         if role(element) == kAXWindowRole { return element }
         if let window = self.element(element, kAXWindowAttribute) { return window }
@@ -122,8 +116,6 @@ enum AX {
         return nil
     }
 
-    /// A menu item by its key equivalent, which does not depend on the
-    /// system language. Modifiers 0 means Command alone.
     static func menuItem(of app: AXUIElement, commandCharacter: String, modifiers: Int = 0) -> AXUIElement? {
         guard let menuBar = element(app, kAXMenuBarAttribute) else { return nil }
         var queue = elements(menuBar, kAXChildrenAttribute)
@@ -170,9 +162,6 @@ enum AX {
     }
 }
 
-/// Synthetic input, used only to put the caret where a user would before
-/// pressing Insert, and only into a process the probe owns or a window it
-/// has just checked is its own.
 enum SyntheticInput {
     static func keystroke(_ keyCode: CGKeyCode, command: Bool, to processIdentifier: pid_t) {
         let source = CGEventSource(stateID: .hidSystemState)
@@ -213,10 +202,6 @@ enum SyntheticInput {
         }
     }
 
-    /// Types `text` as keyboard events that carry it as a Unicode string
-    /// (`CGEventKeyboardSetUnicodeString`), one key down and up per
-    /// character, with no modifiers. The clipboard is not touched. Returns
-    /// how many events were posted.
     @discardableResult
     static func typeUnicode(_ text: String, via channel: Channel) -> Int {
         let source = CGEventSource(stateID: .hidSystemState)

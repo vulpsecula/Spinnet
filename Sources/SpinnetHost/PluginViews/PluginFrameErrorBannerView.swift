@@ -4,8 +4,6 @@ final class PluginFrameErrorBannerView: PageLayoutView {
     private let icon = HostIconView(.triangleAlert.solid, size: 18, color: HostStyle.warningGlyph)
     private let message = HostLabel()
     private let repair = HostCapsuleButton(title: "", action: {})
-    /// A surface's content sits 8 in; the banner's leading icon keeps the
-    /// banner's 8 gap (DESIGN.md, the grid).
     static let inset = PluginUIStyle.surfacePadding
     static let gap = HostStyle.Settings.Space.s2
     private var inset: CGFloat { Self.inset }
@@ -13,10 +11,8 @@ final class PluginFrameErrorBannerView: PageLayoutView {
 
     override init() {
         super.init()
-        // A surface 8 in from the panel (DESIGN.md, Host panels): radius 14.
         layer?.cornerRadius = PluginUIStyle.surfaceRadius
         repair.textStyle = HostStyle.Settings.Font.bodySmStrong
-        // Concentric with the banner: 14 less its 8 inset.
         repair.cornerRadius = PluginUIStyle.surfaceRadius - Self.inset
         for view in [icon, message, repair] as [NSView] { addSubview(view) }
     }

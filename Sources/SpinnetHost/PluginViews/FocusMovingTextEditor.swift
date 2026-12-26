@@ -1,18 +1,10 @@
 import AppKit
 
-/// A multiline text field that behaves as one field of a form: Tab and
-/// Shift-Tab move to the next and previous field instead of typing a tab,
-/// and Escape goes to the window, so a Plugin View closes from it as from any
-/// other field. Return starts a new line, unless the form submits on Return,
-/// where Shift-Return and Option-Return do; Option-Tab still types a tab.
-/// The field is as tall as its text up to `maximumHeight`, then scrolls.
 enum FocusMovingTextEditor {
     static let font = NSFont.preferredFont(forTextStyle: .body)
     static let inset = NSSize(width: 0, height: 4)
-    /// Past this the field scrolls rather than grows.
     static let maximumHeight: CGFloat = 240
 
-    /// Draws its placeholder itself, where the first line of text starts.
     class PlaceholderTextView: NSTextView {
         var placeholder = "" {
             didSet {
@@ -21,7 +13,6 @@ enum FocusMovingTextEditor {
             }
         }
 
-        /// Told when the editor gains or loses the keyboard.
         var onFocusChange: ((Bool) -> Void)?
 
         override func becomeFirstResponder() -> Bool {
@@ -52,8 +43,6 @@ enum FocusMovingTextEditor {
 
     static func makeScrollView(text: String, placeholder: String, delegate: NSTextViewDelegate?,
                                textView: PlaceholderTextView = PlaceholderTextView()) -> NSScrollView {
-        // Laid out as `NSTextView.scrollableTextView()` lays out its own:
-        // as wide as the scroll view, as tall as its text.
         textView.autoresizingMask = [.width]
         textView.minSize = .zero
         textView.maxSize = NSSize(width: CGFloat.greatestFiniteMagnitude, height: .greatestFiniteMagnitude)
@@ -78,8 +67,6 @@ enum FocusMovingTextEditor {
         return scrollView
     }
 
-    /// The height of `text` laid out at `width`, from one line up to
-    /// `maximumHeight`. A new line at the end counts, as the cursor is there.
     static func idealHeight(of text: String, width: CGFloat, maximum: CGFloat = maximumHeight) -> CGFloat {
         let padding = NSTextContainer().lineFragmentPadding
         let measured = (text.isEmpty || text.hasSuffix("\n") ? text + " " : text) as NSString
@@ -91,7 +78,6 @@ enum FocusMovingTextEditor {
     final class TextDelegate: NSObject, NSTextViewDelegate {
         private let onChange: (String) -> Void
         var onReturn: (() -> Void)?
-        /// The modifier keys held for the key being handled.
         private let modifiers: () -> NSEvent.ModifierFlags
 
         init(onChange: @escaping (String) -> Void, onReturn: (() -> Void)? = nil,
@@ -115,7 +101,6 @@ enum FocusMovingTextEditor {
             case #selector(NSResponder.cancelOperation(_:)):
                 textView.window?.cancelOperation(nil)
             case #selector(NSResponder.insertNewline(_:)) where onReturn != nil && !modifiers().contains(.shift):
-                // Text being composed with an input method takes Return first.
                 guard !textView.hasMarkedText() else { return false }
                 onReturn?()
             default:

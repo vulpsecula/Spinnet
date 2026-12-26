@@ -15,15 +15,11 @@ extension PluginInstallationReview {
     }
 }
 
-/// A candidate package and its installation review.
 struct PendingPluginInstallation: Identifiable, Equatable {
     let source: URL
     let review: PluginInstallationReview
     var installationSource: PluginInstallationSource = .localFile
-    /// What this package updates, nil for a first install.
     var installed: InstalledPlugin?
-    /// Whether the user saw what `review` lists and chose to install it. A
-    /// package that asks for access is not installed without this.
     var isAgreed = false
 
     var id: URL { source }
@@ -35,8 +31,6 @@ struct PendingPluginInstallation: Identifiable, Equatable {
     }
 }
 
-/// A Plugin the user asked to remove that keeps something, waiting for them
-/// to say whether its data goes too.
 struct PendingPluginRemoval: Equatable {
     let pluginID: PluginID
     let name: String
@@ -44,25 +38,18 @@ struct PendingPluginRemoval: Equatable {
 }
 
 extension RefusedPlugin {
-    /// What the Library calls it: its name, or its ID when its manifest
-    /// could not be read.
     var libraryName: String { name ?? id.rawValue }
 
     var localizedReason: String { localizedRefusal(reason) }
 
-    /// What VoiceOver reads for its Library row: the name, then why the Host
-    /// refused it.
     var libraryAccessibilityLabel: String { localized("\(libraryName), refused: \(localizedReason)") }
 }
 
-/// Why an install failed, reported as an alert. One that succeeded is a toast.
 struct PluginInstallationResult: Equatable {
     let title: String
     let message: String
 }
 
-/// An App in the Menu Editor's App switcher: one with App Overrides, or one
-/// the user has just added to give some.
 struct MenuEditorApp: Identifiable, Equatable {
     let bundleIdentifier: AppBundleIdentifier
     let name: String
@@ -70,31 +57,18 @@ struct MenuEditorApp: Identifiable, Equatable {
     var id: String { bundleIdentifier.rawValue }
 }
 
-/// Everything about the Menu that Undo puts back together: what it holds, the
-/// identity of each Slot, the selected one, and whose Menu was being edited.
 struct MenuEditorState: Equatable {
     var configuration: HostConfiguration
     var slotIDs: [UUID]
     var selectedIndex: Int
-    /// The App whose App Overrides were edited, nil for the default Menu.
     var app: AppBundleIdentifier?
 }
 
-/// Drives the Menu Editor: which Menu Slot is selected, what each one presents,
-/// and every edit that can be made to the Menu from Settings.
-///
-/// Slots are addressed by a stable identity rather than by index. A drag,
-/// a deletion, or an undo renumbers the indices, so a pending operation that
-/// held an index would silently retarget a different Slot; `slotIDs` keeps that
-/// identity alongside the configuration's positional slots.
-///
-/// Edits go through HostConfigurationEditor, which owns the configuration
-/// itself. This model owns what the editor does not: selection, the undo
-/// history, what is said about an edit, and the Library's setup sheet. Every
-/// change to the Menu is one `edit`, so none can leave a part of that behind.
+/// Address a Slot by its identity, never by index: a drag, a deletion or an
+/// undo renumbers the indices, and a pending operation holding one would act on
+/// another Slot. Every change to the Menu is one `edit`, so none can leave the
+/// selection, history or saved configuration behind.
 final class MenuEditorModel: ObservableObject {
-    /// The Slot the next edit acts on. Setting it announces itself; the Menu
-    /// moves it through `menuDidSelect(_:)`.
     var selectedMenuIndex: Int {
         get { selection }
         set {
@@ -103,8 +77,6 @@ final class MenuEditorModel: ObservableObject {
         }
     }
     private var selection = 0
-    /// The pointer went from an empty Slot to a filled one or back: all of the
-    /// page that follows a hover is the Library cards' help and Add.
     let libraryFollowsSelection = PassthroughSubject<Void, Never>()
     @Published var editingMenuIndex: Int? {
         didSet {
@@ -118,41 +90,22 @@ final class MenuEditorModel: ObservableObject {
         }
     }
     @Published private(set) var pendingPresetSetup: PendingPresetSetup?
-    /// The Slots the Menu Editor shows, with the new one a setup would add.
     @Published private(set) var menuSlots: [MenuSlotPresentation]
-    /// Offers Undo for an edit or a removal, and says why one was refused.
     var undo: HostUndoPresenter?
-    /// The offer for the last edit, until another edit, Undo or Redo.
     private var editOffer: HostUndoPresenter.Offer?
-    /// What the offer will say once the Configuration Sheet of the Menu Item
-    /// just placed is closed.
     private var waitingOffer: String?
-    /// A Plugin's Preset is in a Slot and its Configuration Sheet, if it has
-    /// one, is closed. The Actions are the ones the user kept.
     var onMenuItemPlaced: ((PluginID, [ActionConfiguration]) -> Void)?
     private var placedMenuItem: (pluginID: PluginID, slotID: UUID, app: AppBundleIdentifier?)?
     @Published private(set) var canUndoSlotEdit = false
     @Published private(set) var canRedoSlotEdit = false
 
-    /// The App whose App Overrides are being edited, or nil for the default
-    /// Menu.
     @Published private(set) var editedApp: MenuEditorApp?
-    /// Apps added in the switcher this session that have no overrides yet.
     private var addedApps: [MenuEditorApp] = []
     private let appName: (AppBundleIdentifier) -> String?
-    /// Names already looked up, so listing the switcher does not ask
-    /// Launch Services again on every evaluation.
     private var appNames: [AppBundleIdentifier: String] = [:]
     private let appURL: (AppBundleIdentifier) -> URL?
-    /// Bundles already looked up, nil for an App not installed, so
-    /// switching between Apps does not ask Launch Services again.
     private var appURLs: [AppBundleIdentifier: URL?] = [:]
-    /// The edited Apps' icons, kept apart from the Menu's own so editing
-    /// never evicts an icon the Menu's next opening would draw, and only a
-    /// few of them, so they cost little once Settings closes.
     private let appIcons: CurrentAppIcons
-    /// The edited App's icon for the Menu Editor's centre, nil for the
-    /// default Menu and until it has been read.
     @Published private(set) var editedAppIcon: NSImage?
 
     var editorSlots: [EditorMenuSlot] {
@@ -191,7 +144,6 @@ final class MenuEditorModel: ObservableObject {
         menuSlots = makeMenuSlots()
     }
 
-    /// One edit in the Undo history: the Menu it found and the Menu it left.
     private struct MenuEdit {
         var before: MenuEditorState
         var after: MenuEditorState
@@ -201,14 +153,6 @@ final class MenuEditorModel: ObservableObject {
         MenuEditorState(configuration: editor.configuration, slotIDs: slotIDs, selectedIndex: selectedMenuIndex, app: editedAppID)
     }
 
-    /// Makes one edit: `change` alters the configuration, the Slot identities
-    /// and the selection, and the rest follows here. An edit that fails
-    /// leaves everything as it was and says so; one that succeeds is shown,
-    /// saved and can be undone. One that changes nothing is no step of Undo.
-    /// Returns whether the Menu changed.
-    ///
-    /// `touching` is the Slot Undo selects, when that is not the one selected
-    /// before.
     @discardableResult
     private func edit(touching: Int? = nil, alreadyPersisted: Bool = false, _ change: () throws -> Void) -> Bool {
         var before = state
@@ -238,7 +182,6 @@ final class MenuEditorModel: ObservableObject {
 
     private func configurationDidChange(alreadyPersisted: Bool = false) {
         let configuration = editor.configuration
-        // Every Slot has one identity.
         assert(slotIDs.count == configuration.menu.slots.count)
         refreshMenuSlots()
         selectedMenuIndex = min(selectedMenuIndex, max(menuSlots.count - 1, 0))
@@ -246,9 +189,6 @@ final class MenuEditorModel: ObservableObject {
         else { onConfigurationChanged?(configuration) }
     }
 
-    /// Moves saved Actions on as an updated Plugin declares, in the Menu and
-    /// in every step Undo and Redo can return to, so neither brings back an
-    /// Action the update retired. Returns whether the Menu itself changed.
     func migrateActions(_ migrate: (HostConfiguration) throws -> HostConfiguration) throws -> Bool {
         let migrated = try migrate(editor.configuration)
         func moved(_ edits: [MenuEdit]) throws -> [MenuEdit] {
@@ -262,7 +202,6 @@ final class MenuEditorModel: ObservableObject {
         do {
             (undoHistory, redoHistory) = (try moved(undoHistory), try moved(redoHistory))
         } catch {
-            // Steps that cannot be moved are not offered.
             (undoHistory, redoHistory) = ([], [])
             endUndoOffer()
             refreshUndoState()
@@ -273,8 +212,6 @@ final class MenuEditorModel: ObservableObject {
         return true
     }
 
-    /// The Slots that use the Plugin, "Slots 3 and 6" or "Slot 2 for
-    /// Safari", and how many they are; nil when none does.
     func slotUsage(of pluginID: PluginID) -> (slots: String, count: Int)? {
         let usage = slotNumbers(usingPlugin: pluginID)
         var parts: [String] = []
@@ -295,8 +232,6 @@ final class MenuEditorModel: ObservableObject {
         return (Self.listed(parts), usage.defaultSlots.count + usage.overrideSlots.values.map(\.count).reduce(0, +))
     }
 
-    /// "Slots 3 and 6", as the Plugin's own sheet names where it is used; nil
-    /// when no Slot does.
     func usedSlots(of pluginID: PluginID) -> String? { slotUsage(of: pluginID)?.slots }
 
     static func listed<T: CustomStringConvertible>(_ items: [T]) -> String {
@@ -306,8 +241,6 @@ final class MenuEditorModel: ObservableObject {
         return localized("\(head) and \(names[names.count - 1])")
     }
 
-    /// The Slot numbers whose default Menu Item, and whose App Override for
-    /// each App, binds an Action of the Plugin.
     private func slotNumbers(
         usingPlugin pluginID: PluginID
     ) -> (defaultSlots: [Int], overrideSlots: [AppBundleIdentifier: [Int]]) {
@@ -344,8 +277,6 @@ final class MenuEditorModel: ObservableObject {
         }
     }
 
-    /// Refreshes availability-sensitive Menu Slot presentation without tying
-    /// it to every Appearance sample from the size Slider.
     func refreshMenuSlots() {
         // Every App activation asks for this; the same Slots again would
         // redraw the whole Menu page for nothing.
@@ -353,23 +284,15 @@ final class MenuEditorModel: ObservableObject {
         if slots != menuSlots { menuSlots = slots }
     }
 
-    /// The Library's Plugin Tag filters: All, then each vocabulary tag an
-    /// installed Plugin declares, in vocabulary order. A Plugin declaring
-    /// none is listed under All only. All is always offered.
     var libraryFilters: [LibraryFilter] {
         let present = Set(editor.installedPlugins.menuItemPresets.flatMap(\.tags))
         return [.all] + PluginTag.allCases.filter(present.contains).map(LibraryFilter.tag)
     }
 
-    /// `filter` when the Library offers it, else All, so a filter whose
-    /// last Plugin was removed shows every Preset rather than none.
     func effectiveLibraryFilter(_ filter: LibraryFilter) -> LibraryFilter {
         libraryFilters.contains(filter) ? filter : .all
     }
 
-    /// The Presets the Library lists under `filter`, matched by Preset name
-    /// or Command title. Refused Plugins are listed apart and never filtered
-    /// by tag (`libraryRefusedPlugins(matching:)`).
     func libraryPresets(matching query: String, filter: LibraryFilter = .all) -> [MenuItemPreset] {
         let trimmedQuery = query.trimmingCharacters(in: .whitespacesAndNewlines)
         let filter = effectiveLibraryFilter(filter)
@@ -384,9 +307,6 @@ final class MenuEditorModel: ObservableObject {
         }
     }
 
-
-    /// The Refused Plugins the Library lists below its Presets, matched by
-    /// name or ID. None can be added to a Menu.
     func libraryRefusedPlugins(matching query: String) -> [RefusedPlugin] {
         let trimmedQuery = query.trimmingCharacters(in: .whitespacesAndNewlines)
         return editor.installedPlugins.refusedPlugins.filter { plugin in
@@ -401,8 +321,6 @@ final class MenuEditorModel: ObservableObject {
         selectedMenuIndex = index
     }
 
-    /// Selects the Slot `app`'s Menu showed: its App Override if it has one
-    /// there, else the default Menu's Slot.
     func showSlot(at index: Int, for app: AppBundleIdentifier?) {
         guard editingMenuIndex == nil, editor.configuration.menu.slots.indices.contains(index) else { return }
         editApp(app.flatMap { editor.configuration.menu.slots[index].appOverrides[$0] == nil ? nil : $0 })
@@ -459,16 +377,12 @@ final class MenuEditorModel: ObservableObject {
         show(edit.after)
     }
 
-    /// Shows the Menu an Undo or Redo returns to, where its edit was made:
-    /// the App whose App Overrides it changed, or the default Menu.
     private func show(_ state: MenuEditorState) {
         putBack(state)
         configurationDidChange()
         refreshUndoState()
     }
 
-    /// Deletes a Slot at once, whether its menu, the Delete key or a drag off
-    /// the Menu asked for it; the toast after it offers Undo.
     @discardableResult
     func deleteSlot(at index: Int) -> Bool {
         guard acceptsEdits, editingMenuIndex == nil, slotIDs.indices.contains(index),
@@ -487,7 +401,6 @@ final class MenuEditorModel: ObservableObject {
         return true
     }
 
-    /// Names the Apps whose App Overrides go with the Slot, else what it held.
     private func deletionMessage(at index: Int) -> String {
         let apps = editor.configuration.menu.slots[index].appOverrides.keys
             .map { app(for: $0).name }
@@ -497,7 +410,6 @@ final class MenuEditorModel: ObservableObject {
             : localized("Removed Slot \(index + 1), \(menuSlots[index].title)")
     }
 
-    /// Says what an edit did, with Undo in place of a question before it.
     private func offerUndo(_ title: String) {
         guard editingMenuIndex == nil else { return waitingOffer = title }
         waitingOffer = nil
@@ -510,8 +422,6 @@ final class MenuEditorModel: ObservableObject {
         editOffer = nil
     }
 
-    /// A Library Preset's name and icon, for showing it on the Menu while
-    /// it is dragged there.
     func presetPreview(pluginID: String) -> (title: String, icon: MenuItemIcon)? {
         guard let preset = editor.installedPlugins.menuItemPreset(PluginID(pluginID)) else { return nil }
         return (preset.name, MenuItemIcon(preset: preset))
@@ -527,8 +437,6 @@ final class MenuEditorModel: ObservableObject {
         canRedoSlotEdit = !redoHistory.isEmpty
     }
 
-    /// Puts a Plugin's Preset into a Slot. One that holds a Menu Item gives it
-    /// up at once: the drag showed the result, and the toast offers Undo.
     func placePreset(pluginID: String, at index: Int) -> Bool {
         let pluginID = PluginID(pluginID)
         let slots = editedSlots
@@ -555,13 +463,8 @@ final class MenuEditorModel: ObservableObject {
         return applyPreset(pluginID: pluginID, at: index, replacing: replacing)
     }
 
-    /// Shows the default Menu, where the Welcome Guide places Plugins.
     func showDefaultMenu() { switchEditedApp(to: nil) }
 
-    /// Places each Plugin's Menu Item Preset, in order, into the next empty
-    /// Slot of the default Menu: the Welcome Guide's Starter Menu. Only an
-    /// installed, available Ready-to-Use Preset is placed, so no Configuration
-    /// Sheet opens; one undo takes them all back. Returns how many it placed.
     @discardableResult
     func fillEmptySlots(withPresetsOf pluginIDs: [PluginID]) -> Int {
         switchEditedApp(to: nil)
@@ -573,7 +476,6 @@ final class MenuEditorModel: ObservableObject {
         edit {
             for pluginID in presets {
                 guard let index = editor.configuration.menu.slots.firstIndex(where: { $0.item == nil }) else { break }
-                // One that cannot be placed does not keep out the others.
                 if (try? editor.placePreset(pluginID: pluginID, inSlotAt: index)) != nil { placed.append(index) }
             }
             selectedMenuIndex = placed.first ?? selectedMenuIndex
@@ -581,8 +483,6 @@ final class MenuEditorModel: ObservableObject {
         return placed.count
     }
 
-    /// Adds a new Slot at `index` holding the Preset: what dropping a Preset
-    /// from the Library onto an occupied Slot does. One undo takes it back.
     @discardableResult
     func insertPreset(pluginID: String, at index: Int) -> Bool {
         let pluginID = PluginID(pluginID)
@@ -633,7 +533,6 @@ final class MenuEditorModel: ObservableObject {
         })
     }
 
-    /// For an App's inherited Slot only that App's Menu Item was replaced.
     private func replacementMessage(of title: String, at index: Int) -> String {
         editedApp.map { localized("Replaced \(title) in Slot \(index + 1) for \($0.name)") }
             ?? localized("Replaced \(title) in Slot \(index + 1)")
@@ -643,7 +542,6 @@ final class MenuEditorModel: ObservableObject {
         let added = pendingPresetSetup?.addedSlot
         pendingPresetSetup = nil
         editingMenuIndex = nil
-        // The new Slot was only shown.
         if let added {
             selectedMenuIndex = added.selectedBefore
             refreshMenuSlots()
@@ -673,7 +571,6 @@ final class MenuEditorModel: ObservableObject {
         }
         edit(alreadyPersisted: true) {
             editor.restore(configuration)
-            // Undo would take back this change, not the one the offer names.
             waitingOffer = nil
             editingMenuIndex = nil
         }
@@ -702,25 +599,14 @@ final class MenuEditorModel: ObservableObject {
         }
     }
 
-    // MARK: - App Overrides
-
-    /// Slots are added, moved and deleted only in the default Menu; an App
-    /// changes only what its Slots contain.
     var canArrangeSlots: Bool { editedApp == nil }
 
-    /// The bundle identifier of the App being edited, or nil for the
-    /// default Menu.
     var editedAppID: AppBundleIdentifier? { editedApp?.bundleIdentifier }
 
-    /// The Slots as the edited App sees them: its overrides, and the default
-    /// Menu's Menu Items elsewhere.
     var editedSlots: [MenuSlotConfiguration] { editor.configuration.menu.slots(for: editedAppID) }
 
-    /// The switcher's Apps after Default: each App with App Overrides and
-    /// each App added this session, by name.
     var switcherApps: [MenuEditorApp] {
         let overridden = editor.configuration.menu.overriddenApps.map(app(for:))
-        // The edited App stays listed after its last override is reset.
         let others = (addedApps + [editedApp].compactMap { $0 }).filter { candidate in
             !overridden.contains { $0.bundleIdentifier == candidate.bundleIdentifier }
         }
@@ -731,13 +617,11 @@ final class MenuEditorModel: ObservableObject {
         }
     }
 
-    /// Edits `app`'s App Overrides, or the default Menu for nil.
     func editApp(_ app: AppBundleIdentifier?) {
         guard editingMenuIndex == nil else { return }
         switchEditedApp(to: app)
     }
 
-    /// Shows `app`'s Slots.
     private func switchEditedApp(to app: AppBundleIdentifier?) {
         guard app != editedAppID else { return }
         editedApp = app.map(self.app(for:))
@@ -745,32 +629,21 @@ final class MenuEditorModel: ObservableObject {
         refreshMenuSlots()
     }
 
-    /// What the Menu Editor's centre shows, which its view draws.
     var centre: MenuEditorCentre {
         MenuEditorCentre(appName: editedApp?.name, appIcon: editedAppIcon)
     }
 
-    /// The scale the Menu Editor draws its Menu at, before fitting it to
-    /// its canvas.
     static let previewScale: CGFloat = 1.24
-    /// The side, in points, of the Menu Editor's square canvas.
     static let previewCanvasDiameter: CGFloat = 432
 
-    /// The pixel side an edited App's icon is read at: the largest square
-    /// the Menu Editor's canvas draws it in, at the largest Menu Size, on
-    /// the densest screen attached now.
     static var editedAppIconPixelSide: Int {
         let backing = NSScreen.screens.map(\.backingScaleFactor).max() ?? 2
         let side = RadialMenuView.largestEditorHubIconSide(canvasDiameter: previewCanvasDiameter)
         return Int((side * backing).rounded(.up))
     }
 
-    /// How many edited Apps' icons the Menu Editor keeps.
     static let editedAppIconCapacity = 4
 
-    /// Shows the edited App's icon in the centre, read from its bundle off
-    /// the main thread the first time; an icon arriving after another App
-    /// was chosen is not shown.
     private func showEditedAppIcon() {
         editedAppIcon = nil
         guard let app = editedAppID, let url = installedURL(of: app) else { return }
@@ -790,8 +663,6 @@ final class MenuEditorModel: ObservableObject {
         return url
     }
 
-    /// Adds an App to the switcher and edits it. An App is identified by its
-    /// bundle identifier; one without cannot be added.
     @discardableResult
     func addApp(bundleIdentifier: String?, name: String?) -> Bool {
         guard editingMenuIndex == nil else { return false }
@@ -809,28 +680,22 @@ final class MenuEditorModel: ObservableObject {
         return true
     }
 
-    /// How many Slots `app` shows something else in than the default Menu.
     func overriddenSlotCount(of app: AppBundleIdentifier) -> Int {
         editor.configuration.menu.slots.filter { $0.appOverrides[app] != nil }.count
     }
 
-    /// Empties the Slot at `index` for the edited App.
     func emptySlot(at index: Int) {
         editOverride(at: index, message: { localized("Emptied Slot \(index + 1) for \($0)") }) {
             try editor.emptySlot(at: index, for: $0)
         }
     }
 
-    /// Returns the Slot at `index` to the default Menu's Menu Item for the
-    /// edited App.
     func resetSlotToDefault(at index: Int) {
         editOverride(at: index, message: { localized("Reset Slot \(index + 1) for \($0)") }) {
             try editor.resetSlotToDefault(at: index, for: $0)
         }
     }
 
-    /// Removes the edited App and all its App Overrides, and returns to the
-    /// default Menu. One undo brings them back.
     func removeEditedApp() {
         guard acceptsEdits, editingMenuIndex == nil, let app = editedApp else { return }
         let hadOverrides = overriddenSlotCount(of: app.bundleIdentifier) > 0
@@ -869,14 +734,10 @@ final class MenuEditorModel: ObservableObject {
         return MenuEditorApp(bundleIdentifier: identifier, name: name)
     }
 
-    /// The name of the installed App with `identifier`, read only while the
-    /// Menu Editor lists it, never when the Menu opens.
     static func installedAppName(_ identifier: AppBundleIdentifier) -> String? {
         NSWorkspace.shared.urlForApplication(withBundleIdentifier: identifier.rawValue).map(displayName(of:))
     }
 
-    /// Where the installed App with `identifier` is, read only while the
-    /// Menu Editor edits it, never when the Menu opens.
     static func installedAppURL(_ identifier: AppBundleIdentifier) -> URL? {
         NSWorkspace.shared.urlForApplication(withBundleIdentifier: identifier.rawValue)
     }
@@ -899,24 +760,17 @@ final class MenuEditorModel: ObservableObject {
     }
 }
 
-/// What the Menu Editor's centre shows (#122): Spinnet's cap for the default Menu;
-/// for an edited App, its icon once read and its name until then.
 struct MenuEditorCentre: Equatable {
-    /// The edited App's name, nil for the default Menu.
     var appName: String?
-    /// The edited App's icon once read; ignored for the default Menu.
     var appIcon: NSImage?
 
     static let defaultMenu = MenuEditorCentre(appName: nil, appIcon: nil)
 
-    /// The text drawn in the centre, nil while the App's icon is.
     var label: String? {
-        // The default Menu shows Spinnet's cap, with no text (#136).
         guard let appName else { return nil }
         return appIcon == nil ? appName : nil
     }
 
-    /// The icon drawn in the centre, nil while a label is.
     var icon: NSImage? { appName == nil ? nil : appIcon }
 
     static func == (lhs: MenuEditorCentre, rhs: MenuEditorCentre) -> Bool {

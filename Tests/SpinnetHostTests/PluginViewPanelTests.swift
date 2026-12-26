@@ -5,8 +5,6 @@ import XCTest
 import SpinnetWindowing
 @testable import SpinnetHost
 
-/// The Host's window for a Plugin View: near the pointer, on screen, taking
-/// keyboard focus without activating Spinnet, and readable by VoiceOver.
 final class PluginViewPanelTests: XCTestCase {
     private let screen = NSRect(x: 0, y: 0, width: 1440, height: 900)
     private let size = NSSize(width: 440, height: 300)
@@ -30,8 +28,6 @@ final class PluginViewPanelTests: XCTestCase {
         XCTAssertEqual(top.y, belowMenuBar.maxY - margin)
     }
 
-    /// The panel is key without activating Spinnet, so the App the user was
-    /// in stays in front.
     func testThePanelTakesKeyboardFocusWithoutBringingSpinnetForward() throws {
         _ = NSApplication.shared
         let harness = try PluginViewHarness()
@@ -49,8 +45,6 @@ final class PluginViewPanelTests: XCTestCase {
         XCTAssertEqual(snapshot.frame.maxY, 500 - PluginViewPanelWindow.pointerGap, accuracy: 1)
     }
 
-    // MARK: - Pin and resizing (#73)
-
     private func shownPanel(fields: Int = 1, near pointer: NSPoint = NSPoint(x: 400, y: 600),
                             restoring pinned: PluginPanelGeometry? = nil,
                             screens: [PluginPanelScreen]? = nil,
@@ -60,8 +54,6 @@ final class PluginViewPanelTests: XCTestCase {
         try harness.present(Self.form(fields: fields))
         let window = PluginViewPanelWindow(model: try XCTUnwrap(harness.windows.model(for: harness.pluginID)))
         if let screens { window.screens = { screens } }
-        // The panel is resizable as a page declares it; this form stands
-        // in for any content.
         window.resizing = resizing
         RunLoop.main.run(until: Date().addingTimeInterval(0.1))
         window.show(near: pointer, restoring: pinned)
@@ -75,10 +67,6 @@ final class PluginViewPanelTests: XCTestCase {
         })
     }
 
-    /// Pin floats the panel and nothing else: whether the user may resize
-    /// it is the page's declaration (#80, ADR 0016 amended), pinned or not.
-    /// Either way it takes the keyboard without becoming main or activating
-    /// Spinnet, and AppKit never restores it at launch.
     func testPinFloatsThePanelAndTheDeclarationLetsTheUserResizeIt() throws {
         let (_, window) = try shownPanel(resizing: nil)
         defer { window.close() }
@@ -117,8 +105,6 @@ final class PluginViewPanelTests: XCTestCase {
                        "The declared minimum holds")
     }
 
-    /// A page declaring a minimum wider than the default opens at it, and
-    /// its content fills the panel (Homebrew declares 720 by 440).
     func testAResizablePageOpensAtItsDeclaredMinimum() throws {
         let (_, window) = try shownPanel(resizing: PluginPageResizing(minimumWidth: 720, minimumHeight: 440))
         defer { window.close() }
@@ -127,8 +113,6 @@ final class PluginViewPanelTests: XCTestCase {
         XCTAssertTrue(window.geometry.isUserSized)
     }
 
-    /// A page that stops declaring resizing returns to the Host's default
-    /// layout: not resizable, following its content again.
     func testAPageThatStopsDeclaringResizingReturnsToItsContentsSize() throws {
         let (_, window) = try shownPanel()
         defer { window.close() }
@@ -149,9 +133,6 @@ final class PluginViewPanelTests: XCTestCase {
         XCTAssertEqual(reported.last?.isUserSized, false)
     }
 
-    /// A remembered user size is restored only for a page that declares
-    /// resizing; any other opens at its content's size where the pinned
-    /// panel last was.
     func testAPinnedSizeIsRestoredOnlyForAResizablePage() throws {
         let main = try XCTUnwrap(NSScreen.screens.first)
         let screen = PluginPanelScreen(frame: main.frame, visible: main.visibleFrame)
@@ -167,9 +148,6 @@ final class PluginViewPanelTests: XCTestCase {
         XCTAssertFalse(window.geometry.isUserSized)
     }
 
-    /// Before the user resizes, the panel grows with its content from the
-    /// same top; afterwards content updates leave the user's frame alone and
-    /// the content fills it.
     func testContentUpdatesDoNotOverwriteTheUsersSize() throws {
         let (harness, window) = try shownPanel()
         defer { window.close() }
@@ -198,12 +176,7 @@ final class PluginViewPanelTests: XCTestCase {
         XCTAssertEqual(content.frame.width, chosen.width, accuracy: 1, "The content fills the user's width")
     }
 
-    /// Remembered pinned geometry comes back where it was, or inside the
-    /// visible screen when the screen it was on is gone or smaller.
     func testRestoredGeometryIsKeptInsideTheVisibleScreen() throws {
-        // The display it was on is gone; the main display remains. (AppKit
-        // itself keeps an ordered-front window on a real display, so the
-        // remaining screen is the real main one.)
         let main = try XCTUnwrap(NSScreen.screens.first)
         let screen = PluginPanelScreen(frame: main.frame, visible: main.visibleFrame)
         let inside = PluginPanelGeometry(frame: NSRect(x: screen.visible.minX + 200, y: screen.visible.minY + 100,
@@ -238,7 +211,6 @@ final class PluginViewPanelTests: XCTestCase {
         var reported: [PluginPanelGeometry] = []
         window.onGeometryChange = { reported.append($0) }
 
-        // The display becomes smaller (as with a resolution change).
         let narrowed = NSRect(origin: origin, size: NSSize(width: 900, height: 580))
         let narrow = PluginPanelScreen(frame: narrowed, visible: narrowed)
         window.screens = { [narrow] }
@@ -248,8 +220,6 @@ final class PluginViewPanelTests: XCTestCase {
         XCTAssertEqual(reported.last?.frame, window.presentationSnapshot.frame)
     }
 
-    /// The view draws its own header, so the transparent title bar adds no
-    /// empty band above it: the panel is as tall as its content.
     func testThePanelIsAsTallAsItsContent() throws {
         _ = NSApplication.shared
         let harness = try PluginViewHarness()
@@ -263,8 +233,6 @@ final class PluginViewPanelTests: XCTestCase {
         let alone = PluginViewComponentView(model: model, fill: PluginPanelFill())
         XCTAssertEqual(window.presentationSnapshot.frame.height, alone.size(forWidth: PluginViewPanelWindow.width).height, accuracy: 1)
 
-        // The header's pin and close buttons sit where the title bar is, and
-        // a click there still reaches them rather than the title bar.
         let content = try XCTUnwrap(window.contentView)
         let frame = try XCTUnwrap(content.superview)
         let corner = NSPoint(x: frame.bounds.maxX - 24, y: frame.isFlipped ? 20 : frame.bounds.maxY - 20)
@@ -273,7 +241,6 @@ final class PluginViewPanelTests: XCTestCase {
     }
 }
 
-/// Host Confirmations keep an operation's answer separate from its presentation.
 final class HostConfirmationFocusTests: XCTestCase {
     override func setUp() {
         super.setUp()
@@ -306,8 +273,6 @@ final class HostConfirmationFocusTests: XCTestCase {
     }
 
     func testAPluginsConfirmationOpensInsideItsOwnViewWhateverWindowIsKey() throws {
-        // Homebrew asks after preparing its plan, by which time another
-        // window may be key: the confirmation still goes into its view.
         let (harness, window, view) = try showPluginView()
         defer { window.close() }
         let panel = try XCTUnwrap(view as? HostConfirmingPanel)
@@ -441,8 +406,6 @@ final class HostConfirmationFocusTests: XCTestCase {
         }
     }
 
-    /// An action that cannot be undone (red fill): Return does nothing and
-    /// Esc cancels, only the visible confirmation, leaving the view open.
     func testReturnDoesNothingAndEscapeCancelsOnlyTheVisibleConfirmationThatCannotBeUndone() throws {
         let (harness, window, panel) = try showPluginView()
         defer { window.close() }
@@ -467,8 +430,6 @@ final class HostConfirmationFocusTests: XCTestCase {
         XCTAssertTrue(panel.isVisible)
     }
 
-    /// An action that can be undone: Return presses the filled button
-    /// (HIG: a destructive action is never the default button).
     func testReturnConfirmsAnActionThatCanBeUndone() throws {
         let (harness, window, panel) = try showPluginView()
         defer { window.close() }

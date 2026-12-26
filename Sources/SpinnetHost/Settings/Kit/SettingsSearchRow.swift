@@ -1,7 +1,5 @@
 import AppKit
 
-/// A search field in its quiet pill, with the magnifying glass 4 from the
-/// text (DESIGN.md, the grid).
 final class SettingsSearchRow: PrivacyLayoutView {
     let field: SettingsSearchField
     private let icon = HostIconView(.search, size: 14, color: HostStyle.Chrome.secondary)
@@ -28,7 +26,6 @@ final class SettingsSearchRow: PrivacyLayoutView {
         let inset = HostStyle.Settings.Space.s3
         let iconSize = icon.size
         place(icon, x: inset, y: (height - iconSize) / 2, width: iconSize, height: iconSize, placing: placing)
-        // The search glyph sits 4 from the placeholder (DESIGN.md, the grid).
         let textX = inset + iconSize + HostStyle.Settings.glyphGap
         let fieldWidth = max(1, width - textX - inset)
         let textHeight = field.textHeight(width: fieldWidth)
@@ -90,8 +87,6 @@ final class SettingsSearchField: HostPlainTextField, HostEnvironmentReading {
 
     func textHeight(width: CGFloat) -> CGFloat {
         let descent = -(font?.descender ?? 0)
-        // A plain text field rounds its descender to the pixel grid. A
-        // HostLabel reserves the full descender for wrapping text.
         let extra = max(0, ceil(descent) - pixelRounded(descent))
         return displayLabel.size(forWidth: width).height - extra
     }
@@ -127,7 +122,6 @@ final class SettingsSearchField: HostPlainTextField, HostEnvironmentReading {
 }
 
 private final class SettingsSearchFieldCell: NSTextFieldCell {
-    // SwiftUI's plain field draws its text from its leading edge.
     private func textFrame(_ frame: NSRect) -> NSRect {
         NSRect(x: frame.minX - 2, y: frame.minY, width: frame.width + 4, height: frame.height)
     }

@@ -122,8 +122,6 @@ final class HostViewTests: XCTestCase {
         XCTAssertEqual(Array(reader.scales.suffix(2)), [1.2, 1.2])
     }
 
-    /// A tree outside a window still hears a move that takes an override
-    /// away: skipping detached moves left it at the old scale.
     @MainActor
     func testLeavingAnOverrideOutsideAWindowRestoresTheDefault() {
         let scaled = NSView()
@@ -140,7 +138,6 @@ final class HostViewTests: XCTestCase {
         XCTAssertEqual(reader.scales.last, 1)
     }
 
-    /// Entering a window, each view hears the window's environment once.
     @MainActor
     func testEnteringAWindowTellsEachReaderTheWindowsOverride() throws {
         let window = makeWindow()
@@ -194,7 +191,6 @@ final class HostViewTests: XCTestCase {
         window.appearance = light
         let view = LayerColorView()
         window.contentView = view
-        // Chrome.window is the system window background, resolved per appearance.
         func resolved(_ appearance: NSAppearance?) -> CGColor? {
             var color: CGColor?
             appearance?.performAsCurrentDrawingAppearance { color = NSColor.windowBackgroundColor.cgColor }

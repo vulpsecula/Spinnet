@@ -61,7 +61,6 @@ final class MenuAvailabilityRefreshTests: XCTestCase {
         XCTAssertEqual(dismissals, 1, "Configuration replacement keeps its existing dismissal semantics")
     }
 
-    /// A website icon that arrives while the Menu is open joins it in place.
     func testAnArrivingIconIsDrawnWithoutClosingTheMenu() throws {
         _ = NSApplication.shared
         let configuration = try MenuItemConfiguration(primaryActionID: ActionID("website"))
@@ -119,7 +118,6 @@ final class MenuAvailabilityRefreshTests: XCTestCase {
         let screen = try XCTUnwrap(NSScreen.main)
         let point = CGPoint(x: screen.frame.midX, y: screen.frame.midY)
         menu.onRefresh = { _ in _ = service.status(check); return slots }
-        // Exercise the passive refresh entry used by ApplicationDelegate.
         let refreshed = expectation(description: "Passive connection refresh completes")
         var didFulfill = false
         service.onChange = {
@@ -144,7 +142,6 @@ final class MenuAvailabilityRefreshTests: XCTestCase {
         XCTAssertTrue(menu.isOpen, "Side click initially opens the Menu")
         wait(for: [refreshed], timeout: 2)
         XCTAssertTrue(menu.isOpen, "Menu must remain open after passive connection refresh")
-        // Close only if still open, then repeat with the newly cached status.
         menu.dismiss()
         try click()
         XCTAssertTrue(menu.isOpen, "The following click opens the Menu with cached connection status")

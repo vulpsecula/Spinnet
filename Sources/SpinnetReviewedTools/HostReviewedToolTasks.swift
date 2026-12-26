@@ -2,9 +2,6 @@ import SpinnetCore
 import Foundation
 import Darwin
 
-/// What one evaluation of a requested change established: the package metadata
-/// read from Homebrew, the canonical targets and the commands that would run.
-/// Two equal evaluations describe the same change.
 struct HomebrewTaskEvaluation: Equatable {
     let package: JSONValue
     let resolvedInput: HomebrewTaskInput
@@ -19,18 +16,14 @@ public struct HomebrewTaskPlan {
     public let scope: PluginCapabilityScope?
     public let executable: URL
     public let confirmation: HostConfirmation
-    /// What the confirmation describes, and the only change that may start.
     let evaluation: HomebrewTaskEvaluation
     let generation: Int
-    /// Immutable discriminator written into a newly admitted runner journal.
     public let executionModel = "native-cli-v1"
     public var resolvedInput: HomebrewTaskInput { evaluation.resolvedInput }
     public var steps: [HomebrewTaskInput] { evaluation.steps }
     public var activityID: String { "activity_" + id.uuidString.replacingOccurrences(of: "-", with: "").lowercased() }
 }
 
-/// Host-owned mutation admission, journals and activity projection. Closing
-/// or hiding a Plugin View never calls this owner's invalidation methods.
 public final class HostReviewedToolTasks {
     public typealias Preflight = (HomebrewTaskInput) throws -> JSONValue
     public typealias CancellablePreflight = (HomebrewTaskInput, HostFetchedSections.Cancellation) throws -> JSONValue
@@ -46,8 +39,6 @@ public final class HostReviewedToolTasks {
     private let targetResolver: TargetResolver
     private let hostIsCurrent: () throws -> Void
     private let lock = NSRecursiveLock()
-    /// The one Host-wide slot, held from before the first read until the Task
-    /// starts or is given up.
     private var pending: (id: UUID, owner: PluginID)?
     private var preparationID: UUID?
     private var pendingCancellation: HostFetchedSections.Cancellation?
@@ -159,8 +150,6 @@ public final class HostReviewedToolTasks {
         if preparationID != held.id { pending = nil; pendingCancellation = nil }
         lock.unlock(); cancellation?.cancel()
     }
-    /// Starts exactly what the user confirmed: the change is evaluated again
-    /// as `prepare` did, and any difference refuses it.
     @discardableResult
     public func launch(_ plan: HomebrewTaskPlan, authorize: () throws -> Void = {}) throws -> String {
         lock.lock()
@@ -436,8 +425,6 @@ public final class HostReviewedToolTasks {
         // authority over a numeric process group or an unrelated process.
         lease.stopVerifiedMembers(signal: signal)
     }
-    /// Every condition a change must meet, checked in one place for `prepare`
-    /// and `launch` alike, so the two cannot come to disagree.
     private func evaluate(_ input: HomebrewTaskInput, owner: PluginID, scope: PluginCapabilityScope?, executable: URL,
                           cancellation: HostFetchedSections.Cancellation,
                           stage: (String) -> Void = { _ in }) throws -> HomebrewTaskEvaluation {
@@ -650,8 +637,6 @@ public struct HomebrewTaskJournal: Codable {
     public var steps: [JSONValue]? = nil
     public var executionModel: String? = nil
     public var stepMetadata: [JSONValue]? = nil
-    /// Store the full bounded transcript once; the short Plugin summary is
-    /// projected from it by the Host rather than duplicated in new journals.
     public mutating func captureOutput(_ taskLog: HomebrewTaskLog) {
         log = []
         output = taskLog.output

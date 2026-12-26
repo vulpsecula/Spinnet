@@ -63,8 +63,6 @@ struct SpinnetPluginHelperMain {
         let context = JSContext()!
         var exceptionMessage: String?
         var hostServiceFailure: PluginRuntimeFailure?
-        // Failures the script may catch, each with the error it was thrown
-        // as, and the one the script let escape, if any.
         var catchableFailures: [(error: JSValue, failure: PluginRuntimeFailure)] = []
         var uncaughtHostServiceFailure: PluginRuntimeFailure?
         // The errors hold the context, which holds the closures holding them.
@@ -81,8 +79,6 @@ struct SpinnetPluginHelperMain {
         context.setObject(invocation.actionID.rawValue, forKeyedSubscript: "actionID" as NSString)
         context.setObject(invocation.commandID.rawValue, forKeyedSubscript: "commandID" as NSString)
         context.setObject(invocation.invocationID, forKeyedSubscript: "invocationID" as NSString)
-        // The View Event this run answers and the state the Host kept from the
-        // script's last view; both null when the Action starts (ADR 0010).
         context.setObject(invocation.event.foundationObject, forKeyedSubscript: "event" as NSString)
         context.setObject(invocation.state.foundationObject, forKeyedSubscript: "state" as NSString)
         let requestHostService: @convention(block) (String, String) -> String = {
@@ -96,9 +92,6 @@ struct SpinnetPluginHelperMain {
                 )
             } catch let error as PluginRuntimeHostServiceClientError
                         where error.failure.category.isCatchableByScript {
-                // A failure that harms nothing, such as a Plugin Storage write
-                // over a limit, is thrown into the script as an Error with the
-                // failure's category as its `code`, for it to catch.
                 guard let context = JSContext.current(),
                       let thrown = JSValue(newErrorFromMessage: error.failure.message, in: context) else {
                     hostServiceFailure = error.failure
@@ -201,7 +194,6 @@ struct SpinnetPluginHelperMain {
         }
     }
 
-    /// Defines the complete current SDK for every compatible Plugin.
     private static func injectSDK(into context: JSContext, for invocation: PluginRuntimeInvocation) -> Bool {
         let environment: [String: Any] = [
             "hostVersion": invocation.environment.hostVersion,
@@ -292,7 +284,6 @@ private final class PluginRuntimeHostServiceClient {
     }
 
     func request(serviceName: String, inputJSON: String) throws -> String {
-        // The Host resolves catalogue IDs and reports invalid names.
         guard !serviceName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && serviceName.count <= 256 else {
             throw PluginRuntimeHostServiceClientError(failure: PluginRuntimeFailure(
                 category: .helperError,

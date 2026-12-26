@@ -2,10 +2,6 @@ import AppKit
 import XCTest
 @testable import SpinnetHost
 
-/// Exercises both tap stages and re-posting, rather than feeding events
-/// straight to the trigger. A HID-stage remapper consumes the button and
-/// performs its click action on the press, as Mac Mouse Fix does for a lone
-/// click assignment without a hold or double-click assignment.
 final class MouseRemappingCoexistenceTests: XCTestCase {
     override class func setUp() {
         super.setUp()

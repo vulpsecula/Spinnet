@@ -1,34 +1,16 @@
 import SpinnetTestSupport
 import XCTest
 
-/// The architecture guard (#49): the Host's modules under `Sources/` do not
-/// name the Plugin IDs, Command IDs or External App bundle IDs that the
-/// official Plugin fixtures declare. Plugin behaviour belongs in the Plugin
-/// (ADR 0009).
-///
-/// Every occurrence the Host still has is listed below, per file and literal,
-/// with the reason it may stay or the W ticket under #47 that removes it. The
-/// Plugin-behaviour exceptions may only shrink: a new occurrence fails, and
-/// so does an exception that no longer matches what it excuses. Adding an
-/// official Plugin uses the same generic services. The Clipboard History window, the
-/// one Host Surface, needs none: the Host presents it for whichever Plugin
-/// asks and names no Plugin to do so.
 final class ArchitectureGuardTests: XCTestCase {
     private static let repository = TestRepository.root
 
     static let exceptions: [ArchitectureGuard.Exception] = [
-        // Window Position's Command ID is also the catalogue ID of the Host
-        // Service any Plugin may name (ADR 0020).
         .init("Sources/SpinnetCore/Services/HostServiceCatalogue.swift", "window.restore", count: 2, .catalogueID),
 
-        // Apps the test kit offers a Plugin's tests as the App in front.
         .init("Sources/SpinnetPluginTestKit/RecordedApps.swift", "com.apple.Safari", .testFixture),
         .init("Sources/SpinnetPluginTestKit/RecordedApps.swift", "com.apple.finder", .testFixture)
     ] + officialPluginList
 
-    /// The Welcome Guide's fixed list names each Official Plugin's identity
-    /// once, and nothing else of it. An official Plugin missing from the list
-    /// fails too, as an exception that no longer matches.
     private static var officialPluginList: [ArchitectureGuard.Exception] {
         let packages = (try? OfficialPluginFixtures.all()) ?? []
         return packages.map {
@@ -65,8 +47,6 @@ final class ArchitectureGuardTests: XCTestCase {
         XCTAssertEqual(ArchitectureGuard.violations(declared: declared, sources: sources, exceptions: refusals), [])
     }
 
-    /// Plugin behaviour lives outside the Host: every exception stays for a
-    /// documented reason, and none waits for a ticket to remove it.
     func testNoExceptionIsLeftToMigrate() {
         for exception in Self.exceptions {
             if case .removedBy(let ticket) = exception.reason {
@@ -85,9 +65,6 @@ final class ArchitectureGuardTests: XCTestCase {
         }
     }
 
-    /// Every Swift file under `Sources/`, keyed by its path from the
-    /// repository root.
-    /// A child can exit between any two writes, and SIGPIPE would end the Host.
     func testEveryPipeAChildReadsThrowsWhenBroken() throws {
         let assignment = try NSRegularExpression(pattern: #"\.standardInput = (\w+)\s*$"#, options: .anchorsMatchLines)
         for (path, source) in try hostSources() {
@@ -113,8 +90,6 @@ final class ArchitectureGuardTests: XCTestCase {
     }
 }
 
-/// The scanner behind the architecture guard, run against source trees held
-/// in memory.
 final class ArchitectureGuardScannerTests: XCTestCase {
     private let bob = [
         ArchitectureGuard.DeclaredLiteral(text: "com.spinnet.bob", kind: .pluginID, pluginID: "com.spinnet.bob")

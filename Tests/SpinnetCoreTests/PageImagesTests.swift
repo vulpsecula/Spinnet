@@ -5,13 +5,7 @@ import UniformTypeIdentifiers
 import XCTest
 @testable import SpinnetCore
 
-/// Pictures the Host loads for `image` components (#81), at the seams that
-/// carry their authority and bounds: the broker that reads a source with
-/// the handler's authority, the decoder that holds a picture to
-/// `PageImageBudgets`, and the engine that schedules, keeps and lets go of
-/// pictures for open pages.
 enum PageImageSamples {
-    /// A PNG or JPEG of `width` × `height` pixels.
     static func image(_ width: Int, _ height: Int, type: UTType = .png) -> Data {
         let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
                                 space: CGColorSpaceCreateDeviceRGB(),
@@ -68,9 +62,6 @@ final class PageImageBrokerTests: XCTestCase {
 
     private func url(_ address: String) -> PluginImageSource { .url(URL(string: address)!) }
 
-    /// A picture is a bare GET: no header of the Plugin's, no Credential
-    /// Use, though the Plugin stores one, within the image's byte budget and
-    /// a Host-Fetched Section's time.
     func testAnHTTPSPictureIsABareGetWithinItsBudgets() throws {
         let data = try load(url("https://api.example.com/cover.png"))
         XCTAssertEqual(data, PageImageSamples.image(4, 4))
@@ -82,8 +73,6 @@ final class PageImageBrokerTests: XCTestCase {
         XCTAssertLessThanOrEqual(request.timeout, PageImageBudgets.loadDeadline)
     }
 
-    /// The source grants nothing: the grant, the Command's declaration and
-    /// the hosts are read afresh for every picture, redirects included.
     func testAPictureNeedsTheHandlersOwnHTTPSAuthority() throws {
         XCTAssertThrowsError(try load(url("https://api.example.com/a.png"), from: "copy")) {
             XCTAssertEqual($0 as? PluginHostServiceError, .capabilityDenied(.contactHTTPS))
@@ -110,8 +99,6 @@ final class PageImageBrokerTests: XCTestCase {
         XCTAssertEqual(transport.requests.count, sent, "A revoked grant sends nothing")
     }
 
-    /// A resource is read from the package and nowhere else, links
-    /// followed; it needs no Capability.
     func testAResourceStaysInsideThePackage() throws {
         XCTAssertEqual(try load(.resource("art/cover.png"), from: "copy"), PageImageSamples.image(8, 8))
         let outside = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).png")
@@ -127,7 +114,6 @@ final class PageImageBrokerTests: XCTestCase {
         XCTAssertThrowsError(try PluginPackageResource.read("../etc/x.png", in: root))
     }
 
-    /// A resource over the byte budget is refused without being read whole.
     func testAResourceOverTheBudgetIsRefused() throws {
         try Data(count: 64).write(to: root.appendingPathComponent("art/big.png"))
         XCTAssertThrowsError(try PluginPackageResource.read("art/big.png", in: root, maximumBytes: 63)) {
@@ -136,8 +122,6 @@ final class PageImageBrokerTests: XCTestCase {
         XCTAssertEqual(try PluginPackageResource.read("art/big.png", in: root, maximumBytes: 64).count, 64)
     }
 
-    /// Cancelling a load stops its transfer at once, so the load slot it
-    /// held is free for the next picture well before the load's deadline.
     func testACancelledLoadStopsItsTransferAndFreesItsSlot() throws {
         let slow = StallingHTTPSTransport(stalling: "/slow.png", answer: HTTPSTransportResponse(
             status: 200, headers: ["content-type": "image/png"], body: PageImageSamples.image(4, 4)))
@@ -174,8 +158,6 @@ final class PageImageBrokerTests: XCTestCase {
     }
 }
 
-/// Holds one path's request until it is cancelled, or 30 seconds pass,
-/// and answers every other path at once.
 final class StallingHTTPSTransport: HTTPSTransport {
     let stalled = DispatchSemaphore(value: 0)
     private let path: String
@@ -208,8 +190,6 @@ final class StallingHTTPSTransport: HTTPSTransport {
 }
 
 final class PageImageDecoderTests: XCTestCase {
-    /// Decoding scales down to the size drawn, never up, and refuses what
-    /// passes the budgets or is not a PNG or JPEG.
     func testDecodingHoldsAPictureToTheBudgets() throws {
         let photo = try PageImageDecoder.decode(PageImageSamples.image(1000, 500, type: .jpeg), maximumPixelSize: 192)
         XCTAssertEqual([photo.width, photo.height], [192, 96])
@@ -243,7 +223,6 @@ final class PluginPageImagesTests: XCTestCase {
                 }
                 return PageImageSamples.image(64, 64)
             },
-            // Each load waits until the test lets it run.
             background: { [unowned self] work in pending.append(work) },
             executor: { $0() }, maximumConcurrentLoads: maximum, maximumDecodedBytes: maximumDecodedBytes)
         images.onChange = { [unowned self] _ in changes += 1 }
@@ -264,7 +243,6 @@ final class PluginPageImagesTests: XCTestCase {
         return try ActionConfiguration(id: ActionID(command), pluginID: manifest.id, command: declared, input: .null)
     }
 
-    /// At most the budget's loads run at once; the others wait their turn.
     func testLoadsRunAtMostTheBudgetAtOnce() throws {
         let images = engine(maximum: 2)
         let requests = (0..<5).map { request("\($0).png") }
@@ -278,8 +256,6 @@ final class PluginPageImagesTests: XCTestCase {
         }
     }
 
-    /// An answer that shows the same picture again loads nothing; a failed
-    /// one stays failed until the user tries again.
     func testAPictureIsKeptAcrossAnswersAndAFailureUntilRetried() throws {
         let images = engine(failing: ["/broken.png"])
         let cover = request("cover.png"), broken = request("broken.png")
@@ -291,14 +267,11 @@ final class PluginPageImagesTests: XCTestCase {
         images.retry(broken, for: plugin, as: try action())
         XCTAssertEqual(images.state(of: broken, for: plugin), .loading)
         XCTAssertEqual(pending.count, 1)
-        // Left out of the page and shown again: kept for the session.
         images.present([], for: plugin, as: try action())
         images.present([cover], for: plugin, as: try action())
         guard case .loaded? = images.state(of: cover, for: plugin) else { return XCTFail("Not kept") }
     }
 
-    /// Another Command's handler never shows a picture loaded under the
-    /// first one's authority: it loads it under its own.
     func testAnotherCommandLoadsUnderItsOwnAuthority() throws {
         let images = engine()
         let cover = request("cover.png")
@@ -309,8 +282,6 @@ final class PluginPageImagesTests: XCTestCase {
         XCTAssertEqual(pending.count, 1)
     }
 
-    /// Ending the session cancels its loads, drops what arrives later and
-    /// lets its pictures go.
     func testEndingTheSessionCancelsAndLetsGo() throws {
         let images = engine()
         let cover = request("cover.png"), late = request("late.png")
@@ -325,8 +296,6 @@ final class PluginPageImagesTests: XCTestCase {
         XCTAssertEqual(images.runningLoads, 0)
     }
 
-    /// Pictures no page shows are let go, the least recently shown first,
-    /// to make room for a new one.
     func testKeptPicturesAreLetGoOldestFirst() throws {
         let one = 64 * 64 * 4
         let images = engine(maximum: 8, maximumDecodedBytes: one * 2)
@@ -341,9 +310,6 @@ final class PluginPageImagesTests: XCTestCase {
         XCTAssertEqual(images.state(of: requests[0], for: plugin), .loading, "The oldest was let go")
     }
 
-    /// The budget covers every decoded picture the Host holds, those the
-    /// open pages show included: a picture that would pass it fails, with
-    /// Try Again, until pictures no page shows can make room.
     func testPicturesOnOpenPagesCountTowardTheBudget() throws {
         let one = 64 * 64 * 4
         let images = engine(maximum: 8, maximumDecodedBytes: one * 2)
@@ -357,7 +323,6 @@ final class PluginPageImagesTests: XCTestCase {
         guard case .loaded? = images.state(of: first, for: plugin) else { return XCTFail("Not loaded") }
         XCTAssertEqual(images.state(of: third, for: plugin), .failed(PluginPageImages.noRoom))
 
-        // The page lets the first picture go; trying again makes room.
         images.present([third], for: plugin, as: try action())
         images.retry(third, for: plugin, as: try action())
         runPending()

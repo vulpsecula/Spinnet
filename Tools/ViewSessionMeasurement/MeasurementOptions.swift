@@ -1,60 +1,37 @@
 import Foundation
 
-/// What one run measures and where it writes, read from the command line.
 struct MeasurementOptions {
     enum Mode: String {
-        /// Drives View Sessions over the real helper from this process.
         case sessions
-        /// Samples a running Spinnet app and its helpers while the user opens
-        /// and uses a Plugin View by hand.
         case appFootprint = "app-footprint"
-        /// Checks the Host's access decisions for a Plugin's View Session:
-        /// install and update review, denied and revoked Capabilities, and
-        /// Accessibility off, over the real helper.
         case authority
     }
 
     var mode = Mode.sessions
     var helperURL: URL?
     var fixtureURL: URL?
-    /// For authority: a later version of the fixture to update to.
     var updateURL: URL?
     var outputURL: URL?
     var openSamples = 20
     var eventSamples = 50
     var typingSamples = 20
-    /// Time between keystrokes. One faster than the debounce delivers a
-    /// single event per pause; a slower one delivers every keystroke.
     var keystrokeIntervals: [Int] = [50, 160]
     var memoryCycles = 5
-    /// What is typed, one query per sample in turn; nil for the Smart
-    /// Jump-like defaults.
     var queries: [String]?
-    /// Queries typed in each memory cycle's after-typing phase.
     var memoryQueries = 3
     /// The event the event and idle-retirement scenarios send: nil chooses
     /// the fixture's `again` action, as the Typing Probe offers; a query
     /// types it into the `query` field instead, for a Plugin whose only
     /// events are field changes, debounce included.
     var eventQuery: String?
-    /// The text field typing goes into: a form field's key or a
-    /// page's text field ID.
     var pageField = "query"
-    /// Times a page's windowed collection is scrolled from its first screen
-    /// to its last; 0 skips it.
     var rangeRounds = 0
-    /// Each lets the helper retire after its real idle period, so each costs
-    /// about 31 seconds.
     var idleRetirements = 2
-    /// Samples per memory phase, 100 ms apart.
     var memorySamples = 10
-    /// Quiet time between samples, longer than the debounce.
     var settleMilliseconds = 300
-    /// Whether the machine was otherwise idle, as whoever ran it says.
     var machineIdle = "unknown"
     var note = ""
     var gitRevision = "unknown"
-    /// The process the app-footprint mode samples, and its helpers.
     var hostProcessName = "SpinnetHost"
     var hostProcessID: Int32?
     var helperProcessName = "SpinnetPluginHelper"

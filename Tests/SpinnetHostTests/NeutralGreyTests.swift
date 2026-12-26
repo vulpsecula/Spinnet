@@ -2,12 +2,8 @@ import AppKit
 import XCTest
 @testable import SpinnetHost
 
-/// DESIGN.md: beside the stage and the accent, everything is neutral. Text
-/// is Label or Secondary and a quiet fill is black in Light, white in Dark.
 @MainActor
 final class NeutralGreyTests: XCTestCase {
-    /// A grey that turns white in Dark is neutral in Light too: the greys
-    /// once took a blue tint there (#162450, #5A6070, #2B3040).
     func testGreysThatTurnWhiteInDarkHaveNoTintInLight() throws {
         let sources = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
             .deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("Sources/SpinnetHost")

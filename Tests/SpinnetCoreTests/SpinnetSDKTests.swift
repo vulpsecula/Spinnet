@@ -6,9 +6,6 @@ import XCTest
 import SpinnetCore
 import SpinnetPluginTestKit
 
-/// The `spinnet` object the helper injects into every script (W9 #56): one
-/// namespace per area, each wrapper a camelCase name for exactly one Host
-/// Service, and `PluginAPI/sdk/spinnet.d.ts` describing the same object.
 final class SpinnetSDKTests: XCTestCase {
     private static let repository = TestRepository.root
 
@@ -25,10 +22,6 @@ final class SpinnetSDKTests: XCTestCase {
         helper = nil
     }
 
-    // MARK: - Wrappers
-
-    /// Calling every wrapper with a distinct probe shows which service each
-    /// one requests: exactly one, with the argument as its input, unchanged.
     func testEachWrapperRequestsExactlyOneHostServiceWithItsArgumentAsTheInput() throws {
         let wrappers = try wrappedServices()
 
@@ -55,8 +48,6 @@ final class SpinnetSDKTests: XCTestCase {
         XCTAssertEqual(wrappers["storage.clear"], "storage.clear")
     }
 
-    /// A wrapper called without an argument sends `null`, as
-    /// `requestHostService(name)` does, and it returns the service's answer.
     func testAWrapperWithoutAnArgumentSendsNullAndReturnsTheAnswer() throws {
         let plugin = try writePlugin(capabilities: ["read_selected_text"], script: """
             [spinnet.selection.readText(), spinnet.selection.readText({ best_effort: true })]
@@ -70,8 +61,6 @@ final class SpinnetSDKTests: XCTestCase {
         XCTAssertEqual(run.inputs(to: .readSelectedText), [.null, .object(["best_effort": .bool(true)])])
     }
 
-    /// A service failure reaches the Host the same way whether the script
-    /// used the wrapper or the raw call.
     func testAWrapperFailsTheSameWayAsTheRawCall() throws {
         let failure = RecordedHostServices([.readSelectedText: .failure(.unavailable("No readable selection"))])
         let wrapped = try writePlugin(capabilities: ["read_selected_text"], script: "spinnet.selection.readText()")
@@ -86,8 +75,6 @@ final class SpinnetSDKTests: XCTestCase {
         XCTAssertEqual(wrappedError, rawError)
     }
 
-    /// A refused Capability ends the whole invocation: catching the error
-    /// does not let the script carry on to another protected operation.
     func testARefusalThroughAWrapperFailsTheWholeInvocation() throws {
         let plugin = try writePlugin(capabilities: ["read_selected_text"], script: """
             (() => {
@@ -176,7 +163,6 @@ final class SpinnetSDKTests: XCTestCase {
         XCTAssertEqual(failureOf(run)?.failureCategory, .capabilityDenied)
     }
 
-    /// `requestHostService` stays as the raw call beside the SDK.
     func testTheRawCallRemains() throws {
         let plugin = try writePlugin(capabilities: ["read_selected_text"], script: """
             typeof requestHostService === "function" ? requestHostService("selection.readText") : "missing"
@@ -189,10 +175,6 @@ final class SpinnetSDKTests: XCTestCase {
         XCTAssertEqual(try run.result.get(), .string("hello"))
     }
 
-    // MARK: - View builders
-
-    /// `spinnet.ui` holds a pure builder for every view component, standard
-    /// action and answer, and nothing else.
     func testTheUIAreaHoldsABuilderForEveryComponentAndStandardAction() throws {
         let plugin = try writePlugin(capabilities: [], script: "Object.keys(spinnet.ui).sort()")
 
@@ -205,8 +187,6 @@ final class SpinnetSDKTests: XCTestCase {
         ].map(JSONValue.string)))
     }
 
-    /// The builders ask the Host for nothing, and what they build is a view
-    /// the Host draws, read back member for member.
     func testTheUIBuildersArePureAndBuildWhatTheHostDraws() throws {
         let plugin = try writePlugin(capabilities: [], script: """
             (() => {
@@ -286,11 +266,6 @@ final class SpinnetSDKTests: XCTestCase {
         XCTAssertEqual(try PluginScriptAnswer(parsing: answers[3]), PluginScriptAnswer(close: true, toast: "Bye"))
     }
 
-    // MARK: - Plugin Storage
-
-    /// `spinnet.storage` over a real store: what one run keeps, the next
-    /// reads, and so does a run after a relaunch, with a new helper and a new
-    /// store over the same directory.
     func testStorageKeepsValuesBetweenRunsAndLaunches() throws {
         let directory = temporaryDirectory()
         let plugin = try writePlugin(capabilities: [], script: """
@@ -331,8 +306,6 @@ final class SpinnetSDKTests: XCTestCase {
         XCTAssertEqual(try run.result.get(), .array([.array([.string("b")]), .array([]), .null]))
     }
 
-    /// A write over a limit stores nothing and throws an error the script can
-    /// catch and carry on from, unlike a refusal.
     func testAWriteOverALimitThrowsAnErrorTheScriptCanCatch() throws {
         let storage = PluginStorage(directory: temporaryDirectory())
         let plugin = try writePlugin(capabilities: [], script: """
@@ -355,8 +328,6 @@ final class SpinnetSDKTests: XCTestCase {
                                                      .string("kept")]))
     }
 
-    /// A value too large even to send to the Host is over the limit too, and
-    /// fails the same catchable way rather than ending the invocation.
     func testAValueTooLargeToSendThrowsTheSameCatchableError() throws {
         let storage = PluginStorage(directory: temporaryDirectory())
         let plugin = try writePlugin(capabilities: [], script: """
@@ -376,9 +347,6 @@ final class SpinnetSDKTests: XCTestCase {
         XCTAssertEqual(try run.result.get(), .array([.string("storage_limit_exceeded"), .array([])]))
     }
 
-    /// A value of the largest size travels to the Host and back in one
-    /// message each way, even one the Host's JSON would otherwise double by
-    /// escaping every slash.
     func testTheLargestValueGoesToTheHostAndBack() throws {
         let plugin = try writePlugin(capabilities: [], script: """
             (() => {
@@ -394,7 +362,6 @@ final class SpinnetSDKTests: XCTestCase {
         XCTAssertEqual(try run.result.get(), .bool(true))
     }
 
-    /// Left uncaught, the error ends the Action as a failed Host Service.
     func testAnUncaughtLimitErrorFailsTheActionAsAHostServiceFailure() throws {
         let plugin = try writePlugin(capabilities: [], script: """
             spinnet.storage.set({ key: "big", value: "x".repeat(600 * 1024) })
@@ -407,8 +374,6 @@ final class SpinnetSDKTests: XCTestCase {
         XCTAssertTrue(failureOf(run).map { "\($0)".contains("512 KiB") } ?? false, "\(String(describing: failureOf(run)))")
     }
 
-    /// Only a write over a limit may be caught: a malformed request still
-    /// ends the invocation like any failed Host Service.
     func testAMalformedStorageRequestStillEndsTheInvocation() throws {
         let plugin = try writePlugin(capabilities: [], script: """
             (() => {
@@ -423,8 +388,6 @@ final class SpinnetSDKTests: XCTestCase {
         XCTAssertEqual(failureOf(run)?.failureCategory, .hostServiceFailed)
     }
 
-    /// A script cannot swap a wrapper for something else, whether by accident
-    /// or to confuse a later script in the same context.
     func testTheSDKCannotBeChangedByTheScript() throws {
         let plugin = try writePlugin(capabilities: [], script: """
             (() => {
@@ -438,10 +401,6 @@ final class SpinnetSDKTests: XCTestCase {
         XCTAssertEqual(try run.result.get(), .string("frozen"))
     }
 
-    // MARK: - Environment
-
-    /// Host identity and language belong to the SDK environment. Invocation
-    /// identity stays available through the script globals.
     func testTheEnvironmentReportsOnlyTheHostAndLanguage() throws {
         let plugin = try writePlugin(capabilities: [], script: "({environment:spinnet.environment,environmentKeys:Object.keys(spinnet.environment).sort(),pluginID,commandID,actionID,invocationID})")
         let run = helper.run(PluginTestInvocation("example.run", actionID: "action-7"), of: plugin, answering: RecordedHostServices())
@@ -456,7 +415,6 @@ final class SpinnetSDKTests: XCTestCase {
         XCTAssertFalse(id.isEmpty)
     }
 
-    /// The Host uses its bundle version and the first preferred language.
     func testTheHostsEnvironmentComesFromItsBundleAndTheUsersLanguages() throws {
         let bundle = try XCTUnwrap(Bundle(url: try writeBundle(version: "2.3.4")))
 
@@ -467,9 +425,6 @@ final class SpinnetSDKTests: XCTestCase {
         ))
     }
 
-    // MARK: - Coverage
-
-    /// The runtime, types and catalogue expose the same callable operations.
     func testTheSDKCoversEveryCallableCatalogueOperation() throws {
         let wrapped = try wrappedServices()
         let expected = Set(HostServiceCatalogue.operations.filter { $0.isOffered(at: .call) }.map(\.id))
@@ -485,10 +440,6 @@ final class SpinnetSDKTests: XCTestCase {
         XCTAssertEqual(declared.serviceNames, Set(HostServiceCatalogue.operations.filter { $0.isOffered(at: .call) }.map(\.id)))
     }
 
-    // MARK: - Support
-
-    /// Probe forwarding before Host validation; real-helper tests above
-    /// cover execution, grants and failures. Reviewed reads get valid input.
     private func sdkProbe(_ expression: String) throws -> JSONValue {
         let context = try XCTUnwrap(JSContext())
         context.evaluateScript("var requests=[]; function requestHostService(id,input){requests.push({id,input});return null;} var environment={hostVersion:'1.0.0',preferredLanguage:'en',language:'en'};")
@@ -549,7 +500,6 @@ final class SpinnetSDKTests: XCTestCase {
         return directory
     }
 
-    /// A one-Command package in a temporary directory, removed after the test.
     private func writePlugin(capabilities: [String], script: String) throws -> PluginUnderTest {
         let root = FileManager.default.temporaryDirectory
             .appendingPathComponent("SpinnetSDK-\(UUID().uuidString).spinnetplugin", isDirectory: true)
@@ -569,8 +519,6 @@ final class SpinnetSDKTests: XCTestCase {
         return try PluginUnderTest(packageAt: root)
     }
 
-    /// A bundle whose Info.plist carries little more than a version,
-    /// standing in for the app bundle.
     private func writeBundle(version: String) throws -> URL {
         let root = FileManager.default.temporaryDirectory
             .appendingPathComponent("SpinnetSDKHost-\(UUID().uuidString).app", isDirectory: true)
@@ -584,10 +532,7 @@ final class SpinnetSDKTests: XCTestCase {
     }
 }
 
-/// What `spinnet.d.ts` declares, read line by line: the areas of the
-/// `Spinnet` interface, each callable namespace member, and the public `CallID` union.
 private struct DeclaredSDK {
-    /// `area.method` to the service its `@service` tag names.
     var wrappers: [String: String] = [:]
     var areas: Set<String> = []
     var serviceNames: Set<String> = []

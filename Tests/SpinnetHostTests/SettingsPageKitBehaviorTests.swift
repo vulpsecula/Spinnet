@@ -90,8 +90,6 @@ final class SettingsPageKitBehaviorTests: XCTestCase {
         XCTAssertEqual(button.selectedIndex, 0)
     }
 
-    /// A card row is as tall as its content, as SwiftUI's padded HStack is,
-    /// even when only its top is pinned in a taller container.
     func testCardRowHugsItsContentVertically() throws {
         let window = HostWindow(contentRect: NSRect(x: 0, y: 0, width: 360, height: 300),
                               styleMask: [.borderless], backing: .buffered, defer: false)

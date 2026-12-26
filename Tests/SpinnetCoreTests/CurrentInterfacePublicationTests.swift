@@ -3,8 +3,6 @@ import Foundation
 import XCTest
 @testable import SpinnetCore
 
-/// One current catalogue describes the same operation entry points and value
-/// shapes the Host admits; version ranges never choose an older vocabulary.
 final class CurrentInterfacePublicationTests: XCTestCase {
     private static let api = TestRepository.root.appendingPathComponent("PluginAPI")
     private func json(_ path: String) throws -> JSONValue {

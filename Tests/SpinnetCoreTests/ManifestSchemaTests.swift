@@ -3,8 +3,6 @@ import Foundation
 import XCTest
 @testable import SpinnetCore
 
-/// Every official Plugin fixture satisfies the current manifest schema and
-/// Host Compatibility policy; invalid declarations identify their failing member.
 final class ManifestSchemaTests: XCTestCase {
     private static let repositoryRoot = TestRepository.root
 
@@ -29,9 +27,6 @@ final class ManifestSchemaTests: XCTestCase {
         }
     }
 
-    /// A small manifest using a Host Command, a JavaScript Command, a scoped
-    /// Capability, a Plugin Setting and a migration, so each invalid case below
-    /// changes one thing about something the schema otherwise accepts.
     private static let valid: JSONValue = try! JSONDecoder().decode(JSONValue.self, from: Data("""
     {
       "protocol_version": "1.0",
@@ -65,7 +60,6 @@ final class ManifestSchemaTests: XCTestCase {
         return .object(members)
     }
 
-    /// Replaces one member of the `index`th element of a top-level array.
     private func changed(_ array: String, _ index: Int, _ change: @escaping (inout [String: JSONValue]) -> Void) -> JSONValue {
         changed { members in
             guard case .array(var elements) = members[array], case .object(var element) = elements[index] else { return }
@@ -79,9 +73,6 @@ final class ManifestSchemaTests: XCTestCase {
         XCTAssertEqual(try validator().errors(for: Self.valid), [])
     }
 
-    /// The validator implements only the keywords the schema uses, so a
-    /// schema that starts using another must fail here rather than pass with
-    /// the keyword ignored.
     func testTheValidatorRefusesAKeywordItDoesNotImplement() {
         let validator = JSONSchemaSubsetValidator(schema: .object(["unevaluatedProperties": .bool(false)]))
 
@@ -90,8 +81,6 @@ final class ManifestSchemaTests: XCTestCase {
         })
     }
 
-    /// Each case names the value at fault as a JSON Pointer, so a manifest
-    /// rejected for some other reason does not pass for this one.
     func testKnownInvalidManifestsAreRejected() throws {
         let validator = try validator()
         let cases: [(String, JSONValue, String)] = [
@@ -200,11 +189,6 @@ final class ManifestSchemaTests: XCTestCase {
     }
 }
 
-/// The manifest schema has to say what the Host reads and what
-/// PluginAPI/reference/manifest.md promises. The Host side compares the schema
-/// with the Swift types that decode a manifest; the prose side, like
-/// `DocumentedBudgetsTests`, checks the page says what the schema allows, so
-/// changing either means changing the other in the same commit.
 final class DocumentedManifestSchemaTests: XCTestCase {
     private func schema() throws -> [String: JSONValue] {
         let url = TestRepository.root
@@ -243,7 +227,6 @@ final class DocumentedManifestSchemaTests: XCTestCase {
         XCTAssertEqual(protocolVersion["const"], .string(PluginManifest.supportedProtocolVersion))
     }
 
-    /// PluginAPI/reference/manifest.md
     func testTheSchemaMatchesTheDocumentedManifest() throws {
         let page = "reference/manifest.md"
         XCTAssertPublished("""

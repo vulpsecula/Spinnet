@@ -2,10 +2,6 @@ import Foundation
 import XCTest
 @testable import SpinnetCore
 
-/// The user's gestures on a page's Collection, as `PluginPageMemory` handles
-/// them for the Host and the test kit alike: how each changes the Selection,
-/// what the drawing should do about it, which event or operation follows,
-/// and when `selection_changed` is due (ADR 0025).
 final class PageGestureTests: XCTestCase {
     private typealias Handled = PluginPageMemory.Handled
 
@@ -22,7 +18,6 @@ final class PageGestureTests: XCTestCase {
         .object(["id": .string("copy"), "title": .string("Copy"), "perform": .string("clipboard.write")])
     ]
 
-    /// A note field and a List of `ids`, multiple unless told otherwise.
     private func memory(_ ids: [String] = ["a", "b", "c", "d", "e"], multiple: Bool = true, events: Bool = false,
                         pinned: Set<String> = [], actions: [JSONValue]? = nil) throws -> PluginPageMemory {
         var list: [String: JSONValue] = [
@@ -57,10 +52,6 @@ final class PageGestureTests: XCTestCase {
                              values: .object(["note": .string("")]), items: items?.map { snapshot($0) }))
     }
 
-    // MARK: Clicks
-
-    /// ⌘ adds or removes an item, Shift selects from the anchor, a plain
-    /// click selects one item; each focuses the Collection and redraws it.
     func testClicksWithModifiersChangeAMultipleSelection() throws {
         var memory = try memory()
         let handled = memory.click(at: at("c", memory), modifier: .command)
@@ -80,8 +71,6 @@ final class PageGestureTests: XCTestCase {
         XCTAssertEqual(ids(memory), ["d"])
     }
 
-    /// A single Collection ignores the modifiers: a click moves its
-    /// selection, redrawing the two cells.
     func testASingleCollectionsClickMovesItsSelection() throws {
         var memory = try memory(multiple: false)
         let handled = memory.click(at: 2, modifier: .command)
@@ -92,11 +81,6 @@ final class PageGestureTests: XCTestCase {
         XCTAssertEqual(memory.click(at: 9), Handled(), "No cell there")
     }
 
-    // MARK: Double-click
-
-    /// The first click of a double-click on an item of the selection reduces
-    /// the selection to it; the second restores the selection it had and
-    /// runs the default once for all of it, starting on that item.
     func testADoubleClickActsOnTheSelectionItsFirstClickReduced() throws {
         var memory = try memory()
         memory.click(at: at("b", memory))
@@ -111,8 +95,6 @@ final class PageGestureTests: XCTestCase {
         XCTAssertEqual(ids(memory), ["b", "c", "d"], "The anchor is d again, as before the first click")
     }
 
-    /// On an item outside the selection, the first click selected it and
-    /// the default runs on it alone.
     func testADoubleClickElsewhereActsOnThatItem() throws {
         var memory = try memory()
         memory.click(at: at("d", memory), modifier: .command)
@@ -121,7 +103,6 @@ final class PageGestureTests: XCTestCase {
         XCTAssertEqual(ids(memory), ["e"])
     }
 
-    /// A single item default does nothing while several items are selected.
     func testADoubleClickRunsNoSingleItemDefaultForSeveral() throws {
         var memory = try memory(actions: [.object(["id": .string("open"), "title": .string("Open"),
                                                    "default": .bool(true), "single": .bool(true)])])
@@ -130,10 +111,6 @@ final class PageGestureTests: XCTestCase {
         XCTAssertNil(memory.pressReturn().gesture)
     }
 
-    // MARK: Right click and the context menu
-
-    /// A right click within the selection keeps it and focuses the item;
-    /// elsewhere it selects the item, as a click does.
     func testARightClickKeepsTheSelectionItIsIn() throws {
         var memory = try memory()
         memory.click(at: at("b", memory))
@@ -146,10 +123,6 @@ final class PageGestureTests: XCTestCase {
         XCTAssertEqual(ids(memory), ["e"])
     }
 
-    /// The menu is the selection's only while more than one item is
-    /// selected: what every selected item offers, a single item action
-    /// disabled, a toggle checked when every one carries its mark.
-    /// Otherwise it is the item's own.
     func testTheContextMenuIsTheSelectionsOnlyForSeveralItems() throws {
         var memory = try memory(pinned: ["a", "b"])
         let own = memory.contextMenu(at: at("a", memory))
@@ -169,8 +142,6 @@ final class PageGestureTests: XCTestCase {
                        "An item's own menu, whatever is selected")
     }
 
-    /// An item action chosen on an item of the selection acts on all of it;
-    /// on another item it selects that item first.
     func testChoosingFromTheMenuActsOnTheSelectionOrTheItem() throws {
         var memory = try memory()
         memory.click(at: at("b", memory))
@@ -181,7 +152,6 @@ final class PageGestureTests: XCTestCase {
         XCTAssertEqual(ids(memory), ["e"])
     }
 
-    /// A row's toggle acts on its row alone, which it selects.
     func testARowsToggleActsOnItsRowAlone() throws {
         var memory = try memory()
         memory.click(at: at("b", memory), modifier: .shift)
@@ -192,10 +162,6 @@ final class PageGestureTests: XCTestCase {
         XCTAssertEqual(handled.gesture, itemAction("pin", on: "b", items: ["b"]))
     }
 
-    // MARK: Return and ⌘C
-
-    /// Return in a field that searches nothing submits it with the
-    /// selection; in the Collection it runs the default on the selection.
     func testReturnSubmitsAFieldOrRunsTheDefault() throws {
         var memory = try memory()
         memory.click(at: at("c", memory), modifier: .command)
@@ -205,8 +171,6 @@ final class PageGestureTests: XCTestCase {
         XCTAssertEqual(memory.pressReturn().gesture, itemAction("open", on: "c", items: ["a", "c"]))
     }
 
-    /// ⌘C performs the sole `clipboard.write` item action on the selection,
-    /// the texts one per line; nothing without one.
     func testCopyPerformsTheSoleCopyAction() throws {
         var memory = try memory()
         memory.click(at: at("d", memory), modifier: .command)
@@ -216,11 +180,6 @@ final class PageGestureTests: XCTestCase {
         XCTAssertNil(plain.copySelection())
     }
 
-    // MARK: Keys
-
-    /// An arrow moves the selection and keeps it in view; Shift extends a
-    /// multiple one; ⌘A selects every item and a single Collection has no
-    /// ⌘A.
     func testKeysMoveExtendAndSelectAll() throws {
         var memory = try memory()
         let moved = try XCTUnwrap(memory.press(.down))
@@ -238,10 +197,6 @@ final class PageGestureTests: XCTestCase {
         XCTAssertEqual(single.press(.down, extending: true)?.redraw, .moved(from: 0, to: 1))
     }
 
-    // MARK: selection_changed
-
-    /// A change the user makes settles into one `selection_changed`, sent
-    /// only when the selection is somewhere the Plugin has not heard of.
     func testAUsersChangeSettlesIntoOneEvent() throws {
         var memory = try memory(multiple: false, events: true)
         XCTAssertFalse(memory.isSettlingSelection, "The initial selection is the Plugin's")
@@ -257,8 +212,6 @@ final class PageGestureTests: XCTestCase {
         XCTAssertFalse(silent.click(at: 2).settling, "Without selection_events nothing settles")
     }
 
-    /// A gesture on a selection still settling delivers its
-    /// `selection_changed` first.
     func testAGestureDeliversTheSettlingSelectionFirst() throws {
         var memory = try memory(multiple: false, events: true)
         memory.click(at: 2)
@@ -268,9 +221,6 @@ final class PageGestureTests: XCTestCase {
         XCTAssertFalse(memory.isSettlingSelection)
     }
 
-    /// What an answer does to the selection is the Plugin's own: it never
-    /// causes the event, and an answer that moves a selection the user was
-    /// settling drops the change. One that leaves it keeps it.
     func testAnswersNeverCauseTheEvent() throws {
         var memory = try memory(multiple: false, events: true)
         let list = { (ids: [String]) -> JSONValue in
@@ -291,8 +241,6 @@ final class PageGestureTests: XCTestCase {
         XCTAssertNil(memory.settleSelection(), "Another page drops it")
     }
 
-    /// A selection the user moved onto a position whose item is still to
-    /// come settles once an answer brings it.
     func testASelectionWaitingForItsItemSettlesWhenItComes() throws {
         let grid = { (start: Int) -> JSONValue in
             .object(["kind": .string("grid"), "id": .string("results"), "columns": .number(8), "rows": .number(6),

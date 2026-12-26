@@ -131,8 +131,6 @@ final class WebsiteIconsTests: XCTestCase {
         XCTAssertNil(WebsiteIcons.tile(from: try png(64, .clear)), "Nothing to see")
     }
 
-    // MARK: Titles
-
     func testKeepsTheFrontPagesTitleWithoutAskingForTheConfiguredAddress() throws {
         let page = Data(#"<head><title>Example Inc. | Home</title></head>"#.utf8)
         transport.answer("https://example.com/", status: 301, headers: ["Location": "https://www.example.com/"])
@@ -160,7 +158,6 @@ final class WebsiteIconsTests: XCTestCase {
         XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: directory.path), [])
     }
 
-    /// Icons kept by a Host that kept no titles.
     func testAKeptIconWithoutATitleIsAskedForAgain() throws {
         transport.answer("https://example.com/favicon.ico", body: try png(32, .black))
         makeIcons().prepare(for: [link])
@@ -173,7 +170,6 @@ final class WebsiteIconsTests: XCTestCase {
         icons.prepare(for: [link])
         XCTAssertEqual(icons.title(for: link), "Example")
 
-        // A page without a title is not asked again before its icon is due.
         transport.answer("https://example.com/", body: Data("<p>".utf8))
         clock += WebsiteIconBudgets.refreshInterval + 1
         icons.prepare(for: [link])
@@ -190,7 +186,6 @@ final class WebsiteIconsTests: XCTestCase {
         icons.prepare(for: [link])
         XCTAssertNil(icons.title(for: link))
 
-        // Another subdomain may be a gate of the site too, unless it says otherwise.
         let site = URL(string: "https://example.com/")!, gate = URL(string: "https://passport.example.com/visitor")!
         XCTAssertNil(WebsiteIcons.title(in: "<title>Visitor System</title>", at: gate, of: site))
         XCTAssertEqual(WebsiteIcons.title(in: #"<meta property="og:site_name" content="Example">"#, at: gate, of: site), "Example")

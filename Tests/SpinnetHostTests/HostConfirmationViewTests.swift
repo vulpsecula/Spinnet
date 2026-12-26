@@ -42,9 +42,6 @@ final class HostConfirmationViewTests: XCTestCase {
         try compareOverlay("paged-narrow", confirmation, size: NSSize(width: 440, height: 520))
     }
 
-    /// A card with details is 480 points at most (the Host Confirmation
-    /// board). The entry count sits beside the paging controls where it fits,
-    /// else under them, and stays inside the card at every window width.
     func testPagingControlsKeepTheEntryCountInsideTheCard() throws {
         let confirmation = try paged(actions: 150)
         for width: CGFloat in [640, 440, 360] {
@@ -130,8 +127,6 @@ final class HostConfirmationViewTests: XCTestCase {
         XCTAssertEqual(BoardAccessibilityDifference.compare(accessibilityDump(of: fresh), accessibilityDump(of: overlay)), [])
     }
 
-    /// Esc always cancels. Return presses the filled button, and does
-    /// nothing when the action cannot be undone.
     func testFloatingButtonsAndKeysAnswerOnce() throws {
         let action = try PluginViewHarness().action()
         let presenter = HostConfirmationPanel(keyWindow: { nil })
@@ -226,7 +221,6 @@ final class HostConfirmationViewTests: XCTestCase {
             XCTAssertEqual(outline.selectedRow, -1)
             if pasteboardAvailable {
                 pasteboard.clearContents()
-                // As Copy does: the field editor writes the legacy string type.
                 XCTAssertTrue(editor.writeSelection(to: pasteboard, types: editor.writablePasteboardTypes))
                 XCTAssertEqual(pasteboard.string(forType: .string), text)
             }
@@ -236,7 +230,6 @@ final class HostConfirmationViewTests: XCTestCase {
         try XCTSkipUnless(pasteboardAvailable, "Text selected in all three fields. The sandbox cannot open a pasteboard to verify copying.")
     }
 
-    /// 372 wide, 480 with details (the Host Confirmation board).
     func testTheSheetIs372WideAnd480WithDetails() throws {
         let plain = HostConfirmation(title: "Quit Notes?", message: "", confirmTitle: "Quit", isDestructive: true)
         XCTAssertEqual(HostStyle.confirmationWidth(for: plain), 372)
@@ -288,8 +281,6 @@ final class HostConfirmationViewTests: XCTestCase {
         native.layoutSubtreeIfNeeded()
         let controls = try XCTUnwrap(outline.view(atColumn: 0, row: last, makeIfNecessary: true))
         let next = try button("Next", in: controls)
-        // The stacked controls are taller than this short overlay's list, so
-        // the user scrolls a little further up to reach Next.
         next.scrollToVisible(next.bounds)
         list.scrollToVisible(list.convert(next.bounds, from: next))
         native.layoutSubtreeIfNeeded()
@@ -356,7 +347,6 @@ final class HostConfirmationViewTests: XCTestCase {
         view.layoutSubtreeIfNeeded()
         return window
     }
-
 
     private func assertLayoutIsDeterminate(_ view: NSView) {
         if view is HostView || view is HostLabel || view is NSControl {

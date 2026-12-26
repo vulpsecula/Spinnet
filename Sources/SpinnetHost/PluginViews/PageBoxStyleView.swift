@@ -1,7 +1,6 @@
 import AppKit
 import SpinnetCore
 
-/// The padding and continuous background of a Component Style.
 class PageBoxStyleView: PageLayoutView {
     var boxStyle: PluginPageStyle? {
         didSet {

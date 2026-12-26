@@ -45,7 +45,6 @@ final class HomebrewTaskProcessCensusTests: XCTestCase {
         XCTAssertTrue(census.ownershipUncertain)
         XCTAssertEqual(census.members.count, 1)
         XCTAssertNil(census.members[50])
-        // A later complete/empty census cannot repair lost ancestry evidence.
         census.observe([], leader: 2, leaderIdentity: 1, ownsGroup: true, leaderGroupBound: false,
             identity: { _ in 2 }, maximumMembers: 2)
         XCTAssertTrue(census.ownershipUncertain)

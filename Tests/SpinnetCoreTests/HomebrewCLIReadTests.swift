@@ -177,8 +177,6 @@ final class HomebrewCLIReadTests: XCTestCase {
         })
         let request: JSONValue = .object(["tool": .string("homebrew"), "operation": .string("outdated")])
         XCTAssertEqual(try profile.read(request, owner: .init("json-shape")).value(atPointer: "/packages"), .array([]))
-        // Some CLI reports use exit 1 for findings; a valid JSON list remains
-        // consumable, while actual errors and malformed shapes still fail.
         status = 1
         XCTAssertEqual(try profile.read(request, owner: .init("json-shape")).value(atPointer: "/packages"), .array([]))
         for broken in [#"{"error":"failed"}"#, #"{"formulae":{},"casks":[]}"#, #"{"formulae":[],"casks":null}"#] {

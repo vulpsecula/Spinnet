@@ -2,11 +2,6 @@ import Foundation
 import XCTest
 @testable import SpinnetCore
 
-/// Requested Host Operations in View Sessions, driven through the sessions'
-/// seams: a renderer
-/// that records, events the test answers by hand, a clock it advances, and
-/// a performer that holds each operation until the test finishes it. Each
-/// test follows one of the published scenarios.
 final class HostOperationSessionTests: XCTestCase {
     private var clock: ManualClock!
     private var renderer: RecordingRenderer!
@@ -36,11 +31,6 @@ final class HostOperationSessionTests: XCTestCase {
         )
     }
 
-    // MARK: - Commit
-
-    /// Scenario 01: the answer and its request commit together, the request
-    /// runs after the script has answered with the target shown at the
-    /// gesture, and success with `closes_view` closes the view.
     func testARequestedInsertionCommitsWithItsAnswerAndRunsAfterIt() throws {
         let session = try start(state: .object(["recent": .array([])]))
         session.send(.submitted(values: .null), insertionTarget: Self.shownA)
@@ -65,8 +55,6 @@ final class HostOperationSessionTests: XCTestCase {
         XCTAssertEqual(reported, [])
     }
 
-    /// Scenario 02: a refusal keeps the view, shows the Host's own message
-    /// inline, and reaches a script that asked to be told, naming no App.
     func testARefusedInsertionKeepsTheViewShowsWhyAndIsDeliveredWhenAsked() throws {
         let session = try start(state: .object([:]))
         session.send(.submitted(values: .null), insertionTarget: Self.shownA)
@@ -87,8 +75,6 @@ final class HostOperationSessionTests: XCTestCase {
         XCTAssertEqual(runner.runs[1].delivery.insertionTarget, .notShown)
         XCTAssertEqual(reported, [], "The view showed it")
 
-        // The script's answer to being told keeps the Host's message on
-        // screen: it is not a step past it, as the user's next gesture is.
         finish(1, view: "told", state: .object([:]))
         XCTAssertEqual(renderer.presentations.last?.error?.message,
                        "Spinnet showed App A, but App B is in front. Nothing was inserted.")
@@ -97,8 +83,6 @@ final class HostOperationSessionTests: XCTestCase {
         XCTAssertNil(renderer.presentations.last?.error, "The user's next gesture moves past it")
     }
 
-    /// Scenario 05: a refused Capability refuses the whole answer: view,
-    /// state and toast stay at the last good ones and nothing is requested.
     func testARefusedCapabilityRefusesTheWholeAnswer() throws {
         let session = try start(state: .object(["recent": .array([])]))
         performer.refusal = .capabilityDenied(.insertIntoFocusedApp)
@@ -115,8 +99,6 @@ final class HostOperationSessionTests: XCTestCase {
         XCTAssertFalse(session.isEnded)
     }
 
-    /// Scenario 06: only an answer to a gesture may request an operation;
-    /// any other ends the session as a protocol violation.
     func testOnlyAnAnswerToAGestureMayRequestAnOperation() throws {
         let events: [PluginViewEvent] = [
             .fieldChanged(field: "query", values: .null), .settingChanged(key: "tone", value: .string("warm")),
@@ -136,8 +118,6 @@ final class HostOperationSessionTests: XCTestCase {
         }
     }
 
-    /// An answer to `operation_finished` is not a gesture either, so a script
-    /// cannot loop by answering its result with another request.
     func testAnAnswerToAResultCannotRequestAnother() throws {
         let session = try start()
         session.send(.actionChosen("copy"))
@@ -149,11 +129,6 @@ final class HostOperationSessionTests: XCTestCase {
         XCTAssertEqual(performer.performed.count, 1)
     }
 
-    // MARK: - Pin
-
-    /// Pin means the user keeps the panel beside their App: `closes_view`
-    /// closes a view only when it is not pinned, for a requested operation
-    /// and for a page or item action alike.
     func testClosesViewLeavesAPinnedViewOpen() throws {
         renderer.pinned = true
         let session = try start()
@@ -177,7 +152,6 @@ final class HostOperationSessionTests: XCTestCase {
         XCTAssertEqual(renderer.closes, [.closedByPlugin])
     }
 
-    /// The Plugin's explicit `{close: true}` closes a pinned view.
     func testAnExplicitCloseClosesAPinnedView() throws {
         renderer.pinned = true
         let session = try start()
@@ -187,11 +161,6 @@ final class HostOperationSessionTests: XCTestCase {
         XCTAssertEqual(renderer.closes, [.closedByPlugin])
     }
 
-    // MARK: - Busy
-
-    /// Scenario 07: while an operation is outstanding, gestures wait in order
-    /// and run with the state the previous answer committed; typing does not
-    /// wait. Two quick Returns insert twice, in order.
     func testGesturesWaitBehindAnOutstandingOperationWhileTypingFlows() throws {
         let session = try start(state: .object(["count": .number(0)]))
         session.send(.submitted(values: .null), insertionTarget: Self.shownA)
@@ -218,8 +187,6 @@ final class HostOperationSessionTests: XCTestCase {
         XCTAssertEqual(performer.performed.map(\.operation.input), [.string("1"), .string("2")])
     }
 
-    /// The view shows the operation's own busy state once it has run for
-    /// the progress delay, and drops it with the outcome.
     func testALongOperationShowsItsOwnBusyState() throws {
         let session = try start()
         session.send(.actionChosen("copy"))
@@ -258,9 +225,6 @@ final class HostOperationSessionTests: XCTestCase {
         XCTAssertEqual(renderer.presentations.count, count)
     }
 
-    /// Scenario 09: with `notify`, the result is answered before the next
-    /// gesture runs, and the slot frees once that invocation ends, however
-    /// it ends.
     func testTheResultIsAnsweredBeforeTheNextGestureAndThenTheSlotFrees() throws {
         for ending in ["answered", "failed", "timed out"] {
             setUp()
@@ -290,8 +254,6 @@ final class HostOperationSessionTests: XCTestCase {
         }
     }
 
-    /// Scenario 09's note: once another Command handles the view, the
-    /// outcome is shown by the Host and not delivered, and the slot frees.
     func testAnotherCommandHandlingTheViewDoesNotHearTheResult() throws {
         let session = try start()
         session.send(.submitted(values: .null), insertionTarget: Self.shownA)
@@ -307,10 +269,6 @@ final class HostOperationSessionTests: XCTestCase {
         XCTAssertTrue(free)
     }
 
-    /// Presenting again with the same Command keeps a result not yet
-    /// dispatched: the request belongs to the session, not to the page. One
-    /// already being answered is dropped with the old view and never
-    /// replayed, and another Command's view frees the slot instead.
     func testPresentingAgainKeepsAWaitingResultOnlyForTheSameCommand() throws {
         for sameCommand in [true, false] {
             setUp()
@@ -342,8 +300,6 @@ final class HostOperationSessionTests: XCTestCase {
         }
     }
 
-    /// A result being answered when the view is presented again is dropped
-    /// with the old view and not replayed; the slot frees.
     func testAResultBeingAnsweredIsNotReplayedAfterPresentingAgain() throws {
         let session = try start()
         session.send(.submitted(values: .null), insertionTarget: Self.shownA)
@@ -358,14 +314,9 @@ final class HostOperationSessionTests: XCTestCase {
         XCTAssertTrue(free)
     }
 
-    // MARK: - Ending
-
-    /// Scenario 08: ending the session cancels a request that has not
-    /// started; the Host says so unless the user closed the view.
     func testEndingTheSessionCancelsARequestThatHasNotStarted() throws {
         for reason in [PluginViewSessionEnd.pluginChanged, .capabilityRevoked, .viewClosed] {
             setUp()
-            // A request without a view holds the slot, so the view's waits.
             try sessions.actionAnswered(Self.action(command: "example.copy"),
                                         with: .object(["operation": RequestedHostOperation(perform: "clipboard.write",
                                                                                            input: .string("a")).json]))
@@ -382,8 +333,6 @@ final class HostOperationSessionTests: XCTestCase {
         }
     }
 
-    /// Updating the Plugin cancels a request without a view that has not
-    /// started, too.
     func testUpdatingThePluginCancelsAWaitingRequestWithoutAView() throws {
         try sessions.actionAnswered(Self.action(command: "example.copy"),
                                     with: .object(["operation": RequestedHostOperation(perform: "clipboard.write", input: .string("a")).json]))
@@ -395,10 +344,6 @@ final class HostOperationSessionTests: XCTestCase {
         XCTAssertEqual(reported, ["clipboard.write was cancelled: the Plugin was updated, disabled or removed"])
     }
 
-    /// Scenario 08: a request that is running when its view closes
-    /// finishes; the Host shows a failure itself and, as the request did not
-    /// ask to notify, delivers nothing (`OutcomeAfterCloseSessionTests`
-    /// covers one that did).
     func testARequestRunningWhenItsViewClosesFinishesAndIsShownByTheHost() throws {
         for outcome in [HostOperationOutcome.succeeded, .failed(.targetUnresponsive)] {
             setUp()
@@ -416,8 +361,6 @@ final class HostOperationSessionTests: XCTestCase {
         }
     }
 
-    /// A completion for a request that already has its outcome is a stale
-    /// Host-internal race and changes nothing.
     func testALateSecondCompletionIsIgnored() throws {
         let session = try start()
         session.send(.actionChosen("copy"))
@@ -429,11 +372,6 @@ final class HostOperationSessionTests: XCTestCase {
         XCTAssertEqual(reported, [])
     }
 
-    // MARK: - Without a view
-
-    /// Scenario 10: an Action without a view showed no target, so the Host
-    /// performs its insertion request with none shown, which the performer
-    /// refuses, and shows the refusal near the pointer.
     func testARequestWithoutAViewRunsWithNoTargetShownAndIsReportedByTheHost() throws {
         let showed = try sessions.actionAnswered(Self.action(command: "example.stamp"), with: .object([
             "operation": RequestedHostOperation(perform: "selection.replace", input: .string("2026-10-04")).json
@@ -445,8 +383,6 @@ final class HostOperationSessionTests: XCTestCase {
         XCTAssertEqual(reported, ["Nothing showed where the text would go, so nothing was inserted"])
     }
 
-    /// An Action that starts with a view and a request owns it through the
-    /// new session, but nothing was shown when the user acted.
     func testAnActionStartsRequestHasNoTargetShownEvenWithAView() throws {
         try sessions.actionAnswered(Self.action(), with: .object([
             "view": Self.view("first"), "operation": RequestedHostOperation(perform: "selection.replace", input: .string("x")).json
@@ -456,8 +392,6 @@ final class HostOperationSessionTests: XCTestCase {
         XCTAssertEqual(renderer.presentations.last?.error?.message, "Nothing was inserted")
     }
 
-    /// A refused Capability refuses an Action's first answer whole: it
-    /// throws, and nothing is shown or requested.
     func testARefusedCapabilityRefusesAnActionsFirstAnswer() throws {
         performer.refusal = .capabilityDenied(.writeClipboard)
         XCTAssertThrowsError(try sessions.actionAnswered(Self.action(), with: .object([
@@ -468,7 +402,6 @@ final class HostOperationSessionTests: XCTestCase {
         XCTAssertEqual(performer.performed.count, 0)
     }
 
-    /// A session without operation membership refuses a requested operation.
     func testAnOperationWithoutMembershipIsAProtocolViolation() throws {
         sessions = PluginViewSessions(renderer: renderer, runEvent: runner.run, schedule: clock.schedule,
                                       showFeedback: { _ in }, operations: performer)
@@ -520,8 +453,6 @@ final class HostOperationSessionTests: XCTestCase {
         }
     }
 
-    // MARK: - Support
-
     private static let pluginID = PluginID("com.example.operations")
 
     @discardableResult
@@ -553,8 +484,6 @@ final class HostOperationSessionTests: XCTestCase {
     }
 }
 
-/// Records what was authorized and holds each operation until the test
-/// finishes it.
 final class HeldPerformer: HostOperationPerformer {
     struct Performed {
         let operation: RequestedHostOperation

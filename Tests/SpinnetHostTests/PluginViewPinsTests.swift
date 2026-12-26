@@ -4,10 +4,6 @@ import SpinnetCore
 import XCTest
 @testable import SpinnetHost
 
-/// The Host's memory of a Plugin's Pin outlives Host restarts and updates
-/// of the Plugin, and is forgotten when the user removes the Plugin (#73,
-/// decided 2026-10-08), with the Host's own installation store and Pin
-/// memory over a private defaults suite.
 final class PluginViewPinsTests: XCTestCase {
     private static let fixture = TestRepository.tests
         .appendingPathComponent("Fixtures/ViewGallery.spinnetplugin", isDirectory: true)
@@ -58,7 +54,6 @@ final class PluginViewPinsTests: XCTestCase {
         try installation.installAgreeing(from: Self.fixture)
         pinAndPlace()
 
-        // Installing a registered Plugin again is an update.
         try installation.installAgreeing(from: Self.fixture)
 
         XCTAssertNotNil(registry.package(for: Self.pluginID))
@@ -67,8 +62,6 @@ final class PluginViewPinsTests: XCTestCase {
         XCTAssertEqual(restarted.geometry(for: Self.pluginID), Self.placed)
     }
 
-    /// A Plugin installed after it was removed starts unpinned, even if its
-    /// panel's last move reached the memory after the removal.
     func testInstallingARemovedPluginAgainStartsUnpinned() throws {
         try installation.installAgreeing(from: Self.fixture)
         try installation.uninstall(Self.pluginID)

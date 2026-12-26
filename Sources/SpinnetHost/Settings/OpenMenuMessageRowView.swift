@@ -1,6 +1,5 @@
 import AppKit
 
-/// An inset icon next to a wrapping keyboard hint or conflict warning.
 final class OpenMenuMessageRowView: OpenMenuRowContent {
     let icon: HostIconView
     let note: HostLabel

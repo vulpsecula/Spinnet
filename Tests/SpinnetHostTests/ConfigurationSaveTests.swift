@@ -274,7 +274,6 @@ final class ConfigurationSaveTests: XCTestCase {
     }
 }
 
-/// A Plugin about to contact a host it did not declare.
 enum EndpointConsentFixture {
     static let owner = PluginID("example.save")
 
@@ -283,8 +282,6 @@ enum EndpointConsentFixture {
         let scope = PluginCapabilityScope(capability: .contactHTTPS, commandIDs: [command.id], dataTypes: ["text"], httpsHosts: ["api.example"])
         let manifest = try PluginManifest(id: owner, name: "Save", version: "1", capabilities: [.contactHTTPS],
                                           capabilityScopes: [scope], commands: [command])
-        // The normal consent parser reads declared endpoint fields. This test
-        // uses those real rules rather than manufacturing a consent object.
         let fields = CommandConfigurationField(kind: .httpsEndpoint, title: "Endpoint", key: "endpoint")
         let endpointCommand = CommandDeclaration(id: command.id, title: "Run", execution: .javascript, script: "run.js", configurationFields: [fields])
         let configured = try PluginManifest(id: manifest.id, name: manifest.name, version: manifest.version,

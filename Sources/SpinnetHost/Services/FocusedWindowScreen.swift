@@ -10,9 +10,6 @@ struct FocusedWindowScreen: Equatable {
     let frame: CGRect
     let visibleFrame: CGRect
 
-    /// The visible frame of the screen holding most of `window`, in the
-    /// window's top-left coordinates. The first screen is the primary display,
-    /// which is also where a window on no screen at all is laid out.
     static func visibleFrame(for window: WindowRect, among screens: [FocusedWindowScreen]) -> WindowRect? {
         guard let primary = screens.first else { return nil }
         let flip = { (rect: CGRect) in
@@ -23,8 +20,6 @@ struct FocusedWindowScreen: Equatable {
         return WindowRect(x: visible.minX, y: visible.minY, width: visible.width, height: visible.height)
     }
 
-    /// The screen holding most of `window` (in top-left coordinates), or
-    /// nil when it is on none.
     static func holding(_ window: WindowRect, among screens: [FocusedWindowScreen]) -> FocusedWindowScreen? {
         guard let primary = screens.first else { return nil }
         let windowRect = CGRect(x: window.x, y: window.y, width: window.width, height: window.height)
@@ -37,9 +32,6 @@ struct FocusedWindowScreen: Equatable {
         return screens.max { overlap($0) < overlap($1) }.flatMap { overlap($0) > 0 ? $0 : nil }
     }
 
-    /// `window` with its screen's visible frame and every display's, all in
-    /// the window's top-left coordinates. Displays are listed left to right,
-    /// then top to bottom, so the order does not depend on which is primary.
     static func focusedWindow(_ window: WindowRect, among screens: [FocusedWindowScreen]) -> FocusedWindow? {
         guard let primary = screens.first,
               let visibleFrame = visibleFrame(for: window, among: screens) else { return nil }

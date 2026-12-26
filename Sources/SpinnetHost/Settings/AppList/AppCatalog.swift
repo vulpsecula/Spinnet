@@ -1,7 +1,6 @@
 import AppKit
 import SpinnetCore
 
-/// An App the App list can offer: its name, and what identifies it.
 struct ListedApp: Hashable, Identifiable {
     var name: String
     var bundleID: String?
@@ -12,7 +11,6 @@ struct ListedApp: Hashable, Identifiable {
     static func == (lhs: ListedApp, rhs: ListedApp) -> Bool { lhs.id == rhs.id }
     func hash(into hasher: inout Hasher) { hasher.combine(id) }
 
-    /// The App bundle at `url`.
     init(at url: URL) {
         let name = FileManager.default.displayName(atPath: url.path)
         self.init(name: name.hasSuffix(".app") ? String(name.dropLast(4)) : name,
@@ -25,8 +23,6 @@ struct ListedApp: Hashable, Identifiable {
         self.url = url
     }
 
-    /// The App with `bundleID` where it is installed, else its identifier
-    /// alone.
     init(bundleID: String) {
         if let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) {
             self.init(at: url)
@@ -39,8 +35,6 @@ struct ListedApp: Hashable, Identifiable {
     var icon: NSImage? { url.map { NSWorkspace.shared.icon(forFile: $0.path) } }
 }
 
-/// The Apps on this Mac, for the App list: those running, those in the
-/// Applications folders, and those the user chose in Finder from elsewhere.
 final class AppCatalog {
     static let shared = AppCatalog()
 
@@ -67,8 +61,6 @@ final class AppCatalog {
 
     var running: [ListedApp] { readRunning() }
 
-    /// Reads the Applications folders again; the Apps read last time stay
-    /// listed meanwhile.
     func refresh(completion: @escaping () -> Void) {
         runInBackground { [weak self, readInstalled] in
             let apps = readInstalled()
@@ -79,8 +71,6 @@ final class AppCatalog {
         }
     }
 
-    /// Apps chosen in Finder that are not in an Applications folder, newest
-    /// first.
     var chosenInFinder: [ListedApp] {
         (defaults.stringArray(forKey: Self.chosenKey) ?? [])
             .filter { FileManager.default.fileExists(atPath: $0) }
@@ -94,7 +84,6 @@ final class AppCatalog {
         defaults.set(Array(([path] + others).prefix(Self.chosenLimit)), forKey: Self.chosenKey)
     }
 
-    /// Apps with a Dock icon, other than Spinnet, by name.
     static func runningApps() -> [ListedApp] {
         sorted(NSWorkspace.shared.runningApplications.compactMap { running in
             guard running.activationPolicy == .regular,
@@ -105,8 +94,6 @@ final class AppCatalog {
         })
     }
 
-    /// Every App in the system's, the Mac's and the user's Applications
-    /// folders and the folders right inside them.
     static func installedApps() -> [ListedApp] {
         let files = FileManager.default
         func contents(_ folder: URL) -> [URL] {

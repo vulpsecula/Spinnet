@@ -1,17 +1,12 @@
 import AppKit
 
-/// A Menu Font typeface as the Appearance page's list shows it: its name, set
-/// in itself.
 enum MenuFontPreview {
-    /// Kept for the life of the process, so reopening the list does not create
-    /// every font again.
     @MainActor private static var titles: [String: NSAttributedString] = [:]
 
     private static func isSystem(_ family: String) -> Bool {
         family == MenuAppearanceConfiguration.MenuFont.system.rawValue
     }
 
-    /// The saved System value is shown in the interface language.
     static func name(_ family: String) -> String { isSystem(family) ? localized(key: family) : family }
 
     @MainActor static func title(_ family: String) -> NSAttributedString {

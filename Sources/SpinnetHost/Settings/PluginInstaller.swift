@@ -3,14 +3,10 @@ import Combine
 import SpinnetCore
 import SpinnetWindowing
 
-/// Where a Plugin's package and what Spinnet keeps for it are changed for
-/// good. `InstalledPluginFiles` is the Host's.
 protocol PluginInstallerStore {
     func review(_ package: URL) throws -> PluginInstallationReview
     func install(_ pending: PendingPluginInstallation) throws -> PluginManifest
-    /// `agreed` says that the user agreed to what the offer's review lists.
     func apply(_ update: PluginUpdateOffer, agreed: Bool) throws -> PluginManifest
-    /// Both return how to take that back.
     func remove(_ pluginID: PluginID, keepingData: Bool) throws -> HostUndoSteps?
     func clearData(of pluginID: PluginID) throws -> HostUndoSteps?
     func agree(to manifest: PluginManifest) throws
@@ -18,18 +14,13 @@ protocol PluginInstallerStore {
     func retainedData() throws -> [RetainedPluginData]
 }
 
-/// What became of an update the user asked for.
 enum PluginUpdateOutcome {
     case installed
-    /// The new version runs, but what it moved in the Menu and the Plugin's
-    /// settings was not saved.
     case installedWithoutSaving(Error)
     case notInstalled(Error)
 }
 
 extension PluginInstallationStore {
-    /// Installs a package the user agreed to, or one that asks for nothing
-    /// they had not agreed to before.
     @discardableResult
     func install(_ pending: PendingPluginInstallation) throws -> PluginManifest {
         try install(from: pending.source, source: pending.installationSource,
@@ -65,32 +56,18 @@ struct InstalledPluginFiles: PluginInstallerStore {
     }
 }
 
-/// The one way the Host installs, updates and removes a Plugin, clears its
-/// data and records what the user agreed to. It asks first where the user has
-/// something to answer, says what happened, and brings everything that shows
-/// Plugins up to date after each change, a failed one and an undone one too.
 final class PluginInstaller: ObservableObject {
-    /// A package that waits for the user to agree to what it asks for.
     @Published private(set) var pendingInstallation: PendingPluginInstallation?
-    /// A removal that waits for the user to say whether the data goes too.
     @Published private(set) var pendingRemoval: PendingPluginRemoval?
-    /// Why a package was not installed, shown as an alert.
     @Published var installationResult: PluginInstallationResult?
-    /// Goes up after each change to the installed Plugins or what they keep.
     @Published private(set) var revision = 0
 
-    /// Nothing can be installed or removed without one.
     var store: PluginInstallerStore?
-    /// Where an update's Migrations find the settings its earlier version left.
     var pluginSettings: PluginSettingsStore?
-    /// What Spinnet keeps for a Plugin besides its package and access.
     var keptData: (PluginID) -> PluginKeptData = { _ in PluginKeptData() }
-    /// The new version, the one it replaces and what became of the update.
     var onUpdate: ((PluginManifest, InstalledPlugin?, PluginUpdateOutcome) -> Void)?
-    /// What the Menu and running Actions may do has changed.
     var onChange: (() -> Void)?
 
-    /// Asks the user for a package, nil when they chose none.
     var askForPackage: () -> URL? = {
         let panel = HostDialogs.makeOpenPanel()
         panel.title = localized("Install Plugin from File")
@@ -107,7 +84,6 @@ final class PluginInstaller: ObservableObject {
 
     init(menuEditor: MenuEditorModel) { self.menuEditor = menuEditor }
 
-    /// A Refused Plugin is not: installing replaces it and keeps its data and Slots.
     func isInstalled(_ pluginID: PluginID) -> Bool { installed.manifest(pluginID) != nil }
     func source(of pluginID: PluginID) -> PluginInstallationSource { store?.source(of: pluginID) ?? .unknown }
 
@@ -129,14 +105,10 @@ final class PluginInstaller: ObservableObject {
         }, discard: steps.discard)
     }
 
-    // MARK: Install
-
     func choosePackage() {
         if let url = askForPackage() { installPackage(at: url) }
     }
 
-    /// Installs a package from a file, asking first when it wants new access
-    /// or misses a prerequisite.
     func installPackage(at url: URL) {
         guard let store else { return }
         do {
@@ -149,7 +121,6 @@ final class PluginInstaller: ObservableObject {
                installed.isInstalled(candidate.id) {
                 let previous = installed.installed(candidate.id)
                 if previous?.version != candidate.version, let onUpdate {
-                    // The update summary reports it.
                     onUpdate(candidate, previous, .notInstalled(error))
                     return
                 }
@@ -201,18 +172,15 @@ final class PluginInstaller: ObservableObject {
         try finishInstall(pending, announcing: false)
     }
 
-    /// What installing the package would ask of the user.
     func review(_ package: URL) throws -> PluginInstallationReview { try requireStore().review(package) }
 
     static let packageChanged = PluginUpdateError.changedSinceCheck(HostText("The downloaded package changed.")) // Not localized: HostText is localized by localizedFailure
 
-    /// A Plugin that finds data kept from before always says so.
     private func finishInstall(_ pending: PendingPluginInstallation, announcing: Bool) throws {
         let store = try requireStore()
         let id = pending.review.manifest.id
         let wasInstalled = installed.isInstalled(id)
         let returned = wasInstalled ? nil : keptData(id).returned
-        // A removal is final once its Plugin may be back.
         undo?.end()
         let manifest = try store.install(pending)
         if let error = migrate(for: manifest) { reportFailure(error, title: localized("Spinnet could not save settings")) }
@@ -223,10 +191,6 @@ final class PluginInstaller: ObservableObject {
         }
     }
 
-    // MARK: Update
-
-    /// Applies an offer through the updater's validation and install path.
-    /// `agreed` says that the user agreed to what its review lists.
     func installUpdate(_ update: PluginUpdateOffer, agreed: Bool = false) {
         self.update(update.manifest, replacing: installed.installed(update.manifest.id)) { try $0.apply(update, agreed: agreed) }
     }
@@ -258,10 +222,6 @@ final class PluginInstaller: ObservableObject {
         }
     }
 
-    // MARK: Remove
-
-    /// A Plugin that keeps nothing goes at once. Only one that does asks
-    /// whether its data goes too. A Refused Plugin is removed as any is.
     func requestRemoval(of pluginID: PluginID) {
         guard let name = installed.manifest(pluginID)?.name
             ?? installed.refusedPlugins.first(where: { $0.id == pluginID })?.libraryName else { return }
@@ -277,8 +237,6 @@ final class PluginInstaller: ObservableObject {
         remove(plugin, keepingData: keepingData)
     }
 
-    /// Names the Slots whose Menu Items use the Plugin, in the default Menu
-    /// and in App Overrides, since those stay and stop working.
     var removalConsequence: String? {
         guard let plugin = pendingRemoval, let usage = menuEditor.slotUsage(of: plugin.pluginID) else { return nil }
         return usage.count == 1 ? localized("\(usage.slots) becomes unavailable") : localized("\(usage.slots) become unavailable")
@@ -301,9 +259,6 @@ final class PluginInstaller: ObservableObject {
         }
     }
 
-    // MARK: Data and access
-
-    /// Clears what is kept for a Plugin and returns how to take that back.
     func clearData(of pluginID: PluginID) throws -> HostUndoSteps? {
         guard let store else { return nil }
         defer { pluginsDidChange() }
@@ -313,7 +268,6 @@ final class PluginInstaller: ObservableObject {
     /// Data kept for Plugins that are not installed. Read off the main thread.
     func retainedData() throws -> [RetainedPluginData] { try store?.retainedData() ?? [] }
 
-    /// The user agreed to everything the installed Plugin declares.
     func agree(to manifest: PluginManifest) throws {
         guard let store else { return }
         try store.agree(to: manifest)

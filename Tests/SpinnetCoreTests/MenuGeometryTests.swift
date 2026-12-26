@@ -27,7 +27,6 @@ final class MenuGeometryTests: XCTestCase {
         }
     }
     func testAlternateRingHitTestingAtEachMenuSize() throws {
-        // The minimum, recommended and maximum Menu Size values.
         for outerRadius: CGFloat in [71, 142, 213, 284] {
             let menu = RadialMenuLayout(itemCount: 8, innerRadius: outerRadius * 38 / 142, outerRadius: outerRadius)
             let ring = try XCTUnwrap(menu.alternateRing(itemIndex: 2, actionCount: 7))
@@ -49,8 +48,6 @@ final class MenuGeometryTests: XCTestCase {
         XCTAssertEqual(layout.hitTest(point: CGPoint(x: -100, y: 0), center: .zero), 6)
     }
 
-    /// The first Menu Item sits centred on 12 o'clock, like a clock hand,
-    /// rather than starting there.
     func testTheFirstItemIsCentredOnTwelveOClock() throws {
         let layout = RadialMenuLayout(itemCount: 8, innerRadius: 38, outerRadius: 142)
         func point(degreesClockwiseFromTop degrees: CGFloat) -> CGPoint {

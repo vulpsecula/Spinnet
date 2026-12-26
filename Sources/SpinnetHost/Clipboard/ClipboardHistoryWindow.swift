@@ -3,9 +3,6 @@ import SpinnetWindowing
 import Combine
 import SpinnetCore
 
-/// Host-rendered browsing state. The window reads through `query` and never
-/// holds a store or a helper connection.
-/// Later pages are appended, so sorting and filtering see every loaded copy.
 final class ClipboardHistoryWindowModel: ObservableObject {
     /// Stops a filter from paging an unbounded history into memory.
     static let maximumLoadedCopies = 1_000
@@ -17,8 +14,6 @@ final class ClipboardHistoryWindowModel: ObservableObject {
     @Published private(set) var isLoading = false
     @Published private(set) var isLoadingMore = false
     @Published var isPinned = false
-    /// Counts requests to give the list the keyboard, such as when a detail
-    /// opened from it closes.
     @Published private(set) var listFocusRequests = 0
 
     func focusList() { listFocusRequests += 1 }
@@ -27,7 +22,6 @@ final class ClipboardHistoryWindowModel: ObservableObject {
     private enum Query {
         case reload
         case append(offset: Int)
-        /// Reads again at least as many entries as the list shows.
         case recheck(entries: Int)
     }
     private var queuedQuery: (id: UUID, query: Query)?
@@ -51,9 +45,6 @@ final class ClipboardHistoryWindowModel: ObservableObject {
         runNextQuery()
     }
 
-    /// Reads the history again behind the list, which changes only when the
-    /// history did. The window regains the keyboard after its own sheets and
-    /// details as well as after another App, so that alone never reloads it.
     func recheck() {
         guard !isLoading else { return }
         guard let snapshot, !isLoadingMore else { return refresh() }
@@ -74,7 +65,6 @@ final class ClipboardHistoryWindowModel: ObservableObject {
         runNextQuery()
     }
 
-    /// Keeps appending pages until the history or the loading bound runs out.
     func loadEveryPage() {
         loadingEveryPage = true
         loadMore()
@@ -173,15 +163,12 @@ final class ClipboardHistoryWindow: NSWindowController, NSWindowDelegate {
     private let restoration: (UUID) throws -> [ClipboardHistoryRestoredItem]
     private let saveText: (UUID, String, _ asNew: Bool, @escaping (String?) -> Void) -> Void
     private var details: [UUID: ClipboardHistoryDetailWindow] = [:]
-    /// Copies whose detail is being read, so a second Space does not open
-    /// another window for the same copy.
     private var opening: Set<UUID> = []
     private let previews = NSCache<NSUUID, NSImage>()
     private let previewQueue = DispatchQueue(label: "com.spinnet.clipboard-history-preview", qos: .userInitiated)
     private let notify: (String) -> Void
     private let paster: ClipboardHistoryPaster
     private let restoreQueue = DispatchQueue(label: "com.spinnet.clipboard-history-restore", qos: .userInitiated)
-    /// The app a paste goes to: whichever other app was active most recently.
     private(set) var previousApplication: NSRunningApplication?
     private var activationObserver: NSObjectProtocol?
 
@@ -207,7 +194,6 @@ final class ClipboardHistoryWindow: NSWindowController, NSWindowDelegate {
                               styleMask: [.titled, .closable, .resizable, .nonactivatingPanel], backing: .buffered, defer: false)
         super.init(window: window)
         window.title = localized("Clipboard History")
-        // The title bar is the Host's own, drawn by the view.
         window.titleVisibility = .hidden
         window.titlebarAppearsTransparent = true
         window.isOpaque = false
@@ -267,8 +253,6 @@ final class ClipboardHistoryWindow: NSWindowController, NSWindowDelegate {
 
     required init?(coder: NSCoder) { fatalError("Not supported") }
 
-    /// Pasting leaves a pinned history open, handing the keyboard back to
-    /// the most recently active external App.
     private func put(_ items: [ClipboardHistoryRestoredItem], paste: Bool) {
         guard paste else {
             notify(paster.write(items) ? localized("Copied to the clipboard") : localized("The clipboard could not be updated"))
@@ -290,14 +274,12 @@ final class ClipboardHistoryWindow: NSWindowController, NSWindowDelegate {
         if let activationObserver { NSWorkspace.shared.notificationCenter.removeObserver(activationObserver) }
         if let screenObserver { NotificationCenter.default.removeObserver(screenObserver) }
     }
-    /// The list follows the history while it shows.
     func historyDidChange() {
         if window?.isVisible == true { model.historyDidChange() } else { model.discardSnapshot() }
     }
     func windowWillClose(_ notification: Notification) {
         rememberGeometry()
         model.discardSnapshot()
-        // A detail belongs to the history it was opened from.
         details.values.forEach { $0.close() }
     }
     func present() {
@@ -335,8 +317,6 @@ final class ClipboardHistoryWindow: NSWindowController, NSWindowDelegate {
         rememberGeometry()
     }
 
-    /// A row's image, read from the copy's payload as a restore reads it and
-    /// scaled to what the row shows on this display.
     private func preview(of copyID: UUID) async -> NSImage? {
         if let cached = previews.object(forKey: copyID as NSUUID) { return cached }
         let scale = window?.backingScaleFactor ?? 2
@@ -356,8 +336,6 @@ final class ClipboardHistoryWindow: NSWindowController, NSWindowDelegate {
         if let open = details[copy.id] { open.close() } else { self.open(copy) }
     }
 
-    /// Opens the copy's detail, or brings an open one forward. Its payloads
-    /// are read the way a restore reads them.
     private func open(_ copy: ClipboardHistoryCopy) {
         if let open = details[copy.id] { open.present(); return }
         guard opening.insert(copy.id).inserted else { return }
@@ -368,15 +346,11 @@ final class ClipboardHistoryWindow: NSWindowController, NSWindowDelegate {
         }
     }
 
-    /// The one open image window: it follows the list as Quick Look does.
-    /// Several stay on their own images, to compare them.
     private var imageViewer: ClipboardHistoryDetailWindow? {
         let viewers = details.values.filter(\.showsImage)
         return viewers.count == 1 ? viewers.first : nil
     }
 
-    /// Goes on to another image in the same window. While one is being read
-    /// the user may ask for the next; only the last one asked for is shown.
     private func show(_ copy: ClipboardHistoryCopy, in viewer: ClipboardHistoryDetailWindow) {
         guard viewer.requestedID != copy.id, details[copy.id] == nil || details[copy.id] === viewer else { return }
         viewer.requestedID = copy.id
@@ -394,7 +368,6 @@ final class ClipboardHistoryWindow: NSWindowController, NSWindowDelegate {
         }
     }
 
-    /// Reads what a detail window shows of a copy, and says why it cannot.
     private func read(_ copy: ClipboardHistoryCopy, then: @escaping (ClipboardHistoryDetailWindow.Content?) -> Void) {
         let presentation = ClipboardHistoryCopyPresentation(copy: copy)
         guard let entry = presentation.primary else { return then(nil) }
@@ -495,7 +468,6 @@ final class ClipboardHistoryWindow: NSWindowController, NSWindowDelegate {
 
 /// Accepts history search and list input without activating the Host.
 private final class ClipboardHistoryPanel: HostPanel {
-    /// The keyboard stays here while an image is open, so its zoom keys do too.
     var onKeyEquivalent: (NSEvent) -> Bool = { _ in false }
 
     override func performKeyEquivalent(with event: NSEvent) -> Bool {

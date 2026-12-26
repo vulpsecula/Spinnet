@@ -1,7 +1,5 @@
 import AppKit
 
-/// The Open the Menu step's column: what each trigger is for, and a line that
-/// is ticked off when the user's own trigger opens the Menu.
 final class WelcomeGuideTriggerColumnView: WelcomeGuideColumnView {
     private let practice: WelcomeGuidePracticeModel
     private let trigger: MenuTriggerModel
@@ -28,8 +26,6 @@ final class WelcomeGuideTriggerColumnView: WelcomeGuideColumnView {
     }
 }
 
-/// The Open the Menu step's stage: the Open Menu panel as Settings shows it,
-/// centred, scrolling when its open column is taller than the stage.
 final class WelcomeGuideTriggerView: HostView {
     private(set) var panel: OpenMenuPanelView!
     private let scrollView = HostScrollView()
@@ -40,8 +36,6 @@ final class WelcomeGuideTriggerView: HostView {
          onMouseCaptureChanged: ((Bool, MouseButtonCaptureSession) -> Void)?,
          openAccessibilitySettings: @escaping () -> Void) {
         super.init()
-        // The keyboard column records whatever is pressed while it is open.
-        // Away from the panel the user is trying the shortcut out.
         panel = OpenMenuPanelView(trigger: trigger, privacy: privacy, onMouseCaptureChanged: onMouseCaptureChanged,
                                   openAccessibilitySettings: openAccessibilitySettings,
                                   onPointerLeft: { [weak self] in self?.stopRecording() }, castsShadows: false)

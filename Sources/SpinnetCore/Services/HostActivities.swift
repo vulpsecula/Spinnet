@@ -14,9 +14,6 @@ public enum EndedTaskRetention: String, CaseIterable {
     }
 }
 
-/// Thread-safe, in-memory ownership and Status Item controls. The Host may
-/// stop any entry; Plugins can see/stop only their own. Registration is
-/// bounded and explicit. Nothing is recovered when the Host starts again.
 public final class HostActivities {
     public static let maximumPerPlugin = 8
     public static let maximumTotal = 64
@@ -93,7 +90,6 @@ public final class HostActivities {
         return endedAt <= now().addingTimeInterval(-interval)
     }
 
-    /// Remove expired history through the same adapter as explicit clearing.
     public func expireEndedTasks() {
         lock.lock()
         guard let interval = retention.interval else { lock.unlock(); return }
@@ -182,7 +178,6 @@ public final class HostActivities {
         return true
     }
 
-    /// A Task that ends without a time of its own ends now.
     public func updateTask(_ id: String, _ task: HostTask, detached: Bool = false) {
         lock.lock()
         guard var entry = entries[id], let held = entry.activity.task else { lock.unlock(); return }

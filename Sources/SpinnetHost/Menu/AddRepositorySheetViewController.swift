@@ -1,6 +1,5 @@
 import AppKit
 
-/// Names a public GitHub repository to browse Plugins from.
 final class AddRepositorySheetViewController: HostViewController {
     private let repositories: PluginRepositoryModel
     private let onClose: () -> Void

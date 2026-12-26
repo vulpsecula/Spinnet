@@ -3,8 +3,6 @@ import Foundation
 import XCTest
 @testable import SpinnetCore
 
-/// An Official Build starts a Trial on first launch and is activated for good
-/// by an Activation Code signed offline with Spinnet's private key.
 final class ActivationTests: XCTestCase {
     private let key = Curve25519.Signing.PrivateKey()
     private let day: TimeInterval = 24 * 60 * 60
@@ -14,8 +12,6 @@ final class ActivationTests: XCTestCase {
     private func verifier(_ keys: [Curve25519.Signing.PublicKey]? = nil) -> ActivationCodeVerifier {
         ActivationCodeVerifier(trustedKeys: keys ?? [key.publicKey])
     }
-
-    // MARK: Activation Codes
 
     func testASignedCodeVerifiesAndCarriesItsSerialIssueDayAndEdition() throws {
         let text = try signer().sign(serial: 0x0123_4567_89AB_CDEF, issued: issued, edition: .lifetime)
@@ -117,8 +113,6 @@ final class ActivationTests: XCTestCase {
         XCTAssertFalse(ActivationCodeVerifier.official.trustedKeys.isEmpty)
     }
 
-    // MARK: Activation State
-
     func testASourceBuildIsNeverLimited() throws {
         let code = try verifier().verify(signer().sign(serial: 1, issued: issued, edition: .lifetime))
         for activation in [nil, code] {
@@ -155,8 +149,6 @@ final class ActivationTests: XCTestCase {
                        .activated(code))
     }
 
-    // MARK: Reminder
-
     func testTheReminderIsDueAtMostOnceADayAndOnlyAfterTheTrial() {
         let now = issued
         XCTAssertFalse(ActivationReminder.isDue(state: .trial(daysLeft: 3), lastShown: nil, now: now))
@@ -164,8 +156,6 @@ final class ActivationTests: XCTestCase {
         XCTAssertTrue(ActivationReminder.isDue(state: .trialEnded, lastShown: nil, now: now))
         XCTAssertFalse(ActivationReminder.isDue(state: .trialEnded, lastShown: now - day + 60, now: now))
         XCTAssertTrue(ActivationReminder.isDue(state: .trialEnded, lastShown: now - day, now: now))
-        // Shown "in the future" because the clock went back: it is due, and
-        // showing it records the present, so it stays once a day after that.
         XCTAssertTrue(ActivationReminder.isDue(state: .trialEnded, lastShown: now + 3 * day, now: now))
     }
 }

@@ -1,11 +1,10 @@
 import AppKit
 import SpinnetCore
 
-/// Takes the Open or Save panel in front to a folder, whichever App shows it.
-/// macOS draws these panels for every App in a process of the panel's own, and
-/// their Go to Folder field (Shift-Command-G) is the one way into them from
-/// outside: nothing in the panel lets Accessibility set its folder. The keys go
-/// to that process alone, so no other App or global shortcut sees them.
+/// macOS draws these panels in a process of the panel's own, and nothing in
+/// them lets Accessibility set the folder; the Go to Folder field (⇧⌘G) is the
+/// one way in. The keys go to that process alone, so no other App or global
+/// shortcut sees them.
 struct FilePanelNavigator {
     enum Key: Equatable {
         case goToFolder, selectAll, confirm
@@ -22,30 +21,22 @@ struct FilePanelNavigator {
             var isDirectory: ObjCBool = false
             return FileManager.default.fileExists(atPath: url.path, isDirectory: &isDirectory) && isDirectory.boolValue
         }
-        /// Presses a key in one process, or as the keyboard does when nil.
         var post: (Key, pid_t?) -> Bool = FilePanelNavigator.post
         var pause: (TimeInterval) -> Void = { Thread.sleep(forTimeInterval: $0) }
         var now: () -> TimeInterval = { ProcessInfo.processInfo.systemUptime }
     }
 
-    /// How macOS names these windows to Accessibility, in every language.
     private static let panelIdentifiers: Set = ["open-panel", "save-panel"] // Not localized: Accessibility identifiers
     private static let goToFolderIdentifier = "GoToWindow" // Not localized: an Accessibility identifier
-    /// The whole visit fits in a scripted Action's time.
     static let timeout: TimeInterval = 3
     static let pollInterval: TimeInterval = 0.03
     /// The panel looks the path up as it changes, before Return takes it.
     static let lookupDelay: TimeInterval = 0.25
-    /// How long the panel's own process has to answer before the keyboard is
-    /// used instead.
     static let answerTime: TimeInterval = 0.8
-    /// Elements looked at for the panel's process; it draws the file list,
-    /// which comes soon after the sidebar.
     private static let searchedElements = 400
 
     var environment = Environment()
 
-    /// False when no Open or Save panel is in front; nothing was pressed then.
     func goToFolder(_ folder: URL) throws -> Bool {
         guard environment.accessibility.native.trusted() else {
             throw PluginHostServiceError.systemPermissionDenied(.accessibility)
@@ -119,8 +110,6 @@ struct FilePanelNavigator {
         return true
     }
 
-    /// The process that draws the panel's files, told by the first element in
-    /// the panel that is not the App's own; nil when there is none to see.
     private func panelProcess(drawing panel: AXUIElement, of app: pid_t) -> pid_t? {
         var rest = [panel]
         var seen = 0
@@ -135,8 +124,6 @@ struct FilePanelNavigator {
 
     private func asksForFolder(_ app: pid_t) -> Bool { windows(of: app)[Self.goToFolderIdentifier] != nil }
 
-    /// By name, the focused window, the windows it is a sheet of, and the
-    /// sheets on it: Apps differ in which of these they report as focused.
     private func windows(of app: pid_t) -> [String: AXUIElement] {
         let application = AXUIElementCreateApplication(app)
         _ = environment.accessibility.timeout(application, 0.5)

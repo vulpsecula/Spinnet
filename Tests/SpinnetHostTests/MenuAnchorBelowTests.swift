@@ -5,9 +5,6 @@ import XCTest
 
 @MainActor
 final class MenuAnchorBelowTests: XCTestCase {
-    /// The App switcher opened its menu over itself: NSButton is flipped,
-    /// so `bounds.minY - 6` was above it. A menu starts under its control
-    /// whichever way the control is flipped.
     func testAMenuStartsUnderItsControlFlippedOrNot() {
         let window = HostWindow(contentRect: NSRect(x: 0, y: 0, width: 300, height: 200),
                               styleMask: [.borderless], backing: .buffered, defer: false)
@@ -26,8 +23,6 @@ final class MenuAnchorBelowTests: XCTestCase {
         }
     }
 
-    /// Every menu a Host control opens goes through popUpMenuBelow, so none
-    /// works out its own anchor again.
     func testHostControlsOpenMenusOnlyThroughTheHelper() throws {
         let sources = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
             .deletingLastPathComponent().appendingPathComponent("Sources/SpinnetHost")

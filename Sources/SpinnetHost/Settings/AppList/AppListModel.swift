@@ -1,17 +1,12 @@
 import AppKit
 import SpinnetCore
 
-/// What one App list offers and what choosing in it does. The three places
-/// that choose an App differ only in this.
 struct AppListContent {
     enum Mark { case none, chosen, locked }
 
     struct Item {
         var app: ListedApp
-        /// Shown instead of the App's own icon, such as Spinnet's for the
-        /// default Menu.
         var icon: NSImage?
-        /// Quiet text at the row's end, such as "3 Slots".
         var detail: String?
         var mark = Mark.none
     }
@@ -21,24 +16,17 @@ struct AppListContent {
         var items: [Item]
     }
 
-    /// A destructive action about what the list edits, under Choose in Finder.
     struct Removal {
         let title: String
         let perform: () -> Void
     }
 
-    /// Sections above Running and Applications, which leave out what these
-    /// already list.
     var leading: [Section] = []
-    /// The Apps to tick in the sections the catalog fills.
     var isChosen: (ListedApp) -> Bool = { _ in false }
-    /// Whether an identifier alone will do, for an App not on this Mac.
     var acceptsBundleIdentifiers = true
     var removal: Removal?
 }
 
-/// The App list's rows for a search and which one Return chooses. Rows are
-/// addressed by position: the last is Choose in Finder.
 final class AppListModel {
     struct Row: Equatable {
         enum Kind: Equatable {
@@ -70,7 +58,6 @@ final class AppListModel {
     private(set) var highlight: Highlight = .finder
     private(set) var query = ""
 
-    /// `content` is read again after each change, so ticks follow the model.
     init(catalog: AppCatalog = .shared, content: @escaping () -> AppListContent) {
         self.catalog = catalog
         read = content
@@ -86,7 +73,6 @@ final class AppListModel {
         }
     }
 
-    /// Reads the content again and keeps the highlighted App.
     func reload() {
         let app = highlightedApp
         content = read()
@@ -115,8 +101,6 @@ final class AppListModel {
         highlight = target
     }
 
-    /// Up and Down go through the Apps, then Choose in Finder and the
-    /// removal, and stop at either end.
     func moveHighlight(by step: Int) {
         var stops = rows.indices.filter { rows[$0].app != nil }.map(Highlight.row) + [.finder]
         if content.removal != nil { stops.append(.removal) }
@@ -132,8 +116,6 @@ final class AppListModel {
         if let chosen = rows.firstIndex(where: { $0.app != nil && $0.mark == .chosen }) { highlight = .row(chosen) }
         else { highlightFirst() }
     }
-
-    // MARK: Rows
 
     private func rebuild() {
         let sections = allSections
@@ -176,8 +158,6 @@ final class AppListModel {
                                   section(localized("Applications"), catalog.installed)]
     }
 
-    /// How well an App answers the search, 0 the best; nil when it does not.
-    /// An App shown by its translated name also answers to its own.
     static func rank(of app: ListedApp, for query: String) -> Int? {
         let options: String.CompareOptions = [.caseInsensitive, .diacriticInsensitive, .widthInsensitive]
         func rank(_ name: String) -> Int? {

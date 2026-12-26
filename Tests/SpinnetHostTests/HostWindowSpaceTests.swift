@@ -4,11 +4,6 @@ import SpinnetWindowing
 import XCTest
 @testable import SpinnetHost
 
-/// Every Host window belongs to the Desktop it was shown on. None joins all
-/// Spaces, so none is drawn on, or reachable from, another Desktop. The one
-/// exception is the toast and Action feedback chip, which floats over every
-/// Desktop (DESIGN.md, Action feedback) and takes neither focus nor, without
-/// an action, clicks.
 final class HostWindowSpaceTests: XCTestCase {
     func testProductionWindowsCannotBypassTheSharedWindowBoundary() throws {
         let sources = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
@@ -18,7 +13,6 @@ final class HostWindowSpaceTests: XCTestCase {
             #"\b(?:NSWindow|NSPanel|NSAlert|NSOpenPanel|NSSavePanel)\s*(?:\.init\s*)?\(|\bclass\s+\w+\s*:\s*(?:AppKit\.)?(?:NSWindow|NSPanel)\b|\.(?:canJoinAllSpaces|moveToActiveSpace)\b"#)
         var scanned = 0
         for case let file as URL in files where file.pathExtension == "swift" {
-            // The windowing module owns AppKit construction and Desktop policy.
             if file.pathComponents.contains("SpinnetWindowing") { continue }
             scanned += 1
             let source = try String(contentsOf: file, encoding: .utf8)
@@ -104,9 +98,6 @@ final class HostWindowSpaceTests: XCTestCase {
         assertStaysOnOneDesktop(try XCTUnwrap(panels.first))
     }
 
-    /// An unpinned view sits at the normal window level, where ordering a
-    /// window of an App that is not active puts it behind the active App's
-    /// windows; it must still appear in front of the App the user works in.
     func testAPluginViewAppearsInFrontOfTheActiveApp() throws {
         let front = try XCTUnwrap(NSWorkspace.shared.frontmostApplication)
         guard front.processIdentifier != ProcessInfo.processInfo.processIdentifier else {

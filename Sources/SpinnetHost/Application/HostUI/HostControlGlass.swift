@@ -1,15 +1,7 @@
 import AppKit
 
-/// The glass a button or pop-up lies on (DESIGN.md, Components: radius 10,
-/// glass): system Liquid Glass on macOS 26 and later, tinted for a primary
-/// button; before that the glass colour. On a white panel white glass has
-/// nothing to bend, so in Light a hairline and a short shadow give it its
-/// edge, as on Settings' own buttons. Under Increase Contrast it has a
-/// border, as a field does. It takes no clicks: the control in front of it
-/// does.
 final class HostControlGlass: HostView {
     var cornerRadius: CGFloat { didSet { if cornerRadius != oldValue { refreshLayerColors(); needsLayout = true } } }
-    /// A primary button's accent.
     var tint: NSColor? { didSet { refreshLayerColors() } }
 
     private var effect: NSView?
@@ -17,7 +9,6 @@ final class HostControlGlass: HostView {
     let cast = CALayer()
     private let outside = CALayer()
     private let outsideShape = CAShapeLayer()
-    /// The hairline, and before macOS 26 the glass colour.
     let edge = CALayer()
     private static let shadowReach: CGFloat = 4
 
@@ -52,7 +43,6 @@ final class HostControlGlass: HostView {
 
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
-    /// The control it lies in lets the shadow out.
     override func viewDidMoveToSuperview() {
         super.viewDidMoveToSuperview()
         superview?.clipsToBounds = false
@@ -92,8 +82,6 @@ final class HostControlGlass: HostView {
         }
     }
 
-    /// Black in Light. In Dark the glass is lighter than the panel and needs
-    /// neither.
     private static func shade(_ opacity: CGFloat) -> NSColor {
         HostStyle.dynamic(light: 0x000000, dark: 0x000000, lightAlpha: opacity, darkAlpha: 0)
     }

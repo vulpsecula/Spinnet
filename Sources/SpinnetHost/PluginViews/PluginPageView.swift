@@ -140,14 +140,10 @@ final class PluginPageView: PageLayoutView {
     private struct BodyPart {
         let view: NSView
         let size: NSSize
-        /// The lane's inset from the panel's sides: 8 for a surface, 16 for
-        /// text and controls (DESIGN.md, Host panels).
         let x: CGFloat
         let isSurface: Bool
     }
 
-    /// Whether a top-level component is a surface: a picture, a progress
-    /// card or an adaptive card grid. Everything else is text or controls.
     static func isSurface(_ component: PageComponentContentView) -> Bool {
         component.kind == .image || component.kind == .progress || component.kind == .adaptive
     }
@@ -177,7 +173,6 @@ final class PluginPageView: PageLayoutView {
             view.isTopLevel = true
         }
 
-        // The scrolling document spans the surface lane; text sits 8 further in.
         let documentParts = scrolling.superview == nil ? [] : leading.views.map(part)
         let documentHeight = documentParts.map(\.size.height).reduce(0, +) + CGFloat(max(0, documentParts.count - 1)) * 10
         let scrollingHeight: CGFloat
@@ -194,7 +189,6 @@ final class PluginPageView: PageLayoutView {
                 + card.top + card.bottom
             minimumScrollingHeight = PageCollectionMetrics.listRowHeight + card.top + card.bottom
             region = collectionContainer
-            // A List's card is a surface; a Grid's tiles sit in the 16 lane.
             regionIsSurface = spec.style == .list
             regionX = regionIsSurface ? surfaceLane : PageCollectionMetrics.gridInset
         } else {
@@ -203,12 +197,10 @@ final class PluginPageView: PageLayoutView {
             minimumScrollingHeight = 40
             region = viewport ?? scrolling
             regionIsSurface = viewport == nil && (documentParts.last?.isSurface ?? false)
-            // The scrolling document and an adaptive card grid span the surface lane.
             regionX = surfaceLane
         }
 
         let after = trailing.views.map(part)
-        // Surfaces sit 8 above the foot, text and controls 16.
         let lastIsSurface = after.last?.isSurface ?? regionIsSurface
         let footInset = lastIsSurface ? surfaceLane : textLane
         let outerHeight = titleSize.height + targetSize.height + footInset + CGFloat(parts.count + after.count) * 12

@@ -8,7 +8,6 @@ struct MenuAppearanceConfiguration: Equatable {
         case dark = "Dark"
     }
 
-    /// Whether Slots and the Alternate Ring show names beside their icons.
     enum MenuItemNames: String, CaseIterable, Hashable {
         case iconAndName = "Icon and Name"
         case iconOnly = "Icon Only"
@@ -19,8 +18,6 @@ struct MenuAppearanceConfiguration: Equatable {
         case medium = "Medium"
         case large = "Large"
 
-        /// The size as the user sees it: Medium is 100%, Small and Large
-        /// the ends of the range.
         var percentage: Double {
             switch self {
             case .small: return 50
@@ -86,12 +83,8 @@ struct MenuAppearanceConfiguration: Equatable {
     static let defaultConfiguration = MenuAppearanceConfiguration()
     static let themeOptions = Theme.allCases.map(\.rawValue)
     static let menuSizeOptions = Size.allCases.map(\.rawValue)
-    // Medium sits at the centre of the continuous 50%...150% range, Small and
-    // Large at its ends.
     static let menuSizeMinimumPercentage = 50.0
     static let menuSizeMaximumPercentage = 150.0
-    /// The Menu's geometry is defined at an outer radius of 142 points; at
-    /// Medium (100%) it is drawn one and a half times that, 213 points.
     static let mediumGeometryScale: CGFloat = 1.5
     static let mediumOuterRadius = 142 * mediumGeometryScale
     static let largestOuterRadius = mediumOuterRadius * menuSizeMaximumPercentage / 100
@@ -118,7 +111,6 @@ struct MenuAppearanceConfiguration: Equatable {
     static let fontDefaultsKey = "appearance.font"
     static let fontWeightDefaultsKey = "appearance.font-weight"
     static let fontSizeDefaultsKey = "appearance.font-size"
-    /// Menu Item names in points at Medium; other Menu Sizes scale them.
     static let defaultFontSize = 13
     static let fontSizeOptions = [9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 20, 22, 24, 26, 28]
 
@@ -127,8 +119,6 @@ struct MenuAppearanceConfiguration: Equatable {
     let menuItemNames: String
     let font: String
     let fontWeight: String
-    /// The names' size in whole points at Medium, saved as text like the
-    /// other values.
     let fontSize: String
 
     init(
@@ -147,8 +137,6 @@ struct MenuAppearanceConfiguration: Equatable {
         self.fontSize = String(Self.normalizedFontSize(fontSize))
     }
 
-    /// A saved size as the nearest offered size, the larger between two;
-    /// anything unreadable is the default.
     static func normalizedFontSize(_ value: String) -> Int {
         guard let points = Double(value), points.isFinite else { return defaultFontSize }
         return fontSizeOptions.min { abs(Double($0) - points) < abs(Double($1) - points)
@@ -175,8 +163,6 @@ struct MenuAppearanceConfiguration: Equatable {
         return String(Int(clampedPercentage.rounded()))
     }
 
-    /// Preserves a manually entered percentage instead of applying the
-    /// Slider's preset snap window or rounding it to an integer.
     static func exactMenuSizeValue(forPercentage percentage: Double) -> String {
         let clampedPercentage = clampedMenuSizePercentage(percentage)
         if clampedPercentage.rounded() == clampedPercentage {
@@ -193,9 +179,6 @@ struct MenuAppearanceConfiguration: Equatable {
         return String(clampedPercentage)
     }
 
-    /// Returns the value used while dragging. Unlike numeric input, the
-    /// Slider enters a named preset as soon as its thumb reaches the snap
-    /// window, making the three recommended sizes visibly magnetic.
     static func interactiveMenuSizeValue(forPercentage percentage: Double) -> String {
         menuSizeValue(forPercentage: snappedMenuSizePercentage(percentage))
     }
@@ -282,18 +265,12 @@ struct MenuAppearanceConfiguration: Equatable {
         }
     }
 
-    /// False with Icon Only: Slots and the Alternate Ring draw icons alone.
-    /// The raised Slot's hint and VoiceOver still name them.
     var showsMenuItemNames: Bool { menuItemNames != MenuItemNames.iconOnly.rawValue }
 
-    /// The one accent: the macOS accent colour.
     var accentColor: NSColor { .controlAccentColor }
 
-    /// The icon and title of a Slot are centred at 69% of the outer radius
-    /// (148 of 213 points at Medium).
     static let itemCenterRadiusRatio: CGFloat = 148.0 / 213.0
 
-    /// The factor the 142-point geometry is drawn at.
     var scale: CGFloat {
         CGFloat(Self.menuSizePercentage(from: menuSize) / 100) * Self.mediumGeometryScale
     }
@@ -329,13 +306,10 @@ struct MenuAppearanceConfiguration: Equatable {
         MenuFontWeight(rawValue: fontWeight) ?? .semibold
     }
 
-    /// How much larger or smaller than the default the names are drawn.
     var fontScale: CGFloat {
         CGFloat(Self.normalizedFontSize(fontSize)) / CGFloat(Self.defaultFontSize)
     }
 
-    /// The Menu Font at `size`, a size for the default Menu Font Size,
-    /// scaled to the chosen one.
     func titleFont(
         ofSize size: CGFloat,
         weight: MenuFontWeight? = nil
@@ -343,8 +317,6 @@ struct MenuAppearanceConfiguration: Equatable {
         menuFont.makeFont(ofSize: size * fontScale, weight: weight ?? menuFontWeight)
     }
 
-    /// The same appearance at Medium: the Menu Editor's stage draws the
-    /// Menu at the size its boards use, whatever Menu Size says.
     var atMediumSize: MenuAppearanceConfiguration {
         MenuAppearanceConfiguration(theme: theme, menuSize: Size.medium.rawValue, menuItemNames: menuItemNames,
                                     font: font, fontWeight: fontWeight, fontSize: fontSize)

@@ -1,11 +1,6 @@
 import Compression
 import Foundation
 
-/// Unpacks a zipped Plugin package downloaded for a Plugin Update. It reads
-/// only plain files and directories, stored or deflated, inside the target
-/// directory: a link, an absolute or escaping path, encryption or ZIP64 is
-/// refused rather than approximated, and so is anything over its budgets.
-/// The archive holds one `.spinnetplugin` directory at its top level.
 enum PluginPackageArchive {
     static let maximumEntries = 2_048
     static let maximumUnpackedBytes = 64 * 1024 * 1024
@@ -15,9 +10,6 @@ enum PluginPackageArchive {
         var errorDescription: String? { reason }
     }
 
-    /// Unpacks `archive` into the empty `directory` and returns the package.
-    /// The archive is read in place; each entry is decoded straight into the
-    /// one buffer that is written to disk.
     static func unpack(_ archive: Data, into directory: URL) throws -> URL {
         try archive.withUnsafeBytes { try unpack(Bytes(buffer: $0), into: directory) }
     }
@@ -61,7 +53,6 @@ enum PluginPackageArchive {
         return directory.appendingPathComponent(name)
     }
 
-    /// The archive's bytes, borrowed for the duration of one unpack.
     private struct Bytes {
         let buffer: UnsafeRawBufferPointer
         var count: Int { buffer.count }

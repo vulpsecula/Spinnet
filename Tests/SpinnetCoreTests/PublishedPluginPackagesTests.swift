@@ -46,7 +46,6 @@ final class PublishedPluginPackagesTests: XCTestCase {
         XCTAssertEqual(try later.package(of: plugin, from: source)?.manifest, package.manifest)
         XCTAssertEqual(transport.requests.count, 1)
 
-        // A picture the system cleared from the cache is fetched again.
         try FileManager.default.removeItem(at: package.rootURL.appendingPathComponent("icons/app.png"))
         XCTAssertEqual(try packages.package(of: plugin, from: source)?.manifest, package.manifest)
         XCTAssertEqual(transport.requests.count, 2)

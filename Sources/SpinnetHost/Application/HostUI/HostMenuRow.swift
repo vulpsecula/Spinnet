@@ -1,7 +1,5 @@
 import AppKit
 
-/// A menu whose rows may be `HostMenuRow`s: it tells them when they are
-/// highlighted, and its owner when it opens and closes.
 class HostRowMenu: NSMenu, NSMenuDelegate {
     var onOpen: () -> Void = {}
     var onClose: () -> Void = {}
@@ -24,7 +22,6 @@ class HostRowMenu: NSMenu, NSMenuDelegate {
         for other in items { (other.view as? HostMenuRow)?.isHighlighted = other === item && other.isEnabled }
     }
 
-    /// A date or group name above the rows it covers.
     func addHeader(_ title: String) {
         if #available(macOS 14.0, *) {
             addItem(.sectionHeader(title: title))
@@ -35,8 +32,6 @@ class HostRowMenu: NSMenu, NSMenuDelegate {
         }
     }
 
-    /// Adds a two-line row. A click on it, or Return, runs `perform`; its
-    /// button, if any, runs its own action. Both close the menu first.
     func addRow(_ content: HostMenuRow.Content, perform: (() -> Void)?) {
         let item: NSMenuItem = perform.map { HostMenuItem(content.title, action: $0) }
             ?? NSMenuItem(title: content.title, action: nil, keyEquivalent: "")
@@ -47,9 +42,6 @@ class HostRowMenu: NSMenu, NSMenuDelegate {
     }
 }
 
-/// DESIGN.md, Menus with a second level: a row that carries what a Plugin
-/// card carries: its icon, its name, one line of news with an optional
-/// status dot, and at the end a time, a lock or the one button it needs.
 final class HostMenuRow: HostView {
     struct Content {
         enum Trailing {
@@ -65,9 +57,6 @@ final class HostMenuRow: HostView {
         var dot: NSColor?
         var help: String?
         var trailing = Trailing.none
-        /// Whether a click beside the button does what the row does. A row
-        /// whose only action is its button leaves this off, so a stray
-        /// click changes nothing.
         var opensOnClick = true
 
         var spokenText: String {
@@ -206,7 +195,6 @@ final class HostMenuRow: HostView {
     override func accessibilityPerformPress() -> Bool { choose() }
     override func accessibilityChildren() -> [Any]? { button.map { [$0] } ?? [] }
 
-    /// Runs the row's own action, as Return on the highlighted row does.
     private func choose() -> Bool {
         guard let item = enclosingMenuItem, item.isEnabled, let menu = item.menu else { return false }
         menu.cancelTracking()
@@ -216,9 +204,6 @@ final class HostMenuRow: HostView {
 }
 
 extension NSMenuItem {
-    /// Shows `text` or a status dot at the end of a native row, in line with
-    /// the shortcuts and arrows of the rows beside it, whose titles are
-    /// `siblings`.
     /// AppKit copies an attributed title into `title`, so the plain one is
     /// passed in.
     func setTrailing(_ text: String? = nil, dot: NSColor? = nil, of title: String, besides siblings: [String],

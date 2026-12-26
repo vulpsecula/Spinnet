@@ -1,28 +1,15 @@
 import Foundation
 
-/// Host-held secrets a Plugin may have applied to its HTTPS requests.
-///
-/// A Plugin never reads a secret. Its configuration holds only a credential
-/// reference, a short name such as `deepl`, and an `https_request` names that
-/// reference in a Credential Use, which says where the Host puts the secret or
-/// a signature made with it. Secrets are keyed by Plugin, so naming another
-/// Plugin's reference reaches nothing. Production keeps them in the Keychain;
-/// tests use `InMemoryPluginCredentialStore`.
+/// A Plugin never reads a secret: its configuration and requests hold only a
+/// reference, looked up under the Plugin's own identity.
 public protocol PluginCredentialStore: AnyObject {
     func secret(for pluginID: PluginID, reference: String) throws -> String?
     func setSecret(_ secret: String, for pluginID: PluginID, reference: String) throws
     func removeSecret(for pluginID: PluginID, reference: String) throws
-    /// Removes every credential belonging to the Plugin, including references
-    /// no longer declared by its current package.
     func removeAllSecrets(for pluginID: PluginID) throws
-    /// Every credential belonging to the Plugin, by reference, for Undo to put
-    /// back.
     func secrets(for pluginID: PluginID) throws -> [String: String]
-    /// How many credentials the Plugin has, without reading them.
     func secretCount(for pluginID: PluginID) -> Int
-    /// Plugin identities with stored credentials, without reading the secrets.
     func pluginIDsWithSecrets() throws -> [PluginID]
-    /// Whether a secret is stored, for Settings to show without reading it.
     func hasSecret(for pluginID: PluginID, reference: String) -> Bool
 }
 
@@ -45,14 +32,12 @@ public extension PluginCredentialStore {
 }
 
 public enum PluginCredentialReference {
-    /// 1–64 characters from letters, digits, `.`, `_`, and `-`.
     public static func isValid(_ reference: String) -> Bool {
         !reference.isEmpty && reference.count <= 64 && reference.unicodeScalars.allSatisfy {
             CharacterSet.alphanumerics.contains($0) && $0.isASCII || "._-".unicodeScalars.contains($0)
         }
     }
 
-    /// Longest secret the Host stores or injects.
     public static let maximumSecretLength = 4096
 
     public static func isValidSecret(_ secret: String) -> Bool {

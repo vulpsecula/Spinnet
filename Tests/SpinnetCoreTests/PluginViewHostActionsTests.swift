@@ -3,9 +3,6 @@ import Foundation
 import XCTest
 @testable import SpinnetCore
 
-/// What the Host does itself in a Plugin View, without a View Event: the
-/// standard actions, each under the Capability its matching Host Service
-/// needs, and setting controls, stored as Plugin Settings are (W11 #58).
 final class PluginViewHostActionsTests: XCTestCase {
     private static let fixture = TestRepository.tests
         .appendingPathComponent("Fixtures/ViewGallery.spinnetplugin", isDirectory: true)
@@ -16,7 +13,6 @@ final class PluginViewHostActionsTests: XCTestCase {
     private var copied: [String] = []
     private var opened: [URL] = []
     private var inserted: [(String, PluginViewInsertionTarget)] = []
-    /// Each insertion's delivery, finished when a test says so.
     private var deliveries: [(PluginHostServiceError?) -> Void] = []
     private var settingsShown: [PluginID] = []
     private var stored: [String: JSONValue] = [:]
@@ -57,9 +53,6 @@ final class PluginViewHostActionsTests: XCTestCase {
         )
     }
 
-    // MARK: - Standard actions
-
-    /// Acceptance: each standard action works without a View Event.
     func testEachStandardActionIsPerformedByTheHostWhenItsCapabilityIsGranted() throws {
         let action = try self.action()
         let origin = PluginViewOrigin(processIdentifier: 42, name: "TextEdit")
@@ -76,8 +69,6 @@ final class PluginViewHostActionsTests: XCTestCase {
         XCTAssertEqual(settingsShown, [package.manifest.id])
     }
 
-    /// Acceptance: a standard action whose Capability is not granted is
-    /// refused, and the refusal names its repair route.
     func testAStandardActionWhoseCapabilityIsNotGrantedIsRefusedWithItsRepairRoute() throws {
         let action = try self.action()
         let refused: [(PluginViewStandardAction, PluginCapability)] = [
@@ -101,9 +92,6 @@ final class PluginViewHostActionsTests: XCTestCase {
         XCTAssertEqual(settingsShown, [package.manifest.id], "Opening Plugin Settings needs no Capability")
     }
 
-    /// Inserted text is typed after the Host brings the App forward, so
-    /// its outcome arrives once that is done; the other standard actions
-    /// finish at once.
     func testAStandardActionReportsWhenItsEffectFinishes() throws {
         let action = try self.action()
         var outcomes: [String: PluginHostServiceError?] = [:]
@@ -125,7 +113,6 @@ final class PluginViewHostActionsTests: XCTestCase {
         XCTAssertTrue(inserted.isEmpty)
     }
 
-    /// A link opens under the `open_url` rules: only http and https.
     func testOpeningALinkFollowsTheOpenURLRules() throws {
         for link in ["javascript:alert(1)", "file:///etc/hosts", "", "not a link"] {
             XCTAssertThrowsError(try actions.perform(.openURL(link), for: try action(), origin: nil), link) {
@@ -135,8 +122,6 @@ final class PluginViewHostActionsTests: XCTestCase {
         XCTAssertEqual(opened, [])
     }
 
-    /// A standard action is only ever the Plugin's own: another Plugin's
-    /// Action cannot borrow its grant.
     func testAnotherPluginsActionCannotPerformIt() throws {
         let other = try ActionConfiguration(
             id: ActionID("other"), pluginID: PluginID("com.example.other"),
@@ -147,8 +132,6 @@ final class PluginViewHostActionsTests: XCTestCase {
         XCTAssertEqual(copied, [])
     }
 
-    // MARK: - Setting controls
-
     func testASettingControlShowsWhatIsStoredNow() throws {
         let tone = try XCTUnwrap(control("tone"))
         XCTAssertEqual(actions.value(of: tone, pluginID: package.manifest.id), .string("plain"))
@@ -156,8 +139,6 @@ final class PluginViewHostActionsTests: XCTestCase {
         XCTAssertEqual(actions.value(of: tone, pluginID: package.manifest.id), .string("warm"))
     }
 
-    /// A setting control stores the value as Plugin Settings do, keeping the
-    /// other settings, and then becomes a `setting_changed` event.
     func testASettingChangeIsStoredAsPluginSettingsAreAndThenBecomesAnEvent() throws {
         let event = try actions.changeSetting("tone", to: .string("warm"), pluginID: package.manifest.id)
 
@@ -175,9 +156,6 @@ final class PluginViewHostActionsTests: XCTestCase {
         XCTAssertEqual(stored, [:])
     }
 
-    /// A swap button stores both settings exchanged in one write, then
-    /// delivers one `settings_swapped`, so the script can tell a swap from
-    /// two changes.
     func testASwapStoresBothSettingsExchangedAndBecomesOneEvent() throws {
         stored = ["from": .string("en"), "into": .string("fr")]
         let event = try actions.swapSettings("from", "into", pluginID: package.manifest.id)
@@ -188,7 +166,6 @@ final class PluginViewHostActionsTests: XCTestCase {
         XCTAssertEqual(stored["tone"], .string("plain"), "The other settings are kept")
     }
 
-    /// Only two choice settings that can hold each other's values swap.
     func testASwapEitherSettingCannotTakeIsRefusedAndNothingIsStored() throws {
         stored = ["from": .string("en"), "into": .string("fr")]
         for (first, second) in [("from", "tone"), ("tone", "shout"), ("from", "from"), ("from", "missing")] {
@@ -196,8 +173,6 @@ final class PluginViewHostActionsTests: XCTestCase {
         }
         XCTAssertEqual(stored, ["from": .string("en"), "into": .string("fr")])
     }
-
-    // MARK: - Repair routes
 
     func testEachRefusalNamesTheRouteThatRepairsIt() {
         func failure(_ category: ActionFailureCategory, _ message: String = "") -> ActionFailure {
@@ -212,8 +187,6 @@ final class PluginViewHostActionsTests: XCTestCase {
         XCTAssertEqual(PluginViewRepairRoute.privacyAndPermissions.guidance,
                        ActionUnavailableReason.systemPermissionDenied.description)
     }
-
-    // MARK: - Support
 
     private func action() throws -> ActionConfiguration {
         let command = try XCTUnwrap(package.manifest.commands.first { $0.id == CommandID("gallery.form") })

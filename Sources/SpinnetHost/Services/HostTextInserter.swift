@@ -3,30 +3,18 @@ import SpinnetWindowing
 import ApplicationServices
 import SpinnetCore
 
-/// How the Host inserts text into another App, for `insert_text` and a
-/// Plugin View's standard insert (#69, product choice P3). It follows
-/// Clipboard History's paste flow: bring the target App to the front, wait
-/// until it is, then deliver. The text is typed as Unicode keyboard events
-/// posted to that App's process, never through the clipboard, because
-/// Accessibility writes silently do nothing in web content and Electron
-/// editors.
-///
-/// Success means the events were posted while the App was in front, not
-/// that the App took them.
+/// Typed as Unicode keyboard events rather than written through Accessibility,
+/// which silently does nothing in web content and Electron editors, and never
+/// through the clipboard. Success means the events were posted while the App
+/// was in front, not that the App took them.
 final class HostTextInserter {
     enum Target: Equatable {
-        /// A Plugin View's origin: the App in front when it was presented.
         case application(pid_t)
-        /// The App in front when the Host Service runs.
         case frontmost
     }
 
-    /// One key press.
     enum Keystroke: Equatable {
-        /// Whole characters, at most `maximumUnitsPerEvent` UTF-16 units.
         case text(String)
-        /// Shift-Return: a new line in editors, and in chat-style fields a
-        /// new line rather than sending.
         case lineBreak
         case tab
     }
@@ -34,17 +22,12 @@ final class HostTextInserter {
     /// The most UTF-16 units one event carries: the limit
     /// `CGEvent.keyboardSetUnicodeString` documents.
     static let maximumUnitsPerEvent = 20
-    /// How long the target may take to come to the front, as Clipboard
-    /// History allows a paste.
     static let activationTimeout: TimeInterval = 1
-    /// A moment once it is, for its key window and focus to come back.
     static let settleDelay: TimeInterval = 0.05
     static let pollInterval: TimeInterval = 0.02
     /// Between key presses, so a busy App's event queue keeps up.
     static let strokeInterval: TimeInterval = 0.002
 
-    // What a failed insertion says. The candidate path (`host_operations`)
-    // reads its reason from which one it is.
     static let noAppInFront = PluginHostServiceError.unavailable("No App is in front to insert into")
     static let intoItself = PluginHostServiceError.unavailable("Spinnet does not insert text into itself")
     static let notOpen = PluginHostServiceError.unavailable("The App to insert into is no longer open")
@@ -55,26 +38,17 @@ final class HostTextInserter {
         "The App to insert into left the front while the text was typed; only part of it was inserted") // Not localized: a Host Service failure returned to the Plugin
     static let noKeyboardEvents = PluginHostServiceError.failed("The keyboard events could not be created")
 
-    /// What the inserter touches of the desktop. Everything but `post` and
-    /// `pause` runs on the main thread; those two run where `deliver` puts
-    /// them.
     struct Environment {
         var isTrusted: () -> Bool
         var ownProcessIdentifier: pid_t
         var isRunning: (pid_t) -> Bool
         var frontmost: () -> pid_t?
-        /// Brings the App to the front, which takes the keyboard from a
-        /// Plugin View's non-activating panel.
         var activate: (pid_t) -> Void
-        /// Whether a window of Spinnet's own still has the keyboard.
         var holdsKeyboard: () -> Bool
         var focusedFieldIsSecure: (pid_t) -> Bool
         var post: (Keystroke, pid_t) -> Bool
         var pause: (TimeInterval) -> Void
-        /// Runs work on the main thread after a delay.
         var schedule: (TimeInterval, @escaping () -> Void) -> Void
-        /// Runs the typing off the main thread, so a long text never stalls
-        /// the UI.
         var deliver: (@escaping () -> Void) -> Void
         var now: () -> Date
     }
@@ -174,8 +148,6 @@ final class HostTextInserter {
         return nil
     }
 
-    // MARK: - Keystrokes
-
     /// The key presses that type `text`. Each line break (LF, CR or CRLF)
     /// is one Shift-Return and each tab one Tab; any other control
     /// character is refused, since a Backspace or Escape would act on the
@@ -259,7 +231,6 @@ extension HostTextInserter {
 extension HostTextInserter.Environment {
     private static let deliveryQueue = DispatchQueue(label: "com.vulpsecula.Spinnet.text-insertion", qos: .userInitiated)
 
-    /// The real desktop.
     static var live: HostTextInserter.Environment {
         HostTextInserter.Environment(
             isTrusted: { AXIsProcessTrusted() },
@@ -271,8 +242,6 @@ extension HostTextInserter.Environment {
             frontmost: { NSWorkspace.shared.frontmostApplication?.processIdentifier },
             activate: { processIdentifier in
                 guard let app = NSRunningApplication(processIdentifier: processIdentifier) else { return }
-                // Cooperative activation: Spinnet, active while its panel
-                // is key, hands activation over explicitly.
                 if #available(macOS 14, *) { NSApp.yieldActivation(to: app) }
                 HostScreenPresence.activate(app)
                 // A Plugin View's panel can keep the keyboard while the App
@@ -307,8 +276,6 @@ extension HostTextInserter.Environment {
     }
 }
 
-/// Synthesized key presses carrying their text as a Unicode string, posted
-/// to one process so they can never reach another App.
 enum KeyboardEvents {
     private static let returnKey: CGKeyCode = 0x24
     private static let tabKey: CGKeyCode = 0x30
@@ -317,8 +284,8 @@ enum KeyboardEvents {
         let (key, flags, text): (CGKeyCode, CGEventFlags, String) = {
             switch stroke {
             case .text(let characters):
-                // The key code is not used for text: the App reads the
-                // Unicode string the event carries.
+                // The App reads the Unicode string the event carries, not the
+                // key code.
                 return (0, [], characters)
             case .lineBreak:
                 return (returnKey, .maskShift, "\r")

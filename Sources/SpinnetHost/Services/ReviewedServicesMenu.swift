@@ -1,17 +1,12 @@
 import AppKit
 import SpinnetCore
 
-/// The Status Item's Homebrew Services: one row for each service, with Start
-/// or Stop in it, and no third level. A Host-generated section, not
-/// Plugin-supplied menu content or a resident helper.
 final class ReviewedServicesMenuController: NSObject {
     private var model: ReviewedServicesSurface?
     private var owner: PluginID?
     private let menu = HostRowMenu()
     private var item: NSMenuItem?
-    /// The titles beside the row, which its trailing text lines up with.
     private var siblings: [String] = []
-    /// The icon that names the Plugin the services come from.
     var icon: (PluginID) -> MenuItemIcon? = { _ in nil }
     private var isOpen = false
     private var generation = UUID()

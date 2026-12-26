@@ -3,13 +3,6 @@ import XCTest
 @testable import SpinnetCore
 import SpinnetPluginTestKit
 
-/// `Tests/Fixtures/CurrentAppProbe.spinnetplugin`, a Current App-shaped
-/// external Plugin, run the way its author runs it: through the public test
-/// kit and the real helper. It identifies the App in front by an App Target,
-/// separately from asking to close its window, quit or force quit it; the
-/// Host offers Close and Quit only as the App's own menu does, resolves and
-/// re-checks every exit, and confirms each one but a Close or graceful Quit
-/// of the App in front when it accepted the request (#83).
 final class CurrentAppProbeRuntimeTests: XCTestCase {
     static let package = NamespacesProbeFixture.fixtures.appendingPathComponent("CurrentAppProbe.spinnetplugin",
                                                                                isDirectory: true)
@@ -28,7 +21,6 @@ final class CurrentAppProbeRuntimeTests: XCTestCase {
 
     private let plugin = { try! PluginUnderTest(packageAt: CurrentAppProbeRuntimeTests.package) }()
 
-    /// The probe as it opens over `apps`.
     private func opened(_ helper: PluginTestHelper, over apps: RecordedApps) throws -> PluginScriptAnswer {
         try helper.run(PluginTestInvocation("probe.current"), of: plugin,
                        answering: RecordedHostServices(apps: apps)).answer()
@@ -45,8 +37,6 @@ final class CurrentAppProbeRuntimeTests: XCTestCase {
         return app
     }
 
-    // MARK: Identity
-
     func testItIdentifiesTheAppInFrontByAnOpaqueTargetAndNoProcessID() throws {
         let apps = RecordedApps(front: .textEdit, running: [.safari])
         let opened = try opened(try helper(), over: apps)
@@ -58,7 +48,6 @@ final class CurrentAppProbeRuntimeTests: XCTestCase {
         XCTAssertTrue(AppTargets.isWellFormed(target))
         XCTAssertEqual(Set(app.keys), ["target", "name", "bundle_id", "exits"], "Nothing else about the App")
 
-        // The Host's result follows the published schema.
         let validator = try JSONSchemaSubsetValidator(
             definition: "apps.frontmost.result",
             inSchemaAt: NamespacesProbeFixture.fixtures.deletingLastPathComponent().deletingLastPathComponent()
@@ -73,9 +62,6 @@ final class CurrentAppProbeRuntimeTests: XCTestCase {
         XCTAssertEqual(state["app"], .null)
     }
 
-    /// What the App's own menu offers: Finder has ⌘W but no ⌘Q, so the
-    /// probe shows Close Window and Force Quit for it; the Dock, which is no
-    /// regular App, gets nothing.
     func testTheExitsAreWhatTheAppsMenuOffersSoFinderHasNoQuit() throws {
         let helper = try helper()
         let finder = try opened(helper, over: RecordedApps(front: .finder))
@@ -89,8 +75,6 @@ final class CurrentAppProbeRuntimeTests: XCTestCase {
                        .array([.string("quit"), .string("force_quit")]))
     }
 
-    /// Quit and Close need Accessibility, to read and press the App's menu;
-    /// without it only Force Quit is offered, and a quit is refused.
     func testWithoutAccessibilityOnlyForceQuitIsOffered() throws {
         let helper = try helper()
         let apps = RecordedApps(front: .textEdit)
@@ -113,9 +97,6 @@ final class CurrentAppProbeRuntimeTests: XCTestCase {
         }.flatMap { $0 }.map(\.title)
     }
 
-    /// Close Window presses the App's own ⌘W item: its front window closes
-    /// as it would for the user, asking nothing for the App in front, and
-    /// the App keeps running.
     func testClosingTheAppInFrontClosesItsWindowWithoutAConfirmation() throws {
         let helper = try helper()
         let apps = RecordedApps(front: .textEdit)
@@ -131,8 +112,6 @@ final class CurrentAppProbeRuntimeTests: XCTestCase {
         XCTAssertTrue(apps.isRunning(.textEdit))
     }
 
-    /// Its view closed on success, the probe is told without a view and
-    /// answers with nothing, as a viewless invocation must.
     func testToldAfterItsViewClosedItAnswersNothing() throws {
         let helper = try helper()
         let apps = RecordedApps(front: .textEdit)
@@ -148,11 +127,6 @@ final class CurrentAppProbeRuntimeTests: XCTestCase {
         XCTAssertFalse(answer.close)
     }
 
-    // MARK: Quitting
-
-    /// The App in front when the Host accepts the request is the one the
-    /// user sees: quitting it gracefully, by its target or with none, asks
-    /// nothing, as the App's own save prompts still apply.
     func testQuittingTheTargetInFrontRunsWithoutAConfirmation() throws {
         let helper = try helper()
         let apps = RecordedApps(front: .textEdit, running: [.safari])
@@ -170,8 +144,6 @@ final class CurrentAppProbeRuntimeTests: XCTestCase {
         XCTAssertTrue(apps.isRunning(.safari))
     }
 
-    /// A target naming an App no longer in front when the Host accepts the
-    /// request asks a Host Confirmation naming that App.
     func testQuitThroughATargetNotInFrontAsksAHostConfirmationNamingTheAppAndQuitsExactlyIt() throws {
         let helper = try helper()
         let apps = RecordedApps(front: .textEdit, running: [.safari])
@@ -180,8 +152,6 @@ final class CurrentAppProbeRuntimeTests: XCTestCase {
         let run = helper.run(invocation, of: plugin, answering: RecordedHostServices(apps: apps))
         XCTAssertEqual(run.requests, [], "Requesting an exit asks the Host for nothing during the invocation")
 
-        // The user switched to Safari before the Host acted: the target
-        // still names TextEdit, which the confirmation names.
         apps.bringToFront(.safari)
         let operations = RecordedHostOperations(apps: apps)
         let performed = try XCTUnwrap(operations.perform(run, of: plugin, for: invocation))
@@ -191,7 +161,6 @@ final class CurrentAppProbeRuntimeTests: XCTestCase {
         XCTAssertEqual(apps.exits, [RecordedApps.Exit(app: .textEdit, exit: .quit)])
         XCTAssertTrue(apps.isRunning(.safari))
 
-        // The outcome reaches the script without naming the App.
         let delivery = try XCTUnwrap(performed.delivery)
         XCTAssertFalse("\(delivery.json)".contains("TextEdit"))
         let finished = helper.run(PluginTestInvocation("probe.current", event: delivery, state: try run.answer().state,
@@ -218,8 +187,6 @@ final class CurrentAppProbeRuntimeTests: XCTestCase {
         XCTAssertTrue(performed.confirmation?.message.contains("unsaved changes") == true)
         XCTAssertEqual(apps.exits, [RecordedApps.Exit(app: .textEdit, exit: .forceQuit)])
 
-        // A Plugin cannot quit Finder, whose menu has no ⌘Q, even by
-        // asking with its target.
         let finderApps = RecordedApps(front: .finder)
         let finder = try self.opened(helper, over: finderApps)
         var state = finder.state
@@ -250,10 +217,6 @@ final class CurrentAppProbeRuntimeTests: XCTestCase {
         XCTAssertEqual(apps.exits, [])
     }
 
-    // MARK: Target exit and change
-
-    /// A target outlives neither its App nor a relaunch reusing its process
-    /// ID: the Host refuses rather than quit another App.
     func testATargetWhoseAppQuitOrRelaunchedIsRefused() throws {
         let helper = try helper()
         let apps = RecordedApps(front: .textEdit)
@@ -272,8 +235,6 @@ final class CurrentAppProbeRuntimeTests: XCTestCase {
         XCTAssertEqual(apps.exits, [])
     }
 
-    /// What changes while the confirmation is on screen is checked again
-    /// once the user confirms: nothing is retargeted.
     func testTheAppQuittingOrTheGrantGoingWhileConfirmingIsRefused() throws {
         let helper = try helper()
         let apps = RecordedApps(front: .textEdit, running: [.safari])
@@ -281,7 +242,6 @@ final class CurrentAppProbeRuntimeTests: XCTestCase {
         let invocation = choose("quit", after: opened)
         let run = helper.run(invocation, of: plugin, answering: RecordedHostServices(apps: apps))
 
-        // Safari is in front when the Host accepts the request, so it asks.
         apps.bringToFront(.safari)
         let quitting = RecordedHostOperations(apps: apps)
         quitting.whileConfirming = { apps.quit(.textEdit) }
@@ -323,8 +283,6 @@ final class CurrentAppProbeRuntimeTests: XCTestCase {
         }
     }
 
-    // MARK: Separate authority
-
     func testQuittingTheAppInFrontNeedsNoIdentityRead() throws {
         let helper = try helper()
         let apps = RecordedApps(front: .safari)
@@ -364,8 +322,6 @@ final class CurrentAppProbeRuntimeTests: XCTestCase {
         }
     }
 
-    /// A page action performs the same request, Quit App in Front by its
-    /// title, which the Host performs like any other.
     func testThePageActionQuitsTheAppInFront() throws {
         let opened = try opened(try helper(), over: RecordedApps())
         let page = try XCTUnwrap(opened.page)
@@ -380,8 +336,6 @@ final class CurrentAppProbeRuntimeTests: XCTestCase {
         XCTAssertEqual(performed.map(\.0), ["Quit App in Front"])
         XCTAssertEqual(performed.first?.1, RequestedHostOperation(perform: "apps.quit", id: "quit-front", notify: true))
     }
-
-    // MARK: Retired declaration refusal
 
     func testRetiredDeclarationIsRefusedBeforeCapabilitiesAreUsed() throws {
         let copy = try writeProbe { $0["api_level"] = .number(1) }

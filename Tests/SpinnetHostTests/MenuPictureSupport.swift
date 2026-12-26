@@ -2,8 +2,6 @@ import AppKit
 import SpinnetCore
 @testable import SpinnetHost
 
-/// Menus with every kind of Slot, in every look, and the picture the Menu's
-/// drawing code gives of one: what the Menu on screen is compared with.
 enum MenuPictures {
     struct Look: CustomStringConvertible {
         var theme = "Light"
@@ -74,7 +72,6 @@ enum MenuPictures {
                   bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue)!
     }
 
-    /// `view` as its drawing code draws it, on `background`.
     static func drawn(_ view: RadialMenuView, on background: NSColor) -> CGContext {
         let context = context(view.bounds.size)
         context.setFillColor(background.cgColor)
@@ -86,13 +83,9 @@ enum MenuPictures {
     }
 
     struct Difference: CustomStringConvertible {
-        /// The largest difference of any channel, of 255.
         var largest = 0
-        /// Pixels with a channel more than 8 apart.
         var pixels = 0
-        /// The mean difference over all channels.
         var mean = 0.0
-        /// Where the largest one is, in pixels from the top left.
         var place = (x: 0, y: 0)
         var description: String {
             "largest \(largest) at \(place.x),\(place.y), \(pixels) pixels over 8, mean " + String(format: "%.4f", mean)

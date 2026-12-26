@@ -1,25 +1,11 @@
 import CryptoKit
 import Foundation
 
-/// A Plugin-declared way for the Host to put a stored credential into one
-/// HTTPS request, or sign the request with it, as the request is sent (ADR
-/// 0011). The Plugin names the credential by reference and says where the
-/// value goes; the Host looks the secret up, computes the value, and places
-/// it. Neither the secret nor anything derived from it is returned to the
-/// Plugin.
-///
-/// The set is fixed. A value is the credential itself, or a signature: a hash
-/// over a template holding the credential, or an HMAC keyed with a template
-/// holding it, optionally as a chain in which each HMAC keys the next. A
-/// value goes into one header, query parameter, path segment, JSON body
-/// string, or form body field, through a template that holds it once.
 struct CredentialUse: Equatable {
     enum Placement: Equatable {
         case header(String)
         case query(String)
-        /// A zero-based index into the URL path's segments.
         case pathSegment(Int)
-        /// An RFC 6901 pointer to a string in the JSON body.
         case jsonBody(String)
         case formBody(String)
     }
@@ -40,31 +26,22 @@ struct CredentialUse: Equatable {
         }
 
         let algorithm: Algorithm
-        /// For a hash, a template holding the credential once; for an HMAC,
-        /// the text signed last, taken as it is.
         let message: String
-        /// For an HMAC, the template the first key is made from.
         let key: String
-        /// For an HMAC chain, the texts signed before `message`, each with
-        /// the key the one before produced.
         let chain: [String]
         let encoding: Encoding
     }
 
-    /// The placeholder for the credential in a template.
     static let credentialPlaceholder = "{credential}"
-    /// The placeholder for a signature in a placement template.
     static let signaturePlaceholder = "{signature}"
 
     let reference: String
     let signature: Signature?
     let placement: Placement
-    /// What is placed, holding `{credential}` or `{signature}` once.
     let template: String
 
     private static let placementKeys = ["header", "query", "path_segment", "json_body", "form_body"]
 
-    /// Reads one member of `credential_uses`.
     init(_ value: JSONValue) throws {
         guard case .object(let fields) = value,
               Set(fields.keys).isSubset(of: ["reference", "signature", "template"] + Self.placementKeys),
@@ -107,8 +84,6 @@ struct CredentialUse: Equatable {
         self.template = template
     }
 
-    /// The text to place: the template filled with the credential, or with
-    /// the signature made with it.
     func value(with secret: String) -> String {
         guard let signature else {
             return template.replacingOccurrences(of: Self.credentialPlaceholder, with: secret)
@@ -116,7 +91,6 @@ struct CredentialUse: Equatable {
         return template.replacingOccurrences(of: Self.signaturePlaceholder, with: signature.value(with: secret))
     }
 
-    /// The parts of a request a Credential Use writes to.
     struct Request: Equatable {
         let method: String
         var url: URL
@@ -124,9 +98,6 @@ struct CredentialUse: Equatable {
         var body: Data?
     }
 
-    /// Puts `value` where this use says. Placing an empty value checks that
-    /// the place exists and is free, which the Host does for every use before
-    /// any secret is read or anything is sent.
     func apply(_ value: String, to request: inout Request) throws {
         switch placement {
         case .header(let name):
@@ -189,13 +160,10 @@ struct CredentialUse: Equatable {
         request.body = body
     }
 
-    /// A query parameter or form field name: 1–64 characters, none of them
-    /// a control character.
     private static func isFieldName(_ name: String) -> Bool {
         !name.isEmpty && name.count <= 64 && !name.unicodeScalars.contains { CharacterSet.controlCharacters.contains($0) }
     }
 
-    /// The decoded names in `name=value&…` text.
     private static func names(in pairs: String?) -> Set<String> {
         guard let pairs, !pairs.isEmpty else { return [] }
         return Set(pairs.split(separator: "&").map { pair in
@@ -204,8 +172,6 @@ struct CredentialUse: Equatable {
         })
     }
 
-    /// RFC 3986 unreserved characters; everything else is encoded, so a
-    /// placed value stays inside its one parameter, field, or segment.
     private static let unreserved = CharacterSet(charactersIn:
         "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~")
 
@@ -213,8 +179,6 @@ struct CredentialUse: Equatable {
         text.addingPercentEncoding(withAllowedCharacters: unreserved) ?? ""
     }
 
-    /// `{algorithm, message, encoding}` for a hash, and for an HMAC also an
-    /// optional `key` template and `chain`.
     private static func signature(_ value: JSONValue) throws -> Signature {
         guard case .object(let fields) = value,
               Set(fields.keys).isSubset(of: ["algorithm", "message", "key", "chain", "encoding"]),
@@ -230,8 +194,6 @@ struct CredentialUse: Equatable {
             )
         }
         if algorithm.isHMAC {
-            // An HMAC is keyed with the credential, or with a template holding
-            // it; the message is the Plugin's own and is signed as it is.
             var key = credentialPlaceholder
             if let given = fields["key"] {
                 guard case .string(let text) = given else { throw invalid("An HMAC key must be a string") }
@@ -251,7 +213,6 @@ struct CredentialUse: Equatable {
             }
             return Signature(algorithm: algorithm, message: message, key: key, chain: chain, encoding: encoding)
         }
-        // A hash is over a concatenation that includes the credential.
         guard fields["key"] == nil, fields["chain"] == nil,
               occurrences(of: credentialPlaceholder, in: message) == 1 else {
             throw invalid("A hash signature's message must hold \(credentialPlaceholder) exactly once, with no key or chain")
@@ -282,8 +243,6 @@ extension CredentialUse.Signature {
         }
     }
 
-    /// Signs each step of the chain with the key before it, the first key
-    /// being the filled key template, and then the message with the last.
     private func hmacChain<Hash: HashFunction>(_ hash: Hash.Type, key: Data) -> Data {
         var key = SymmetricKey(data: key)
         for step in chain {
@@ -304,8 +263,6 @@ extension CredentialUse.Signature {
 /// Finds a value in JSON text by RFC 6901 pointer without decoding the text,
 /// so the bytes around it can be kept exactly as they were.
 enum JSONTextLocator {
-    /// The byte range of the string, quotes included, that `pointer` names
-    /// in `text`, or nil when the text is not JSON or names no string there.
     static func stringRange(at pointer: String, in text: [UInt8]) -> Range<Int>? {
         guard (try? JSONSerialization.jsonObject(with: Data(text), options: [.fragmentsAllowed])) != nil,
               pointer.hasPrefix("/") else { return nil }
@@ -338,7 +295,7 @@ enum JSONTextLocator {
                     guard index < text.count, text[index] == UInt8(ascii: "\"") else { return nil }
                     let key = string()
                     skipWhitespace()
-                    index += 1 // the colon
+                    index += 1
                     if key == token { return locate(tokens.dropFirst()) }
                     skipValue()
                     skipWhitespace()
@@ -368,7 +325,6 @@ enum JSONTextLocator {
             while index < text.count, [0x20, 0x09, 0x0A, 0x0D].contains(text[index]) { index += 1 }
         }
 
-        /// Reads the string starting at `index` and returns it decoded.
         private mutating func string() -> String? {
             let start = index
             index += 1
@@ -408,17 +364,13 @@ enum JSONTextLocator {
     }
 }
 
-/// What a header name and value may be, shared by a Plugin's own headers and
-/// Credential Use header placements.
 enum HTTPSHeaderRules {
-    /// Headers that carry identity, framing, or routing belong to the Host.
     private static let reserved: Set<String> = [
         "authorization", "proxy-authorization", "cookie", "cookie2", "set-cookie", "host",
         "content-length", "connection", "transfer-encoding", "te", "trailer", "upgrade",
         "expect", "keep-alive", "via", "forwarded"
     ]
 
-    /// Whether a lower-cased header name belongs to the Host.
     static func isReserved(_ lowered: String) -> Bool {
         reserved.contains(lowered) || lowered.hasPrefix("proxy-") || lowered.hasPrefix("sec-")
     }

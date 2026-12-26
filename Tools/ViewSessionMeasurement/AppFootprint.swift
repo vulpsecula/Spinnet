@@ -114,7 +114,6 @@ struct AppFootprint {
         return hosts[0]
     }
 
-    /// The processes called `name`, and only `parent`'s children when given.
     static func processIDs(named name: String, parent: Int32?) -> [Int32] {
         let capacity = proc_listallpids(nil, 0) + 64
         guard capacity > 64 else { return [] }

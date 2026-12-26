@@ -10,7 +10,6 @@ final class ClipboardHistoryHeaderView: HostView, NSTextFieldDelegate {
     private let typeLabel = Controls.label(localized("Type"), color: .labelColor)
     private let sortLabel = Controls.label(localized("Sort"), color: .labelColor)
     private let kinds = HostPopupButton(popupCell: ClipboardHistoryPopupCell(textCell: "", pullsDown: false))
-    /// The App filter, on view under the search.
     let appChips = ClipboardHistoryAppChips()
     private let sort = HostPopupButton(popupCell: ClipboardHistoryPopupCell(textCell: "", pullsDown: false))
     private var browsing = ClipboardHistoryBrowsing()
@@ -18,7 +17,6 @@ final class ClipboardHistoryHeaderView: HostView, NSTextFieldDelegate {
     var onSubmit: () -> Void = {}
     var onRefresh: () -> Void = {}
     var onIgnoredApplications: () -> Void = {}
-    /// Nil leaves Plugin Settings out of the More menu.
     var onPluginSettings: (() -> Void)? {
         didSet { pluginSettings.isHidden = onPluginSettings == nil }
     }
@@ -64,8 +62,6 @@ final class ClipboardHistoryHeaderView: HostView, NSTextFieldDelegate {
         let menu = NSMenu()
         menu.autoenablesItems = false
         let label = NSMenuItem(title: "", action: nil, keyEquivalent: "")
-        // SwiftUI draws the Menu's glyph as text in the opaque text colour,
-        // rather than tinting a template image with the label colour.
         label.image = LucideIcon.circleEllipsis.image(size: 17, color: .textColor)
         menu.items = [label, HostMenuItem(localized("Refresh"), icon: .rotateCw) { [weak self] in self?.onRefresh() },
                       .separator(), neverCollect, pluginSettings]
@@ -76,8 +72,6 @@ final class ClipboardHistoryHeaderView: HostView, NSTextFieldDelegate {
                                        (sort, sortLabel, #selector(changeSort))] {
             popup.target = self
             popup.action = action
-            // VoiceOver names each pop-up by its label, as SwiftUI's Picker
-            // links it. Accessibility clients read a pop-up through its cell.
             popup.setAccessibilityTitleUIElement(label)
             popup.cell?.setAccessibilityTitleUIElement(label)
         }
@@ -92,22 +86,16 @@ final class ClipboardHistoryHeaderView: HostView, NSTextFieldDelegate {
 
     required init?(coder: NSCoder) { fatalError("Not supported") }
 
-    /// The search field is 28 high, as the pop-ups beside it (Clipboard-History board).
     private static let searchHeight: CGFloat = 28
-    /// The search row: 2 above the search, 12 under it.
     private static let searchRowHeight: CGFloat = 2 + searchHeight + 12
-    /// The App chips row, 8 above the list. An empty history has no App to
-    /// choose and no such row.
     override var intrinsicContentSize: NSSize {
         let appRow = appChips.isHidden ? 0 : ClipboardHistoryAppChips.height + 8
         return NSSize(width: NSView.noIntrinsicMetric, height: Self.searchRowHeight + appRow)
     }
 
-    /// `applications` is nil until the history is read; the row keeps its room.
     func update(browsing: ClipboardHistoryBrowsing, applications names: [String]?,
                 bundleIDs: [String: String] = [:], busy: Bool, collects: Bool = true) {
         self.browsing = browsing
-        // Off, nothing is collected from any App.
         neverCollect.isHidden = !collects
         if search.stringValue != browsing.text {
             search.stringValue = browsing.text
@@ -152,15 +140,12 @@ final class ClipboardHistoryHeaderView: HostView, NSTextFieldDelegate {
         Controls.place(clear, x: boxEnd - 24, centerY: center)
         Controls.place(spinner, x: boxEnd - (clear.isHidden ? 24 : 42), centerY: center, size: NSSize(width: 16, height: 16))
         let controlsStart = !spinner.isHidden ? spinner.frame.minX : !clear.isHidden ? clear.frame.minX : boxEnd - 8
-        // The magnifier is 12 in; the text starts 4 after it (the field
-        // draws its text 2 in from its own edge).
         let fieldX = inset + 12 + 14 + HostStyle.Settings.glyphGap - 2
         Controls.place(search, x: fieldX, centerY: center,
                        size: NSSize(width: max(0, controlsStart - fieldX - 2), height: 16))
 
         typeLabel.frame = .zero
         sortLabel.frame = .zero
-        // The strip runs to the window's edge, so chips scroll out under the fade.
         appChips.frame = NSRect(x: inset, y: Self.searchRowHeight, width: max(0, bounds.width - inset),
                                 height: ClipboardHistoryAppChips.height)
     }

@@ -6,8 +6,6 @@ public struct HostConfirmationDetails: Equatable {
     public struct Row: Equatable, Identifiable {
         public enum Presentation: Equatable { case action, verification }
         public let id: String
-        /// Its words, which the Host shows in the interface language; the
-        /// detail is lines.
         public let titleText: HostText
         public let detailText: [HostText]
         public let title: String
@@ -22,7 +20,6 @@ public struct HostConfirmationDetails: Equatable {
             self.packageVersions = packageVersions
             self.title = title.english; self.detail = detail.map(\.english).joined(separator: "\n")
         }
-        /// A row shown in the same words in every language.
         public init(id: String, title: String, detail: String, presentation: Presentation = .action) {
             self.init(id: id, title: .verbatim(title), detail: [.verbatim(detail)], presentation: presentation)
         }
@@ -38,12 +35,10 @@ public struct HostConfirmationDetails: Equatable {
     public let actionRows: [Row]
     public let verificationRows: [Row]
     public var pageCount: Int { max(1, (rows.count + Self.pageSize - 1) / Self.pageSize) }
-    /// Details shown in the same words in every language.
     public init(title: String, summary: String, rows: [Row], expectedRows: Int? = nil) throws {
         try self.init(title: .verbatim(title), summary: summary.isEmpty ? [] : [.verbatim(summary)], rows: rows,
                       expectedRows: expectedRows)
     }
-    /// `summary` is whole sentences.
     public init(title titleText: HostText, summary summaryText: [HostText], rows: [Row], expectedRows: Int? = nil) throws {
         let title = titleText.english, summary = HostText.englishSentences(summaryText)
         guard !title.isEmpty, title.utf8.count <= 256, summary.utf8.count <= 32 * 1024,

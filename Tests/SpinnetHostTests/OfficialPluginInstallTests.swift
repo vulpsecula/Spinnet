@@ -4,9 +4,6 @@ import SpinnetTestSupport
 import XCTest
 @testable import SpinnetHost
 
-/// The Welcome Guide's Official Plugins step, driven through the Settings
-/// window model against GitHub answers recorded as SpinnetPlugins publishes
-/// them, and installed with the access they ask for.
 final class OfficialPluginInstallTests: XCTestCase {
     private var directory: URL!
     private var defaults: UserDefaults!
@@ -38,7 +35,6 @@ final class OfficialPluginInstallTests: XCTestCase {
         defaults.removePersistentDomain(forName: suite)
     }
 
-    /// The settings model as a launch of the Host makes and wires it.
     private func launch(slots: Int = 2) throws {
         let updater = PluginUpdater(store: store, registry: registry, transport: transport,
                                     downloads: directory.appendingPathComponent("Downloads"))
@@ -74,8 +70,6 @@ final class OfficialPluginInstallTests: XCTestCase {
         while settings.welcomeGuide.step != .officialPlugins { settings.welcomeGuide.next() }
     }
 
-    /// Publishes the frozen copy of an Official Plugin as SpinnetPlugins
-    /// releases it: tag `<id>/v<version>`, asset `<id>.spinnetplugin.zip`.
     private func publish(_ name: String) throws {
         let fixture = try OfficialPluginFixtures.named(name)
         let id = fixture.manifest.id.rawValue, version = fixture.manifest.version
@@ -229,7 +223,6 @@ final class OfficialPluginInstallTests: XCTestCase {
         XCTAssertEqual(installedNames, ["Cut"])
         guard case .failed = official.state(for: try id("Paste")) else { return XCTFail("Paste is not retried") }
 
-        // The step can be skipped with failures left.
         settings.welcomeGuide.next()
         XCTAssertEqual(settings.welcomeGuide.step, .addPlugin)
     }
@@ -312,16 +305,12 @@ final class OfficialPluginInstallTests: XCTestCase {
         XCTAssertFalse(transport.requestedURLs.contains { $0.contains(cut.rawValue) }, "\(transport.requestedURLs)")
     }
 
-    // MARK: Starter Menu
-
     private func pluginIDs(inSlotsOf configuration: HostConfiguration) -> [String?] {
         configuration.menu.slots.map { slot in
             slot.item.flatMap { item in configuration.actions.first { $0.id == item.primaryActionID }?.pluginID.rawValue }
         }
     }
 
-    /// The guide on the Official Plugins step, with every recommended Plugin
-    /// ready to install.
     private func offerStarterPlugins(slots: Int = 8) throws {
         for name in starterNames { try publish(name) }
         try launch(slots: slots)
@@ -345,8 +334,6 @@ final class OfficialPluginInstallTests: XCTestCase {
         settings.continueWelcomeGuide()
         official.confirmReview()
 
-        // It is there for the practice, before the guide is completed. Open
-        // Application and Open URL need setup, so they stay in the Library.
         XCTAssertEqual(settings.welcomeGuide.step, .addPlugin)
         XCTAssertEqual(pluginIDs(inSlotsOf: editor.configuration), placedStarterMenu)
         XCTAssertEqual(settings.welcomeGuideMenu, WelcomeGuideMenu(slotCount: 8, copySlot: 0, pasteSlot: 2, isEmpty: false))
@@ -405,7 +392,6 @@ final class OfficialPluginInstallTests: XCTestCase {
         official.confirmReview()
         settings.welcomeGuide.complete()
 
-        // The recommended Plugins are installed and the Menu is still empty.
         settings.openWelcomeGuide()
         toOfficialStep()
         XCTAssertEqual(settings.welcomeGuide.menuStart, .starterMenu)
@@ -449,8 +435,6 @@ final class OfficialPluginInstallTests: XCTestCase {
         ])
     }
 
-    /// The Add a Plugin step: one Plugin from the Marketplace, reviewed as
-    /// there, then onto the user's own Menu.
     func testThePluginOfTheAddAPluginStepInstallsAloneAndStaysOnTheStep() throws {
         try publish("Smart Jump")
         try launch(slots: 3)
@@ -502,9 +486,6 @@ final class OfficialPluginInstallTests: XCTestCase {
         XCTAssertEqual(pluginIDs(inSlotsOf: editor.configuration), [OfficialPlugin.paste.rawValue, OfficialPlugin.smartJump.rawValue])
     }
 
-    /// The guide shows a Plugin before its package is here, so what it shows
-    /// is checked against the packages: the frozen ones for the names, and a
-    /// SpinnetPlugins checkout beside this repository for what they declare now.
     func testTheGuideShowsEachPluginAsItsPackageDoes() throws {
         let frozen = Dictionary(uniqueKeysWithValues: try OfficialPluginFixtures.all().map { ($0.manifest.id, $0.manifest) })
         XCTAssertEqual(Set(OfficialPlugin.all.map(\.id)), Set(frozen.keys))

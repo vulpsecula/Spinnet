@@ -2,7 +2,6 @@ import AppKit
 import SpinnetCore
 
 extension NSAttributedString.Key {
-    /// Marks a run of inline code, drawn on the code fill.
     static let pluginInlineCode = NSAttributedString.Key("SpinnetPluginInlineCode") // Not localized: an attribute key
 }
 
@@ -11,10 +10,6 @@ private func lastCharacter(of text: NSAttributedString) -> NSRange {
 }
 
 extension PluginViewMarkdown {
-    /// A paragraph's runs as attributed text: bold, italic, code in the
-    /// monospaced system font, and links (the link attribute), on `font`
-    /// in `color`. It draws as SwiftUI's Text does with the
-    /// inlinePresentationIntent that PluginViewMarkdownText sets.
     static func attributedString(_ runs: [Inline], font: NSFont, color: NSColor,
                                  emphasisFont: NSFont? = nil) -> NSAttributedString {
         let result = NSMutableAttributedString()
@@ -28,8 +23,6 @@ extension PluginViewMarkdown {
             case .link(let value, let url, let traits):
                 (text, style, link) = (value, traits, url)
             }
-            // Monospaced letters are wider and taller: a point smaller, they
-            // sit level with the words around them.
             var runFont = style.contains(.code) ? NSFont.monospacedSystemFont(ofSize: font.pointSize - 1, weight: .regular) : font
             if style.contains(.bold) {
                 if let emphasisFont, !style.contains(.code) {
@@ -45,7 +38,6 @@ extension PluginViewMarkdown {
                 attributes[.link] = link
                 attributes[.foregroundColor] = NSColor.linkColor
             }
-            // Room for the inline code fill's 4-point padding on each side.
             let isCode = style.contains(.code) && !text.isEmpty
             if isCode {
                 attributes[.pluginInlineCode] = true
@@ -72,15 +64,6 @@ private enum PluginOpenURLKey: HostEnvironmentKey {
     static let defaultValue = Handler(action: nil)
 }
 
-/// SwiftUI's PluginViewMarkdownText:
-/// - Blocks are stacked 6 points apart, filling the width at the leading
-///   edge.
-/// - Paragraphs wrap and are selectable; links open on click.
-/// - Code blocks are 12-point monospaced, selectable, on the code fill with
-///   radius 14 (a surface, DESIGN.md Host panels). The fill reaches
-///   `codeOutset` past the view's sides, and the code sits 8 inside the
-///   fill. They scroll sideways when wider than the view, and are read to
-///   VoiceOver by their code.
 final class PluginMarkdownTextView: HostView {
     struct TextStyle: Equatable {
         var font: HostTextStyle
@@ -102,8 +85,6 @@ final class PluginMarkdownTextView: HostView {
     }
 
     var blocks: [PluginViewMarkdown.Block] { didSet { if oldValue != blocks { rebuild() } } }
-    /// How far a code block's fill reaches past the text on each side: to
-    /// the surface lane when the text is on the panel's text lane.
     var codeOutset: CGFloat = 0 {
         didSet {
             for case let code as MarkdownCodeBlock in column.arrangedSubviews { code.outset = codeOutset }
@@ -231,8 +212,6 @@ final class MarkdownParagraph: HostView, NSGestureRecognizerDelegate {
         }
     }
 
-    /// Inline code sits on the code fill with radius 4, 4 past its text on
-    /// each side (the Text and Component Style board).
     override func layout() {
         super.layout()
         let frames = codeRanges.flatMap { rects(for: $0) }.map { rect in
@@ -260,8 +239,6 @@ final class MarkdownParagraph: HostView, NSGestureRecognizerDelegate {
 
     override func accessibilityChildren() -> [Any]? {
         guard usesParagraphAccessibility, bounds.width > 0 else { return super.accessibilityChildren() }
-        // The text's drawing frame preserves advances at line breaks. The
-        // accessibility frame covers the used text, excluding those advances.
         var frame = label.accessibilityFrame()
         frame.size.width = pixelRounded(label.usedWidth, .up)
         paragraphAccessibility.setAccessibilityFrame(frame)
@@ -363,7 +340,6 @@ final class MarkdownCodeBlock: HostView {
 
     required init?(coder: NSCoder) { fatalError("Not supported") }
 
-    /// The code's inset from the block's own sides: 8 inside the fill.
     private var sideInset: CGFloat { max(0, inset - outset) }
 
     override var intrinsicContentSize: NSSize {

@@ -104,8 +104,6 @@ final class SettingsShellPresentationTests: XCTestCase {
         XCTAssertEqual(controller.model.pluginInstaller.pendingInstallation?.source.lastPathComponent, "second.spinnetplugin")
     }
 
-    /// A Plugin chosen in the Marketplace is reviewed wherever the user went
-    /// in Settings meanwhile, and once Settings shows again.
     func testARepositoryReviewShowsAfterLeavingTheMarketplace() throws {
         let controller = try makeSettings()
         defer { controller.prepareToQuit(relaunching: false); controller.close() }
@@ -162,8 +160,6 @@ final class SettingsShellPresentationTests: XCTestCase {
         XCTAssertNil(presentations.nextAlert)
     }
 
-    /// What Undo brings back happens at once: no edit of the Menu or its
-    /// appearance puts a question in front of the window.
     func testUndoableEditsAskNothing() throws {
         _ = NSApplication.shared
         let editor = try makeEditor()
@@ -222,8 +218,6 @@ final class SettingsShellPresentationTests: XCTestCase {
         XCTAssertNotNil(attachedSheet(in: window))
     }
 
-    /// The switch is on, so Return removes and keeps the data. Switched off,
-    /// the button names the loss, turns red and no longer answers to Return.
     func testTheRemovalSheetNamesTheLossOnceDataIsNotKept() throws {
         let controller = try makeSettings()
         defer { controller.prepareToQuit(relaunching: false); controller.close() }

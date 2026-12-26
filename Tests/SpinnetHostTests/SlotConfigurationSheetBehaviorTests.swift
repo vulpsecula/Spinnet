@@ -8,9 +8,6 @@ import SpinnetWindowing
 
 @MainActor
 final class SlotConfigurationSheetBehaviorTests: XCTestCase {
-    /// Choosing an icon opens the picker in a popover, which AppKit lays out
-    /// with constraints: a view in it that reported an infinite width of its
-    /// own closed Spinnet.
     func testChooseIconOpensThePicker() throws {
         let picker = MenuItemIconPickerView(icon: nil, defaultIcon: MenuItemIcon(symbolName: "star"), onChange: { _ in })
         let window = HostWindow(contentRect: NSRect(x: 0, y: 0, width: 300, height: 200), styleMask: [.titled],
@@ -30,10 +27,6 @@ final class SlotConfigurationSheetBehaviorTests: XCTestCase {
         XCTAssertTrue(NSRect(origin: .zero, size: popover.frame.size).contains(star.convert(star.bounds, to: nil)))
     }
 
-    /// A sheet checkbox is as tall as SwiftUI lays out its checkbox Toggle
-    /// on the screen's pixel grid (16.5 pt for 13 pt text on a 2x screen),
-    /// and beside a field title it shares the title's top, as in the Slot
-    /// sheet's Action Parameters.
     func testSheetCheckBoxHeightAndBaselineFollowThePixelGrid() throws {
         let window = HostWindow(contentRect: NSRect(x: 0, y: 0, width: 600, height: 400), styleMask: [.borderless],
                               backing: .buffered, defer: false)
@@ -61,8 +54,6 @@ final class SlotConfigurationSheetBehaviorTests: XCTestCase {
         }
     }
 
-    /// With one Action and nothing to set there is nothing to choose: the
-    /// sheet has no Actions and no Action Parameters.
     func testAPluginWithOneActionShowsNoActionsToChoose() throws {
         func sections(_ editor: HostConfigurationEditor, _ privacy: PrivacyPermissionsModel) -> (actions: Bool, parameters: Bool) {
             let controller = SlotConfigurationSheetViewController(editor: editor, slotIndex: 0, permissionModel: privacy, onSaved: { _ in })
@@ -76,8 +67,6 @@ final class SlotConfigurationSheetBehaviorTests: XCTestCase {
         XCTAssertTrue(sections(overriding.editor, overriding.privacy).parameters, "Its Plugin Settings can be overridden")
     }
 
-    /// The sheet is as tall as what it holds, not a full-size sheet with
-    /// empty space, and grows when something is added.
     func testTheSheetIsAsTallAsItsContents() throws {
         struct Refusal: LocalizedError { var errorDescription: String? { "Not saved" } }
         let fixture = try SlotSheetFixtures.simpleSheet()
@@ -177,8 +166,6 @@ final class SlotConfigurationSheetBehaviorTests: XCTestCase {
         XCTAssertNil(model.menuEditor.editingMenuIndex)
     }
 
-    /// A Preset dropped after the last Slot is set up in a Slot the Menu does
-    /// not have until Save.
     func testSettingUpAPresetInANewSlotAddsTheSlotOnSave() throws {
         let registry = PluginRegistry()
         let openApplication = try OfficialPluginFixtures.named("Open Application")
@@ -215,7 +202,6 @@ final class SlotConfigurationSheetBehaviorTests: XCTestCase {
         XCTAssertEqual(saves, 0)
     }
 
-    /// Offered only for a Plugin that has settings: its access is not one.
     func testPluginSettingsAreNotOfferedWithoutAny() throws {
         for (fields, offered) in [([], false), ([CommandConfigurationField(kind: .text, title: "Name", key: "name")], true)] {
             let fixture = try SlotSheetFixtures.simpleSheet(settings: fields)
@@ -393,7 +379,6 @@ final class SlotConfigurationSheetBehaviorTests: XCTestCase {
         XCTAssertTrue(window.firstResponder === notes.textView)
         XCTAssertTrue(notes.textView.delegate?.textView?(notes.textView, doCommandBy: #selector(NSResponder.insertTab(_:))) == true)
         XCTAssertTrue(window.firstResponder === folder.currentEditor() || window.firstResponder === folder)
-        // Step through key views until each subsequent text field is reached in order.
         func stepToField(_ target: NSTextField, from start: NSView) {
             var current: NSView = start
             for _ in 0..<8 {
@@ -404,9 +389,6 @@ final class SlotConfigurationSheetBehaviorTests: XCTestCase {
             }
             XCTFail("Tab did not reach \(target.placeholderString ?? "field")")
         }
-        // The fixture's file is gone, so its field gives way to the orange
-        // box with Choose Again… (the Configuration-Fields board) and Tab
-        // moves on to the next field.
         XCTAssertTrue(file.isHidden)
         stepToField(secret, from: folder)
     }

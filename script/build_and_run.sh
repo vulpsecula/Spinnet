@@ -81,15 +81,12 @@ if [[ -n "$INSTALL_PLUGINS_DIR" ]]; then
     fi
     INSTALL_PLUGINS_DIR="$(cd "$INSTALL_PLUGINS_DIR" && pwd)"
 fi
-# Package the same release version that unbundled Host and helper code use.
 VERSION_SOURCE="$ROOT_DIR/Sources/SpinnetCore/Plugins/HostCompatibility.swift"
 APP_VERSION="$(sed -nE 's/^[[:space:]]*public static let currentString = "([0-9]+\.[0-9]+\.[0-9]+)"[[:space:]]*$/\1/p' "$VERSION_SOURCE")"
 if [[ ! "$APP_VERSION" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
     echo "error: cannot read the Host release version from $VERSION_SOURCE" >&2
     exit 1
 fi
-# What the user sees as this build's version: package_release.sh passes the
-# release label, such as 1.0.0-beta.3, for the same Host version.
 RELEASE_LABEL="${SPINNET_RELEASE_LABEL:-$APP_VERSION}"
 if [[ ! "$RELEASE_LABEL" =~ ^${APP_VERSION//./\\.}(-[0-9A-Za-z]+(\.[0-9A-Za-z]+)*)?$ ]]; then
     echo "error: release label $RELEASE_LABEL must be the Host version $APP_VERSION, optionally with a suffix such as -beta.1" >&2
@@ -105,8 +102,6 @@ INFO_PLIST="$APP_CONTENTS/Info.plist"
 HOST_ENTITLEMENTS="$ROOT_DIR/Resources/SpinnetHost.entitlements"
 ALLOW_ADHOC_SIGNING="${SPINNET_ALLOW_ADHOC_SIGNING:-0}"
 
-# Product and optional signing identifier for each shipped helper. Build,
-# packaging and both signing modes use this same inventory.
 HELPER_SPECS=(
     'SpinnetPluginHelper|'
     "SpinnetAppScriptRunner|$ID_PREFIX.app-script-runner"
@@ -184,7 +179,6 @@ if [[ "$OFFICIAL_BUILD" == 1 && "$BUILD_CONFIGURATION" == release ]]; then
   <false/>"
 fi
 
-# The commit a DEBUG Host reports in Developer > Copy Diagnostics.
 SOURCE_REVISION="$(git -C "$ROOT_DIR" rev-parse --short HEAD 2>/dev/null || echo unknown)"
 if [[ "$SOURCE_REVISION" != unknown ]] && ! git -C "$ROOT_DIR" diff --quiet HEAD -- 2>/dev/null; then
     SOURCE_REVISION="$SOURCE_REVISION-dirty"
@@ -230,8 +224,6 @@ rm -rf "$APP_BUNDLE"
 mkdir -p "$APP_MACOS" "$APP_RESOURCES"
 cp "$BUILD_BINARY" "$APP_BINARY"
 chmod +x "$APP_BINARY"
-# Sparkle, without the XPC services only a sandboxed app uses. SwiftPM puts
-# the framework beside the executable; the app keeps it in Frameworks.
 SPARKLE="$APP_CONTENTS/Frameworks/Sparkle.framework"
 mkdir -p "$APP_CONTENTS/Frameworks"
 cp -R "$BUILD_DIR/Sparkle.framework" "$SPARKLE"
@@ -270,24 +262,17 @@ cp -R "$HOST_RESOURCES/"*.lproj "$APP_RESOURCES/"
 mkdir -p "$APP_RESOURCES/en.lproj"
 cp "$HOST_RESOURCES/StatusItemTemplate.pdf" "$APP_RESOURCES/StatusItemTemplate.pdf"
 cp "$HOST_RESOURCES/HubSpinnetSubject.png" "$APP_RESOURCES/HubSpinnetSubject.png"
-# The Menu and Appearance stage's looping videos and their first frames.
 for picture in StageVideo.mp4 StageVideoDark.mp4 StagePoster.jpg StagePosterDark.jpg; do
     cp "$HOST_RESOURCES/$picture" "$APP_RESOURCES/$picture"
 done
-# The Host's functional icons are Lucide's (LucideIcon.swift).
 cp "$HOST_RESOURCES/Lucide-LICENSE.txt" "$APP_RESOURCES/Lucide-LICENSE.txt"
 cp "$HOST_RESOURCES/Sparkle-LICENSE.txt" "$APP_RESOURCES/Sparkle-LICENSE.txt"
-# Compile the editable Icon Composer document for current macOS appearances
-# and the minimum supported macOS. actool emits Assets.car and AppIcon.icns.
 xcrun actool "$ROOT_DIR/Resources/AppIcon.icon" \
     --compile "$APP_RESOURCES" \
     --output-partial-info-plist "$DIST_DIR/AppIcon-info.plist" \
     --app-icon AppIcon --platform macosx \
     --minimum-deployment-target "$MIN_SYSTEM_VERSION" \
     --output-format human-readable-text
-
-# The app contains no Plugins: every Plugin, official or not, is installed
-# into the user's saved data the way the Library installs one.
 
 cat >"$INFO_PLIST" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
@@ -375,7 +360,6 @@ if [[ -n "$SIGNING_IDENTITY" && "$SIGNING_IDENTITY" != "-" ]]; then
     fi
 fi
 if [[ -n "$INSTALL_PLUGINS_DIR" ]]; then
-    # No Host is running: the launcher quit it before building.
     echo "Installing Plugin packages from $INSTALL_PLUGINS_DIR"
     "$APP_BINARY" --install-plugins "$INSTALL_PLUGINS_DIR"
 fi
@@ -386,7 +370,6 @@ open_app() {
 
 case "$MODE" in
     --package)
-        # Validate a clean-checkout bundle without replacing the running Host.
         ;;
     run)
         open_app
@@ -403,7 +386,6 @@ case "$MODE" in
         ;;
     --telemetry|telemetry)
         open_app
-        # Every Host and Core Logger uses this subsystem (HostLog).
         /usr/bin/log stream --info --style compact --predicate "subsystem == \"com.vulpsecula.Spinnet\""
         ;;
     --verify|verify)

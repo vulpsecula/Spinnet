@@ -1,9 +1,6 @@
 import XCTest
 @testable import SpinnetCore
 
-/// A Command may declare its own Command Icon, in the same shape as the
-/// Plugin Icon, so Menu Items made from one Plugin look different when they
-/// do different things. Like a Command's `description`, it is display-only.
 final class CommandIconTests: XCTestCase {
 
     private func manifest(commandIcon: String?) -> Data {
@@ -38,7 +35,6 @@ final class CommandIconTests: XCTestCase {
         XCTAssertNil(command?["icon"], "A Command without an icon encodes without one")
     }
 
-    /// The same rule and reasons as the Plugin Icon, naming the Command.
     func testAnInvalidCommandIconRefusesThePackageWithAReason() {
         let refused = [
             #"{"symbol": "Rectangle"}"#, #"{"symbol": ""}"#, #"{}"#, #""cpu""#, "null",
@@ -56,8 +52,6 @@ final class CommandIconTests: XCTestCase {
         }
     }
 
-    /// A Command Icon is shown, not executed, so changing it must not turn a
-    /// configured Action into a changed Command.
     func testChangingOnlyACommandIconKeepsConfiguredActionsAvailable() throws {
         let registry = PluginRegistry()
         let root = URL(fileURLWithPath: "/tmp/iconic.spinnetplugin")

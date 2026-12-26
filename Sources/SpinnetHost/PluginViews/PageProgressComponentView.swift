@@ -6,8 +6,6 @@ final class PageProgressComponentView: PageLayoutView, AXCustomContentProvider {
     private let title = HostLabel(style: HostTextStyle(size: 13, weight: .semibold))
     let cancel = PluginActionButton()
     private let percentage = HostLabel(style: HostTextStyle(size: 12, monospacedDigit: true), color: PluginUIStyle.List.secondary)
-    /// A finished task's mark before its title: a filled check, warning or
-    /// cross in the state's colour, as on the Progress board.
     let stateSymbol = NSImageView()
     private let status = HostLabel(style: HostTextStyle(size: 12), color: PluginUIStyle.List.secondary)
     let indicator = NSProgressIndicator()
@@ -30,7 +28,6 @@ final class PageProgressComponentView: PageLayoutView, AXCustomContentProvider {
         status.lineLimit = 2
         status.accessibilityKind = .hidden
         percentage.accessibilityKind = .hidden
-        // Presentation controls stay out of Tab.
         cancel.refusesFirstResponder = true
         for child in [title, cancel, percentage, stateSymbol, indicator, colouredBar, stepper, status] as [NSView] {
             addSubview(child)
@@ -73,9 +70,6 @@ final class PageProgressComponentView: PageLayoutView, AXCustomContentProvider {
 
         let running = progress.state == .running || progress.state == .cancelling
         let color = progress.style?.color?.nsColor
-        // Stages without a value need no bar: the stepper shows how far the
-        // task got. Otherwise a finished task keeps its bar, in its state's
-        // colour, at the value it reached: whole when it succeeded.
         let showsBar = progress.value != nil || progress.stages.isEmpty
         let finishedValue = progress.state == .succeeded ? 1 : progress.value
         colouredBar.isHidden = running ? !(progress.value != nil && color != nil) : (finished == nil || finishedValue == nil || !showsBar)
@@ -95,7 +89,6 @@ final class PageProgressComponentView: PageLayoutView, AXCustomContentProvider {
             animating = shouldAnimate
             if shouldAnimate { indicator.startAnimation(nil) } else { indicator.stopAnimation(nil) }
         }
-        // The percentage only when the Plugin gave a value; never derived.
         percentage.isHidden = !(running && progress.value != nil) || !cancel.isHidden
         percentage.text = progress.value.map { "\(Int(($0 * 100).rounded()))%" } ?? "" // Not localized: a percentage
 
@@ -123,21 +116,16 @@ final class PageProgressComponentView: PageLayoutView, AXCustomContentProvider {
 
     override func accessibilityChildren() -> [Any]? {
         let children = super.accessibilityChildren()
-        // The native determinate control is exposed in a standalone group.
-        // In a scrolling page the containing group supplies the summary.
         guard enclosingScrollView != nil else { return children }
         return children?.filter { ($0 as AnyObject) !== indicator }
     }
 
-    /// A glyph or dot sits 4 from its own label; the block's title, bar and
-    /// status sit 8 apart.
     static let glyphGap = HostStyle.Settings.Space.s1
     static let blockGap = HostStyle.Settings.Space.s2
 
     private func arrange(width: CGFloat, placing: Bool) -> CGFloat {
         let button = cancel.isHidden ? .zero : cancel.intrinsicContentSize
         let trailing = !cancel.isHidden ? button : percentage.isHidden ? .zero : percentage.intrinsicContentSize
-        // DESIGN.md, the grid: a Task state glyph sits 4 from its title.
         let lead: CGFloat = stateSymbol.isHidden ? 0 : Self.symbolSide + Self.glyphGap
         let available = width - lead - trailing.width - (trailing == .zero ? 0 : 8)
         let heading = title.isHidden ? .zero : title.size(forWidth: max(1, available))
@@ -180,11 +168,6 @@ final class PageProgressComponentView: PageLayoutView, AXCustomContentProvider {
         _ = arrange(width: bounds.width, placing: true)
     }
 
-    /// The stages across the width, after the Progress board: an 18-point
-    /// dot for each over its 11-point name, joined by a 2-point line that
-    /// is green up to the stage under way. Done stages are a green check,
-    /// a failed one a red cross, the current one the system's spinner in an
-    /// accent ring, and those to come a quiet dot.
     final class StageStepper: PageLayoutView {
         private(set) var dots: [StageDot] = []
         private var lines: [CALayer] = []
@@ -233,8 +216,6 @@ final class PageProgressComponentView: PageLayoutView, AXCustomContentProvider {
 
         override func updateLayerColors() {
             for (index, line) in lines.enumerated() {
-                // The line from this stage to the next is green once the
-                // next one has been reached.
                 let reached = index + 1 < states.count && states[index + 1] != .pending
                 line.backgroundColor = (reached ? PluginUIStyle.Progress.done : PluginUIStyle.Progress.track).cgColor
                 line.isHidden = index + 1 >= states.count

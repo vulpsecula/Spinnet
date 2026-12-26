@@ -1,19 +1,11 @@
 import AppKit
 import SpinnetCore
 
-/// A Plugin card in the Library (DESIGN.md, Plugin card): 192 × 96 on the
-/// group-card fill, 12 in. The Plugin Icon at 28 with its state, or its
-/// Update or Allow button, at the right; the name in 13 semibold; then the Slot locator,
-/// where the Plugin sits, and its version. The ⋯ button shows on hover and
-/// opens the card's menu; the card rings in the accent while it is open. A
-/// double-click opens the Plugin's details.
 final class PluginLibraryRowView: LibraryRowCardView, NSDraggingSource, NSGestureRecognizerDelegate, NSViewToolTipOwner, NSMenuDelegate {
     let preset: MenuItemPreset
     private let onFill: () -> Void
     private let onDetails: (() -> Void)?
-    /// Nil when the Plugin has nothing to set.
     private let onSettings: (() -> Void)?
-    /// Nil where the card only places its Plugin.
     private let onRemove: (() -> Void)?
     private let updates: PluginUpdatesModel?
     private var canFillSelectedSlot: Bool
@@ -37,8 +29,6 @@ final class PluginLibraryRowView: LibraryRowCardView, NSDraggingSource, NSGestur
         menu.popUp(positioning: nil, at: anchor, in: view)
     }
 
-    /// `place` names where the Plugin sits ("Slot 1", "Not on the Menu");
-    /// `slots` are its 1-based Slot numbers among `slotCount`.
     init(preset: MenuItemPreset, version: String, place: String, slots: [Int] = [], slotCount: Int = 8,
          source: String, updates: PluginUpdatesModel?,
          help: String, canFillSelectedSlot: Bool, draggable: Bool = true, onFill: @escaping () -> Void,
@@ -83,8 +73,6 @@ final class PluginLibraryRowView: LibraryRowCardView, NSDraggingSource, NSGestur
         } else if !preset.isAvailable {
             trailing = SettingsStatusPill(text: localized("Unavailable"), tone: .neutral)
         } else if preset.needsPluginSettings || (preset.readiness != .readyToUse && slots.isEmpty) {
-            // A Preset on the Menu was set up as it was placed; what is left
-            // to do there is only the Plugin's own settings.
             trailing = SettingsStatusPill(text: localized("Needs setup"), tone: .attention)
         }
         helpWarning = warning
@@ -167,7 +155,6 @@ final class PluginLibraryRowView: LibraryRowCardView, NSDraggingSource, NSGestur
         body.showsMore = inside || isMenuOpen
     }
 
-    /// Rings the card its Plugin was looked for by, long enough to be seen.
     func markForAMoment() {
         isMarked = true
         DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in self?.isMarked = false }
@@ -182,7 +169,6 @@ final class PluginLibraryRowView: LibraryRowCardView, NSDraggingSource, NSGestur
         }
     }
 
-    /// Opens the card's menu under the ⋯ button.
     func showMenu() {
         isMenuOpen = true
         defer { isMenuOpen = false }
@@ -191,7 +177,6 @@ final class PluginLibraryRowView: LibraryRowCardView, NSDraggingSource, NSGestur
         presentContextMenu(contextMenu(), anchor, self)
     }
 
-    /// The selected Slot changed: its help and Add follow without a new card.
     func update(help: String, canFillSelectedSlot: Bool) {
         if self.canFillSelectedSlot != canFillSelectedSlot {
             self.canFillSelectedSlot = canFillSelectedSlot
@@ -200,8 +185,6 @@ final class PluginLibraryRowView: LibraryRowCardView, NSDraggingSource, NSGestur
         applyHelp(preset.localizedUnavailableReason ?? help)
     }
 
-    /// The same choices as the card's menu: Add only while the selected Slot
-    /// is empty, because placing on a Menu Item replaces it.
     private func updateAccessibilityActions() {
         func action(_ name: String, _ run: (() -> Void)?) -> NSAccessibilityCustomAction? {
             run.map { run in NSAccessibilityCustomAction(name: name) { run(); return true } }
@@ -231,7 +214,6 @@ final class PluginLibraryRowView: LibraryRowCardView, NSDraggingSource, NSGestur
         return menu
     }
 
-    /// What an installed Plugin offers, on its card and in its details.
     static func menuItems(_ preset: MenuItemPreset, updates: PluginUpdatesModel?, onFill: (() -> Void)?, onDetails: (() -> Void)?,
                           onSettings: (() -> Void)?, onRemove: (() -> Void)?) -> [NSMenuItem] {
         var items: [NSMenuItem] = []
@@ -252,7 +234,6 @@ final class PluginLibraryRowView: LibraryRowCardView, NSDraggingSource, NSGestur
         }
     }
 
-    /// Lists what the Plugin asks for before it allows it.
     static func allowButton(_ preset: MenuItemPreset, action: @escaping () -> Void) -> PluginLibraryButton {
         accentButton(localized("Allow"), label: localized("Allow \(preset.name)"), action: action)
     }

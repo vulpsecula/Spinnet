@@ -1,30 +1,15 @@
 import AppKit
 
-/// The strip of recent applications Stage Manager keeps along one side of
-/// each display.
-///
-/// AppKit's visible frame leaves the strip in, so a window laid out to the
-/// visible frame would cover it. The Host takes the strip out before a Plugin
-/// sees the frame, and every window layout then leaves it clear.
-///
-/// The strip is reserved at a fixed width, not measured each time: Stage
-/// Manager hides the strip while a window covers it, and its thumbnails change
-/// size with their windows, so a measured edge would move between two runs of
-/// the same layout. Thumbnails are consulted only for the side the strip is on
-/// and for a strip wider than the reserved width.
+/// AppKit's visible frame leaves the strip in. It is reserved at a fixed width,
+/// not measured: Stage Manager hides it while a window covers it and its
+/// thumbnails change size, so a measured edge would move between two runs of
+/// the same layout.
 struct StageManagerStrip: Equatable {
-    /// Wide enough for the widest thumbnails Stage Manager draws on a
-    /// 1920-point display, with a margin beside them.
     static let reservedWidth: CGFloat = 190
 
-    /// Where the Dock is, which decides the side of a display that shows no
-    /// thumbnails: Stage Manager moves its strip right when the Dock is left.
     let dockSide: DockSide
-    /// The thumbnails on screen, in AppKit's bottom-left coordinates.
     let thumbnails: [CGRect]
 
-    /// `screen` with the strip taken out of its visible frame. A display too
-    /// narrow to lose the strip is left as it is.
     func excluded(from screen: FocusedWindowScreen) -> FocusedWindowScreen {
         // A thumbnail belongs to the display holding its centre, since app
         // icons overhang the edge. Anything wider than a quarter of the
@@ -57,8 +42,6 @@ struct StageManagerStrip: Equatable {
         globallyEnabled == true && autoHide != true
     }
 
-    /// A window-server rectangle, measured from the top-left of the primary
-    /// display, in AppKit's bottom-left coordinates.
     static func appKitRect(fromWindowServer rect: CGRect, primaryHeight: CGFloat) -> CGRect {
         CGRect(x: rect.minX, y: primaryHeight - rect.maxY, width: rect.width, height: rect.height)
     }

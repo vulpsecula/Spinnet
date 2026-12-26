@@ -1,6 +1,5 @@
 import AppKit
 
-/// The Menu Font choosers.
 final class AppearanceMenuCapsuleButton: NSButton, HostEnvironmentReading {
     var selectedIndex: Int {
         didSet {
@@ -10,8 +9,6 @@ final class AppearanceMenuCapsuleButton: NSButton, HostEnvironmentReading {
         }
     }
 
-    /// How an item of the open menu looks, such as a typeface in itself; its
-    /// title otherwise. Asked for only as the menu opens.
     var preview: ((Int) -> NSAttributedString)?
 
     private let titles: [String]

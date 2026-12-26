@@ -3,12 +3,7 @@ import SpinnetCore
 import XCTest
 @testable import SpinnetHost
 
-/// Screenshots are a Host feature: three capture Host Commands, run by the
-/// Screenshot Plugin's one Preset, and a Host setting for what happens
-/// afterwards. The capture adapter is a closure here; `NativeScreenCaptureTests` covers the real one.
 final class ScreenshotHostCommandTests: XCTestCase {
-
-    // MARK: - The Screenshot Plugin
 
     func testScreenshotIsOnePluginWithSiblingCaptureCommands() throws {
         let registry = PluginRegistry()
@@ -34,8 +29,6 @@ final class ScreenshotHostCommandTests: XCTestCase {
         let manifest = try XCTUnwrap(registry.package(for: preset.pluginID)).manifest
         XCTAssertEqual(manifest.capabilities, [.captureScreen])
     }
-
-    // MARK: - Running the Host Commands
 
     func testEachCaptureHostCommandAsksTheCaptureServiceForItsSource() throws {
         let (package, registry, grants) = try screenshotPackage()
@@ -72,8 +65,6 @@ final class ScreenshotHostCommandTests: XCTestCase {
         XCTAssertEqual(captures, 1)
     }
 
-    /// A capture that cannot start, such as a second one while the first is
-    /// on screen, fails the Action with the service's reason.
     func testACaptureThatCannotStartFailsTheActionWithItsReason() throws {
         let (package, registry, grants) = try screenshotPackage()
         grant(package, in: grants)
@@ -86,9 +77,6 @@ final class ScreenshotHostCommandTests: XCTestCase {
         XCTAssertTrue(failure.message.contains("already in progress"), failure.message)
     }
 
-    /// The Menu Item stays in place, marked with the Screenshots repair,
-    /// while the settings save to a folder that is gone; copying alone never
-    /// looks at the folder.
     func testTheSettingsFolderDecidesAvailabilityOnlyWhenTheSettingsSave() throws {
         let (package, _, _) = try screenshotPackage()
         let area = try action(package.manifest.commands[0], in: package)
@@ -102,8 +90,6 @@ final class ScreenshotHostCommandTests: XCTestCase {
         XCTAssertNil(HostResourceAvailability.missingReason(
             for: area, screenshotSettings: ScreenshotSettings(afterCapture: .copyAndSave, saveFolder: temporary)))
     }
-
-    // MARK: - The Screenshot Plugin Settings
 
     func testTheSettingsModelRemembersEachChangeAndReportsIt() throws {
         let suite = "Spinnet.screenshot-settings.\(UUID().uuidString)"
@@ -134,8 +120,6 @@ final class ScreenshotHostCommandTests: XCTestCase {
         model.saveFolder = FileManager.default.temporaryDirectory.path
         XCTAssertNil(model.folderProblem)
     }
-
-    // MARK: - Support
 
     private func screenshotPackage() throws -> (PluginPackage, PluginRegistry, PluginCapabilityGrantStore) {
         let package = try XCTUnwrap(try OfficialPluginFixtures.hostCommandPlugins().first {

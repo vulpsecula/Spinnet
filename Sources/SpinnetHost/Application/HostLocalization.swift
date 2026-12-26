@@ -1,22 +1,15 @@
 import Foundation
 import SpinnetCore
 
-/// A language the Host's own interface text can appear in. Plugin-supplied
-/// text uses the translations supplied in its package.
 enum InterfaceLanguage: String, CaseIterable, Identifiable {
-    /// Follows the macOS language order.
     case system
     case english = "en"
     case simplifiedChinese = "zh-Hans"
 
     var id: String { rawValue }
 
-    /// The localizations the String Catalog provides, development language
-    /// first.
     static let localizations = [english.rawValue, simplifiedChinese.rawValue]
 
-    /// Each language is named in itself, so it can be found whichever
-    /// language the interface is in.
     var title: String {
         switch self {
         case .system: return localized("System")
@@ -26,12 +19,9 @@ enum InterfaceLanguage: String, CaseIterable, Identifiable {
     }
 }
 
-/// Where Host-owned interface text comes from: `Localizable.xcstrings`,
-/// looked up in the language this launch runs in.
 enum HostLocalization {
-    /// The language of this launch. It stays the development language until
-    /// the Host applies the user's choice at launch, so tests read English
-    /// unless they ask for another language.
+    /// Stays the development language until launch applies the user's choice,
+    /// so tests read English unless they ask for another language.
     static var locale = Locale(identifier: InterfaceLanguage.english.rawValue)
 
     /// The packaged app carries the compiled catalog in its own resources,
@@ -55,9 +45,6 @@ enum HostLocalization {
         }
     }()
 
-    /// Runs this launch in the localization macOS resolves from the app's
-    /// preferred languages, which General's language choice saves; without a
-    /// choice they are the macOS language order.
     static func applyPreferredLanguage(from defaults: UserDefaults = .standard) {
         let preferences = defaults.stringArray(forKey: InterfaceLanguageModel.appleLanguagesKey)
         let preferred = Bundle.preferredLocalizations(from: InterfaceLanguage.localizations,
@@ -66,7 +53,6 @@ enum HostLocalization {
         PluginLanguage.preferences = preferences ?? [preferred ?? InterfaceLanguage.english.rawValue]
     }
 
-    /// Runs `body` with Host text in `language`, then restores this launch's.
     static func withLanguage<T>(_ language: InterfaceLanguage, _ body: () throws -> T) rethrows -> T {
         let previous = locale
         locale = Locale(identifier: language == .system ? InterfaceLanguage.english.rawValue : language.rawValue)
@@ -74,8 +60,6 @@ enum HostLocalization {
         return try body()
     }
 
-    /// Joins whole sentences, each localized on its own: English separates
-    /// them with a space, Chinese punctuation needs none.
     static func joiningSentences(_ sentences: [String]) -> String {
         sentences.joined(separator: locale.language.languageCode == .chinese ? "" : " ")
     }
@@ -98,7 +82,6 @@ enum HostLocalization {
         return closingSpaces(in: text, beside: values)
     }
 
-    /// The same for a format whose values are at hand.
     static func closingSpaces(in text: String, around values: [String]) -> String {
         guard isChinese, hasSpacedHan(text) else { return text }
         let characters = text as NSString
@@ -124,9 +107,6 @@ enum HostLocalization {
 
     private static func isHan(_ unit: UInt16) -> Bool { UnicodeScalar(unit).map { Character($0).isHan } ?? false }
 
-    /// The Chinese catalog writes a space on each side of a value, as
-    /// Chinese is set apart from Latin letters and digits. Beside a value
-    /// that is itself Chinese there is none.
     static func closingSpaces(in text: String, beside values: [NSRange]) -> String {
         let units = Array(text.utf16)
         var spaces: Set<Int> = []
@@ -147,9 +127,6 @@ func localized(_ key: String.LocalizationValue) -> String {
     HostLocalization.string(key)
 }
 
-/// Host-owned text built outside the Host, such as a Host Confirmation: its
-/// key from the String Catalog with each argument in place; verbatim text
-/// is shown as it is.
 func localized(_ text: HostText) -> String {
     guard !text.isVerbatim else { return text.key }
     let format = localized(key: text.key)
@@ -159,7 +136,6 @@ func localized(_ text: HostText) -> String {
     return HostLocalization.closingSpaces(in: result, around: arguments)
 }
 
-/// Whole sentences built outside the Host, each localized on its own.
 func localized(sentences: [HostText]) -> String {
     HostLocalization.joiningSentences(sentences.map { localized($0) })
 }

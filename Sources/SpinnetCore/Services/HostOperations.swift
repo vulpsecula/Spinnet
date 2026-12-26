@@ -1,30 +1,16 @@
 import Foundation
 
-/// Operations requested by a user's gesture, committed with the answer and
-/// performed by the Host after that invocation ends.
 public enum HostOperationsContract {
-    /// An answer to a gesture may carry `operation`.
     public static let answerOperation = PluginInterfaceMember.behaviour("answer_operation")
-    /// The View Event reporting an operation's outcome to a Plugin that asked.
     public static let operationFinished = PluginInterfaceMember.viewEvent("operation_finished")
-    /// A view may ask the Host to draw a line naming the insertion target.
     public static let showsInsertionTarget = PluginInterfaceMember.behaviour("shows_insertion_target")
-    /// Every insertion in a View Session goes to the App in front when it is
-    /// performed, compared with the App the Host showed when the user acted.
     public static let executionTimeInsertionTarget = PluginInterfaceMember.behaviour("execution_time_insertion_target")
-    /// A synchronous `selection.replace` whose target changed fails with
-    /// `insertion_target_changed`.
     public static let insertionTargetChangedFailure = PluginInterfaceMember.behaviour("insertion_target_changed_failure")
 
-    /// Catalogue IDs an answer may request, in catalogue order.
     public static var requestIDs: [String] {
         HostServiceCatalogue.operations.filter { $0.isOffered(at: .request) }.map(\.id)
     }
 
-    /// An operation that asked to `notify` and whose view closed before its
-    /// outcome, by its own `closes_view` or otherwise once it had started,
-    /// delivers `operation_finished` to one viewless invocation of the
-    /// Action that requested it.
     public static let outcomeAfterClose = PluginInterfaceMember.behaviour("outcome_after_close")
 
     public static let members: [PluginInterfaceMember] =
@@ -32,41 +18,19 @@ public enum HostOperationsContract {
         + [operationFinished, showsInsertionTarget, executionTimeInsertionTarget,
            insertionTargetChangedFailure, outcomeAfterClose]
 
-    /// How long an outcome delivered after its view closed may wait for its
-    /// script to start before the Host drops it.
     public static let afterCloseStartDeadline = ScriptedActionBudgets.viewEventDeadline
 
-    /// Longest Plugin-chosen operation `id`, in characters.
     public static let maximumIDLength = 64
-    /// Maximum UTF-8 text size inserted by selection.replace.
     public static let maximumInsertedBytes = HTTPSRequestBudgets.maximumResponseBodyBytes
 }
 
-// MARK: - The request
-
-/// One Requested Host Operation, read from an answer's `operation` member:
-/// `{perform, input, id?, closes_view?, notify?}`. `perform` is a catalogue
-/// ID offered at the request entry point; `input` is that operation's input
-/// as a call gives it. The Host owns everything after the answer commits:
-/// authority, target, execution and outcome.
 public struct RequestedHostOperation: Equatable, Hashable {
     public let perform: String
-    /// The input as the script gave it; null when it gave none.
     public let input: JSONValue
-    /// A label the Plugin chose, echoed in `operation_finished` and never
-    /// interpreted.
     public let id: String?
-    /// Close the view once the operation succeeds, and only then.
     public let closesView: Bool
-    /// Deliver `operation_finished` when the outcome is ready.
     public let notify: Bool
-    /// For a Host-performed item action, the item shown when the user acted;
-    /// its
-    /// `operation_finished` carries. Never part of the request's JSON.
     public let item: PluginPageItemSnapshot?
-    /// For one performed on a multiple collection's selection (ADR 0025),
-    /// every selected item as shown, in Collection order; its
-    /// `operation_finished` carries them. Never part of the request's JSON.
     public let items: [PluginPageItemSnapshot]?
 
     public init(perform: String, input: JSONValue = .null, id: String? = nil, closesView: Bool = false,
@@ -80,13 +44,6 @@ public struct RequestedHostOperation: Equatable, Hashable {
         self.items = items
     }
 
-    /// Reads an answer's `operation` for a Plugin to which `permits` says
-    /// which interface members its declarations offer. Anything the Host
-    /// would not perform as given is a protocol violation, which ends the
-    /// View Session: an unknown member, an ID the catalogue does not offer as
-    /// a request in a revision the Plugin declares, input that is not the
-    /// operation's, and the pre-checks that need no target, such as the
-    /// 128 KiB limit on inserted text or a link that is not http or https.
     public init(parsing value: JSONValue, permits: (PluginInterfaceMember) -> Bool) throws {
         guard case .object(let members) = value else { throw Self.violation("is not an object") }
         let unknown = Set(members.keys).subtracting(["perform", "input", "id", "closes_view", "notify"])
@@ -122,7 +79,6 @@ public struct RequestedHostOperation: Equatable, Hashable {
         self.init(perform: perform, input: input, id: id, closesView: closesView, notify: try flag("notify"))
     }
 
-    /// The operation's JSON, as the script wrote it.
     public var json: JSONValue {
         var members: [String: JSONValue] = ["perform": .string(perform)]
         if input != .null { members["input"] = input }
@@ -134,16 +90,11 @@ public struct RequestedHostOperation: Equatable, Hashable {
 
     public var definition: HostServiceDefinition? { HostServiceCatalogue.operation(perform) }
 
-    /// The text a `selection.replace` request inserts.
     public var insertedText: String? {
         guard perform == "selection.replace" else { return nil }
         return Self.primaryText(input, member: "text")
     }
 
-    /// The internal Host Service that performs the request and its input as
-    /// that service takes it, as for a call of the same ID; nil for
-    /// `host.showPluginSettings`, `apps.quit` and `apps.close`, which the
-    /// Host performs itself.
     public func implementation() throws -> (service: PluginHostService, input: JSONValue)? {
         guard perform != "host.showPluginSettings", perform != ReviewedToolTasksAddition.id, !CurrentAppAddition.exitIDs.contains(perform), let definition else {
             return nil
@@ -151,8 +102,6 @@ public struct RequestedHostOperation: Equatable, Hashable {
         if perform == "clipboardHistory.show" { return (.presentClipboardHistory, .null) }
         return try definition.callImplementation(of: input)
     }
-
-    // MARK: Reading
 
     private static func requestable(_ name: String, permits: (PluginInterfaceMember) -> Bool) throws -> HostServiceDefinition {
         if let ids = internalNameReplacements(of: name) {
@@ -173,8 +122,6 @@ public struct RequestedHostOperation: Equatable, Hashable {
         }
     }
 
-    /// The catalogue IDs replacing an internal adapter name an answer might use: a Host
-    /// Service, a Host Command or a standard action.
     private static func internalNameReplacements(of name: String) -> [String]? {
         if let service = PluginHostService(rawValue: name), service.usesInternalName {
             return HostServiceCatalogue.ids(replacing: service)
@@ -238,7 +185,6 @@ public struct RequestedHostOperation: Equatable, Hashable {
         }
     }
 
-    /// What needs no target and is checked before the answer commits.
     private static func precheck(_ text: String, of id: String) throws {
         do {
             switch id {
@@ -283,10 +229,6 @@ public struct RequestedHostOperation: Equatable, Hashable {
     }
 }
 
-// MARK: - Outcomes
-
-/// Why a Requested Host Operation was refused or failed. No reason names
-/// the App, its bundle ID, process or window.
 public enum HostOperationReason: String, CaseIterable, Hashable {
     case toolMissing = "tool_missing", toolFailed = "tool_failed", toolTimedOut = "tool_timed_out", outputTooLarge = "output_too_large"
     case toolBusy = "tool_busy", packageNotFound = "package_not_found", sourceNotAllowed = "source_not_allowed", alreadyInstalled = "already_installed", notOutdated = "not_outdated", taskNotFound = "task_not_found", taskFinished = "task_finished", planChanged = "plan_changed"
@@ -296,26 +238,14 @@ public enum HostOperationReason: String, CaseIterable, Hashable {
     case externalAppMissing = "external_app_missing"
     case externalAppOperationUnsupported = "external_app_operation_unsupported"
     case hostServiceFailed = "host_service_failed"
-    /// The Plugin or the requesting Command is missing, disabled or changed.
     case commandUnavailable = "command_unavailable"
-    /// The App in front is not the one the Host showed, or focus moved to
-    /// another element of it.
     case targetChanged = "target_changed"
-    /// Nothing showed the user where the text would go.
     case targetNotShown = "target_not_shown"
-    /// Spinnet or no App is in front.
     case noTarget = "no_target"
-    /// The focused element is a password field.
     case secureInput = "secure_input"
-    /// The target did not come to the front within its bound.
     case targetUnresponsive = "target_unresponsive"
-    /// The App does not offer this exit, or the Host performs none on it,
-    /// whoever asks: `apps.quit` or `apps.close` on Spinnet or an App that
-    /// is not a regular App, or a Close or Quit the App's own menu has no
-    /// enabled ⌘W or ⌘Q item for.
     case targetProtected = "target_protected"
 
-    /// The reason a Host Service failure gives an operation.
     public init(_ error: PluginHostServiceError) {
         switch error {
         case .capabilityDenied, .capabilityScopeDenied: self = .capabilityDenied
@@ -333,20 +263,12 @@ public enum HostOperationReason: String, CaseIterable, Hashable {
     }
 }
 
-/// The one terminal result of a Requested Host Operation.
 public enum HostOperationOutcome: Hashable {
     case succeeded
-    /// A check at execution failed and nothing was done.
     case refused(HostOperationReason)
-    /// The user declined a Host Confirmation; `apps.quit` and `apps.close`
-    /// are the operations that ask for one.
     case declined
-    /// A Host Confirmation went unanswered for `HostConfirmation.expiry`.
     case expired
-    /// The owner ended before execution, its view closed among them, even
-    /// while a Host Confirmation in it waited.
     case cancelled
-    /// The effect failed after the Host began it.
     case failed(HostOperationReason)
 
     public var name: String {
@@ -368,12 +290,8 @@ public enum HostOperationOutcome: Hashable {
     }
 }
 
-/// A refused or failed insertion, with the reason it reports and
-/// the message the Host shows. The message may name Apps when only the
-/// Host shows it, never when it reaches a Plugin's helper.
 public struct InsertionFailure: Error, Hashable {
     public let reason: HostOperationReason
-    /// True when nothing was typed: a check failed. False when typing began.
     public let isRefusal: Bool
     public let message: String
 
@@ -385,7 +303,6 @@ public struct InsertionFailure: Error, Hashable {
 
     public var outcome: HostOperationOutcome { isRefusal ? .refused(reason) : .failed(reason) }
 
-    /// Why a synchronous `selection.replace` call found nothing shown.
     public static let notShown = InsertionFailure(
         .targetNotShown, message: "Nothing showed where the text would go, so nothing was inserted")
     /// The message a synchronous call fails with when its target changed;
@@ -394,11 +311,8 @@ public struct InsertionFailure: Error, Hashable {
         .targetChanged, message: "The App in front is not the one Spinnet showed, so nothing was inserted")
 }
 
-// MARK: - The insertion target
-
-/// An App the Host can insert into, identified so a reused process ID
-/// cannot match: process ID, bundle identifier and launch date together.
-/// Its name is shown to the user and never given to a Plugin.
+/// Process ID, bundle identifier and launch date together, so a reused process
+/// ID cannot match. The name is never given to a Plugin.
 public struct InsertionTargetApp: Hashable {
     public let processIdentifier: Int32
     public let bundleIdentifier: String?
@@ -412,23 +326,14 @@ public struct InsertionTargetApp: Hashable {
         self.name = name
     }
 
-    /// The same running App, whatever it is called now.
     public func isSameApp(as other: InsertionTargetApp) -> Bool {
         processIdentifier == other.processIdentifier && bundleIdentifier == other.bundleIdentifier
             && launchDate == other.launchDate
     }
 }
 
-/// What the Host showed as where insertion would go when the user made a
-/// gesture, captured with it. A View Session's synchronous and requested
-/// `selection.replace` compare the App in front at execution with it.
 public enum InsertionTargetCapture: Hashable {
-    /// Nothing showed a target: the Action's start, an event that is not a
-    /// gesture, or a gesture in a view without the target line.
     case notShown
-    /// The Host showed `app`, or no App when Spinnet or none was in front.
-    /// `focus` is the element focused in that App when the user acted,
-    /// where Accessibility exposed one; the Host compares it at execution.
     case shown(app: InsertionTargetApp?, focus: AnyHashable?)
 
     public var isShown: Bool {
@@ -438,12 +343,6 @@ public enum InsertionTargetCapture: Hashable {
 }
 
 public extension PluginInterfaceContracts {
-    /// A script's synchronous insertion as the Host performs it (ADR 0018).
-    /// Insertion requires an invocation answering a gesture made while the
-    /// Host showed where text would go:
-    /// the request then carries what was shown, for the Host to compare
-    /// with the App in front, and otherwise it is refused, as an insertion
-    /// from an Action without a view is. Other operations are unchanged.
     func targetingInsertion(_ request: PluginRuntimeHostServiceRequest, declaredBy manifest: PluginManifest,
                             answering delivery: ViewEventDelivery) throws -> PluginRuntimeHostServiceRequest {
         guard request.service == .insertText,
@@ -456,8 +355,6 @@ public extension PluginInterfaceContracts {
         return targeted
     }
 
-    /// Refuses an operation that needs a user action to a script answering
-    /// what the Host delivered by itself, whatever the user agreed to.
     func checkUserAction(_ request: PluginRuntimeHostServiceRequest, answering delivery: ViewEventDelivery) throws {
         guard !delivery.answersUser, let event = delivery.event,
               let operation = request.operation.flatMap(HostServiceCatalogue.operation), operation.needsUserAction else { return }
@@ -467,9 +364,6 @@ public extension PluginInterfaceContracts {
 }
 
 public extension ActionConfiguration {
-    /// The same Command with the same configuration, whatever its Action ID:
-    /// the requesting Action of an operation still handles a View Session
-    /// only while this holds.
     func isSameConfiguration(as other: ActionConfiguration) -> Bool {
         pluginID == other.pluginID && declaredCommand == other.declaredCommand && input == other.input
     }

@@ -1,8 +1,6 @@
 import AppKit
 import SpinnetCore
 
-/// An App a Plugin connects to: whether it is connected, and the button that
-/// connects it.
 final class PluginConnectionRowView: PrivacyLayoutView {
     private let name: String
     private let connect: HostCapsuleButton

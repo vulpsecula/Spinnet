@@ -43,15 +43,10 @@ final class PluginCollectionLayoutTests: XCTestCase {
                 let scroll = try XCTUnwrap(descendants(root).compactMap { $0 as? PageCollectionScrollView }.first)
                 let collection = scroll.collectionView
                 let visibleWidth = scroll.contentView.bounds.width
-                // A legacy scroll bar ("Show scroll bars: Always", or a mouse
-                // attached) takes room from the viewport while there is more to
-                // scroll to; an overlay one, or a List that fits, does not.
                 let scrolls = collection.frame.height > scroll.contentView.bounds.height + 0.5
                 XCTAssertEqual(scroll.verticalScroller?.isHidden, !scrolls)
                 let scrollBar = scroll.scrollerStyle == .legacy && scrolls
                     ? NSScroller.scrollerWidth(for: .regular, scrollerStyle: .legacy) : 0
-                // DESIGN.md, Host panels: a List's card sits 8 in from the
-                // panel, its rows 2 inside it; a Grid sits 16 in.
                 let card = try XCTUnwrap(scroll.superview as? PageCollectionCardView)
                 let margins = 2 * (card.showsCard ? PluginUIStyle.surfaceLane : PluginUIStyle.textLane)
                 let cardInset = card.showsCard ? scroll.frame.minX * 2 : 0

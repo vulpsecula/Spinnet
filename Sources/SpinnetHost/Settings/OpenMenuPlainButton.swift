@@ -1,6 +1,5 @@
 import AppKit
 
-/// A plain Open Menu button backed by the same cell used by the Settings kit.
 final class OpenMenuPlainButton: NSButton {
     let artwork: NSView
     private let fixedSize: NSSize?

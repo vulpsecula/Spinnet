@@ -4,10 +4,6 @@ import SpinnetTestSupport
 import XCTest
 @testable import SpinnetHost
 
-/// What a Menu Item and its Alternate Actions show once Commands declare
-/// Command Icons: a Menu Item running its Preset's default Command shows the
-/// Plugin Icon, as the Library does; one running another Command shows that
-/// Command's, and so does each Alternate Action. The user's own icon is first.
 final class CommandIconPresentationTests: XCTestCase {
     override class func setUp() {
         super.setUp()
@@ -36,8 +32,6 @@ final class CommandIconPresentationTests: XCTestCase {
         let root: URL
     }
 
-    /// Slot 0 runs `left` with `right` and `plain` as Alternate Actions,
-    /// slot 1 runs `right`, slot 2 runs `plain`.
     private func makeFixture(_ manifest: PluginManifest, ownIcon: String? = nil, files: [String: Data] = [:]) throws -> Fixture {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
             .appendingPathComponent("Windows.spinnetplugin")
@@ -49,7 +43,6 @@ final class CommandIconPresentationTests: XCTestCase {
         }
         let registry = PluginRegistry()
         try registry.register(PluginPackage(rootURL: root, manifest: manifest))
-        // An Action is bound once, so each Slot has its own.
         let bindings: [(String, String)] = [("left", "left"), ("right", "right"), ("plain", "plain"),
                                             ("right", "right-1"), ("plain", "plain-2")]
         let actions = try bindings.map { command, id in
@@ -66,8 +59,6 @@ final class CommandIconPresentationTests: XCTestCase {
         let editor = HostConfigurationEditor(registry: registry, configuration: configuration)
         return Fixture(model: MenuEditorModel(editor: editor), registry: registry, root: root)
     }
-
-    // MARK: Menu Items
 
     func testAMenuItemShowsTheLibrarysIconUntilTheUserChoosesAnotherPrimaryAction() throws {
         let model = try makeFixture(manifest()).model
@@ -116,8 +107,6 @@ final class CommandIconPresentationTests: XCTestCase {
                                             isTemplate: true))
     }
 
-    // MARK: Alternate Actions
-
     func testAlternateActionsShowTheirOwnCommandIcons() throws {
         let item = try XCTUnwrap(makeFixture(manifest()).model.menuSlots[0].item)
         XCTAssertEqual(item.primaryAction.icon, MenuItemIcon(symbolName: "rectangle.lefthalf.filled"))
@@ -164,10 +153,6 @@ final class CommandIconPresentationTests: XCTestCase {
         XCTAssertTrue(images.allSatisfy { $0.size.width > 0 && $0.size.width <= 20 })
     }
 
-    // MARK: Plugin Update
-
-    /// Changing only Command Icons keeps every Action available, edits no
-    /// Menu Item, and the Menu Items show the new icons.
     func testACommandIconOnlyPluginUpdateKeepsActionsAvailable() throws {
         let fixture = try makeFixture(manifest())
         let arranged = fixture.model.editor.configuration
@@ -181,8 +166,6 @@ final class CommandIconPresentationTests: XCTestCase {
         XCTAssertEqual(item.alternateActions.map(\.icon), [MenuItemIcon(symbolName: "macwindow"), MenuItemIcon(symbolName: "square")])
     }
 
-    // MARK: Configuration Sheet
-
     func testTheConfigurationSheetDefaultIconIsWhatTheMenuItemWouldShow() throws {
         let fixture = try makeFixture(manifest(), ownIcon: "star")
         let draft = MenuItemConfigurationDraft(editor: fixture.model.editor, slotIndex: 0)
@@ -192,8 +175,6 @@ final class CommandIconPresentationTests: XCTestCase {
                        MenuItemIcon(symbolName: "macwindow"))
     }
 
-    /// The Primary Action picker and the Alternate Action list show each
-    /// Command's icon, and the default follows the Primary Action chosen.
     func testTheConfigurationSheetShowsEachCommandsIcon() throws {
         let fixture = try makeFixture(manifest())
         let draft = MenuItemConfigurationDraft(editor: fixture.model.editor, slotIndex: 0)
@@ -203,7 +184,6 @@ final class CommandIconPresentationTests: XCTestCase {
         draft.primaryCommandID = CommandID("right")
         XCTAssertEqual(draft.defaultIcon, MenuItemIcon(symbolName: "rectangle.righthalf.filled"))
 
-        // A Preset being placed into an empty Slot offers the same icons.
         let placing = MenuItemConfigurationDraft(editor: fixture.model.editor, slotIndex: 3, presetPluginID: pluginID)
         XCTAssertNil(placing.ownIcon)
         XCTAssertEqual(placing.icon(for: CommandID("right")), MenuItemIcon(symbolName: "rectangle.righthalf.filled"))

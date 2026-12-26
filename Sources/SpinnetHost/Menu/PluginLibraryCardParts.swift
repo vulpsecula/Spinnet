@@ -1,11 +1,6 @@
 import AppKit
 import CoreText
 
-/// The Slot locator (DESIGN.md, Plugin card): the Menu drawn at `side`
-/// points with one wedge per Slot, Slot 1 at the top and the rest
-/// clockwise, around the Hub. The Plugin's Slots are lit in the accent,
-/// the others and the Hub are Label at 14%. Hidden from VoiceOver; the
-/// card's text names the Slots.
 final class PluginSlotLocatorView: HostView {
     let slotCount: Int
     let litSlots: Set<Int>
@@ -13,7 +8,6 @@ final class PluginSlotLocatorView: HostView {
     private var wedges: [CAShapeLayer] = []
     private let hub = CAShapeLayer()
 
-    /// `litSlots` are 1-based Slot numbers.
     init(slotCount: Int, litSlots: [Int], side: CGFloat = 12) {
         self.slotCount = max(1, slotCount)
         self.litSlots = Set(litSlots)
@@ -37,7 +31,6 @@ final class PluginSlotLocatorView: HostView {
         let inner = radius * 0.31
         let span = 2 * CGFloat.pi / CGFloat(slotCount)
         let gap = CGFloat.pi / 180 * (slotCount > 1 ? 3.5 : 0)
-        // Clockwise from the top in a flipped view: angles grow clockwise.
         let direction: CGFloat = isFlipped ? 1 : -1
         withoutLayerActions {
             for (index, wedge) in wedges.enumerated() {
@@ -76,8 +69,6 @@ final class PluginSlotLocatorView: HostView {
     }
 }
 
-/// Plugin cards two to a row, 8 apart (DESIGN.md, Plugin card). The cards
-/// share the width; each row is as tall as its tallest card.
 final class PluginLibraryCardGrid: PluginLibraryLayout {
     static let spacing = HostStyle.Settings.Space.s2
     let cards: [NSView]
@@ -121,9 +112,6 @@ final class PluginLibraryCardGrid: PluginLibraryLayout {
     }
 }
 
-/// A Library section (DESIGN.md, Layout): a 28-point header with the title
-/// in 13 semibold and a count in Secondary beside it, 4 in, then its
-/// content `sectionHeadingGap` below.
 final class PluginLibrarySectionView: PluginLibraryLayout {
     private let title: HostLabel
     private let count: HostLabel?
@@ -174,9 +162,6 @@ final class PluginLibrarySectionView: PluginLibraryLayout {
     }
 }
 
-/// A secondary entry as underlined text (DESIGN.md, Footer strip and the
-/// Library's "Discover More Plugins"): 11 pt medium in the accent, read
-/// by VoiceOver as a link. It shows the pointing-hand cursor.
 final class SettingsTextLinkButton: NSButton, HostEnvironmentReading {
     var actionHandler: () -> Void
     init(title: String, action: @escaping () -> Void) {
@@ -248,7 +233,6 @@ final class SettingsTextLinkButton: NSButton, HostEnvironmentReading {
     @objc private func activate() { if isEnabled { actionHandler() } }
 }
 
-/// The Plugin Icon keeps its own colours when the package supplies a picture.
 final class PluginCardIconWell: PluginLibraryLayout {
     private let icon: MenuItemIconImageView
 
@@ -329,7 +313,6 @@ final class PluginCardBody: PluginLibraryLayout {
         place(icon, x: padding, y: padding, width: side, height: side)
         place(more, x: right - side, y: padding, width: side, height: side)
         if let trailing {
-            // The header row (icon tile, badges, More) keeps 8 between its parts.
             let end = right - (showsMore ? side + HostStyle.Settings.cardHeaderGap : 0)
             let size = trailing.librarySize()
             let left = max(padding + side + HostStyle.Settings.cardHeaderGap, end - size.width)

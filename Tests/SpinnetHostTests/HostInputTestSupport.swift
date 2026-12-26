@@ -33,7 +33,6 @@ extension XCTestCase {
         }
     }
 
-    /// Clicks the middle of `view`, or presses there and lets go outside it.
     @MainActor
     func click(_ view: NSView, releaseInside: Bool = true) throws {
         let inside = view.convert(NSPoint(x: view.bounds.midX, y: view.bounds.midY), to: nil)
@@ -65,19 +64,15 @@ extension XCTestCase {
 final class RestingPointer {
     private struct Target {
         let area: NSTrackingArea
-        /// The view and everything it is in.
         let path: [NSView]
         var view: NSView { path[0] }
     }
 
     private let window: NSWindow
     private let location: NSPoint
-    /// The areas the pointer was over the last time.
     private var under: [Target] = []
-    /// Those that were told so and are to be told when it leaves.
     private var entered: [Target] = []
 
-    /// Rests on the middle of `view`, where that is now.
     init(over view: NSView) throws {
         window = try XCTUnwrap(view.window)
         location = view.convert(NSPoint(x: view.bounds.midX, y: view.bounds.midY), to: nil)

@@ -1,16 +1,7 @@
 import XCTest
 @testable import SpinnetCore
 
-/// Screenshots are a Host feature. Capture Area, Capture Full Screen and
-/// Capture Window are Host Commands, whose after-capture options live in the
-/// Screenshot entry's Plugin Settings. Another Plugin asks for a capture
-/// through the `screen.capture` Host Service with its own options, saving only
-/// to a folder the user configured on its Action. These tests pin the Host
-/// Commands' authority, the settings, the service's input and folder checks,
-/// and, through the real helper, a Plugin's request.
 final class ScreenshotTests: XCTestCase {
-
-    // MARK: - Host Commands
 
     func testEachCaptureHostCommandNamesItsSourceAndTakesNoInput() {
         let sources: [HostCommand: ScreenCaptureSource] = [
@@ -28,8 +19,6 @@ final class ScreenshotTests: XCTestCase {
         }
     }
 
-    /// A Plugin may declare a capture Host Command only with the Capability,
-    /// so the declarative route is as Capability-checked as the service.
     func testAPluginDeclaringACaptureHostCommandMustDeclareTheCaptureCapability() {
         func manifest(capabilities: String) -> Data {
             Data("""
@@ -57,8 +46,6 @@ final class ScreenshotTests: XCTestCase {
         }
     }
 
-    /// Missing Screen Recording keeps the Actions but names the Screen
-    /// Recording repair, not the Accessibility one.
     func testMissingScreenRecordingLeavesCaptureActionsUnavailableWithTheScreenRecordingRepair() throws {
         let manifest = try captureManifest()
         let package = PluginPackage(rootURL: URL(fileURLWithPath: "/tmp/Screenshot.spinnetplugin"),
@@ -84,8 +71,6 @@ final class ScreenshotTests: XCTestCase {
         }
     }
 
-    // MARK: - Screenshot Plugin Settings
-
     func testTheDefaultSettingsCopyAndKeepTheDesktopAndAutomaticFormatForSaving() {
         let settings = ScreenshotSettings()
         XCTAssertEqual(settings.afterCapture, .copyToClipboard)
@@ -96,7 +81,6 @@ final class ScreenshotTests: XCTestCase {
         XCTAssertEqual(ScreenshotSettings.FileFormat.allCases.map(\.title), ["Automatic", "PNG", "JPEG"])
     }
 
-    /// A format chosen before Automatic existed is still read as chosen.
     func testAStoredPNGOrJPEGChoiceStillReads() throws {
         for (raw, format) in [("png", ScreenshotSettings.FileFormat.png), ("jpg", .jpeg), ("automatic", .automatic)] {
             let data = Data(#"{"after_capture": "save", "format": "\#(raw)", "save_folder": "~/Desktop"}"#.utf8)
@@ -121,7 +105,6 @@ final class ScreenshotTests: XCTestCase {
         XCTAssertEqual(try ScreenshotSettings(saveFolder: folder.path).request(for: .window).source, .window)
     }
 
-    /// Saving never depends on a folder a copy-only capture does not use.
     func testAnUnusableFolderStopsOnlyACaptureThatSaves() throws {
         let folder = try temporaryFolder()
         let missing = folder.appendingPathComponent("gone").path
@@ -148,7 +131,6 @@ final class ScreenshotTests: XCTestCase {
         XCTAssertTrue(ActionUnavailableReason.saveFolderUnavailable.description.contains("Screenshot Plugin Settings"))
     }
 
-    /// Only the capture Host Commands depend on the settings' folder.
     func testTheSettingsMakeOnlyCaptureActionsUnavailable() throws {
         let saving = ScreenshotSettings(afterCapture: .saveToFolder, saveFolder: "/nonexistent/\(UUID().uuidString)")
         for command in try captureManifest().commands {
@@ -174,9 +156,6 @@ final class ScreenshotTests: XCTestCase {
         XCTAssertEqual(ScreenshotSettings(defaults: defaults), ScreenshotSettings())
     }
 
-    // MARK: - Automatic format
-
-    /// Text and flat colours: large runs of one colour, hard edges.
     func testFlatColoursAndTextSaveAsPNG() {
         let image = TestImage(width: 400, height: 300) { x, y in
             if y < 30 { return (236, 236, 236) }                              // title bar
@@ -200,7 +179,6 @@ final class ScreenshotTests: XCTestCase {
             (UInt8.random(in: 0...255, using: &random), UInt8.random(in: 0...255, using: &random), UInt8.random(in: 0...255, using: &random))
         }
         XCTAssertEqual(noise.suggestedFormat, .jpg)
-        // A photograph: smooth light with a little sensor grain.
         let photo = TestImage(width: 300, height: 200) { x, y in
             let base = 90 + (x + y) / 5
             let grain = Int.random(in: -3...3, using: &random)
@@ -209,7 +187,6 @@ final class ScreenshotTests: XCTestCase {
         XCTAssertEqual(photo.suggestedFormat, .jpg)
     }
 
-    /// A small photo inside a mostly flat window is still a window.
     func testASmallPhotoInAFlatWindowSavesAsPNG() {
         var random = SystemRandomNumberGenerator()
         let image = TestImage(width: 500, height: 400) { x, y in
@@ -227,11 +204,6 @@ final class ScreenshotTests: XCTestCase {
         XCTAssertEqual(TestImage(width: 1, height: 1) { _, _ in (1, 2, 3) }.suggestedFormat, .png)
     }
 
-    // MARK: - The capture_screen Host Service
-
-    /// A Plugin chooses the source and its own after-capture options. It may
-    /// save only to a folder the user configured on its Action, so it can
-    /// never pick its own destination.
     func testTheServiceTakesTheCallersOptionsAndOnlyAConfiguredFolder() throws {
         let folder = try temporaryFolder()
         let saved = folder.standardizedFileURL
@@ -264,7 +236,6 @@ final class ScreenshotTests: XCTestCase {
             }
         }
 
-        // Another folder, even a real and writable one, is refused.
         let elsewhere = try temporaryFolder()
         XCTAssertThrowsError(try ScreenCaptureRequest(serviceInput: serviceInput("area", save: saveTo(elsewhere.path, "png")),
                                                       configuredFolders: configured)) { error in
@@ -272,8 +243,6 @@ final class ScreenshotTests: XCTestCase {
         }
     }
 
-    /// The configured folder is checked when the capture is asked for, so a
-    /// folder that went away fails without capturing.
     func testAConfiguredFolderThatIsUnusableFailsWithTheConfigurationSheetRepair() throws {
         let folder = try temporaryFolder()
         try FileManager.default.removeItem(at: folder)
@@ -286,8 +255,6 @@ final class ScreenshotTests: XCTestCase {
         }
     }
 
-    /// Only the folders an Action uses count as configured: a folder whose
-    /// `used_when` choice is not selected is left out.
     func testConfiguredFoldersAreTheFolderFieldsTheActionUses() throws {
         let command = try XCTUnwrap(PluginManifestLoader.decode(Data("""
         {
@@ -359,9 +326,6 @@ final class ScreenshotTests: XCTestCase {
         XCTAssertEqual(captures, 0)
     }
 
-    /// A Plugin's script asks for a capture through the real helper, saving
-    /// to the folder the user configured on its Action; the capture adapter
-    /// receives exactly that request.
     func testAPluginScriptRequestsACaptureThroughTheRealHelper() throws {
         let helper = try XCTUnwrap(Self.helperURLIfBuilt(), "Build SpinnetPluginHelper before running helper-backed tests")
         let root = try temporaryFolder().appendingPathComponent("Shooter.spinnetplugin", isDirectory: true)
@@ -402,8 +366,6 @@ final class ScreenshotTests: XCTestCase {
                                                        saveFolder: folder.standardizedFileURL, saveFormat: .automatic)])
     }
 
-    // MARK: - Support
-
     private var temporaryFolders: [URL] = []
 
     override func tearDown() {
@@ -418,8 +380,6 @@ final class ScreenshotTests: XCTestCase {
         return url
     }
 
-    /// The three capture Host Commands, declared the way the Host's
-    /// Screenshot Preset declares them.
     private func captureManifest() throws -> PluginManifest {
         try PluginManifest(
             id: PluginID("com.spinnet.test.screenshot"), name: "Screenshot", version: "1.0.0",
@@ -481,7 +441,6 @@ final class ScreenshotTests: XCTestCase {
     }
 }
 
-/// An RGBA image drawn pixel by pixel.
 private struct TestImage {
     let width: Int
     let height: Int

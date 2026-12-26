@@ -4,11 +4,6 @@ import XCTest
 @testable import SpinnetCore
 @testable import SpinnetHost
 
-/// The Host's execution of Requested Host Operations:
-/// the insertion target it shows and keeps current, the insertion that goes
-/// only to the App it showed, and the performer that checks authority at
-/// commit and again at execution. A fake desktop stands in for macOS, so no
-/// real App is touched.
 final class HostOperationsTests: XCTestCase {
     private var desktop: FakeDesktop!
     private var apps: FakeApps!
@@ -30,8 +25,6 @@ final class HostOperationsTests: XCTestCase {
         return outcome
     }
 
-    // MARK: - The target the Host shows
-
     func testTheTargetFollowsTheAppInFrontAndIsNoAppWhileSpinnetIs() {
         XCTAssertEqual(tracker.current?.name, "TextEdit")
         desktop.frontmost = 99
@@ -45,8 +38,6 @@ final class HostOperationsTests: XCTestCase {
         XCTAssertNil(tracker.current)
     }
 
-    /// A gesture captures the App shown and, where Accessibility exposes
-    /// one, the element focused in it.
     func testAGestureCapturesTheAppShownAndItsFocusedElement() {
         apps.focus[42] = "field 1"
         XCTAssertEqual(tracker.capture(), .shown(app: apps.textEdit, focus: "field 1"))
@@ -57,16 +48,12 @@ final class HostOperationsTests: XCTestCase {
         XCTAssertEqual(tracker.capture(), .shown(app: nil, focus: nil))
     }
 
-    // MARK: - Inserting into the App shown
-
     func testTextGoesIntoTheAppShownWhenItIsStillInFront() {
         XCTAssertEqual(insert(shown: .shown(app: apps.textEdit, focus: nil)), .some(nil))
         XCTAssertEqual(desktop.posted.map(\.pid), [42])
         XCTAssertEqual(desktop.activated, [42])
     }
 
-    /// Scenario 02: another App in front refuses without typing, names both
-    /// for the user, and the target the Host shows follows the App in front.
     func testAnotherAppInFrontRefusesAndTheTargetFollowsIt() {
         desktop.frontmost = 99
         XCTAssertEqual(tracker.current?.name, "TextEdit", "The activation is not yet processed")
@@ -77,7 +64,6 @@ final class HostOperationsTests: XCTestCase {
         XCTAssertEqual(tracker.current?.name, "Notes", "The hint updates")
     }
 
-    /// The same process ID under another launch is another App.
     func testAReusedProcessIDIsNotTheAppShown() {
         let earlier = InsertionTargetApp(processIdentifier: 42, bundleIdentifier: "com.apple.TextEdit",
                                          launchDate: Date(timeIntervalSince1970: 0), name: "TextEdit")
@@ -101,7 +87,6 @@ final class HostOperationsTests: XCTestCase {
         XCTAssertEqual(desktop.posted.count, 0)
     }
 
-    /// The Host showed no App, so an App in front now was not what the user saw.
     func testNoAppShownRefusesWhateverIsInFrontNow() {
         XCTAssertEqual(insert(shown: .shown(app: nil, focus: nil))??.reason, .targetChanged)
         XCTAssertEqual(desktop.posted.count, 0)
@@ -112,10 +97,6 @@ final class HostOperationsTests: XCTestCase {
         XCTAssertEqual(desktop.activated, [])
     }
 
-    /// Scenario 14: where Accessibility exposed the focused element at the
-    /// gesture, focus moving to another element of the App refuses; where it
-    /// exposed none, as in many web and Electron Apps, the App alone is
-    /// compared (#69).
     func testFocusMovingInsideTheAppRefusesOnlyWhereTheElementWasExposed() {
         apps.focus[42] = "field 2"
         XCTAssertEqual(insert(shown: .shown(app: apps.textEdit, focus: "field 1")),
@@ -156,8 +137,6 @@ final class HostOperationsTests: XCTestCase {
                                               message: "TextEdit did not come to the front. Nothing was inserted.")))
     }
 
-    /// A synchronous call fails the invocation with the operation's own
-    /// category, in words that name no App, since they reach the helper.
     func testTheSynchronousPathThrowsWithoutNamingTheApp() throws {
         desktop.frontmost = 99
         let thrown = expectation(description: "thrown")
@@ -179,8 +158,6 @@ final class HostOperationsTests: XCTestCase {
             XCTAssertFalse(message.contains("TextEdit") || message.contains("Notes"), message)
         }
     }
-
-    // MARK: - The performer
 
     private func performer(grants: PluginCapabilityGrantStore, registry: PluginRegistry,
                            copied: @escaping (String) -> Void = { _ in },
@@ -221,8 +198,6 @@ final class HostOperationsTests: XCTestCase {
         return result
     }
 
-    /// Authority is the requesting Action's, checked through the broker at
-    /// commit and again at execution.
     func testTheBrokerAuthorizesARequestAtCommitAndAgainAtExecution() throws {
         let (registry, grants, action) = try probe()
         var copied: [String] = []
@@ -258,7 +233,6 @@ final class HostOperationsTests: XCTestCase {
         XCTAssertEqual(desktop.posted.count, 0)
     }
 
-    /// A Plugin removed or disabled after commit refuses its request.
     func testARemovedPluginsRequestIsRefusedAsUnavailable() throws {
         let (registry, grants, action) = try probe()
         let performer = performer(grants: grants, registry: registry)
@@ -267,8 +241,6 @@ final class HostOperationsTests: XCTestCase {
                                for: action)?.outcome, .refused(.commandUnavailable))
     }
 
-    /// The requested insertion goes through the same targeted path, so
-    /// every way of inserting agrees on the App in front.
     func testARequestedInsertionUsesTheTargetShownAtTheGesture() throws {
         let (registry, grants, action) = try probe()
         let performer = performer(grants: grants, registry: registry)
@@ -282,9 +254,6 @@ final class HostOperationsTests: XCTestCase {
         XCTAssertEqual(desktop.posted.map(\.pid), [99])
     }
 
-    /// `apps.quit`'s input is read when its answer commits; should the Host
-    /// fail to read it when the operation starts, it says so rather than
-    /// that it cannot quit Apps.
     func testAQuitWhoseInputTheHostCannotReadSaysSo() throws {
         let grants = PluginCapabilityGrantStore()
         let registry = PluginRegistry(grantStore: grants)
@@ -324,7 +293,6 @@ final class HostOperationsTests: XCTestCase {
     }
 }
 
-/// The Apps the fake desktop runs, as the tracker sees them.
 final class FakeApps {
     let desktop: FakeDesktop
     let mail = InsertionTargetApp(processIdentifier: 7, bundleIdentifier: "com.apple.mail",
@@ -333,7 +301,6 @@ final class FakeApps {
                                       launchDate: Date(timeIntervalSince1970: 42), name: "TextEdit")
     let notes = InsertionTargetApp(processIdentifier: 99, bundleIdentifier: "com.apple.Notes",
                                    launchDate: Date(timeIntervalSince1970: 99), name: "Notes")
-    /// The element focused in each App, where Accessibility exposes one.
     var focus: [pid_t: AnyHashable] = [:]
     private var activations: [() -> Void] = []
 
@@ -341,7 +308,6 @@ final class FakeApps {
 
     var apps: [InsertionTargetApp] { [mail, textEdit, notes] }
 
-    /// Sends the activation notification for whatever is in front now.
     func activate() { activations.forEach { $0() } }
 
     func quit(_ processIdentifier: pid_t) { desktop.running.remove(processIdentifier) }

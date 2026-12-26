@@ -1,20 +1,12 @@
 import Carbon
 
-/// What the Open Menu panel's drawings play: the triggers as they are set.
-/// The mouse presses the chosen button, holds it for the Hold time and, with
-/// Click & Drag, moves to an item before letting go; the keyboard presses
-/// the shortcut's own keys; the trackpad rests the chosen number of fingers
-/// for the Rest time and, with Click & Drag, moves them.
 struct OpenMenuGesture: Equatable {
     var mouseButton: Int
     var mouseClickDrag: Bool
     var mouseHold: TimeInterval
-    /// The shortcut as key caps: modifiers in ⌃ ⌥ ⇧ ⌘ order, then the key.
     var shortcut: [String]
-    /// The shortcut's key, for finding it on the drawn keyboard.
     var shortcutKeyCode: UInt16? = nil
     var keyboardHold: TimeInterval
-    /// 0 when the trackpad does not open the Menu.
     var fingers: Int
     var trackpadClickDrag: Bool
     var trackpadRest: TimeInterval
@@ -30,14 +22,8 @@ struct OpenMenuGesture: Equatable {
         return keys
     }
 
-    // MARK: Timing
-
-    /// One loop of a drawing, in seconds: four, longer when the waiting
-    /// time needs it.
     static func cycle(wait: TimeInterval) -> TimeInterval { max(4, 2.6 + wait + 1.4) }
 
-    /// Where a loop stands for the mouse: when the button goes down, when
-    /// the Menu opens, when the button comes up.
     struct MouseTimes { let press: Double, open: Double, release: Double, cycle: Double }
     var mouseTimes: MouseTimes {
         let cycle = Self.cycle(wait: mouseHold)
