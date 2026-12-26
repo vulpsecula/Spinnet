@@ -580,6 +580,15 @@ public final class HostConfigurationEditor {
         try replaceConfiguration(actions: configuration.actions, arrangedSlots: slots)
     }
 
+    /// An editor of this Menu with an empty Slot added at `index`, for
+    /// building what that Slot will hold before this Menu has it.
+    public func addingSlot(at index: Int) throws -> HostConfigurationEditor {
+        let candidate = HostConfigurationEditor(registry: registry, configuration: configuration,
+                                                resourceAvailability: resourceAvailability)
+        try candidate.insertSlot(.empty, at: index)
+        return candidate
+    }
+
     public func removeSlot(at index: Int) throws {
         guard configuration.menu.slots.indices.contains(index) else {
             throw ConfigurationError.invalidMenu("Menu Item index is out of range")

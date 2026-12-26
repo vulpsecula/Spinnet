@@ -592,9 +592,9 @@ final class UISnapshotTests: XCTestCase {
             try write(view, "notices-library-search-\(appearance)")
             try search("")
             let updated = try XCTUnwrap(model.editor.installedPlugins.manifest(PluginID("com.spinnet.coffee")))
-            model.pluginUpdates.recordApplication(of: updated, replacing: nil, error: nil)
+            model.pluginUpdates.recordApplication(of: updated, replacing: nil, .installed)
             try write(view, "notices-library-updated-\(appearance)")
-            model.pluginUpdates.recordApplication(of: updated, replacing: nil, error: PluginUpdateError.offline)
+            model.pluginUpdates.recordApplication(of: updated, replacing: nil, .notInstalled(PluginUpdateError.offline))
             try write(view, "notices-library-not-updated-\(appearance)")
             let toast = HostToastPresenter(schedule: { _, _ in })
             for (name, title, detail, symbol, action) in [

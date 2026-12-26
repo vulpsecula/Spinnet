@@ -47,13 +47,4 @@ final class PluginUpdatesBlockView: PluginLibraryLayout {
     required init?(coder: NSCoder) { fatalError("Not supported") }
     override func measure(width: CGFloat) -> NSSize { card.measure(width: width) }
     override func placeContent() { card.frame = bounds }
-
-    static func availableTitle(_ count: Int) -> String {
-        count == 1 ? localized("1 Plugin update available") : localized("\(count) Plugin updates available")
-    }
-
-    static func lastChecked(_ updates: PluginUpdatesModel) -> String? {
-        guard let last = updates.shownLastCheck else { return nil }
-        return localized("Last checked \(last.formatted(.relative(presentation: .named).locale(HostLocalization.locale)))")
-    }
 }

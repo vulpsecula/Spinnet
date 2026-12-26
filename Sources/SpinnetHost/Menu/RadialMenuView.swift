@@ -1125,13 +1125,13 @@ final class RadialMenuView: NSView {
     /// Where a Library Preset at `point` would go; nil off the Menu.
     func presetTarget(at point: CGPoint) -> PresetDropTarget? {
         let base = incomingBaseSlots ?? editorSlots
-        let count = base.count
+        let count = base.count, hasRoom = count < MenuConfiguration.maximumSlotCount
         let centre = CGPoint(x: bounds.midX, y: bounds.midY)
         let distance = hypot(point.x - centre.x, point.y - centre.y)
         if distance <= Self.hubRadius(layout) + 4 {
             if let empty = base.firstIndex(where: { $0.presentation.isEmpty }) { return .fill(empty) }
             guard allowsSlotArrangement else { return nil }
-            return count < 12 ? .insert(count) : .full
+            return hasRoom ? .insert(count) : .full
         }
         guard distance <= layout.outerRadius + raise(for: layout) + 30 * Self.unit(layout) else { return nil }
         var turns = (CGFloat.pi / 2 - atan2(point.y - centre.y, point.x - centre.x)) / (2 * .pi)
@@ -1147,13 +1147,13 @@ final class RadialMenuView: NSView {
         let position = turns * CGFloat(count) + 0.5
         let index = Int(floor(position)) % count
         let fraction = position - floor(position)
-        if allowsSlotArrangement, count < 12 {
+        if allowsSlotArrangement, hasRoom {
             if fraction < 0.2 { return .insert(index) }
             if fraction > 0.8 { return .insert(index + 1) }
         }
         if base[index].presentation.isEmpty { return .fill(index) }
         guard takesPresetsOnly else { return .replace(index) }
-        return count < 12 ? .insert(index) : .full
+        return hasRoom ? .insert(index) : .full
     }
 
     /// What letting the Preset go does, as the label under it says.
@@ -1162,7 +1162,9 @@ final class RadialMenuView: NSView {
         case .insert(let index): return (localized("Insert as Slot \(index + 1)"), .action)
         case .fill(let index): return (localized("Fill Slot \(index + 1)"), .action)
         case .replace(let index): return (localized("Replace Slot \(index + 1)"), .action)
-        case .full: return (localized("The Menu is full (12 / 12)"), .blocked)
+        case .full:
+            let most = MenuConfiguration.maximumSlotCount
+            return (localized("The Menu is full (\(most) / \(most))"), .blocked)
         }
     }
 

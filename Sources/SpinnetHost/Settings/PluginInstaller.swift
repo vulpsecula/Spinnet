@@ -18,6 +18,15 @@ protocol PluginInstallerStore {
     func retainedData() throws -> [RetainedPluginData]
 }
 
+/// What became of an update the user asked for.
+enum PluginUpdateOutcome {
+    case installed
+    /// The new version runs, but what it moved in the Menu and the Plugin's
+    /// settings was not saved.
+    case installedWithoutSaving(Error)
+    case notInstalled(Error)
+}
+
 extension PluginInstallationStore {
     /// Installs a package the user agreed to, or one that asks for nothing
     /// they had not agreed to before.
@@ -76,8 +85,8 @@ final class PluginInstaller: ObservableObject {
     var pluginSettings: PluginSettingsStore?
     /// What Spinnet keeps for a Plugin besides its package and access.
     var keptData: (PluginID) -> PluginKeptData = { _ in PluginKeptData() }
-    /// The version applied, the one it replaced and why it failed.
-    var onUpdate: ((PluginManifest, InstalledPlugin?, Error?) -> Void)?
+    /// The new version, the one it replaces and what became of the update.
+    var onUpdate: ((PluginManifest, InstalledPlugin?, PluginUpdateOutcome) -> Void)?
     /// What the Menu and running Actions may do has changed.
     var onChange: (() -> Void)?
 
@@ -141,7 +150,7 @@ final class PluginInstaller: ObservableObject {
                 let previous = installed.installed(candidate.id)
                 if previous?.version != candidate.version, let onUpdate {
                     // The update summary reports it.
-                    onUpdate(candidate, previous, error)
+                    onUpdate(candidate, previous, .notInstalled(error))
                     return
                 }
             }
@@ -229,9 +238,9 @@ final class PluginInstaller: ObservableObject {
             let manifest = try install(store)
             let failure = migrate(for: manifest)
             pluginsDidChange()
-            onUpdate?(manifest, previous, failure)
+            onUpdate?(manifest, previous, failure.map(PluginUpdateOutcome.installedWithoutSaving) ?? .installed)
         } catch {
-            onUpdate?(candidate, previous, error)
+            onUpdate?(candidate, previous, .notInstalled(error))
         }
     }
 

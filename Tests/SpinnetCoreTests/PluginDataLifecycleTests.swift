@@ -213,6 +213,34 @@ final class PluginDataLifecycleTests: XCTestCase {
         }
     }
 
+    /// A Plugin whose package is gone from disk is listed as refused, and
+    /// removing it is the only thing left to do with it.
+    func testAPluginWhosePackageIsMissingCanBeRemovedAndTheRemovalUndone() throws {
+        let plugins = directory.appendingPathComponent("Plugins")
+        for keepingData in [true, false] {
+            try store.installAgreeing(from: package())
+            try populate()
+            let index = try JSONDecoder().decode([String: String].self, from: Data(
+                contentsOf: plugins.appendingPathComponent("installed.json")))
+            try FileManager.default.removeItem(at: plugins.appendingPathComponent(XCTUnwrap(index[id.rawValue])))
+            try launch()
+            XCTAssertEqual(registry.refusedPlugins().map(\.id), [id])
+
+            let undo = try store.uninstallKeepingUndo(id, keepingData: keepingData)
+            XCTAssertEqual(registry.refusedPlugins(), [])
+            XCTAssertEqual(try storage.value(forKey: "item", of: id), keepingData ? .string("saved") : .null)
+
+            try store.undo(undo)
+            XCTAssertEqual(registry.refusedPlugins().map(\.id), [id], "It is refused again, as it was")
+            XCTAssertEqual(try storage.value(forKey: "item", of: id), .string("saved"))
+            XCTAssertEqual(try credentials.secret(for: id, reference: "key"), "secret")
+
+            _ = try store.uninstallKeepingUndo(id, keepingData: keepingData)
+            try launch()
+            XCTAssertEqual(registry.refusedPlugins(), [], "It stays removed after a launch")
+        }
+    }
+
     func testUndoingAClearPutsBackTheDataOfInstalledAndRemovedPlugins() throws {
         try store.installAgreeing(from: package())
         try populate()

@@ -6,9 +6,15 @@ struct PendingPresetSetup: Equatable {
     let pluginID: PluginID
     let slotIndex: Int
     let replacing: Bool
-    /// The Menu before the drop, set when the drop added the Slot, which goes
-    /// again if the setup is cancelled.
-    var menuBefore: MenuEditorState? = nil
+    /// Set when the drop asked for a new Slot at `slotIndex`. The Menu gets
+    /// it when the setup is saved; until then only the Menu Editor shows it.
+    var addedSlot: AddedSlot? = nil
+
+    struct AddedSlot: Equatable {
+        let id: UUID
+        /// The Slot selected before the drop.
+        let selectedBefore: Int
+    }
 }
 
 final class SettingsWindowModel: ObservableObject {
@@ -216,8 +222,8 @@ final class SettingsWindowModel: ObservableObject {
         menuEditor.onMenuItemPlaced = { [weak self] pluginID, actions in
             self?.remindOfMissingAccess(for: actions, of: pluginID)
         }
-        pluginInstaller.onUpdate = { [weak pluginUpdates] candidate, previous, error in
-            pluginUpdates?.recordApplication(of: candidate, replacing: previous, error: error)
+        pluginInstaller.onUpdate = { [weak pluginUpdates] candidate, previous, outcome in
+            pluginUpdates?.recordApplication(of: candidate, replacing: previous, outcome)
         }
         privacy.onAgreementFailed = { [undo] manifest, error in
             undo.tell(localized("\(manifest.name) was not allowed"), detail: localizedFailure(error))
@@ -291,7 +297,7 @@ final class SettingsWindowModel: ObservableObject {
             guard slots.indices.contains(slot), slots[slot].item == nil else { return false }
             return menuEditor.placePreset(pluginID: pluginID.rawValue, at: slot)
         }
-        return slots.count < 12 && menuEditor.insertPreset(pluginID: pluginID.rawValue, at: slots.count)
+        return slots.count < MenuConfiguration.maximumSlotCount && menuEditor.insertPreset(pluginID: pluginID.rawValue, at: slots.count)
     }
 
     /// The Menu on the guide's stage: the default Menu once it holds Menu

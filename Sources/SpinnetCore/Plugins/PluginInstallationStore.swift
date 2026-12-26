@@ -29,6 +29,8 @@ public struct PluginUndo {
     fileprivate let folder: URL
     /// The installed copy's name, for a removal.
     fileprivate let packageName: String?
+    /// Whether that copy was there to keep. A Refused Plugin's may be gone.
+    fileprivate let hadPackage: Bool
     fileprivate let record: Data?
     fileprivate let consent: PluginConsent?
     fileprivate let hadStorage: Bool
@@ -225,10 +227,13 @@ public final class PluginInstallationStore {
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true,
                                                     attributes: [.posixPermissions: 0o700])
             let packageName = withPackage ? try readIndex()[pluginID.rawValue] : nil
-            if let packageName, packageName == URL(fileURLWithPath: packageName).lastPathComponent {
+            let package = packageName.flatMap { name in
+                name == URL(fileURLWithPath: name).lastPathComponent ? directory.appendingPathComponent(name) : nil
+            }
+            let hadPackage = package.map { FileManager.default.fileExists(atPath: $0.path) } ?? false
+            if let package, hadPackage {
                 // Copies on APFS share their blocks, so this costs no space.
-                try FileManager.default.copyItem(at: directory.appendingPathComponent(packageName),
-                                                 to: folder.appendingPathComponent("package"))
+                try FileManager.default.copyItem(at: package, to: folder.appendingPathComponent("package"))
             }
             let kept = storage?.directory(of: pluginID)
             let hadStorage = kept.map { FileManager.default.fileExists(atPath: $0.path) } ?? false
@@ -236,7 +241,7 @@ public final class PluginInstallationStore {
                 try FileManager.default.copyItem(at: kept, to: folder.appendingPathComponent("storage"))
             }
             let undo = PluginUndo(
-                pluginID: pluginID, folder: folder, packageName: packageName,
+                pluginID: pluginID, folder: folder, packageName: packageName, hadPackage: hadPackage,
                 record: try readRecords()[pluginID.rawValue].map { try JSONEncoder().encode($0) },
                 consent: grants.consent(for: pluginID), hadStorage: hadStorage,
                 settings: settings.flatMap { $0.hasValues(for: pluginID) ? $0.values(for: pluginID) : nil },
@@ -278,8 +283,10 @@ public final class PluginInstallationStore {
         var records = try readRecords()
         records[id.rawValue] = try undo.record.map { try JSONDecoder().decode(Record.self, from: $0) }
         if let name = undo.packageName {
-            try FileManager.default.moveItem(at: undo.folder.appendingPathComponent("package"),
-                                             to: directory.appendingPathComponent(name))
+            if undo.hadPackage {
+                try FileManager.default.moveItem(at: undo.folder.appendingPathComponent("package"),
+                                                 to: directory.appendingPathComponent(name))
+            }
             index[id.rawValue] = name
             try writeRecords(records)
             try writeIndex(index)

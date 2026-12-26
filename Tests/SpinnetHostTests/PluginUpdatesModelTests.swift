@@ -53,11 +53,13 @@ final class PluginUpdatesModelTests: XCTestCase {
             PluginReleaseFixture.manifest(version: version, updateSource: updateSource), in: directory))
     }
 
-    private func publish(version: String, capabilities: [String] = ["write_clipboard"]) throws {
+    private func publish(version: String, capabilities: [String] = ["write_clipboard"],
+                         changing change: (inout [String: Any]) -> Void = { _ in }) throws {
+        var manifest = PluginReleaseFixture.manifest(version: version, capabilities: capabilities)
+        change(&manifest)
         let tag = "\(pluginID.rawValue)/v\(version)"
         try PluginReleaseFixture.publish([.init(tag: tag)], on: transport)
-        transport.answer(PluginReleaseFixture.assetURL(tag: tag), body: try PluginReleaseFixture.zipped(
-            PluginReleaseFixture.manifest(version: version, capabilities: capabilities), in: directory))
+        transport.answer(PluginReleaseFixture.assetURL(tag: tag), body: try PluginReleaseFixture.zipped(manifest, in: directory))
     }
 
     func testARefusedPluginWithAnUpdateSourceCanStillBeCheckedAndUpdated() throws {
@@ -250,6 +252,36 @@ final class PluginUpdatesModelTests: XCTestCase {
         XCTAssertTrue(try XCTUnwrap(refusal.failure).contains(requirement))
     }
 
+    /// The new version runs, but the Menu Items it moved could not be saved.
+    func testAnUpdateWhoseMovedMenuItemsCannotBeSavedIsStillAnUpdate() throws {
+        try install(version: "1.0.0")
+        let command = try XCTUnwrap(registry.package(for: pluginID)?.manifest.commands.first)
+        let action = try ActionConfiguration(id: ActionID("run"), pluginID: pluginID, command: command, input: .null)
+        settings.editor.restore(try HostConfiguration(actions: [action], menu: MenuConfiguration(slots: [
+            .occupied(MenuItemConfiguration(primaryActionID: action.id))])))
+        let error = CocoaError(.fileWriteNoPermission)
+        settings.menuEditor.persistConfiguration = { _ in throw error }
+        try publish(version: "1.1.0") {
+            $0["commands"] = [["id": "updatable.go", "title": "Go", "execution": "javascript", "script": "run.js"]]
+            $0["migrations"] = ["rename_commands": ["updatable.run": "updatable.go"]]
+        }
+        updates.checkForUpdate(pluginID)
+
+        updates.update(pluginID)
+
+        XCTAssertEqual(installedVersion, "1.1.0")
+        XCTAssertEqual(updates.updateSummary, .init(
+            title: "Updatable updated", detail: "Spinnet could not save settings: \(localizedFailure(error))",
+            pluginID: pluginID, hasFailure: true))
+        let entry = try XCTUnwrap(updates.history.first)
+        XCTAssertEqual(entry.failure, localizedFailure(error))
+        XCTAssertFalse(updates.needsRetry(entry), "There is no update left to retry")
+        let menu = RecentPluginUpdates.menu(updates, actions: .init(icon: { _ in nil }, open: { _ in }))
+        XCTAssertEqual(menu.items.compactMap { ($0.view as? HostMenuRow)?.content.news }, ["1.1.0"])
+        let relaunched = PluginUpdatesModel(installed: { [] }, defaults: defaults)
+        XCTAssertEqual(relaunched.updateSummary, updates.updateSummary)
+    }
+
     func testUpdateHistoryKeepsOnlyTheTwentyMostRecentRecordsAcrossLaunches() throws {
         try install(version: "1.0.0")
         let start = Date(timeIntervalSince1970: 1_800_000_000)
@@ -259,7 +291,7 @@ final class PluginUpdatesModelTests: XCTestCase {
         for index in 0..<21 {
             let next = try PluginManifestLoader.decode(JSONSerialization.data(
                 withJSONObject: PluginReleaseFixture.manifest(version: "1.0.\(index + 1)")))
-            updates.recordApplication(of: next, replacing: InstalledPlugin(manifest), error: nil)
+            updates.recordApplication(of: next, replacing: InstalledPlugin(manifest), .installed)
             date += 1
         }
 
@@ -276,7 +308,7 @@ final class PluginUpdatesModelTests: XCTestCase {
             source["id"] = "test." + name.lowercased()
             source["name"] = name
             let manifest = try PluginManifestLoader.decode(JSONSerialization.data(withJSONObject: source))
-            updates.recordApplication(of: manifest, replacing: nil, error: error)
+            updates.recordApplication(of: manifest, replacing: nil, error.map(PluginUpdateOutcome.notInstalled) ?? .installed)
         }
         try record("Spotify", "1.0.3", error: CocoaError(.fileWriteNoPermission))
         updates.updateSummaryShown()
@@ -287,6 +319,58 @@ final class PluginUpdatesModelTests: XCTestCase {
         XCTAssertEqual(updates.updateSummary, .init(title: "2 Plugins updated", detail: "Keep 1.0.1, Spotify 1.0.4"))
         try record("Translator", "2.0.0", error: CocoaError(.fileWriteNoPermission))
         XCTAssertEqual(updates.updateSummary, .init(title: "Translator was not updated", detail: "Updated: Keep 1.0.1, Spotify 1.0.4", hasFailure: true))
+    }
+
+    func testASummaryOfSeveralUpdatesNamesThoseNotSaved() throws {
+        try recordApplication(id: "test.keep", name: "Keep", version: "1.0.1")
+        try recordApplication(id: "test.notes", name: "Notes", version: "1.1.0",
+                              .installedWithoutSaving(CocoaError(.fileWriteNoPermission)))
+
+        XCTAssertEqual(updates.updateSummary, .init(
+            title: "2 Plugins updated", detail: "Spinnet could not save settings for Notes 1.1.0", hasFailure: true))
+    }
+
+    private func recordApplication(id: String, name: String, version: String, _ outcome: PluginUpdateOutcome = .installed) throws {
+        var source = PluginReleaseFixture.manifest(id: id, version: version)
+        source["name"] = name
+        let manifest = try PluginManifestLoader.decode(JSONSerialization.data(withJSONObject: source))
+        updates.recordApplication(of: manifest, replacing: nil, outcome)
+    }
+
+    /// A Plugin is its ID: its name can change, and another can share it.
+    func testARenamedPluginIsSummarizedOnce() throws {
+        try recordApplication(id: "test.notes", name: "Notes", version: "1.1.0")
+        try recordApplication(id: "test.notes", name: "Quick Notes", version: "1.2.0")
+
+        XCTAssertEqual(updates.updateSummary?.title, "Quick Notes updated")
+    }
+
+    func testTheSameFailureOfTwoPluginsWithOneNameIsRecordedForBoth() throws {
+        let error = CocoaError(.fileWriteNoPermission)
+        for id in ["test.first", "test.second", "test.second"] {
+            try recordApplication(id: id, name: "Notes", version: "1.1.0", .notInstalled(error))
+        }
+
+        XCTAssertEqual(updates.history.map(\.pluginID), [PluginID("test.second"), PluginID("test.first")])
+        XCTAssertEqual(updates.updateSummary?.title, "2 Plugins were not updated")
+    }
+
+    /// An earlier version recorded the name alone.
+    func testARecordWithoutAnIDIsAboutThePluginOfThatName() throws {
+        let error = CocoaError(.fileWriteNoPermission)
+        let old = PluginUpdatesModel.Record(pluginName: "Notes", fromVersion: nil, toVersion: "1.1.0", date: Date(),
+                                            failure: localizedFailure(error))
+        defaults.set(try JSONEncoder().encode([old]), forKey: "plugin-updates.history")
+        defaults.set(try JSONEncoder().encode([old]), forKey: "plugin-updates.unshown-summary")
+        let updates = PluginUpdatesModel(installed: { [] }, defaults: defaults)
+        var source = PluginReleaseFixture.manifest(id: "test.notes", version: "1.1.0")
+        source["name"] = "Notes"
+        let manifest = try PluginManifestLoader.decode(JSONSerialization.data(withJSONObject: source))
+
+        updates.recordApplication(of: manifest, replacing: nil, .notInstalled(error))
+
+        XCTAssertEqual(updates.history.count, 1)
+        XCTAssertEqual(updates.updateSummary?.title, "Notes was not updated")
     }
 
     func testUnshownUpdatesWaitAcrossLaunchesUntilTheUserReadsOrDismissesThem() throws {

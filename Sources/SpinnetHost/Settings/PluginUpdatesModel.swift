@@ -48,6 +48,19 @@ final class PluginUpdatesModel: ObservableObject {
         let failure: String?
         /// Nil in a record kept by an earlier version.
         var pluginID: PluginID?
+        /// Whether `toVersion` was installed although something failed: what
+        /// it moved could not be saved. Nil in other records.
+        var isInstalled: Bool?
+
+        /// Whether there is still an update to install.
+        var isUnfinished: Bool { failure != nil && isInstalled != true }
+
+        /// Whether it is about this Plugin. A Plugin is its ID; its name
+        /// decides only where a record has none.
+        func isAbout(_ id: PluginID?, name: String) -> Bool {
+            if let pluginID, let id { return pluginID == id }
+            return pluginName == name
+        }
     }
 
     private static let historyKey = "plugin-updates.history"
@@ -156,13 +169,13 @@ final class PluginUpdatesModel: ObservableObject {
 
     /// The installed Plugin a record is about, nil once it is removed.
     func plugin(for record: Record) -> InstalledPlugin? {
-        installed().first { record.pluginID == nil ? $0.name == record.pluginName : $0.id == record.pluginID }
+        installed().first { record.isAbout($0.id, name: $0.name) }
     }
 
     /// Whether `record` is a failure nothing has put right since: the newest
     /// record about a Plugin that is still installed.
     func needsRetry(_ record: Record) -> Bool {
-        guard record.failure != nil, let plugin = plugin(for: record), plugin.updateSource != nil else { return false }
+        guard record.isUnfinished, let plugin = plugin(for: record), plugin.updateSource != nil else { return false }
         return history.first { self.plugin(for: $0)?.id == plugin.id }?.id == record.id
     }
 
@@ -291,9 +304,15 @@ final class PluginUpdatesModel: ObservableObject {
         summarize(applied)
     }
 
-    func recordApplication(of manifest: PluginManifest, replacing previous: InstalledPlugin?, error: Error?) {
+    func recordApplication(of manifest: PluginManifest, replacing previous: InstalledPlugin?, _ outcome: PluginUpdateOutcome) {
+        let failure: Error?, isInstalled: Bool?
+        switch outcome {
+        case .installed: (failure, isInstalled) = (nil, nil)
+        case .installedWithoutSaving(let error): (failure, isInstalled) = (error, true)
+        case .notInstalled(let error): (failure, isInstalled) = (error, nil)
+        }
         let entry = Record(pluginName: manifest.name, fromVersion: previous?.version, toVersion: manifest.version,
-                           date: now(), failure: error.map(localizedFailure), pluginID: manifest.id)
+                           date: now(), failure: failure.map(localizedFailure), pluginID: manifest.id, isInstalled: isInstalled)
         record(entry)
         if appliedInRun != nil {
             appliedInRun?.append(entry)
@@ -337,19 +356,25 @@ final class PluginUpdatesModel: ObservableObject {
         // A Plugin updated twice, or again after a failure, counts once.
         var latest: [Record] = []
         for record in unshownUpdates {
-            latest.removeAll { $0.pluginID == record.pluginID && $0.pluginName == record.pluginName }
+            latest.removeAll { $0.isAbout(record.pluginID, name: record.pluginName) }
             latest.append(record)
         }
         guard let first = latest.first else { return nil }
-        let failed = latest.filter { $0.failure != nil }, updated = latest.filter { $0.failure == nil }
+        let failed = latest.filter(\.isUnfinished), updated = latest.filter { !$0.isUnfinished }
         let list = { (records: [Record]) in records.map { "\($0.pluginName) \($0.toVersion ?? "")" }
             .formatted(.list(type: .and, width: .narrow).locale(HostLocalization.locale)) }
         guard latest.count > 1 else {
-            return Summary(title: first.failure == nil ? localized("\(first.pluginName) updated") : localized("\(first.pluginName) was not updated"),
-                           detail: first.failure ?? first.fromVersion.map { localized("\($0) to \(first.toVersion ?? "")") } ?? first.toVersion ?? "",
+            let failure = first.isUnfinished ? first.failure : first.failure.map { localized("Spinnet could not save settings: \($0)") }
+            return Summary(title: first.isUnfinished ? localized("\(first.pluginName) was not updated") : localized("\(first.pluginName) updated"),
+                           detail: failure ?? first.fromVersion.map { localized("\($0) to \(first.toVersion ?? "")") } ?? first.toVersion ?? "",
                            pluginID: first.pluginID, hasFailure: first.failure != nil)
         }
-        guard !failed.isEmpty else { return Summary(title: localized("\(updated.count) Plugins updated"), detail: list(updated)) }
+        guard !failed.isEmpty else {
+            let unsaved = updated.filter { $0.failure != nil }
+            return Summary(title: localized("\(updated.count) Plugins updated"),
+                           detail: unsaved.isEmpty ? list(updated) : localized("Spinnet could not save settings for \(list(unsaved))"),
+                           hasFailure: !unsaved.isEmpty)
+        }
         return Summary(title: failed.count == 1 ? localized("\(failed[0].pluginName) was not updated") : localized("\(failed.count) Plugins were not updated"),
                        detail: updated.isEmpty ? list(failed) : localized("Updated: \(list(updated))"), hasFailure: true)
     }
@@ -370,7 +395,7 @@ final class PluginUpdatesModel: ObservableObject {
     private func record(_ entry: Record) {
         // A refusal or failed check repeats at every daily check; keep one.
         if entry.failure != nil, history.contains(where: {
-            $0.pluginName == entry.pluginName && $0.fromVersion == entry.fromVersion
+            $0.isAbout(entry.pluginID, name: entry.pluginName) && $0.fromVersion == entry.fromVersion
                 && $0.toVersion == entry.toVersion && $0.failure == entry.failure
         }) { return }
         history = [entry] + history.prefix(Self.historyLimit - 1)

@@ -50,7 +50,10 @@ enum RecentPluginUpdates {
                                           news: record.toVersion ?? "")
         let time = record.date.formatted(.dateTime.hour().minute().locale(HostLocalization.locale))
         content.trailing = .text(time)
-        if let failure = record.failure {
+        if let failure = record.failure, record.isInstalled == true {
+            content.dot = HostStyle.Status.needsAttention
+            content.help = localized("Spinnet could not save settings: \(failure)")
+        } else if let failure = record.failure {
             content.news = record.toVersion.map { localized("\($0) was not installed") } ?? localized("Update check failed")
             content.dot = HostStyle.Status.failed
             content.help = failure

@@ -1,6 +1,7 @@
 import AppKit
 import Carbon
 import SpinnetCore
+import SpinnetTestSupport
 import XCTest
 import SpinnetWindowing
 @testable import SpinnetHost
@@ -173,6 +174,29 @@ final class SlotConfigurationSheetBehaviorTests: XCTestCase {
         try findButton("Save", in: content).performClick(nil)
         XCTAssertEqual(writes, [try expected.makeConfiguration()])
         XCTAssertEqual(fixture.editor.configuration, writes.last)
+        XCTAssertNil(model.menuEditor.editingMenuIndex)
+    }
+
+    /// A Preset dropped after the last Slot is set up in a Slot the Menu does
+    /// not have until Save.
+    func testSettingUpAPresetInANewSlotAddsTheSlotOnSave() throws {
+        let registry = PluginRegistry()
+        let openApplication = try OfficialPluginFixtures.named("Open Application")
+        try registry.register(openApplication)
+        let editor = try MenuEditorModelTests.makeEditor(slots: 2, registry: registry)
+        let model = SettingsWindowModel(editor: editor, metadata: .current, defaults: try SlotSheetFixtures.defaults())
+        XCTAssertFalse(model.menuEditor.insertPreset(pluginID: openApplication.manifest.id.rawValue, at: 2))
+        let controller = SlotConfigurationSheetViewController(model: model)
+        let content = try find(SlotConfigurationSheetContentView.self, in: controller.view)
+        XCTAssertEqual(content.draft.pluginID, openApplication.manifest.id)
+
+        content.draft.setInputText("/System/Applications/TextEdit.app", for: openApplication.manifest.commands[0].id)
+        content.layoutSubtreeIfNeeded()
+        XCTAssertEqual(editor.configuration.menu.slots.count, 2)
+        try findButton("Save", in: content).performClick(nil)
+
+        XCTAssertEqual(editor.configuration.menu.slots.count, 3)
+        XCTAssertNotNil(editor.configuration.menu.slots.last?.item)
         XCTAssertNil(model.menuEditor.editingMenuIndex)
     }
 

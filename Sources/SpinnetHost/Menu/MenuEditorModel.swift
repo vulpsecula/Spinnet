@@ -118,6 +118,7 @@ final class MenuEditorModel: ObservableObject {
         }
     }
     @Published private(set) var pendingPresetSetup: PendingPresetSetup?
+    /// The Slots the Menu Editor shows, with the new one a setup would add.
     @Published private(set) var menuSlots: [MenuSlotPresentation]
     /// Offers Undo for an edit or a removal, and says why one was refused.
     var undo: HostUndoPresenter?
@@ -155,7 +156,9 @@ final class MenuEditorModel: ObservableObject {
     @Published private(set) var editedAppIcon: NSImage?
 
     var editorSlots: [EditorMenuSlot] {
-        zip(slotIDs, menuSlots).map { EditorMenuSlot(id: $0.0, presentation: $0.1) }
+        var ids = slotIDs
+        if let setup = pendingPresetSetup, let added = setup.addedSlot { ids.insert(added.id, at: setup.slotIndex) }
+        return zip(ids, menuSlots).map { EditorMenuSlot(id: $0.0, presentation: $0.1) }
     }
 
     private(set) var slotIDs: [UUID]
@@ -204,13 +207,11 @@ final class MenuEditorModel: ObservableObject {
     /// saved and can be undone. One that changes nothing is no step of Undo.
     /// Returns whether the Menu changed.
     ///
-    /// `start` is the Menu before the edit when it began earlier, at the drop
-    /// that opened a setup. `touching` is the Slot Undo selects, when that is
-    /// not the one selected before.
+    /// `touching` is the Slot Undo selects, when that is not the one selected
+    /// before.
     @discardableResult
-    private func edit(from start: MenuEditorState? = nil, touching: Int? = nil, alreadyPersisted: Bool = false,
-                      _ change: () throws -> Void) -> Bool {
-        var before = start ?? state
+    private func edit(touching: Int? = nil, alreadyPersisted: Bool = false, _ change: () throws -> Void) -> Bool {
+        var before = state
         do {
             try change()
         } catch {
@@ -239,8 +240,8 @@ final class MenuEditorModel: ObservableObject {
         let configuration = editor.configuration
         // Every Slot has one identity.
         assert(slotIDs.count == configuration.menu.slots.count)
-        selectedMenuIndex = min(selectedMenuIndex, max(configuration.menu.slots.count - 1, 0))
         refreshMenuSlots()
+        selectedMenuIndex = min(selectedMenuIndex, max(menuSlots.count - 1, 0))
         if alreadyPersisted, let onConfigurationSaved { onConfigurationSaved(configuration) }
         else { onConfigurationChanged?(configuration) }
     }
@@ -257,11 +258,6 @@ final class MenuEditorModel: ObservableObject {
                 edit.after.configuration = try migrate(edit.after.configuration)
                 return edit
             }
-        }
-        if let before = pendingPresetSetup?.menuBefore {
-            // Cancelling the setup returns to this Menu.
-            let moved = try migrate(before.configuration)
-            if moved != before.configuration { pendingPresetSetup?.menuBefore?.configuration = moved }
         }
         do {
             (undoHistory, redoHistory) = (try moved(undoHistory), try moved(redoHistory))
@@ -335,7 +331,12 @@ final class MenuEditorModel: ObservableObject {
         let slots = MenuPresentationFactory.makeSlots(
             configuration: editor.configuration, app: editedAppID, plugins: editor.installedPlugins
         )
-        guard let app = editedAppID else { return slots }
+        guard let app = editedAppID else {
+            guard let setup = pendingPresetSetup, setup.addedSlot != nil else { return slots }
+            var shown = slots
+            shown.insert(MenuSlotPresentation(configuration: .empty, item: nil), at: setup.slotIndex)
+            return shown
+        }
         return slots.enumerated().map { index, slot in
             var slot = slot
             slot.appOverride = editor.isOverridden(slotAt: index, for: app) ? .overridden : .inherited
@@ -443,6 +444,7 @@ final class MenuEditorModel: ObservableObject {
     }
 
     func undoSlotEdit() {
+        guard pendingPresetSetup == nil else { return }
         endUndoOffer()
         guard let edit = undoHistory.popLast() else { return }
         redoHistory.append(edit)
@@ -450,6 +452,7 @@ final class MenuEditorModel: ObservableObject {
     }
 
     func redoSlotEdit() {
+        guard pendingPresetSetup == nil else { return }
         endUndoOffer()
         guard let edit = redoHistory.popLast() else { return }
         undoHistory.append(edit)
@@ -594,12 +597,14 @@ final class MenuEditorModel: ObservableObject {
             return false
         }
         if preset.readiness == .setupRequired {
-            // Shown while the setup is open; the edit is made when it is saved.
-            let before = state
-            do { try insertSlot(at: index) } catch { return false }
-            pendingPresetSetup = PendingPresetSetup(pluginID: pluginID, slotIndex: index, replacing: false, menuBefore: before)
+            guard editor.configuration.menu.slots.count < MenuConfiguration.maximumSlotCount else { return false }
+            pendingPresetSetup = PendingPresetSetup(
+                pluginID: pluginID, slotIndex: index, replacing: false,
+                addedSlot: .init(id: UUID(), selectedBefore: selectedMenuIndex)
+            )
+            refreshMenuSlots()
+            selectedMenuIndex = index
             editingMenuIndex = index
-            configurationDidChange()
             return false
         }
         guard edit({
@@ -635,20 +640,21 @@ final class MenuEditorModel: ObservableObject {
     }
 
     func cancelPresetSetup() {
-        let before = pendingPresetSetup?.menuBefore
+        let added = pendingPresetSetup?.addedSlot
         pendingPresetSetup = nil
         editingMenuIndex = nil
-        // A Slot added for the drop goes with the cancelled setup.
-        if let before {
-            putBack(before)
-            configurationDidChange()
+        // The new Slot was only shown.
+        if let added {
+            selectedMenuIndex = added.selectedBefore
+            refreshMenuSlots()
         }
     }
 
     func savePresetSetup(_ configuration: HostConfiguration, for setup: PendingPresetSetup) {
         let replaced = setup.replacing ? replacementMessage(of: menuSlots[setup.slotIndex].title, at: setup.slotIndex) : nil
-        edit(from: setup.menuBefore, alreadyPersisted: true) {
+        edit(touching: setup.addedSlot?.selectedBefore, alreadyPersisted: true) {
             editor.restore(configuration)
+            if let added = setup.addedSlot { slotIDs.insert(added.id, at: setup.slotIndex) }
             pendingPresetSetup = nil
             editingMenuIndex = nil
             selectedMenuIndex = setup.slotIndex

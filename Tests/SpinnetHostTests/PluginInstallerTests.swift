@@ -98,8 +98,8 @@ final class PluginInstallerTests: XCTestCase {
     func testUpdatingALocalPluginHandsTheVersionsToTheUpdateSummary() throws {
         let update = try fixture(version: "2.0.0")
         store.onReview = { _ in PluginInstallationReview(manifest: update, requestedAccess: []) }
-        var recorded: (String?, String, Error?)?
-        installer.onUpdate = { candidate, previous, error in recorded = (previous?.version, candidate.version, error) }
+        var recorded: (String?, String, PluginUpdateOutcome)?
+        installer.onUpdate = { candidate, previous, outcome in recorded = (previous?.version, candidate.version, outcome) }
 
         installer.installPackage(at: URL(fileURLWithPath: "/tmp/Fixture.spinnetplugin"))
 
@@ -107,7 +107,7 @@ final class PluginInstallerTests: XCTestCase {
         XCTAssertNil(installer.pendingInstallation)
         XCTAssertEqual(recorded?.0, "1.0.0")
         XCTAssertEqual(recorded?.1, "2.0.0")
-        XCTAssertNil(recorded?.2)
+        guard case .installed = recorded?.2 else { return XCTFail("The update is installed") }
     }
 
     /// Installing the same version again changes nothing a user can see, so
@@ -308,14 +308,14 @@ final class PluginInstallerTests: XCTestCase {
     /// the next launch, and the Menu saves them.
     func testAnUpdateMovesAndSavesWhatItsEarlierVersionLeft() throws {
         let (update, moved) = try migratingUpdate()
-        var saved: [HostConfiguration] = [], shown: [HostConfiguration] = [], failure: Error?
+        var saved: [HostConfiguration] = [], shown: [HostConfiguration] = [], outcome: PluginUpdateOutcome?
         menuEditor.persistConfiguration = { saved.append($0) }
         menuEditor.onConfigurationSaved = { shown.append($0) }
-        installer.onUpdate = { _, _, error in failure = error }
+        installer.onUpdate = { outcome = $2 }
 
         installer.installUpdate(update)
 
-        XCTAssertNil(failure)
+        guard case .installed = outcome else { return XCTFail("The update is installed") }
         XCTAssertEqual(editor.configuration.actions.map(\.commandID), [moved])
         XCTAssertEqual(saved, [editor.configuration])
         XCTAssertEqual(shown, [editor.configuration])
@@ -345,12 +345,12 @@ final class PluginInstallerTests: XCTestCase {
     func testAnUpdateWhoseMovedActionsCannotBeSavedSaysSo() throws {
         let (update, moved) = try migratingUpdate()
         menuEditor.persistConfiguration = { _ in throw CocoaError(.fileWriteNoPermission) }
-        var failure: Error?
-        installer.onUpdate = { _, _, error in failure = error }
+        var outcome: PluginUpdateOutcome?
+        installer.onUpdate = { outcome = $2 }
 
         installer.installUpdate(update)
 
-        XCTAssertNotNil(failure)
+        guard case .installedWithoutSaving = outcome else { return XCTFail("It is installed, but not all of it is saved") }
         XCTAssertEqual(editor.configuration.actions.map(\.commandID), [moved], "The new version runs its own Command until then")
     }
 

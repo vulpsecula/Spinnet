@@ -315,7 +315,7 @@ final class PluginLibraryBehaviorTests: XCTestCase {
         XCTAssertNil(panel.updateSummary)
         let search = panel.searchRow.frame.minY
 
-        updates.recordApplication(of: manifest, replacing: nil, error: nil)
+        updates.recordApplication(of: manifest, replacing: nil, .installed)
         panel.applyModelState()
         panel.layoutSubtreeIfNeeded()
         let card = try XCTUnwrap(panel.updateSummary)
@@ -325,7 +325,7 @@ final class PluginLibraryBehaviorTests: XCTestCase {
         XCTAssertEqual(opened, [manifest.id])
         XCTAssertTrue(updates.unshownUpdates.isEmpty)
 
-        updates.recordApplication(of: manifest, replacing: nil, error: CocoaError(.fileWriteNoPermission))
+        updates.recordApplication(of: manifest, replacing: nil, .notInstalled(CocoaError(.fileWriteNoPermission)))
         panel.applyModelState()
         let failure = try XCTUnwrap(panel.updateSummary)
         XCTAssertEqual(failure.show.title, "Details")

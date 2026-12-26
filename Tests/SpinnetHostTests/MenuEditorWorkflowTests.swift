@@ -1,7 +1,7 @@
 import SpinnetTestSupport
 import AppKit
 import Carbon
-import SpinnetCore
+@testable import SpinnetCore
 import UniformTypeIdentifiers
 import XCTest
 @testable import SpinnetHost
@@ -118,30 +118,130 @@ final class MenuEditorWorkflowTests: XCTestCase {
         XCTAssertEqual(model.menuEditor.slotIDs.count, idsBefore.count + 1)
     }
 
-    /// A Setup-Required Preset gets its Slot only once its setup is saved;
-    /// cancelling the setup leaves the Menu as it was.
-    func testDroppingASetupRequiredPresetKeepsItsNewSlotOnlyIfTheSetupIsSaved() throws {
+    /// Slot 1 runs the Fixture, the rest are empty, and Open Application's
+    /// Setup-Required Preset is dropped at `index`. `saved` gets every
+    /// configuration written to disk.
+    private func dropPresetNeedingSetup(at index: Int, saved: @escaping (HostConfiguration) -> Void = { _ in })
+        throws -> (model: SettingsWindowModel, draft: () throws -> MenuItemSaveDraft) {
         let registry = PluginRegistry()
-        let packages = try OfficialPluginFixtures.hostCommandPlugins()
-        for package in packages { try registry.register(package) }
-        let configuration = try HostConfiguration(actions: [], menu: MenuConfiguration(slots: [.empty]))
-        let model = SettingsWindowModel(
-            editor: HostConfigurationEditor(registry: registry, configuration: configuration),
-            metadata: .current,
-            accessibilityPermissionCheck: { true },
-            mouseInputConflictCheck: { _ in [] }
-        )
-        let applicationPreset = try XCTUnwrap(packages.first { $0.manifest.name == "Open Application" })
+        for package in try OfficialPluginFixtures.hostCommandPlugins() { try registry.register(package) }
+        let editor = try MenuEditorModelTests.makeEditor(slots: 2, registry: registry)
+        let model = SettingsWindowModel(editor: editor, metadata: .current,
+                                        accessibilityPermissionCheck: { true }, mouseInputConflictCheck: { _ in [] })
+        model.menuEditor.onConfigurationChanged = saved
+        model.menuEditor.persistConfiguration = saved
+        model.menuEditor.onConfigurationSaved = { _ in }
+        let preset = try OfficialPluginFixtures.named("Open Application").manifest
+        XCTAssertFalse(model.menuEditor.insertPreset(pluginID: preset.id.rawValue, at: index), "Its setup comes first")
+        XCTAssertEqual(model.menuEditor.pendingPresetSetup?.slotIndex, index)
+        return (model, {
+            let setup = try XCTUnwrap(model.menuEditor.pendingPresetSetup)
+            let draft = MenuItemConfigurationDraft(editor: model.editor, slotIndex: setup.slotIndex,
+                                                   presetPluginID: setup.pluginID, addsSlot: setup.addedSlot != nil)
+            draft.setInputText("/Applications/TextEdit.app", for: preset.commands[0].id)
+            return try draft.makeSaveDraft()
+        })
+    }
 
-        XCTAssertFalse(model.menuEditor.insertPreset(pluginID: applicationPreset.manifest.id.rawValue, at: 1))
-        XCTAssertEqual(model.menuEditor.pendingPresetSetup?.slotIndex, 1)
-        XCTAssertEqual(model.editor.configuration.menu.slots.count, 2)
+    /// A Setup-Required Preset gets its Slot only once its setup is saved:
+    /// until then the Menu Editor shows it, but nothing else has it.
+    func testDroppingASetupRequiredPresetKeepsItsNewSlotOnlyIfTheSetupIsSaved() throws {
+        for index in 0...2 {
+            var saved: [HostConfiguration] = []
+            let (model, _) = try dropPresetNeedingSetup(at: index) { saved.append($0) }
+            let menu = model.menuEditor
+            XCTAssertEqual(menu.editorSlots.count, 3, "The Menu Editor shows the new Slot")
+            XCTAssertTrue(menu.editorSlots[index].presentation.isEmpty)
+            XCTAssertEqual(menu.selectedMenuIndex, index)
+            XCTAssertEqual(model.editor.configuration.menu.slots.count, 2)
+            XCTAssertEqual(saved, [], "Nothing is saved before the setup is")
 
-        model.menuEditor.cancelPresetSetup()
+            menu.cancelPresetSetup()
 
-        XCTAssertEqual(model.editor.configuration, configuration)
-        XCTAssertEqual(model.menuEditor.slotIDs.count, 1)
-        XCTAssertFalse(model.menuEditor.canUndoSlotEdit)
+            XCTAssertNil(menu.editingMenuIndex)
+            XCTAssertEqual(menu.editorSlots.count, 2)
+            XCTAssertEqual(menu.slotIDs.count, 2)
+            XCTAssertEqual(menu.selectedMenuIndex, 0)
+            XCTAssertFalse(menu.canUndoSlotEdit)
+            XCTAssertEqual(saved, [])
+        }
+    }
+
+    func testSavingTheSetupAddsTheSlotAsOneEdit() throws {
+        for index in 0...2 {
+            var saved: [HostConfiguration] = []
+            let (model, draft) = try dropPresetNeedingSetup(at: index) { saved.append($0) }
+            let menu = model.menuEditor, before = model.editor.configuration, idsBefore = menu.slotIDs
+            let shown = menu.editorSlots.map(\.id)
+
+            try model.saveMenuItem(draft())
+
+            XCTAssertNil(menu.pendingPresetSetup)
+            XCTAssertNil(menu.editingMenuIndex)
+            XCTAssertEqual(saved, [model.editor.configuration])
+            XCTAssertEqual(model.editor.configuration.menu.slots.count, 3)
+            XCTAssertNotNil(model.editor.configuration.menu.slots[index].item)
+            XCTAssertEqual(menu.slotIDs, shown, "The Slot shown is the one that stays")
+            XCTAssertEqual(menu.selectedMenuIndex, index)
+
+            menu.undoSlotEdit()
+            XCTAssertEqual(model.editor.configuration, before)
+            XCTAssertEqual(menu.slotIDs, idsBefore)
+            XCTAssertEqual(menu.selectedMenuIndex, 0)
+            XCTAssertFalse(menu.canUndoSlotEdit)
+            menu.redoSlotEdit()
+            XCTAssertEqual(menu.slotIDs, shown)
+        }
+    }
+
+    /// An automatic update can move a saved Action while the sheet is open.
+    /// It saves the Menu, which does not have the new Slot yet.
+    func testAnUpdateDuringTheSetupSavesTheMovedActionsWithoutTheNewSlot() throws {
+        let moved = CommandID("fixture.visit")
+        let update = try PluginManifest(
+            id: PluginID("com.spinnet.fixture"), name: "Fixture", version: "2.0.0", capabilities: [.openURL],
+            commands: [CommandDeclaration(id: moved, title: "Visit", hostServiceID: "open.url")],
+            migrations: PluginMigrations(renamedCommands: [CommandID("fixture.open"): moved]))
+        for keeps in [true, false] {
+            var saved: [HostConfiguration] = []
+            let (model, draft) = try dropPresetNeedingSetup(at: 2) { saved.append($0) }
+            model.pluginInstaller.store = FakePluginStore()
+
+            model.pluginInstaller.installUpdate(PluginUpdateOffer(
+                tag: "v2", manifest: update, review: .init(manifest: update, requestedAccess: []),
+                packageURL: URL(fileURLWithPath: "/tmp/Fixture.spinnetplugin")))
+
+            XCTAssertEqual(saved.map(\.menu.slots.count), [2])
+            XCTAssertEqual(saved.last?.actions.map(\.commandID), [moved])
+            XCTAssertEqual(model.menuEditor.editorSlots.count, 3, "The sheet's Slot stays shown")
+            XCTAssertEqual(model.menuEditor.selectedMenuIndex, 2)
+
+            if keeps { try model.saveMenuItem(draft()) } else { model.menuEditor.cancelPresetSetup() }
+
+            XCTAssertEqual(model.editor.configuration.menu.slots.count, keeps ? 3 : 2)
+            XCTAssertEqual(model.editor.configuration.actions.first?.commandID, moved)
+            XCTAssertEqual(saved.last, model.editor.configuration)
+        }
+    }
+
+    /// The Menu Item is written before the host it contacts is allowed. When
+    /// that fails the Menu without the new Slot is put back.
+    func testASetupThatCannotBeSavedPutsBackTheMenuWithoutTheNewSlot() throws {
+        struct Failure: Error {}
+        var saved: [HostConfiguration] = []
+        let (model, draft) = try dropPresetNeedingSetup(at: 1) { saved.append($0) }
+        let before = model.editor.configuration
+        var save = try draft()
+        save.consent = try EndpointConsentFixture.endpoint().consent
+        save.allowedHosts = ["self.example"]
+        model.privacy.persistPluginConsents = { _ in throw Failure() }
+
+        XCTAssertThrowsError(try model.saveMenuItem(save))
+
+        XCTAssertEqual(saved.map(\.menu.slots.count), [3, 2])
+        XCTAssertEqual(saved.last, before)
+        XCTAssertEqual(model.editor.configuration, before)
+        XCTAssertNotNil(model.menuEditor.pendingPresetSetup, "The sheet stays open")
     }
 
     func testAddingTheSamePresetTwiceKeepsMenuItemActionsIndependent() throws {

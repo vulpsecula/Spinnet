@@ -1378,6 +1378,9 @@ public struct MenuSlotConfiguration: Codable, Equatable, Hashable {
 }
 
 public struct MenuConfiguration: Codable, Equatable {
+    /// The most Slots a Menu may have, wherever one can be added.
+    public static let maximumSlotCount = 12
+
     public let slots: [MenuSlotConfiguration]
 
     public var items: [MenuItemConfiguration] {
@@ -1389,8 +1392,8 @@ public struct MenuConfiguration: Codable, Equatable {
     }
 
     public init(slots: [MenuSlotConfiguration]) throws {
-        guard !slots.isEmpty, slots.count <= 12 else {
-            throw ConfigurationError.invalidMenu("Menu must contain between 1 and 12 Slots")
+        guard !slots.isEmpty, slots.count <= Self.maximumSlotCount else {
+            throw ConfigurationError.invalidMenu("Menu must contain between 1 and \(Self.maximumSlotCount) Slots")
         }
         var actionIDs = Set<ActionID>()
         for item in slots.flatMap(\.allItems) {

@@ -42,18 +42,24 @@ final class MenuItemConfigurationDraft: ObservableObject {
 
     /// Whether saving replaces the Slot's Menu Item with a Preset's.
     private let isReplacement: Bool
+    /// Whether saving adds the Slot at `slotIndex`, which the Menu does not
+    /// have yet.
+    private let addsSlot: Bool
 
     /// The Menu Item `app` sees at `slotIndex`, nil for the default Menu.
     /// `presetPluginID` names the Plugin of a Preset being placed there,
-    /// into an empty Slot or replacing its Menu Item.
+    /// into an empty Slot, a new one with `addsSlot`, or replacing its Menu
+    /// Item.
     init(editor: HostConfigurationEditor, app: AppBundleIdentifier? = nil, slotIndex: Int,
-         presetPluginID: PluginID? = nil) {
+         presetPluginID: PluginID? = nil, addsSlot: Bool = false) {
+        self.addsSlot = addsSlot
         self.editor = editor
         self.app = app
         self.slotIndex = slotIndex
         let plugins = editor.installedPlugins
         self.plugins = plugins
-        let configuration = editor.configuration
+        let configuration = addsSlot ? (try? editor.addingSlot(at: slotIndex))?.configuration ?? editor.configuration
+            : editor.configuration
         let slots = configuration.menu.slots(for: app)
         let slotItem = slots.indices.contains(slotIndex) ? slots[slotIndex].item : nil
         // A Preset placed over a Menu Item replaces it entirely: the draft
@@ -329,6 +335,9 @@ final class MenuItemConfigurationDraft: ObservableObject {
     /// The Host configuration with this Menu Item configured as the draft
     /// says. Without a loaded Plugin only its alias and icon change.
     func makeConfiguration() throws -> HostConfiguration {
+        // The Menu may have changed since the sheet opened: an update moves
+        // saved Actions on.
+        let editor = addsSlot ? try editor.addingSlot(at: slotIndex) : editor
         guard let pluginID, manifest != nil else {
             return try editor.presentedMenuItem(
                 in: editor.configuration, at: slotIndex, alias: normalizedAlias, icon: ownIcon, for: app

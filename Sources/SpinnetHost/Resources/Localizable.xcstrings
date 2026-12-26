@@ -308,7 +308,7 @@
     "%@ needs it": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "%@ 需要它"}}}},
     "%@ and %@ need it": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "%1$@ 和 %2$@ 需要它"}}}},
     "%@ and %lld more need it": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "%1$@ 和另外 %2$lld 个插件需要它"}}}},
-    "The Menu is full (12 / 12)": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "菜单已满（12 / 12）"}}}},
+    "The Menu is full (%lld / %lld)": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "菜单已满（%1$lld / %2$lld）"}}}},
     "Override": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "覆盖"}}}},
     "New Slot": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "新槽位"}}}},
     "Plugin Library": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "插件资源库"}}}},
@@ -6142,6 +6142,26 @@
         }
       }
     },
+    "Spinnet could not save settings: %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spinnet 无法存储设置：%@"
+          }
+        }
+      }
+    },
+    "Spinnet could not save settings for %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spinnet 无法存储这些插件的设置：%@"
+          }
+        }
+      }
+    },
     "Spinnet could not start": {
       "localizations": {
         "zh-Hans": {
@@ -7691,16 +7711,6 @@
         }
       }
     },
-    "%lld Plugin updates available": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld 个插件有更新"
-          }
-        }
-      }
-    },
     "%lld fingers on the trackpad": {
       "localizations": {
         "zh-Hans": {
@@ -7727,16 +7737,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "1 个备选动作"
-          }
-        }
-      }
-    },
-    "1 Plugin update available": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "1 个插件有更新"
           }
         }
       }

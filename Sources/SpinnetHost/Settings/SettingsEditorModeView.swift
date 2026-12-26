@@ -87,7 +87,7 @@ final class SettingsEditorModeView: HostView {
                 addSubview(actions)
                 tools = actions
             }
-            tools?.update(primaryEnabled: editor.menuSlots.count < 12 && editor.canArrangeSlots,
+            tools?.update(primaryEnabled: editor.menuSlots.count < MenuConfiguration.maximumSlotCount && editor.canArrangeSlots,
                           canUndo: editor.canUndoSlotEdit, canRedo: editor.canRedoSlotEdit)
             let inputs = libraryInputs()
             if let library = panel as? PluginLibraryPanelView {

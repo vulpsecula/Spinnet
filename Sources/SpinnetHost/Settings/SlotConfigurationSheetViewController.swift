@@ -6,6 +6,7 @@ final class SlotConfigurationSheetViewController: HostViewController {
         let slotIndex: Int
         let app: AppBundleIdentifier?
         let presetPluginID: PluginID?
+        let addsSlot: Bool
     }
 
     private let model: SettingsWindowModel?
@@ -87,7 +88,8 @@ final class SlotConfigurationSheetViewController: HostViewController {
         let nextTarget = SheetTarget(
             slotIndex: index,
             app: model.menuEditor.editedAppID,
-            presetPluginID: model.menuEditor.pendingPresetSetup?.pluginID
+            presetPluginID: model.menuEditor.pendingPresetSetup?.pluginID,
+            addsSlot: model.menuEditor.pendingPresetSetup?.addedSlot != nil
         )
         if target != nextTarget || contentView == nil {
             closePluginSettings()
@@ -98,6 +100,7 @@ final class SlotConfigurationSheetViewController: HostViewController {
                 app: nextTarget.app,
                 slotIndex: nextTarget.slotIndex,
                 presetPluginID: nextTarget.presetPluginID,
+                addsSlot: nextTarget.addsSlot,
                 permissionModel: model.privacy,
                 onSaved: model.saveMenuItem,
                 onDismiss: { [weak self] in self?.dismissSlotSheet() },
@@ -212,6 +215,7 @@ final class SlotConfigurationSheetContentView: HostView {
         app: AppBundleIdentifier? = nil,
         slotIndex: Int,
         presetPluginID: PluginID? = nil,
+        addsSlot: Bool = false,
         permissionModel: PrivacyPermissionsModel? = nil,
         onSaved: @escaping (MenuItemSaveDraft) throws -> Void,
         onDismiss: @escaping () -> Void = {},
@@ -224,7 +228,7 @@ final class SlotConfigurationSheetContentView: HostView {
         self.onDismiss = onDismiss
         self.permissionModel = permissionModel
         let draft = MenuItemConfigurationDraft(editor: editor, app: app, slotIndex: slotIndex,
-                                               presetPluginID: presetPluginID)
+                                               presetPluginID: presetPluginID, addsSlot: addsSlot)
         self.draft = draft
         let credentials = CredentialSecretsBox(store: credentialStore, pluginID: draft.pluginID)
         self.credentials = credentials

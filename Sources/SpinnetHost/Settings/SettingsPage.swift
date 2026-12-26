@@ -95,16 +95,6 @@ extension SettingsPage {
         }
     }
 
-    var systemImageName: String {
-        switch self {
-        case .general: return "gearshape"
-        case .menu: return "circle.hexagongrid"
-        case .appearance: return "paintbrush"
-        case .privacyAndPermissions: return "hand.raised"
-        case .about: return "info.circle"
-        }
-    }
-
     var showsEditorMode: Bool { descriptor.showsEditorMode }
 
     var accessibilityIdentifier: NSUserInterfaceItemIdentifier {

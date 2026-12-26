@@ -60,7 +60,7 @@ final class ConfigurationSaveTests: XCTestCase {
 
     func testFileFailureRestoresCredentialsAndNeverCommitsConsent() throws {
         let credentials = Credentials()
-        let (consent, _) = try endpoint()
+        let (consent, _) = try EndpointConsentFixture.endpoint()
         var approved = false
         XCTAssertThrowsError(try ConfigurationSave.perform(
             pluginID: owner, secrets: ["a": "new-a"], credentialStore: credentials,
@@ -75,7 +75,7 @@ final class ConfigurationSaveTests: XCTestCase {
 
     func testMissingConsentIsRejectedBeforeAnyCredentialOrFileWrite() throws {
         let credentials = Credentials()
-        let (consent, _) = try endpoint()
+        let (consent, _) = try EndpointConsentFixture.endpoint()
         XCTAssertThrowsError(try ConfigurationSave.perform(
             pluginID: owner, secrets: ["a": "new-a"], credentialStore: credentials,
             consent: consent, allowedHosts: [],
@@ -90,7 +90,7 @@ final class ConfigurationSaveTests: XCTestCase {
         let store = try PluginSettingsStore(fileURL: directory.appendingPathComponent("settings.json"))
         try store.setValues(["target": .string("untouched")], for: PluginID("example.other"))
         let credentials = Credentials()
-        let (consent, grants) = try endpoint()
+        let (consent, grants) = try EndpointConsentFixture.endpoint()
         let other = PluginConsent(pluginID: PluginID("example.other"), grants: [.init(.writeClipboard)])
         grants.restore(other, for: other.pluginID)
         let previousGrants = grants.allConsents
@@ -119,7 +119,7 @@ final class ConfigurationSaveTests: XCTestCase {
     func testCompensationFailureReportsPartialSaveAndPublishesRemainingChange() throws {
         let credentials = Credentials()
         credentials.failingSecret = "old-a"
-        let (consent, _) = try endpoint()
+        let (consent, _) = try EndpointConsentFixture.endpoint()
         var restoredValues = false
         XCTAssertThrowsError(try ConfigurationSave.perform(
             pluginID: owner, secrets: ["a": "new-a"], credentialStore: credentials,
@@ -135,7 +135,7 @@ final class ConfigurationSaveTests: XCTestCase {
     }
 
     func testValueCompensationFailureReportsTheRemainingSavedValue() throws {
-        let (consent, _) = try endpoint()
+        let (consent, _) = try EndpointConsentFixture.endpoint()
         var storedValue = "previous"
         XCTAssertThrowsError(try ConfigurationSave.perform(
             pluginID: owner, secrets: [:], credentialStore: nil,
@@ -153,7 +153,7 @@ final class ConfigurationSaveTests: XCTestCase {
     func testFailedSaveRemovesANewCredentialThatPreviouslyDidNotExist() throws {
         let credentials = Credentials()
         let previous = credentials.items
-        let (consent, _) = try endpoint()
+        let (consent, _) = try EndpointConsentFixture.endpoint()
         var restoredValues = false
         XCTAssertThrowsError(try ConfigurationSave.perform(
             pluginID: owner, secrets: ["new": "new-secret"], credentialStore: credentials,
@@ -173,7 +173,7 @@ final class ConfigurationSaveTests: XCTestCase {
 
     func testSuccessPublishesTheGrantAfterValuesAndCredentialsAreSaved() throws {
         let credentials = Credentials()
-        let (consent, grants) = try endpoint()
+        let (consent, grants) = try EndpointConsentFixture.endpoint()
         var saved = false
         var notifications = 0
         let observation = grants.observeChanges {
@@ -272,8 +272,13 @@ final class ConfigurationSaveTests: XCTestCase {
         XCTAssertNil(model.menuEditor.editingMenuIndex)
         XCTAssertFalse(model.menuEditor.canUndoSlotEdit)
     }
+}
 
-    private func endpoint() throws -> (HTTPSEndpointConsent, PluginCapabilityGrantStore) {
+/// A Plugin about to contact a host it did not declare.
+enum EndpointConsentFixture {
+    static let owner = PluginID("example.save")
+
+    static func endpoint() throws -> (consent: HTTPSEndpointConsent, grants: PluginCapabilityGrantStore) {
         let command = CommandDeclaration(id: CommandID("run"), title: "Run", scriptPath: "run.js")
         let scope = PluginCapabilityScope(capability: .contactHTTPS, commandIDs: [command.id], dataTypes: ["text"], httpsHosts: ["api.example"])
         let manifest = try PluginManifest(id: owner, name: "Save", version: "1", capabilities: [.contactHTTPS],
