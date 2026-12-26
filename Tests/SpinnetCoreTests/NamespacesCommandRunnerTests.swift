@@ -139,7 +139,7 @@ final class NamespacesCommandRunnerTests: XCTestCase {
 
 /// Records what a scriptless Command performs, in place of the Host's
 /// adapters.
-final class RecordingCatalogueExecutor: CatalogueCommandExecutor {
+final class RecordingCatalogueExecutor: HostCommandExecutor {
     enum Performed: Equatable {
         case hostCommand(HostCommand, JSONValue, String?)
         case toast(String)
@@ -148,11 +148,6 @@ final class RecordingCatalogueExecutor: CatalogueCommandExecutor {
 
     private(set) var performed: [Performed] = []
     var failure: Error?
-
-    func execute(_ action: ActionConfiguration) throws -> JSONValue {
-        XCTFail("A catalogue Command does not run as a Level 1 Host Command")
-        return .null
-    }
 
     func perform(_ command: HostCommand, input: JSONValue, for action: ActionConfiguration,
                  in package: PluginPackage) throws -> JSONValue {

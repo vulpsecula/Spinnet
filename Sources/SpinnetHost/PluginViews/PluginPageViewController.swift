@@ -1,6 +1,6 @@
 import AppKit
 
-final class PluginPageViewController: NSViewController, PluginPanelSizing {
+final class PluginPageViewController: NSViewController {
     private let page: PluginPageView
 
     init(model: PluginPageModel, fill: PluginPanelFill) {
@@ -17,5 +17,4 @@ final class PluginPageViewController: NSViewController, PluginPanelSizing {
     }
 
     // The panel owns its frame. AppKit's content runs under its title bar.
-    func stopSizingWindow() {}
 }

@@ -628,11 +628,6 @@ Capability, that default inputs and settings suit their fields, and that each `m
 settings key onto a declared one and drops only the input of a Command that is
 not configurable.
 
-A few older spellings the Host still reads are not part of the interface and
-the schema rejects them: `script_path` and `javascript` for `script`,
-`configuration` for `configuration_field`, and the `common_javascript` and
-`script` executions.
-
 External App connection prerequisites use the [connection schema](../schemas/external-app-connections.schema.json).
 They name Apps and dependent Command IDs that have App Scripts. Connection setup belongs to
 Host-owned Plugin Settings and grants no operation by itself. A Preset can be

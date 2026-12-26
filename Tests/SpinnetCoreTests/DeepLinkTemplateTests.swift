@@ -92,8 +92,8 @@ final class DeepLinkTemplateTests: XCTestCase {
         let open = try XCTUnwrap(manifest.commands.first { $0.id == CommandID("notes.open") })
         XCTAssertEqual(open.hostServiceID, HostServiceCatalogue.deepLinkOperation)
         XCTAssertEqual(open.deepLinkTemplate, "open")
-        XCTAssertEqual(HostCommand.openDeepLink.requiredCapability, .openAppLinks)
-        XCTAssertNil(HostCommand.openDeepLink.requiredSystemPermission)
+        XCTAssertEqual(manifest.requiredCapabilities(for: open), [.openAppLinks])
+        XCTAssertEqual(manifest.requiredSystemPermissions(for: open), [])
     }
 
     /// Bob's grant carries over only if its scope is persisted exactly as

@@ -8,7 +8,7 @@ final class SettingsEditorModeView: HostView {
     private let model: SettingsWindowModel
     private var editor: MenuEditorModel { model.menuEditor }
     private var page: SettingsPage?
-    private var libraryRefreshToken: Int?
+    private var libraryRevision: Int?
     private var panel: NSView?
     private var tools: SettingsStageActionsView?
     private var appSwitcher: MenuAppSwitcherButton?
@@ -40,6 +40,7 @@ final class SettingsEditorModeView: HostView {
         observe(model.trigger)
         observe(model.privacy)
         observe(model.menuEditor)
+        observe(model.pluginInstaller)
         observe(model.pluginRepositories)
         librarySelection = model.menuEditor.libraryFollowsSelection.sink { [weak self] in
             (self?.panel as? PluginLibraryPanelView)?.followSelection()
@@ -65,7 +66,7 @@ final class SettingsEditorModeView: HostView {
             tools = nil
             appSwitcher?.removeFromSuperview()
             appSwitcher = nil
-            libraryRefreshToken = nil
+            libraryRevision = nil
             page = model.page
             column.group(localized("\(model.page.title) Page Content"))
         }
@@ -98,8 +99,8 @@ final class SettingsEditorModeView: HostView {
                 library.frame = column.bounds
                 panel = library
             }
-            if libraryRefreshToken != editor.refreshToken {
-                libraryRefreshToken = editor.refreshToken
+            if libraryRevision != model.pluginInstaller.revision {
+                libraryRevision = model.pluginInstaller.revision
                 if window != nil { refreshLibraryPermissions() }
             }
         } else if page == .appearance, panel == nil {
@@ -336,34 +337,12 @@ final class SettingsEditorModeView: HostView {
 
     private func libraryInputs() -> PluginLibraryPanelView.Inputs {
         PluginLibraryPanelView.Inputs(
-            editor: model.editor,
-            app: editor.editedAppID,
-            selectedMenuIndex: { [editor] in editor.selectedMenuIndex },
-            libraryPresetsForQuery: editor.libraryPresets(matching:filter:),
-            libraryFilters: editor.libraryFilters,
-            onPresetPlacement: editor.placePreset,
-            onInstallPlugin: editor.choosePluginPackage,
-            pluginSource: model.pluginInstallationSource,
-            usedSlots: editor.usedSlots(of:),
-            onPluginSettings: { [privacy = model.privacy] in privacy.showPluginSettings($0) },
+            menuEditor: editor, installer: model.pluginInstaller, privacy: model.privacy,
+            updates: model.pluginUpdates, repositories: model.pluginRepositories,
             hasPluginSettings: { [weak model] in model?.hasPluginSettings($0) ?? false },
-            onAllowPlugin: { [privacy = model.privacy] in privacy.reviewAccess(of: $0) },
-            addedHosts: { [privacy = model.privacy] in privacy.addedHTTPSHosts(for: $0) },
             requestedDetails: model.requestedPluginDetails,
             requestedDetailsShown: { [weak model] in model?.pluginDetailsShown() },
-            recentUpdates: RecentPluginUpdates.Actions(
-                icon: { [host = model.editor] in
-                    let installed = host.installedPlugins
-                    return installed.manifest($0).map { MenuItemIcon(manifest: $0, packageRoot: installed.packageRoot($0.id)) }
-                },
-                open: { [weak model] in model?.showPluginDetails($0) }
-            ),
-            onRemovePlugin: editor.requestPluginRemoval,
-            refusedPluginsForQuery: editor.libraryRefusedPlugins(matching:),
-            onRemoveRefusedPlugin: editor.requestPluginRemoval,
-            onRemovePublishedPlugin: editor.requestPluginRemoval,
-            pluginUpdates: model.pluginUpdates,
-            repositories: model.pluginRepositories,
+            openDetails: { [weak model] in model?.showPluginDetails($0) },
             tab: model.pluginsPanelTab,
             selectTab: { [model] in model.pluginsPanelTab = $0 }
         )

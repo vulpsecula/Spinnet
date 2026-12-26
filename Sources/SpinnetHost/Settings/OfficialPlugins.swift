@@ -136,19 +136,11 @@ final class OfficialPluginInstallModel: ObservableObject {
     var runInBackground: (@escaping () -> Void) -> Void = { DispatchQueue.global(qos: .userInitiated).async(execute: $0) }
     var deliver: (@escaping () -> Void) -> Void = { DispatchQueue.main.async(execute: $0) }
 
-    private let isInstalled: (PluginID) -> Bool
-    /// The Library's installation review of a package.
-    private let review: (URL) throws -> PluginInstallationReview
-    /// The Library's install of a reviewed package.
-    private let install: (PendingPluginInstallation) throws -> Void
+    private let installer: PluginInstaller
 
-    init(plugins: [OfficialPlugin] = OfficialPlugin.all, isInstalled: @escaping (PluginID) -> Bool,
-         review: @escaping (URL) throws -> PluginInstallationReview,
-         install: @escaping (PendingPluginInstallation) throws -> Void) {
+    init(plugins: [OfficialPlugin] = OfficialPlugin.all, installer: PluginInstaller) {
         self.plugins = plugins
-        self.isInstalled = isInstalled
-        self.review = review
-        self.install = install
+        self.installer = installer
         reset()
     }
 
@@ -156,7 +148,7 @@ final class OfficialPluginInstallModel: ObservableObject {
     func reset() {
         cancel()
         states = [:]
-        selection = Set(plugins.filter { $0.isStarter && !isInstalled($0.id) }.map(\.id))
+        selection = Set(plugins.filter { $0.isStarter && !installer.isInstalled($0.id) }.map(\.id))
     }
 
     /// As the guide closes: what is still under way is not installed.
@@ -168,7 +160,7 @@ final class OfficialPluginInstallModel: ObservableObject {
 
     func state(for pluginID: PluginID) -> State {
         let state = states[pluginID]
-        if state != .downloading, isInstalled(pluginID) { return .installed }
+        if state != .downloading, installer.isInstalled(pluginID) { return .installed }
         return state == .installed ? .notInstalled : state ?? .notInstalled
     }
 
@@ -234,10 +226,10 @@ final class OfficialPluginInstallModel: ObservableObject {
         do {
             let lookup = try result.get()
             if let offer = lookup.offer {
-                let pending = PendingPluginInstallation(source: offer.packageURL, review: try review(offer.packageURL),
+                let pending = PendingPluginInstallation(source: offer.packageURL, review: try installer.review(offer.packageURL),
                                                         installationSource: .github(plugin.updateSource))
                 guard pending.review.manifest.id == plugin.id else {
-                    throw PluginUpdateError.changedSinceCheck(HostText("The downloaded package changed.")) // Not localized: HostText is localized by localizedFailure
+                    throw PluginInstaller.packageChanged
                 }
                 downloaded[plugin.id] = pending
             } else {
@@ -280,12 +272,7 @@ final class OfficialPluginInstallModel: ObservableObject {
         for candidate in pending {
             let id = candidate.review.manifest.id
             do {
-                if !isInstalled(id) {
-                    guard try review(candidate.source).matchesAccessReview(candidate.review) else {
-                        throw PluginUpdateError.changedSinceCheck(HostText("The downloaded package changed.")) // Not localized: HostText is localized by localizedFailure
-                    }
-                    try install(candidate)
-                }
+                if !installer.isInstalled(id) { try installer.installDownloaded(candidate) }
                 results[id] = .installed
             } catch {
                 results[id] = .failed(localizedFailure(error))
@@ -314,15 +301,5 @@ final class OfficialPluginInstallModel: ObservableObject {
         case .installed, .downloading: return true
         case .notInstalled, .failed: return isSelected(pluginID)
         }
-    }
-
-    /// What the step presents, for the Settings seam.
-    var accessibleNames: [String] {
-        var names: [String] = []
-        for plugin in plugins {
-            names.append(plugin.title)
-            if case .failed = state(for: plugin.id) { names.append(localized("Retry \(plugin.title)")) }
-        }
-        return names
     }
 }

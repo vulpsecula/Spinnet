@@ -11,7 +11,7 @@ final class TaskDetailWindows {
     init(activities: HostActivities) { self.activities = activities }
 
     func show(_ id: String) {
-        guard let activity = activities.list().first(where: { $0.id == id && $0.kind == "task" }) else { return }
+        guard let activity = activities.list().first(where: { $0.id == id && $0.task != nil }) else { return }
         if let window = windows[id] { window.present(); return }
         let window = TaskDetailWindow(activity: activity, activities: activities, icon: pluginIcon(activity.owner))
         window.onClose = { [weak self] in self?.windows[id] = nil }
@@ -83,7 +83,7 @@ final class TaskDetailModel: ObservableObject {
     }
 
     private func refresh() {
-        guard let current = activities.list().first(where: { $0.id == activity.id && $0.kind == "task" }) else {
+        guard let current = activities.list().first(where: { $0.id == activity.id && $0.task != nil }) else {
             onRemoval(); return
         }
         if current != activity { activity = current }
@@ -187,24 +187,21 @@ private final class TaskDetailView: HostView {
     }
 
     func update(_ activity: HostActivity) {
+        guard let task = activity.task else { return }
         self.activity = activity
-        let detail = activity.detail
-        let stage = detail?.value(atPointer: "/stage")?.taskText ?? ""
-        let state = detail?.value(atPointer: "/status")?.taskText ?? ""
-        let outcome = detail?.value(atPointer: "/result/outcome")?.taskText ?? ""
-        let running = (state == "running" && stage != "queued") || state == "stopping"
+        let running = !task.isEnded
         titleBar.title = localized("Task: \(activity.pluginName)")
         titleBar.setAccessibilityLabel(localized("Plugin") + " " + activity.pluginName)
-        name.text = activity.taskTitle
+        name.text = activity.activityTitle
         name.setAccessibilityLabel(activity.localizedName)
         updateTime()
         time.setAccessibilityLabel(localized("Status") + " " + activity.localizedStatus)
         time.setAccessibilityValue(activity.localizedStatus)
 
-        let finalTitle = activity.taskAwaitsRestart ? localized("Awaiting restart") : localized("Finished")
-        stages.update(title: finalTitle, stage: stage, step: activity.taskIsEnded ? 2 : running ? 1 : 0,
-                      awaitingRestart: activity.taskAwaitsRestart, outcome: outcome)
-        notice.isHidden = !activity.taskAwaitsRestart
+        let finalTitle = task.awaitsRestart ? localized("Awaiting restart") : localized("Finished")
+        stages.update(title: finalTitle, stage: task.stage, step: running ? 1 : 2,
+                      awaitingRestart: task.awaitsRestart, completed: task.outcome == .completed)
+        notice.isHidden = !task.awaitsRestart
         notice.update(message: localized("Finished, but a restart is required. This needs you; Spinnet will not restart for you."),
                       guidance: nil, repairTitle: nil, repair: {})
         progress.update(isBusy: running, label: activity.localizedStatus)
@@ -212,19 +209,13 @@ private final class TaskDetailView: HostView {
         progress.setAccessibilityValue(running ? 1 : nil)
         progress.isHidden = !running
         progressLabel.isHidden = !running
-        progressLabel.text = state == "stopping" ? localized("Stopping") : localized("Running")
-        truncation.isHidden = detail?.value(atPointer: "/output_truncated") != .bool(true)
-        if let text = detail?.value(atPointer: "/output")?.taskText, !text.isEmpty {
-            outputText = text
-        } else if case .array(let lines)? = detail?.value(atPointer: "/log") {
-            outputText = lines.compactMap(\.taskText).joined(separator: "\n")
-        } else {
-            outputText = ""
-        }
-        stop.isHidden = activity.taskIsEnded
+        progressLabel.text = task.state == .stopping ? localized("Stopping") : localized("Running")
+        truncation.isHidden = !task.isOutputTruncated
+        if let output = task.output, !output.isEmpty { outputText = output } else { outputText = task.log.joined(separator: "\n") }
+        stop.isHidden = task.isEnded
         stop.isEnabled = activity.canStop
         stop.accessibleName = localized("Stop \(activity.localizedName)")
-        clear.isHidden = !activity.taskIsEnded
+        clear.isHidden = !task.isEnded
         clear.accessibleName = localized("Clear \(activity.localizedName)")
         needsLayout = true
     }
@@ -298,14 +289,14 @@ private final class TaskDetailStages: HostView {
 
     required init?(coder: NSCoder) { fatalError("Not supported") }
 
-    func update(title: String, stage: String, step: Int, awaitingRestart: Bool, outcome: String) {
+    func update(title: String, stage: String, step: Int, awaitingRestart: Bool, completed: Bool) {
         titles[2].text = title
         setAccessibilityLabel(localized("Stage") + " " + stage)
         for (index, icon) in icons.enumerated() {
             if index == 2 && awaitingRestart {
                 icon.icon = .triangleAlert.solid
                 icon.color = HostStyle.warningGlyph
-            } else if index < step || (step == 2 && outcome == "succeeded") {
+            } else if index < step || (step == 2 && completed) {
                 icon.icon = .circleCheck.solid
                 icon.color = HostStyle.Status.done
             } else if index == step {
@@ -334,12 +325,5 @@ private final class TaskDetailStages: HostView {
             titles[index].frame = NSRect(x: x + 22, y: 0, width: max(0, widths[index]), height: bounds.height)
             x += 22 + widths[index] + spacing
         }
-    }
-}
-
-private extension JSONValue {
-    var taskText: String? {
-        guard case .string(let value) = self else { return nil }
-        return value
     }
 }

@@ -10,64 +10,36 @@ final class SettingsWindowControllerTests: XCTestCase {
         _ = NSApplication.shared
     }
 
-    func testSettingsNavigationKeepsEditorModeOnlyOnMenuAndAppearance() throws {
+    func testEachSettingsPageShowsItsOwnContent() throws {
         let controller = try makeController()
-
-        XCTAssertEqual(
-            controller.presentationSnapshot.navigationPages,
-            [.general, .menu, .appearance, .privacyAndPermissions, .about]
-        )
-        XCTAssertEqual(controller.presentationSnapshot.page, .menu)
-        XCTAssertEqual(
-            controller.presentationSnapshot.visibleRegions,
-            [.navigation, .editorMode, .pageContent]
-        )
-
-        controller.select(page: .appearance)
-
-        XCTAssertEqual(controller.presentationSnapshot.page, .appearance)
-        XCTAssertEqual(
-            controller.presentationSnapshot.visibleRegions,
-            [.navigation, .editorMode, .pageContent]
-        )
-        XCTAssertTrue(controller.presentationSnapshot.editorModeIsNonExecuting)
-        XCTAssertTrue(controller.presentationSnapshot.accessibleNames.contains("Appearance"))
-
-        controller.select(page: .privacyAndPermissions)
-
-        XCTAssertEqual(controller.presentationSnapshot.page, .privacyAndPermissions)
-        XCTAssertEqual(
-            controller.presentationSnapshot.visibleRegions,
-            [.navigation, .pageContent]
-        )
-        for expectedName in [
-            "System Permissions",
-            "Sensitive Data Collection",
-            "Plugin Access",
-            "Open Accessibility Settings"
-        ] {
-            XCTAssertTrue(
-                controller.presentationSnapshot.accessibleNames.contains(expectedName),
-                "Missing accessible Privacy & Permissions content: \(expectedName)"
-            )
+        defer { controller.close() }
+        XCTAssertEqual(controller.model.page, .menu)
+        let pages: [(page: SettingsPage, shows: [String])] = [
+            (.menu, ["Library", "Undo Slot edit", "Slot 1"]),
+            (.appearance, ["Alternate Actions", "Reset Appearance"]),
+            (.privacyAndPermissions, ["System Permissions", "Open Accessibility Settings", "Collect what you copy"]),
+            (.about, ["Source on GitHub", "Activation"]),
+            (.general, ["Launch at Login", "Open Welcome Guide"])
+        ]
+        XCTAssertEqual(Set(pages.map(\.page)), Set(SettingsPage.allCases))
+        for (page, expected) in pages {
+            controller.select(page: page)
+            XCTAssertEqual(controller.model.page, page)
+            let shown = try shownTexts(in: controller)
+            XCTAssertEqual(Set(expected).subtracting(shown), [], "\(page.rawValue) shows \(shown.sorted())")
+            for other in pages where other.page != page {
+                XCTAssertFalse(Set(other.shows).isSubset(of: shown), "\(page.rawValue) shows \(other.page.rawValue)'s content")
+            }
         }
-
-        controller.select(page: .about)
-
-        XCTAssertEqual(controller.presentationSnapshot.page, .about)
-        XCTAssertEqual(
-            controller.presentationSnapshot.visibleRegions,
-            [.navigation, .pageContent]
-        )
-        XCTAssertFalse(controller.presentationSnapshot.visibleRegions.contains(.editorMode))
     }
 
     func testPrivacyPageLeavesPluginAccessToTheLibrary() throws {
         let store = PluginCapabilityGrantStore()
         let editor = try makeEditor(capabilities: [.readSelectedText, .writeClipboard])
         let controller = SettingsWindowController(editor: editor, capabilityGrantStore: store)
+        defer { controller.close() }
         controller.select(page: .privacyAndPermissions)
-        let names = controller.presentationSnapshot.accessibleNames
+        let names = try shownTexts(in: controller)
         XCTAssertFalse(names.contains("What Plugins Can Reach"))
         XCTAssertFalse(names.contains { $0.contains("Read Selected Text") })
         XCTAssertTrue(store.allConsents.isEmpty)
@@ -79,44 +51,22 @@ final class SettingsWindowControllerTests: XCTestCase {
 
     func testAboutPageExposesApplicationIdentityAndLinksAtSettingsBoundary() throws {
         let controller = try makeController()
+        defer { controller.close() }
         controller.select(page: .about)
 
-        let names = controller.presentationSnapshot.accessibleNames
+        let names = try shownTexts(in: controller)
         for expectedName in [
             "Spinnet",
             "Version 1.0.0 (Build Development)",
             "A mouse-first macOS action environment centered on a radial Menu.",
             "Source on GitHub",
-            "Licence",
-            "Acknowledgements",
-            "Copyright"
+            "Licence and Credits",
+            "GPL-3.0-only",
+            "Built with Swift, AppKit and Sparkle.",
+            "© 2026 Vulpsecula Software"
         ] {
-            XCTAssertTrue(names.contains(expectedName), "Missing accessible About content: \(expectedName)")
+            XCTAssertTrue(names.contains { $0.contains(expectedName) }, "Missing \(expectedName) in \(names.sorted())")
         }
-    }
-
-    func testSettingsNavigationPublishesPredictableFocusOrderAndNames() throws {
-        let controller = try makeController()
-
-        XCTAssertEqual(
-            controller.presentationSnapshot.focusOrder,
-            [
-                .navigation(.general),
-                .navigation(.menu),
-                .navigation(.appearance),
-                .navigation(.privacyAndPermissions),
-                .navigation(.about),
-                .pageContent
-            ]
-        )
-        XCTAssertEqual(
-            controller.presentationSnapshot.initialFocus,
-            .navigation(.menu)
-        )
-        XCTAssertEqual(
-            Array(controller.presentationSnapshot.accessibleNames.prefix(5)),
-            ["General", "Menu", "Appearance", "Privacy & Permissions", "About"]
-        )
     }
 
     func testSettingsWindowClosesWithCommandW() throws {
@@ -259,15 +209,11 @@ final class SettingsWindowControllerTests: XCTestCase {
         XCTAssertTrue(unavailableMenu.items.first?.title.contains("Unavailable") == true)
     }
 
-    func testAlternateActionsSettingIsOnAppearanceAndKeepsItsSavedValue() throws {
+    func testAlternateActionsSettingKeepsItsSavedValue() throws {
         let suiteName = "SpinnetHostTests.AlternateActions.\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
         defer { defaults.removePersistentDomain(forName: suiteName) }
         let model = SettingsWindowModel(editor: try makeEditor(), metadata: .current, defaults: defaults)
-        model.selectPage(.menu)
-        XCTAssertFalse(model.accessibleNames.contains("Alternate Actions"))
-        model.selectPage(.appearance)
-        XCTAssertTrue(model.accessibleNames.contains("Alternate Actions"))
         model.trigger.alternateActionMode = .alternateRing
         let reopened = SettingsWindowModel(editor: try makeEditor(), metadata: .current, defaults: defaults)
         XCTAssertEqual(reopened.trigger.alternateActionMode, .alternateRing)

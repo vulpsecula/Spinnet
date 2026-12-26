@@ -2,52 +2,40 @@ import AppKit
 import SpinnetCore
 
 extension HostActivity {
-    var taskIsEnded: Bool { kind == "task" && detail?.value(atPointer: "/status") == .string("ended") }
-    var taskAwaitsRestart: Bool {
-        taskIsEnded && detail?.value(atPointer: "/result/outcome") == .string("awaiting restart") // Not localized: Task outcome
-    }
-
-    var taskTitle: String {
-        if let count = taskPackageCount, count > 1, !taskIsEnded {
-            return localized("Upgrading \(count) packages")
-        }
-        let owner = String(pluginName.prefix(128)) + " — "
-        return localizedName.hasPrefix(owner) ? String(localizedName.dropFirst(owner.count)) : localizedName
+    var activityTitle: String {
+        if let task, !task.isEnded, let count = task.packageCount, count > 1 { return localized("Upgrading \(count) packages") }
+        return localized(titleText)
     }
 
     var activityRowTitle: String {
-        if kind == "task" { return localized("\(String(pluginName.prefix(128))): \(taskTitle)") }
-        let owner = String(pluginName.prefix(128))
-        if localizedName == "\(owner) — \(owner)" { return owner }
-        return localizedName.replacingOccurrences(of: " — ", with: localized(": "))
+        let plugin = String(pluginName.prefix(128)), title = activityTitle
+        return isKeepAwake && title == plugin ? plugin : localized("\(plugin): \(title)")
     }
 
     var activityRowStatus: String {
-        if kind == "keep_awake" {
-            if let remainingSeconds, let duration = Self.duration(remainingSeconds) {
-                return localized("\(duration) left")
-            }
-            if expiresAt == nil, status == "Until stopped" { // Not localized: Effect status
-                return localized("Until stopped (Mac and display)")
-            }
-        }
-        if taskAwaitsRestart {
-            let time = taskEndedAt.map(Self.relative)
-            return time.map { localized("Awaiting restart (\($0))") } ?? localized("Awaiting restart")
-        }
-        if kind == "task", detail?.value(atPointer: "/status") == .string("running"),
-           let startedAt = taskStartedAt, let duration = Self.duration(max(0, Int(Date().timeIntervalSince(startedAt)))) {
-            return localized("Running (\(duration))")
+        switch kind {
+        case .keepAwake(.stopOnly):
+            return localized("Until stopped (Mac and display)")
+        case .keepAwake(.after(let seconds, _)):
+            if let duration = Self.duration(seconds) { return localized("\(duration) left") }
+        case .task(let task) where task.awaitsRestart:
+            return task.endedAt.map { localized("Awaiting restart (\(Self.relative($0)))") } ?? localized("Awaiting restart")
+        case .task(let task) where task.state == .running:
+            if let duration = Self.elapsed(since: task.startedAt) { return localized("Running (\(duration))") }
+        case .keepAwake, .task, .unaccountedWork:
+            break
         }
         return localizedStatus
     }
 
     var taskTimeLine: String {
-        if let endedAt = taskEndedAt { return localized("Ended \(Self.relative(endedAt))") }
-        if let startedAt = taskStartedAt, let time = Self.duration(max(0, Int(Date().timeIntervalSince(startedAt)))) {
-            return localized("Started \(time) ago")
-        }
+        if let endedAt = task?.endedAt { return localized("Ended \(Self.relative(endedAt))") }
+        if let time = Self.elapsed(since: task?.startedAt) { return localized("Started \(time) ago") }
         return localizedStatus
+    }
+
+    private static func elapsed(since start: Date?) -> String? {
+        start.flatMap { duration(max(0, Int(Date().timeIntervalSince($0)))) }
     }
 
     private static func relative(_ date: Date) -> String {
@@ -98,7 +86,7 @@ final class HostActivityMenuRow: HostView {
         stop.accessibleName = localized("Stop \(activity.localizedName)")
         stop.setAccessibilityHelp(localized("Stop this activity."))
         stop.isHidden = !activity.canStop
-        dot.isHidden = !activity.taskAwaitsRestart
+        dot.isHidden = !(activity.task?.awaitsRestart == true)
         dot.layer?.cornerRadius = 3
         disclosure.isHidden = open == nil || activity.canStop
         for view in [icon, title, status, dot, disclosure, stop] as [NSView] { addSubview(view) }
@@ -110,7 +98,7 @@ final class HostActivityMenuRow: HostView {
     func updateStatus(_ activity: HostActivity) {
         status.text = activity.activityRowStatus
         status.setAccessibilityHelp(activity.localizedStatus)
-        if activity.kind == "keep_awake" {
+        if activity.isKeepAwake {
             toolTip = localized("Mac and display stay awake while idle") + ". "
                 + localized("Sleep, lid closure and low battery still apply")
             status.setAccessibilityHelp(toolTip)

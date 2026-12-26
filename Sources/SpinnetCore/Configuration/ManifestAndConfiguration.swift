@@ -3,27 +3,13 @@ import Foundation
 public enum CommandExecution: String, Codable, Equatable, Hashable, Sendable {
     case host
     case javascript
-
-    public init(from decoder: Decoder) throws {
-        let value = try decoder.singleValueContainer().decode(String.self)
-        switch value {
-        case Self.host.rawValue:
-            self = .host
-        case Self.javascript.rawValue, "common_javascript", "script":
-            self = .javascript
-        default:
-            throw DecodingError.dataCorruptedError(
-                in: try decoder.singleValueContainer(),
-                debugDescription: "Unsupported Command execution \(value)"
-            )
-        }
-    }
 }
 
-/// Declarative operations performed by the trusted Host on behalf of a
-/// configured Action. Raw values identify internal adapters and historical
-/// saved Actions; current Plugin manifests use catalogue IDs.
-public enum HostCommand: String, Codable, CaseIterable, Equatable, Hashable, Sendable {
+/// What the Host does itself for a Command that names a catalogue ID: the
+/// catalogue translates the ID and its input into one of these. Never stored
+/// and never read from a manifest; the raw values only let a refusal name the
+/// ID to use instead.
+public enum HostCommand: String, CaseIterable, Sendable {
     case openURL = "url.open"
     case openApplication = "application.open"
     case openFile = "file.open"
@@ -34,40 +20,11 @@ public enum HostCommand: String, Codable, CaseIterable, Equatable, Hashable, Sen
     case copyText = "clipboard.copy"
     case pasteText = "clipboard.paste"
     case cutText = "clipboard.cut"
-    case presentFeedback = "feedback.present"
     /// Screenshots. The Host captures and then copies or saves as its
     /// Screenshot Plugin Settings say; the Action names only the source.
     case captureArea = "screen.capture_area"
     case captureFullScreen = "screen.capture_full_screen"
     case captureWindow = "screen.capture_window"
-    /// Opens the Deep Link Template the Command names, filled in from its
-    /// configuration fields, through `open_deep_link`; no helper starts.
-    case openDeepLink = "deep_link.open"
-
-    /// A protected Host Command is still declarative, but it must pass through
-    /// the same authority checks as an equivalent Host Service request.
-    public var requiredCapability: PluginCapability? {
-        switch self {
-        case .captureArea, .captureFullScreen, .captureWindow:
-            return .captureScreen
-        case .openDeepLink:
-            return .openAppLinks
-        default:
-            return nil
-        }
-    }
-
-    public var requiredSystemPermission: PluginSystemPermission? {
-        switch self {
-        case .invokeKeyboardShortcut, .pasteText, .cutText:
-            return .accessibility
-        case .captureArea, .captureFullScreen, .captureWindow:
-            return .screenRecording
-        default:
-            return nil
-        }
-    }
-
     /// What a screenshot Host Command captures, or nil for any other.
     public var captureSource: ScreenCaptureSource? {
         switch self {
@@ -75,95 +32,6 @@ public enum HostCommand: String, Codable, CaseIterable, Equatable, Hashable, Sen
         case .captureFullScreen: return .fullScreen
         case .captureWindow: return .window
         default: return nil
-        }
-    }
-
-    public var inputPlaceholder: String {
-        switch self {
-        case .openURL:
-            return "https://example.com"
-        case .openApplication:
-            return "Application path or bundle identifier"
-        case .openFile:
-            return "File path"
-        case .openFolder:
-            return "Folder path"
-        case .invokeKeyboardShortcut:
-            return "{\"key\":\"P\",\"modifiers\":[\"command\",\"shift\"]}"
-        case .invokeService:
-            return "Exact title from the active app's Services menu"
-        case .invokeShortcut:
-            return "Shortcut name"
-        case .copyText:
-            return "Uses the current selected text"
-        case .pasteText:
-            return "Pastes the current clipboard into the focused app"
-        case .cutText:
-            return "Cuts the current selection in the focused app"
-        case .presentFeedback:
-            return "Feedback message"
-        case .captureArea, .captureFullScreen, .captureWindow:
-            return "Copies or saves as set in Screenshot Plugin Settings"
-        case .openDeepLink:
-            return "Opens the Command's link in its app"
-        }
-    }
-
-    /// The default editor metadata for a declarative Host Command. Plugin
-    /// manifests may override this with `configuration_field` when a command
-    /// needs a more specific presentation.
-    public var configurationField: CommandConfigurationField? {
-        switch self {
-        case .openURL:
-            return CommandConfigurationField(
-                kind: .url,
-                title: "URL",
-                placeholder: inputPlaceholder
-            )
-        case .openApplication:
-            return CommandConfigurationField(
-                kind: .application,
-                title: "Application",
-                placeholder: inputPlaceholder
-            )
-        case .openFile:
-            return CommandConfigurationField(
-                kind: .file,
-                title: "File",
-                placeholder: inputPlaceholder
-            )
-        case .openFolder:
-            return CommandConfigurationField(
-                kind: .folder,
-                title: "Folder",
-                placeholder: inputPlaceholder
-            )
-        case .invokeKeyboardShortcut:
-            return CommandConfigurationField(
-                kind: .keyboardShortcut,
-                title: "Keyboard Shortcut",
-                placeholder: inputPlaceholder
-            )
-        case .invokeShortcut:
-            return CommandConfigurationField(
-                kind: .shortcut,
-                title: "Shortcut",
-                placeholder: inputPlaceholder
-            )
-        case .presentFeedback:
-            return CommandConfigurationField(
-                kind: .multilineText,
-                title: "Feedback",
-                placeholder: inputPlaceholder
-            )
-        case .invokeService:
-            return CommandConfigurationField(
-                kind: .text,
-                title: "macOS Service",
-                placeholder: inputPlaceholder
-            )
-        case .copyText, .pasteText, .cutText, .captureArea, .captureFullScreen, .captureWindow, .openDeepLink:
-            return nil
         }
     }
 
@@ -198,21 +66,10 @@ public enum HostCommand: String, Codable, CaseIterable, Equatable, Hashable, Sen
         case .invokeShortcut:
             return validNamedInput(input, keys: valueKeys)
         case .copyText:
-            // A null input means “copy the current selected text”. The
-            // string/object forms remain accepted for backwards compatibility
-            // with persisted Actions created before the Copy Selected Text Preset.
+            // A null input means “copy the current selected text”.
             return input == .null || containsStringValue(from: input, keys: valueKeys)
         case .pasteText, .cutText, .captureArea, .captureFullScreen, .captureWindow:
             return input == .null
-        case .presentFeedback:
-            return stringValue(from: input, keys: valueKeys) != nil
-        case .openDeepLink:
-            // The Command's configuration fields and its template decide the
-            // rest; members the template does not use are left alone.
-            switch input {
-            case .null, .object: return true
-            default: return false
-            }
         }
     }
 
@@ -222,7 +79,7 @@ public enum HostCommand: String, Codable, CaseIterable, Equatable, Hashable, Sen
             return stringValue(from: input, keys: keys) != nil
         case .object(let values):
             guard stringValue(from: input, keys: keys) != nil else { return false }
-            guard let payload = values["input"] ?? values["text"] else { return true }
+            guard let payload = values["input"] else { return true }
             if case .string = payload { return true }
             return false
         default:
@@ -268,7 +125,6 @@ public struct CommandDeclaration: Codable, Equatable, Hashable, Sendable {
     public let title: String
     public let execution: CommandExecution
     public let isConfigurable: Bool
-    public let hostCommand: HostCommand?
     public let script: String?
     public let configurationField: CommandConfigurationField?
     /// One sentence saying what the Command does, shown wherever the user
@@ -278,13 +134,12 @@ public struct CommandDeclaration: Codable, Equatable, Hashable, Sendable {
     /// for a Command whose input is an object of named values. A Command
     /// declares these or a single `configurationField`, not both.
     public let configurationFields: [CommandConfigurationField]
-    /// The Deep Link Template a `deep_link.open` Command opens, written as
+    /// The Deep Link Template an `apps.openDeepLink` Command opens, written as
     /// `deep_link_template`: the Plugin, not the Host, says which link each
     /// Command uses.
     public let deepLinkTemplate: String?
     /// The catalogue ID the current manifest gives in `host_command`, such
-    /// as `open.url`. Internal adapter values remain decodable only so saved
-    /// Actions and predecessor metadata can be recovered; admission refuses them.
+    /// as `open.url`.
     public let hostServiceID: String?
     /// Members of that Host Service's input the Command fixes, written as
     /// `input`; the Action's configured input supplies the rest. Only a
@@ -301,7 +156,6 @@ public struct CommandDeclaration: Codable, Equatable, Hashable, Sendable {
         title: String,
         execution: CommandExecution = .host,
         isConfigurable: Bool = true,
-        hostCommand: HostCommand? = nil,
         script: String? = nil,
         configurationField: CommandConfigurationField? = nil,
         explanation: String? = nil,
@@ -315,14 +169,13 @@ public struct CommandDeclaration: Codable, Equatable, Hashable, Sendable {
         self.title = title
         self.execution = execution
         self.isConfigurable = isConfigurable
-        self.hostCommand = hostCommand
         self.script = script
         self.configurationField = configurationField
         self.explanation = explanation
         self.configurationFields = configurationFields
         self.deepLinkTemplate = deepLinkTemplate
-        self.hostServiceID = hostCommand == nil ? hostServiceID : nil
-        self.fixedInput = self.hostServiceID == nil ? nil : fixedInput
+        self.hostServiceID = hostServiceID
+        self.fixedInput = hostServiceID == nil ? nil : fixedInput
         self.icon = icon
     }
 
@@ -351,12 +204,9 @@ public struct CommandDeclaration: Codable, Equatable, Hashable, Sendable {
         case title
         case execution
         case isConfigurable = "is_configurable"
-        case hostCommand = "host_command"
+        case hostServiceID = "host_command"
         case script
-        case scriptPath = "script_path"
-        case javascript
         case configurationField = "configuration_field"
-        case configuration
         case explanation = "description"
         case configurationFields = "configuration_fields"
         case deepLinkTemplate = "deep_link_template"
@@ -366,21 +216,7 @@ public struct CommandDeclaration: Codable, Equatable, Hashable, Sendable {
 
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
-        let script = try container.decodeIfPresent(String.self, forKey: .script)
-            ?? container.decodeIfPresent(String.self, forKey: .scriptPath)
-            ?? container.decodeIfPresent(String.self, forKey: .javascript)
-        let configurationField = try container.decodeIfPresent(
-            CommandConfigurationField.self,
-            forKey: .configurationField
-        ) ?? container.decodeIfPresent(
-            CommandConfigurationField.self,
-            forKey: .configuration
-        )
-        // Keep historical adapter values decodable for saved data. Current
-        // manifest admission accepts only catalogue IDs and checks their input.
-        let hostCommandName = try container.decodeIfPresent(String.self, forKey: .hostCommand)
-        let hostCommand = hostCommandName.flatMap(HostCommand.init(rawValue:))
-        let hostServiceID = hostCommand == nil ? hostCommandName : nil
+        let hostServiceID = try container.decodeIfPresent(String.self, forKey: .hostServiceID)
         let id = try container.decode(CommandID.self, forKey: .id)
         let icon = try container.contains(.icon)
             ? IconDeclaration(parsing: container.decode(JSONValue.self, forKey: .icon), "Command \(id.rawValue)'s icon")
@@ -390,9 +226,8 @@ public struct CommandDeclaration: Codable, Equatable, Hashable, Sendable {
             title: try container.decode(String.self, forKey: .title),
             execution: try container.decode(CommandExecution.self, forKey: .execution),
             isConfigurable: try container.decodeIfPresent(Bool.self, forKey: .isConfigurable) ?? true,
-            hostCommand: hostCommand,
-            script: script,
-            configurationField: configurationField,
+            script: try container.decodeIfPresent(String.self, forKey: .script),
+            configurationField: try container.decodeIfPresent(CommandConfigurationField.self, forKey: .configurationField),
             explanation: try container.decodeIfPresent(String.self, forKey: .explanation),
             configurationFields: try container.decodeIfPresent(
                 [CommandConfigurationField].self,
@@ -411,7 +246,7 @@ public struct CommandDeclaration: Codable, Equatable, Hashable, Sendable {
         try container.encode(title, forKey: .title)
         try container.encode(execution, forKey: .execution)
         try container.encode(isConfigurable, forKey: .isConfigurable)
-        try container.encodeIfPresent(hostCommand?.rawValue ?? hostServiceID, forKey: .hostCommand)
+        try container.encodeIfPresent(hostServiceID, forKey: .hostServiceID)
         try container.encodeIfPresent(fixedInput, forKey: .fixedInput)
         try container.encodeIfPresent(script, forKey: .script)
         try container.encodeIfPresent(configurationField, forKey: .configurationField)
@@ -428,7 +263,6 @@ public struct CommandDeclaration: Codable, Equatable, Hashable, Sendable {
     public func matchesExecutableDefinition(_ other: CommandDeclaration) -> Bool {
         id == other.id
             && execution == other.execution
-            && hostCommand == other.hostCommand
             && hostServiceID == other.hostServiceID
             && script == other.script
             && deepLinkTemplate == other.deepLinkTemplate
@@ -818,31 +652,24 @@ public struct PluginManifest: Codable, Equatable, Sendable {
     }
 
     private func validate(_ command: CommandDeclaration) throws {
-        let opensDeepLink = command.hostCommand == .openDeepLink
-            || command.hostServiceID == HostServiceCatalogue.deepLinkOperation
+        let opensDeepLink = command.hostServiceID == HostServiceCatalogue.deepLinkOperation
         guard opensDeepLink == (command.deepLinkTemplate != nil) else {
             throw ConfigurationError.invalidManifest(
-                "Command \(command.id.rawValue) names a deep_link_template exactly when it runs deep_link.open"
+                "Command \(command.id.rawValue) names a deep_link_template exactly when it runs \(HostServiceCatalogue.deepLinkOperation)"
             )
         }
         switch command.execution {
         case .host:
-            guard command.hostCommand != nil || command.hostServiceID != nil, command.script == nil else {
+            guard command.hostServiceID != nil, command.script == nil else {
                 throw ConfigurationError.invalidManifest(
                     "Host Command \(command.id.rawValue) must declare host_command only"
                 )
             }
             if opensDeepLink { try validateDeepLinkCommand(command) }
-            if let requiredCapability = command.hostCommand?.requiredCapability,
-               !capabilities.contains(requiredCapability) {
-                throw ConfigurationError.invalidManifest(
-                    "Host Command \(command.id.rawValue) requires Capability \(requiredCapability.rawValue)"
-                )
-            }
         case .javascript:
             guard let script = command.script,
                   isValidScriptReference(script),
-                  command.hostCommand == nil, command.hostServiceID == nil else {
+                  command.hostServiceID == nil else {
                 throw ConfigurationError.invalidManifest(
                     "JavaScript Command \(command.id.rawValue) must declare a relative script only"
                 )
@@ -1193,13 +1020,14 @@ public struct ActionConfiguration: Codable, Equatable, Hashable {
     public let title: String
     public let execution: CommandExecution
     public let isConfigurable: Bool
-    public let hostCommand: HostCommand?
     public let script: String?
-    /// The Deep Link Template a `deep_link.open` Action opens, recorded so a
+    /// The Deep Link Template an `apps.openDeepLink` Action opens, recorded so a
     /// Plugin that points the Command at another link is noticed.
     public let deepLinkTemplate: String?
     /// The catalogue ID of the Host Service the Action's Command runs.
-    /// Historical saved Actions may instead retain an internal Host Command adapter.
+    /// Nil for a script, and for a stored Action of an earlier Spinnet that
+    /// named its operation differently: it keeps its place in the Menu but no
+    /// longer matches its Command, so it asks for repair and never runs.
     public let hostServiceID: String?
     public let input: JSONValue
 
@@ -1209,6 +1037,15 @@ public struct ActionConfiguration: Codable, Equatable, Hashable {
         command: CommandDeclaration,
         input: JSONValue
     ) throws {
+        if command.execution == .host, command.hostServiceID == nil {
+            throw ConfigurationError.invalidAction("Host Action is missing its Host Command")
+        }
+        try self.init(storedID: id, pluginID: pluginID, command: command, input: input)
+    }
+
+    /// An Action as stored. One that names no operation still loads, so it
+    /// cannot take the rest of the configuration down with it.
+    private init(storedID id: ActionID, pluginID: PluginID, command: CommandDeclaration, input: JSONValue) throws {
         guard !id.rawValue.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             throw ConfigurationError.invalidAction("Action ID is empty")
         }
@@ -1223,8 +1060,8 @@ public struct ActionConfiguration: Codable, Equatable, Hashable {
         }
         switch command.execution {
         case .host:
-            guard command.hostCommand != nil || command.hostServiceID != nil, command.script == nil else {
-                throw ConfigurationError.invalidAction("Host Action is missing its Host Command")
+            guard command.script == nil else {
+                throw ConfigurationError.invalidAction("Host Action cannot name a script")
             }
         case .javascript:
             guard let script = command.script,
@@ -1238,7 +1075,6 @@ public struct ActionConfiguration: Codable, Equatable, Hashable {
         self.title = command.title
         self.execution = command.execution
         self.isConfigurable = command.isConfigurable
-        self.hostCommand = command.hostCommand
         self.script = command.script
         self.deepLinkTemplate = command.deepLinkTemplate
         self.hostServiceID = command.hostServiceID
@@ -1247,13 +1083,18 @@ public struct ActionConfiguration: Codable, Equatable, Hashable {
 
     public var scriptPath: String? { script }
 
+    /// The same Action under another ID or with another input.
+    func with(id: ActionID? = nil, input: JSONValue? = nil) throws -> ActionConfiguration {
+        try ActionConfiguration(storedID: id ?? self.id, pluginID: pluginID, command: declaredCommand,
+                                input: input ?? self.input)
+    }
 
     /// Whether `other` runs the same Command of the same Plugin with the same
     /// input, whatever its ID or display title.
     public func doesTheSame(as other: ActionConfiguration) -> Bool {
         pluginID == other.pluginID && commandID == other.commandID
             && execution == other.execution && isConfigurable == other.isConfigurable
-            && hostCommand == other.hostCommand && script == other.script
+            && script == other.script
             && deepLinkTemplate == other.deepLinkTemplate && hostServiceID == other.hostServiceID
             && input == other.input
     }
@@ -1264,7 +1105,6 @@ public struct ActionConfiguration: Codable, Equatable, Hashable {
             title: title,
             execution: execution,
             isConfigurable: isConfigurable,
-            hostCommand: hostCommand,
             script: script,
             deepLinkTemplate: deepLinkTemplate,
             hostServiceID: hostServiceID
@@ -1278,7 +1118,6 @@ public struct ActionConfiguration: Codable, Equatable, Hashable {
         case title
         case execution
         case isConfigurable
-        case hostCommand
         case script
         case deepLinkTemplate
         case hostServiceID
@@ -1288,7 +1127,7 @@ public struct ActionConfiguration: Codable, Equatable, Hashable {
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         try self.init(
-                id: container.decode(ActionID.self, forKey: .id),
+                storedID: container.decode(ActionID.self, forKey: .id),
                 pluginID: container.decode(PluginID.self, forKey: .pluginID),
                 command: CommandDeclaration(
                     id: container.decode(CommandID.self, forKey: .commandID),
@@ -1298,7 +1137,6 @@ public struct ActionConfiguration: Codable, Equatable, Hashable {
                         Bool.self,
                         forKey: .isConfigurable
                     ) ?? true,
-                    hostCommand: container.decodeIfPresent(HostCommand.self, forKey: .hostCommand),
                     script: container.decodeIfPresent(String.self, forKey: .script),
                     deepLinkTemplate: container.decodeIfPresent(String.self, forKey: .deepLinkTemplate),
                     hostServiceID: container.decodeIfPresent(String.self, forKey: .hostServiceID)
@@ -1479,19 +1317,6 @@ public struct MenuSlotConfiguration: Codable, Equatable, Hashable {
         self.appOverrides = appOverrides
     }
 
-    private init(
-        item: MenuItemConfiguration?,
-        legacyName: String?,
-        appOverrides: [AppBundleIdentifier: AppSlotOverride]
-    ) {
-        self.appOverrides = appOverrides
-        guard let item, item.alias == nil, legacyName != nil else {
-            self.item = item
-            return
-        }
-        self.item = item.withAlias(legacyName)
-    }
-
     /// The Menu Item presented in this Slot while `app` is the Current App:
     /// its override when it has one, otherwise the default Menu's.
     public func item(for app: AppBundleIdentifier?) -> MenuItemConfiguration? {
@@ -1519,16 +1344,12 @@ public struct MenuSlotConfiguration: Codable, Equatable, Hashable {
 
     private enum CodingKeys: String, CodingKey {
         case item
-        case name
         case appOverrides = "app_overrides"
     }
 
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         let item = try container.decodeIfPresent(MenuItemConfiguration.self, forKey: .item)
-        // Older configurations stored the alias on the Slot as `name`. Move
-        // that value onto the decoded Menu Item exactly once at the boundary.
-        let legacyName = try container.decodeIfPresent(String.self, forKey: .name)
         // Configurations saved before App Overrides have none.
         let overrides = try container.decodeIfPresent(
             [String: AppSlotOverride].self,
@@ -1541,7 +1362,7 @@ public struct MenuSlotConfiguration: Codable, Equatable, Hashable {
             }
             appOverrides[app] = override
         }
-        self.init(item: item, legacyName: legacyName, appOverrides: appOverrides)
+        self.init(item: item, appOverrides: appOverrides)
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -1603,11 +1424,7 @@ public struct MenuConfiguration: Codable, Equatable {
 
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
-        if let slots = try container.decodeIfPresent([MenuSlotConfiguration].self, forKey: .slots) {
-            try self.init(slots: slots)
-        } else {
-            try self.init(items: container.decode([MenuItemConfiguration].self, forKey: .items))
-        }
+        try self.init(slots: container.decode([MenuSlotConfiguration].self, forKey: .slots))
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -1617,7 +1434,6 @@ public struct MenuConfiguration: Codable, Equatable {
 
     private enum CodingKeys: String, CodingKey {
         case slots
-        case items
     }
 }
 
@@ -1700,16 +1516,17 @@ public enum HostCommandExecutionError: Error, Equatable, CustomStringConvertible
     }
 }
 
+/// Performs what a Command naming a catalogue ID needs besides a Host
+/// Service. An executor checks the Command's current authority itself.
 public protocol HostCommandExecutor {
-    func execute(_ action: ActionConfiguration) throws -> JSONValue
-}
-
-/// Optional context-aware extension for Host executors that enforce a
-/// Command's declared Capability and System Permission against its package.
-/// Keeping this separate preserves source compatibility for lightweight test
-/// executors and third-party adapters that only need the Action seam.
-public protocol ContextualHostCommandExecutor: HostCommandExecutor {
-    func execute(_ action: ActionConfiguration, in package: PluginPackage) throws -> JSONValue
+    /// Performs `command`'s effect with `input` for `action`, whose catalogue
+    /// ID the Host carries out as `command`.
+    func perform(_ command: HostCommand, input: JSONValue, for action: ActionConfiguration,
+                 in package: PluginPackage) throws -> JSONValue
+    /// `host.toast`: a short message near the pointer (decision N2).
+    func showToast(_ text: String, for action: ActionConfiguration) throws
+    /// `host.showPluginSettings`: the Plugin's own Plugin Settings sheet.
+    func showPluginSettings(for action: ActionConfiguration) throws
 }
 
 /// The Host-level Action seam used by the production Host and automated tests.
@@ -1734,19 +1551,6 @@ public struct HostActionRunner {
         self.hostServiceBroker = hostServiceBroker
         self.resourceAvailability = resourceAvailability
         self.pluginSettings = pluginSettings
-    }
-
-    public func invoke(_ action: ActionConfiguration) -> ActionOutcome {
-        guard action.execution == .host else {
-            return failure(
-                for: action,
-                category: .invalidConfiguration,
-                message: "Action is not a Host Command"
-            )
-        }
-        return invokeHost(action) {
-            try self.executor.execute(action)
-        }
     }
 
     /// Runs `action` as the registry currently allows it. A scripted Action
@@ -1807,27 +1611,6 @@ public struct HostActionRunner {
                 return invokeCatalogueCommand(action, in: package, executor: executor, broker: hostServiceBroker,
                                               admittedKeepAwake: admittedKeepAwake)
             }
-            // A Deep Link Template opens through the Host Service a script
-            // would ask for, with the same scope and grant checks; no helper
-            // starts.
-            if action.hostCommand == .openDeepLink {
-                guard let hostServiceBroker, let package = registry.package(for: action.pluginID) else {
-                    return unavailable(action, .hostServiceUnavailable)
-                }
-                return invokeHost(action) {
-                    try hostServiceBroker.execute(request: package.manifest.deepLinkRequest(for: action),
-                                                  for: package, action: action)
-                }
-            }
-            guard action.execution == .javascript else {
-                guard let package = registry.package(for: action.pluginID),
-                      let contextualExecutor = executor as? ContextualHostCommandExecutor else {
-                    return invoke(action)
-                }
-                return invokeHost(action) {
-                    try contextualExecutor.execute(action, in: package)
-                }
-            }
             guard let scriptedExecutor,
                   let package = registry.package(for: action.pluginID) else {
                 return failure(
@@ -1874,38 +1657,6 @@ public struct HostActionRunner {
             }
         case .unavailable(let reason):
             return unavailable(action, reason)
-        }
-    }
-
-    private func invokeHost(
-        _ action: ActionConfiguration,
-        execute: () throws -> JSONValue
-    ) -> ActionOutcome {
-        do {
-            return ActionOutcome(
-                actionID: action.id,
-                pluginID: action.pluginID,
-                title: action.title,
-                terminal: .succeeded(try execute())
-            )
-        } catch let error as HostCommandExecutionError {
-            return failure(
-                for: action,
-                category: error.actionFailureCategory,
-                message: error.localizedDescription
-            )
-        } catch let error as PluginHostServiceError {
-            return failure(
-                for: action,
-                category: error.actionFailureCategory,
-                message: error.localizedDescription
-            )
-        } catch {
-            return failure(
-                for: action,
-                category: .hostCommandFailed,
-                message: error.localizedDescription
-            )
         }
     }
 

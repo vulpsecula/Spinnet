@@ -38,7 +38,7 @@ final class ActivationModelTests: XCTestCase {
         XCTAssertFalse(activation.isReminderDue)
         XCTAssertEqual(store.reads, 0)
         XCTAssertNil(store.savedTrialStart)
-        XCTAssertEqual(activation.accessibleNames, ["Activation", "Built from source. No activation is needed."])
+        XCTAssertEqual(activation.statusText, "Built from source. No activation is needed.")
     }
 
     func testTheFirstLaunchStartsAThirtyDayTrialThatCountsDown() {
@@ -75,7 +75,7 @@ final class ActivationModelTests: XCTestCase {
         XCTAssertEqual(activation.codeDraft, "")
         guard case .activated(let code) = activation.state else { return XCTFail("\(activation.state)") }
         XCTAssertEqual(code.serial, 0x1234)
-        XCTAssertTrue(activation.accessibleNames.contains("Serial 0000-0000-0000-1234"))
+        XCTAssertEqual(code.displaySerial, "0000-0000-0000-1234")
 
         clock += 400 * day
         let relaunched = model()
@@ -132,18 +132,25 @@ final class ActivationModelTests: XCTestCase {
     }
 
     func testBuyAppearsOnlyWithAStoreAddress() throws {
-        XCTAssertFalse(model().accessibleNames.contains("Buy Spinnet"))
+        func offersBuy(_ activation: ActivationModel) throws -> Bool {
+            let controller = SettingsWindowController(editor: try makeEditor(), defaults: defaults, activation: activation)
+            defer { controller.close() }
+            controller.select(page: .about)
+            return try shownTexts(in: controller).contains("Buy Spinnet")
+        }
+        XCTAssertFalse(try offersBuy(model()))
         let url = try XCTUnwrap(URL(string: "https://example.com/buy"))
-        XCTAssertTrue(model(purchaseURL: url).accessibleNames.contains("Buy Spinnet"))
+        XCTAssertTrue(try offersBuy(model(purchaseURL: url)))
     }
 
     func testAboutListsTheActivationCard() throws {
         let editor = try makeEditor()
         let controller = SettingsWindowController(editor: editor, defaults: defaults, activation: model())
+        defer { controller.close() }
         controller.select(page: .about)
-        let names = controller.presentationSnapshot.accessibleNames
-        for expected in ["Activation", "Trial: 30 days left", "Activation Code", "Activate"] {
-            XCTAssertTrue(names.contains(expected), "Missing About content: \(expected)")
+        let names = try shownTexts(in: controller)
+        for expected in ["Activation", "Trial", "30 days left", "Activate"] {
+            XCTAssertTrue(names.contains(expected), "Missing \(expected) in \(names.sorted())")
         }
     }
 

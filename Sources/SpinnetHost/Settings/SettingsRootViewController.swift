@@ -31,6 +31,7 @@ final class SettingsRootViewController: HostViewController {
     private var hasAppeared = false
     private var presentationUpdateScheduled = false
     private var textScale: AnyCancellable?
+    private var reviews: AnyCancellable?
 
     init(model: SettingsWindowModel, openURL: @escaping (URL) -> Bool) {
         self.model = model
@@ -42,7 +43,13 @@ final class SettingsRootViewController: HostViewController {
         observe(model.privacy)
         observe(model.welcomeGuide)
         observe(model.menuEditor) { [weak self] in self?.schedulePresentationUpdate() }
+        observe(model.pluginInstaller) { [weak self] in self?.schedulePresentationUpdate() }
         observe(model.clipboardHistory) { [weak self] in self?.schedulePresentationUpdate() }
+        // Their other changes, such as a listed icon, show no sheet.
+        reviews = Publishers.Merge3(model.pluginRepositories.$asksForRepository.map { _ in },
+                                    model.pluginRepositories.$pendingReview.map { _ in },
+                                    model.pluginUpdates.$pendingConfirmation.map { _ in })
+            .sink { [weak self] in self?.schedulePresentationUpdate() }
         textScale = model.appearance.$textScale.removeDuplicates().dropFirst().sink { [weak self] _ in
             self?.setNeedsModelUpdate()
         }

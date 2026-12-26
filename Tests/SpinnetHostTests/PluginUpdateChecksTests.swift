@@ -34,6 +34,7 @@ final class PluginUpdateChecksTests: XCTestCase {
     private var transport: RecordedGitHubTransport!
     private var updater: PluginUpdater!
     private var settings: SettingsWindowModel!
+    private var plugins: FakePluginStore!
     private var timers: [Timer] = []
     private var now = Date(timeIntervalSince1970: 1_800_000_000)
     /// Seconds since this launch's settings model was made.
@@ -76,9 +77,8 @@ final class PluginUpdateChecksTests: XCTestCase {
         settings = SettingsWindowModel(editor: HostConfigurationEditor(registry: registry, configuration: configuration),
             metadata: .current, capabilityGrantStore: grants, defaults: defaults,
             accessibilityPermissionCheck: { true }, mouseInputConflictCheck: { _ in [] })
-        settings.menuEditor.reviewPluginInstallation = { [store] in try store!.review($0) }
-        settings.menuEditor.installPlugin = { [store] in try store!.install($0) }
-        settings.menuEditor.applyPluginUpdate = { [updater] in try updater!.apply($0, agreed: $1) }
+        plugins = FakePluginStore(base: InstalledPluginFiles(store: store, updater: updater))
+        settings.pluginInstaller.store = plugins
         updates.checkPluginUpdate = { [updater] in try updater!.check($0) }
         updates.checkPluginUpdates = { [updater] in updater!.checkAll($0, isCancelled: $1) }
         updates.runInBackground = { [unowned self] priority, work in
@@ -126,8 +126,8 @@ final class PluginUpdateChecksTests: XCTestCase {
         XCTAssertEqual(updates.availableUpdateCount, 0)
         XCTAssertEqual(started, [pluginID])
         XCTAssertNil(updates.pendingConfirmation)
-        XCTAssertNil(settings.menuEditor.pendingInstallation)
-        XCTAssertNil(settings.menuEditor.installationResult)
+        XCTAssertNil(settings.pluginInstaller.pendingInstallation)
+        XCTAssertNil(settings.pluginInstaller.installationResult)
         XCTAssertEqual(updates.lastCheck, now)
         XCTAssertEqual(liveTimers.map(\.interval), [day], "The next check is a day later")
         XCTAssertEqual(registry.package(for: pluginID)?.manifest.version, "1.1.0")
@@ -265,7 +265,6 @@ final class PluginUpdateChecksTests: XCTestCase {
         heldRuns.removeFirst()()
 
         XCTAssertEqual(updates.status(for: pluginID), .available)
-        XCTAssertEqual(updates.updateAllLabel, "Update 1 Plugin")
         XCTAssertEqual(registry.package(for: pluginID)?.manifest.version, "1.0.0")
     }
 
@@ -373,7 +372,6 @@ final class PluginUpdateChecksTests: XCTestCase {
         XCTAssertEqual(updates.status(for: secondID), .available)
         XCTAssertEqual(updates.message(for: pluginID), "Version 1.1.0 is available.")
         XCTAssertEqual(updates.availableUpdateCount, 2)
-        XCTAssertTrue(updates.accessibleNames.contains("Update 2 Plugins"))
         XCTAssertEqual(registry.package(for: pluginID)?.manifest.version, "1.0.0")
         XCTAssertEqual(registry.package(for: secondID)?.manifest.version, "1.0.0")
         XCTAssertNil(updates.updateSummary)
@@ -389,7 +387,6 @@ final class PluginUpdateChecksTests: XCTestCase {
         XCTAssertEqual(registry.package(for: pluginID)?.manifest.version, "1.1.0")
         XCTAssertEqual(registry.package(for: secondID)?.manifest.version, "1.2.0")
         XCTAssertEqual(updates.availableUpdateCount, 0)
-        XCTAssertNil(updates.updateAllLabel)
         XCTAssertEqual(updates.unshownUpdates.compactMap(\.toVersion).sorted(), ["1.1.0", "1.2.0"])
         XCTAssertEqual(updates.updateSummary?.title, "2 Plugins updated")
     }
@@ -397,9 +394,9 @@ final class PluginUpdateChecksTests: XCTestCase {
     func testNotNowKeepsTheOfferAndAFailureIsSummarized() throws {
         try publish(version: "1.1.0", capabilities: ["read_selected_text"])
         try launch()
-        let apply = settings.menuEditor.applyPluginUpdate
+        let apply = plugins.onApply
         var attempts = 0
-        settings.menuEditor.applyPluginUpdate = { _, _ in
+        plugins.onApply = { _, _ in
             attempts += 1
             throw CocoaError(.fileWriteNoPermission)
         }
@@ -425,7 +422,7 @@ final class PluginUpdateChecksTests: XCTestCase {
         XCTAssertEqual(updates.updateSummary?.title, "Updatable was not updated")
         XCTAssertNotNil(updates.unshownUpdates.first?.failure)
 
-        settings.menuEditor.applyPluginUpdate = apply
+        plugins.onApply = apply
         updates.checkForUpdate(pluginID)
         updates.update(pluginID)
         updates.confirmUpdate(try XCTUnwrap(updates.pendingConfirmation).id)

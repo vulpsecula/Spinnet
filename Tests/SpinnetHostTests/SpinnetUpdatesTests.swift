@@ -87,7 +87,7 @@ final class SpinnetUpdatesTests: XCTestCase {
         XCTAssertEqual(button.title, "View Releases")
         button.performClick(nil)
         XCTAssertEqual(opened, [SpinnetUpdatesModel.releasesPage])
-        XCTAssertFalse(model.accessibleNames.contains("Check for Spinnet updates automatically"))
+        XCTAssertFalse(shownTexts(in: section).contains("Check for Spinnet updates automatically"))
     }
 
     func testAutomaticInstallationNeedsAutomaticChecks() throws {

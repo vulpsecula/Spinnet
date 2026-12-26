@@ -300,7 +300,7 @@ final class OpenMenuPanelView: HostView {
         }
     }
 
-    private func setOpen(_ kind: OpenMenuPanel.Column) {
+    func setOpen(_ kind: OpenMenuPanel.Column) {
         guard kind != open else { return }
         if open == .mouse { mouseRecorder.stopRecording() }
         open = kind

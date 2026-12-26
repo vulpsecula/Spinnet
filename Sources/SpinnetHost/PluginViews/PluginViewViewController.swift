@@ -1,6 +1,6 @@
 import AppKit
 
-final class PluginViewViewController: NSViewController, PluginPanelSizing {
+final class PluginViewViewController: NSViewController {
     private let content: PluginViewComponentView
 
     init(model: PluginViewModel, fill: PluginPanelFill) {
@@ -16,5 +16,4 @@ final class PluginViewViewController: NSViewController, PluginPanelSizing {
         view = surface
     }
 
-    func stopSizingWindow() {}
 }

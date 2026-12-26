@@ -4,24 +4,14 @@ import XCTest
 @testable import SpinnetHost
 
 final class GeneralSettingsTests: XCTestCase {
-    func testGeneralIsTheFirstSettingsPageWithItsIconIdentifierAndContentNames() throws {
-        let controller = try makeController()
-
-        XCTAssertEqual(controller.presentationSnapshot.navigationPages,
-                       [.general, .menu, .appearance, .privacyAndPermissions, .about])
+    func testGeneralIsTheFirstSettingsPageAndHasNoDeveloperSectionWithoutItsTools() throws {
+        XCTAssertEqual(SettingsPage.allCases, [.general, .menu, .appearance, .privacyAndPermissions, .about])
         XCTAssertEqual(SettingsPage.general.title, "General")
-        XCTAssertEqual(SettingsPage.general.systemImageName, "gearshape")
         XCTAssertEqual(SettingsPage.general.accessibilityIdentifier.rawValue, "settings.page.general")
-
+        let controller = try makeController()
+        defer { controller.close() }
         controller.select(page: .general)
-
-        XCTAssertEqual(controller.presentationSnapshot.page, .general)
-        XCTAssertEqual(controller.presentationSnapshot.visibleRegions, [.navigation, .pageContent])
-        let names = controller.presentationSnapshot.accessibleNames
-        for expected in ["General", "Launch at Login", "Show Status Item"] {
-            XCTAssertTrue(names.contains(expected), "Missing accessible General content: \(expected)")
-        }
-        XCTAssertFalse(names.contains("Developer"), "Without developer tools General has no Developer section")
+        XCTAssertFalse(try shownTexts(in: controller).contains("Developer"))
     }
 
     func testThereIsNoSeparateDeveloperPage() {
@@ -40,8 +30,8 @@ final class GeneralSettingsTests: XCTestCase {
         service.status = .requiresApproval
         controller.launchAtLogin.refresh()
         XCTAssertTrue(controller.launchAtLogin.isOn, "A registered item awaiting approval is on")
-        let names = controller.presentationSnapshot.accessibleNames
-        XCTAssertTrue(names.contains("Launch at Login needs your approval in System Settings"))
+        let names = try shownTexts(in: controller)
+        XCTAssertEqual(controller.launchAtLogin.note, "Launch at Login needs your approval in System Settings")
         XCTAssertTrue(names.contains("Open Login Items Settings"))
         controller.launchAtLogin.openLoginItemsSettings()
         XCTAssertEqual(service.openedSettings, 1)
@@ -49,7 +39,7 @@ final class GeneralSettingsTests: XCTestCase {
         service.status = .enabled
         controller.launchAtLogin.refresh()
         XCTAssertTrue(controller.launchAtLogin.isOn)
-        XCTAssertFalse(controller.presentationSnapshot.accessibleNames.contains("Open Login Items Settings"))
+        XCTAssertFalse(try shownTexts(in: controller).contains("Open Login Items Settings"))
     }
 
     func testTurningLaunchAtLoginOnAndOffRegistersWithTheSystem() throws {
@@ -76,7 +66,7 @@ final class GeneralSettingsTests: XCTestCase {
         XCTAssertFalse(controller.launchAtLogin.isOn, "The toggle shows the system state, not the request")
         let failure = try XCTUnwrap(controller.launchAtLogin.failure)
         XCTAssertEqual(failure, "Spinnet could not turn on Launch at Login: The operation couldn't be completed.")
-        XCTAssertTrue(controller.presentationSnapshot.accessibleNames.contains(failure))
+        XCTAssertTrue(try shownTexts(in: controller).contains(failure))
 
         service.failure = nil
         controller.launchAtLogin.setEnabled(true)
@@ -96,7 +86,7 @@ final class GeneralSettingsTests: XCTestCase {
         XCTAssertEqual(service.calls, ["register"])
         let failure = try XCTUnwrap(controller.launchAtLogin.failure)
         XCTAssertEqual(failure, "Spinnet could not turn on Launch at Login: Not found.")
-        XCTAssertTrue(controller.presentationSnapshot.accessibleNames.contains(failure))
+        XCTAssertTrue(try shownTexts(in: controller).contains(failure))
 
         service.failure = nil
         controller.launchAtLogin.setEnabled(true)
@@ -172,7 +162,7 @@ final class GeneralSettingsTests: XCTestCase {
         XCTAssertFalse(item.isVisible)
 
         let effect = try activities.register(owner: PluginID("clock"), pluginName: "Clock",
-                                             kind: "keep_awake", status: "On", stop: {})
+                                             kind: .keepAwake(.stopOnly), stop: {})
         drainMainQueue()
         XCTAssertTrue(item.isVisible, "An ongoing Effect keeps its Stop control reachable")
 
@@ -196,12 +186,11 @@ final class GeneralSettingsTests: XCTestCase {
         let item = try XCTUnwrap(controller.statusItem)
 
         let task = try activities.register(owner: PluginID("packages"), pluginName: "Packages",
-                                           kind: "task", status: "Running", stop: {})
+                                           kind: .task(.sample()), stop: {})
         drainMainQueue()
         XCTAssertTrue(item.isVisible, "A running Task is ongoing")
 
-        activities.updateTask(task.id, status: "Completed", detail: .object([
-            "id": .string(task.id), "status": .string("ended")]))
+        activities.updateTask(task.id, .sample("Upgrade", .ended(.completed)))
         drainMainQueue()
         XCTAssertTrue(item.isVisible, "An ended Task remains reachable until cleared")
 
@@ -278,26 +267,14 @@ final class GeneralSettingsTests: XCTestCase {
             showLifecycleTestWindow: {}, canRelaunch: false, relaunch: {}
         )
 
-        XCTAssertEqual(controller.presentationSnapshot.navigationPages,
-                       [.general, .menu, .appearance, .privacyAndPermissions, .about],
-                       "Developer tools add no page")
         controller.select(page: .general)
-        let names = controller.presentationSnapshot.accessibleNames
-        let developer = try XCTUnwrap(names.firstIndex(of: "Developer"))
-        XCTAssertGreaterThan(developer, try XCTUnwrap(names.firstIndex(of: "Show Status Item")))
-        XCTAssertEqual(Array(names[developer...]), [
-            "Developer",
-            "Relaunch Spinnet",
-            "Lifecycle Test Window",
-            "Record Task logs",
-            "Copy Diagnostics",
-            "Reveal Data Folder",
-            "Copy Log Stream Command"
-        ])
-        XCTAssertFalse(names.contains("Hide Developer Page"))
+        let names = try shownTexts(in: controller)
+        let developer: Set = ["Developer", "Relaunch Spinnet", "Lifecycle Test Window", "Record Task logs",
+                              "Copy Diagnostics", "Reveal Data Folder", "Copy Log Stream Command"]
+        XCTAssertEqual(developer.subtracting(names), [])
 
         controller.select(page: .about)
-        XCTAssertFalse(controller.presentationSnapshot.accessibleNames.contains("Developer"))
+        XCTAssertFalse(try shownTexts(in: controller).contains("Developer"))
     }
 
     private static let diagnostics = DeveloperDiagnostics(

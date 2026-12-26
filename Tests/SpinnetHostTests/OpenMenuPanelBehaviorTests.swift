@@ -180,7 +180,7 @@ final class OpenMenuPanelBehaviorTests: XCTestCase {
         let mouseSlider = try XCTUnwrap(mouseViews.compactMap { $0 as? HostCapsuleSlider }.first)
         let initialMouseDelay = fixture.trigger.mouseOpeningDelay
         XCTAssertTrue(mouseSlider.accessibilityPerformIncrement())
-        XCTAssertEqual(fixture.trigger.mouseOpeningDelay, initialMouseDelay + MenuOpeningDelayRow.step, accuracy: 0.0001)
+        XCTAssertEqual(fixture.trigger.mouseOpeningDelay, initialMouseDelay + OpenMenuDelayRowView.step, accuracy: 0.0001)
 
         panel.columns[2].mouseDown(with: try click(window))
         let trackpadViews = allViews(in: panel.columns[2])
@@ -203,7 +203,7 @@ final class OpenMenuPanelBehaviorTests: XCTestCase {
         XCTAssertEqual(fixture.trigger.trackpadClickDragEnabled, trackpadSwitch.state == .on)
         let initialTrackpadDelay = fixture.trigger.trackpadOpeningDelay
         XCTAssertTrue(trackpadSlider.accessibilityPerformIncrement())
-        XCTAssertEqual(fixture.trigger.trackpadOpeningDelay, initialTrackpadDelay + MenuOpeningDelayRow.step, accuracy: 0.0001)
+        XCTAssertEqual(fixture.trigger.trackpadOpeningDelay, initialTrackpadDelay + OpenMenuDelayRowView.step, accuracy: 0.0001)
 
         panel.columns[0].mouseDown(with: try click(window))
         recorder.mouseDown(with: try click(window))
@@ -278,7 +278,7 @@ final class OpenMenuPanelBehaviorTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(delayHeight, originalHeight, "A taller Keyboard column grows the panel; within the tallest it keeps it")
         XCTAssertEqual(panel.frame.height, delayHeight)
         XCTAssertTrue(hold.delay.slider.accessibilityPerformIncrement())
-        XCTAssertEqual(fixture.trigger.keyboardOpeningDelay, MenuOpeningDelayRow.step, accuracy: 0.0001)
+        XCTAssertEqual(fixture.trigger.keyboardOpeningDelay, OpenMenuDelayRowView.step, accuracy: 0.0001)
 
         panel.columns[0].mouseDown(with: try click(window))
         wait(0.02)

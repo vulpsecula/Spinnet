@@ -35,7 +35,7 @@ struct MouseInputConflictDetector {
                 "com.nuebling.mac-mouse-fix.helper"
             ],
             processNames: ["Mac Mouse Fix", "Mac Mouse Fix Helper"], // Not localized: an app or process name
-            guidance: localized("Keep the Click action in Mac Mouse Fix and set a Menu Opening Delay for long presses. If the Menu does not open, restart Spinnet after Mac Mouse Fix or remove overlapping assignments.")
+            guidance: localized("Keep the Click action in Mac Mouse Fix and set “Hold for” in Open Menu for long presses. If the Menu does not open, restart Spinnet after Mac Mouse Fix or remove overlapping assignments.")
         ),
         MouseInputConflictDefinition(
             id: "better-touch-tool",

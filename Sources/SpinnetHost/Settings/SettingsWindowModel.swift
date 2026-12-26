@@ -70,6 +70,8 @@ final class SettingsWindowModel: ObservableObject {
     /// The Menu Editor owns Slot selection, composition edits and their undo
     /// history.
     let menuEditor: MenuEditorModel
+    /// Installs, updates and removes Plugins for every page.
+    let pluginInstaller: PluginInstaller
     /// Clipboard History settings own their own state, persistence and
     /// submission to the Store.
     let clipboardHistory: ClipboardHistorySettingsModel
@@ -97,11 +99,10 @@ final class SettingsWindowModel: ObservableObject {
     let pluginData: PluginDataManagementModel
     /// Undo for what was removed or cleared, in place of a question before.
     let undo = HostUndoPresenter()
-    var pluginInstallationSource: (PluginID) -> PluginInstallationSource = { _ in .unknown }
 
     var onScreenshotSettingsChanged: (() -> Void)?
     /// Where Plugin Settings are kept, and who hears that they changed.
-    var pluginSettingsStore: PluginSettingsStore?
+    var pluginSettingsStore: PluginSettingsStore? { didSet { pluginInstaller.pluginSettings = pluginSettingsStore } }
     var onPluginSettingsChanged: (() -> Void)?
     /// The settings of the open Plugin Settings sheet.
     private var openPluginSettings: PluginSettingsModel?
@@ -148,6 +149,7 @@ final class SettingsWindowModel: ObservableObject {
         showsStatusItem = defaults.object(forKey: Self.showsStatusItemKey) as? Bool ?? true
         endedTaskRetention = Self.savedEndedTaskRetention(defaults)
         menuEditor = MenuEditorModel(editor: editor)
+        pluginInstaller = PluginInstaller(menuEditor: menuEditor)
         privacy = PrivacyPermissionsModel(
             grantStore: capabilityGrantStore,
             manifests: { [editor] in editor.installedPlugins.manifests },
@@ -168,43 +170,24 @@ final class SettingsWindowModel: ObservableObject {
         pluginData.packageRoot = { [editor] in editor.installedPlugins.packageRoot($0) }
         // A refused Plugin can be updated too, to a version this Host runs.
         pluginUpdates = PluginUpdatesModel(installed: { [editor] in editor.installedPlugins.allInstalled }, defaults: defaults)
-        pluginUpdates.startUpdate = { [weak menuEditor] in menuEditor?.installPluginUpdate($0, agreed: $1) }
+        pluginUpdates.startUpdate = { [weak pluginInstaller] in pluginInstaller?.installUpdate($0, agreed: $1) }
         spinnetUpdates = SpinnetUpdatesModel(defaults: defaults)
         // A Refused Plugin is installed too.
         welcomeGuide = WelcomeGuideModel(defaults: defaults, hasInstalledPlugins: { [editor] in
             !editor.installedPlugins.isEmpty
         })
-        // A Refused Plugin is offered again: installing replaces it and keeps
-        // its data and Slots.
-        let isInstalled: (PluginID) -> Bool = { [editor] in editor.installedPlugins.manifest($0) != nil }
-        // Official Plugins install through the Library's review and install.
-        officialPlugins = OfficialPluginInstallModel(
-            isInstalled: isInstalled,
-            review: { [weak menuEditor] url in
-                guard let review = menuEditor?.reviewPluginInstallation else { throw CocoaError(.featureUnsupported) }
-                return try review(url)
-            },
-            install: { [weak menuEditor] in try menuEditor?.installReviewed($0) })
-        pluginRepositories = PluginRepositoryModel(
-            defaults: defaults,
-            isInstalled: isInstalled,
-            review: { [weak menuEditor] url in
-                guard let review = menuEditor?.reviewPluginInstallation else { throw CocoaError(.featureUnsupported) }
-                return try review(url)
-            },
-            install: { [weak menuEditor] pending in
-                guard let menuEditor, try menuEditor.installReviewed(pending) != nil else {
-                    throw CocoaError(.featureUnsupported)
-                }
-            })
-        pluginRepositories.observeInstalledPlugins(menuEditor.$refreshToken.dropFirst())
+        officialPlugins = OfficialPluginInstallModel(installer: pluginInstaller)
+        pluginRepositories = PluginRepositoryModel(defaults: defaults, installer: pluginInstaller)
         pluginData.afterClear = { [weak self, weak menuEditor] in
             self?.openPluginSettings?.reload()
             menuEditor?.refreshMenuSlots()
         }
         pluginData.removeAddedHost = { [weak privacy] in try privacy?.removeAddedHTTPSHosts([$0], for: $1) }
         pluginData.addHost = { [weak privacy] in try privacy?.addHTTPSHosts([$0], for: $1) }
-        menuEditor.keptData = { [weak self] in self?.keptData(of: $0) ?? PluginKeptData() }
+        pluginInstaller.keptData = { [weak self] in self?.keptData(of: $0) ?? PluginKeptData() }
+        pluginData.retainedPluginData = { [weak pluginInstaller] in try pluginInstaller?.retainedData() ?? [] }
+        pluginData.clearPluginData = { [weak pluginInstaller] in try pluginInstaller?.clearData(of: $0) }
+        privacy.agreeToPlugin = { [weak pluginInstaller] in try pluginInstaller?.agree(to: $0) }
         pluginData.keptData = { [weak self] in self?.keptData(of: $0) ?? PluginKeptData() }
         welcomeGuide.onOpen = { [weak self] in
             self?.placedStarterMenu = false
@@ -228,8 +211,7 @@ final class SettingsWindowModel: ObservableObject {
             officialPlugins.cancel()
         }
         welcomeGuide.onComplete = { [weak self] in self?.selectPage(.menu) }
-        // The Library bumps its token after each install, update or removal.
-        pluginUpdates.observeInstalledPlugins(menuEditor.$refreshToken.dropFirst())
+        pluginUpdates.observeInstalledPlugins(pluginInstaller.$revision.dropFirst())
         // Authority decides Menu Item availability, so a change of it has to
         // recompute the Slots.
         privacy.onAuthorityChanged = { [weak menuEditor] in menuEditor?.refreshMenuSlots() }
@@ -241,7 +223,7 @@ final class SettingsWindowModel: ObservableObject {
         menuEditor.onMenuItemPlaced = { [weak self] pluginID, actions in
             self?.remindOfMissingAccess(for: actions, of: pluginID)
         }
-        menuEditor.onPluginUpdate = { [weak pluginUpdates] candidate, previous, error in
+        pluginInstaller.onUpdate = { [weak pluginUpdates] candidate, previous, error in
             pluginUpdates?.recordApplication(of: candidate, replacing: previous, error: error)
         }
         privacy.onAgreementFailed = { [undo] manifest, error in
@@ -534,60 +516,4 @@ final class SettingsWindowModel: ObservableObject {
         // Composition edits belong to the Menu page only.
         menuEditor.acceptsEdits = page == .menu
     }
-
-    var accessibleNames: [String] {
-        var names = SettingsPage.allCases.map(\.title)
-        if page.showsEditorMode { names.append(localized("Editor Mode")) }
-        names.append(contentsOf: page.contentAccessibilityNames(metadata: metadata))
-        if page == .menu {
-            names.append(localized("Trackpad: \(trigger.trackpadTrigger.displayName)"))
-            names.append(contentsOf: trigger.trackpadConflicts.map(\.guidance))
-            let presets = editor.installedPlugins.menuItemPresets
-            names.append(contentsOf: presets.map(\.localizedAccessibilityLabel))
-            let slots = menuEditor.editedSlots
-            let selectedSlotIsEmpty = slots.indices.contains(menuEditor.selectedMenuIndex)
-                && slots[menuEditor.selectedMenuIndex].item == nil
-            if selectedSlotIsEmpty {
-                for preset in presets {
-                    names.append(localized("Add \(preset.name) to selected Slot"))
-                }
-            }
-            for (index, slot) in slots.enumerated()
-                where slot.item != nil {
-                names.append(localized("Edit Menu Item in Slot \(index + 1)"))
-            }
-            names.append(contentsOf: [
-                menuEditor.deleteSlotLabel,
-                localized("Undo Slot edit"),
-                localized("Redo Slot edit")
-            ])
-        } else if page == .general {
-            names.append(contentsOf: launchAtLogin.accessibleNames)
-            names.append(contentsOf: InterfaceLanguageRow.accessibleNames(for: interfaceLanguage))
-            names.append(MenuOpeningDelayRow.accessibleName(for: trigger.mouseOpeningDelay))
-            if trigger.trackpadTrigger != .off {
-                names.append(TrackpadOpeningDelayRow.accessibleName(for: trigger.trackpadOpeningDelay))
-            }
-            if let note = MenuOpeningDelayRow.shortcutNote(trigger: trigger,
-                                                           accessibilityGranted: privacy.accessibilityPermissionGranted) {
-                names.append(note)
-            }
-            names.append(contentsOf: pluginUpdates.accessibleNames)
-            names.append(contentsOf: spinnetUpdates.accessibleNames)
-            #if DEBUG
-            if developerTools != nil { names.append(contentsOf: DeveloperSettingsSection.accessibleNames) }
-            #endif
-        } else if page == .privacyAndPermissions {
-            names.append(localized("Collect what you copy"))
-            if clipboardHistory.collectionEnabled || clipboardHistory.entryCount > 0 { names.append(localized("Keep entries for")) }
-            if clipboardHistory.collectionEnabled { names.append(localized("Never collect from")) }
-        } else if page == .about {
-            names.append(contentsOf: activation.accessibleNames)
-        }
-        if welcomeGuide.isPresented {
-            names.append(contentsOf: welcomeGuideAccessibleNames)
-        }
-        return names
-    }
-
 }

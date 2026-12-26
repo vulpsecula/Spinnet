@@ -171,7 +171,7 @@ public struct ScreenshotSettings: Codable, Equatable {
     /// Action does not depend on these settings.
     public func unavailableReason(for action: ActionConfiguration) -> ActionUnavailableReason? {
         let isCaptureCommand = action.execution == .host
-            && (action.hostServiceID == "screen.capture" || action.hostCommand?.captureSource != nil)
+            && action.hostServiceID == "screen.capture"
         return isCaptureCommand ? unavailableReason : nil
     }
 

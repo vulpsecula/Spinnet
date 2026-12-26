@@ -3,36 +3,28 @@ import SpinnetCore
 
 final class PluginLibraryPanelView: PluginLibraryLayout {
     struct Inputs {
-        let editor: HostConfigurationEditor
-        let app: AppBundleIdentifier?
-        /// Read when needed: a hover moves the selection without new inputs.
-        let selectedMenuIndex: () -> Int
-        let libraryPresetsForQuery: (String, LibraryFilter) -> [MenuItemPreset]
-        let libraryFilters: [LibraryFilter]
-        let onPresetPlacement: (String, Int) -> Bool
-        let onInstallPlugin: () -> Void
-        let pluginSource: (PluginID) -> PluginInstallationSource
-        /// "Slots 3 and 6", or nil when no Slot uses the Plugin.
-        let usedSlots: (PluginID) -> String?
-        let onPluginSettings: (PluginID) -> Void
+        let menuEditor: MenuEditorModel
+        let installer: PluginInstaller
+        let privacy: PrivacyPermissionsModel
+        let updates: PluginUpdatesModel?
+        let repositories: PluginRepositoryModel?
         /// Whether Plugin Settings have anything to show for the Plugin.
         let hasPluginSettings: (PluginManifest) -> Bool
-        /// Lists what an installed Plugin still waits for, with Allow.
-        let onAllowPlugin: (PluginID) -> Void
-        /// The hosts the user added to the ones the Plugin declares.
-        let addedHosts: (PluginManifest) -> [String]
         /// A Plugin whose details were asked for elsewhere, until they show.
         let requestedDetails: PluginID?
         let requestedDetailsShown: () -> Void
-        let recentUpdates: RecentPluginUpdates.Actions
-        let onRemovePlugin: (MenuItemPreset) -> Void
-        let refusedPluginsForQuery: (String) -> [RefusedPlugin]
-        let onRemoveRefusedPlugin: (RefusedPlugin) -> Void
-        let onRemovePublishedPlugin: (PluginID) -> Void
-        let pluginUpdates: PluginUpdatesModel?
-        let repositories: PluginRepositoryModel?
+        let openDetails: (PluginID) -> Void
         let tab: PluginLibraryPresentation.Tab
         let selectTab: (PluginLibraryPresentation.Tab) -> Void
+
+        var editor: HostConfigurationEditor { menuEditor.editor }
+
+        var recentUpdates: RecentPluginUpdates.Actions {
+            .init(icon: { [editor] in
+                let installed = editor.installedPlugins
+                return installed.manifest($0).map { MenuItemIcon(manifest: $0, packageRoot: installed.packageRoot($0.id)) }
+            }, open: openDetails)
+        }
     }
 
     private var inputs: Inputs
@@ -75,13 +67,6 @@ final class PluginLibraryPanelView: PluginLibraryLayout {
                                                                   icon: .github)
     private lazy var sortPicker = SettingsColumnPopUpButton(label: localized("Sort by: Newest"),
                                                             width: HostStyle.Settings.marketplaceSortWidth)
-    private let sheetAnchor = NSViewController()
-    private var addsRepository = false
-    private lazy var addPresenter = HostSheetPresenter(onUserDismiss: { [weak self] in self?.closeAddRepository() },
-                                                      onDidDismiss: { [weak self] in self?.setNeedsModelUpdate() })
-    private lazy var reviewPresenter = HostSheetPresenter(onUserDismiss: { [weak self] in
-        self?.inputs.repositories?.cancelReview()
-    }, onDidDismiss: { [weak self] in self?.setNeedsModelUpdate() })
     private var didShowMarketplace = false
     /// What the Library column last showed, and each card it built: a model
     /// update that changes nothing shown (a hover over the Menu) rebuilds
@@ -93,7 +78,7 @@ final class PluginLibraryPanelView: PluginLibraryLayout {
     init(inputs: Inputs) {
         self.inputs = inputs
         tab = inputs.tab
-        libraryRefresh = inputs.pluginUpdates.map(LibraryRefreshToolButton.init)
+        libraryRefresh = inputs.updates.map(LibraryRefreshToolButton.init)
         marketplaceRefresh = inputs.repositories.map(MarketplaceRefreshToolButton.init)
         // Closures are installed after initialization so the controls never own the panel.
         let selection = PluginLibraryTabSelection()
@@ -106,10 +91,6 @@ final class PluginLibraryPanelView: PluginLibraryLayout {
         super.init()
         selection.onSelect = { [weak self] in self?.select($0) }
         group(localized("Plugin Library"))
-        let anchor = NSView()
-        anchor.setAccessibilityElement(false)
-        sheetAnchor.view = anchor
-        addSubview(anchor)
         tabGroup.group(localized("Library or Marketplace"))
         for view in [tabGroup, searchRow, libraryScroll, navigation] as [NSView] { addSubview(view) }
         discover.setAccessibilityLabel(localized("Discover More Plugins in the Marketplace"))
@@ -125,32 +106,16 @@ final class PluginLibraryPanelView: PluginLibraryLayout {
         marketplacePicker.menuItems = { [weak self] in self?.marketplaceFilterItems() ?? [] }
         repositoryPicker.menuItems = { [weak self] in
             guard let self, let repositories = inputs.repositories else { return [] }
-            return MarketplaceRepositoryItemsView.items(repositories: repositories) { [weak self] in self?.openAddRepository() }
+            return MarketplaceRepositoryItemsView.items(repositories: repositories) { repositories.asksForRepository = true }
         }
         sortPicker.menuItems = { [weak self] in self?.marketplaceSortItems() ?? [] }
-        if let updates = inputs.pluginUpdates { observe(updates) }
+        if let updates = inputs.updates { observe(updates) }
         if let repositories = inputs.repositories { observe(repositories) }
         applyModelState()
         openRequestedDetails()
     }
 
     required init?(coder: NSCoder) { fatalError("Not supported") }
-
-    override func viewWillMove(toWindow newWindow: NSWindow?) {
-        if let window, window !== newWindow {
-            NotificationCenter.default.removeObserver(self, name: NSWindow.didEndSheetNotification, object: window)
-            addsRepository = false
-            addPresenter.update(isPresented: false, over: sheetAnchor) { sheetAnchor }
-            reviewPresenter.update(isPresented: false, over: sheetAnchor) { sheetAnchor }
-        }
-        if let newWindow, newWindow !== window {
-            NotificationCenter.default.addObserver(self, selector: #selector(sheetDidEnd),
-                                                   name: NSWindow.didEndSheetNotification, object: newWindow)
-        }
-        super.viewWillMove(toWindow: newWindow)
-    }
-
-    @objc private func sheetDidEnd() { setNeedsModelUpdate() }
 
     func update(_ inputs: Inputs) {
         self.inputs = inputs
@@ -197,10 +162,10 @@ final class PluginLibraryPanelView: PluginLibraryLayout {
     }
 
     private func optionsItems() -> [NSMenuItem] {
-        let install = HostMenuItem(localized("Install Plugin from File"), icon: .filePlus, action: inputs.onInstallPlugin)
+        let install = HostMenuItem(localized("Install Plugin from File"), icon: .filePlus, action: inputs.installer.choosePackage)
         switch tab {
         case .library:
-            guard let updates = inputs.pluginUpdates else { return [install] }
+            guard let updates = inputs.updates else { return [install] }
             let automatic = HostMenuItem(localized("Update Plugins Automatically")) { updates.checksAutomatically.toggle() }
             automatic.state = updates.checksAutomatically ? .on : .off
             let summary = HostMenuItem(localized("Show Summary After Updates")) { updates.showsUpdateSummary.toggle() }
@@ -216,7 +181,7 @@ final class PluginLibraryPanelView: PluginLibraryLayout {
 
     /// One Plugin's release notes, or the list of what was updated.
     private func showUpdates(_ summary: PluginUpdatesModel.Summary, from button: NSView) {
-        guard let updates = inputs.pluginUpdates else { return }
+        guard let updates = inputs.updates else { return }
         if let id = summary.pluginID, !summary.hasFailure, preset(id) != nil {
             // The notes come with the Marketplace's list of releases.
             if let repositories = inputs.repositories, repositories.listing == .idle { repositories.open() }
@@ -227,65 +192,31 @@ final class PluginLibraryPanelView: PluginLibraryLayout {
         updates.updateSummaryShown()
     }
 
-    private func openAddRepository() {
-        addsRepository = true
-        synchronizeSheets()
-    }
-
-    private func closeAddRepository() {
-        addsRepository = false
-        synchronizeSheets()
-    }
-
-    private func synchronizeSheets() {
-        guard let repositories = inputs.repositories else { return }
-        if !addsRepository || window?.attachedSheet == nil {
-            addPresenter.update(isPresented: addsRepository, over: sheetAnchor) {
-                AddRepositorySheetViewController(repositories: repositories, onClose: { [weak self] in self?.closeAddRepository() })
-            }
-        }
-        let review = tab == .marketplace ? repositories.pendingReview : nil
-        if let review {
-            guard window?.attachedSheet == nil || reviewPresenter.isPresented else { return }
-            reviewPresenter.update(isPresented: true, over: sheetAnchor) {
-                PluginReviewSheetViewController(installations: [review], onCancel: { [weak self] in
-                    repositories.cancelReview()
-                    self?.synchronizeSheets()
-                }, onInstall: { [weak self] in
-                    repositories.confirmReview()
-                    self?.synchronizeSheets()
-                })
-            }
-        } else {
-            reviewPresenter.update(isPresented: false, over: sheetAnchor) { self.sheetAnchor }
-        }
-    }
-
     override func applyModelState() {
         let library = tab == .library
         tabs[0].update(selected: library)
         tabs[1].update(selected: !library)
         searchRow.update(tab: tab)
         searchRow.setRefresh(library ? libraryRefresh : marketplaceRefresh)
-        if let updates = inputs.pluginUpdates { libraryRefresh?.update(updates) }
+        if let updates = inputs.updates { libraryRefresh?.update(updates) }
         if let repositories = inputs.repositories { marketplaceRefresh?.update(repositories) }
-        let available = library ? inputs.pluginUpdates?.availableUpdates ?? [] : []
+        let available = library ? inputs.updates?.availableUpdates ?? [] : []
         if available != shownUpdates ?? [] || (updatesBlock == nil) != available.isEmpty {
             updatesBlock?.removeFromSuperview()
             updatesBlock = nil
-            if let updates = inputs.pluginUpdates, !available.isEmpty {
+            if let updates = inputs.updates, !available.isEmpty {
                 let block = PluginUpdatesBlockView(updates: updates, available: available)
                 updatesBlock = block
                 addSubview(block)
             }
             shownUpdates = available
         }
-        let summary = inputs.pluginUpdates?.updateSummary
+        let summary = inputs.updates?.updateSummary
         if summary != shownSummary {
             updateSummary?.removeFromSuperview()
             updateSummary = summary.map { summary in
                 PluginUpdateSummaryView(summary, show: { [weak self] in self?.showUpdates(summary, from: $0) },
-                                        dismiss: { [weak self] in self?.inputs.pluginUpdates?.updateSummaryShown() })
+                                        dismiss: { [weak self] in self?.inputs.updates?.updateSummaryShown() })
             }
             if let updateSummary { addSubview(updateSummary) }
             shownSummary = summary
@@ -293,7 +224,7 @@ final class PluginLibraryPanelView: PluginLibraryLayout {
         if library {
             // A Plugin that was removed leaves its details.
             if case .installed(let id)? = subject, preset(id) == nil { subject = nil }
-            if !inputs.libraryFilters.contains(libraryFilter) { libraryFilter = .all }
+            if !inputs.menuEditor.libraryFilters.contains(libraryFilter) { libraryFilter = .all }
             tagPicker.value = showsUpdates ? localized("Updates") : tagTitle(libraryFilter)
             searchRow.setControls(repository: nil, filter: tagPicker)
             updateLibrary()
@@ -310,7 +241,6 @@ final class PluginLibraryPanelView: PluginLibraryLayout {
         marketplace?.isHidden = showsDetails
         navigation.isHidden = !showsDetails
         navigation.update(tab: tab)
-        synchronizeSheets()
         needsLayout = true
     }
 
@@ -352,7 +282,7 @@ final class PluginLibraryPanelView: PluginLibraryLayout {
         let actions = MarketplaceListView.Actions(row: .init(
             openDetails: { [weak self] in self?.open(.published($0, in: source)) }, install: repositories.install,
             showInLibrary: { [weak self] in self?.showInLibrary($0) },
-            remove: { [weak self] in self?.inputs.onRemovePublishedPlugin($0) }
+            remove: { [weak self] in self?.inputs.installer.requestRemoval(of: $0) }
         ), showInLibrary: { [weak self] in self?.showSearchInLibrary() }, showAll: { [weak self] in
             self?.marketplaceFilter = .all
             self?.setNeedsModelUpdate()
@@ -459,8 +389,8 @@ final class PluginLibraryPanelView: PluginLibraryLayout {
         switch subject {
         case .installed(let id):
             guard let preset = preset(id), let manifest = installed.manifest(id) else { return nil }
-            let updates = inputs.pluginUpdates, status = updates?.status(for: id)
-            let source = inputs.pluginSource(id)
+            let updates = inputs.updates, status = updates?.status(for: id)
+            let source = inputs.installer.source(of: id)
             // The listing tells more about a release than its package does.
             var release: PublishedPlugin?
             if case .github(let repository) = source, let repositories = inputs.repositories,
@@ -473,7 +403,7 @@ final class PluginLibraryPanelView: PluginLibraryLayout {
                 explanation: PluginDetails.explanation(of: id, manifest: manifest),
                 icon: MenuItemIcon(preset: preset),
                 problem: status == .failed || status == .refused ? updates?.message(for: id) : preset.localizedUnavailableReason,
-                contents: .known(manifest, packageRoot: installed.packageRoot(id)), addedHosts: inputs.addedHosts(manifest),
+                contents: .known(manifest, packageRoot: installed.packageRoot(id)), addedHosts: inputs.privacy.addedHTTPSHosts(for: manifest),
                 releaseNotes: release?.releaseNotes, releaseURL: release?.releaseURL,
                 facts: facts(id, release: release, source: source.localizedTitle)),
                     .installed(status, awaitsAgreement: preset.unavailableReason == .capabilityDenied))
@@ -497,7 +427,7 @@ final class PluginLibraryPanelView: PluginLibraryLayout {
                 name: plugin.releaseTitle,
                 subtitle: manifest.map { usage(of: plugin.id, version: $0.version) } ?? plugin.version,
                 explanation: PluginDetails.explanation(of: plugin.id, manifest: contents.manifest),
-                icon: marketplaceIcon(plugin), problem: problem, contents: contents, addedHosts: manifest.map(inputs.addedHosts) ?? [],
+                icon: marketplaceIcon(plugin), problem: problem, contents: contents, addedHosts: manifest.map(inputs.privacy.addedHTTPSHosts) ?? [],
                 releaseNotes: plugin.releaseNotes, releaseURL: plugin.releaseURL,
                 facts: facts(plugin.id, release: plugin, source: repository.github,
                              newest: manifest.map { $0.version != plugin.version } == true ? plugin.version : nil)),
@@ -510,7 +440,7 @@ final class PluginLibraryPanelView: PluginLibraryLayout {
         case .published(let plugin, _):
             guard let repositories = inputs.repositories else { return NSView() }
             let install = MarketplaceInstallControl.make(plugin: plugin, state: repositories.state(for: plugin), prominent: true,
-                                                         remove: { [weak self] in self?.inputs.onRemovePublishedPlugin(plugin.id) }) {
+                                                         remove: { [weak self] in self?.inputs.installer.requestRemoval(of: plugin.id) }) {
                 repositories.install(plugin)
             }
             guard let preset = preset(plugin.id) else { return install }
@@ -522,12 +452,12 @@ final class PluginLibraryPanelView: PluginLibraryLayout {
                                                size: HostStyle.Settings.Control.sm)
             more.menuItems = { [weak self] in
                 guard let self else { return [] }
-                return PluginLibraryRowView.menuItems(preset, updates: inputs.pluginUpdates,
+                return PluginLibraryRowView.menuItems(preset, updates: inputs.updates,
                                                       onFill: cardHelp(preset).canFill ? { [weak self] in self?.fillSelectedSlot(with: preset) } : nil,
                                                       onDetails: nil, onSettings: settingsAction(id),
-                                                      onRemove: { [weak self] in self?.inputs.onRemovePlugin(preset) })
+                                                      onRemove: { [weak self] in self?.inputs.installer.requestRemoval(of: preset.pluginID) })
             }
-            guard let updates = inputs.pluginUpdates, updates.status(for: id) == .available else { return withAllowButton(for: preset, more) }
+            guard let updates = inputs.updates, updates.status(for: id) == .available else { return withAllowButton(for: preset, more) }
             return PluginLibraryLine([PluginLibraryRowView.updateButton(preset, updates: updates), more],
                                      spacing: HostStyle.Settings.Space.s2)
         }
@@ -536,22 +466,22 @@ final class PluginLibraryPanelView: PluginLibraryLayout {
     /// A Plugin that waits for the user's agreement offers it first.
     private func withAllowButton(for preset: MenuItemPreset, _ control: NSView) -> NSView {
         guard preset.unavailableReason == .capabilityDenied else { return control }
-        let allow = PluginLibraryRowView.allowButton(preset) { [weak self] in self?.inputs.onAllowPlugin(preset.pluginID) }
+        let allow = PluginLibraryRowView.allowButton(preset) { [weak self] in self?.inputs.privacy.reviewAccess(of: preset.pluginID) }
         return PluginLibraryLine([allow, control], spacing: HostStyle.Settings.Space.s2)
     }
 
     private func settingsAction(_ id: PluginID) -> (() -> Void)? {
         guard inputs.editor.installedPlugins.manifest(id).map(inputs.hasPluginSettings) == true else { return nil }
-        return { [weak self] in self?.inputs.onPluginSettings(id) }
+        return { [weak self] in self?.inputs.privacy.showPluginSettings(id) }
     }
 
     private func preset(_ id: PluginID) -> MenuItemPreset? {
-        inputs.libraryPresetsForQuery("", .all).first { $0.pluginID == id }
+        inputs.menuEditor.libraryPresets(matching: "").first { $0.pluginID == id }
     }
 
     /// "2.2.0, used in Slot 3".
     private func usage(of id: PluginID, version: String) -> String {
-        inputs.usedSlots(id).map { localized("\(version), used in \($0)") } ?? version
+        inputs.menuEditor.usedSlots(of: id).map { localized("\(version), used in \($0)") } ?? version
     }
 
     private func facts(_ id: PluginID, release: PublishedPlugin?, source: String, newest: String? = nil) -> [PluginDetails.Fact] {
@@ -564,7 +494,7 @@ final class PluginLibraryPanelView: PluginLibraryLayout {
 
     private func fillSelectedSlot(with preset: MenuItemPreset) {
         guard preset.isAvailable else { return }
-        _ = inputs.onPresetPlacement(preset.id, inputs.selectedMenuIndex())
+        _ = inputs.menuEditor.placePreset(pluginID: preset.id, at: inputs.menuEditor.selectedMenuIndex)
     }
 
     private func tagTitle(_ filter: LibraryFilter) -> String {
@@ -572,11 +502,11 @@ final class PluginLibraryPanelView: PluginLibraryLayout {
     }
 
     private func tagMenuItems() -> [NSMenuItem] {
-        let filters = inputs.libraryFilters.filter { $0 != .all }
+        let filters = inputs.menuEditor.libraryFilters.filter { $0 != .all }
         func item(_ filter: LibraryFilter) -> NSMenuItem {
             let entry = HostMenuItem(tagTitle(filter)) { [weak self] in self?.selectLibraryFilter(filter) }
             entry.state = !showsUpdates && filter == libraryFilter ? .on : .off
-            Self.addCount(inputs.libraryPresetsForQuery(searchText, filter).count, to: entry)
+            Self.addCount(inputs.menuEditor.libraryPresets(matching: searchText, filter: filter).count, to: entry)
             return entry
         }
         let updates = HostMenuItem(localized("Updates")) { [weak self] in
@@ -584,7 +514,7 @@ final class PluginLibraryPanelView: PluginLibraryLayout {
             self?.setNeedsModelUpdate()
         }
         updates.state = showsUpdates ? .on : .off
-        Self.addCount(inputs.pluginUpdates?.availableUpdateCount ?? 0, to: updates)
+        Self.addCount(inputs.updates?.availableUpdateCount ?? 0, to: updates)
         return [item(.all), updates] + (filters.isEmpty ? [] : [.separator()] + filters.map(item))
     }
 
@@ -628,9 +558,9 @@ final class PluginLibraryPanelView: PluginLibraryLayout {
 
     private func updateLibrary() {
         let filter = showsUpdates ? .all : libraryFilter
-        let matching = inputs.libraryPresetsForQuery(searchText, filter)
-        let presets = showsUpdates ? matching.filter { inputs.pluginUpdates?.status(for: $0.pluginID) == .available } : matching
-        let slots = inputs.editor.configuration.menu.slots(for: inputs.app)
+        let matching = inputs.menuEditor.libraryPresets(matching: searchText, filter: filter)
+        let presets = showsUpdates ? matching.filter { inputs.updates?.status(for: $0.pluginID) == .available } : matching
+        let slots = inputs.editor.configuration.menu.slots(for: inputs.menuEditor.editedAppID)
         let actions = Dictionary(inputs.editor.configuration.actions.map { ($0.id, $0.pluginID) }, uniquingKeysWith: { first, _ in first })
         var locations: [PluginID: [Int]] = [:]
         for (index, slot) in slots.enumerated() {
@@ -638,14 +568,14 @@ final class PluginLibraryPanelView: PluginLibraryLayout {
                 locations[plugin, default: []].append(index + 1)
             }
         }
-        let refused = inputs.refusedPluginsForQuery(searchText).filter {
-            !showsUpdates || inputs.pluginUpdates?.status(for: $0.id) == .available
+        let refused = inputs.menuEditor.libraryRefusedPlugins(matching: searchText).filter {
+            !showsUpdates || inputs.updates?.status(for: $0.id) == .available
         }
         let cardContents = presets.map { cardContent($0, slotNumbers: locations[$0.pluginID] ?? [], slotCount: slots.count) }
         let content = LibraryContent(searchText: searchText, filter: filter, showsUpdates: showsUpdates, cards: cardContents,
-                                     refused: refused.map { RefusedContent(plugin: $0, source: inputs.pluginSource($0.id).localizedTitle,
-                                                                           status: inputs.pluginUpdates?.status(for: $0.id),
-                                                                           message: inputs.pluginUpdates?.message(for: $0.id)) })
+                                     refused: refused.map { RefusedContent(plugin: $0, source: inputs.installer.source(of: $0.id).localizedTitle,
+                                                                           status: inputs.updates?.status(for: $0.id),
+                                                                           message: inputs.updates?.message(for: $0.id)) })
         guard content != shownLibrary else {
             // Only the selected Slot may have changed: the cards stay.
             updateCardHelp()
@@ -682,9 +612,9 @@ final class PluginLibraryPanelView: PluginLibraryLayout {
             let stack = PluginLibraryStack()
             stack.alignment = .fill
             stack.setViews(refused.map { plugin in
-                RefusedPluginRowView(plugin: plugin, source: inputs.pluginSource(plugin.id).localizedTitle,
-                                     updates: inputs.pluginUpdates) { [weak self] in
-                    self?.inputs.onRemoveRefusedPlugin(plugin)
+                RefusedPluginRowView(plugin: plugin, source: inputs.installer.source(of: plugin.id).localizedTitle,
+                                     updates: inputs.updates) { [weak self] in
+                    self?.inputs.installer.requestRemoval(of: plugin.id)
                 }
             }, spacing: HostStyle.Settings.Space.s2)
             views.append(PluginLibrarySectionView(title: localized("Refused"), count: refused.count,
@@ -709,12 +639,12 @@ final class PluginLibraryPanelView: PluginLibraryLayout {
             return PluginLibraryEmptyStateView(
                 title: localized("No Plugins Installed"), detail: localized("Browse the Marketplace or install a Plugin from a file."),
                 actions: [
-                    PanelPillButton(title: localized("Install Plugin from File"), prominent: false, action: inputs.onInstallPlugin),
+                    PanelPillButton(title: localized("Install Plugin from File"), prominent: false, action: inputs.installer.choosePackage),
                     PanelPillButton(title: localized("Browse Marketplace"), prominent: true) { [weak self] in self?.select(.marketplace) }
                 ])
         }
         let hidden = (showsUpdates || filter != .all)
-            && !(inputs.libraryPresetsForQuery(searchText, .all).isEmpty && inputs.refusedPluginsForQuery(searchText).isEmpty)
+            && !(inputs.menuEditor.libraryPresets(matching: searchText).isEmpty && inputs.menuEditor.libraryRefusedPlugins(matching: searchText).isEmpty)
         if hidden {
             return PluginLibraryEmptyStateView(
                 line: localized("Matches for “\(searchText)” are not under \(showsUpdates ? localized("Updates") : tagTitle(filter))."),
@@ -729,18 +659,18 @@ final class PluginLibraryPanelView: PluginLibraryLayout {
 
     /// Everything a card shows; equal contents draw the same card.
     private func cardContent(_ preset: MenuItemPreset, slotNumbers: [Int], slotCount: Int) -> LibraryCardContent {
-        let updates = inputs.pluginUpdates
+        let updates = inputs.updates
         return LibraryCardContent(preset: preset, version: inputs.editor.installedPlugins.manifest(preset.pluginID)?.version.description ?? "",
                                   slots: slotNumbers, slotCount: slotCount,
-                                  source: inputs.pluginSource(preset.pluginID).localizedTitle,
+                                  source: inputs.installer.source(of: preset.pluginID).localizedTitle,
                                   status: updates?.status(for: preset.pluginID), message: updates?.message(for: preset.pluginID),
                                   availableVersion: updates?.availableVersion(for: preset.pluginID))
     }
 
     /// A card's help and Add, which follow the selected Slot.
     private func cardHelp(_ preset: MenuItemPreset) -> (text: String, canFill: Bool) {
-        let slots = inputs.editor.configuration.menu.slots(for: inputs.app)
-        let selected = inputs.selectedMenuIndex()
+        let slots = inputs.editor.configuration.menu.slots(for: inputs.menuEditor.editedAppID)
+        let selected = inputs.menuEditor.selectedMenuIndex
         let occupied = slots.indices.contains(selected) && slots[selected].item != nil
         let text: String
         if !preset.isAvailable { text = localized("This Preset is unavailable") }
@@ -760,16 +690,16 @@ final class PluginLibraryPanelView: PluginLibraryLayout {
         }
         return PluginLibraryRowView(preset: preset, version: inputs.editor.installedPlugins.manifest(preset.pluginID)?.version.description ?? "",
                                     place: location, slots: slotNumbers, slotCount: slotCount,
-                                    source: inputs.pluginSource(preset.pluginID).localizedTitle, updates: inputs.pluginUpdates,
+                                    source: inputs.installer.source(of: preset.pluginID).localizedTitle, updates: inputs.updates,
                                     help: help.text, canFillSelectedSlot: help.canFill, draggable: draggable,
                                     onFill: { [weak self] in
             self?.fillSelectedSlot(with: preset)
         }, onAllow: { [weak self] in
-            self?.inputs.onAllowPlugin(preset.pluginID)
+            self?.inputs.privacy.reviewAccess(of: preset.pluginID)
         }, onDetails: { [weak self] in
             self?.open(.installed(preset.pluginID))
         }, onSettings: settingsAction(preset.pluginID), onRemove: { [weak self] in
-            self?.inputs.onRemovePlugin(preset)
+            self?.inputs.installer.requestRemoval(of: preset.pluginID)
         })
     }
 

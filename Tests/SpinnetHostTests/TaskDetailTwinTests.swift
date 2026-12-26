@@ -1,5 +1,6 @@
 import AppKit
 import SpinnetCore
+import SpinnetTestSupport
 import XCTest
 import SpinnetWindowing
 @testable import SpinnetHost
@@ -9,31 +10,26 @@ final class TaskDetailTwinTests: XCTestCase {
     private let width: CGFloat = 700
     private let margin: CGFloat = 8
 
-    func testQueued() throws { try compare("task-detail-queued", state: "queued", status: "Queued", stage: "queued") }
-
     func testSucceeded() throws {
-        try compare("task-detail-succeeded", state: "ended", status: "Ended: succeeded", stage: "finished",
-                    outcome: "succeeded", output: "==> Installed wget")
+        try compare("task-detail-succeeded", state: .ended(.completed), stage: "finishing", output: "==> Installed wget")
     }
 
     func testAwaitingRestart() throws {
-        try compare("task-detail-awaiting-restart", state: "ended", status: "Ended: awaiting restart", stage: "finished",
-                    outcome: "awaiting restart", output: "==> Fetching wget\n==> Installed wget", truncated: true)
+        try compare("task-detail-awaiting-restart", state: .ended(.failed), stage: "awaiting restart",
+                    output: "==> Fetching wget\n==> Installed wget", truncated: true)
     }
 
     func testRunning() throws {
-        try compare("task-detail-running", state: "running", status: "Running", stage: "fetching",
-                    output: "==> Fetching wget")
+        try compare("task-detail-running", state: .running, stage: "fetching", output: "==> Fetching wget")
     }
 
     // This twin uses the same pixel and accessibility rules as the shared
     // twin, with a mask for the indeterminate bar and its own frame check.
-    private func compare(_ title: String, state: String, status: String, stage: String,
-                         outcome: String? = nil, output: String? = nil, truncated: Bool = false) throws {
+    private func compare(_ title: String, state: HostTask.State, stage: String,
+                         output: String? = nil, truncated: Bool = false) throws {
         let activities = HostActivities()
         let id = try register(in: activities)
-        update(activities, id, state: state, status: status, stage: stage, outcome: outcome,
-               output: output, truncated: truncated)
+        update(activities, id, state: state, stage: stage, output: output, truncated: truncated)
         let model = try makeModel(activities)
         let previousAppearance = NSApplication.shared.appearance
         defer { NSApp.appearance = previousAppearance }
@@ -69,7 +65,7 @@ final class TaskDetailTwinTests: XCTestCase {
             XCTAssertTrue(dump.contains("label=\"Status \(model.activity.localizedStatus)\""), name)
             XCTAssertTrue(dump.contains("label=\"Stage \(stage)\""), name)
             let busy = dump.split(separator: "\n").filter { $0.hasPrefix("AXBusyIndicator ") }
-            if state == "running" {
+            if state == .running {
                 XCTAssertEqual(busy.count, 1, name)
                 let indicator = try XCTUnwrap(busy.first)
                 XCTAssertTrue(indicator.contains("label=\"\(model.activity.localizedStatus)\""), name)
@@ -97,14 +93,13 @@ final class TaskDetailTwinTests: XCTestCase {
         defer { window.close() }
         let view = controller.view
         view.frame.size = NSSize(width: width, height: 580)
-        XCTAssertFalse(view.subviews.contains { $0 is PluginFrameBusyLineView && !$0.isHidden })
-        for (state, status, stage) in [("running", "Downloading", "fetching"), ("ended", "Ended: succeeded", "finished")] {
-            update(activities, id, state: state, status: status, stage: stage, outcome: state == "ended" ? "succeeded" : nil)
+        for (state, stage) in [(HostTask.State.running, "installing"), (.ended(.completed), "finishing")] {
+            update(activities, id, state: state, stage: stage)
             let expectedStatus = try XCTUnwrap(activities.list().first).localizedStatus
             let checked = expectation(description: "Updated to \(state)")
             DispatchQueue.main.async {
                 view.layoutSubtreeIfNeeded()
-                XCTAssertEqual(view.subviews.contains { $0 is PluginFrameBusyLineView && !$0.isHidden }, state == "running")
+                XCTAssertEqual(view.subviews.contains { $0 is PluginFrameBusyLineView && !$0.isHidden }, state == .running)
                 XCTAssertTrue(accessibilityDump(of: view).contains("value=\"\(expectedStatus)\""))
                 XCTAssertTrue(accessibilityDump(of: view).contains("label=\"Stage \(stage)\""))
                 checked.fulfill()
@@ -113,11 +108,33 @@ final class TaskDetailTwinTests: XCTestCase {
         }
     }
 
+    /// The runner reports a success as `completed` and a needed restart as the
+    /// stage `awaiting restart`; the window once looked for other words.
+    func testTheLastStageShowsHowTheTaskEnded() throws {
+        for (state, stage, icon, note) in [(HostTask.State.ended(.completed), "finishing", LucideIcon.circleCheck.solid, false),
+                                          (.ended(.failed), "finishing", .triangleAlert.solid, false),
+                                          (.ended(.failed), "awaiting restart", .triangleAlert.solid, true)] {
+            let activities = HostActivities()
+            let id = try register(in: activities)
+            update(activities, id, state: state, stage: stage)
+            let controller = TaskDetailViewController(model: try makeModel(activities))
+            let window = mount(controller.view)
+            defer { window.close() }
+            func descendants(_ view: NSView) -> [NSView] { [view] + view.subviews.flatMap(descendants) }
+            let shown = descendants(controller.view).filter { !$0.isHiddenOrHasHiddenAncestor }
+            let icons = shown.compactMap { $0 as? HostIconView }.filter { $0.size == 14 }.map(\.icon)
+            XCTAssertTrue(icons.contains(icon), "\(state) \(stage)")
+            XCTAssertEqual(icons.contains(.triangleAlert.solid), icon == .triangleAlert.solid, "\(state) \(stage)")
+            let labels = shown.compactMap { ($0 as? HostLabel)?.text }
+            XCTAssertEqual(labels.contains(localized("Awaiting restart")), note, "\(labels)")
+        }
+    }
+
     func testStopUsesTheModelAndDisablesWhenUnavailable() throws {
         let activities = HostActivities()
         var calls = 0
         let id = try register(in: activities, stop: { calls += 1 })
-        update(activities, id, state: "running", status: "Running", stage: "running")
+        update(activities, id, state: .running, stage: "running")
         let controller = TaskDetailViewController(model: try makeModel(activities))
         let window = mount(controller.view)
         defer { window.close() }
@@ -125,7 +142,7 @@ final class TaskDetailTwinTests: XCTestCase {
         XCTAssertTrue(stop.isEnabled)
         stop.performClick(nil)
         XCTAssertEqual(calls, 1)
-        update(activities, id, state: "ended", status: "Ended: succeeded", stage: "finished")
+        update(activities, id, state: .ended(.completed), stage: "finishing")
         let checked = expectation(description: "Disabled Stop")
         DispatchQueue.main.async {
             controller.view.layoutSubtreeIfNeeded()
@@ -141,7 +158,7 @@ final class TaskDetailTwinTests: XCTestCase {
         _ = NSApplication.shared
         let activities = HostActivities()
         let id = try register(in: activities)
-        update(activities, id, state: "ended", status: "Ended: succeeded", stage: "finished")
+        update(activities, id, state: .ended(.completed), stage: "finishing")
         let windows = TaskDetailWindows(activities: activities)
         windows.show(id)
         let window = try XCTUnwrap(NSApp.windows.first { $0.isVisible && $0.title == "Homebrew — Upgrade wget" })
@@ -173,19 +190,22 @@ final class TaskDetailTwinTests: XCTestCase {
     }
 
     private func register(in activities: HostActivities, stop: @escaping () -> Void = {}) throws -> String {
-        let task = try activities.register(owner: PluginID("brew"), pluginName: "Homebrew", kind: "task",
-                                           status: "Queued", removesOnStop: false, stop: stop)
-        update(activities, task.id, state: "queued", status: "Queued", stage: "queued")
-        return task.id
+        try activities.register(owner: PluginID("brew"), pluginName: "Homebrew", kind: .task(task(.running, stage: "starting")),
+                                removesOnStop: false, stop: stop).id
     }
 
-    private func update(_ activities: HostActivities, _ id: String, state: String, status: String, stage: String,
-                        outcome: String? = nil, output: String? = nil, truncated: Bool = false) {
-        var detail: [String: JSONValue] = ["name": .string("Upgrade wget"), "status": .string(state), "stage": .string(stage)]
-        if let outcome { detail["result"] = .object(["outcome": .string(outcome)]) }
-        if let output { detail["output"] = .string(output) }
-        if truncated { detail["output_truncated"] = .bool(true) }
-        activities.updateTask(id, status: status, detail: .object(detail))
+    private func task(_ state: HostTask.State, stage: String) -> HostTask {
+        var task = HostTask.sample("Upgrade", state, stage: stage)
+        task.package = .init(name: "wget", kind: "formula")
+        return task
+    }
+
+    private func update(_ activities: HostActivities, _ id: String, state: HostTask.State, stage: String,
+                        output: String? = nil, truncated: Bool = false) {
+        var task = task(state, stage: stage)
+        task.output = output
+        task.isOutputTruncated = truncated
+        activities.updateTask(id, task)
     }
 
     private func makeModel(_ activities: HostActivities) throws -> TaskDetailModel {

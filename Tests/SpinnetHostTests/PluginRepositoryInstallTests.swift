@@ -32,13 +32,12 @@ final class PluginRepositoryInstallTests: XCTestCase {
         settings = SettingsWindowModel(editor: editor, metadata: .current, capabilityGrantStore: grants,
                                        defaults: defaults, accessibilityPermissionCheck: { true },
                                        mouseInputConflictCheck: { _ in [] })
-        settings.menuEditor.installPlugin = { [store] in try store!.install($0) }
-        settings.menuEditor.reviewPluginInstallation = { [store] in try store!.review($0) }
         let updater = PluginUpdater(store: store, registry: registry, transport: transport,
                                     downloads: directory.appendingPathComponent("Downloads"))
+        settings.pluginInstaller.store = InstalledPluginFiles(store: store, updater: updater)
         let browser = PluginRepositoryBrowser(transport: transport)
         model.listReleases = { try browser.list($0, cancellation: $1) }
-        model.lookUpRelease = { try updater.newestRelease(of: $0.id, named: $0.releaseTitle, from: $1, cancellation: $2) }
+        model.lookUpRelease = { try updater.newestRelease(of: $0.id, named: $0.releaseTitle, from: $1) }
         model.runInBackground = { $0() }
         model.runListingInBackground = { $0() }
         model.deliver = { $0() }
@@ -80,8 +79,6 @@ final class PluginRepositoryInstallTests: XCTestCase {
     }
 
     func testFindsAndInstallsFromAddedRepositoryAfterAccessReview() throws {
-        settings.selectPage(.menu)
-        XCTAssertTrue(settings.accessibleNames.contains("Browse Plugins"))
         let originalMenu = editor.configuration
         let plugin = try openPublishedPlugin()
         XCTAssertEqual(plugin.id, pluginID)
@@ -142,13 +139,14 @@ final class PluginRepositoryInstallTests: XCTestCase {
             try PluginManifest(id: id, name: id.rawValue, version: "1.0.0", capabilities: access,
                                commands: [.init(id: CommandID("go"), title: "Go", hostServiceID: "open.url")], updateSource: source)
         }
-        var installed: Set<PluginID> = [], work: [() -> Void] = []
-        let model = PluginRepositoryModel(defaults: defaults, isInstalled: { installed.contains($0) }, review: {
+        var work: [() -> Void] = []
+        let registry = PluginRegistry()
+        let model = PluginRepositoryModel(defaults: defaults, installer: try .fixture(registry: registry, store: FakePluginStore(registry: registry) {
             PluginInstallationReview(manifest: try manifest(PluginID($0.lastPathComponent)), requestedAccess: access)
-        }, install: { installed.insert($0.review.manifest.id) })
+        }))
         let plugins = names.map { PublishedPlugin(id: PluginID("com.example.\($0)"), releaseTitle: $0, version: "1.0.0") }
         model.listReleases = { _, _ in PluginRepositoryListing(plugins: plugins, isTruncated: false) }
-        model.lookUpRelease = { plugin, _, _ in
+        model.lookUpRelease = { plugin, _ in
             guard !plugin.releaseTitle.hasPrefix("bad") else { throw PluginUpdateError.offline }
             let manifest = try manifest(plugin.id)
             return PluginReleaseLookup(offer: PluginUpdateOffer(
@@ -183,17 +181,13 @@ final class PluginRepositoryInstallTests: XCTestCase {
         XCTAssertEqual(model.installedThisVisit, [])
     }
 
-    func testDecliningAReviewStartsTheNextInLineAndClosingEmptiesIt() throws {
+    func testDecliningAReviewStartsTheNextInLine() throws {
         let (model, plugins, work) = try queueingModel(["one", "two", "three"], access: [.writeClipboard])
         plugins.forEach(model.install)
         work().forEach { $0() }
         XCTAssertEqual(plugins.map(model.state), [.awaitingReview, .waiting, .waiting])
         model.cancelReview()
         XCTAssertEqual(plugins.map(model.state), [.available, .downloading, .waiting])
-        model.close()
-        work().forEach { $0() }
-        XCTAssertEqual(plugins.map(model.state), [.available, .available, .available])
-        XCTAssertFalse(model.isInstalling)
     }
 
     /// Refreshing never empties a list that is there, even without a connection.
@@ -259,12 +253,11 @@ final class PluginRepositoryInstallTests: XCTestCase {
         model.readContents(of: plugin)
         XCTAssertEqual(reads, 2)
         answer = .success(nil)
-        model.close()
-        model.open()
+        model.refresh()
         XCTAssertEqual(model.contents(of: plugin), .read(try contents()), "A version that was read stays read")
     }
 
-    func testAPackageReadAfterClosingIsDropped() throws {
+    func testAPackageReadForAnEarlierListingIsDropped() throws {
         var work: [() -> Void] = []
         let package = try contents()
         model.runPackageInBackground = { work.append($0) }
@@ -272,25 +265,24 @@ final class PluginRepositoryInstallTests: XCTestCase {
         let plugin = try openPublishedPlugin()
         XCTAssertEqual(work.count, 1)
         XCTAssertEqual(model.contents(of: plugin), .reading)
-        model.close()
-        work.forEach { $0() }
+        model.refresh()
+        work.removeFirst()()
         XCTAssertNil(model.icon(for: plugin))
-        XCTAssertNil(model.contents(of: plugin))
+        XCTAssertEqual(model.contents(of: plugin), .reading, "The new listing asked again")
     }
 
     func testAnInstalledPluginIsRemovedByItsIdentity() throws {
         let plugin = try openPublishedPlugin()
-        settings.menuEditor.removePlugin = { [store] in try store!.uninstall($0, keepingData: $1); return nil }
-        settings.menuEditor.keptData = { _ in PluginKeptData(hasSettings: true) }
-        settings.menuEditor.requestPluginRemoval(pluginID)
-        XCTAssertNil(settings.menuEditor.pluginPendingRemoval, "Nothing to remove yet")
+        settings.pluginInstaller.keptData = { _ in PluginKeptData(hasSettings: true) }
+        settings.pluginInstaller.requestRemoval(of: pluginID)
+        XCTAssertNil(settings.pluginInstaller.pendingRemoval, "Nothing to remove yet")
         model.install(plugin)
         model.confirmReview()
 
-        settings.menuEditor.requestPluginRemoval(pluginID)
-        XCTAssertEqual(settings.menuEditor.pluginPendingRemoval?.name, "Updatable")
+        settings.pluginInstaller.requestRemoval(of: pluginID)
+        XCTAssertEqual(settings.pluginInstaller.pendingRemoval?.name, "Updatable")
         XCTAssertEqual(model.state(for: plugin), .installed, "Removal waits for its confirmation")
-        settings.menuEditor.confirmPluginRemoval(keepingData: false)
+        settings.pluginInstaller.confirmRemoval(keepingData: false)
         XCTAssertEqual(model.state(for: plugin), .available)
     }
 
@@ -339,9 +331,7 @@ final class PluginRepositoryInstallTests: XCTestCase {
         XCTAssertTrue(model.addRepository("EXAMPLE-ORG/PLUGINS"))
         XCTAssertEqual(model.repositories.count, 2)
 
-        let restored = PluginRepositoryModel(defaults: defaults, isInstalled: { _ in false },
-                                             review: { _ in throw CocoaError(.featureUnsupported) },
-                                             install: { _ in })
+        let restored = PluginRepositoryModel(defaults: defaults, installer: try .fixture(registry: PluginRegistry()))
         XCTAssertEqual(restored.repositories.map(\.github), [OfficialPlugin.repository, repository])
         model.removeSelected()
         XCTAssertEqual(model.repositories.map(\.github), [OfficialPlugin.repository])
@@ -349,18 +339,19 @@ final class PluginRepositoryInstallTests: XCTestCase {
         XCTAssertEqual(defaults.stringArray(forKey: PluginRepositoryModel.repositoriesKey), [])
     }
 
-    func testClosingBeforeDownloadFinishesDoesNotInstall() throws {
+    /// Leaving the Marketplace does not take back a chosen install.
+    func testAnInstallContinuesAfterTheUserLeavesTheMarketplace() throws {
         let plugin = try openPublishedPlugin()
         var queued: [() -> Void] = []
         model.runInBackground = { queued.append($0) }
         model.install(plugin)
         XCTAssertEqual(model.state(for: plugin), .downloading)
-        let requests = transport.requests.count
-        model.close()
+        model.endVisit()
         queued.forEach { $0() }
-        XCTAssertEqual(transport.requests.count, requests, "A cancelled queued download never starts")
-        XCTAssertNil(model.pendingReview)
-        XCTAssertNil(registry.package(for: pluginID))
+        XCTAssertNotNil(model.pendingReview)
+        model.confirmReview()
+        XCTAssertEqual(registry.package(for: pluginID)?.manifest.version, "1.2.0")
+        XCTAssertFalse(model.isInstalling)
     }
 
     func testAnOlderListingCannotReplaceTheSelectedRepository() throws {

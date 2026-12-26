@@ -18,13 +18,10 @@ final class HostActivityPresentationTests: XCTestCase {
         let statusItem = try XCTUnwrap(controller.statusItem)
         XCTAssertFalse(statusItem.isVisible)
 
-        let first = try activities.register(owner: owner, pluginName: "Packages", kind: "task", status: "Running", stop: {})
-        let second = try activities.register(owner: owner, pluginName: "Packages", kind: "task", status: "Running", stop: {})
-        for (task, name) in [(first, "Upgrade"), (second, "Remove")] {
-            activities.updateTask(task.id, status: "Completed", detail: .object([
-                "id": .string(task.id), "name": .string(name), "status": .string("ended"),
-                "result": .object(["outcome": .string("completed")])]))
-        }
+        let first = try activities.register(owner: owner, pluginName: "Packages", kind: .task(.sample()), stop: {})
+        let second = try activities.register(owner: owner, pluginName: "Packages", kind: .task(.sample()), stop: {})
+        activities.updateTask(first.id, .sample("Upgrade", .ended(.completed)))
+        activities.updateTask(second.id, .sample("Remove", .ended(.completed)))
         RunLoop.main.run(until: Date().addingTimeInterval(0.05))
         XCTAssertTrue(statusItem.isVisible, "Retained Tasks must remain reachable")
 
@@ -54,10 +51,9 @@ final class HostActivityPresentationTests: XCTestCase {
     func testStatusMenuKeepsEndedTasksOpenableAndLetsTheUserClearThem() throws {
         _ = NSApplication.shared
         let activities = HostActivities(), owner = PluginID("task-owner")
-        let task = try activities.register(owner: owner, pluginName: "Packages", kind: "task", status: "Running", stop: {})
+        let task = try activities.register(owner: owner, pluginName: "Packages", kind: .task(.sample()), stop: {})
         let controller = StatusItemController(openSettings: {}, quit: {}, activities: activities)
-        activities.updateTask(task.id, status: "Running", detail: .object([
-            "id": .string(task.id), "name": .string("Upgrade"), "status": .string("running")]))
+        activities.updateTask(task.id, .sample())
         let running = controller.makeMenu()
         XCTAssertNotNil(running.items.first { $0.title == "Packages: Upgrade" }?.action)
         let runningRow = try XCTUnwrap(running.items.first { $0.title == "Packages: Upgrade" }?.view as? HostActivityMenuRow)
@@ -66,9 +62,7 @@ final class HostActivityPresentationTests: XCTestCase {
         XCTAssertEqual(stop.accessibilityLabel(), "Stop Packages — Upgrade")
         XCTAssertEqual(stop.intrinsicContentSize.height, 20)
         XCTAssertTrue(stop.isEnabled)
-        activities.updateTask(task.id, status: "Completed", detail: .object([
-            "id": .string(task.id), "name": .string("Upgrade"), "status": .string("ended"),
-            "result": .object(["outcome": .string("completed")])]))
+        activities.updateTask(task.id, .sample("Upgrade", .ended(.completed)))
         XCTAssertEqual(activities.list(for: owner).count, 1, "Keep task history available to the Plugin")
         let menu = controller.makeMenu()
         XCTAssertNotNil(menu.items.first { $0.title == "Packages: Upgrade" }?.action)
@@ -77,7 +71,7 @@ final class HostActivityPresentationTests: XCTestCase {
         let clear = try XCTUnwrap(menu.items.first { $0.title == "Clear Ended Tasks" })
         NSApp.sendAction(try XCTUnwrap(clear.action), to: clear.target, from: clear)
         XCTAssertTrue(activities.list().isEmpty)
-        let recovery = try activities.register(owner: owner, pluginName: "Packages", kind: "native_lane", status: "Awaiting reap proof", stop: {})
+        let recovery = try activities.register(owner: owner, pluginName: "Packages", kind: .unaccountedWork(HostText("unknown")), stop: {})
         XCTAssertTrue(controller.makeMenu().items.contains { $0.representedObject as? String == recovery.id }, "Keep unresolved resource supervision visible")
     }
 
@@ -85,10 +79,9 @@ final class HostActivityPresentationTests: XCTestCase {
         _ = NSApplication.shared
         let activities = HostActivities(), owner = PluginID("task-owner")
         var stops = 0
-        let task = try activities.register(owner: owner, pluginName: "Packages", kind: "task", status: "Running",
+        let task = try activities.register(owner: owner, pluginName: "Packages", kind: .task(.sample()),
                                            removesOnStop: false, stop: { stops += 1 })
-        activities.updateTask(task.id, status: "Running", detail: .object([
-            "name": .string("Upgrade"), "status": .string("running"), "stage": .string("fetching")]))
+        activities.updateTask(task.id, .sample())
         let controller = StatusItemController(openSettings: {}, quit: {}, activities: activities)
         let item = try XCTUnwrap(controller.makeMenu().items.first { $0.title == "Packages: Upgrade" })
         let action = try XCTUnwrap(item.action)
@@ -104,12 +97,13 @@ final class HostActivityPresentationTests: XCTestCase {
     func testTaskWindowShowsSelectableOutputAndUpdatesWhileRunning() throws {
         _ = NSApplication.shared
         let activities = HostActivities(), owner = PluginID("task-owner")
-        let task = try activities.register(owner: owner, pluginName: "Packages", kind: "task", status: "Running", stop: {})
-        func detail(_ stage: String, _ output: String) -> JSONValue {
-            .object(["name": .string("Upgrade"), "status": .string("running"), "stage": .string(stage),
-                     "log": .array([.string("latest log")]), "output": .string(output)])
+        let task = try activities.register(owner: owner, pluginName: "Packages", kind: .task(.sample()), stop: {})
+        func detail(_ stage: String, _ output: String) -> HostTask {
+            var task = HostTask.sample("Upgrade", stage: stage, output: output)
+            task.log = ["latest log"]
+            return task
         }
-        activities.updateTask(task.id, status: "Running", detail: detail("fetching", "first output"))
+        activities.updateTask(task.id, detail("fetching", "first output"))
         let controller = StatusItemController(openSettings: {}, quit: {}, activities: activities)
         let item = try XCTUnwrap(controller.makeMenu().items.first { $0.title == "Packages: Upgrade" })
         NSApp.sendAction(try XCTUnwrap(item.action), to: item.target, from: item)
@@ -125,10 +119,10 @@ final class HostActivityPresentationTests: XCTestCase {
         XCTAssertEqual(output.string, "first output")
         XCTAssertEqual(window.accessibilityLabel(), "Task details for Packages — Upgrade")
         XCTAssertEqual(output.accessibilityLabel(), "Command output")
-        activities.updateTask(task.id, status: "Running", detail: detail("installing", "new output"))
+        activities.updateTask(task.id, detail("installing", "new output"))
         RunLoop.main.run(until: Date().addingTimeInterval(0.2))
         XCTAssertEqual(output.string, "new output")
-        activities.updateTask(task.id, status: "Running", detail: detail("finishing", ""))
+        activities.updateTask(task.id, detail("finishing", ""))
         RunLoop.main.run(until: Date().addingTimeInterval(0.2))
         XCTAssertEqual(output.string, "latest log")
     }
@@ -174,9 +168,9 @@ final class HostActivityPresentationTests: XCTestCase {
         _ = NSApplication.shared
         let activities = HostActivities(), owner = PluginID("task-owner")
         var stops = 0
-        let task = try activities.register(owner: owner, pluginName: "Packages", kind: "task", status: "Running",
+        let task = try activities.register(owner: owner, pluginName: "Packages", kind: .task(.sample()),
                                            removesOnStop: false, stop: { stops += 1 })
-        activities.updateTask(task.id, status: "Running", detail: .object(["name": .string("Upgrade"), "status": .string("running")]))
+        activities.updateTask(task.id, .sample())
         let controller = StatusItemController(openSettings: {}, quit: {}, activities: activities)
         let item = try XCTUnwrap(controller.makeMenu().items.first { $0.title == "Packages: Upgrade" })
         NSApp.sendAction(try XCTUnwrap(item.action), to: item.target, from: item)
@@ -207,15 +201,14 @@ final class HostActivityPresentationTests: XCTestCase {
     func testTaskWindowRemainsOpenAfterEndingAndClosesWhenCleared() throws {
         _ = NSApplication.shared
         let activities = HostActivities(), owner = PluginID("task-owner")
-        let task = try activities.register(owner: owner, pluginName: "Packages", kind: "task", status: "Running", stop: {})
-        activities.updateTask(task.id, status: "Running", detail: .object(["name": .string("Upgrade"), "status": .string("running")]))
+        let task = try activities.register(owner: owner, pluginName: "Packages", kind: .task(.sample()), stop: {})
+        activities.updateTask(task.id, .sample())
         let controller = StatusItemController(openSettings: {}, quit: {}, activities: activities)
         let item = try XCTUnwrap(controller.makeMenu().items.first { $0.title == "Packages: Upgrade" })
         NSApp.sendAction(try XCTUnwrap(item.action), to: item.target, from: item)
         let window = try XCTUnwrap(NSApp.windows.first { $0.title == "Packages — Upgrade" && $0.isVisible })
         defer { window.close() }
-        activities.updateTask(task.id, status: "Ended: completed", detail: .object([
-            "name": .string("Upgrade"), "status": .string("ended"), "result": .object(["outcome": .string("completed")])]))
+        activities.updateTask(task.id, .sample("Upgrade", .ended(.completed)))
         RunLoop.main.run(until: Date().addingTimeInterval(0.2))
         XCTAssertTrue(window.isVisible)
         let menu = controller.makeMenu()

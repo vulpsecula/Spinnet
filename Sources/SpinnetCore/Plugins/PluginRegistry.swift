@@ -64,53 +64,24 @@ public enum ActionResourceAvailability {
         command: CommandDeclaration? = nil,
         applicationExists: ((String) -> Bool)? = nil
     ) -> ActionUnavailableReason? {
-        guard action.execution == .host else { return nil }
-        if let id = action.hostServiceID, let operation = HostServiceCatalogue.operation(id) {
-            let declaration = command ?? action.declaredCommand
-            let input = operation.commandInput(for: declaration, actionInput: action.input)
-            switch id {
-            case "open.application":
-                guard let value = stringValue(in: input, keys: ["application"]) else { return nil }
-                return resourceExists(kind: .application, value: value, applicationExists: applicationExists)
-                    ? nil : .resourceMissing
-            case "open.path":
-                guard let value = stringValue(in: input, keys: ["path"]) else { return nil }
-                let kind = declaration.configurationField?.kind
-                    ?? declaration.configurationFields.first(where: { $0.key == "path" })?.kind
-                if let kind, kind == .file || kind == .folder {
-                    return resourceExists(kind: kind, value: value) ? nil : .resourceMissing
-                }
-                // A generic open.path Command intentionally accepts either kind.
-                return FileManager.default.fileExists(atPath: fileURL(for: value).path) ? nil : .resourceMissing
-            default:
-                return nil
+        guard action.execution == .host, let id = action.hostServiceID,
+              let operation = HostServiceCatalogue.operation(id) else { return nil }
+        let declaration = command ?? action.declaredCommand
+        let input = operation.commandInput(for: declaration, actionInput: action.input)
+        switch id {
+        case "open.application":
+            guard let value = stringValue(in: input, keys: ["application"]) else { return nil }
+            return resourceExists(kind: .application, value: value, applicationExists: applicationExists)
+                ? nil : .resourceMissing
+        case "open.path":
+            guard let value = stringValue(in: input, keys: ["path"]) else { return nil }
+            let kind = declaration.configurationField?.kind
+                ?? declaration.configurationFields.first(where: { $0.key == "path" })?.kind
+            if let kind, kind == .file || kind == .folder {
+                return resourceExists(kind: kind, value: value) ? nil : .resourceMissing
             }
-        }
-        guard let hostCommand = action.hostCommand else { return nil }
-
-        switch hostCommand {
-        case .openApplication:
-            guard let value = stringValue(
-                in: action.input,
-                keys: HostCommand.openApplication.valueKeys
-            ) else {
-                return nil
-            }
-            let trimmedValue = value.trimmingCharacters(in: .whitespacesAndNewlines)
-            if looksLikePath(trimmedValue) {
-                return applicationPathExists(at: trimmedValue) ? nil : .resourceMissing
-            }
-            return applicationExists?(trimmedValue) == false ? .resourceMissing : nil
-        case .openFile:
-            guard let path = stringValue(in: action.input, keys: hostCommand.valueKeys) else {
-                return nil
-            }
-            return pathExists(path, isDirectory: false) ? nil : .resourceMissing
-        case .openFolder:
-            guard let path = stringValue(in: action.input, keys: hostCommand.valueKeys) else {
-                return nil
-            }
-            return pathExists(path, isDirectory: true) ? nil : .resourceMissing
+            // A generic open.path Command intentionally accepts either kind.
+            return FileManager.default.fileExists(atPath: fileURL(for: value).path) ? nil : .resourceMissing
         default:
             return nil
         }

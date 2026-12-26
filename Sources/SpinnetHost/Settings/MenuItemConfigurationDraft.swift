@@ -125,7 +125,7 @@ final class MenuItemConfigurationDraft: ObservableObject {
                 ?? manifest.preset.defaultInputs[command.id]
             guard let input else { continue }
             inputTexts[command.id] = CommandInputValue.presentation(
-                of: input, field: Self.field(of: command), hostCommand: command.hostCommand
+                of: input, field: command.configurationField, hostServiceID: command.hostServiceID
             )
             originalInputValues[command.id] = input
         }
@@ -209,8 +209,8 @@ final class MenuItemConfigurationDraft: ObservableObject {
         let command = command(commandID)
         return CommandInputValue.resolve(
             text: inputText(for: commandID),
-            field: command.flatMap(Self.field(of:)),
-            hostCommand: command?.hostCommand,
+            field: command?.configurationField,
+            hostServiceID: command?.hostServiceID,
             original: originalInputValues[commandID]
         )
     }
@@ -311,7 +311,7 @@ final class MenuItemConfigurationDraft: ObservableObject {
         let bound = [preset.defaultPrimaryCommandID ?? manifest.commands[0].id] + preset.defaultAlternateCommandIDs
         return configurableCommands.contains { command in
             guard bound.contains(command.id), preset.defaultInputs[command.id] == nil,
-                  let field = Self.field(of: command), field.kind != .toggle else { return false }
+                  let field = command.configurationField, field.kind != .toggle else { return false }
             return inputText(for: command.id).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         }
     }
@@ -320,8 +320,7 @@ final class MenuItemConfigurationDraft: ObservableObject {
     /// open until another is chosen.
     private var needsAnotherApp: Bool {
         selectedCommands.contains { command in
-            let field = command.configurationField ?? command.hostCommand?.configurationField
-            guard field?.kind == .application else { return false }
+            guard command.configurationField?.kind == .application else { return false }
             let value = inputText(for: command.id).trimmingCharacters(in: .whitespacesAndNewlines)
             return !value.isEmpty && !HostResourceAvailability.resourceExists(kind: .application, value: value)
         }
@@ -347,7 +346,6 @@ final class MenuItemConfigurationDraft: ObservableObject {
             alternateCommandOrder: alternateCommandOrder,
             replacingEmptySlot: editor.configuration.menu.slots(for: app)[slotIndex].item == nil,
             replacingMenuItem: isReplacement,
-            validateInputs: true,
             preserveUnselectedAlternates: true,
             for: app
         )
@@ -384,12 +382,8 @@ final class MenuItemConfigurationDraft: ObservableObject {
 
     // MARK: Input presentation
 
-    private static func field(of command: CommandDeclaration) -> CommandConfigurationField? {
-        command.configurationField ?? command.hostCommand?.configurationField
-    }
-
     static func displayValue(for value: JSONValue) -> String {
-        CommandInputValue.presentation(of: value, field: nil, hostCommand: nil)
+        CommandInputValue.presentation(of: value, field: nil, hostServiceID: nil)
     }
 
     private static func carbonModifiers(from value: JSONValue?) -> UInt32? {

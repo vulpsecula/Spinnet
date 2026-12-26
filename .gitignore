@@ -11,6 +11,5 @@ dist/
 .DS_Store
 *.swp
 tmp/
-/.audit-archive/
 /measurements/
 __pycache__/

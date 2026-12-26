@@ -25,10 +25,8 @@ final class KeepAwakeHostTests: XCTestCase {
         _ = NSApplication.shared
         let activities = HostActivities()
         var coffeeHeld = true, otherHeld = true
-        let first = try activities.register(owner: PluginID("coffee"), pluginName: "Coffee", kind: "keep_awake",
-            status: "Until stopped", stop: { coffeeHeld = false })
-        try activities.register(owner: PluginID("other"), pluginName: "Other", kind: "keep_awake",
-            status: "For 60 seconds", stop: { otherHeld = false })
+        let first = try activities.register(owner: PluginID("coffee"), pluginName: "Coffee", kind: .keepAwake(.stopOnly), stop: { coffeeHeld = false })
+        try activities.register(owner: PluginID("other"), pluginName: "Other", kind: .keepAwake(.after(seconds: 60, expiresAt: nil)), stop: { otherHeld = false })
         let controller = StatusItemController(openSettings: {}, quit: {}, activities: activities)
         let menu = controller.makeMenu()
         XCTAssertTrue(menu.items.contains { $0.title == "Coffee: Keep Awake" })

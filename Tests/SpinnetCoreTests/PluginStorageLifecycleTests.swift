@@ -195,5 +195,7 @@ final class PluginStorageLifecycleTests: XCTestCase {
 }
 
 private struct NoHostCommands: HostCommandExecutor {
-    func execute(_ action: ActionConfiguration) throws -> JSONValue { .null }
+    func perform(_ command: HostCommand, input: JSONValue, for action: ActionConfiguration, in package: PluginPackage) throws -> JSONValue { .null }
+    func showToast(_ text: String, for action: ActionConfiguration) throws {}
+    func showPluginSettings(for action: ActionConfiguration) throws {}
 }

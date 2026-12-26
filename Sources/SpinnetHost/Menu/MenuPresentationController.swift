@@ -153,7 +153,8 @@ final class MenuPresentationController {
         configureMenuView()
     }
 
-    func reload(items: [MenuSlotPresentation]) {
+    /// Replaces the Menu for a changed composition.
+    private func reload(items: [MenuSlotPresentation]) {
         if isOpen { dismiss() }
         self.slots = items
         self.layout = appearanceConfiguration.layout(slotCount: items.count)
@@ -167,8 +168,10 @@ final class MenuPresentationController {
         menuView.showCurrentApp(currentApp, icon: currentAppIcon)
     }
 
-    /// Passive availability updates must not end the user's Menu interaction.
-    func refreshAvailability() {
+    /// Call after anything the Menu shows may have changed. An open Menu
+    /// that still holds the same Menu Items is redrawn in place, with its
+    /// selection; only a changed composition closes it.
+    func refresh() {
         guard let onRefresh else { return }
         let refreshedSlots = onRefresh(currentApp)
         guard slots.map({ $0.item?.configuration }) == refreshedSlots.map({ $0.item?.configuration }) else {
@@ -177,7 +180,7 @@ final class MenuPresentationController {
             return
         }
         slots = refreshedSlots
-        menuView.refreshAvailability(slots: refreshedSlots)
+        menuView.redraw(slots: refreshedSlots)
     }
 
     func applyAppearance(_ appearance: MenuAppearanceConfiguration) {
@@ -229,7 +232,7 @@ final class MenuPresentationController {
         menuView.onAlternateActionSelection = { [weak self] index, action in self?.activateAlternate(action, in: index) }
         menuView.onPrepareAlternateRing = { [weak self] in
             guard let self else { return false }
-            self.refreshAvailability()
+            self.refresh()
             return self.isOpen
         }
         menuView.onCancel = { [weak self] in self?.dismiss() }

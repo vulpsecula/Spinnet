@@ -1,37 +1,5 @@
 import Foundation
 
-/// A Host-generated status entry for a resource that outlives a Plugin View.
-/// Its adapter owns the stopping policy; stopping a future Task need not
-/// mean release or rollback. No Plugin-supplied menu content is accepted.
-public struct HostActivity: Equatable {
-    public let id: String
-    public let owner: PluginID
-    public let pluginName: String
-    public let kind: String
-    public let status: String
-    public let expiresAt: Date?
-    /// Whole seconds left from the resource's monotonic clock, not wall time.
-    public let remainingSeconds: Int?
-    public var detail: JSONValue? = nil
-    public var taskStartedAt: Date? = nil
-    public var taskEndedAt: Date? = nil
-    public var taskPackageCount: Int? = nil
-    public var canStop: Bool { kind != "native_lane" && (kind != "task" || detail?.value(atPointer: "/status") == .string("running")) }
-
-    public var name: String {
-        if kind == "task", case .string(let task)? = detail?.value(atPointer: "/name") { return "\(pluginName.prefix(128)) — \(task.prefix(128))" }
-        return "\(pluginName) — \(kind == "keep_awake" ? "Keep Awake" : "Activity")"
-    }
-    public var json: JSONValue {
-        if let detail { return detail }
-        return .object(["id": .string(id), "kind": .string(kind), "name": .string(name),
-                 "status": .string(status), "expires_at": expiresAt.map { .number($0.timeIntervalSince1970) } ?? .null])
-    }
-}
-
-/// Thread-safe, in-memory ownership and Status Item controls. The Host may
-/// stop any entry; Plugins can see/stop only their own. Registration is
-/// bounded and explicit. Nothing is recovered when the Host starts again.
 public enum EndedTaskRetention: String, CaseIterable {
     case immediately, oneHour, oneDay, sevenDays, never
 
@@ -46,6 +14,9 @@ public enum EndedTaskRetention: String, CaseIterable {
     }
 }
 
+/// Thread-safe, in-memory ownership and Status Item controls. The Host may
+/// stop any entry; Plugins can see/stop only their own. Registration is
+/// bounded and explicit. Nothing is recovered when the Host starts again.
 public final class HostActivities {
     public static let maximumPerPlugin = 8
     public static let maximumTotal = 64
@@ -136,8 +107,8 @@ public final class HostActivities {
     }
 
     @discardableResult
-    public func register(owner: PluginID, pluginName: String, kind: String, status: String,
-                         expiresAt: Date? = nil, remainingSeconds: (() -> Int)? = nil,
+    public func register(owner: PluginID, pluginName: String, kind: HostActivity.Kind,
+                         remainingSeconds: (() -> Int)? = nil,
                          id: String? = nil, visibleToOwner: Bool = true, removesOnStop: Bool = true,
                          onClear: (() -> Void)? = nil, stop: @escaping () -> Void) throws -> HostActivity {
         lock.lock()
@@ -160,8 +131,7 @@ public final class HostActivities {
             if let clear = oldest.onClear { evicted.append(clear) }
         }
         let activity = HostActivity(id: id ?? "activity_" + UUID().uuidString.replacingOccurrences(of: "-", with: "").lowercased(),
-                                    owner: owner, pluginName: String(pluginName.prefix(256)), kind: kind,
-                                    status: status, expiresAt: expiresAt, remainingSeconds: remainingSeconds?())
+                                    owner: owner, pluginName: String(pluginName.prefix(256)), kind: kind)
         entries[activity.id] = Entry(activity: activity, remainingSeconds: remainingSeconds, stop: stop, visibleToOwner: visibleToOwner, removesOnStop: removesOnStop, onClear: onClear)
         let changed = Array(observers.values)
         lock.unlock()
@@ -179,36 +149,21 @@ public final class HostActivities {
 
     private static func snapshots(_ entries: [Entry]) -> [HostActivity] {
         entries.map { entry in
-            let held = entry.activity
-            let remaining = entry.remainingSeconds.map { max(0, $0()) }
-            var snapshot = HostActivity(id: held.id, owner: held.owner, pluginName: held.pluginName, kind: held.kind,
-                                status: remaining.map(Self.remainingStatus) ?? held.status,
-                                expiresAt: held.expiresAt, remainingSeconds: remaining)
-            snapshot.detail = held.detail
-            snapshot.taskStartedAt = held.taskStartedAt
-            snapshot.taskEndedAt = held.taskEndedAt
-            snapshot.taskPackageCount = held.taskPackageCount
-            return snapshot
+            var activity = entry.activity
+            if let remaining = entry.remainingSeconds, case .keepAwake(.after(_, let expiresAt)) = activity.kind {
+                activity.kind = .keepAwake(.after(seconds: max(0, remaining()), expiresAt: expiresAt))
+            }
+            return activity
         }
     }
 
     private static func sorted(_ activities: [HostActivity]) -> [HostActivity] {
         activities.sorted {
-            let leftEnded = $0.detail?.value(atPointer: "/status") == .string("ended")
-            let rightEnded = $1.detail?.value(atPointer: "/status") == .string("ended")
+            let leftEnded = $0.task?.isEnded == true
+            let rightEnded = $1.task?.isEnded == true
             if leftEnded != rightEnded { return !leftEnded }
             return $0.id < $1.id
         }
-    }
-
-    private static func remainingStatus(_ seconds: Int) -> String {
-        let secondsPart = String(format: "%02d", seconds % 60)
-        if seconds >= 3_600 {
-            let minutesPart = String(format: "%02d", (seconds / 60) % 60)
-            return "\(seconds / 3_600)h \(minutesPart)m \(secondsPart)s remaining"
-        }
-        if seconds >= 60 { return "\(seconds / 60)m \(secondsPart)s remaining" }
-        return "\(seconds)s remaining"
     }
 
     /// Removes the entry before calling its stop adapter, ensuring races
@@ -227,22 +182,21 @@ public final class HostActivities {
         return true
     }
 
-    public func updateTask(_ id: String, status: String, detail: JSONValue, detached: Bool = false,
-                           endedAt: Date? = nil, startedAt: Date? = nil, packageCount: Int? = nil) {
+    /// A Task that ends without a time of its own ends now.
+    public func updateTask(_ id: String, _ task: HostTask, detached: Bool = false) {
         lock.lock()
-        guard var entry = entries[id], entry.activity.kind == "task" else { lock.unlock(); return }
-        let held = entry.activity
-        entry.activity = HostActivity(id: id, owner: held.owner, pluginName: held.pluginName, kind: "task", status: status, expiresAt: nil, remainingSeconds: nil)
-        entry.activity.detail = detail
+        guard var entry = entries[id], let held = entry.activity.task else { lock.unlock(); return }
+        let owner = entry.activity.owner
+        var task = task
         entry.visibleToOwner = !detached
-        if detail.value(atPointer: "/status") == .string("ended") {
+        if task.isEnded {
             if entry.endedOrder == nil { nextEndedOrder &+= 1; entry.endedOrder = nextEndedOrder }
-            entry.endedAt = endedAt ?? entry.endedAt ?? now()
+            entry.endedAt = task.endedAt ?? entry.endedAt ?? now()
         } else { entry.endedOrder = nil; entry.endedAt = nil }
-        entry.activity.taskStartedAt = startedAt ?? held.taskStartedAt
-        entry.activity.taskEndedAt = entry.endedAt
-        entry.activity.taskPackageCount = packageCount ?? held.taskPackageCount
-        for key in observations.keys where observations[key]?.owner == held.owner {
+        task.startedAt = task.startedAt ?? held.startedAt
+        task.endedAt = entry.endedAt
+        entry.activity.kind = .task(task)
+        for key in observations.keys where observations[key]?.owner == owner {
             if detached {
                 observations[key]?.completions[id] = nil
             } else if let order = entry.endedOrder {
@@ -261,20 +215,6 @@ public final class HostActivities {
         changed.forEach { $0() }
     }
 
-    /// Private Host resources retain their Stop entry until their adapter
-    /// proves completion. Updating text never changes Plugin visibility.
-    public func updateStatus(_ id: String, status: String) {
-        lock.lock()
-        guard var entry = entries[id] else { lock.unlock(); return }
-        let held = entry.activity
-        entry.activity = HostActivity(id: held.id, owner: held.owner, pluginName: held.pluginName, kind: held.kind,
-            status: String(status.prefix(512)), expiresAt: held.expiresAt, remainingSeconds: held.remainingSeconds,
-            detail: held.detail, taskStartedAt: held.taskStartedAt, taskEndedAt: held.taskEndedAt,
-            taskPackageCount: held.taskPackageCount)
-        entries[id] = entry
-        let changed = Array(observers.values); lock.unlock(); changed.forEach { $0() }
-    }
-
     public func removeEndedTask(_ id: String) {
         lock.lock()
         guard entries.removeValue(forKey: id) != nil else { lock.unlock(); return }
@@ -285,8 +225,7 @@ public final class HostActivities {
     @discardableResult
     public func clearEndedTask(_ id: String) -> Bool {
         lock.lock()
-        guard let entry = entries[id], entry.activity.kind == "task",
-              entry.activity.detail?.value(atPointer: "/status") == .string("ended") else {
+        guard let entry = entries[id], entry.activity.task?.isEnded == true else {
             lock.unlock(); return false
         }
         entries[id] = nil
@@ -298,8 +237,7 @@ public final class HostActivities {
     }
 
     public func clearEndedTasks() {
-        list().filter { $0.kind == "task" && $0.detail?.value(atPointer: "/status") == .string("ended") }
-            .forEach { clearEndedTask($0.id) }
+        list().filter { $0.task?.isEnded == true }.forEach { clearEndedTask($0.id) }
     }
 
     public func shutdown() { list().forEach { stop($0.id) } }

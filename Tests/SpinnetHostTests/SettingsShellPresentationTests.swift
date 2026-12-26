@@ -1,12 +1,12 @@
 import AppKit
-import SpinnetCore
+@testable import SpinnetCore
 import XCTest
 @testable import SpinnetHost
 
 @MainActor
 final class SettingsShellPresentationTests: XCTestCase {
     private enum Sheet: CaseIterable {
-        case pluginSettings, installation, removal, collection, welcomeGuide, slot
+        case pluginSettings, installation, removal, addRepository, collection, welcomeGuide, slot
 
         func open(in model: SettingsWindowModel, source: String = "candidate") throws {
             switch self {
@@ -16,13 +16,15 @@ final class SettingsShellPresentationTests: XCTestCase {
                 let manifest = try PluginManifest(id: PluginID("com.spinnet.candidate"), name: "Candidate", version: "1.0.0",
                     capabilities: [.readSelectedText], commands: [CommandDeclaration(
                         id: CommandID("candidate.open"), title: "Open", hostServiceID: "open.url")])
-                model.menuEditor.reviewPluginInstallation = { _ in
+                model.pluginInstaller.store = FakePluginStore { _ in
                     PluginInstallationReview(manifest: manifest, requestedAccess: [.readSelectedText])
                 }
-                model.menuEditor.installPluginPackage(at: URL(fileURLWithPath: "/tmp/\(source).spinnetplugin"))
+                model.pluginInstaller.installPackage(at: URL(fileURLWithPath: "/tmp/\(source).spinnetplugin"))
             case .removal:
-                model.menuEditor.keptData = { _ in PluginKeptData(hasSettings: true, credentialCount: 1, bytes: 48_000) }
-                model.menuEditor.requestPluginRemoval(PluginID("com.spinnet.fixture"))
+                model.pluginInstaller.keptData = { _ in PluginKeptData(hasSettings: true, credentialCount: 1, bytes: 48_000) }
+                model.pluginInstaller.requestRemoval(of: PluginID("com.spinnet.fixture"))
+            case .addRepository:
+                model.pluginRepositories.asksForRepository = true
             case .collection:
                 model.clipboardHistory.setCollecting(true)
             case .welcomeGuide:
@@ -35,8 +37,9 @@ final class SettingsShellPresentationTests: XCTestCase {
         func clear(in model: SettingsWindowModel) {
             switch self {
             case .pluginSettings: model.privacy.pluginSettingsManifest = nil
-            case .installation: model.menuEditor.cancelPendingInstallation()
-            case .removal: model.menuEditor.cancelPluginRemoval()
+            case .installation: model.pluginInstaller.cancelPendingInstallation()
+            case .removal: model.pluginInstaller.cancelRemoval()
+            case .addRepository: model.pluginRepositories.asksForRepository = false
             case .collection: model.clipboardHistory.cancelCollecting()
             case .welcomeGuide: model.welcomeGuide.skip()
             case .slot: model.menuEditor.editingMenuIndex = nil
@@ -46,8 +49,9 @@ final class SettingsShellPresentationTests: XCTestCase {
         func isPending(in model: SettingsWindowModel) -> Bool {
             switch self {
             case .pluginSettings: model.privacy.pluginSettingsManifest != nil
-            case .installation: model.menuEditor.pendingInstallation != nil
-            case .removal: model.menuEditor.pluginPendingRemoval != nil
+            case .installation: model.pluginInstaller.pendingInstallation != nil
+            case .removal: model.pluginInstaller.pendingRemoval != nil
+            case .addRepository: model.pluginRepositories.asksForRepository
             case .collection: model.clipboardHistory.asksBeforeCollecting
             case .welcomeGuide: model.welcomeGuide.isPresented
             case .slot: model.menuEditor.editingMenuIndex != nil
@@ -97,16 +101,56 @@ final class SettingsShellPresentationTests: XCTestCase {
         let second = try XCTUnwrap(attachedSheet(in: window, replacing: first))
         XCTAssertFalse(first === second)
         XCTAssertNil(first.sheetParent)
-        XCTAssertEqual(controller.model.menuEditor.pendingInstallation?.source.lastPathComponent, "second.spinnetplugin")
+        XCTAssertEqual(controller.model.pluginInstaller.pendingInstallation?.source.lastPathComponent, "second.spinnetplugin")
+    }
+
+    /// A Plugin chosen in the Marketplace is reviewed wherever the user went
+    /// in Settings meanwhile, and once Settings shows again.
+    func testARepositoryReviewShowsAfterLeavingTheMarketplace() throws {
+        let controller = try makeSettings()
+        defer { controller.prepareToQuit(relaunching: false); controller.close() }
+        let window = try XCTUnwrap(controller.window)
+        let repositories = controller.model.pluginRepositories
+        let manifest = try PluginManifest(id: PluginID("com.example.listed"), name: "Listed", version: "1.0.0", capabilities: [.writeClipboard],
+            commands: [CommandDeclaration(id: CommandID("listed.copy"), title: "Copy", hostServiceID: "clipboard.write")],
+            updateSource: PluginRepositoryModel.official)
+        let listedReview = PluginInstallationReview(manifest: manifest, requestedAccess: [.writeClipboard])
+        let plugin = PublishedPlugin(id: manifest.id, releaseTitle: "Listed", version: "1.0.0")
+        var downloads: [() -> Void] = []
+        repositories.runListingInBackground = { $0() }
+        repositories.runInBackground = { downloads.append($0) }
+        repositories.deliver = { $0() }
+        repositories.listReleases = { _, _ in PluginRepositoryListing(plugins: [plugin], isTruncated: false) }
+        repositories.lookUpRelease = { _, _ in
+            PluginReleaseLookup(offer: PluginUpdateOffer(tag: "v1", manifest: manifest, review: listedReview,
+                                                         packageURL: URL(fileURLWithPath: "/tmp/listed")), refusals: [])
+        }
+        controller.model.pluginInstaller.store = FakePluginStore { _ in listedReview }
+        repositories.open()
+        repositories.install(plugin)
+
+        controller.select(page: .general)
+        controller.close()
+        downloads.removeFirst()()
+        XCTAssertNil(attachedSheet(in: window, waiting: false), "Nothing shows while Settings is closed")
+        window.orderFront(nil)
+        controller.select(page: .general)
+
+        let review = try XCTUnwrap(attachedSheet(in: window))
+        XCTAssertTrue(review.contentViewController is PluginReviewSheetViewController)
+        review.sendEvent(try keyEvent("\u{1B}", code: 53, in: review))
+        settle(window)
+        XCTAssertNil(repositories.pendingReview)
+        XCTAssertFalse(repositories.isInstalling, "The next install is not blocked")
     }
 
     func testAlertContentAndActionsFollowTheModel() throws {
         _ = NSApplication.shared
         let model = SettingsWindowModel(editor: try makeEditor(), metadata: .current, defaults: try makeDefaults())
         let presentations = SettingsPresentations(model: model, openURL: { _ in false }, openAccessibilitySettings: {})
-        let menu = model.menuEditor
+        let installer = model.pluginInstaller
 
-        menu.installationResult = PluginInstallationResult(title: "Installed", message: "Ready")
+        installer.installationResult = PluginInstallationResult(title: "Installed", message: "Ready")
         let content = try XCTUnwrap(presentations.nextAlert)
         XCTAssertEqual(content.title, "Installed")
         XCTAssertEqual(content.message, "Ready")
@@ -114,7 +158,7 @@ final class SettingsShellPresentationTests: XCTestCase {
         let ok = try XCTUnwrap(content.buttons.first)
         XCTAssertEqual(ok.role, .cancel)
         presentations.performAlertAction(ok.id)
-        XCTAssertNil(menu.installationResult)
+        XCTAssertNil(installer.installationResult)
         XCTAssertNil(presentations.nextAlert)
     }
 
@@ -123,7 +167,7 @@ final class SettingsShellPresentationTests: XCTestCase {
     func testUndoableEditsAskNothing() throws {
         _ = NSApplication.shared
         let editor = try makeEditor()
-        try editor.addEmptySlot()
+        try editor.insertSlot(.empty, at: editor.configuration.menu.slots.count)
         let model = SettingsWindowModel(editor: editor, metadata: .current, defaults: try makeDefaults())
         let presentations = SettingsPresentations(model: model, openURL: { _ in false }, openAccessibilitySettings: {})
 
@@ -141,7 +185,7 @@ final class SettingsShellPresentationTests: XCTestCase {
         let controller = try makeSettings()
         defer { controller.prepareToQuit(relaunching: false); controller.close() }
         let window = try XCTUnwrap(controller.window)
-        let model = controller.model.menuEditor
+        let model = controller.model.pluginInstaller
         let result = PluginInstallationResult(title: "Plugin Installed", message: "The Plugin is ready.")
 
         model.installationResult = result
@@ -169,11 +213,11 @@ final class SettingsShellPresentationTests: XCTestCase {
         defer { controller.prepareToQuit(relaunching: false); controller.close() }
         let window = try XCTUnwrap(controller.window)
         let result = PluginInstallationResult(title: "Installed", message: "Ready")
-        controller.model.menuEditor.installationResult = result
+        controller.model.pluginInstaller.installationResult = result
         XCTAssertNotNil(attachedSheet(in: window))
         controller.prepareToQuit(relaunching: false)
         XCTAssertNil(attachedSheet(in: window, waiting: false))
-        XCTAssertEqual(controller.model.menuEditor.installationResult, result)
+        XCTAssertEqual(controller.model.pluginInstaller.installationResult, result)
         controller.cancelQuit()
         XCTAssertNotNil(attachedSheet(in: window))
     }
@@ -184,9 +228,9 @@ final class SettingsShellPresentationTests: XCTestCase {
         let controller = try makeSettings()
         defer { controller.prepareToQuit(relaunching: false); controller.close() }
         let window = try XCTUnwrap(controller.window)
-        let model = controller.model.menuEditor
-        var removals: [Bool] = []
-        model.removePlugin = { _, keep in removals.append(keep); return nil }
+        let installer = controller.model.pluginInstaller
+        let store = FakePluginStore()
+        installer.store = store
         for keeps in [true, false] {
             try Sheet.removal.open(in: controller.model)
             let sheet = try XCTUnwrap(attachedSheet(in: window))
@@ -201,9 +245,9 @@ final class SettingsShellPresentationTests: XCTestCase {
             XCTAssertEqual(removal.remove.keyEquivalent, keeps ? "\r" : "")
             removal.remove.performClick(nil)
             settle(window)
-            XCTAssertNil(model.pluginPendingRemoval)
+            XCTAssertNil(installer.pendingRemoval)
         }
-        XCTAssertEqual(removals, [true, false])
+        XCTAssertEqual(store.keptData, [true, false])
     }
 
     private func requireAlertWindowServer() throws {
@@ -216,7 +260,7 @@ final class SettingsShellPresentationTests: XCTestCase {
         _ = NSApplication.shared
         let defaults = try makeDefaults()
         let editor = try makeEditor()
-        try editor.addEmptySlot()
+        try editor.insertSlot(.empty, at: editor.configuration.menu.slots.count)
         let controller = SettingsWindowController(editor: editor, defaults: defaults)
         controller.window?.orderFrontRegardless()
         return controller

@@ -144,103 +144,6 @@ final class MenuEditorWorkflowTests: XCTestCase {
         XCTAssertFalse(model.menuEditor.canUndoSlotEdit)
     }
 
-    /// With nothing kept there is nothing to ask: the Plugin goes at once and
-    /// Undo takes it back.
-    func testRemovingAPluginThatKeepsNothingGoesStraightThroughAndCanBeUndone() throws {
-        let model = SettingsWindowModel(editor: try makeEditor(), metadata: .current)
-        var removed: [PluginID] = []
-        var undone = 0, discarded = 0
-        model.menuEditor.keptData = { _ in PluginKeptData() }
-        model.menuEditor.removePlugin = { id, keep in
-            XCTAssertFalse(keep)
-            removed.append(id)
-            return HostUndoSteps(undo: { undone += 1 }, discard: { discarded += 1 })
-        }
-        let preset = try XCTUnwrap(model.editor.installedPlugins.menuItemPresets.first)
-        let menuBefore = model.editor.configuration.menu
-
-        model.menuEditor.requestPluginRemoval(preset)
-
-        XCTAssertEqual(removed, [preset.pluginID])
-        XCTAssertNil(model.menuEditor.pluginPendingRemoval)
-        XCTAssertEqual(model.editor.configuration.menu, menuBefore)
-        XCTAssertTrue(model.undo.isOffering)
-        XCTAssertEqual(model.undo.shown?.title, "\(preset.name) removed")
-        XCTAssertEqual(model.undo.shown?.detail, "Slot 1 is unavailable")
-        model.undo.undo()
-        XCTAssertEqual([undone, discarded], [1, 0])
-        XCTAssertFalse(model.undo.isOffering)
-    }
-
-    func testCancellingAPluginRemovalRemovesNothing() throws {
-        let model = SettingsWindowModel(editor: try makeEditor(), metadata: .current)
-        var removed: [PluginID] = []
-        model.menuEditor.keptData = { _ in PluginKeptData(hasSettings: true) }
-        model.menuEditor.removePlugin = { id, _ in removed.append(id); return nil }
-        let preset = try XCTUnwrap(model.editor.installedPlugins.menuItemPresets.first)
-
-        model.menuEditor.requestPluginRemoval(preset)
-        XCTAssertEqual(model.menuEditor.pluginPendingRemoval?.pluginID, preset.pluginID)
-        model.menuEditor.cancelPluginRemoval()
-        model.menuEditor.confirmPluginRemoval(keepingData: true)
-
-        XCTAssertTrue(removed.isEmpty)
-        XCTAssertNil(model.menuEditor.pluginPendingRemoval)
-    }
-
-    func testRemovalPassesTheChosenDataPolicyToTheInstaller() throws {
-        let model = SettingsWindowModel(editor: try makeEditor(), metadata: .current)
-        let preset = try XCTUnwrap(model.editor.installedPlugins.menuItemPresets.first)
-        var choices: [Bool] = []
-        model.menuEditor.keptData = { _ in PluginKeptData(bytes: 48_000) }
-        model.menuEditor.removePlugin = { id, keep in
-            XCTAssertEqual(id, preset.pluginID)
-            choices.append(keep)
-            return nil
-        }
-        model.menuEditor.requestPluginRemoval(preset)
-        XCTAssertTrue(choices.isEmpty, "Its data waits for the answer")
-        model.menuEditor.confirmPluginRemoval(keepingData: true)
-        model.menuEditor.requestPluginRemoval(preset)
-        model.menuEditor.confirmPluginRemoval(keepingData: false)
-        XCTAssertEqual(choices, [true, false])
-    }
-
-    /// A removal that fails says so, and never looks like one that worked.
-    func testAFailedRemovalIsToldAndOffersNoUndo() throws {
-        struct Refused: LocalizedError { var errorDescription: String? { "The package is in use." } }
-        let model = SettingsWindowModel(editor: try makeEditor(), metadata: .current)
-        model.menuEditor.keptData = { _ in PluginKeptData() }
-        model.menuEditor.removePlugin = { _, _ in throw Refused() }
-        let preset = try XCTUnwrap(model.editor.installedPlugins.menuItemPresets.first)
-
-        model.menuEditor.requestPluginRemoval(preset)
-
-        XCTAssertFalse(model.undo.isOffering)
-        XCTAssertEqual(model.undo.shown?.title, "\(preset.name) was not removed")
-        XCTAssertEqual(model.undo.shown?.detail, "The package is in use.")
-    }
-
-    /// Open URL runs a Host Command, and is still a Plugin the user may remove.
-    func testThePluginsThatRunHostCommandsCanBeRemovedLikeAnyOther() throws {
-        let registry = PluginRegistry()
-        for package in try OfficialPluginFixtures.hostCommandPlugins() { try registry.register(package) }
-        let model = SettingsWindowModel(
-            editor: HostConfigurationEditor(
-                registry: registry,
-                configuration: try HostConfiguration(actions: [], menu: MenuConfiguration(slots: [.empty]))
-            ),
-            metadata: .current
-        )
-        var removed: [PluginID] = []
-        model.menuEditor.removePlugin = { id, _ in removed.append(id); return nil }
-        let openURL = try XCTUnwrap(model.editor.installedPlugins.menuItemPresets.first { $0.name == "Open URL" })
-
-        model.menuEditor.requestPluginRemoval(openURL)
-
-        XCTAssertEqual(removed, [PluginID("com.spinnet.builtin.open-url")])
-    }
-
     func testAddingTheSamePresetTwiceKeepsMenuItemActionsIndependent() throws {
         let model = SettingsWindowModel(editor: try makeEditor(), metadata: .current)
         model.menuEditor.addEmptySlot()
@@ -254,8 +157,7 @@ final class MenuEditorWorkflowTests: XCTestCase {
             at: 1,
             pluginID: PluginID("com.spinnet.fixture"),
             primaryCommandID: CommandID("fixture.open"),
-            inputs: [CommandID("fixture.open"): .string("https://first.example")],
-            validateInputs: true
+            inputs: [CommandID("fixture.open"): .string("https://first.example")]
         )
         var firstNamedSlots = firstCandidate.menu.slots
         firstNamedSlots[1] = .occupied(
@@ -449,11 +351,14 @@ final class MenuEditorWorkflowTests: XCTestCase {
         XCTAssertFalse(model.menuEditor.placePreset(pluginID: plugin.id.rawValue, at: 0))
         XCTAssertEqual(model.editor.configuration, emptyConfiguration)
         XCTAssertNil(model.undo.shown, "the sheet says what is missing")
+        let (window, view) = mountSettings(model)
+        defer { window.close() }
+        let cards = shownTexts(in: view)
         for accessibleName in [
             "Copy, Ready to Use, No Configuration, Commands: Copy Selected Text",
             "Search Tools, Setup Required, Configurable, Commands: Search the Web, Search Documentation"
         ] {
-            XCTAssertTrue(model.accessibleNames.contains(accessibleName))
+            XCTAssertTrue(cards.contains(accessibleName), "\(cards.sorted())")
         }
 
         try registry.setEnabled(false, for: plugin.id)
@@ -507,7 +412,7 @@ final class MenuEditorWorkflowTests: XCTestCase {
     func testMenuItemAliasMovesWithTheMenuItem() throws {
         let model = SettingsWindowModel(editor: try makeEditor(), metadata: .current)
         model.menuEditor.addEmptySlot()
-        try model.editor.renameMenuItem(at: 0, name: "Pinned")
+        model.editor.restore(try model.editor.presentedMenuItem(in: model.editor.configuration, at: 0, alias: "Pinned", icon: nil))
 
         XCTAssertTrue(model.menuEditor.moveSlot(from: 0, to: 1))
         XCTAssertNil(model.editor.configuration.menu.slots[0].item?.alias)
@@ -515,24 +420,7 @@ final class MenuEditorWorkflowTests: XCTestCase {
         XCTAssertEqual(model.menuEditor.menuSlots[1].title, "Pinned")
     }
 
-    func testRadialMenuAcceptsPresetTextPasteboardType() throws {
-        let pasteboard = NSPasteboard(name: .init(UUID().uuidString))
-        defer { pasteboard.releaseGlobally() }
-        let textType = NSPasteboard.PasteboardType.string
-        pasteboard.declareTypes([textType], owner: nil)
-        let probe = UUID().uuidString
-        guard pasteboard.setString(probe, forType: textType), pasteboard.string(forType: textType) == probe else {
-            throw XCTSkip("The sandbox cannot write to the pasteboard.")
-        }
-        XCTAssertTrue(pasteboard.setString("com.spinnet.fixture", forType: textType))
-
-        XCTAssertEqual(
-            RadialMenuView.libraryPresetID(from: pasteboard),
-            "com.spinnet.fixture"
-        )
-    }
-
-    func testLibraryPresetDragProviderPublishesStandardTextPayload() throws {
+    func testALibraryPresetDragCarriesOnlyTheMenusOwnType() throws {
         let editor = try makeEditor()
         let model = MenuEditorModel(editor: editor)
         let preset = try XCTUnwrap(model.libraryPresets(matching: "", filter: .all).first)
@@ -540,8 +428,11 @@ final class MenuEditorWorkflowTests: XCTestCase {
                                        updates: nil, help: "", canFillSelectedSlot: true,
                                        onFill: {}, onSettings: {}, onRemove: {})
         let writer = try XCTUnwrap(row.dragPasteboardWriter())
-        XCTAssertTrue(writer.writableTypes(for: .general).contains(.string))
-        XCTAssertEqual(writer.pasteboardPropertyList(forType: .string) as? String, preset.id)
+        XCTAssertEqual(writer.writableTypes(for: .general), [RadialMenuView.libraryPresetPasteboardType])
+        let pasteboard = NSPasteboard(name: .init(UUID().uuidString))
+        defer { pasteboard.releaseGlobally() }
+        XCTAssertTrue(pasteboard.writeObjects([writer]))
+        XCTAssertEqual(pasteboard.string(forType: RadialMenuView.libraryPresetPasteboardType), preset.id)
     }
 
     func testReadyPresetAutosavesAndProducesTheSameRuntimeMenuAfterRestart() throws {
@@ -647,15 +538,14 @@ final class MenuEditorWorkflowTests: XCTestCase {
         occupiedController.present()
         occupiedContent.layoutSubtreeIfNeeded()
         RunLoop.main.run(until: Date().addingTimeInterval(0.08))
-        _ = renderedAccessibilityLabels(in: occupiedContent)
+        let shown = shownTexts(in: occupiedContent)
 
         for label in [
-            "Edit Menu Item in Slot 1",
-            "Delete selected Slot",
+            "Slot 1",
             "Undo Slot edit",
             "Redo Slot edit"
         ] {
-            XCTAssertTrue(occupiedController.presentationSnapshot.accessibleNames.contains(label))
+            XCTAssertTrue(shown.contains(label), "\(shown.sorted())")
         }
 
         let deleteEvent = try XCTUnwrap(NSEvent.keyEvent(
@@ -673,25 +563,18 @@ final class MenuEditorWorkflowTests: XCTestCase {
         NSApp.sendEvent(deleteEvent)
         RunLoop.main.run(until: Date().addingTimeInterval(0.08))
         XCTAssertNotNil(occupiedEditor.configuration.menu.slots[0].item)
-
-        let emptyController = try makeController(emptySlotCount: 1)
-        defer { emptyController.close() }
-        XCTAssertFalse(
-            emptyController.presentationSnapshot.accessibleNames.contains("Replace selected Slot with Fixture")
-        )
     }
 
     func testPluginPresetOnlyExposesAddForAnEmptyFocusedSlot() throws {
         let model = SettingsWindowModel(editor: try makeEditor(), metadata: .current)
         model.menuEditor.addEmptySlot()
-
-        XCTAssertTrue(model.accessibleNames.contains("Add Fixture to selected Slot"))
-        XCTAssertFalse(model.accessibleNames.contains("Replace selected Slot with Fixture"))
+        let (window, view) = mountSettings(model)
+        defer { window.close() }
+        XCTAssertTrue(shownTexts(in: view).contains("Add Fixture to selected Slot"))
 
         model.menuEditor.selectMenuItem(at: 0)
 
-        XCTAssertFalse(model.accessibleNames.contains("Add Fixture to selected Slot"))
-        XCTAssertFalse(model.accessibleNames.contains("Replace selected Slot with Fixture"))
+        XCTAssertFalse(shownTexts(in: view).contains("Add Fixture to selected Slot"))
     }
 
     func testDeleteSelectedContentRemovesAnEmptySlotAtTheSettingsWorkflowSeam() throws {

@@ -216,7 +216,7 @@ public enum HostServiceCatalogue {
     /// Every operation, offered or reserved, in the catalogue's order.
     public static let operations: [HostServiceDefinition] = [
         define("host.toast", [.call: .notOffered, .command: .offered, .viewAction: .notOffered, .request: .notOffered, .answer: .offered],
-               primary: "text", input: ["text"], commands: [.presentFeedback]),
+               primary: "text", input: ["text"]),
         define("host.closeView", [.call: .notOffered, .command: .notOffered, .viewAction: .notOffered,
                                   .request: .notOffered, .answer: .offered]),
         define("host.showPluginSettings", [.call: .notOffered, .command: .offered, .viewAction: .offered,
@@ -269,7 +269,7 @@ public enum HostServiceCatalogue {
                input: ["script", "handler", "arguments"], needsUserAction: true, services: [.runAppScript]),
         define("apps.openDeepLink", [.call: .offered, .command: .offered, .viewAction: .offered, .request: .offered],
                capabilities: [.openAppLinks], failures: [.capabilityDenied, .externalAppMissing, .hostServiceFailed],
-               input: ["template", "parameters"], needsUserAction: true, services: [.openDeepLink], commands: [.openDeepLink]),
+               input: ["template", "parameters"], needsUserAction: true, services: [.openDeepLink]),
         // The App in front and its exits (#83), appended to the current interface. Quit
         // presses the App's ⌘Q item through Accessibility, but Force Quit,
         // under the same ID, needs no System Permission; Close always
@@ -412,10 +412,10 @@ public extension HostServiceCatalogue {
     static func checkCommands(of manifest: PluginManifest, under contracts: PluginInterfaceContracts) throws {
         for command in manifest.commands where command.execution == .host {
             let use = HostServiceRefusal.Use.command(command.id, plugin: manifest.name)
-            if let adapter = command.hostCommand {
-                throw HostServiceRefusal.internalName(adapter.rawValue, replacements: ids(replacing: adapter), use: use)
-            }
             guard let id = command.hostServiceID else { continue }
+            if let adapter = HostCommand(rawValue: id) {
+                throw HostServiceRefusal.internalName(id, replacements: ids(replacing: adapter), use: use)
+            }
             guard contracts.permits(.hostCommand(id), declaredBy: manifest) else {
                 throw refusal(for: id, at: .command, use: use)
             }
@@ -606,22 +606,6 @@ extension HostServiceDefinition {
 
 // MARK: - Running a Command
 
-/// Performs what a scriptless Command naming a catalogue ID needs besides a
-/// Host Service: an internal Host Command's effect with the input the
-/// catalogue gives it, a toast near the pointer, and the Plugin's settings.
-/// The Host's executor checks the Command's current authority itself, as it
-/// does for an internal Host Command.
-public protocol CatalogueCommandExecutor: HostCommandExecutor {
-    /// Performs `command`'s effect with `input` for `action`, whose Command
-    /// names a catalogue ID that the internal adapter performs as `command`.
-    func perform(_ command: HostCommand, input: JSONValue, for action: ActionConfiguration,
-                 in package: PluginPackage) throws -> JSONValue
-    /// `host.toast`: a short message near the pointer (decision N2).
-    func showToast(_ text: String, for action: ActionConfiguration) throws
-    /// `host.showPluginSettings`: the Plugin's own Plugin Settings sheet.
-    func showPluginSettings(for action: ActionConfiguration) throws
-}
-
 /// What running one catalogue Command comes to, with the input as the
 /// implementation takes it.
 enum HostServiceCommandStep: Equatable {
@@ -640,7 +624,7 @@ extension HostServiceDefinition {
         guard let step = try? commandStep(input: resolved, isDirectory: { _ in false }) else { return false }
         switch step {
         case .hostCommand(let adapter, let value): return adapter.isValidInput(value)
-        case .toast(let text): return HostCommand.presentFeedback.isValidInput(.string(text))
+        case .toast(let text): return !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         case .hostService, .pluginSettings: return true
         }
     }
@@ -774,12 +758,12 @@ extension HostActionRunner {
                     return try broker.execute(request: request, for: package, action: action)
                 }
             case .hostCommand(let hostCommand, let input):
-                result = try catalogueExecutor(executor).perform(hostCommand, input: input, for: action, in: package)
+                result = try executor.perform(hostCommand, input: input, for: action, in: package)
             case .toast(let text):
-                try catalogueExecutor(executor).showToast(text, for: action)
+                try executor.showToast(text, for: action)
                 result = .null
             case .pluginSettings:
-                try catalogueExecutor(executor).showPluginSettings(for: action)
+                try executor.showPluginSettings(for: action)
                 result = .null
             }
             return ActionOutcome(actionID: action.id, pluginID: action.pluginID, title: package.manifest.title(of: action),
@@ -800,13 +784,6 @@ extension HostActionRunner {
                                  terminal: .failed(ActionFailure(pluginID: action.pluginID, actionID: action.id,
                                                                  category: category, message: error.localizedDescription)))
         }
-    }
-
-    private func catalogueExecutor(_ executor: HostCommandExecutor) throws -> CatalogueCommandExecutor {
-        guard let executor = executor as? CatalogueCommandExecutor else {
-            throw PluginHostServiceError.unavailable("This Host cannot run catalogue Commands")
-        }
-        return executor
     }
 
     private static func isExistingFolder(_ path: String) -> Bool {

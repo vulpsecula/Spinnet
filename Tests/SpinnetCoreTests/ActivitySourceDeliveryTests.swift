@@ -1,4 +1,5 @@
 import Foundation
+import SpinnetTestSupport
 import XCTest
 @testable import SpinnetCore
 
@@ -11,14 +12,8 @@ final class ActivitySourceDeliveryTests: XCTestCase {
         try registry.register(.init(rootURL: FileManager.default.temporaryDirectory, manifest: manifest))
         let action = try ActionConfiguration(id: .init("show"), pluginID: owner, command: command, input: .null)
         let activities = HostActivities(retention: .immediately)
-        let task = try activities.register(owner: owner, pluginName: "Tasks", kind: "task", status: "Running", stop: {})
-        func publish(_ status: String) {
-            activities.updateTask(task.id, status: status, detail: .object([
-                "id": .string(task.id), "kind": .string("task"), "status": .string(status),
-                "result": status == "ended" ? .object(["outcome": .string("completed")]) : .null
-            ]))
-        }
-        publish("running")
+        let task = try activities.register(owner: owner, pluginName: "Tasks", kind: .task(.sample()), stop: {})
+        activities.updateTask(task.id, .sample())
         let broker = CapabilityCheckedHostServiceBroker(grantStore: PluginCapabilityGrantStore(),
             systemPermissionCheck: { _ in true },
             clipboard: .init(selectedTextProvider: { "" }, clipboardWriter: { _ in }), activities: activities)
@@ -45,7 +40,9 @@ final class ActivitySourceDeliveryTests: XCTestCase {
         engine.setVisible(false, pluginID: owner)
         engine.setVisible(true, pluginID: owner)
 
-        publish("ended")
+        var ended = HostTask.sample("Upgrade", .ended(.completed))
+        ended.result = .object(["outcome": .string("completed")])
+        activities.updateTask(task.id, ended)
         XCTAssertTrue(activities.list().isEmpty, "The user's immediate-history setting must still clear the Status Item")
         while let next = timers.enumerated().min(by: { $0.element.0 < $1.element.0 }), next.element.0 <= 1 {
             let timer = timers.remove(at: next.offset); clock = timer.0; timer.1()
@@ -61,11 +58,8 @@ final class ActivitySourceDeliveryTests: XCTestCase {
         let observation = activities.observe(for: owner)
         let foreign = activities.observe(for: other)
         for index in 0..<(HostActivities.maximumPerPlugin + 2) {
-            let task = try activities.register(owner: owner, pluginName: "Tasks", kind: "task",
-                status: "Running", id: "task-\(index)", stop: {})
-            activities.updateTask(task.id, status: "Ended", detail: .object([
-                "id": .string(task.id), "status": .string("ended")
-            ]))
+            let task = try activities.register(owner: owner, pluginName: "Tasks", kind: .task(.sample()), id: "task-\(index)", stop: {})
+            activities.updateTask(task.id, .sample("Upgrade", .ended(.completed)))
         }
         XCTAssertTrue(activities.list().isEmpty)
         XCTAssertEqual(Set(observation.list().map(\.id)), Set((2..<(HostActivities.maximumPerPlugin + 2)).map { "task-\($0)" }))
@@ -99,12 +93,11 @@ final class ActivitySourceDeliveryTests: XCTestCase {
             try registry.register(.init(rootURL: FileManager.default.temporaryDirectory, manifest: manifest))
             let action = try ActionConfiguration(id: .init("tasks"), pluginID: owner, command: command, input: .null)
             let activities = HostActivities()
-            let task = try activities.register(owner: owner, pluginName: "Tasks", kind: "task", status: "Running", stop: {})
+            let task = try activities.register(owner: owner, pluginName: "Tasks", kind: .task(.sample()), stop: {})
             func publish(_ line: String) {
-                activities.updateTask(task.id, status: "Running", detail: .object([
-                    "id": .string(task.id), "kind": .string("task"), "status": .string("running"),
-                    "log": .array([.string(line)])
-                ]), detached: false)
+                var running = HostTask.sample()
+                running.log = [line]
+                activities.updateTask(task.id, running)
             }
             publish("first chunk")
             let broker = CapabilityCheckedHostServiceBroker(

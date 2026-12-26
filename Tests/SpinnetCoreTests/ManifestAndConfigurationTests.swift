@@ -100,9 +100,6 @@ final class ManifestAndConfigurationTests: XCTestCase {
             "system.runShortcut", "clipboard.write", "selection.paste", "selection.cut", "host.toast"
         ])
         XCTAssertEqual(HostServiceCatalogue.operation("clipboard.write")?.commandCapabilities, [.writeClipboard])
-        XCTAssertEqual(HostCommand.invokeKeyboardShortcut.requiredSystemPermission, .accessibility)
-        XCTAssertEqual(HostCommand.pasteText.requiredSystemPermission, .accessibility)
-        XCTAssertEqual(HostCommand.cutText.requiredSystemPermission, .accessibility)
         XCTAssertTrue(HostCommand.openApplication.isValidInput(.string("com.apple.TextEdit")))
         XCTAssertTrue(HostCommand.openFile.isValidInput(.object(["path": .string("/tmp/file")])))
         XCTAssertTrue(HostCommand.invokeKeyboardShortcut.isValidInput(.object([
@@ -110,19 +107,6 @@ final class ManifestAndConfigurationTests: XCTestCase {
             "modifiers": .array([.string("command")])
         ])))
         XCTAssertFalse(HostCommand.openURL.isValidInput(.string("not a URL")))
-        XCTAssertEqual(
-            HostCommand.openApplication.configurationField?.kind,
-            .application
-        )
-        XCTAssertEqual(
-            HostCommand.openFolder.configurationField?.kind,
-            .folder
-        )
-        XCTAssertEqual(
-            HostCommand.invokeShortcut.configurationField?.kind,
-            .shortcut
-        )
-        XCTAssertNil(HostCommand.copyText.configurationField)
         XCTAssertTrue(HostCommand.copyText.isValidInput(.null))
         XCTAssertTrue(HostCommand.pasteText.isValidInput(.null))
         XCTAssertTrue(HostCommand.cutText.isValidInput(.null))
@@ -132,12 +116,12 @@ final class ManifestAndConfigurationTests: XCTestCase {
         let command = CommandDeclaration(
             id: CommandID("fixture.feedback"),
             title: "Feedback",
-            hostCommand: .presentFeedback,
             configurationField: CommandConfigurationField(
                 kind: .multilineText,
                 title: "Message",
                 placeholder: "Tell us what happened"
-            )
+            ),
+            hostServiceID: "host.toast"
         )
         let restored = try JSONDecoder().decode(
             CommandDeclaration.self,
@@ -169,7 +153,7 @@ final class ManifestAndConfigurationTests: XCTestCase {
         let command = CommandDeclaration(
             id: CommandID("fixture.keyboard"),
             title: "Keyboard Shortcut",
-            hostCommand: .invokeKeyboardShortcut
+            hostServiceID: "keyboard.press"
         )
         let inputs: [JSONValue] = [
             .string("not-a-key"),
@@ -215,7 +199,6 @@ final class ManifestAndConfigurationTests: XCTestCase {
         XCTAssertEqual(manifest.commands.map(\.execution), [.javascript, .javascript])
         XCTAssertEqual(manifest.commands.map(\.scriptPath), ["transform-text.js", "structured-data.js"])
         XCTAssertEqual(manifest.commands.map(\.isConfigurable), [false, true])
-        XCTAssertNil(manifest.commands[0].hostCommand)
     }
 
     func testLegacyOptionalCapabilitiesLoadAsDeclaredCapabilities() throws {
@@ -300,7 +283,7 @@ final class ManifestAndConfigurationTests: XCTestCase {
         let command = CommandDeclaration(
             id: CommandID("fixture.open"),
             title: "Open",
-            hostCommand: .openURL
+            hostServiceID: "open.url"
         )
         let actions = try [
             ActionConfiguration(
@@ -370,40 +353,6 @@ final class ManifestAndConfigurationTests: XCTestCase {
         XCTAssertNil(decoded.slots[1].item?.alias)
     }
 
-    func testLegacySlotNameMigratesToTheBoundMenuItem() throws {
-        let legacyData = Data(#"""
-        {
-          "slots": [
-            {
-              "item": {"primary_action_id": "primary"},
-              "name": "  Work  "
-            },
-            {
-              "item": null,
-              "name": "Stale Empty Slot Alias"
-            }
-          ]
-        }
-        """#.utf8)
-
-        let decoded = try JSONDecoder().decode(MenuConfiguration.self, from: legacyData)
-
-        XCTAssertEqual(decoded.slots[0].item?.alias, "Work")
-        XCTAssertNil(decoded.slots[1].item)
-        XCTAssertNil(decoded.slots[1].item?.alias)
-
-        let migratedData = try JSONEncoder().encode(decoded)
-        let migratedJSON = try XCTUnwrap(
-            JSONSerialization.jsonObject(with: migratedData) as? [String: Any]
-        )
-        let migratedSlots = try XCTUnwrap(migratedJSON["slots"] as? [[String: Any]])
-        XCTAssertEqual(migratedSlots[0]["name"] as? String, nil)
-        XCTAssertEqual(
-            (migratedSlots[0]["item"] as? [String: Any])?["alias"] as? String,
-            "Work"
-        )
-    }
-
     func testMenuItemRejectsDuplicateOrPrimaryAlternateBindings() {
         XCTAssertThrowsError(try MenuItemConfiguration(
             primaryActionID: ActionID("same"),
@@ -414,58 +363,5 @@ final class ManifestAndConfigurationTests: XCTestCase {
             primaryActionID: ActionID("primary"),
             alternateActionIDs: [ActionID("alternate"), ActionID("alternate")]
         ))
-    }
-
-    func testLegacyItemOnlyMenuMigratesToOccupiedSlots() throws {
-        let data = Data(#"""
-        {
-          "items": [
-            {"primary_action_id": "legacy", "alternate_action_ids": []}
-          ]
-        }
-        """#.utf8)
-
-        let menu = try JSONDecoder().decode(MenuConfiguration.self, from: data)
-
-        XCTAssertEqual(menu.slots.count, 1)
-        XCTAssertEqual(menu.slots[0].item?.primaryActionID, ActionID("legacy"))
-    }
-
-    func testLegacyHostConfigurationMigrationPreservesConfiguredActions() throws {
-        let action = try ActionConfiguration(
-            id: ActionID("legacy"),
-            pluginID: PluginID("fixture"),
-            command: CommandDeclaration(
-                id: CommandID("fixture.open"),
-                title: "Open",
-                hostCommand: .openURL
-            ),
-            input: .string("https://example.com")
-        )
-        let current = try HostConfiguration(
-            actions: [action],
-            menu: MenuConfiguration(items: [
-                try MenuItemConfiguration(primaryActionID: action.id)
-            ])
-        )
-        var object = try XCTUnwrap(
-            JSONSerialization.jsonObject(with: JSONEncoder().encode(current))
-                as? [String: Any]
-        )
-        object["menu"] = [
-            "items": [[
-                "primary_action_id": "legacy",
-                "alternate_action_ids": []
-            ]]
-        ]
-
-        let migrated = try JSONDecoder().decode(
-            HostConfiguration.self,
-            from: JSONSerialization.data(withJSONObject: object)
-        )
-
-        XCTAssertEqual(migrated.actions, [action])
-        XCTAssertEqual(migrated.menu.slots.count, 1)
-        XCTAssertEqual(migrated.menu.slots[0].item?.primaryActionID, action.id)
     }
 }

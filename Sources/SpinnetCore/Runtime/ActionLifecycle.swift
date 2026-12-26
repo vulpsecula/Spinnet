@@ -194,7 +194,6 @@ public final class ActionExecutionControl {
 public extension ActionConfiguration {
     /// An explicit invocation (including Retry) never reuses an execution ID.
     func newInvocation() throws -> ActionConfiguration {
-        try ActionConfiguration(id: ActionID(UUID().uuidString), pluginID: pluginID,
-                                command: declaredCommand, input: input)
+        try with(id: ActionID(UUID().uuidString))
     }
 }

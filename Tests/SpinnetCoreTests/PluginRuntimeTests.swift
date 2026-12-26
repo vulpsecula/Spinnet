@@ -1819,8 +1819,7 @@ final class PluginRuntimeTests: XCTestCase {
     }
 }
 
-private struct NoopHostCommandExecutor: CatalogueCommandExecutor {
-    func execute(_ action: ActionConfiguration) throws -> JSONValue { .null }
+private struct NoopHostCommandExecutor: HostCommandExecutor {
     func perform(_ command: HostCommand, input: JSONValue, for action: ActionConfiguration, in package: PluginPackage) throws -> JSONValue { .null }
     func showToast(_ text: String, for action: ActionConfiguration) throws {}
     func showPluginSettings(for action: ActionConfiguration) throws {}

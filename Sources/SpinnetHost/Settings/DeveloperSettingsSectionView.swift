@@ -23,41 +23,40 @@ final class DeveloperSettingsSectionView: HostView {
         super.init()
         pinGeneralContent(content)
         notice.combineAccessibility = true
-        let names = DeveloperSettingsSection.accessibleNames
-        makeHeader(title: names[0])
+        makeHeader(title: localized("Developer"))
 
         let host = section(localized("Host"))
-        let relaunch = addAction(to: host, title: names[1], button: localized("Relaunch"),
+        let relaunch = addAction(to: host, title: localized("Relaunch Spinnet"), button: localized("Relaunch"),
                                  detail: tools.canRelaunch
                                      ? localized("Quit and reopen this app bundle.")
                                      : localized("Only a Host running from an app bundle can reopen itself."),
                                  action: tools.relaunch).button
         relaunch.isEnabled = tools.canRelaunch
         host.addRow(divider())
-        addAction(to: host, title: names[2], button: localized("Open"),
+        addAction(to: host, title: localized("Lifecycle Test Window"), button: localized("Open"),
                   detail: localized("Run the slow and hanging Action fixtures."),
                   action: tools.openLifecycleTestWindow)
 
         if activation.isOfficial { makeActivation() }
 
         let diagnostics = section(localized("Diagnostics"))
-        makeLogRow(title: names[3], in: diagnostics)
+        makeLogRow(title: localized("Record Task logs"), in: diagnostics)
         diagnostics.addRow(divider())
         appPath = addValue(localized("App"))
         version = addValue(localized("Version"))
         plugins = addValue(localized("Plugins"))
         diagnostics.addRow(diagnosticsValues)
         diagnosticsValues.isHidden = true
-        addAction(to: diagnostics, title: names[4], button: localized("Copy"),
+        addAction(to: diagnostics, title: localized("Copy Diagnostics"), button: localized("Copy"),
                   detail: localized("The app path, version and every loaded Plugin, for an acceptance report.")) { [weak self] in
             self?.run(localized("Diagnostics copied"), tools.copyDiagnostics)
         }
         diagnostics.addRow(divider())
-        (revealButton, revealDetail) = addAction(to: diagnostics, title: names[5], button: localized("Reveal in Finder"),
+        (revealButton, revealDetail) = addAction(to: diagnostics, title: localized("Reveal Data Folder"), button: localized("Reveal in Finder"),
                                                   detail: localized("Spinnet's Application Support folder."),
                                                   action: tools.revealDataFolder)
         diagnostics.addRow(divider())
-        addAction(to: diagnostics, title: names[6], button: localized("Copy"),
+        addAction(to: diagnostics, title: localized("Copy Log Stream Command"), button: localized("Copy"),
                   detail: localized("Streams the Host's and its helpers' logs in Terminal.")) { [weak self] in
             self?.run(localized("Log stream command copied"), tools.copyLogStreamCommand)
         }

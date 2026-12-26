@@ -101,29 +101,7 @@ final class PluginLibraryRowView: LibraryRowCardView, NSDraggingSource, NSGestur
         trailingHelpTarget = trailing
         applyHelp(helpText)
         setAccessibilityHelp(nil)
-        let settings = onSettings.map { onSettings in
-            NSAccessibilityCustomAction(name: localized("Plugin Settings: \(preset.name)")) {
-                onSettings()
-                return true
-            }
-        }
-        setAccessibilityCustomActions([
-            NSAccessibilityCustomAction(name: localized("Add \(preset.name) to selected Slot")) {
-                onFill()
-                return true
-            },
-            NSAccessibilityCustomAction(name: localized("Plugin Details: \(preset.name)")) {
-                onDetails?()
-                return onDetails != nil
-            },
-            settings,
-            onRemove.map { onRemove in
-                NSAccessibilityCustomAction(name: localized("Remove Plugin: \(preset.name)")) {
-                    onRemove()
-                    return true
-                }
-            }
-        ].compactMap { $0 })
+        updateAccessibilityActions()
         if onDetails != nil {
             let click = NSClickGestureRecognizer(target: self, action: #selector(openDetails))
             click.numberOfClicksRequired = 2
@@ -215,8 +193,25 @@ final class PluginLibraryRowView: LibraryRowCardView, NSDraggingSource, NSGestur
 
     /// The selected Slot changed: its help and Add follow without a new card.
     func update(help: String, canFillSelectedSlot: Bool) {
-        self.canFillSelectedSlot = canFillSelectedSlot
+        if self.canFillSelectedSlot != canFillSelectedSlot {
+            self.canFillSelectedSlot = canFillSelectedSlot
+            updateAccessibilityActions()
+        }
         applyHelp(preset.localizedUnavailableReason ?? help)
+    }
+
+    /// The same choices as the card's menu: Add only while the selected Slot
+    /// is empty, because placing on a Menu Item replaces it.
+    private func updateAccessibilityActions() {
+        func action(_ name: String, _ run: (() -> Void)?) -> NSAccessibilityCustomAction? {
+            run.map { run in NSAccessibilityCustomAction(name: name) { run(); return true } }
+        }
+        setAccessibilityCustomActions([
+            action(localized("Add \(preset.name) to selected Slot"), canFillSelectedSlot ? onFill : nil),
+            action(localized("Plugin Details: \(preset.name)"), onDetails),
+            action(localized("Plugin Settings: \(preset.name)"), onSettings),
+            action(localized("Remove Plugin: \(preset.name)"), onRemove)
+        ].compactMap { $0 })
     }
 
     private func applyHelp(_ helpText: String) {
@@ -282,8 +277,12 @@ final class PluginLibraryRowView: LibraryRowCardView, NSDraggingSource, NSGestur
         return !(gestureRecognizer is NSPanGestureRecognizer) || canDrag && dragGhost == nil
     }
 
+    /// Written as the Menu's own type, so no other App takes the card.
     func dragPasteboardWriter() -> NSPasteboardWriting? {
-        canDrag ? NSString(string: preset.id) : nil
+        guard canDrag else { return nil }
+        let item = NSPasteboardItem()
+        item.setString(preset.id, forType: RadialMenuView.libraryPresetPasteboardType)
+        return item
     }
 
     @objc private func trackDrag(_ recognizer: NSPanGestureRecognizer) {

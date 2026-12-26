@@ -128,7 +128,8 @@ final class PluginUpdateTests: XCTestCase {
         try PluginSettingsStore(fileURL: settingsURL).setValues(["target": .string("FR")], for: installed.id)
         let editor = HostConfigurationEditor(registry: registry, configuration: try HostConfiguration(
             actions: [], menu: MenuConfiguration(slots: [.empty])))
-        try editor.placeCommand(pluginID: installed.id, commandID: CommandID("updatable.run"), input: .null, inSlotAt: 0)
+        editor.restore(try editor.configuredMenuItem(at: 0, pluginID: installed.id,
+                                                     primaryCommandID: CommandID("updatable.run"), replacingEmptySlot: true))
         let configuration = editor.configuration
         try publish([.init(tag: tag("2.0.0"))])
         try publishAsset(tag: tag("2.0.0"), PluginReleaseFixture.manifest(

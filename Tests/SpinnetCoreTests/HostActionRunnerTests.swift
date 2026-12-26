@@ -2,38 +2,6 @@ import XCTest
 @testable import SpinnetCore
 
 final class HostActionRunnerTests: XCTestCase {
-    func testConfiguredURLActionRunsThroughHostActionSeam() throws {
-        let action = try makeURLAction()
-        let executor = RecordingHostCommandExecutor(result: .success(
-            .object(["opened": .string("https://example.com")])
-        ))
-
-        let outcome = HostActionRunner(executor: executor).invoke(action)
-
-        XCTAssertEqual(executor.actions, [action])
-        XCTAssertEqual(outcome.actionID, action.id)
-        XCTAssertEqual(outcome.pluginID, action.pluginID)
-        guard case .succeeded(let result) = outcome.terminal else {
-            return XCTFail("The configured Host Action should succeed")
-        }
-        XCTAssertEqual(result, .object(["opened": .string("https://example.com")]))
-    }
-
-    func testHostCommandFailureBecomesStableActionFailure() throws {
-        let action = try makeURLAction()
-        let executor = RecordingHostCommandExecutor(result: .failure(TestError.failed))
-
-        let outcome = HostActionRunner(executor: executor).invoke(action)
-
-        guard case .failed(let failure) = outcome.terminal else {
-            return XCTFail("The failed Host Command should produce a failed outcome")
-        }
-        XCTAssertEqual(failure.category, .hostCommandFailed)
-        XCTAssertEqual(failure.pluginID, action.pluginID)
-        XCTAssertEqual(failure.actionID, action.id)
-        XCTAssertEqual(failure.userMessage, "com.example.fixture — action-1 failed (host_command_failed)")
-    }
-
     func testUnavailableConfiguredCommandCannotReachExecutor() throws {
         let action = try makeURLAction()
         let registry = PluginRegistry()
@@ -51,11 +19,11 @@ final class HostActionRunnerTests: XCTestCase {
             rootURL: URL(fileURLWithPath: "/tmp/fixture.spinnetplugin"),
             manifest: manifest
         ))
-        let executor = RecordingHostCommandExecutor(result: .success(.null))
+        let executor = RecordingCatalogueExecutor()
 
         let outcome = HostActionRunner(executor: executor).invoke(action, using: registry)
 
-        XCTAssertTrue(executor.actions.isEmpty)
+        XCTAssertTrue(executor.performed.isEmpty)
         guard case .failed(let failure) = outcome.terminal else {
             return XCTFail("An unavailable Command should produce a failed outcome")
         }
@@ -101,14 +69,14 @@ final class HostActionRunnerTests: XCTestCase {
                 commands: [command]
             )
         ))
-        let executor = RecordingHostCommandExecutor(result: .success(.null))
+        let executor = RecordingCatalogueExecutor()
 
         let outcome = HostActionRunner(
             executor: executor,
             resourceAvailability: { ActionResourceAvailability.missingReason(for: $0) }
         ).invoke(action, using: registry)
 
-        XCTAssertTrue(executor.actions.isEmpty)
+        XCTAssertTrue(executor.performed.isEmpty)
         guard case .failed(let failure) = outcome.terminal else {
             return XCTFail("A missing resource should produce a failed outcome")
         }
@@ -144,7 +112,7 @@ final class HostActionRunnerTests: XCTestCase {
 
         XCTAssertEqual(registry.availability(for: action), .available)
         let outcome = HostActionRunner(
-            executor: RecordingHostCommandExecutor(result: .success(.null)),
+            executor: RecordingCatalogueExecutor(),
             scriptedExecutor: executor
         ).invoke(action, using: registry)
 
@@ -184,7 +152,7 @@ final class HostActionRunnerTests: XCTestCase {
         ))
 
         let outcome = HostActionRunner(
-            executor: RecordingHostCommandExecutor(result: .success(.null)),
+            executor: RecordingCatalogueExecutor(),
             scriptedExecutor: executor
         ).invoke(action, using: registry)
 
@@ -207,20 +175,6 @@ final class HostActionRunnerTests: XCTestCase {
             ),
             input: .string("https://example.com")
         )
-    }
-}
-
-private final class RecordingHostCommandExecutor: HostCommandExecutor {
-    private(set) var actions: [ActionConfiguration] = []
-    private let result: Result<JSONValue, Error>
-
-    init(result: Result<JSONValue, Error>) {
-        self.result = result
-    }
-
-    func execute(_ action: ActionConfiguration) throws -> JSONValue {
-        actions.append(action)
-        return try result.get()
     }
 }
 

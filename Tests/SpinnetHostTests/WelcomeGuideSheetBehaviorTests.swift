@@ -220,11 +220,8 @@ final class WelcomeGuideSheetBehaviorTests: XCTestCase {
             return PluginUpdateOffer(tag: "v1.0.0", manifest: manifest, review: review,
                                      packageURL: URL(fileURLWithPath: "/tmp/\(plugin.id.rawValue).spinnetplugin"))
         }
-        var installed: [PluginID] = []
-        let fixture = try BehaviorFixture(
-            review: { url in try XCTUnwrap(offers.first { $0.packageURL == url }?.review) },
-            install: { installed.append($0.review.manifest.id) }
-        )
+        let store = FakePluginStore { url in try XCTUnwrap(offers.first { $0.packageURL == url }?.review) }
+        let fixture = try BehaviorFixture(store: store)
         fixture.officialPlugins.runInBackground = { $0() }
         fixture.officialPlugins.deliver = { $0() }
         fixture.officialPlugins.lookUpRelease = { plugin in
@@ -255,7 +252,7 @@ final class WelcomeGuideSheetBehaviorTests: XCTestCase {
         XCTAssertTrue(cancelSheet.contentViewController is PluginReviewSheetViewController)
         try button("Cancel", in: try XCTUnwrap(cancelSheet.contentView)).performClick(nil)
         XCTAssertTrue(drain { fixture.officialPlugins.pendingReview.isEmpty && self.currentSheet(on: window) == nil })
-        XCTAssertTrue(installed.isEmpty)
+        XCTAssertTrue(store.installed.map(\.review.manifest.id).isEmpty)
 
         // 2. Ending the sheet without a Cancel response still cancels the review.
         fixture.officialPlugins.installSelected()
@@ -264,7 +261,7 @@ final class WelcomeGuideSheetBehaviorTests: XCTestCase {
         let dismissSheet = try XCTUnwrap(attachedSheet(to: window))
         window.endSheet(dismissSheet)
         XCTAssertTrue(drain { fixture.officialPlugins.pendingReview.isEmpty && self.currentSheet(on: window) == nil })
-        XCTAssertTrue(installed.isEmpty)
+        XCTAssertTrue(store.installed.map(\.review.manifest.id).isEmpty)
 
         // Install commits the whole selection in one sheet.
         fixture.officialPlugins.installSelected()
@@ -276,7 +273,7 @@ final class WelcomeGuideSheetBehaviorTests: XCTestCase {
         XCTAssertTrue(review.lists.values.allSatisfy { $0.access.map(\.capability) == [.readSelectedText] })
         try button("Install", in: try XCTUnwrap(installSheet.contentView)).performClick(nil)
         XCTAssertTrue(drain { fixture.officialPlugins.pendingReview.isEmpty && self.currentSheet(on: window) == nil })
-        XCTAssertEqual(installed, plugins.map(\.id))
+        XCTAssertEqual(store.installed.map(\.review.manifest.id), plugins.map(\.id))
     }
 
     func testTriggerStepEmbedsOpenMenuPanelAndUpdatesTriggerModel() throws {
@@ -700,14 +697,13 @@ private final class BehaviorFixture {
         accessibilityCheck: @escaping () -> Bool = { false },
         accessibilityPermissionRequest: @escaping () -> Void = {},
         screenRecordingPermissionRequest: @escaping () -> Bool = { false },
-        review: @escaping (URL) throws -> PluginInstallationReview = { _ in preconditionFailure("Unexpected review") },
-        install: @escaping (PendingPluginInstallation) throws -> Void = { _ in }
+        store: PluginInstallerStore? = nil
     ) throws {
         suiteName = "WelcomeGuideBehavior.\(UUID().uuidString)"
         defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
         var changes: () -> Int = { 0 }
         guide = WelcomeGuideModel(defaults: defaults, hasInstalledPlugins: { false }, clipboardChangeCount: { changes() })
-        officialPlugins = OfficialPluginInstallModel(isInstalled: { _ in false }, review: review, install: install)
+        officialPlugins = OfficialPluginInstallModel(installer: try .fixture(registry: PluginRegistry(), store: store))
         privacy = PrivacyPermissionsModel(
             grantStore: PluginCapabilityGrantStore(),
             manifests: { [] },

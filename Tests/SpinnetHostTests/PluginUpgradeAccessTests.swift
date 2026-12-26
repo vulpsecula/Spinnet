@@ -46,34 +46,33 @@ final class PluginUpgradeAccessTests: XCTestCase {
         let settings = SettingsWindowModel(editor: HostConfigurationEditor(registry: registry, configuration: configuration),
             metadata: .current, capabilityGrantStore: grants, defaults: defaults,
             accessibilityPermissionCheck: { true }, mouseInputConflictCheck: { _ in [] })
-        settings.menuEditor.reviewPluginInstallation = { try installer.review($0) }
-        settings.menuEditor.installPlugin = { try installer.install($0) }
+        settings.pluginInstaller.store = InstalledPluginFiles(installer, registry: registry)
 
-        settings.menuEditor.installPluginPackage(at: try package(in: directory, version: "2"))
+        settings.pluginInstaller.installPackage(at: try package(in: directory, version: "2"))
 
-        XCTAssertNil(settings.menuEditor.pendingInstallation, "Unchanged access needs no further consent")
+        XCTAssertNil(settings.pluginInstaller.pendingInstallation, "Unchanged access needs no further consent")
         XCTAssertEqual(registry.package(for: original.id)?.manifest.version, "2")
         XCTAssertTrue(grants.missing(in: original).isEmpty)
 
         let expanded = ["keep_awake", "read_frontmost_app", "quit_frontmost_app"]
         let next = try package(in: directory, version: "3", capabilities: expanded)
-        settings.menuEditor.installPluginPackage(at: next)
+        settings.pluginInstaller.installPackage(at: next)
         // The new version asks for more, so it asks before it replaces the old.
-        let pending = try XCTUnwrap(settings.menuEditor.pendingInstallation)
+        let pending = try XCTUnwrap(settings.pluginInstaller.pendingInstallation)
         XCTAssertEqual(pending.installed?.version, "2")
         XCTAssertEqual(pending.review.requestedAccess, [.quitFrontmostApp])
         XCTAssertEqual(registry.package(for: original.id)?.manifest.version, "2")
         let previous = grants.consent(for: original.id)
-        settings.menuEditor.cancelPendingInstallation()
-        XCTAssertNil(settings.menuEditor.pendingInstallation)
+        settings.pluginInstaller.cancelPendingInstallation()
+        XCTAssertNil(settings.pluginInstaller.pendingInstallation)
         XCTAssertEqual(registry.package(for: original.id)?.manifest.version, "2")
         XCTAssertEqual(grants.consent(for: original.id), previous)
         XCTAssertTrue(settings.pluginUpdates.history.allSatisfy { $0.toVersion != "3" })
 
-        settings.menuEditor.installPluginPackage(at: next)
-        settings.menuEditor.confirmPendingInstallation()
-        XCTAssertNil(settings.menuEditor.pendingInstallation)
-        XCTAssertNil(settings.menuEditor.installationResult)
+        settings.pluginInstaller.installPackage(at: next)
+        settings.pluginInstaller.confirmPendingInstallation()
+        XCTAssertNil(settings.pluginInstaller.pendingInstallation)
+        XCTAssertNil(settings.pluginInstaller.installationResult)
         let active = try XCTUnwrap(registry.package(for: original.id)?.manifest)
         XCTAssertEqual(active.version, "3")
         XCTAssertTrue(grants.missing(in: active).isEmpty)
@@ -94,18 +93,17 @@ final class PluginUpgradeAccessTests: XCTestCase {
         let settings = SettingsWindowModel(editor: HostConfigurationEditor(registry: registry, configuration: configuration),
             metadata: .current, capabilityGrantStore: grants, defaults: try XCTUnwrap(UserDefaults(suiteName: UUID().uuidString)),
             accessibilityPermissionCheck: { true }, mouseInputConflictCheck: { _ in [] })
-        settings.menuEditor.reviewPluginInstallation = { try installer.review($0) }
-        settings.menuEditor.installPlugin = { try installer.install($0) }
+        settings.pluginInstaller.store = InstalledPluginFiles(installer, registry: registry)
 
         let hosts = ["api.example.com", "images.example.com"]
         let changed = try package(in: directory, version: "1", capabilities: ["contact_https"], hosts: hosts)
-        settings.menuEditor.installPluginPackage(at: changed)
-        XCTAssertEqual(settings.menuEditor.pendingInstallation?.review.requestedAccess, [.contactHTTPS])
+        settings.pluginInstaller.installPackage(at: changed)
+        XCTAssertEqual(settings.pluginInstaller.pendingInstallation?.review.requestedAccess, [.contactHTTPS])
         XCTAssertEqual(registry.package(for: original.id)?.manifest, original)
-        settings.menuEditor.cancelPendingInstallation()
+        settings.pluginInstaller.cancelPendingInstallation()
         XCTAssertEqual(grants.consent(for: original.id), PluginConsent(to: original))
-        settings.menuEditor.installPluginPackage(at: changed)
-        settings.menuEditor.confirmPendingInstallation()
+        settings.pluginInstaller.installPackage(at: changed)
+        settings.pluginInstaller.confirmPendingInstallation()
         let active = try XCTUnwrap(registry.package(for: original.id)?.manifest)
         XCTAssertEqual(active.scope(for: .contactHTTPS)?.httpsHosts, hosts)
         XCTAssertTrue(grants.allows(.contactHTTPS, in: active))

@@ -105,8 +105,7 @@ final class SavedDataRegressionTests: XCTestCase {
                 XCTAssertTrue(grants.missing(in: package.manifest).isEmpty, name)
             }
             let migrated = try StoredDataMigration.migrate(
-                stored, registry: registry, pluginSettings: settings,
-                defaults: XCTUnwrap(UserDefaults(suiteName: fixture.defaultsSuite)))
+                stored, registry: registry, pluginSettings: settings)
             XCTAssertEqual(migrated, stored, name)
             XCTAssertEqual(try Data(contentsOf: settingsURL), settingsBytes, name)
             try HostConfigurationStore(fileURL: fixture.directory.appendingPathComponent("configuration.json")).save(migrated)

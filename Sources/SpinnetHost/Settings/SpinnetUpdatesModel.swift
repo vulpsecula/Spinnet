@@ -149,12 +149,4 @@ final class SpinnetUpdatesModel: ObservableObject {
         let relative = min(last, now()).formatted(.relative(presentation: .named).locale(HostLocalization.locale))
         return localized("Last checked \(relative)")
     }
-
-    var accessibleNames: [String] {
-        guard updatesItself else { return [summary, localized("View Releases")] }
-        return [localized("Check for Spinnet updates automatically"),
-                localized("Download and install Spinnet updates automatically"),
-                localized("Receive beta updates"), summary,
-                available == nil ? localized("Check Now for Spinnet updates") : localized("Update Spinnet")]
-    }
 }

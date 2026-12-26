@@ -123,7 +123,7 @@ public extension PluginManifest {
             explanation: explanation.map(text), version: version, icon: icon, tags: tags, capabilities: capabilities,
             capabilityPurposes: capabilityPurposes.mapValues(text), capabilityScopes: capabilityScopes, commands: commands.map { command in
                 CommandDeclaration(id: command.id, title: text(command.title), execution: command.execution,
-                    isConfigurable: command.isConfigurable, hostCommand: command.hostCommand, script: command.script,
+                    isConfigurable: command.isConfigurable, script: command.script,
                     configurationField: command.configurationField.map(field), explanation: command.explanation.map(text),
                     configurationFields: command.configurationFields.map(field), deepLinkTemplate: command.deepLinkTemplate,
                     hostServiceID: command.hostServiceID, fixedInput: command.fixedInput, icon: command.icon)

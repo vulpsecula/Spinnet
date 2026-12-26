@@ -31,7 +31,7 @@ final class TranslatorMigrationsTests: XCTestCase {
                                                 input: .null)
         let url = try ActionConfiguration(
             id: ActionID("url"), pluginID: PluginID("com.spinnet.builtin.open-url"),
-            command: CommandDeclaration(id: CommandID("builtin.open_url"), title: "Open URL", hostCommand: .openURL),
+            command: CommandDeclaration(id: CommandID("builtin.open_url"), title: "Open URL", hostServiceID: "open.url"),
             input: .string("https://example.com")
         )
         let configuration = try HostConfiguration(
@@ -76,8 +76,7 @@ final class TranslatorMigrationsTests: XCTestCase {
         }
         let defaults = try XCTUnwrap(UserDefaults(suiteName: "TranslatorMigrationsTests-\(UUID().uuidString)"))
 
-        XCTAssertEqual(try StoredDataMigration.migrate(configuration, registry: registry, pluginSettings: nil,
-                                                       defaults: defaults), configuration,
+        XCTAssertEqual(try StoredDataMigration.migrate(configuration, registry: registry, pluginSettings: nil), configuration,
                        "A removed Translator leaves its Menu Items unavailable, as any removed Plugin does")
     }
 

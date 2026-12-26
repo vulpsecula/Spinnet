@@ -17,13 +17,14 @@ final class MenuAvailabilityRefreshTests: XCTestCase {
         try replay(directOpen: true)
     }
 
-    func testAvailabilityChangesKeepGestureSelectionWhileConfigurationReloadStillDismisses() throws {
+    func testAvailabilityChangesKeepGestureSelectionWhileAChangedCompositionDismisses() throws {
         _ = NSApplication.shared
         let actionID = ActionID("connection-action")
         let configuration = try MenuItemConfiguration(primaryActionID: actionID)
         var available = true
+        var removed = false
         func makeSlots() -> [MenuSlotPresentation] {
-            [.occupied(MenuItemPresentation(configuration: configuration,
+            removed ? [.empty] : [.occupied(MenuItemPresentation(configuration: configuration,
                 primaryAction: MenuActionPresentation(actionID: actionID, title: "Control",
                     availability: available ? .available : .unavailable(.externalAppConnectionRequired("App"))),
                 alternateActions: []))]
@@ -43,7 +44,7 @@ final class MenuAvailabilityRefreshTests: XCTestCase {
         menu.onDismiss = { dismissals += 1 }
 
         available = false
-        menu.refreshAvailability()
+        menu.refresh()
 
         XCTAssertTrue(menu.isOpen)
         XCTAssertEqual(panel.frame, frame)
@@ -51,12 +52,40 @@ final class MenuAvailabilityRefreshTests: XCTestCase {
         XCTAssertEqual(dismissals, 0)
         XCTAssertFalse(try XCTUnwrap(menu.makeActionMenu(for: 0)?.items.first).isEnabled)
         available = true
-        menu.refreshAvailability()
+        menu.refresh()
         XCTAssertTrue(try XCTUnwrap(menu.makeActionMenu(for: 0)?.items.first).isEnabled)
 
-        menu.reload(items: [.empty])
+        removed = true
+        menu.refresh()
         XCTAssertFalse(menu.isOpen)
         XCTAssertEqual(dismissals, 1, "Configuration replacement keeps its existing dismissal semantics")
+    }
+
+    /// A website icon that arrives while the Menu is open joins it in place.
+    func testAnArrivingIconIsDrawnWithoutClosingTheMenu() throws {
+        _ = NSApplication.shared
+        let configuration = try MenuItemConfiguration(primaryActionID: ActionID("website"))
+        let picture = MenuItemIcon.Picture(url: URL(fileURLWithPath: "/tmp/website-icon.png"), darkURL: nil, isTemplate: false)
+        var icon = MenuItemIcon(symbolName: "globe")
+        let menu = MenuPresentationController(items: [])
+        menu.onRefresh = { _ in
+            [.occupied(MenuItemPresentation(configuration: configuration,
+                primaryAction: MenuActionPresentation(actionID: ActionID("website"), title: "Website", availability: .available),
+                alternateActions: [], icon: icon))]
+        }
+        defer { menu.dismiss() }
+        let screen = try XCTUnwrap(NSScreen.main)
+        menu.open(at: CGPoint(x: screen.frame.midX, y: screen.frame.midY))
+        let panel = try XCTUnwrap(NSApp.windows.first { $0.level == .popUpMenu && $0.isVisible })
+        let view = try XCTUnwrap(panel.contentView?.subviews.compactMap { $0 as? RadialMenuView }.first)
+        menu.updateGesture(at: CGPoint(x: panel.frame.midX, y: panel.frame.midY + 90))
+
+        icon = MenuItemIcon(picture: picture)
+        menu.refresh()
+
+        XCTAssertTrue(menu.isOpen)
+        XCTAssertEqual(view.selectedIndex, 0)
+        XCTAssertEqual(view.slots[0].item?.icon.picture, picture)
     }
 
     private func replay(mouseClickDragEnabled: Bool = true, directOpen: Bool = false) throws {
@@ -94,7 +123,7 @@ final class MenuAvailabilityRefreshTests: XCTestCase {
         let refreshed = expectation(description: "Passive connection refresh completes")
         var didFulfill = false
         service.onChange = {
-            menu.refreshAvailability()
+            menu.refresh()
             if !didFulfill { didFulfill = true; refreshed.fulfill() }
         }
         let trigger = GlobalTriggerController(mouseButtonStateCheck: { _ in false })

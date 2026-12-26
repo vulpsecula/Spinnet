@@ -13,57 +13,24 @@ final class MenuOpeningDelayTests: XCTestCase {
         _ = NSApplication.shared
     }
 
-    // MARK: General
+    // MARK: Settings
 
-    func testGeneralOffersTheDelayOpeningAtOnceByDefaultAndShowsEdits() throws {
+    func testTheOpenMenuPanelShowsTheDelayAndItsEdits() throws {
         let suite = "MenuOpeningDelayTests.\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
         let model = SettingsWindowModel(editor: try makeEditor(), metadata: .current, defaults: defaults)
         var applied: [TimeInterval] = []
         model.trigger.onChange = { applied.append($0.mouseOpeningDelay) }
-        model.selectPage(.general)
-
-        XCTAssertTrue(model.accessibleNames.contains("Menu Opening Delay: Opens at once"))
+        model.isOpenMenuPanelOpen = true
+        let (window, view) = mountSettings(model)
+        defer { window.close() }
+        XCTAssertTrue(shownTexts(in: view).isSuperset(of: ["Hold for", "Opens at once"]))
 
         model.trigger.mouseOpeningDelay = 0.3
-        XCTAssertTrue(model.accessibleNames.contains("Menu Opening Delay: 300 ms"))
+
+        XCTAssertTrue(shownTexts(in: view).contains("300 ms"))
         XCTAssertEqual(applied, [0.3])
-
-        model.selectPage(.menu)
-        XCTAssertFalse(model.accessibleNames.contains { $0.hasPrefix("Menu Opening Delay") },
-                       "The delay lives on General only")
-    }
-
-    func testGeneralSaysTheShortcutOpensAtOnceWithoutAccessibility() throws {
-        let suite = "MenuOpeningDelayTests.\(UUID().uuidString)"
-        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
-        defer { defaults.removePersistentDomain(forName: suite) }
-        var accessibility = false
-        let model = SettingsWindowModel(editor: try makeEditor(), metadata: .current, defaults: defaults,
-                                        accessibilityPermissionCheck: { accessibility })
-        model.selectPage(.general)
-        let note = "Without Accessibility, the keyboard shortcut still opens the Menu at once."
-
-        model.trigger.keyboardShortcut = try XCTUnwrap(MenuKeyboardShortcut(manualText: "Opt + D"))
-        XCTAssertFalse(model.accessibleNames.contains(note), "At 0 the shortcut opens at once anyway")
-
-        model.trigger.mouseOpeningDelay = 0.3
-        XCTAssertFalse(model.accessibleNames.contains(note))
-        model.trigger.keyboardOpeningDelay = 0.5
-        XCTAssertTrue(model.accessibleNames.contains(note))
-        try HostLocalization.withLanguage(.simplifiedChinese) {
-            XCTAssertTrue(model.accessibleNames.contains("未获得辅助功能权限时，键盘快捷键仍会立即打开菜单。"))
-        }
-
-        accessibility = true
-        model.privacy.refreshSystemPermissionStatus()
-        XCTAssertFalse(model.accessibleNames.contains(note), "With Accessibility the shortcut waits too")
-
-        accessibility = false
-        model.privacy.refreshSystemPermissionStatus()
-        model.trigger.keyboardShortcut = nil
-        XCTAssertFalse(model.accessibleNames.contains(note), "Without a shortcut there is nothing to say")
     }
 
     // MARK: Mouse trigger

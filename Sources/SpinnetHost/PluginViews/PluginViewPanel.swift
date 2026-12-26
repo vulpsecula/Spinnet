@@ -3,11 +3,6 @@ import SpinnetWindowing
 import SpinnetCore
 import Combine
 
-/// Lets panel content lay out independently of the window size it reports.
-protocol PluginPanelSizing {
-    func stopSizingWindow()
-}
-
 /// Whether the panel's content fills the panel (a user-sized panel) or sets
 /// its size (a panel following its content), and how it reports that size.
 final class PluginPanelFill: ObservableObject {
@@ -77,7 +72,7 @@ final class PluginViewPanelWindow: NSObject, PluginViewWindow, NSWindowDelegate 
     private let panel: PluginViewNSPanel
     var confirmationHost: HostConfirmingPanel? { panel.isVisible ? panel : nil }
     private weak var pageModel: PluginPageModel?
-    private let hosting: NSViewController & PluginPanelSizing
+    private let hosting: NSViewController
     private let fill: PluginPanelFill
     private var layout: PluginPanelLayout?
     /// True while the panel applies `layout` itself, so the moves and
@@ -104,14 +99,13 @@ final class PluginViewPanelWindow: NSObject, PluginViewWindow, NSWindowDelegate 
         self.pageModel = pageModel
     }
 
-    private init(content hosting: NSViewController & PluginPanelSizing, fill: PluginPanelFill, title: String) {
+    private init(content hosting: NSViewController, fill: PluginPanelFill, title: String) {
         panel = PluginViewNSPanel(contentRect: NSRect(x: 0, y: 0, width: Self.width, height: 160),
                                   styleMask: [.titled, .closable, .fullSizeContentView, .nonactivatingPanel],
                                   backing: .buffered, defer: false)
         self.hosting = hosting
         self.fill = fill
         super.init()
-        hosting.stopSizingWindow()
         panel.setPageView(hosting.view)
         panel.contentMinSize = PluginPanelLayout.minimumSize
         // The content's size reaches the panel through `PluginPanelLayout`,

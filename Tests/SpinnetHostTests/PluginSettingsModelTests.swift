@@ -217,13 +217,13 @@ final class PluginSettingsModelTests: XCTestCase {
             registry: registry, grants: grants, persistGrants: {})
         let configuration = try HostConfiguration(actions: [], menu: MenuConfiguration(slots: [.empty]))
         let model = MenuEditorModel(editor: HostConfigurationEditor(registry: registry, configuration: configuration))
-        model.reviewPluginInstallation = { try store.review($0) }
-        model.installPlugin = { try store.install($0) }
+        let installer = PluginInstaller(menuEditor: model)
+        installer.store = InstalledPluginFiles(store, registry: registry)
 
         XCTAssertTrue(try store.review(source).prerequisites.isEmpty)
-        model.installPluginPackage(at: source)
+        installer.installPackage(at: source)
 
-        XCTAssertNil(model.pendingInstallation)
+        XCTAssertNil(installer.pendingInstallation)
         XCTAssertEqual(registry.menuItemPreset(for: PluginReleaseFixture.pluginID)?.stateLabel, "Needs Plugin Settings")
         let manifest = try XCTUnwrap(registry.package(for: PluginReleaseFixture.pluginID)?.manifest)
         let action = try ActionConfiguration(id: ActionID("run"), pluginID: manifest.id,

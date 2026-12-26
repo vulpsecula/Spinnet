@@ -30,7 +30,7 @@ final class ActivityListTests: XCTestCase {
         try effects.start(KeepAwakeRequest(mode: .duration(60)), owner: PluginID("clock"), pluginName: "Clock")
         wall = wall.addingTimeInterval(10_000); uptime += 1
         XCTAssertEqual(registry.list().first?.status, "59s remaining")
-        XCTAssertEqual(registry.list().first?.expiresAt, Date(timeIntervalSince1970: 1_060))
+        XCTAssertEqual(registry.list().first?.kind, .keepAwake(.after(seconds: 59, expiresAt: Date(timeIntervalSince1970: 1_060))))
         wall = wall.addingTimeInterval(-20_000); uptime += 1
         XCTAssertEqual(registry.list().first?.status, "58s remaining")
         XCTAssertEqual(power.count, 2)

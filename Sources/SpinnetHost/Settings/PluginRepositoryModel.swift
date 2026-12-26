@@ -34,6 +34,10 @@ final class PluginRepositoryModel: ObservableObject {
     /// Why the list shown could not be brought up to date.
     @Published private(set) var refreshFailure: String?
     @Published private(set) var repositoryError: String?
+    /// Add Repository was chosen.
+    @Published var asksForRepository = false
+    /// What the chosen Plugin asks for. The user may have left the
+    /// Marketplace while it was downloaded.
     @Published private(set) var pendingReview: PendingPluginInstallation?
     @Published private var activePlugin: PluginID?
     @Published private var waiting: [PublishedPlugin] = []
@@ -62,7 +66,7 @@ final class PluginRepositoryModel: ObservableObject {
     @Published private var packages: [URL: Contents] = [:]
 
     var listReleases: ((PluginUpdateSource, HostFetchedSections.Cancellation) throws -> PluginRepositoryListing)?
-    var lookUpRelease: ((PublishedPlugin, PluginUpdateSource, HostFetchedSections.Cancellation) throws -> PluginReleaseLookup)?
+    var lookUpRelease: ((PublishedPlugin, PluginUpdateSource) throws -> PluginReleaseLookup)?
     /// Reads the release's package, downloading it at first.
     var readPackage: ((PublishedPlugin, PluginUpdateSource, HostFetchedSections.Cancellation) throws -> PluginPackage?)?
 
@@ -79,23 +83,15 @@ final class PluginRepositoryModel: ObservableObject {
     var deliver: (@escaping () -> Void) -> Void = { DispatchQueue.main.async(execute: $0) }
 
     private let defaults: UserDefaults
-    private let isInstalled: (PluginID) -> Bool
-    private let review: (URL) throws -> PluginInstallationReview
-    private let install: (PendingPluginInstallation) throws -> Void
+    private let installer: PluginInstaller
     private var listingGeneration = 0
-    private var lookupGeneration = 0
     private var listingCancellation: HostFetchedSections.Cancellation?
-    private var lookupCancellation: HostFetchedSections.Cancellation?
     private var packageCancellation = HostFetchedSections.Cancellation()
     private var observations: [AnyCancellable] = []
 
-    init(defaults: UserDefaults, isInstalled: @escaping (PluginID) -> Bool,
-         review: @escaping (URL) throws -> PluginInstallationReview,
-         install: @escaping (PendingPluginInstallation) throws -> Void) {
+    init(defaults: UserDefaults, installer: PluginInstaller) {
         self.defaults = defaults
-        self.isInstalled = isInstalled
-        self.review = review
-        self.install = install
+        self.installer = installer
         var sources = [Self.official]
         for name in defaults.stringArray(forKey: Self.repositoriesKey) ?? [] {
             guard let source = try? PluginUpdateSource(github: name),
@@ -104,39 +100,20 @@ final class PluginRepositoryModel: ObservableObject {
         }
         repositories = sources
         selectedSource = Self.official
-    }
-
-    func observeInstalledPlugins<P: Publisher>(_ changes: P) where P.Failure == Never {
-        changes.sink { [weak self] _ in
+        installer.$revision.dropFirst().sink { [weak self] _ in
             self?.objectWillChange.send()
             // A removed Plugin's icon went with its package.
             self?.readListedPackages()
         }.store(in: &observations)
     }
 
+    private func isInstalled(_ pluginID: PluginID) -> Bool { installer.isInstalled(pluginID) }
+
     var isInstalling: Bool { activePlugin != nil }
 
     func open() {
         isPresented = true
         refresh()
-    }
-
-    /// Cancel work and ignore any result that arrived as the browser closed.
-    func close() {
-        listingGeneration += 1
-        lookupGeneration += 1
-        listingCancellation?.cancel()
-        listingCancellation = nil
-        lookupCancellation?.cancel()
-        lookupCancellation = nil
-        cancelPackages()
-        pendingReview = nil
-        activePlugin = nil
-        waiting = []
-        isRefreshing = false
-        refreshFailure = nil
-        isPresented = false
-        endVisit()
     }
 
     /// The user left the Marketplace's list.
@@ -311,23 +288,17 @@ final class PluginRepositoryModel: ObservableObject {
 
     private func startInstalling(_ plugin: PublishedPlugin) {
         guard let lookUpRelease else { return }
-        lookupGeneration += 1
-        let request = lookupGeneration, source = selectedSource
-        let cancellation = HostFetchedSections.Cancellation()
-        lookupCancellation = cancellation
+        let source = selectedSource
         activePlugin = plugin.id
         failures[plugin.id] = nil
         runInBackground { [weak self] in
-            guard !cancellation.isCancelled else { return }
-            let result = Result { try lookUpRelease(plugin, source, cancellation) }
-            self?.deliver { self?.finishLookup(plugin, source: source, result: result, request: request) }
+            let result = Result { try lookUpRelease(plugin, source) }
+            self?.deliver { self?.finishLookup(plugin, source: source, result: result) }
         }
     }
 
     private func finishLookup(_ plugin: PublishedPlugin, source: PluginUpdateSource,
-                              result: Result<PluginReleaseLookup, Error>, request: Int) {
-        guard isPresented, lookupGeneration == request, activePlugin == plugin.id else { return }
-        lookupCancellation = nil
+                              result: Result<PluginReleaseLookup, Error>) {
         do {
             guard !isInstalled(plugin.id) else { return finishInstalling() }
             let lookup = try result.get()
@@ -337,10 +308,10 @@ final class PluginRepositoryModel: ObservableObject {
                     [localized("No compatible release of \(plugin.releaseTitle) could be installed.")] + [reason].compactMap { $0 })
                 return finishInstalling()
             }
-            let checked = try review(offer.packageURL)
+            let checked = try installer.review(offer.packageURL)
             guard checked.manifest == offer.manifest, checked.manifest.id == plugin.id,
                   checked.manifest.updateSource.map(source.isSame) == true else {
-                throw PluginUpdateError.changedSinceCheck(HostText("The downloaded package changed.")) // Not localized: HostText is localized by localizedFailure
+                throw PluginInstaller.packageChanged
             }
             let pending = PendingPluginInstallation(source: offer.packageURL, review: checked,
                                                     installationSource: .github(source))
@@ -361,10 +332,8 @@ final class PluginRepositoryModel: ObservableObject {
 
     private func finishInstall(_ pending: PendingPluginInstallation) throws {
         let id = pending.review.manifest.id
-        guard !isInstalled(id), try review(pending.source).matchesAccessReview(pending.review) else {
-            throw PluginUpdateError.changedSinceCheck(HostText("The downloaded package changed.")) // Not localized: HostText is localized by localizedFailure
-        }
-        try install(pending)
+        guard !isInstalled(id) else { throw PluginInstaller.packageChanged }
+        try installer.installDownloaded(pending)
         failures[id] = nil
         installedThisVisit.insert(id)
         finishInstalling()

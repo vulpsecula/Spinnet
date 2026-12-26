@@ -68,8 +68,6 @@ final class SlotActionParametersView: PluginSheetStack {
 
     private static func parameterPlaceholder(for command: CommandDeclaration) -> String {
         command.configurationField?.placeholder
-            ?? command.hostCommand?.configurationField?.placeholder
-            ?? command.hostCommand?.inputPlaceholder
             ?? localized("Configuration value (JSON or text)")
     }
 
@@ -307,7 +305,7 @@ final class SlotActionParametersView: PluginSheetStack {
             for command: CommandDeclaration,
             draft: MenuItemConfigurationDraft
         ) -> (NSView, () -> Void) {
-            let metadata = command.configurationField ?? command.hostCommand?.configurationField
+            let metadata = command.configurationField
             let axLabel = localized("\(command.title) configuration input")
             let readInput = { draft.inputText(for: command.id) }
             let writeInput: (String) -> Void = { draft.setInputText($0, for: command.id) }
@@ -379,25 +377,7 @@ final class SlotActionParametersView: PluginSheetStack {
                         if textField.currentEditor() == nil { textField.updateText(readInput()) }
                     })
                 }
-            case .text:
-                if command.hostCommand == .invokeService {
-                    let service = ServiceNameFieldView(value: readInput(), accessibilityLabelOverride: axLabel,
-                                                       onChange: writeInput)
-                    return (service, {
-                        if !Self.isEditingText(in: service) { service.updateValue(readInput()) }
-                    })
-                } else {
-                    let textField = NamedTextField(
-                        text: readInput(),
-                        placeholder: SlotActionParametersView.parameterPlaceholder(for: command),
-                        accessibilityName: axLabel,
-                        onChange: writeInput
-                    )
-                    return (textField, {
-                        if textField.currentEditor() == nil { textField.updateText(readInput()) }
-                    })
-                }
-            case .url, .size, .position, .credential, .httpsEndpoint, .orderedChoices, .list:
+            case .text, .url, .size, .position, .credential, .httpsEndpoint, .orderedChoices, .list:
                 let textField = NamedTextField(
                     text: readInput(),
                     placeholder: SlotActionParametersView.parameterPlaceholder(for: command),

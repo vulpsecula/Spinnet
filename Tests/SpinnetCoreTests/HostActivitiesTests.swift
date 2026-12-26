@@ -2,6 +2,7 @@ import XCTest
 import SpinnetCore
 import SpinnetPluginTestKit
 import SpinnetReviewedTools
+import SpinnetTestSupport
 
 /// Tests the approved resource/OS boundary: callers observe Host activities
 /// and the resource they own, without reaching into registry storage.
@@ -9,11 +10,9 @@ final class HostActivitiesTests: XCTestCase {
     func testEndedTaskRemainsVisibleUntilTheHostClearsIt() throws {
         let activities = HostActivities(), owner = PluginID("task-owner"), other = PluginID("other")
         var stops = 0
-        let task = try activities.register(owner: owner, pluginName: "Packages", kind: "task", status: "Running",
+        let task = try activities.register(owner: owner, pluginName: "Packages", kind: .task(.sample()),
                                            removesOnStop: false, stop: { stops += 1 })
-        activities.updateTask(task.id, status: "Ended: completed", detail: .object([
-            "name": .string("Upgrade"), "status": .string("ended"),
-            "result": .object(["outcome": .string("completed")])]))
+        activities.updateTask(task.id, .sample("Upgrade", .ended(.completed)))
 
         XCTAssertEqual(activities.list().map(\.id), [task.id])
         XCTAssertEqual(activities.list(for: owner).map(\.id), [task.id])
@@ -25,11 +24,11 @@ final class HostActivitiesTests: XCTestCase {
 
     func testClearEndedTasksLeavesRunningTasksAndEffectsAlone() throws {
         let activities = HostActivities(), owner = PluginID("owner")
-        let ended = try activities.register(owner: owner, pluginName: "Packages", kind: "task", status: "Running", stop: {})
-        let running = try activities.register(owner: owner, pluginName: "Packages", kind: "task", status: "Running", stop: {})
-        let effect = try activities.register(owner: owner, pluginName: "Coffee", kind: "keep_awake", status: "On", stop: {})
-        activities.updateTask(ended.id, status: "Ended: failed", detail: .object(["status": .string("ended")]))
-        activities.updateTask(running.id, status: "Running", detail: .object(["status": .string("running")]))
+        let ended = try activities.register(owner: owner, pluginName: "Packages", kind: .task(.sample()), stop: {})
+        let running = try activities.register(owner: owner, pluginName: "Packages", kind: .task(.sample()), stop: {})
+        let effect = try activities.register(owner: owner, pluginName: "Coffee", kind: .keepAwake(.stopOnly), stop: {})
+        activities.updateTask(ended.id, .sample("Upgrade", .ended(.completed)))
+        activities.updateTask(running.id, .sample())
 
         XCTAssertFalse(activities.clearEndedTask(running.id))
         XCTAssertFalse(activities.clearEndedTask(effect.id))
@@ -42,11 +41,11 @@ final class HostActivitiesTests: XCTestCase {
         var stopped = 0
         for index in 0..<HostActivities.maximumPerPlugin {
             let id = "task-\(index)"
-            try activities.register(owner: owner, pluginName: "Packages", kind: "task", status: "Running",
+            try activities.register(owner: owner, pluginName: "Packages", kind: .task(.sample()),
                                     id: id, removesOnStop: false, stop: { stopped += 1 })
-            activities.updateTask(id, status: "Ended: completed", detail: .object(["status": .string("ended")]))
+            activities.updateTask(id, .sample("Upgrade", .ended(.completed)))
         }
-        let effect = try activities.register(owner: owner, pluginName: "Coffee", kind: "keep_awake", status: "On", stop: {})
+        let effect = try activities.register(owner: owner, pluginName: "Coffee", kind: .keepAwake(.stopOnly), stop: {})
         XCTAssertEqual(activities.list().count, HostActivities.maximumPerPlugin)
         XCTAssertFalse(activities.list().contains { $0.id == "task-0" })
         XCTAssertTrue(activities.list().contains { $0.id == effect.id })
@@ -57,10 +56,10 @@ final class HostActivitiesTests: XCTestCase {
         let activities = HostActivities()
         for index in 0..<HostActivities.maximumTotal {
             let id = "task-\(index)", owner = PluginID("owner-\(index / HostActivities.maximumPerPlugin)")
-            try activities.register(owner: owner, pluginName: "Packages", kind: "task", status: "Running", id: id, stop: {})
-            activities.updateTask(id, status: "Ended: completed", detail: .object(["status": .string("ended")]))
+            try activities.register(owner: owner, pluginName: "Packages", kind: .task(.sample()), id: id, stop: {})
+            activities.updateTask(id, .sample("Upgrade", .ended(.completed)))
         }
-        let effect = try activities.register(owner: PluginID("new-owner"), pluginName: "Coffee", kind: "keep_awake", status: "On", stop: {})
+        let effect = try activities.register(owner: PluginID("new-owner"), pluginName: "Coffee", kind: .keepAwake(.stopOnly), stop: {})
         XCTAssertEqual(activities.list().count, HostActivities.maximumTotal)
         XCTAssertFalse(activities.list().contains { $0.id == "task-0" })
         XCTAssertTrue(activities.list().contains { $0.id == effect.id })
@@ -69,11 +68,11 @@ final class HostActivitiesTests: XCTestCase {
     func testClearingEndedTaskReleasesItsRetainedHistoryOnce() throws {
         let activities = HostActivities(), owner = PluginID("owner")
         var retainedHistory = true, stops = 0
-        let task = try activities.register(owner: owner, pluginName: "Packages", kind: "task", status: "Running",
+        let task = try activities.register(owner: owner, pluginName: "Packages", kind: .task(.sample()),
                                            removesOnStop: false, onClear: { retainedHistory = false }, stop: { stops += 1 })
         XCTAssertFalse(activities.clearEndedTask(task.id))
         XCTAssertTrue(retainedHistory)
-        activities.updateTask(task.id, status: "Ended: completed", detail: .object(["status": .string("ended")]))
+        activities.updateTask(task.id, .sample("Upgrade", .ended(.completed)))
         XCTAssertTrue(activities.clearEndedTask(task.id))
         XCTAssertFalse(retainedHistory)
         XCTAssertFalse(activities.clearEndedTask(task.id))
@@ -85,11 +84,11 @@ final class HostActivitiesTests: XCTestCase {
         var released: [String] = []
         for index in 0..<HostActivities.maximumPerPlugin {
             let id = "task-\(index)"
-            try activities.register(owner: owner, pluginName: "Packages", kind: "task", status: "Running", id: id,
+            try activities.register(owner: owner, pluginName: "Packages", kind: .task(.sample()), id: id,
                                     onClear: { released.append(id) }, stop: {})
-            activities.updateTask(id, status: "Ended: completed", detail: .object(["status": .string("ended")]))
+            activities.updateTask(id, .sample("Upgrade", .ended(.completed)))
         }
-        try activities.register(owner: owner, pluginName: "Coffee", kind: "keep_awake", status: "On", stop: {})
+        try activities.register(owner: owner, pluginName: "Coffee", kind: .keepAwake(.stopOnly), stop: {})
         XCTAssertEqual(released, ["task-0"])
     }
 
@@ -121,9 +120,9 @@ final class HostActivitiesTests: XCTestCase {
         var now = Date(timeIntervalSince1970: 10_000)
         let activities = HostActivities(now: { now }), owner = PluginID("owner")
         var clears = 0
-        let ended = try activities.register(owner: owner, pluginName: "Packages", kind: "task", status: "Running", onClear: { clears += 1 }, stop: {})
-        let running = try activities.register(owner: owner, pluginName: "Packages", kind: "task", status: "Running", stop: {})
-        activities.updateTask(ended.id, status: "Ended", detail: .object(["status": .string("ended")]), endedAt: now)
+        let ended = try activities.register(owner: owner, pluginName: "Packages", kind: .task(.sample()), onClear: { clears += 1 }, stop: {})
+        let running = try activities.register(owner: owner, pluginName: "Packages", kind: .task(.sample()), stop: {})
+        activities.updateTask(ended.id, endedTask(at: now))
         now.addTimeInterval(3599)
         activities.expireEndedTasks()
         XCTAssertEqual(activities.list().count, 2)
@@ -138,15 +137,14 @@ final class HostActivitiesTests: XCTestCase {
         let now = Date(timeIntervalSince1970: 10_000)
         let activities = HostActivities(retention: immediate, now: { now }), owner = PluginID("owner")
         var clears = 0, stops = 0
-        let task = try activities.register(owner: owner, pluginName: "Packages", kind: "task", status: "Running",
+        let task = try activities.register(owner: owner, pluginName: "Packages", kind: .task(.sample()),
                                            removesOnStop: false, onClear: { clears += 1 }, stop: { stops += 1 })
-        activities.updateTask(task.id, status: "Running", detail: .object(["status": .string("running")]), endedAt: now)
+        activities.updateTask(task.id, .sample())
         XCTAssertEqual(activities.list().map(\.id), [task.id])
         XCTAssertEqual(clears, 0)
 
         // The runner's wall clock can be ahead of the Host's clock.
-        activities.updateTask(task.id, status: "Ended", detail: .object(["status": .string("ended")]),
-                              endedAt: now.addingTimeInterval(60))
+        activities.updateTask(task.id, endedTask(at: now.addingTimeInterval(60)))
         XCTAssertTrue(activities.list().isEmpty)
         XCTAssertEqual(clears, 1)
         XCTAssertEqual(stops, 0)
@@ -156,13 +154,12 @@ final class HostActivitiesTests: XCTestCase {
         let now = Date(timeIntervalSince1970: 10_000)
         let activities = HostActivities(retention: .never, now: { now }), owner = PluginID("owner")
         var clears = 0
-        let ended = try activities.register(owner: owner, pluginName: "Packages", kind: "task", status: "Running",
+        let ended = try activities.register(owner: owner, pluginName: "Packages", kind: .task(.sample()),
                                             onClear: { clears += 1 }, stop: {})
-        let running = try activities.register(owner: owner, pluginName: "Packages", kind: "task", status: "Running", stop: {})
-        let effect = try activities.register(owner: owner, pluginName: "Coffee", kind: "keep_awake", status: "On", stop: {})
-        activities.updateTask(ended.id, status: "Ended", detail: .object(["status": .string("ended")]),
-                              endedAt: now.addingTimeInterval(60))
-        activities.updateTask(running.id, status: "Running", detail: .object(["status": .string("running")]))
+        let running = try activities.register(owner: owner, pluginName: "Packages", kind: .task(.sample()), stop: {})
+        let effect = try activities.register(owner: owner, pluginName: "Coffee", kind: .keepAwake(.stopOnly), stop: {})
+        activities.updateTask(ended.id, endedTask(at: now.addingTimeInterval(60)))
+        activities.updateTask(running.id, .sample())
 
         activities.setEndedTaskRetention(.immediately)
         XCTAssertEqual(Set(activities.list().map(\.id)), Set([running.id, effect.id]))
@@ -172,8 +169,8 @@ final class HostActivitiesTests: XCTestCase {
     func testNeverRetentionKeepsHistoryAndChangingRetentionClearsExpiredHistory() throws {
         let now = Date(timeIntervalSince1970: 100_000)
         let activities = HostActivities(retention: .never, now: { now })
-        let task = try activities.register(owner: PluginID("owner"), pluginName: "Packages", kind: "task", status: "Running", stop: {})
-        activities.updateTask(task.id, status: "Ended", detail: .object(["status": .string("ended")]), endedAt: now.addingTimeInterval(-86_400))
+        let task = try activities.register(owner: PluginID("owner"), pluginName: "Packages", kind: .task(.sample()), stop: {})
+        activities.updateTask(task.id, endedTask(at: now.addingTimeInterval(-86_400)))
         activities.expireEndedTasks()
         XCTAssertEqual(activities.list().count, 1)
         activities.setEndedTaskRetention(.sevenDays)
@@ -248,13 +245,11 @@ final class HostActivitiesTests: XCTestCase {
     func testAHostOnlyActivityIsHiddenFromItsPluginAndOutlivesStop() throws {
         let activities = HostActivities(), owner = PluginID("com.example.brew")
         var stopped = false
-        let hidden = try activities.register(owner: owner, pluginName: "Homebrew", kind: "effect",
-            status: "Running", visibleToOwner: false, removesOnStop: false, stop: { stopped = true })
+        let hidden = try activities.register(owner: owner, pluginName: "Homebrew", kind: .task(.sample()),
+            visibleToOwner: false, removesOnStop: false, stop: { stopped = true })
         XCTAssertTrue(activities.list(for: owner).isEmpty)
         XCTAssertEqual(activities.list().map(\.id), [hidden.id])
         XCTAssertFalse(activities.stop(hidden.id, for: owner))
-        activities.updateStatus(hidden.id, status: "Stopping")
-        XCTAssertEqual(activities.list().first?.status, "Stopping")
         XCTAssertTrue(activities.stop(hidden.id))
         XCTAssertTrue(stopped)
         XCTAssertEqual(activities.list().count, 1, "Stop is not proof that the work ended")
@@ -262,13 +257,53 @@ final class HostActivitiesTests: XCTestCase {
         XCTAssertTrue(activities.list().isEmpty)
     }
 
+    func testWhatThePluginReadsStaysTheSameForEveryKind() throws {
+        let activities = HostActivities(), owner = PluginID("com.example.reader")
+        func register(_ kind: HostActivity.Kind, _ id: String) throws -> JSONValue {
+            try activities.register(owner: owner, pluginName: "Reader", kind: kind, id: id, stop: {})
+            return try XCTUnwrap(activities.list(for: owner).first { $0.id == id }).json
+        }
+        func effect(_ id: String, _ kind: String, _ name: String, _ status: String, _ expires: JSONValue = .null) -> JSONValue {
+            .object(["id": .string(id), "kind": .string(kind), "name": .string(name), "status": .string(status), "expires_at": expires])
+        }
+        XCTAssertEqual(try register(.keepAwake(.stopOnly), "a"), effect("a", "keep_awake", "Reader — Keep Awake", "Until stopped"))
+        XCTAssertEqual(try register(.keepAwake(.after(seconds: 75, expiresAt: Date(timeIntervalSince1970: 10))), "b"),
+                       effect("b", "keep_awake", "Reader — Keep Awake", "1m 15s remaining", .number(10)))
+        XCTAssertEqual(try register(.keepAwake(.appExit("TextEdit")), "c"),
+                       effect("c", "keep_awake", "Reader — Keep Awake", "While TextEdit is running"))
+        XCTAssertEqual(try register(.unaccountedWork(HostText("unknown")), "d"), effect("d", "native_lane", "Reader — Activity", "unknown"))
+
+        var task = HostTask.sample("Upgrade", .stopping, stage: "installing", output: "==> Pouring")
+        task.operation = "upgrade"
+        task.package = .init(name: "wget", kind: "formula")
+        task.log = ["==> Pouring"]
+        task.elapsedSeconds = 4
+        let stopping: [String: JSONValue] = [
+            "id": .string("e"), "kind": .string("task"), "tool": .string("homebrew"), "name": .string("Upgrade wget"),
+            "status": .string("stopping"), "operation": .string("upgrade"), "stage": .string("stopping"),
+            "elapsed_seconds": .number(4), "log": .array([.string("==> Pouring")]), "prevents_idle_sleep": .bool(true),
+            "package": .object(["name": .string("wget"), "kind": .string("formula")]),
+            "output": .string("==> Pouring"), "output_truncated": .bool(false)]
+        XCTAssertEqual(try register(.task(task), "e"), .object(stopping))
+        let result = JSONValue.object(["outcome": .string("failed"), "reason": .string("restart_required")])
+        task.state = .ended(.failed); task.stage = "awaiting restart"; task.result = result; task.preventsIdleSleep = false
+        activities.updateTask("e", task)
+        XCTAssertEqual(activities.list(for: owner).first { $0.id == "e" }?.json, .object(stopping.merging([
+            "status": .string("ended"), "stage": .string("awaiting restart"), "prevents_idle_sleep": .bool(false), "result": result]) { $1 }))
+    }
+
+    private func endedTask(at date: Date) -> HostTask {
+        var task = HostTask.sample("Upgrade", .ended(.completed))
+        task.endedAt = date
+        return task
+    }
+
     func testOnlyTheOwnerOrHostCanStopAResourceAndItIsReleasedOnce() throws {
         let activities = HostActivities()
         let owner = PluginID(rawValue: "com.example.coffee")
         let other = PluginID(rawValue: "com.example.other")
         var resourceIsHeld = true
-        let activity = try activities.register(owner: owner, pluginName: "Coffee", kind: "keep_awake",
-            status: "Until stopped", stop: { resourceIsHeld = false })
+        let activity = try activities.register(owner: owner, pluginName: "Coffee", kind: .keepAwake(.stopOnly), stop: { resourceIsHeld = false })
         XCTAssertEqual(activities.list(for: owner).map(\.id), [activity.id])
         XCTAssertEqual(activities.list(for: other), [])
         XCTAssertFalse(activities.stop(activity.id, for: other))

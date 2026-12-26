@@ -159,12 +159,11 @@ public final class HostKeepAwake {
             display(); system()
             throw PluginHostServiceError.unavailable("The effect owner or bound App changed")
         }
-        let expiry: Date?
-        let status: String
+        let end: HostActivity.KeepAwakeEnd
         switch request.mode {
-        case .manual: expiry = nil; status = "Until stopped"
-        case .duration(let seconds): expiry = now().addingTimeInterval(Double(seconds)); status = "For \(seconds) seconds"
-        case .appAlive: expiry = nil; status = "While \(bound!.name.prefix(256)) is running"
+        case .manual: end = .stopOnly
+        case .duration(let seconds): end = .after(seconds: seconds, expiresAt: now().addingTimeInterval(Double(seconds)))
+        case .appAlive: end = .appExit(String(bound!.name.prefix(256)))
         }
         let countdown: (() -> Int)?
         if case .duration(let seconds) = request.mode {
@@ -174,8 +173,8 @@ public final class HostKeepAwake {
         let cancellation = EffectTimer()
         let activity: HostActivity
         do {
-            activity = try activities.register(owner: owner, pluginName: pluginName, kind: "keep_awake", status: status,
-                                              expiresAt: expiry, remainingSeconds: countdown) { [weak self] in
+            activity = try activities.register(owner: owner, pluginName: pluginName, kind: .keepAwake(end),
+                                              remainingSeconds: countdown) { [weak self] in
                 cancellation.cancel(); display(); system()
                 guard let self else { return }
                 self.lock.lock(); self.appBindings[cancellation.activityID] = nil; self.lock.unlock()
@@ -194,13 +193,13 @@ public final class HostKeepAwake {
     public func invalidate(_ owner: PluginID) {
         lock.lock(); defer { lock.unlock() }
         generations[owner, default: 0] += 1
-        activities.list(for: owner).filter { $0.kind == "keep_awake" }.forEach { activities.stop($0.id, for: owner) }
+        activities.list(for: owner).filter(\.isKeepAwake).forEach { activities.stop($0.id, for: owner) }
     }
 
     public func shutdown() {
         lock.lock(); defer { lock.unlock() }
         isShutdown = true
-        activities.list().filter { $0.kind == "keep_awake" }.forEach { activities.stop($0.id) }
+        activities.list().filter(\.isKeepAwake).forEach { activities.stop($0.id) }
     }
 
     private func terminated(_ app: RunningAppIdentity) {

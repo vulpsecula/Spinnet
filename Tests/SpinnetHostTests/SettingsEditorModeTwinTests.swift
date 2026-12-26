@@ -141,7 +141,7 @@ extension XCTestCase {
     @MainActor
     func makeEditorModeTestModel() throws -> SettingsWindowModel {
         let editor = try makeEditor()
-        for _ in 0..<3 { try editor.addEmptySlot() }
+        for _ in 0..<3 { try editor.insertSlot(.empty, at: editor.configuration.menu.slots.count) }
         let name = "SettingsEditorModeTests.\(UUID())"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
         addTeardownBlock { UserDefaults(suiteName: name)?.removePersistentDomain(forName: name) }

@@ -92,10 +92,8 @@ final class PluginPageImageAndActivityTests: XCTestCase {
         guard case .activityList(let declaration)? = model.page.component("held") else { return XCTFail("Missing list") }
         try compareActivities(model.activityList, declaration: declaration, name: "empty")
         var stops = 0
-        try registry.register(owner: PageHarness.pluginID, pluginName: "Timer", kind: "keep_awake",
-                              status: "12s remaining", id: "first") { stops += 1 }
-        try registry.register(owner: PageHarness.pluginID, pluginName: "Task", kind: "native_lane",
-                              status: "Running", id: "second") { XCTFail("A non-stoppable activity was stopped") }
+        try registry.register(owner: PageHarness.pluginID, pluginName: "Timer", kind: .keepAwake(.after(seconds: 12, expiresAt: nil)), id: "first") { stops += 1 }
+        try registry.register(owner: PageHarness.pluginID, pluginName: "Task", kind: .unaccountedWork(HostText("Running")), id: "second") { XCTFail("A non-stoppable activity was stopped") }
         model.setActivityListVisible(true)
         try compareActivities(model.activityList, declaration: declaration, name: "two")
         let list = PluginPageActivityListComponentView(model: model.activityList)

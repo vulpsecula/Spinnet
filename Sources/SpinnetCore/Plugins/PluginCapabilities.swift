@@ -632,7 +632,7 @@ public final class CapabilityCheckedHostServiceBroker: PluginHostServiceBroker {
         case .stopActivity:
             let id = try KeepAwakeRequest.stopID(input: request.input)
             guard let activities else { throw PluginHostServiceError.unavailable("Host activities") }
-            if activities.list(for: package.manifest.id).contains(where: { $0.id == id && $0.kind == "task" }), tools.canStopTasks {
+            if activities.list(for: package.manifest.id).contains(where: { $0.id == id && $0.task != nil }), tools.canStopTasks {
                 try tools.stopTask(id, owner: package.manifest.id)
                 return .null
             }

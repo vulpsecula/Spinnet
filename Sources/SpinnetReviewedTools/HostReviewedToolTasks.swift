@@ -352,7 +352,7 @@ public final class HostReviewedToolTasks {
     }
     private func register(_ record: HomebrewTaskJournal) throws {
         let id = record.id
-        _ = try activities.register(owner: PluginID(record.owner), pluginName: record.pluginName, kind: "task", status: "Starting — prevents idle system sleep",
+        _ = try activities.register(owner: PluginID(record.owner), pluginName: record.pluginName, kind: .task(hostTask(record)),
             id: id, removesOnStop: false, onClear: { [weak self] in self?.clearHistory(id) }) { [weak self] in try? self?.stop(id) }
         publish(record)
         if executionHeld(record), suddenTerminationAssertions.insert(record.id).inserted { ProcessInfo.processInfo.disableSuddenTermination() }
@@ -364,11 +364,25 @@ public final class HostReviewedToolTasks {
         try? FileManager.default.removeItem(at: root.appendingPathComponent(id))
     }
     private func publish(_ record: HomebrewTaskJournal) {
-        let stopping = FileManager.default.fileExists(atPath: root.appendingPathComponent(record.id).appendingPathComponent("stop").path)
+        activities.updateTask(record.id, hostTask(record), detached: record.detached)
+    }
+    private func hostTask(_ record: HomebrewTaskJournal) -> HostTask {
         let held = executionHeld(record)
-        let state = held ? stopping ? "stopping" : "running" : "ended"
         let input = try? HomebrewTaskInput(record.input)
-        let preventsSleep = held && (!orphanedTasks.contains(record.id) || recoveryPowerReleases[record.id] != nil)
+        var task = HostTask(title: input.map { HostText(key: $0.displayOperation, arguments: []) } ?? HostText("Task"), stage: record.stage)
+        if !held {
+            task.state = .ended(.init(rawValue: Self.text(record.result ?? .null, "outcome")) ?? .unknown)
+            task.result = record.result
+        } else if FileManager.default.fileExists(atPath: root.appendingPathComponent(record.id).appendingPathComponent("stop").path) {
+            task.state = .stopping
+        }
+        if let input {
+            task.operation = input.operation
+            if !input.name.isEmpty { task.package = .init(name: input.name, kind: input.kind) }
+            if ["upgrade", "upgradeAll", "upgradeSelected"].contains(input.operation),
+               case .array(let packages)? = record.package.value(atPointer: "/packages") { task.packageCount = packages.count }
+        }
+        task.preventsIdleSleep = held && (!orphanedTasks.contains(record.id) || recoveryPowerReleases[record.id] != nil)
         // New journals keep just the sanitized output, so the Plugin-facing
         // short summary does not require a second copy on disk. Legacy
         // journals keep their original summary, including those without output.
@@ -380,28 +394,13 @@ public final class HostReviewedToolTasks {
         } else {
             summary = []
         }
-        var detail: [String: JSONValue] = ["id": .string(record.id), "kind": .string("task"), "tool": .string("homebrew"),
-            "name": .string(String("\(input?.displayOperation ?? "Task") \(input?.name ?? "")".prefix(256))), "status": .string(state),
-            "operation": .string(input?.operation ?? "unknown"), "stage": .string(stopping && held ? "stopping" : record.stage),
-            "elapsed_seconds": .number(max(0, (held ? Date() : record.ended ?? Date()).timeIntervalSince(record.started)).rounded(.down)),
-            "log": .array(summary.suffix(20).map { .string(String($0.prefix(200))) }), "prevents_idle_sleep": .bool(preventsSleep)]
-        if let input, !input.name.isEmpty { detail["package"] = .object(["name": .string(input.name), "kind": .string(input.kind)]) }
-        if let output = record.output {
-            detail["output"] = .string(HomebrewCommandOutput.tail(output))
-            detail["output_truncated"] = .bool(record.outputTruncated ?? false)
-        }
-        if !held, let result = record.result { detail["result"] = result }
-        let targets: Int? = if let input, ["upgrade", "upgradeAll", "upgradeSelected"].contains(input.operation),
-            case .array(let packages)? = record.package.value(atPointer: "/packages") {
-            packages.count
-        } else {
-            nil
-        }
-        let status = held
-            ? "\(state.capitalized): \(record.stage)" + (preventsSleep ? " — prevents idle system sleep" : " — idle sleep prevention unavailable")
-            : "Ended: \(Self.text(record.result ?? .null, "outcome"))"
-        activities.updateTask(record.id, status: status, detail: .object(detail), detached: record.detached,
-                              endedAt: record.ended, startedAt: record.started, packageCount: targets)
+        task.log = summary.suffix(20).map { String($0.prefix(200)) }
+        task.output = record.output.map { HomebrewCommandOutput.tail($0) }
+        task.isOutputTruncated = record.outputTruncated ?? false
+        task.startedAt = record.started
+        task.endedAt = record.ended
+        task.elapsedSeconds = Int(max(0, (held ? Date() : record.ended ?? Date()).timeIntervalSince(record.started)))
+        return task
     }
     private func recover() {
         var info = stat()
@@ -458,9 +457,10 @@ public final class HostReviewedToolTasks {
         if let recoveryPower {
             recoveryPowerReleases["incomplete-inventory"] = try? recoveryPower.acquire(.idleSystem, reason: "Spinnet incomplete Task recovery")
         }
-        let sleep = recoveryPowerReleases["incomplete-inventory"] != nil ? "prevents idle system sleep" : "idle sleep prevention unavailable"
-        _ = try? activities.register(owner: .init("host-task-recovery"), pluginName: "Homebrew", kind: "native_lane",
-            status: "Task recovery inventory incomplete; new work blocked; Stop ownership unavailable; no replay; " + sleep,
+        let sleep = recoveryPowerReleases["incomplete-inventory"] != nil
+            ? HostText("prevents idle system sleep") : HostText("idle sleep prevention unavailable")
+        _ = try? activities.register(owner: .init("host-task-recovery"), pluginName: "Homebrew", kind: .unaccountedWork(
+            HostText("Task recovery inventory incomplete; new work blocked; Stop ownership unavailable; no replay; %@", sleep)),
             visibleToOwner: false, removesOnStop: false, stop: {})
     }
     private func reconcileLostRunner(_ record: inout HomebrewTaskJournal, directory: URL) {

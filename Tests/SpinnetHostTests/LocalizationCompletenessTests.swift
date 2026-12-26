@@ -224,7 +224,6 @@ final class LocalizationCompletenessTests: XCTestCase {
                 RunLoop.main.run(until: Date().addingTimeInterval(0.08))
                 contentView.layoutSubtreeIfNeeded()
                 let shown = renderedAccessibilityLabels(in: contentView)
-                    .union(controller.presentationSnapshot.accessibleNames)
                 let english = shown.filter(LocalizedSurfaces.containsUntranslatedEnglish).sorted()
                 XCTAssertEqual(english, [], "\(page.rawValue) shows English in 简体中文")
             }
@@ -236,7 +235,7 @@ final class LocalizationCompletenessTests: XCTestCase {
             let controller = try makeController()
             defer { controller.close() }
             controller.select(page: .menu)
-            let shown = controller.presentationSnapshot.accessibleNames
+            let shown = try shownTexts(in: controller)
             XCTAssertTrue(shown.contains { $0.hasPrefix("Fixture、") && $0.contains("命令：Open URL、Transform Text") },
                           "The Plugin's name and Command titles are not translated: \(shown)")
             XCTAssertTrue(shown.contains("资源库"))
@@ -383,18 +382,17 @@ final class LocalizationCompletenessTests: XCTestCase {
         _ = NSApplication.shared
         try HostLocalization.withLanguage(.simplifiedChinese) {
             let activities = HostActivities()
-            try activities.register(owner: PluginID("clock"), pluginName: "Clock", kind: "keep_awake",
-                                    status: "Until stopped", stop: {})
-            try activities.register(owner: PluginID("clock"), pluginName: "Clock", kind: "keep_awake",
-                                    status: "While TextEdit is running", stop: {})
-            try activities.register(owner: PluginID("timer"), pluginName: "Timer", kind: "keep_awake", status: "",
+            try activities.register(owner: PluginID("clock"), pluginName: "Clock", kind: .keepAwake(.stopOnly), stop: {})
+            try activities.register(owner: PluginID("clock"), pluginName: "Clock", kind: .keepAwake(.appExit("TextEdit")), stop: {})
+            try activities.register(owner: PluginID("timer"), pluginName: "Timer", kind: .keepAwake(.after(seconds: 0, expiresAt: nil)),
                                     remainingSeconds: { 3_725 }, stop: {})
-            let task = try activities.register(owner: PluginID("brew"), pluginName: "Homebrew", kind: "task",
-                                               status: "Starting — prevents idle system sleep", stop: {})
-            activities.updateTask(task.id, status: "Running: fetching — prevents idle system sleep", detail: .object([
-                "name": .string("Upgrade Selected Packages wget"), "status": .string("running"),
-                "operation": .string("upgradeSelected"), "stage": .string("fetching"),
-                "package": .object(["name": .string("wget")]), "prevents_idle_sleep": .bool(true)]))
+            var task = HostTask(title: HostText(key: HomebrewTaskInput.displayOperation(of: "upgradeSelected"), arguments: []), stage: "fetching")
+            task.package = .init(name: "wget", kind: "formula")
+            for (id, state) in [("running", HostTask.State.running), ("ended", .ended(.completed))] {
+                try activities.register(owner: PluginID("brew"), pluginName: "Homebrew", kind: .task(task), id: id, stop: {})
+                task.state = state
+                activities.updateTask(id, task)
+            }
             let menu = StatusItemController(openSettings: {}, quit: {}, activities: activities).makeMenu()
             let activityRows = menu.items.compactMap { $0.view as? HostActivityMenuRow }
             let shown = activityRows.map(\.displayedStatus) + menu.items.flatMap { [$0.title, $0.accessibilityLabel(), $0.accessibilityHelp()].compactMap { $0 } }
@@ -407,6 +405,7 @@ final class LocalizationCompletenessTests: XCTestCase {
             XCTAssertTrue(shown.contains { $0.hasPrefix("剩余") }, "\(shown)")
             XCTAssertTrue(shown.contains("Homebrew：升级所选软件包 wget"), "\(shown)")
             XCTAssertTrue(shown.contains("正在运行：fetching — 阻止系统闲置睡眠"), "\(shown)")
+            XCTAssertTrue(shown.contains("已结束：已完成"), "\(shown)")
         }
     }
 
@@ -474,8 +473,10 @@ final class LocalizationCompletenessTests: XCTestCase {
             model.openAtLaunch()
             // Brands, and the URL of 打开 URL, are the same in both languages.
             let pluginNames = ["Bob", "Shottr", "Spotify", "Homebrew", "Google Chrome", "Safari", "SpinnetPlugins", "URL"]
+            let (window, view) = mountWelcomeGuide(model)
+            defer { window.close() }
             while true {
-                let english = model.welcomeGuideAccessibleNames
+                let english = shownTexts(in: view)
                     .map { LocalizedSurfaces.removing(pluginNames, from: $0) }
                     .filter(LocalizedSurfaces.containsUntranslatedEnglish)
                 XCTAssertEqual(english, [], "\(model.welcomeGuide.step)")
@@ -515,7 +516,6 @@ enum LocalizedSurfaces {
         "Application/HostPluginFiles.swift": "folder names",
         "Application/HostRelaunch.swift": "a shell command",
         "Application/LifecycleTestWindow.swift": "a Debug-only developer window",
-        "Application/Migrations/ScreenshotPluginMigration.swift": "the Screenshot Plugin's manifest Command titles",
         "Application/UIPreviewRenderer.swift": "the developer --render-ui option and its fixtures",
         "Services/StageManagerStrip.swift": "system defaults keys",
         "Services/DockSpace.swift": "system defaults keys",
@@ -544,7 +544,7 @@ enum LocalizedSurfaces {
     /// Reviewed Tools set as they are; the Host shows each from the catalog.
     static let fixedCoreTexts = [
         "Reading Homebrew Services…", "No Homebrew services for this account",
-        "Until stopped", "Starting — prevents idle system sleep", "Stopping"
+        "Stopping"
     ]
 
     /// The catalog keys `HostText("…")` literals in `source` name.

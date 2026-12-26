@@ -1,5 +1,6 @@
 import AppKit
 import SpinnetCore
+import SpinnetWindowing
 import XCTest
 @testable import SpinnetHost
 
@@ -16,7 +17,7 @@ extension XCTestCase {
     func makeController(emptySlotCount: Int = 0) throws -> SettingsWindowController {
         let editor = try makeEditor()
         for _ in 0..<emptySlotCount {
-            try editor.addEmptySlot()
+            try editor.insertSlot(.empty, at: editor.configuration.menu.slots.count)
         }
         let controller = SettingsWindowController(editor: editor)
         controller.window?.contentView?.layoutSubtreeIfNeeded()
@@ -93,7 +94,39 @@ extension XCTestCase {
         return representation
     }
 
-    func renderedAccessibilityLabels(in root: NSObject) -> Set<String> {
+    /// Everything a screen reader finds in a view: labels, titles, values and
+    /// custom actions. Hidden views are left out.
+    func shownTexts(in root: NSView) -> Set<String> {
+        RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+        root.layoutSubtreeIfNeeded()
+        return renderedAccessibilityLabels(in: root, withValues: true)
+    }
+
+    func shownTexts(in controller: SettingsWindowController) throws -> Set<String> {
+        shownTexts(in: try XCTUnwrap(controller.window?.contentView))
+    }
+
+    /// The Settings window's content for a model, in a window that stays off
+    /// the screen.
+    func mountSettings(_ model: SettingsWindowModel) -> (window: NSWindow, view: NSView) {
+        mount(SettingsRootViewController(model: model, openURL: { _ in true }))
+    }
+
+    func mountWelcomeGuide(_ model: SettingsWindowModel) -> (window: NSWindow, view: NSView) {
+        mount(WelcomeGuideSheetViewController(model: model, openURL: { _ in true }, openAccessibilitySettings: {}))
+    }
+
+    private func mount(_ controller: NSViewController) -> (window: NSWindow, view: NSView) {
+        let window = HostWindow(contentRect: NSRect(x: 0, y: 0, width: 1040, height: 700), styleMask: [.titled],
+                                backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentViewController = controller
+        // The window takes its content's size, which is zero before layout.
+        window.setContentSize(NSSize(width: 1040, height: 700))
+        return (window, controller.view)
+    }
+
+    func renderedAccessibilityLabels(in root: NSObject, withValues: Bool = false) -> Set<String> {
         var labels = Set<String>()
         var visited = Set<ObjectIdentifier>()
 
@@ -101,11 +134,12 @@ extension XCTestCase {
             guard let object = value as? NSObject else { return }
             let identifier = ObjectIdentifier(object)
             guard visited.insert(identifier).inserted else { return }
+            if withValues, (object as? NSView)?.isHiddenOrHasHiddenAncestor == true { return }
             let attributeValue = NSSelectorFromString("accessibilityAttributeValue:")
             let accessibilityLabel = NSSelectorFromString("accessibilityLabel")
             let accessibilityChildren = NSSelectorFromString("accessibilityChildren")
             var descriptions: [String] = object.responds(to: attributeValue)
-                ? [NSAccessibility.Attribute.description, .title].compactMap { attribute in
+                ? ([.description, .title] + (withValues ? [.value, .valueDescription] : [])).compactMap { (attribute: NSAccessibility.Attribute) in
                     object.perform(attributeValue, with: attribute)?
                         .takeUnretainedValue() as? String
                 }
@@ -113,6 +147,11 @@ extension XCTestCase {
             if object.responds(to: accessibilityLabel),
                let label = object.perform(accessibilityLabel)?.takeUnretainedValue() as? String {
                 descriptions.append(label)
+            }
+            if withValues, let element = object as? NSAccessibilityProtocol {
+                descriptions += (element.accessibilityCustomActions() ?? []).map(\.name)
+                if let value = element.accessibilityValue() as? String { descriptions.append(value) }
+                if let value = element.accessibilityValueDescription() { descriptions.append(value) }
             }
             var children = object.responds(to: attributeValue)
                 ? object.perform(attributeValue, with: NSAccessibility.Attribute.children)?

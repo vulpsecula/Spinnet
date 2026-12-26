@@ -4,10 +4,8 @@ import XCTest
 @testable import SpinnetHost
 
 /// Screenshots are a Host feature: three capture Host Commands, run by the
-/// Screenshot Plugin's one Preset, a Host setting for what happens
-/// afterwards, and a migration for Menu Items built from the retired scripted
-/// Screenshot Plugin. The capture
-/// adapter is a closure here; `NativeScreenCaptureTests` covers the real one.
+/// Screenshot Plugin's one Preset, and a Host setting for what happens
+/// afterwards. The capture adapter is a closure here; `NativeScreenCaptureTests` covers the real one.
 final class ScreenshotHostCommandTests: XCTestCase {
 
     // MARK: - The Screenshot Plugin
@@ -103,113 +101,6 @@ final class ScreenshotHostCommandTests: XCTestCase {
         let temporary = FileManager.default.temporaryDirectory.path
         XCTAssertNil(HostResourceAvailability.missingReason(
             for: area, screenshotSettings: ScreenshotSettings(afterCapture: .copyAndSave, saveFolder: temporary)))
-    }
-
-    // MARK: - Migrating the retired Screenshot Plugin
-
-    func testMenuItemsBuiltFromTheScreenshotPluginBecomeTheHostCommands() throws {
-        func scripted(_ id: String, _ command: String, title: String) throws -> ActionConfiguration {
-            try ActionConfiguration(
-                id: ActionID(id), pluginID: ScreenshotPluginMigration.retiredPluginID,
-                command: CommandDeclaration(id: CommandID(command), title: title, execution: .javascript, script: "capture.js"),
-                input: .object(["after_capture": .string("Save to Folder"), "format": .string("JPEG"), "folder": .string("~/Pictures")])
-            )
-        }
-        let url = try ActionConfiguration(
-            id: ActionID("url"), pluginID: PluginID("com.spinnet.builtin.open-url"),
-            command: CommandDeclaration(id: CommandID("builtin.open_url"), title: "Open URL", hostCommand: .openURL),
-            input: .string("https://example.com")
-        )
-        let configuration = try HostConfiguration(
-            actions: [try scripted("a", "screenshot.capture_area", title: "Capture Area"),
-                      try scripted("f", "screenshot.capture_full_screen", title: "Capture Full Screen"),
-                      try scripted("w", "screenshot.capture_window", title: "Capture Window"), url],
-            menu: MenuConfiguration(slots: [
-                .occupied(try MenuItemConfiguration(primaryActionID: ActionID("a"), alternateActionIDs: [ActionID("f")],
-                                                    disabledAlternateActionIDs: [ActionID("w")], alias: "Shoot")),
-                .occupied(try MenuItemConfiguration(primaryActionID: ActionID("url"))),
-                .empty
-            ])
-        )
-
-        let migrated = try XCTUnwrap(ScreenshotPluginMigration.migrate(configuration))
-
-        XCTAssertEqual(migrated.menu, configuration.menu, "Slots, aliases and bindings are kept")
-        XCTAssertEqual(migrated.actions.map(\.id), configuration.actions.map(\.id))
-        let captures = Array(migrated.actions.prefix(3))
-        XCTAssertTrue(captures.allSatisfy { $0.pluginID == PluginID("com.spinnet.builtin.screenshot") && $0.execution == .host && $0.input == .null })
-        XCTAssertEqual(captures.map(\.hostServiceID), Array(repeating: "screen.capture", count: 3))
-        XCTAssertTrue(captures.allSatisfy { $0.hostCommand == nil })
-        XCTAssertEqual(migrated.actions[3], url)
-
-        let registry = PluginRegistry()
-        for package in try OfficialPluginFixtures.hostCommandPlugins() { try registry.register(package) }
-        for action in captures {
-            XCTAssertEqual(registry.availability(for: action), .available, "\(action.commandID) matches its Host Command")
-        }
-        XCTAssertNil(try ScreenshotPluginMigration.migrate(migrated), "A migrated configuration has nothing left to migrate")
-    }
-
-    /// The retired Plugin kept after-capture values per Action. The first
-    /// Menu Item's Primary Action becomes the Host setting, so a user who
-    /// saved JPEGs keeps saving JPEGs; stored settings are never replaced.
-    func testTheFirstMenuItemsAfterCaptureValuesSeedTheScreenshotsSettings() throws {
-        func scripted(_ id: String, _ values: [String: String]) throws -> ActionConfiguration {
-            try ActionConfiguration(
-                id: ActionID(id), pluginID: ScreenshotPluginMigration.retiredPluginID,
-                command: CommandDeclaration(id: CommandID("screenshot.capture_area"), title: "Capture Area",
-                                            execution: .javascript, script: "capture.js"),
-                input: .object(values.mapValues(JSONValue.string))
-            )
-        }
-        let loose = try scripted("loose", ["after_capture": "Copy to Clipboard", "format": "PNG", "folder": "~/Desktop"])
-        let primary = try scripted("primary", ["after_capture": "Copy and Save", "format": "JPEG", "folder": "~/Pictures"])
-        let configuration = try HostConfiguration(actions: [loose, primary], menu: MenuConfiguration(slots: [
-            .empty, .occupied(try MenuItemConfiguration(primaryActionID: primary.id))
-        ]))
-        XCTAssertEqual(ScreenshotPluginMigration.settings(from: configuration),
-                       ScreenshotSettings(afterCapture: .copyAndSave, format: .jpeg, saveFolder: "~/Pictures"))
-
-        let suite = "Spinnet.screenshot-seed.\(UUID().uuidString)"
-        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
-        defer { defaults.removePersistentDomain(forName: suite) }
-        ScreenshotPluginMigration.seedSettings(from: configuration, in: defaults)
-        XCTAssertEqual(ScreenshotSettings(defaults: defaults).format, .jpeg)
-        ScreenshotSettings().save(to: defaults)
-        ScreenshotPluginMigration.seedSettings(from: configuration, in: defaults)
-        XCTAssertEqual(ScreenshotSettings(defaults: defaults), ScreenshotSettings(), "Stored settings stand")
-
-        let unreadable = try HostConfiguration(actions: [try scripted("x", ["after_capture": "Print"])],
-                                               menu: MenuConfiguration(slots: [.empty]))
-        XCTAssertNil(ScreenshotPluginMigration.settings(from: unreadable))
-    }
-
-    func testAnUnknownScreenshotCommandIsLeftForTheRegistryToReport() throws {
-        let stray = try ActionConfiguration(
-            id: ActionID("s"), pluginID: ScreenshotPluginMigration.retiredPluginID,
-            command: CommandDeclaration(id: CommandID("screenshot.capture_scrolling"), title: "Scrolling",
-                                        execution: .javascript, script: "capture.js"),
-            input: .null
-        )
-        let configuration = try HostConfiguration(actions: [stray], menu: MenuConfiguration(slots: [
-            .occupied(try MenuItemConfiguration(primaryActionID: stray.id))
-        ]))
-        XCTAssertNil(try ScreenshotPluginMigration.migrate(configuration))
-    }
-
-    func testTheRetiredScreenshotPluginsConsentDoesNotCarryOver() throws {
-        let (package, _, grants) = try screenshotPackage()
-        let retired = ScreenshotPluginMigration.retiredPluginID
-        let data = Data("""
-        [{"pluginID":"\(retired.rawValue)","pluginVersion":"1.0.0","capability":"capture_screen","decision":"granted"}]
-        """.utf8)
-        let migrated = try StoredDataMigration.consents(fromDecisions: data) {
-            $0 == package.manifest.id ? package.manifest.version : nil
-        }
-        XCTAssertTrue(migrated.isEmpty)
-        XCTAssertEqual(grants.missing(in: package.manifest), [.captureScreen])
-        grants.agree(to: package.manifest)
-        XCTAssertTrue(grants.allows(.captureScreen, in: package.manifest))
     }
 
     // MARK: - The Screenshot Plugin Settings

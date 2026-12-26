@@ -14,17 +14,14 @@ final class PluginLibraryBehaviorTests: XCTestCase {
     func testSearchAndTabFollowPanelAndModel() throws {
         let editor = try makeEditor()
         var tab = PluginLibraryPresentation.Tab.library
-        var queries: [String] = []
         func inputs() -> PluginLibraryPanelView.Inputs {
-            fixturePanelInputs(editor: editor, tab: tab, repositories: repositories, presets: { query, _ in
-                queries.append(query)
-                return []
-            }, selectTab: { tab = $0 })
+            fixturePanelInputs(editor: editor, tab: tab, repositories: repositories, selectTab: { tab = $0 })
         }
-        let repositories = fixtureRepositories()
+        let repositories = try fixtureRepositories()
         let panel = PluginLibraryPanelView(inputs: inputs())
         let window = mount(panel)
         defer { window.close() }
+        XCTAssertNotNil(descendant(PluginLibraryRowView.self, in: panel))
         let key = try XCTUnwrap(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: .command,
                                                 timestamp: 0, windowNumber: window.windowNumber, context: nil,
                                                 characters: "k", charactersIgnoringModifiers: "k", isARepeat: false, keyCode: 40))
@@ -33,7 +30,7 @@ final class PluginLibraryBehaviorTests: XCTestCase {
         panel.searchRow.field.stringValue = "clip"
         panel.searchRow.controlTextDidChange(Notification(name: NSControl.textDidChangeNotification))
         panel.layoutSubtreeIfNeeded()
-        XCTAssertEqual(queries.last, "clip")
+        XCTAssertNil(descendant(PluginLibraryRowView.self, in: panel), "No installed Plugin matches")
         _ = window.makeFirstResponder(nil)
 
         let marketplace = try XCTUnwrap(button("Marketplace", in: panel))
@@ -192,14 +189,14 @@ final class PluginLibraryBehaviorTests: XCTestCase {
         let list = try XCTUnwrap(descendant(PluginLibraryScrollView.self, in: panel)).contentView
         let pointer = try RestingPointer(over: XCTUnwrap(descendant(PluginLibraryRowView.self, in: panel)))
         let steps: [(what: String, offset: CGFloat, query: String, card: String)] = [
-            ("at first", 0, "", "Card 1"),
-            ("back in place", 0, "1", "Card 1"),
-            ("back in place again", 0, "", "Card 1"),
-            ("then scrolled", 104, "", "Card 3"),
-            ("then scrolled back", 0, "", "Card 1"),
-            ("put in the first place", 0, "2", "Card 2"),
-            ("put back from there", 0, "", "Card 1"),
-            ("then scrolled again", 104, "", "Card 3")
+            ("at first", 0, "", "Card 01"),
+            ("back in place", 0, "1", "Card 01"),
+            ("back in place again", 0, "", "Card 01"),
+            ("then scrolled", 104, "", "Card 03"),
+            ("then scrolled back", 0, "", "Card 01"),
+            ("put in the first place", 0, "2", "Card 02"),
+            ("put back from there", 0, "", "Card 01"),
+            ("then scrolled again", 104, "", "Card 03")
         ]
         for step in steps {
             if panel.searchRow.field.stringValue != step.query {
@@ -212,14 +209,10 @@ final class PluginLibraryBehaviorTests: XCTestCase {
         }
     }
 
-    /// A Library of cards named "Card 1" and so on, searched by name.
+    /// A Library of cards named "Card 01" and so on, searched by name.
     private func libraryPanel(cards: Int) throws -> PluginLibraryPanelView {
-        let presets = (1...cards).map {
-            MenuItemPreset(pluginID: PluginID("com.example.card\($0)"), name: "Card \($0)", commands: [], declaration: .init())
-        }
-        return PluginLibraryPanelView(inputs: fixturePanelInputs(editor: try makeEditor(), tab: .library, presets: { query, _ in
-            query.isEmpty ? presets : presets.filter { $0.name.contains(query) }
-        }))
+        let manifests = try (1...cards).map { try fixtureManifest("com.example.card\($0)", name: String(format: "Card %02d", $0)) }
+        return PluginLibraryPanelView(inputs: fixturePanelInputs(editor: try fixtureLibraryEditor(manifests), tab: .library))
     }
 
     /// Checks the fill and the ⋯ button of every card, and names the card the
@@ -242,13 +235,10 @@ final class PluginLibraryBehaviorTests: XCTestCase {
     }
 
     func testTagPopUpFiltersCardsAndKeepsDiscoverLink() throws {
-        let fixture = fixturePreset()
         let media = LibraryFilter.tag(.media)
-        let other = MenuItemPreset(pluginID: PluginID("com.example.other"), name: "Other", commands: [], declaration: .init())
-        let panel = PluginLibraryPanelView(inputs: fixturePanelInputs(editor: try makeEditor(), tab: .library,
-                                                                      repositories: fixtureRepositories(),
-                                                                      filters: [.all, media],
-                                                                      presets: { _, filter in filter == media ? [fixture] : [fixture, other] }))
+        let fixture = try fixtureManifest("com.example.fixture", name: "Fixture", tags: [.media])
+        let editor = try fixtureLibraryEditor([fixture, fixtureManifest("com.example.other", name: "Other")])
+        let panel = PluginLibraryPanelView(inputs: fixturePanelInputs(editor: editor, tab: .library, repositories: try fixtureRepositories()))
         let window = mount(panel)
         defer { window.close() }
         let picker = try XCTUnwrap(button("Filter Library by Plugin Tag", in: panel) as? SettingsColumnPopUpButton)
@@ -260,7 +250,7 @@ final class PluginLibraryBehaviorTests: XCTestCase {
         panel.layoutSubtreeIfNeeded()
         XCTAssertEqual(picker.value, media.title)
         XCTAssertEqual(descendant(PluginLibraryCardGrid.self, in: panel)?.cards.count, 1)
-        XCTAssertEqual(descendant(PluginLibraryRowView.self, in: panel)?.preset.id, fixture.id)
+        XCTAssertEqual(descendant(PluginLibraryRowView.self, in: panel)?.preset.pluginID, fixture.id)
         let discover = try XCTUnwrap(button("Discover More Plugins", in: panel))
         XCTAssertEqual(discover.accessibilityLabel(), "Discover More Plugins in the Marketplace")
         discover.performClick(nil)
@@ -295,7 +285,7 @@ final class PluginLibraryBehaviorTests: XCTestCase {
         updates.startUpdate = { offer, _ in applied.append(offer.manifest.id) }
         updates.checkNow()
         let panel = PluginLibraryPanelView(inputs: fixturePanelInputs(editor: try makeEditor(), tab: .library,
-                                                                      repositories: fixtureRepositories(), updates: updates))
+                                                                      repositories: try fixtureRepositories(), updates: updates))
         let window = mount(panel)
         defer { window.close() }
         let block = try XCTUnwrap(descendant(PluginUpdatesBlockView.self, in: panel))
@@ -313,14 +303,13 @@ final class PluginLibraryBehaviorTests: XCTestCase {
     func testWhatWasUpdatedStandsOnTopUntilReadOrDismissed() throws {
         let editor = try makeEditor()
         let manifest = try XCTUnwrap(editor.installedPlugins.manifests.first)
-        let preset = try XCTUnwrap(editor.installedPlugins.menuItemPreset(manifest.id))
         let suite = "test-library-summary.\(UUID())"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
         let updates = PluginUpdatesModel(installed: { [InstalledPlugin(manifest)] }, defaults: defaults)
         var opened: [PluginID] = []
         let panel = PluginLibraryPanelView(inputs: fixturePanelInputs(editor: editor, tab: .library, updates: updates,
-                                                                      presets: { _, _ in [preset] }, openDetails: { opened.append($0) }))
+                                                                      openDetails: { opened.append($0) }))
         let window = mount(panel)
         defer { window.close() }
         XCTAssertNil(panel.updateSummary)
@@ -348,7 +337,7 @@ final class PluginLibraryBehaviorTests: XCTestCase {
     }
 
     func testMarketplaceCardClickAndBackPreserveListingState() throws {
-        let repositories = fixtureRepositories()
+        let repositories = try fixtureRepositories()
         let plugins = (0..<25).map {
             PublishedPlugin(id: PluginID("com.example.fixture-\($0)"), releaseTitle: "Fixture \($0)", version: "1.0.0")
         }
@@ -399,13 +388,10 @@ final class PluginLibraryBehaviorTests: XCTestCase {
     /// A search that finds nothing says where the Plugin is and leads there
     /// with the same words.
     func testASearchWithoutAMatchLeadsToTheOtherTab() throws {
-        let installed = MenuItemPreset(pluginID: PluginID("com.spinnet.smart-jump"), name: "Smart Jump", commands: [], declaration: .init())
-        let repositories = fixtureRepositories()
+        let editor = try fixtureLibraryEditor([fixtureManifest("com.spinnet.smart-jump", name: "Smart Jump")])
+        let repositories = try fixtureRepositories()
         repositories.open()
-        let panel = PluginLibraryPanelView(inputs: fixturePanelInputs(editor: try makeEditor(), tab: .library, repositories: repositories,
-                                                                      presets: { query, _ in
-            query.isEmpty || installed.name.localizedCaseInsensitiveContains(query) ? [installed] : []
-        }))
+        let panel = PluginLibraryPanelView(inputs: fixturePanelInputs(editor: editor, tab: .library, repositories: repositories))
         let window = mount(panel)
         defer { window.close() }
         func search(_ text: String) {
@@ -436,19 +422,16 @@ final class PluginLibraryBehaviorTests: XCTestCase {
     /// one leads to its card in the Library.
     func testAnInstalledRowLeadsToItsCardInTheLibrary() throws {
         let editor = try makeEditor(), id = PluginID("com.spinnet.fixture")
-        let preset = try XCTUnwrap(editor.installedPlugins.menuItemPreset(id))
         let plugins = [PublishedPlugin(id: id, releaseTitle: "Fixture", version: "1.0.0"),
                        PublishedPlugin(id: PluginID("com.example.clock"), releaseTitle: "Clock", version: "1.0.0")]
-        var installed: Set<PluginID> = []
-        let model = PluginRepositoryModel(defaults: try XCTUnwrap(UserDefaults(suiteName: UUID().uuidString)), isInstalled: { installed.contains($0) },
-                                          review: { _ in throw PluginUpdateError.offline }, install: { _ in })
+        let registry = PluginRegistry()
+        let model = PluginRepositoryModel(defaults: try XCTUnwrap(UserDefaults(suiteName: UUID().uuidString)), installer: try .fixture(registry: registry))
         model.runListingInBackground = { $0() }
         model.deliver = { $0() }
         model.listReleases = { _, _ in PluginRepositoryListing(plugins: plugins, isTruncated: false) }
         model.open()
-        installed = [id]
-        let panel = PluginLibraryPanelView(inputs: fixturePanelInputs(editor: editor, tab: .marketplace, repositories: model,
-                                                                      presets: { query, _ in query.isEmpty ? [preset] : [] }))
+        try registry.register(PluginPackage(rootURL: URL(fileURLWithPath: "/tmp/fixture"), manifest: XCTUnwrap(editor.installedPlugins.manifest(id))))
+        let panel = PluginLibraryPanelView(inputs: fixturePanelInputs(editor: editor, tab: .marketplace, repositories: model))
         let window = mount(panel)
         defer { window.close() }
         XCTAssertEqual(try XCTUnwrap(button("Filter Marketplace", in: panel) as? SettingsColumnPopUpButton).value, "All Plugins")
@@ -558,10 +541,11 @@ final class PluginLibraryBehaviorTests: XCTestCase {
     }
 
     func testDoubleClickingALibraryCardOpensItsDetails() throws {
-        let editor = try makeEditor()
-        var presets = Array(MenuEditorModel(editor: editor).libraryPresets(matching: "").prefix(1))
-        let manifest = try XCTUnwrap(presets.first.flatMap { editor.installedPlugins.manifest($0.pluginID) })
-        let panel = PluginLibraryPanelView(inputs: fixturePanelInputs(editor: editor, tab: .library, presets: { _, _ in presets }))
+        let registry = PluginRegistry()
+        let manifest = try XCTUnwrap(makeEditor().installedPlugins.manifests.first)
+        try registry.register(PluginPackage(rootURL: URL(fileURLWithPath: "/tmp/fixture"), manifest: manifest))
+        let editor = HostConfigurationEditor(registry: registry, configuration: try HostConfiguration(actions: [], menu: .init(slots: [.empty])))
+        let panel = PluginLibraryPanelView(inputs: fixturePanelInputs(editor: editor, tab: .library))
         let window = mount(panel)
         defer { window.close() }
         let card = try XCTUnwrap(descendant(PluginLibraryRowView.self, in: panel))
@@ -585,16 +569,17 @@ final class PluginLibraryBehaviorTests: XCTestCase {
         menu.performActionForItem(at: try XCTUnwrap(menu.items.firstIndex { $0.title == "Plugin Details" }))
         XCTAssertNotNil(descendant(PluginDetailsView.self, in: panel))
 
-        presets = []
+        registry.unregister(manifest.id)
         panel.applyModelState()
         XCTAssertNil(descendant(PluginDetailsView.self, in: panel), "A removed Plugin leaves its details")
     }
 
     func testInstalledOffersRemovalOnTheCardAndInDetails() throws {
-        var removed: [PluginID] = []
-        let panel = PluginLibraryPanelView(inputs: fixturePanelInputs(editor: try makeEditor(), tab: .marketplace,
-                                                                      repositories: fixtureRepositories(),
-                                                                      remove: { removed.append($0) }))
+        let id = PluginID("com.spinnet.smart-jump"), store = FakePluginStore()
+        let editor = try fixtureLibraryEditor([fixtureManifest(id.rawValue, name: "Smart Jump")])
+        let panel = PluginLibraryPanelView(inputs: fixturePanelInputs(editor: editor, tab: .marketplace,
+                                                                      repositories: try fixtureRepositories(),
+                                                                      configure: { $0.store = store }))
         let window = mount(panel)
         defer { window.close() }
         for step in ["card", "details"] {
@@ -607,22 +592,16 @@ final class PluginLibraryBehaviorTests: XCTestCase {
             menu.performActionForItem(at: menu.numberOfItems - 1)
             if step == "card" { try XCTUnwrap(button("Smart Jump details", in: panel)).performClick(nil) }
         }
-        let id = PluginID("com.spinnet.smart-jump")
-        XCTAssertEqual(removed, [id, id])
+        XCTAssertEqual(store.removed, [id, id])
     }
 
-    func testDragPayloadAndGhostLifecycle() throws {
+    func testDragGhostLifecycle() throws {
         let preset = fixturePreset()
         let row = PluginLibraryRowView(preset: preset, version: "1", place: "Not in Menu", source: "Local file",
                                        updates: nil, help: "Help", canFillSelectedSlot: true,
                                        onFill: {}, onSettings: {}, onRemove: {})
         let window = mount(row)
         defer { window.close() }
-        let writer = try XCTUnwrap(row.dragPasteboardWriter())
-        let pasteboard = NSPasteboard(name: .init(UUID().uuidString))
-        defer { pasteboard.releaseGlobally() }
-        XCTAssertTrue(writer.writableTypes(for: pasteboard).contains(.string))
-        XCTAssertEqual(writer.pasteboardPropertyList(forType: .string) as? String, preset.id)
         XCTAssertEqual(row.alphaValue, 1)
         row.beginGhost(in: window, at: .zero)
         XCTAssertNotNil(MenuDragGhost.current)
@@ -664,12 +643,24 @@ final class PluginLibraryBehaviorTests: XCTestCase {
     }
 
     func testAddRepositoryClosesByButtonEscapeAndAdding() throws {
-        let editor = try makeEditor()
-        let repositories = fixtureRepositories()
-        let panel = PluginLibraryPanelView(inputs: fixturePanelInputs(editor: editor, tab: .marketplace, repositories: repositories))
-        let window = mount(panel)
-        defer { window.close() }
-        window.makeKeyAndOrderFront(nil)
+        let suite = "AddRepository.\(UUID())"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let controller = SettingsWindowController(editor: try makeEditor(), defaults: defaults)
+        defer { controller.close() }
+        let repositories = controller.model.pluginRepositories
+        repositories.runListingInBackground = { $0() }
+        repositories.deliver = { $0() }
+        repositories.listReleases = { _, _ in PluginRepositoryListing(plugins: [], isTruncated: false) }
+        controller.model.pluginsPanelTab = .marketplace
+        controller.model.selectPage(.menu)
+        controller.present()
+        let window = try XCTUnwrap(controller.window)
+        let panel = try XCTUnwrap(descendant(PluginLibraryPanelView.self, in: XCTUnwrap(window.contentView)))
+        func assertSheetEnds(line: UInt = #line) {
+            RunLoop.main.run(until: Date().addingTimeInterval(0.3))
+            XCTAssertNil(window.attachedSheet, line: line)
+        }
         func openSheet(_ phase: String) throws -> NSWindow {
             let picker = try XCTUnwrap(button("Repository: \(repositories.selectedSource.github)", in: panel) as? SettingsColumnPopUpButton)
             let menu = picker.makeMenu()
@@ -685,16 +676,14 @@ final class PluginLibraryBehaviorTests: XCTestCase {
         var sheet = try openSheet("Before Cancel")
         let cancel = try XCTUnwrap(button("Cancel", in: XCTUnwrap(sheet.contentView)))
         cancel.performClick(nil)
-        XCTAssertNil(window.attachedSheet)
-        RunLoop.main.run(until: Date().addingTimeInterval(0.3))
+        assertSheetEnds()
         sheet = try openSheet("After Cancel")
         let escape = try XCTUnwrap(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [],
             timestamp: 0, windowNumber: sheet.windowNumber, context: nil,
             characters: "\u{1B}", charactersIgnoringModifiers: "\u{1B}", isARepeat: false, keyCode: 53))
         sheet.sendEvent(escape)
-        XCTAssertNil(window.attachedSheet)
+        assertSheetEnds()
 
-        RunLoop.main.run(until: Date().addingTimeInterval(0.3))
         sheet = try openSheet("After Escape")
         let content = try XCTUnwrap(sheet.contentView)
         let input = try XCTUnwrap(descendant(ConfigurationTextFieldView.self, in: content))
@@ -707,16 +696,16 @@ final class PluginLibraryBehaviorTests: XCTestCase {
             timestamp: 0, windowNumber: sheet.windowNumber, context: nil,
             characters: "\r", charactersIgnoringModifiers: "\r", isARepeat: false, keyCode: 36))
         XCTAssertTrue(sheet.performKeyEquivalent(with: enter), "Return adds the repository")
-        XCTAssertNil(window.attachedSheet)
+        assertSheetEnds()
         XCTAssertEqual(repositories.selectedSource.github, "example/plugins")
     }
 
     func testOptionsAndRefreshReachModels() throws {
         let editor = try makeEditor()
-        let repositories = fixtureRepositories()
+        let repositories = try fixtureRepositories()
         var installs = 0
         let panel = PluginLibraryPanelView(inputs: fixturePanelInputs(editor: editor, tab: .library, repositories: repositories,
-                                                                      install: { installs += 1 }))
+                                                                      configure: { $0.askForPackage = { installs += 1; return nil } }))
         let window = mount(panel)
         defer { window.close() }
         let library = panel.searchRow.options.makeMenu()

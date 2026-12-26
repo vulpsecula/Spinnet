@@ -16,7 +16,6 @@ public extension PluginManifest {
         let command = self.command(command.id) ?? command
         if command.execution == .javascript { return capabilities.filter { declares($0, for: command.id) } }
         var required = capabilityScopes.filter { $0.commandIDs.contains(command.id) }.map(\.capability)
-        if let capability = command.hostCommand?.requiredCapability, !required.contains(capability) { required.append(capability) }
         if let operation = command.hostServiceID.flatMap(HostServiceCatalogue.operation), operation.isOffered(at: .command) {
             for capability in operation.capabilities(for: command, of: self) where !required.contains(capability) {
                 required.append(capability)
@@ -33,7 +32,6 @@ public extension PluginManifest {
         var permissions: [PluginSystemPermission] = []
         if capabilities.contains(.readSelectedText) || capabilities.contains(.positionFocusedWindow)
             || capabilities.contains(.insertIntoFocusedApp) || capabilities.contains(.navigateFilePanels)
-            || command.hostCommand?.requiredSystemPermission == .accessibility
             || command.hostServiceID.flatMap(HostServiceCatalogue.operation)?.systemPermission?.checked == .accessibility {
             permissions.append(.accessibility)
         }

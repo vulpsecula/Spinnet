@@ -33,29 +33,21 @@ public enum ActionTarget: Equatable, Sendable {
     /// input is missing or malformed.
     public init?(command: CommandDeclaration, input: JSONValue) {
         guard command.execution == .host, command.isConfigurable else { return nil }
-        let kind: HostCommand, value: String?
-        if let id = command.hostServiceID, let operation = HostServiceCatalogue.operation(id) {
-            let resolved = operation.commandInput(for: command, actionInput: input)
-            switch id {
-            case "open.url": (kind, value) = (.openURL, CommandInputValue.string(in: resolved, keys: ["url"]))
-            case "open.path": (kind, value) = (.openFile, CommandInputValue.string(in: resolved, keys: ["path"]))
-            case "open.application":
-                (kind, value) = (.openApplication, CommandInputValue.string(in: resolved, keys: ["application"]))
-            default: return nil
-            }
-        } else if let hostCommand = command.hostCommand {
-            (kind, value) = (hostCommand, CommandInputValue.string(in: input, keys: hostCommand.valueKeys))
-        } else {
-            return nil
+        guard let id = command.hostServiceID, let operation = HostServiceCatalogue.operation(id) else { return nil }
+        func target(_ member: String) -> String? {
+            let value = CommandInputValue.string(in: operation.commandInput(for: command, actionInput: input), keys: [member])
+            guard let text = value?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else { return nil }
+            return text
         }
-        guard let text = value?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else { return nil }
-        switch kind {
-        case .openURL:
-            guard let url = try? OpenableURL.validate(text) else { return nil }
+        switch id {
+        case "open.url":
+            guard let text = target("url"), let url = try? OpenableURL.validate(text) else { return nil }
             self = .website(url)
-        case .openFile, .openFolder:
+        case "open.path":
+            guard let text = target("path") else { return nil }
             self = .path(ActionResourceAvailability.fileURL(for: text))
-        case .openApplication:
+        case "open.application":
+            guard let text = target("application") else { return nil }
             self = ActionResourceAvailability.looksLikePath(text)
                 ? .path(ActionResourceAvailability.fileURL(for: text)) : .app(bundleID: text)
         default:

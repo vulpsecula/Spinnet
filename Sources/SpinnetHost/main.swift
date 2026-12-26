@@ -330,11 +330,6 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
                         pluginHostServiceProvider.isGranted(permission)
                     },
                     selectedTextProvider: { [selectedTextReader] in try selectedTextReader.read() },
-                    feedbackPresenter: { [weak self] message in
-                        DispatchQueue.main.async { [weak self] in
-                            self?.feedback?.showMessage(message)
-                        }
-                    },
                     screenCapture: captureScreen,
                     toastPresenter: { [weak self] message in
                         DispatchQueue.main.async { [weak self] in self?.toasts.show(message) }
@@ -362,8 +357,8 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
             )
             websiteIcons.onChange = { [weak self] in
                 DispatchQueue.main.async {
-                    guard let self, let configuration = self.currentConfiguration else { return }
-                    self.menu?.reload(items: self.makeMenuSlots(from: configuration))
+                    guard let self else { return }
+                    self.menu?.refresh()
                     self.settings?.refreshMenuSlots()
                 }
             }
@@ -441,7 +436,7 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
             externalAppConnections.onChange = { [weak self] in
                 guard let self else { return }
                 self.settings.refreshMenuSlots()
-                self.menu.refreshAvailability()
+                self.menu.refresh()
             }
             let collector = ClipboardCollector(
                 store: clipboardStore,
@@ -461,15 +456,7 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
             settings.persistPluginConsents = { [unowned self] in try self.savePluginConsents($0) }
             settings.onEndpointConsentSaved = { [weak self] in
                 self?.clipboardBroker?.responseCache.clear()
-                if let self, let configuration = self.currentConfiguration {
-                    self.menu.reload(items: self.makeMenuSlots(from: configuration))
-                }
-            }
-            settings.reviewPluginInstallation = { [unowned self] url in
-                try self.pluginInstallation.review(url)
-            }
-            settings.installPlugin = { [unowned self] pending in
-                try self.pluginInstallation.install(pending)
+                self?.menu.refresh()
             }
             // Checks Update Sources and applies Plugin Updates through the
             // same install store. Made here, on the main thread, before any
@@ -480,80 +467,45 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
                 downloads: FileManager.default.temporaryDirectory
                     .appendingPathComponent("Spinnet Plugin Updates", isDirectory: true) // Not localized: a folder name
             )
-            settings.applyPluginUpdate = { update, agreed in try pluginUpdater.apply(update, agreed: agreed) }
-            settings.onPluginInstalled = { [unowned self] manifest, onFailure in
-                self.finishInstallation(of: manifest, editor: editor, onFailure: onFailure ?? self.showConfigurationError)
+            settings.model.pluginInstaller.store = InstalledPluginFiles(store: pluginInstallation, updater: pluginUpdater)
+            settings.model.pluginInstaller.onChange = { [unowned self] in
+                self.clipboardBroker?.responseCache.clear()
+                self.menu.refresh()
             }
-            settings.checkPluginUpdate = { pluginID in
+            settings.model.pluginUpdates.checkPluginUpdate = { pluginID in
                 try pluginUpdater.check(pluginID)
             }
-            settings.checkPluginUpdates = { pluginIDs, isCancelled in
+            settings.model.pluginUpdates.checkPluginUpdates = { pluginIDs, isCancelled in
                 pluginUpdater.checkAll(pluginIDs, isCancelled: isCancelled)
             }
             // The Welcome Guide installs Official Plugins under the same
             // acceptance rules, then through the Library's review.
-            settings.lookUpOfficialPluginRelease = { plugin in
+            settings.model.officialPlugins.lookUpRelease = { plugin in
                 try pluginUpdater.newestRelease(of: plugin.id, named: plugin.name, from: plugin.updateSource)
             }
             let pluginRepositoryBrowser = PluginRepositoryBrowser(transport: URLSessionHTTPSTransport())
-            // Repository installs may be abandoned while another check is
-            // active, so their temporary offers have their own workspace.
+            // A repository install may run while another check is active, so
+            // its temporary offers have their own workspace.
             let repositoryUpdater = PluginUpdater(
                 store: pluginInstallation, registry: registry, transport: URLSessionHTTPSTransport(),
                 downloads: FileManager.default.temporaryDirectory
                     .appendingPathComponent("Spinnet Repository Downloads", isDirectory: true) // Not localized: a folder name
             )
-            settings.listPluginRepository = { try pluginRepositoryBrowser.list($0, cancellation: $1) }
-            settings.lookUpRepositoryPluginRelease = { plugin, source, cancellation in
-                try repositoryUpdater.newestRelease(of: plugin.id, named: plugin.releaseTitle, from: source,
-                                                    cancellation: cancellation)
+            settings.model.pluginRepositories.listReleases = { try pluginRepositoryBrowser.list($0, cancellation: $1) }
+            settings.model.pluginRepositories.lookUpRelease = { plugin, source in
+                try repositoryUpdater.newestRelease(of: plugin.id, named: plugin.releaseTitle, from: source)
             }
             let publishedPackages = PublishedPluginPackages(
                 transport: URLSessionHTTPSTransport(),
                 directory: Self.cachesDirectory.appendingPathComponent("Marketplace Plugins", isDirectory: true) // Not localized: a folder name
             )
-            settings.readPublishedPluginPackage = { try publishedPackages.package(of: $0, from: $1, cancellation: $2) }
+            settings.model.pluginRepositories.readPackage = { try publishedPackages.package(of: $0, from: $1, cancellation: $2) }
             // A single timer for the next due check; nothing is asked at launch.
             settings.startAutomaticPluginUpdateChecks()
             // Only a released Official Build updates itself.
             settings.spinnetUpdates.start(SparkleUpdater())
-            let pluginAuthorityChanged = { [unowned self] in
-                self.clipboardBroker?.responseCache.clear()
-                if let configuration = self.currentConfiguration {
-                    self.menu.reload(items: self.makeMenuSlots(from: configuration))
-                }
-            }
-            let undoSteps = { [unowned self] (undo: PluginUndo) in
-                HostUndoSteps(undo: {
-                    defer { pluginAuthorityChanged() }
-                    try self.pluginInstallation.undo(undo)
-                }, discard: { self.pluginInstallation.discard(undo) })
-            }
-            settings.removePlugin = { [unowned self] pluginID, keep in
-                defer {
-                    pluginUpdater.discardOffers(for: pluginID)
-                    pluginAuthorityChanged()
-                }
-                return undoSteps(try self.pluginInstallation.uninstallKeepingUndo(pluginID, keepingData: keep))
-            }
-            settings.pluginInstallationSource = { [unowned self] in self.pluginInstallation.installationSource(for: $0) }
-            settings.retainedPluginData = { [unowned self] in try self.pluginInstallation.retainedPluginData() }
-            settings.clearPluginData = { [unowned self] pluginID in
-                defer { pluginAuthorityChanged() }
-                return undoSteps(try self.pluginInstallation.clearPluginDataKeepingUndo(pluginID))
-            }
-            settings.agreeToPlugin = { [unowned self] manifest in
-                try self.pluginInstallation.agree(to: manifest)
-                pluginAuthorityChanged()
-            }
-            settings.onPluginSettingsChanged = { [weak self] in
-                guard let self, let configuration = self.currentConfiguration else { return }
-                self.menu.reload(items: self.makeMenuSlots(from: configuration))
-            }
-            settings.onScreenshotSettingsChanged = { [weak self] in
-                guard let self, let configuration = self.currentConfiguration else { return }
-                self.menu.reload(items: self.makeMenuSlots(from: configuration))
-            }
+            settings.onPluginSettingsChanged = { [weak self] in self?.menu.refresh() }
+            settings.onScreenshotSettingsChanged = { [weak self] in self?.menu.refresh() }
             settings.onAppearanceChanged = { [weak self] appearance in
                 self?.menu.applyAppearance(appearance)
             }
@@ -639,7 +591,7 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
         triggers?.retryMouseInterceptionIfAuthorized()
         settings?.refreshForApplicationActivation()
         if let configuration = currentConfiguration {
-            menu?.reload(items: makeMenuSlots(from: configuration))
+            menu?.refresh()
             prepareIcons(for: configuration)
         }
     }
@@ -652,7 +604,7 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
     private func loadConfiguration() throws -> HostConfiguration {
         if let storedConfiguration = try configurationStore.load() {
             let configuration = try StoredDataMigration.migrate(
-                storedConfiguration, registry: registry, pluginSettings: pluginSettings, defaults: .standard
+                storedConfiguration, registry: registry, pluginSettings: pluginSettings
             )
             if configuration != storedConfiguration { try configurationStore.save(configuration) }
             return configuration
@@ -665,12 +617,12 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
         )
     }
 
-    private func configurationDidChange(_ configuration: HostConfiguration, onFailure: ((Error) -> Void)? = nil) {
+    private func configurationDidChange(_ configuration: HostConfiguration) {
         applyConfiguration(configuration)
         do {
             try configurationStore.save(configuration)
         } catch {
-            (onFailure ?? showConfigurationError)(error)
+            showConfigurationError(error)
         }
     }
 
@@ -680,7 +632,7 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
         if let action = reviewedServicesAction, actions[action.id] != action {
             reviewedServicesWindow.close(); statusItemController?.closeServices(); reviewedServicesAction = nil
         }
-        menu?.reload(items: makeMenuSlots(from: configuration))
+        menu?.refresh()
         prepareIcons(for: configuration)
     }
 
@@ -713,30 +665,6 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
 
     private func resolvedPluginSettings(_ manifest: PluginManifest) -> [String: JSONValue] {
         manifest.resolvedSettings(stored: pluginSettings?.values(for: manifest.id) ?? [:])
-    }
-
-    /// After a Library install or a Plugin Update: an update's migrations
-    /// move the data its earlier version left, as they would at the next
-    /// launch. The Plugin is installed either way.
-    private func finishInstallation(of manifest: PluginManifest, editor: HostConfigurationEditor,
-                                    onFailure: @escaping (Error) -> Void) {
-        guard let configuration = currentConfiguration else { return }
-        let migrated: HostConfiguration
-        do {
-            let declared = try StoredDataMigration.applyMigrations(
-                declaredBy: manifest, to: configuration, pluginSettings: pluginSettings
-            )
-            migrated = declared
-        } catch {
-            migrated = configuration
-            onFailure(error)
-        }
-        if migrated != configuration {
-            editor.restore(migrated)
-            configurationDidChange(migrated, onFailure: onFailure)
-        } else {
-            menu.reload(items: makeMenuSlots(from: configuration))
-        }
     }
 
     private func installStatusItem() {
@@ -977,8 +905,7 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
                     throw PluginHostServiceError.unavailable("Plugin Settings")
                 }
                 try pluginSettings.setValues(values, for: manifest.id)
-                guard let configuration = self.currentConfiguration else { return }
-                self.menu?.reload(items: self.makeMenuSlots(from: configuration))
+                self.menu?.refresh()
             }
         )
         let environment = PluginViewEnvironment(

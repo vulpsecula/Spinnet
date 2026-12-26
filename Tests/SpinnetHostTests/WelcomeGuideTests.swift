@@ -188,9 +188,6 @@ final class WelcomeGuideTests: XCTestCase {
         first.welcomeGuide.complete()
 
         let later = try launch(withPlugins: true)
-        later.selectPage(.general)
-        XCTAssertTrue(later.accessibleNames.contains("Open Welcome Guide"))
-
         later.openWelcomeGuide()
 
         XCTAssertTrue(later.welcomeGuide.isPresented)
@@ -202,13 +199,16 @@ final class WelcomeGuideTests: XCTestCase {
         let model = try launch(accessibilityGranted: { accessibilityGranted })
         model.welcomeGuide.next()
         XCTAssertEqual(model.welcomeGuide.step, .systemPermissions)
-        XCTAssertTrue(model.accessibleNames.contains("Accessibility: Accessibility required"))
+        let (window, view) = mountWelcomeGuide(model)
+        defer { window.close() }
+        func status() -> String? { shownTexts(in: view).first { $0.hasPrefix("Accessibility: ") } }
+        XCTAssertNotNil(status())
+        XCTAssertNotEqual(status(), "Accessibility: Granted")
 
         accessibilityGranted = true
         model.privacy.refreshSystemPermissionStatus()
 
-        XCTAssertTrue(model.accessibleNames.contains("Accessibility: Accessibility granted"))
-        XCTAssertFalse(model.accessibleNames.contains("Accessibility: Accessibility required"))
+        XCTAssertEqual(status(), "Accessibility: Granted")
     }
 
     /// The path the Host takes at launch: the controller decides, then
@@ -218,6 +218,5 @@ final class WelcomeGuideTests: XCTestCase {
 
         XCTAssertTrue(controller.openAtLaunch())
         XCTAssertTrue(controller.welcomeGuidePresented)
-        XCTAssertTrue(controller.presentationSnapshot.accessibleNames.contains("Welcome Guide"))
     }
 }

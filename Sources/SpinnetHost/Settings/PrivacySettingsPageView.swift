@@ -5,8 +5,8 @@ final class PrivacySettingsPageView: HostView {
     private let privacy: PrivacyPermissionsModel
     private let clipboardHistory: ClipboardHistorySettingsModel
     private let pluginData: PluginDataManagementModel
-    private let menuEditor: MenuEditorModel
-    private var pluginRefreshToken: Int
+    private let pluginInstaller: PluginInstaller
+    private var pluginRevision: Int
     private let scroll: SettingsPageScrollView
     private let systemHeading = PrivacySectionHeading(localized("System Permissions"))
     private let permissions: [PluginSystemPermission: PermissionRowView]
@@ -22,8 +22,8 @@ final class PrivacySettingsPageView: HostView {
         self.privacy = privacy
         self.clipboardHistory = clipboardHistory
         pluginData = model.pluginData
-        menuEditor = model.menuEditor
-        pluginRefreshToken = menuEditor.refreshToken
+        pluginInstaller = model.pluginInstaller
+        pluginRevision = pluginInstaller.revision
         let column = PrivacyVerticalLayout(width: HostStyle.Settings.columnWidth)
         column.append(systemHeading, bottom: HostStyle.Settings.sectionHeadingGap)
         let systemRows = PrivacyVerticalLayout(width: HostStyle.Settings.columnWidth)
@@ -53,7 +53,7 @@ final class PrivacySettingsPageView: HostView {
         observe(model)
         observe(privacy)
         observe(clipboardHistory)
-        observe(menuEditor)
+        observe(pluginInstaller)
         applyModelState()
     }
 
@@ -63,7 +63,7 @@ final class PrivacySettingsPageView: HostView {
         super.viewDidMoveToWindow()
         guard window != nil else { return }
         privacy.refreshSystemPermissionStatus()
-        pluginRefreshToken = menuEditor.refreshToken
+        pluginRevision = pluginInstaller.revision
         pluginData.refresh()
         clipboardHistory.refreshEntryCount()
         if exclusionsFocus != clipboardHistory.exclusionsFocus {
@@ -73,8 +73,8 @@ final class PrivacySettingsPageView: HostView {
     }
 
     override func applyModelState() {
-        if window != nil, pluginRefreshToken != menuEditor.refreshToken {
-            pluginRefreshToken = menuEditor.refreshToken
+        if window != nil, pluginRevision != pluginInstaller.revision {
+            pluginRevision = pluginInstaller.revision
             pluginData.refresh()
         }
         // Only what something needs counts; with all of it allowed there is

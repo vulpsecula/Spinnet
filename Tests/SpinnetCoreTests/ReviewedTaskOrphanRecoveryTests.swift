@@ -51,7 +51,7 @@ final class ReviewedTaskOrphanRecoveryTests: XCTestCase {
         let host = HostReviewedToolTasks(activities: activities, journal: root, runnerURL: URL(fileURLWithPath: "/missing"), recoveryPower: power)
         XCTAssertEqual(power.held, 1, "Incomplete recovery must retain a true idle-system-sleep assertion")
         XCTAssertTrue(host.hasRunningTasks, "An incomplete bounded inventory is busy, never empty")
-        XCTAssertTrue(activities.list().contains { $0.kind == "native_lane" && $0.status.contains("inventory") }, "The Host must disclose incomplete recovery instead of silently dropping saved journals")
+        XCTAssertTrue(activities.list().contains { $0.leavesWorkUnaccounted && $0.status.contains("inventory") }, "The Host must disclose incomplete recovery instead of silently dropping saved journals")
         let input = try HomebrewTaskInput(.object(["tool": .string("homebrew"), "operation": .string("cleanup")]))
         XCTAssertThrowsError(try host.prepare(input, owner: .init("next"), pluginName: "Next")) { XCTAssertEqual($0 as? PluginHostServiceError, .tool(.busy)) }
     }
@@ -71,7 +71,7 @@ final class ReviewedTaskOrphanRecoveryTests: XCTestCase {
             let activities = HostActivities(), power = Power()
             let host = HostReviewedToolTasks(activities: activities, journal: root, runnerURL: URL(fileURLWithPath: "/missing"), recoveryPower: power)
             XCTAssertTrue(host.hasRunningTasks)
-            XCTAssertTrue(activities.list().contains { $0.kind == "native_lane" && $0.status.contains("inventory") }, "Bad runner metadata must be an explicit recovery refusal")
+            XCTAssertTrue(activities.list().contains { $0.leavesWorkUnaccounted && $0.status.contains("inventory") }, "Bad runner metadata must be an explicit recovery refusal")
             let input = try HomebrewTaskInput(.object(["tool": .string("homebrew"), "operation": .string("cleanup")]))
             XCTAssertThrowsError(try host.prepare(input, owner: .init("next"), pluginName: "Next")) { XCTAssertEqual($0 as? PluginHostServiceError, .tool(.busy)) }
         }
@@ -93,8 +93,8 @@ final class ReviewedTaskOrphanRecoveryTests: XCTestCase {
             let activities = HostActivities()
             let host = HostReviewedToolTasks(activities: activities, journal: root, runnerURL: URL(fileURLWithPath: "/missing"))
             XCTAssertTrue(host.hasRunningTasks)
-            XCTAssertEqual(activities.list().contains { $0.kind == "native_lane" }, symlink)
-            if !symlink { XCTAssertEqual(activities.list().first?.kind, "task") }
+            XCTAssertEqual(activities.list().contains { $0.leavesWorkUnaccounted }, symlink)
+            if !symlink { XCTAssertNotNil(activities.list().first?.task) }
         }
     }
 
@@ -146,5 +146,12 @@ final class ReviewedTaskOrphanRecoveryTests: XCTestCase {
         XCTAssertFalse(host.hasRunningTasks)
         XCTAssertEqual(power.held, 0); XCTAssertEqual(power.acquired, 1); XCTAssertEqual(power.released, 1)
         XCTAssertEqual(activities.list().first?.json.value(atPointer: "/result/outcome"), .string("unknown"))
+    }
+}
+
+private extension HostActivity {
+    var leavesWorkUnaccounted: Bool {
+        if case .unaccountedWork = kind { return true }
+        return false
     }
 }

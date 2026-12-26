@@ -21,7 +21,7 @@ final class PluginUpdatesModel: ObservableObject {
         var offer: PluginUpdateOffer?
     }
 
-    struct Confirmation: Identifiable {
+    struct Confirmation: Equatable, Identifiable {
         struct Item: Equatable, Identifiable {
             let installed: InstalledPlugin
             let offer: PluginUpdateOffer
@@ -192,15 +192,6 @@ final class PluginUpdatesModel: ObservableObject {
 
     /// How many installed Plugins have an update waiting to be applied.
     var availableUpdateCount: Int { availablePluginIDs.count }
-
-    var updateAllLabel: String? {
-        guard !isCheckingAll else { return nil }
-        switch availableUpdateCount {
-        case 0: return nil
-        case 1: return localized("Update 1 Plugin")
-        case let count: return localized("Update \(count) Plugins")
-        }
-    }
 
     /// Whether any installed Plugin declares an Update Source.
     var canCheckAll: Bool { installed().contains { $0.updateSource != nil } }
@@ -470,16 +461,5 @@ final class PluginUpdatesModel: ObservableObject {
         } else {
             runFailure = nil
         }
-    }
-
-    var accessibleNames: [String] {
-        var names = [localized("Update Plugins Automatically"), localized("Check Now"),
-                     localized("Show Summary After Updates")]
-        if let updateAllLabel {
-            names.append(localized("Show in Library"))
-            names.append(updateAllLabel)
-        }
-        if let runFailure, !isCheckingAll { names.append(runFailure) }
-        return names
     }
 }

@@ -157,11 +157,9 @@ private final class WelcomeGuideTwinFixture {
         guide = WelcomeGuideModel(defaults: defaults, hasInstalledPlugins: { !installedPluginIDs.isEmpty })
         guide.open()
 
-        officialPlugins = OfficialPluginInstallModel(
-            isInstalled: { installedPluginIDs.contains($0) },
-            review: { _ in preconditionFailure("Not used in twin fixture") },
-            install: { _ in preconditionFailure("Not used in twin fixture") }
-        )
+        officialPlugins = OfficialPluginInstallModel(installer: try .fixture(
+            registry: fixtureRegistry(installedPluginIDs.map { try fixtureManifest($0.rawValue, name: $0.rawValue) })
+        ))
         if let selectedPluginIDs {
             for plugin in officialPlugins.plugins {
                 officialPlugins.setSelected(selectedPluginIDs.contains(plugin.id), for: plugin.id)

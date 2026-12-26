@@ -114,18 +114,6 @@ final class ActivationModel: ObservableObject {
         }
     }
 
-    var accessibleNames: [String] {
-        var names = [localized("Activation"), statusText]
-        if case .activated(let code) = state {
-            names.append(localized("Serial \(code.displaySerial)"))
-        }
-        if acceptsCode {
-            names.append(contentsOf: [localized("Activation Code"), localized("Activate")])
-            if purchaseURL != nil { names.append(localized("Buy Spinnet")) }
-        }
-        return names
-    }
-
     // MARK: Reminder
 
     var isReminderDue: Bool {

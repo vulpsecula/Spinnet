@@ -217,7 +217,7 @@ final class KeepAwakeProbeRuntimeTests: XCTestCase {
                 activities: recorded.activities,
                 pluginRegistry: registry
             )
-            let runner = HostActionRunner(executor: NoLegacyCommand(), hostServiceBroker: broker)
+            let runner = HostActionRunner(executor: NoHostCommands(), hostServiceBroker: broker)
             let action = try plugin.action(for: PluginTestInvocation("probe.direct"))
             // Exactly the production direct Host Command entry: prepare on
             // the click's thread, then pause its dispatch queue before run.
@@ -241,8 +241,9 @@ final class KeepAwakeProbeRuntimeTests: XCTestCase {
     }
 }
 
-private struct NoLegacyCommand: HostCommandExecutor {
-    func execute(_ action: ActionConfiguration) throws -> JSONValue {
-        throw HostCommandExecutionError.unavailable("This test runs the catalogue Host Command through the real broker")
-    }
+private struct NoHostCommands: HostCommandExecutor {
+    private var refusal: Error { HostCommandExecutionError.unavailable("This test runs the catalogue Host Command through the real broker") }
+    func perform(_ command: HostCommand, input: JSONValue, for action: ActionConfiguration, in package: PluginPackage) throws -> JSONValue { throw refusal }
+    func showToast(_ text: String, for action: ActionConfiguration) throws { throw refusal }
+    func showPluginSettings(for action: ActionConfiguration) throws { throw refusal }
 }

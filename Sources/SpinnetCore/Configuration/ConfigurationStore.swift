@@ -118,17 +118,6 @@ public final class HostConfigurationEditor {
         )
     }
 
-    /// `base` with the Menu Item `app` sees at `index` given `alias`, nil
-    /// for the default Menu, keeping its own icon.
-    public func aliasedMenuItem(
-        in base: HostConfiguration,
-        at index: Int,
-        to alias: String?,
-        for app: AppBundleIdentifier? = nil
-    ) throws -> HostConfiguration {
-        try presentedMenuItem(in: base, at: index, for: app) { $0.withAlias(alias) }
-    }
-
     /// `base` with the Menu Item `app` sees at `index` given `alias` and the
     /// user's own `icon`, nil for the Plugin's default. A Configuration
     /// Sheet finishes its candidate this way. An App's inherited Menu Item
@@ -140,15 +129,6 @@ public final class HostConfigurationEditor {
         icon: String?,
         for app: AppBundleIdentifier? = nil
     ) throws -> HostConfiguration {
-        try presentedMenuItem(in: base, at: index, for: app) { $0.withAlias(alias).withIcon(icon) }
-    }
-
-    private func presentedMenuItem(
-        in base: HostConfiguration,
-        at index: Int,
-        for app: AppBundleIdentifier?,
-        _ present: (MenuItemConfiguration) -> MenuItemConfiguration
-    ) throws -> HostConfiguration {
         let materialized = try materialized(base, at: index, for: app).configuration
         var slots = materialized.menu.slots(for: app)
         guard slots.indices.contains(index) else {
@@ -157,7 +137,7 @@ public final class HostConfigurationEditor {
         guard let item = slots[index].item else {
             throw ConfigurationError.invalidMenu("Cannot rename an empty Menu Slot")
         }
-        slots[index] = .occupied(present(item))
+        slots[index] = .occupied(item.withAlias(alias).withIcon(icon))
         let presented = try HostConfiguration(
             actions: materialized.actions,
             menu: menu(applying: slots, to: materialized.menu, for: app)
@@ -228,12 +208,7 @@ public final class HostConfigurationEditor {
         var copies: [ActionConfiguration] = []
         for actionID in item.boundActionIDs {
             guard let action = actions[actionID] else { continue }
-            let copy = try ActionConfiguration(
-                id: ActionID(UUID().uuidString),
-                pluginID: action.pluginID,
-                command: action.declaredCommand,
-                input: action.input
-            )
+            let copy = try action.with(id: ActionID(UUID().uuidString))
             copiedIDs[actionID] = copy.id
             copies.append(copy)
         }
@@ -316,170 +291,6 @@ public final class HostConfigurationEditor {
         }
     }
 
-    @discardableResult
-    public func createAction(
-        id: ActionID? = nil,
-        pluginID: PluginID,
-        commandID: CommandID,
-        input: JSONValue
-    ) throws -> ActionConfiguration {
-        let actionID = id ?? ActionID(UUID().uuidString)
-        guard !configuration.actions.contains(where: { $0.id == actionID }) else {
-            throw ConfigurationError.invalidAction("Duplicate Action ID \(actionID.rawValue)")
-        }
-        let action = try makeAvailableAction(
-            id: actionID,
-            pluginID: pluginID,
-            commandID: commandID,
-            input: input
-        )
-        try replaceConfiguration(
-            actions: configuration.actions + [action],
-            arrangedSlots: configuration.menu.slots
-        )
-        return action
-    }
-
-    @discardableResult
-    public func updateAction(
-        id: ActionID,
-        pluginID: PluginID,
-        commandID: CommandID,
-        input: JSONValue
-    ) throws -> ActionConfiguration {
-        guard let index = configuration.actions.firstIndex(where: { $0.id == id }) else {
-            throw ConfigurationError.invalidAction("Action \(id.rawValue) is not configured")
-        }
-        let action = try makeAvailableAction(
-            id: id,
-            pluginID: pluginID,
-            commandID: commandID,
-            input: input
-        )
-        var actions = configuration.actions
-        actions[index] = action
-        try replaceConfiguration(actions: actions, arrangedSlots: configuration.menu.slots)
-        return action
-    }
-
-    public func removeAction(_ id: ActionID) throws {
-        guard configuration.actions.contains(where: { $0.id == id }) else {
-            throw ConfigurationError.invalidAction("Action \(id.rawValue) is not configured")
-        }
-
-        // Every Menu Item that binds the Action loses it: the default Menu's
-        // and every App Override's.
-        let slots = try configuration.menu.slots.map { slot -> MenuSlotConfiguration in
-            var overrides: [AppBundleIdentifier: AppSlotOverride] = [:]
-            for (app, override) in slot.appOverrides {
-                overrides[app] = AppSlotOverride(item: try override.item.flatMap { try Self.removing(id, from: $0) })
-            }
-            return MenuSlotConfiguration(
-                item: try slot.item.flatMap { try Self.removing(id, from: $0) },
-                appOverrides: overrides
-            )
-        }
-
-        let actions = configuration.actions.filter { $0.id != id }
-        configuration = try HostConfiguration(actions: actions, menu: MenuConfiguration(slots: slots))
-    }
-
-    /// `item` without Action `id`, or nil when nothing is left to be its
-    /// Primary Action.
-    private static func removing(_ id: ActionID, from item: MenuItemConfiguration) throws -> MenuItemConfiguration? {
-        let remainingEnabled = item.alternateActionIDs.filter { $0 != id }
-        let remainingDisabled = item.disabledAlternateActionIDs.filter { $0 != id }
-        let remainingOrder = item.alternateActionOrder.filter { $0 != id }
-        guard item.primaryActionID == id else {
-            return try MenuItemConfiguration(
-                primaryActionID: item.primaryActionID,
-                alternateActionIDs: remainingEnabled,
-                disabledAlternateActionIDs: remainingDisabled,
-                alternateActionOrder: remainingOrder,
-                alias: item.alias,
-                icon: item.icon
-            )
-        }
-        // Promote the first visible Alternate when possible. If all
-        // remaining Alternates are hidden, promote the first retained
-        // one so deleting a Primary does not discard saved setup.
-        guard let promotedPrimary = remainingEnabled.first ?? remainingDisabled.first else { return nil }
-        return try MenuItemConfiguration(
-            primaryActionID: promotedPrimary,
-            alternateActionIDs: remainingEnabled.filter { $0 != promotedPrimary },
-            disabledAlternateActionIDs: remainingDisabled.filter { $0 != promotedPrimary },
-            alternateActionOrder: remainingOrder.filter { $0 != promotedPrimary },
-            alias: item.alias,
-            icon: item.icon
-        )
-    }
-
-    public func updateMenuItem(
-        at index: Int,
-        primaryActionID: ActionID,
-        alternateActionIDs: [ActionID] = [],
-        for app: AppBundleIdentifier? = nil
-    ) throws {
-        guard configuration.menu.slots.indices.contains(index) else {
-            throw ConfigurationError.invalidMenu("Menu Item index is out of range")
-        }
-        let original = configuration
-        try editingMenuItem(at: index, for: app, keepsChanges: true) { copiedIDs in
-            // An App's override binds the copies of its inherited Actions;
-            // copies it no longer binds are forgotten.
-            let copied: (ActionID) -> ActionID = { copiedIDs[$0] ?? $0 }
-            let slots = configuration.menu.slots(for: app)
-            let item = try MenuItemConfiguration(
-                primaryActionID: copied(primaryActionID),
-                alternateActionIDs: alternateActionIDs.map(copied),
-                alias: slots[index].item?.alias,
-                icon: slots[index].item?.icon
-            )
-            let unbound = Set(copiedIDs.values).subtracting(item.boundActionIDs)
-            var edited = slots
-            edited[index] = .occupied(item)
-            try replaceConfiguration(
-                actions: configuration.actions.filter { !unbound.contains($0.id) },
-                editedSlots: edited,
-                for: app
-            )
-        }
-        configuration = inheritedWhenUnchanged(configuration, from: original, at: index, for: app)
-    }
-
-    /// Sets or clears the user override for a Menu Item's displayed name. A
-    /// nil name returns the item to automatic naming from its Preset.
-    public func renameMenuItem(at index: Int, name: String?, for app: AppBundleIdentifier? = nil) throws {
-        guard configuration.menu.slots.indices.contains(index) else {
-            throw ConfigurationError.invalidMenu("Menu Slot index is out of range")
-        }
-        configuration = try aliasedMenuItem(in: configuration, at: index, to: name, for: app)
-    }
-
-    /// Rebuilds one Menu Slot from a single Plugin's selected Commands. The
-    /// operation keeps existing Action IDs when a selected Command remains in
-    /// the Slot, creates Actions for newly selected Commands, and removes the
-    /// Slot's old Actions in the same configuration replacement.
-    public func configureMenuItem(
-        at index: Int,
-        pluginID: PluginID,
-        primaryCommandID: CommandID,
-        alternateCommandIDs: [CommandID] = [],
-        inputs: [CommandID: JSONValue] = [:],
-        for app: AppBundleIdentifier? = nil
-    ) throws {
-        configuration = try configuredMenuItem(
-            at: index,
-            pluginID: pluginID,
-            primaryCommandID: primaryCommandID,
-            alternateCommandIDs: alternateCommandIDs,
-            inputs: inputs,
-            replacingEmptySlot: false,
-            validateInputs: false,
-            for: app
-        )
-    }
-
     /// Builds a complete configuration for a Menu Item edit without mutating
     /// the editor. Settings sheets use this to apply all fields atomically.
     public func configuredMenuItem(
@@ -491,7 +302,6 @@ public final class HostConfigurationEditor {
         alternateCommandOrder: [CommandID]? = nil,
         replacingEmptySlot: Bool = false,
         replacingMenuItem: Bool = false,
-        validateInputs: Bool = true,
         preserveUnselectedAlternates: Bool = false,
         for app: AppBundleIdentifier? = nil
     ) throws -> HostConfiguration {
@@ -516,7 +326,6 @@ public final class HostConfigurationEditor {
                 alternateCommandOrder: requestedAlternateOrder,
                 replacingEmptySlot: replacingEmptySlot,
                 replacingMenuItem: replacingMenuItem,
-                validateInputs: validateInputs,
                 preserveUnselectedAlternates: preserveUnselectedAlternates,
                 app: app
             )
@@ -533,7 +342,6 @@ public final class HostConfigurationEditor {
         alternateCommandOrder requestedAlternateOrder: [CommandID],
         replacingEmptySlot: Bool,
         replacingMenuItem: Bool,
-        validateInputs: Bool,
         preserveUnselectedAlternates: Bool,
         app: AppBundleIdentifier?
     ) throws -> HostConfiguration {
@@ -555,7 +363,6 @@ public final class HostConfigurationEditor {
                 alternateCommandIDs: alternateCommandIDs,
                 alternateCommandOrder: requestedAlternateOrder,
                 inputs: inputs,
-                validateInputs: validateInputs,
                 app: app
             )
         }
@@ -570,7 +377,6 @@ public final class HostConfigurationEditor {
                 alternateCommandIDs: alternateCommandIDs,
                 alternateCommandOrder: requestedAlternateOrder,
                 inputs: inputs,
-                validateInputs: validateInputs,
                 app: app
             )
         }
@@ -583,7 +389,6 @@ public final class HostConfigurationEditor {
             alternateCommandIDs: alternateCommandIDs,
             alternateCommandOrder: requestedAlternateOrder,
             inputs: inputs,
-            validateInputs: validateInputs,
             preserveUnselectedAlternates: preserveUnselectedAlternates,
             app: app
         )
@@ -597,7 +402,6 @@ public final class HostConfigurationEditor {
         alternateCommandIDs: [CommandID],
         alternateCommandOrder: [CommandID],
         inputs: [CommandID: JSONValue],
-        validateInputs: Bool,
         preserveUnselectedAlternates: Bool,
         app: AppBundleIdentifier?
     ) throws -> HostConfiguration {
@@ -629,8 +433,7 @@ public final class HostConfigurationEditor {
             pluginID: pluginID,
             inputs: inputs,
             fallbackInputs: presetInputs,
-            existingActionsByCommandID: existingActionsByCommandID,
-            validateInputs: validateInputs
+            existingActionsByCommandID: existingActionsByCommandID
         )
 
         let newActionsByCommandID = Dictionary(
@@ -697,7 +500,6 @@ public final class HostConfigurationEditor {
         alternateCommandIDs: [CommandID],
         alternateCommandOrder: [CommandID],
         inputs: [CommandID: JSONValue],
-        validateInputs: Bool,
         app: AppBundleIdentifier?
     ) throws -> HostConfiguration {
         let selectedAlternateIDs = Set(alternateCommandIDs)
@@ -717,8 +519,7 @@ public final class HostConfigurationEditor {
             pluginID: pluginID,
             inputs: inputs,
             fallbackInputs: presetInputs,
-            existingActionsByCommandID: [:],
-            validateInputs: validateInputs
+            existingActionsByCommandID: [:]
         )
         guard let primary = newActions.first else {
             throw ConfigurationError.invalidAction("A Primary Action is required")
@@ -740,8 +541,7 @@ public final class HostConfigurationEditor {
         pluginID: PluginID,
         inputs: [CommandID: JSONValue],
         fallbackInputs: [CommandID: JSONValue],
-        existingActionsByCommandID: [CommandID: ActionConfiguration],
-        validateInputs: Bool
+        existingActionsByCommandID: [CommandID: ActionConfiguration]
     ) throws -> [ActionConfiguration] {
         try selectedCommandIDs.map { commandID -> ActionConfiguration in
             guard let command = registry.command(for: pluginID, commandID: commandID) else {
@@ -756,7 +556,7 @@ public final class HostConfigurationEditor {
                     ?? existingAction?.input
                     ?? fallbackInputs[commandID]
                     ?? .null
-                if validateInputs, let problem = CommandInputValidation.problem(
+                if let problem = CommandInputValidation.problem(
                     with: input, for: command, in: registry.package(for: pluginID)?.manifest
                 ) {
                     throw ConfigurationError.invalidAction(problem)
@@ -769,24 +569,6 @@ public final class HostConfigurationEditor {
                 input: input
             )
         }
-    }
-
-    public func addMenuItem(
-        primaryActionID: ActionID,
-        alternateActionIDs: [ActionID] = []
-    ) throws {
-        let item = try MenuItemConfiguration(
-            primaryActionID: primaryActionID,
-            alternateActionIDs: alternateActionIDs
-        )
-        try replaceConfiguration(
-            actions: configuration.actions,
-            arrangedSlots: configuration.menu.slots + [.occupied(item)]
-        )
-    }
-
-    public func addEmptySlot() throws {
-        try insertSlot(.empty, at: configuration.menu.slots.endIndex)
     }
 
     public func insertSlot(_ slot: MenuSlotConfiguration, at index: Int) throws {
@@ -808,39 +590,6 @@ public final class HostConfigurationEditor {
         var slots = configuration.menu.slots
         slots.remove(at: index)
         try replaceConfiguration(actions: configuration.actions, arrangedSlots: slots)
-    }
-
-    @discardableResult
-    public func placeCommand(
-        id: ActionID? = nil,
-        pluginID: PluginID,
-        commandID: CommandID,
-        input: JSONValue,
-        inSlotAt index: Int,
-        for app: AppBundleIdentifier? = nil
-    ) throws -> ActionConfiguration {
-        guard configuration.menu.slots.indices.contains(index) else {
-            throw ConfigurationError.invalidMenu("Menu Slot index is out of range")
-        }
-        guard configuration.menu.slots(for: app)[index].item == nil else {
-            throw ConfigurationError.invalidMenu("Menu Slot is already occupied")
-        }
-        let actionID = id ?? ActionID(UUID().uuidString)
-        let action = try makeAvailableAction(
-            id: actionID,
-            pluginID: pluginID,
-            commandID: commandID,
-            input: input
-        )
-        let item = try MenuItemConfiguration(primaryActionID: action.id)
-        var slots = configuration.menu.slots(for: app)
-        slots[index] = .occupied(item)
-        try replaceConfiguration(
-            actions: configuration.actions + [action],
-            editedSlots: slots,
-            for: app
-        )
-        return action
     }
 
     @discardableResult
@@ -916,17 +665,6 @@ public final class HostConfigurationEditor {
             for: app
         )
         return item
-    }
-
-    /// Reorders complete Slots along the shorter circular arc.
-    public func moveSlot(from sourceIndex: Int, to targetIndex: Int) throws {
-        guard configuration.menu.slots.indices.contains(sourceIndex),
-              configuration.menu.slots.indices.contains(targetIndex) else {
-            throw ConfigurationError.invalidMenu("Menu Slot index is out of range")
-        }
-        guard sourceIndex != targetIndex else { return }
-        let plan = CircularSlotReorder(count: configuration.menu.slots.count, source: sourceIndex, target: targetIndex)
-        try reorderSlots(order: plan.order)
     }
 
     public func reorderSlots(order: [Int]) throws {

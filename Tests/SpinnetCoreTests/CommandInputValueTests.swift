@@ -1,4 +1,4 @@
-import SpinnetCore
+@testable import SpinnetCore
 import XCTest
 
 /// How a Command input reads as its configuration field's text and how
@@ -8,37 +8,38 @@ final class CommandInputValueTests: XCTestCase {
         let field = CommandConfigurationField(kind: .shortcut)
         let original: JSONValue = .object(["name": .string("Build project"), "input": .string("source tree")])
 
-        XCTAssertEqual(CommandInputValue.presentation(of: original, field: field, hostCommand: .invokeShortcut),
+        XCTAssertEqual(CommandInputValue.presentation(of: original, field: field, hostServiceID: "system.runShortcut"),
                        "Build project")
-        XCTAssertEqual(CommandInputValue.resolve(text: "Build project", field: field, hostCommand: .invokeShortcut,
+        XCTAssertEqual(CommandInputValue.resolve(text: "Build project", field: field, hostServiceID: "system.runShortcut",
                                                  original: original), original)
-        XCTAssertEqual(CommandInputValue.resolve(text: "Run project", field: field, hostCommand: .invokeShortcut,
+        XCTAssertEqual(CommandInputValue.resolve(text: "Run project", field: field, hostServiceID: "system.runShortcut",
                                                  original: original),
                        .object(["name": .string("Run project"), "input": .string("source tree")]))
 
         let pathInput: JSONValue = .object(["path": .string("/tmp/report.txt"), "bookmark": .string("retained")])
         XCTAssertEqual(CommandInputValue.resolve(text: "/tmp/renamed.txt", field: CommandConfigurationField(kind: .file),
-                                                 hostCommand: .openFile, original: pathInput),
+                                                 hostServiceID: "open.path", original: pathInput),
                        .object(["path": .string("/tmp/renamed.txt"), "bookmark": .string("retained")]))
     }
 
-    /// Every member a Host Command reads its value from is shown by its
-    /// field, written back by it, and accepted as valid input.
-    func testEachHostCommandValueMemberIsReadByItsFieldAndAccepted() {
-        for command in HostCommand.allCases {
-            guard let field = command.configurationField else { continue }
-            for key in command.valueKeys {
-                let input: JSONValue = .object([key: .string("value"), "extra": .string("kept")])
-                XCTAssertEqual(CommandInputValue.presentation(of: input, field: field, hostCommand: command), "value",
-                               "\(command.rawValue).\(key)")
-                XCTAssertEqual(CommandInputValue.resolve(text: "edited", field: field, hostCommand: command, original: input),
-                               .object([key: .string("edited"), "extra": .string("kept")]), "\(command.rawValue).\(key)")
-                if command != .openURL {
-                    XCTAssertTrue(command.isValidInput(.object([key: .string("value")])), "\(command.rawValue).\(key)")
-                }
-            }
+    /// The member an operation takes its value from is shown by its field,
+    /// written back by it, and accepted as valid input.
+    func testEachOperationsPrimaryMemberIsReadByItsFieldAndAccepted() throws {
+        let fields: [(String, CommandConfigurationFieldKind, String)] = [
+            ("open.url", .url, "https://example.com"), ("open.path", .file, "/tmp/a"), ("open.path", .folder, "/tmp"),
+            ("open.application", .application, "com.apple.Safari"), ("system.runShortcut", .shortcut, "Build"),
+            ("system.runService", .text, "Look Up"), ("clipboard.write", .multilineText, "Hello"), ("host.toast", .text, "Hello")
+        ]
+        for (id, kind, value) in fields {
+            let key = try XCTUnwrap(HostServiceCatalogue.operation(id)?.primaryMember)
+            let field = CommandConfigurationField(kind: kind)
+            let input: JSONValue = .object([key: .string(value), "extra": .string("kept")])
+            XCTAssertEqual(CommandInputValue.presentation(of: input, field: field, hostServiceID: id), value, id)
+            XCTAssertEqual(CommandInputValue.resolve(text: "edited", field: field, hostServiceID: id, original: input),
+                           .object([key: .string("edited"), "extra": .string("kept")]), id)
+            let command = CommandDeclaration(id: CommandID("run"), title: "Run", configurationField: field, hostServiceID: id)
+            XCTAssertNil(CommandInputValidation.problem(with: .object([key: .string(value)]), for: command, in: nil), id)
         }
-        XCTAssertTrue(HostCommand.openURL.isValidInput(.object(["url": .string("https://example.com")])))
     }
 
     func testAToggleReadsABooleanAStringOrItsFirstToggleMember() {
@@ -49,9 +50,9 @@ final class CommandInputValueTests: XCTestCase {
 
         let toggle = CommandConfigurationField(kind: .toggle)
         let original: JSONValue = .object(["enabled": .bool(false), "label": .string("kept")])
-        XCTAssertEqual(CommandInputValue.presentation(of: original, field: toggle, hostCommand: nil), "false")
-        XCTAssertEqual(CommandInputValue.resolve(text: "true", field: toggle, hostCommand: nil, original: original),
+        XCTAssertEqual(CommandInputValue.presentation(of: original, field: toggle, hostServiceID: nil), "false")
+        XCTAssertEqual(CommandInputValue.resolve(text: "true", field: toggle, hostServiceID: nil, original: original),
                        .object(["enabled": .bool(true), "label": .string("kept")]))
-        XCTAssertEqual(CommandInputValue.resolve(text: "true", field: toggle, hostCommand: nil, original: nil), .bool(true))
+        XCTAssertEqual(CommandInputValue.resolve(text: "true", field: toggle, hostServiceID: nil, original: nil), .bool(true))
     }
 }

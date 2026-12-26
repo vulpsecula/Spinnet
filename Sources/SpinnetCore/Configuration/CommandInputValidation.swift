@@ -8,9 +8,7 @@ enum CommandInputValidation {
                         in manifest: PluginManifest?) -> String? {
         if command.execution == .host {
             let valid: Bool
-            if let adapter = command.hostCommand {
-                valid = adapter.isValidInput(input)
-            } else if let operation = command.hostServiceID.flatMap(HostServiceCatalogue.operation),
+            if let operation = command.hostServiceID.flatMap(HostServiceCatalogue.operation),
                       operation.isOffered(at: .command) {
                 // Deep Link parameters are checked by their declared fields;
                 // execution resolves the template rather than a native step.

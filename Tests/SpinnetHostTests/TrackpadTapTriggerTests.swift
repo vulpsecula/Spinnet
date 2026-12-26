@@ -396,40 +396,41 @@ final class TrackpadTapTriggerTests: XCTestCase {
         )
         var applied: [TrackpadTrigger] = []
         model.trigger.onChange = { applied.append($0.trackpadTrigger) }
-        model.selectPage(.menu)
+        model.isOpenMenuPanelOpen = true
+        let (window, view) = mountSettings(model)
+        defer { window.close() }
+        view.layoutSubtreeIfNeeded()
+        func descendants(_ view: NSView) -> [NSView] { [view] + view.subviews.flatMap(descendants) }
+        let panel = try XCTUnwrap(descendants(view).compactMap { $0 as? OpenMenuPanelView }.first)
+        panel.setOpen(.trackpad)
+        func shown() -> Set<String> { shownTexts(in: view) }
         let lookUp = "Look Up & data detectors also uses a three-finger tap. "
             + "Set it to Force Click with one finger in System Settings → Trackpad, or choose Four Fingers."
 
-        XCTAssertTrue(model.accessibleNames.contains("Trackpad: Off"))
-        XCTAssertFalse(model.accessibleNames.contains(lookUp), "Off conflicts with nothing")
+        XCTAssertTrue(shown().contains("Trackpad: Off"), "\(shown().sorted())")
+        XCTAssertFalse(shown().contains(lookUp), "Off conflicts with nothing")
 
         model.trigger.trackpadTrigger = .threeFingers
         XCTAssertEqual(applied, [.threeFingers])
         XCTAssertEqual(MenuTriggerConfiguration(defaults: defaults).trackpadTrigger, .threeFingers)
-        XCTAssertTrue(model.accessibleNames.contains("Trackpad: Three Fingers"))
-        XCTAssertTrue(model.accessibleNames.contains(lookUp))
-        try HostLocalization.withLanguage(.simplifiedChinese) {
-            XCTAssertTrue(model.accessibleNames.contains("触控板：三指"))
-        }
-        model.selectPage(.general)
-        XCTAssertTrue(model.accessibleNames.contains("Trackpad Opening Delay: 250 ms"))
+        XCTAssertTrue(shown().contains("Trackpad: Three Fingers"))
+        XCTAssertTrue(shown().contains(lookUp))
+        XCTAssertTrue(shown().isSuperset(of: ["Rest for", "250 ms"]))
         model.trigger.trackpadOpeningDelay = 0.1
-        XCTAssertTrue(model.accessibleNames.contains("Trackpad Opening Delay: 250 ms"), "Never under 250 ms")
+        XCTAssertTrue(shown().contains("250 ms"), "Never under 250 ms")
         model.trigger.trackpadOpeningDelay = 0.4
         XCTAssertEqual(MenuTriggerConfiguration(defaults: defaults).trackpadOpeningDelay, 0.4)
-        model.selectPage(.menu)
 
         trackpadSettings = [:]
         model.trigger.refreshConflicts()
-        XCTAssertFalse(model.accessibleNames.contains(lookUp), "Changed in System Settings meanwhile")
+        XCTAssertFalse(shown().contains(lookUp), "Changed in System Settings meanwhile")
 
         trackpadSettings = ["TrackpadThreeFingerTapGesture": 2]
         model.trigger.trackpadTrigger = .fourFingers
-        XCTAssertFalse(model.accessibleNames.contains(lookUp), "No system gesture taps with four fingers")
+        XCTAssertFalse(shown().contains(lookUp), "No system gesture taps with four fingers")
 
         model.trigger.trackpadTrigger = .off
-        model.selectPage(.general)
-        XCTAssertFalse(model.accessibleNames.contains { $0.hasPrefix("Trackpad Opening Delay") },
+        XCTAssertFalse(shown().contains("Rest for"),
                        "Without a trackpad trigger there is no trackpad delay to set")
     }
 

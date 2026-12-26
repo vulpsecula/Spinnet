@@ -207,8 +207,7 @@ public enum PluginSettingsMigration {
             }
             guard kept != members else { return action }
             changed = true
-            return try ActionConfiguration(id: action.id, pluginID: action.pluginID, command: action.declaredCommand,
-                                           input: .object(kept))
+            return try action.with(input: .object(kept))
         }
         guard changed || seeded != nil else { return nil }
         return Result(settings: seeded, configuration: try HostConfiguration(actions: actions, menu: configuration.menu))
@@ -219,6 +218,6 @@ public extension ActionConfiguration {
     /// The same Action with a different input, such as its Plugin Settings
     /// combined in for one run.
     func withInput(_ input: JSONValue) throws -> ActionConfiguration {
-        try ActionConfiguration(id: id, pluginID: pluginID, command: declaredCommand, input: input)
+        try with(input: input)
     }
 }

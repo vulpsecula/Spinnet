@@ -152,7 +152,7 @@ final class PluginLibraryTwinTests: XCTestCase {
     }
 
     func testMarketplaceFiltersAndSort() throws {
-        let repositories = fixtureRepositories()
+        let repositories = try fixtureRepositories()
         repositories.open()
         for filter in PluginLibraryPresentation.MarketplaceFilter.allCases {
             for sort: PluginLibraryPresentation.MarketplaceSort in [.newest, .name] {
@@ -218,7 +218,7 @@ final class PluginLibraryTwinTests: XCTestCase {
     }
 
     func testSheets() throws {
-        let repositories = fixtureRepositories()
+        let repositories = try fixtureRepositories()
         for value in ["", "example/plugins"] {
             try checkAppearance("add-repository/\(value.isEmpty ? "empty" : "filled")", width: 440) {
                 let sheet = AddRepositorySheetViewController(repositories: repositories, onClose: {})
@@ -253,16 +253,15 @@ final class PluginLibraryTwinTests: XCTestCase {
             if model.menuEditor.editingMenuIndex != nil { model.menuEditor.cancelPresetSetup() }
         }
         model.menuEditor.selectMenuItem(at: 0)
-        let repositories = fixtureRepositories()
+        let repositories = try fixtureRepositories()
         repositories.open()
         for tab: PluginLibraryPresentation.Tab in [.library, .marketplace] {
-            let presets = model.menuEditor.libraryPresets(matching: "", filter: .all)
             for scale: CGFloat in [1, 1.5] {
                 // SwiftUI's borderless options Menu drops its label and help
                 // from the dump; the port exposes them, checked below.
                 try checkAppearance("plugin-library/\(tab)/scale=\(scale)", width: 392, scale: scale, compareAccessibility: false) {
                     let panel = PluginLibraryPanelView(inputs: fixturePanelInputs(editor: editor, tab: tab, repositories: repositories,
-                                                                                updates: model.pluginUpdates, presets: { _, _ in presets }))
+                                                                                updates: model.pluginUpdates))
                     panel.heightAnchor.constraint(equalToConstant: 712).isActive = true
                     return panel
                 }
@@ -270,7 +269,7 @@ final class PluginLibraryTwinTests: XCTestCase {
             let options = localized(tab == .library ? "Install Plugins and update settings" : "Repositories")
             try assertAccessibility(
                 of: PluginLibraryPanelView(inputs: fixturePanelInputs(editor: editor, tab: tab, repositories: repositories,
-                                                                    updates: model.pluginUpdates, presets: { _, _ in presets })),
+                                                                    updates: model.pluginUpdates)),
                 size: NSSize(width: 392, height: 712),
                 expected: ["AXMenuButton title=\"\(options)\" help=\"\(options)\""]
             )
@@ -348,27 +347,26 @@ final class PluginLibraryTwinTests: XCTestCase {
 
 @MainActor
 func fixturePanelInputs(editor: HostConfigurationEditor, tab: PluginLibraryPresentation.Tab, repositories: PluginRepositoryModel? = nil,
-                        updates: PluginUpdatesModel? = nil, filters: [LibraryFilter] = [.all],
-                        presets: @escaping (String, LibraryFilter) -> [MenuItemPreset] = { _, _ in [] },
-                        install: @escaping () -> Void = {}, remove: @escaping (PluginID) -> Void = { _ in },
+                        updates: PluginUpdatesModel? = nil, configure: (PluginInstaller) -> Void = { _ in },
                         openDetails: @escaping (PluginID) -> Void = { _ in },
                         selectTab: @escaping (PluginLibraryPresentation.Tab) -> Void = { _ in }) -> PluginLibraryPanelView.Inputs {
-    PluginLibraryPanelView.Inputs(editor: editor, app: nil, selectedMenuIndex: { 0 }, libraryPresetsForQuery: presets,
-                                  libraryFilters: filters, onPresetPlacement: { _, _ in true }, onInstallPlugin: install,
-                                  pluginSource: { _ in .unknown }, usedSlots: { _ in nil }, onPluginSettings: { _ in },
-                                  hasPluginSettings: { $0.hasSettings }, onAllowPlugin: { _ in }, addedHosts: { _ in [] },
-                                  requestedDetails: nil, requestedDetailsShown: {},
-                                  recentUpdates: .init(icon: { _ in .neutral }, open: openDetails), onRemovePlugin: { _ in },
-                                  refusedPluginsForQuery: { _ in [] }, onRemoveRefusedPlugin: { _ in }, onRemovePublishedPlugin: remove,
-                                  pluginUpdates: updates,
-                                  repositories: repositories, tab: tab, selectTab: selectTab)
+    let menuEditor = MenuEditorModel(editor: editor)
+    let installer = PluginInstaller(menuEditor: menuEditor)
+    configure(installer)
+    let privacy = PrivacyPermissionsModel(grantStore: PluginCapabilityGrantStore(), manifests: { [] },
+                                          accessibilityPermissionCheck: { true }, accessibilityPermissionRequest: {},
+                                          defaults: UserDefaults(suiteName: UUID().uuidString)!,
+                                          screenRecordingPermissionCheck: { true }, screenRecordingPermissionRequest: { true })
+    return PluginLibraryPanelView.Inputs(menuEditor: menuEditor, installer: installer, privacy: privacy, updates: updates,
+                                         repositories: repositories, hasPluginSettings: { $0.hasSettings },
+                                         requestedDetails: nil, requestedDetailsShown: {}, openDetails: openDetails,
+                                         tab: tab, selectTab: selectTab)
 }
 
 @MainActor
-func fixtureRepositories() -> PluginRepositoryModel {
-    let model = PluginRepositoryModel(defaults: UserDefaults(suiteName: UUID().uuidString)!,
-                                      isInstalled: { $0.rawValue == "com.spinnet.smart-jump" },
-                                      review: { _ in throw PluginUpdateError.offline }, install: { _ in })
+func fixtureRepositories() throws -> PluginRepositoryModel {
+    let model = PluginRepositoryModel(defaults: UserDefaults(suiteName: UUID().uuidString)!, installer: try .fixture(
+        registry: fixtureRegistry([fixtureManifest("com.spinnet.smart-jump", name: "Smart Jump")])))
     model.runListingInBackground = { $0() }
     model.deliver = { $0() }
     model.listReleases = { _, _ in

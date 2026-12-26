@@ -113,12 +113,4 @@ final class LaunchAtLoginModel: ObservableObject {
     }
 
     func openLoginItemsSettings() { service.openSystemSettingsLoginItems() }
-
-    var accessibleNames: [String] {
-        var names: [String] = []
-        if let note { names.append(note) }
-        if needsApproval { names.append(localized("Open Login Items Settings")) }
-        if let failure { names.append(failure) }
-        return names
-    }
 }

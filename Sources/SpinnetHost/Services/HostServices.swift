@@ -214,13 +214,12 @@ final class AppKitHostCommandAdapter: HostCommandAdapter {
 /// The Host-level executor validates and authorizes a Command before handing
 /// it to an external adapter. Contextual execution is used by the registry
 /// path so a Plugin cannot do more than the user agreed to.
-final class AppKitHostCommandExecutor: ContextualHostCommandExecutor, CatalogueCommandExecutor {
+final class AppKitHostCommandExecutor: HostCommandExecutor {
     private let adapter: HostCommandAdapter
     private let fileOpening: PluginFileOpening
     private let grantStore: PluginCapabilityGrantStore?
     private let systemPermissionCheck: (PluginSystemPermission) -> Bool
     private let selectedTextProvider: (() throws -> String)?
-    private let feedbackPresenter: (String) -> Void
     /// Starts a capture of the source a Screenshot Host Command names, as the
     /// Screenshot Plugin Settings say.
     private let screenCapture: (ScreenCaptureSource) throws -> Void
@@ -242,7 +241,6 @@ final class AppKitHostCommandExecutor: ContextualHostCommandExecutor, CatalogueC
             }
         },
         selectedTextProvider: (() throws -> String)? = nil,
-        feedbackPresenter: @escaping (String) -> Void = { _ in },
         screenCapture: @escaping (ScreenCaptureSource) throws -> Void = { _ in
             throw PluginHostServiceError.unavailable("Screen capture")
         },
@@ -254,44 +252,20 @@ final class AppKitHostCommandExecutor: ContextualHostCommandExecutor, CatalogueC
         self.grantStore = grantStore
         self.systemPermissionCheck = systemPermissionCheck
         self.selectedTextProvider = selectedTextProvider
-        self.feedbackPresenter = feedbackPresenter
         self.screenCapture = screenCapture
         self.toastPresenter = toastPresenter
         self.pluginSettingsPresenter = pluginSettingsPresenter
     }
 
-    func execute(_ action: ActionConfiguration) throws -> JSONValue {
-        try execute(action, package: nil)
-    }
-
-    func execute(_ action: ActionConfiguration, in package: PluginPackage) throws -> JSONValue {
-        try execute(action, package: package)
-    }
-
-    private func execute(
-        _ action: ActionConfiguration,
-        package: PluginPackage?
-    ) throws -> JSONValue {
-        guard action.execution == .host,
-              let command = action.hostCommand else {
-            throw HostCommandExecutionError.invalidInput("Action does not contain a Host Command")
-        }
-
-        try checkRegistration(of: action, in: package)
-        try authorize(action, package: package)
-        return try perform(command, input: action.input, for: action, package: package)
-    }
-
-    // MARK: Commands naming a catalogue ID
-
-    /// A Command naming a catalogue ID that the internal adapter performs as `command`:
-    /// the same registration and authority checks, with the operation's
-    /// Capabilities, and the same effect.
     func perform(_ command: HostCommand, input: JSONValue, for action: ActionConfiguration,
                  in package: PluginPackage) throws -> JSONValue {
-        try checkRegistration(of: action, in: package)
+        guard package.manifest.id == action.pluginID,
+              let declared = package.manifest.commands.first(where: { $0.id == action.commandID }),
+              declared.matchesExecutableDefinition(action.declaredCommand) else {
+            throw HostCommandExecutionError.unavailable("Command is no longer registered")
+        }
         try authorize(action, package: package)
-        return try perform(command, input: input, for: action, package: package)
+        return try effect(of: command, input: input, for: action, package: package)
     }
 
     func showToast(_ text: String, for action: ActionConfiguration) throws {
@@ -305,24 +279,14 @@ final class AppKitHostCommandExecutor: ContextualHostCommandExecutor, CatalogueC
         pluginSettingsPresenter(action.pluginID)
     }
 
-    private func checkRegistration(of action: ActionConfiguration, in package: PluginPackage?) throws {
-        if let package {
-            guard package.manifest.id == action.pluginID,
-                  let declared = package.manifest.commands.first(where: { $0.id == action.commandID }),
-                  declared.matchesExecutableDefinition(action.declaredCommand) else {
-                throw HostCommandExecutionError.unavailable("Command is no longer registered")
-            }
-        }
-    }
-
     /// Opens `path` in the App `input` names, or by default. A path the
     /// manifest gives is the Plugin's choice, one in the user's configuration
     /// is theirs.
-    private func opened(_ path: String, by input: JSONValue, for action: ActionConfiguration, in package: PluginPackage?,
+    private func opened(_ path: String, by input: JSONValue, for action: ActionConfiguration, in package: PluginPackage,
                         otherwise open: (String) -> Bool) throws -> Bool {
         var application: String?
         if case .object(let fields) = input, case .string(let named)? = fields["application"] { application = named }
-        if let package, let operation = action.hostServiceID.flatMap(HostServiceCatalogue.operation),
+        if let operation = action.hostServiceID.flatMap(HostServiceCatalogue.operation),
            operation.inputGiven(by: package.manifest, to: action.declaredCommand)["path"]?.contains(.string(path)) == true,
            let refusal = fileOpening.refusal(toOpen: URL(fileURLWithPath: (path as NSString).expandingTildeInPath),
                                              in: application) {
@@ -331,8 +295,8 @@ final class AppKitHostCommandExecutor: ContextualHostCommandExecutor, CatalogueC
         return application.map { adapter.openPath(path, application: $0) } ?? open(path)
     }
 
-    private func perform(_ command: HostCommand, input: JSONValue, for action: ActionConfiguration,
-                         package: PluginPackage?) throws -> JSONValue {
+    private func effect(of command: HostCommand, input: JSONValue, for action: ActionConfiguration,
+                        package: PluginPackage) throws -> JSONValue {
         guard command.isValidInput(input) else {
             throw HostCommandExecutionError.invalidInput(
                 "Input is invalid for \(command.rawValue)" // Not localized: a Host Command failure, kept in the Action failure record
@@ -440,14 +404,6 @@ final class AppKitHostCommandExecutor: ContextualHostCommandExecutor, CatalogueC
                 throw HostCommandExecutionError.failed("The selection could not be cut")
             }
             return .object(["cut": .bool(true)])
-        case .presentFeedback:
-            let message = try requiredString(
-                from: input,
-                keys: command.valueKeys,
-                description: "a feedback message" // Not localized: a Host Command failure, kept in the Action failure record
-            )
-            feedbackPresenter(message)
-            return .object(["presented": .string(message)])
         case .captureArea, .captureFullScreen, .captureWindow:
             guard let source = command.captureSource else {
                 throw HostCommandExecutionError.invalidInput("Not a capture Host Command")
@@ -462,25 +418,17 @@ final class AppKitHostCommandExecutor: ContextualHostCommandExecutor, CatalogueC
                 throw HostCommandExecutionError.failed(reason)
             }
             return .null
-        case .openDeepLink:
-            // The Action runner opens it through `open_deep_link`, which
-            // needs the Plugin's scope; there is no link without one.
-            throw HostCommandExecutionError.unavailable("A Deep Link Template opens through its Plugin's scope")
         }
     }
 
-    private func authorize(_ action: ActionConfiguration, package: PluginPackage?) throws {
-        let required = package?.manifest.requiredCapabilities(for: action.declaredCommand)
-            ?? action.hostCommand?.requiredCapability.map { [$0] } ?? []
-        for capability in required {
-            guard let package, let grantStore,
-                  grantStore.allows(capability, for: action.commandID, in: package.manifest) else {
+    private func authorize(_ action: ActionConfiguration, package: PluginPackage) throws {
+        for capability in package.manifest.requiredCapabilities(for: action.declaredCommand) {
+            guard let grantStore, grantStore.allows(capability, for: action.commandID, in: package.manifest) else {
                 throw HostCommandExecutionError.capabilityDenied(capability)
             }
         }
-        let permissions = package?.manifest.requiredSystemPermissions(for: action.declaredCommand)
-            ?? action.hostCommand?.requiredSystemPermission.map { [$0] } ?? []
-        for permission in permissions where !systemPermissionCheck(permission) {
+        for permission in package.manifest.requiredSystemPermissions(for: action.declaredCommand)
+        where !systemPermissionCheck(permission) {
             throw HostCommandExecutionError.systemPermissionDenied(permission)
         }
     }
@@ -525,7 +473,7 @@ final class AppKitHostCommandExecutor: ContextualHostCommandExecutor, CatalogueC
                 throw HostCommandExecutionError.invalidInput("Expected \(description)")
             }
             let payload: String?
-            if let rawPayload = values["input"] ?? values["text"] {
+            if let rawPayload = values["input"] {
                 guard case .string(let value) = rawPayload else {
                     throw HostCommandExecutionError.invalidInput("Expected text input for \(description)")
                 }

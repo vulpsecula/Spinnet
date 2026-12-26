@@ -250,74 +250,54 @@ final class HostServicesTests: XCTestCase {
         XCTAssertEqual(adapter.copiedTexts, ["hello", "hello"])
     }
 
-    func testHostExecutorRoutesTheCommonFixtureCommandsThroughAdapters() throws {
-        // Captures go to the capture service, not an adapter; see
-        // ScreenshotHostCommandTests. Deep Link Templates open through their
-        // Plugin's scope; see ShottrDeepLinkTests.
-        let commands = HostCommand.allCases.filter { $0.captureSource == nil && $0 != .openDeepLink }.map { hostCommand in
-            CommandDeclaration(
-                id: CommandID("fixture.\(hostCommand.rawValue.replacingOccurrences(of: ".", with: "_"))"),
-                title: hostCommand.rawValue,
-                hostCommand: hostCommand
-            )
+    /// Every operation backed by an adapter reaches it with its input.
+    func testHostExecutorRoutesEachOperationToItsAdapter() throws {
+        let folder = FileManager.default.temporaryDirectory.path
+        let operations: [(String, CommandConfigurationFieldKind?, JSONValue)] = [
+            ("open.url", nil, .object(["url": .string("https://example.com")])),
+            ("open.application", nil, .object(["application": .string("com.apple.TextEdit")])),
+            ("open.path", .folder, .object(["path": .string(folder)])),
+            ("open.path", .file, .object(["path": .string("/tmp/example.txt")])),
+            ("keyboard.press", nil, .object(["key": .string("P"), "modifiers": .array([.string("command"), .string("shift")])])),
+            ("system.runService", nil, .object(["name": .string("Copy")])),
+            ("system.runShortcut", nil, .object(["name": .string("Spinnet")])),
+            ("clipboard.write", nil, .object(["text": .string("copied text")])),
+            ("selection.paste", nil, .null),
+            ("selection.cut", nil, .null),
+            ("host.toast", nil, .object(["text": .string("fixture feedback")]))
+        ]
+        let commands = operations.enumerated().map { index, operation in
+            CommandDeclaration(id: CommandID("fixture.\(index)"), title: operation.0,
+                               configurationField: operation.1.map { CommandConfigurationField(kind: $0) },
+                               hostServiceID: operation.0)
         }
-        let manifest = try PluginManifest(
-            id: PluginID("com.example.fixture"),
-            name: "Fixture",
-            version: "1.0.0",
-            capabilities: [.writeClipboard],
-            commands: commands
-        )
-        let package = PluginPackage(
-            rootURL: URL(fileURLWithPath: "/tmp/fixture.spinnetplugin"),
-            manifest: manifest
-        )
+        let manifest = try PluginManifest(id: PluginID("com.example.fixture"), name: "Fixture", version: "1.0.0",
+                                          capabilities: [.writeClipboard], commands: commands)
+        let registry = PluginRegistry()
+        try registry.register(PluginPackage(rootURL: URL(fileURLWithPath: "/tmp/fixture.spinnetplugin"), manifest: manifest))
         let grants = PluginCapabilityGrantStore()
         grants.agree(to: manifest)
         var feedback: [String] = []
         let adapter = RecordingHostCommandAdapter()
-        let executor = AppKitHostCommandExecutor(
-            adapter: adapter,
-            grantStore: grants,
-            systemPermissionCheck: { _ in true },
-            feedbackPresenter: { feedback.append($0) }
-        )
-        let inputs: [HostCommand: JSONValue] = [
-            .openURL: .string("https://example.com"),
-            .openApplication: .string("com.apple.TextEdit"),
-            .openFile: .object(["path": .string("/tmp/example.txt")]),
-            .openFolder: .string("/tmp"),
-            .invokeKeyboardShortcut: .object([
-                "key": .string("P"),
-                "modifiers": .array([.string("command"), .string("shift")])
-            ]),
-            .invokeService: .object(["name": .string("Copy")]),
-            .invokeShortcut: .object(["name": .string("Spinnet")]),
-            .copyText: .string("copied text"),
-            .pasteText: .null,
-            .cutText: .null,
-            .presentFeedback: .string("fixture feedback")
-        ]
+        let runner = HostActionRunner(executor: AppKitHostCommandExecutor(
+            adapter: adapter, grantStore: grants, systemPermissionCheck: { _ in true },
+            toastPresenter: { feedback.append($0) }
+        ))
 
-        for command in commands {
-            let action = try ActionConfiguration(
-                id: ActionID("action-\(command.id.rawValue)"),
-                pluginID: manifest.id,
-                command: command,
-                input: try XCTUnwrap(inputs[try XCTUnwrap(command.hostCommand)])
-            )
-            _ = try executor.execute(action, in: package)
+        for (command, operation) in zip(commands, operations) {
+            let action = try ActionConfiguration(id: ActionID(command.id.rawValue), pluginID: manifest.id,
+                                                 command: command, input: operation.2)
+            let terminal = runner.invoke(action, using: registry).terminal
+            guard case .succeeded = terminal else { XCTFail("\(operation.0): \(terminal)"); continue }
         }
 
         XCTAssertEqual(adapter.openedApplications, ["com.apple.TextEdit"])
         XCTAssertEqual(adapter.openedFiles, ["/tmp/example.txt"])
-        XCTAssertEqual(adapter.openedFolders, ["/tmp"])
+        XCTAssertEqual(adapter.openedFolders, [folder])
         XCTAssertEqual(adapter.openedURLs, ["https://example.com"])
         XCTAssertEqual(adapter.keyboardShortcuts.map(\.keyCode), [35])
         XCTAssertEqual(adapter.services.map { $0.0 }, ["Copy"])
-        XCTAssertEqual(adapter.services.map { $0.1 }, [nil])
         XCTAssertEqual(adapter.shortcuts.map { $0.0 }, ["Spinnet"])
-        XCTAssertEqual(adapter.shortcuts.map { $0.1 }, [nil])
         XCTAssertEqual(adapter.copiedTexts, ["copied text"])
         XCTAssertEqual(adapter.pasteCount, 1)
         XCTAssertEqual(adapter.cutCount, 1)

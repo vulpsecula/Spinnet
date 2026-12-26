@@ -47,8 +47,7 @@ final class OfficialPluginInstallTests: XCTestCase {
         settings = SettingsWindowModel(editor: editor, metadata: .current, capabilityGrantStore: grants,
                                        defaults: defaults, accessibilityPermissionCheck: { true },
                                        mouseInputConflictCheck: { _ in [] })
-        settings.menuEditor.installPlugin = { [store] in try store!.install($0) }
-        settings.menuEditor.reviewPluginInstallation = { [store] in try store!.review($0) }
+        settings.pluginInstaller.store = InstalledPluginFiles(store: store, updater: updater)
         settings.officialPlugins.lookUpRelease = { try updater.newestRelease(of: $0.id, named: $0.name, from: $0.updateSource) }
         settings.officialPlugins.runInBackground = { $0() }
         settings.officialPlugins.deliver = { $0() }
@@ -56,6 +55,12 @@ final class OfficialPluginInstallTests: XCTestCase {
     }
 
     private var official: OfficialPluginInstallModel { settings.officialPlugins }
+
+    private func shownGuide() -> Set<String> {
+        let (window, view) = mountWelcomeGuide(settings)
+        defer { window.close() }
+        return shownTexts(in: view)
+    }
 
     private func plugin(named name: String) throws -> OfficialPlugin {
         try XCTUnwrap(official.plugins.first { $0.name == name }, name)
@@ -114,10 +119,10 @@ final class OfficialPluginInstallTests: XCTestCase {
             XCTAssertEqual(official.state(for: plugin.id), .notInstalled)
         }
         XCTAssertEqual(Set(official.plugins.filter { official.isSelected($0.id) }.map(\.name)), Set(starterNames))
-        XCTAssertTrue(settings.accessibleNames.contains("Install & Continue"),
+        XCTAssertTrue(shownGuide().contains("Install & Continue"),
                       "Continue installs what is checked; there is no separate Install button")
-        XCTAssertFalse(settings.accessibleNames.contains("You can revoke access later in Plugin Settings."))
-        XCTAssertTrue(settings.accessibleNames.contains("Keep Awake"))
+        XCTAssertFalse(shownGuide().contains("You can revoke access later in Plugin Settings."))
+        XCTAssertTrue(shownGuide().contains("Keep Awake"))
         XCTAssertEqual(transport.requests, [], "Showing the step asks nothing of GitHub")
     }
 
@@ -142,7 +147,7 @@ final class OfficialPluginInstallTests: XCTestCase {
                        try OfficialPluginFixtures.named("Keep Awake").manifest.version)
         let currentApp = try OfficialPluginFixtures.named("Current App").manifest
         XCTAssertTrue(grants.allows(.readFrontmostApp, in: currentApp))
-        XCTAssertEqual(settings.menuEditor.installationResult, nil, "The guide shows progress in its own rows")
+        XCTAssertEqual(settings.pluginInstaller.installationResult, nil, "The guide shows progress in its own rows")
     }
 
     func testCancelKeepsTheEntireSelectionAndInstallsNothing() throws {
@@ -197,7 +202,7 @@ final class OfficialPluginInstallTests: XCTestCase {
         XCTAssertEqual(settings.welcomeGuide.step, .addPlugin)
         XCTAssertEqual(transport.requests, [])
         XCTAssertFalse(settings.offersStarterMenu, "Nothing of the Starter Menu was installed")
-        XCTAssertFalse(settings.accessibleNames.contains("Starter Menu"))
+        XCTAssertFalse(shownGuide().contains("The Menu starts with"))
     }
 
     func testOfflineEachPluginFailsOnItsOwnAndRetryInstallsIt() throws {
@@ -213,7 +218,7 @@ final class OfficialPluginInstallTests: XCTestCase {
             }
             XCTAssertEqual(message, "Spinnet could not reach GitHub. Check your connection and try again.")
         }
-        XCTAssertTrue(settings.accessibleNames.contains("Retry Cut"))
+        XCTAssertTrue(shownGuide().contains("Retry Cut"))
         XCTAssertEqual(installedNames, [])
 
         try publish("Cut")
@@ -331,8 +336,7 @@ final class OfficialPluginInstallTests: XCTestCase {
     func testTheStarterMenuFillsEmptySlotsWithReadyToUsePresetsInOrder() throws {
         try offerStarterPlugins()
         XCTAssertTrue(settings.offersStarterMenu)
-        XCTAssertTrue(settings.accessibleNames.contains("Starter Menu"))
-        XCTAssertTrue(settings.accessibleNames.contains("Empty Menu"))
+        XCTAssertTrue(shownGuide().isSuperset(of: ["The Menu starts with", "Starter Menu"]))
         XCTAssertEqual(settings.welcomeGuide.menuStart, .starterMenu, "The Starter Menu is the suggested start")
         XCTAssertEqual(settings.welcomeGuideStageSlots.map(\.presentation.title),
                        ["Copy Selected Text", "Cut", "Paste", "Screenshot", "Current App", "Keep Awake", "Empty Slot", "Empty Slot"],
@@ -387,7 +391,7 @@ final class OfficialPluginInstallTests: XCTestCase {
         let menu = editor.configuration
 
         XCTAssertFalse(settings.offersStarterMenu)
-        XCTAssertFalse(settings.accessibleNames.contains("Starter Menu"))
+        XCTAssertFalse(shownGuide().contains("The Menu starts with"))
         settings.continueWelcomeGuide()
         official.confirmReview()
         settings.welcomeGuide.complete()

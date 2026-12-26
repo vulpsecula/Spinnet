@@ -275,9 +275,12 @@ private struct StorageOnlyBroker: PluginHostServiceBroker {
 }
 
 private struct NoHostCommands: HostCommandExecutor {
-    func execute(_ action: ActionConfiguration) throws -> JSONValue {
-        throw MeasurementError("The measurement runs no Host Commands")
-    }
+    private var refusal: Error { MeasurementError("The measurement runs no Host Commands") }
+
+    func perform(_ command: HostCommand, input: JSONValue, for action: ActionConfiguration,
+                 in package: PluginPackage) throws -> JSONValue { throw refusal }
+    func showToast(_ text: String, for action: ActionConfiguration) throws { throw refusal }
+    func showPluginSettings(for action: ActionConfiguration) throws { throw refusal }
 }
 
 /// Every helper process the supervisor started, so their memory can be read.

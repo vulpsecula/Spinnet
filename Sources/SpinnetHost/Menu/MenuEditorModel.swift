@@ -2,7 +2,6 @@ import AppKit
 import SpinnetWindowing
 import Combine
 import Foundation
-import UniformTypeIdentifiers
 import SpinnetCore
 
 extension PluginInstallationReview {
@@ -33,16 +32,6 @@ struct PendingPluginInstallation: Identifiable, Equatable {
         var pending = self
         pending.isAgreed = true
         return pending
-    }
-}
-
-extension PluginInstallationStore {
-    /// Installs a package the user agreed to, or one that asks for nothing
-    /// they had not agreed to before.
-    @discardableResult
-    func install(_ pending: PendingPluginInstallation) throws -> PluginManifest {
-        try install(from: pending.source, source: pending.installationSource,
-                    agreedTo: pending.isAgreed ? pending.review : nil)
     }
 }
 
@@ -119,23 +108,7 @@ final class MenuEditorModel: ObservableObject {
         }
     }
     @Published private(set) var pendingPresetSetup: PendingPresetSetup?
-    @Published private(set) var refreshToken = 0
     @Published private(set) var menuSlots: [MenuSlotPresentation]
-    @Published private(set) var pendingInstallation: PendingPluginInstallation?
-    @Published var installationResult: PluginInstallationResult?
-    var reviewPluginInstallation: ((URL) throws -> PluginInstallationReview)?
-    var installPlugin: ((PendingPluginInstallation) throws -> PluginManifest)?
-    /// Applies a Plugin Update through the same install-and-replace path. The
-    /// flag says that the user agreed to what its review lists.
-    var applyPluginUpdate: ((PluginUpdateOffer, Bool) throws -> PluginManifest)?
-    var onPluginInstalled: ((PluginManifest, ((Error) -> Void)?) -> Void)?
-    /// The version applied, the one it replaced and why it failed.
-    var onPluginUpdate: ((PluginManifest, InstalledPlugin?, Error?) -> Void)?
-    /// Removes a Plugin, keeping its data when the flag says so, and returns
-    /// how to take that back.
-    var removePlugin: ((PluginID, Bool) throws -> HostUndoSteps?)?
-    /// What Spinnet keeps for a Plugin besides its package and access.
-    var keptData: (PluginID) -> PluginKeptData = { _ in PluginKeptData() }
     /// Offers Undo for an edit or a removal, and says why one was refused.
     var undo: HostUndoPresenter?
     /// The offer for the last edit, until another edit, Undo or Redo.
@@ -147,7 +120,6 @@ final class MenuEditorModel: ObservableObject {
     /// one, is closed. The Actions are the ones the user kept.
     var onMenuItemPlaced: ((PluginID, [ActionConfiguration]) -> Void)?
     private var placedMenuItem: (pluginID: PluginID, slotID: UUID, app: AppBundleIdentifier?)?
-    @Published private(set) var pluginPendingRemoval: PendingPluginRemoval?
     @Published private(set) var canUndoSlotEdit = false
     @Published private(set) var canRedoSlotEdit = false
 
@@ -243,32 +215,9 @@ final class MenuEditorModel: ObservableObject {
         case reorder(before: [UUID], after: [UUID], source: Int, target: Int)
     }
 
-    func choosePluginPackage() {
-        let panel = HostDialogs.makeOpenPanel()
-        panel.title = localized("Install Plugin from File")
-        panel.canChooseDirectories = true
-        panel.canChooseFiles = false
-        panel.treatsFilePackagesAsDirectories = false
-        panel.allowsMultipleSelection = false
-        guard panel.runModal() == .OK, let url = panel.url else { return }
-        installPluginPackage(at: url)
-    }
-
-    var removalTitle: String {
-        guard let plugin = pluginPendingRemoval else { return localized("Remove Plugin?") }
-        return localized("Remove \(plugin.name)?")
-    }
-
-    /// Names the Slots whose Menu Items use the Plugin, in the default Menu
-    /// and in App Overrides, since those stay and stop working.
-    var removalConsequence: String? {
-        guard let plugin = pluginPendingRemoval, let usage = slotUsage(of: plugin.pluginID) else { return nil }
-        return usage.count == 1 ? localized("\(usage.slots) becomes unavailable") : localized("\(usage.slots) become unavailable")
-    }
-
     /// The Slots that use the Plugin, "Slots 3 and 6" or "Slot 2 for
     /// Safari", and how many they are; nil when none does.
-    private func slotUsage(of pluginID: PluginID) -> (slots: String, count: Int)? {
+    func slotUsage(of pluginID: PluginID) -> (slots: String, count: Int)? {
         let usage = slotNumbers(usingPlugin: pluginID)
         var parts: [String] = []
         switch usage.defaultSlots.count {
@@ -318,175 +267,6 @@ final class MenuEditorModel: ObservableObject {
             }
         }
         return (defaultSlots, overrideSlots)
-    }
-
-    func requestPluginRemoval(_ preset: MenuItemPreset) {
-        requestPluginRemoval(preset.pluginID, name: preset.name)
-    }
-
-    /// Removal of an installed Plugin known only by its identity, as in the
-    /// Marketplace.
-    func requestPluginRemoval(_ pluginID: PluginID) {
-        guard let manifest = editor.installedPlugins.manifest(pluginID) else { return }
-        requestPluginRemoval(pluginID, name: manifest.name)
-    }
-
-    /// A Refused Plugin is removed as any Plugin is: Plugin Removal.
-    func requestPluginRemoval(_ refused: RefusedPlugin) {
-        requestPluginRemoval(refused.id, name: refused.libraryName)
-    }
-
-    /// A Plugin that keeps nothing goes at once. Only one that does asks
-    /// whether its data goes too.
-    private func requestPluginRemoval(_ pluginID: PluginID, name: String) {
-        let plugin = PendingPluginRemoval(pluginID: pluginID, name: name, kept: keptData(pluginID))
-        if plugin.kept.isEmpty { remove(plugin, keepingData: false) } else { pluginPendingRemoval = plugin }
-    }
-
-    func cancelPluginRemoval() {
-        pluginPendingRemoval = nil
-    }
-
-    func confirmPluginRemoval(keepingData: Bool) {
-        guard let plugin = pluginPendingRemoval else { return }
-        pluginPendingRemoval = nil
-        remove(plugin, keepingData: keepingData)
-    }
-
-    private func remove(_ plugin: PendingPluginRemoval, keepingData: Bool) {
-        guard let removePlugin else { return }
-        // Removing can unregister the Plugin before a later cleanup fails.
-        // The Slots show that state while the retained data stays retryable.
-        defer { refreshAfterInstallation() }
-        do {
-            let steps = try removePlugin(plugin.pluginID, keepingData)
-            let detail = slotUsage(of: plugin.pluginID).map {
-                $0.count == 1 ? localized("\($0.slots) is unavailable") : localized("\($0.slots) are unavailable")
-            }
-            let title = localized("\(plugin.name) removed")
-            guard let steps else {
-                undo?.tell(title, detail: detail)
-                return
-            }
-            undo?.offer(title, detail: detail, HostUndoSteps(undo: { [weak self] in
-                defer { self?.refreshAfterInstallation() }
-                try steps.undo()
-            }, discard: steps.discard))
-        } catch {
-            undo?.tell(localized("\(plugin.name) was not removed"), detail: localizedFailure(error))
-        }
-    }
-
-    /// The native picker and automated Settings workflow enter the same install
-    /// intent. Show the review when there is new access or an unmet prerequisite.
-    func installPluginPackage(at url: URL) {
-        guard let reviewPluginInstallation else { return }
-        let installed = editor.installedPlugins
-        do {
-            let review = try reviewPluginInstallation(url)
-            try install(PendingPluginInstallation(source: url, review: review))
-        } catch {
-            // A readable declaration identifies a local update even when the
-            // package fails the Host's install checks.
-            let manifestURL = url.appendingPathComponent("manifest.json")
-            if let data = try? Data(contentsOf: manifestURL), let candidate = try? PluginManifestLoader.decode(data),
-               installed.isInstalled(candidate.id) {
-                let previous = installed.installed(candidate.id)
-                if previous?.version != candidate.version, let onPluginUpdate {
-                    // The update summary reports it.
-                    onPluginUpdate(candidate, previous, error)
-                    return
-                }
-            }
-            reportInstallationFailure(error)
-        }
-    }
-
-    /// Applies an offer through the updater's validation and install path.
-    /// `agreed` says that the user agreed to what its review lists.
-    func installPluginUpdate(_ update: PluginUpdateOffer, agreed: Bool = false) {
-        guard let applyPluginUpdate else { return }
-        let previous = editor.installedPlugins.installed(update.manifest.id)
-        performPluginUpdate(update.manifest, replacing: previous) { try applyPluginUpdate(update, agreed) }
-    }
-
-    private func performPluginUpdate(_ candidate: PluginManifest, replacing previous: InstalledPlugin?,
-                                     install: () throws -> PluginManifest?) {
-        do {
-            guard let manifest = try install() else { return }
-            var configurationFailure: Error?
-            onPluginInstalled?(manifest, { configurationFailure = $0 })
-            refreshAfterInstallation()
-            onPluginUpdate?(manifest, previous, configurationFailure)
-        } catch {
-            onPluginUpdate?(candidate, previous, error)
-        }
-    }
-
-    func confirmPendingInstallation() {
-        guard let pending = pendingInstallation else { return }
-        pendingInstallation = nil
-        do {
-            try install(pending.agreed())
-        } catch {
-            reportInstallationFailure(error)
-        }
-    }
-
-    private func reportInstallationFailure(_ error: Error) {
-        installationResult = PluginInstallationResult(title: localized("Plugin Not Installed"),
-                                                      message: error.localizedDescription)
-    }
-
-    func cancelPendingInstallation() {
-        pendingInstallation = nil
-    }
-
-    private func install(_ pending: PendingPluginInstallation) throws {
-        let installed = editor.installedPlugins
-        let candidate = pending.review.manifest
-        let previous = installed.installed(candidate.id)
-        if installed.isInstalled(candidate.id), previous?.version != candidate.version {
-            if !pending.isAgreed, !pending.review.requestedAccess.isEmpty {
-                var pending = pending
-                pending.installed = previous
-                pendingInstallation = pending
-                return
-            }
-            performPluginUpdate(candidate, replacing: previous) { try installPlugin?(pending) }
-            return
-        }
-        if !pending.isAgreed, pending.review.needsConfirmation {
-            pendingInstallation = pending
-            return
-        }
-        try installReviewed(pending, announcing: true)
-    }
-
-    /// Installs a package whose review the user answered, or that asked for
-    /// nothing. Nothing is placed into Slots. Returns nil when the Host
-    /// cannot install. A Plugin that finds data kept from before always says
-    /// so.
-    @discardableResult
-    func installReviewed(_ pending: PendingPluginInstallation, announcing: Bool = false) throws -> PluginManifest? {
-        let id = pending.review.manifest.id
-        let wasInstalled = editor.installedPlugins.isInstalled(id)
-        let returned = wasInstalled ? nil : keptData(id).returned
-        // A removal is final once its Plugin may be back.
-        undo?.end()
-        guard let manifest = try installPlugin?(pending) else { return nil }
-        onPluginInstalled?(manifest, nil)
-        refreshAfterInstallation()
-        if announcing || returned != nil {
-            undo?.tell(wasInstalled ? localized("\(manifest.name) installed again") : localized("\(manifest.name) installed"),
-                       detail: returned)
-        }
-        return manifest
-    }
-
-    private func refreshAfterInstallation() {
-        refreshMenuSlots()
-        refreshToken += 1
     }
 
     private func makeMenuSlots() -> [MenuSlotPresentation] {
@@ -556,7 +336,6 @@ final class MenuEditorModel: ObservableObject {
     func configurationDidChange(_ configuration: HostConfiguration, alreadyPersisted: Bool = false) {
         selectedMenuIndex = min(selectedMenuIndex, max(configuration.menu.slots.count - 1, 0))
         refreshMenuSlots()
-        refreshToken += 1
         if alreadyPersisted, let onConfigurationSaved { onConfigurationSaved(configuration) }
         else { onConfigurationChanged?(configuration) }
     }
@@ -649,8 +428,6 @@ final class MenuEditorModel: ObservableObject {
             return false
         }
     }
-
-    var deleteSlotLabel: String { localized("Delete selected Slot") }
 
     /// Deletes a Slot at once, whether its menu, the Delete key or a drag off
     /// the Menu asked for it; the toast after it offers Undo.
@@ -1058,7 +835,6 @@ final class MenuEditorModel: ObservableObject {
         editedApp = app.map(self.app(for:))
         showEditedAppIcon()
         refreshMenuSlots()
-        refreshToken += 1
     }
 
     /// What the Menu Editor's centre shows, which its view draws.

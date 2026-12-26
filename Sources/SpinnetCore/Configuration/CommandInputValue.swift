@@ -1,20 +1,17 @@
 import Foundation
 
 public extension HostCommand {
-    /// The object members that hold this Host Command's value, in the order
-    /// they are read. A string input is the value itself. Empty for Host
-    /// Commands whose input carries no single value.
+    /// The object members that hold this Host Command's value. A string input
+    /// is the value itself. Empty for Host Commands whose input carries no
+    /// single value.
     var valueKeys: [String] {
         switch self {
         case .openURL: return ["url"]
-        case .openApplication: return ["path", "bundle_id", "bundle_identifier", "bundleIdentifier"]
+        case .openApplication: return ["application"]
         case .openFile, .openFolder: return ["path"]
-        case .invokeService: return ["name", "service"]
-        case .invokeShortcut: return ["name", "shortcut"]
+        case .invokeService, .invokeShortcut: return ["name"]
         case .copyText: return ["text"]
-        case .presentFeedback: return ["message", "text"]
-        case .invokeKeyboardShortcut, .pasteText, .cutText, .captureArea, .captureFullScreen,
-             .captureWindow, .openDeepLink:
+        case .invokeKeyboardShortcut, .pasteText, .cutText, .captureArea, .captureFullScreen, .captureWindow:
             return []
         }
     }
@@ -29,24 +26,24 @@ public enum CommandInputValue {
     public static let toggleKeys = ["enabled", "value", "checked"]
 
     /// The object members that hold a field's value, in the order they are
-    /// read. Empty when the field's value is the whole input.
-    public static func valueKeys(for kind: CommandConfigurationFieldKind, hostCommand: HostCommand?) -> [String] {
+    /// read. Empty when the field's value is the whole input. A Command naming
+    /// the catalogue ID `hostServiceID` configures that operation's primary
+    /// member; a script reads its own.
+    public static func valueKeys(for kind: CommandConfigurationFieldKind, hostServiceID: String?) -> [String] {
         switch kind {
-        case .application: return HostCommand.openApplication.valueKeys
-        case .file, .folder: return ["path"]
-        case .url: return HostCommand.openURL.valueKeys
-        case .shortcut: return HostCommand.invokeShortcut.valueKeys
-        case .text:
-            switch hostCommand {
-            case .invokeService, .invokeShortcut: return hostCommand?.valueKeys ?? []
-            default: return ["value"]
-            }
-        case .multilineText:
-            return hostCommand == .presentFeedback ? HostCommand.presentFeedback.valueKeys : ["value"]
-        case .choice: return ["value", "choice", "name"]
         case .toggle: return toggleKeys
         case .keyboardShortcut, .size, .position, .credential, .httpsEndpoint, .orderedChoices, .list:
             return []
+        case .application, .file, .folder, .url, .shortcut, .text, .multilineText, .choice:
+            if let primary = hostServiceID.flatMap(HostServiceCatalogue.operation)?.primaryMember { return [primary] }
+        }
+        switch kind {
+        case .application: return ["path", "bundle_id"]
+        case .file, .folder: return ["path"]
+        case .url: return ["url"]
+        case .shortcut: return ["name"]
+        case .choice: return ["value", "choice", "name"]
+        default: return ["value"]
         }
     }
 
@@ -54,13 +51,13 @@ public enum CommandInputValue {
     public static func presentation(
         of value: JSONValue,
         field: CommandConfigurationField?,
-        hostCommand: HostCommand?
+        hostServiceID: String?
     ) -> String {
         guard let field else { return encodedValue(for: value) }
         if field.kind == .toggle {
             return isOn(value).map { $0 ? "true" : "false" } ?? encodedValue(for: value)
         }
-        let keys = valueKeys(for: field.kind, hostCommand: hostCommand)
+        let keys = valueKeys(for: field.kind, hostServiceID: hostServiceID)
         return stringMember(in: value, keys: keys) ?? encodedValue(for: value)
     }
 
@@ -68,17 +65,17 @@ public enum CommandInputValue {
     public static func resolve(
         text: String,
         field: CommandConfigurationField?,
-        hostCommand: HostCommand?,
+        hostServiceID: String?,
         original: JSONValue?
     ) -> JSONValue {
-        if let original, text == presentation(of: original, field: field, hostCommand: hostCommand) {
+        if let original, text == presentation(of: original, field: field, hostServiceID: hostServiceID) {
             return original
         }
         guard let field else { return decodeOrString(text) }
         switch field.kind {
         case .application, .file, .folder, .url, .shortcut, .text, .multilineText, .choice:
             return replacingMember(
-                in: original, keys: valueKeys(for: field.kind, hostCommand: hostCommand), with: .string(text)
+                in: original, keys: valueKeys(for: field.kind, hostServiceID: hostServiceID), with: .string(text)
             )
         case .toggle:
             let enabled = text.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == "true"

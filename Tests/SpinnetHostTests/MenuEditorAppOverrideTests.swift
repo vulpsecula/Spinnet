@@ -161,32 +161,32 @@ final class MenuEditorAppOverrideTests: XCTestCase {
 
     func testPluginRemovalNamesTheAppOverridesThatUseThePlugin() throws {
         let model = try makeModel()
-        model.keptData = { _ in PluginKeptData(hasSettings: true) }
+        let installer = PluginInstaller(menuEditor: model)
+        installer.keptData = { _ in PluginKeptData(hasSettings: true) }
         model.addApp(bundleIdentifier: "com.apple.Safari", name: "Safari")
         XCTAssertTrue(model.placePreset(pluginID: other, at: 2))
         model.addApp(bundleIdentifier: "com.apple.finder", name: "Finder")
         XCTAssertTrue(model.placePreset(pluginID: other, at: 1))
         XCTAssertTrue(model.placePreset(pluginID: other, at: 2))
-        let preset = try XCTUnwrap(model.editor.installedPlugins.menuItemPresets.first { $0.id == other })
 
-        model.requestPluginRemoval(preset)
+        installer.requestRemoval(of: PluginID(other))
 
         XCTAssertEqual(
-            model.removalConsequence, "Slots 2 and 3 for Finder and Slot 3 for Safari become unavailable"
+            installer.removalConsequence, "Slots 2 and 3 for Finder and Slot 3 for Safari become unavailable"
         )
     }
 
     func testPluginRemovalNamesDefaultSlotsAndAppOverridesTogether() throws {
         let model = try makeModel()
-        model.keptData = { _ in PluginKeptData(hasSettings: true) }
+        let installer = PluginInstaller(menuEditor: model)
+        installer.keptData = { _ in PluginKeptData(hasSettings: true) }
         model.addApp(bundleIdentifier: "com.apple.Safari", name: "Safari")
         XCTAssertTrue(model.placePreset(pluginID: fixture, at: 1))
-        let preset = try XCTUnwrap(model.editor.installedPlugins.menuItemPresets.first { $0.id == fixture })
 
-        model.requestPluginRemoval(preset)
+        installer.requestRemoval(of: PluginID(fixture))
 
         XCTAssertEqual(
-            model.removalConsequence, "Slot 1 and Slot 2 for Safari become unavailable"
+            installer.removalConsequence, "Slot 1 and Slot 2 for Safari become unavailable"
         )
     }
 

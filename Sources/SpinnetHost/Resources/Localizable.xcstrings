@@ -326,7 +326,6 @@
     "Discover More Plugins": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "发现更多插件"}}}},
     "Browse Marketplace": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "浏览插件市场"}}}},
     "Not Installed": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "未安装"}}}},
-    "Sort by": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "排序方式"}}}},
     "Newest": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "最新"}}}},
     "Name": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "名称"}}}},
     "Sort by: Newest": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "排序：最新"}}}},
@@ -430,9 +429,6 @@
     "Activation removed": {
       "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "已移除激活" } } }
     },
-    "Trackpad Opening Delay": {
-      "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "触控板打开延迟" } } }
-    },
     "Three-finger swipes also switch pages, Spaces or Mission Control while you drag. Set them to four fingers in System Settings → Trackpad → More Gestures, or turn off Click & Drag.": {
       "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "三指轻扫也会在拖动时切换页面、空间或调度中心。请在“系统设置”→“触控板”→“更多手势”中改为四指，或关闭点按并拖移。" } } }
     },
@@ -486,15 +482,6 @@
     },
     "Remove and Delete Data": {
       "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "移除并删除数据" } } }
-    },
-    "Plugin Access & Data": {
-      "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "插件访问权限与数据" } } }
-    },
-    "Refused Plugin": {
-      "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "被拒插件" } } }
-    },
-    "Browse Plugins": {
-      "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "浏览插件" } } }
     },
     "Remove Repository": {
       "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "移除仓库" } } }
@@ -591,26 +578,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "7 天后"
-          }
-        }
-      }
-    },
-    " — idle sleep prevention unavailable": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": " — 无法阻止闲置睡眠"
-          }
-        }
-      }
-    },
-    " — prevents idle system sleep": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": " — 阻止系统闲置睡眠"
           }
         }
       }
@@ -975,26 +942,6 @@
         }
       }
     },
-    "%@ — Activity": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ — 活动"
-          }
-        }
-      }
-    },
-    "%@ — Keep Awake": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ — 保持唤醒"
-          }
-        }
-      }
-    },
     "%@ → %@ (%@)": {
       "localizations": {
         "zh-Hans": {
@@ -1175,36 +1122,6 @@
         }
       }
     },
-    "%lldh %@m %@s remaining": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "剩余 %1$lld 小时 %2$@ 分 %3$@ 秒"
-          }
-        }
-      }
-    },
-    "%lldm %@s remaining": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "剩余 %1$lld 分 %2$@ 秒"
-          }
-        }
-      }
-    },
-    "%llds remaining": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "剩余 %lld 秒"
-          }
-        }
-      }
-    },
     ", ": {
       "localizations": {
         "zh-Hans": {
@@ -1355,16 +1272,6 @@
         }
       }
     },
-    "Accessibility status": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "辅助功能状态"
-          }
-        }
-      }
-    },
     "Acknowledgements": {
       "localizations": {
         "zh-Hans": {
@@ -1391,16 +1298,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "动作配置不可用"
-          }
-        }
-      }
-    },
-    "Action running": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "动作正在运行"
           }
         }
       }
@@ -2245,16 +2142,6 @@
         }
       }
     },
-    "Clipboard retention": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "剪贴板保留时长"
-          }
-        }
-      }
-    },
     "Close": {
       "localizations": {
         "zh-Hans": {
@@ -2301,16 +2188,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "关闭当前窗口或退出当前 App。"
-          }
-        }
-      }
-    },
-    "Collect Clipboard History": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "收集剪贴板历史"
           }
         }
       }
@@ -2605,16 +2482,6 @@
         }
       }
     },
-    "Copyright": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "版权"
-          }
-        }
-      }
-    },
     "Could not change Task log recording.": {
       "localizations": {
         "zh-Hans": {
@@ -2741,16 +2608,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "删除槽位"
-          }
-        }
-      }
-    },
-    "Delete selected Slot": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "删除所选槽位"
           }
         }
       }
@@ -2921,16 +2778,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "编辑槽位"
-          }
-        }
-      }
-    },
-    "Edit on the Menu": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "在菜单上编辑"
           }
         }
       }
@@ -3221,16 +3068,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "跟随主要动作"
-          }
-        }
-      }
-    },
-    "For %lld seconds": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "持续 %lld 秒"
           }
         }
       }
@@ -3785,16 +3622,6 @@
         }
       }
     },
-    "Keyboard shortcut optional": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "键盘快捷键（可选）"
-          }
-        }
-      }
-    },
     "Language": {
       "localizations": {
         "zh-Hans": {
@@ -3965,16 +3792,6 @@
         }
       }
     },
-    "Loading…": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "正在载入…"
-          }
-        }
-      }
-    },
     "Log stream command copied": {
       "localizations": {
         "zh-Hans": {
@@ -4051,16 +3868,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "菜单项别名"
-          }
-        }
-      }
-    },
-    "Menu Opening Delay": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "菜单打开延迟"
           }
         }
       }
@@ -4151,16 +3958,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "鼠标按键 %lld"
-          }
-        }
-      }
-    },
-    "Mouse trigger": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "鼠标触发键"
           }
         }
       }
@@ -4845,16 +4642,6 @@
         }
       }
     },
-    "Pause Clipboard History collection": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "暂停收集剪贴板历史"
-          }
-        }
-      }
-    },
     "Performing the request": {
       "localizations": {
         "zh-Hans": {
@@ -4911,16 +4698,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "插件"
-          }
-        }
-      }
-    },
-    "Plugin Access": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "插件访问权限"
           }
         }
       }
@@ -5315,16 +5092,6 @@
         }
       }
     },
-    "Refused Plugins": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "被拒插件"
-          }
-        }
-      }
-    },
     "Regular": {
       "localizations": {
         "zh-Hans": {
@@ -5425,16 +5192,6 @@
         }
       }
     },
-    "Remove Plugin?": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "移除插件？"
-          }
-        }
-      }
-    },
     "Remove Tap": {
       "localizations": {
         "zh-Hans": {
@@ -5465,12 +5222,12 @@
         }
       }
     },
-    "Keep the Click action in Mac Mouse Fix and set a Menu Opening Delay for long presses. If the Menu does not open, restart Spinnet after Mac Mouse Fix or remove overlapping assignments.": {
+    "Keep the Click action in Mac Mouse Fix and set “Hold for” in Open Menu for long presses. If the Menu does not open, restart Spinnet after Mac Mouse Fix or remove overlapping assignments.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "保留 Mac Mouse Fix 中的“点按”操作，并设置菜单打开延迟以使用长按。如果菜单无法打开，请在 Mac Mouse Fix 启动后重新启动 Spinnet，或移除重叠的按键设置。"
+            "value": "保留 Mac Mouse Fix 中的“点按”操作，并在“打开菜单”中设置“按住”时长以使用长按。如果菜单无法打开，请在 Mac Mouse Fix 启动后重新启动 Spinnet，或移除重叠的按键设置。"
           }
         }
       }
@@ -5755,16 +5512,6 @@
         }
       }
     },
-    "Running: %@": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "正在运行：%@"
-          }
-        }
-      }
-    },
     "Runs a macOS Service you choose.": {
       "localizations": {
         "zh-Hans": {
@@ -5951,26 +5698,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "半粗"
-          }
-        }
-      }
-    },
-    "Sensitive Data Collection": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "敏感数据收集"
-          }
-        }
-      }
-    },
-    "Service name from the active app's Services menu": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "当前 App“服务”菜单中的服务名称"
           }
         }
       }
@@ -6575,16 +6302,6 @@
         }
       }
     },
-    "Starting — prevents idle system sleep": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "正在开始 — 阻止系统闲置睡眠"
-          }
-        }
-      }
-    },
     "Stage": {
       "localizations": {
         "zh-Hans": {
@@ -6671,16 +6388,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "停止并退出"
-          }
-        }
-      }
-    },
-    "Stopping: %@": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "正在停止：%@"
           }
         }
       }
@@ -7339,9 +7046,6 @@
       "comment": "Button to review or confirm Plugin Updates. The number is the count of Plugins.",
       "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "更新 %lld 个插件" } } }
     },
-    "Update 1 Plugin": {
-      "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "更新 1 个插件" } } }
-    },
     "Update Homebrew": {
       "localizations": {
         "zh-Hans": {
@@ -7428,16 +7132,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "此 App 在此槽位中使用默认菜单的菜单项"
-          }
-        }
-      }
-    },
-    "Use the exact title shown in the target app's Services menu. Select text in that app first; submenu entries use slash separators.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "使用目标 App“服务”菜单中显示的确切标题。请先在该 App 中选择文本；子菜单条目用斜杠分隔。"
           }
         }
       }
@@ -7578,16 +7272,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "在 %@ 运行期间"
-          }
-        }
-      }
-    },
-    "Without Accessibility, the keyboard shortcut still opens the Menu at once.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "未获得辅助功能权限时，键盘快捷键仍会立即打开菜单。"
           }
         }
       }
@@ -8247,26 +7931,6 @@
         }
       }
     },
-    "In Slot %@": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "位于槽位 %@"
-          }
-        }
-      }
-    },
-    "In Slot %lld": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "位于槽位 %lld"
-          }
-        }
-      }
-    },
     "Insert as Slot %lld": {
       "localizations": {
         "zh-Hans": {
@@ -8668,6 +8332,23 @@
       }
     },
     "%@ left": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "剩余 %@"}}}},
+    "%@ — %@": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "%1$@ — %2$@"}}}},
+    "Activity": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "活动"}}}},
+    "%@h %@m %@s remaining": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "剩余 %1$@ 小时 %2$@ 分 %3$@ 秒"}}}},
+    "%@m %@s remaining": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "剩余 %1$@ 分 %2$@ 秒"}}}},
+    "%@s remaining": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "剩余 %@ 秒"}}}},
+    "Running: %@ — prevents idle system sleep": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "正在运行：%@ — 阻止系统闲置睡眠"}}}},
+    "Running: %@ — idle sleep prevention unavailable": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "正在运行：%@ — 无法阻止闲置睡眠"}}}},
+    "Stopping: %@ — prevents idle system sleep": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "正在停止：%@ — 阻止系统闲置睡眠"}}}},
+    "Stopping: %@ — idle sleep prevention unavailable": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "正在停止：%@ — 无法阻止闲置睡眠"}}}},
+    "completed": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "已完成"}}}},
+    "failed": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "失败"}}}},
+    "stopped": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "已停止"}}}},
+    "interrupted": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "已中断"}}}},
+    "Task": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "任务"}}}},
+    "prevents idle system sleep": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "阻止系统闲置睡眠"}}}},
+    "idle sleep prevention unavailable": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "无法阻止闲置睡眠"}}}},
+    "Task recovery inventory incomplete; new work blocked; Stop ownership unavailable; no replay; %@": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "任务恢复清单不完整；新任务已被阻止；无法停止；不会重新执行；%@"}}}},
     "%@: %@": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "%1$@：%2$@"}}}},
     "%@ → %@": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "%@ → %@"}}}},
     "Awaiting restart": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "等待重启"}}}},
@@ -8696,7 +8377,6 @@
     "Image, %lld × %lld": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "图像，%1$lld × %2$lld"}}}},
     "%lld × %lld, %@": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "%1$lld × %2$lld，%3$@"}}}},
     "%@, %@": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "%1$@，%2$@"}}}},
-    ": ": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "："}}}},
     "Homebrew will %@.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "Homebrew 将执行“%@”。"}}}},
     "Copy Selected Text": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "拷贝所选文本"}}}},
     "Open Application": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "打开应用程序"}}}},

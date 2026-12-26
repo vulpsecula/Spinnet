@@ -556,7 +556,7 @@ final class UISnapshotTests: XCTestCase {
                 guard !fails else { throw PluginUpdateError.offline }
                 return PluginRepositoryListing(plugins: plugins, isTruncated: false)
             }
-            repositories.lookUpRelease = { _, _, _ in throw PluginUpdateError.offline }
+            repositories.lookUpRelease = { _, _ in throw PluginUpdateError.offline }
             repositories.runListingInBackground = { $0() }
             repositories.runInBackground = { _ in }
             repositories.deliver = { $0() }
@@ -631,7 +631,7 @@ final class UISnapshotTests: XCTestCase {
             defer { defaults.removePersistentDomain(forName: "UISnapshotTests.sheets") }
             let clipboard = ClipboardHistorySettingsModel(store: nil, defaults: defaults)
             try writeSheet(ClipboardCollectionSheetViewController(model: clipboard), "settings-sheet-collection-\(appearance)")
-            let repositories = fixtureRepositories()
+            let repositories = try fixtureRepositories()
             for value in ["", "not a repository"] {
                 let sheet = AddRepositorySheetViewController(repositories: repositories, onClose: {})
                 _ = sheet.view
@@ -1120,19 +1120,17 @@ final class UISnapshotTests: XCTestCase {
 
     func testHostActivityMenu() throws {
         let activities = HostActivities()
-        _ = try activities.register(owner: PluginID("keep-awake"), pluginName: "Keep Awake", kind: "keep_awake",
-                                    status: "Until stopped", stop: {})
-        let running = try activities.register(owner: PluginID("brew"), pluginName: "Homebrew", kind: "task",
-                                              status: "Running", removesOnStop: false, stop: {})
-        activities.updateTask(running.id, status: "Running", detail: .object([
-            "name": .string("Upgrading 3 packages"), "status": .string("running"), "stage": .string("fetching")
-        ]), startedAt: Date().addingTimeInterval(-72))
-        let ended = try activities.register(owner: PluginID("brew"), pluginName: "Homebrew", kind: "task",
-                                            status: "Ended: awaiting restart", removesOnStop: false, stop: {})
-        activities.updateTask(ended.id, status: "Ended: awaiting restart", detail: .object([
-            "name": .string("Update Catalog"), "status": .string("ended"), "stage": .string("finished"),
-            "result": .object(["outcome": .string("awaiting restart")])
-        ]), endedAt: Date().addingTimeInterval(-240))
+        _ = try activities.register(owner: PluginID("keep-awake"), pluginName: "Keep Awake", kind: .keepAwake(.stopOnly), stop: {})
+        let runningID = try activities.register(owner: PluginID("brew"), pluginName: "Homebrew", kind: .task(.sample()), removesOnStop: false, stop: {}).id
+        var running = HostTask.sample()
+        running.packageCount = 3
+        running.startedAt = Date().addingTimeInterval(-72)
+        activities.updateTask(runningID, running)
+        var ended = HostTask.sample("Update Homebrew", .ended(.failed), stage: "awaiting restart")
+        ended.endedAt = Date().addingTimeInterval(-240)
+        let endedID = try activities.register(owner: PluginID("brew"), pluginName: "Homebrew", kind: .task(ended),
+                                              removesOnStop: false, stop: {}).id
+        activities.updateTask(endedID, ended)
         let controller = StatusItemController(openSettings: {}, quit: {}, activities: activities)
         try eachAppearance { appearance in
             let menu = controller.makeMenu()
@@ -1170,8 +1168,7 @@ final class UISnapshotTests: XCTestCase {
     /// the window controller, so the same test draws either toolkit.
     func testTaskDetailWindow() throws {
         let activities = HostActivities()
-        let task = try activities.register(owner: PluginID("brew"), pluginName: "Homebrew", kind: "task",
-                                           status: "Queued", stop: {})
+        let task = try activities.register(owner: PluginID("brew"), pluginName: "Homebrew", kind: .task(.sample()), stop: {})
         let output = """
         ==> Upgrading node
         ==> Downloading bottle
@@ -1179,18 +1176,19 @@ final class UISnapshotTests: XCTestCase {
         ==> Pouring node--22.3.0
         ==> Upgrading ripgrep
         """
-        let states: [(name: String, status: String, detail: JSONValue)] = [
-            ("running", "Running", .object(["name": .string("Upgrading 3 packages"), "status": .string("running"),
-                                              "stage": .string("fetching"), "output": .string(output)])),
-            ("needs-you", "Ended: awaiting restart", .object([
-                "name": .string("Update Catalog"), "status": .string("ended"), "stage": .string("finished"),
-                "result": .object(["outcome": .string("awaiting restart")]),
-                "output": .string("==> Updating Homebrew\nAlready up-to-date.\n==> A restart is required to finish.")])),
+        var running = HostTask.sample("Upgrade", output: output)
+        running.packageCount = 3
+        let states: [(name: String, task: HostTask)] = [
+            ("running", running),
+            ("needs-you", .sample("Update Homebrew", .ended(.failed), stage: "awaiting restart",
+                                  output: "==> Updating Homebrew\nAlready up-to-date.\n==> A restart is required to finish.")),
         ]
         let windows = TaskDetailWindows(activities: activities)
         for state in states {
-            activities.updateTask(task.id, status: state.status, detail: state.detail,
-                                  endedAt: Date().addingTimeInterval(-240), startedAt: Date().addingTimeInterval(-72))
+            var shown = state.task
+            shown.startedAt = Date().addingTimeInterval(-72)
+            shown.endedAt = shown.isEnded ? Date().addingTimeInterval(-240) : nil
+            activities.updateTask(task.id, shown)
             let title = try XCTUnwrap(activities.list().first { $0.id == task.id }).localizedName
             try eachAppearance { appearance in
                 windows.show(task.id)
@@ -1658,11 +1656,10 @@ extension UISnapshotTests {
                 NSApp.appearance = NSAppearance(named: look)
                 let activities = HostActivities()
                 if name == "activity-list" {
-                    _ = try activities.register(owner: PageHarness.pluginID, pluginName: "Keep Awake", kind: "keep_awake",
-                                                status: "Until stopped", stop: {})
+                    _ = try activities.register(owner: PageHarness.pluginID, pluginName: "Keep Awake", kind: .keepAwake(.stopOnly), stop: {})
                     _ = try activities.register(owner: PageHarness.pluginID, pluginName: "Keep Awake for 30 Minutes",
-                                                kind: "keep_awake", status: "Running",
-                                                expiresAt: Date().addingTimeInterval(1450), remainingSeconds: { 1450 },
+                                                kind: .keepAwake(.after(seconds: 1450, expiresAt: Date().addingTimeInterval(1450))),
+                                                remainingSeconds: { 1450 },
                                                 stop: {})
                 }
                 let harness = try PageHarness(images: BoardImages(), activities: activities)
@@ -1780,6 +1777,9 @@ extension UISnapshotTests {
             contents.data?.runInBackground = { $0() }
             contents.data?.deliver = { $0() }
             contents.data?.keptData = { _ in PluginKeptData(hasSettings: true, credentialCount: 1, bytes: 48_000) }
+            if manifest.capturesScreen {
+                contents.screenshots = ScreenshotSettingsModel(defaults: try PluginSheetFixtures.defaults())
+            }
             if manifest.hasSettings {
                 let store = try PluginSettingsStore(fileURL: FileManager.default.temporaryDirectory
                     .appendingPathComponent("SpinnetBoard-\(UUID().uuidString).json"))

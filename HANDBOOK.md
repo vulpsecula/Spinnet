@@ -51,18 +51,18 @@ every App, and deleting a Slot names the Apps whose overrides go with it.
 While an App is edited, the Menu Editor's centre shows its icon.
 
 Mouse Side Button 1 opens the Menu by default. Change the mouse trigger or
-record or enter a keyboard shortcut under Settings → Menu. The Library
+record or enter a keyboard shortcut in Open Menu, at the foot of the Settings
+sidebar. The Library
 contains Plugins, including those whose Commands directly call Host Services.
 Spinnet itself contains no Plugins: install a package from the Library. Official
 Plugins from [SpinnetPlugins](https://github.com/vulpsecula/SpinnetPlugins)
 are installed, updated and removed like any other Plugin; the Host's fixed list
 of them, in `OfficialPlugins.swift`, only feeds the Welcome Guide's checklist.
 
-Without a mouse, choose Trackpad → Three Fingers or Four Fingers under
-Settings → Menu (off by default). Rest that many fingers on the trackpad,
-landing together and staying still, for the Trackpad Opening Delay on
-General (250 ms by default and never less, separate from the Menu Opening
-Delay), and the Menu opens at the pointer; a tap of the same fingers on an
+Without a mouse, choose Trackpad → Three Fingers or Four Fingers in Open Menu
+(off by default). Rest that many fingers on the trackpad,
+landing together and staying still, for the time under Rest for (250 ms by
+default and never less, separate from the mouse and keyboard's Hold for), and the Menu opens at the pointer; a tap of the same fingers on an
 open Menu closes it. Then point with one finger to select, click or tap to
 run the Primary Action, and secondary-click (a two-finger tap) for the
 Alternate Actions. A resting thumb is not counted, and quicker taps, swipes
@@ -83,7 +83,7 @@ Settings names system gestures that use the same fingers: Look Up & data
 detectors set to a three-finger tap and, with Click & Drag, swipes or
 pinches of the same finger count.
 
-In Settings → Menu → Library, Browse Plugins lists published Plugins from
+Beside the Library on the Menu page, Marketplace lists published Plugins from
 SpinnetPlugins. Add Repository accepts another public GitHub repository as
 `owner/name` or an HTTPS GitHub repository URL; added repositories are saved
 and can be removed from the browser without removing their installed Plugins.
@@ -126,9 +126,9 @@ Library card and in its details, and none of its Actions run until then. That
 happens after moving from a Spinnet that had a switch for each access, with
 one of them off.
 
-### Menu Opening Delay
+### Hold for
 
-General's Menu Opening Delay (0 to 1 second, 0 by default) lets the trigger
+Hold for, in the Open Menu panel (0 to 1 second, 0 by default), lets the trigger
 keep its usual job. At 0 the Menu opens on the press, as it always has. Above
 0, Spinnet holds the press back: held for the delay, the Menu opens where the
 pointer is then and the press never reaches the App; released sooner, the
@@ -450,13 +450,12 @@ It establishes historical results, not acceptance of the current Host.
 | `dist/` | The packaged Host app. |
 | `.build/` | Rebuildable compiler and verification caches. |
 | `tmp/` | Local task and verification working outputs, grouped by task or run. |
-| `.audit-archive/` | Local retained audit evidence and removal archives. |
 | `docs/` | Optional local agent workflows, ADRs and internal rationale. |
 
-The output, cache, state, archive and local `docs/` directories above are
-Git-ignored. Keep temporary outputs under one named task or run directory.
-After reviewing the results, retain the useful evidence in the local archive
-and remove the working copies. Retain only the currently needed task tracker
+The output, cache, state and local `docs/` directories above are Git-ignored.
+Keep temporary outputs under one named task or run directory.
+After reviewing the results, record what matters in `docs/` or the commit and
+remove the working copies. Retain only the currently needed task tracker
 while work is active. Build caches can be recreated; registered test state
 needs its dedicated cleanup flow.
 

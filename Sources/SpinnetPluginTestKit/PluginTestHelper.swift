@@ -33,7 +33,7 @@ public final class PluginTestHelper {
     /// whether it was answered or refused.
     ///
     /// A Command naming a catalogue ID in `host_command` runs without a
-    /// script. Native command adapters require a `CatalogueCommandExecutor`
+    /// script. Native command adapters require a `HostCommandExecutor`
     /// such as `RecordedHostServices`; the result is its value or ActionFailure.
     public func run(_ invocation: PluginTestInvocation, of plugin: PluginUnderTest,
                     answering hostServices: PluginHostServiceBroker) -> PluginTestRun {
@@ -43,7 +43,7 @@ public final class PluginTestHelper {
         if let action = try? plugin.action(for: invocation), action.execution == .host,
            action.hostServiceID != nil || contracts.permits(HostServiceCatalogue.catalogueIDsOnly, declaredBy: plugin.manifest) {
             result = runCommand(action, of: plugin, recorder: recorder,
-                                answering: hostServices as? CatalogueCommandExecutor)
+                                answering: hostServices as? HostCommandExecutor)
         } else {
             result = Result {
                 try execute(plugin.action(for: invocation), in: plugin.package, using: recorder,
@@ -59,7 +59,7 @@ public final class PluginTestHelper {
     /// the same contracts as a script.
     private func runCommand(_ action: ActionConfiguration, of plugin: PluginUnderTest,
                             recorder: RecordingHostServiceBroker,
-                            answering commands: CatalogueCommandExecutor?) -> Result<JSONValue, Error> {
+                            answering commands: HostCommandExecutor?) -> Result<JSONValue, Error> {
         let registry = PluginRegistry(contracts: contracts)
         do {
             try registry.register(plugin.package)
@@ -232,24 +232,20 @@ private final class RecordingHostServiceBroker: PluginHostServiceBroker {
 
 /// Records what a scriptless Command performs besides a Host Service request
 /// before passing it on.
-private final class RecordingCatalogueCommands: CatalogueCommandExecutor {
-    private let answering: CatalogueCommandExecutor?
+private final class RecordingCatalogueCommands: HostCommandExecutor {
+    private let answering: HostCommandExecutor?
     private let recorder: RecordingHostServiceBroker
 
-    init(answering: CatalogueCommandExecutor?, recorder: RecordingHostServiceBroker) {
+    init(answering: HostCommandExecutor?, recorder: RecordingHostServiceBroker) {
         self.answering = answering
         self.recorder = recorder
     }
 
-    private func answerer() throws -> CatalogueCommandExecutor {
+    private func answerer() throws -> HostCommandExecutor {
         guard let answering else {
             throw PluginHostServiceError.unavailable("Answer a Command's operation with RecordedHostServices")
         }
         return answering
-    }
-
-    func execute(_ action: ActionConfiguration) throws -> JSONValue {
-        throw HostCommandExecutionError.unavailable("The test kit runs only Commands that name a catalogue ID")
     }
 
     func perform(_ command: HostCommand, input: JSONValue, for action: ActionConfiguration,

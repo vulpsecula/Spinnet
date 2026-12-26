@@ -46,7 +46,6 @@ final class NamespacesCommandInstallationTests: XCTestCase {
 
         let manifest = try XCTUnwrap(host.registry.package(for: NamespacesProbeFixture.pluginID)?.manifest)
         let command = try XCTUnwrap(manifest.commands.first { $0.id == CommandID("probe.copy_greeting") })
-        XCTAssertNil(command.hostCommand, "A catalogue ID is not a Level 1 Host Command")
         XCTAssertEqual(command.hostServiceID, "clipboard.write")
         XCTAssertEqual(command.fixedInput, .object(["text": .string("Hello from a Host Command")]))
         XCTAssertEqual(manifest.requiredCapabilities(for: command), [.writeClipboard])

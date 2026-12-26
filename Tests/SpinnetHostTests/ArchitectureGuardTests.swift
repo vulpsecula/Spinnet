@@ -23,14 +23,7 @@ final class ArchitectureGuardTests: XCTestCase {
 
         // Apps the test kit offers a Plugin's tests as the App in front.
         .init("Sources/SpinnetPluginTestKit/RecordedApps.swift", "com.apple.Safari", .testFixture),
-        .init("Sources/SpinnetPluginTestKit/RecordedApps.swift", "com.apple.finder", .testFixture),
-
-        // The retired Screenshot Plugin's Menu Items move onto
-        // another Plugin, which no manifest's `migrations` can declare.
-        .init("Sources/SpinnetHost/Application/Migrations/ScreenshotPluginMigration.swift", "com.spinnet.builtin.screenshot", .retiredPluginMigration),
-        .init("Sources/SpinnetHost/Application/Migrations/ScreenshotPluginMigration.swift", "builtin.capture_area", .retiredPluginMigration),
-        .init("Sources/SpinnetHost/Application/Migrations/ScreenshotPluginMigration.swift", "builtin.capture_full_screen", .retiredPluginMigration),
-        .init("Sources/SpinnetHost/Application/Migrations/ScreenshotPluginMigration.swift", "builtin.capture_window", .retiredPluginMigration)
+        .init("Sources/SpinnetPluginTestKit/RecordedApps.swift", "com.apple.finder", .testFixture)
     ] + officialPluginList
 
     /// The Welcome Guide's fixed list names each Official Plugin's identity

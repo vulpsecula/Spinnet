@@ -3,7 +3,7 @@ import SpinnetCore
 
 extension PluginManifest {
     /// Whether it takes screenshots, whose settings are the Host's.
-    var capturesScreen: Bool { commands.contains { $0.hostCommand?.captureSource != nil } }
+    var capturesScreen: Bool { commands.contains { $0.hostServiceID == "screen.capture" } }
 }
 
 /// The settings of a Plugin and the Apps it connects to. Every change applies

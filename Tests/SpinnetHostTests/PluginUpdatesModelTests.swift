@@ -15,6 +15,7 @@ final class PluginUpdatesModelTests: XCTestCase {
     private var store: PluginInstallationStore!
     private var transport: RecordedGitHubTransport!
     private var settings: SettingsWindowModel!
+    private var plugins: FakePluginStore!
 
     override func setUpWithError() throws {
         directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
@@ -31,9 +32,8 @@ final class PluginUpdatesModelTests: XCTestCase {
         settings = SettingsWindowModel(editor: HostConfigurationEditor(registry: registry, configuration: configuration),
             metadata: .current, capabilityGrantStore: grants, defaults: defaults,
             accessibilityPermissionCheck: { true }, mouseInputConflictCheck: { _ in [] })
-        settings.menuEditor.reviewPluginInstallation = { [store] in try store!.review($0) }
-        settings.menuEditor.installPlugin = { [store] in try store!.install($0) }
-        settings.menuEditor.applyPluginUpdate = { try updater.apply($0, agreed: $1) }
+        plugins = FakePluginStore(base: InstalledPluginFiles(store: store, updater: updater))
+        settings.pluginInstaller.store = plugins
         settings.pluginUpdates.checkPluginUpdate = { try updater.check($0) }
         settings.pluginUpdates.runInBackground = { $1() }
         settings.pluginUpdates.deliver = { $0() }
@@ -87,7 +87,7 @@ final class PluginUpdatesModelTests: XCTestCase {
         grants.agree(to: manifest)
         updates.update(pluginID)
 
-        XCTAssertNil(settings.menuEditor.pendingInstallation)
+        XCTAssertNil(settings.pluginInstaller.pendingInstallation)
         XCTAssertEqual(installedVersion, "1.0.1")
         XCTAssertTrue(grants.allows(.writeClipboard, in: manifest))
         XCTAssertNil(updates.history.first?.failure)
@@ -171,8 +171,8 @@ final class PluginUpdatesModelTests: XCTestCase {
         updates.update(pluginID)
         updates.confirmUpdate(try XCTUnwrap(updates.pendingConfirmation).id)
 
-        XCTAssertNil(settings.menuEditor.pendingInstallation)
-        XCTAssertNil(settings.menuEditor.installationResult)
+        XCTAssertNil(settings.pluginInstaller.pendingInstallation)
+        XCTAssertNil(settings.pluginInstaller.installationResult)
         XCTAssertEqual(updates.updateSummary, .init(title: "Updatable updated", detail: "1.0.0 to 2.0.0", pluginID: pluginID))
         XCTAssertEqual(installedVersion, "2.0.0")
         let manifest = try XCTUnwrap(registry.package(for: pluginID)?.manifest)
@@ -200,17 +200,17 @@ final class PluginUpdatesModelTests: XCTestCase {
 
         updates.update(pluginID)
 
-        XCTAssertNil(settings.menuEditor.pendingInstallation)
+        XCTAssertNil(settings.pluginInstaller.pendingInstallation)
         XCTAssertEqual(installedVersion, "1.0.1")
-        XCTAssertNil(settings.menuEditor.installationResult)
+        XCTAssertNil(settings.pluginInstaller.installationResult)
         XCTAssertEqual(updates.updateSummary, .init(title: "Updatable updated", detail: "1.0.0 to 1.0.1", pluginID: pluginID))
     }
 
     func testAnOfferThatChangedAfterTheCheckIsRefusedRecordedAndSummarized() throws {
         try install(version: "1.0.0")
         try publish(version: "2.0.0")
-        let apply = try XCTUnwrap(settings.menuEditor.applyPluginUpdate)
-        settings.menuEditor.applyPluginUpdate = { offer, agreed in
+        let apply = plugins.onApply
+        plugins.onApply = { offer, agreed in
             try FileManager.default.removeItem(at: offer.packageURL.appendingPathComponent("manifest.json"))
             return try apply(offer, agreed)
         }
@@ -219,8 +219,8 @@ final class PluginUpdatesModelTests: XCTestCase {
         updates.update(pluginID)
 
         XCTAssertEqual(installedVersion, "1.0.0")
-        XCTAssertNil(settings.menuEditor.pendingInstallation)
-        XCTAssertNil(settings.menuEditor.installationResult)
+        XCTAssertNil(settings.pluginInstaller.pendingInstallation)
+        XCTAssertNil(settings.pluginInstaller.installationResult)
         XCTAssertEqual(updates.updateSummary, .init(
             title: "Updatable was not updated",
             detail: "The update no longer applies: The downloaded package changed. Check again.",
@@ -238,12 +238,12 @@ final class PluginUpdatesModelTests: XCTestCase {
         let source = try PluginReleaseFixture.package(
             PluginReleaseFixture.manifest(version: "2.0.0", engines: requirement), in: directory)
 
-        settings.menuEditor.installPluginPackage(at: source)
+        settings.pluginInstaller.installPackage(at: source)
 
         XCTAssertEqual(installedVersion, "1.0.0")
-        XCTAssertNil(settings.menuEditor.pendingInstallation)
+        XCTAssertNil(settings.pluginInstaller.pendingInstallation)
         // The update summary reports the refusal, once.
-        XCTAssertNil(settings.menuEditor.installationResult)
+        XCTAssertNil(settings.pluginInstaller.installationResult)
         XCTAssertEqual(updates.updateSummary?.title, "Updatable was not updated")
         let refusal = try XCTUnwrap(updates.history.first)
         XCTAssertEqual(refusal.toVersion, "2.0.0")
@@ -354,7 +354,7 @@ final class PluginUpdatesModelTests: XCTestCase {
                        "No acceptable update. 1.1.0: The package is a different Plugin, com.example.impostor.")
         XCTAssertEqual(updates.history.first?.toVersion, "1.1.0")
         XCTAssertEqual(updates.history.first?.failure, "The package is a different Plugin, com.example.impostor.")
-        XCTAssertNil(settings.menuEditor.installationResult)
+        XCTAssertNil(settings.pluginInstaller.installationResult)
 
         try PluginReleaseFixture.publish([], on: transport)
         updates.checkForUpdate(pluginID)

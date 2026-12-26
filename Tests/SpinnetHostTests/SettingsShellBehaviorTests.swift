@@ -292,7 +292,7 @@ final class SettingsShellBehaviorTests: XCTestCase {
         let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
         addTeardownBlock { defaults.removePersistentDomain(forName: name) }
         let editor = try makeEditor()
-        for _ in 1..<slotCount { try editor.addEmptySlot() }
+        for _ in 1..<slotCount { try editor.insertSlot(.empty, at: editor.configuration.menu.slots.count) }
         let controller = SettingsWindowController(editor: editor, defaults: defaults, openURL: openURL)
         controller.window?.contentView?.layoutSubtreeIfNeeded()
         return controller

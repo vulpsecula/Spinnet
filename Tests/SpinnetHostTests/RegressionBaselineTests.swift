@@ -58,8 +58,7 @@ final class RegressionBaselineTests: XCTestCase {
         let stored = try XCTUnwrap(store.load())
 
         let defaults = try XCTUnwrap(UserDefaults(suiteName: defaultsSuite))
-        let migrated = try StoredDataMigration.migrate(stored, registry: registry, pluginSettings: settings,
-                                                       defaults: defaults)
+        let migrated = try StoredDataMigration.migrate(stored, registry: registry, pluginSettings: settings)
 
         let expected = stored
         XCTAssertEqual(migrated, expected, "a launch would rewrite the configuration")
@@ -73,8 +72,7 @@ final class RegressionBaselineTests: XCTestCase {
         }
         XCTAssertTrue(defaults.persistentDomain(forName: defaultsSuite)?.isEmpty ?? true,
                       "a launch would seed Screenshot Plugin Settings")
-        XCTAssertEqual(try StoredDataMigration.migrate(migrated, registry: registry, pluginSettings: settings,
-                                                       defaults: defaults), migrated, "a second launch changes nothing")
+        XCTAssertEqual(try StoredDataMigration.migrate(migrated, registry: registry, pluginSettings: settings), migrated, "a second launch changes nothing")
 
         try store.save(migrated)
         XCTAssertEqual(try store.load(), expected)
@@ -102,8 +100,7 @@ final class RegressionBaselineTests: XCTestCase {
         ).load())
         let defaults = try XCTUnwrap(UserDefaults(suiteName: defaultsSuite))
 
-        let migrated = try StoredDataMigration.migrate(stored, registry: registry, pluginSettings: settings,
-                                                       defaults: defaults)
+        let migrated = try StoredDataMigration.migrate(stored, registry: registry, pluginSettings: settings)
 
         XCTAssertEqual(migrated.actions, baseline.actions.filter { $0.pluginID == translator })
         XCTAssertEqual(migrated.menu, stored.menu, "Slots, aliases and Alternate Actions are kept")
@@ -122,8 +119,7 @@ final class RegressionBaselineTests: XCTestCase {
         }
 
         let settingsAfterOneLaunch = try Data(contentsOf: settings.fileURL)
-        XCTAssertEqual(try StoredDataMigration.migrate(migrated, registry: registry, pluginSettings: settings,
-                                                       defaults: defaults), migrated)
+        XCTAssertEqual(try StoredDataMigration.migrate(migrated, registry: registry, pluginSettings: settings), migrated)
         XCTAssertEqual(try Data(contentsOf: settings.fileURL), settingsAfterOneLaunch)
     }
 
@@ -140,7 +136,7 @@ final class RegressionBaselineTests: XCTestCase {
         // stored Actions are brought up to date.
         let configuration = try StoredDataMigration.migrate(
             XCTUnwrap(HostConfigurationStore(fileURL: directory.appendingPathComponent("configuration.json")).load()),
-            registry: registry, pluginSettings: settings, defaults: XCTUnwrap(UserDefaults(suiteName: defaultsSuite))
+            registry: registry, pluginSettings: settings
         )
 
         let declared = Set(historicalManifests(in: registry).flatMap { manifest in
@@ -373,7 +369,6 @@ final class RegressionBaselineTests: XCTestCase {
         try HostConfiguration(actions: stored.actions.map { action in
             guard action.pluginID == PluginID("com.spinnet.shottr") else { return action }
             let command = try XCTUnwrap(registry.command(for: action.pluginID, commandID: action.commandID))
-            XCTAssertNil(command.hostCommand)
             XCTAssertEqual(command.hostServiceID, HostServiceCatalogue.deepLinkOperation)
             return try ActionConfiguration(id: action.id, pluginID: action.pluginID, command: command, input: action.input)
         }, menu: stored.menu)

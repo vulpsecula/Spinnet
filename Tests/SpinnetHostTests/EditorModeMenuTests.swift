@@ -844,7 +844,7 @@ final class EditorModeMenuTests: XCTestCase {
 
     func testEditorContextMenuRequestsDeletionForAnOccupiedSlot() throws {
         let editor = try makeEditor()
-        try editor.addEmptySlot()
+        try editor.insertSlot(.empty, at: editor.configuration.menu.slots.count)
         let slots = MenuPresentationFactory.makeSlots(configuration: editor.configuration,
                                                       plugins: editor.installedPlugins)
         let view = RadialMenuView(slots: slots, mode: .editor)
@@ -892,7 +892,7 @@ final class EditorModeMenuTests: XCTestCase {
 
     func testSlotsCannotBeDeletedWhereTheEditorDoesNotArrangeThem() throws {
         let editor = try makeEditor()
-        try editor.addEmptySlot()
+        try editor.insertSlot(.empty, at: editor.configuration.menu.slots.count)
         let slots = MenuPresentationFactory.makeSlots(configuration: editor.configuration,
                                                       plugins: editor.installedPlugins)
         let view = RadialMenuView(slots: slots, mode: .editor)
@@ -921,27 +921,27 @@ final class EditorModeMenuTests: XCTestCase {
         )
         XCTAssertEqual(slots[0].title, "Fixture")
 
-        try editor.configureMenuItem(
+        editor.restore(try editor.configuredMenuItem(
             at: 0,
             pluginID: PluginID("com.spinnet.fixture"),
             primaryCommandID: CommandID("fixture.transform_text"),
             alternateCommandIDs: [CommandID("fixture.open")],
             inputs: [CommandID("fixture.open"): .string("https://spinnet.dev")]
-        )
+        ))
         slots = MenuPresentationFactory.makeSlots(
             configuration: editor.configuration,
             plugins: editor.installedPlugins
         )
         XCTAssertEqual(slots[0].title, "Fixture")
 
-        try editor.renameMenuItem(at: 0, name: "Research")
+        editor.restore(try editor.presentedMenuItem(in: editor.configuration, at: 0, alias: "Research", icon: nil))
         slots = MenuPresentationFactory.makeSlots(
             configuration: editor.configuration,
             plugins: editor.installedPlugins
         )
         XCTAssertEqual(slots[0].title, "Research")
 
-        try editor.renameMenuItem(at: 0, name: nil)
+        editor.restore(try editor.presentedMenuItem(in: editor.configuration, at: 0, alias: nil, icon: nil))
         slots = MenuPresentationFactory.makeSlots(
             configuration: editor.configuration,
             plugins: editor.installedPlugins
@@ -988,13 +988,15 @@ final class EditorModeMenuTests: XCTestCase {
         // the Slots the Menu draws have to end up on those Slots every time.
         let editor = try makeEditor()
         for index in 0..<5 {
-            let action = try editor.createAction(
-                id: ActionID("page-switch-\(index)"),
+            let slot = editor.configuration.menu.slots.count
+            try editor.insertSlot(.empty, at: slot)
+            editor.restore(try editor.configuredMenuItem(
+                at: slot,
                 pluginID: PluginID("com.spinnet.fixture"),
-                commandID: CommandID("fixture.open"),
-                input: .string("https://example.com/\(index)")
-            )
-            try editor.addMenuItem(primaryActionID: action.id)
+                primaryCommandID: CommandID("fixture.open"),
+                inputs: [CommandID("fixture.open"): .string("https://example.com/\(index)")],
+                replacingEmptySlot: true
+            ))
         }
         let defaults = try XCTUnwrap(UserDefaults(suiteName: "editor-mode-page-switch"))
         defaults.removePersistentDomain(forName: "editor-mode-page-switch")

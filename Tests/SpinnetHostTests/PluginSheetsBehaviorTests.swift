@@ -1,5 +1,6 @@
 import AppKit
 import XCTest
+import SpinnetTestSupport
 import SpinnetWindowing
 @testable import SpinnetCore
 @testable import SpinnetHost
@@ -9,49 +10,45 @@ final class PluginSheetsBehaviorTests: XCTestCase {
     func testInstallationFactoryUsesCancelAndInstallPaths() throws {
         let model = SettingsWindowModel(editor: try makeEditor(), metadata: .current, defaults: try PluginSheetFixtures.defaults())
         let manifest = try PluginSheetFixtures.manifest(access: true)
-        var installed: [PendingPluginInstallation] = []
-        model.menuEditor.reviewPluginInstallation = { _ in .init(manifest: manifest, requestedAccess: manifest.capabilities) }
-        model.menuEditor.installPlugin = { installed.append($0); return manifest }
+        let store = FakePluginStore { _ in .init(manifest: manifest, requestedAccess: manifest.capabilities) }
+        model.pluginInstaller.store = store
         let source = URL(fileURLWithPath: "/tmp/InstallationSheet.spinnetplugin")
-        model.menuEditor.installPluginPackage(at: source)
-        let pending = try XCTUnwrap(model.menuEditor.pendingInstallation)
+        model.pluginInstaller.installPackage(at: source)
+        let pending = try XCTUnwrap(model.pluginInstaller.pendingInstallation)
         let cancel = installSheet(model, pending)
         try button("Cancel", in: cancel.view).performClick(nil)
-        XCTAssertNil(model.menuEditor.pendingInstallation)
-        XCTAssertTrue(installed.isEmpty)
+        XCTAssertNil(model.pluginInstaller.pendingInstallation)
+        XCTAssertTrue(store.installed.isEmpty)
 
-        model.menuEditor.installPluginPackage(at: source)
+        model.pluginInstaller.installPackage(at: source)
         let install = installSheet(model, pending)
         try button("Install", in: install.view).performClick(nil)
-        XCTAssertNil(model.menuEditor.pendingInstallation)
-        XCTAssertEqual(installed.map(\.source), [source])
-        XCTAssertEqual(installed.first?.isAgreed, true)
+        XCTAssertNil(model.pluginInstaller.pendingInstallation)
+        XCTAssertEqual(store.installed.map(\.source), [source])
+        XCTAssertEqual(store.installed.first?.isAgreed, true)
     }
 
     private func installSheet(_ model: SettingsWindowModel, _ pending: PendingPluginInstallation) -> PluginReviewSheetViewController {
-        PluginReviewSheetViewController(installations: [pending], onCancel: model.menuEditor.cancelPendingInstallation,
-                                        onInstall: model.menuEditor.confirmPendingInstallation)
+        PluginReviewSheetViewController(installations: [pending], onCancel: model.pluginInstaller.cancelPendingInstallation,
+                                        onInstall: model.pluginInstaller.confirmPendingInstallation)
     }
 
     func testInstallationListsAllAccessAndAgreesOnce() throws {
         let manifest = try PluginSheetFixtures.manifest(access: true)
         let grants = PluginCapabilityGrantStore()
         let model = try settingsWindowModel(manifest, grants: grants)
-        model.menuEditor.reviewPluginInstallation = { _ in .init(manifest: manifest, requestedAccess: manifest.capabilities) }
-        model.menuEditor.installPlugin = { pending in
-            XCTAssertTrue(pending.isAgreed)
-            grants.agree(to: pending.review.manifest)
-            return manifest
-        }
-        model.menuEditor.installPluginPackage(at: URL(fileURLWithPath: "/tmp/InstallationSheet.spinnetplugin"))
-        let sheet = installSheet(model, try XCTUnwrap(model.menuEditor.pendingInstallation))
+        let store = FakePluginStore { _ in .init(manifest: manifest, requestedAccess: manifest.capabilities) }
+        model.pluginInstaller.store = store
+        model.pluginInstaller.installPackage(at: URL(fileURLWithPath: "/tmp/InstallationSheet.spinnetplugin"))
+        let sheet = installSheet(model, try XCTUnwrap(model.pluginInstaller.pendingInstallation))
         _ = sheet.view
         let list = try XCTUnwrap(sheet.lists[manifest.id])
         XCTAssertEqual(list.rows.map(\.access.capability), [.readSelectedText, .contactHTTPS, .writeClipboard])
         XCTAssertTrue(descendants(list, of: NSSwitch.self).isEmpty)
-        XCTAssertTrue(grants.allConsents.isEmpty)
+        XCTAssertTrue(store.installed.isEmpty)
         sheet.confirm.performClick(nil)
-        XCTAssertEqual(grants.consent(for: manifest.id), PluginConsent(to: manifest))
+        XCTAssertEqual(store.installed.map(\.isAgreed), [true])
+        XCTAssertEqual(store.installed.first?.review.manifest, manifest)
     }
 
     /// Agreeing lets the Plugin contact a host the user had added too, so
@@ -238,6 +235,26 @@ final class PluginSheetsBehaviorTests: XCTestCase {
         XCTAssertNil(other.privacy.pluginSettingsManifest)
         other.pluginDetailsShown()
         XCTAssertNil(other.requestedPluginDetails)
+    }
+
+    /// The Screenshot Plugin declares no settings of its own; the Host's are
+    /// its settings. They could not be reached once its manifest named the
+    /// Host Service by its catalogue name.
+    func testTheScreenshotPluginsSettingsCanBeReached() throws {
+        let manifest = try OfficialPluginFixtures.named("Screenshot").manifest
+        let grants = PluginCapabilityGrantStore()
+        grants.agree(to: manifest)
+        let model = try settingsWindowModel(manifest, grants: grants)
+        XCTAssertFalse(manifest.hasSettings)
+        XCTAssertTrue(model.hasPluginSettings(manifest))
+
+        model.showPluginSettings(manifest.id)
+
+        XCTAssertEqual(model.privacy.pluginSettingsManifest?.id, manifest.id)
+        let sheet = PluginSettingsSheetViewController(model: model, manifest: manifest) {}
+        let window = mount(sheet)
+        defer { window.close() }
+        XCTAssertFalse(descendants(sheet.view, of: SettingsControlRow.self).isEmpty)
     }
 
     /// Clear Data is offered while something is kept. It clears at once, the

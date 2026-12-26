@@ -46,14 +46,8 @@ final class SlotConfigurationSheetTwinTests: XCTestCase {
         }
     }
 
-    func testServiceAndShortcutNameFields() throws {
+    func testShortcutNameField() throws {
         for scale: CGFloat in [1, 1.5] {
-            for value in ["", "Look Up in Dictionary"] {
-                let tag = value.isEmpty ? "empty" : "filled"
-                try checkAppearance("ServiceNameField-\(tag)-\(scale)", width: 492, scale: scale) {
-                    ServiceNameFieldView(value: value, onChange: { _ in })
-                }
-            }
             for value in ["", "Morning Routine"] {
                 let tag = value.isEmpty ? "empty" : "filled"
                 try checkAppearance("ShortcutNameField-\(tag)-\(scale)", width: 492, scale: scale) {
@@ -406,7 +400,7 @@ enum SlotSheetFixtures {
 
     static func copyAccessFixture() throws -> (manifest: PluginManifest, privacy: PrivacyPermissionsModel) {
         let copyCommand = CommandDeclaration(
-            id: CommandID("access.copy"), title: "Copy Text", hostCommand: .copyText
+            id: CommandID("access.copy"), title: "Copy Text", hostServiceID: "selection.copy"
         )
         let manifest = try PluginManifest(
             id: PluginID("com.example.copyaccess"),
@@ -428,7 +422,7 @@ enum SlotSheetFixtures {
     static func screenRecordingAccessFixture() throws -> (manifest: PluginManifest, privacy: PrivacyPermissionsModel) {
         let captureCommand = CommandDeclaration(
             id: CommandID("access.capture"), title: "Capture Area",
-            isConfigurable: false, hostCommand: .captureArea
+            isConfigurable: false, hostServiceID: "screen.capture", fixedInput: .object(["source": .string("area")])
         )
         let manifest = try PluginManifest(
             id: PluginID("com.example.captureaccess"),

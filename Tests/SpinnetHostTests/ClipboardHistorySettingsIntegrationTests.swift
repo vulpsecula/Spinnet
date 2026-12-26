@@ -172,9 +172,7 @@ final class ClipboardHistorySettingsIntegrationTests: XCTestCase {
             let model = SettingsWindowModel(editor: HostConfigurationEditor(registry: registry, configuration: configuration),
                 metadata: .current, capabilityGrantStore: grants, defaults: defaults, clipboardHistoryStore: h.store,
                 accessibilityPermissionCheck: { true }, mouseInputConflictCheck: { _ in [] })
-            model.menuEditor.reviewPluginInstallation = { try installer.review($0) }
-            model.menuEditor.installPlugin = { try installer.install($0) }
-            model.privacy.agreeToPlugin = { try installer.agree(to: $0) }
+            model.pluginInstaller.store = InstalledPluginFiles(installer, registry: registry)
             return (model, registry)
         }
         func source(types: [String], version: String) throws -> URL {
@@ -192,21 +190,21 @@ final class ClipboardHistorySettingsIntegrationTests: XCTestCase {
         h.board.setData(Data([1, 2, 3]), forType: .png)
         try h.collector.poll()
         let (settings, registry) = try session()
-        settings.menuEditor.installPluginPackage(at: try source(types: ["text"], version: "1"))
-        XCTAssertEqual(settings.menuEditor.pendingInstallation?.review.requestedAccess, [.readClipboardHistory])
-        settings.menuEditor.confirmPendingInstallation()
+        settings.pluginInstaller.installPackage(at: try source(types: ["text"], version: "1"))
+        XCTAssertEqual(settings.pluginInstaller.pendingInstallation?.review.requestedAccess, [.readClipboardHistory])
+        settings.pluginInstaller.confirmPendingInstallation()
         XCTAssertEqual(try h.query(XCTUnwrap(registry.package(for: PluginID("reader")))) .entries.map(\.text), ["pre-grant text"])
         // A wider scope waits for the user while the installed version still works.
-        settings.menuEditor.installPluginPackage(at: try source(types: ["text", "image"], version: "2"))
-        XCTAssertEqual(settings.menuEditor.pendingInstallation?.review.requestedAccess, [.readClipboardHistory])
+        settings.pluginInstaller.installPackage(at: try source(types: ["text", "image"], version: "2"))
+        XCTAssertEqual(settings.pluginInstaller.pendingInstallation?.review.requestedAccess, [.readClipboardHistory])
         XCTAssertEqual(registry.package(for: PluginID("reader"))?.manifest.version, "1")
-        settings.menuEditor.cancelPendingInstallation()
+        settings.pluginInstaller.cancelPendingInstallation()
         let original = try XCTUnwrap(registry.package(for: PluginID("reader")))
         XCTAssertEqual(original.manifest.version, "1")
         XCTAssertEqual(try h.query(original).entries.map(\.text), ["pre-grant text"])
-        settings.menuEditor.installPluginPackage(at: try source(types: ["text", "image"], version: "2"))
-        settings.menuEditor.confirmPendingInstallation()
-        XCTAssertNil(settings.menuEditor.pendingInstallation)
+        settings.pluginInstaller.installPackage(at: try source(types: ["text", "image"], version: "2"))
+        settings.pluginInstaller.confirmPendingInstallation()
+        XCTAssertNil(settings.pluginInstaller.pendingInstallation)
         let updated = try XCTUnwrap(registry.package(for: PluginID("reader")))
         XCTAssertEqual(updated.manifest.version, "2")
         XCTAssertEqual(Set(try h.query(updated).entries.map(\.contentType)), [.text, .image])

@@ -134,7 +134,6 @@ final class RadialMenuView: NSView {
     static let slotPasteboardType = NSPasteboard.PasteboardType(
         "com.spinnet.menu-slot"
     )
-    private static let textPasteboardType = NSPasteboard.PasteboardType.string
 
     private(set) var layout: RadialMenuLayout
     private(set) var slots: [MenuSlotPresentation]
@@ -154,7 +153,7 @@ final class RadialMenuView: NSView {
     var takesPresetsOnly = false {
         didSet {
             guard takesPresetsOnly != oldValue, !allowsEditing else { return }
-            if takesPresetsOnly { registerForDraggedTypes([Self.libraryPresetPasteboardType, Self.textPasteboardType]) }
+            if takesPresetsOnly { registerForDraggedTypes([Self.libraryPresetPasteboardType]) }
             else { unregisterDraggedTypes() }
         }
     }
@@ -602,7 +601,6 @@ final class RadialMenuView: NSView {
                 )
                 registerForDraggedTypes([
                     Self.libraryPresetPasteboardType,
-                    Self.textPasteboardType,
                     Self.slotPasteboardType
                 ])
                 rebuildEditButtons()
@@ -697,7 +695,7 @@ final class RadialMenuView: NSView {
 
     /// Updates the same Menu Items while retaining hover and gesture selection.
     /// The controller routes composition changes through the normal reload.
-    func refreshAvailability(slots: [MenuSlotPresentation]) {
+    func redraw(slots: [MenuSlotPresentation]) {
         guard self.slots != slots else { return }
         self.slots = slots
         updateAccessibilityValue()
@@ -853,12 +851,10 @@ final class RadialMenuView: NSView {
         }
     }
 
-    /// Resolves the payload emitted by both native AppKit drags and SwiftUI's
-    /// `onDrag`, which uses the standard text pasteboard type for NSString data.
+    /// The Library Preset a drag carries; nil for a Slot's own drag.
     static func libraryPresetID(from pasteboard: NSPasteboard) -> String? {
         guard pasteboard.data(forType: Self.slotPasteboardType) == nil else { return nil }
         return pasteboard.string(forType: Self.libraryPresetPasteboardType)
-            ?? pasteboard.string(forType: Self.textPasteboardType)
     }
 
     override func mouseMoved(with event: NSEvent) {
@@ -1461,7 +1457,6 @@ final class RadialMenuView: NSView {
             button.toolTip = localized("Edit Menu Item")
             button.registerForDraggedTypes([
                 Self.libraryPresetPasteboardType,
-                Self.textPasteboardType,
                 Self.slotPasteboardType
             ])
             button.contextMenuProvider = { [weak self] in

@@ -12,7 +12,7 @@ final class ScreenshotTests: XCTestCase {
 
     // MARK: - Host Commands
 
-    func testEachCaptureHostCommandNamesItsSourceAndNeedsTheCaptureCapabilityAndScreenRecording() {
+    func testEachCaptureHostCommandNamesItsSourceAndTakesNoInput() {
         let sources: [HostCommand: ScreenCaptureSource] = [
             .captureArea: .area, .captureFullScreen: .fullScreen, .captureWindow: .window
         ]
@@ -23,9 +23,6 @@ final class ScreenshotTests: XCTestCase {
             XCTAssertEqual(command.captureSource, sources[command], command.rawValue)
         }
         for command in sources.keys {
-            XCTAssertEqual(command.requiredCapability, .captureScreen)
-            XCTAssertEqual(command.requiredSystemPermission, .screenRecording)
-            XCTAssertNil(command.configurationField, "post-capture behaviour is a Host setting, not Action input")
             XCTAssertTrue(command.isValidInput(.null))
             XCTAssertFalse(command.isValidInput(.object(["format": .string("png")])))
         }
@@ -157,7 +154,7 @@ final class ScreenshotTests: XCTestCase {
         for command in try captureManifest().commands {
             XCTAssertEqual(saving.unavailableReason(for: try makeAction(command, pluginID: PluginID("x"))), .saveFolderUnavailable)
         }
-        let open = CommandDeclaration(id: CommandID("open"), title: "Open", hostCommand: .openURL)
+        let open = CommandDeclaration(id: CommandID("open"), title: "Open", hostServiceID: "open.url")
         XCTAssertNil(saving.unavailableReason(for: try makeAction(open, pluginID: PluginID("x"), input: .string("https://a.b"))))
         let script = CommandDeclaration(id: CommandID("run"), title: "Run", execution: .javascript, script: "run.js")
         XCTAssertNil(saving.unavailableReason(for: try makeAction(script, pluginID: PluginID("x"))))
@@ -510,5 +507,7 @@ private struct TestImage {
 }
 
 private struct ScreenshotNoopExecutor: HostCommandExecutor {
-    func execute(_ action: ActionConfiguration) throws -> JSONValue { .null }
+    func perform(_ command: HostCommand, input: JSONValue, for action: ActionConfiguration, in package: PluginPackage) throws -> JSONValue { .null }
+    func showToast(_ text: String, for action: ActionConfiguration) throws {}
+    func showPluginSettings(for action: ActionConfiguration) throws {}
 }

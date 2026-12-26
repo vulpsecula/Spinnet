@@ -45,10 +45,7 @@ final class InterfaceLanguageTests: XCTestCase {
         controller.select(page: .general)
         let contentView = try XCTUnwrap(controller.window?.contentView)
         func shown() -> Set<String> {
-            RunLoop.main.run(until: Date().addingTimeInterval(0.05))
-            contentView.layoutSubtreeIfNeeded()
-            return renderedAccessibilityLabels(in: contentView)
-                .union(controller.presentationSnapshot.accessibleNames)
+            shownTexts(in: contentView)
         }
         XCTAssertTrue(shown().contains("Language"))
         XCTAssertFalse(shown().contains("Relaunch"))

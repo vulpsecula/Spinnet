@@ -28,13 +28,13 @@ final class PluginRemovalSheetViewController: HostViewController {
     }
 
     convenience init(model: SettingsWindowModel, removal: PendingPluginRemoval) {
-        let editor = model.menuEditor
+        let installer = model.pluginInstaller
         let plugins = model.editor.installedPlugins
         let icon = plugins.manifest(removal.pluginID)
             .map { MenuItemIcon(manifest: $0, packageRoot: plugins.packageRoot(removal.pluginID)) }
-        self.init(title: editor.removalTitle, consequence: editor.removalConsequence, kept: removal.kept, icon: icon,
-                  onRemove: { [weak editor] in editor?.confirmPluginRemoval(keepingData: $0) },
-                  onCancel: { [weak editor] in editor?.cancelPluginRemoval() })
+        self.init(title: localized("Remove \(removal.name)?"), consequence: installer.removalConsequence, kept: removal.kept, icon: icon,
+                  onRemove: { [weak installer] in installer?.confirmRemoval(keepingData: $0) },
+                  onCancel: { [weak installer] in installer?.cancelRemoval() })
     }
 
     required init?(coder: NSCoder) { fatalError("Not supported") }

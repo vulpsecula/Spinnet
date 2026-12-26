@@ -27,126 +27,14 @@ final class SettingsWindowController: NSWindowController {
     var onTriggerChanged: ((MenuTriggerConfiguration) -> Void)?
     var onEnabledChanged: ((Bool) -> Void)?
     var onMouseCaptureChanged: ((Bool, MouseButtonCaptureSession) -> Void)?
-    /// Records that the user agreed to everything an installed Plugin declares.
-    var agreeToPlugin: ((PluginManifest) throws -> Void)? {
-        get { model.privacy.agreeToPlugin }
-        set { model.privacy.agreeToPlugin = newValue }
-    }
-    var reviewPluginInstallation: ((URL) throws -> PluginInstallationReview)? {
-        get { model.menuEditor.reviewPluginInstallation }
-        set { model.menuEditor.reviewPluginInstallation = newValue }
-    }
-    var installPlugin: ((PendingPluginInstallation) throws -> PluginManifest)? {
-        get { model.menuEditor.installPlugin }
-        set { model.menuEditor.installPlugin = newValue }
-    }
-    var applyPluginUpdate: ((PluginUpdateOffer, Bool) throws -> PluginManifest)? {
-        get { model.menuEditor.applyPluginUpdate }
-        set { model.menuEditor.applyPluginUpdate = newValue }
-    }
-    var onPluginInstalled: ((PluginManifest, ((Error) -> Void)?) -> Void)? {
-        get { model.menuEditor.onPluginInstalled }
-        set { model.menuEditor.onPluginInstalled = newValue }
-    }
-    var checkPluginUpdate: ((PluginID) throws -> PluginUpdateCheck)? {
-        get { model.pluginUpdates.checkPluginUpdate }
-        set { model.pluginUpdates.checkPluginUpdate = newValue }
-    }
-    var checkPluginUpdates: (([PluginID], @escaping () -> Bool) -> PluginUpdateRun)? {
-        get { model.pluginUpdates.checkPluginUpdates }
-        set { model.pluginUpdates.checkPluginUpdates = newValue }
-    }
-    /// Finds an Official Plugin's newest acceptable version for the Welcome Guide.
-    var lookUpOfficialPluginRelease: ((OfficialPlugin) throws -> PluginReleaseLookup)? {
-        get { model.officialPlugins.lookUpRelease }
-        set { model.officialPlugins.lookUpRelease = newValue }
-    }
-    var listPluginRepository: ((PluginUpdateSource, HostFetchedSections.Cancellation) throws -> PluginRepositoryListing)? {
-        get { model.pluginRepositories.listReleases }
-        set { model.pluginRepositories.listReleases = newValue }
-    }
-    var lookUpRepositoryPluginRelease: ((PublishedPlugin, PluginUpdateSource, HostFetchedSections.Cancellation) throws -> PluginReleaseLookup)? {
-        get { model.pluginRepositories.lookUpRelease }
-        set { model.pluginRepositories.lookUpRelease = newValue }
-    }
-    var readPublishedPluginPackage: ((PublishedPlugin, PluginUpdateSource, HostFetchedSections.Cancellation) throws -> PluginPackage?)? {
-        get { model.pluginRepositories.readPackage }
-        set { model.pluginRepositories.readPackage = newValue }
-    }
     /// Schedules General's daily check of every Plugin; asks nothing until due.
     /// The Library says what was updated.
     func startAutomaticPluginUpdateChecks() {
         model.pluginUpdates.startAutomaticChecks()
     }
-    private var updateReviewObservations: Set<AnyCancellable> = []
-    private var shownUpdateReview: UUID?
-    private lazy var updateReviewPresenter = HostSheetPresenter(onUserDismiss: { [weak self] in
-        guard let self, let id = shownUpdateReview else { return }
-        model.pluginUpdates.declineConfirmation(id)
-    }, onDidDismiss: { [weak self] in
-        guard let self else { return }
-        shownUpdateReview = nil
-        endUpdateReview()
-        DispatchQueue.main.async { [weak self] in self?.presentUpdateReview() }
-    })
-
-    private func observeUpdateReviews(in window: NSWindow) {
-        NotificationCenter.default.publisher(for: NSWindow.didEndSheetNotification, object: window)
-            .receive(on: DispatchQueue.main)
-            .sink { [weak self] _ in self?.presentUpdateReview() }
-            .store(in: &updateReviewObservations)
-        model.pluginUpdates.$pendingConfirmation
-            .receive(on: DispatchQueue.main)
-            .sink { [weak self] _ in self?.presentUpdateReview() }
-            .store(in: &updateReviewObservations)
-    }
-
-    private func presentUpdateReview() {
-        let pending = model.pluginUpdates.pendingConfirmation
-        if let shownUpdateReview, pending?.id != shownUpdateReview || model.isQuitting {
-            endUpdateReview()
-        }
-        guard !model.isQuitting, let window, window.isVisible,
-              window.attachedSheet == nil, !updateReviewPresenter.isPresented,
-              let confirmation = pending, let parent = window.contentViewController else { return }
-        shownUpdateReview = confirmation.id
-        updateReviewPresenter.update(isPresented: true, over: parent) {
-            PluginReviewSheetViewController(confirmation: confirmation, appearance: model.appearance, onDecline: { [weak self] in
-                self?.model.pluginUpdates.declineConfirmation(confirmation.id)
-                self?.endUpdateReview()
-            }, onUpdate: { [weak self] in
-                self?.model.pluginUpdates.confirmUpdate(confirmation.id)
-                self?.endUpdateReview()
-            })
-        }
-    }
-
-    private func endUpdateReview() {
-        guard let parent = window?.contentViewController else { return }
-        updateReviewPresenter.update(isPresented: false, over: parent) { parent }
-    }
-
     /// About's Spinnet updates, also shown in the Status Item.
     var spinnetUpdates: SpinnetUpdatesModel { model.spinnetUpdates }
     var undo: HostUndoPresenter { model.undo }
-    /// Removes a Plugin, keeping its data or not, and returns how to take it back.
-    var removePlugin: ((PluginID, Bool) throws -> HostUndoSteps?)? {
-        get { model.menuEditor.removePlugin }
-        set { model.menuEditor.removePlugin = newValue }
-    }
-    var pluginInstallationSource: (PluginID) -> PluginInstallationSource {
-        get { model.pluginInstallationSource }
-        set { model.pluginInstallationSource = newValue }
-    }
-    var retainedPluginData: () throws -> [RetainedPluginData] {
-        get { model.pluginData.retainedPluginData }
-        set { model.pluginData.retainedPluginData = newValue }
-    }
-    var clearPluginData: ((PluginID) throws -> HostUndoSteps?)? {
-        get { model.pluginData.clearPluginData }
-        set { model.pluginData.clearPluginData = newValue }
-    }
-
     var connectionSettings: ((PluginID) -> ExternalAppConnectionsModel)? {
         get { model.privacy.connectionSettings }
         set { model.privacy.connectionSettings = newValue }
@@ -340,7 +228,6 @@ final class SettingsWindowController: NSWindowController {
                 }
             )
         }
-        observeUpdateReviews(in: window)
         window.center()
     }
 
@@ -370,14 +257,12 @@ final class SettingsWindowController: NSWindowController {
     /// Settings that Spinnet is about to reopen shows again after the relaunch.
     func prepareToQuit(relaunching: Bool) {
         model.prepareToQuit(reopeningSettings: relaunching && window?.isVisible == true)
-        endUpdateReview()
         settingsRoot.applyModelState()
     }
     /// Brings them back when the quit was cancelled.
     func cancelQuit() {
         model.cancelQuit()
         settingsRoot.applyModelState()
-        presentUpdateReview()
     }
 
     var activation: ActivationModel { model.activation }
@@ -400,25 +285,6 @@ final class SettingsWindowController: NSWindowController {
     func refreshForApplicationActivation() {
         refreshSystemPermissionStatus()
         model.launchAtLogin.refreshAsynchronously()
-    }
-
-    /// The observable Settings window seam used by host-level UI tests.
-    var presentationSnapshot: SettingsWindowSnapshot {
-        var visibleRegions: [SettingsRegion] = [.navigation]
-        if currentPage.showsEditorMode {
-            visibleRegions.append(.editorMode)
-        }
-        visibleRegions.append(.pageContent)
-
-        return SettingsWindowSnapshot(
-            page: currentPage,
-            navigationPages: SettingsPage.allCases,
-            visibleRegions: visibleRegions,
-            focusOrder: SettingsPage.allCases.map { .navigation($0) } + [.pageContent],
-            initialFocus: .navigation(currentPage),
-            editorModeIsNonExecuting: true,
-            accessibleNames: model.accessibleNames
-        )
     }
 
     func select(page: SettingsPage) {

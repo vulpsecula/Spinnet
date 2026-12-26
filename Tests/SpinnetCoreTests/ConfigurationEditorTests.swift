@@ -3,59 +3,6 @@ import XCTest
 @testable import SpinnetCore
 
 final class ConfigurationEditorTests: XCTestCase {
-    func testEditorCreatesEditsBindsAndRemovesConfiguredActions() throws {
-        let registry = try makeRegistry()
-        let firstCommand = try XCTUnwrap(registry.command(
-            for: PluginID("com.spinnet.fixture"),
-            commandID: CommandID("fixture.open")
-        ))
-        let firstAction = try ActionConfiguration(
-            id: ActionID("first"),
-            pluginID: PluginID("com.spinnet.fixture"),
-            command: firstCommand,
-            input: .string("https://example.com")
-        )
-        let initialConfiguration = try HostConfiguration(
-            actions: [firstAction],
-            menu: MenuConfiguration(items: [
-                try MenuItemConfiguration(primaryActionID: firstAction.id)
-            ])
-        )
-        let editor = HostConfigurationEditor(
-            registry: registry,
-            configuration: initialConfiguration
-        )
-
-        let secondAction = try editor.createAction(
-            id: ActionID("second"),
-            pluginID: PluginID("com.spinnet.fixture"),
-            commandID: CommandID("fixture.copy"),
-            input: .string("Copied text")
-        )
-        let updatedAction = try editor.updateAction(
-            id: secondAction.id,
-            pluginID: secondAction.pluginID,
-            commandID: secondAction.commandID,
-            input: .string("Updated text")
-        )
-        try editor.updateMenuItem(
-            at: 0,
-            primaryActionID: firstAction.id,
-            alternateActionIDs: [updatedAction.id]
-        )
-
-        XCTAssertEqual(editor.configuration.actions.count, 2)
-        XCTAssertEqual(editor.configuration.actions[1].input, .string("Updated text"))
-        XCTAssertEqual(
-            editor.configuration.menu.items[0].alternateActionIDs,
-            [ActionID("second")]
-        )
-
-        try editor.removeAction(updatedAction.id)
-        XCTAssertEqual(editor.configuration.actions.map(\.id), [firstAction.id])
-        XCTAssertTrue(editor.configuration.menu.items[0].alternateActionIDs.isEmpty)
-    }
-
     func testConfigurationSurvivesAStoreRecreation() throws {
         let directory = FileManager.default.temporaryDirectory
             .appendingPathComponent("SpinnetTests-\(UUID().uuidString)")
@@ -152,43 +99,6 @@ final class ConfigurationEditorTests: XCTestCase {
         XCTAssertEqual(editor.configuration.actions.count, 2)
     }
 
-    func testRemovingPrimaryPromotesTheFirstAlternate() throws {
-        let registry = try makeRegistry()
-        let commands = try [
-            XCTUnwrap(registry.command(
-                for: PluginID("com.spinnet.fixture"),
-                commandID: CommandID("fixture.open")
-            )),
-            XCTUnwrap(registry.command(
-                for: PluginID("com.spinnet.fixture"),
-                commandID: CommandID("fixture.copy")
-            ))
-        ]
-        let actions = try commands.enumerated().map { index, command in
-            try ActionConfiguration(
-                id: ActionID("action-\(index)"),
-                pluginID: PluginID("com.spinnet.fixture"),
-                command: command,
-                input: .string("value-\(index)")
-            )
-        }
-        let configuration = try HostConfiguration(
-            actions: actions,
-            menu: MenuConfiguration(items: [
-                try MenuItemConfiguration(
-                    primaryActionID: actions[0].id,
-                    alternateActionIDs: [actions[1].id]
-                )
-            ])
-        )
-        let editor = HostConfigurationEditor(registry: registry, configuration: configuration)
-
-        try editor.removeAction(actions[0].id)
-
-        XCTAssertEqual(editor.configuration.menu.items[0].primaryActionID, actions[1].id)
-        XCTAssertTrue(editor.configuration.menu.items[0].alternateActionIDs.isEmpty)
-    }
-
     func testEmptySlotsRoundTripAndPresetPlacementTargetsTheExactSlot() throws {
         let registry = try makeRegistry()
         let command = try XCTUnwrap(registry.command(
@@ -211,18 +121,17 @@ final class ConfigurationEditorTests: XCTestCase {
         )
         let editor = HostConfigurationEditor(registry: registry, configuration: configuration)
 
-        let placedAction = try editor.placeCommand(
+        editor.restore(try editor.configuredMenuItem(
+            at: 2,
             pluginID: PluginID("com.spinnet.fixture"),
-            commandID: CommandID("fixture.copy"),
-            input: .string(""),
-            inSlotAt: 2
-        )
+            primaryCommandID: CommandID("fixture.copy"),
+            inputs: [CommandID("fixture.copy"): .string("https://spinnet.dev")],
+            replacingEmptySlot: true
+        ))
 
         XCTAssertNil(editor.configuration.menu.slots[1].item)
-        XCTAssertEqual(
-            editor.configuration.menu.slots[2].item?.primaryActionID,
-            placedAction.id
-        )
+        let placed = try XCTUnwrap(editor.configuration.menu.slots[2].item?.primaryActionID)
+        XCTAssertEqual(editor.configuration.actions.first { $0.id == placed }?.commandID, CommandID("fixture.copy"))
 
         let data = try JSONEncoder().encode(editor.configuration)
         let restored = try JSONDecoder().decode(HostConfiguration.self, from: data)
@@ -251,8 +160,8 @@ final class ConfigurationEditorTests: XCTestCase {
         )
         let editor = HostConfigurationEditor(registry: registry, configuration: configuration)
 
-        try editor.addEmptySlot()
-        try editor.addEmptySlot()
+        try editor.insertSlot(.empty, at: editor.configuration.menu.slots.count)
+        try editor.insertSlot(.empty, at: editor.configuration.menu.slots.count)
         XCTAssertEqual(editor.configuration.menu.slots.count, 3)
         XCTAssertNil(editor.configuration.menu.slots[1].item)
 
@@ -284,13 +193,13 @@ final class ConfigurationEditorTests: XCTestCase {
             )
         )
 
-        try editor.configureMenuItem(
+        editor.restore(try editor.configuredMenuItem(
             at: 0,
             pluginID: PluginID("com.spinnet.fixture"),
             primaryCommandID: CommandID("fixture.open"),
             alternateCommandIDs: [CommandID("fixture.transform_text")],
             inputs: [CommandID("fixture.open"): .string("https://spinnet.dev")]
-        )
+        ))
 
         let item = try XCTUnwrap(editor.configuration.menu.items.first)
         let alternateAction = try XCTUnwrap(editor.configuration.actions.first {
@@ -405,16 +314,62 @@ final class ConfigurationEditorTests: XCTestCase {
 
         XCTAssertEqual(editor.configuration.menu.slots[0].item?.alias, "Research")
 
-        try editor.configureMenuItem(
+        editor.restore(try editor.configuredMenuItem(
             at: 0,
             pluginID: PluginID("com.spinnet.fixture"),
             primaryCommandID: CommandID("fixture.open"),
             inputs: [CommandID("fixture.open"): .string("https://spinnet.dev")]
-        )
+        ))
         XCTAssertEqual(editor.configuration.menu.slots[0].item?.alias, "Research")
 
-        try editor.renameMenuItem(at: 0, name: "  ")
+        editor.restore(try editor.presentedMenuItem(in: editor.configuration, at: 0, alias: "  ", icon: nil))
         XCTAssertNil(editor.configuration.menu.slots[0].item?.alias)
+    }
+
+    /// An Action an earlier Spinnet stored under its own name for an
+    /// operation stops working alone: the rest of the configuration loads,
+    /// its Menu Item keeps its place, and it is never sent elsewhere.
+    func testAStoredActionWithAnOldNameKeepsItsPlaceAndAsksForRepair() throws {
+        let registry = try makeRegistry()
+        let stored = Data(#"""
+        {
+          "actions": [
+            {"id": "old", "pluginID": "com.spinnet.fixture", "commandID": "fixture.open", "title": "Open",
+             "execution": "host", "isConfigurable": true, "hostCommand": "url.open", "input": "https://old.example"},
+            {"id": "current", "pluginID": "com.spinnet.fixture", "commandID": "fixture.open", "title": "Open",
+             "execution": "host", "isConfigurable": true, "hostServiceID": "open.url", "input": "https://spinnet.dev"}
+          ],
+          "menu": {"slots": [
+            {"item": {"primary_action_id": "old", "alias": "Mine"}}, {"item": {"primary_action_id": "current"}}
+          ]}
+        }
+        """#.utf8)
+
+        let configuration = try JSONDecoder().decode(HostConfiguration.self, from: stored)
+        let manifest = try XCTUnwrap(registry.package(for: PluginID("com.spinnet.fixture"))?.manifest)
+
+        XCTAssertNil(try manifest.migrate(configuration), "An old name is not matched to a current operation")
+        XCTAssertEqual(configuration.menu.slots[0].item?.alias, "Mine")
+        XCTAssertEqual(configuration.actions[0].input, .string("https://old.example"))
+        let editor = HostConfigurationEditor(registry: registry, configuration: configuration)
+        XCTAssertEqual(editor.availability(for: ActionID("old")), .unavailable(.commandChanged))
+        XCTAssertEqual(editor.availability(for: ActionID("current")), .available)
+        XCTAssertEqual(try JSONDecoder().decode(HostConfiguration.self, from: JSONEncoder().encode(configuration)), configuration)
+
+        let executor = RecordingCatalogueExecutor()
+        guard case .failed(let failure) = HostActionRunner(executor: executor)
+            .invoke(configuration.actions[0], using: registry).terminal else { return XCTFail("An old Action must not run") }
+        XCTAssertEqual(failure.category, .commandUnavailable)
+        XCTAssertTrue(executor.performed.isEmpty)
+
+        // Giving an App its own copy, and configuring the Menu Item again,
+        // both still work.
+        let safari = try XCTUnwrap(AppBundleIdentifier(validating: "com.apple.Safari"))
+        XCTAssertNoThrow(try editor.presentedMenuItem(in: configuration, at: 0, alias: "Safari", icon: nil, for: safari))
+        editor.restore(try editor.configuredMenuItem(at: 0, pluginID: PluginID("com.spinnet.fixture"),
+                                                     primaryCommandID: CommandID("fixture.open")))
+        XCTAssertEqual(editor.availability(for: ActionID("old")), .available)
+        XCTAssertEqual(editor.configuration.menu.slots[0].item?.alias, "Mine")
     }
 
     private func makeRegistry() throws -> PluginRegistry {

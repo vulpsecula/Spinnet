@@ -67,7 +67,7 @@ final class ConfigurationFieldsTests: XCTestCase {
         func save(_ input: JSONValue) throws {
             _ = try editor.configuredMenuItem(at: 0, pluginID: manifest.id, primaryCommandID: CommandID("remote.run"),
                                               alternateCommandIDs: [], inputs: [CommandID("remote.run"): input],
-                                              replacingEmptySlot: true, validateInputs: true)
+                                              replacingEmptySlot: true)
         }
         XCTAssertNoThrow(try save(validInput()))
         XCTAssertNoThrow(try save(validInput(endpoint: "https://translate.self-hosted.test/base")))

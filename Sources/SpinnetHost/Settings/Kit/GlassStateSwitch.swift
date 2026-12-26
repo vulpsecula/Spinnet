@@ -75,6 +75,10 @@ final class GlassStateSwitch: NSControl, HostEnvironmentReading {
 
     required init?(coder: NSCoder) { fatalError("Not supported") }
 
+    /// The state by the name it shows: on and off say nothing where the two
+    /// sides are two choices.
+    override func accessibilityValueDescription() -> String? { (isOn ? onLabel : offLabel).text }
+
     override var intrinsicContentSize: NSSize {
         let scale = hostEnvironment.textScale
         return NSSize(width: 264 * scale, height: HostStyle.Settings.Control.lg * scale)

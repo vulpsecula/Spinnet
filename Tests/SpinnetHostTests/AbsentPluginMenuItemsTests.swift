@@ -37,8 +37,7 @@ final class AbsentPluginMenuItemsTests: XCTestCase {
         try fixture.restoreConsents(into: grants, for: registry)
         XCTAssertEqual(try JSONDecoder().decode([PluginConsent].self, from: Data(contentsOf: fixture.files.consentsFile)), [])
         let settings = try PluginSettingsStore(fileURL: fixture.directory.appendingPathComponent("PluginSettings.json"))
-        let launched = try StoredDataMigration.migrate(stored, registry: registry, pluginSettings: settings,
-                                                      defaults: XCTUnwrap(UserDefaults(suiteName: fixture.defaultsSuite)))
+        let launched = try StoredDataMigration.migrate(stored, registry: registry, pluginSettings: settings)
 
         XCTAssertEqual(launched, stored, "The Menu Items keep their Slots, alias and Actions")
         XCTAssertNil(registry.package(for: package.manifest.id))

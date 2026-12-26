@@ -155,7 +155,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
             }
         }
         for activity in listedActivities {
-            let isTask = activity.kind == "task"
+            let isTask = activity.task != nil
             let item = NSMenuItem(title: activity.activityRowTitle,
                 action: isTask ? #selector(StatusItemActionTarget.openTask(_:))
                     : activity.canStop ? #selector(StatusItemActionTarget.stop(_:)) : nil, keyEquivalent: "")
@@ -175,7 +175,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
             }
             menu.addItem(item)
         }
-        if listedActivities.contains(where: \.taskIsEnded) {
+        if listedActivities.contains(where: { $0.task?.isEnded == true }) {
             let clear = NSMenuItem(title: localized("Clear Ended Tasks"), action: #selector(StatusItemActionTarget.clearEndedTasks(_:)), keyEquivalent: "")
             clear.target = actionTarget
             clear.showIcon(.brushCleaning)
@@ -219,7 +219,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     }
 
     private func reconcileTick() {
-        guard openMenu != nil, activities?.list().contains(where: { $0.remainingSeconds != nil || $0.taskStartedAt != nil }) == true else {
+        guard openMenu != nil, activities?.list().contains(where: { $0.remainingSeconds != nil || $0.task?.startedAt != nil }) == true else {
             cancelTick?(); cancelTick = nil; return
         }
         if cancelTick == nil { cancelTick = scheduleTick { [weak self] in self?.refreshCountdowns() } }

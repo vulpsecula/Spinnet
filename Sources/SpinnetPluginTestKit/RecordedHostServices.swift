@@ -117,11 +117,7 @@ public final class RecordedHostServices: PluginHostServiceBroker {
 /// A scriptless Command naming a catalogue ID is answered by that ID from
 /// `operations`, as a call is, whether the Host would perform it as a Host
 /// Command or show its own UI.
-extension RecordedHostServices: CatalogueCommandExecutor {
-    public func execute(_ action: ActionConfiguration) throws -> JSONValue {
-        throw HostCommandExecutionError.unavailable("The test kit runs only Commands that name a catalogue ID")
-    }
-
+extension RecordedHostServices: HostCommandExecutor {
     public func perform(_ command: HostCommand, input: JSONValue, for action: ActionConfiguration,
                         in package: PluginPackage) throws -> JSONValue {
         try answer(action.hostServiceID ?? command.rawValue, input: input)

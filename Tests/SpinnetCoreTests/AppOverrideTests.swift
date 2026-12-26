@@ -29,8 +29,7 @@ final class AppOverrideTests: XCTestCase {
     }
 
     func testConfigurationSavedBeforeAppOverridesLoadsUnchangedAndSavesInTheSameShape() throws {
-        // The saved shape of a Menu before App Overrides, including a Slot
-        // alias still stored on the Slot as `name`.
+        // The saved shape of a Menu before App Overrides.
         let saved = """
         {
           "actions": [
@@ -39,7 +38,7 @@ final class AppOverrideTests: XCTestCase {
           ],
           "menu": {
             "slots": [
-              {"item": {"primary_action_id": "open", "alternate_action_ids": []}, "name": "Mine"},
+              {"item": {"primary_action_id": "open", "alternate_action_ids": [], "alias": "Mine"}},
               {"item": null}
             ]
           }
@@ -115,11 +114,11 @@ final class AppOverrideTests: XCTestCase {
         let editor = try makeEditor()
 
         XCTAssertFalse(editor.isOverridden(slotAt: 0, for: safari))
-        try editor.configureMenuItem(
+        editor.restore(try editor.configuredMenuItem(
             at: 0, pluginID: fixture, primaryCommandID: CommandID("fixture.copy"),
             inputs: [CommandID("fixture.copy"): .string("https://safari.example")], for: safari
-        )
-        try editor.renameMenuItem(at: 0, name: "Safari Copy", for: safari)
+        ))
+        editor.restore(try editor.presentedMenuItem(in: editor.configuration, at: 0, alias: "Safari Copy", icon: nil, for: safari))
 
         let configuration = editor.configuration
         XCTAssertTrue(editor.isOverridden(slotAt: 0, for: safari))
@@ -130,7 +129,7 @@ final class AppOverrideTests: XCTestCase {
         let defaultItem = try XCTUnwrap(configuration.menu.slots(for: nil)[0].item)
         XCTAssertEqual(defaultItem.primaryActionID, ActionID("open"))
         XCTAssertNil(defaultItem.alias)
-        XCTAssertEqual(input(of: ActionID("open"), in: configuration), .string(""))
+        XCTAssertEqual(input(of: ActionID("open"), in: configuration), .string("https://example.com"))
     }
 
     func testAConfigurationSheetCandidateForAnAppLeavesTheEditorUnchanged() throws {
@@ -141,7 +140,7 @@ final class AppOverrideTests: XCTestCase {
             at: 0, pluginID: fixture, primaryCommandID: CommandID("fixture.copy"),
             inputs: [CommandID("fixture.copy"): .string("https://safari.example")], for: safari
         )
-        let named = try editor.aliasedMenuItem(in: candidate, at: 0, to: "Named", for: safari)
+        let named = try editor.presentedMenuItem(in: candidate, at: 0, alias: "Named", icon: nil, for: safari)
 
         XCTAssertEqual(editor.configuration, before)
         XCTAssertEqual(named.menu.slots(for: safari)[0].item?.alias, "Named")
@@ -152,10 +151,10 @@ final class AppOverrideTests: XCTestCase {
 
     func testAnAppCanEmptyASlotAndResetItToTheDefault() throws {
         let editor = try makeEditor()
-        try editor.configureMenuItem(
+        editor.restore(try editor.configuredMenuItem(
             at: 0, pluginID: fixture, primaryCommandID: CommandID("fixture.copy"),
             inputs: [CommandID("fixture.copy"): .string("https://safari.example")], for: safari
-        )
+        ))
         let overrideActionID = try XCTUnwrap(editor.configuration.menu.slots(for: safari)[0].item?.primaryActionID)
 
         try editor.emptySlot(at: 0, for: safari)
@@ -205,7 +204,7 @@ final class AppOverrideTests: XCTestCase {
         let editor = try makeEditor()
         try editor.emptySlot(at: 0, for: safari)
 
-        try editor.moveSlot(from: 0, to: 1)
+        try editor.reorderSlots(order: [1, 0])
 
         XCTAssertEqual(presented(editor.configuration, for: nil), [nil, "open"])
         XCTAssertEqual(presented(editor.configuration, for: safari), [nil, nil])
@@ -214,7 +213,7 @@ final class AppOverrideTests: XCTestCase {
 
     func testReorderingTheDefaultMenuMovesEachAppsOverridesWithTheirSlot() throws {
         let editor = try makeEditor()
-        try editor.addEmptySlot()
+        try editor.insertSlot(.empty, at: editor.configuration.menu.slots.count)
         try editor.placePreset(pluginID: other, inSlotAt: 1, for: safari)
         try editor.emptySlot(at: 0, for: finder)
         let safariItem = try XCTUnwrap(editor.configuration.menu.slots(for: safari)[1].item?.primaryActionID.rawValue)
@@ -238,7 +237,7 @@ final class AppOverrideTests: XCTestCase {
 
         try editor.insertSlot(.empty, at: 1)
         try editor.placePreset(pluginID: fixture, inSlotAt: 1)
-        try editor.addEmptySlot()
+        try editor.insertSlot(.empty, at: editor.configuration.menu.slots.count)
         let added = try XCTUnwrap(editor.configuration.menu.slots[1].item?.primaryActionID.rawValue)
 
         XCTAssertEqual(presented(editor.configuration, for: nil), ["open", added, nil, nil])
@@ -252,7 +251,7 @@ final class AppOverrideTests: XCTestCase {
 
     func testRemovingADefaultSlotRemovesItsOverridesAndKeepsTheOthers() throws {
         let editor = try makeEditor()
-        try editor.addEmptySlot()
+        try editor.insertSlot(.empty, at: editor.configuration.menu.slots.count)
         try editor.emptySlot(at: 0, for: safari)
         try editor.emptySlot(at: 0, for: finder)
         try editor.placePreset(pluginID: other, inSlotAt: 2, for: safari)
@@ -273,22 +272,11 @@ final class AppOverrideTests: XCTestCase {
         try editor.emptySlot(at: 1, for: safari)
 
         try editor.placePreset(pluginID: other, inSlotAt: 1)
-        try editor.renameMenuItem(at: 0, name: "Everywhere")
+        editor.restore(try editor.presentedMenuItem(in: editor.configuration, at: 0, alias: "Everywhere", icon: nil))
 
         XCTAssertEqual(presented(editor.configuration, for: safari)[1], nil)
         XCTAssertEqual(editor.configuration.menu.slots(for: safari)[0].item?.alias, "Everywhere")
         XCTAssertNotNil(editor.configuration.menu.slots(for: finder)[1].item)
-    }
-
-    func testRemovingAnActionAlsoRemovesItFromOverrideMenuItems() throws {
-        let editor = try makeEditor()
-        try editor.placePreset(pluginID: other, inSlotAt: 1, for: safari)
-        let overrideActionID = try XCTUnwrap(editor.configuration.menu.slots(for: safari)[1].item?.primaryActionID)
-
-        try editor.removeAction(overrideActionID)
-
-        XCTAssertEqual(presented(editor.configuration, for: safari), ["open", nil])
-        XCTAssertTrue(editor.isOverridden(slotAt: 1, for: safari))
     }
 
     func testSavingAnInheritedMenuItemUnchangedCreatesNoOverride() throws {
@@ -298,36 +286,15 @@ final class AppOverrideTests: XCTestCase {
         // What a Configuration Sheet saves when nothing was changed.
         let candidate = try editor.configuredMenuItem(
             at: 0, pluginID: fixture, primaryCommandID: CommandID("fixture.copy"),
-            inputs: [CommandID("fixture.copy"): .string("")], validateInputs: false,
+            inputs: [CommandID("fixture.copy"): .string("https://example.com")],
             preserveUnselectedAlternates: true, for: safari
         )
-        let saved = try editor.aliasedMenuItem(in: candidate, at: 0, to: nil, for: safari)
+        let saved = try editor.presentedMenuItem(in: candidate, at: 0, alias: nil, icon: nil, for: safari)
 
         XCTAssertEqual(saved, before)
-        try editor.renameMenuItem(at: 0, name: nil, for: safari)
+        editor.restore(try editor.presentedMenuItem(in: editor.configuration, at: 0, alias: nil, icon: nil, for: safari))
         XCTAssertEqual(editor.configuration, before)
         XCTAssertFalse(editor.isOverridden(slotAt: 0, for: safari))
-    }
-
-    func testUpdatingAnInheritedMenuItemWithItsOwnActionsLeavesNoOrphanActions() throws {
-        let editor = try makeEditor()
-        let before = editor.configuration
-
-        try editor.updateMenuItem(at: 0, primaryActionID: ActionID("open"), for: safari)
-
-        XCTAssertEqual(editor.configuration, before)
-    }
-
-    func testUpdatingAnInheritedMenuItemKeepsOnlyTheActionsTheOverrideBinds() throws {
-        let editor = try makeEditor()
-        try editor.createAction(id: ActionID("extra"), pluginID: other, commandID: CommandID("other.copy"), input: .null)
-
-        try editor.updateMenuItem(at: 0, primaryActionID: ActionID("extra"), for: safari)
-
-        let configuration = editor.configuration
-        XCTAssertEqual(presented(configuration, for: safari), ["extra", nil])
-        XCTAssertEqual(presented(configuration, for: nil), ["open", nil])
-        XCTAssertEqual(Set(configuration.actions.map(\.id)), [ActionID("open"), ActionID("extra")])
     }
 
     func testASavedAppOverrideMustSayWhichMenuItemItHolds() throws {
@@ -394,7 +361,7 @@ final class AppOverrideTests: XCTestCase {
             id: ActionID(id),
             pluginID: PluginID("com.spinnet.fixture"),
             command: CommandDeclaration(id: CommandID(command), title: "Copy", hostServiceID: "open.url"),
-            input: .string("")
+            input: .string("https://example.com")
         )
     }
 }

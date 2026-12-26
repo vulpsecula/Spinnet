@@ -1,12 +1,15 @@
 import AppKit
 import SpinnetCore
 
-/// Reconciles the Settings models with the window's modal sheets and alerts.
+/// The one owner of what is attached to the Settings window: every sheet and
+/// alert, one at a time, whichever page is open. A sheet that opens another
+/// over itself, as the Slot's and the Welcome Guide do, owns that one.
 @MainActor
 final class SettingsPresentations {
     private enum Sheet: Equatable {
         case agreement(PluginManifest), pluginSettings(PluginManifest), installation(PendingPluginInstallation)
-        case removal(PendingPluginRemoval), collection, welcomeGuide, slot
+        case removal(PendingPluginRemoval), addRepository, repositoryReview(PendingPluginInstallation)
+        case updateReview(PluginUpdatesModel.Confirmation), collection, welcomeGuide, slot
     }
 
     private let model: SettingsWindowModel
@@ -57,16 +60,21 @@ final class SettingsPresentations {
             guard window.isVisible else { return }
             alertPresenter.update(alert, over: window, action: { [weak self] in self?.performAlertAction($0) })
             presentingAlert = true
-        } else if let sheet = nextSheet {
+        } else if let sheet = nextSheet(isVisible: window.isVisible) {
             present(sheet, over: parent)
         }
     }
 
-    private var nextSheet: Sheet? {
+    /// A review of downloaded Plugins may become ready with Settings closed;
+    /// it waits for the window.
+    private func nextSheet(isVisible: Bool) -> Sheet? {
         if let manifest = model.privacy.pluginAwaitingAgreement { return .agreement(manifest) }
         if let manifest = model.privacy.pluginSettingsManifest { return .pluginSettings(manifest) }
-        if let installation = model.menuEditor.pendingInstallation { return .installation(installation) }
-        if let removal = model.menuEditor.pluginPendingRemoval { return .removal(removal) }
+        if let installation = model.pluginInstaller.pendingInstallation { return .installation(installation) }
+        if let removal = model.pluginInstaller.pendingRemoval { return .removal(removal) }
+        if model.pluginRepositories.asksForRepository { return .addRepository }
+        if isVisible, let review = model.pluginRepositories.pendingReview { return .repositoryReview(review) }
+        if isVisible, let confirmation = model.pluginUpdates.pendingConfirmation { return .updateReview(confirmation) }
         if model.clipboardHistory.asksBeforeCollecting { return .collection }
         if model.welcomeGuide.isPresented { return .welcomeGuide }
         if model.menuEditor.editingMenuIndex != nil { return .slot }
@@ -77,8 +85,11 @@ final class SettingsPresentations {
         switch sheet {
         case .agreement(let manifest): model.privacy.pluginAwaitingAgreement == manifest
         case .pluginSettings(let manifest): model.privacy.pluginSettingsManifest == manifest
-        case .installation(let installation): model.menuEditor.pendingInstallation == installation
-        case .removal(let removal): model.menuEditor.pluginPendingRemoval == removal
+        case .installation(let installation): model.pluginInstaller.pendingInstallation == installation
+        case .removal(let removal): model.pluginInstaller.pendingRemoval == removal
+        case .addRepository: model.pluginRepositories.asksForRepository
+        case .repositoryReview(let review): model.pluginRepositories.pendingReview == review
+        case .updateReview(let confirmation): model.pluginUpdates.pendingConfirmation?.id == confirmation.id
         case .collection: model.clipboardHistory.asksBeforeCollecting
         case .welcomeGuide: model.welcomeGuide.isPresented
         case .slot: model.menuEditor.editingMenuIndex != nil
@@ -107,9 +118,21 @@ final class SettingsPresentations {
                 PluginSettingsSheetViewController(model: model, manifest: manifest) { [model] in model.closePluginSettings() }
             case .installation(let installation):
                 PluginReviewSheetViewController(installations: [installation], appearance: model.appearance,
-                                                onCancel: model.menuEditor.cancelPendingInstallation,
-                                                onInstall: model.menuEditor.confirmPendingInstallation)
+                                                onCancel: model.pluginInstaller.cancelPendingInstallation,
+                                                onInstall: model.pluginInstaller.confirmPendingInstallation)
             case .removal(let removal): PluginRemovalSheetViewController(model: model, removal: removal)
+            case .addRepository:
+                AddRepositorySheetViewController(repositories: model.pluginRepositories) { [model] in
+                    model.pluginRepositories.asksForRepository = false
+                }
+            case .repositoryReview(let review):
+                PluginReviewSheetViewController(installations: [review], appearance: model.appearance,
+                                                onCancel: model.pluginRepositories.cancelReview,
+                                                onInstall: model.pluginRepositories.confirmReview)
+            case .updateReview(let confirmation):
+                PluginReviewSheetViewController(confirmation: confirmation, appearance: model.appearance,
+                                                onDecline: { [model] in model.pluginUpdates.declineConfirmation(confirmation.id) },
+                                                onUpdate: { [model] in model.pluginUpdates.confirmUpdate(confirmation.id) })
             case .collection: ClipboardCollectionSheetViewController(model: model.clipboardHistory)
             case .welcomeGuide: WelcomeGuideSheetViewController(model: model, openURL: openURL,
                                                               openAccessibilitySettings: openAccessibilitySettings)
@@ -124,8 +147,11 @@ final class SettingsPresentations {
         switch sheet {
         case .agreement: model.privacy.cancelAgreement()
         case .pluginSettings: model.closePluginSettings()
-        case .installation: editor.cancelPendingInstallation()
-        case .removal: editor.cancelPluginRemoval()
+        case .installation: model.pluginInstaller.cancelPendingInstallation()
+        case .removal: model.pluginInstaller.cancelRemoval()
+        case .addRepository: model.pluginRepositories.asksForRepository = false
+        case .repositoryReview: model.pluginRepositories.cancelReview()
+        case .updateReview(let confirmation): model.pluginUpdates.declineConfirmation(confirmation.id)
         case .collection: model.clipboardHistory.cancelCollecting()
         case .welcomeGuide: model.welcomeGuide.skip()
         case .slot:
@@ -135,8 +161,7 @@ final class SettingsPresentations {
     }
 
     var nextAlert: HostAlertContent? {
-        let editor = model.menuEditor
-        if let result = editor.installationResult {
+        if let result = model.pluginInstaller.installationResult {
             return HostAlertContent(title: result.title, message: result.message, buttons: [
                 .init(title: localized("OK"), role: .cancel, id: "installation")
             ])
@@ -145,9 +170,8 @@ final class SettingsPresentations {
     }
 
     func performAlertAction(_ id: String) {
-        let editor = model.menuEditor
         switch id {
-        case "installation": editor.installationResult = nil
+        case "installation": model.pluginInstaller.installationResult = nil
         default: preconditionFailure("Unknown Settings alert action") // Not localized: an internal invariant
         }
     }

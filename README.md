@@ -81,7 +81,7 @@ To install local packages from a `SpinnetPlugins` checkout during development:
 ./script/build_and_run.sh --install-plugins ../SpinnetPlugins --verify
 ```
 
-**3 · Open the Menu.** Press **Mouse Side Button 1** (the default trigger) anywhere on screen, point at a Menu Item, and click, or enable **Click & Drag** to press, sweep, and release in one motion. You can also record another mouse button, set a keyboard shortcut, or turn on a three- or four-finger trackpad rest under **Settings → Menu**.
+**3 · Open the Menu.** Press **Mouse Side Button 1** (the default trigger) anywhere on screen, point at a Menu Item, and click, or enable **Click & Drag** to press, sweep, and release in one motion. You can also record another mouse button, set a keyboard shortcut, or turn on a three- or four-finger trackpad rest in **Open Menu**, at the foot of the Settings sidebar.
 
 <p align="center">
   <img src="Resources/README/open-the-menu-en.webp" alt="Recording: the Menu opens at the pointer and one slide opens a selected link, pastes from Clipboard History, and moves a window to the left half of the screen" width="720" />

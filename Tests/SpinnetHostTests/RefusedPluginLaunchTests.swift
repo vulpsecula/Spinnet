@@ -53,19 +53,17 @@ final class RefusedPluginLaunchTests: XCTestCase {
 
     /// The Library over `registry`, with the probe's Command in Slot 1 and an
     /// empty Slot 2, removing and installing through the real store.
-    private func library(over registry: PluginRegistry, storage: PluginStorage? = nil) throws -> MenuEditorModel {
+    private func library(over registry: PluginRegistry, storage: PluginStorage? = nil) throws -> (MenuEditorModel, PluginInstaller) {
         let action = try ActionConfiguration(id: ActionID("probe-action"), pluginID: Self.probeID,
                                              command: savedCommand(), input: .null)
         let configuration = try HostConfiguration(actions: [action], menu: MenuConfiguration(slots: [
             MenuSlotConfiguration(item: try MenuItemConfiguration(primaryActionID: action.id)), .empty
         ]))
         let model = MenuEditorModel(editor: HostConfigurationEditor(registry: registry, configuration: configuration))
-        let store = installer(registry, storage: storage)
-        model.removePlugin = { try store.uninstall($0, keepingData: $1); return nil }
-        model.keptData = { _ in PluginKeptData(hasSettings: true) }
-        model.reviewPluginInstallation = { try store.review($0) }
-        model.installPlugin = { try store.install($0) }
-        return model
+        let plugins = PluginInstaller(menuEditor: model)
+        plugins.store = InstalledPluginFiles(installer(registry, storage: storage), registry: registry)
+        plugins.keptData = { _ in PluginKeptData(hasSettings: true) }
+        return (model, plugins)
     }
 
     func testDecisionsOfARefusedPluginSurviveTheLaunchAndThoseOfAGoneOneDoNot() throws {
@@ -83,7 +81,7 @@ final class RefusedPluginLaunchTests: XCTestCase {
     }
 
     func testTheLibraryListsARefusedPluginWithItsReasonButNeverOffersItForTheMenu() throws {
-        let model = try library(over: try launchRefusingTheProbe())
+        let (model, _) = try library(over: try launchRefusingTheProbe())
 
         let listed = model.libraryRefusedPlugins(matching: "")
         XCTAssertEqual(listed.map(\.id), [Self.probeID])
@@ -105,19 +103,19 @@ final class RefusedPluginLaunchTests: XCTestCase {
         _ = try storage.answer(.setStorageValue, input: .object(["key": .string("runs"), "value": .number(3)]),
                                for: Self.probeID)
         grants.restore(PluginConsent(pluginID: Self.probeID, grants: [.init(.readSelectedText)]), for: Self.probeID)
-        let model = try library(over: registry, storage: storage)
+        let (model, plugins) = try library(over: registry, storage: storage)
         let undo = HostUndoPresenter()
         model.undo = undo
         let menuBefore = model.editor.configuration.menu
         XCTAssertEqual(model.menuSlots[0].item?.primaryAction.availability,
                        .unavailable(.pluginRefused(Self.reason)))
 
-        model.requestPluginRemoval(try XCTUnwrap(model.libraryRefusedPlugins(matching: "").first))
-        XCTAssertEqual(model.removalTitle, "Remove Candidate Probe?")
-        XCTAssertEqual(model.removalConsequence, "Slot 1 becomes unavailable")
-        model.confirmPluginRemoval(keepingData: false)
+        plugins.requestRemoval(of: try XCTUnwrap(model.libraryRefusedPlugins(matching: "").first).id)
+        XCTAssertEqual(plugins.pendingRemoval?.name, "Candidate Probe")
+        XCTAssertEqual(plugins.removalConsequence, "Slot 1 becomes unavailable")
+        plugins.confirmRemoval(keepingData: false)
 
-        XCTAssertNil(model.pluginPendingRemoval)
+        XCTAssertNil(plugins.pendingRemoval)
         XCTAssertTrue(model.libraryRefusedPlugins(matching: "").isEmpty)
         XCTAssertTrue(registry.refusedPlugins().isEmpty)
         XCTAssertTrue(grants.allConsents.allSatisfy { $0.pluginID != Self.probeID })
@@ -132,18 +130,18 @@ final class RefusedPluginLaunchTests: XCTestCase {
     func testARefusedPluginWithoutAReadableManifestIsNamedByItsID() throws {
         let registry = PluginRegistry()
         registry.recordRefused(RefusedPlugin(id: Self.probeID, installed: nil, reason: "The manifest is damaged."))
-        let model = try library(over: registry)
+        let (model, plugins) = try library(over: registry)
         let refused = try XCTUnwrap(model.libraryRefusedPlugins(matching: "candidate-probe").first)
 
         XCTAssertEqual(refused.libraryName, "com.example.candidate-probe")
         XCTAssertEqual(refused.libraryAccessibilityLabel,
                        "com.example.candidate-probe, refused: The manifest is damaged.")
-        model.requestPluginRemoval(refused)
-        XCTAssertEqual(model.removalTitle, "Remove com.example.candidate-probe?")
+        plugins.requestRemoval(of: refused.id)
+        XCTAssertEqual(plugins.pendingRemoval?.name, "com.example.candidate-probe")
     }
 
     func testARefusedPluginIsReadToVoiceOverWithItsReason() throws {
-        let model = try library(over: try launchRefusingTheProbe())
+        let (model, _) = try library(over: try launchRefusingTheProbe())
         let refused = try XCTUnwrap(model.libraryRefusedPlugins(matching: "").first)
 
         XCTAssertEqual(refused.libraryName, "Candidate Probe")
@@ -152,7 +150,7 @@ final class RefusedPluginLaunchTests: XCTestCase {
 
     /// Installing a copy the Host accepts over a Refused Plugin is silent.
     func testInstallingAFixedCopyOverARefusedPluginIsSilent() throws {
-        let model = try library(over: try launchRefusingTheProbe())
+        let (model, plugins) = try library(over: try launchRefusingTheProbe())
         let fixed = directory.appendingPathComponent("Fixed/CandidateProbe.spinnetplugin")
         try FileManager.default.createDirectory(at: fixed.deletingLastPathComponent(), withIntermediateDirectories: true)
         try FileManager.default.copyItem(at: Self.probe, to: fixed)
@@ -164,10 +162,10 @@ final class RefusedPluginLaunchTests: XCTestCase {
         manifest["version"] = "1.1.0"
         try JSONSerialization.data(withJSONObject: manifest).write(to: fixed.appendingPathComponent("manifest.json"))
 
-        model.installPluginPackage(at: fixed)
+        plugins.installPackage(at: fixed)
 
-        XCTAssertNil(model.installationResult)
-        XCTAssertNil(model.pendingInstallation)
+        XCTAssertNil(plugins.installationResult)
+        XCTAssertNil(plugins.pendingInstallation)
         XCTAssertTrue(model.libraryRefusedPlugins(matching: "").isEmpty)
         XCTAssertTrue(model.libraryPresets(matching: "").contains { $0.pluginID == Self.probeID })
     }

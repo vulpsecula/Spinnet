@@ -9,25 +9,19 @@ import SpinnetCore
 /// It lives apart from the application delegate so the regression baseline's
 /// fixtures go through exactly the steps a launch takes.
 enum StoredDataMigration {
-    /// The stored configuration brought up to date. Plugin Settings and the
-    /// Screenshot Plugin Settings a migration seeds are written as it runs.
+    /// The stored configuration brought up to date. Plugin Settings a
+    /// migration seeds are written as it runs.
     static func migrate(
         _ stored: HostConfiguration,
         registry: PluginRegistry,
-        pluginSettings: PluginSettingsStore?,
-        defaults: UserDefaults
+        pluginSettings: PluginSettingsStore?
     ) throws -> HostConfiguration {
-        // Menu Items built from the retired Screenshot Plugin move onto
-        // the Host Commands once, and the result is kept.
-        ScreenshotPluginMigration.seedSettings(from: stored, in: defaults)
-        var configuration = try ScreenshotPluginMigration.migrate(stored) ?? stored
+        var configuration = stored
         // Before Plugin Settings take anything from an Action, so an input a
         // Plugin drops is not moved into its settings instead.
         for manifest in registry.manifests() {
             configuration = try applyMigrations(declaredBy: manifest, to: configuration, pluginSettings: pluginSettings)
         }
-        // Commands that ran a script and now open a Deep Link Template keep
-        // their Actions.
         // Actions from before their Plugin declared settings carried every
         // value; those move into Plugin Settings once.
         if let pluginSettings {

@@ -51,8 +51,7 @@ final class HomebrewRegressionTests: XCTestCase {
         XCTAssertEqual(settings.values(for: package.manifest.id), [:])
         XCTAssertTrue(grants.allows(.runReviewedToolTasks, in: package.manifest))
         try fixture.files.saveConsents(grants.allConsents)
-        let migrated = try StoredDataMigration.migrate(stored, registry: registry, pluginSettings: settings,
-                                                      defaults: XCTUnwrap(UserDefaults(suiteName: defaultsSuite)))
+        let migrated = try StoredDataMigration.migrate(stored, registry: registry, pluginSettings: settings)
         XCTAssertEqual(migrated, expected)
         XCTAssertNil(try package.manifest.migrate(migrated), "Retired entrypoint migration is idempotent")
         XCTAssertEqual(try Data(contentsOf: settingsURL), settingsBytes)

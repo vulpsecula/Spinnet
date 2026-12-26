@@ -47,8 +47,10 @@ names, authority and current Host behaviours. `spinnet.environment` reports
 `hostVersion`, `preferredLanguage` and `language`; invocation IDs are separate globals. It has no
 API-Level field. The helper protocol rejects obsolete declaration fields.
 
-A saved Action moves to an equivalent catalogue Command only when the Host can
-prove the target and configured input are unchanged. Removed or changed
-Commands keep their Menu position and require repair; a migration cannot
-silently redirect execution or add access. Replacing a Refused Plugin
-with a compatible package restores its identity and retained data.
+A saved Action moves to another Command only through its own Plugin's
+[`migrations`](manifest.md). Any other Action whose Command was removed or
+changed, one saved under a retired service name included, stops working: its
+Menu Item keeps its position and asks for repair, and is never redirected to
+another operation. Nothing else in the saved configuration is affected.
+Replacing a Refused Plugin with a compatible package restores its identity and
+retained data.

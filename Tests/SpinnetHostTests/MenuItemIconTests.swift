@@ -118,14 +118,14 @@ final class MenuItemIconTests: XCTestCase {
         let editor = HostConfigurationEditor(
             registry: registry, configuration: try HostConfiguration(actions: [], menu: MenuConfiguration(slots: [.empty, .empty])))
         let model = MenuEditorModel(editor: editor)
-        model.reviewPluginInstallation = { try store.review($0) }
-        model.installPlugin = { try store.install($0) }
+        let installer = PluginInstaller(menuEditor: model)
+        installer.store = InstalledPluginFiles(store, registry: registry)
         XCTAssertTrue(model.placePreset(pluginID: pluginID.rawValue, at: 0))
         let arranged = model.editor.configuration
         XCTAssertEqual(model.menuSlots[0].item?.icon, .neutral)
 
-        model.installPluginPackage(at: try package(manifest(icon: .symbol("star"), version: "1.1.0"), "v2"))
-        if let pending = model.pendingInstallation { try model.installReviewed(pending) }
+        installer.installPackage(at: try package(manifest(icon: .symbol("star"), version: "1.1.0"), "v2"))
+        installer.confirmPendingInstallation()
 
         XCTAssertEqual(registry.package(for: pluginID)?.manifest.version, "1.1.0")
         XCTAssertEqual(model.editor.configuration, arranged, "Installing or updating edits no Menu Items")

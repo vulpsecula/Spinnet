@@ -13,7 +13,7 @@ final class InterfaceLanguageRowView: HostView {
     init(language: InterfaceLanguageModel) {
         self.language = language
         let options = InterfaceLanguage.allCases
-        let label = InterfaceLanguageRow.accessibleNames(for: language)[0]
+        let label = localized("Language")
         picker = SettingsCapsulePopUpButton(label: label, titles: options.map(\.title),
                                            selectedIndex: options.firstIndex(of: language.choice) ?? 0) {
             language.choice = options[$0]
