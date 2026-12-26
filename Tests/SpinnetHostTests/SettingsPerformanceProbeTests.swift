@@ -123,6 +123,124 @@ final class SettingsPerformanceProbeTests: XCTestCase {
         }
     }
 
+    /// A Slot carried back and forth between the Menu and the Remove button,
+    /// with its ghost: the ring closes over it and opens again every time.
+    func testSlotCrossesTheMenusEdge() throws {
+        let activity = ProcessInfo.processInfo.beginActivity(options: [.userInitiated, .latencyCritical], reason: "Measuring")
+        defer { ProcessInfo.processInfo.endActivity(activity) }
+        for language in [InterfaceLanguage.english, .simplifiedChinese] {
+            try HostLocalization.withLanguage(language) {
+                let controller = try makeController()
+                defer { controller.close() }
+                let content = try show(controller)
+                controller.select(page: .menu)
+                settle(content)
+                let menu = try XCTUnwrap(views(RadialMenuView.self, in: content).first { !$0.isHiddenOrHasHiddenAncestor })
+                let window = try XCTUnwrap(content.window), id = try XCTUnwrap(menu.editorSlots.first?.id)
+                // From the Slot at the foot of the ring straight down.
+                let source = menu.editorSlots.count / 2, radius = menu.geometryLayout.outerRadius
+                func point(_ distance: CGFloat) -> NSPoint {
+                    window.convertPoint(toScreen: menu.convert(NSPoint(x: menu.bounds.midX, y: menu.bounds.midY - distance), to: nil))
+                }
+                MenuDragGhost.begin(in: window, icon: nil, title: "Slot", at: point(radius * 0.7), followsPointer: false)
+                menu.previewSlotMove(id: id, to: source)
+                menu.onSlotDragPhase?(.moving)
+                settle(content)
+                for period in [1.2, 0.5, 0.25] {
+                    var armed = menu.dragRemovalArmed
+                    try atDisplayRate("\(language.rawValue) Slot over the edge, \(period) s a round", seconds: 3) { time in
+                        menu.slotDragMoved(toScreen: point(radius * (1.05 + 0.4 * sin(time / period * 2 * .pi))))
+                        defer { armed = menu.dragRemovalArmed }
+                        return menu.dragRemovalArmed != armed
+                    }
+                }
+                menu.cancelSlotMovePreview()
+                menu.onSlotDragPhase?(nil)
+                MenuDragGhost.current?.cancel(toScreen: nil)
+            }
+        }
+    }
+
+    /// A whole drag as the user makes it, several times over: the pointer
+    /// rests on a Slot, carries it across the Menu to the Remove button, and
+    /// goes back and forth without letting go. For each crossing the longest
+    /// the main thread was busy at a stretch, whatever it was busy with.
+    func testDragToTheRemoveButton() throws {
+        let activity = ProcessInfo.processInfo.beginActivity(options: [.userInitiated, .latencyCritical], reason: "Measuring")
+        defer { ProcessInfo.processInfo.endActivity(activity) }
+        let controller = try makeController()
+        defer { controller.close() }
+        let content = try show(controller)
+        controller.select(page: .menu)
+        settle(content)
+        let menu = try XCTUnwrap(views(RadialMenuView.self, in: content).first { !$0.isHiddenOrHasHiddenAncestor })
+        let well = try XCTUnwrap(views(SlotRemoveWellView.self, in: content).first)
+        let window = try XCTUnwrap(content.window), centre = NSPoint(x: menu.bounds.midX, y: menu.bounds.midY)
+        let pasteboard = NSPasteboard(name: .init(UUID().uuidString))
+        defer { pasteboard.releaseGlobally() }
+
+        var stretches: [(at: TimeInterval, time: Double)] = []
+        func timed(_ body: () throws -> Void) rethrows {
+            let start = CACurrentMediaTime()
+            try body()
+            stretches.append((start, (CACurrentMediaTime() - start) * 1000))
+        }
+
+        for source in [3, 5, 1, 0, 3, 5] {
+            let id = menu.editorSlots[source].id
+            pasteboard.clearContents()
+            pasteboard.setString(id.uuidString, forType: RadialMenuView.slotPasteboardType)
+            let angle = CGFloat(source) / CGFloat(menu.editorSlots.count) * 2 * .pi, radius = menu.geometryLayout.itemCenterRadius
+            let start = menu.convert(NSPoint(x: centre.x + sin(angle) * radius, y: centre.y + cos(angle) * radius), to: nil)
+            let end = well.convert(NSPoint(x: well.bounds.midX, y: well.bounds.midY), to: nil)
+            menu.mouseMoved(with: try XCTUnwrap(NSEvent.mouseEvent(
+                with: .mouseMoved, location: start, modifierFlags: [], timestamp: 0, windowNumber: window.windowNumber,
+                context: nil, eventNumber: 0, clickCount: 0, pressure: 0)))
+            RunLoop.main.run(until: Date().addingTimeInterval(0.6))
+
+            MenuDragGhost.begin(in: window, icon: nil, title: "Slot", at: window.convertPoint(toScreen: start), followsPointer: false)
+            menu.previewSlotMove(id: id, to: source)
+            menu.onSlotDragPhase?(.moving)
+            let sender = SlotDraggingInfo(source: menu, pasteboard: pasteboard, location: start)
+            var inside = true, crossings: [TimeInterval] = [], armed = false
+            stretches = []
+            // To the button in 0.35 s, a moment there, and back halfway.
+            let began = CACurrentMediaTime(), legs = [0.35, 0.3, 0.2, 0.2, 0.2, 0.3, 0.2, 0.2]
+            var next = began, legStart = began
+            for (leg, time) in legs.enumerated() {
+                while next < legStart + time {
+                    // Awake, as the app in front is; an idle test runs slower.
+                    while CACurrentMediaTime() < next { timed { RunLoop.main.run(mode: .default, before: .distantPast) } }
+                    let share = CGFloat((next - legStart) / time)
+                    let way: CGFloat = [share, 1, 1 - share, 0, share, 1, 1 - share, 0][leg]
+                    let point = NSPoint(x: start.x + (end.x - start.x) * way, y: start.y + (end.y - start.y) * way)
+                    let event = CACurrentMediaTime()
+                    menu.slotDragMoved(toScreen: window.convertPoint(toScreen: point))
+                    sender.draggingLocation = point
+                    let isInside = menu.bounds.contains(menu.convert(point, from: nil))
+                    if isInside { _ = inside ? menu.draggingUpdated(sender) : menu.draggingEntered(sender) } else if inside { menu.draggingExited(sender) }
+                    inside = isInside
+                    if menu.dragRemovalArmed != armed { armed.toggle(); crossings.append(event) }
+                    CATransaction.flush()
+                    stretches.append((event, (CACurrentMediaTime() - event) * 1000))
+                    next = max(next + 1 / 120, CACurrentMediaTime())
+                }
+                legStart = next
+            }
+            for (index, crossing) in crossings.enumerated() {
+                let after = stretches.filter { $0.at >= crossing && $0.at < crossing + 0.3 }
+                let longest = after.map(\.time).max() ?? 0, all = after.map(\.time).reduce(0, +)
+                print(String(format: "PERF Slot %d crossing %d (%@) at %.0f ms: longest %.1f ms, together %.1f ms, over 4 ms: ", source, index + 1,
+                             index % 2 == 0 ? "off" : "on", (crossing - began) * 1000, longest, all)
+                      + after.filter { $0.time > 4 }.map { String(format: "%.1f@%.0f", $0.time, ($0.at - crossing) * 1000) }.joined(separator: " "))
+            }
+            menu.cancelSlotMovePreview()
+            menu.onSlotDragPhase?(nil)
+            MenuDragGhost.current?.cancel(toScreen: nil)
+            RunLoop.main.run(until: Date().addingTimeInterval(0.6))
+        }
+    }
+
     /// The Menu in Runtime Mode: what opening it costs, and a sweep.
     func testRuntimeModeMenu() throws {
         let activity = ProcessInfo.processInfo.beginActivity(options: [.userInitiated, .latencyCritical], reason: "Measuring")

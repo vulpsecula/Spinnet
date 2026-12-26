@@ -371,6 +371,124 @@ final class MenuLayersTests: XCTestCase {
         }
     }
 
+    /// A Slot carried off the Menu and back changes how many Slots the ring
+    /// has every time. Drawing the Menu's parts again for each stalled the
+    /// drag: only the first time off the Menu draws the labels that moved.
+    func testASlotCarriedOffTheMenuAndBackDrawsNothingAgain() throws {
+        let look = MenuPictures.Look(), view = try MenuPictures.view(look), slots = try editorSlots(8)
+        view.updateEditorSlots(slots, appearance: MenuAppearanceConfiguration())
+        display(view)
+        settle(view)
+        view.previewSlotMove(id: slots[4].id, to: 4)
+        settle(view)
+        let window = try XCTUnwrap(view.window)
+        func carry(_ distance: CGFloat) {
+            view.slotDragMoved(toScreen: window.convertPoint(toScreen: view.convert(
+                NSPoint(x: view.bounds.midX, y: view.bounds.midY - view.geometryLayout.outerRadius * distance), to: nil)))
+            view.updateLayer()
+        }
+        func rest() { settle(view); RunLoop.main.run(until: Date().addingTimeInterval(0.3)); settle(view) }
+
+        func buttons() -> Set<ObjectIdentifier> { Set(view.subviews.filter { $0 is NSButton }.map(ObjectIdentifier.init)) }
+        let edits = buttons()
+        XCTAssertEqual(edits.count, 8)
+        var drawn = view.layers.drawnPictures
+        carry(1.4)
+        XCTAssertTrue(view.dragRemovalArmed)
+        XCTAssertLessThanOrEqual(view.layers.drawnPictures - drawn, 7 * 2, "No more than each Slot's icon and name")
+        rest()
+        XCTAssertLessThanOrEqual(view.layers.drawnPictures - drawn, 7 * 3, "And its key, but nothing a hover would need")
+        try check(view, look, "off the Menu", largest: edges.largest, pixels: edges.pixels)
+
+        drawn = view.layers.drawnPictures
+        for _ in 0..<3 {
+            carry(0.7)
+            XCTAssertFalse(view.dragRemovalArmed)
+            carry(1.4)
+        }
+        carry(0.7)
+        rest()
+        XCTAssertEqual(view.layers.drawnPictures, drawn, "Every picture was there already")
+        XCTAssertEqual(buttons(), edits, "And so was every Edit button")
+        try check(view, look, "back on the Menu", largest: edges.largest, pixels: edges.pixels)
+
+        // Let go off the Menu, nothing of the Slot stays behind.
+        carry(1.4)
+        view.updateEditorSlots(slots.filter { $0.id != slots[4].id }, appearance: MenuAppearanceConfiguration())
+        XCTAssertEqual(buttons().count, 7)
+    }
+
+    /// A selected Slot is raised, and stays so while it is dragged. The Slots
+    /// that move into its place took its rise over and sank from it, which
+    /// drew two shadows for each: the first way off the Menu stalled.
+    func testSlotsTakingTheDraggedOnesPlaceStayAtRest() throws {
+        let look = MenuPictures.Look(), view = try MenuPictures.view(look), slots = try editorSlots(8)
+        view.updateEditorSlots(slots, appearance: MenuAppearanceConfiguration())
+        display(view)
+        settle(view)
+        // Slots that were raised before and have long come to rest, too.
+        for index in [6, 5, 2] {
+            view.selectEditorItem(at: index)
+            settle(view)
+            RunLoop.main.run(until: Date().addingTimeInterval(0.6))
+        }
+        XCTAssertEqual(view.raiseValue(at: 2), 1, accuracy: 0.01)
+        func othersRest(_ state: String) {
+            for index in view.editorSlots.indices where view.editorSlots[index].id != slots[2].id {
+                XCTAssertEqual(view.raiseValue(at: index), 0, accuracy: 0.001, "\(state): Slot \(index)")
+            }
+        }
+        for target in [3, 4] {
+            view.previewSlotMove(id: slots[2].id, to: target)
+            view.updateLayer()
+            othersRest("moved to \(target)")
+        }
+        let window = try XCTUnwrap(view.window), drawn = view.layers.drawnPictures
+        view.slotDragMoved(toScreen: window.convertPoint(toScreen: view.convert(NSPoint(x: view.bounds.midX, y: -40), to: nil)))
+        view.updateLayer()
+        XCTAssertTrue(view.dragRemovalArmed)
+        othersRest("off the Menu")
+        XCTAssertLessThanOrEqual(view.layers.drawnPictures - drawn, 7 * 2, "No more than each Slot's icon and name")
+        view.cancelSlotMovePreview()
+        view.updateLayer()
+        othersRest("back in place")
+    }
+
+    /// The same for a Preset from the Library, which opens a Slot and closes
+    /// it again on the way over the Menu.
+    @MainActor
+    func testAPresetCarriedOverTheMenuAgainDrawsOnlyWhatShowsIt() throws {
+        let look = MenuPictures.Look(), view = try MenuPictures.view(look)
+        view.updateEditorSlots(try editorSlots(6), appearance: MenuAppearanceConfiguration())
+        view.presetPreview = { _ in (title: "Preset", icon: MenuItemIcon(symbolName: "star")) }
+        display(view)
+        settle(view)
+        let pasteboard = NSPasteboard(name: .init("menu-layers-\(UUID().uuidString)"))
+        defer { pasteboard.releaseGlobally() }
+        pasteboard.setString("com.example.preset", forType: RadialMenuView.libraryPresetPasteboardType)
+        let radius = view.geometryLayout.itemCenterRadius, angle = CGFloat.pi / 6 - 0.05
+        let over = view.convert(NSPoint(x: view.bounds.midX + sin(angle) * radius, y: view.bounds.midY + cos(angle) * radius), to: nil)
+        let sender = SlotDraggingInfo(source: view, pasteboard: pasteboard, location: over)
+        MenuDragGhost.begin(in: try XCTUnwrap(view.window), icon: nil, title: "Preset", at: .zero)
+        defer { MenuDragGhost.current?.land(atScreen: nil) }
+        func pass() {
+            sender.draggingLocation = over
+            _ = view.draggingEntered(sender)
+            XCTAssertEqual(view.presetIncomingIndex, 1)
+            view.updateLayer()
+            settle(view)
+            sender.draggingLocation = NSPoint(x: -500, y: -500)
+            view.draggingExited(sender)
+            XCTAssertNil(view.presetIncomingIndex)
+            view.updateLayer()
+            settle(view)
+        }
+        pass()
+        let drawn = view.layers.drawnPictures
+        pass()
+        XCTAssertEqual(view.layers.drawnPictures, drawn, "Every picture was there already")
+    }
+
     /// The Alternate Ring, its Actions raised or not.
     /// A drag on Menu Size stretches what is drawn and sharpens it on the
     /// way; let go, the Menu is the one drawn at that size.

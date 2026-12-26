@@ -325,6 +325,10 @@ final class RadialMenuView: NSView {
     /// Edit step aside.
     private var isDragUnderWay: Bool { dragOriginalSlots != nil || incomingBaseSlots != nil }
 
+    /// A drag under way, on the Menu or off it, may add a Slot or take one
+    /// away and bring it back.
+    var mayChangeCountAgain: Bool { isDragUnderWay || presentationMode == .editor && MenuDragGhost.current != nil }
+
     var slotDragPlaceholderIndex: Int? {
         guard let draggedSlotID else { return nil }
         return editorSlots.firstIndex { $0.id == draggedSlotID }
@@ -456,6 +460,7 @@ final class RadialMenuView: NSView {
     private func showTransientSlots(_ order: [EditorMenuSlot], selecting selected: Int?) {
         let arcs = currentSlotArcs
         let countChanged = order.count != editorSlots.count
+        carryRaises(to: order)
         editorSlots = order
         slots = order.map(\.presentation)
         if countChanged { layout = previewLayout(for: appearanceConfiguration) }
@@ -520,6 +525,7 @@ final class RadialMenuView: NSView {
         let arcs = currentSlotArcs
         stopSlotMotion()
         let countChanged = original.count != editorSlots.count
+        carryRaises(to: original)
         editorSlots = original
         slots = original.map(\.presentation)
         if countChanged { layout = previewLayout(for: appearanceConfiguration) }
@@ -1439,6 +1445,9 @@ final class RadialMenuView: NSView {
     private func rebuildEditButtons() {
         guard presentationMode == .editor, allowsEditing else { return }
         for index in Array(editButtons.keys) where !slots.indices.contains(index) {
+            // A drag may bring the Slot back: a new button takes longer than
+            // everything else that shows it again.
+            if isDragUnderWay { editButtons[index]?.isHidden = true; continue }
             editButtons.removeValue(forKey: index)?.removeFromSuperview()
         }
 
@@ -1666,14 +1675,15 @@ final class RadialMenuView: NSView {
         // In Editor Mode the Slot under the pointer is the selected one, as
         // in Runtime Mode. When the pointer leaves the Slots the selection
         // settles back, but stays the keyboard's target.
-        guard presentationMode == .editor, allowsEditing, NSEvent.pressedMouseButtons == 0 else { return }
+        // While a Slot is dragged, that one stays selected.
+        guard presentationMode == .editor, allowsEditing, dragOriginalSlots == nil, NSEvent.pressedMouseButtons == 0 else { return }
         if let nextIndex {
             if nextIndex != selectedIndex {
                 selectEditorItem(at: nextIndex)
                 if selectedIndex == nextIndex { onEditorSelection?(nextIndex) }
             }
             if selectedIndex == nextIndex { editorShowsSelection = true }
-        } else if dragOriginalSlots == nil {
+        } else {
             editorShowsSelection = false
         }
     }
@@ -2214,7 +2224,20 @@ final class RadialMenuView: NSView {
     func raiseValue(at index: Int) -> CGFloat {
         if let askedRaise { return askedRaise }
         guard let raise = raises[index] else { return raiseTarget(at: index) }
+        // The closed form only ever nears its target; a key at rest is at rest.
+        guard moment < raise.settles else { return raise.spring.target }
         return raise.spring.state(after: CGFloat(moment - raise.started), reducesMotion: raise.reducesMotion).value
+    }
+
+    /// Every Slot keeps its own rise when a drag gives it another place, so
+    /// none takes over that of the Slot it makes way for. One that was not
+    /// on the Menu starts at rest.
+    private func carryRaises(to order: [EditorMenuSlot]) {
+        let now = CACurrentMediaTime(), places = editorSlots.enumerated().map { ($1.id, $0) }
+        let before = Dictionary(uniqueKeysWithValues: places).compactMapValues { raises[$0] }
+        raises = Dictionary(uniqueKeysWithValues: order.enumerated().map { index, slot in
+            (index, before[slot.id] ?? Raise(spring: HostSpring(0, motion: .raise), started: now, settles: now))
+        })
     }
 
     /// Sends every Slot's spring towards its target from where it is now.

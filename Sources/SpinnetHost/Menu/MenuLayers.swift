@@ -67,6 +67,10 @@ final class MenuLayers {
     private var slotLayers: [SlotLayers] = []
 
     private var pictures: [Part: Picture] = [:]
+    /// The pictures of the Menu with another number of Slots, kept during a
+    /// drag: a Slot carried off the Menu and back, or a Preset that opens
+    /// one, changes the number each time it crosses the edge.
+    private var otherCount: [Part: Picture] = [:]
     /// What the pictures were drawn for.
     private var drawnFor: (look: RadialMenuView.Look, size: CGSize, scale: CGFloat, space: CGColorSpace?)?
     private var colours = KeyColours(palette: .make(dark: false, overGlass: false), space: nil)
@@ -119,6 +123,7 @@ final class MenuLayers {
         }
         view.beginSlotMotion()
         let now = CACurrentMediaTime()
+        keepPicturesOfOtherCount()
         if shown?.layout != view.layout {
             shown = (view.layout, shown.flatMap { scale(from: $0.layout) } == nil ? 0 : now)
         }
@@ -370,7 +375,18 @@ final class MenuLayers {
         if let drawn = drawnFor, drawn.look == look, drawn.size == size, drawn.scale == scale, drawn.space == space { return }
         drawnFor = (look, size, scale, space)
         pictures.removeAll(keepingCapacity: true)
+        otherCount = [:]
         ahead.removeAll()
+    }
+
+    /// Changes over to the pictures of the Menu with as many Slots as it has
+    /// now, putting the others by while a drag may bring them back.
+    private func keepPicturesOfOtherCount() {
+        guard view.mayChangeCountAgain else { return otherCount = [:] }
+        guard let shown, shown.layout.itemCount != view.layout.itemCount else { return }
+        let left = pictures
+        pictures = otherCount.merging(left.filter { !$0.key.dependsOnCount }) { $1 }
+        otherCount = left
     }
 
     /// How much larger the Menu is now than in `picture`; nil when more than
@@ -487,6 +503,11 @@ final class MenuLayers {
     /// and of every Action while the Alternate Ring is open.
     private func prepareAhead() {
         guard drawsBetweenEvents else { return }
+        // Nothing rises while a dragged Slot is off the Menu.
+        guard !view.dragRemovalArmed else {
+            ahead.removeAll { $0.turn == .hover }
+            return drawNextAhead()
+        }
         var parts: [Part] = []
         for index in view.slots.indices where index != view.slotDragPlaceholderIndex {
             parts += [.icon(index, raise: 1), .text(index, raise: 1), .keyShadow(index), .key(index)]
@@ -513,7 +534,9 @@ final class MenuLayers {
 
     private func isRight(_ picture: Picture?, for part: Part) -> Bool {
         guard let picture else { return false }
-        return picture.layout == view.layout && picture.subject == view.subject(of: part)
+        let drawn = picture.layout, now = view.layout
+        guard drawn == now || !part.dependsOnCount && drawn.outerRadius == now.outerRadius else { return false }
+        return picture.subject == view.subject(of: part)
     }
 
     /// Draws what is next in line in a moment, a few milliseconds of it at a
@@ -552,6 +575,15 @@ final class MenuLayers {
 }
 
 private extension MenuLayers.Part {
+    /// Whether it looks different with another number of Slots. The disc's
+    /// shadow and the Hub follow from the Menu's radius alone.
+    var dependsOnCount: Bool {
+        switch self {
+        case .glassShadow, .hub: return false
+        default: return true
+        }
+    }
+
     var isShadow: Bool {
         switch self {
         case .glassShadow, .glassShadowReach, .keyShadow, .alternateGlassShadow: return true
