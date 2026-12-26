@@ -163,7 +163,7 @@ See [lifetime and limitations](keep-awake.md),
 declared, Host-confirmed [Reviewed Tasks](reviewed-tasks.md). Native Homebrew runs
 as the current user. System sudo/PAM handles authentication; when a password is
 needed, the signed Host-owned askpass window passes it directly to sudo without
-saving it or sharing it with the Plugin. [Authorization and legacy recovery](homebrew-system-authorization.md)
+saving it or sharing it with the Plugin. [Authorization](homebrew-system-authorization.md)
 are separate from read access.
 
 ### Host-run sources

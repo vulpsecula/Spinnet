@@ -161,10 +161,10 @@ final class PrivacySettingsPageBehaviorTests: XCTestCase {
                                commands: [.init(id: CommandID("run"), title: "Run", execution: .javascript, script: "run.js")])
         }
         var manifests: [PluginManifest] = []
-        var recording = false, background = HostBackgroundOperationsStatus.notEnabled
+        var recording = false
         let privacy = PrivacyPermissionsModel(grantStore: PluginCapabilityGrantStore(), manifests: { manifests },
                                               accessibilityPermissionCheck: { true }, defaults: defaults,
-                                              screenRecordingPermissionCheck: { recording }, backgroundOperationsCheck: { background })
+                                              screenRecordingPermissionCheck: { recording })
         let page = PrivacySettingsPageView(model: fixture.model, privacy: privacy, clipboardHistory: fixture.clipboard, openURL: { _ in false })
         let window = mount(page)
         defer { window.close() }
@@ -177,23 +177,22 @@ final class PrivacySettingsPageBehaviorTests: XCTestCase {
         func enabledButtons() -> [Bool] {
             descendants(page, of: PanelPillButton.self).filter { $0.title == "Enable" }.map(\.prominent)
         }
-        XCTAssertEqual(texts().filter { $0 == "Not needed" }.count, 2)
+        XCTAssertEqual(texts().filter { $0 == "Not needed" }.count, 1)
         XCTAssertTrue(texts().contains("1 of 1 granted"))
-        XCTAssertEqual(enabledButtons(), [false, false])
+        XCTAssertEqual(enabledButtons(), [false])
 
         manifests = [try plugin("Screenshot", .captureScreen)]
         XCTAssertTrue(texts().contains("Screenshot needs it"))
         XCTAssertTrue(texts().contains("1 of 2 granted"))
-        XCTAssertEqual(enabledButtons(), [true, false])
+        XCTAssertEqual(enabledButtons(), [true])
         manifests.append(try plugin("Annotate", .captureScreen))
         XCTAssertTrue(texts().contains("Annotate and Screenshot need it"))
         manifests.append(try plugin("Record", .captureScreen))
         XCTAssertTrue(texts().contains("Annotate and 2 more need it"))
 
         recording = true
-        background = .enabled
         XCTAssertFalse(texts().contains { $0.hasSuffix(" granted") }, "Nothing is left to count")
-        XCTAssertEqual(texts().filter { $0 == "Granted" }.count, 3)
+        XCTAssertEqual(texts().filter { $0 == "Granted" }.count, 2)
     }
 
     private func pluginData(_ manifests: [PluginManifest]) -> PluginDataManagementModel {
@@ -213,7 +212,6 @@ final class PrivacySettingsPageBehaviorTests: XCTestCase {
         let window = mount(page, size: NSSize(width: 1036, height: 320))
         defer { window.close() }
         XCTAssertEqual(fixture.counters.systemChecks, systemBefore + 1)
-        XCTAssertEqual(fixture.counters.backgroundChecks, 1)
         XCTAssertEqual(fixture.counters.pluginRefreshes, 1)
         let scroll = try XCTUnwrap(descendants(page, of: NSScrollView.self).first)
         let card = try XCTUnwrap(descendants(page, of: ClipboardHistoryCardView.self).first)

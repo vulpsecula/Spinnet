@@ -156,7 +156,7 @@ final class SettingsEditorModeView: HostView {
         // Match the Library appearing, outside the view's layout pass.
         DispatchQueue.main.async { [weak self] in
             guard let self, window != nil, page == .menu else { return }
-            model.privacy.refreshSystemPermissionStatus(includingBackgroundOperations: false)
+            model.privacy.refreshSystemPermissionStatus()
         }
     }
 

@@ -39,14 +39,10 @@ input. Cancel closes the askpass window without returning a password; Task Stop
 closes its authorization channel and stops the supervised process tree. Errors
 remain native output and failure results, with no automatic retry or rollback.
 
-New Tasks do not register or require Spinnet's privileged background daemon.
-Existing background approval is not reset or unregistered. Recovery retains
-legacy journals' status and Stop handling until independently proven reaping;
-legacy journals are never launched again by the new runner.
-The legacy daemon refuses new admission, inspection and mutation requests,
-including requests from older signed clients. Its retained interfaces query or
-stop existing work and recover or clean up existing records; they cannot start
-another legacy operation.
+Tasks need no background component and no Login Items approval: nothing of
+Spinnet runs as root. The Host removes the component that 1.0.0-beta.6.1 and
+earlier installed. A Task journal from those versions keeps its recorded
+result and is never launched again.
 
 Doctor's native brew repairs remain typed. Suggestions requiring commands
 outside this profile remain manual guidance rather than arbitrary elevated

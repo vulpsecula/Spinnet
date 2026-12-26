@@ -33,8 +33,8 @@ complete filesystem manifests. No force or overwrite flag is enabled. The Host
 rechecks selected package metadata and current source trust before starting,
 while Homebrew determines the concrete effects when the command runs.
 
-New Tasks report the native command's exit outcome. Recovery also retains bounded
-results from the earlier native authorization route, including these fixed reasons:
+Tasks report the native command's exit outcome. Saved results from earlier
+versions may also carry the outcomes of their native authorization route, including these fixed reasons:
 `tool_failed`, `runner_refused`, `system_authorization_unavailable`,
 `privileged_result_lost`, `manual_installation_required`, `restart_required`,
 `logout_required` or `shutdown_required`.
@@ -123,8 +123,8 @@ strings and credential-key/Authorization forms before journal publication.
 Complete line handling prevents a secret split over OS reads leaking.
 The runner keeps no Plugin helper alive. Its output-only PTY handles native
 progress while sudo uses the separate askpass pipe. Password cancellation is a
-native command failure, not a mutation retry. Existing legacy native continuation
-reasons remain readable in saved results but new Tasks report the native exit
+native command failure, not a mutation retry. Continuation reasons that earlier
+versions recorded remain readable in saved results but new Tasks report the native exit
 outcome. No Homebrew Ruby implementation is injected or loaded by the Host.
 
 An opaque adoption target requires the `cask` kind in the original `adopt`

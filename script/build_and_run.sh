@@ -112,8 +112,15 @@ HELPER_SPECS=(
     "SpinnetAppScriptRunner|$ID_PREFIX.app-script-runner"
     "SpinnetToolTaskRunner|$ID_PREFIX.task-runner"
     "SpinnetHomebrewAskpass|$ID_PREFIX.homebrew-askpass"
-    "SpinnetToolAuthorizationClient|$ID_PREFIX.authorization-client"
+)
+
+# The files that SpinnetBackgroundRemover hands to the root component of
+# 1.0.0-beta.6.1 and earlier (see its source): copies of itself under that
+# component's names and signing identifiers, and the two that offer them.
+# beta.1 and beta.2 listen only to the identifier their Host was signed with.
+REMOVER_SPECS=(
     "SpinnetPrivilegedToolHelper|$ID_PREFIX.privileged-tools"
+    "SpinnetToolAuthorizationClient|$ID_PREFIX.authorization-client"
     "SpinnetReceiptInventory|$ID_PREFIX.receipt-inventory"
     "SpinnetArchiveBootstrap|$ID_PREFIX.archive-bootstrap"
     "SpinnetArchiveDecoder|$ID_PREFIX.archive-decoder"
@@ -121,6 +128,8 @@ HELPER_SPECS=(
     "SpinnetVendorOrigin|$ID_PREFIX.vendor-origin"
     "SpinnetPathRemoval|$ID_PREFIX.path-removal"
     "SpinnetLaunchServiceInventory|$ID_PREFIX.launch-service-inventory"
+    "Offer|$BUNDLE_ID"
+    "OfferPreview|com.vulpsecula.SpinnetHost.preview"
 )
 
 # Official Builds ship signed with Spinnet's own self-signed certificate, so
@@ -208,6 +217,7 @@ swift build ${SWIFT_BUILD_ARGUMENTS[@]+"${SWIFT_BUILD_ARGUMENTS[@]}"} --product 
 for specification in "${HELPER_SPECS[@]}"; do
     swift build ${SWIFT_BUILD_ARGUMENTS[@]+"${SWIFT_BUILD_ARGUMENTS[@]}"} --product "${specification%%|*}"
 done
+swift build ${SWIFT_BUILD_ARGUMENTS[@]+"${SWIFT_BUILD_ARGUMENTS[@]}"} --product SpinnetBackgroundRemover
 BUILD_DIR="$(swift build ${SWIFT_BUILD_ARGUMENTS[@]+"${SWIFT_BUILD_ARGUMENTS[@]}"} --show-bin-path)"
 BUILD_BINARY="$BUILD_DIR/$APP_NAME"
 if ! xcrun vtool -show-build "$BUILD_BINARY" | grep -Eq "^ +sdk $SDK_VERSION\$"; then
@@ -239,26 +249,13 @@ for specification in "${HELPER_SPECS[@]}"; do
     cp "$BUILD_DIR/$tool" "$APP_CONTENTS/Helpers/$tool"
     chmod +x "$APP_CONTENTS/Helpers/$tool"
 done
-mkdir -p "$APP_CONTENTS/Library/LaunchDaemons"
-# The bundled daemon definition lets the Host find and retire a helper that
-# earlier builds registered through SMAppService under this identity.
-REVIEWED_TOOLS="$ID_PREFIX.reviewed-tools"
-cat >"$APP_CONTENTS/Library/LaunchDaemons/$ID_PREFIX.privileged-tools.plist" <<PLIST
-<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0"><dict>
-<key>Label</key><string>$ID_PREFIX.privileged-tools</string>
-<key>BundleProgram</key><string>Contents/Helpers/SpinnetPrivilegedToolHelper</string>
-<key>AssociatedBundleIdentifiers</key><array><string>$BUNDLE_ID</string></array>
-<key>MachServices</key><dict>
-<key>$REVIEWED_TOOLS.host</key><true/>
-<key>$REVIEWED_TOOLS.runner</key><true/>
-<key>$REVIEWED_TOOLS.client</key><true/>
-<key>$REVIEWED_TOOLS.inspection.host</key><true/>
-<key>$REVIEWED_TOOLS.inspection.client</key><true/>
-</dict>
-</dict></plist>
-PLIST
+# Outside the folders codesign treats as nested code, so the app seals them
+# as files and each keeps its own signature.
+REMOVAL_DIR="$APP_CONTENTS/Library/BackgroundRemoval"
+mkdir -p "$REMOVAL_DIR"
+for specification in "${REMOVER_SPECS[@]}"; do
+    cp "$BUILD_DIR/SpinnetBackgroundRemover" "$REMOVAL_DIR/${specification%%|*}"
+done
 # Core no longer has runtime resources. Do not package its obsolete SwiftPM
 # bundle if an incremental build left the retired Ruby adapters behind.
 
@@ -354,6 +351,9 @@ for specification in "${HELPER_SPECS[@]}"; do
     fi
     codesign "${arguments[@]}" "$APP_CONTENTS/Helpers/$tool"
 done
+for specification in "${REMOVER_SPECS[@]}"; do
+    codesign "${SIGNING_ARGUMENTS[@]}" --identifier "${specification#*|}" "$REMOVAL_DIR/${specification%%|*}"
+done
 # Sparkle's own tools first, then the framework that seals them.
 for nested in Versions/B/Autoupdate Versions/B/Updater.app ""; do
     codesign "${SIGNING_ARGUMENTS[@]}" "$SPARKLE${nested:+/$nested}"
@@ -373,18 +373,7 @@ if [[ -n "$SIGNING_IDENTITY" && "$SIGNING_IDENTITY" != "-" ]]; then
         echo "error: the signed Task runner refused this Host's signature; Homebrew Tasks would fail with runner_refused" >&2
         exit 1
     fi
-    bash "$ROOT_DIR/script/check_background_helper.sh" "$APP_CONTENTS/Helpers/SpinnetPrivilegedToolHelper"
 fi
-if [[ "$MODE" != "--package" ]]; then
-    if ! "$APP_BINARY" --refresh-existing-background-operations; then
-        if [[ "$MODE" == --verify ]]; then
-            echo "error: the enabled background component failed its signed connection/update check" >&2
-            exit 1
-        fi
-        echo "warning: background component update is pending; open Spinnet Privacy & Permissions for its status" >&2
-    fi
-fi
-
 if [[ -n "$INSTALL_PLUGINS_DIR" ]]; then
     # No Host is running: the launcher quit it before building.
     echo "Installing Plugin packages from $INSTALL_PLUGINS_DIR"

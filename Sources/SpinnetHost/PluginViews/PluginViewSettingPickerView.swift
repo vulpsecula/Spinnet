@@ -36,12 +36,6 @@ final class PluginViewSettingPickerView: HostView {
         popUp.alignmentRect(forFrame: NSRect(origin: .zero, size: popUp.intrinsicContentSize)).height
     }
 
-    /// The pop-up's own width, title and arrows, for a picker not stretched.
-    var naturalWidth: CGFloat {
-        max(label.intrinsicContentSize.width,
-            popUp.alignmentRect(forFrame: NSRect(origin: .zero, size: popUp.intrinsicContentSize)).width)
-    }
-
     func size(forWidth width: CGFloat) -> NSSize {
         NSSize(width: width, height: label.size(forWidth: width).height + PluginUIStyle.fieldLabelGap + popUpHeight)
     }

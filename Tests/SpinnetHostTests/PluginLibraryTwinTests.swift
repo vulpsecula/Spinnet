@@ -43,9 +43,6 @@ final class PluginLibraryTwinTests: XCTestCase {
         try checkAppearance("library-tool-button") {
             PluginLibraryToolButton(icon: .trash2, label: label, size: 30, action: {})
         }
-        try checkAppearance("library-icon-button") {
-            PluginLibraryIconButton(icon: .trash2, label: label, action: {})
-        }
     }
 
     func testFilterSetsAndDiscoverLink() throws {
@@ -215,18 +212,6 @@ final class PluginLibraryTwinTests: XCTestCase {
             if status == .available {
                 try checkAppearance("plugin-updates-block", width: 392) {
                     PluginUpdatesBlockView(updates: updates, available: updates.availableUpdates)
-                }
-            }
-            if status == .checking {
-                let spinner = NSRect(x: 27, y: 12, width: 16, height: 16)
-                let backdrop = HostStyle.dynamic(light: 0xE5EAF4, dark: 0x292B30)
-                let tint = backdrop.blended(withFraction: 0.08, of: .controlAccentColor) ?? backdrop
-                try checkAppearance("plugin-updates-banner/checking", width: 420) {
-                    PluginLibrarySpinnerMask(PluginUpdatesBannerView(updates: updates), frame: spinner, tint: tint)
-                }
-            } else {
-                try checkAppearance("plugin-updates-banner/\(status)", width: 420) {
-                    PluginUpdatesBannerView(updates: updates)
                 }
             }
         }

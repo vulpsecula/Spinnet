@@ -107,11 +107,6 @@ final class WelcomeGuidePracticeStageView: HostView, NSTextViewDelegate {
 
     required init?(coder: NSCoder) { fatalError("Not supported") }
 
-    func setStageSpace(_ space: NSView) {
-        glass.setEditorStageSpace(space)
-        hint.setStageSpace(space)
-    }
-
     func updatePractice() {
         let shown = shownCards
         if cards != shown {

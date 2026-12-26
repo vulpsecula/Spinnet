@@ -41,8 +41,19 @@ public enum HomebrewAskpass {
                        executable: try sibling("SpinnetToolTaskRunner"))
         return try JSONDecoder().decode(Context.self, from: receive(fd))
     }
+    /// Asks the kernel for the running image; argv[0] is the caller's to choose.
+    static func currentExecutableURL() throws -> URL {
+        var path = [CChar](repeating: 0, count: 4 * Int(MAXPATHLEN))
+        let count = path.withUnsafeMutableBytes { proc_pidpath(getpid(), $0.baseAddress, UInt32($0.count)) }
+        guard count > 0, let end = path.firstIndex(of: 0), end > 0,
+              let absolute = String(bytes: path[..<end].map { UInt8(bitPattern: $0) }, encoding: .utf8),
+              absolute.hasPrefix("/") else {
+            throw PluginHostServiceError.unavailable("Spinnet could not locate its running executable")
+        }
+        return URL(fileURLWithPath: absolute)
+    }
     public static func sibling(_ name: String) throws -> URL {
-        try HomebrewBackgroundUpdate.currentExecutableURL().deletingLastPathComponent().appendingPathComponent(name)
+        try currentExecutableURL().deletingLastPathComponent().appendingPathComponent(name)
     }
     public static func verifyHostParent() throws {
         let expected = try sibling("SpinnetToolTaskRunner").deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("MacOS/SpinnetHost")

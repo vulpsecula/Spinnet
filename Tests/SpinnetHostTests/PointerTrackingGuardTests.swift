@@ -76,7 +76,6 @@ final class PointerTrackingGuardTests: XCTestCase {
             (LibraryRowCardView(content: PluginLibraryLine([NSView()], spacing: 0, flexible: 0), label: "Card"), []),
             (PluginLibraryToolButton(icon: .plus, label: "Add"), []),
             (RadialMenuView(items: []), .mouseMoved),
-            (SettingsPaletteButton(icon: .plus, iconSize: 20, diameter: 36, label: "Add", action: {}), []),
             (try XCTUnwrap(descendant(OpenMenuColumnView.self, in: openMenu)), []),
             (openMenu, .enabledDuringMouseDrag),
             (SettingsNavigationButton(page: .general, onSelect: {}), []),

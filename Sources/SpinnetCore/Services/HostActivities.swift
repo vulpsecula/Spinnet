@@ -19,7 +19,6 @@ public struct HostActivity: Equatable {
     public var canStop: Bool { kind != "native_lane" && (kind != "task" || detail?.value(atPointer: "/status") == .string("running")) }
 
     public var name: String {
-        if kind == "inspection" { return "\(pluginName.prefix(128)) — Package Check" }
         if kind == "task", case .string(let task)? = detail?.value(atPointer: "/name") { return "\(pluginName.prefix(128)) — \(task.prefix(128))" }
         return "\(pluginName) — \(kind == "keep_awake" ? "Keep Awake" : "Activity")"
     }
@@ -226,13 +225,6 @@ public final class HostActivities {
         entry.stop()
         changed.forEach { $0() }
         return true
-    }
-
-    /// The resource chooses when to call this: effects release on any owner
-    /// change; future mutating Tasks may instead detach. View closure never
-    /// calls it.
-    public func invalidate(_ owner: PluginID) {
-        list(for: owner).forEach { stop($0.id, for: owner) }
     }
 
     public func updateTask(_ id: String, status: String, detail: JSONValue, detached: Bool = false,

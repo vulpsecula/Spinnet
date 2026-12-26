@@ -32,9 +32,6 @@ public struct PluginCollectionSelection: Equatable {
     /// The focused item's ID.
     public var focus: String? { item?.id }
 
-    /// Every selected item's ID: of a single Collection, its item's.
-    public var ids: Set<String> { isMultiple ? group : Set([focus].compactMap { $0 }) }
-
     /// Every selected item `window` holds, in Collection order.
     public func items(in window: PluginCollectionWindow) -> [PluginPageItem] {
         guard isMultiple else { return item.map { [$0] } ?? [] }

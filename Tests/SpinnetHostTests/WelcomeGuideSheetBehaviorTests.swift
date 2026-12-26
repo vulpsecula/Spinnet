@@ -326,7 +326,7 @@ final class WelcomeGuideSheetBehaviorTests: XCTestCase {
 
         // Model change on System Permissions updates the existing permissions view in place.
         granted = true
-        fixture.privacy.refreshSystemPermissionStatus(includingBackgroundOperations: false)
+        fixture.privacy.refreshSystemPermissionStatus()
         settle(rootView)
         XCTAssertIdentical(descendants(rootView).compactMap { $0 as? WelcomeGuidePermissionsView }.first, permissionsView)
         XCTAssertTrue(accessibilityDump(of: rootView).contains("Granted"))
@@ -715,8 +715,7 @@ private final class BehaviorFixture {
             accessibilityPermissionRequest: accessibilityPermissionRequest,
             defaults: defaults,
             screenRecordingPermissionCheck: { false },
-            screenRecordingPermissionRequest: screenRecordingPermissionRequest,
-            backgroundOperationsCheck: { .notEnabled }
+            screenRecordingPermissionRequest: screenRecordingPermissionRequest
         )
         trigger = MenuTriggerModel(defaults: defaults, conflictCheck: { _, _ in [] },
                                    trackpadConflictCheck: { _ in [] })

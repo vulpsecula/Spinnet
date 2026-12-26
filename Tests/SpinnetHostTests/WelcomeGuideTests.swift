@@ -205,7 +205,7 @@ final class WelcomeGuideTests: XCTestCase {
         XCTAssertTrue(model.accessibleNames.contains("Accessibility: Accessibility required"))
 
         accessibilityGranted = true
-        model.privacy.refreshSystemPermissionStatus(includingBackgroundOperations: false)
+        model.privacy.refreshSystemPermissionStatus()
 
         XCTAssertTrue(model.accessibleNames.contains("Accessibility: Accessibility granted"))
         XCTAssertFalse(model.accessibleNames.contains("Accessibility: Accessibility required"))

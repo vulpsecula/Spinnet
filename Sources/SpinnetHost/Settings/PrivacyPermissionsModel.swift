@@ -3,12 +3,10 @@ import Combine
 import CoreGraphics
 import Foundation
 import SpinnetCore
-import SpinnetReviewedTools
-import ServiceManagement
 
-/// Owns the authority Settings presents: the Host's System Permissions and
-/// Background Operations, what the user agreed to for each Plugin and the
-/// hosts they added, and the sheets about one Plugin.
+/// Owns the authority Settings presents: the Host's System Permissions,
+/// what the user agreed to for each Plugin and the hosts they added, and the
+/// sheets about one Plugin.
 ///
 /// Authority decides what a Menu Item can do, so every change here has to reach
 /// the Menu Editor: a lost System Permission or a Plugin that lacks the user's
@@ -25,10 +23,6 @@ final class PrivacyPermissionsModel: ObservableObject {
     /// Whether this Host can reopen itself, and how it does.
     var canRelaunch = HostRelaunch.isAvailable
     var relaunch: () -> Void = HostRelaunch.relaunch
-    @Published private(set) var backgroundOperationsStatus: HostBackgroundOperationsStatus
-    @Published private(set) var backgroundOperationsError: String?
-    /// True while an Enable request waits, possibly for macOS's administrator dialog.
-    @Published private(set) var backgroundOperationsEnabling = false
 
     /// The Plugin whose Plugin Settings sheet is open.
     @Published var pluginSettingsManifest: PluginManifest?
@@ -68,21 +62,6 @@ final class PrivacyPermissionsModel: ObservableObject {
     private var grantObserver: UUID?
     private let screenRecordingPermissionCheck: () -> Bool
     private let screenRecordingPermissionRequest: () -> Bool
-    private let backgroundOperationsCheck: () -> HostBackgroundOperationsStatus
-    private let backgroundOperationsRequest: (@escaping (HostBackgroundOperationsStatus) -> Void) -> Void
-    private let backgroundOperationsEnable: () throws -> Void
-    private let openBackgroundOperationsSettings: () -> Void
-    private let enablesBackgroundOperationsAsynchronously: Bool
-    private lazy var backgroundStatusRefresh = BackgroundStatusRefresh<HostBackgroundOperationsStatus>(
-        request: backgroundOperationsRequest,
-        apply: { [weak self] status in
-            guard let self else { return }
-            if status == .enabled && self.backgroundOperationsError != nil { self.backgroundOperationsError = nil }
-            guard status != self.backgroundOperationsStatus else { return }
-            self.backgroundOperationsStatus = status
-            self.onAuthorityChanged?()
-        }
-    )
 
     init(
         grantStore: PluginCapabilityGrantStore,
@@ -94,19 +73,8 @@ final class PrivacyPermissionsModel: ObservableObject {
         },
         defaults: UserDefaults,
         screenRecordingPermissionCheck: @escaping () -> Bool = { CGPreflightScreenCaptureAccess() },
-        screenRecordingPermissionRequest: @escaping () -> Bool = { CGRequestScreenCaptureAccess() },
-        backgroundOperationsCheck: @escaping () -> HostBackgroundOperationsStatus = HostBackgroundOperationsStatus.current,
-        backgroundOperationsRequest: ((@escaping (HostBackgroundOperationsStatus) -> Void) -> Void)? = nil,
-        backgroundOperationsEnable: @escaping () throws -> Void = HomebrewSystemAuthorization.prepareService,
-        openBackgroundOperationsSettings: @escaping () -> Void = { SMAppService.openSystemSettingsLoginItems() },
-        enablesBackgroundOperationsAsynchronously: Bool = false
+        screenRecordingPermissionRequest: @escaping () -> Bool = { CGRequestScreenCaptureAccess() }
     ) {
-        self.enablesBackgroundOperationsAsynchronously = enablesBackgroundOperationsAsynchronously
-        self.backgroundOperationsCheck = backgroundOperationsCheck
-        self.backgroundOperationsRequest = backgroundOperationsRequest ?? { completion in completion(backgroundOperationsCheck()) }
-        self.backgroundOperationsEnable = backgroundOperationsEnable
-        self.openBackgroundOperationsSettings = openBackgroundOperationsSettings
-        backgroundOperationsStatus = backgroundOperationsCheck()
         self.screenRecordingPermissionCheck = screenRecordingPermissionCheck
         self.screenRecordingPermissionRequest = screenRecordingPermissionRequest
         screenRecordingPermissionGranted = screenRecordingPermissionCheck()
@@ -134,19 +102,10 @@ final class PrivacyPermissionsModel: ObservableObject {
 
     // MARK: System Permissions
 
-    /// Reads the background component without waiting in the App activation
-    /// callback. Production supplies the worker request; direct model callers
-    /// retain their injected synchronous check unless they supply one too.
-    func refreshBackgroundOperationsStatusAsynchronously() {
-        backgroundStatusRefresh.refresh()
-    }
-
     /// Reads the System Permissions again and signals `onAuthorityChanged`
-    /// only when one of them changed. The background component's status is
-    /// a synchronous query to macOS that only the Privacy & Permissions page
-    /// shows, so a page that does not show it can skip it.
-    func refreshSystemPermissionStatus(includingBackgroundOperations: Bool = true) {
-        let before = (accessibilityPermissionGranted, screenRecordingPermissionGranted, backgroundOperationsStatus)
+    /// only when one of them changed.
+    func refreshSystemPermissionStatus() {
+        let before = (accessibilityPermissionGranted, screenRecordingPermissionGranted)
         // This runs on every activation: values that did not change are not
         // set again, so the open window is not redrawn for nothing.
         let accessibility = accessibilityPermissionCheck()
@@ -154,72 +113,9 @@ final class PrivacyPermissionsModel: ObservableObject {
         let screenRecording = screenRecordingPermissionCheck()
         if screenRecording != screenRecordingPermissionGranted { screenRecordingPermissionGranted = screenRecording }
         if screenRecordingPermissionGranted && screenRecordingAwaitsRestart { screenRecordingAwaitsRestart = false }
-        if includingBackgroundOperations {
-            backgroundStatusRefresh.invalidate()
-            let status = backgroundOperationsCheck()
-            if status != backgroundOperationsStatus { backgroundOperationsStatus = status }
-            if backgroundOperationsStatus == .enabled && backgroundOperationsError != nil { backgroundOperationsError = nil }
-        }
-        if before != (accessibilityPermissionGranted, screenRecordingPermissionGranted, backgroundOperationsStatus) {
+        if before != (accessibilityPermissionGranted, screenRecordingPermissionGranted) {
             onAuthorityChanged?()
         }
-    }
-
-    /// Only an explicit action enables background work. Initialization, focus
-    /// changes and permission refreshes never register a service or open Settings.
-    func manageBackgroundOperations() {
-        backgroundStatusRefresh.invalidate()
-        backgroundOperationsError = nil
-        // Preserve the action the user actually clicked. A stale "Open Settings"
-        // or "Check Again" button must never become an enable request.
-        switch backgroundOperationsStatus {
-        case .notEnabled:
-            // Another window may already have registered or approved Spinnet.
-            switch backgroundOperationsCheck() {
-            case .notEnabled:
-                enableBackgroundOperations()
-                return
-            case .approvalRequired: openBackgroundOperationsSettings()
-            case .enabled, .unavailable: break
-            }
-        case .approvalRequired, .enabled:
-            openBackgroundOperationsSettings()
-        case .unavailable: break
-        }
-        finishBackgroundOperationsAction()
-    }
-
-    /// Installing asks macOS for an administrator. Production waits for that
-    /// off the main thread so Settings keeps drawing behind the dialog.
-    private func enableBackgroundOperations() {
-        guard !backgroundOperationsEnabling else { return }
-        let enable = backgroundOperationsEnable
-        let finish: (Error?) -> Void = { [weak self] error in
-            guard let self else { return }
-            self.backgroundOperationsEnabling = false
-            if let error { self.backgroundOperationsError = error.localizedDescription }
-            self.finishBackgroundOperationsAction()
-        }
-        guard enablesBackgroundOperationsAsynchronously else {
-            do { try enable(); finish(nil) } catch { finish(error) }
-            return
-        }
-        backgroundOperationsEnabling = true
-        let focus = HostFocusReturn.capture()
-        DispatchQueue.global(qos: .userInitiated).async {
-            let failure: Error?
-            do { try enable(); failure = nil } catch { failure = error }
-            DispatchQueue.main.async {
-                finish(failure)
-                focus.restore()
-            }
-        }
-    }
-
-    private func finishBackgroundOperationsAction() {
-        refreshSystemPermissionStatus()
-        // Waiting for macOS approval is a normal setup state, not a Task error.
-        if backgroundOperationsStatus == .approvalRequired { backgroundOperationsError = nil }
     }
 
     func isGranted(_ permission: PluginSystemPermission) -> Bool {
@@ -270,12 +166,6 @@ final class PrivacyPermissionsModel: ObservableObject {
         if permission == .accessibility { return localized("The mouse trigger needs it") }
         return Self.need(of: manifests().filter { manifest in
             manifest.commands.contains { manifest.requiredSystemPermissions(for: $0).contains(permission) }
-        })
-    }
-
-    var backgroundOperationsNeed: String? {
-        Self.need(of: manifests().filter { manifest in
-            manifest.commands.contains { manifest.declares(.runReviewedToolTasks, for: $0.id) }
         })
     }
 

@@ -9,7 +9,6 @@ public final class HomebrewTaskProcess {
     /// Fits Homebrew's 720pt minimum page at the Host's readable mono size,
     /// leaving room for package names and a complete native download bar.
     public static let terminalColumns = 80
-    public enum InputPolicy { case vendor, nativeManifest }
     public enum GroupPolicy { case independentGroup, inheritWorkerGroup }
     /// Output only; a terminal never becomes an input or authorization channel.
     public enum OutputPolicy { case pipe, terminal }
@@ -25,8 +24,6 @@ public final class HomebrewTaskProcess {
     private let executable: URL
     private let arguments: [String]
     private let environment: [String: String]
-    private let standardInput: Data?
-    private let inputPolicy: InputPolicy
     private let groupPolicy: GroupPolicy
     private let outputPolicy: OutputPolicy
     private let interruptGrace: TimeInterval
@@ -40,7 +37,7 @@ public final class HomebrewTaskProcess {
     // Internal supervision seam; configured before start by census regressions.
     var processInventory: () -> [proc_bsdinfo]? = HomebrewTaskProcess.processes
     public init(executable: URL, arguments: [String], environment: [String: String],
-                interruptGrace: TimeInterval = 10, terminateGrace: TimeInterval = 5, standardInput: Data? = nil, inputPolicy: InputPolicy = .vendor,
+                interruptGrace: TimeInterval = 10, terminateGrace: TimeInterval = 5,
                 groupPolicy: GroupPolicy = .independentGroup, outputPolicy: OutputPolicy = .pipe) {
         self.executable = executable; self.arguments = arguments
         var outputEnvironment = environment
@@ -52,7 +49,6 @@ public final class HomebrewTaskProcess {
         }
         self.environment = outputEnvironment
         self.interruptGrace = interruptGrace; self.terminateGrace = terminateGrace
-        self.standardInput = standardInput; self.inputPolicy = inputPolicy
         self.groupPolicy = groupPolicy
         self.outputPolicy = outputPolicy
     }
@@ -75,33 +71,11 @@ public final class HomebrewTaskProcess {
         guard ownsGroup || getpgrp() == getpid() else { throw PluginHostServiceError.tool(.sourceNotAllowed) }
         // A bounded anonymous native file supplies exact bytes and EOF. It
         // cannot block a writer thread when a vendor never reads stdin.
-        var input: Int32 = -1
-        if let standardInput {
-            guard standardInput.count <= (inputPolicy == .vendor ? 256 * 1024 : 32 * 1024 * 1024) else { throw PluginHostServiceError.tool(.outputTooLarge) }
-            let directory = URL(fileURLWithPath: "/private/var/tmp/spinnet-task-input-" + UUID().uuidString)
-            try NativeFileQuarantine.makePrivateDirectory(directory)
-            let path = directory.appendingPathComponent("input").path
-            defer { try? FileManager.default.removeItem(at: directory) }
-            input = open(path, O_RDWR | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0o600)
-            guard input >= 0 else { throw PluginHostServiceError.tool(.failed) }
-            do {
-                guard unlink(path) == 0 else { throw PluginHostServiceError.tool(.failed) }
-                try standardInput.withUnsafeBytes { bytes in
-                    var offset = 0
-                    while offset < bytes.count {
-                        let written = Darwin.write(input, bytes.baseAddress!.advanced(by: offset), bytes.count - offset)
-                        guard written > 0 else { throw PluginHostServiceError.tool(.failed) }; offset += written
-                    }
-                }
-                guard lseek(input, 0, SEEK_SET) == 0 else { throw PluginHostServiceError.tool(.failed) }
-            } catch { close(input); throw error }
-        }
-        defer { if input >= 0 { close(input) } }
         var descriptors: [Int32] = [0, 0]
         if outputPolicy == .terminal {
             // A fixed width keeps vendor progress within the published line
-            // bound. Only stdout/stderr use the slave; stdin remains EOF or
-            // the separately bounded native input, never a terminal session.
+            // bound. Only stdout/stderr use the slave; stdin remains EOF,
+            // never a terminal session.
             var size = winsize(ws_row: 24, ws_col: UInt16(Self.terminalColumns), ws_xpixel: 0, ws_ypixel: 0)
             var master: Int32 = -1, slave: Int32 = -1
             guard openpty(&master, &slave, nil, nil, &size) == 0 else { throw PluginHostServiceError.tool(.failed) }
@@ -117,10 +91,7 @@ public final class HomebrewTaskProcess {
         defer { posix_spawn_file_actions_destroy(&actions) }
         guard posix_spawnattr_init(&attributes) == 0 else { throw PluginHostServiceError.tool(.failed) }
         defer { posix_spawnattr_destroy(&attributes) }
-        if input >= 0 {
-            guard posix_spawn_file_actions_adddup2(&actions, input, STDIN_FILENO) == 0,
-                  posix_spawn_file_actions_addinherit_np(&actions, STDIN_FILENO) == 0 else { throw PluginHostServiceError.tool(.failed) }
-        } else { guard posix_spawn_file_actions_addopen(&actions, STDIN_FILENO, "/dev/null", O_RDONLY, 0) == 0 else { throw PluginHostServiceError.tool(.failed) } }
+        guard posix_spawn_file_actions_addopen(&actions, STDIN_FILENO, "/dev/null", O_RDONLY, 0) == 0 else { throw PluginHostServiceError.tool(.failed) }
         guard posix_spawn_file_actions_adddup2(&actions, descriptors[1], STDOUT_FILENO) == 0,
               posix_spawn_file_actions_adddup2(&actions, descriptors[1], STDERR_FILENO) == 0,
               descriptors.allSatisfy({ posix_spawn_file_actions_addclose(&actions, $0) == 0 }) else { throw PluginHostServiceError.tool(.failed) }

@@ -100,6 +100,31 @@ final class HomebrewTaskProcessCensusTests: XCTestCase {
         wait(for: [done], timeout: 5)
     }
 
+    func testStopBeforeLaunchNeverStartsTheNativeExecutable() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let marker = directory.appendingPathComponent("must-not-exist")
+        let process = HomebrewTaskProcess(executable: URL(fileURLWithPath: "/usr/bin/touch"), arguments: [marker.path], environment: ["PATH": "/usr/bin:/bin"])
+        process.stop()
+        XCTAssertThrowsError(try process.start(output: { _ in }, finished: { _ in }))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: marker.path))
+    }
+
+    func testResourceIdentitySnapshotContainsOnlyThisLiveCommandAndClearsAfterReap() throws {
+        let done = DispatchSemaphore(value: 0)
+        let process = HomebrewTaskProcess(executable: URL(fileURLWithPath: "/usr/bin/tail"), arguments: ["-f", "/dev/null"], environment: ["PATH": "/usr/bin:/bin"], interruptGrace: 0.05, terminateGrace: 0.05)
+        XCTAssertTrue(process.ownedProcessIdentities.isEmpty)
+        try process.start(output: { _ in }, finished: { _ in done.signal() })
+        let pid = process.processIdentifier
+        let identity = try XCTUnwrap(HomebrewTaskProcess.startIdentity(pid))
+        XCTAssertEqual(process.ownedProcessIdentities[pid], identity)
+        XCTAssertFalse(process.ownedProcessIdentities.keys.contains(Int32(getpid())))
+        process.stop()
+        XCTAssertEqual(done.wait(timeout: .now() + 3), .success)
+        XCTAssertTrue(process.ownedProcessIdentities.isEmpty)
+    }
+
     private func reservedLease() -> HomebrewTaskProcessLease {
         .init(taskID: "activity_census", runnerPID: getpid(), runnerIdentity: 1,
             reservation: UUID().uuidString.lowercased(), leaderPID: 10, leaderIdentity: 1, members: ["11": 1])

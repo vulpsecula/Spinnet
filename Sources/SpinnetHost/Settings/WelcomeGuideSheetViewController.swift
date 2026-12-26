@@ -260,7 +260,7 @@ final class WelcomeGuideSheetViewController: HostViewController {
                     self?.permissionPoll = nil
                     return
                 }
-                self.privacy.refreshSystemPermissionStatus(includingBackgroundOperations: false)
+                self.privacy.refreshSystemPermissionStatus()
             }
         }
         permissionPoll = timer

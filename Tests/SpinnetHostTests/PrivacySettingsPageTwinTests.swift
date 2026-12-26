@@ -6,7 +6,7 @@ import XCTest
 @MainActor
 final class PrivacySettingsPageTwinTests: XCTestCase {
     func testPage() throws {
-        try comparePages(["board", "not-enabled", "approval", "unavailable", "error", "working"])
+        try comparePages(["board"])
     }
 
     func testPageWithScreenRecordingRestart() throws {
@@ -19,7 +19,6 @@ final class PrivacySettingsPageTwinTests: XCTestCase {
                 let fullHeight: CGFloat = scale == 1.5 ? 1900 : 1700
                 for height in [736, fullHeight] {
                     let fixture = try makePrivacyPageFixture(scenario: scenario, scale: scale)
-                    defer { fixture.finishBackgroundEnable?() }
                     if scenario == "board" {
                         fixture.model.pluginData.retainedPluginData = {
                             (1...8).map { RetainedPluginData(id: PluginID("example.retained\($0)"),
@@ -76,14 +75,11 @@ struct PrivacyPageFixture {
     let privacy: PrivacyPermissionsModel
     let clipboard: ClipboardHistorySettingsModel
     let counters: PrivacyPageCounters
-    let finishBackgroundEnable: (() -> Void)?
-
 }
 
 @MainActor
 final class PrivacyPageCounters {
     var systemChecks = 0
-    var backgroundChecks = 0
     var pluginRefreshes = 0
 }
 
@@ -101,33 +97,17 @@ extension XCTestCase {
         model.pluginData.runInBackground = { $0() }
         model.pluginData.deliver = { $0() }
         model.pluginData.retainedPluginData = { counters.pluginRefreshes += 1; return [] }
-        let background: HostBackgroundOperationsStatus = switch scenario {
-        case "not-enabled", "error", "working": .notEnabled
-        case "approval": .approvalRequired
-        case "unavailable": .unavailable
-        default: .enabled
-        }
-        let enableGate = scenario == "working" ? DispatchSemaphore(value: 0) : nil
         let privacy = PrivacyPermissionsModel(grantStore: PluginCapabilityGrantStore(),
                                               manifests: { editor.installedPlugins.manifests },
                                               accessibilityPermissionCheck: { counters.systemChecks += 1; return scenario == "restart" },
                                               defaults: defaults, screenRecordingPermissionCheck: { false },
-                                              screenRecordingPermissionRequest: { false },
-                                              backgroundOperationsCheck: { background },
-                                              backgroundOperationsRequest: { completion in counters.backgroundChecks += 1; completion(background) },
-                                              backgroundOperationsEnable: {
-            if let enableGate { _ = enableGate.wait(timeout: .now() + 30) }
-            throw NSError(domain: "PrivacySettingsPageTests", code: 1,
-                          userInfo: [NSLocalizedDescriptionKey: "Could not enable Background Operations."])
-        }, enablesBackgroundOperationsAsynchronously: scenario == "working")
+                                              screenRecordingPermissionRequest: { false })
         if scenario == "restart" {
             privacy.canRelaunch = true
             privacy.performAction(for: .screenRecording, openURL: { _ in false })
         }
-        if scenario == "error" || scenario == "working" { privacy.manageBackgroundOperations() }
         return PrivacyPageFixture(model: model, privacy: privacy,
-                                  clipboard: ClipboardHistorySettingsModel(store: store, defaults: defaults), counters: counters,
-                                  finishBackgroundEnable: enableGate.map { gate in { gate.signal() } })
+                                  clipboard: ClipboardHistorySettingsModel(store: store, defaults: defaults), counters: counters)
     }
 
     func makePrivacyPlugin(_ index: Int) throws -> PluginManifest {

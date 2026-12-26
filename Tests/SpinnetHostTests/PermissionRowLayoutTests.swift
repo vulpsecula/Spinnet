@@ -9,7 +9,7 @@ final class PermissionRowLayoutTests: XCTestCase {
     func testStatusSitsUnderTheNameAndButtonsShareOneWidth() throws {
         let column = PermissionActionColumn()
         let rows = [("Accessibility", "Granted", "Open Accessibility Settings"),
-                    ("Background Operations", "Homebrew needs it", "Enable for Spinnet")].map { title, status, action in
+                    ("Screen Recording", "Screenshot needs it", "Enable Screen Recording")].map { title, status, action in
             let row = PermissionRowView(tile: .init(icon: .hand), title: title) {}
             row.actionColumn = column
             row.update(status: status, tone: .good, actionTitle: action)
@@ -49,13 +49,5 @@ final class PermissionRowLayoutTests: XCTestCase {
         XCTAssertEqual(buttons.map(\.prominent), [false, true])
         XCTAssertEqual(buttons.map(\.frame.width), [128, 128])
         XCTAssertEqual(buttons.map { $0.accessibilityLabel() }, ["Open Accessibility Settings", "Enable Screen Recording"])
-    }
-
-    func testBackgroundOperationsButtonSaysOnlyTheAction() {
-        XCTAssertEqual(HostBackgroundOperationsStatus.notEnabled.permissionButtonTitle, "Enable")
-        XCTAssertTrue(HostBackgroundOperationsStatus.notEnabled.asksToEnable)
-        XCTAssertEqual(HostBackgroundOperationsStatus.enabled.permissionButtonTitle, "Open Settings")
-        XCTAssertFalse(HostBackgroundOperationsStatus.enabled.asksToEnable)
-        XCTAssertEqual(HostBackgroundOperationsStatus.notEnabled.permissionActionTitle, "Enable for Spinnet")
     }
 }

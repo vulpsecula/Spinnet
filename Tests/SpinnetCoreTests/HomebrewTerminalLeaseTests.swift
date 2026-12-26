@@ -51,7 +51,7 @@ final class HomebrewTerminalLeaseTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: root) }
         let activities = HostActivities(retention: .immediately)
         let host = HostReviewedToolTasks(activities: activities, journal: root,
-            runnerURL: root.appendingPathComponent("must-not-launch"), nativeInspection: nil, hostIsCurrent: {})
+            runnerURL: root.appendingPathComponent("must-not-launch"), hostIsCurrent: {})
 
         XCTAssertTrue(host.hasRunningTasks)
         XCTAssertEqual(activities.list().first?.json.value(atPointer: "/status"), .string("running"))
@@ -68,7 +68,7 @@ final class HomebrewTerminalLeaseTests: XCTestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath: directory.path))
         let restoredActivities = HostActivities()
         let restored = HostReviewedToolTasks(activities: restoredActivities, journal: root,
-            runnerURL: root.appendingPathComponent("must-not-launch"), nativeInspection: nil, hostIsCurrent: {})
+            runnerURL: root.appendingPathComponent("must-not-launch"), hostIsCurrent: {})
         XCTAssertFalse(restored.hasRunningTasks)
         XCTAssertTrue(restoredActivities.list().isEmpty)
     }
@@ -93,7 +93,7 @@ final class HomebrewTerminalLeaseTests: XCTestCase {
         }
         let activities = HostActivities(retention: .immediately)
         let host = HostReviewedToolTasks(activities: activities, journal: root,
-            runnerURL: root.appendingPathComponent("must-not-launch"), nativeInspection: nil, hostIsCurrent: {})
+            runnerURL: root.appendingPathComponent("must-not-launch"), hostIsCurrent: {})
         host.refresh()
 
         XCTAssertTrue(host.hasRunningTasks)
@@ -105,8 +105,7 @@ final class HomebrewTerminalLeaseTests: XCTestCase {
     private func makeHost(journal: URL) -> HostReviewedToolTasks {
         HostReviewedToolTasks(activities: .init(), journal: journal,
             runnerURL: journal.appendingPathComponent("must-not-launch"),
-            executable: { throw PluginHostServiceError.tool(.missing) },
-            nativeInspection: nil, hostIsCurrent: {})
+            executable: { throw PluginHostServiceError.tool(.missing) }, hostIsCurrent: {})
     }
 
     private func fixture(terminal: Bool) throws -> URL {

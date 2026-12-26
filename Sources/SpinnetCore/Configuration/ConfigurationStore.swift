@@ -362,19 +362,6 @@ public final class HostConfigurationEditor {
         return action
     }
 
-    @discardableResult
-    public func updateAction(id: ActionID, input: JSONValue) throws -> ActionConfiguration {
-        guard let existingAction = action(with: id) else {
-            throw ConfigurationError.invalidAction("Action \(id.rawValue) is not configured")
-        }
-        return try updateAction(
-            id: id,
-            pluginID: existingAction.pluginID,
-            commandID: existingAction.commandID,
-            input: input
-        )
-    }
-
     public func removeAction(_ id: ActionID) throws {
         guard configuration.actions.contains(where: { $0.id == id }) else {
             throw ConfigurationError.invalidAction("Action \(id.rawValue) is not configured")

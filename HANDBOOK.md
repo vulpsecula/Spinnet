@@ -292,17 +292,28 @@ Accessibility consent. Launcher modes are listed by
 The launcher's debug configuration builds a development app,
 `com.vulpsecula.SpinnetHost.dev`, which keeps its saved data in
 `~/Library/Application Support/Spinnet Dev`. A release
-(`com.vulpsecula.SpinnetHost`) uses `Spinnet` there, its own System Permissions
-and settings, and its own Root helper (`com.vulpsecula.SpinnetHost.*`), so both
-can be installed on one Mac. The first development launch copies an existing
+(`com.vulpsecula.SpinnetHost`) uses `Spinnet` there and its own System Permissions
+and settings, so both can be installed on one Mac. The first development launch copies an existing
 `Spinnet` folder once. 1.0.0-beta.1 and beta.2 shipped as
-`com.vulpsecula.SpinnetHost.preview`; both identities adopt its settings once,
-and a release replaces the beta's Root helper. Keychain items are not adopted:
+`com.vulpsecula.SpinnetHost.preview`; both identities adopt its settings once. Keychain items are not adopted:
 the betas' items trust only the beta app, so each identity keeps its Activation
 Code and Plugin credentials under its own prefix and beta users enter them
 again.
 [SpinnetBuildIdentity](Sources/SpinnetCore/Configuration/SpinnetBuildIdentity.swift)
 and the launcher hold the identities.
+
+1.0.0-beta.6.1 and earlier could install a background component that ran as
+root, in `/Library`, where reinstalling the app does not reach it. The Host
+removes it at launch without a password:
+[SpinnetBackgroundRemover](Sources/SpinnetBackgroundRemover/main.swift) offers
+itself as that component's update and then deletes it. A component that its
+Login Item switches off, or that another certificate signed, cannot be reached.
+Remove it by hand, with `com.vulpsecula.SpinnetHost.dev` for a development
+build:
+
+```bash
+label=com.vulpsecula.SpinnetHost.privileged-tools; sudo sh -c "launchctl bootout system/$label; rm -f /Library/LaunchDaemons/$label.plist; rm -rf /Library/PrivilegedHelperTools/$label"
+```
 
 Reserve `swift run SpinnetHost` for targeted debugging. Quit existing Hosts
 before switching entrypoints because they share saved user data. Confirm the
@@ -406,9 +417,7 @@ the window is excluded from release builds.
 ### Developer tools
 
 `script/` holds command entry points and build or validation orchestration.
-`Tools/` holds the Swift implementations of developer-only probes. Shared
-validation such as [background-helper signature checks](script/check_background_helper.sh)
-is reused by the callers.
+`Tools/` holds the Swift implementations of developer-only probes.
 
 In a development build, General → Developer offers Record Task logs, off by
 default. When on, the runner saves a snapshot of up to 20 sanitized lines per

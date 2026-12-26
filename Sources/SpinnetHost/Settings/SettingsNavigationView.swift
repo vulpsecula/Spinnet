@@ -233,11 +233,6 @@ final class SettingsRoundedChrome: CALayer {
         fill.colors = [top.cgColor, (bottom ?? top).cgColor]
     }
 
-    func setHighlight(_ color: NSColor) {
-        let top = color.cgColor
-        highlight.colors = [top, top.copy(alpha: 0) ?? NSColor.clear.cgColor]
-    }
-
     func setBorder(_ color: NSColor, width: CGFloat = HostStyle.Settings.hairline) {
         border.strokeColor = color.cgColor
         if border.lineWidth != width {
@@ -249,12 +244,5 @@ final class SettingsRoundedChrome: CALayer {
     private func resizeBorder() {
         let inset = border.lineWidth / 2
         border.path = StageGlassView.outline(in: bounds.insetBy(dx: inset, dy: inset), radius: radius - inset)
-    }
-
-    func setShadow(_ color: NSColor, opacity: Float, radius: CGFloat, down: CGFloat) {
-        shadowColor = color.cgColor
-        shadowOpacity = opacity
-        shadowRadius = radius
-        shadowOffset = CGSize(width: 0, height: -down)
     }
 }

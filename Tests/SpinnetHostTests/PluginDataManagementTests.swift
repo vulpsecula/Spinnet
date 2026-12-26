@@ -110,8 +110,7 @@ final class PluginDataManagementTests: XCTestCase {
         defer { defaults.removePersistentDomain(forName: suite) }
         let privacy = PrivacyPermissionsModel(grantStore: PluginCapabilityGrantStore(),
                                               manifests: { reads += 1; return [plugin] },
-                                              accessibilityPermissionCheck: { true }, defaults: defaults,
-                                              backgroundOperationsCheck: { .notEnabled })
+                                              accessibilityPermissionCheck: { true }, defaults: defaults)
         XCTAssertEqual(reads, 0)
         XCTAssertEqual(privacy.missingAccess(of: plugin).count, plugin.capabilities.count)
         XCTAssertEqual(reads, 0)

@@ -160,21 +160,6 @@ final class HomebrewTaskProgressTests: XCTestCase {
         XCTAssertTrue(process.ownedProcessIdentities.isEmpty)
     }
 
-    func testDefaultPipePreservesBinaryNativeInputAndOutput() throws {
-        let expected = Data([0, 1, 10, 13, 27, 255])
-        let ended = expectation(description: "native pipe child reaped")
-        let lock = NSLock()
-        var output = Data()
-        let process = HomebrewTaskProcess(executable: URL(fileURLWithPath: "/bin/cat"), arguments: [],
-            environment: HomebrewReadProfile.environment, standardInput: expected)
-        try process.start(output: { data in lock.lock(); output.append(data); lock.unlock() }, finished: { result in
-            XCTAssertEqual(result.outcome, "completed"); ended.fulfill()
-        })
-        wait(for: [ended], timeout: 5)
-        lock.lock(); defer { lock.unlock() }
-        XCTAssertEqual(output, expected)
-    }
-
     func testProgressRedactsSplitSecretsAndRetainsUnicodeWithinPublishedBounds() {
         let log = HomebrewTaskLog()
         log.append(Data("API_TOKEN=super".utf8))

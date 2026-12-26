@@ -11,8 +11,6 @@ enum PluginUIStyle {
     static let fieldRadius: CGFloat = 10
     static let fieldHeight: CGFloat = 28
     static let fieldVerticalInset: CGFloat = 6
-    static let buttonHeight: CGFloat = 28
-    static let componentSpacing: CGFloat = 12
     static let rowSpacing: CGFloat = 8
     /// The Fields board: fields 12 apart, each under a 12-point semibold
     /// label 4 points above it.

@@ -54,7 +54,7 @@ enum HomebrewDoctorContext {
         // Only the existing reviewed ownership vocabulary may become a
         // repair. Never keep a sandbox-generated command over writable paths.
         let canReview = denied.count <= 16 && denied.allSatisfy {
-            !$0.contains(where: \.isWhitespace) && HomebrewPrivilegePlan.reviewedRepairDirectory($0, prefix: prefix.path)
+            !$0.contains(where: \.isWhitespace) && HomebrewOwnershipRepair.reviewedRepairDirectory($0, prefix: prefix.path)
         }
         let commands = canReview ? ["sudo chown -R " + NSUserName() + " " + denied.joined(separator: " ")] : []
         result["remediation"] = ["text": "The Host confirmed these directories are not writable. Review their ownership and permissions. Any supported ownership repair still requires Host confirmation and macOS authorization.", "commands": commands] as [String: Any]

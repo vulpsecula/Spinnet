@@ -169,6 +169,4 @@ A Doctor report issues at most 128 unique individual repair targets, reuses repe
 Read and preview subprocesses use the documented CLI without private-source
 hashes or injected loaders. Homebrew owns package and installed-history loading
 under the read-only sandbox. Additional local JSON observations are display
-hints only; missing history cannot become independent Root authority. Old
-native inspection/source-proof machinery is retained only for legacy recovery
-and isolated tests and is not a fallback for new Tasks.
+hints only; missing history cannot become independent authority.

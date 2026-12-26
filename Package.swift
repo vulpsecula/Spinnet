@@ -16,15 +16,7 @@ let package = Package(
         .executable(name: "SpinnetPluginHelper", targets: ["SpinnetPluginHelper"]),
         .executable(name: "SpinnetToolTaskRunner", targets: ["SpinnetToolTaskRunner"]),
         .executable(name: "SpinnetHomebrewAskpass", targets: ["SpinnetHomebrewAskpass"]),
-        .executable(name: "SpinnetToolAuthorizationClient", targets: ["SpinnetToolAuthorizationClient"]),
-        .executable(name: "SpinnetPrivilegedToolHelper", targets: ["SpinnetPrivilegedToolHelper"]),
-        .executable(name: "SpinnetReceiptInventory", targets: ["SpinnetReceiptInventory"]),
-        .executable(name: "SpinnetArchiveBootstrap", targets: ["SpinnetArchiveBootstrap"]),
-        .executable(name: "SpinnetArchiveDecoder", targets: ["SpinnetArchiveDecoder"]),
-        .executable(name: "SpinnetPathInventory", targets: ["SpinnetPathInventory"]),
-        .executable(name: "SpinnetVendorOrigin", targets: ["SpinnetVendorOrigin"]),
-        .executable(name: "SpinnetPathRemoval", targets: ["SpinnetPathRemoval"]),
-        .executable(name: "SpinnetLaunchServiceInventory", targets: ["SpinnetLaunchServiceInventory"])
+        .executable(name: "SpinnetBackgroundRemover", targets: ["SpinnetBackgroundRemover"])
     ],
     dependencies: [
         // Updates Official Builds. Only the Host links it; the launcher embeds
@@ -32,9 +24,6 @@ let package = Package(
         .package(url: "https://github.com/sparkle-project/Sparkle", exact: "2.11.0")
     ],
     targets: [
-        .target(name: "SpinnetPathCancellation", publicHeadersPath: "include"),
-        .executableTarget(name: "SpinnetArchiveBootstrap"),
-        .executableTarget(name: "SpinnetArchiveDecoder", linkerSettings: [.linkedLibrary("archive"), .linkedLibrary("compression"), .linkedLibrary("xar"), .linkedLibrary("z")]),
         .target(name: "SpinnetCore"),
         .executableTarget(name: "SpinnetAppScriptRunner", dependencies: ["SpinnetCore"], linkerSettings: [.linkedLibrary("sandbox")]),
         // Shared native window policy for the Host and its UI helpers.
@@ -44,16 +33,11 @@ let package = Package(
         .target(name: "SpinnetReviewedTools", dependencies: ["SpinnetCore"]),
         .executableTarget(name: "SpinnetToolTaskRunner", dependencies: ["SpinnetReviewedTools", "SpinnetCore"], linkerSettings: [.linkedFramework("IOKit")]),
         .executableTarget(name: "SpinnetHomebrewAskpass", dependencies: ["SpinnetReviewedTools", "SpinnetCore", "SpinnetWindowing"]),
-        .executableTarget(name: "SpinnetToolAuthorizationClient", dependencies: ["SpinnetReviewedTools", "SpinnetCore"]),
-        .executableTarget(name: "SpinnetPrivilegedToolHelper", dependencies: ["SpinnetReviewedTools", "SpinnetCore"]),
-        .executableTarget(name: "SpinnetReceiptInventory", dependencies: ["SpinnetReviewedTools", "SpinnetCore"]),
-        .executableTarget(name: "SpinnetPathInventory", dependencies: ["SpinnetReviewedTools", "SpinnetCore"]),
-        .executableTarget(name: "SpinnetVendorOrigin", dependencies: ["SpinnetReviewedTools", "SpinnetCore", "SpinnetPathCancellation"]),
-        .executableTarget(name: "SpinnetVendorOriginFixture", dependencies: ["SpinnetReviewedTools", "SpinnetCore"], path: "Tests/Fixtures/Executables/SpinnetVendorOriginFixture"),
+        // Removes the root component that 1.0.0-beta.6.1 and earlier installed.
+        // It depends on nothing, so that it stays small: the app carries it
+        // once for each file of that component.
+        .executableTarget(name: "SpinnetBackgroundRemover"),
         .executableTarget(name: "SpinnetTaskLogFixture", dependencies: ["SpinnetReviewedTools"], path: "Tests/Fixtures/Executables/SpinnetTaskLogFixture"),
-        .executableTarget(name: "SpinnetLaunchServiceInventory", dependencies: ["SpinnetReviewedTools", "SpinnetCore", "SpinnetPathCancellation"]),
-        .executableTarget(name: "SpinnetLaunchServiceFixture", dependencies: ["SpinnetReviewedTools", "SpinnetCore"], path: "Tests/Fixtures/Executables/SpinnetLaunchServiceFixture"),
-        .executableTarget(name: "SpinnetPathRemoval", dependencies: ["SpinnetReviewedTools", "SpinnetCore", "SpinnetPathCancellation"]),
         .executableTarget(
             name: "SpinnetHost",
             dependencies: ["SpinnetCore", "SpinnetReviewedTools", "SpinnetWindowing",
@@ -119,8 +103,7 @@ let package = Package(
         ),
         .testTarget(
             name: "SpinnetCoreTests",
-            dependencies: ["SpinnetReviewedTools", "SpinnetTestSupport", "SpinnetCore", "SpinnetAppScriptRunner", "SpinnetPluginHelper", "SpinnetPluginTestKit", "SpinnetPrivilegedToolHelper", "SpinnetReceiptInventory", "SpinnetArchiveBootstrap", "SpinnetArchiveDecoder", "SpinnetPathInventory", "SpinnetPathRemoval", "SpinnetVendorOrigin", "SpinnetVendorOriginFixture", "SpinnetTaskLogFixture", "SpinnetLaunchServiceInventory", "SpinnetLaunchServiceFixture"],
-            resources: [.copy("ArchiveFixtures")]
+            dependencies: ["SpinnetReviewedTools", "SpinnetTestSupport", "SpinnetCore", "SpinnetAppScriptRunner", "SpinnetPluginHelper", "SpinnetPluginTestKit", "SpinnetTaskLogFixture"]
         ),
         .testTarget(
             name: "SpinnetHostTests",

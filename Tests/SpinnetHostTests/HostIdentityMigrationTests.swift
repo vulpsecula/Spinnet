@@ -29,16 +29,6 @@ final class HostIdentityMigrationTests: XCTestCase {
         XCTAssertEqual(SpinnetBuildIdentity.current, .development, "Tests build the debug configuration")
     }
 
-    func testTheRootHelperIsNamedByTheBuildIdentity() {
-        let prefix = SpinnetBuildIdentity.current.identifierPrefix
-        XCTAssertEqual(HomebrewSystemAuthorization.hostIdentifier, SpinnetBuildIdentity.current.hostBundleIdentifier)
-        XCTAssertEqual(HomebrewHelperInstallation.label, prefix + ".privileged-tools")
-        XCTAssertTrue(HomebrewHelperInstallation.machServices.allSatisfy { $0.hasPrefix(prefix + ".") })
-        for name in HomebrewHelperInstallation.toolNames {
-            XCTAssertEqual(HomebrewHelperInstallation.identifier(for: name)?.hasPrefix(prefix + "."), true, name)
-        }
-    }
-
     func testAReleaseNeverLooksUpTheBetasKeychainItems() {
         // Beta items trust only the beta's identity; reading one from a
         // release asks for the login password on every launch.

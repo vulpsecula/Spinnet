@@ -24,8 +24,6 @@
     "Take a screenshot of an area, the full screen or a window, then copy it or save it to a folder you chose. The Plugin never receives the image.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "截取区域、整个屏幕或窗口，然后拷贝或存储到你选择的文件夹。插件永远不会收到图像。"}}}},
     "Replace what is on the clipboard with text.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "用文本替换剪贴板上的内容。"}}}},
     "Keep the Mac and its display from sleeping while idle. Choosing Sleep, closing the lid and a low battery still put it to sleep. Stop it from the Spinnet Status Item at any time.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "在闲置时防止 Mac 和显示器睡眠。选取“睡眠”、合上机盖或电池电量不足时，Mac 仍会睡眠。你可以随时从 Spinnet 的菜单栏图标停止。"}}}},
-    "Lets Spinnet intercept the configured Side Button, see the chosen trackpad tap, read selected text, send keyboard actions such as Paste or Cut, move the focused window, and close or quit an App through its own menu for the Plugins you installed.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "允许 Spinnet 拦截配置的侧键、识别所选的触控板轻点、读取所选文本、发送粘贴或剪切等键盘操作、移动聚焦的窗口，并为你安装的插件通过 App 自己的菜单关闭或退出该 App。"}}}},
-    "Lets Spinnet take screenshots, for its own Capture commands and for Plugins that capture the screen. Spinnet asks for it only when you choose Enable Screen Recording.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "允许 Spinnet 截屏，用于它自己的截屏命令以及会截取屏幕的插件。只有在你选择“启用屏幕录制”时，Spinnet 才会请求此权限。"}}}},
     "High Risk": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "高风险"}}}},
     "%@, High Risk": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "%@，高风险"}}}},
     "It can change your content without asking you each time.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "它可以更改你的内容，而不会每次都询问你。"}}}},
@@ -278,9 +276,6 @@
     "Collection is off, so nothing you copy shows here.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "收集已关闭，所以你拷贝的内容不会显示在这里。"}}}},
     "Turn On Clipboard History": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "打开剪贴板历史"}}}},
     "Stop this activity.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "停止此活动。"}}}},
-    "%@ — Package Check": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "%@ — 软件包检查"}}}},
-    "Status unavailable": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "状态不可用"}}}},
-    "Checking what is still running": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "正在检查仍在运行的内容"}}}},
     "Removed Slot %lld": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "已移除槽位 %lld"}}}},
     "Show %@ in the Library": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "在资源库中显示 %@"}}}},
     "Waiting": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "等待中"}}}},
@@ -319,28 +314,18 @@
     "Plugin Library": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "插件资源库"}}}},
     "Marketplace": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "插件市场"}}}},
     "Library or Marketplace": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "资源库或插件市场"}}}},
-    "Search Plugins, Presets and Commands": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "搜索插件、预设和命令"}}}},
-    "Search published Plugins": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "搜索已发布的插件"}}}},
     "Search Marketplace": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "搜索插件市场"}}}},
     "Refresh Marketplace": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "刷新插件市场"}}}},
     "Install Plugin from File": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "从文件安装插件"}}}},
     "Install Plugins and update settings": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "安装插件与更新设置"}}}},
     "Repositories": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "仓库"}}}},
-    "More Plugin Tags": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "更多插件标签"}}}},
     "Filter Marketplace": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "筛选插件市场"}}}},
-    "Installed (%lld)": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "已安装（%lld）"}}}},
-    "Updates (%lld)": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "更新（%lld）"}}}},
-    "Installed or Updates": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "已安装或更新"}}}},
     "No Plugins Installed": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "尚未安装插件"}}}},
     "Browse the Marketplace or install a Plugin from a file.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "可浏览插件市场，或从文件安装插件。"}}}},
-    "Drag a Plugin onto the Menu.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "将插件拖到菜单上。"}}}},
-    "Not in Menu": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "不在菜单中"}}}},
     "All Plugins are up to date": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "所有插件均为最新版本"}}}},
     "Discover More Plugins": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "发现更多插件"}}}},
-    "Extend Spinnet with community Plugins.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "用社区插件扩展 Spinnet。"}}}},
     "Browse Marketplace": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "浏览插件市场"}}}},
     "Not Installed": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "未安装"}}}},
-    "All Plugins (%lld)": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "全部插件（%lld）"}}}},
     "Sort by": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "排序方式"}}}},
     "Newest": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "最新"}}}},
     "Name": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "名称"}}}},
@@ -367,16 +352,6 @@
     "Built from source. No activation is needed.": {
       "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "从源码构建，无需激活。" } } }
     },
-    "When on, Spinnet checks daily and applies accepted Plugin updates. Manual updates ask you to confirm.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "开启后，Spinnet 每天检查并应用通过检查的插件更新。手动更新需要你确认。"
-          }
-        }
-      }
-    },
     "Install & Continue": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "安装并继续"}}}},
     "Empty Menu": {
       "localizations": {
@@ -388,28 +363,6 @@
         }
       }
     },
-    "Enable Spinnet Background Operations in Privacy & Permissions to run these Tasks": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "请在隐私与权限中启用 Spinnet 后台操作，以运行这些任务"
-          }
-        }
-      }
-    },
-    "Install this build's privileged background component again, then check that it answers. macOS asks for an administrator. Stops any running Homebrew Task.": {
-      "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "重新安装本构建的特权后台组件，然后检查它能否响应。macOS 会要求管理员授权。会停止正在运行的 Homebrew 任务。" } } }
-    },
-    "Reinstall": {
-      "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "重新安装" } } }
-    },
-    "Reinstall Background Component": {
-      "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "重新安装后台组件" } } }
-    },
-    "Remove Background Component": {
-      "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "移除后台组件" } } }
-    },
     "Starter Menu": {
       "localizations": {
         "zh-Hans": {
@@ -419,15 +372,6 @@
           }
         }
       }
-    },
-    "Stop and delete the installed background component, to test a first install. macOS asks for an administrator.": {
-      "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "停止并删除已安装的后台组件，用于测试首次安装。macOS 会要求管理员授权。" } } }
-    },
-    "The background component answers.": {
-      "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "后台组件已响应。" } } }
-    },
-    "The background component was removed.": {
-      "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "后台组件已移除。" } } }
     },
     "Trial: 1 day left": {
       "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "试用期：剩余 1 天" } } }
@@ -455,9 +399,6 @@
     },
     "This Activation Code is not valid. Check that it was copied completely and unchanged.": {
       "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "此激活码无效。请确认它被完整、原样地复制。" } } }
-    },
-    "Waiting for macOS…": {
-      "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "正在等待 macOS…" } } }
     },
     "Your Spinnet Trial has ended": {
       "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "Spinnet 试用期已结束" } } }
@@ -492,9 +433,6 @@
     "Trackpad Opening Delay": {
       "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "触控板打开延迟" } } }
     },
-    "Rest the trackpad fingers still this long to open the Menu. A quicker tap, swipe or pinch stays with the system.": {
-      "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "触控板手指静置这么久才打开菜单。更快的轻点、轻扫或捏合仍交给系统。" } } }
-    },
     "Three-finger swipes also switch pages, Spaces or Mission Control while you drag. Set them to four fingers in System Settings → Trackpad → More Gestures, or turn off Click & Drag.": {
       "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "三指轻扫也会在拖动时切换页面、空间或调度中心。请在“系统设置”→“触控板”→“更多手势”中改为四指，或关闭点按并拖移。" } } }
     },
@@ -512,9 +450,6 @@
     },
     "Trackpad: %@": {
       "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "触控板：%@" } } }
-    },
-    "Rest the chosen number of fingers still on the trackpad to open the Menu at the pointer.": {
-      "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "将所选数量的手指静置在触控板上，在指针处打开菜单。" } } }
     },
     "Look Up & data detectors also uses a three-finger tap. Set it to Force Click with one finger in System Settings → Trackpad, or choose Four Fingers.": {
       "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "“查询与数据检测器”也使用三指轻点。请在“系统设置”→“触控板”中将其改为“用单指用力点按”，或选择四指。" } } }
@@ -554,9 +489,6 @@
     },
     "Plugin Access & Data": {
       "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "插件访问权限与数据" } } }
-    },
-    "Could Not Clear Plugin Data": {
-      "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "无法清理插件数据" } } }
     },
     "Refused Plugin": {
       "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "被拒插件" } } }
@@ -963,17 +895,6 @@
         }
       }
     },
-    "%@ may also handle %@. Use Menu Opening Delay to share short presses. If the Menu does not open, restart Spinnet after the other utility or remove overlapping assignments.": {
-      "comment": "Mouse trigger compatibility guidance. The first argument names the other utilities; the second names the configured mouse button.",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$@ 也可能在处理 %2$@。设置菜单打开延迟即可共用短按操作。如果菜单无法打开，请在另一工具启动后重新启动 Spinnet，或移除重叠的按键设置。"
-          }
-        }
-      }
-    },
     "%@ percent": {
       "localizations": {
         "zh-Hans": {
@@ -1124,32 +1045,12 @@
         }
       }
     },
-    "%lld Capability decisions": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld 项能力决定"
-          }
-        }
-      }
-    },
     "%lld items selected": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
             "value": "已选择 %lld 项"
-          }
-        }
-      }
-    },
-    "%lld Plugin updates available.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "有 %lld 个插件更新可用。"
           }
         }
       }
@@ -1250,16 +1151,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "%1$lld 个条目（已载入 %2$lld 个）"
-          }
-        }
-      }
-    },
-    "%lld of 12 Slots": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld / 12 个槽位"
           }
         }
       }
@@ -1634,16 +1525,6 @@
         }
       }
     },
-    "All Applications": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "所有应用程序"
-          }
-        }
-      }
-    },
     "All Types": {
       "localizations": {
         "zh-Hans": {
@@ -1684,32 +1565,12 @@
         }
       }
     },
-    "Allow Spinnet in macOS Login Items & Extensions, then return here.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "在 macOS“登录项与扩展”中允许 Spinnet，然后返回此处。"
-          }
-        }
-      }
-    },
     "Allow Spinnet to control %@ in macOS Automation settings, then connect again.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
             "value": "在 macOS 自动化设置中允许 Spinnet 控制 %@，然后再次连接。"
-          }
-        }
-      }
-    },
-    "Allows Spinnet to perform system changes for Tasks you confirm. macOS may also ask for administrator approval for a specific operation.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "允许 Spinnet 为你确认的任务执行系统更改。macOS 也可能为特定操作要求管理员批准。"
           }
         }
       }
@@ -1764,16 +1625,6 @@
         }
       }
     },
-    "App-wide preferences for Spinnet.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Spinnet 的全局偏好设置。"
-          }
-        }
-      }
-    },
     "Appearance": {
       "localizations": {
         "zh-Hans": {
@@ -1794,26 +1645,6 @@
         }
       }
     },
-    "Approval required": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "需要批准"
-          }
-        }
-      }
-    },
-    "Approve Spinnet": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "批准 Spinnet"
-          }
-        }
-      }
-    },
     "Apps without a bundle identifier cannot be added.": {
       "localizations": {
         "zh-Hans": {
@@ -1830,16 +1661,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "请求 Spinnet 关闭前台 App 或插件识别的 App 的最前面窗口、退出或强制退出该 App。关闭和退出就是 App 自身的 ⌘W 和 ⌘Q，因此它可能会先请你存储，并且只有菜单中提供这些命令的 App 才能这样关闭或退出。强制退出之前，或关闭、退出不在前台的 App 之前，Spinnet 会写明该 App 并征求你的同意；它永远不会关闭或退出 Spinnet 或 macOS 的组成部分。"
-          }
-        }
-      }
-    },
-    "Auto-saved": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "自动存储"
           }
         }
       }
@@ -2024,32 +1845,12 @@
         }
       }
     },
-    "Changes save automatically": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "更改会自动存储"
-          }
-        }
-      }
-    },
     "Changes the selected service for your account, including launch at login. It may continue running after Spinnet exits.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
             "value": "更改你账户下所选服务及其登录时启动设置。Spinnet 退出后，该服务可能仍会继续运行。"
-          }
-        }
-      }
-    },
-    "Check Again": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "再次检查"
           }
         }
       }
@@ -2124,16 +1925,6 @@
         }
       }
     },
-    "Checking for updates…": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "正在检查更新…"
-          }
-        }
-      }
-    },
     "Checking for update…": {
       "localizations": {
         "zh-Hans": {
@@ -2160,16 +1951,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "选取"
-          }
-        }
-      }
-    },
-    "Choose Actions": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "选择动作"
           }
         }
       }
@@ -2270,16 +2051,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "选择一个或多个修饰键和一个按键。"
-          }
-        }
-      }
-    },
-    "Choose the Action used by the normal gesture, then select which other Plugin Actions appear in the runtime right-click menu.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "选择常规手势使用的动作，然后选择哪些其他插件动作出现在运行时的右键菜单中。"
           }
         }
       }
@@ -2420,16 +2191,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "点按并拖移"
-          }
-        }
-      }
-    },
-    "Click & Drag to select on release": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "点按并拖移，松开时选择"
           }
         }
       }
@@ -3304,16 +3065,6 @@
         }
       }
     },
-    "Enable for Spinnet": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "为 Spinnet 启用"
-          }
-        }
-      }
-    },
     "Enabled": {
       "localizations": {
         "zh-Hans": {
@@ -3724,16 +3475,6 @@
         }
       }
     },
-    "Hold the trigger this long to open the Menu. A shorter press goes to the App, so Side Button 1 still goes Back.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "按住触发键达到此时长才会打开菜单。较短的按压会交给 App，所以侧键 1 仍可返回。"
-          }
-        }
-      }
-    },
     "Home": {
       "localizations": {
         "zh-Hans": {
@@ -3864,16 +3605,6 @@
         }
       }
     },
-    "Input Monitoring is not requested. Screen Recording and app-specific Automation are requested only for an explicit feature action.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Spinnet 不请求输入监控。屏幕录制和针对特定 App 的自动化只会在你明确使用相关功能时请求。"
-          }
-        }
-      }
-    },
     "Inserts into %@": {
       "localizations": {
         "zh-Hans": {
@@ -3980,16 +3711,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "JPEG"
-          }
-        }
-      }
-    },
-    "JPEG for photos, gradients and noise; PNG for text and flat colours.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "照片、渐变和噪点用 JPEG；文字和纯色用 PNG。"
           }
         }
       }
@@ -4264,16 +3985,6 @@
         }
       }
     },
-    "Lossless and sharp for text; larger files.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "无损，文字清晰；文件较大。"
-          }
-        }
-      }
-    },
     "Mac and display stay awake while idle": {
       "localizations": {
         "zh-Hans": {
@@ -4524,16 +4235,6 @@
         }
       }
     },
-    "Much smaller files; text and edges may blur slightly.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "文件小得多；文字和边缘可能略显模糊。"
-          }
-        }
-      }
-    },
     "Multiline Text": {
       "localizations": {
         "zh-Hans": {
@@ -4670,16 +4371,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "没有可接受的更新。%1$@：%2$@"
-          }
-        }
-      }
-    },
-    "No declared Capability requests": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "没有声明的能力请求"
           }
         }
       }
@@ -4884,16 +4575,6 @@
         }
       }
     },
-    "Open Login Items": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "打开登录项"
-          }
-        }
-      }
-    },
     "Open Menu": {
       "localizations": {
         "zh-Hans": {
@@ -4940,16 +4621,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "打开 Spinnet 设置。"
-          }
-        }
-      }
-    },
-    "Open Spinnet when you log in, so the Menu is ready.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "登录时打开 Spinnet，让菜单随时可用。"
           }
         }
       }
@@ -5154,16 +4825,6 @@
         }
       }
     },
-    "Parameters are shown only for the selected Actions that declare configuration support.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "只显示声明支持配置的所选动作的参数。"
-          }
-        }
-      }
-    },
     "Paste": {
       "localizations": {
         "zh-Hans": {
@@ -5264,16 +4925,6 @@
         }
       }
     },
-    "Plugin Capability Grants": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "插件能力授权"
-          }
-        }
-      }
-    },
     "Plugin Not Installed": {
       "localizations": {
         "zh-Hans": {
@@ -5300,16 +4951,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "插件设置"
-          }
-        }
-      }
-    },
-    "Plugin Settings — Grant Access": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "插件设置 — 授予访问权限"
           }
         }
       }
@@ -5370,16 +5011,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "位置"
-          }
-        }
-      }
-    },
-    "Potential mouse input conflict": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "可能的鼠标输入冲突"
           }
         }
       }
@@ -5760,16 +5391,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "移除 %@"
-          }
-        }
-      }
-    },
-    "Remove %@ and all its overrides": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "移除 %@ 及其所有覆盖"
           }
         }
       }
@@ -6294,16 +5915,6 @@
         }
       }
     },
-    "Search Presets and Commands": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "搜索预设和命令"
-          }
-        }
-      }
-    },
     "Select All": {
       "localizations": {
         "zh-Hans": {
@@ -6734,16 +6345,6 @@
         }
       }
     },
-    "Spinnet Background Operations": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Spinnet 后台操作"
-          }
-        }
-      }
-    },
     "Spinnet Menu": {
       "localizations": {
         "zh-Hans": {
@@ -6910,16 +6511,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Spinnet 的 Application Support 文件夹。"
-          }
-        }
-      }
-    },
-    "Spinnet's own text. Plugins show their text as they provide it.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Spinnet 自身的文字。插件的文字按插件提供的原样显示。"
           }
         }
       }
@@ -7204,16 +6795,6 @@
         }
       }
     },
-    "The Menu opens with your trigger.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "使用你的触发方式打开菜单。"
-          }
-        }
-      }
-    },
     "The Plugin for this Slot is unavailable, so its Actions cannot be changed.": {
       "localizations": {
         "zh-Hans": {
@@ -7404,16 +6985,6 @@
         }
       }
     },
-    "The selected Actions do not require configuration.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "所选动作不需要配置。"
-          }
-        }
-      }
-    },
     "The selected Preset is unavailable.": {
       "localizations": {
         "zh-Hans": {
@@ -7460,16 +7031,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "此插件已更改或不可用。请关闭并重新打开插件设置。"
-          }
-        }
-      }
-    },
-    "This Plugin does not provide another Action.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "此插件不提供其他动作。"
           }
         }
       }
@@ -8011,26 +7572,6 @@
         }
       }
     },
-    "When enabled, hold the mouse trigger or keep the trackpad fingers down, drag to a Menu Item, and release to run it.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "启用后，按住鼠标触发键或保持触控板手指不离开，拖移到菜单项上，松开即可运行。"
-          }
-        }
-      }
-    },
-    "When off, the Status Item appears for ongoing Tasks and Effects, and for ended Tasks until cleared. Open Spinnet again to show Settings.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "关闭后，任务或效果进行时仍会显示菜单栏图标；已结束的任务在清除前也会让菜单栏图标保持显示。再次打开 Spinnet 可显示设置。"
-          }
-        }
-      }
-    },
     "While %@ is running": {
       "localizations": {
         "zh-Hans": {
@@ -8207,16 +7748,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "链接"
-          }
-        }
-      }
-    },
-    "macOS background activity status is unavailable": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "无法获取 macOS 后台活动状态"
           }
         }
       }
@@ -8450,27 +7981,11 @@
     "Use Default": {
       "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "使用默认" } } }
     },
-    "Shows the Primary Action's Command Icon, else the Plugin Icon.": {
-      "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "显示主要动作的命令图标，没有时显示插件图标。" } } }
-    },
-    "Your icon replaces the Command Icon and Plugin Icon wherever this Menu Item appears.": {
-      "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "你选择的图标会在此菜单项出现的所有位置替换命令图标和插件图标。" } } }
-    },
     "Search or type a symbol name": {
       "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "搜索或输入符号名称" } } }
     },
     "No matching symbols": {
       "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "没有匹配的符号" } } }
-    },
-    "%@ may also handle %@.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$@ 也可能处理 %2$@。"
-          }
-        }
-      }
     },
     "%@, only in %@": {
       "localizations": {
@@ -8582,82 +8097,12 @@
         }
       }
     },
-    "Authority macOS gives Spinnet itself. Plugins never ask macOS directly.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "macOS 授予 Spinnet 本身的权限。插件从不直接向 macOS 请求。"
-          }
-        }
-      }
-    },
-    "Auto-update": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "自动更新"
-          }
-        }
-      }
-    },
-    "Background Operations": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "后台操作"
-          }
-        }
-      }
-    },
-    "Browse, install or update Plugins": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "浏览、安装或更新插件"
-          }
-        }
-      }
-    },
     "Button": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
             "value": "按键"
-          }
-        }
-      }
-    },
-    "Change the name in place; a blank name follows the Primary Action.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "可直接修改名称；留空则跟随主要动作。"
-          }
-        }
-      }
-    },
-    "Clear ended Tasks from the Status Item after this time. History is also limited to make room for new Host Activities.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "在此时间后从菜单栏图标中清除已结束的任务。历史记录也有数量限制，以便为新的宿主活动腾出空间。"
-          }
-        }
-      }
-    },
-    "Commands that need a denied Capability stay unavailable; their Menu Items are kept.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "需要被拒绝能力的命令保持不可用；它们的菜单项会保留。"
           }
         }
       }
@@ -8678,16 +8123,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "连按槽位可编辑 · 拖出菜单可移除 · ⌘Z 撤销"
-          }
-        }
-      }
-    },
-    "Each Plugin gets only the Capabilities you grant it, Plugin-wide.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "每个插件只获得你授予它的能力，对整个插件生效。"
           }
         }
       }
@@ -8792,16 +8227,6 @@
         }
       }
     },
-    "Host-owned data such as Clipboard History always needs its own opt-in.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "剪贴板历史等由宿主拥有的数据始终需要单独选择加入。"
-          }
-        }
-      }
-    },
     "Icon Only": {
       "localizations": {
         "zh-Hans": {
@@ -8852,16 +8277,6 @@
         }
       }
     },
-    "Installed or Library": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "已安装或资源库"
-          }
-        }
-      }
-    },
     "Language and Help": {
       "localizations": {
         "zh-Hans": {
@@ -8888,16 +8303,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "许可证与致谢"
-          }
-        }
-      }
-    },
-    "Menu Appearance": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "菜单外观"
           }
         }
       }
@@ -8942,32 +8347,12 @@
         }
       }
     },
-    "New copies made in these Apps are skipped. Passwords and Keychain Access are always excluded.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "在这些 App 中新复制的内容会被跳过。“密码”和“钥匙串访问”始终被排除。"
-          }
-        }
-      }
-    },
     "None": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
             "value": "无"
-          }
-        }
-      }
-    },
-    "Not in the Menu": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "不在菜单中"
           }
         }
       }
@@ -9002,26 +8387,6 @@
         }
       }
     },
-    "Plugin updates live with Installed on the Menu page. How the Menu opens, and how long to hold the trigger, sit at the foot of the sidebar. Spinnet's own updates are in About.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "插件更新位于菜单页的“已安装”中。菜单如何打开、触发键要按住多久，在侧边栏底部设置。Spinnet 自身的更新在“关于”中。"
-          }
-        }
-      }
-    },
-    "Plugins use": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "插件使用"
-          }
-        }
-      }
-    },
     "Point at a trigger to set it up": {
       "localizations": {
         "zh-Hans": {
@@ -9032,32 +8397,12 @@
         }
       }
     },
-    "Preview in Editor Mode · Appearance changes show here at once · Nothing runs": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "编辑模式预览 · 外观更改会立即显示 · 不会运行任何动作"
-          }
-        }
-      }
-    },
     "Queued": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
             "value": "排队中"
-          }
-        }
-      }
-    },
-    "Refused · %lld": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "被拒 · %lld"
           }
         }
       }
@@ -9112,16 +8457,6 @@
         }
       }
     },
-    "Shared by Editor and Runtime modes.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "编辑模式和运行模式共用。"
-          }
-        }
-      }
-    },
     "Slot %lld · %@": {
       "localizations": {
         "zh-Hans": {
@@ -9138,16 +8473,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Spinnet 询问"
-          }
-        }
-      }
-    },
-    "Spinnet collects": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Spinnet 收集"
           }
         }
       }
@@ -9192,16 +8517,6 @@
         }
       }
     },
-    "Stored only on this Mac. Spinnet does not sync history through iCloud or Plugins.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "仅存储在这台 Mac 上。Spinnet 不会通过 iCloud 或插件同步历史。"
-          }
-        }
-      }
-    },
     "System (%@)": {
       "localizations": {
         "zh-Hans": {
@@ -9218,16 +8533,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "任务：%@"
-          }
-        }
-      }
-    },
-    "The menu bar with the Status Item": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "带有菜单栏图标的菜单栏"
           }
         }
       }
@@ -9252,16 +8557,6 @@
         }
       }
     },
-    "Three separate layers of authority: what macOS lets Spinnet do, what Spinnet itself collects, and what each Plugin may use.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "三层彼此独立的权限：macOS 允许 Spinnet 做什么，Spinnet 自己收集什么，以及每个插件可以使用什么。"
-          }
-        }
-      }
-    },
     "Turn On": {
       "localizations": {
         "zh-Hans": {
@@ -9282,16 +8577,6 @@
         }
       }
     },
-    "Update available": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "有可用更新"
-          }
-        }
-      }
-    },
     "Use at least one of ⌃ ⌥ ⇧ ⌘. The keyboard works without Accessibility.": {
       "localizations": {
         "zh-Hans": {
@@ -9302,32 +8587,12 @@
         }
       }
     },
-    "Walk through System Permissions, how to open the Menu and which Official Plugins to install.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "逐步了解系统权限、如何打开菜单以及要安装哪些官方插件。"
-          }
-        }
-      }
-    },
     "When off, it still appears for ongoing Tasks and Effects, and while ended Tasks are kept.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
             "value": "关闭时，它仍会在有进行中的任务和效果、以及保留着已结束任务时显示。"
-          }
-        }
-      }
-    },
-    "macOS grants Spinnet": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "macOS 授予 Spinnet"
           }
         }
       }
@@ -9576,7 +8841,6 @@
     "%lld of %lld updates ask for more access": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "%2$lld 个更新中有 %1$lld 个需要更多权限"}}}},
     "Not on this Mac, needed by %@": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "此 Mac 上未安装，需要它的有：%@"}}}},
     "Off in System Settings, needed by %@": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "已在“系统设置”中关闭，需要它的有：%@"}}}},
-    "Off in Privacy & Permissions, needed by %@": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "已在“隐私与权限”中关闭，需要它的有：%@"}}}},
     "both Commands": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "两个命令"}}}},
     "every Command": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "所有命令"}}}},
     "Every Command": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "所有命令"}}}},

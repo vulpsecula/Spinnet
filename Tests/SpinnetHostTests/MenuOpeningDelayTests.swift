@@ -57,11 +57,11 @@ final class MenuOpeningDelayTests: XCTestCase {
         }
 
         accessibility = true
-        model.privacy.refreshSystemPermissionStatus(includingBackgroundOperations: false)
+        model.privacy.refreshSystemPermissionStatus()
         XCTAssertFalse(model.accessibleNames.contains(note), "With Accessibility the shortcut waits too")
 
         accessibility = false
-        model.privacy.refreshSystemPermissionStatus(includingBackgroundOperations: false)
+        model.privacy.refreshSystemPermissionStatus()
         model.trigger.keyboardShortcut = nil
         XCTAssertFalse(model.accessibleNames.contains(note), "Without a shortcut there is nothing to say")
     }

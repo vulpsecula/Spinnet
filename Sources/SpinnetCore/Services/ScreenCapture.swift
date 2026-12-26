@@ -133,16 +133,6 @@ public struct ScreenshotSettings: Codable, Equatable {
             case .jpeg: return "JPEG"
             }
         }
-
-        /// A few words on what the choice trades, shown beside it.
-        public var summary: String {
-            switch self {
-            case .automatic:
-                return "JPEG for photos, gradients and noise; PNG for text and flat colours."
-            case .png: return "Lossless and sharp for text; larger files."
-            case .jpeg: return "Much smaller files; text and edges may blur slightly."
-            }
-        }
     }
 
     public static let defaultsKey = "screenshots.settings"

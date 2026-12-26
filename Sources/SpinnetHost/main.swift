@@ -19,7 +19,6 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
             return [displayName, name].compactMap { $0 }.first(where: { !$0.isEmpty })
                 ?? url.deletingPathExtension().lastPathComponent
         },
-        backgroundOperationsEnabled: { HostBackgroundOperationsStatus.current() == .enabled },
         pluginSettingsComplete: { [unowned self] manifest in
             manifest.missingSettings(in: self.resolvedPluginSettings(manifest), hasSecret: { reference in
                 self.pluginCredentials.hasSecret(for: manifest.id, reference: reference)
@@ -178,6 +177,7 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
         // Never shown, but it is how editing shortcuts reach text fields.
         NSApp.mainMenu = HostEditMenu.make()
         StoredDataMigration.removeRetiredDefaults(from: .standard)
+        BackgroundComponentRemoval.start()
         // A window a Command moved decides where that Command's feedback shows.
         // Queued on the main queue before the Command's outcome is.
         pluginHostServiceProvider.onWindowPlaced = { [feedbackPlacement] frame in
@@ -1224,19 +1224,6 @@ if CommandLine.arguments.contains("--verify-homebrew-transport") {
         if process.isRunning { process.terminate(); exit(70) }
         exit(process.terminationStatus)
     } catch { exit(70) }
-}
-
-// Packaging uses the signed app's own SMAppService identity. This maintenance
-// path never enables a disabled service or admits/replays a Homebrew Task.
-if CommandLine.arguments.contains("--refresh-existing-background-operations") {
-    do {
-        try HomebrewBackgroundUpdate.refreshEnabledService()
-        print("Spinnet background component update checked") // Not localized: launcher terminal output
-        exit(0)
-    } catch {
-        FileHandle.standardError.write(Data((error.localizedDescription + "\n").utf8))
-        exit(1)
-    }
 }
 
 #if DEBUG

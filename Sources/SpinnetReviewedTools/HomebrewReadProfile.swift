@@ -360,16 +360,6 @@ public final class HomebrewReadProfile {
                                   readOnly: arguments.first.map(readCommands.contains) == true
                                       || arguments.first == "ruby" || arguments.first == "--version")
     }
-    /// Internal native metadata lane. The Plugin contract cannot select these
-    /// argv or increase tools.read's cap; mutation commands are never admitted.
-    public static func executeNativeReceipt(_ arguments: [String], deadline: Date) throws -> HomebrewReadOutput {
-        guard arguments == ["--pkgs"] || (arguments.count == 2 && ["--pkg-info-plist", "--export-plist", "--files"].contains(arguments[0])
-            && arguments[1].utf8.count <= 200 && arguments[1].range(of: "^[A-Za-z0-9][A-Za-z0-9_.-]+$", options: .regularExpression) != nil) else {
-            throw PluginHostServiceError.invalidInput("Native receipt inspection accepts only exact read commands")
-        }
-        let cap = arguments.first == "--files" ? 16 * 1024 * 1024 : 4 * 1024 * 1024
-        return try executeBounded(URL(fileURLWithPath: "/usr/sbin/pkgutil"), arguments, ["PATH": "/usr/bin:/bin:/usr/sbin:/sbin", "LANG": "en_US.UTF-8"], deadline, .init(), stdoutLimit: cap, readOnly: true)
-    }
     static func readOnlySandbox(executable: URL, writableCache: URL? = nil) -> String {
         var profile = "(version 1)(allow default)(deny network*)(deny file-write*)(allow file-write* (literal \"/dev/null\"))"
         if executable.lastPathComponent == "brew" {

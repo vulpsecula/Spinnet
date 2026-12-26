@@ -105,14 +105,14 @@ final class HostActivitiesTests: XCTestCase {
             "stage": "finished", "log": [], "result": ["outcome": "completed"]]
         try JSONSerialization.data(withJSONObject: journal).write(to: directory.appendingPathComponent("task.json"))
         let activities = HostActivities(retention: .never)
-        let host = HostReviewedToolTasks(activities: activities, journal: root, runnerURL: URL(fileURLWithPath: "/missing"), nativeInspection: nil)
+        let host = HostReviewedToolTasks(activities: activities, journal: root, runnerURL: URL(fileURLWithPath: "/missing"))
         host.refresh()
         XCTAssertEqual(activities.list().first?.json.value(atPointer: "/result/outcome"), .string("completed"))
         XCTAssertTrue(activities.clearEndedTask(id))
         host.refresh()
         XCTAssertTrue(activities.list().isEmpty)
         let restoredActivities = HostActivities()
-        let restored = HostReviewedToolTasks(activities: restoredActivities, journal: root, runnerURL: URL(fileURLWithPath: "/missing"), nativeInspection: nil)
+        let restored = HostReviewedToolTasks(activities: restoredActivities, journal: root, runnerURL: URL(fileURLWithPath: "/missing"))
         restored.refresh()
         XCTAssertTrue(restoredActivities.list().isEmpty, "Cleared Task history does not return from its journal")
     }
@@ -191,7 +191,7 @@ final class HostActivitiesTests: XCTestCase {
         let journal: [String: Any] = ["id": id, "owner": "brew", "pluginName": "Homebrew", "input": ["tool": "homebrew", "operation": "cleanup"], "package": [:], "executable": "/opt/homebrew/bin/brew", "started": old, "ended": old, "detached": false, "stage": "finished", "log": [], "result": ["outcome": "completed"]]
         try JSONSerialization.data(withJSONObject: journal).write(to: directory.appendingPathComponent("task.json"))
         let activities = HostActivities()
-        let host = HostReviewedToolTasks(activities: activities, journal: root, runnerURL: URL(fileURLWithPath: "/missing"), nativeInspection: nil)
+        let host = HostReviewedToolTasks(activities: activities, journal: root, runnerURL: URL(fileURLWithPath: "/missing"))
         host.refresh()
         XCTAssertTrue(activities.list().isEmpty)
         XCTAssertFalse(FileManager.default.fileExists(atPath: directory.path))
@@ -209,13 +209,13 @@ final class HostActivitiesTests: XCTestCase {
             "ended": ended, "detached": false, "stage": "finished", "log": [], "result": ["outcome": "completed"]]
         try JSONSerialization.data(withJSONObject: journal).write(to: directory.appendingPathComponent("task.json"))
         let activities = HostActivities(retention: .immediately, now: { now })
-        let host = HostReviewedToolTasks(activities: activities, journal: root, runnerURL: URL(fileURLWithPath: "/missing"), nativeInspection: nil)
+        let host = HostReviewedToolTasks(activities: activities, journal: root, runnerURL: URL(fileURLWithPath: "/missing"))
         host.refresh()
         XCTAssertTrue(activities.list().isEmpty)
         XCTAssertFalse(FileManager.default.fileExists(atPath: directory.path))
 
         let restoredActivities = HostActivities()
-        let restored = HostReviewedToolTasks(activities: restoredActivities, journal: root, runnerURL: URL(fileURLWithPath: "/missing"), nativeInspection: nil)
+        let restored = HostReviewedToolTasks(activities: restoredActivities, journal: root, runnerURL: URL(fileURLWithPath: "/missing"))
         restored.refresh()
         XCTAssertTrue(restoredActivities.list().isEmpty)
     }
@@ -232,7 +232,7 @@ final class HostActivitiesTests: XCTestCase {
             "stage": "finished", "log": [], "result": ["outcome": "completed"]]
         try JSONSerialization.data(withJSONObject: journal).write(to: directory.appendingPathComponent("task.json"))
         let activities = HostActivities(retention: .never)
-        let host = HostReviewedToolTasks(activities: activities, journal: root, runnerURL: URL(fileURLWithPath: "/missing"), nativeInspection: nil)
+        let host = HostReviewedToolTasks(activities: activities, journal: root, runnerURL: URL(fileURLWithPath: "/missing"))
         XCTAssertEqual(activities.list().map(\.id), [id])
 
         activities.setEndedTaskRetention(.immediately)
@@ -240,25 +240,25 @@ final class HostActivitiesTests: XCTestCase {
         XCTAssertTrue(activities.list().isEmpty)
         XCTAssertFalse(FileManager.default.fileExists(atPath: directory.path))
         let restoredActivities = HostActivities()
-        let restored = HostReviewedToolTasks(activities: restoredActivities, journal: root, runnerURL: URL(fileURLWithPath: "/missing"), nativeInspection: nil)
+        let restored = HostReviewedToolTasks(activities: restoredActivities, journal: root, runnerURL: URL(fileURLWithPath: "/missing"))
         restored.refresh()
         XCTAssertTrue(restoredActivities.list().isEmpty)
     }
 
-    func testReadOnlyInspectionHasAHostStopControlWithoutPluginVisibility() throws {
+    func testAHostOnlyActivityIsHiddenFromItsPluginAndOutlivesStop() throws {
         let activities = HostActivities(), owner = PluginID("com.example.brew")
         var stopped = false
-        let inspection = try activities.register(owner: owner, pluginName: "Homebrew", kind: "inspection",
-            status: "Awaiting read-only receipt inspection", visibleToOwner: false, removesOnStop: false, stop: { stopped = true })
+        let hidden = try activities.register(owner: owner, pluginName: "Homebrew", kind: "effect",
+            status: "Running", visibleToOwner: false, removesOnStop: false, stop: { stopped = true })
         XCTAssertTrue(activities.list(for: owner).isEmpty)
-        XCTAssertEqual(activities.list().map(\.id), [inspection.id])
-        XCTAssertFalse(activities.stop(inspection.id, for: owner))
-        activities.updateStatus(inspection.id, status: "Stopping inspection; waiting for owned worker")
-        XCTAssertEqual(activities.list().first?.status, "Stopping inspection; waiting for owned worker")
-        XCTAssertTrue(activities.stop(inspection.id))
+        XCTAssertEqual(activities.list().map(\.id), [hidden.id])
+        XCTAssertFalse(activities.stop(hidden.id, for: owner))
+        activities.updateStatus(hidden.id, status: "Stopping")
+        XCTAssertEqual(activities.list().first?.status, "Stopping")
+        XCTAssertTrue(activities.stop(hidden.id))
         XCTAssertTrue(stopped)
-        XCTAssertEqual(activities.list().count, 1, "Stop is not proof a worker was reaped")
-        activities.removeEndedTask(inspection.id)
+        XCTAssertEqual(activities.list().count, 1, "Stop is not proof that the work ended")
+        activities.removeEndedTask(hidden.id)
         XCTAssertTrue(activities.list().isEmpty)
     }
 

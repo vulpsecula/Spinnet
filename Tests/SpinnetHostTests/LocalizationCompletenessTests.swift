@@ -145,11 +145,11 @@ final class LocalizationCompletenessTests: XCTestCase {
     func testEverySpinnetCoreTextTheSettingsWindowShowsIsInTheCatalog() throws {
         let catalog = try LocalizedSurfaces.catalog()
         var english = PluginCapability.allCases.flatMap { [$0.title, $0.explanation] }
-            + PluginSystemPermission.allCases.flatMap { [$0.title, $0.explanation] }
+            + PluginSystemPermission.allCases.map(\.title)
             + [MenuItemPresetReadiness.readyToUse.label, MenuItemPresetReadiness.setupRequired.label]
             + CommandConfigurationFieldKind.allCases.map(\.title)
             + ScreenshotSettings.AfterCapture.allCases.map(\.title)
-            + ScreenshotSettings.FileFormat.allCases.flatMap { [$0.title, $0.summary] }
+            + ScreenshotSettings.FileFormat.allCases.map(\.title)
         english += MenuAppearanceConfiguration.themeOptions + MenuAppearanceConfiguration.menuItemNamesOptions
             + MenuAppearanceConfiguration.menuSizeOptions + MenuAppearanceConfiguration.fontWeightOptions
             + [MenuAppearanceConfiguration.MenuFont.system.rawValue]
@@ -544,7 +544,7 @@ enum LocalizedSurfaces {
     /// Reviewed Tools set as they are; the Host shows each from the catalog.
     static let fixedCoreTexts = [
         "Reading Homebrew Services…", "No Homebrew services for this account",
-        "Until stopped", "Starting — prevents idle system sleep", "Checking what is still running", "Status unavailable", "Stopping"
+        "Until stopped", "Starting — prevents idle system sleep", "Stopping"
     ]
 
     /// The catalog keys `HostText("…")` literals in `source` name.

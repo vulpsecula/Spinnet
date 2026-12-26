@@ -121,8 +121,7 @@ final class OpenMenuFixture {
         })
         privacy = PrivacyPermissionsModel(grantStore: .init(), manifests: { [] },
                                           accessibilityPermissionCheck: { granted }, defaults: defaults,
-                                          screenRecordingPermissionCheck: { false },
-                                          backgroundOperationsCheck: { .notEnabled })
+                                          screenRecordingPermissionCheck: { false })
         if boardTriggers {
             trigger.keyboardShortcut = MenuKeyboardShortcut(manualText: "⌃⌥Space")
             trigger.trackpadTrigger = .threeFingers

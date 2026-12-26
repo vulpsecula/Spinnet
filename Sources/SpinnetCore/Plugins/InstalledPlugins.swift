@@ -63,11 +63,6 @@ public struct InstalledPlugins {
         packages[pluginID] != nil || refused[pluginID] != nil
     }
 
-    /// The Refused Plugin with `pluginID`, if a launch refused it.
-    public func refusedPlugin(_ pluginID: PluginID) -> RefusedPlugin? {
-        refused[pluginID]
-    }
-
     /// Whether no Plugin is installed, loaded or refused.
     public var isEmpty: Bool {
         packages.isEmpty && refused.isEmpty

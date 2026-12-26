@@ -12,7 +12,6 @@ extension PluginCapability {
 
 extension PluginSystemPermission {
     var localizedTitle: String { localized(key: title) }
-    var localizedExplanation: String { localized(key: explanation) }
 }
 
 extension MenuItemPresetReadiness {
@@ -29,7 +28,6 @@ extension ScreenshotSettings.AfterCapture {
 
 extension ScreenshotSettings.FileFormat {
     var localizedTitle: String { localized(key: title) }
-    var localizedSummary: String { localized(key: summary) }
 }
 
 extension MenuItemPreset {
@@ -81,8 +79,6 @@ extension ActionUnavailableReason {
         case .capabilityDenied: return localized("Allow this Plugin's access in the Library")
         case .systemPermissionDenied: return localized("Enable Accessibility in Privacy & Permissions")
         case .hostServiceUnavailable: return localized("Required Host Service is not available in this version")
-        case .backgroundOperationsRequired:
-            return localized("Enable Spinnet Background Operations in Privacy & Permissions to run these Tasks")
         case .screenRecordingDenied: return localized("Enable Screen Recording in Privacy & Permissions")
         case .pluginSettingsIncomplete: return localized("Complete this Plugin's Plugin Settings in the Library")
         case .saveFolderUnavailable:
@@ -156,7 +152,6 @@ extension HostActivity {
     var localizedName: String {
         let plugin = String(pluginName.prefix(128))
         switch kind {
-        case "inspection": return localized("\(plugin) — Package Check")
         case "task":
             // A Task is named by its operation, then its package.
             guard case .string(let task)? = detail?.value(atPointer: "/name") else { return name }

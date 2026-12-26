@@ -63,14 +63,13 @@ struct PluginPrerequisitesTests {
             settingsFields: [.init(kind: .text, title: "Name", key: "name")]
         )
         let package = PluginPackage(rootURL: URL(fileURLWithPath: "/tmp/tools.spinnetplugin"), manifest: manifest)
-        let registry = PluginRegistry(systemPermissionCheck: { _ in false }, backgroundOperationsEnabled: { false },
+        let registry = PluginRegistry(systemPermissionCheck: { _ in false },
                                       pluginSettingsComplete: { _ in false })
 
         let unmet = registry.prerequisites(for: package).filter { !$0.isSatisfied }
         let affected = Dictionary(uniqueKeysWithValues: unmet.map { ($0.kind, $0.commandIDs) })
         #expect(affected == [
-            .systemPermission(.screenRecording): [capture],
-            .hostComponent(.backgroundOperations): [task]
+            .systemPermission(.screenRecording): [capture]
         ])
     }
 

@@ -229,7 +229,6 @@ final class SettingsWindowController: NSWindowController {
     #endif
 
     var launchAtLogin: LaunchAtLoginModel { model.launchAtLogin }
-    var interfaceLanguage: InterfaceLanguageModel { model.interfaceLanguage }
     /// The saved Show Status Item preference.
     var showsStatusItem: Bool {
         get { model.showsStatusItem }
@@ -249,17 +248,6 @@ final class SettingsWindowController: NSWindowController {
     /// Restores what a relaunch left open, or opens the Welcome Guide when
     /// it is owed. True when Settings should show.
     func openAtLaunch() -> Bool { model.openAtLaunch() }
-    var clipboardCollectionEnabled: Bool {
-        get { model.clipboardHistory.collectionEnabled }
-        set { model.clipboardHistory.collectionEnabled = newValue }
-    }
-    var clipboardRetention: ClipboardRetention {
-        get { model.clipboardHistory.retention }
-        set { model.clipboardHistory.retention = newValue }
-    }
-    var pendingPresetSetup: PendingPresetSetup? { model.menuEditor.pendingPresetSetup }
-    var editingMenuIndex: Int? { model.menuEditor.editingMenuIndex }
-    var selectedMenuIndex: Int { model.menuEditor.selectedMenuIndex }
 
     init(
         editor: HostConfigurationEditor,
@@ -404,8 +392,7 @@ final class SettingsWindowController: NSWindowController {
     }
 
     func refreshSystemPermissionStatus() {
-        model.privacy.refreshSystemPermissionStatus(includingBackgroundOperations: false)
-        model.privacy.refreshBackgroundOperationsStatusAsynchronously()
+        model.privacy.refreshSystemPermissionStatus()
     }
 
     /// Permission changes take effect immediately; service status reads must

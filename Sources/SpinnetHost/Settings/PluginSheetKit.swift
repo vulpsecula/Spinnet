@@ -130,10 +130,6 @@ class PluginSheetStack: HostView, PluginSheetMeasuring {
 
     required init?(coder: NSCoder) { fatalError("Not supported") }
 
-    static var disclosureFill: NSColor { HostStyle.faded(.quaternaryLabelColor, 0.3) }
-    /// A disclosure box holds its content 12 in (the grid).
-    static let disclosurePadding = HostStyle.Settings.Space.s3
-
     func replaceItems(_ newItems: [NSView]) {
         if !items.elementsEqual(newItems, by: { $0 === $1 }) {
             for item in items where !newItems.contains(where: { $0 === item }) {
@@ -338,46 +334,6 @@ class PluginSheetRow: HostView, PluginSheetMeasuring {
 
 private final class PluginSheetSpacer: NSView, PluginSheetMeasuring {
     func size(forWidth width: CGFloat) -> NSSize { .zero }
-}
-
-/// The sheets share a fixed frame, with just the middle portion scrolling.
-final class PluginSheetContentView: HostView {
-    private let size: NSSize
-    private let header: PluginSheetStack
-    private let footer: PluginSheetStack
-    private let scroll = HostScrollView()
-    private let document: PluginSheetStack
-
-    init(height: CGFloat, header: [NSView], document: PluginSheetStack, footer: [NSView]) {
-        size = NSSize(width: 600, height: height)
-        // The title's system style reserves half a point more under the
-        // glyphs, rounded up to the pixel grid: 1 pt at 1x, 0.5 pt at 2x.
-        let title = PluginSheetStack(Array(header.prefix(1)), spacing: 0, bottomInset: 0.5)
-        self.header = PluginSheetStack([title] + header.dropFirst(), spacing: 16)
-        self.footer = PluginSheetStack(footer, spacing: 16)
-        self.document = document
-        super.init()
-        frame.size = size
-        scroll.drawsBackground = false
-        scroll.installHostScroller()
-        scroll.documentView = document
-        for child in [self.header, scroll, self.footer] { addSubview(child) }
-    }
-
-    required init?(coder: NSCoder) { fatalError("Not supported") }
-
-    override var intrinsicContentSize: NSSize { size }
-
-    override func layout() {
-        super.layout()
-        let width = max(1, bounds.width - 48)
-        let top = header.size(forWidth: width).height
-        let bottom = footer.size(forWidth: width).height
-        header.frame = NSRect(x: 24, y: 24, width: width, height: top)
-        footer.frame = NSRect(x: 24, y: bounds.height - 24 - bottom, width: width, height: bottom)
-        scroll.frame = NSRect(x: 24, y: 40 + top, width: width, height: max(0, bounds.height - 80 - top - bottom))
-        document.setFrameSize(NSSize(width: width, height: document.size(forWidth: width).height))
-    }
 }
 
 class PluginSheetButton: NSButton, PluginSheetMeasuring, HostEnvironmentReading {

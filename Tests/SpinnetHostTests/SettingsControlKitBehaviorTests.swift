@@ -51,85 +51,33 @@ final class SettingsControlKitBehaviorTests: XCTestCase {
     /// Settings buttons take AppKit's own Liquid Glass bezel (Liquid Glass
     /// Design Spec), so press, hover and the accessibility display options
     /// are the system's, at the spec's control heights only.
-    func testPanelPillAndAccentUseNativeGlassAtSpecHeights() throws {
+    func testPanelPillUsesNativeGlassAtSpecHeights() throws {
         let pill = PanelPillButton(title: "Install", prominent: false, action: {})
         let compact = PanelPillButton(title: "Show", prominent: true, height: 22, action: {})
-        let accent = GlassAccentPillButton(title: "Enable", action: {})
         let root = NSView()
         let window = mount(root, size: NSSize(width: 240, height: 140))
         defer { window.close() }
-        for button in [pill as NSButton, compact, accent] {
+        for button in [pill, compact] {
             root.addSubview(button)
             XCTAssertFalse(button.subviews.contains { $0 is SettingsPillContent }, "\(type(of: button))")
         }
         XCTAssertEqual(pill.intrinsicContentSize.height, HostStyle.Settings.Control.sm)
-        XCTAssertEqual(accent.intrinsicContentSize.height, HostStyle.Settings.Control.sm)
         XCTAssertEqual(compact.intrinsicContentSize.height, HostStyle.Settings.Control.xs)
         // Unlabelled buttons read their title; reading them once recursed
         // through NSButton's legacy description and crashed the test run.
         compact.setAccessibilityLabel("Show More")
-        for (button, words) in [(pill as NSButton, "title=\"Install\""), (accent, "title=\"Enable\""),
-                                (compact, "label=\"Show More\"")] {
+        for (button, words) in [(pill, "title=\"Install\""), (compact, "label=\"Show More\"")] {
             let dump = accessibilityDump(of: button)
             XCTAssertTrue(dump.hasPrefix("AXButton ") && dump.contains(words), dump)
         }
         guard #available(macOS 26.0, *) else { return }
-        for button in [pill as NSButton, compact, accent] {
+        for button in [pill, compact] {
             XCTAssertEqual(button.bezelStyle, .glass, "\(type(of: button))")
             XCTAssertEqual(button.borderShape, .roundedRectangle, "\(type(of: button))")
         }
         XCTAssertEqual(pill.tintProminence, .automatic)
         pill.prominent = true
         XCTAssertEqual(pill.tintProminence, .primary)
-        XCTAssertEqual(accent.tintProminence, .primary)
-    }
-
-    func testOutlinePressColors() throws {
-        let outline = PanelOutlineButton(title: "Configure", action: {})
-        let root = NSView()
-        let window = mount(root, size: NSSize(width: 240, height: 100))
-        defer { window.close() }
-        root.addSubview(outline)
-        outline.frame = NSRect(origin: NSPoint(x: 16, y: 16), size: outline.intrinsicContentSize)
-        root.layoutSubtreeIfNeeded()
-        try underAppearance(of: outline) {
-            let edge = try gradients(of: outline)[2]
-            try assertColor(edge, at: 0, equals: HostStyle.Chrome.line(0.08))
-            outline.highlight(true)
-            try assertColor(edge, at: 0, equals: HostStyle.Chrome.line(0.16))
-            outline.highlight(false)
-            try assertColor(edge, at: 0, equals: HostStyle.Chrome.line(0.08))
-        }
-    }
-
-    func testPaletteTracksHoverPressAndDisabledState() throws {
-        let button = SettingsPaletteButton(icon: .plus, iconSize: 20, diameter: 36, label: "Add Slot", action: {})
-        let window = mount(button)
-        defer { window.close() }
-        let layer = try XCTUnwrap(button.layer)
-        button.updateTrackingAreas()
-        XCTAssertTrue(button.trackingAreas.contains { $0.options.contains(.activeAlways) })
-        func enterExit(_ type: NSEvent.EventType) throws -> NSEvent {
-            try XCTUnwrap(NSEvent.enterExitEvent(with: type, location: .zero, modifierFlags: [],
-                                                timestamp: 0, windowNumber: window.windowNumber, context: nil,
-                                                eventNumber: 0, trackingNumber: 0, userData: nil))
-        }
-        let entered = try enterExit(.mouseEntered)
-        let exited = try enterExit(.mouseExited)
-        button.effectiveAppearance.performAsCurrentDrawingAppearance {
-            XCTAssertEqual(layer.backgroundColor, HostStyle.Chrome.well(0).cgColor)
-            button.mouseEntered(with: entered)
-            XCTAssertEqual(layer.backgroundColor, HostStyle.Chrome.well(0.07).cgColor)
-            button.highlight(true)
-            XCTAssertEqual(layer.backgroundColor, HostStyle.Chrome.well(0.12).cgColor)
-            button.highlight(false)
-            button.mouseExited(with: exited)
-            XCTAssertEqual(layer.backgroundColor, HostStyle.Chrome.well(0).cgColor)
-            button.isEnabled = false
-            button.mouseEntered(with: entered)
-            button.highlight(true)
-            XCTAssertEqual(layer.backgroundColor, HostStyle.Chrome.well(0).cgColor)
-        }
     }
 
     func testSwitchMouseSpaceDisabledAndProgrammaticChanges() throws {
@@ -312,9 +260,6 @@ final class SettingsControlKitBehaviorTests: XCTestCase {
         [
             { PanelPillButton(title: "Install", prominent: true, action: $0) },
             { PanelPillButton(title: "Cancel", prominent: false, action: $0) },
-            { PanelOutlineButton(title: "Configure", action: $0) },
-            { GlassAccentPillButton(title: "Enable", action: $0) },
-            { SettingsPaletteButton(icon: .plus, iconSize: 20, diameter: 36, label: "Add Slot", action: $0) },
             { RestartSpinnetLinkButton(action: $0) }
         ]
     }
@@ -360,30 +305,6 @@ final class SettingsControlKitBehaviorTests: XCTestCase {
         defaults.set(enabled, forKey: key)
         defer { defaults.set(previous, forKey: key) }
         try updates()
-    }
-
-    private func underAppearance(of view: NSView, _ work: () throws -> Void) throws {
-        var result: Result<Void, Error> = .success(())
-        view.effectiveAppearance.performAsCurrentDrawingAppearance { result = Result(catching: work) }
-        try result.get()
-    }
-
-    private func gradients(of button: NSButton) throws -> [CAGradientLayer] {
-        let content = try XCTUnwrap(button.subviews.first as? SettingsPillContent)
-        return try XCTUnwrap(content.shape.sublayers).compactMap { $0 as? CAGradientLayer }
-    }
-
-    private func color(_ layer: CAGradientLayer, at index: Int) throws -> NSColor {
-        let colors = try XCTUnwrap(layer.colors as? [CGColor])
-        return try XCTUnwrap(NSColor(cgColor: colors[index])?.usingColorSpace(.sRGB))
-    }
-
-    private func assertColor(_ layer: CAGradientLayer, at index: Int, equals expected: NSColor,
-                             file: StaticString = #filePath, line: UInt = #line) throws {
-        let actual = try color(layer, at: index)
-        let expected = try XCTUnwrap(expected.usingColorSpace(.sRGB), file: file, line: line)
-        XCTAssertEqual(colorDistance(actual, expected), 0, accuracy: 0.002, file: file, line: line)
-        XCTAssertEqual(actual.alphaComponent, expected.alphaComponent, accuracy: 0.002, file: file, line: line)
     }
 
     private func animation(named name: String, under layer: CALayer) -> CAAnimation? {

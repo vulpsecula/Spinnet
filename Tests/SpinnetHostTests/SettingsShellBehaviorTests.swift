@@ -179,7 +179,7 @@ final class SettingsShellBehaviorTests: XCTestCase {
         }
         XCTAssertEqual(button.accessibilityLabel(), label())
         trigger.trackpadTrigger = .threeFingers
-        privacy.refreshSystemPermissionStatus(includingBackgroundOperations: false)
+        privacy.refreshSystemPermissionStatus()
         root.layoutSubtreeIfNeeded()
         XCTAssertEqual(button.accessibilityLabel(), label())
 

@@ -3,11 +3,6 @@ public struct PluginPrerequisite: Equatable, Sendable {
     public enum Kind: Equatable, Hashable, Sendable {
         case externalApp(bundleID: String, displayName: String)
         case systemPermission(PluginSystemPermission)
-        case hostComponent(HostComponent)
-    }
-
-    public enum HostComponent: Equatable, Hashable, Sendable {
-        case backgroundOperations
     }
 
     public let kind: Kind
@@ -20,7 +15,6 @@ public struct PluginPrerequisite: Equatable, Sendable {
         case .externalApp(_, let name): return .externalAppMissing(name)
         case .systemPermission(.accessibility): return .systemPermissionDenied
         case .systemPermission(.screenRecording): return .screenRecordingDenied
-        case .hostComponent(.backgroundOperations): return .backgroundOperationsRequired
         }
     }
 }

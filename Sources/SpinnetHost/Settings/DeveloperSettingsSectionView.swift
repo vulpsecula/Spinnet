@@ -7,28 +7,21 @@ final class DeveloperSettingsSectionView: HostView {
     private let activation: ActivationModel
     private let content = GeneralSettingsStack(spacing: 24)
     private let diagnosticsValues = GeneralSettingsStack()
-    private let backgroundStatus = GeneralSettingsSymbolLabel(font: .systemFont(ofSize: 10),
-                                                               color: .secondaryLabelColor, spacing: 8)
-    private lazy var backgroundFailure = caption("", color: .systemRed, selectable: true)
     private lazy var logFailure = caption(localized("Could not change Task log recording."), color: .systemRed)
     private let notice = GeneralSettingsSymbolLabel(font: .preferredFont(forTextStyle: .caption1),
                                                          color: .secondaryLabelColor, spacing: 8)
-    private var reinstall: PluginSheetButton!
-    private var remove: PluginSheetButton!
     private var recordLogs: GeneralSettingsToggle!
     private var revealDetail: HostLabel!
     private var revealButton: PluginSheetButton!
     private var appPath: HostLabel!
     private var version: HostLabel!
     private var plugins: HostLabel!
-    private var lastBackgroundStatus: DeveloperTools.BackgroundComponentAction?
 
     init(tools: DeveloperTools, activation: ActivationModel) {
         self.tools = tools
         self.activation = activation
         super.init()
         pinGeneralContent(content)
-        backgroundStatus.combineAccessibility = true
         notice.combineAccessibility = true
         let names = DeveloperSettingsSection.accessibleNames
         makeHeader(title: names[0])
@@ -44,37 +37,27 @@ final class DeveloperSettingsSectionView: HostView {
         addAction(to: host, title: names[2], button: localized("Open"),
                   detail: localized("Run the slow and hanging Action fixtures."),
                   action: tools.openLifecycleTestWindow)
-        host.addRow(divider())
-        reinstall = addAction(to: host, title: names[3], button: localized("Reinstall"),
-                              detail: localized("Install this build's privileged background component again, then check that it answers. macOS asks for an administrator. Stops any running Homebrew Task."),
-                              action: tools.reinstallBackgroundComponent).button
-        host.addRow(divider())
-        remove = addAction(to: host, title: names[4], button: localized("Remove"),
-                           detail: localized("Stop and delete the installed background component, to test a first install. macOS asks for an administrator."),
-                           action: tools.removeBackgroundComponent).button
-        host.addRow(footer(backgroundStatus))
-        host.addRow(footer(backgroundFailure))
 
         if activation.isOfficial { makeActivation() }
 
         let diagnostics = section(localized("Diagnostics"))
-        makeLogRow(title: names[5], in: diagnostics)
+        makeLogRow(title: names[3], in: diagnostics)
         diagnostics.addRow(divider())
         appPath = addValue(localized("App"))
         version = addValue(localized("Version"))
         plugins = addValue(localized("Plugins"))
         diagnostics.addRow(diagnosticsValues)
         diagnosticsValues.isHidden = true
-        addAction(to: diagnostics, title: names[6], button: localized("Copy"),
+        addAction(to: diagnostics, title: names[4], button: localized("Copy"),
                   detail: localized("The app path, version and every loaded Plugin, for an acceptance report.")) { [weak self] in
             self?.run(localized("Diagnostics copied"), tools.copyDiagnostics)
         }
         diagnostics.addRow(divider())
-        (revealButton, revealDetail) = addAction(to: diagnostics, title: names[7], button: localized("Reveal in Finder"),
+        (revealButton, revealDetail) = addAction(to: diagnostics, title: names[5], button: localized("Reveal in Finder"),
                                                   detail: localized("Spinnet's Application Support folder."),
                                                   action: tools.revealDataFolder)
         diagnostics.addRow(divider())
-        addAction(to: diagnostics, title: names[8], button: localized("Copy"),
+        addAction(to: diagnostics, title: names[6], button: localized("Copy"),
                   detail: localized("Streams the Host's and its helpers' logs in Terminal.")) { [weak self] in
             self?.run(localized("Log stream command copied"), tools.copyLogStreamCommand)
         }
@@ -96,31 +79,6 @@ final class DeveloperSettingsSectionView: HostView {
     override func applyModelState() {
         recordLogs.isOn = tools.taskLogRecordingEnabled
         logFailure.isHidden = !tools.taskLogRecordingFailed
-
-        let status = tools.backgroundComponent
-        guard status != lastBackgroundStatus else { return }
-        lastBackgroundStatus = status
-        reinstall.isEnabled = status != .working
-        remove.isEnabled = status != .working
-        backgroundStatus.superview?.isHidden = true
-        backgroundFailure.superview?.isHidden = true
-        switch status {
-        case .idle: break
-        case .working:
-            showBackgroundStatus(localized("Waiting for macOS…"), symbol: "hourglass")
-        case .installed:
-            showBackgroundStatus(localized("The background component answers."), symbol: "checkmark.circle.fill")
-        case .removed:
-            showBackgroundStatus(localized("The background component was removed."), symbol: "checkmark.circle.fill")
-        case .failed(let message):
-            backgroundFailure.attributedText = captionText(message)
-            backgroundFailure.superview?.isHidden = false
-        }
-    }
-
-    private func showBackgroundStatus(_ message: String, symbol: String) {
-        backgroundStatus.setText(message, symbol: symbol)
-        backgroundStatus.superview?.isHidden = false
     }
 
     private func makeHeader(title: String) {
@@ -242,17 +200,9 @@ final class DeveloperSettingsSectionView: HostView {
         return row.value
     }
 
-    private func footer(_ view: NSView) -> NSView {
-        let footer = GeneralSettingsStack()
-        footer.addRow(view)
-        footer.addSpace(12)
-        return footer
-    }
-
-    private func caption(_ text: String, color: NSColor = .secondaryLabelColor, selectable: Bool = false) -> HostLabel {
+    private func caption(_ text: String, color: NSColor = .secondaryLabelColor) -> HostLabel {
         let label = HostLabel(color: color)
         label.attributedText = captionText(text)
-        label.isSelectable = selectable
         return label
     }
 

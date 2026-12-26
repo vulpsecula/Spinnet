@@ -64,7 +64,7 @@ final class RegistryAndStoreTests: XCTestCase {
         )
     }
 
-    func testRegistryListsCommandsAndReportsUnavailableConfiguredActions() throws {
+    func testRegistryReportsUnavailableConfiguredActions() throws {
         let registry = PluginRegistry()
         let originalManifest = try makeManifest(title: "Open URL")
         try registry.register(PluginPackage(
@@ -78,11 +78,11 @@ final class RegistryAndStoreTests: XCTestCase {
             input: .string("https://example.com")
         )
 
-        XCTAssertEqual(registry.availableCommands().map(\.commandID), [CommandID("fixture.open")])
+        XCTAssertTrue(registry.isEnabled(for: originalManifest.id))
         XCTAssertEqual(registry.availability(for: action), .available)
 
         try registry.setEnabled(false, for: originalManifest.id)
-        XCTAssertTrue(registry.availableCommands().isEmpty)
+        XCTAssertFalse(registry.isEnabled(for: originalManifest.id))
         XCTAssertEqual(
             registry.availability(for: action),
             .unavailable(.pluginDisabled)

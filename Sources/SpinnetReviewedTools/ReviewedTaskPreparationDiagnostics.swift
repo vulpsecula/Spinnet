@@ -23,9 +23,6 @@ struct ReviewedTaskPreparationDiagnostics {
         switch next {
         case "reading selected package metadata": progress("Reading selected package information…")
         case "checking package source trust": progress("Checking package sources…")
-        case "inspecting native cask changes": progress("Checking app changes and installer sources…")
-        case "checking installed cask source evidence": progress("Verifying installed app sources…")
-        case "building the native confirmation": progress("Preparing the changes for confirmation…")
         default: break
         }
     }
@@ -33,8 +30,5 @@ struct ReviewedTaskPreparationDiagnostics {
         let now = ProcessInfo.processInfo.systemUptime
         let stages = (completed + ["\(stage)=\(Int((now - stageStarted) * 1000))ms"]).joined(separator: "; ")
         Self.logger.info("Preparation succeeded=\(succeeded, privacy: .public) total_ms=\(Int((now - started) * 1000), privacy: .public) stages=\(stages, privacy: .public)")
-    }
-    static func downloadFinished(bytes: Int64, started: TimeInterval) {
-        logger.info("Confirmation snapshot fetched and hashed bytes=\(bytes, privacy: .public) elapsed_ms=\(Int((ProcessInfo.processInfo.systemUptime - started) * 1000), privacy: .public)")
     }
 }

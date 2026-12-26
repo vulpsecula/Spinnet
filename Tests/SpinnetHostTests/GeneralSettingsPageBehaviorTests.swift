@@ -129,36 +129,6 @@ final class GeneralSettingsPageBehaviorTests: XCTestCase {
         withExtendedLifetime(window) {}
     }
 
-    func testMenuBarTransitionTargetsAndReduceMotion() throws {
-        let defaults = UserDefaults.standard
-        let key = HostStyle.reduceMotionDefaultsKey
-        let previous = defaults.object(forKey: key)
-        defer { defaults.set(previous, forKey: key) }
-        let preview = MenuBarPreviewView(showsStatusItem: false)
-        let window = mount(preview, size: NSSize(width: 600, height: 28))
-        let highlight = try XCTUnwrap(preview.generalDescendants(of: HostView.self).first?.layer)
-        defaults.set(true, forKey: key)
-        preview.showsStatusItem = true
-        XCTAssertEqual(highlight.opacity, 1)
-        XCTAssertEqual(highlight.affineTransform().a, 1, accuracy: 0.001)
-        XCTAssertTrue(highlight.animationKeys()?.isEmpty ?? true)
-        preview.showsStatusItem = false
-        XCTAssertEqual(highlight.opacity, 0)
-        XCTAssertEqual(highlight.affineTransform().a, 0.8, accuracy: 0.001)
-        XCTAssertTrue(highlight.animationKeys()?.isEmpty ?? true)
-
-        defaults.set(false, forKey: key)
-        if !HostStyle.reduceMotion {
-            window.orderFront(nil)
-            defer { window.orderOut(nil) }
-            preview.showsStatusItem = true
-            let motion = try XCTUnwrap(highlight.animation(forKey: "opacity") as? CASpringAnimation)
-            XCTAssertEqual(motion.stiffness, HostMotion.settle.caSpring.stiffness)
-            preview.showsStatusItem = false
-            XCTAssertTrue(highlight.animation(forKey: "opacity") is CASpringAnimation)
-        }
-    }
-
     #if DEBUG
     func testDeveloperReadsDiagnosticsOnAppearanceAndAfterAnAction() throws {
         let fixture = try makeGeneralPageFixture()
@@ -220,8 +190,7 @@ extension XCTestCase {
     }
 
     #if DEBUG
-    func makeGeneralDeveloperTools(onDiagnostics: @escaping () -> Void = {},
-                                   reinstall: @escaping @Sendable () throws -> Void = {}) -> DeveloperTools {
+    func makeGeneralDeveloperTools(onDiagnostics: @escaping () -> Void = {}) -> DeveloperTools {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         addTeardownBlock { try? FileManager.default.removeItem(at: directory) }
         return DeveloperTools(diagnostics: {
@@ -231,7 +200,7 @@ extension XCTestCase {
                                         dataDirectory: "/Users/test/Library/Application Support/Spinnet",
                                         plugins: [], refused: [])
         }, dataDirectory: directory, showLifecycleTestWindow: {}, canRelaunch: false,
-           pasteboard: NSPasteboard.withUniqueName(), reinstallBackgroundComponent: reinstall)
+           pasteboard: NSPasteboard.withUniqueName())
     }
     #endif
 }

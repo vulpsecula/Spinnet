@@ -15,7 +15,6 @@ final class PasswordPrompt: NSObject, NSWindowDelegate {
 
     let panel: NSPanel
     let password = PromptSecureField()
-    private var response: NSApplication.ModalResponse = .cancel
 
     init(command: String, hostIcon: NSImage?) {
         panel = PasswordPanel(contentRect: NSRect(x: 0, y: 0, width: Self.width, height: 300),

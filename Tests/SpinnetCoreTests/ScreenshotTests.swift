@@ -97,7 +97,6 @@ final class ScreenshotTests: XCTestCase {
         XCTAssertEqual(ScreenshotSettings.AfterCapture.allCases.map(\.title),
                        ["Copy to Clipboard", "Save to Folder", "Copy and Save"])
         XCTAssertEqual(ScreenshotSettings.FileFormat.allCases.map(\.title), ["Automatic", "PNG", "JPEG"])
-        XCTAssertTrue(ScreenshotSettings.FileFormat.allCases.allSatisfy { !$0.summary.isEmpty })
     }
 
     /// A format chosen before Automatic existed is still read as chosen.

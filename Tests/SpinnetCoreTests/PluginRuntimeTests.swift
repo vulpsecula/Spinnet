@@ -1686,7 +1686,6 @@ final class PluginRuntimeTests: XCTestCase {
         defer { supervisor.shutdown() }
         try registry.register(package)
         XCTAssertFalse(registry.menuItemPresets().isEmpty)
-        XCTAssertFalse(registry.availableCommands().isEmpty)
         let command = try XCTUnwrap(package.manifest.commands.first { $0.execution == .host })
         let action = try ActionConfiguration(id: ActionID("declarative"), pluginID: package.manifest.id,
             command: command, input: .string("https://example.com"))

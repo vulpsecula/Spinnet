@@ -1,19 +1,18 @@
 import Foundation
 
 /// Who this build is to macOS: its bundle identifier, the prefix every
-/// signed helper and privileged service name shares, and the folder its
+/// signed helper shares, and the folder its
 /// saved data lives in.
 ///
 /// A release build (the release configuration that packaging builds) is
 /// Spinnet itself. A development build (the debug configuration the launcher
 /// and tests build, Official or not) is a separate app, so the two can be
-/// installed side by side without sharing System Permissions, settings,
-/// saved data or the Root helper, and a development helper can never answer
-/// for a release Host.
+/// installed side by side without sharing System Permissions, settings or
+/// saved data, and a development helper can never answer for a release Host.
 public struct SpinnetBuildIdentity: Equatable, Sendable {
     /// The bundle identifier the Host is signed and registered with.
     public let hostBundleIdentifier: String
-    /// The prefix of every helper's signing identifier and Root service name.
+    /// The prefix of every helper's signing identifier.
     public let identifierPrefix: String
     /// The folder in Application Support that holds the user's saved data.
     public let dataFolderName: String

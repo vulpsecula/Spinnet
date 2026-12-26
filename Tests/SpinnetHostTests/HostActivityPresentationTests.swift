@@ -152,7 +152,7 @@ final class HostActivityPresentationTests: XCTestCase {
 
         let activities = HostActivities(retention: .never)
         let host = HostReviewedToolTasks(activities: activities, journal: root,
-                                         runnerURL: URL(fileURLWithPath: "/missing"), nativeInspection: nil)
+                                         runnerURL: URL(fileURLWithPath: "/missing"))
         let activity = try XCTUnwrap(activities.list().first { $0.id == id })
         let controller = StatusItemController(openSettings: {}, quit: {}, activities: activities)
         let item = try XCTUnwrap(controller.makeMenu().items.first { $0.representedObject as? String == id && $0.action != nil })

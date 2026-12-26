@@ -276,12 +276,6 @@ final class RadialMenuView: NSView {
     private var awaitsInsertedSlot = false
     private static let insertionPlaceholderID = UUID()
 
-    /// Where a Library Preset being dragged would add a new Slot, if it
-    /// would.
-    var libraryInsertionIndex: Int? {
-        if case .insert(let index) = presetDropTarget { return index }
-        return nil
-    }
     private(set) var editorSlots: [EditorMenuSlot] = []
 
     // MARK: Moments
@@ -719,10 +713,6 @@ final class RadialMenuView: NSView {
         updateRaiseTargets()
         rebuildEditButtons()
         needsDisplay = true
-    }
-
-    func reload(items: [MenuItemPresentation]) {
-        reload(slots: items.map(MenuSlotPresentation.occupied))
     }
 
     func applyAppearance(_ appearance: MenuAppearanceConfiguration) {
@@ -1375,15 +1365,6 @@ final class RadialMenuView: NSView {
         }
         updateHover(at: point)
         return index
-    }
-
-    /// The index a new Slot takes beside `target`: before it when the pointer
-    /// is on its counter-clockwise half, after it otherwise.
-    private func insertionIndex(beside target: Int, at point: CGPoint) -> Int {
-        let step = 2 * CGFloat.pi / CGFloat(slots.count)
-        let angle = CGFloat.pi / 2 - atan2(point.y - bounds.midY, point.x - bounds.midX)
-        let centre = CGFloat(target) * step
-        return atan2(sin(angle - centre), cos(angle - centre)) >= 0 ? target + 1 : target
     }
 
     private func slotIndex(at point: CGPoint) -> Int? {
@@ -2316,11 +2297,6 @@ final class RadialMenuView: NSView {
         return slotArcOrigin(at: index) != nil && now < (slotMotionStarted ?? now) + slotMotionDuration
     }
 
-    /// Whether any Slot moves along the ring at `now`.
-    func areSlotsMoving(at now: TimeInterval) -> Bool {
-        !slotArcOrigins.isEmpty && now < (slotMotionStarted ?? now) + slotMotionDuration
-    }
-
     /// Displays once more when the motions under way have ended.
     private func scheduleSettling() {
         settling?.invalidate()
@@ -3052,13 +3028,6 @@ final class RadialMenuView: NSView {
         hintShown = HostStyle.reduceMotion ? 0 : CACurrentMediaTime()
         scheduleSettling()
         needsDisplay = true
-    }
-
-    /// The Primary Action the raised Slot's hint names; nil while none shows.
-    var actionHint: String? {
-        guard presentationMode == .runtime, alternateRingItemIndex == nil, let index = selectedIndex,
-              slots.indices.contains(index) else { return nil }
-        return slots[index].item?.primaryAction.title
     }
 
     private func drawFitted(_ image: NSImage, in rect: NSRect, fraction: CGFloat = 1) {

@@ -41,7 +41,7 @@ enum HomebrewTaskNativeConfirmation {
         var totalBytes = 0
         func add(_ id: String, _ title: HostText, _ detail: [HostText], presentation: HostConfirmationDetails.Row.Presentation = .action,
                  packageName: String? = nil, versions: HostText? = nil) throws {
-            guard !cancellation.isCancelled else { throw HomebrewNativeInspection.Failure.authorizationCancelled }
+            guard !cancellation.isCancelled else { throw PluginHostServiceError.unavailable("The Task preparation was cancelled") }
             let row = HostConfirmationDetails.Row(id: id, title: title, detail: detail, presentation: presentation,
                                                   packageName: packageName, packageVersions: versions)
             let size = id.utf8.count + row.title.utf8.count + row.detail.utf8.count

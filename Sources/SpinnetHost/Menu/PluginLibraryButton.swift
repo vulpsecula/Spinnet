@@ -125,14 +125,6 @@ final class PluginLibraryCapsule: PluginLibraryLayout {
         place(parts, x: (bounds.width - size.width) / 2, y: 0, width: size.width, height: bounds.height)
     }
 
-    func animateArtworkChange() {
-        let transition = CATransition()
-        transition.type = .fade
-        transition.duration = HostStyle.reduceMotion ? 0.12 : HostMotion.settle.nearlySettledDuration
-        transition.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
-        backing.layer?.add(transition, forKey: "selection")
-    }
-
     override func updateLayerColors() {
         withoutLayerActions {
             let colors = fill()

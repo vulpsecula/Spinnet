@@ -491,7 +491,7 @@ final class UISnapshotTests: XCTestCase {
             trigger.mouseOpeningDelay = 0.2
             let granted = PrivacyPermissionsModel(grantStore: PluginCapabilityGrantStore(), manifests: { [] },
                                                      accessibilityPermissionCheck: { true }, defaults: .standard)
-            granted.refreshSystemPermissionStatus(includingBackgroundOperations: false)
+            granted.refreshSystemPermissionStatus()
             for column in [OpenMenuPanel.Column.mouse, .keyboard, .trackpad] {
                 try writeOpenMenuPanel(trigger: trigger, privacy: granted,
                                        column: column, name: "board-open-menu-\(column)-\(appearance)",
@@ -952,7 +952,7 @@ final class UISnapshotTests: XCTestCase {
                     try snap("2-permissions")
                     model.welcomeGuide.next()
                     granted = true
-                    model.privacy.refreshSystemPermissionStatus(includingBackgroundOperations: false)
+                    model.privacy.refreshSystemPermissionStatus()
                     try snap("3-trigger")
                     model.welcomeGuide.next()
                     try snap("4-plugins")

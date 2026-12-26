@@ -190,8 +190,7 @@ private final class WelcomeGuideTwinFixture {
             accessibilityPermissionRequest: {},
             defaults: defaults,
             screenRecordingPermissionCheck: { screenRecordingGranted },
-            screenRecordingPermissionRequest: { false },
-            backgroundOperationsCheck: { .notEnabled }
+            screenRecordingPermissionRequest: { false }
         )
         if screenRecordingAwaitsRestart {
             privacy.canRelaunch = true

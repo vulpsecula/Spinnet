@@ -59,7 +59,7 @@ final class HomebrewCatalogRefreshTests: XCTestCase {
             let action = try ActionConfiguration(id: .init("show"), pluginID: owner, command: command, input: .null)
             var reviews = 0, authorizations = 0
             let tasks = HostReviewedToolTasks(activities: HostActivities(), journal: root.appendingPathComponent("tasks"), runnerURL: URL(fileURLWithPath: "/usr/bin/true"),
-                executable: { URL(fileURLWithPath: "/opt/homebrew/bin/brew") }, preflight: { _ in reviews += 1; return .object([:]) }, trustedTaps: { [] }, nativeInspection: nil)
+                executable: { URL(fileURLWithPath: "/opt/homebrew/bin/brew") }, preflight: { _ in reviews += 1; return .object([:]) }, trustedTaps: { [] })
             let confirmation = Confirmation()
             let performer = ReviewedTaskOperationPerformer(tasks: tasks, confirmations: confirmation, registry: registry, background: { $0() }, executor: { $0() }, schedule: { _, _ in })
             var outcomes: [HostOperationOutcome] = []

@@ -112,15 +112,6 @@ public enum PluginSystemPermission: String, Codable, CaseIterable, Equatable, Ha
             return "Screen Recording"
         }
     }
-
-    public var explanation: String {
-        switch self {
-        case .accessibility:
-            return "Lets Spinnet intercept the configured Side Button, see the chosen trackpad tap, read selected text, send keyboard actions such as Paste or Cut, move the focused window, and close or quit an App through its own menu for the Plugins you installed."
-        case .screenRecording:
-            return "Lets Spinnet take screenshots, for its own Capture commands and for Plugins that capture the screen. Spinnet asks for it only when you choose Enable Screen Recording."
-        }
-    }
 }
 
 /// A narrow operation exposed by the Host to a Plugin helper.

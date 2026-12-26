@@ -1142,10 +1142,6 @@ public final class PluginRuntimeConnection {
         }
     }
 
-    public func close() {
-        state = .closed
-    }
-
     private func fail<T>(_ message: String) throws -> T {
         state = .closed
         throw PluginRuntimeError.protocolViolation(message)
@@ -1670,6 +1666,3 @@ public final class PluginRuntimeSupervisor: ScriptedActionExecutor {
 
 
 }
-
-public typealias PluginRuntimeRequest = PluginRuntimeInvocation
-public typealias PluginRuntimeResult = PluginRuntimeResponse

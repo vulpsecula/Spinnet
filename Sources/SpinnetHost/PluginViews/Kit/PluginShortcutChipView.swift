@@ -5,17 +5,6 @@ import AppKit
 /// above and below, on a 4-point-radius fill of the label colour at 0.08.
 /// Hidden from VoiceOver (the button around it says the shortcut).
 final class PluginShortcutChipView: HostView {
-    var text: String {
-        get { label.text }
-        set { label.text = newValue; invalidateIntrinsicContentSize(); needsLayout = true }
-    }
-
-    /// Off inside a native button, as its label draws (HostLabel).
-    var quantizesGlyphs: Bool {
-        get { label.quantizesGlyphs }
-        set { label.quantizesGlyphs = newValue }
-    }
-
     /// On a primary button's accent: white on a white quarter fill.
     var isOnAccent = false {
         didSet {

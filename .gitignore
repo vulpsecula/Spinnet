@@ -13,3 +13,4 @@ dist/
 tmp/
 /.audit-archive/
 /measurements/
+__pycache__/

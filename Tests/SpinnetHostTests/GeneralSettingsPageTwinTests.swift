@@ -62,16 +62,6 @@ final class GeneralSettingsPageTwinTests: XCTestCase {
         }
     }
 
-    func testMenuBarPreview() throws {
-        for scale in scales {
-            for enabled in [true, false] {
-                try checkAppearance("general-menu-bar/show=\(enabled)/\(scale)", width: 600, scale: scale) {
-                    MenuBarPreviewView(showsStatusItem: enabled)
-                }
-            }
-        }
-    }
-
     func testLanguageRow() throws {
         for scale in scales {
             for state in ["system", "relaunch", "quit"] {
@@ -88,22 +78,9 @@ final class GeneralSettingsPageTwinTests: XCTestCase {
     #if DEBUG
     func testDeveloperSection() throws {
         for scale in scales {
-            for state in ["diagnostics", "working", "failed", "notice"] {
+            for state in ["diagnostics", "notice"] {
                 let fixture = try makeGeneralPageFixture()
-                let release = DispatchSemaphore(value: 0)
-                defer { release.signal() }
-                let tools = makeGeneralDeveloperTools(reinstall: {
-                    if state == "working" { release.wait() }
-                    throw GeneralPageFixtureError()
-                })
-                if state == "working" || state == "failed" { tools.reinstallBackgroundComponent() }
-                if state == "failed" {
-                    let limit = Date(timeIntervalSinceNow: 2)
-                    while tools.backgroundComponent == .working, Date() < limit {
-                        RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.01))
-                    }
-                    XCTAssertEqual(tools.backgroundComponent, .failed(GeneralPageFixtureError().localizedDescription))
-                }
+                let tools = makeGeneralDeveloperTools()
                 let activation = fixture.model.activation
                 let info = SettingsStageInfo(size: stageSize, soft: true)
                 try checkAppearance("general-developer/\(state)/\(scale)", scale: scale, margin: 36) {

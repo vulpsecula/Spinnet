@@ -35,7 +35,7 @@ final class PermissionActionColumn {
 
 /// A system permission: its name with its status under it, and its button,
 /// as wide as the other buttons in the card, at the trailing edge.
-class PermissionRowView: PrivacyLayoutView {
+final class PermissionRowView: PrivacyLayoutView {
     private let tile: SettingsGlyphBadgeView
     private let titleLabel: HostLabel
     private let statusPill = PermissionStatusView()
@@ -45,19 +45,16 @@ class PermissionRowView: PrivacyLayoutView {
         didSet { actionColumn?.add(self) }
     }
     private let noteLabel = HostLabel(style: HostStyle.Settings.Font.bodySm, color: .systemOrange)
-    private let errorLabel = HostLabel(style: HostStyle.Settings.Font.bodySm, color: .systemRed)
     private let restartButton = PermissionRestartLinkView()
 
-    init(tile: PermissionTile, title: String, accessibilityName: String? = nil,
-         action: @escaping () -> Void) {
+    init(tile: PermissionTile, title: String, action: @escaping () -> Void) {
         self.tile = SettingsGlyphBadgeView(tile.icon)
         titleLabel = HostLabel(title, style: HostStyle.Settings.Font.body, color: HostStyle.Chrome.label)
         actionButton = PanelPillButton(title: "", prominent: false, action: action)
         super.init()
         spokenRole = .group
-        setAccessibilityLabel(accessibilityName ?? title)
-        errorLabel.isSelectable = true
-        for view in [self.tile, titleLabel, statusPill, actionButton, noteLabel, errorLabel, restartButton] {
+        setAccessibilityLabel(title)
+        for view in [self.tile, titleLabel, statusPill, actionButton, noteLabel, restartButton] {
             addSubview(view)
         }
     }
@@ -66,9 +63,9 @@ class PermissionRowView: PrivacyLayoutView {
 
     /// `actionTitle` is the full title VoiceOver hears; the button shows only
     /// the action, `buttonTitle`, accent-filled when `prominent`.
-    func update(status: String, tone: SettingsStatusPill.Tone, note: String? = nil, error: String? = nil,
+    func update(status: String, tone: SettingsStatusPill.Tone, note: String? = nil,
                 actionTitle: String, buttonTitle: String? = nil, prominent: Bool = false,
-                actionDisabled: Bool = false, restart: (() -> Void)? = nil) {
+                restart: (() -> Void)? = nil) {
         statusPill.update(status: status, tone: tone, title: titleLabel.text)
         let shown = buttonTitle ?? actionTitle
         if actionButton.title != shown { actionButton.title = shown }
@@ -77,12 +74,9 @@ class PermissionRowView: PrivacyLayoutView {
         actionButton.setAccessibilityTitle("")
         actionButton.cell?.setAccessibilityLabel(actionTitle)
         actionButton.cell?.setAccessibilityTitle("")
-        actionButton.isEnabled = !actionDisabled
         actionColumn?.invalidate(except: self)
         noteLabel.text = note ?? ""
         noteLabel.isHidden = note == nil
-        errorLabel.text = error ?? ""
-        errorLabel.isHidden = error == nil
         restartButton.actionHandler = restart ?? {}
         restartButton.isHidden = restart == nil
         invalidatePrivacyLayout()
@@ -126,7 +120,7 @@ class PermissionRowView: PrivacyLayoutView {
               width: action.width, height: action.height, placing: placing)
 
         var y = height
-        for view in [noteLabel, errorLabel, restartButton] where !view.isHidden {
+        for view in [noteLabel, restartButton] where !view.isHidden {
             let height = contentHeight(of: view, width: available)
             let width = view === restartButton ? view.intrinsicContentSize.width : available
             place(view, x: leading, y: y, width: width, height: height, placing: placing)

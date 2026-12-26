@@ -303,13 +303,6 @@ public enum PluginImageSource: Equatable, Hashable {
         if case .url(let url) = self { return HTTPSDestination.host(of: url) }
         return nil
     }
-
-    public var json: JSONValue {
-        switch self {
-        case .resource(let path): return .object(["resource": .string(path)])
-        case .url(let url): return .object(["url": .string(url.absoluteString)])
-        }
-    }
 }
 
 /// An `icon` component at a given size. With a `label` VoiceOver reads it;

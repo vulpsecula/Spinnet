@@ -877,8 +877,6 @@ public struct PluginPageCollection: Equatable {
         items.indices.contains(position - start) ? items[position - start] : nil
     }
 
-    public func item(_ id: String) -> PluginPageItem? { positions[id].flatMap(item(at:)) }
-
     /// The positions the answer gave items for.
     public var slice: Range<Int> { start..<(start + items.count) }
 

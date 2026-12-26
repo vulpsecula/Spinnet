@@ -34,7 +34,6 @@ public final class HostReviewedToolTasks {
     private let trustedItems: (String) throws -> [String]
     private let resolveCurrentTrust: ((String, String) throws -> Bool)?
     private let targetResolver: TargetResolver
-    private let legacyRecovery: LegacyHomebrewTaskRecovery
     private let hostIsCurrent: () throws -> Void
     private let lock = NSRecursiveLock()
     private var pending: HomebrewTaskPlan?
@@ -55,10 +54,7 @@ public final class HostReviewedToolTasks {
                 executable: @escaping () throws -> URL = HomebrewReadProfile.discover,
                 preflight: Preflight? = nil, cancellablePreflight: CancellablePreflight? = nil, trustedTaps: (() throws -> [String])? = nil, trustedItems: ((String) throws -> [String])? = nil,
                 targetResolver: @escaping TargetResolver = { _, _ in throw PluginHostServiceError.tool(.planChanged) },
-                nativeInspection: HomebrewNativeInspectionTransporting? = HomebrewNativeInspectionTransport(),
                 recoveryPower: PowerAssertions? = nil,
-                privilegedTaskIsRunning: @escaping (HomebrewPrivilegePlan) throws -> Bool = HomebrewSystemAuthorization.taskIsRunning,
-                stopPrivilegedTask: @escaping (HomebrewPrivilegePlan) throws -> Void = HomebrewSystemAuthorization.stopTask,
                 hostIsCurrent: @escaping () throws -> Void = { try HostCodeCurrency.verify() }) {
         self.activities = activities; root = journal; self.runnerURL = runnerURL; self.executable = executable
         self.preflight = cancellablePreflight ?? preflight.map { work in { input, _ in try work(input) } }
@@ -69,8 +65,6 @@ public final class HostReviewedToolTasks {
             try HomebrewReadProfile.explicitlyTrusted(name, kind: kind, executable: executable(), deadline: Date().addingTimeInterval(15))
         } : nil
         self.targetResolver = targetResolver
-        legacyRecovery = LegacyHomebrewTaskRecovery(activities: activities, journal: journal, transport: nativeInspection,
-            isRunning: privilegedTaskIsRunning, stop: stopPrivilegedTask)
         self.recoveryPower = recoveryPower
         self.hostIsCurrent = hostIsCurrent
         recover()
@@ -84,7 +78,7 @@ public final class HostReviewedToolTasks {
     private func executionHeld(_ record: HomebrewTaskJournal) -> Bool { record.result == nil || orphanedTasks.contains(record.id) }
     public var hasRunningTasks: Bool {
         lock.lock(); defer { lock.unlock() }
-        return pending != nil || legacyRecovery.hasPendingInspection || taskRecoveryUnavailable || records.values.contains { executionHeld($0) }
+        return pending != nil || taskRecoveryUnavailable || records.values.contains { executionHeld($0) }
     }
     public func ownerGeneration(_ owner: PluginID) -> Int { lock.lock(); defer { lock.unlock() }; return generations[owner, default: 0] }
     public func prepare(_ input: HomebrewTaskInput, owner: PluginID, pluginName: String,
@@ -97,11 +91,11 @@ public final class HostReviewedToolTasks {
         // the user confirms a Task that cannot start.
         try hostIsCurrent()
         lock.lock()
-        let locallyBusy = exiting || pending != nil || legacyRecovery.hasPendingInspection || taskRecoveryUnavailable || records.values.contains { executionHeld($0) }
+        let locallyBusy = exiting || pending != nil || taskRecoveryUnavailable || records.values.contains { executionHeld($0) }
         lock.unlock()
         guard !locallyBusy else { throw PluginHostServiceError.tool(.busy) }
         lock.lock()
-        guard !exiting, pending == nil, !legacyRecovery.hasPendingInspection, !taskRecoveryUnavailable, !records.values.contains(where: { executionHeld($0) }) else {
+        guard !exiting, pending == nil, !taskRecoveryUnavailable, !records.values.contains(where: { executionHeld($0) }) else {
             lock.unlock(); throw PluginHostServiceError.tool(.busy)
         }
         let generation = generations[owner, default: 0]
@@ -207,7 +201,6 @@ public final class HostReviewedToolTasks {
         lock.lock(); let cancellation = pending?.id == plan.id ? pendingCancellation : nil
         if pending?.id == plan.id, preparationID != plan.id { pending = nil; pendingCancellation = nil }
         lock.unlock(); cancellation?.cancel()
-        legacyRecovery.refreshInspection()
     }
     /// Stop pre-admission work, including a prepare call that has not returned
     /// a plan yet. Its reservation remains until the owned operation exits.
@@ -298,14 +291,6 @@ public final class HostReviewedToolTasks {
             orphanStopTimes[id] = orphanStopTimes[id] ?? ProcessInfo.processInfo.systemUptime
             stopOrphan(record)
         }
-        legacyRecovery.stopPrivilegedExecution(record) { [weak self] in
-            guard let self else { return }
-            self.lock.lock(); defer { self.lock.unlock() }
-            if var current = self.records[id], self.executionHeld(current) {
-                current.stage = "Stop attempted; authenticated Root control unavailable; waiting for actual reaping"
-                self.records[id] = current; self.publish(current)
-            }
-        }
     }
     /// The Task of a disabled or removed owner is detached, never stopped, and
     /// installing the Plugin again does not give it back. The Host still
@@ -330,7 +315,6 @@ public final class HostReviewedToolTasks {
     public func cancelExit() { lock.lock(); exiting = false; lock.unlock() }
     public func stopAll() { cancelPending(); lock.lock(); let ids = records.values.filter { executionHeld($0) }.map(\.id); lock.unlock(); ids.forEach { try? stop($0) } }
     public func refresh() {
-        legacyRecovery.refreshInspection()
         lock.lock()
         var expiredUnlisted: [String] = []
         for (id, held) in records {
@@ -338,11 +322,10 @@ public final class HostReviewedToolTasks {
             guard var current = try? HomebrewTaskJournal.load(from: directory) else { continue }
             current.detached = held.detached || FileManager.default.fileExists(atPath: directory.appendingPathComponent("detached").path)
             let activeLease = (try? HomebrewTaskProcessLease.load(from: directory)).map { !$0.provesNoOwnedExecution } ?? false
-            let rootPending = legacyRecovery.mayHavePrivilegedExecution(current)
             // Terminal output can be committed before the runner exits. Its
-            // unresolved lease/Root work still owns the lane and Host Stop.
-            if current.result != nil && (activeLease || rootPending) { orphanedTasks.insert(id) }
-            if current.result == nil || orphanedTasks.contains(id) || activeLease || rootPending {
+            // unresolved lease still owns the lane and Host Stop.
+            if current.result != nil && activeLease { orphanedTasks.insert(id) }
+            if current.result == nil || orphanedTasks.contains(id) || activeLease {
                 let runnerPID = held.runnerPID ?? current.runnerPID
                 let identity = held.runnerIdentity ?? current.runnerIdentity
                 if let runnerPID, let identity, HomebrewTaskProcess.startIdentity(runnerPID) != identity {
@@ -350,16 +333,6 @@ public final class HostReviewedToolTasks {
                 }
             }
             if orphanedTasks.contains(id) { reconcileLostRunner(&current, directory: directory) }
-            // After authenticated Root idleness AND an actually reaped runner,
-            // legacy history must not require that daemon on every later Host
-            // launch. Keep the outcome/output, retire only the spent authority.
-            if !executionHeld(current), legacyRecovery.privilegePlanIsProvenIdle(current),
-               let lease = try? HomebrewTaskProcessLease.load(from: directory), lease.provesNoOwnedExecution,
-               lease.runnerPID == current.runnerPID, lease.runnerIdentity == current.runnerIdentity,
-               HomebrewTaskProcess.startIdentity(lease.runnerPID) != lease.runnerIdentity {
-                current.privilegePlan = nil
-                try? current.save(to: directory)
-            }
             records[id] = current; publish(current)
             if !executionHeld(current), activities.shouldExpireEndedTask(at: current.ended) {
                 expiredUnlisted.append(id)
@@ -465,9 +438,8 @@ public final class HostReviewedToolTasks {
             } catch { incompleteRecovery(); continue }
             record.detached = FileManager.default.fileExists(atPath: directory.appendingPathComponent("detached").path)
             let activeLease = (try? HomebrewTaskProcessLease.load(from: directory)).map { !$0.provesNoOwnedExecution } ?? false
-            let rootPending = record.privilegePlan?.requiresSystemAuthorization == true
-            let terminalExecutionHeld = record.result != nil && (activeLease || rootPending)
-            if record.result == nil || activeLease || rootPending,
+            let terminalExecutionHeld = record.result != nil && activeLease
+            if record.result == nil || activeLease,
                terminalExecutionHeld || record.runnerPID == nil || record.runnerIdentity == nil || HomebrewTaskProcess.startIdentity(record.runnerPID!) != record.runnerIdentity {
                 reconcileLostRunner(&record, directory: directory)
             }
@@ -494,8 +466,7 @@ public final class HostReviewedToolTasks {
     private func reconcileLostRunner(_ record: inout HomebrewTaskJournal, directory: URL) {
         let lease = try? HomebrewTaskProcessLease.load(from: directory)
         let sameRunner = lease?.runnerPID == record.runnerPID && lease?.runnerIdentity == record.runnerIdentity
-        let rootBusy = legacyRecovery.mayHavePrivilegedExecution(record, refresh: true)
-        if sameRunner, lease?.provesNoOwnedExecution == true, !rootBusy {
+        if sameRunner, lease?.provesNoOwnedExecution == true {
             if record.result == nil { record.result = .object(["outcome": .string("unknown")]); record.ended = Date() }
             orphanedTasks.remove(record.id); recoveryPowerReleases.removeValue(forKey: record.id)?()
         } else {
@@ -518,8 +489,7 @@ public final class HostReviewedToolTasks {
               lease.runnerPID == record.runnerPID, lease.runnerIdentity == record.runnerIdentity else { return }
         let elapsed = ProcessInfo.processInfo.systemUptime - (orphanStopTimes[record.id] ?? ProcessInfo.processInfo.systemUptime)
         let signal = elapsed < 10 ? SIGINT : elapsed < 15 ? SIGTERM : SIGKILL
-        // The user-owned recovery file carries no Root admission. These are
-        // exact same-account PID births; an absent/unknown PID never grants
+        // These are exact same-account PID births; an absent/unknown PID never grants
         // authority over a numeric process group or an unrelated process.
         lease.stopVerifiedMembers(signal: signal)
     }
@@ -721,7 +691,6 @@ public struct HomebrewTaskJournal: Codable {
     public var scope: PluginCapabilityScope? = nil
     public var steps: [JSONValue]? = nil
     public var executionModel: String? = nil
-    public var privilegePlan: HomebrewPrivilegePlan? = nil
     public var stepMetadata: [JSONValue]? = nil
     /// Store the full bounded transcript once; the short Plugin summary is
     /// projected from it by the Host rather than duplicated in new journals.

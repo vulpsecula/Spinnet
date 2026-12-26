@@ -53,7 +53,6 @@ final class SettingsRowLines: PrivacyLayoutView {
     required init?(coder: NSCoder) { fatalError("Not supported") }
 
     var detail: String { detailLabel.text }
-    var isWarning: Bool { !warning.isHidden }
 
     func update(detail: String?, dot color: NSColor? = nil) {
         show(detail, color: HostStyle.Chrome.secondary)

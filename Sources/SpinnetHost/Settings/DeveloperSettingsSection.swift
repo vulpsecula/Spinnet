@@ -8,8 +8,6 @@ enum DeveloperSettingsSection {
         localized("Developer"),
         localized("Relaunch Spinnet"),
         localized("Lifecycle Test Window"),
-        localized("Reinstall Background Component"),
-        localized("Remove Background Component"),
         localized("Record Task logs"),
         localized("Copy Diagnostics"),
         localized("Reveal Data Folder"),

@@ -38,8 +38,7 @@ final class SettingsShellTwinTests: XCTestCase {
                     trigger.trackpadTrigger = .threeFingers
                 }
                 let privacy = PrivacyPermissionsModel(grantStore: PluginCapabilityGrantStore(), manifests: { [] },
-                    accessibilityPermissionCheck: { granted }, defaults: defaults, screenRecordingPermissionCheck: { false },
-                    backgroundOperationsCheck: { .notEnabled })
+                    accessibilityPermissionCheck: { granted }, defaults: defaults, screenRecordingPermissionCheck: { false })
                 try checkAppearance("status/\(name)/\(scale)", width: 200, scale: scale) {
                     SettingsTriggerStatusBarView(trigger: trigger, privacy: privacy, onToggle: {})
                 }

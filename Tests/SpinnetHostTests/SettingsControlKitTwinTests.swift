@@ -22,41 +22,6 @@ final class SettingsControlKitTwinTests: XCTestCase {
         }
     }
 
-    func testPanelOutline() throws {
-        for scale: CGFloat in [1, 1.5] {
-            for enabled in [true, false] {
-                try checkAppearance("outline/enabled=\(enabled)/scale=\(scale)", scale: scale) {
-                    let button = PanelOutlineButton(title: "Configure", action: {})
-                    button.isEnabled = enabled
-                    return button
-                }
-            }
-        }
-    }
-
-    func testGlassAccentPill() throws {
-        for scale: CGFloat in [1, 1.5] {
-            try checkAppearance("accent-pill/scale=\(scale)", scale: scale) {
-                GlassAccentPillButton(title: "Enable", action: {})
-            }
-        }
-    }
-
-    func testPalette() throws {
-        let label = "Add Slot"
-        let sizes: [(CGFloat, CGFloat)] = [(16, 28), (20, 36)]
-        for (iconSize, diameter) in sizes {
-            for enabled in [true, false] {
-                try checkAppearance("palette/\(iconSize)-in-\(diameter)/enabled=\(enabled)") {
-                    let button = SettingsPaletteButton(icon: .plus, iconSize: iconSize, diameter: diameter,
-                                                       label: label, action: {})
-                    button.isEnabled = enabled
-                    return button
-                }
-            }
-        }
-    }
-
     /// The link keeps its small control font at any Text Size, as the
     /// original does.
     func testRestartLink() throws {

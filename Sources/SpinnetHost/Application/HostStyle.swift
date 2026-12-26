@@ -20,11 +20,8 @@ enum HostStyle {
     }
 
     enum Space {
-        static let xs: CGFloat = 4
         static let s: CGFloat = 8
-        static let m: CGFloat = 12
         static let l: CGFloat = 16
-        static let xl: CGFloat = 24
     }
 
     /// The gutter between two Menu keys.
@@ -54,12 +51,7 @@ enum HostStyle {
     // MARK: Type
 
     enum Font {
-        static let windowTitle = TextStyle.windowTitle.nsFont(scale: 1)
         static let body = TextStyle.body.nsFont(scale: 1)
-        static let bodyEmphasis = TextStyle.bodyEmphasis.nsFont(scale: 1)
-        static let secondary = TextStyle.secondary.nsFont(scale: 1)
-        static let sectionLabel = TextStyle.sectionLabel.nsFont(scale: 1)
-        static let mono = TextStyle.mono.nsFont(scale: 1)
         static let sheetTitle = TextStyle.sheetTitle.nsFont(scale: 1)
     }
 
@@ -88,7 +80,6 @@ enum HostStyle {
         static let done = NSColor.systemGreen
         static let needsAttention = NSColor.systemOrange
         static let failed = NSColor.systemRed
-        static let ongoing = NSColor.controlAccentColor
         /// A line that says what does not work, and the glyph before it.
         static let warningText = dynamic(light: 0x9A4A00, dark: 0xFFB454)
         static let warningGlyph = dynamic(light: 0xD96A00, dark: 0xFF9500)
@@ -301,7 +292,6 @@ enum HostStyle {
         static let marketplaceDetailsBadge: CGFloat = 56
         static let configurationSheetSize = NSSize(width: 520, height: 478)
         static let pluginSheetWidth: CGFloat = 600
-        static let selectedCardRing: CGFloat = 2
         static let columnSectionGap = Space.s4
         static let popUpMenuMinimumWidth: CGFloat = 184
         static var buttonGlass: (NSColor, NSColor?) {
@@ -361,12 +351,6 @@ enum HostStyle {
         let accent = NSColor.controlAccentColor.usingColorSpace(.sRGB) ?? .systemBlue
         let top = accent.blended(withFraction: 0.16, of: .white) ?? accent
         return (top, accent)
-    }
-
-    /// The shadow colour under accent fills: a darker accent.
-    static var accentShadow: NSColor {
-        let accent = NSColor.controlAccentColor.usingColorSpace(.sRGB) ?? .systemBlue
-        return accent.blended(withFraction: 0.25, of: .black) ?? accent
     }
 
     /// Opaque stand-ins for glass under Reduce Transparency.

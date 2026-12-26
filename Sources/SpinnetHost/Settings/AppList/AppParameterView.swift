@@ -80,11 +80,6 @@ final class PluginStatusLineView: PluginSheetRow {
     }
 
     required init?(coder: NSCoder) { fatalError("Not supported") }
-
-    func update(_ text: String, color: NSColor) {
-        dot.color = color
-        self.text = text
-    }
 }
 
 /// DESIGN.md's 6-point status dot.

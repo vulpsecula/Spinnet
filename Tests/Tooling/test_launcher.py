@@ -17,8 +17,13 @@ HELPERS = {
     "SpinnetPluginHelper": None,
     "SpinnetToolTaskRunner": "task-runner",
     "SpinnetHomebrewAskpass": "homebrew-askpass",
-    "SpinnetToolAuthorizationClient": "authorization-client",
+    "SpinnetAppScriptRunner": "app-script-runner",
+}
+# SpinnetBackgroundRemover under the names and identifiers of the component it
+# removes, and as the two identities that component listens to.
+REMOVERS = {
     "SpinnetPrivilegedToolHelper": "privileged-tools",
+    "SpinnetToolAuthorizationClient": "authorization-client",
     "SpinnetReceiptInventory": "receipt-inventory",
     "SpinnetArchiveBootstrap": "archive-bootstrap",
     "SpinnetArchiveDecoder": "archive-decoder",
@@ -26,7 +31,6 @@ HELPERS = {
     "SpinnetVendorOrigin": "vendor-origin",
     "SpinnetPathRemoval": "path-removal",
     "SpinnetLaunchServiceInventory": "launch-service-inventory",
-    "SpinnetAppScriptRunner": "app-script-runner",
 }
 STUB = r'''
 import json, os, shutil, sys
@@ -108,9 +112,6 @@ class LauncherTests(unittest.TestCase):
         launcher = self.script.read_text()
         self.assertEqual(launcher.count("/usr/bin/open "), 2)
         self.script.write_text(launcher.replace("/usr/bin/open ", shlex.quote(str(self.stubs / "open")) + " "))
-        for name in ["check_background_helper.sh"]:
-            (self.script.parent / name).write_text(
-                '#!/bin/bash\nprintf \'{"tool":"' + name + '","args":["%s"]}\\n\' "$*" >> "$LAUNCHER_TEST_LOG"\n')
         self.packages = self.root / "SpinnetPlugins checkout"
         package = self.packages / "Plugins/Example.spinnetplugin"
         package.mkdir(parents=True)
@@ -184,8 +185,8 @@ class LauncherTests(unittest.TestCase):
                                                SPINNET_ALLOW_ADHOC_SIGNING=optin)
                 self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
                 products = [call["args"][-1] for call in commands if call["tool"] == "swift" and "--product" in call["args"]]
-                self.assertEqual(set(products), {"SpinnetHost", *HELPERS})
-                self.assertEqual(len(products), len(HELPERS) + 1)
+                self.assertEqual(set(products), {"SpinnetHost", "SpinnetBackgroundRemover", *HELPERS})
+                self.assertEqual(len(products), len(HELPERS) + 2)
                 contents = self.root / "dist/SpinnetHost.app/Contents"
                 self.assertEqual({path.name for path in (contents / "Helpers").iterdir()}, set(HELPERS))
                 self.assertFalse((contents / "Resources/Spinnet_SpinnetCore.bundle").exists(),
@@ -207,7 +208,7 @@ class LauncherTests(unittest.TestCase):
                 self.assertIn(["--verify-localizations"],
                               [call["args"] for call in commands if call["tool"] == "SpinnetHost"])
                 signed = [call["args"] for call in commands if call["tool"] == "codesign" and "--sign" in call["args"]]
-                self.assertEqual(len(signed), len(HELPERS) + 4)
+                self.assertEqual(len(signed), len(HELPERS) + len(REMOVERS) + 2 + 4)
                 for name, suffix in HELPERS.items():
                     args = next(args for args in signed if args[-1] == str(contents / "Helpers" / name))
                     self.assertEqual(args[args.index("--sign") + 1], identity)
@@ -230,7 +231,6 @@ class LauncherTests(unittest.TestCase):
                 host_sign = next(args for args in signed if args[-1] == str(contents.parent))
                 self.assertEqual(host_sign[host_sign.index("--entitlements") + 1], str(self.root / "Resources/SpinnetHost.entitlements"))
                 self.assertNotIn("pkill", [call["tool"] for call in commands])
-                self.assertFalse(any("--refresh-existing-background-operations" in call["args"] for call in commands))
 
     def test_install_option_installs_every_package_through_the_host_before_opening(self):
         result, commands = self.launch("--install-plugins", str(self.packages), "--verify",
@@ -275,7 +275,7 @@ class LauncherTests(unittest.TestCase):
                 result, commands = self.launch(*args, "--package", SPINNET_CODESIGN_IDENTITY="FIXTURE_ID", **env)
                 self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
                 builds = [call["args"] for call in commands if call["tool"] == "swift"]
-                self.assertEqual(len(builds), len(HELPERS) + 2)
+                self.assertEqual(len(builds), len(HELPERS) + 3)
                 for build in builds:
                     self.assertEqual(build[1:5] == official, is_official, build)
                     self.assertEqual("-DSPINNET_OFFICIAL_BUILD" in build, is_official, build)
@@ -341,15 +341,19 @@ class LauncherTests(unittest.TestCase):
                 self.assertIn(f"<key>CFBundleIdentifier</key>\n  <string>{bundle_id}</string>",
                               (contents / "Info.plist").read_text())
                 signed = [call["args"] for call in commands if call["tool"] == "codesign" and "--identifier" in call["args"]]
-                self.assertEqual({args[args.index("--identifier") + 1] for args in signed},
+                removal = contents / "Library/BackgroundRemoval"
+                identifiers = {Path(args[-1]): args[args.index("--identifier") + 1] for args in signed}
+                self.assertEqual({path.name: value for path, value in identifiers.items() if path.parent == removal},
+                                 {**{name: prefix + "." + suffix for name, suffix in REMOVERS.items()},
+                                  "Offer": bundle_id, "OfferPreview": "com.vulpsecula.SpinnetHost.preview"})
+                self.assertEqual({value for path, value in identifiers.items() if path.parent != removal},
                                  {prefix + "." + suffix for suffix in HELPERS.values() if suffix})
-                daemons = list((contents / "Library/LaunchDaemons").iterdir())
-                self.assertEqual([path.name for path in daemons], [prefix + ".privileged-tools.plist"])
-                daemon = daemons[0].read_text()
-                self.assertIn(f"<key>Label</key><string>{prefix}.privileged-tools</string>", daemon)
-                self.assertIn(f"<array><string>{bundle_id}</string></array>", daemon)
-                for service in ["host", "runner", "client", "inspection.host", "inspection.client"]:
-                    self.assertIn(f"<key>{prefix}.reviewed-tools.{service}</key><true/>", daemon)
+                self.assertEqual({path.name for path in removal.iterdir()}, {*REMOVERS, "Offer", "OfferPreview"})
+                self.assertFalse((contents / "Library/LaunchDaemons").exists(), "The app installs nothing as root")
+        # The program names the same nine files.
+        remover = (ROOT / "Sources/SpinnetBackgroundRemover/main.swift").read_text()
+        listed = re.search(r"let componentFiles = \[(.*?)\]", remover, re.S).group(1)
+        self.assertEqual(set(re.findall(r'"(\w+)"', listed)), set(REMOVERS))
         result, commands = self.launch("--package", SPINNET_BUILD_CONFIGURATION="fast",
                                        LAUNCHER_TEST_STOP_AT_BUILD="1")
         self.assertEqual(result.returncode, 2, result.stderr)

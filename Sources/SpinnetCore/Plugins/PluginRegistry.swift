@@ -20,7 +20,6 @@ public enum ActionUnavailableReason: Codable, Equatable, Hashable, CustomStringC
     case capabilityDenied
     case systemPermissionDenied
     case hostServiceUnavailable
-    case backgroundOperationsRequired
     /// The Screen Recording System Permission is missing. Accessibility keeps
     /// `systemPermissionDenied`, so each permission names its own repair.
     case screenRecordingDenied
@@ -45,7 +44,6 @@ public enum ActionUnavailableReason: Codable, Equatable, Hashable, CustomStringC
         case .capabilityDenied: return "Allow this Plugin's access in the Library"
         case .systemPermissionDenied: return "Enable Accessibility in Privacy & Permissions"
         case .hostServiceUnavailable: return "Required Host Service is not available in this version"
-        case .backgroundOperationsRequired: return "Enable Spinnet Background Operations in Privacy & Permissions to run these Tasks"
         case .screenRecordingDenied: return "Enable Screen Recording in Privacy & Permissions"
         case .pluginSettingsIncomplete: return "Complete this Plugin's Plugin Settings in the Library"
         case .saveFolderUnavailable: return "Screenshot save folder is missing or not writable; choose it again in Screenshot Plugin Settings"
@@ -208,21 +206,6 @@ public enum ActionAvailability: Equatable, Hashable {
     }
 }
 
-public struct AvailableCommand: Equatable, Hashable {
-    public let pluginID: PluginID
-    public let pluginName: String
-    public let command: CommandDeclaration
-
-    public init(pluginID: PluginID, pluginName: String, command: CommandDeclaration) {
-        self.pluginID = pluginID
-        self.pluginName = pluginName
-        self.command = command
-    }
-
-    public var commandID: CommandID { command.id }
-    public var title: String { command.title }
-}
-
 /// Opaque identity of one enabled Plugin registration. Replacement and
 /// disable rotate it even when package content/version do not change.
 public struct PluginOwnerAdmission: Hashable {
@@ -297,7 +280,6 @@ public final class PluginRegistry {
     private let systemPermissionCheck: (PluginSystemPermission) -> Bool
     private let externalAppExists: (String) -> Bool
     private let installedExternalAppName: (String) -> String?
-    private let backgroundOperationsEnabled: () -> Bool
     private let pluginSettingsComplete: (PluginManifest) -> Bool
     private let connectionStatusProvider: (ExternalAppConnectionCheck) -> ExternalAppConnectionStatus
 
@@ -307,7 +289,6 @@ public final class PluginRegistry {
         systemPermissionCheck: @escaping (PluginSystemPermission) -> Bool = { _ in true },
         externalAppExists: @escaping (String) -> Bool = { _ in false },
         installedExternalAppName: @escaping (String) -> String? = { _ in nil },
-        backgroundOperationsEnabled: @escaping () -> Bool = { true },
         pluginSettingsComplete: @escaping (PluginManifest) -> Bool = { _ in true },
         externalAppConnectionStatus: @escaping (ExternalAppConnectionCheck) -> ExternalAppConnectionStatus = { _ in .permissionNeeded }
     ) {
@@ -316,7 +297,6 @@ public final class PluginRegistry {
         self.systemPermissionCheck = systemPermissionCheck
         self.externalAppExists = externalAppExists
         self.installedExternalAppName = installedExternalAppName
-        self.backgroundOperationsEnabled = backgroundOperationsEnabled
         self.pluginSettingsComplete = pluginSettingsComplete
         self.connectionStatusProvider = externalAppConnectionStatus
     }
@@ -420,29 +400,6 @@ public final class PluginRegistry {
         return packages[pluginID] != nil && !disabledPluginIDs.contains(pluginID)
     }
 
-    public func availableCommands() -> [AvailableCommand] {
-        lock.lock()
-        defer { lock.unlock() }
-
-        return packages.values
-            .filter { !disabledPluginIDs.contains($0.manifest.id) }
-            .flatMap { package in
-                package.manifest.commands.map {
-                    AvailableCommand(
-                        pluginID: package.manifest.id,
-                        pluginName: package.manifest.name,
-                        command: $0
-                    )
-                }
-            }
-            .sorted {
-                if $0.pluginID != $1.pluginID {
-                    return $0.pluginID.rawValue < $1.pluginID.rawValue
-                }
-                return $0.commandID.rawValue < $1.commandID.rawValue
-            }
-    }
-
     /// Evaluates a candidate or installed package without making access
     /// decisions, prompting for System Permissions, or running Plugin code.
     public func prerequisites(for package: PluginPackage) -> [PluginPrerequisite] {
@@ -455,12 +412,6 @@ public final class PluginRegistry {
             if !affected.isEmpty {
                 result.append(evaluate(.systemPermission(permission), commands: affected))
             }
-        }
-        let taskCommands = manifest.commands.filter {
-            manifest.declares(.runReviewedToolTasks, for: $0.id)
-        }.map(\.id)
-        if !taskCommands.isEmpty {
-            result.append(evaluate(.hostComponent(.backgroundOperations), commands: taskCommands))
         }
         return result
     }
@@ -508,7 +459,6 @@ public final class PluginRegistry {
         switch kind {
         case .externalApp(let bundleID, _): satisfied = externalAppExists(bundleID)
         case .systemPermission(let permission): satisfied = systemPermissionCheck(permission)
-        case .hostComponent(.backgroundOperations): satisfied = backgroundOperationsEnabled()
         }
         return PluginPrerequisite(kind: kind, commandIDs: commands, isSatisfied: satisfied)
     }
@@ -605,8 +555,6 @@ public final class PluginRegistry {
             if !prerequisite.isSatisfied { return .unavailable(prerequisite.reason) }
         }
         if needsPluginSettings(package.manifest) { return .unavailable(.pluginSettingsIncomplete) }
-        // Background Operations are checked when a Task needs them. Commands
-        // that also inspect Homebrew remain usable without that component.
         return .available
     }
 

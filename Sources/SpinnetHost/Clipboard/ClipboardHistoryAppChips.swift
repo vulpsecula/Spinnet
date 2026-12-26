@@ -114,9 +114,6 @@ final class ClipboardHistoryAppChips: HostView {
         }
     }
 
-    /// Whether the right edge fades now, for tests.
-    var fadesRightEdge: Bool { strip.frame.width - scroll.contentView.bounds.maxX > 1 }
-
     private final class FlippedStrip: NSView {
         override var isFlipped: Bool { true }
     }

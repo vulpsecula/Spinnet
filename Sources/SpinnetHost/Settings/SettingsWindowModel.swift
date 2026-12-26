@@ -99,7 +99,6 @@ final class SettingsWindowModel: ObservableObject {
     let undo = HostUndoPresenter()
     var pluginInstallationSource: (PluginID) -> PluginInstallationSource = { _ in .unknown }
 
-    var onConfigurationChanged: ((HostConfiguration) -> Void)?
     var onScreenshotSettingsChanged: (() -> Void)?
     /// Where Plugin Settings are kept, and who hears that they changed.
     var pluginSettingsStore: PluginSettingsStore?
@@ -153,9 +152,7 @@ final class SettingsWindowModel: ObservableObject {
             grantStore: capabilityGrantStore,
             manifests: { [editor] in editor.installedPlugins.manifests },
             accessibilityPermissionCheck: accessibilityPermissionCheck,
-            defaults: defaults,
-            backgroundOperationsRequest: HostBackgroundOperationsStatus.requestCurrent,
-            enablesBackgroundOperationsAsynchronously: true
+            defaults: defaults
         )
         trigger = MenuTriggerModel(defaults: defaults, conflictCheck: mouseInputConflictCheck,
                                    trackpadConflictCheck: trackpadConflictCheck)
@@ -593,15 +590,4 @@ final class SettingsWindowModel: ObservableObject {
         return names
     }
 
-}
-
-/// The Settings stage drawn once, blurred and saturated as the boards'
-/// key glass sees it (`blur(24px) saturate(1.7)`), for the Editor Mode Menu
-/// to draw behind its keys. Kept per size and appearance.
-final class StageBackdrop {
-    @MainActor
-    func image(for size: CGSize, dark: Bool) -> CGImage? {
-        SettingsStagePainter.image(size: size, scale: NSScreen.main?.backingScaleFactor ?? 2, dark: dark,
-                                   blur: 24, saturation: 1.7)
-    }
 }

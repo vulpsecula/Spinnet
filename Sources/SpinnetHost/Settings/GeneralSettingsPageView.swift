@@ -239,40 +239,6 @@ extension NSView {
     }
 }
 
-/// SwiftUI's text avoids putting a final word on a line by itself.
-final class GeneralSettingsBalancedRow: HostView {
-    let row: SettingsCardRowView
-    private let detail: String
-    private weak var detailLabel: HostLabel?
-
-    init(title: String, detail: String, control: NSView) {
-        self.detail = detail
-        row = SettingsCardRowView(title: title, detail: detail, control: control)
-        super.init()
-        pinGeneralContent(row)
-        if let index = detail.lastIndex(of: " "),
-           let label = row.textView.subviews.compactMap({ $0 as? HostLabel }).first(where: { $0.text == detail }) {
-            var keptTogether = detail
-            keptTogether.replaceSubrange(index...index, with: "\u{00a0}")
-            label.attributedText = NSAttributedString(string: keptTogether)
-            detailLabel = label
-            label.setAccessibilityValue(detail)
-        }
-    }
-
-    required init?(coder: NSCoder) { fatalError("Not supported") }
-
-    override func layout() {
-        super.layout()
-        detailLabel?.setAccessibilityValue(detail)
-    }
-
-    override func viewDidChangeEffectiveAppearance() {
-        super.viewDidChangeEffectiveAppearance()
-        needsLayout = true
-    }
-}
-
 extension SettingsCapsulePopUpButton {
     func linkSettingsTitle(in row: SettingsCardRowView) {
         let label = row.textView.subviews.first { ($0 as? HostLabel)?.text == row.textView.title }

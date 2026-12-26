@@ -29,8 +29,7 @@ final class OpenMenuShortcutRecordingTests: XCTestCase {
     private func makePanel(_ trigger: MenuTriggerModel) -> (NSWindow, ShortcutCaptureView)? {
         let privacy = PrivacyPermissionsModel(grantStore: .init(), manifests: { [] },
                                               accessibilityPermissionCheck: { true }, defaults: defaults,
-                                              screenRecordingPermissionCheck: { false },
-                                              backgroundOperationsCheck: { .notEnabled })
+                                              screenRecordingPermissionCheck: { false })
         let host = OpenMenuPanelView(trigger: trigger, privacy: privacy, openAccessibilitySettings: {},
                                      initiallyOpen: .keyboard)
         host.frame = NSRect(origin: .zero, size: host.intrinsicContentSize)

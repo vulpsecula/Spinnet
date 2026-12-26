@@ -21,32 +21,24 @@ final class HomebrewNativeCLITests: XCTestCase {
     func testNonSudoParentCannotOpenAPasswordWindowOrRedirectItsPassword() {
         XCTAssertThrowsError(try HomebrewAskpass.verifySudoParent())
     }
-    func testProvenEndedLegacyTaskRetiresItsDaemonDependencyWithoutReplaying() throws {
+    /// Journals written before the native flow still name the old privileged
+    /// plan. It holds nothing any more, so it must not keep the lane busy.
+    func testAnEndedTaskWithAnOldPrivilegedPlanFreesTheLaneWithItsResult() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-        let id = "activity_1234567890abcdef1234567890abcdef", directory = root.appendingPathComponent("activity_1234567890abcdef1234567890abcdef")
+        let id = "activity_1234567890abcdef1234567890abcdef", directory = root.appendingPathComponent(id)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
         defer { try? FileManager.default.removeItem(at: root) }
-        var record = HomebrewTaskJournal(id: id, owner: "legacy", pluginName: "Homebrew",
-            input: .object(["tool": .string("homebrew"), "operation": .string("upgrade"), "kind": .string("cask"), "name": .string("example")]),
-            package: .object([:]), executable: "/opt/homebrew/bin/brew", started: Date(), detached: false,
-            runnerPID: Int32.max, runnerIdentity: 1, processGroup: nil, processIdentity: nil,
-            stage: "completed", log: [], result: .object(["outcome": .string("completed")]), ended: Date())
-        record.privilegePlan = try HomebrewPrivilegePlan(taskID: id, prefix: "/opt/homebrew",
-            casks: [.init(name: "example", version: "1", sha256: String(repeating: "a", count: 64), packages: ["Example.pkg"])], operation: "upgrade")
-        try record.save(to: directory)
+        let record: [String: Any] = ["id": id, "owner": "legacy", "pluginName": "Homebrew",
+            "input": ["tool": "homebrew", "operation": "upgrade", "kind": "cask", "name": "example"],
+            "package": [:], "executable": "/opt/homebrew/bin/brew", "started": 0, "ended": Date().timeIntervalSinceReferenceDate,
+            "detached": false, "runnerPID": Int32.max, "runnerIdentity": 1, "stage": "completed", "log": [],
+            "result": ["outcome": "completed"], "privilegePlan": ["taskID": id, "operation": "upgrade"]]
+        try JSONSerialization.data(withJSONObject: record).write(to: directory.appendingPathComponent("task.json"))
         try HomebrewTaskProcessLease(taskID: id, runnerPID: Int32.max, runnerIdentity: 1).save(to: directory)
-        let host = HostReviewedToolTasks(activities: .init(), journal: root, runnerURL: root.appendingPathComponent("must-not-launch"), privilegedTaskIsRunning: { _ in false })
-        let deadline = Date().addingTimeInterval(2)
-        while (try HomebrewTaskJournal.load(from: directory)).privilegePlan != nil && Date() < deadline {
-            host.refresh(); Thread.sleep(forTimeInterval: 0.01)
-        }
-        XCTAssertNil(try HomebrewTaskJournal.load(from: directory).privilegePlan)
-        XCTAssertEqual(try HomebrewTaskJournal.load(from: directory).result, record.result)
-        let restarted = HostReviewedToolTasks(activities: .init(), journal: root, runnerURL: root.appendingPathComponent("must-not-launch"), privilegedTaskIsRunning: { _ in
-            XCTFail("An ended, proven-reaped Task must not require the legacy daemon again")
-            throw PluginHostServiceError.tool(.missing)
-        })
-        XCTAssertFalse(restarted.hasRunningTasks)
+        let activities = HostActivities()
+        let host = HostReviewedToolTasks(activities: activities, journal: root, runnerURL: root.appendingPathComponent("must-not-launch"))
+        XCTAssertFalse(host.hasRunningTasks)
+        XCTAssertEqual(activities.list().first?.json.value(atPointer: "/result/outcome"), .string("completed"))
     }
     func testCaskAdmissionDoesNotLoadPrivateRubyOrRequireBackgroundApproval() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
@@ -74,7 +66,6 @@ final class HomebrewNativeCLITests: XCTestCase {
         let id = try host.launch(plan)
         let record = try HomebrewTaskJournal.load(from: journal.appendingPathComponent(id))
         XCTAssertEqual(record.executionModel, "native-cli-v1")
-        XCTAssertNil(record.privilegePlan)
     }
 
     func testAskpassEnvironmentAllowsSudoWithoutPassingCredentialsOrInput() {

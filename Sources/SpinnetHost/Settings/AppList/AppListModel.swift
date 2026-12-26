@@ -103,8 +103,6 @@ final class AppListModel {
         if trimmedQuery.isEmpty { highlightChosenOrFirst() } else { highlightFirst() }
     }
 
-    func remember(_ app: ListedApp) { catalog.remember(app) }
-
     var trimmedQuery: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
 
     var highlightedApp: ListedApp? {

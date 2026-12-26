@@ -137,7 +137,7 @@ do {
     // A refusal must still replace the Host's pending-launch reservation
     // with this runner's proof that no command was spawned.
     try HomebrewAskpass.verifyHostParent()
-    guard record.executionModel == "native-cli-v1", record.privilegePlan == nil else { exit(77) }
+    guard record.executionModel == "native-cli-v1" else { exit(77) }
     let input = try HomebrewTaskInput(record.input)
     let steps = try record.steps?.map(HomebrewTaskInput.init) ?? [input]
     guard !steps.isEmpty, steps.count <= 80, steps.allSatisfy({ !$0.arguments.isEmpty }),

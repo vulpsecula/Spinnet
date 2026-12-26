@@ -53,7 +53,7 @@ final class DeveloperTaskLogTests: XCTestCase {
         XCTAssertEqual(saved.output, "==> Downloading\npassword=…\ncomplete")
         let activities = HostActivities(retention: .never)
         let host = HostReviewedToolTasks(activities: activities, journal: root.appendingPathComponent("ReviewedTasks"),
-            runnerURL: URL(fileURLWithPath: "/missing"), nativeInspection: nil)
+            runnerURL: URL(fileURLWithPath: "/missing"))
         host.refresh()
         XCTAssertEqual(activities.list(for: PluginID("brew")).first?.json.value(atPointer: "/log"),
                        .array([.string("==> Downloading"), .string("password=…"), .string("complete")]))
@@ -113,7 +113,7 @@ final class DeveloperTaskLogTests: XCTestCase {
         // result but before it finishes writing the independent snapshot.
         let activities = HostActivities(retention: .immediately)
         let host = HostReviewedToolTasks(activities: activities, journal: journalRoot,
-            runnerURL: URL(fileURLWithPath: "/missing"), nativeInspection: nil)
+            runnerURL: URL(fileURLWithPath: "/missing"))
         host.refresh()
         XCTAssertTrue(activities.list().isEmpty)
         XCTAssertFalse(FileManager.default.fileExists(atPath: directory.path))

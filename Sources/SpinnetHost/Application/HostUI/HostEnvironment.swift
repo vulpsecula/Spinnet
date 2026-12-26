@@ -26,16 +26,6 @@ struct HostEnvironment {
         get { self[HostTextSizeKey.self] }
         set { self[HostTextSizeKey.self] = newValue }
     }
-
-    /// The content is in a panel the user sized.
-    var pluginPanelFills: Bool {
-        get { self[PluginPanelFillsKey.self] }
-        set { self[PluginPanelFillsKey.self] = newValue }
-    }
-}
-
-private enum PluginPanelFillsKey: HostEnvironmentKey {
-    static let defaultValue = false
 }
 
 private enum HostTextSizeKey: HostEnvironmentKey {

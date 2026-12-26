@@ -72,7 +72,6 @@ final class PluginUpdatesModel: ObservableObject {
     static let checksAutomaticallyKey = "plugin-updates.check-automatically"
     static let lastCheckKey = "plugin-updates.last-check"
     static let launchDelay = DailyCheckSchedule.launchDelay
-    static let checkInterval = DailyCheckSchedule.interval
 
     @Published private var entries: [PluginID: Entry] = [:]
     /// Whether a daily check runs and applies the updates it finds.

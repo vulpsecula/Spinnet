@@ -16,7 +16,7 @@ enum ActionRepair: Equatable {
             self = .openApp(app)
         case .externalAppConnectionRequired, .capabilityDenied, .pluginSettingsIncomplete, .saveFolderUnavailable:
             self = .pluginSettings
-        case .systemPermissionDenied, .screenRecordingDenied, .backgroundOperationsRequired:
+        case .systemPermissionDenied, .screenRecordingDenied:
             self = .privacyAndPermissions
         case .pluginMissing, .pluginDisabled, .pluginRefused, .commandMissing, .commandChanged, .resourceMissing,
              .externalAppMissing, .externalAppOperationUnsupported, .hostServiceUnavailable:

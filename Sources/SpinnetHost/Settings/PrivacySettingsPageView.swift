@@ -10,7 +10,6 @@ final class PrivacySettingsPageView: HostView {
     private let scroll: SettingsPageScrollView
     private let systemHeading = PrivacySectionHeading(localized("System Permissions"))
     private let permissions: [PluginSystemPermission: PermissionRowView]
-    private let backgroundOperations: BackgroundOperationsPermissionRowView
     private let clipboardCard: ClipboardHistoryCardView
     private var exclusionsFocus: UUID?
 
@@ -35,14 +34,11 @@ final class PrivacySettingsPageView: HostView {
                 privacy.performAction(for: permission, openURL: openURL)
             }
             row.actionColumn = actionColumn
+            if !permissions.isEmpty { systemRows.append(SettingsRowDividerView(inset: HostStyle.Settings.Space.s2_5)) }
             permissions[permission] = row
             systemRows.append(row)
-            systemRows.append(SettingsRowDividerView(inset: HostStyle.Settings.Space.s2_5))
         }
         self.permissions = permissions
-        backgroundOperations = BackgroundOperationsPermissionRowView(manage: privacy.manageBackgroundOperations)
-        backgroundOperations.actionColumn = actionColumn
-        systemRows.append(backgroundOperations)
         column.append(PrivacyCardLayout(content: systemRows), bottom: HostStyle.Settings.Space.s5)
 
         clipboardCard = ClipboardHistoryCardView(model: clipboardHistory)
@@ -66,8 +62,7 @@ final class PrivacySettingsPageView: HostView {
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
         guard window != nil else { return }
-        privacy.refreshSystemPermissionStatus(includingBackgroundOperations: false)
-        privacy.refreshBackgroundOperationsStatusAsynchronously()
+        privacy.refreshSystemPermissionStatus()
         pluginRefreshToken = menuEditor.refreshToken
         pluginData.refresh()
         clipboardHistory.refreshEntryCount()
@@ -84,15 +79,11 @@ final class PrivacySettingsPageView: HostView {
         }
         // Only what something needs counts; with all of it allowed there is
         // nothing to count.
-        let backgroundGranted = privacy.backgroundOperationsStatus == .enabled
         let states = permissions.keys.map { (needed: privacy.need(for: $0) != nil, granted: privacy.isGranted($0)) }
-            + [(needed: privacy.backgroundOperationsNeed != nil, granted: backgroundGranted)]
         let needed = states.filter(\.needed)
         systemHeading.count = states.allSatisfy(\.granted) ? ""
             : localized("\(needed.filter(\.granted).count) of \(needed.count) granted")
         for (permission, row) in permissions { row.update(permission, in: privacy) }
-        backgroundOperations.update(status: privacy.backgroundOperationsStatus, need: privacy.backgroundOperationsNeed,
-                                    error: privacy.backgroundOperationsError, working: privacy.backgroundOperationsEnabling)
         if window != nil, exclusionsFocus != clipboardHistory.exclusionsFocus {
             exclusionsFocus = clipboardHistory.exclusionsFocus
             showNeverCollect()

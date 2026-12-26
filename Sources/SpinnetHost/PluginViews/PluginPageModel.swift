@@ -138,7 +138,6 @@ final class PluginPageModel: ObservableObject {
     }
 
     var title: String { page.title }
-    var pluginName: String { environment.pluginName(session.pluginID) }
     /// The failure shown inline.
     var error: ActionFailure? { eventError }
     var repairRoute: PluginViewRepairRoute? { error.flatMap(PluginViewRepairRoute.init) }
@@ -511,12 +510,6 @@ final class PluginPageModel: ObservableObject {
     func menu(of item: String) -> [MenuEntry] {
         guard let position = memory.window?.position(of: item) else { return [] }
         return menu(at: position)
-    }
-
-    /// The context menu a right click on `item` opens.
-    func contextMenu(of item: String) -> [MenuEntry] {
-        guard let position = memory.window?.position(of: item) else { return [] }
-        return contextMenu(at: position)
     }
 
     /// The context menu of the cell at `position`: on an item of a multiple
