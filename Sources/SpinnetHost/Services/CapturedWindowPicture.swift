@@ -6,10 +6,12 @@ import SpinnetWindowing
 
 /// The capture runs while the picture is hidden too, at a low rate to save
 /// power, so that the picture is ready the moment something covers the window.
+/// The rate is as low while the window does not change: with several windows
+/// captured, macOS goes on sending each again, unchanged, as often as it may.
 final class CapturedWindowPicture: NSObject, PinnedWindowPicture, SCStreamOutput, SCStreamDelegate {
     private static let startTimeout: TimeInterval = 3
     private static let shownRate: CMTimeScale = 60
-    private static let hiddenRate: CMTimeScale = 10
+    private static let restingRate: CMTimeScale = 10
     /// Not quite clear: the window server then keeps the panel drawn, and
     /// showing it takes no more than the next frame.
     private static let hiddenAlpha: CGFloat = 0.01
@@ -19,9 +21,11 @@ final class CapturedWindowPicture: NSObject, PinnedWindowPicture, SCStreamOutput
     private var stream: SCStream!
     private var size: CGSize
     private var isShown = false
+    private var isResting = false
     private var shadowSize: CGSize?
-    /// Used only on the queue of the stream's output.
-    private var latest: CVPixelBuffer?
+    private let output = DispatchQueue(label: "com.vulpsecula.Spinnet.pinned-window-picture")
+    /// Used only on `output`.
+    private var frames = CapturedFrames()
 
     init(of target: PinnedWindowTarget) throws {
         size = target.frame.size
@@ -36,8 +40,7 @@ final class CapturedWindowPicture: NSObject, PinnedWindowPicture, SCStreamOutput
         stream = SCStream(filter: SCContentFilter(desktopIndependentWindow: window),
                           configuration: configuration, delegate: self)
         do {
-            try stream.addStreamOutput(self, type: .screen,
-                                       sampleHandlerQueue: DispatchQueue(label: "com.vulpsecula.Spinnet.pinned-window-picture"))
+            try stream.addStreamOutput(self, type: .screen, sampleHandlerQueue: output)
         } catch {
             throw Self.failure
         }
@@ -75,6 +78,8 @@ final class CapturedWindowPicture: NSObject, PinnedWindowPicture, SCStreamOutput
         size = frame.size
         if isShown != self.isShown {
             self.isShown = isShown
+            isResting = false
+            output.async { [weak self] in self?.frames.stayAwake(at: ProcessInfo.processInfo.systemUptime) }
             panel.alphaValue = isShown ? 1 : Self.hiddenAlpha
             // Input waits for this in `InputTap`, so it cannot be left to the
             // end of the run loop's turn.
@@ -111,18 +116,27 @@ final class CapturedWindowPicture: NSObject, PinnedWindowPicture, SCStreamOutput
 
     func stream(_ stream: SCStream, didOutputSampleBuffer sampleBuffer: CMSampleBuffer, of type: SCStreamOutputType) {
         let attachments = CMSampleBufferGetSampleAttachmentsArray(sampleBuffer, createIfNecessary: false) as? [[SCStreamFrameInfo: Any]]
+        let now = ProcessInfo.processInfo.systemUptime
+        if frames.startsResting(at: now) { DispatchQueue.main.async { [weak self] in self?.setResting(true) } }
         guard let status = attachments?.first?[.status] as? Int, status == SCFrameStatus.complete.rawValue,
               let image = sampleBuffer.imageBuffer,
               let surface = CVPixelBufferGetIOSurface(image)?.takeUnretainedValue() else { return }
-        // Drawing the picture makes macOS send the window again, unchanged.
-        // Drawn too, that would go on without end.
-        if let latest, Self.isSame(image, latest) { return }
-        latest = image
-        DispatchQueue.main.async { [weak self] in self?.draw(surface) }
+        let news = frames.receive(image, at: now)
+        guard news != .unchanged else { return }
+        DispatchQueue.main.async { [weak self] in
+            self?.draw(surface)
+            if news == .new { self?.setResting(false) }
+        }
     }
 
     func stream(_ stream: SCStream, didStopWithError error: Error) {
         DispatchQueue.main.async { [weak self] in self?.onStop?() }
+    }
+
+    private func setResting(_ isResting: Bool) {
+        guard isResting != self.isResting else { return }
+        self.isResting = isResting
+        if isShown { stream.updateConfiguration(configuration) }
     }
 
     private func draw(_ surface: IOSurfaceRef) {
@@ -142,26 +156,15 @@ final class CapturedWindowPicture: NSObject, PinnedWindowPicture, SCStreamOutput
         let scale = NSScreen.screens.map(\.backingScaleFactor).max() ?? 2
         configuration.width = max(1, Int(size.width * scale))
         configuration.height = max(1, Int(size.height * scale))
-        configuration.minimumFrameInterval = CMTime(value: 1, timescale: isShown ? Self.shownRate : Self.hiddenRate)
+        configuration.minimumFrameInterval = CMTime(value: 1, timescale: isShown && !isResting ? Self.shownRate : Self.restingRate)
+        // Some frames stay in use here: the last two and the one on screen.
+        configuration.queueDepth = 6
         configuration.pixelFormat = kCVPixelFormatType_32BGRA
         configuration.showsCursor = false
         if #available(macOS 14, *) { configuration.ignoreShadowsSingleWindow = true }
         // A sheet or pop-up reaching past the window would shrink the picture.
         if #available(macOS 14.2, *) { configuration.includeChildWindows = false }
         return configuration
-    }
-
-    static func isSame(_ one: CVPixelBuffer, _ other: CVPixelBuffer) -> Bool {
-        let width = CVPixelBufferGetWidth(one), height = CVPixelBufferGetHeight(one)
-        guard width == CVPixelBufferGetWidth(other), height == CVPixelBufferGetHeight(other),
-              CVPixelBufferLockBaseAddress(one, .readOnly) == kCVReturnSuccess else { return false }
-        defer { CVPixelBufferUnlockBaseAddress(one, .readOnly) }
-        guard CVPixelBufferLockBaseAddress(other, .readOnly) == kCVReturnSuccess else { return false }
-        defer { CVPixelBufferUnlockBaseAddress(other, .readOnly) }
-        guard let first = CVPixelBufferGetBaseAddress(one), let second = CVPixelBufferGetBaseAddress(other) else { return false }
-        let firstStride = CVPixelBufferGetBytesPerRow(one), secondStride = CVPixelBufferGetBytesPerRow(other)
-        // The bytes after a row are no part of the picture.
-        return (0..<height).allSatisfy { memcmp(first + $0 * firstStride, second + $0 * secondStride, width * 4) == 0 }
     }
 
     private static let failure = PluginHostServiceError.failed("The focused window cannot be captured")
@@ -178,6 +181,58 @@ final class CapturedWindowPicture: NSObject, PinnedWindowPicture, SCStreamOutput
             throw failure
         }
         return value
+    }
+}
+
+/// Tells which frames of a window to draw, and when it has stopped changing.
+struct CapturedFrames {
+    enum News { case unchanged, returning, new }
+
+    /// Longer than a second, so that a clock does not switch the rate up and
+    /// down.
+    static let timeBeforeResting: TimeInterval = 2
+
+    private var latest: CVPixelBuffer?
+    private var beforeLatest: CVPixelBuffer?
+    private var lastChange: TimeInterval = 0
+    private var isResting = false
+
+    mutating func receive(_ frame: CVPixelBuffer, at now: TimeInterval) -> News {
+        // Drawing the picture makes macOS send the window again, unchanged.
+        // Drawn too, that would go on without end.
+        if let latest, Self.isSame(frame, latest) { return .unchanged }
+        // macOS renders an unchanged window in two slightly different ways, and
+        // a cursor blinks: such a frame is drawn, but needs no higher rate.
+        let isReturning = beforeLatest.map { Self.isSame(frame, $0) } ?? false
+        (beforeLatest, latest) = (latest, frame)
+        guard !isReturning else { return .returning }
+        stayAwake(at: now)
+        return .new
+    }
+
+    mutating func stayAwake(at now: TimeInterval) {
+        lastChange = now
+        isResting = false
+    }
+
+    /// `true` once, when nothing new has come for a while.
+    mutating func startsResting(at now: TimeInterval) -> Bool {
+        guard !isResting, now - lastChange > Self.timeBeforeResting else { return false }
+        isResting = true
+        return true
+    }
+
+    static func isSame(_ one: CVPixelBuffer, _ other: CVPixelBuffer) -> Bool {
+        let width = CVPixelBufferGetWidth(one), height = CVPixelBufferGetHeight(one)
+        guard width == CVPixelBufferGetWidth(other), height == CVPixelBufferGetHeight(other),
+              CVPixelBufferLockBaseAddress(one, .readOnly) == kCVReturnSuccess else { return false }
+        defer { CVPixelBufferUnlockBaseAddress(one, .readOnly) }
+        guard CVPixelBufferLockBaseAddress(other, .readOnly) == kCVReturnSuccess else { return false }
+        defer { CVPixelBufferUnlockBaseAddress(other, .readOnly) }
+        guard let first = CVPixelBufferGetBaseAddress(one), let second = CVPixelBufferGetBaseAddress(other) else { return false }
+        let firstStride = CVPixelBufferGetBytesPerRow(one), secondStride = CVPixelBufferGetBytesPerRow(other)
+        // The bytes after a row are no part of the picture.
+        return (0..<height).allSatisfy { memcmp(first + $0 * firstStride, second + $0 * secondStride, width * 4) == 0 }
     }
 }
 

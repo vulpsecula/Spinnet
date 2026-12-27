@@ -109,6 +109,10 @@ final class PinnedWindows {
     /// An App can take most of a second to open a window from its menu. Keys
     /// hold for less, since typing may go on in the window itself.
     private static let expectedCoverLifetimeAfterClick: TimeInterval = 1.5
+    /// A window that moves, closes or comes up is told of at once in other
+    /// ways, except by a few Apps.
+    private static let restingRefreshInterval: TimeInterval = 0.5
+    private static let timeBeforeResting: TimeInterval = 3
     private static let missingTolerance: TimeInterval = 0.3
     private static let restingTime: TimeInterval = 0.2
 
@@ -118,6 +122,8 @@ final class PinnedWindows {
     private var pins: [Pin] = []
     private var raised: [CGWindowID] = []
     private var timer: Timer?
+    private var lastSeen: (windows: [OnScreenWindow], frontmost: pid_t?) = ([], nil)
+    private var lastChange: TimeInterval = 0
     private var observers: [NSObjectProtocol] = []
     private var inputWatch: AnyObject?
     private var expectingTimer: Timer?
@@ -156,8 +162,11 @@ final class PinnedWindows {
 
     func refresh() {
         guard !pins.isEmpty else { return }
+        refresh(onScreen: native.windows())
+    }
+
+    private func refresh(onScreen: [OnScreenWindow]) {
         let pictures = Set(pins.map(\.picture.windowID))
-        let onScreen = native.windows()
         let windows = onScreen.filter { !pictures.contains($0.id) }
         let frontmost = native.frontmost()
         let now = native.now()
@@ -220,6 +229,29 @@ final class PinnedWindows {
             }
         }
         arrange(shown, behind: inFront, among: windows, onScreen: onScreen)
+        if onScreen != lastSeen.windows || frontmost != lastSeen.frontmost {
+            lastSeen = (onScreen, frontmost)
+            lastChange = now
+        }
+        // The picture of a window in use is not up yet when something covers it.
+        let isInUse = states.contains { $0.1.isInFront || $0.1.isBehindItsOwnApp }
+        setRefreshInterval(isInUse || now - lastChange < Self.timeBeforeResting ? Self.refreshInterval : Self.restingRefreshInterval)
+    }
+
+    /// The window list can be a moment behind what a notification tells.
+    private func stopResting() {
+        lastChange = native.now()
+        setRefreshInterval(Self.refreshInterval)
+    }
+
+    var currentRefreshInterval: TimeInterval? { timer?.timeInterval }
+
+    private func setRefreshInterval(_ interval: TimeInterval) {
+        guard !pins.isEmpty, timer?.timeInterval != interval else { return }
+        timer?.invalidate()
+        let timer = Timer(timeInterval: interval, repeats: true) { [weak self] _ in self?.refresh() }
+        RunLoop.main.add(timer, forMode: .common)
+        self.timer = timer
     }
 
     /// Whether Stage Manager has made the window a thumbnail in its strip, or
@@ -295,8 +327,10 @@ final class PinnedWindows {
     /// Input is what brings most windows up, and macOS tells of a new cover
     /// only after drawing it, so the picture goes up before the input arrives.
     private func receive(_ input: PinnedWindowInput) {
+        stopResting()
         let pictures = Set(pins.map(\.picture.windowID))
-        let windows = native.windows().filter { !pictures.contains($0.id) }
+        let onScreen = native.windows()
+        let windows = onScreen.filter { !pictures.contains($0.id) }
         var mustWait = false, mayBeCovered = false, isHeld = false
         for pin in pins {
             guard let index = windows.firstIndex(where: { $0.id == pin.target.windowID }) else { continue }
@@ -319,11 +353,11 @@ final class PinnedWindows {
                 + (input == .command ? Self.expectedCoverLifetime : Self.expectedCoverLifetimeAfterClick)
         }
         guard mayBeCovered else {
-            if isHeld { refresh() }
+            if isHeld { refresh(onScreen: onScreen) }
             return
         }
         if input == .command { commandMayStayDown = true }
-        refresh()
+        refresh(onScreen: onScreen)
         startExpecting()
         // The input must not overtake the picture on its way to the screen.
         if mustWait { native.waitForNextFrame() }
@@ -431,7 +465,10 @@ final class PinnedWindows {
                     pin.expectsCoverUntil = self.native.now() + Self.expectedCoverLifetime
                     self.startExpecting()
                 }
+                self.stopResting()
                 self.refresh()
+                pin?.movesUntil = self.native.now() + Self.restingTime
+                self.startExpecting()
             }
             DispatchQueue.main.async { pin?.focusObserver = observer }
         }
@@ -450,11 +487,14 @@ final class PinnedWindows {
 
     private func startWatching() {
         guard timer == nil else { return }
-        let timer = Timer(timeInterval: Self.refreshInterval, repeats: true) { [weak self] _ in self?.refresh() }
-        RunLoop.main.add(timer, forMode: .common)
-        self.timer = timer
-        observers = [NSWorkspace.didActivateApplicationNotification, NSWorkspace.activeSpaceDidChangeNotification].map {
+        stopResting()
+        observers = [
+            NSWorkspace.didActivateApplicationNotification, NSWorkspace.activeSpaceDidChangeNotification,
+            NSWorkspace.didHideApplicationNotification, NSWorkspace.didUnhideApplicationNotification,
+            NSWorkspace.didTerminateApplicationNotification,
+        ].map {
             NSWorkspace.shared.notificationCenter.addObserver(forName: $0, object: nil, queue: .main) { [weak self] _ in
+                self?.stopResting()
                 self?.refresh()
             }
         }
@@ -581,6 +621,11 @@ extension PinnedWindowVisibility {
         }
     }
 
+    var isBehindItsOwnApp: Bool {
+        if case .behindItsOwnApp = self { return true }
+        return false
+    }
+
     var isInFront: Bool {
         if case .inFront = self { return true }
         return false
@@ -624,6 +669,10 @@ final class AppFocusObserver {
         let context = Unmanaged.passUnretained(self).toOpaque()
         for notification in [kAXFocusedWindowChangedNotification, kAXWindowCreatedNotification, kAXApplicationDeactivatedNotification] {
             AXObserverAddNotification(created, application, notification as CFString, context)
+        }
+        for notification in [kAXMovedNotification, kAXResizedNotification, kAXWindowMiniaturizedNotification,
+                             kAXWindowDeminiaturizedNotification, kAXUIElementDestroyedNotification] {
+            AXObserverAddNotification(created, target.element, notification as CFString, context)
         }
         CFRunLoopAddSource(CFRunLoopGetMain(), AXObserverGetRunLoopSource(created), .commonModes)
     }

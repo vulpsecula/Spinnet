@@ -318,6 +318,39 @@ final class PinnedWindowsTests: XCTestCase {
         XCTAssertEqual(picture.shownAt, moved, "Sooner than the usual ten times a second")
     }
 
+    func testTheWindowsAreCheckedLessOftenWhileNothingHappens() throws {
+        windows = [window(2, of: Self.otherApp, at: Self.frame.offsetBy(dx: 900, dy: 0)), window(1, of: Self.app)]
+        frontmost = Self.otherApp
+        _ = try pin()
+        func rest() { now += 3.1; pinned.refresh() }
+        XCTAssertEqual(pinned.currentRefreshInterval, 0.1)
+        rest()
+        XCTAssertEqual(pinned.currentRefreshInterval, 0.5)
+        input?(.button(CGPoint(x: 1, y: 1), isDown: true))
+        XCTAssertEqual(pinned.currentRefreshInterval, 0.1, "input")
+        rest()
+        windows[1] = window(1, of: Self.app, at: Self.frame.offsetBy(dx: 5, dy: 0))
+        pinned.refresh()
+        XCTAssertEqual(pinned.currentRefreshInterval, 0.1, "a window moved")
+        frontmost = Self.app
+        windows.reverse()
+        rest(); rest()
+        XCTAssertEqual(pinned.currentRefreshInterval, 0.1, "the window in use has no picture up yet")
+    }
+
+    func testANotificationEndsTheRest() throws {
+        windows = [window(1, of: Self.app)]
+        frontmost = Self.otherApp
+        _ = try pin()
+        let isWatching = expectation(for: NSPredicate { [unowned self] _, _ in focusChanged != nil }, evaluatedWith: nil)
+        wait(for: [isWatching], timeout: 5)
+        now += 3.1
+        pinned.refresh()
+        XCTAssertEqual(pinned.currentRefreshInterval, 0.5)
+        focusChanged?(false)
+        XCTAssertEqual(pinned.currentRefreshInterval, 0.1)
+    }
+
     func testAThumbnailInStageManagersStripHasNoPictureOverIt() throws {
         windows = [window(1, of: Self.app)]
         let picture = try pin()
