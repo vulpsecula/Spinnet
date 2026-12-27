@@ -4,14 +4,16 @@ import AppKit
 enum PinnedWindowInput: Equatable {
     /// A button went down or up, at a global point from the top-left of the
     /// primary display.
-    case button(CGPoint)
+    case button(CGPoint, isDown: Bool)
     /// Return, Enter, or a key with Command: these open and switch windows.
     case command
 
     init?(type: CGEventType, keyCode: Int64, flags: CGEventFlags, location: CGPoint) {
         switch type {
-        case .leftMouseDown, .leftMouseUp, .rightMouseDown, .rightMouseUp, .otherMouseDown, .otherMouseUp:
-            self = .button(location)
+        case .leftMouseDown, .rightMouseDown, .otherMouseDown:
+            self = .button(location, isDown: true)
+        case .leftMouseUp, .rightMouseUp, .otherMouseUp:
+            self = .button(location, isDown: false)
         case .keyDown where flags.contains(.maskCommand) || keyCode == 36 || keyCode == 76:
             self = .command
         default:

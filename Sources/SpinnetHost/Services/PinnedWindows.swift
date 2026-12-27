@@ -53,6 +53,9 @@ final class PinnedWindows {
         /// answer is kept.
         var watchInput: (@escaping (PinnedWindowInput) -> Void) -> AnyObject? = { InputTap(handler: $0) }
         var isCommandDown: () -> Bool = { CGEventSource.flagsState(.combinedSessionState).contains(.maskCommand) }
+        var isButtonDown: () -> Bool = {
+            [.left, .right, .center].contains { CGEventSource.buttonState(.combinedSessionState, button: $0) }
+        }
         var waitForNextFrame: () -> Void = {
             Thread.sleep(forTimeInterval: 1.5 / Double(max(60, NSScreen.screens.map(\.maximumFramesPerSecond).max() ?? 60)))
         }
@@ -71,6 +74,10 @@ final class PinnedWindows {
         var expectsCoverUntil: TimeInterval = 0
         /// Where the window was when the cover was first expected.
         var expectedAt: CGRect?
+        /// Where the window was when a button went down on it, until it comes up.
+        var heldAt: CGRect?
+        var heldSince: TimeInterval = 0
+        var movesUntil: TimeInterval = 0
         var isAskingForPopUp = false
         var isShown = false
         var missingSince: TimeInterval?
@@ -94,6 +101,7 @@ final class PinnedWindows {
     /// hold for less, since typing may go on in the window itself.
     private static let expectedCoverLifetimeAfterClick: TimeInterval = 1.5
     private static let missingTolerance: TimeInterval = 0.3
+    private static let restingTime: TimeInterval = 0.2
 
     private let native: Native
     private let report: (String) -> Void
@@ -149,6 +157,8 @@ final class PinnedWindows {
             commandMayStayDown = native.isCommandDown()
             pins.filter { now < $0.expectsCoverUntil }.forEach { $0.expectsCoverUntil = max($0.expectsCoverUntil, now + Self.expectedCoverLifetime) }
         }
+        // macOS may count the button only once the App has it.
+        pins.filter { $0.heldAt != nil && now - $0.heldSince > Self.restingTime && !native.isButtonDown() }.forEach { $0.heldAt = nil }
         var shown: [(pin: Pin, frame: CGRect)] = []
         var inFront: [OnScreenWindow] = []
         let states = pins.map { ($0, PinnedWindowVisibility(of: $0.target, among: windows, frontmost: frontmost)) }
@@ -156,6 +166,7 @@ final class PinnedWindows {
         // the pictures over it show the real one.
         let openings = states.filter(\.1.isInFront).compactMap { indicator(on: $0.0.target.windowID, among: windows) }
         for (pin, visibility) in states {
+            let wasShown = pin.isShown
             pin.isShown = false
             if let frame = visibility.frame, let expected = pin.expectedAt, expected != frame { pin.expectsCoverUntil = 0 }
             let expectsCover = now < pin.expectsCoverUntil
@@ -165,6 +176,10 @@ final class PinnedWindows {
             case .offScreen, .uncovered, .covered: pin.anotherWindowHasFocus = false
             }
             switch visibility {
+            case .inFront(let frame) where pin.heldAt != nil, .uncovered(let frame) where pin.heldAt != nil:
+                // The window may be dragged, and its picture would trail behind.
+                pin.picture.standBy(at: frame)
+                inFront += windows.filter { $0.id == pin.target.windowID }
             case .offScreen:
                 if !native.exists(pin.target.windowID) {
                     remove(pin)
@@ -174,6 +189,7 @@ final class PinnedWindows {
             case .inFront(let frame), .behindItsOwnApp(let frame):
                 if expectsCover, !visibility.isInFront, !pin.anotherWindowHasFocus { askForPopUp(pin, among: windows) }
                 if expectsCover || pin.anotherWindowHasFocus {
+                    follow(pin, to: frame, wasShown: wasShown)
                     show(pin, at: frame, openings: openings, takesClicks: pin.anotherWindowHasFocus && !visibility.isInFront)
                     shown.append((pin, frame))
                 } else {
@@ -181,9 +197,11 @@ final class PinnedWindows {
                     inFront += windows.filter { $0.id == pin.target.windowID }
                 }
             case .uncovered(let frame):
+                follow(pin, to: frame, wasShown: wasShown)
                 show(pin, at: frame, openings: openings, takesClicks: false)
                 shown.append((pin, frame))
             case .covered(let frame):
+                follow(pin, to: frame, wasShown: wasShown)
                 show(pin, at: frame, openings: openings, takesClicks: true)
                 shown.append((pin, frame))
             }
@@ -237,17 +255,31 @@ final class PinnedWindows {
     private func receive(_ input: PinnedWindowInput) {
         let pictures = Set(pins.map(\.picture.windowID))
         let windows = native.windows().filter { !pictures.contains($0.id) }
-        var mustWait = false, mayBeCovered = false
+        var mustWait = false, mayBeCovered = false, isHeld = false
         for pin in pins {
-            guard let index = windows.firstIndex(where: { $0.id == pin.target.windowID }),
-                  input.mayCover(windowAt: index, among: windows) else { continue }
+            guard let index = windows.firstIndex(where: { $0.id == pin.target.windowID }) else { continue }
+            let frame = windows[index].frame
+            if case .button(let point, let isDown) = input {
+                let wasDragged = pin.heldAt.map { $0 != frame } ?? false
+                pin.heldAt = nil
+                if isDown, windows[index].isClicked(at: point, among: windows) {
+                    (pin.heldAt, pin.heldSince) = (frame, native.now())
+                    isHeld = true
+                }
+                // Letting go of the window brings nothing over it.
+                if wasDragged, !isDown { continue }
+            }
+            guard input.mayCover(windowAt: index, among: windows) else { continue }
             mustWait = mustWait || !pin.isShown
             mayBeCovered = true
-            pin.expectedAt = windows[index].frame
+            pin.expectedAt = frame
             pin.expectsCoverUntil = native.now()
                 + (input == .command ? Self.expectedCoverLifetime : Self.expectedCoverLifetimeAfterClick)
         }
-        guard mayBeCovered else { return }
+        guard mayBeCovered else {
+            if isHeld { refresh() }
+            return
+        }
         if input == .command { commandMayStayDown = true }
         refresh()
         startExpecting()
@@ -255,14 +287,22 @@ final class PinnedWindows {
         if mustWait { native.waitForNextFrame() }
     }
 
-    /// Follows the windows closely while one is about to change.
+    /// A window that something other than the mouse moves takes its picture
+    /// along, which is too slow at the usual rate.
+    private func follow(_ pin: Pin, to frame: CGRect, wasShown: Bool) {
+        guard wasShown, let shownAt = pin.shownAt, shownAt != frame else { return }
+        pin.movesUntil = native.now() + Self.restingTime
+        startExpecting()
+    }
+
+    /// Follows the windows closely while one is about to change, or moves.
     private func startExpecting() {
         guard expectingTimer == nil else { return }
         let timer = Timer(timeInterval: Self.expectedRefreshInterval, repeats: true) { [weak self] timer in
             guard let self else { return timer.invalidate() }
             self.refresh()
             let now = self.native.now()
-            if !self.pins.contains(where: { now < $0.expectsCoverUntil }) {
+            if !self.pins.contains(where: { now < max($0.expectsCoverUntil, $0.movesUntil) }) {
                 timer.invalidate()
                 self.expectingTimer = nil
             }
@@ -406,8 +446,15 @@ struct OnScreenWindow: Equatable {
     /// Front to back, without fully transparent windows.
     static func current() -> [OnScreenWindow] {
         let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID)
-        return (windows as? [[String: Any]] ?? []).compactMap { window in
-            guard let id = window[kCGWindowNumber as String] as? CGWindowID,
+        return list(windows as? [[String: Any]] ?? [])
+    }
+
+    static func list(_ windows: [[String: Any]]) -> [OnScreenWindow] {
+        windows.compactMap { window in
+            // With Stage Manager on, macOS lays a clear window of its own over
+            // the window being dragged, for as long as that takes.
+            guard window[kCGWindowOwnerName as String] as? String != "WindowManager", // Not localized: a process name
+                  let id = window[kCGWindowNumber as String] as? CGWindowID,
                   let processIdentifier = window[kCGWindowOwnerPID as String] as? pid_t,
                   let layer = window[kCGWindowLayer as String] as? Int,
                   let bounds = window[kCGWindowBounds as String] as? NSDictionary,
@@ -432,6 +479,17 @@ struct OnScreenWindow: Equatable {
     func isSharingIndicator(on window: OnScreenWindow) -> Bool {
         processIdentifier == window.processIdentifier && window.frame.contains(frame)
             && frame.width <= 100 && frame.height <= 32
+    }
+
+    /// Whether `point` is on this window, with nothing over it there.
+    func isClicked(at point: CGPoint, among windows: [OnScreenWindow]) -> Bool {
+        let clicked = Self.clicked(at: point, layer: layer, frame: frame, among: windows)
+        return clicked.map { $0.id == id || $0.isSharingIndicator(on: self) } ?? false
+    }
+
+    /// Some Apps keep a clear overlay above everything, which is not clicked.
+    static func clicked(at point: CGPoint, layer: Int, frame: CGRect, among windows: [OnScreenWindow]) -> OnScreenWindow? {
+        windows.first { $0.frame.contains(point) && ($0.layer == layer || !$0.frame.contains(frame)) }
     }
 
     /// Among ordinary windows, for one that is in front of `window`.
@@ -496,13 +554,10 @@ extension PinnedWindowInput {
         let hasPopUp = windows[..<index].contains { $0.processIdentifier == window.processIdentifier && $0.covers(window) }
         switch self {
         case .command: return !hasPopUp
-        case .button(let point):
-            let clicked = windows.first {
-                // Some Apps keep a clear overlay above everything.
-                $0.frame.contains(point) && ($0.layer == window.layer || !$0.frame.contains(window.frame))
-            }
+        case .button(let point, _):
+            let clicked = OnScreenWindow.clicked(at: point, layer: window.layer, frame: window.frame, among: windows)
             guard let clicked, clicked.layer == window.layer else { return !hasPopUp }
-            if clicked.id == window.id || clicked.isSharingIndicator(on: window) { return false }
+            if window.isClicked(at: point, among: windows) { return false }
             return !(hasPopUp && clicked.processIdentifier == window.processIdentifier && clicked.covers(window)
                 && windows.firstIndex(of: clicked)! < index)
         }
