@@ -33,7 +33,8 @@ final class OpenMenuPanelView: HostView {
     }
     private lazy var mouseDelay = OpenMenuDelayRowView(title: localized("Hold for"),
                                                       note: localized("A shorter press stays with the App."),
-                                                      range: MenuTriggerConfiguration.openingDelayRange) { [weak self] in
+                                                      range: MenuTriggerConfiguration.openingDelayRange,
+                                                      padding: HostStyle.Settings.Space.s2) { [weak self] in
         self?.trigger.mouseOpeningDelay = $0
     }
     private lazy var shortcutRow = OpenMenuShortcutRowView { [weak self] in
@@ -56,7 +57,8 @@ final class OpenMenuPanelView: HostView {
     }
     private lazy var trackpadDelay = OpenMenuDelayRowView(title: localized("Rest for"),
                                                          note: localized("A quick tap or swipe stays with macOS."),
-                                                         range: MenuTriggerConfiguration.trackpadOpeningDelayRange) { [weak self] in
+                                                         range: MenuTriggerConfiguration.trackpadOpeningDelayRange,
+                                                         padding: HostStyle.Settings.Space.s2) { [weak self] in
         self?.trigger.trackpadOpeningDelay = $0
     }
     private(set) var columns: [OpenMenuColumnView] = []

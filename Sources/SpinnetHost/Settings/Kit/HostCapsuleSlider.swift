@@ -22,7 +22,6 @@ final class HostCapsuleSlider: NSControl {
     private let track = SettingsCapsuleLayer()
     private let fill = SettingsCapsuleLayer()
     private let thumb = SettingsCapsuleLayer()
-    private let ticks = CAShapeLayer()
     private var currentValue: TimeInterval
     private var isDragging = false
 
@@ -35,7 +34,7 @@ final class HostCapsuleSlider: NSControl {
         super.init(frame: .zero)
         wantsLayer = true
         focusRingType = .none
-        for part in [track, fill, ticks, thumb] { layer?.addSublayer(part) }
+        for part in [track, fill, thumb] { layer?.addSublayer(part) }
         setAccessibilityElement(true)
         setAccessibilityRole(.slider)
         setAccessibilityChildren([])
@@ -67,12 +66,6 @@ final class HostCapsuleSlider: NSControl {
             fill.resize(to: CGRect(x: trackFrame.minX, y: trackFrame.minY, width: center - trackFrame.minX, height: 4))
             thumb.resize(to: CGRect(x: center - Self.thumbWidth / 2, y: bounds.midY - Self.thumbWidth / 2,
                                     width: Self.thumbWidth, height: Self.thumbWidth))
-            ticks.frame = bounds
-            let marks = CGMutablePath()
-            for stop in stops.dropFirst().dropLast() {
-                marks.addRect(CGRect(x: pixelRounded(self.center(of: stop) - 0.5), y: bounds.midY - 4, width: 1, height: 8))
-            }
-            ticks.path = marks
         }
     }
 
@@ -129,7 +122,8 @@ final class HostCapsuleSlider: NSControl {
 
     private var span: TimeInterval { range.upperBound - range.lowerBound }
     private var travel: CGFloat { max(0, bounds.width - Self.thumbWidth) }
-    private func center(of value: TimeInterval) -> CGFloat {
+    /// Where the thumb's centre stands for a value.
+    func center(of value: TimeInterval) -> CGFloat {
         bounds.minX + Self.thumbWidth / 2 + (span > 0 ? travel * (value - range.lowerBound) / span : 0)
     }
 
@@ -175,7 +169,6 @@ final class HostCapsuleSlider: NSControl {
             withoutLayerActions {
                 track.setFill(faded(HostStyle.Settings.fill))
                 fill.setFill(faded(HostStyle.accent))
-                ticks.fillColor = faded(HostStyle.Chrome.tertiary).cgColor
                 thumb.setFill(faded(.white))
                 thumb.setBorder(faded(NSColor(white: 0, alpha: 0.06)), width: 0.5)
                 thumb.setShadow(faded(.black), radius: 2, down: 1, opacity: 0.25)

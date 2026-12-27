@@ -260,6 +260,25 @@ final class OpenMenuPanelBehaviorTests: XCTestCase {
         XCTAssertFalse(accessibilityDump(of: panel).contains("Keyboard shortcut"))
     }
 
+    func testDelayScaleNamesItsEndsAndMarksTheChosenStop() throws {
+        let row = OpenMenuDelayRowView(title: "Rest for", note: "", range: MenuTriggerConfiguration.trackpadOpeningDelayRange) { _ in }
+        let window = mount(row, size: NSSize(width: 288, height: row.height(at: 288)))
+        defer { window.close() }
+        func chosen() -> [String] {
+            allViews(in: row).compactMap { $0 as? HostLabel }.filter { $0.textColor == HostStyle.accent }.map(\.text)
+        }
+        row.update(value: 0.25)
+        row.layoutSubtreeIfNeeded()
+        let names = allViews(in: row).compactMap { $0 as? HostLabel }.filter { ["0.25", "0.5", "1"].contains($0.text) }
+        XCTAssertEqual(names.map(\.text), ["0.25", "0.5", "1"])
+        for name in names { XCTAssertTrue(row.bounds.contains(name.frame), "\(name.text) \(name.frame)") }
+        XCTAssertEqual(chosen(), ["0.25"])
+        row.update(value: 0.5)
+        XCTAssertEqual(chosen(), ["0.5"])
+        row.update(value: 0.6)
+        XCTAssertEqual(chosen(), [])
+    }
+
     func testIntrinsicSizeChangesForHoldSliderAndConflictWarnings() throws {
         let fixture = OpenMenuFixture(conflicts: true)
         let panel = fixture.panel(initiallyOpen: .keyboard)
