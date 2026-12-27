@@ -141,7 +141,7 @@ final class MenuItemIconPictureTests: XCTestCase {
         XCTAssertNotNil(pictures.url(of: name))
     }
 
-    func testAnUnreadableImageIsReportedAndKeepsTheIcon() throws {
+    func testAnUnreadableImageReopensThePickerWithTheReasonAndKeepsTheIcon() throws {
         let window = HostWindow(contentRect: NSRect(x: 0, y: 0, width: 300, height: 200), styleMask: [.titled],
                                 backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
@@ -150,13 +150,21 @@ final class MenuItemIconPictureTests: XCTestCase {
             XCTFail("The icon must not change")
         }
         window.contentView?.addSubview(picker)
+        picker.frame = NSRect(origin: NSPoint(x: 40, y: 80), size: picker.intrinsicContentSize)
         window.orderFront(nil)
         let bad = folder.appendingPathComponent("bad.png")
         try Data("not a picture".utf8).write(to: bad)
         picker.askForPicture = { bad }
+        let before = Set(NSApp.windows.map(ObjectIdentifier.init))
         try chooseImage(in: picker)
-        let sheet = try XCTUnwrap(window.attachedSheet)
-        window.endSheet(sheet)
+        RunLoop.main.run(until: Date().addingTimeInterval(0.1))
+        XCTAssertNil(window.attachedSheet)
+        let popover = try XCTUnwrap(NSApp.windows.first { !before.contains(ObjectIdentifier($0)) && $0.isVisible })
+        func labels(_ view: NSView) -> [HostLabel] { (view as? HostLabel).map { [$0] } ?? view.subviews.flatMap(labels) }
+        let reason = try XCTUnwrap(labels(try XCTUnwrap(popover.contentView))
+            .first { $0.text == localized("This image could not be read. Choose another.") })
+        XCTAssertGreaterThan(reason.frame.width, 0)
+        XCTAssertLessThanOrEqual(reason.size(forWidth: .infinity).width, reason.frame.width)
     }
 
     private func chooseImage(in picker: MenuItemIconPickerView) throws {

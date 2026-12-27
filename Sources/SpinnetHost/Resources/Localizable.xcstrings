@@ -7682,8 +7682,8 @@
     "Choose Image": {
       "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "选取图像" } } }
     },
-    "This image could not be used as an icon.": {
-      "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "无法将此图像用作图标。" } } }
+    "This image could not be read. Choose another.": {
+      "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "无法读取此图像，请另选一张。" } } }
     },
     "Choose Icon": {
       "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "选择图标" } } }
