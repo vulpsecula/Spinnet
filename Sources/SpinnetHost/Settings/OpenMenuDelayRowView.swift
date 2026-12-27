@@ -1,7 +1,7 @@
 import AppKit
 
 final class OpenMenuDelayRowView: OpenMenuRowContent {
-    static let step: TimeInterval = 0.05
+    static let step: TimeInterval = 0.1
 
     private let title: HostLabel
     private let valueLabel = HostLabel(style: HostTextStyle(size: HostStyle.Settings.Font.bodyRegular.size, monospacedDigit: true),
@@ -24,9 +24,10 @@ final class OpenMenuDelayRowView: OpenMenuRowContent {
 
     func update(value: TimeInterval) {
         slider.value = value
-        let milliseconds = localized("\(Int((value * 1000).rounded())) ms")
-        slider.setAccessibilityValueDescription(value <= 0 ? localized("Opens at once") : milliseconds)
-        valueLabel.text = value <= 0 ? localized("None") : milliseconds
+        let number = value.formatted(.number.precision(.fractionLength(1...2)).locale(HostLocalization.locale))
+        let seconds = localized("\(number) s")
+        slider.setAccessibilityValueDescription(value <= 0 ? localized("Opens at once") : seconds)
+        valueLabel.text = value <= 0 ? localized("None") : seconds
     }
 
     private var sliderY: CGFloat { padding + max(18, title.size(forWidth: 0).height) + HostStyle.Settings.Space.s2 }

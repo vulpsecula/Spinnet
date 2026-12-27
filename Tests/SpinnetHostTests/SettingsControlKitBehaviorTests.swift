@@ -185,6 +185,28 @@ final class SettingsControlKitBehaviorTests: XCTestCase {
         XCTAssertEqual(changes, [2.5, 3, 2.5, 2, 1.5, 1])
     }
 
+    func testSliderStopsIncludeBothEndsAndCatchValuesBetweenThem() throws {
+        var changes: [TimeInterval] = []
+        let slider = HostCapsuleSlider(value: 0.25, range: 0.25...1, step: 0.1) { changes.append($0) }
+        let window = mount(slider, size: NSSize(width: 288, height: 24))
+        defer { window.close() }
+        XCTAssertEqual(slider.stops, [0.25, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1])
+        XCTAssertEqual(HostCapsuleSlider(value: 0, range: 0...1, step: 0.1, onChange: { _ in }).stops,
+                       [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1])
+
+        slider.mouseDown(with: try mouse(.leftMouseDown, on: slider, x: 200))
+        slider.mouseDragged(with: try mouse(.leftMouseDragged, on: slider, x: 0))
+        XCTAssertEqual(changes.last, 0.25, "Dragging back reaches an end that is not a multiple of the step")
+
+        slider.value = 0.35
+        XCTAssertEqual(slider.value, 0.35)
+        XCTAssertTrue(slider.accessibilityPerformIncrement())
+        XCTAssertEqual(slider.value, 0.4)
+        slider.value = 0.35
+        XCTAssertTrue(slider.accessibilityPerformDecrement())
+        XCTAssertEqual(slider.value, 0.3)
+    }
+
     func testSegmentsCallsOnceAndExposesSelectedButton() throws {
         var changes: [Int] = []
         let control = CapsuleSegmentedControl(titles: ["Left", "Centre", "Right"], selectedIndex: 0) {

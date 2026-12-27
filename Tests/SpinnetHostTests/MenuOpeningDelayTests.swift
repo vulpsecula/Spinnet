@@ -23,8 +23,11 @@ final class MenuOpeningDelayTests: XCTestCase {
 
         model.trigger.mouseOpeningDelay = 0.3
 
-        XCTAssertTrue(shownTexts(in: view).contains("300 ms"))
-        XCTAssertEqual(applied, [0.3])
+        XCTAssertTrue(shownTexts(in: view).contains("0.3 s"))
+        model.trigger.mouseOpeningDelay = 0.15
+        XCTAssertTrue(shownTexts(in: view).contains("0.15 s"), "A delay saved between stops shows as it is")
+        model.trigger.mouseOpeningDelay = 0.3
+        XCTAssertEqual(applied, [0.3, 0.15, 0.3])
     }
 
     func testZeroDelayOpensOnThePressAndConsumesTheButtonAsBefore() throws {

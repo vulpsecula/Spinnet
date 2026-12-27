@@ -61,7 +61,7 @@ of them, in `OfficialPlugins.swift`, only feeds the Welcome Guide's checklist.
 
 Without a mouse, choose Trackpad → Three Fingers or Four Fingers in Open Menu
 (off by default). Rest that many fingers on the trackpad,
-landing together and staying still, for the time under Rest for (250 ms by
+landing together and staying still, for the time under Rest for (0.25 s by
 default and never less, separate from the mouse and keyboard's Hold for), and the Menu opens at the pointer; a tap of the same fingers on an
 open Menu closes it. Then point with one finger to select, click or tap to
 run the Primary Action, and secondary-click (a two-finger tap) for the
@@ -128,7 +128,7 @@ one of them off.
 
 ### Hold for
 
-Hold for, in the Open Menu panel (0 to 1 second, 0 by default), lets the trigger
+Hold for, in the Open Menu panel (0 to 1 s in stops of 0.1 s, 0 by default), lets the trigger
 keep its usual job. At 0 the Menu opens on the press, as it always has. Above
 0, Spinnet holds the press back: held for the delay, the Menu opens where the
 pointer is then and the press never reaches the App; released sooner, the
@@ -158,7 +158,7 @@ With Click & Drag, the delay comes first: a press-drag-release shorter than
 the delay is a short press and goes to the App, motion included. Once the Menu
 opens, drag selection measures from where it opened, so motion during the
 delay is not a selection. The trackpad trigger has its own Trackpad Opening
-Delay, at least 250 ms, and follows the same rule: the fingers must stay down
+Delay, at least 0.25 s, and follows the same rule: the fingers must stay down
 and still for it before the Menu opens at the pointer, and a drag selects
 only from there. Lifted or moved sooner, nothing opens and the touches, which
 Spinnet never holds back, stay with the App and the system.

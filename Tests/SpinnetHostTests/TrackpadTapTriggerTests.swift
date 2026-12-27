@@ -404,9 +404,9 @@ final class TrackpadTapTriggerTests: XCTestCase {
         XCTAssertEqual(MenuTriggerConfiguration(defaults: defaults).trackpadTrigger, .threeFingers)
         XCTAssertTrue(shown().contains("Trackpad: Three Fingers"))
         XCTAssertTrue(shown().contains(lookUp))
-        XCTAssertTrue(shown().isSuperset(of: ["Rest for", "250 ms"]))
+        XCTAssertTrue(shown().isSuperset(of: ["Rest for", "0.25 s"]))
         model.trigger.trackpadOpeningDelay = 0.1
-        XCTAssertTrue(shown().contains("250 ms"), "Never under 250 ms")
+        XCTAssertTrue(shown().contains("0.25 s"), "Never under 0.25 s")
         model.trigger.trackpadOpeningDelay = 0.4
         XCTAssertEqual(MenuTriggerConfiguration(defaults: defaults).trackpadOpeningDelay, 0.4)
 

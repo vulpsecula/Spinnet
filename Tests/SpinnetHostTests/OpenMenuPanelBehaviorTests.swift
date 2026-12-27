@@ -199,7 +199,10 @@ final class OpenMenuPanelBehaviorTests: XCTestCase {
         XCTAssertEqual(fixture.trigger.trackpadClickDragEnabled, trackpadSwitch.state == .on)
         let initialTrackpadDelay = fixture.trigger.trackpadOpeningDelay
         XCTAssertTrue(trackpadSlider.accessibilityPerformIncrement())
-        XCTAssertEqual(fixture.trigger.trackpadOpeningDelay, initialTrackpadDelay + OpenMenuDelayRowView.step, accuracy: 0.0001)
+        XCTAssertEqual(initialTrackpadDelay, 0.25)
+        XCTAssertEqual(fixture.trigger.trackpadOpeningDelay, 0.3)
+        XCTAssertTrue(trackpadSlider.accessibilityPerformDecrement())
+        XCTAssertEqual(fixture.trigger.trackpadOpeningDelay, 0.25, "The shortest rest stays reachable")
 
         panel.columns[0].mouseDown(with: try click(window))
         recorder.mouseDown(with: try click(window))
