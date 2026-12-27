@@ -12,6 +12,9 @@ final class OpenMenuDelayRowView: OpenMenuRowContent {
     private let valueLabel = HostLabel(style: HostTextStyle(size: HostStyle.Settings.Font.bodyRegular.size, monospacedDigit: true),
                                        color: HostStyle.Chrome.secondary)
     let slider: HostCapsuleSlider
+    /// Shown while the pointer is on the slider; its room is always kept, so
+    /// the panel holds still.
+    let scale = HostView()
     private let dots = CAShapeLayer()
     private let stopLabels: [(stop: TimeInterval, label: HostLabel)]
     private let padding: CGFloat
@@ -29,8 +32,13 @@ final class OpenMenuDelayRowView: OpenMenuRowContent {
         super.init()
         slider.setAccessibilityLabel(title)
         slider.setAccessibilityHelp(note)
-        layer?.addSublayer(dots)
-        for view in [self.title, valueLabel, slider] + stopLabels.map(\.label) { addSubview(view) }
+        scale.layer?.addSublayer(dots)
+        for (_, label) in stopLabels { scale.addSubview(label) }
+        scale.alphaValue = 0
+        for view in [self.title, valueLabel, scale, slider] { addSubview(view) }
+        slider.onEngagedChange = { [weak self] isEngaged in
+            HostMotion.settle.animate { self?.scale.animator().alphaValue = isEngaged ? 1 : 0 }
+        }
         refreshLayerColors()
     }
 
@@ -68,6 +76,7 @@ final class OpenMenuDelayRowView: OpenMenuRowContent {
         place(valueLabel, x: bounds.width - valueSize.width, y: padding + title.openMenuBaseline - valueLabel.openMenuBaseline,
               size: valueSize)
         place(slider, x: 0, y: sliderY, size: NSSize(width: bounds.width, height: HostStyle.Settings.Control.xs))
+        scale.frame = bounds
         for (stop, label) in stopLabels {
             let size = label.size(forWidth: bounds.width)
             let x = min(max(slider.center(of: stop) - size.width / 2, 0), bounds.width - size.width)

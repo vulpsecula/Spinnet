@@ -207,6 +207,43 @@ final class SettingsControlKitBehaviorTests: XCTestCase {
         XCTAssertEqual(slider.value, 0.3)
     }
 
+    func testSliderThumbFollowsThePointerBetweenStopsAndGlidesToTheNearest() throws {
+        try withReduceMotion(false) {
+            var changes: [TimeInterval] = []
+            let slider = HostCapsuleSlider(value: 0, range: 0...1, step: 0.1) { changes.append($0) }
+            let window = mount(slider, size: NSSize(width: 288, height: 20))
+            defer { window.close() }
+            func x(_ fraction: CGFloat) -> CGFloat { 10 + 268 * fraction }
+            func settle() {
+                let limit = Date().addingTimeInterval(5)
+                while slider.isGliding, Date() < limit { RunLoop.main.run(until: Date().addingTimeInterval(0.02)) }
+            }
+
+            slider.mouseDown(with: try mouse(.leftMouseDown, on: slider, x: x(0.5)))
+            XCTAssertEqual(slider.value, 0.5)
+            XCTAssertLessThan(slider.shownPlace, 0.1, "A click starts the thumb from where it was")
+            settle()
+            XCTAssertEqual(slider.shownPlace, 0.5, accuracy: 0.001)
+
+            slider.mouseDragged(with: try mouse(.leftMouseDragged, on: slider, x: x(0.53)))
+            XCTAssertEqual(slider.shownPlace, 0.53, accuracy: 0.001, "Between stops the thumb stays under the pointer")
+            slider.mouseDragged(with: try mouse(.leftMouseDragged, on: slider, x: x(0.57)))
+            XCTAssertEqual(slider.shownPlace, 0.57, accuracy: 0.001)
+            XCTAssertEqual(changes, [0.5, 0.6])
+            slider.mouseUp(with: try mouse(.leftMouseUp, on: slider, x: x(0.57)))
+            XCTAssertEqual(slider.shownPlace, 0.57, accuracy: 0.001, "Letting go does not jump")
+            settle()
+            XCTAssertEqual(slider.shownPlace, 0.6, accuracy: 0.001)
+
+            XCTAssertTrue(slider.accessibilityPerformIncrement())
+            XCTAssertEqual(slider.shownPlace, 0.6, accuracy: 0.001)
+            settle()
+            XCTAssertEqual(slider.shownPlace, 0.7, accuracy: 0.001)
+            slider.value = 0.2
+            XCTAssertEqual(slider.shownPlace, 0.2, accuracy: 0.001)
+        }
+    }
+
     func testSegmentsCallsOnceAndExposesSelectedButton() throws {
         var changes: [Int] = []
         let control = CapsuleSegmentedControl(titles: ["Left", "Centre", "Right"], selectedIndex: 0) {

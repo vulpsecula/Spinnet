@@ -279,6 +279,27 @@ final class OpenMenuPanelBehaviorTests: XCTestCase {
         XCTAssertEqual(chosen(), [])
     }
 
+    func testDelayScaleShowsOnlyWhileThePointerIsOnTheSlider() throws {
+        let row = OpenMenuDelayRowView(title: "Hold for", note: "", range: MenuTriggerConfiguration.openingDelayRange) { _ in }
+        let height = row.height(at: 288)
+        let window = mount(row, size: NSSize(width: 288, height: height))
+        defer { window.close() }
+        XCTAssertEqual(row.scale.alphaValue, 0)
+        row.slider.mouseEntered(with: try click(window))
+        XCTAssertTrue(row.slider.isEngaged)
+        wait(0.4)
+        XCTAssertEqual(row.scale.alphaValue, 1)
+        XCTAssertEqual(row.height(at: 288), height, "The panel holds still")
+
+        row.slider.mouseDown(with: try click(window))
+        row.slider.mouseExited(with: try click(window))
+        XCTAssertTrue(row.slider.isEngaged, "A drag that leaves the slider keeps its scale")
+        row.slider.isHidden = true
+        XCTAssertFalse(row.slider.isEngaged, "A hidden slider is not told that the pointer left")
+        wait(0.4)
+        XCTAssertEqual(row.scale.alphaValue, 0)
+    }
+
     func testIntrinsicSizeChangesForHoldSliderAndConflictWarnings() throws {
         let fixture = OpenMenuFixture(conflicts: true)
         let panel = fixture.panel(initiallyOpen: .keyboard)
