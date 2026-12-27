@@ -40,10 +40,23 @@ final class ClipboardCollector {
 
     func start() throws {
         try resetBaseline()
-        let timer = Timer.scheduledTimer(withTimeInterval: ClipboardHistoryBudgets.samplingInterval, repeats: true) { [weak self] _ in
+        followSettings()
+    }
+
+    var interval: TimeInterval? { timer?.timeInterval }
+
+    /// The pasteboard is sampled only while copies are collected. Otherwise the
+    /// timer just expires old copies.
+    func followSettings() {
+        let settings = store.settings
+        let interval = settings.enabled && !settings.paused
+            ? ClipboardHistoryBudgets.samplingInterval : ClipboardHistoryBudgets.expiryInterval
+        guard interval != timer?.timeInterval else { return }
+        timer?.invalidate()
+        let timer = Timer.scheduledTimer(withTimeInterval: interval, repeats: true) { [weak self] _ in
             self?.schedulePoll()
         }
-        timer.tolerance = ClipboardHistoryBudgets.samplingInterval / 10
+        timer.tolerance = interval / 10
         self.timer = timer
     }
 

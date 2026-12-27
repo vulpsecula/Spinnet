@@ -39,4 +39,7 @@ public enum ClipboardHistoryBudgets {
     public static let defaultRetentionDays = 7
 
     public static let samplingInterval: TimeInterval = 0.5
+
+    /// How often kept copies are checked for expiry while nothing is collected.
+    public static let expiryInterval: TimeInterval = 60
 }

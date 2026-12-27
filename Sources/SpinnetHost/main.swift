@@ -416,7 +416,10 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
             collector.onError = { [weak self] error in self?.showConfigurationError(error) }
             settings.onClipboardSettingsWillChange = { [weak collector] in try collector?.resetBaseline() }
             collector.onCollect = { [weak self] in self?.clipboardWindow?.historyDidChange() }
-            settings.onClipboardHistoryChanged = { [weak self] in self?.clipboardWindow?.historyDidChange() }
+            settings.onClipboardHistoryChanged = { [weak self, weak collector] in
+                collector?.followSettings()
+                self?.clipboardWindow?.historyDidChange()
+            }
             try collector.start()
             clipboardCollector = collector
             settings.onConfigurationChanged = { [weak self] configuration in

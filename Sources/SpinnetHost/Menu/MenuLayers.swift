@@ -351,7 +351,9 @@ final class MenuLayers {
             drawBetweenEvents(part, .key)
             return nil
         }
-        let picture = draw(part)
+        // Drawn in one pass, the canvases of a whole Menu would otherwise all
+        // stay in memory until the pass ends.
+        let picture = autoreleasepool { draw(part) }
         pictures[part] = picture
         return picture
     }

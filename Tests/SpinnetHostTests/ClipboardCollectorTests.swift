@@ -57,6 +57,29 @@ final class ClipboardCollectorTests: XCTestCase {
         XCTAssertEqual(try store.query(dataTypes: ["text"]).entries.map(\.text), ["stable replacement"])
     }
 
+    func testThePasteboardIsSampledOnlyWhileCopiesAreCollected() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = try ClipboardHistoryStore(fileURL: directory.appendingPathComponent("history.json"))
+        let collector = ClipboardCollector(store: store, changeCount: { 1 }, readContents: { [] },
+                                           sourceApplication: { ("Notes", "com.apple.Notes") })
+        try collector.start()
+        XCTAssertEqual(collector.interval, ClipboardHistoryBudgets.expiryInterval)
+
+        let suite = "ClipboardCollectorTests.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        defaults.set(true, forKey: "privacy.clipboard-collection-asked")
+        let model = ClipboardHistorySettingsModel(store: store, defaults: defaults)
+        for (collects, interval) in [(true, ClipboardHistoryBudgets.samplingInterval), (false, ClipboardHistoryBudgets.expiryInterval)] {
+            let changed = expectation(description: "The settings were saved")
+            model.onChange = { collector.followSettings(); changed.fulfill() }
+            model.setCollecting(collects)
+            wait(for: [changed], timeout: 5)
+            XCTAssertEqual(collector.interval, interval)
+        }
+    }
+
     func testCollectingSaysSoOncePerCopy() throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }
