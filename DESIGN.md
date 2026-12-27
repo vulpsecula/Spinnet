@@ -215,7 +215,9 @@ one line at 13 pt (the spec's 180 is too narrow for it).
 - **Sidebar foot**: one glass card 10 in from the sidebar's edges, with two
   single lines that never truncate: the title, then the set triggers as glyphs
   or the reason something needs attention. A click opens the Open Menu panel,
-  or turns Spinnet on when it is off.
+  or turns Spinnet on when it is off. While Spinnet is off the card follows a
+  Library card with something to do: the mark and dot in gray, the name Spinnet and
+  a filled Turn On button, on one line. The whole card is still the button.
 - **Host panels** (a Plugin View, Clipboard History, Homebrew Services, a Task
   window): a 44 pt title bar with Close at the left and Pin at the right as 28
   glass circles 8 in, concentric with the panel's corner, and the title in
@@ -343,7 +345,11 @@ Action settling; `openClose`, 0.34 s at 1.0, for the Menu or a panel
 appearing and leaving by the same path; `layout`, 0.36 s at 1.0, for a layout
 change inside a window. A glass control grows to 1.01 on hover (0.14 s) and
 shrinks to 0.985 on press (0.09 s); under Reduce Motion it changes tint only.
-A collapsible group opens on `disclosure`. The stage's
+A collapsible group opens on `disclosure`.
+Turning Spinnet on from the sidebar foot is the one showy motion, about 1.3 s:
+the accent floods the card from the button, the mark swells in white without
+turning, two rings leave the card, and Open Menu opens from the mark with its
+dot and glyphs popping in one by one. Under Reduce Motion the card just changes. The stage's
 wallpaper flows onward through a seamless 24 s loop, never swaying in place. Under Reduce Motion every spring
 becomes the `reduceMotion` cross-fade and the wallpaper holds still.
 
@@ -383,7 +389,7 @@ unit keeps both ("128 entries", "23 days left").
 | Search field | 28 high, capsule | `fill`, 14 pt magnifying glass in Secondary |
 | Plugin card | 192 × 96 | radius 12 on `groupCard`, 28 pt icon, name, Slot locator with Slot and version, and Update, Allow or a Needs setup pill at the top right when there is something to do; a Preset set up as it was placed on the Menu needs none. A double-click opens its Plugin details |
 | Marketplace row | min 60, 2 apart | radius 12, 12 in; 28 pt icon (initials until it has loaded), 13 semibold name over what the Plugin does, a `bodySm` Secondary line of up to two, and one button or state at the right: Install, Installing…, Waiting, Show in Library for one just installed, or Installed, which opens a menu with Show in Library and Remove. Under the pointer, `fill`. A click off its button opens its Plugin details |
-| Sidebar foot card | 200 × 52 | glass, radius 14; 28 badge with Spinnet's mark and an 8 pt status dot; 13 semibold title over an 11 pt line |
+| Sidebar foot card | 200 × 52 | glass, radius 14; 28 badge with Spinnet's mark and an 8 pt status dot; 13 semibold title over an 11 pt line; off: the title alone and a 28 high filled button at the right, 12 in |
 | Spinnet's mark | 16–18 | the Status Item's drawing, `Resources/IconDesign/StatusItem.svg`, in one colour: the Menu page's sidebar icon and the sidebar foot card's badge. A drawing of the Menu itself (theme tiles, Slot locators) keeps the Menu's proportions |
 
 ## The Menu

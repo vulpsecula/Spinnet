@@ -174,6 +174,9 @@ enum HostStyle {
         static let footerHeight = Control.md
         static let sidebarFootHeight: CGFloat = 52
         static let sidebarBadgeRing = dynamic(light: 0xF8F8FA, dark: 0x292B30)
+        /// Opaque: a template image tinted with a translucent colour keeps its own black.
+        static let sidebarOffMark = dynamic(light: 0x76767B, dark: 0xAEAEB2)
+        static let sidebarOffBadge = dynamic(light: 0x000000, dark: 0xFFFFFF, lightAlpha: 0.05, darkAlpha: 0.10)
 
         static let sidebarWidth: CGFloat = 220
         static let headerHeight: CGFloat = 52

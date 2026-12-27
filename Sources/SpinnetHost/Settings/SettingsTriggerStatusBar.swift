@@ -10,8 +10,7 @@ enum SettingsTriggerStatusBar {
 
     static func detail(state: State, accessibilityGranted: Bool) -> String {
         switch state {
-        case .ready: return ""
-        case .off: return localized("Spinnet is off")
+        case .ready, .off: return ""
         case .needsAttention:
             return accessibilityGranted ? localized("Mouse button conflict") : localized("Accessibility required")
         }

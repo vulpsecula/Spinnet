@@ -189,6 +189,59 @@ final class SettingsShellBehaviorTests: XCTestCase {
         XCTAssertFalse(controller.model.isOpenMenuPanelOpen)
     }
 
+    func testTurningOnFromTheCardPlaysOnceAndEndsAsOpenMenu() throws {
+        let defaults = UserDefaults.standard
+        let previous = defaults.object(forKey: HostStyle.reduceMotionDefaultsKey)
+        defer { defaults.set(previous, forKey: HostStyle.reduceMotionDefaultsKey) }
+        for reduceMotion in [false, true] {
+            defaults.set(reduceMotion, forKey: HostStyle.reduceMotionDefaultsKey)
+            let controller = try makeSettingsController()
+            defer { controller.close() }
+            let root = try XCTUnwrap(controller.window?.contentView)
+            let card = try XCTUnwrap(descendants(of: root).compactMap { $0 as? SettingsTriggerStatusBarView }.first)
+            let trigger = controller.model.trigger
+            func shows(_ text: String) -> Bool {
+                descendants(of: card).contains { ($0 as? HostLabel)?.text == text && !$0.isHiddenOrHasHiddenAncestor }
+            }
+            trigger.isEnabled = false
+            root.layoutSubtreeIfNeeded()
+            XCTAssertTrue(shows("Spinnet"))
+            XCTAssertFalse(shows("Open Menu"))
+
+            let button = try XCTUnwrap(descendants(of: card).compactMap { $0 as? NSButton }.first)
+            button.performClick(nil)
+            root.layoutSubtreeIfNeeded()
+            XCTAssertEqual(card.isTurningOn, !reduceMotion)
+            XCTAssertTrue(trigger.isEnabled, "Spinnet is on at once, not after the motion")
+            let limit = Date().addingTimeInterval(6)
+            while card.isTurningOn, Date() < limit { RunLoop.main.run(until: Date().addingTimeInterval(0.02)) }
+            XCTAssertFalse(card.isTurningOn)
+            RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+            XCTAssertEqual(button.layer?.backgroundColor?.alpha, 0, "The pressed tint goes with the click")
+            XCTAssertTrue(shows("Open Menu"))
+            XCTAssertFalse(shows("Spinnet"))
+
+            trigger.isEnabled = false
+            root.layoutSubtreeIfNeeded()
+            trigger.isEnabled = true
+            root.layoutSubtreeIfNeeded()
+            XCTAssertFalse(card.isTurningOn, "Turned on elsewhere, the card just changes")
+        }
+    }
+
+    func testTurnOnMomentsStartAndEndAtRest() {
+        for moment in [SettingsTurnOnMoment.start, .end] {
+            XCTAssertEqual(moment.cardScale(from: 1), 1)
+            XCTAssertEqual(moment.markScale, 1, accuracy: 0.0001)
+            XCTAssertEqual(moment.dotScale, 1, accuracy: 0.0001)
+            XCTAssertTrue((moment.rings + [moment.burst, moment.dotPulse]).allSatisfy { $0 == 0 || $0 == 1 })
+        }
+        XCTAssertEqual(SettingsTurnOnMoment.start.flood, 0)
+        XCTAssertEqual(SettingsTurnOnMoment.end.reveal, 1)
+        XCTAssertEqual(SettingsTurnOnMoment(time: 0.42).flood, 1, "The accent covers the card before Open Menu replaces the button")
+        XCTAssertEqual(SettingsTurnOnMoment(time: 0.42).reveal, 0)
+    }
+
     func testTriggerCardSizeAndSidebarInsets() throws {
         let controller = try makeSettingsController()
         defer { controller.close() }
