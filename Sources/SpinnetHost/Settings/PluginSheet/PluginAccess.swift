@@ -52,8 +52,10 @@ struct PluginAccess: Equatable {
         if stated != nil, let users = Self.users(of: capability, in: manifest, all: localized("Every Command")) {
             details.append(Detail(label: localized("Used by"), lines: [users]))
         }
-        if let permission = Self.systemPermission(for: capability) {
-            details.append(Detail(label: localized("Needs"), lines: [localized("\(permission.localizedTitle) in System Settings")]))
+        let permissions = Self.systemPermissions(for: capability)
+        if !permissions.isEmpty {
+            details.append(Detail(label: localized("Needs"),
+                                  lines: permissions.map { localized("\($0.localizedTitle) in System Settings") }))
         }
         self.details = details
     }
@@ -108,11 +110,12 @@ struct PluginAccess: Equatable {
         return lines
     }
 
-    private static func systemPermission(for capability: PluginCapability) -> PluginSystemPermission? {
+    private static func systemPermissions(for capability: PluginCapability) -> [PluginSystemPermission] {
         switch capability {
-        case .readSelectedText, .positionFocusedWindow, .insertIntoFocusedApp, .navigateFilePanels: .accessibility
-        case .captureScreen: .screenRecording
-        default: nil
+        case .readSelectedText, .positionFocusedWindow, .insertIntoFocusedApp, .navigateFilePanels: [.accessibility]
+        case .captureScreen: [.screenRecording]
+        case .pinFocusedWindow: [.accessibility, .screenRecording]
+        default: []
         }
     }
 
@@ -134,7 +137,7 @@ extension PluginCapability {
         switch self {
         case .readSelectedText, .readCurrentClipboard, .readClipboardHistory, .writeClipboard: .textCursor
         case .captureScreen: .monitor
-        case .controlExternalApp, .insertIntoFocusedApp, .quitFrontmostApp, .positionFocusedWindow, .navigateFilePanels,
+        case .controlExternalApp, .insertIntoFocusedApp, .quitFrontmostApp, .positionFocusedWindow, .pinFocusedWindow, .navigateFilePanels,
              .readFrontmostApp: .appWindow
         case .contactHTTPS: .globe
         case .openURL, .openAppLinks, .openLocalPath: .link

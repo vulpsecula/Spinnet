@@ -308,6 +308,7 @@ outcome.
 | `system.keepAwake` | Typed keep-awake Effect input | `keep_awake` |
 | `window.toggleFullScreen` | `null` | `position_focused_window`, Accessibility |
 | `window.restore` | `null` | `position_focused_window`, Accessibility |
+| `window.togglePin` | `null` | `pin_focused_window`, Screen Recording and Accessibility |
 | `tools.showServices` | Reviewed Homebrew Services presentation input | Scoped `read_reviewed_tools` |
 
 The [catalogue](../catalogue.json) specifies every Command entry point and its
@@ -370,6 +371,7 @@ two are marked High Risk.
 | `capture_screen` | Capture the Screen | Optional |
 | `write_clipboard` | Write to the Clipboard | Optional |
 | `position_focused_window` | Move and Resize the Focused Window | Optional |
+| `pin_focused_window` | Keep the Focused Window on Top | Optional |
 | `navigate_file_panels` | Choose the Folder in Open and Save Panels | Optional |
 | `read_frontmost_app` | Identify the Current App | Optional |
 | `read_reviewed_tools` | Read Homebrew Packages and Services | Required: `reviewed_tools` |

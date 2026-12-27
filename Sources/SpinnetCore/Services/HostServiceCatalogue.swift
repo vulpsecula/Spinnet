@@ -248,6 +248,9 @@ public enum HostServiceCatalogue {
         define("window.restore", [.call: .offered, .command: .offered, .viewAction: .reserved, .request: .reserved],
                capabilities: [.positionFocusedWindow], permission: .accessibility, failures: permissionFailures,
                needsUserAction: true, services: [.restoreFocusedWindowFrame]),
+        define("window.togglePin", [.call: .offered, .command: .offered, .viewAction: .reserved, .request: .reserved],
+               capabilities: [.pinFocusedWindow], permission: .screenRecording, failures: permissionFailures,
+               needsUserAction: true, services: [.toggleFocusedWindowPin]),
         define("window.goToFolder", calledOnly, capabilities: [.navigateFilePanels], permission: .accessibility,
                failures: permissionFailures, primary: "path", input: ["path"], needsUserAction: true,
                services: [.goToFolderInFilePanel]),
@@ -589,6 +592,7 @@ extension HostServiceDefinition {
         case "system.runService": return .hostCommand(.invokeService, input)
         case "window.toggleFullScreen": return .hostService(.toggleFocusedWindowFullScreen, .null)
         case "window.restore": return .hostService(.restoreFocusedWindowFrame, .null)
+        case "window.togglePin": return .hostService(.toggleFocusedWindowPin, .null)
         case "screen.capture":
             if case .object(let members) = input, members.count == 1, case .string(let raw)? = members["source"],
                let source = ScreenCaptureSource(rawValue: raw) {

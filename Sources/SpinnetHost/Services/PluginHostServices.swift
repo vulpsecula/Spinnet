@@ -131,6 +131,36 @@ final class AppKitPluginHostServiceProvider {
         if let frame = try? self.frame(of: window) { onWindowPlaced?(frame) }
     }
 
+    func focusedWindowToPin() throws -> PinnedWindowTarget {
+        let window = try focusedWindow()
+        let frame = try frame(of: window)
+        let rect = CGRect(x: frame.x, y: frame.y, width: frame.width, height: frame.height)
+        guard let pid = accessibility.native.processIdentifier(window),
+              let shown = OnScreenWindow.frontmost(of: pid, at: rect, among: OnScreenWindow.current()) else {
+            throw PluginHostServiceError.failed("The focused window cannot be captured")
+        }
+        onWindowPlaced?(frame)
+        return PinnedWindowTarget(windowID: shown.id, processIdentifier: pid, element: window, frame: rect)
+    }
+
+    /// Whether the App's focus is on a window of its own other than `target`.
+    /// A sheet or a pop-up of `target` is not one.
+    func anotherWindowHasFocus(than target: PinnedWindowTarget) -> Bool {
+        let application = AXUIElementCreateApplication(target.processIdentifier)
+        _ = accessibility.timeout(application, 0.25)
+        guard let focused = elementAttribute(kAXFocusedWindowAttribute, of: application),
+              !CFEqual(focused, target.element) else { return false }
+        _ = accessibility.timeout(focused, 0.25)
+        return accessibility.copy(focused, kAXSubroleAttribute as CFString).1 as? String == kAXStandardWindowSubrole
+    }
+
+    func bringToFront(_ target: PinnedWindowTarget) {
+        let application = AXUIElementCreateApplication(target.processIdentifier)
+        _ = accessibility.set(target.element, kAXMainAttribute as CFString, kCFBooleanTrue)
+        _ = accessibility.action(target.element, kAXRaiseAction as CFString)
+        _ = accessibility.set(application, kAXFrontmostAttribute as CFString, kCFBooleanTrue)
+    }
+
     /// A frame layout would fight macOS full screen, which owns the window's
     /// frame until the window leaves it, so the layout is refused instead.
     private func refuseLayoutInFullScreen(_ window: AXUIElement) throws {

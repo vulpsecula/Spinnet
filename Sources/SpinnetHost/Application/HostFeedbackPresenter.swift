@@ -177,6 +177,9 @@ enum HostFailureWording {
             return localized("The window in front cannot change full screen.")
         case "The focused window is in full screen; leave full screen before choosing a layout": // Not localized: a failure-record reason, matched
             return localized("The window in front is in full screen.")
+        case "The focused window belongs to Spinnet": return localized("Spinnet's own windows cannot be pinned.") // Not localized: the matched failure-record reason
+        case "Too many windows are pinned": return localized("Unpin another window first.") // Not localized: the matched failure-record reason
+        case "The focused window cannot be captured": return localized("The window in front cannot be pinned.") // Not localized: the matched failure-record reason
         case "The App cannot open this URL": return localized("The App cannot open this URL") // Not localized: the matched failure-record reason
         case "The URL could not be opened": return localized("The link could not be opened.") // Not localized: the matched failure-record reason
         case "The application is not available": return localized("The App is not available.") // Not localized: the matched failure-record reason

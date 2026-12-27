@@ -1,0 +1,144 @@
+import AppKit
+import CoreMedia
+import ScreenCaptureKit
+import SpinnetCore
+import SpinnetWindowing
+
+/// The capture runs while the picture is hidden too, at a low rate, so that the
+/// picture is ready the moment another App comes to the front.
+final class CapturedWindowPicture: NSObject, PinnedWindowPicture, SCStreamOutput, SCStreamDelegate {
+    private static let startTimeout: TimeInterval = 3
+    private static let shownRate: CMTimeScale = 60
+    private static let hiddenRate: CMTimeScale = 2
+
+    var onStop: (() -> Void)?
+    private let panel: PinnedWindowPanel
+    private var stream: SCStream!
+    private var size: CGSize
+    private var isShown = false
+    private var shadowSize: CGSize?
+
+    init(of target: PinnedWindowTarget) throws {
+        size = target.frame.size
+        panel = Thread.isMainThread ? PinnedWindowPanel() : DispatchQueue.main.sync { PinnedWindowPanel() }
+        super.init()
+        let window = try Self.wait { done in
+            SCShareableContent.getExcludingDesktopWindows(true, onScreenWindowsOnly: true) { content, _ in
+                done(content?.windows.first { $0.windowID == target.windowID })
+            }
+        }
+        stream = SCStream(filter: SCContentFilter(desktopIndependentWindow: window),
+                          configuration: configuration, delegate: self)
+        do {
+            try stream.addStreamOutput(self, type: .screen,
+                                       sampleHandlerQueue: DispatchQueue(label: "com.vulpsecula.Spinnet.pinned-window-picture"))
+        } catch {
+            throw Self.failure
+        }
+        let _: Bool = try Self.wait { done in stream.startCapture { done($0 == nil ? true : nil) } }
+    }
+
+    func show(at frame: CGRect, onClick: @escaping () -> Void) {
+        let primaryHeight = NSScreen.screens.first?.frame.maxY ?? 0
+        panel.onClick = onClick
+        panel.setFrame(NSRect(x: frame.minX, y: primaryHeight - frame.maxY, width: frame.width, height: frame.height),
+                       display: true)
+        if !isShown || frame.size != size {
+            isShown = true
+            size = frame.size
+            stream.updateConfiguration(configuration)
+        }
+        if !panel.isVisible { panel.orderFrontRegardless() }
+    }
+
+    func hide() {
+        guard isShown else { return }
+        isShown = false
+        panel.orderOut(nil)
+        stream.updateConfiguration(configuration)
+    }
+
+    func stop() {
+        onStop = nil
+        isShown = false
+        panel.close()
+        stream.stopCapture()
+    }
+
+    func stream(_ stream: SCStream, didOutputSampleBuffer sampleBuffer: CMSampleBuffer, of type: SCStreamOutputType) {
+        let attachments = CMSampleBufferGetSampleAttachmentsArray(sampleBuffer, createIfNecessary: false) as? [[SCStreamFrameInfo: Any]]
+        guard let status = attachments?.first?[.status] as? Int, status == SCFrameStatus.complete.rawValue,
+              let image = sampleBuffer.imageBuffer,
+              let surface = CVPixelBufferGetIOSurface(image)?.takeUnretainedValue() else { return }
+        DispatchQueue.main.async { [weak self] in self?.draw(surface) }
+    }
+
+    func stream(_ stream: SCStream, didStopWithError error: Error) {
+        DispatchQueue.main.async { [weak self] in self?.onStop?() }
+    }
+
+    private func draw(_ surface: IOSurfaceRef) {
+        panel.picture.contents = surface
+        // The window server makes the shadow from what the panel shows.
+        guard isShown, shadowSize != size else { return }
+        shadowSize = size
+        panel.invalidateShadow()
+    }
+
+    private var configuration: SCStreamConfiguration {
+        let configuration = SCStreamConfiguration()
+        let scale = NSScreen.screens.map(\.backingScaleFactor).max() ?? 2
+        configuration.width = max(1, Int(size.width * scale))
+        configuration.height = max(1, Int(size.height * scale))
+        configuration.minimumFrameInterval = CMTime(value: 1, timescale: isShown ? Self.shownRate : Self.hiddenRate)
+        configuration.pixelFormat = kCVPixelFormatType_32BGRA
+        configuration.showsCursor = false
+        if #available(macOS 14, *) { configuration.ignoreShadowsSingleWindow = true }
+        return configuration
+    }
+
+    private static let failure = PluginHostServiceError.failed("The focused window cannot be captured")
+
+    private static func wait<Value>(_ start: (@escaping (Value?) -> Void) -> Void) throws -> Value {
+        let finished = DispatchSemaphore(value: 0)
+        let lock = NSLock()
+        var answer: Value?
+        start { value in
+            lock.withLock { answer = value }
+            finished.signal()
+        }
+        guard finished.wait(timeout: .now() + startTimeout) == .success, let value = lock.withLock({ answer }) else {
+            throw failure
+        }
+        return value
+    }
+}
+
+private final class PinnedWindowPanel: HostPanel {
+    var onClick: (() -> Void)?
+    let picture = CALayer()
+
+    init() {
+        super.init(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        isReleasedWhenClosed = false
+        level = .floating
+        hidesOnDeactivate = false
+        animationBehavior = .none
+        collectionBehavior = [.transient, .ignoresCycle, .fullScreenAuxiliary]
+        backgroundColor = .clear
+        isOpaque = false
+        hasShadow = true
+        let view = PinnedWindowPictureView()
+        view.layer = picture
+        view.wantsLayer = true
+        picture.contentsGravity = .resize
+        picture.actions = ["contents": NSNull(), "bounds": NSNull(), "position": NSNull()] // Not localized: layer properties
+        contentView = view
+        setAccessibilityElement(false)
+    }
+}
+
+private final class PinnedWindowPictureView: NSView {
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+    override func mouseDown(with event: NSEvent) { (window as? PinnedWindowPanel)?.onClick?() }
+}

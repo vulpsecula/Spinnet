@@ -92,6 +92,8 @@ final class PluginAccessTests: XCTestCase {
         let selection = try access(manifest("read_selected_text"))
         XCTAssertEqual(lines("Needs", in: selection), ["Accessibility in System Settings"])
         XCTAssertEqual(lines("Needs", in: try access(manifest("position_focused_window"))), ["Accessibility in System Settings"])
+        XCTAssertEqual(lines("Needs", in: try access(manifest("pin_focused_window"))),
+                       ["Accessibility in System Settings", "Screen Recording in System Settings"])
     }
 
     func testEveryCommandIsNamedAsOneInASentenceAndOnItsOwnLine() throws {

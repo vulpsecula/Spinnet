@@ -18,6 +18,7 @@ public enum PluginCapability: String, Codable, CaseIterable, Equatable, Hashable
     case captureScreen = "capture_screen"
     case writeClipboard = "write_clipboard"
     case positionFocusedWindow = "position_focused_window"
+    case pinFocusedWindow = "pin_focused_window"
     case navigateFilePanels = "navigate_file_panels"
     case readFrontmostApp = "read_frontmost_app"
     case readReviewedTools = "read_reviewed_tools"
@@ -42,6 +43,7 @@ public enum PluginCapability: String, Codable, CaseIterable, Equatable, Hashable
         case .captureScreen: return "Capture the Screen"
         case .writeClipboard: return "Write to the Clipboard"
         case .positionFocusedWindow: return "Move and Resize the Focused Window"
+        case .pinFocusedWindow: return "Keep the Focused Window on Top"
         case .navigateFilePanels: return "Choose the Folder in Open and Save Panels"
         case .readFrontmostApp: return "Identify the Current App"
         case .readReviewedTools: return "Read Homebrew Packages and Services"
@@ -66,6 +68,7 @@ public enum PluginCapability: String, Codable, CaseIterable, Equatable, Hashable
         case .captureScreen: return "Take a screenshot of an area, the full screen or a window, then copy it or save it to a folder you chose. The Plugin never receives the image."
         case .writeClipboard: return "Replace what is on the clipboard with text."
         case .positionFocusedWindow: return "Read the focused window's frame and its screen, move or resize that window, and move it into or out of full screen."
+        case .pinFocusedWindow: return "Keep the focused window above other Apps by showing a live picture of it, captured by Spinnet, while another App is in front. The Plugin never receives the picture, and nothing is saved."
         case .navigateFilePanels: return "Take the Open or Save panel in front, in any App, to a folder. Spinnet never opens, saves or chooses a file there, and the Plugin learns only whether such a panel was in front."
         case .readFrontmostApp: return "Read the name and bundle identifier of the App in front of Spinnet, and which ways Spinnet would close or quit it. Never a list of your Apps."
         case .readReviewedTools: return "Read Homebrew packages, taps, services, brew doctor results, and installed Apps that Homebrew can adopt. Reading data never installs or upgrades packages or changes trusted sources."
@@ -99,6 +102,7 @@ public enum PluginHostService: String, Codable, CaseIterable, Equatable, Hashabl
     case readFocusedWindow = "read_focused_window"
     case setFocusedWindowFrame = "set_focused_window_frame"
     case toggleFocusedWindowFullScreen = "toggle_focused_window_full_screen"
+    case toggleFocusedWindowPin = "toggle_focused_window_pin"
     case goToFolderInFilePanel = "go_to_folder_in_file_panel"
     case restoreFocusedWindowFrame = "restore_focused_window_frame"
     case openURL = "open_url"
@@ -139,6 +143,7 @@ public enum PluginHostService: String, Codable, CaseIterable, Equatable, Hashabl
             return .writeClipboard
         case .readFocusedWindow, .setFocusedWindowFrame, .toggleFocusedWindowFullScreen, .restoreFocusedWindowFrame:
             return .positionFocusedWindow
+        case .toggleFocusedWindowPin: return .pinFocusedWindow
         case .goToFolderInFilePanel: return .navigateFilePanels
         case .openURL:
             return .openURL
@@ -175,7 +180,7 @@ public enum PluginHostService: String, Codable, CaseIterable, Equatable, Hashabl
             return nil
         case .openURL, .openLocalPath:
             return nil
-        case .captureScreen:
+        case .captureScreen, .toggleFocusedWindowPin:
             return .screenRecording
         case .httpsRequest:
             return nil
@@ -555,7 +560,8 @@ public final class CapabilityCheckedHostServiceBroker: PluginHostServiceBroker {
         case .readClipboardHistoryContent, .readCurrentClipboard, .presentClipboardHistory,
              .readClipboardHistory, .readSelectedText, .writeClipboard:
             return try clipboard.execute(request, for: package, action: action)
-        case .readFocusedWindow, .setFocusedWindowFrame, .toggleFocusedWindowFullScreen, .restoreFocusedWindowFrame, .goToFolderInFilePanel:
+        case .readFocusedWindow, .setFocusedWindowFrame, .toggleFocusedWindowFullScreen, .restoreFocusedWindowFrame, .toggleFocusedWindowPin,
+             .goToFolderInFilePanel:
             return try windows.execute(request, for: package, action: action)
         case .openLocalPath, .openURL, .identifyFrontmostApp:
             return try workspace.execute(request, for: package, action: action)

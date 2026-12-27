@@ -12,7 +12,7 @@ final class WelcomeGuidePermissionsView: WelcomeGuideColumnView {
             (permission, Self.makeRow(permission, privacy: privacy, openURL: openURL, actions: actions))
         }
         super.init()
-        appendText(localized("Accessibility lets Spinnet see the mouse trigger and work with selected text. Screen Recording is needed only for screenshots."))
+        appendText(localized("Accessibility lets Spinnet see the mouse trigger and work with selected text. Screen Recording is needed only for screenshots and pinned windows."))
         appendCard(rows.map(\.view))
         updatePermissions()
     }

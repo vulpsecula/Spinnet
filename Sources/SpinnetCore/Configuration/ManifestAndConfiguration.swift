@@ -500,7 +500,7 @@ public struct PluginManifest: Codable, Equatable, Sendable {
                  scope.dataTypes.contains(where: { $0 != "text" })) {
                 throw ConfigurationError.invalidManifest("This Capability only supports current text data")
             }
-            if scope.capability == .positionFocusedWindow &&
+            if [.positionFocusedWindow, .pinFocusedWindow].contains(scope.capability) &&
                 (!scope.httpsHosts.isEmpty || !scope.externalApps.isEmpty || scope.includesExistingHostData ||
                  !scope.dataTypes.isEmpty) {
                 throw ConfigurationError.invalidManifest("This Capability acts only on the focused window")
@@ -531,7 +531,7 @@ public struct PluginManifest: Codable, Equatable, Sendable {
                 throw ConfigurationError.invalidManifest("This Capability only inserts text into the focused App")
             }
         }
-        for capability in capabilities where ![.readSelectedText, .writeClipboard, .positionFocusedWindow, .openURL, .openLocalPath, .captureScreen, .readFrontmostApp, .quitFrontmostApp, .keepAwake, .readSystemStatus, .navigateFilePanels].contains(capability) {
+        for capability in capabilities where ![.readSelectedText, .writeClipboard, .positionFocusedWindow, .pinFocusedWindow, .openURL, .openLocalPath, .captureScreen, .readFrontmostApp, .quitFrontmostApp, .keepAwake, .readSystemStatus, .navigateFilePanels].contains(capability) {
             guard scope(for: capability) != nil else {
                 throw ConfigurationError.invalidManifest("\(capability.title) requires a concrete Capability scope")
             }

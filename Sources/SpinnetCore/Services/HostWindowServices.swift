@@ -5,17 +5,20 @@ public struct HostWindowServices {
     private let focusedWindowFrameSetter: (WindowRect) throws -> Void
     private let focusedWindowFullScreenToggler: () throws -> Void
     private let focusedWindowFrameRestorer: () throws -> Void
+    private let focusedWindowPinToggler: (PluginID) throws -> Void
     private let filePanelNavigator: (URL) throws -> Bool
 
     public init(focusedWindowProvider: @escaping () throws -> FocusedWindow = { throw PluginHostServiceError.unavailable("Focused window") },
                 focusedWindowFrameSetter: @escaping (WindowRect) throws -> Void = { _ in throw PluginHostServiceError.unavailable("Focused window") },
                 focusedWindowFullScreenToggler: @escaping () throws -> Void = { throw PluginHostServiceError.unavailable("Focused window") },
                 focusedWindowFrameRestorer: @escaping () throws -> Void = { throw PluginHostServiceError.unavailable("Focused window") },
+                focusedWindowPinToggler: @escaping (PluginID) throws -> Void = { _ in throw PluginHostServiceError.unavailable("Focused window") },
                 filePanelNavigator: @escaping (URL) throws -> Bool = { _ in throw PluginHostServiceError.unavailable("Open and Save panels") }) {
         self.focusedWindowProvider = focusedWindowProvider
         self.focusedWindowFrameSetter = focusedWindowFrameSetter
         self.focusedWindowFullScreenToggler = focusedWindowFullScreenToggler
         self.focusedWindowFrameRestorer = focusedWindowFrameRestorer
+        self.focusedWindowPinToggler = focusedWindowPinToggler
         self.filePanelNavigator = filePanelNavigator
     }
 
@@ -46,6 +49,12 @@ public struct HostWindowServices {
                 throw PluginHostServiceError.invalidInput("restore_focused_window_frame expects null")
             }
             try focusedWindowFrameRestorer()
+            return .null
+        case .toggleFocusedWindowPin:
+            guard request.input == .null else {
+                throw PluginHostServiceError.invalidInput("toggle_focused_window_pin expects null")
+            }
+            try focusedWindowPinToggler(package.manifest.id)
             return .null
         case .goToFolderInFilePanel:
             let input = try OpenPathInput(request.input)

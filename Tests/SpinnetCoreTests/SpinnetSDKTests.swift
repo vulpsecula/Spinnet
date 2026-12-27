@@ -36,6 +36,7 @@ final class SpinnetSDKTests: XCTestCase {
         XCTAssertEqual(wrappers["window.setFrame"], "window.setFrame")
         XCTAssertEqual(wrappers["window.toggleFullScreen"], "window.toggleFullScreen")
         XCTAssertEqual(wrappers["window.restore"], "window.restore")
+        XCTAssertEqual(wrappers["window.togglePin"], "window.togglePin")
         XCTAssertEqual(wrappers["open.url"], "open.url")
         XCTAssertEqual(wrappers["open.path"], "open.path")
         XCTAssertEqual(wrappers["http.request"], "http.request")

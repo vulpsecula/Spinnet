@@ -152,6 +152,7 @@
         "capture_screen",
         "write_clipboard",
         "position_focused_window",
+        "pin_focused_window",
         "navigate_file_panels",
         "read_frontmost_app",
         "read_reviewed_tools",
