@@ -20,13 +20,22 @@ enum PluginRuntimeDiagnostics {
         )
     }
 
+    /// Plugin and Command IDs and categories carry no user data, so they are
+    /// readable in the log; the message can quote it, so it stays private.
     static func helperFailure(
         pluginID: PluginID,
-        actionID: ActionID,
+        commandID: CommandID,
+        category: String,
         error: Error
     ) {
         logger.error(
-            "Plugin helper Action failed plugin=\(pluginID.rawValue, privacy: .private) action=\(actionID.rawValue, privacy: .private) diagnostic=\(error.localizedDescription, privacy: .private)"
+            "Plugin helper Action failed plugin=\(pluginID.rawValue, privacy: .public) command=\(commandID.rawValue, privacy: .public) category=\(category, privacy: .public) diagnostic=\(error.localizedDescription, privacy: .private)"
+        )
+    }
+
+    static func actionFailure(_ failure: ActionFailure, commandID: CommandID) {
+        logger.error(
+            "Action failed plugin=\(failure.pluginID.rawValue, privacy: .public) command=\(commandID.rawValue, privacy: .public) category=\(failure.category.rawValue, privacy: .public) diagnostic=\(failure.message, privacy: .private)"
         )
     }
 }

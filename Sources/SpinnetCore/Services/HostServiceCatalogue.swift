@@ -661,9 +661,11 @@ extension HostActionRunner {
             default:
                 category = .hostServiceFailed
             }
+            let message = (error as? PluginHostServiceError)?.appScriptErrorNumber == nil
+                ? error.localizedDescription : AppReportedFailure.lead + error.localizedDescription
             return ActionOutcome(actionID: action.id, pluginID: action.pluginID, title: package.manifest.title(of: action),
                                  terminal: .failed(ActionFailure(pluginID: action.pluginID, actionID: action.id,
-                                                                 category: category, message: error.localizedDescription)))
+                                                                 category: category, message: message)))
         }
     }
 

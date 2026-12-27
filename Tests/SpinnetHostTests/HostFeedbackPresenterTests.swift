@@ -164,6 +164,63 @@ final class HostFeedbackPresenterTests: XCTestCase {
         }
     }
 
+    private func reason(ofScriptFailing error: PluginHostServiceError) throws -> String {
+        let run = try action()
+        let raised = PluginRuntimeError.hostServiceFailed(error.localizedDescription)
+        return HostFailureWording.reason(for: ActionFailure(pluginID: run.pluginID, actionID: run.id,
+                                                            category: raised.failureCategory, message: raised.localizedDescription))
+    }
+
+    func testAScriptedActionSaysTheSameReasonAsAHostCommand() throws {
+        let reasons: [(PluginHostServiceError, String)] = [
+            (.unavailable("The focused window is in full screen; leave full screen before choosing a layout"),
+             "The window in front is in full screen."),
+            (.unavailable("The focused window cannot be moved or resized"), "The window in front cannot be moved or resized."),
+            (.appScriptAvailability(.notRunning), "The External App is not running"),
+            (.nothingToRestore, "Spinnet has not moved this window."),
+            (.failed("Focused application has no readable text selection (cannotComplete)"), "The selected text could not be read."),
+            (.insertion(.notShown), "The App is not in front. Nothing was inserted."),
+            (.tool(.missing), "Homebrew was not found.")
+        ]
+        for (error, words) in reasons {
+            XCTAssertEqual(try reason(ofScriptFailing: error), words)
+            XCTAssertEqual(HostFailureWording.hostReason(error.localizedDescription), words)
+        }
+        XCTAssertEqual(try reason(ofScriptFailing: .failed("boom")), "Spinnet could not do it.")
+    }
+
+    func testAnAppsOwnErrorTextIsNotShown() {
+        XCTAssertEqual(HostFailureWording.hostReason("Plugin Host Service failed: " + AppReportedFailure.lead + "Can’t get secret.txt"),
+                       "The App reported a problem.")
+        XCTAssertEqual(HostFailureWording.hostReason("Host Service failed: The request to private.example failed"),
+                       "The network request failed.")
+    }
+
+    /// Reasons that only a defect in Spinnet itself can raise, or that never
+    /// reach Action feedback.
+    private static let unworded: Set<String> = [
+        "Host Services", "Screen capture", "Text cannot be inserted from the main thread",
+        "The Action is not one of this Plugin's Commands", "The effect had no current owner when accepted"
+    ]
+
+    func testEveryReasonAHostServiceFailsWithHasWords() throws {
+        let services = LocalizedSurfaces.hostSources.appendingPathComponent("Services")
+        let raised = try NSRegularExpression(pattern: #"Error\.(?:unavailable|failed)\(\s*"([^"\\]+)""#)
+        var found = 0
+        for file in try FileManager.default.contentsOfDirectory(at: services, includingPropertiesForKeys: nil)
+        where file.pathExtension == "swift" {
+            let source = try String(contentsOf: file, encoding: .utf8)
+            for match in raised.matches(in: source, range: NSRange(source.startIndex..., in: source)) {
+                let reason = String(source[try XCTUnwrap(Range(match.range(at: 1), in: source))])
+                found += 1
+                guard !Self.unworded.contains(reason), HostFailureWording.hostReason(reason) == nil else { continue }
+                XCTFail("\(file.lastPathComponent) fails with \"\(reason)\", which a toast would show as \"Spinnet could not do it.\"; "
+                    + "word it in HostFailureWording.hostReason, or list it in unworded if no user can cause it")
+            }
+        }
+        XCTAssertGreaterThan(found, 40)
+    }
+
     func testAFailureTheUserCanPutRightOffersTheWayThereInPlaceOfRetry() throws {
         var opened: [(ActionRepair, PluginID)] = []
         let presenter = makePresenter { opened.append(($0, $1)) }

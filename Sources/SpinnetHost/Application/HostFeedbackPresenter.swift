@@ -147,16 +147,8 @@ enum HostFailureWording {
         return hostReason(message) ?? localized("Its Plugin reported a problem.")
     }
 
-    private static let prefixes = [
-        "Host Command is unavailable: ", "Host Command failed: ", // Not localized: failure-record prefixes, matched and removed
-        "Host Service is unavailable: ", "Host Service failed: " // Not localized: failure-record prefixes, matched and removed
-    ]
-
     static func hostReason(_ message: String) -> String? {
-        var reason = message
-        for prefix in prefixes where reason.hasPrefix(prefix) {
-            reason.removeFirst(prefix.count)
-        }
+        let reason = FailureMessagePrefix.removingAll(from: message)
         switch reason {
         case "The Current App changed. Run the Action again.": // Not localized: a failure-record reason, matched
             return localized("The Current App changed. Run the Action again.")
@@ -178,19 +170,110 @@ enum HostFailureWording {
         case "The focused window is in full screen; leave full screen before choosing a layout": // Not localized: a failure-record reason, matched
             return localized("The window in front is in full screen.")
         case "The App cannot open this URL": return localized("The App cannot open this URL") // Not localized: the matched failure-record reason
-        case "The URL could not be opened": return localized("The link could not be opened.") // Not localized: the matched failure-record reason
+        case "The URL could not be opened", // Not localized: failure-record reasons, matched
+             "The link could not be opened": return localized("The link could not be opened.") // Not localized: the matched failure-record reason
         case "The application is not available": return localized("The App is not available.") // Not localized: the matched failure-record reason
         case "The file is not available": return localized("The file is not available.") // Not localized: the matched failure-record reason
         case PluginFileOpening.refusal: return localized("Plugins cannot open files in Terminal and other Apps that run commands.")
-        case "The folder is not available": return localized("The folder is not available.") // Not localized: the matched failure-record reason
+        case "The folder is not available", // Not localized: failure-record reasons, matched
+             "The folder does not exist": return localized("The folder is not available.") // Not localized: the matched failure-record reason
         case "The keyboard shortcut could not be sent": return localized("The keyboard shortcut could not be sent.") // Not localized: the matched failure-record reason
         case "The macOS Service could not be invoked": return localized("The macOS Service could not be run.") // Not localized: the matched failure-record reason
         case "The Shortcut could not be invoked": return localized("The Shortcut could not be run.") // Not localized: the matched failure-record reason
-        case "The clipboard could not be updated": return localized("The clipboard could not be updated.") // Not localized: the matched failure-record reason
+        case "The clipboard could not be updated", // Not localized: failure-record reasons, matched
+             "Clipboard could not be updated": return localized("The clipboard could not be updated.") // Not localized: the matched failure-record reason
         case "The clipboard could not be pasted": return localized("The clipboard could not be pasted.") // Not localized: the matched failure-record reason
         case "The selection could not be cut": return localized("The selection could not be cut.") // Not localized: the matched failure-record reason
-        default: return nil
+        case PluginHostServiceError.nothingToRestoreReason:
+            return localized("Spinnet has not moved this window.")
+        case "No display is available": // Not localized: failure-record reasons, matched
+            return localized("No display is available.")
+        case "Selected text could not be read", // Not localized: failure-record reasons, matched
+             "Selected text is unavailable from the Host": // Not localized: failure-record reasons, matched
+            return localized("The selected text could not be read.")
+        case "The local file or folder could not be opened": // Not localized: failure-record reasons, matched
+            return localized("The file or folder could not be opened.")
+        case "The local file or folder does not exist": // Not localized: failure-record reasons, matched
+            return localized("The file or folder does not exist.")
+        case "The Open or Save panel did not show Go to Folder", // Not localized: failure-record reasons, matched
+             "The Open or Save panel did not go to the folder": // Not localized: failure-record reasons, matched
+            return localized("The Open or Save panel did not go to the folder.")
+        case "The keyboard events could not be created": // Not localized: failure-record reasons, matched
+            return localized("Spinnet could not type into the App.")
+        case "No App is in front to insert into", // Not localized: failure-record reasons, matched
+             "Spinnet does not insert text into itself", // Not localized: failure-record reasons, matched
+             "The App to insert into is no longer open", // Not localized: failure-record reasons, matched
+             "No App is in front, so nothing was inserted", // Not localized: failure-record reasons, matched
+             "The App Spinnet showed has quit, so nothing was inserted", // Not localized: failure-record reasons, matched
+             "The App is not in front. Nothing was inserted.", // Not localized: failure-record reasons, matched
+             InsertionFailure.notShown.message:
+            return localized("The App is not in front. Nothing was inserted.")
+        case "The App to insert into did not come to the front; nothing was inserted", // Not localized: failure-record reasons, matched
+             "The App did not come to the front. Nothing was inserted.": // Not localized: failure-record reasons, matched
+            return localized("The App did not come to the front. Nothing was inserted.")
+        case "A screenshot is already in progress": // Not localized: failure-record reasons, matched
+            return localized("A screenshot is already in progress.")
+        case "The request timed out": // Not localized: failure-record reasons, matched
+            return localized("The request took too long.")
+        case "The credential could not be read from the Keychain", // Not localized: failure-record reasons, matched
+             "The stored credential is not valid text": // Not localized: failure-record reasons, matched
+            return localized("The saved key could not be read from the Keychain.")
+        case "Plugin Storage could not be read", // Not localized: failure-record reasons, matched
+             "A Plugin Storage value could not be read", // Not localized: failure-record reasons, matched
+             "Plugin Storage could not be changed", // Not localized: failure-record reasons, matched
+             "Plugin Storage could not be written": // Not localized: failure-record reasons, matched
+            return localized("Its Plugin's saved data could not be read or changed.")
+        case "The Plugin is no longer active", // Not localized: failure-record reasons, matched
+             "The Plugin is no longer installed", // Not localized: failure-record reasons, matched
+             "The Plugin or its Command is no longer available", // Not localized: failure-record reasons, matched
+             "The accepted Plugin registration is no longer current", // Not localized: failure-record reasons, matched
+             "Command is no longer registered": // Not localized: failure-record reasons, matched
+            return localized("Its Plugin was removed or updated. Run the Action again.")
+        case "Connect the External App in Plugin Settings before using this Command": // Not localized: failure-record reasons, matched
+            return localized("Connect the App in the Plugin's Settings first.")
+        case "App Script sandbox could not be entered", // Not localized: failure-record reasons, matched
+             "App Script runner returned an invalid answer", // Not localized: failure-record reasons, matched
+             "App Script runner ended unexpectedly", // Not localized: failure-record reasons, matched
+             "Invalid App Script answer": // Not localized: failure-record reasons, matched
+            return localized("Spinnet could not control the App.")
+        case ReviewedToolFailure.missing.message:
+            return localized("Homebrew was not found.")
+        case ReviewedToolFailure.timedOut.message:
+            return localized("Homebrew took too long.")
+        case ReviewedToolFailure.failed.message,
+             ReviewedToolFailure.outputTooLarge.message:
+            return localized("Homebrew could not finish.")
+        case ReviewedToolFailure.busy.message:
+            return localized("Homebrew is busy with another Task.")
+        case "The App left the front before its panel went to the folder": // Not localized: a failure-record reason, matched
+            return localized("Another App came to the front.")
+        case "The focused field is a password field; nothing was inserted", // Not localized: failure-record reasons, matched
+             "The focused field is a password field. Nothing was inserted.": // Not localized: a failure-record reason, matched
+            return localized("The focused field is a password field. Nothing was inserted.")
+        case "The App to insert into left the front while the text was typed; only part of it was inserted", // Not localized: failure-record reasons, matched
+             "The App left the front while the text was typed. Only part of it was inserted.": // Not localized: failure-record reasons, matched
+            return localized("The App left the front. Only part of the text was inserted.")
+        case "The capture could not be read", // Not localized: failure-record reasons, matched
+             "The capture could not be saved as JPEG": // Not localized: failure-record reasons, matched
+            return localized("The screenshot could not be saved.")
+        case "The previous clipboard contents could not be restored": // Not localized: a failure-record reason, matched
+            return localized("The previous clipboard could not be restored.")
+        case "Inserting the text took too long": // Not localized: a failure-record reason, matched
+            return localized("It took too long and was stopped.")
+        case localized("Automation permission could not be checked. Try connecting again."):
+            return reason
+        default: return openEndedReason(reason)
         }
+    }
+
+    /// Reasons that end in a code, a host or an App's own words, which are not shown.
+    private static func openEndedReason(_ reason: String) -> String? {
+        if reason.hasPrefix(AppReportedFailure.lead) { return localized("The App reported a problem.") }
+        if reason.hasPrefix("Focused application ") { return localized("The selected text could not be read.") } // Not localized: a failure-record reason, matched
+        if reason.hasPrefix("The request to ") || reason.hasPrefix("The server ") { // Not localized: failure-record reasons, matched
+            return localized("The network request failed.")
+        }
+        return nil
     }
 
     private static func sentence(_ text: String) -> String {
