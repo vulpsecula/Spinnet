@@ -56,7 +56,7 @@ final class SettingsPageScrollView: HostView {
         guard view === column || view.isDescendant(of: column) else { return }
         layoutSubtreeIfNeeded()
         let clip = scrollView.contentView
-        let target = view.convert(view.bounds, to: document).minY
+        let target = view.convert(view.bounds, to: document).minY - scrollView.fadeLength
         let proposed = NSRect(x: 0, y: target, width: clip.bounds.width, height: clip.bounds.height)
         clip.scroll(to: clip.constrainBoundsRect(proposed).origin)
         scrollView.reflectScrolledClipView(clip)
@@ -78,7 +78,7 @@ final class SettingsPageScrollView: HostView {
     }
 }
 
-private final class PageScrollView: NSScrollView {
+private final class PageScrollView: HostScrollView {
     private let minimumContentWidth: CGFloat
 
     init(minimumContentWidth: CGFloat) {

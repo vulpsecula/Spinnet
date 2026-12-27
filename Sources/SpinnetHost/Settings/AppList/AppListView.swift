@@ -139,7 +139,7 @@ final class AppListView: HostView, NSTextFieldDelegate {
             row.isHighlighted = model.highlight == .row(index)
             if row.isHighlighted, scrolls {
                 let isFirst = index > 0 && rowViews[index - 1] is AppListHeaderView
-                list.scrollToVisible(isFirst ? row.frame.union(rowViews[index - 1].frame) : row.frame)
+                scroll.reveal(isFirst ? row.frame.union(rowViews[index - 1].frame) : row.frame, of: list)
             }
         }
     }

@@ -1,26 +1,16 @@
 import AppKit
 
 class HostScrollView: NSScrollView {
-    var fadesLowerEdge = false {
-        didSet {
-            wantsLayer = true
-            layer?.mask = fadesLowerEdge ? fade : nil
-            updateFade()
-        }
-    }
+    var fadesEdges = true { didSet { updateFade() } }
 
     private static let fadeHeight: CGFloat = 56
+    var fadeLength: CGFloat { min(Self.fadeHeight, bounds.height / 4) }
     private let fade: CAGradientLayer = {
         let fade = CAGradientLayer()
         fade.startPoint = CGPoint(x: 0.5, y: 0)
         fade.endPoint = CGPoint(x: 0.5, y: 1)
         return fade
     }()
-
-    var continuesBelow: Bool {
-        guard let documentView else { return false }
-        return documentView.frame.maxY - contentView.bounds.maxY > 1
-    }
 
     override func reflectScrolledClipView(_ clipView: NSClipView) {
         super.reflectScrolledClipView(clipView)
@@ -33,13 +23,35 @@ class HostScrollView: NSScrollView {
     }
 
     private func updateFade() {
-        guard fadesLowerEdge else { return }
-        let fading = continuesBelow && bounds.height > Self.fadeHeight
-        withoutLayerActions {
-            fade.frame = bounds
-            fade.colors = [NSColor.black.cgColor, NSColor.black.cgColor, NSColor.black.withAlphaComponent(fading ? 0 : 1).cgColor]
-            fade.locations = [0, NSNumber(value: fading ? Float(1 - Self.fadeHeight / bounds.height) : 1), 1]
+        let length = fadeLength
+        let visible = contentView.bounds, document = documentView?.frame ?? visible
+        let above = visible.minY - document.minY, below = document.maxY - visible.maxY
+        // Glass under a mask loses its backdrop, so there is none while nothing is hidden.
+        guard fadesEdges, length > 0, max(above, below) > 0 else {
+            if layer?.mask === fade { layer?.mask = nil }
+            return
         }
+        wantsLayer = true
+        if layer?.mask !== fade { layer?.mask = fade }
+        func edge(hiding hidden: CGFloat) -> CGColor {
+            NSColor.black.withAlphaComponent(1 - min(max(hidden, 0) / length, 1)).cgColor
+        }
+        withoutLayerActions {
+            // A page's clip view can be wider than the scroll view.
+            fade.frame = NSRect(x: min(0, contentView.frame.minX), y: 0,
+                                width: max(bounds.width, contentView.frame.width), height: bounds.height)
+            fade.colors = [edge(hiding: above), NSColor.black.cgColor,
+                           NSColor.black.cgColor, edge(hiding: below)]
+            fade.locations = [0, NSNumber(value: Double(length / bounds.height)),
+                              NSNumber(value: Double(1 - length / bounds.height)), 1]
+        }
+    }
+
+    /// Scrolls until `rect` of `view` is on view and clear of the faded edges.
+    func reveal(_ rect: NSRect, of view: NSView) {
+        guard let documentView else { return }
+        let shown = documentView.convert(rect, from: view).insetBy(dx: 0, dy: -fadeLength)
+        documentView.scrollToVisible(shown.intersection(documentView.bounds))
     }
 
     func installHostScroller() {

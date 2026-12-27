@@ -45,6 +45,8 @@ final class WelcomeGuideTriggerView: HostView {
         scrollView.borderType = .noBorder
         scrollView.documentView = document
         scrollView.installHostScroller()
+        // Stage glass would lose its backdrop under the fade.
+        scrollView.fadesEdges = false
         addSubview(scrollView)
         document.addSubview(glass)
         document.addSubview(panel)

@@ -72,6 +72,33 @@ final class AppListTests: XCTestCase {
         XCTAssertEqual(model.highlight, .removal)
     }
 
+    func testTheChosenRowStaysClearOfTheFadedEdges() throws {
+        let apps = (0..<30).map { ListedApp(name: "App \($0)", bundleID: "com.example.app\($0)", url: nil) }
+        let content = AppListContent(leading: [.init(title: nil, items: apps.map { .init(app: $0) })])
+        let model = AppListModel(catalog: AppCatalog(defaults: UserDefaults(suiteName: UUID().uuidString)!, running: { [] },
+                                                     installed: { [] }, runInBackground: { $0() }, deliver: { $0() })) { content }
+        let view = AppListView(model: model, listHeight: 208)
+        let window = HostWindow(contentRect: NSRect(origin: .zero, size: view.intrinsicContentSize),
+                                styleMask: .borderless, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        defer { window.close() }
+        window.contentView = view
+        view.layoutSubtreeIfNeeded()
+        func all(_ view: NSView) -> [NSView] { [view] + view.subviews.flatMap(all) }
+        let scroll = try XCTUnwrap(all(view).compactMap { $0 as? HostScrollView }.first)
+        XCTAssertGreaterThan(scroll.fadeLength, 0)
+
+        for selector in [#selector(NSResponder.moveDown(_:)), #selector(NSResponder.moveUp(_:))] {
+            for _ in 0..<15 {
+                _ = view.control(view.search.field, textView: NSTextView(), doCommandBy: selector)
+                let row = try XCTUnwrap(all(view).compactMap { $0 as? AppListRowView }.first { $0.isHighlighted })
+                let visible = scroll.contentView.bounds, list = try XCTUnwrap(scroll.documentView).bounds
+                XCTAssertGreaterThanOrEqual(row.frame.minY, min(visible.minY + scroll.fadeLength, visible.minY == 0 ? 0 : .infinity) - 0.5)
+                XCTAssertLessThanOrEqual(row.frame.maxY, visible.maxY == list.maxY ? list.maxY : visible.maxY - scroll.fadeLength + 0.5)
+            }
+        }
+    }
+
     func testAListForSeveralAppsStaysOpenAndAListForOneCloses() throws {
         let window = HostWindow(contentRect: NSRect(x: 0, y: 0, width: 400, height: 400), styleMask: [.borderless],
                                 backing: .buffered, defer: false)

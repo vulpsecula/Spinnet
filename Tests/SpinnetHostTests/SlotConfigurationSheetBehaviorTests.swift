@@ -80,7 +80,8 @@ final class SlotConfigurationSheetBehaviorTests: XCTestCase {
             let scroll = try find(HostScrollView.self, in: content)
             let document = try XCTUnwrap(scroll.documentView)
             XCTAssertEqual(controller.view.frame.height, content.fittingSheetSize.height, accuracy: 0.5, line: line)
-            XCTAssertEqual(scroll.frame.height, document.frame.height, accuracy: 1, "No empty space and nothing to scroll", line: line)
+            let shown = scroll.isHidden ? 0 : scroll.frame.height
+            XCTAssertEqual(shown, document.frame.height, accuracy: 1, "No empty space and nothing to scroll", line: line)
         }
         try isWhole()
         let opened = controller.view.frame.height
@@ -90,6 +91,56 @@ final class SlotConfigurationSheetBehaviorTests: XCTestCase {
         waitForWindowState { controller.view.frame.height > opened }
         XCTAssertGreaterThan(controller.view.frame.height, opened, "The reason stands in a taller sheet")
         try isWhole()
+    }
+
+    func testALongSheetKeepsItsTitleAndButtonsClearOfTheScrollingContent() throws {
+        let fixture = try SlotSheetFixtures.keyedFieldsSheet()
+        let controller = SlotConfigurationSheetViewController(editor: fixture.editor, slotIndex: 0,
+                                                              permissionModel: fixture.privacy, onSaved: { _ in })
+        let window = HostWindow(contentViewController: controller)
+        window.isReleasedWhenClosed = false
+        defer { window.close() }
+        controller.view.layoutSubtreeIfNeeded()
+        let content = try find(SlotConfigurationSheetContentView.self, in: controller.view)
+        let scroll = try find(HostScrollView.self, in: content)
+        let header = try find(SlotConfigurationHeaderView.self, in: content)
+        let save = try findButton("Save", in: content)
+        let document = try XCTUnwrap(scroll.documentView)
+        XCTAssertGreaterThan(document.frame.height, scroll.frame.height)
+        XCTAssertTrue(scroll.fadesEdges)
+        let gap = HostStyle.Settings.configurationStackGap
+
+        for offset in [0, document.frame.height - scroll.frame.height] {
+            document.scroll(NSPoint(x: 0, y: offset))
+            XCTAssertEqual(header.convert(header.bounds, to: content).maxY + gap, scroll.frame.minY, accuracy: 1)
+            XCTAssertEqual(scroll.frame.maxY + gap, save.convert(save.bounds, to: content).minY, accuracy: 1)
+        }
+    }
+
+    func testEveryAlternateActionShowsItsOwnIcon() throws {
+        let commands = [("a", "keyboard"), ("b", "photo"), ("c", nil)].map { id, symbol in
+            CommandDeclaration(id: CommandID(id), title: id, execution: .javascript, script: "run.js", icon: symbol.map { .symbol($0) })
+        }
+        let manifest = try PluginManifest(id: PluginID("com.example.icons"), name: "Icons", version: "1.0.0",
+                                          icon: .symbol("globe"), commands: commands)
+        let registry = PluginRegistry()
+        try registry.register(PluginPackage(rootURL: FileManager.default.temporaryDirectory, manifest: manifest))
+        let action = try ActionConfiguration(id: ActionID("a"), pluginID: manifest.id, command: commands[0], input: .null)
+        let item = try MenuItemConfiguration(primaryActionID: action.id, alternateActionIDs: [])
+        let editor = HostConfigurationEditor(registry: registry, configuration: try HostConfiguration(
+            actions: [action], menu: MenuConfiguration(slots: [.occupied(item)] + Array(repeating: .empty, count: 7))))
+        let controller = SlotConfigurationSheetViewController(editor: editor, slotIndex: 0, onSaved: { _ in })
+        let window = HostWindow(contentViewController: controller)
+        window.isReleasedWhenClosed = false
+        defer { window.close() }
+        controller.view.layoutSubtreeIfNeeded()
+        func all(_ view: NSView) -> [NSView] { [view] + view.subviews.flatMap(all) }
+        let icons = all(try find(SlotActionSelectionView.self, in: controller.view)).compactMap { $0 as? NSImageView }
+        let expected = ["photo", "globe"].map {
+            MenuItemIcon(symbolName: $0).menuImage(side: NSMenuItem.iconSide, appearance: controller.view.effectiveAppearance)?.tiffRepresentation
+        }
+        XCTAssertEqual(icons.map { $0.image?.tiffRepresentation }, expected, "Its own symbol, or its Plugin's")
+        for icon in icons { XCTAssertEqual(icon.frame.width, NSMenuItem.iconSide) }
     }
 
     func testMenuEditorPresentsSlotSheetAndOnlySavePersists() throws {

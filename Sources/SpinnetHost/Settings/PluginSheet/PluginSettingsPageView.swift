@@ -80,7 +80,7 @@ final class PluginSettingsPageView: PrivacyVerticalLayout {
 
     func focus(_ key: String) {
         guard let row = fields[key] else { return }
-        row.scrollToVisible(row.bounds)
+        (row.enclosingScrollView as? HostScrollView)?.reveal(row.bounds, of: row)
         window?.makeFirstResponder(row.focusTarget)
     }
 

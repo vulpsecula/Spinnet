@@ -128,7 +128,7 @@ final class PluginSheetsBehaviorTests: XCTestCase {
         XCTAssertEqual(shown.map(\.key.rawValue), ["controller", "translator", "reader", "awake"].map { "com.example.\($0)" })
     }
 
-    func testAListThatGoesOnFadesAtItsLowerEdgeUntilItsEnd() throws {
+    func testAListFadesAtEachEdgeItGoesOnBeyond() throws {
         func list(of count: Int) throws -> (HostScrollView, NSWindow) {
             let sheet = PluginReviewSheetViewController(installations: try (0..<count).map {
                 try pendingInstallation("Plugin\($0)", [.readSelectedText, .openURL])
@@ -138,24 +138,26 @@ final class PluginSheetsBehaviorTests: XCTestCase {
         }
         let (short, shortWindow) = try list(of: 2)
         defer { shortWindow.close() }
-        XCTAssertFalse(short.continuesBelow)
-        XCTAssertEqual(lowerEdgeOpacity(of: short), 1)
+        XCTAssertEqual(edgeOpacities(of: short), [1, 1])
 
         let (long, longWindow) = try list(of: 8)
         defer { longWindow.close() }
-        XCTAssertTrue(long.continuesBelow)
-        XCTAssertEqual(lowerEdgeOpacity(of: long), 0)
+        XCTAssertEqual(edgeOpacities(of: long), [1, 0])
         let document = try XCTUnwrap(long.documentView)
-        document.scroll(NSPoint(x: 0, y: document.frame.height - long.contentView.bounds.height))
-        XCTAssertFalse(long.continuesBelow)
-        XCTAssertEqual(lowerEdgeOpacity(of: long), 1)
+        let end = document.frame.height - long.contentView.bounds.height
+        document.scroll(NSPoint(x: 0, y: end / 2))
+        XCTAssertEqual(edgeOpacities(of: long), [0, 0])
+        document.scroll(NSPoint(x: 0, y: end))
+        XCTAssertEqual(edgeOpacities(of: long), [0, 1])
         document.scroll(.zero)
-        XCTAssertEqual(lowerEdgeOpacity(of: long), 0)
+        XCTAssertEqual(edgeOpacities(of: long), [1, 0])
     }
 
-    private func lowerEdgeOpacity(of scroll: HostScrollView) -> CGFloat? {
-        let colors = (scroll.layer?.mask as? CAGradientLayer)?.colors as? [CGColor]
-        return colors?.last?.alpha
+    private func edgeOpacities(of scroll: HostScrollView) -> [CGFloat]? {
+        guard let mask = scroll.layer?.mask else { return [1, 1] }
+        guard let colors = (mask as? CAGradientLayer)?.colors as? [CGColor],
+              let top = colors.first, let bottom = colors.last else { return nil }
+        return [top.alpha, bottom.alpha]
     }
 
     private func pendingInstallation(_ name: String, _ access: [PluginCapability]) throws -> PendingPluginInstallation {

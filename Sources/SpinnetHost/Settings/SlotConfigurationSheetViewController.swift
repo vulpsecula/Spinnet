@@ -193,7 +193,7 @@ final class SlotConfigurationSheetContentView: HostView {
     private var errorMessage: String?
 
     private let scroll = HostScrollView()
-    private let document = PluginSheetStack(spacing: HostStyle.Settings.configurationStackGap, padding: HostStyle.Settings.Space.s5, topInset: HostStyle.Settings.Space.s1, fillsWidth: true)
+    private let document = PluginSheetStack(spacing: HostStyle.Settings.configurationStackGap, fillsWidth: true)
     private let footerRow: PluginSheetRow
     private let pluginSettingsButton: PluginSheetButton?
     private let cancelButton: PluginSheetButton
@@ -204,7 +204,6 @@ final class SlotConfigurationSheetContentView: HostView {
     private let actionSelection: SlotActionSelectionView?
     private let actionParameters: SlotActionParametersView?
     private var endpointConsentView: EndpointConsentBoxView?
-    private let accessSummary: MenuItemAccessSummaryView?
     private let unavailableWarning: PluginSheetSymbolLabel?
 
     init(
@@ -245,14 +244,10 @@ final class SlotConfigurationSheetContentView: HostView {
                 storedSecret: { credentials.secret(for: $0) },
                 onSecretChange: { credentials.typed[$0] = $1 }
             )
-            accessSummary = permissionModel.map {
-                MenuItemAccessSummaryView(privacy: $0, manifest: manifest, commandIDs: Set(draft.selectedCommands.map(\.id)))
-            }
             unavailableWarning = nil
         } else {
             actionSelection = nil
             actionParameters = nil
-            accessSummary = nil
             unavailableWarning = PluginSheetSymbolLabel(
                 localized("The Plugin for this Slot is unavailable, so its Actions cannot be changed."),
                 symbol: "exclamationmark.triangle.fill",
@@ -286,9 +281,10 @@ final class SlotConfigurationSheetContentView: HostView {
         frame.size = HostStyle.Settings.configurationSheetSize
         scroll.drawsBackground = false
         scroll.installHostScroller()
+        document.sidePadding = (HostStyle.Settings.Space.s5, HostStyle.Settings.Space.s5)
         scroll.documentView = document
 
-        for child in [scroll, footerRow] { addSubview(child) }
+        for child in [header, scroll, footerRow] { addSubview(child) }
 
         setAccessibilityElement(true)
         setAccessibilityRole(.group)
@@ -322,7 +318,7 @@ final class SlotConfigurationSheetContentView: HostView {
         actionParameters?.update()
         saveButton.isEnabled = draft.canSave
 
-        var items: [NSView] = [header]
+        var items: [NSView] = []
         if let actionParameters {
             if let actionSelection { items.append(actionSelection) }
             if !actionParameters.isEmpty { items.append(actionParameters) }
@@ -339,10 +335,6 @@ final class SlotConfigurationSheetContentView: HostView {
             } else {
                 endpointConsentView = nil
             }
-            if let accessSummary {
-                accessSummary.update(commandIDs: Set(draft.selectedCommands.map(\.id)))
-                items.append(accessSummary)
-            }
         } else if let unavailableWarning {
             items.append(unavailableWarning)
         }
@@ -353,28 +345,42 @@ final class SlotConfigurationSheetContentView: HostView {
         }
 
         document.replaceItems(items)
+        scroll.isHidden = items.isEmpty
         needsLayout = true
         onContentChange?()
     }
 
     var fittingSheetSize: NSSize {
         let largest = HostStyle.Settings.configurationSheetSize
-        let inset = HostStyle.Settings.Space.s5
-        let content = document.size(forWidth: largest.width).height
-        let footer = footerRow.size(forWidth: largest.width - 2 * inset).height
-        return NSSize(width: largest.width, height: min(largest.height, ceil(content + footer + inset)))
+        let heights = rowHeights(forWidth: largest.width)
+        let content = scroll.isHidden ? 0 : document.size(forWidth: largest.width).height + HostStyle.Settings.configurationStackGap
+        return NSSize(width: largest.width, height: min(largest.height, ceil(heights.top + content + heights.bottom)))
     }
+
+    /// What the title above the scrolling content and the buttons below it
+    /// take, each with its gap to that content.
+    private func rowHeights(forWidth width: CGFloat) -> (top: CGFloat, bottom: CGFloat) {
+        let inset = HostStyle.Settings.Space.s5
+        let inner = max(1, width - 2 * inset)
+        return (headerTop + header.size(forWidth: inner).height + HostStyle.Settings.configurationStackGap,
+                footerRow.size(forWidth: inner).height + inset)
+    }
+
+    private var headerTop: CGFloat { HostStyle.Settings.Space.s5 + HostStyle.Settings.Space.s1 }
 
     override func layout() {
         super.layout()
         let width = bounds.width
         let inset = HostStyle.Settings.Space.s5
-        let footerWidth = max(1, width - 2 * inset)
-        let footerHeight = footerRow.size(forWidth: footerWidth).height
-        let scrollHeight = max(0, bounds.height - footerHeight - inset)
-        scroll.frame = NSRect(x: 0, y: 0, width: width, height: scrollHeight)
+        let inner = max(1, width - 2 * inset)
+        let gap = HostStyle.Settings.configurationStackGap
+        let heights = rowHeights(forWidth: width)
+        let top = pixelRounded(heights.top)
+        let footerY = pixelRounded(bounds.height - heights.bottom)
+        header.frame = NSRect(x: inset, y: headerTop, width: inner, height: heights.top - headerTop - gap)
+        scroll.frame = NSRect(x: 0, y: top, width: width, height: max(0, footerY - gap - top))
         document.setFrameSize(NSSize(width: width, height: document.size(forWidth: width).height))
-        footerRow.frame = NSRect(x: inset, y: scrollHeight, width: footerWidth, height: footerHeight)
+        footerRow.frame = NSRect(x: inset, y: footerY, width: inner, height: heights.bottom - inset)
     }
 
     private func save() {
@@ -391,7 +397,7 @@ final class SlotConfigurationSheetContentView: HostView {
     }
 
     override func accessibilityChildren() -> [Any]? {
-        NSAccessibility.unignoredChildren(from: [scroll, footerRow])
+        NSAccessibility.unignoredChildren(from: [header, scroll, footerRow].filter { !$0.isHidden })
     }
 
     @available(macOS, deprecated: 10.10)

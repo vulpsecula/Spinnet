@@ -87,7 +87,7 @@ final class GeneralSettingsPageBehaviorTests: XCTestCase {
         for label in labels { column.addRow(label, after: 7) }
         let page = SettingsPageScrollView(page: .general, column: column, width: 640, top: 28, bottom: 28)
         let window = mount(page, size: NSSize(width: 620, height: 160))
-        let scroll = try XCTUnwrap(page.generalDescendants(of: NSScrollView.self).first)
+        let scroll = try XCTUnwrap(page.generalDescendants(of: HostScrollView.self).first)
         let document = try XCTUnwrap(scroll.documentView)
         XCTAssertTrue(scroll.verticalScroller is HostScroller)
         XCTAssertEqual(scroll.scrollerStyle, .overlay)
@@ -97,14 +97,14 @@ final class GeneralSettingsPageBehaviorTests: XCTestCase {
         let firstHeight = document.frame.height
         page.scroll(toTop: labels[4])
         XCTAssertEqual(labels[4].convert(.zero, to: scroll.contentView).y,
-                       scroll.contentView.bounds.minY, accuracy: 0.5)
+                       scroll.contentView.bounds.minY + scroll.fadeLength, accuracy: 0.5, "Clear of the fade")
 
         page.updateHostEnvironment { $0.textScale = 1.5 }
         page.layoutSubtreeIfNeeded()
         XCTAssertGreaterThan(document.frame.height, firstHeight)
         page.scroll(toTop: labels[5])
         XCTAssertEqual(labels[5].convert(.zero, to: scroll.contentView).y,
-                       scroll.contentView.bounds.minY, accuracy: 0.5)
+                       scroll.contentView.bounds.minY + scroll.fadeLength, accuracy: 0.5, "Clear of the fade")
         withExtendedLifetime(window) {}
     }
 

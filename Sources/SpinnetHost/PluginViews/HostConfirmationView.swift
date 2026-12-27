@@ -281,7 +281,7 @@ private final class ConfirmationDisclosureView: HostView {
     }
 }
 
-private final class ConfirmationScrollView: NSScrollView {
+private final class ConfirmationScrollView: HostScrollView {
     init() {
         super.init(frame: .zero)
         borderType = .noBorder
