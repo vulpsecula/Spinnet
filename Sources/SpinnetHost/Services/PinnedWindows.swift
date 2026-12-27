@@ -42,6 +42,8 @@ final class PinnedWindows {
         /// does not. Never on main.
         var anotherWindowHasFocus: (PinnedWindowTarget) -> Bool?
         var bringToFront: (PinnedWindowTarget) -> Void
+        /// The window's frame as its App has it. Never on main.
+        var frame: (PinnedWindowTarget) -> CGRect?
         /// Calls back on main when the App's focused window may have changed,
         /// with `true` when the App has just made an ordinary window, for as
         /// long as the answer is kept. Never on main.
@@ -74,6 +76,12 @@ final class PinnedWindows {
         var expectsCoverUntil: TimeInterval = 0
         /// Where the window was when the cover was first expected.
         var expectedAt: CGRect?
+        /// The size the window list and the window's App last agreed on.
+        var fullSize: CGSize
+        var isShrunk = false
+        var isAskingForFrame = false
+        /// The listed size that `isShrunk` was last answered for.
+        var answeredSize: CGSize?
         /// Where the window was when a button went down on it, until it comes up.
         var heldAt: CGRect?
         var heldSince: TimeInterval = 0
@@ -90,6 +98,7 @@ final class PinnedWindows {
             self.target = target
             self.owner = owner
             self.picture = picture
+            fullSize = target.frame.size
         }
     }
 
@@ -175,6 +184,10 @@ final class PinnedWindows {
             case .inFront, .behindItsOwnApp: askForFocus(pin)
             case .offScreen, .uncovered, .covered: pin.anotherWindowHasFocus = false
             }
+            if let frame = visibility.frame, isShrunk(pin, listed: frame) {
+                pin.picture.standBy(at: frame)
+                continue
+            }
             switch visibility {
             case .inFront(let frame) where pin.heldAt != nil, .uncovered(let frame) where pin.heldAt != nil:
                 // The window may be dragged, and its picture would trail behind.
@@ -207,6 +220,35 @@ final class PinnedWindows {
             }
         }
         arrange(shown, behind: inFront, among: windows, onScreen: onScreen)
+    }
+
+    /// Whether Stage Manager has made the window a thumbnail in its strip, or
+    /// is about to. A picture would lie over the App's icon there. Only the
+    /// window list tells the thumbnail's size, its App still has the real one.
+    private func isShrunk(_ pin: Pin, listed frame: CGRect) -> Bool {
+        guard frame.size != pin.fullSize, pin.heldAt == nil else {
+            pin.isShrunk = false
+            pin.answeredSize = nil
+            return false
+        }
+        if frame.size != pin.answeredSize, !pin.isAskingForFrame {
+            pin.isAskingForFrame = true
+            appMessaging.async { [native, weak self] in
+                let real = native.frame(pin.target)
+                DispatchQueue.main.async {
+                    pin.isAskingForFrame = false
+                    guard let real else { return }
+                    pin.answeredSize = frame.size
+                    pin.isShrunk = real.width - frame.width > 2 || real.height - frame.height > 2
+                    guard !pin.isShrunk else { return }
+                    pin.fullSize = frame.size
+                    self?.refresh()
+                }
+            }
+        }
+        // An App being left can take a while to answer, and the window shrinks
+        // meanwhile.
+        return pin.isShrunk || (frame.width < pin.fullSize.width && frame.height < pin.fullSize.height)
     }
 
     /// Pictures keep the order of their windows. A pinned window in use is no

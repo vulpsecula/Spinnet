@@ -130,6 +130,7 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
     private lazy var pinnedWindows = PinnedWindows(
         native: .init(anotherWindowHasFocus: { [pluginHostServiceProvider] in pluginHostServiceProvider.anotherWindowHasFocus(than: $0) },
                       bringToFront: { [pluginHostServiceProvider] in pluginHostServiceProvider.bringToFront($0) },
+                      frame: { [pluginHostServiceProvider] in pluginHostServiceProvider.frame(of: $0) },
                       isPopUp: { [pluginHostServiceProvider] in pluginHostServiceProvider.isPopUp(at: $1, over: $0) }),
         report: { [weak self] in self?.toasts.show($0) }
     )

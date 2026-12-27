@@ -50,6 +50,7 @@ final class PinnedWindowsTests: XCTestCase {
     private var coverIsPopUp = false
     private var commandIsDown = false
     private var buttonIsDown = false
+    private var frameInApp: CGRect? = PinnedWindowsTests.frame
     private var frameWaits = 0
 
     private lazy var pinned = PinnedWindows(
@@ -61,6 +62,7 @@ final class PinnedWindowsTests: XCTestCase {
                           return anotherWindowHasFocus
                       },
                       bringToFront: { [unowned self] _ in broughtToFront?.fulfill() },
+                      frame: { [unowned self] _ in frameInApp },
                       watchFocus: { [unowned self] _, changed in focusChanged = changed; return nil },
                       isPopUp: { [unowned self] _, _ in coverIsPopUp },
                       watchInput: { [unowned self] received in input = received; return nil },
@@ -314,6 +316,35 @@ final class PinnedWindowsTests: XCTestCase {
         windows[1] = window(1, of: Self.app, at: moved)
         RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.05))
         XCTAssertEqual(picture.shownAt, moved, "Sooner than the usual ten times a second")
+    }
+
+    func testAThumbnailInStageManagersStripHasNoPictureOverIt() throws {
+        windows = [window(1, of: Self.app)]
+        let picture = try pin()
+        frontmost = Self.otherApp
+        windows = [window(2, of: Self.otherApp), window(1, of: Self.app, at: CGRect(x: 48, y: 438, width: 76, height: 77))]
+        pinned.refresh()
+        XCTAssertNil(picture.shownAt, "The App may be slow to tell")
+        settle()
+        pinned.refresh()
+        XCTAssertNil(picture.shownAt, "It would hide the App's icon")
+
+        windows = [window(2, of: Self.otherApp), window(1, of: Self.app)]
+        pinned.refresh()
+        XCTAssertEqual(picture.shownAt, Self.frame, "Back at its real size")
+    }
+
+    func testAWindowItsAppMakesSmallerKeepsItsPicture() throws {
+        frontmost = Self.otherApp
+        let smaller = Self.frame.insetBy(dx: 50, dy: 50)
+        windows = [window(2, of: Self.otherApp), window(1, of: Self.app)]
+        let picture = try pin()
+        frameInApp = smaller
+        windows[1] = window(1, of: Self.app, at: smaller)
+        pinned.refresh()
+        settle()
+        pinned.refresh()
+        XCTAssertEqual(picture.shownAt, smaller)
     }
 
     func testAWindowLeftAloneShowsNoPicture() throws {

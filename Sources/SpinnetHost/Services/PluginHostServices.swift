@@ -167,6 +167,11 @@ final class AppKitPluginHostServiceProvider {
         }
     }
 
+    func frame(of target: PinnedWindowTarget) -> CGRect? {
+        _ = accessibility.timeout(target.element, 0.25)
+        return (try? frame(of: target.element)).map { CGRect(x: $0.x, y: $0.y, width: $0.width, height: $0.height) }
+    }
+
     func bringToFront(_ target: PinnedWindowTarget) {
         let application = AXUIElementCreateApplication(target.processIdentifier)
         _ = accessibility.set(target.element, kAXMainAttribute as CFString, kCFBooleanTrue)
