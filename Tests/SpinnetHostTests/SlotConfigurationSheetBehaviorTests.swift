@@ -80,7 +80,8 @@ final class SlotConfigurationSheetBehaviorTests: XCTestCase {
             let scroll = try find(HostScrollView.self, in: content)
             let document = try XCTUnwrap(scroll.documentView)
             XCTAssertEqual(controller.view.frame.height, content.fittingSheetSize.height, accuracy: 0.5, line: line)
-            XCTAssertEqual(scroll.frame.height, document.frame.height, accuracy: 1, "No empty space and nothing to scroll", line: line)
+            let shown = scroll.isHidden ? 0 : scroll.frame.height
+            XCTAssertEqual(shown, document.frame.height, accuracy: 1, "No empty space and nothing to scroll", line: line)
         }
         try isWhole()
         let opened = controller.view.frame.height
@@ -90,6 +91,30 @@ final class SlotConfigurationSheetBehaviorTests: XCTestCase {
         waitForWindowState { controller.view.frame.height > opened }
         XCTAssertGreaterThan(controller.view.frame.height, opened, "The reason stands in a taller sheet")
         try isWhole()
+    }
+
+    func testALongSheetKeepsItsTitleAndButtonsClearOfTheScrollingContent() throws {
+        let fixture = try SlotSheetFixtures.keyedFieldsSheet()
+        let controller = SlotConfigurationSheetViewController(editor: fixture.editor, slotIndex: 0,
+                                                              permissionModel: fixture.privacy, onSaved: { _ in })
+        let window = HostWindow(contentViewController: controller)
+        window.isReleasedWhenClosed = false
+        defer { window.close() }
+        controller.view.layoutSubtreeIfNeeded()
+        let content = try find(SlotConfigurationSheetContentView.self, in: controller.view)
+        let scroll = try find(HostScrollView.self, in: content)
+        let header = try find(SlotConfigurationHeaderView.self, in: content)
+        let save = try findButton("Save", in: content)
+        let document = try XCTUnwrap(scroll.documentView)
+        XCTAssertGreaterThan(document.frame.height, scroll.frame.height)
+        XCTAssertTrue(scroll.fadesEdges)
+        let gap = HostStyle.Settings.configurationStackGap
+
+        for offset in [0, document.frame.height - scroll.frame.height] {
+            document.scroll(NSPoint(x: 0, y: offset))
+            XCTAssertEqual(header.convert(header.bounds, to: content).maxY + gap, scroll.frame.minY, accuracy: 1)
+            XCTAssertEqual(scroll.frame.maxY + gap, save.convert(save.bounds, to: content).minY, accuracy: 1)
+        }
     }
 
     func testMenuEditorPresentsSlotSheetAndOnlySavePersists() throws {

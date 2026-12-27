@@ -314,7 +314,8 @@ one line at 13 pt (the spec's 180 is too narrow for it).
   `refused` when the action cannot be undone. Return presses the filled
   button unless the action cannot be undone; Esc always cancels. A sheet is as
   tall as what it holds; what does not fit scrolls between the title and the
-  buttons, and fades at its lower edge while more follows.
+  buttons, which stay in place, and fades at each edge while more lies beyond
+  it.
 
 ## Elevation & Depth
 

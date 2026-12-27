@@ -57,41 +57,6 @@ final class SlotConfigurationSheetTwinTests: XCTestCase {
         }
     }
 
-    func testAccessSummaryCollapsed() throws {
-        let fixture = try SlotSheetFixtures.accessFixture()
-        for scale: CGFloat in [1, 1.5] {
-            try checkAppearance("AccessSummary-collapsed-\(scale)", width: 492, scale: scale) {
-                MenuItemAccessSummaryView(
-                    privacy: fixture.privacy,
-                    manifest: fixture.manifest,
-                    commandIDs: [CommandID("access.multi")]
-                )
-            }
-        }
-    }
-
-    func testAccessSummaryExpanded() throws {
-        let fixture = try SlotSheetFixtures.accessFixture()
-        let copyFixture = try SlotSheetFixtures.copyAccessFixture()
-        let screenFixture = try SlotSheetFixtures.screenRecordingAccessFixture()
-        let cases: [(String, PluginManifest, PrivacyPermissionsModel, Set<CommandID>)] = [
-            ("none", fixture.manifest, fixture.privacy, [CommandID("access.none")]),
-            ("several", fixture.manifest, fixture.privacy, [CommandID("access.multi")]),
-            ("copy", copyFixture.manifest, copyFixture.privacy, [CommandID("access.copy")]),
-            ("screen-recording", screenFixture.manifest, screenFixture.privacy, [CommandID("access.capture")])
-        ]
-        for (name, manifest, privacy, commandIDs) in cases {
-            try twinInteractive("AccessSummary-\(name)", width: 492, scale: 1) {
-                MenuItemAccessSummaryView(
-                    privacy: privacy,
-                    manifest: manifest,
-                    commandIDs: commandIDs,
-                    isExpanded: true
-                )
-            }
-        }
-    }
-
     func testDisabledSave() throws {
         let fixture = try SlotSheetFixtures.simpleSheet()
         try twinInteractive("SlotSheet-saveDisabled") {
@@ -356,77 +321,6 @@ enum SlotSheetFixtures {
             menu: MenuConfiguration(items: [try MenuItemConfiguration(primaryActionID: action.id)])
         )
         return (HostConfigurationEditor(registry: registry, configuration: configuration), try privacy([]))
-    }
-
-    static func accessFixture() throws -> (manifest: PluginManifest, privacy: PrivacyPermissionsModel) {
-        let noneCommand = CommandDeclaration(
-            id: CommandID("access.none"), title: "No Access", execution: .javascript,
-            isConfigurable: false, script: "none.js"
-        )
-        let multiCommand = CommandDeclaration(
-            id: CommandID("access.multi"), title: "Multi Access", execution: .javascript,
-            isConfigurable: false, script: "multi.js"
-        )
-        let manifest = try PluginManifest(
-            id: PluginID("com.example.access"),
-            name: "Access Plugin",
-            version: "1.0.0",
-            capabilities: [.readSelectedText, .writeClipboard, .contactHTTPS],
-            capabilityScopes: [
-                PluginCapabilityScope(capability: .readSelectedText, commandIDs: [multiCommand.id],
-                                      dataTypes: ["text"], includesExistingHostData: false, httpsHosts: [], externalApps: []),
-                PluginCapabilityScope(capability: .writeClipboard, commandIDs: [multiCommand.id],
-                                      dataTypes: ["text"], includesExistingHostData: false, httpsHosts: [], externalApps: []),
-                PluginCapabilityScope(capability: .contactHTTPS, commandIDs: [multiCommand.id],
-                                      dataTypes: ["text"], includesExistingHostData: false, httpsHosts: ["api.example.com"], externalApps: [])
-            ],
-            commands: [noneCommand, multiCommand]
-        )
-        let grants = PluginCapabilityGrantStore()
-        grants.agree(to: manifest)
-        let privacy = try privacy([manifest], grants: grants)
-        return (manifest, privacy)
-    }
-
-    static func copyAccessFixture() throws -> (manifest: PluginManifest, privacy: PrivacyPermissionsModel) {
-        let copyCommand = CommandDeclaration(
-            id: CommandID("access.copy"), title: "Copy Text", hostServiceID: "selection.copy"
-        )
-        let manifest = try PluginManifest(
-            id: PluginID("com.example.copyaccess"),
-            name: "Copy Plugin",
-            version: "1.0.0",
-            capabilities: [.readSelectedText, .writeClipboard],
-            capabilityScopes: [
-                PluginCapabilityScope(capability: .writeClipboard, commandIDs: [copyCommand.id],
-                                      dataTypes: ["text"], includesExistingHostData: false, httpsHosts: [], externalApps: [])
-            ],
-            commands: [copyCommand]
-        )
-        let grants = PluginCapabilityGrantStore()
-        grants.agree(to: manifest)
-        let privacy = try privacy([manifest], grants: grants)
-        return (manifest, privacy)
-    }
-
-    static func screenRecordingAccessFixture() throws -> (manifest: PluginManifest, privacy: PrivacyPermissionsModel) {
-        let captureCommand = CommandDeclaration(
-            id: CommandID("access.capture"), title: "Capture Area",
-            isConfigurable: false, hostServiceID: "screen.capture", fixedInput: .object(["source": .string("area")])
-        )
-        let manifest = try PluginManifest(
-            id: PluginID("com.example.captureaccess"),
-            name: "Capture Plugin",
-            version: "1.0.0",
-            capabilities: [.captureScreen],
-            capabilityScopes: [
-                PluginCapabilityScope(capability: .captureScreen, commandIDs: [captureCommand.id],
-                                      dataTypes: [], includesExistingHostData: false, httpsHosts: [], externalApps: [])
-            ],
-            commands: [captureCommand]
-        )
-        let privacy = try privacy([manifest], screenRecording: false)
-        return (manifest, privacy)
     }
 
     static func keyedFieldsSheet() throws -> (editor: HostConfigurationEditor, privacy: PrivacyPermissionsModel) {

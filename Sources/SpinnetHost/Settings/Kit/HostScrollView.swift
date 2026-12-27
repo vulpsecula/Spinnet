@@ -1,10 +1,10 @@
 import AppKit
 
 class HostScrollView: NSScrollView {
-    var fadesLowerEdge = false {
+    var fadesEdges = false {
         didSet {
             wantsLayer = true
-            layer?.mask = fadesLowerEdge ? fade : nil
+            layer?.mask = fadesEdges ? fade : nil
             updateFade()
         }
     }
@@ -17,11 +17,6 @@ class HostScrollView: NSScrollView {
         return fade
     }()
 
-    var continuesBelow: Bool {
-        guard let documentView else { return false }
-        return documentView.frame.maxY - contentView.bounds.maxY > 1
-    }
-
     override func reflectScrolledClipView(_ clipView: NSClipView) {
         super.reflectScrolledClipView(clipView)
         updateFade()
@@ -33,12 +28,18 @@ class HostScrollView: NSScrollView {
     }
 
     private func updateFade() {
-        guard fadesLowerEdge else { return }
-        let fading = continuesBelow && bounds.height > Self.fadeHeight
+        guard fadesEdges, bounds.height > 0 else { return }
+        let length = min(Self.fadeHeight, bounds.height / 2)
+        let visible = contentView.bounds, document = documentView?.frame ?? visible
+        func edge(hiding hidden: CGFloat) -> CGColor {
+            NSColor.black.withAlphaComponent(1 - min(max(hidden, 0) / length, 1)).cgColor
+        }
         withoutLayerActions {
             fade.frame = bounds
-            fade.colors = [NSColor.black.cgColor, NSColor.black.cgColor, NSColor.black.withAlphaComponent(fading ? 0 : 1).cgColor]
-            fade.locations = [0, NSNumber(value: fading ? Float(1 - Self.fadeHeight / bounds.height) : 1), 1]
+            fade.colors = [edge(hiding: visible.minY - document.minY), NSColor.black.cgColor,
+                           NSColor.black.cgColor, edge(hiding: document.maxY - visible.maxY)]
+            fade.locations = [0, NSNumber(value: Double(length / bounds.height)),
+                              NSNumber(value: Double(1 - length / bounds.height)), 1]
         }
     }
 
