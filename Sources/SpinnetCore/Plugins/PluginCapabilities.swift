@@ -232,9 +232,9 @@ public enum PluginHostServiceError: Error, Equatable, CustomStringConvertible, L
         case .invalidInput(let message):
             return "Host Service input is invalid: \(message)"
         case .unavailable(let message):
-            return "Host Service is unavailable: \(message)"
+            return FailureMessagePrefix.hostServiceUnavailable.rawValue + message
         case .failed(let message):
-            return "Host Service failed: \(message)"
+            return FailureMessagePrefix.hostServiceFailed.rawValue + message
         case .storageLimitExceeded(let message):
             return message
         case .appScriptFailed(_, let message): return message

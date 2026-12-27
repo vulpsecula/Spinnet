@@ -48,7 +48,6 @@ public struct RememberedWindowFrames<Window: Hashable> {
 }
 
 extension PluginHostServiceError {
-    public static let nothingToRestore = PluginHostServiceError.unavailable(
-        "Spinnet has not moved the focused window, so there is nothing to restore"
-    )
+    public static let nothingToRestoreReason = "Spinnet has not moved the focused window, so there is nothing to restore"
+    public static let nothingToRestore = PluginHostServiceError.unavailable(nothingToRestoreReason)
 }

@@ -1377,13 +1377,13 @@ public enum HostCommandExecutionError: Error, Equatable, CustomStringConvertible
         case .invalidInput(let message):
             return "Host Command input is invalid: \(message)"
         case .unavailable(let message):
-            return "Host Command is unavailable: \(message)"
+            return FailureMessagePrefix.hostCommandUnavailable.rawValue + message
         case .capabilityDenied(let capability):
             return "Capability \(capability.rawValue) is not granted"
         case .systemPermissionDenied(let permission):
             return "System Permission \(permission.rawValue) is not granted"
         case .failed(let message):
-            return "Host Command failed: \(message)"
+            return FailureMessagePrefix.hostCommandFailed.rawValue + message
         }
     }
 
@@ -1466,6 +1466,9 @@ public struct HostActionRunner {
                         admittedKeepAwake: KeepAwakeAdmission?) -> ActionOutcome {
         let outcome = invokeRegistered(action, using: registry, control: control, delivering: delivery,
                                        admittedKeepAwake: admittedKeepAwake)
+        if case .failed(let failure) = outcome.terminal {
+            PluginRuntimeDiagnostics.actionFailure(failure, commandID: action.commandID)
+        }
         return ActionOutcome(actionID: outcome.actionID, pluginID: outcome.pluginID,
                              title: registry.title(of: action), terminal: outcome.terminal)
     }

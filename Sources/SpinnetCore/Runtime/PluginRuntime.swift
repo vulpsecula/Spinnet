@@ -882,7 +882,7 @@ public enum PluginRuntimeError: Error, Equatable, CustomStringConvertible, Local
         case .externalAppOperationUnsupported(let message):
             return message
         case .hostServiceFailed(let message):
-            return "Plugin Host Service failed: \(message)"
+            return FailureMessagePrefix.pluginHostServiceFailed.rawValue + message
         case .insertionTargetChanged(let message):
             return message
         }
@@ -1488,19 +1488,22 @@ public final class PluginRuntimeSupervisor: ScriptedActionExecutor {
                 runtimeError = .externalAppMissing(failure.message)
             case .externalAppOperationUnsupported:
                 runtimeError = .externalAppOperationUnsupported(failure.message)
-            case .appScriptFailed, .externalAppNotRunning, .automationPermissionNeeded, .toolBusy, .packageNotFound, .sourceNotAllowed, .alreadyInstalled, .notOutdated, .taskNotFound, .taskFinished, .planChanged, .toolMissing, .toolTimedOut, .toolFailed, .outputTooLarge, .hostServiceFailed, .storageLimitExceeded:
+            case .appScriptFailed:
+                runtimeError = .hostServiceFailed(AppReportedFailure.lead + failure.message)
+            case .externalAppNotRunning, .automationPermissionNeeded, .toolBusy, .packageNotFound, .sourceNotAllowed, .alreadyInstalled, .notOutdated, .taskNotFound, .taskFinished, .planChanged, .toolMissing, .toolTimedOut, .toolFailed, .outputTooLarge, .hostServiceFailed, .storageLimitExceeded:
                 runtimeError = .hostServiceFailed(failure.message)
             case .insertionTargetChanged:
                 runtimeError = .insertionTargetChanged(failure.message)
             }
-            try fail(action: action, error: runtimeError)
+            try fail(action: action, error: runtimeError, category: failure.category.rawValue)
         }
     }
 
-    private func fail(action: ActionConfiguration, error: PluginRuntimeError) throws -> Never {
+    private func fail(action: ActionConfiguration, error: PluginRuntimeError, category: String? = nil) throws -> Never {
         PluginRuntimeDiagnostics.helperFailure(
             pluginID: action.pluginID,
-            actionID: action.id,
+            commandID: action.commandID,
+            category: category ?? error.failureCategory.rawValue,
             error: error
         )
         throw error
