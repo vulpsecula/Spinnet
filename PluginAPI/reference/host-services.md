@@ -293,10 +293,12 @@ another App is in front the Host shows a live picture of the pinned window
 exactly where it is, above ordinary windows. While no window covers the pinned
 one, the mouse goes through the picture to the window itself; once one does,
 clicking the picture brings the window to the front, and the click goes no
-further. While the window's own App is in front the picture shows only when
-another of its standard windows has focus. The window's own sheets and pop-ups
-are not in the picture. The picture is captured by the Host, never saved, and
-never reaches the Plugin.
+further. While the pinned window itself is in use the picture shows only before
+something may cover it, for a moment at a click outside the window or a
+shortcut. To be in time the Host watches clicks and key presses while a window
+is pinned. It passes each on unchanged, and keeps and logs none. The window's
+own sheets and pop-ups are not in the picture. The picture is captured by the
+Host, never saved, and never reaches the Plugin.
 
 Several windows can be pinned at once. They stay above every other window and
 keep their own order among themselves: the one used last is in front.

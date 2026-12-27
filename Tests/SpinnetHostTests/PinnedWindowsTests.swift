@@ -15,13 +15,15 @@ final class PinnedWindowsTests: XCTestCase {
         let windowID: CGWindowID
         var shownAt: CGRect?
         var readyAt: CGRect?
+        var openings: [CGRect] = []
         var takesClicks = false
         var below: CGWindowID?
         var onRaise: () -> Void = {}
         var click: (() -> Void)?
         var isStopped = false
         init(windowID: CGWindowID) { self.windowID = windowID }
-        func show(at frame: CGRect, takesClicks: Bool, onClick: @escaping () -> Void) {
+        func show(at frame: CGRect, openings: [CGRect], takesClicks: Bool, onClick: @escaping () -> Void) {
+            self.openings = openings
             shownAt = frame; self.takesClicks = takesClicks; click = onClick
         }
         func raise() { below = nil; onRaise() }
@@ -34,23 +36,34 @@ final class PinnedWindowsTests: XCTestCase {
     private var windows: [OnScreenWindow] = []
     private var existing: Set<CGWindowID> = []
     private var frontmost: pid_t? = PinnedWindowsTests.app
-    private var anotherWindowHasFocus = false
+    private var anotherWindowHasFocus: Bool? = false
+    private var focusAnswerDelay: TimeInterval = 0
+    /// Counted on the queue that asks, read once it is idle.
+    private var focusQuestions = 0
     private var pictures: [CGWindowID: Picture] = [:]
     private var messages: [String] = []
     private var broughtToFront: XCTestExpectation?
     private var now: TimeInterval = 100
     private var raised: [CGWindowID] = []
     private var focusChanged: ((Bool) -> Void)?
-    private var click: ((CGPoint) -> Void)?
+    private var input: ((PinnedWindowInput) -> Void)?
+    private var coverIsPopUp = false
+    private var commandIsDown = false
     private var frameWaits = 0
 
     private lazy var pinned = PinnedWindows(
         native: .init(windows: { [unowned self] in windows }, exists: { [unowned self] in existing.contains($0) },
                       frontmost: { [unowned self] in frontmost },
-                      anotherWindowHasFocus: { [unowned self] _ in anotherWindowHasFocus },
+                      anotherWindowHasFocus: { [unowned self] _ in
+                          Thread.sleep(forTimeInterval: focusAnswerDelay)
+                          focusQuestions += 1
+                          return anotherWindowHasFocus
+                      },
                       bringToFront: { [unowned self] _ in broughtToFront?.fulfill() },
                       watchFocus: { [unowned self] _, changed in focusChanged = changed; return nil },
-                      watchClicks: { [unowned self] clicked in click = clicked; return nil },
+                      isPopUp: { [unowned self] _, _ in coverIsPopUp },
+                      watchInput: { [unowned self] received in input = received; return nil },
+                      isCommandDown: { [unowned self] in commandIsDown },
                       waitForNextFrame: { [unowned self] in frameWaits += 1 },
                       now: { [unowned self] in now },
                       makePicture: { [unowned self] target in
@@ -127,20 +140,143 @@ final class PinnedWindowsTests: XCTestCase {
         let behind = Self.frame.offsetBy(dx: 200, dy: 0)
         windows = [window(1, of: Self.app), window(2, of: Self.app, at: behind)]
         let picture = try pin()
-        click?(CGPoint(x: 150, y: 150))
+        input?(.button(CGPoint(x: 150, y: 150)))
         XCTAssertNil(picture.shownAt, "A click on the window itself changes nothing")
         XCTAssertEqual(picture.readyAt, Self.frame)
         XCTAssertEqual(frameWaits, 0)
 
-        click?(CGPoint(x: 650, y: 150))
+        input?(.button(CGPoint(x: 650, y: 150)))
         XCTAssertEqual(frameWaits, 1, "The click waits until the picture is on screen")
-        click?(CGPoint(x: 650, y: 150))
+        input?(.button(CGPoint(x: 650, y: 150)))
         XCTAssertEqual(frameWaits, 1)
         XCTAssertEqual(picture.shownAt, Self.frame)
 
-        now += 1
+        now += 1.6
         pinned.refresh()
         XCTAssertNil(picture.shownAt, "The click raised nothing")
+    }
+
+    func testShortcutsAndClicksOutsideTheWindowShowThePictureFirst() throws {
+        windows = [window(8, of: 1, layer: 24, at: CGRect(x: 0, y: 0, width: 1440, height: 30)),
+                   window(7, of: 1, layer: 1000, at: CGRect(x: 0, y: 0, width: 1440, height: 900)), window(1, of: Self.app)]
+        let picture = try pin()
+        for (shown, held) in [(PinnedWindowInput.command, 0.4), (.button(CGPoint(x: 20, y: 10)), 1.4), (.button(CGPoint(x: 1000, y: 800)), 1.4)] {
+            input?(shown)
+            XCTAssertEqual(picture.shownAt, Self.frame, "\(shown)")
+            now += held
+            pinned.refresh()
+            XCTAssertNotNil(picture.shownAt, "\(shown) may still open a window")
+            now += 0.2
+            pinned.refresh()
+            XCTAssertNil(picture.shownAt, "\(shown) brought no window up")
+        }
+        input?(.button(CGPoint(x: 150, y: 150)))
+        XCTAssertNil(picture.shownAt, "A clear overlay of another App is not what was clicked")
+        XCTAssertEqual(frameWaits, 3)
+    }
+
+    func testThePictureWaitsForCommandToComeUp() throws {
+        windows = [window(1, of: Self.app)]
+        let picture = try pin()
+        commandIsDown = true
+        input?(.command)
+        for _ in 0..<5 { now += 0.4; pinned.refresh() }
+        XCTAssertNotNil(picture.shownAt, "Cmd-Tab has not switched yet")
+        commandIsDown = false
+        now += 0.4
+        pinned.refresh()
+        now += 0.4
+        pinned.refresh()
+        XCTAssertNotNil(picture.shownAt)
+        now += 0.2
+        pinned.refresh()
+        XCTAssertNil(picture.shownAt)
+    }
+
+    func testAPopUpOfTheWindowIsNotLeftUnderThePicture() throws {
+        windows = [window(1, of: Self.app)]
+        let picture = try pin()
+        input?(.command)
+        XCTAssertNotNil(picture.shownAt)
+
+        windows.insert(window(4, of: Self.app, at: Self.frame.insetBy(dx: 50, dy: 50)), at: 0)
+        coverIsPopUp = true
+        pinned.refresh()
+        settle()
+        XCTAssertNil(picture.shownAt)
+        input?(.command)
+        XCTAssertNil(picture.shownAt, "Shortcuts work in the pop-up")
+        input?(.button(CGPoint(x: 200, y: 200)))
+        XCTAssertNil(picture.shownAt)
+    }
+
+    func testThePictureStaysWhileTheAppIsTooBusyToAnswer() throws {
+        windows = [window(1, of: Self.app)]
+        let picture = try pin()
+        anotherWindowHasFocus = nil
+        input?(.command)
+        for _ in 0..<3 { settle(); now += 0.4; pinned.refresh() }
+        XCTAssertNotNil(picture.shownAt)
+
+        anotherWindowHasFocus = false
+        settle()
+        now += 0.6
+        pinned.refresh()
+        settle()
+        XCTAssertNil(picture.shownAt)
+    }
+
+    func testATitledWindowIsNeverTakenForAPopUp() throws {
+        windows = [window(1, of: Self.app)]
+        let picture = try pin()
+        input?(.command)
+        coverIsPopUp = true
+        windows.insert(OnScreenWindow(id: 4, processIdentifier: Self.app, layer: 0, frame: Self.frame, hasTitle: true), at: 0)
+        pinned.refresh()
+        settle()
+        XCTAssertNotNil(picture.shownAt, "Accessibility does not list the new window yet")
+    }
+
+    func testAWindowThatMovesIsNotFollowedByItsPicture() throws {
+        windows = [window(1, of: Self.app)]
+        let picture = try pin()
+        input?(.command)
+        windows = [window(1, of: Self.app, at: Self.frame.offsetBy(dx: 30, dy: 0))]
+        pinned.refresh()
+        XCTAssertNil(picture.shownAt)
+    }
+
+    func testAWindowLeftAloneShowsNoPicture() throws {
+        windows = [window(1, of: Self.app)]
+        let picture = try pin()
+        now += 60
+        pinned.refresh()
+        XCTAssertNil(picture.shownAt, "Drawing it all the time costs power")
+    }
+
+    func testPicturesOverTheWindowInUseShowItsIndicator() throws {
+        let indicator = CGRect(x: 106, y: 106, width: 66, height: 20)
+        windows = [window(3, of: Self.app, at: indicator), window(1, of: Self.app),
+                   window(2, of: Self.otherApp, at: Self.frame.offsetBy(dx: -50, dy: -50))]
+        let first = try pin(1), second = try pin(2)
+        XCTAssertEqual(second.below, 1)
+        input?(.command)
+        XCTAssertNil(second.below, "A new window would cover it")
+        XCTAssertEqual(second.openings, [indicator])
+        XCTAssertEqual(first.openings, [indicator])
+    }
+
+    func testOnlyShortcutsAndReturnCountAsCommands() {
+        func input(_ type: CGEventType, _ key: Int64 = 0, _ flags: CGEventFlags = []) -> PinnedWindowInput? {
+            PinnedWindowInput(type: type, keyCode: key, flags: flags, location: CGPoint(x: 3, y: 4))
+        }
+        XCTAssertNil(input(.keyDown, 45))
+        XCTAssertNil(input(.keyDown, 45, .maskShift))
+        XCTAssertEqual(input(.keyDown, 45, .maskCommand), .command)
+        XCTAssertEqual(input(.keyDown, 36), .command)
+        XCTAssertNil(input(.scrollWheel))
+        XCTAssertNil(input(.leftMouseDragged))
+        XCTAssertEqual(input(.otherMouseUp), .button(CGPoint(x: 3, y: 4)))
     }
 
     func testPinnedWindowsKeepTheirOrderAndNeverCoverTheOneInUse() throws {
@@ -220,7 +356,7 @@ final class PinnedWindowsTests: XCTestCase {
         let picture = try pin()
         XCTAssertNotNil(picture.shownAt)
 
-        windows = []
+        windows = [window(1001, of: 9, layer: 3)]
         pinned.refresh()
         XCTAssertNil(picture.shownAt)
         XCTAssertFalse(picture.isStopped)
@@ -229,6 +365,49 @@ final class PinnedWindowsTests: XCTestCase {
         pinned.refresh()
         XCTAssertTrue(picture.isStopped)
         XCTAssertEqual(messages, ["Window pinned"], "Closing the window says nothing")
+    }
+
+    func testThePictureStaysOnTheDesktopOfItsWindow() throws {
+        frontmost = Self.otherApp
+        windows = [window(2, of: Self.otherApp), window(1, of: Self.app)]
+        let picture = try pin()
+        windows = []
+        pinned.refresh()
+        XCTAssertNotNil(picture.shownAt, "It must not go up again on the Desktop being left")
+    }
+
+    func testAPictureLeftOnAnotherDesktopIsPutUpAgain() throws {
+        frontmost = Self.otherApp
+        let desktop = [window(2, of: Self.otherApp), window(1, of: Self.app)]
+        windows = [window(1001, of: 9, layer: 3)] + desktop
+        let picture = try pin()
+        raised = []
+        windows = desktop
+        pinned.refresh()
+        XCTAssertEqual(raised, [], "macOS may not list it yet")
+        now += 0.4
+        pinned.refresh()
+        XCTAssertEqual(raised, [1])
+        XCTAssertEqual(picture.shownAt, Self.frame)
+
+        windows = [window(1001, of: 9, layer: 3)] + desktop
+        now += 0.4
+        pinned.refresh()
+        now += 0.4
+        pinned.refresh()
+        XCTAssertEqual(raised, [1])
+    }
+
+    func testWindowsOfOneAppDoNotKeepAskingForEachOther() throws {
+        windows = [window(1, of: Self.app), window(2, of: Self.app)]
+        focusAnswerDelay = 0.002
+        _ = (try pin(1), try pin(2))
+        settle()
+        focusQuestions = 0
+        pinned.refresh()
+        pinned.refresh()
+        settle()
+        XCTAssertLessThan(focusQuestions, 20, "The answer for one asked again for the other, without end")
     }
 
     func testTogglingAgainUnpinsOnlyThatWindow() throws {

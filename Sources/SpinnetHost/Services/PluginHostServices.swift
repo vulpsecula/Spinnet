@@ -144,14 +144,27 @@ final class AppKitPluginHostServiceProvider {
     }
 
     /// Whether the App's focus is on a window of its own other than `target`.
-    /// A sheet or a pop-up of `target` is not one.
-    func anotherWindowHasFocus(than target: PinnedWindowTarget) -> Bool {
+    /// A sheet or a pop-up of `target` is not one. `nil` without an answer.
+    func anotherWindowHasFocus(than target: PinnedWindowTarget) -> Bool? {
         let application = AXUIElementCreateApplication(target.processIdentifier)
         _ = accessibility.timeout(application, 0.25)
-        guard let focused = elementAttribute(kAXFocusedWindowAttribute, of: application),
-              !CFEqual(focused, target.element) else { return false }
+        guard let focused = elementAttribute(kAXFocusedWindowAttribute, of: application) else { return nil }
+        guard !CFEqual(focused, target.element) else { return false }
         _ = accessibility.timeout(focused, 0.25)
         return accessibility.copy(focused, kAXSubroleAttribute as CFString).1 as? String == kAXStandardWindowSubrole
+    }
+
+    /// Whether no window of the App's own but `target` is at `frame`. Sheets
+    /// and pop-ups are not among an App's windows.
+    func isPopUp(at frame: CGRect, over target: PinnedWindowTarget) -> Bool {
+        let application = AXUIElementCreateApplication(target.processIdentifier)
+        _ = accessibility.timeout(application, 0.25)
+        guard let windows = accessibility.copy(application, kAXWindowsAttribute as CFString).1 as? [AXUIElement] else { return false }
+        return !windows.contains { window in
+            guard !CFEqual(window, target.element) else { return false }
+            guard let rect = try? self.frame(of: window) else { return true }
+            return CGRect(x: rect.x, y: rect.y, width: rect.width, height: rect.height).intersects(frame)
+        }
     }
 
     func bringToFront(_ target: PinnedWindowTarget) {

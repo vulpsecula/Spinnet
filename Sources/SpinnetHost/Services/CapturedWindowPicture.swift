@@ -4,12 +4,15 @@ import ScreenCaptureKit
 import SpinnetCore
 import SpinnetWindowing
 
-/// The capture runs while the picture is hidden too, at a low rate, so that the
-/// picture is ready the moment another App comes to the front.
+/// The capture runs while the picture is hidden too, at a low rate to save
+/// power, so that the picture is ready the moment something covers the window.
 final class CapturedWindowPicture: NSObject, PinnedWindowPicture, SCStreamOutput, SCStreamDelegate {
     private static let startTimeout: TimeInterval = 3
     private static let shownRate: CMTimeScale = 60
     private static let hiddenRate: CMTimeScale = 10
+    /// Not quite clear: the window server then keeps the panel drawn, and
+    /// showing it takes no more than the next frame.
+    private static let hiddenAlpha: CGFloat = 0.01
 
     var onStop: (() -> Void)?
     private let panel: PinnedWindowPanel
@@ -17,10 +20,13 @@ final class CapturedWindowPicture: NSObject, PinnedWindowPicture, SCStreamOutput
     private var size: CGSize
     private var isShown = false
     private var shadowSize: CGSize?
+    /// Used only on the queue of the stream's output.
+    private var latest: CVPixelBuffer?
 
     init(of target: PinnedWindowTarget) throws {
         size = target.frame.size
         panel = Thread.isMainThread ? PinnedWindowPanel() : DispatchQueue.main.sync { PinnedWindowPanel() }
+        panel.alphaValue = Self.hiddenAlpha
         super.init()
         let window = try Self.wait { done in
             SCShareableContent.getExcludingDesktopWindows(true, onScreenWindowsOnly: true) { content, _ in
@@ -40,10 +46,19 @@ final class CapturedWindowPicture: NSObject, PinnedWindowPicture, SCStreamOutput
 
     var windowID: CGWindowID { CGWindowID(max(0, panel.windowNumber)) }
 
-    func show(at frame: CGRect, takesClicks: Bool, onClick: @escaping () -> Void) {
+    func show(at frame: CGRect, openings: [CGRect], takesClicks: Bool, onClick: @escaping () -> Void) {
         panel.onClick = onClick
+        panel.openings = openings.map {
+            CGRect(x: $0.minX - frame.minX, y: frame.maxY - $0.maxY, width: $0.width, height: $0.height).insetBy(dx: -1, dy: -1)
+        }
+        // While nothing covers the window, its own shadow is there.
+        if panel.hasShadow != takesClicks {
+            panel.hasShadow = takesClicks
+            shadowSize = nil
+        }
         if panel.requestedIgnoresMouseEvents == takesClicks { panel.ignoresMouseEvents = !takesClicks }
         move(to: frame, isShown: true)
+        updateShadow()
     }
 
     func standBy(at frame: CGRect) {
@@ -57,12 +72,14 @@ final class CapturedWindowPicture: NSObject, PinnedWindowPicture, SCStreamOutput
         let target = NSRect(x: frame.minX, y: primaryHeight - frame.maxY, width: frame.width, height: frame.height)
         if panel.frame != target { panel.setFrame(target, display: true) }
         guard isShown != self.isShown || frame.size != size else { return }
-        self.isShown = isShown
         size = frame.size
-        panel.alphaValue = isShown ? 1 : 0
-        // A click waits for this in `LeftClickTap`, so it cannot be left to
-        // the end of the run loop's turn.
-        CATransaction.flush()
+        if isShown != self.isShown {
+            self.isShown = isShown
+            panel.alphaValue = isShown ? 1 : Self.hiddenAlpha
+            // Input waits for this in `InputTap`, so it cannot be left to the
+            // end of the run loop's turn.
+            CATransaction.flush()
+        }
         stream.updateConfiguration(configuration)
     }
 
@@ -81,7 +98,7 @@ final class CapturedWindowPicture: NSObject, PinnedWindowPicture, SCStreamOutput
         panel.orderOut(nil)
         guard isShown else { return }
         isShown = false
-        panel.alphaValue = 0
+        panel.alphaValue = Self.hiddenAlpha
         stream.updateConfiguration(configuration)
     }
 
@@ -97,6 +114,10 @@ final class CapturedWindowPicture: NSObject, PinnedWindowPicture, SCStreamOutput
         guard let status = attachments?.first?[.status] as? Int, status == SCFrameStatus.complete.rawValue,
               let image = sampleBuffer.imageBuffer,
               let surface = CVPixelBufferGetIOSurface(image)?.takeUnretainedValue() else { return }
+        // Drawing the picture makes macOS send the window again, unchanged.
+        // Drawn too, that would go on without end.
+        if let latest, Self.isSame(image, latest) { return }
+        latest = image
         DispatchQueue.main.async { [weak self] in self?.draw(surface) }
     }
 
@@ -106,7 +127,11 @@ final class CapturedWindowPicture: NSObject, PinnedWindowPicture, SCStreamOutput
 
     private func draw(_ surface: IOSurfaceRef) {
         panel.picture.contents = surface
-        // The window server makes the shadow from what the panel shows.
+        updateShadow()
+    }
+
+    /// The window server makes the shadow from what the panel shows.
+    private func updateShadow() {
         guard panel.isVisible, shadowSize != size else { return }
         shadowSize = size
         panel.invalidateShadow()
@@ -124,6 +149,19 @@ final class CapturedWindowPicture: NSObject, PinnedWindowPicture, SCStreamOutput
         // A sheet or pop-up reaching past the window would shrink the picture.
         if #available(macOS 14.2, *) { configuration.includeChildWindows = false }
         return configuration
+    }
+
+    static func isSame(_ one: CVPixelBuffer, _ other: CVPixelBuffer) -> Bool {
+        let width = CVPixelBufferGetWidth(one), height = CVPixelBufferGetHeight(one)
+        guard width == CVPixelBufferGetWidth(other), height == CVPixelBufferGetHeight(other),
+              CVPixelBufferLockBaseAddress(one, .readOnly) == kCVReturnSuccess else { return false }
+        defer { CVPixelBufferUnlockBaseAddress(one, .readOnly) }
+        guard CVPixelBufferLockBaseAddress(other, .readOnly) == kCVReturnSuccess else { return false }
+        defer { CVPixelBufferUnlockBaseAddress(other, .readOnly) }
+        guard let first = CVPixelBufferGetBaseAddress(one), let second = CVPixelBufferGetBaseAddress(other) else { return false }
+        let firstStride = CVPixelBufferGetBytesPerRow(one), secondStride = CVPixelBufferGetBytesPerRow(other)
+        // The bytes after a row are no part of the picture.
+        return (0..<height).allSatisfy { memcmp(first + $0 * firstStride, second + $0 * secondStride, width * 4) == 0 }
     }
 
     private static let failure = PluginHostServiceError.failed("The focused window cannot be captured")
@@ -146,6 +184,23 @@ final class CapturedWindowPicture: NSObject, PinnedWindowPicture, SCStreamOutput
 private final class PinnedWindowPanel: HostPanel {
     var onClick: (() -> Void)?
     let picture = CALayer()
+    var openings: [CGRect] = [] {
+        didSet {
+            guard openings != oldValue else { return }
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            let path = CGMutablePath()
+            path.addRect(CGRect(x: 0, y: 0, width: 100_000, height: 100_000))
+            for opening in openings {
+                path.addRoundedRect(in: opening, cornerWidth: opening.height / 2, cornerHeight: opening.height / 2)
+            }
+            let mask = CAShapeLayer()
+            mask.path = path
+            mask.fillRule = .evenOdd
+            picture.mask = openings.isEmpty ? nil : mask
+            CATransaction.commit()
+        }
+    }
 
     init() {
         super.init(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
@@ -156,8 +211,7 @@ private final class PinnedWindowPanel: HostPanel {
         collectionBehavior = [.transient, .ignoresCycle, .fullScreenAuxiliary]
         backgroundColor = .clear
         isOpaque = false
-        hasShadow = true
-        alphaValue = 0
+        hasShadow = false
         let view = PinnedWindowPictureView()
         view.layer = picture
         view.wantsLayer = true
