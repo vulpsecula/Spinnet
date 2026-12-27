@@ -294,8 +294,9 @@ exactly where it is, above ordinary windows. While no window covers the pinned
 one, the mouse goes through the picture to the window itself; once one does,
 clicking the picture brings the window to the front, and the click goes no
 further. While the window's own App is in front the picture shows only when
-another of its standard windows has focus. The picture is captured by the Host,
-never saved, and never reaches the Plugin.
+another of its standard windows has focus. The window's own sheets and pop-ups
+are not in the picture. The picture is captured by the Host, never saved, and
+never reaches the Plugin.
 
 Several windows can be pinned at once. They stay above every other window and
 keep their own order among themselves: the one used last is in front.
@@ -303,7 +304,8 @@ keep their own order among themselves: the one used last is in front.
 A pin lasts until it is toggled again, the window closes, its App quits, the
 Plugin is removed, disabled, updated or loses its access, the user stops the
 capture from the menu bar, or Spinnet quits. It stays on the window's own
-Desktop and hides while the window is minimised or its App is hidden. The Host
+Desktop and hides while the window is minimised or its App is hidden. With Stage
+Manager on, a pinned window still moves to the strip with its App. The Host
 shows a message when a window is pinned or unpinned. Spinnet's own windows
 cannot be pinned, and no more than 8 windows can be pinned at once; both fail
 with `host_service_failed`.
