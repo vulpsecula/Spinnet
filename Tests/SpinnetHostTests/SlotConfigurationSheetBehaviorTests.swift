@@ -117,6 +117,32 @@ final class SlotConfigurationSheetBehaviorTests: XCTestCase {
         }
     }
 
+    func testEveryAlternateActionShowsItsOwnIcon() throws {
+        let commands = [("a", "keyboard"), ("b", "photo"), ("c", nil)].map { id, symbol in
+            CommandDeclaration(id: CommandID(id), title: id, execution: .javascript, script: "run.js", icon: symbol.map { .symbol($0) })
+        }
+        let manifest = try PluginManifest(id: PluginID("com.example.icons"), name: "Icons", version: "1.0.0",
+                                          icon: .symbol("globe"), commands: commands)
+        let registry = PluginRegistry()
+        try registry.register(PluginPackage(rootURL: FileManager.default.temporaryDirectory, manifest: manifest))
+        let action = try ActionConfiguration(id: ActionID("a"), pluginID: manifest.id, command: commands[0], input: .null)
+        let item = try MenuItemConfiguration(primaryActionID: action.id, alternateActionIDs: [])
+        let editor = HostConfigurationEditor(registry: registry, configuration: try HostConfiguration(
+            actions: [action], menu: MenuConfiguration(slots: [.occupied(item)] + Array(repeating: .empty, count: 7))))
+        let controller = SlotConfigurationSheetViewController(editor: editor, slotIndex: 0, onSaved: { _ in })
+        let window = HostWindow(contentViewController: controller)
+        window.isReleasedWhenClosed = false
+        defer { window.close() }
+        controller.view.layoutSubtreeIfNeeded()
+        func all(_ view: NSView) -> [NSView] { [view] + view.subviews.flatMap(all) }
+        let icons = all(try find(SlotActionSelectionView.self, in: controller.view)).compactMap { $0 as? NSImageView }
+        let expected = ["photo", "globe"].map {
+            MenuItemIcon(symbolName: $0).menuImage(side: NSMenuItem.iconSide, appearance: controller.view.effectiveAppearance)?.tiffRepresentation
+        }
+        XCTAssertEqual(icons.map { $0.image?.tiffRepresentation }, expected, "Its own symbol, or its Plugin's")
+        for icon in icons { XCTAssertEqual(icon.frame.width, NSMenuItem.iconSide) }
+    }
+
     func testMenuEditorPresentsSlotSheetAndOnlySavePersists() throws {
         let fixture = try SlotSheetFixtures.simpleSheet()
         let before = fixture.editor.configuration

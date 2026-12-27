@@ -109,6 +109,7 @@ final class SlotActionSelectionView: PluginSheetStack {
 
         func update(draft: MenuItemConfigurationDraft) {
             toggle.isOn = draft.isAlternateEnabled(command.id)
+            toggle.icon = draft.icon(for: command.id)
             up.isEnabled = draft.canMoveAlternate(command.id, by: -1)
             down.isEnabled = draft.canMoveAlternate(command.id, by: 1)
         }
@@ -152,11 +153,14 @@ final class SlotActionSelectionView: PluginSheetStack {
 
     private final class AlternateCheckBox: HostView, PluginSheetMeasuring {
         private let button = NSButton(checkboxWithTitle: "", target: nil, action: nil)
+        private let iconView = NSImageView()
         private let titleLabel: HostLabel
         private let parameterLabel: HostLabel?
         private let onChange: (Bool) -> Void
         private let labelText: String
-        private let checkboxGap = HostStyle.Settings.Space.s3
+        private let gap = HostStyle.Settings.Space.s3
+
+        var icon: MenuItemIcon? { didSet { if icon != oldValue { updateIcon() } } }
 
         var isOn: Bool {
             get { button.state == .on }
@@ -184,7 +188,10 @@ final class SlotActionSelectionView: PluginSheetStack {
             button.focusRingType = .none
             toolTip = command.explanation
             setAccessibilityHelp(command.explanation)
-            for child in [button, titleLabel, parameterLabel].compactMap({ $0 }) { addSubview(child) }
+            iconView.imageScaling = .scaleProportionallyDown
+            iconView.contentTintColor = HostStyle.Chrome.label
+            iconView.setAccessibilityElement(false)
+            for child in [button, iconView, titleLabel, parameterLabel].compactMap({ $0 }) { addSubview(child) }
             setAccessibilityElement(true)
             setAccessibilityRole(.checkBox)
             setAccessibilityLabel(labelText)
@@ -197,6 +204,15 @@ final class SlotActionSelectionView: PluginSheetStack {
             super.hostEnvironmentDidChange()
             invalidateIntrinsicContentSize()
             needsLayout = true
+        }
+
+        override func viewDidChangeEffectiveAppearance() {
+            super.viewDidChangeEffectiveAppearance()
+            updateIcon()
+        }
+
+        private func updateIcon() {
+            iconView.image = icon?.menuImage(side: NSMenuItem.iconSide, appearance: effectiveAppearance)
         }
 
         override func mouseDown(with event: NSEvent) {
@@ -221,14 +237,16 @@ final class SlotActionSelectionView: PluginSheetStack {
 
         private func measure(width: CGFloat, place: Bool) -> NSSize {
             let boxSize = button.intrinsicContentSize
-            let contentX = boxSize.width + checkboxGap
+            let iconX = boxSize.width + gap, iconSide = NSMenuItem.iconSide
+            let contentX = iconX + iconSide + gap
             let contentWidth = max(1, width - contentX)
             let titleSize = titleLabel.size(forWidth: contentWidth)
             let parameterSize = parameterLabel?.size(forWidth: contentWidth) ?? .zero
             let textHeight = titleSize.height + (parameterLabel == nil ? 0 : 1 + parameterSize.height)
-            let height = max(boxSize.height, textHeight)
+            let height = max(boxSize.height, iconSide, textHeight)
             if place {
                 button.frame = NSRect(x: 0, y: (height - boxSize.height) / 2, width: boxSize.width, height: boxSize.height)
+                iconView.frame = NSRect(x: iconX, y: pixelRounded((height - iconSide) / 2), width: iconSide, height: iconSide)
                 titleLabel.frame = NSRect(x: contentX, y: pixelRounded((height - textHeight) / 2),
                                           width: titleSize.width, height: titleSize.height)
                 parameterLabel?.frame = NSRect(x: contentX, y: titleLabel.frame.maxY + 1,
