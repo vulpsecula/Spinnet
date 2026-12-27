@@ -154,7 +154,8 @@ final class PluginSheetsBehaviorTests: XCTestCase {
     }
 
     private func edgeOpacities(of scroll: HostScrollView) -> [CGFloat]? {
-        guard let colors = (scroll.layer?.mask as? CAGradientLayer)?.colors as? [CGColor],
+        guard let mask = scroll.layer?.mask else { return [1, 1] }
+        guard let colors = (mask as? CAGradientLayer)?.colors as? [CGColor],
               let top = colors.first, let bottom = colors.last else { return nil }
         return [top.alpha, bottom.alpha]
     }

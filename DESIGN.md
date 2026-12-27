@@ -314,8 +314,12 @@ one line at 13 pt (the spec's 180 is too narrow for it).
   `refused` when the action cannot be undone. Return presses the filled
   button unless the action cannot be undone; Esc always cancels. A sheet is as
   tall as what it holds; what does not fit scrolls between the title and the
-  buttons, which stay in place, and fades at each edge while more lies beyond
-  it.
+  buttons, which stay in place.
+- **Scrolling content** fades at the top and the foot while more lies beyond
+  that edge; what the keyboard or a link brings into view stops clear of the
+  fade. Without it: text being edited or selected, images, stage glass, and
+  lists whose own rows meet the edge (Clipboard History, a Plugin View's List
+  or Grid).
 
 ## Elevation & Depth
 

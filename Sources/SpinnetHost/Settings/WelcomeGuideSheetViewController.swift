@@ -342,7 +342,6 @@ private final class WelcomeGuideSheetContentView: HostView {
         scrollView.borderType = .noBorder
         scrollView.documentView = document
         scrollView.installHostScroller()
-        scrollView.fadesEdges = true
         for child in [stage, title, indicator, scrollView, skip, back, next] { addSubview(child) }
     }
 

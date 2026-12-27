@@ -113,7 +113,6 @@ final class SettingsSheetView: PrivacyLayoutView {
         scroll.drawsBackground = false
         scroll.installHostScroller()
         scroll.documentView = document
-        scroll.fadesEdges = true
         for view in [header, scroll, foot] as [NSView] { addSubview(view) }
         frame.size = intrinsicContentSize
     }

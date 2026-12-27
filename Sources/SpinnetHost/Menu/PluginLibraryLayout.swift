@@ -189,7 +189,7 @@ final class PluginLibraryLine: PluginLibraryLayout {
     }
 }
 
-final class PluginLibraryScrollView: NSScrollView {
+final class PluginLibraryScrollView: HostScrollView {
     let list = PluginLibraryStack()
     private var observer: NSObjectProtocol?
 

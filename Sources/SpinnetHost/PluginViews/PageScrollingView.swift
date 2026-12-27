@@ -1,6 +1,6 @@
 import AppKit
 
-final class PageScrollingView: NSScrollView {
+final class PageScrollingView: HostScrollView {
     init() {
         super.init(frame: .zero)
         borderType = .noBorder

@@ -281,7 +281,6 @@ final class SlotConfigurationSheetContentView: HostView {
         frame.size = HostStyle.Settings.configurationSheetSize
         scroll.drawsBackground = false
         scroll.installHostScroller()
-        scroll.fadesEdges = true
         document.sidePadding = (HostStyle.Settings.Space.s5, HostStyle.Settings.Space.s5)
         scroll.documentView = document
 

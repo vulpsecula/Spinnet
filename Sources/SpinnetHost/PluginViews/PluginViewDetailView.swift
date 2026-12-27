@@ -6,7 +6,7 @@ final class PluginViewDetailView: PageLayoutView {
     static let maximumNaturalHeight: CGFloat = 380
 
     private let model: PluginViewModel
-    private let scroll = NSScrollView()
+    private let scroll = HostScrollView()
     private let surface = PluginViewDetailSurfaceView()
     private var sectionCount = 0
 
