@@ -1078,7 +1078,7 @@ public struct ActionConfiguration: Codable, Equatable, Hashable {
 public struct MenuItemConfiguration: Codable, Equatable, Hashable {
     public let primaryActionID: ActionID
     public let alias: String?
-    public let icon: String?
+    public let icon: MenuItemOwnIcon?
     public let alternateActionIDs: [ActionID]
     /// Kept so an unticked Action can be enabled again later with its
     /// parameters.
@@ -1091,7 +1091,7 @@ public struct MenuItemConfiguration: Codable, Equatable, Hashable {
         disabledAlternateActionIDs: [ActionID] = [],
         alternateActionOrder: [ActionID]? = nil,
         alias: String? = nil,
-        icon: String? = nil
+        icon: MenuItemOwnIcon? = nil
     ) throws {
         guard !primaryActionID.rawValue.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             throw ConfigurationError.invalidMenu("Primary Action ID is empty")
@@ -1123,16 +1123,16 @@ public struct MenuItemConfiguration: Codable, Equatable, Hashable {
         }
         self.primaryActionID = primaryActionID
         self.alias = Self.normalizedAlias(alias)
-        self.icon = Self.normalizedIcon(icon)
+        self.icon = icon?.normalized
         self.alternateActionIDs = alternateActionIDs
         self.disabledAlternateActionIDs = disabledAlternateActionIDs
         self.alternateActionOrder = resolvedAlternateActionOrder
     }
 
-    private init(copying item: Self, alias: String?, icon: String?) {
+    private init(copying item: Self, alias: String?, icon: MenuItemOwnIcon?) {
         self.primaryActionID = item.primaryActionID
         self.alias = Self.normalizedAlias(alias)
-        self.icon = Self.normalizedIcon(icon)
+        self.icon = icon?.normalized
         self.alternateActionIDs = item.alternateActionIDs
         self.disabledAlternateActionIDs = item.disabledAlternateActionIDs
         self.alternateActionOrder = item.alternateActionOrder
@@ -1142,7 +1142,7 @@ public struct MenuItemConfiguration: Codable, Equatable, Hashable {
         Self(copying: self, alias: alias, icon: icon)
     }
 
-    public func withIcon(_ icon: String?) -> Self {
+    public func withIcon(_ icon: MenuItemOwnIcon?) -> Self {
         Self(copying: self, alias: alias, icon: icon)
     }
 
@@ -1150,14 +1150,6 @@ public struct MenuItemConfiguration: Codable, Equatable, Hashable {
         guard let alias else { return nil }
         let trimmedAlias = alias.trimmingCharacters(in: .whitespacesAndNewlines)
         return trimmedAlias.isEmpty ? nil : trimmedAlias
-    }
-
-    /// A system symbol name under the page `icon` rule, else nil: a saved
-    /// icon that is not one is dropped rather than failing the load.
-    private static func normalizedIcon(_ icon: String?) -> String? {
-        guard let name = icon?.trimmingCharacters(in: .whitespacesAndNewlines),
-              PluginPageSymbol.isValid(name) else { return nil }
-        return name
     }
 
     public var allAlternateActionIDs: [ActionID] { alternateActionOrder }
@@ -1168,6 +1160,7 @@ public struct MenuItemConfiguration: Codable, Equatable, Hashable {
         case primaryActionID = "primary_action_id"
         case alias
         case icon
+        case iconPicture = "icon_picture"
         case alternateActionIDs = "alternate_action_ids"
         case disabledAlternateActionIDs = "disabled_alternate_action_ids"
         case alternateActionOrder = "alternate_action_order"
@@ -1192,7 +1185,8 @@ public struct MenuItemConfiguration: Codable, Equatable, Hashable {
                 forKey: .alternateActionOrder
             ),
             alias: container.decodeIfPresent(String.self, forKey: .alias),
-            icon: container.decodeIfPresent(String.self, forKey: .icon)
+            icon: container.decodeIfPresent(String.self, forKey: .iconPicture).map(MenuItemOwnIcon.picture)
+                ?? container.decodeIfPresent(String.self, forKey: .icon).map(MenuItemOwnIcon.symbol)
         )
     }
 
@@ -1200,7 +1194,8 @@ public struct MenuItemConfiguration: Codable, Equatable, Hashable {
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encode(primaryActionID, forKey: .primaryActionID)
         try container.encodeIfPresent(alias, forKey: .alias)
-        try container.encodeIfPresent(icon, forKey: .icon)
+        try container.encodeIfPresent(icon?.symbolName, forKey: .icon)
+        try container.encodeIfPresent(icon?.pictureName, forKey: .iconPicture)
         try container.encode(alternateActionIDs, forKey: .alternateActionIDs)
         if !disabledAlternateActionIDs.isEmpty {
             try container.encode(disabledAlternateActionIDs, forKey: .disabledAlternateActionIDs)

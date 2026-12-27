@@ -109,7 +109,7 @@ public final class HostConfigurationEditor {
         in base: HostConfiguration,
         at index: Int,
         alias: String?,
-        icon: String?,
+        icon: MenuItemOwnIcon?,
         for app: AppBundleIdentifier? = nil
     ) throws -> HostConfiguration {
         let materialized = try materialized(base, at: index, for: app).configuration

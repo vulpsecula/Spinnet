@@ -22,7 +22,7 @@ final class MenuItemOwnIconTests: XCTestCase {
         )
     }
 
-    private func makeModel(ownIcon: String? = nil) throws -> (MenuEditorModel, PluginRegistry) {
+    private func makeModel(ownIcon: MenuItemOwnIcon? = nil) throws -> (MenuEditorModel, PluginRegistry) {
         let registry = PluginRegistry()
         let manifest = try manifest()
         try registry.register(PluginPackage(rootURL: URL(fileURLWithPath: "/tmp/iconic.spinnetplugin"), manifest: manifest))
@@ -36,7 +36,7 @@ final class MenuItemOwnIconTests: XCTestCase {
         return (MenuEditorModel(editor: HostConfigurationEditor(registry: registry, configuration: configuration)), registry)
     }
 
-    private func saveSheet(_ model: MenuEditorModel, at index: Int = 0, alias: String? = nil, icon: String?) throws {
+    private func saveSheet(_ model: MenuEditorModel, at index: Int = 0, alias: String? = nil, icon: MenuItemOwnIcon?) throws {
         let draft = MenuItemConfigurationDraft(editor: model.editor, app: model.editedAppID, slotIndex: index)
         draft.alias = alias ?? ""
         draft.ownIcon = icon

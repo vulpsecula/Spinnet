@@ -32,7 +32,7 @@ final class CommandIconPresentationTests: XCTestCase {
         let root: URL
     }
 
-    private func makeFixture(_ manifest: PluginManifest, ownIcon: String? = nil, files: [String: Data] = [:]) throws -> Fixture {
+    private func makeFixture(_ manifest: PluginManifest, ownIcon: MenuItemOwnIcon? = nil, files: [String: Data] = [:]) throws -> Fixture {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
             .appendingPathComponent("Windows.spinnetplugin")
         addTeardownBlock { try? FileManager.default.removeItem(at: root.deletingLastPathComponent()) }

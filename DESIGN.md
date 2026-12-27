@@ -89,7 +89,9 @@ Secondary. Destructive titles (Clear History, Remove) use `refusedText`.
 
 **Icons bring their own colour.** An App icon, a Finder icon, a website's icon
 or a full-colour Plugin Icon is shown as it is. A website's icon is a tile of
-an App icon's shape; a small or transparent one lies on white.
+an App icon's shape; a small or transparent one lies on white. A picture the
+user chose for a Menu Item keeps its proportions and transparency; one that
+fills its corners gets an App icon's rounding.
 
 **One Plugin, one icon.** A Menu Item placed from the Library shows the icon
 the Library shows, except where it opens a website, file, folder or App with an

@@ -47,7 +47,7 @@ struct MenuItemIcon: Equatable, Hashable {
     static let neutral = MenuItemIcon(symbolName: "puzzlepiece.extension")
 
     static func resolve(
-        ownIcon: String?,
+        ownIcon: MenuItemOwnIcon?,
         primary action: ActionConfiguration?,
         in plugins: InstalledPlugins,
         availability: ActionAvailability
@@ -57,14 +57,14 @@ struct MenuItemIcon: Equatable, Hashable {
     }
 
     static func resolve(
-        ownIcon: String? = nil,
+        ownIcon: MenuItemOwnIcon? = nil,
         primary commandID: CommandID?,
         input: JSONValue,
         of pluginID: PluginID?,
         in plugins: InstalledPlugins,
         availability: ActionAvailability
     ) -> MenuItemIcon {
-        if let ownIcon { return MenuItemIcon(symbolName: ownIcon) }
+        if let icon = ownIcon.flatMap(MenuItemIcon.init(ownIcon:)) { return icon }
         guard let (manifest, root) = declaring(pluginID, in: plugins, availability: availability) else { return .neutral }
         let command = commandID.flatMap(manifest.command)
         if let command, let target = MenuItemIcon(targetOf: command, input: input) { return target }
@@ -140,6 +140,17 @@ struct MenuItemIcon: Equatable, Hashable {
                                        isTemplate: picture.isTemplate))
         default:
             self = .neutral
+        }
+    }
+
+    /// Nil for a picture whose file is gone, so the default icon shows instead.
+    init?(ownIcon: MenuItemOwnIcon) {
+        switch ownIcon {
+        case .symbol(let name):
+            self.init(symbolName: name)
+        case .picture(let name):
+            guard let url = MenuItemIconPictures.current?.url(of: name) else { return nil }
+            self.init(picture: Picture(url: url, darkURL: nil, isTemplate: false))
         }
     }
 

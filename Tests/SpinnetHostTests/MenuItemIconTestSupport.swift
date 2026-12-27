@@ -2,8 +2,12 @@ import Foundation
 import SpinnetCore
 @testable import SpinnetHost
 
+extension MenuItemOwnIcon: ExpressibleByStringLiteral {
+    public init(stringLiteral name: String) { self = .symbol(name) }
+}
+
 extension MenuItemIcon {
-    static func resolve(ownIcon: String? = nil, commandIcon: IconDeclaration? = nil, pluginIcon: IconDeclaration?,
+    static func resolve(ownIcon: MenuItemOwnIcon? = nil, commandIcon: IconDeclaration? = nil, pluginIcon: IconDeclaration?,
                         primaryAvailability: ActionAvailability) -> MenuItemIcon {
         let id = PluginID("com.example.resolved")
         let commands = [("default", nil), ("chosen", commandIcon)].map { name, icon in

@@ -10,8 +10,8 @@ final class SlotConfigurationSheetTwinTests: XCTestCase {
     func testIconPicker() throws {
         let defaultIcon = MenuItemIcon(symbolName: "bolt.fill")
         for scale: CGFloat in [1, 1.5] {
-            for chosen: String? in [nil, "star"] {
-                let label = chosen ?? "default"
+            for chosen: MenuItemOwnIcon? in [nil, "star"] {
+                let label = chosen?.symbolName ?? "default"
                 try checkAppearance("IconPicker-\(label)-\(scale)", width: 492, scale: scale) {
                     MenuItemIconPickerView(icon: chosen, defaultIcon: defaultIcon, onChange: { _ in })
                 }

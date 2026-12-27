@@ -7679,6 +7679,12 @@
     "Menu Item Icon": {
       "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "菜单项图标" } } }
     },
+    "Choose Image": {
+      "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "选取图像" } } }
+    },
+    "This image could not be used as an icon.": {
+      "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "无法将此图像用作图标。" } } }
+    },
     "Choose Icon": {
       "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "选择图标" } } }
     },

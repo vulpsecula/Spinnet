@@ -317,6 +317,12 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
             viewSessions = makeViewSessions()
             configurationStore = HostConfigurationStore(fileURL: configurationFileURL())
             let configuration = try loadConfiguration()
+            let iconPictures = MenuItemIconPictures(
+                directory: configurationFileURL().deletingLastPathComponent()
+                    .appendingPathComponent("Menu Item Icons", isDirectory: true) // Not localized: a folder name
+            )
+            iconPictures.removeAll(except: Set(configuration.menu.allItems.compactMap { $0.icon?.pictureName }))
+            MenuItemIconPictures.current = iconPictures
             let editor = HostConfigurationEditor(
                 registry: registry,
                 configuration: configuration,
