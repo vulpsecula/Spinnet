@@ -3,7 +3,7 @@ import SpinnetCore
 
 final class PluginDataCardView: PrivacyVerticalLayout {
     private let model: PluginDataManagementModel
-    private let heading = PrivacySectionHeading(localized("Plugin Data"))
+    private let header = SettingsGroupHeaderView(.puzzle, title: localized("Plugin Data"))
     private let rows = PrivacyVerticalLayout(width: HostStyle.Settings.columnWidth)
     private var dataRows: [PluginID: PluginDataRow] = [:]
     private var hostRows: [PluginID: [String: SettingsControlRow]] = [:]
@@ -12,7 +12,6 @@ final class PluginDataCardView: PrivacyVerticalLayout {
     init(model: PluginDataManagementModel) {
         self.model = model
         super.init(width: HostStyle.Settings.columnWidth)
-        append(heading, bottom: HostStyle.Settings.sectionHeadingGap)
         append(PrivacyCardLayout(content: rows))
         rows.spokenRole = .group
         rows.setAccessibilityLabel(localized("Plugin Data"))
@@ -24,17 +23,17 @@ final class PluginDataCardView: PrivacyVerticalLayout {
 
     override func applyModelState() {
         isHidden = model.kept.isEmpty
-        heading.count = model.keptBytes == 0 ? "" : PluginKeptData.size(model.keptBytes)
+        header.count = model.keptBytes == 0 ? "" : PluginKeptData.size(model.keptBytes)
         var plugins: [PluginID: PluginDataRow] = [:]
         var hosts: [PluginID: [String: SettingsControlRow]] = [:]
-        var sequence: [Row] = []
+        var sequence: [Row] = [.init(view: header)]
         var identity: [NSView] = []
         for entry in model.kept {
             let row = dataRows[entry.id].flatMap { $0.status == entry.status ? $0 : nil }
                 ?? PluginDataRow(entry) { [weak model] in model?.clear(entry.id) }
             row.update(entry)
             plugins[entry.id] = row
-            if !sequence.isEmpty { sequence.append(.init(view: SettingsRowDividerView(inset: HostStyle.Settings.Space.s2_5))) }
+            if !identity.isEmpty { sequence.append(.init(view: SettingsRowDividerView(inset: HostStyle.Settings.Space.s2_5))) }
             sequence.append(.init(view: row))
             identity.append(row)
             for host in entry.kept.addedHosts {
@@ -58,7 +57,7 @@ final class PluginDataCardView: PrivacyVerticalLayout {
             model?.removeHost(host, of: entry.id)
         }
         button.setAccessibilityLabel(localized("Stop \(entry.name) from contacting \(host)"))
-        return SettingsControlRow(title: host, leading: SettingsControlRow.textIndent, controls: [button],
+        return SettingsControlRow(title: host, leading: SettingsGroupHeaderView.textIndent, controls: [button],
                                   controlWidth: SettingsControlRow.controlColumn)
     }
 
@@ -69,22 +68,42 @@ final class PluginDataCardView: PrivacyVerticalLayout {
 final class PluginDataRow: SettingsControlRow {
     let status: PluginDataEntry.Status
     let button: PanelPillButton
-    private let badge = PluginBadgeView(side: HostStyle.Settings.badgeSize)
+    private let icon = PluginDataIconView()
 
     init(_ entry: PluginDataEntry, clear: @escaping () -> Void) {
         status = entry.status
         let title = entry.status == .removed ? localized("Delete") : localized("Clear")
         button = PanelPillButton(title: title, prominent: false, action: clear)
         button.setAccessibilityLabel(localized("\(title): \(entry.name)"))
-        super.init(badge: badge, title: entry.name, controls: [button], controlWidth: SettingsControlRow.controlColumn)
+        super.init(badge: icon, title: entry.name, controls: [button], controlWidth: SettingsControlRow.controlColumn)
     }
 
     required init?(coder: NSCoder) { fatalError("Not supported") }
 
     func update(_ entry: PluginDataEntry) {
-        badge.update(entry.managementIcon)
+        icon.badge.update(entry.managementIcon)
         let amount = entry.kept.amount
         update(detail: entry.status == .removed ? localized("Plugin removed, \(amount) kept") : amount)
+    }
+}
+
+/// A Plugin's icon centred under the group's, so both names start together.
+private final class PluginDataIconView: HostView {
+    let badge = PluginBadgeView(side: 32, glyphSize: 20, cornerRadius: HostStyle.Settings.Radius.iconWell)
+
+    override init() {
+        super.init()
+        setAccessibilityElement(false)
+        addSubview(badge)
+    }
+
+    required init?(coder: NSCoder) { fatalError("Not supported") }
+
+    override var intrinsicContentSize: NSSize { NSSize(width: SettingsGroupHeaderView.iconSide, height: badge.side) }
+
+    override func layout() {
+        super.layout()
+        badge.frame = NSRect(x: (bounds.width - badge.side) / 2, y: 0, width: badge.side, height: badge.side)
     }
 }
 
@@ -100,7 +119,7 @@ private final class IndentedDividerView: PrivacyLayoutView {
     required init?(coder: NSCoder) { fatalError("Not supported") }
 
     override func arrange(width: CGFloat, placing: Bool) -> CGFloat {
-        let x = SettingsControlRow.textIndent
+        let x = SettingsGroupHeaderView.textIndent
         place(line, x: x, y: 0, width: width - x - HostStyle.Settings.Space.s2_5, height: HostStyle.Settings.hairline, placing: placing)
         return HostStyle.Settings.hairline
     }

@@ -7,9 +7,9 @@ final class PluginBadgeView: HostView {
     private var shown: MenuItemIcon?
     var isHighlighted = false { didSet { if isHighlighted != oldValue { refreshLayerColors() } } }
 
-    init(side: CGFloat, cornerRadius: CGFloat? = nil, icon: MenuItemIcon? = nil) {
+    init(side: CGFloat, glyphSize: CGFloat? = nil, cornerRadius: CGFloat? = nil, icon: MenuItemIcon? = nil) {
         self.side = side
-        let glyph = (side * 0.58).rounded()
+        let glyph = glyphSize ?? (side * 0.58).rounded()
         self.icon = MenuItemIconImageView(icon: .neutral, side: side, symbolPointSize: glyph, tint: HostStyle.accent)
         fallback = HostIconView(.puzzle, size: glyph, color: HostStyle.Chrome.secondary)
         super.init()

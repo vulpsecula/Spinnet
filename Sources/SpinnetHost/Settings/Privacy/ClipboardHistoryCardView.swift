@@ -3,7 +3,7 @@ import SpinnetCore
 
 final class ClipboardHistoryCardView: PrivacyVerticalLayout {
     private let model: ClipboardHistorySettingsModel
-    private let heading = PrivacySectionHeading(localized("Clipboard History"))
+    private let header = SettingsGroupHeaderView(.clipboardList, title: localized("Clipboard History"))
     private let rows = PrivacyVerticalLayout(width: HostStyle.Settings.columnWidth)
     private(set) lazy var collect = GeneralSettingsToggle(label: localized("Collect what you copy")) { [weak self] in self?.setCollecting($0) }
     private(set) lazy var retention = SettingsCapsulePopUpButton(
@@ -11,26 +11,25 @@ final class ClipboardHistoryCardView: PrivacyVerticalLayout {
         selectedIndex: 0) { [weak self] index in self?.model.retention = ClipboardRetention.allCases[index] }
     let picker: NeverCollectPicker
     private(set) lazy var clear = PrivacyFooterLink(localized("Clear History"), destructive: true) { [weak self] in self?.model.clear() }
-    private lazy var collectRow = SettingsControlRow(badge: SettingsGlyphBadgeView(.clipboardList),
-                                                     title: localized("Collect what you copy"), controls: [collect])
+    private lazy var collectRow = SettingsControlRow(title: localized("Collect what you copy"), controls: [collect])
     private lazy var footer = PrivacyFooterStrip([clear])
     private(set) lazy var retentionRow = SettingsControlRow(
-        badge: SettingsGlyphBadgeView(.clock), title: localized("Keep entries for"),
+        title: localized("Keep entries for"),
         controls: [retention], controlWidth: SettingsControlRow.controlColumn)
     private let retentionDivider = SettingsRowDividerView(inset: HostStyle.Settings.Space.s2_5)
     private let neverCollectDivider = SettingsRowDividerView(inset: HostStyle.Settings.Space.s2_5)
     private(set) lazy var neverCollectRow = SettingsControlRow(
-        badge: SettingsGlyphBadgeView(.ban), title: localized("Never collect from"),
+        title: localized("Never collect from"),
         controls: [picker.icons, picker.popUp], controlWidth: SettingsControlRow.controlColumn)
 
     init(model: ClipboardHistorySettingsModel) {
         self.model = model
         picker = NeverCollectPicker(model: model)
         super.init(width: HostStyle.Settings.columnWidth)
-        append(heading, bottom: HostStyle.Settings.sectionHeadingGap)
         append(PrivacyCardLayout(content: rows))
         rows.spokenRole = .group
         rows.setAccessibilityLabel(localized("Clipboard History"))
+        rows.append(header)
         rows.append(collectRow)
         rows.append(retentionDivider)
         rows.append(retentionRow)
@@ -50,7 +49,7 @@ final class ClipboardHistoryCardView: PrivacyVerticalLayout {
 
     override func applyModelState() {
         let count = model.entryCount
-        heading.count = count == 0 ? "" : count == 1 ? localized("1 entry") : localized("\(count) entries")
+        header.count = count == 0 ? "" : count == 1 ? localized("1 entry") : localized("\(count) entries")
         collect.isOn = model.collectionEnabled
         collectRow.update(detail: model.error, dot: model.error == nil ? nil : HostStyle.Status.failed)
         let index = ClipboardRetention.allCases.firstIndex(of: model.retention) ?? 0

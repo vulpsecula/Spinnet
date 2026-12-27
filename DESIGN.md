@@ -148,8 +148,12 @@ one line at 13 pt (the spec's 180 is too narrow for it).
   group is a **section label** (13 semibold, title case, a count in Secondary beside
   it, the section's actions at the right of the same line) 4 above its group
   card; groups sit 20 apart, so a label always reads with its own card.
-- **Privacy & Permissions** rows put the status under the name as a status
-  dot and a `bodySm` Secondary line. A permission that is missing names what
+- **Privacy & Permissions** gives each group one large icon in a **group
+  header** inside its card, in place of the section label, and its rows none.
+  Only a Plugin keeps an icon of its own, 32 on a square of radius 8, centred
+  under the group's so that both names start together. Rows put the status
+  under the name as a status dot and a `bodySm` Secondary line. A permission
+  that is missing names what
   needs it, and only such ones are counted, coloured and offer an
   accent-filled Enable; one nothing needs says Not needed, without a dot. Their
   buttons share one 128 wide column and say only the action; VoiceOver hears
@@ -384,6 +388,7 @@ unit keeps both ("128 entries", "23 days left").
 | Visual Choice Tile | 52 picture | picture radius 6 inside 4 padding; chosen: 1.5 pt Label-at-72% frame of radius 10; 11 pt title below |
 | Status pill | 28 high | radius 10, Label at 4.5%, 6 pt glowing status dot, 11 pt medium Label |
 | Soft badge | 22 circle | accent at 14%, 11–12 pt accent glyph |
+| Group header | 68 high, padding 12 × 16 | a 44 square of radius 12, accent at 14%, 24 accent glyph; 12 from it a `cta` title over a `bodySm` Secondary count; a hairline under it |
 | Collapsible group | header 44 | badge or icon, 13 semibold title, Secondary count, chevron turning 180° |
 | Footer strip | 36 high | under a hairline; secondary entries as underlined 11 pt text, never buttons |
 | App chip | 28 high, capsule | `fill`, 18 App icon of radius 5, 12 pt title; chosen: accent at 14% with accent semibold text |

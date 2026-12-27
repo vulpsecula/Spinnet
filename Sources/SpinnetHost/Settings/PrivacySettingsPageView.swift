@@ -8,7 +8,7 @@ final class PrivacySettingsPageView: HostView {
     private let pluginInstaller: PluginInstaller
     private var pluginRevision: Int
     private let scroll: SettingsPageScrollView
-    private let systemHeading = PrivacySectionHeading(localized("System Permissions"))
+    private let systemHeader = SettingsGroupHeaderView(.shieldCheck, title: localized("System Permissions"))
     private let permissions: [PluginSystemPermission: PermissionRowView]
     private let clipboardCard: ClipboardHistoryCardView
     private var exclusionsFocus: UUID?
@@ -25,12 +25,14 @@ final class PrivacySettingsPageView: HostView {
         pluginInstaller = model.pluginInstaller
         pluginRevision = pluginInstaller.revision
         let column = PrivacyVerticalLayout(width: HostStyle.Settings.columnWidth)
-        column.append(systemHeading, bottom: HostStyle.Settings.sectionHeadingGap)
         let systemRows = PrivacyVerticalLayout(width: HostStyle.Settings.columnWidth)
+        systemRows.spokenRole = .group
+        systemRows.setAccessibilityLabel(localized("System Permissions"))
+        systemRows.append(systemHeader)
         var permissions: [PluginSystemPermission: PermissionRowView] = [:]
         let actionColumn = PermissionActionColumn()
         for permission in PluginSystemPermission.allCases {
-            let row = PermissionRowView(tile: PermissionTile(permission: permission), title: permission.localizedTitle) {
+            let row = PermissionRowView(title: permission.localizedTitle) {
                 privacy.performAction(for: permission, openURL: openURL)
             }
             row.actionColumn = actionColumn
@@ -79,7 +81,7 @@ final class PrivacySettingsPageView: HostView {
         }
         let states = permissions.keys.map { (needed: privacy.need(for: $0) != nil, granted: privacy.isGranted($0)) }
         let needed = states.filter(\.needed)
-        systemHeading.count = states.allSatisfy(\.granted) ? ""
+        systemHeader.count = states.allSatisfy(\.granted) ? localized("All granted")
             : localized("\(needed.filter(\.granted).count) of \(needed.count) granted")
         for (permission, row) in permissions { row.update(permission, in: privacy) }
         if window != nil, exclusionsFocus != clipboardHistory.exclusionsFocus {

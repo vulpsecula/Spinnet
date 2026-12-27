@@ -214,6 +214,7 @@
     "Trial": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "试用期"}}}},
     "1 day left": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "剩余 1 天"}}}},
     "%lld days left": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "剩余 %lld 天"}}}},
+    "All granted": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "已全部授予"}}}},
     "%lld of %lld granted": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "已授予 %lld 项，共 %lld 项"}}}},
     "Mouse button conflict": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "鼠标按钮冲突"}}}},
     "Accessibility required": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "需要辅助功能权限"}}}},
