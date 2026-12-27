@@ -41,16 +41,29 @@ final class CapturedWindowPicture: NSObject, PinnedWindowPicture, SCStreamOutput
     var windowID: CGWindowID { CGWindowID(max(0, panel.windowNumber)) }
 
     func show(at frame: CGRect, takesClicks: Bool, onClick: @escaping () -> Void) {
-        let primaryHeight = NSScreen.screens.first?.frame.maxY ?? 0
         panel.onClick = onClick
         if panel.requestedIgnoresMouseEvents == takesClicks { panel.ignoresMouseEvents = !takesClicks }
-        panel.setFrame(NSRect(x: frame.minX, y: primaryHeight - frame.maxY, width: frame.width, height: frame.height),
-                       display: true)
-        if !isShown || frame.size != size {
-            isShown = true
-            size = frame.size
-            stream.updateConfiguration(configuration)
-        }
+        move(to: frame, isShown: true)
+    }
+
+    func standBy(at frame: CGRect) {
+        if !panel.requestedIgnoresMouseEvents { panel.ignoresMouseEvents = true }
+        move(to: frame, isShown: false)
+        if !panel.isVisible || panel.level != .floating { raise() }
+    }
+
+    private func move(to frame: CGRect, isShown: Bool) {
+        let primaryHeight = NSScreen.screens.first?.frame.maxY ?? 0
+        let target = NSRect(x: frame.minX, y: primaryHeight - frame.maxY, width: frame.width, height: frame.height)
+        if panel.frame != target { panel.setFrame(target, display: true) }
+        guard isShown != self.isShown || frame.size != size else { return }
+        self.isShown = isShown
+        size = frame.size
+        panel.alphaValue = isShown ? 1 : 0
+        // A click waits for this in `LeftClickTap`, so it cannot be left to
+        // the end of the run loop's turn.
+        CATransaction.flush()
+        stream.updateConfiguration(configuration)
     }
 
     func raise() {
@@ -64,9 +77,11 @@ final class CapturedWindowPicture: NSObject, PinnedWindowPicture, SCStreamOutput
     }
 
     func hide() {
+        guard panel.isVisible else { return }
+        panel.orderOut(nil)
         guard isShown else { return }
         isShown = false
-        panel.orderOut(nil)
+        panel.alphaValue = 0
         stream.updateConfiguration(configuration)
     }
 
@@ -92,7 +107,7 @@ final class CapturedWindowPicture: NSObject, PinnedWindowPicture, SCStreamOutput
     private func draw(_ surface: IOSurfaceRef) {
         panel.picture.contents = surface
         // The window server makes the shadow from what the panel shows.
-        guard isShown, shadowSize != size else { return }
+        guard panel.isVisible, shadowSize != size else { return }
         shadowSize = size
         panel.invalidateShadow()
     }
@@ -140,6 +155,7 @@ private final class PinnedWindowPanel: HostPanel {
         backgroundColor = .clear
         isOpaque = false
         hasShadow = true
+        alphaValue = 0
         let view = PinnedWindowPictureView()
         view.layer = picture
         view.wantsLayer = true

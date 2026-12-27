@@ -20,6 +20,8 @@ protocol PinnedWindowPicture: AnyObject {
     func raise()
     /// Among ordinary windows, directly behind another App's window.
     func place(below windowID: CGWindowID)
+    /// Ready over the window but invisible, so that `show` takes no time.
+    func standBy(at frame: CGRect)
     func hide()
     func stop()
 }
@@ -27,7 +29,7 @@ protocol PinnedWindowPicture: AnyObject {
 /// macOS lets no App change the level of another App's window, so a pinned
 /// window is a live picture in a floating panel of Spinnet's own. macOS tells
 /// of a covering window only after drawing it, so the picture is up before one
-/// can come: all the time another App is in front, letting the mouse through
+/// can come: all the time another window is in use, letting the mouse through
 /// while the window itself is uncovered. The pins are read and changed only on
 /// the main thread.
 final class PinnedWindows {
@@ -39,8 +41,15 @@ final class PinnedWindows {
         var anotherWindowHasFocus: (PinnedWindowTarget) -> Bool
         var bringToFront: (PinnedWindowTarget) -> Void
         /// Calls back on main when the App's focused window may have changed,
-        /// for as long as the answer is kept. Never on main.
-        var watchFocus: (PinnedWindowTarget, @escaping () -> Void) -> AnyObject? = { AppFocusObserver(of: $0, onChange: $1) }
+        /// with `true` when the App has just made an ordinary window, for as
+        /// long as the answer is kept. Never on main.
+        var watchFocus: (PinnedWindowTarget, @escaping (Bool) -> Void) -> AnyObject? = { AppFocusObserver(of: $0, onChange: $1) }
+        /// Calls back on main before a left click reaches the window under it,
+        /// for as long as the answer is kept.
+        var watchClicks: (@escaping (CGPoint) -> Void) -> AnyObject? = { LeftClickTap(handler: $0) }
+        var waitForNextFrame: () -> Void = {
+            Thread.sleep(forTimeInterval: 1.5 / Double(max(60, NSScreen.screens.map(\.maximumFramesPerSecond).max() ?? 60)))
+        }
         var now: () -> TimeInterval = { ProcessInfo.processInfo.systemUptime }
         /// Blocks until the capture has started. Never on main.
         var makePicture: (PinnedWindowTarget) throws -> PinnedWindowPicture = { try CapturedWindowPicture(of: $0) }
@@ -52,7 +61,9 @@ final class PinnedWindows {
         let picture: PinnedWindowPicture
         var anotherWindowHasFocus = false
         var isAskingForFocus = false
+        var needsNewerFocus = false
         var expectsCoverUntil: TimeInterval = 0
+        var isShown = false
         var focusObserver: AnyObject?
 
         init(target: PinnedWindowTarget, owner: PluginID, picture: PinnedWindowPicture) {
@@ -64,7 +75,7 @@ final class PinnedWindows {
 
     static let limit = 8
     private static let refreshInterval: TimeInterval = 0.1
-    private static let expectedCoverLifetime: TimeInterval = 0.3
+    private static let expectedCoverLifetime: TimeInterval = 0.5
 
     private let native: Native
     private let report: (String) -> Void
@@ -73,7 +84,7 @@ final class PinnedWindows {
     private var raised: [CGWindowID] = []
     private var timer: Timer?
     private var observers: [NSObjectProtocol] = []
-    private var clickMonitor: Any?
+    private var clickWatch: AnyObject?
 
     init(native: Native, report: @escaping (String) -> Void) {
         self.native = native
@@ -115,18 +126,22 @@ final class PinnedWindows {
         var shown: [(pin: Pin, frame: CGRect)] = []
         var inFront: [OnScreenWindow] = []
         for pin in pins {
+            pin.isShown = false
             let expectsCover = native.now() < pin.expectsCoverUntil
             let visibility = PinnedWindowVisibility(of: pin.target, among: windows, frontmost: frontmost)
-            if case .behindItsOwnApp = visibility { askForFocus(pin) } else { pin.anotherWindowHasFocus = false }
+            switch visibility {
+            case .inFront, .behindItsOwnApp: askForFocus(pin)
+            case .offScreen, .uncovered, .covered: pin.anotherWindowHasFocus = false
+            }
             switch visibility {
             case .offScreen:
                 if native.exists(pin.target.windowID) { pin.picture.hide() } else { remove(pin) }
             case .inFront(let frame), .behindItsOwnApp(let frame):
                 if expectsCover || pin.anotherWindowHasFocus {
-                    show(pin, at: frame, takesClicks: pin.anotherWindowHasFocus)
+                    show(pin, at: frame, takesClicks: pin.anotherWindowHasFocus && visibility != .inFront(frame))
                     shown.append((pin, frame))
                 } else {
-                    pin.picture.hide()
+                    pin.picture.standBy(at: frame)
                     inFront += windows.filter { $0.id == pin.target.windowID }
                 }
             case .uncovered(let frame):
@@ -169,34 +184,40 @@ final class PinnedWindows {
     }
 
     /// A click raises the window it lands on, and macOS tells of that only
-    /// after drawing it, so the picture goes up on the click itself.
-    func mouseDown(at point: CGPoint) {
+    /// after drawing it, so the picture goes up before the click arrives.
+    private func mouseDown(at point: CGPoint) {
         let pictures = Set(pins.map(\.picture.windowID))
         let windows = native.windows().filter { !pictures.contains($0.id) }
         guard let clicked = windows.firstIndex(where: { $0.frame.contains(point) }) else { return }
+        var isNewlyExpected = false
         for pin in pins {
             guard let index = windows.firstIndex(where: { $0.id == pin.target.windowID }), index < clicked,
                   windows[clicked].layer == windows[index].layer,
                   windows[clicked].frame.intersects(windows[index].frame) else { continue }
+            isNewlyExpected = isNewlyExpected || !pin.isShown
             pin.expectsCoverUntil = native.now() + Self.expectedCoverLifetime
         }
         refresh()
+        // The click must not overtake the picture on its way to the screen.
+        if isNewlyExpected { native.waitForNextFrame() }
     }
 
     private func show(_ pin: Pin, at frame: CGRect, takesClicks: Bool) {
+        pin.isShown = true
         pin.picture.show(at: frame, takesClicks: takesClicks) { [appMessaging, native] in
             appMessaging.async { native.bringToFront(pin.target) }
         }
     }
 
     private func askForFocus(_ pin: Pin) {
-        guard !pin.isAskingForFocus else { return }
+        guard !pin.isAskingForFocus else { pin.needsNewerFocus = true; return }
         pin.isAskingForFocus = true
+        pin.needsNewerFocus = false
         appMessaging.async { [native, weak self] in
             let answer = native.anotherWindowHasFocus(pin.target)
             DispatchQueue.main.async {
                 pin.isAskingForFocus = false
-                guard pin.anotherWindowHasFocus != answer else { return }
+                guard pin.anotherWindowHasFocus != answer || pin.needsNewerFocus else { return }
                 pin.anotherWindowHasFocus = answer
                 self?.refresh()
             }
@@ -218,7 +239,11 @@ final class PinnedWindows {
         refresh()
         appMessaging.async { [native, weak self, weak pin] in
             guard let target = pin?.target else { return }
-            let observer = native.watchFocus(target) { [weak self] in self?.refresh() }
+            let observer = native.watchFocus(target) { [weak self, weak pin] madeWindow in
+                guard let self else { return }
+                if madeWindow, let pin { pin.expectsCoverUntil = self.native.now() + Self.expectedCoverLifetime }
+                self.refresh()
+            }
             DispatchQueue.main.async { pin?.focusObserver = observer }
         }
     }
@@ -244,10 +269,7 @@ final class PinnedWindows {
                 self?.refresh()
             }
         }
-        clickMonitor = NSEvent.addGlobalMonitorForEvents(matching: .leftMouseDown) { [weak self] event in
-            guard let point = event.cgEvent?.location else { return }
-            self?.mouseDown(at: point)
-        }
+        clickWatch = native.watchClicks { [weak self] in self?.mouseDown(at: $0) }
     }
 
     private func stopWatching() {
@@ -255,8 +277,7 @@ final class PinnedWindows {
         timer = nil
         observers.forEach(NSWorkspace.shared.notificationCenter.removeObserver)
         observers = []
-        clickMonitor.map(NSEvent.removeMonitor)
-        clickMonitor = nil
+        clickWatch = nil
     }
 
     private func onMain<T>(_ work: () -> T) -> T {
@@ -289,6 +310,13 @@ struct OnScreenWindow: Equatable {
         return windows.contains { $0[kCGWindowNumber as String] as? CGWindowID == id }
     }
 
+    /// While a window is captured, macOS lays its indicator over the window's
+    /// title bar buttons as one more window of the same App.
+    func isSharingIndicator(on window: OnScreenWindow) -> Bool {
+        processIdentifier == window.processIdentifier && window.frame.contains(frame)
+            && frame.width <= 100 && frame.height <= 32
+    }
+
     /// Accessibility names no window ID. The focused window is the frontmost
     /// of its App's windows with its frame, so the first match is the window.
     static func frontmost(of processIdentifier: pid_t, at frame: CGRect, among windows: [OnScreenWindow]) -> OnScreenWindow? {
@@ -312,7 +340,9 @@ enum PinnedWindowVisibility: Equatable {
     init(of target: PinnedWindowTarget, among windows: [OnScreenWindow], frontmost: pid_t?) {
         guard let index = windows.firstIndex(where: { $0.id == target.windowID }) else { self = .offScreen; return }
         let window = windows[index]
-        let covering = windows[..<index].filter { $0.layer == window.layer && $0.frame.intersects(window.frame) }
+        let covering = windows[..<index].filter {
+            $0.layer == window.layer && $0.frame.intersects(window.frame) && !$0.isSharingIndicator(on: window)
+        }
         if covering.contains(where: { $0.processIdentifier != window.processIdentifier }) {
             self = .covered(window.frame)
         } else if frontmost == window.processIdentifier {
@@ -325,13 +355,14 @@ enum PinnedWindowVisibility: Equatable {
 
 final class AppFocusObserver {
     private let observer: AXObserver
-    private let onChange: () -> Void
+    private let onChange: (Bool) -> Void
 
-    init?(of target: PinnedWindowTarget, onChange: @escaping () -> Void) {
+    init?(of target: PinnedWindowTarget, onChange: @escaping (Bool) -> Void) {
         var created: AXObserver?
-        let callback: AXObserverCallback = { _, _, _, context in
+        let callback: AXObserverCallback = { _, element, notification, context in
             guard let context else { return }
-            Unmanaged<AppFocusObserver>.fromOpaque(context).takeUnretainedValue().onChange()
+            Unmanaged<AppFocusObserver>.fromOpaque(context).takeUnretainedValue()
+                .receive(notification as String, from: element)
         }
         guard AXObserverCreate(target.processIdentifier, callback, &created) == .success, let created else { return nil }
         observer = created
@@ -342,6 +373,19 @@ final class AppFocusObserver {
             AXObserverAddNotification(created, application, notification as CFString, context)
         }
         CFRunLoopAddSource(CFRunLoopGetMain(), AXObserverGetRunLoopSource(created), .commonModes)
+    }
+
+    private func receive(_ notification: String, from element: AXUIElement) {
+        onChange(false)
+        guard notification == kAXWindowCreatedNotification else { return }
+        // The App may be slow to answer, so never on main.
+        DispatchQueue.global(qos: .userInteractive).async { [weak self] in
+            AXUIElementSetMessagingTimeout(element, 0.25)
+            var subrole: CFTypeRef?
+            guard AXUIElementCopyAttributeValue(element, kAXSubroleAttribute as CFString, &subrole) == .success,
+                  subrole as? String == kAXStandardWindowSubrole else { return }
+            DispatchQueue.main.async { self?.onChange(true) }
+        }
     }
 
     /// The callback holds no reference, so it must not run during or after
