@@ -1288,12 +1288,12 @@
         }
       }
     },
-    "Accessibility lets Spinnet see the mouse trigger and work with selected text. Screen Recording is needed only for screenshots.": {
+    "Accessibility lets Spinnet see the mouse trigger and work with selected text. Screen Recording is needed only for screenshots and pinned windows.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "“辅助功能”让 Spinnet 能识别鼠标触发键并处理所选文本。只有截屏才需要“屏幕录制”。"
+            "value": "“辅助功能”让 Spinnet 能识别鼠标触发键并处理所选文本。只有截屏和窗口置顶才需要“屏幕录制”。"
           }
         }
       }
@@ -7008,6 +7008,13 @@
         }
       }
     },
+    "Keep the Focused Window on Top": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "将当前窗口置顶"}}}},
+    "Keep the focused window above other Apps by showing a live picture of it, captured by Spinnet, while another App is in front. The Plugin never receives the picture, and nothing is saved.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "当其他 App 在前台时，显示由 Spinnet 捕捉的实时画面，让当前窗口保持在其他 App 之上。插件永远不会收到画面，也不会保存任何内容。"}}}},
+    "Window pinned": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "窗口已置顶"}}}},
+    "Window unpinned": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "窗口已取消置顶"}}}},
+    "Spinnet's own windows cannot be pinned.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "Spinnet 自己的窗口无法置顶。"}}}},
+    "Unpin another window first.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "请先取消置顶其他窗口。"}}}},
+    "The window in front cannot be pinned.": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "前台窗口无法置顶。"}}}},
     "Unpin the view": {
       "localizations": {
         "zh-Hans": {

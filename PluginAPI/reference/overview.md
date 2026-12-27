@@ -51,6 +51,7 @@ and pure `keepAwake` request/action builders.
 |  | `window.setFrame` | call | `position_focused_window` | Accessibility |
 |  | `window.toggleFullScreen` | call, Command | `position_focused_window` | Accessibility |
 |  | `window.restore` | call, Command | `position_focused_window` | Accessibility |
+|  | `window.togglePin` | call, Command | `pin_focused_window` | Screen Recording and Accessibility |
 |  | `window.goToFolder` | call | `navigate_file_panels` | Accessibility |
 | `screen` | `screen.capture` | call, Command | `capture_screen` | Screen Recording |
 | `http` | `http.request` | call, source | `contact_https` | none |

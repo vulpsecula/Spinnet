@@ -67,6 +67,7 @@ export interface Operations {
   "window.setFrame": { input: WindowRect; result: null };
   "window.toggleFullScreen": { input: null; result: null };
   "window.restore": { input: null; result: null };
+  "window.togglePin": { input: null; result: null };
   "window.goToFolder": { input: string | { path: string }; result: { shown: boolean } };
   "screen.capture": { input: ScreenCapture; result: null };
   "http.request": { input: HTTPSRequest; result: HTTPSResponse };
@@ -102,6 +103,7 @@ export type CallID =
   | "window.setFrame"
   | "window.toggleFullScreen"
   | "window.restore"
+  | "window.togglePin"
   | "window.goToFolder"
   | "screen.capture"
   | "http.request"
@@ -120,6 +122,7 @@ export type HostCommandID =
   | "keyboard.press" | "clipboard.write" | "clipboardHistory.show"
   | "open.url" | "open.path" | "open.application" | "apps.openDeepLink"
   | "system.runShortcut" | "system.runService" | "system.keepAwake" | "window.toggleFullScreen" | "window.restore"
+  | "window.togglePin"
   | "screen.capture" | "tools.showServices";
 
 /** IDs an answer to a gesture may request. */
@@ -857,6 +860,11 @@ export interface WindowNamespace {
   readonly toggleFullScreen: Callable<"window.toggleFullScreen">;
   /** @id window.restore @entry call */
   readonly restore: Callable<"window.restore">;
+  /**
+   * Keeps the focused window above other Apps, or stops; needs
+   * pin_focused_window. @id window.togglePin @entry call
+   */
+  readonly togglePin: Callable<"window.togglePin">;
   /**
    * Takes the Open or Save panel in front, in any App, to an existing folder.
    * `shown` is false when no such panel is in front; needs

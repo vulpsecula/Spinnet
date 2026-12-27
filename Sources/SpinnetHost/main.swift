@@ -127,6 +127,12 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
     private let pluginCredentials = KeychainPluginCredentialStore()
     private let feedbackPlacement = HostFeedbackPlacement()
     private lazy var toasts = HostToastPresenter(placement: feedbackPlacement)
+    private lazy var pinnedWindows = PinnedWindows(
+        native: .init(anotherWindowHasFocus: { [pluginHostServiceProvider] in pluginHostServiceProvider.anotherWindowHasFocus(than: $0) },
+                      bringToFront: { [pluginHostServiceProvider] in pluginHostServiceProvider.bringToFront($0) },
+                      isPopUp: { [pluginHostServiceProvider] in pluginHostServiceProvider.isPopUp(at: $1, over: $0) }),
+        report: { [weak self] in self?.toasts.show($0) }
+    )
     private var viewSessions: PluginViewSessions!
     private var fetchedSections: HostFetchedSections!
     private var sources: HostRunSources!
@@ -138,6 +144,7 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
         HostQuit.shared.terminationProceeds()
         actionDispatcher?.shutdown()
         keepAwake.shutdown()
+        pinnedWindows.unpinAll()
         pluginRuntime?.shutdown()
     }
 
@@ -173,6 +180,7 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
             pluginRuntime = scriptedExecutor
             // Made here, on the main thread, before a script can insert.
             let targetedInserter = self.targetedInserter
+            let pinnedWindows = self.pinnedWindows
             let hostServiceBroker = CapabilityCheckedHostServiceBroker(
                 grantStore: capabilityGrants,
                 systemPermissionCheck: { [pluginHostServiceProvider] permission in
@@ -209,6 +217,9 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
                 },
                     focusedWindowFrameRestorer: { [pluginHostServiceProvider] in
                     try pluginHostServiceProvider.restoreFocusedWindowFrame()
+                },
+                    focusedWindowPinToggler: { [pluginHostServiceProvider] owner in
+                    try pinnedWindows.toggle(pluginHostServiceProvider.focusedWindowToPin(), owner: owner)
                 },
                     filePanelNavigator: { folder in try FilePanelNavigator().goToFolder(folder) }
                 ),
@@ -273,9 +284,10 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
             if appTargetObservers == nil {
                 appTargets.forgetTerminatedApps(of: runningApps)
                 appTargetObservers = (
-                    registry.observeInvalidation { [appTargets, keepAwake, reviewedTasks, reviewedServicesWindow, weak self, registry, capabilityGrants] owner in
+                    registry.observeInvalidation { [appTargets, keepAwake, pinnedWindows, reviewedTasks, reviewedServicesWindow, weak self, registry, capabilityGrants] owner in
                         appTargets.forget(owner); keepAwake.invalidate(owner)
                         DispatchQueue.main.async {
+                            pinnedWindows.unpinAll(of: owner)
                             reviewedServicesWindow.invalidate(owner)
                             self?.statusItemController?.invalidateServices(owner)
                             let manifest = registry.isEnabled(for: owner) ? registry.package(for: owner)?.manifest : nil
@@ -286,8 +298,11 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate {
                     },
                     // A Plugin that was removed gives up its Task at once: the
                     // Plugin installed again a moment later is not its owner.
-                    capabilityGrants.observeRevocation { [reviewedTasks, capabilityGrants] owner in
+                    capabilityGrants.observeRevocation { [pinnedWindows, reviewedTasks, capabilityGrants] owner in
                         let consent = capabilityGrants.consent(for: owner)
+                        if consent?.grants.contains(where: { $0.capability == .pinFocusedWindow }) != true {
+                            DispatchQueue.main.async { pinnedWindows.unpinAll(of: owner) }
+                        }
                         if consent?.grants.contains(where: { $0.capability == .runReviewedToolTasks }) != true {
                             reviewedTasks.invalidate(owner)
                         }

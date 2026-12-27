@@ -252,6 +252,7 @@ The focused window.
 | `window.setFrame` | `{x, y, width, height}` | null | call | `position_focused_window`, Accessibility |
 | `window.toggleFullScreen` | none | null | call, Command | `position_focused_window`, Accessibility |
 | `window.restore` | none | null | call, Command | `position_focused_window`, Accessibility |
+| `window.togglePin` | none | null | call, Command | `pin_focused_window`, Screen Recording and Accessibility |
 | `window.goToFolder` | `path` | `{shown}` | call | `navigate_file_panels`, Accessibility |
 
 ### `screen`

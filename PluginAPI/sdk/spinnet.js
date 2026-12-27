@@ -11,7 +11,7 @@
     open: ["url", "path", "application"],
     apps: ["runScript", "openDeepLink", "frontmost"],
     system: ["metrics"],
-    window: ["read", "setFrame", "toggleFullScreen", "restore", "goToFolder"],
+    window: ["read", "setFrame", "toggleFullScreen", "restore", "togglePin", "goToFolder"],
     screen: ["capture"],
     http: ["request"],
     text: ["detectLanguage"],

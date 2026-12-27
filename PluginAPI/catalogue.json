@@ -1359,6 +1359,46 @@
       }
     },
     {
+      "id": "window.togglePin",
+      "namespace": "window",
+      "summary": "Keeps the focused window above other Apps, or stops keeping it there.",
+      "status": "offered",
+      "input": "schemas/namespaces.schema.json#/$defs/window.togglePin.input",
+      "result": "schemas/namespaces.schema.json#/$defs/window.togglePin.result",
+      "primary_member": null,
+      "capabilities": [
+        "pin_focused_window"
+      ],
+      "system_permission": "screen_recording",
+      "failures": [
+        "capability_denied",
+        "system_permission_denied",
+        "host_service_failed"
+      ],
+      "targets": "focused_window",
+      "needs_user_action": true,
+      "entry_points": {
+        "call": {
+          "status": "offered",
+          "note": "Also needs Accessibility, to find the focused window"
+        },
+        "command": {
+          "status": "offered",
+          "note": "Acts on the window focused when the Menu Action runs, as a script does"
+        },
+        "view_action": {
+          "status": "reserved",
+          "owner": "future Host release",
+          "reason": "In a view the focused window belongs to an App the Host would have to show as the target, which the current interface defines for insertion only; no workload asks for it"
+        },
+        "request": {
+          "status": "reserved",
+          "owner": "future Host release",
+          "reason": "In a view the focused window belongs to an App the Host would have to show as the target, which the current interface defines for insertion only; no workload asks for it"
+        }
+      }
+    },
+    {
       "id": "window.goToFolder",
       "namespace": "window",
       "summary": "Takes the Open or Save panel in front, in any App, to a folder.",
@@ -2333,6 +2373,12 @@
         "window.setFrame",
         "window.toggleFullScreen",
         "window.restore"
+      ]
+    },
+    {
+      "name": "pin_focused_window",
+      "operations": [
+        "window.togglePin"
       ]
     },
     {

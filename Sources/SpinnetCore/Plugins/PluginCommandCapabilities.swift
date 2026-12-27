@@ -24,11 +24,12 @@ public extension PluginManifest {
     private func systemPermissions(for capabilities: [PluginCapability], command: CommandDeclaration) -> [PluginSystemPermission] {
         var permissions: [PluginSystemPermission] = []
         if capabilities.contains(.readSelectedText) || capabilities.contains(.positionFocusedWindow)
+            || capabilities.contains(.pinFocusedWindow)
             || capabilities.contains(.insertIntoFocusedApp) || capabilities.contains(.navigateFilePanels)
             || command.hostServiceID.flatMap(HostServiceCatalogue.operation)?.systemPermission?.checked == .accessibility {
             permissions.append(.accessibility)
         }
-        if capabilities.contains(.captureScreen) {
+        if capabilities.contains(.captureScreen) || capabilities.contains(.pinFocusedWindow) {
             permissions.append(.screenRecording)
         }
         return permissions

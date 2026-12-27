@@ -19,7 +19,8 @@ These calls work only while the script answers the user:
 - `open.url`, `open.path`, `open.application`, `apps.runScript`,
   `apps.openDeepLink` and `apps.frontmost`;
 - `window.read`, `window.setFrame`, `window.toggleFullScreen`,
-  `window.restore`, `window.goToFolder` and `screen.capture`.
+  `window.restore`, `window.togglePin`, `window.goToFolder` and
+  `screen.capture`.
 
 An invocation answers the user when it is the Action's start or answers a View
 Event the user caused: typing, submitting, choosing, selecting, changing a
@@ -278,6 +279,38 @@ frame per window for the 50 most recently moved windows, in memory only, and
 forgets a window's frame when it closes or is restored. A window Spinnet never
 moved fails with "nothing to restore". Restoring needs no prior read: the frame
 is looked up for the window focused when the request arrives.
+
+### window.togglePin
+
+It accepts only `null` and returns `null`. It pins the focused window, or
+unpins it when it is pinned. It requires the `pin_focused_window` Capability
+and two System Permissions: Screen Recording, and Accessibility to find the
+focused window. Scope the Capability to the Commands that pin, so that the
+Plugin's other Commands work without Screen Recording.
+
+macOS does not let one App raise another App's window above the rest, so while
+another App is in front the Host shows a live picture of the pinned window
+exactly where it is, above ordinary windows. While no window covers the pinned
+one, the mouse goes through the picture to the window itself; once one does,
+clicking the picture brings the window to the front, and the click goes no
+further. While the pinned window itself is in use the picture shows only before
+something may cover it, for a moment at a click outside the window or a
+shortcut. To be in time the Host watches clicks and key presses while a window
+is pinned. It passes each on unchanged, and keeps and logs none. The window's
+own sheets and pop-ups are not in the picture. The picture is captured by the
+Host, never saved, and never reaches the Plugin.
+
+Several windows can be pinned at once. They stay above every other window and
+keep their own order among themselves: the one used last is in front.
+
+A pin lasts until it is toggled again, the window closes, its App quits, the
+Plugin is removed, disabled, updated or loses its access, the user stops the
+capture from the menu bar, or Spinnet quits. It stays on the window's own
+Desktop and hides while the window is minimised or its App is hidden. With Stage
+Manager on, a pinned window still moves to the strip with its App. The Host
+shows a message when a window is pinned or unpinned. Spinnet's own windows
+cannot be pinned, and no more than 8 windows can be pinned at once; both fail
+with `host_service_failed`.
 
 ### window.goToFolder
 
