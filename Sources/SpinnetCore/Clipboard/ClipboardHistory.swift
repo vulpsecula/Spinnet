@@ -342,6 +342,9 @@ public final class ClipboardHistoryStore {
     private let writeFile: (Data, URL) throws -> Void
     private var archive: Archive
     private var lastChangeCount: Int?
+    /// Set before anything can leave a file behind, and cleared only by a completed cleanup.
+    private var cleanupPending = true
+    private var oldestCopiedAt: Date?
 
     public init(fileURL: URL, now: @escaping () -> Date = Date.init,
                 writeFile: @escaping (Data, URL) throws -> Void = { try $0.write(to: $1, options: .atomic) }) throws {
@@ -507,7 +510,7 @@ public final class ClipboardHistoryStore {
                                     sourceBundleID: String, session: ObservationSession) throws {
         lock.lock(); defer { lock.unlock() }
         guard isCurrent(session) else { return }
-        try expire()
+        if needsMaintenance { try expire() }
         guard lastChangeCount != changeCount else { return }
         guard archive.enabled, !archive.paused, !applicationExcluded(sourceBundleID), !contents.isEmpty else {
             lastChangeCount = changeCount
@@ -612,6 +615,7 @@ public final class ClipboardHistoryStore {
     }
 
     private func writePayload(_ data: Data, for id: UUID) throws {
+        cleanupPending = true
         try FileManager.default.createDirectory(at: payloadDirectory, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
         try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: payloadDirectory.path)
         try writeFile(data, payloadURL(id))
@@ -870,8 +874,14 @@ public final class ClipboardHistoryStore {
         try persist(next)
     }
 
+    private var retentionCutoff: Date { now().addingTimeInterval(-Double(archive.retentionDays) * 86_400) }
+
+    private var needsMaintenance: Bool {
+        cleanupPending || oldestCopiedAt.map { $0 <= retentionCutoff } ?? false
+    }
+
     private func expire() throws {
-        let cutoff = now().addingTimeInterval(-Double(archive.retentionDays) * 86_400)
+        let cutoff = retentionCutoff
         // Older grouped archives could timestamp each representation separately.
         // Use the earliest member: never extend retention, even for a query whose
         // type scope hides that member. Persist normalization before publication.
@@ -903,6 +913,7 @@ public final class ClipboardHistoryStore {
 
     @discardableResult
     private func persist(_ next: Archive, session: ObservationSession? = nil) throws -> Bool {
+        cleanupPending = true
         try FileManager.default.createDirectory(at: fileURL.deletingLastPathComponent(), withIntermediateDirectories: true)
         try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: fileURL.deletingLastPathComponent().path)
         var next = next
@@ -947,10 +958,13 @@ public final class ClipboardHistoryStore {
                 try FileManager.default.removeItem(at: url)
             }
         }
-        guard FileManager.default.fileExists(atPath: payloadDirectory.path) else { return }
-        let retained = Set((archive.entries + (archive.clearedEntries ?? [])).filter { $0.byteCount != nil }.map { $0.id.uuidString })
-        for url in try FileManager.default.contentsOfDirectory(at: payloadDirectory, includingPropertiesForKeys: nil) {
-            if !retained.contains(url.lastPathComponent) { try FileManager.default.removeItem(at: url) }
+        if FileManager.default.fileExists(atPath: payloadDirectory.path) {
+            let retained = Set((archive.entries + (archive.clearedEntries ?? [])).filter { $0.byteCount != nil }.map { $0.id.uuidString })
+            for url in try FileManager.default.contentsOfDirectory(at: payloadDirectory, includingPropertiesForKeys: nil) {
+                if !retained.contains(url.lastPathComponent) { try FileManager.default.removeItem(at: url) }
+            }
         }
+        oldestCopiedAt = archive.entries.map(\.copiedAt).min()
+        cleanupPending = false
     }
 }

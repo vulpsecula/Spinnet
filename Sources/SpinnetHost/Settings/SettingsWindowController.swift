@@ -5,7 +5,9 @@ import SpinnetCore
 
 final class SettingsWindowController: NSWindowController {
     private(set) var model: SettingsWindowModel
-    private var settingsRoot: SettingsRootViewController!
+    private let openURL: (URL) -> Bool
+    /// Nil until the window is first needed.
+    private var settingsRoot: SettingsRootViewController?
     private var workspaceObservers: [NSObjectProtocol] = []
     private var windowButtons: InsetWindowButtons?
 
@@ -154,32 +156,10 @@ final class SettingsWindowController: NSWindowController {
         model.pluginSettingsStore = pluginSettingsStore
         model.pluginStorage = pluginStorage
 
-        let window = SettingsHostWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 1_280, height: 800),
-            styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
-            backing: .buffered,
-            defer: false
-        )
-        window.backgroundColor = HostStyle.Chrome.window
-        super.init(window: window)
-        let header = HostStyle.Settings.headerHeight
-        windowButtons = InsetWindowButtons(window: window, firstCenter: CGPoint(x: HostStyle.Settings.Space.s5 + 7, y: header / 2))
-
+        self.openURL = openURL
+        super.init(window: nil)
+        shouldCascadeWindows = false
         model.openURL = openURL
-        settingsRoot = SettingsRootViewController(model: model, openURL: openURL)
-        window.title = localized("Spinnet Settings")
-        window.isReleasedWhenClosed = false
-        window.collectionBehavior.insert(.auxiliary)
-        window.minSize = NSSize(width: 1_280, height: 720)
-        window.setAccessibilityLabel(localized("Spinnet Settings"))
-        window.setAccessibilityHelp(
-            localized("Use the Settings navigation to switch between General, Menu, Appearance, Privacy & Permissions, and About.")
-        )
-        settingsRoot.view.frame = window.contentView?.bounds ?? .zero
-        window.contentViewController = settingsRoot
-        window.dismissOpenMenuPanel = { [weak settingsRoot] in settingsRoot?.dismissOpenMenuPanel() ?? false }
-        window.setContentSize(NSSize(width: 1_280, height: 800))
-        window.initialFirstResponder = settingsRoot.selectedNavigationButton
         model.menuEditor.onConfigurationChanged = { [weak self] configuration in
             self?.onConfigurationChanged?(configuration)
         }
@@ -213,7 +193,42 @@ final class SettingsWindowController: NSWindowController {
                 }
             )
         }
+    }
+
+    // NSWindowController calls `loadWindow` for the first use of `window` only
+    // when there is a nib name.
+    override var windowNibName: NSNib.Name? { "Settings" } // Not localized: never read as a file
+
+    /// Settings may never be opened, and its window is much of what Spinnet
+    /// would hold in memory, so it is made when first needed.
+    override func loadWindow() {
+        let window = SettingsHostWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 1_280, height: 800),
+            styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
+            backing: .buffered,
+            defer: false
+        )
+        window.backgroundColor = HostStyle.Chrome.window
+        let header = HostStyle.Settings.headerHeight
+        windowButtons = InsetWindowButtons(window: window, firstCenter: CGPoint(x: HostStyle.Settings.Space.s5 + 7, y: header / 2))
+
+        let settingsRoot = SettingsRootViewController(model: model, openURL: openURL)
+        self.settingsRoot = settingsRoot
+        window.title = localized("Spinnet Settings")
+        window.isReleasedWhenClosed = false
+        window.collectionBehavior.insert(.auxiliary)
+        window.minSize = NSSize(width: 1_280, height: 720)
+        window.setAccessibilityLabel(localized("Spinnet Settings"))
+        window.setAccessibilityHelp(
+            localized("Use the Settings navigation to switch between General, Menu, Appearance, Privacy & Permissions, and About.")
+        )
+        settingsRoot.view.frame = window.contentView?.bounds ?? .zero
+        window.contentViewController = settingsRoot
+        window.dismissOpenMenuPanel = { [weak settingsRoot] in settingsRoot?.dismissOpenMenuPanel() ?? false }
+        window.setContentSize(NSSize(width: 1_280, height: 800))
+        window.initialFirstResponder = settingsRoot.selectedNavigationButton
         window.center()
+        self.window = window
     }
 
     required init?(coder: NSCoder) {
@@ -231,20 +246,20 @@ final class SettingsWindowController: NSWindowController {
         model.menuEditor.refreshMenuSlots()
         showWindow(nil)
         window?.makeKeyAndOrderFront(nil)
-        settingsRoot.applyModelState()
-        settingsRoot.focusNavigation()
+        settingsRoot?.applyModelState()
+        settingsRoot?.focusNavigation()
         HostScreenPresence.activateSpinnet()
     }
 
     func refreshMenuSlots() { model.menuEditor.refreshMenuSlots() }
 
     func prepareToQuit(relaunching: Bool) {
-        model.prepareToQuit(reopeningSettings: relaunching && window?.isVisible == true)
-        settingsRoot.applyModelState()
+        model.prepareToQuit(reopeningSettings: relaunching && isWindowLoaded && window?.isVisible == true)
+        settingsRoot?.applyModelState()
     }
     func cancelQuit() {
         model.cancelQuit()
-        settingsRoot.applyModelState()
+        settingsRoot?.applyModelState()
     }
 
     var activation: ActivationModel { model.activation }
@@ -270,8 +285,8 @@ final class SettingsWindowController: NSWindowController {
 
     func select(page: SettingsPage) {
         model.selectPage(page)
-        settingsRoot.applyModelState()
-        settingsRoot.focusNavigation()
+        settingsRoot?.applyModelState()
+        settingsRoot?.focusNavigation()
     }
 }
 

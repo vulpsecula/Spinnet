@@ -199,7 +199,10 @@ final class OpenMenuPanelBehaviorTests: XCTestCase {
         XCTAssertEqual(fixture.trigger.trackpadClickDragEnabled, trackpadSwitch.state == .on)
         let initialTrackpadDelay = fixture.trigger.trackpadOpeningDelay
         XCTAssertTrue(trackpadSlider.accessibilityPerformIncrement())
-        XCTAssertEqual(fixture.trigger.trackpadOpeningDelay, initialTrackpadDelay + OpenMenuDelayRowView.step, accuracy: 0.0001)
+        XCTAssertEqual(initialTrackpadDelay, 0.25)
+        XCTAssertEqual(fixture.trigger.trackpadOpeningDelay, 0.3)
+        XCTAssertTrue(trackpadSlider.accessibilityPerformDecrement())
+        XCTAssertEqual(fixture.trigger.trackpadOpeningDelay, 0.25, "The shortest rest stays reachable")
 
         panel.columns[0].mouseDown(with: try click(window))
         recorder.mouseDown(with: try click(window))
@@ -255,6 +258,46 @@ final class OpenMenuPanelBehaviorTests: XCTestCase {
         XCTAssertFalse(field.wantsKeyboard)
         XCTAssertFalse(field.isRecording)
         XCTAssertFalse(accessibilityDump(of: panel).contains("Keyboard shortcut"))
+    }
+
+    func testDelayScaleNamesItsEndsAndMarksTheChosenStop() throws {
+        let row = OpenMenuDelayRowView(title: "Rest for", note: "", range: MenuTriggerConfiguration.trackpadOpeningDelayRange) { _ in }
+        let window = mount(row, size: NSSize(width: 288, height: row.height(at: 288)))
+        defer { window.close() }
+        func chosen() -> [String] {
+            allViews(in: row).compactMap { $0 as? HostLabel }.filter { $0.textColor == HostStyle.accent }.map(\.text)
+        }
+        row.update(value: 0.25)
+        row.layoutSubtreeIfNeeded()
+        let names = allViews(in: row).compactMap { $0 as? HostLabel }.filter { ["0.25", "0.5", "1"].contains($0.text) }
+        XCTAssertEqual(names.map(\.text), ["0.25", "0.5", "1"])
+        for name in names { XCTAssertTrue(row.bounds.contains(name.frame), "\(name.text) \(name.frame)") }
+        XCTAssertEqual(chosen(), ["0.25"])
+        row.update(value: 0.5)
+        XCTAssertEqual(chosen(), ["0.5"])
+        row.update(value: 0.6)
+        XCTAssertEqual(chosen(), [])
+    }
+
+    func testDelayScaleShowsOnlyWhileThePointerIsOnTheSlider() throws {
+        let row = OpenMenuDelayRowView(title: "Hold for", note: "", range: MenuTriggerConfiguration.openingDelayRange) { _ in }
+        let height = row.height(at: 288)
+        let window = mount(row, size: NSSize(width: 288, height: height))
+        defer { window.close() }
+        XCTAssertEqual(row.scale.alphaValue, 0)
+        row.slider.mouseEntered(with: try click(window))
+        XCTAssertTrue(row.slider.isEngaged)
+        wait(0.4)
+        XCTAssertEqual(row.scale.alphaValue, 1)
+        XCTAssertEqual(row.height(at: 288), height, "The panel holds still")
+
+        row.slider.mouseDown(with: try click(window))
+        row.slider.mouseExited(with: try click(window))
+        XCTAssertTrue(row.slider.isEngaged, "A drag that leaves the slider keeps its scale")
+        row.slider.isHidden = true
+        XCTAssertFalse(row.slider.isEngaged, "A hidden slider is not told that the pointer left")
+        wait(0.4)
+        XCTAssertEqual(row.scale.alphaValue, 0)
     }
 
     func testIntrinsicSizeChangesForHoldSliderAndConflictWarnings() throws {

@@ -1,15 +1,27 @@
 import AppKit
+import SpinnetCore
+import SpinnetWindowing
+import UniformTypeIdentifiers
 
 final class MenuItemIconPickerView: PluginSheetStack {
     private let well: SlotIconWell
     private let chooseButton: PluginLibraryButton
-    private let onChange: (String?) -> Void
-    private var icon: String?
+    private let onChange: (MenuItemOwnIcon?) -> Void
+    var askForPicture: () -> URL? = {
+        let panel = HostDialogs.makeOpenPanel()
+        panel.allowsMultipleSelection = false
+        panel.canChooseDirectories = false
+        panel.allowedContentTypes = [.image, .pdf]
+        panel.prompt = localized("Choose")
+        return panel.runModal() == .OK ? panel.url : nil
+    }
+    private var icon: MenuItemOwnIcon?
     private var defaultIcon: MenuItemIcon
     private var search = ""
+    private static let fieldInset: CGFloat = 12
     private lazy var presenter = HostPopoverPresenter { [weak self] in self?.closePicker() }
 
-    init(icon: String?, defaultIcon: MenuItemIcon, onChange: @escaping (String?) -> Void) {
+    init(icon: MenuItemOwnIcon?, defaultIcon: MenuItemIcon, onChange: @escaping (MenuItemOwnIcon?) -> Void) {
         self.icon = icon
         self.defaultIcon = defaultIcon
         self.onChange = onChange
@@ -27,22 +39,33 @@ final class MenuItemIconPickerView: PluginSheetStack {
 
     required init?(coder: NSCoder) { fatalError("Not supported") }
 
-    func update(icon: String?, defaultIcon: MenuItemIcon) {
+    func update(icon: MenuItemOwnIcon?, defaultIcon: MenuItemIcon) {
         self.icon = icon
         self.defaultIcon = defaultIcon
-        well.icon = icon.map(MenuItemIcon.init(symbolName:)) ?? defaultIcon
+        well.icon = icon.flatMap(MenuItemIcon.init(ownIcon:)) ?? defaultIcon
         invalidateSheetLayout()
     }
 
-    private func select(_ symbol: String?) {
-        update(icon: symbol, defaultIcon: defaultIcon)
-        onChange(symbol)
+    private func select(_ icon: MenuItemOwnIcon?) {
+        update(icon: icon, defaultIcon: defaultIcon)
+        onChange(icon)
         closePicker()
     }
 
-    private func openPicker() {
+    private func choosePicture() {
+        closePicker()
+        guard let url = askForPicture() else { return }
+        do {
+            guard let pictures = MenuItemIconPictures.current else { throw CocoaError(.featureUnsupported) }
+            select(.picture(try pictures.add(contentsOf: url)))
+        } catch {
+            openPicker(problem: localized("This image could not be read. Choose another."))
+        }
+    }
+
+    private func openPicker(problem: String? = nil) {
         presenter.update(isShown: true, relativeTo: chooseButton, preferredEdge: .maxY) {
-            let view = makeSymbolPicker()
+            let view = makeSymbolPicker(problem: problem)
             let controller = NSViewController()
             controller.view = view
             controller.preferredContentSize = view.intrinsicContentSize
@@ -50,12 +73,23 @@ final class MenuItemIconPickerView: PluginSheetStack {
         }
     }
 
-    func makeSymbolPicker() -> NSView {
-        let view = SymbolPicker(query: search, selected: icon, onSearch: { [weak self] in self?.search = $0 },
-                                onSelect: { [weak self] in self?.select($0) })
+    func makeSymbolPicker(problem: String? = nil) -> NSView {
+        let view = SymbolPicker(query: search, selected: icon?.symbolName, onSearch: { [weak self] in self?.search = $0 },
+                                onSelect: { [weak self] in self?.select(.symbol($0)) })
         let reset = PluginSheetButton(localized("Use Default")) { [weak self] in self?.select(nil) }
         reset.isEnabled = icon != nil
-        let contents = PluginSheetStack([view, reset], spacing: HostStyle.Settings.Space.s2, padding: HostStyle.Settings.Space.s2)
+        let choose = PluginSheetButton(localized("Choose Image")) { [weak self] in self?.choosePicture() }
+        let buttons = PluginSheetRow([choose, PluginSheetRow.spacer(), reset], spacing: HostStyle.Settings.Space.s2)
+        let foot = PluginSheetStack([buttons], spacing: HostStyle.Settings.Space.s2, bottomInset: Self.fieldInset, fillsWidth: true)
+        foot.sidePadding = (Self.fieldInset, Self.fieldInset)
+        if let problem {
+            let line = PluginSheetRow([
+                (HostStatusDotView(color: .systemRed), .fixed(6)),
+                (HostLabel(problem, style: HostStyle.Settings.Font.bodySm, color: HostStyle.Chrome.refused), .remaining),
+            ], spacing: HostStyle.Settings.glyphGap)
+            foot.replaceItems([buttons, line])
+        }
+        let contents = PluginSheetStack([view, foot], spacing: HostStyle.Settings.Space.s2, padding: HostStyle.Settings.Space.s2)
         let scale = hostEnvironment.textScale
         contents.updateHostEnvironment { $0.textScale = scale }
         return contents
@@ -81,7 +115,7 @@ final class MenuItemIconPickerView: PluginSheetStack {
             let field = ConfigurationTextFieldView(text: query,
                 placeholder: localized("Search or type a symbol name"), onChange: { _ in })
             let scroll = SymbolScroll(document: grid)
-            super.init([field, scroll], spacing: 10, padding: 12, fillsWidth: true)
+            super.init([field, scroll], spacing: 10, padding: MenuItemIconPickerView.fieldInset, fillsWidth: true)
             field.onChange = { [weak self] in self?.showSymbols($0) }
             showSymbols(query)
             frame.size = intrinsicContentSize

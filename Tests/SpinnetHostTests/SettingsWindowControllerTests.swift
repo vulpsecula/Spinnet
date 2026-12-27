@@ -33,6 +33,21 @@ final class SettingsWindowControllerTests: XCTestCase {
         }
     }
 
+    func testTheSettingsWindowIsMadeOnlyWhenItIsFirstNeeded() throws {
+        let controller = SettingsWindowController(editor: try makeEditor())
+        defer { controller.close() }
+        controller.select(page: .about)
+        controller.refreshMenuSlots()
+        controller.prepareToQuit(relaunching: true)
+        controller.cancelQuit()
+        XCTAssertFalse(controller.isWindowLoaded)
+
+        controller.present()
+        XCTAssertTrue(controller.isWindowLoaded)
+        XCTAssertTrue(controller.window?.isVisible == true)
+        XCTAssertEqual(controller.currentPage, .about)
+    }
+
     func testPrivacyPageLeavesPluginAccessToTheLibrary() throws {
         let store = PluginCapabilityGrantStore()
         let editor = try makeEditor(capabilities: [.readSelectedText, .writeClipboard])

@@ -11,7 +11,7 @@ final class MenuItemConfigurationDraft: ObservableObject {
     let manifest: PluginManifest?
 
     @Published var alias: String
-    @Published var ownIcon: String?
+    @Published var ownIcon: MenuItemOwnIcon?
     @Published var primaryCommandID: CommandID {
         didSet { primaryCommandDidChange(from: oldValue) }
     }

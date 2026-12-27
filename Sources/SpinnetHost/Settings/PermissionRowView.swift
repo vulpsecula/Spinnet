@@ -32,7 +32,7 @@ final class PermissionActionColumn {
 }
 
 final class PermissionRowView: PrivacyLayoutView {
-    private let tile: SettingsGlyphBadgeView
+    private let tile: SettingsGlyphBadgeView?
     private let titleLabel: HostLabel
     private let statusPill = PermissionStatusView()
     private let actionButton: PanelPillButton
@@ -42,14 +42,14 @@ final class PermissionRowView: PrivacyLayoutView {
     private let noteLabel = HostLabel(style: HostStyle.Settings.Font.bodySm, color: .systemOrange)
     private let restartButton = PermissionRestartLinkView()
 
-    init(tile: PermissionTile, title: String, action: @escaping () -> Void) {
-        self.tile = SettingsGlyphBadgeView(tile.icon)
+    init(tile: PermissionTile? = nil, title: String, action: @escaping () -> Void) {
+        self.tile = tile.map { SettingsGlyphBadgeView($0.icon) }
         titleLabel = HostLabel(title, style: HostStyle.Settings.Font.body, color: HostStyle.Chrome.label)
         actionButton = PanelPillButton(title: "", prominent: false, action: action)
         super.init()
         spokenRole = .group
         setAccessibilityLabel(title)
-        for view in [self.tile, titleLabel, statusPill, actionButton, noteLabel, restartButton] {
+        for view in [self.tile, titleLabel, statusPill, actionButton, noteLabel, restartButton].compactMap({ $0 }) {
             addSubview(view)
         }
     }
@@ -93,7 +93,7 @@ final class PermissionRowView: PrivacyLayoutView {
         let inset = HostStyle.Settings.Space.s4
         let gap = HostStyle.Settings.Space.s2
         let badge = HostStyle.Settings.badgeSize
-        let leading = inset + badge + HostStyle.Settings.Space.s3
+        let leading = tile == nil ? inset : inset + badge + HostStyle.Settings.Space.s3
         let action = NSSize(width: max(naturalActionWidth, actionColumn?.width ?? 0),
                             height: actionButton.intrinsicContentSize.height)
         let available = max(1, width - leading - inset)
@@ -103,7 +103,7 @@ final class PermissionRowView: PrivacyLayoutView {
         let text = title.height + Self.statusGap + status.height
         let height = max(HostStyle.Settings.Control.lg, text + 2 * gap, action.height)
         let top = (height - text) / 2
-        place(tile, x: inset, y: (height - badge) / 2, width: badge, height: badge, placing: placing)
+        if let tile { place(tile, x: inset, y: (height - badge) / 2, width: badge, height: badge, placing: placing) }
         place(titleLabel, x: leading, y: top, width: title.width, height: title.height, placing: placing)
         place(statusPill, x: leading, y: top + title.height + Self.statusGap,
               width: status.width, height: status.height, placing: placing)

@@ -188,8 +188,31 @@ final class PrivacySettingsPageBehaviorTests: XCTestCase {
         XCTAssertTrue(texts().contains("Annotate and 2 more need it"))
 
         recording = true
-        XCTAssertFalse(texts().contains { $0.hasSuffix(" granted") }, "Nothing is left to count")
+        XCTAssertEqual(texts().filter { $0.hasSuffix(" granted") }, ["All granted"], "Nothing is left to count")
         XCTAssertEqual(texts().filter { $0 == "Granted" }.count, 2)
+    }
+
+    func testEachGroupHasOneIconAndItsRowsNoneButAPluginsOwn() throws {
+        let fixture = try makePrivacyPageFixture()
+        fixture.clipboard.collectionEnabled = true
+        fixture.model.pluginData.retainedPluginData = { [RetainedPluginData(id: PluginID("example.gone"), name: "Gone", source: .unknown)] }
+        fixture.model.pluginData.keptData = { _ in .init(bytes: 12_000) }
+        let page = PrivacySettingsPageView(model: fixture.model, privacy: fixture.privacy,
+                                           clipboardHistory: fixture.clipboard, openURL: { _ in false })
+        let window = mount(page)
+        defer { window.close() }
+        flush(window)
+        let headers = descendants(page, of: SettingsGroupHeaderView.self)
+        XCTAssertEqual(headers.count, 3)
+        for header in headers { XCTAssertEqual(header.frame.height, 68 + HostStyle.Settings.hairline) }
+        let icons = descendants(page, of: SettingsGlyphBadgeView.self)
+        XCTAssertEqual(icons.map(\.frame), Array(repeating: NSRect(x: 16, y: 12, width: 44, height: 44), count: 3))
+
+        let row = try XCTUnwrap(descendants(page, of: PluginDataRow.self).first)
+        let own = try XCTUnwrap(descendants(row, of: PluginBadgeView.self).first)
+        XCTAssertEqual(own.convert(own.bounds, to: row).midX, icons[0].frame.midX)
+        XCTAssertEqual(own.frame.size, NSSize(width: 32, height: 32))
+        XCTAssertEqual(row.text.frame.minX, SettingsGroupHeaderView.textIndent, "A Plugin's name starts under its group's")
     }
 
     private func pluginData(_ manifests: [PluginManifest]) -> PluginDataManagementModel {

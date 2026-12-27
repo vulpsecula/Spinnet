@@ -2,19 +2,22 @@ import AppKit
 
 final class SettingsGlyphBadgeView: HostView {
     private let icon: HostIconView
+    private let side: CGFloat
 
-    init(_ glyph: LucideIcon) {
-        icon = HostIconView(glyph, size: 12, color: HostStyle.accent)
+    init(_ glyph: LucideIcon, side: CGFloat = HostStyle.Settings.badgeSize, glyphSize: CGFloat = 12, cornerRadius: CGFloat? = nil) {
+        icon = HostIconView(glyph, size: glyphSize, color: HostStyle.accent)
+        self.side = side
         super.init()
         setAccessibilityElement(false)
-        layer?.cornerRadius = HostStyle.Settings.badgeSize / 2
+        layer?.cornerRadius = cornerRadius ?? side / 2
+        if cornerRadius != nil { layer?.cornerCurve = .continuous }
         addSubview(icon)
         refreshLayerColors()
     }
 
     required init?(coder: NSCoder) { fatalError("Not supported") }
 
-    override var intrinsicContentSize: NSSize { NSSize(width: HostStyle.Settings.badgeSize, height: HostStyle.Settings.badgeSize) }
+    override var intrinsicContentSize: NSSize { NSSize(width: side, height: side) }
 
     override func updateLayerColors() {
         layer?.backgroundColor = HostStyle.faded(HostStyle.accent, HostStyle.Settings.badgeTint).cgColor
@@ -89,7 +92,6 @@ final class SettingsRowLines: PrivacyLayoutView {
 
 class SettingsControlRow: PrivacyLayoutView {
     static let controlColumn = PermissionActionColumn.minimumWidth
-    static let textIndent = HostStyle.Settings.Space.s4 + HostStyle.Settings.badgeSize + HostStyle.Settings.Space.s3
 
     let text: SettingsRowLines
     private let badge: NSView?

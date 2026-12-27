@@ -40,9 +40,24 @@ final class ClipboardCollector {
 
     func start() throws {
         try resetBaseline()
-        timer = Timer.scheduledTimer(withTimeInterval: ClipboardHistoryBudgets.samplingInterval, repeats: true) { [weak self] _ in
+        followSettings()
+    }
+
+    var interval: TimeInterval? { timer?.timeInterval }
+
+    /// The pasteboard is sampled only while copies are collected. Otherwise the
+    /// timer just expires old copies.
+    func followSettings() {
+        let settings = store.settings
+        let interval = settings.enabled && !settings.paused
+            ? ClipboardHistoryBudgets.samplingInterval : ClipboardHistoryBudgets.expiryInterval
+        guard interval != timer?.timeInterval else { return }
+        timer?.invalidate()
+        let timer = Timer.scheduledTimer(withTimeInterval: interval, repeats: true) { [weak self] _ in
             self?.schedulePoll()
         }
+        timer.tolerance = interval / 10
+        self.timer = timer
     }
 
     /// At most one read/thumbnail/persistence operation is in flight. Busy timer
@@ -110,9 +125,14 @@ final class ClipboardCollector {
         case .accept:
             break
         }
+        guard count != previousCount else {
+            // The store still expires old copies and retries a failed cleanup.
+            try store.observe(changeCount: count, contents: [], sourceName: "", sourceBundleID: "", session: session)
+            return false
+        }
         let settings = store.settings
         let app = sampleSourceApplication()
-        let shouldRead = settings.enabled && !settings.paused && count != previousCount && !store.isApplicationExcluded(app.bundleID)
+        let shouldRead = settings.enabled && !settings.paused && !store.isApplicationExcluded(app.bundleID)
         let contents = shouldRead ? readContents() : []
         guard changeCount() == count else { return false }
         switch observationGate.disposition(for: pasteboardSample, changeCount: count) {

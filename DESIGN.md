@@ -89,7 +89,9 @@ Secondary. Destructive titles (Clear History, Remove) use `refusedText`.
 
 **Icons bring their own colour.** An App icon, a Finder icon, a website's icon
 or a full-colour Plugin Icon is shown as it is. A website's icon is a tile of
-an App icon's shape; a small or transparent one lies on white.
+an App icon's shape; a small or transparent one lies on white. A picture the
+user chose for a Menu Item keeps its proportions and transparency; one that
+fills its corners gets an App icon's rounding.
 
 **One Plugin, one icon.** A Menu Item placed from the Library shows the icon
 the Library shows, except where it opens a website, file, folder or App with an
@@ -146,8 +148,12 @@ one line at 13 pt (the spec's 180 is too narrow for it).
   group is a **section label** (13 semibold, title case, a count in Secondary beside
   it, the section's actions at the right of the same line) 4 above its group
   card; groups sit 20 apart, so a label always reads with its own card.
-- **Privacy & Permissions** rows put the status under the name as a status
-  dot and a `bodySm` Secondary line. A permission that is missing names what
+- **Privacy & Permissions** gives each group one large icon in a **group
+  header** inside its card, in place of the section label, and its rows none.
+  Only a Plugin keeps an icon of its own, 32 on a square of radius 8, centred
+  under the group's so that both names start together. Rows put the status
+  under the name as a status dot and a `bodySm` Secondary line. A permission
+  that is missing names what
   needs it, and only such ones are counted, coloured and offer an
   accent-filled Enable; one nothing needs says Not needed, without a dot. Their
   buttons share one 128 wide column and say only the action; VoiceOver hears
@@ -215,7 +221,9 @@ one line at 13 pt (the spec's 180 is too narrow for it).
 - **Sidebar foot**: one glass card 10 in from the sidebar's edges, with two
   single lines that never truncate: the title, then the set triggers as glyphs
   or the reason something needs attention. A click opens the Open Menu panel,
-  or turns Spinnet on when it is off.
+  or turns Spinnet on when it is off. While Spinnet is off the card follows a
+  Library card with something to do: the mark and dot in gray, the name Spinnet and
+  a filled Turn On button, on one line. The whole card is still the button.
 - **Host panels** (a Plugin View, Clipboard History, Homebrew Services, a Task
   window): a 44 pt title bar with Close at the left and Pin at the right as 28
   glass circles 8 in, concentric with the panel's corner, and the title in
@@ -343,7 +351,11 @@ Action settling; `openClose`, 0.34 s at 1.0, for the Menu or a panel
 appearing and leaving by the same path; `layout`, 0.36 s at 1.0, for a layout
 change inside a window. A glass control grows to 1.01 on hover (0.14 s) and
 shrinks to 0.985 on press (0.09 s); under Reduce Motion it changes tint only.
-A collapsible group opens on `disclosure`. The stage's
+A collapsible group opens on `disclosure`.
+Turning Spinnet on from the sidebar foot is the one showy motion, about 1.3 s:
+the accent floods the card from the button, the mark swells in white without
+turning, two rings leave the card, and Open Menu opens from the mark with its
+dot and glyphs popping in one by one. Under Reduce Motion the card just changes. The stage's
 wallpaper flows onward through a seamless 24 s loop, never swaying in place. Under Reduce Motion every spring
 becomes the `reduceMotion` cross-fade and the wallpaper holds still.
 
@@ -372,9 +384,11 @@ unit keeps both ("128 entries", "23 days left").
 | Two-button capsule | 28 high | capsule of two 36-wide buttons with a 0.5 pt divider: Undo and Redo on the stage, as a stage control; a button dims when it has nothing to do |
 | Switch | 52 × 24 | accent when on, `fill` when off |
 | Segmented control | 28 high | `fill` track radius 12, white thumb radius 10, 2 inset, segments 2 apart; 12 pt titles, at least 6 clear on each side, semibold Label when chosen, medium Secondary otherwise |
+| Slider with stops | 20 high, its scale 18 more | 4 high `fill` track, accent up to the 20 white thumb and never crossed by marks; under it a 2 pt Tertiary dot at each stop when they are not all named, then 11 pt Secondary names, the chosen one semibold accent; names stay within the track's ends. A scale of unnamed stops fades in only while the pointer is on the slider, in room it always keeps. The thumb follows the pointer and settles on the nearest stop when let go; a click or an arrow key glides it there. The value with its unit stands at the right of the title |
 | Visual Choice Tile | 52 picture | picture radius 6 inside 4 padding; chosen: 1.5 pt Label-at-72% frame of radius 10; 11 pt title below |
 | Status pill | 28 high | radius 10, Label at 4.5%, 6 pt glowing status dot, 11 pt medium Label |
 | Soft badge | 22 circle | accent at 14%, 11–12 pt accent glyph |
+| Group header | 68 high, padding 12 × 16 | a 44 square of radius 12, accent at 14%, 24 accent glyph; 12 from it a `cta` title over a `bodySm` Secondary count; a hairline under it |
 | Collapsible group | header 44 | badge or icon, 13 semibold title, Secondary count, chevron turning 180° |
 | Footer strip | 36 high | under a hairline; secondary entries as underlined 11 pt text, never buttons |
 | App chip | 28 high, capsule | `fill`, 18 App icon of radius 5, 12 pt title; chosen: accent at 14% with accent semibold text |
@@ -382,7 +396,7 @@ unit keeps both ("128 entries", "23 days left").
 | Search field | 28 high, capsule | `fill`, 14 pt magnifying glass in Secondary |
 | Plugin card | 192 × 96 | radius 12 on `groupCard`, 28 pt icon, name, Slot locator with Slot and version, and Update, Allow or a Needs setup pill at the top right when there is something to do; a Preset set up as it was placed on the Menu needs none. A double-click opens its Plugin details |
 | Marketplace row | min 60, 2 apart | radius 12, 12 in; 28 pt icon (initials until it has loaded), 13 semibold name over what the Plugin does, a `bodySm` Secondary line of up to two, and one button or state at the right: Install, Installing…, Waiting, Show in Library for one just installed, or Installed, which opens a menu with Show in Library and Remove. Under the pointer, `fill`. A click off its button opens its Plugin details |
-| Sidebar foot card | 200 × 52 | glass, radius 14; 28 badge with Spinnet's mark and an 8 pt status dot; 13 semibold title over an 11 pt line |
+| Sidebar foot card | 200 × 52 | glass, radius 14; 28 badge with Spinnet's mark and an 8 pt status dot; 13 semibold title over an 11 pt line; off: the title alone and a 28 high filled button at the right, 12 in |
 | Spinnet's mark | 16–18 | the Status Item's drawing, `Resources/IconDesign/StatusItem.svg`, in one colour: the Menu page's sidebar icon and the sidebar foot card's badge. A drawing of the Menu itself (theme tiles, Slot locators) keeps the Menu's proportions |
 
 ## The Menu

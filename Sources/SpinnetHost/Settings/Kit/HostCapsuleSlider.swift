@@ -8,12 +8,20 @@ final class HostCapsuleSlider: NSControl {
     }
     var range: ClosedRange<TimeInterval> {
         didSet {
+            stops = Self.stops(in: range, step: step)
             setValue(value)
-            needsLayout = true
+            rest(at: fraction(of: value))
         }
     }
-    var step: TimeInterval
+    /// The multiples of `step` in the range, and both its ends.
+    private(set) var stops: [TimeInterval]
+    private let step: TimeInterval
     var onChange: (TimeInterval) -> Void
+    /// The pointer is over the slider or drags its thumb.
+    var onEngagedChange: ((Bool) -> Void)?
+    private(set) var isEngaged = false {
+        didSet { if isEngaged != oldValue { onEngagedChange?(isEngaged) } }
+    }
 
     private static let thumbWidth = HostStyle.Settings.Control.xs
     private let track = SettingsCapsuleLayer()
@@ -21,13 +29,22 @@ final class HostCapsuleSlider: NSControl {
     private let thumb = SettingsCapsuleLayer()
     private var currentValue: TimeInterval
     private var isDragging = false
+    /// Where along its travel the thumb belongs, 0 to 1: under the pointer
+    /// during a drag, at the value otherwise.
+    private var place: CGFloat = 0
+    /// How far the thumb still is from its place.
+    private var glide = HostSpring(0, motion: .settle)
+    private var frames: DisplayFrames?
+    private var lastFrame: TimeInterval = 0
 
     init(value: TimeInterval, range: ClosedRange<TimeInterval>, step: TimeInterval, onChange: @escaping (TimeInterval) -> Void) {
         currentValue = value.isNaN ? range.lowerBound : min(max(value, range.lowerBound), range.upperBound)
         self.range = range
         self.step = step
+        stops = Self.stops(in: range, step: step)
         self.onChange = onChange
         super.init(frame: .zero)
+        place = fraction(of: currentValue)
         wantsLayer = true
         focusRingType = .none
         for part in [track, fill, thumb] { layer?.addSublayer(part) }
@@ -42,7 +59,7 @@ final class HostCapsuleSlider: NSControl {
     override var intrinsicContentSize: NSSize { NSSize(width: NSView.noIntrinsicMetric, height: HostStyle.Settings.Control.xs) }
     override var isEnabled: Bool {
         didSet {
-            if !isEnabled { isDragging = false }
+            if !isEnabled { endInput() }
             refreshColors()
         }
     }
@@ -55,7 +72,11 @@ final class HostCapsuleSlider: NSControl {
 
     override func layout() {
         super.layout()
-        let center = bounds.minX + thumbOffset + Self.thumbWidth / 2
+        placeParts()
+    }
+
+    private func placeParts() {
+        let center = bounds.minX + Self.thumbWidth / 2 + travel * min(max(shownPlace, 0), 1)
         let trackFrame = CGRect(x: bounds.minX, y: bounds.midY - 2, width: bounds.width, height: 4)
         withoutLayerActions {
             track.resize(to: trackFrame)
@@ -68,21 +89,47 @@ final class HostCapsuleSlider: NSControl {
     override func mouseDown(with event: NSEvent) {
         guard isEnabled else { return }
         isDragging = true
+        isEngaged = true
         window?.makeFirstResponder(self)
-        followPointer(event)
+        followPointer(event, glides: true)
     }
 
     override func mouseDragged(with event: NSEvent) {
-        if isEnabled && isDragging { followPointer(event) }
+        if isEnabled && isDragging { followPointer(event, glides: false) }
     }
 
-    override func mouseUp(with event: NSEvent) { isDragging = false }
+    override func mouseUp(with event: NSEvent) {
+        guard isDragging else { return }
+        isDragging = false
+        move(to: fraction(of: value))
+        isEngaged = isUnderPointer
+    }
+
+    override func mouseEntered(with event: NSEvent) { if isEnabled { isEngaged = true } }
+    override func mouseExited(with event: NSEvent) { if !isDragging { isEngaged = false } }
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        endInput()
+        trackPointer()
+    }
+
+    override func viewDidHide() {
+        super.viewDidHide()
+        endInput()
+    }
+
+    private func endInput() {
+        isDragging = false
+        isEngaged = false
+        rest(at: fraction(of: value))
+    }
 
     override func keyDown(with event: NSEvent) {
         guard isEnabled else { return }
         switch event.specialKey {
-        case .leftArrow, .downArrow: adjust(by: -step)
-        case .rightArrow, .upArrow: adjust(by: step)
+        case .leftArrow, .downArrow: moveToStop(before: true)
+        case .rightArrow, .upArrow: moveToStop(before: false)
         default: super.keyDown(with: event)
         }
     }
@@ -107,46 +154,96 @@ final class HostCapsuleSlider: NSControl {
     override func accessibilityFrame() -> NSRect { settingsAccessibilityFrame }
     override func accessibilityPerformIncrement() -> Bool {
         guard isEnabled else { return false }
-        adjust(by: step)
+        moveToStop(before: false)
         return true
     }
     override func accessibilityPerformDecrement() -> Bool {
         guard isEnabled else { return false }
-        adjust(by: -step)
+        moveToStop(before: true)
         return true
     }
 
     private var span: TimeInterval { range.upperBound - range.lowerBound }
     private var travel: CGFloat { max(0, bounds.width - Self.thumbWidth) }
-    private var thumbOffset: CGFloat {
-        guard span > 0 else { return 0 }
-        return travel * (value - range.lowerBound) / span
+    /// Where the thumb's centre stands for a value.
+    func center(of value: TimeInterval) -> CGFloat {
+        bounds.minX + Self.thumbWidth / 2 + travel * fraction(of: value)
     }
 
-    private func followPointer(_ event: NSEvent) {
+    private func fraction(of value: TimeInterval) -> CGFloat {
+        span > 0 ? (value - range.lowerBound) / span : 0
+    }
+
+    var shownPlace: CGFloat { place + glide.value }
+    var isGliding: Bool { frames != nil }
+
+    private func rest(at place: CGFloat) {
+        self.place = place
+        glide.reset(to: 0)
+        frames = nil
+        needsLayout = true
+    }
+
+    /// The thumb glides to its new place from where it shows, at the speed it has.
+    private func move(to place: CGFloat) {
+        guard window != nil else { return rest(at: place) }
+        glide.shift(by: self.place - place)
+        self.place = place
+        guard !glide.isSettled, frames == nil else { return }
+        lastFrame = ProcessInfo.processInfo.systemUptime
+        frames = DisplayFrames(of: self) { [weak self] in self?.stepGlide() }
+    }
+
+    private func stepGlide() {
+        let now = ProcessInfo.processInfo.systemUptime
+        glide.step(min(now - lastFrame, 0.05))
+        lastFrame = now
+        placeParts()
+        if glide.isSettled { frames = nil }
+    }
+
+    private static func stops(in range: ClosedRange<TimeInterval>, step: TimeInterval) -> [TimeInterval] {
+        guard step.isFinite, step > 0, range.upperBound > range.lowerBound else { return [] }
+        // Counting multiples and rounding keeps 3 × 0.1 at 0.3.
+        let multiples = (Int((range.lowerBound / step).rounded(.up))...Int((range.upperBound / step).rounded(.up)))
+            .map { (Double($0) * step * 1_000_000).rounded() / 1_000_000 }
+            .filter { $0 > range.lowerBound && $0 < range.upperBound }
+        return [range.lowerBound] + multiples + [range.upperBound]
+    }
+
+    private func followPointer(_ event: NSEvent, glides: Bool) {
         let point = convert(event.locationInWindow, from: nil)
         let fraction = min(max((point.x - bounds.minX - Self.thumbWidth / 2) / max(travel, 1), 0), 1)
+        if glides { move(to: fraction) } else {
+            place = fraction
+            placeParts()
+        }
         let raw = range.lowerBound + fraction * span
-        let rounded = step.isFinite && step > 0 ? (raw / step).rounded() * step : raw
-        changeFromInput(to: rounded)
+        changeFromInput(to: stops.min { abs($0 - raw) < abs($1 - raw) } ?? raw)
     }
 
-    private func adjust(by delta: TimeInterval) {
-        guard step.isFinite, step > 0 else { return }
-        changeFromInput(to: value + delta)
+    private func moveToStop(before: Bool) {
+        guard let stop = before ? stops.last(where: { $0 < value }) : stops.first(where: { $0 > value }) else { return }
+        changeFromInput(to: stop)
+        move(to: fraction(of: value))
     }
 
     private func changeFromInput(to requested: TimeInterval) {
         let previous = value
-        setValue(requested)
+        store(requested)
         if previous != value { onChange(value) }
     }
 
     private func setValue(_ requested: TimeInterval) {
+        let previous = value
+        store(requested)
+        if previous != value { rest(at: fraction(of: value)) }
+    }
+
+    private func store(_ requested: TimeInterval) {
         let clamped = requested.isNaN ? range.lowerBound : min(max(requested, range.lowerBound), range.upperBound)
         guard clamped != currentValue else { return }
         currentValue = clamped
-        needsLayout = true
         NSAccessibility.post(element: self, notification: .valueChanged)
     }
 

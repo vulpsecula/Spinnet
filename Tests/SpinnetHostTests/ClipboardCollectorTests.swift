@@ -57,6 +57,29 @@ final class ClipboardCollectorTests: XCTestCase {
         XCTAssertEqual(try store.query(dataTypes: ["text"]).entries.map(\.text), ["stable replacement"])
     }
 
+    func testThePasteboardIsSampledOnlyWhileCopiesAreCollected() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = try ClipboardHistoryStore(fileURL: directory.appendingPathComponent("history.json"))
+        let collector = ClipboardCollector(store: store, changeCount: { 1 }, readContents: { [] },
+                                           sourceApplication: { ("Notes", "com.apple.Notes") })
+        try collector.start()
+        XCTAssertEqual(collector.interval, ClipboardHistoryBudgets.expiryInterval)
+
+        let suite = "ClipboardCollectorTests.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        defaults.set(true, forKey: "privacy.clipboard-collection-asked")
+        let model = ClipboardHistorySettingsModel(store: store, defaults: defaults)
+        for (collects, interval) in [(true, ClipboardHistoryBudgets.samplingInterval), (false, ClipboardHistoryBudgets.expiryInterval)] {
+            let changed = expectation(description: "The settings were saved")
+            model.onChange = { collector.followSettings(); changed.fulfill() }
+            model.setCollecting(collects)
+            wait(for: [changed], timeout: 5)
+            XCTAssertEqual(collector.interval, interval)
+        }
+    }
+
     func testCollectingSaysSoOncePerCopy() throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }
@@ -77,6 +100,60 @@ final class ClipboardCollectorTests: XCTestCase {
         board.setString("password", forType: .string)
         board.setString("", forType: NSPasteboard.PasteboardType("org.nspasteboard.ConcealedType"))
         XCTAssertFalse(try collector.poll(), "A concealed copy is not collected")
+    }
+
+    func testAnUnchangedPasteboardAsksForNoAppAndReadsNoFolder() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let board = NSPasteboard.withUniqueName()
+        defer { board.releaseGlobally() }
+        var now = Date()
+        let store = try ClipboardHistoryStore(fileURL: directory.appendingPathComponent("history.json"), now: { now })
+        try store.applyControl(.configure(enabled: true, paused: false, retentionDays: 1))
+        var appLookups = 0
+        let collector = ClipboardCollector(store: store, changeCount: { board.changeCount },
+                                           readContent: { ClipboardCollector.readCurrent(from: board) },
+                                           sourceApplication: { appLookups += 1; return ("Notes", "com.apple.Notes") })
+        try collector.resetBaseline()
+        board.clearContents()
+        board.setString("copied", forType: .string)
+        XCTAssertTrue(try collector.poll())
+
+        let payloads = directory.appendingPathComponent("clipboard-payloads", isDirectory: true)
+        let kept = try XCTUnwrap(FileManager.default.contentsOfDirectory(at: payloads, includingPropertiesForKeys: nil).first)
+        // A folder scan would remove a file no entry refers to, so one that stays shows there was none.
+        let stray = payloads.appendingPathComponent(UUID().uuidString)
+        try Data("stray".utf8).write(to: stray)
+        appLookups = 0
+        for _ in 0..<5 { XCTAssertFalse(try collector.poll()) }
+        XCTAssertEqual(appLookups, 0)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: stray.path))
+
+        now = now.addingTimeInterval(86_400)
+        XCTAssertFalse(try collector.poll())
+        XCTAssertEqual(store.copyCount, 0, "A copy still expires on time while nothing new is copied")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: kept.path))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: stray.path))
+    }
+
+    func testAnUnchangedPasteboardRetriesAFailedCleanup() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        var now = Date()
+        let store = try ClipboardHistoryStore(fileURL: directory.appendingPathComponent("history.json"), now: { now })
+        try store.applyControl(.configure(enabled: true, paused: false, retentionDays: 1))
+        let collector = ClipboardCollector(store: store, changeCount: { 1 }, readContents: { [] },
+                                           sourceApplication: { ("Notes", "com.apple.Notes") })
+        try collector.resetBaseline()
+        try store.observe(changeCount: 1, content: .init(text: "copied", type: .text), sourceName: "Notes", sourceBundleID: "com.apple.Notes")
+        let payloads = directory.appendingPathComponent("clipboard-payloads", isDirectory: true)
+        try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: payloads.path)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: payloads.path) }
+        now = now.addingTimeInterval(86_400)
+        XCTAssertThrowsError(try collector.poll())
+        try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: payloads.path)
+        XCTAssertFalse(try collector.poll())
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: payloads.path), [])
     }
 
     func testImagesAreNamedFromWhatCameWithThemOnThePasteboard() throws {

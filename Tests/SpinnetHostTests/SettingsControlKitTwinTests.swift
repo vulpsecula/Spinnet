@@ -45,7 +45,7 @@ final class SettingsControlKitTwinTests: XCTestCase {
         for value in [0.0, 0.5, 1.0] {
             for enabled in [true, false] {
                 try checkAppearance("slider/value=\(value)/enabled=\(enabled)", width: 288, compareAccessibility: false) {
-                    let slider = HostCapsuleSlider(value: value, range: range, step: 0.05, onChange: { _ in })
+                    let slider = HostCapsuleSlider(value: value, range: range, step: 0.1, onChange: { _ in })
                     slider.isEnabled = enabled
                     return slider
                 }
